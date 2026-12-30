@@ -1,0 +1,1297 @@
+@layer components {
+  /* Pictures that show what a setting does (components/explain). Things settle where they belong;
+     only a small token or a line crosses the gap. */
+  .ss-ex,
+  .ss-ex-page,
+  .ss-join {
+    --out: cubic-bezier(0.23, 1, 0.32, 1);
+    --move: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  .ss-ex {
+    container: ex / inline-size;
+    background: var(--sunken);
+    border: var(--frame);
+    border-radius: var(--r-inner);
+    overflow: hidden;
+  }
+  .ss-ex-cols {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(48px, 0.8fr) minmax(0, 1.15fr);
+    min-width: 0;
+  }
+  .ss-ex-h {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    border-bottom: var(--sep);
+  }
+  .ss-ex-h .to {
+    grid-column: 3;
+    padding-right: 72px;
+  }
+  .ss-ex-replay {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ink-2);
+    border-radius: var(--r-sm);
+    transition: transform 0.16s var(--out, ease-out);
+  }
+  .ss-ex-replay:hover {
+    color: var(--ink);
+  }
+  .ss-ex-replay:active {
+    transform: scale(0.97);
+  }
+  /* Over the end of the last column, so the columns stay in line with the picture's. */
+  .ss-ex-h .ss-ex-replay {
+    position: absolute;
+    right: 6px;
+  }
+  .ss-ex-b {
+    padding: 14px;
+  }
+
+  /* A file or folder with what is in it. */
+  .ss-ex-card {
+    min-width: 0;
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-ctl);
+    overflow: hidden;
+  }
+  .ss-ex-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 27px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .ss-ex-row > svg {
+    flex: none;
+  }
+  .ss-ex-row .n {
+    overflow: hidden;
+    font-family: var(--fm);
+    color: var(--ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ss-ex-row.top {
+    height: 34px;
+    border-bottom: var(--sep);
+  }
+  .ss-ex-row.top .n {
+    font-weight: 600;
+  }
+  /* Things that take turns in the same place. */
+  .ss-ex-stack {
+    display: grid;
+    min-width: 0;
+  }
+  .ss-ex-stack.center {
+    align-items: center;
+  }
+  .ss-ex-stack > * {
+    grid-area: 1 / 1;
+  }
+  .ss-ex-end {
+    display: grid;
+    flex: none;
+    justify-items: end;
+    align-items: center;
+    margin-left: auto;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--ink-3);
+  }
+  .ss-ex-end > * {
+    grid-area: 1 / 1;
+  }
+  .ss-ex .ss-tag {
+    font-family: var(--f);
+    font-weight: 600;
+  }
+  .ss-ex .ss-tag.git {
+    font-family: var(--fm);
+    font-weight: 500;
+    transition:
+      color 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .ss-ex-bit {
+    display: block;
+    min-width: 0;
+    opacity: 0;
+    transform: var(--from);
+    /* It fades where it stands, then goes back to its start unseen. */
+    transition:
+      opacity 0.14s ease-out,
+      transform 0s 0.14s;
+  }
+  .ss-ex-bit.on {
+    opacity: 1;
+    transform: none;
+    transition:
+      transform 0.4s var(--out) var(--d, 0s),
+      opacity 0.22s ease-out var(--d, 0s);
+  }
+  .ss-ex-bit.left {
+    --from: translateX(-8px);
+  }
+  .ss-ex-bit.right {
+    --from: translateX(8px);
+  }
+  .ss-ex-bit.below {
+    --from: translateY(3px);
+  }
+  .ss-ex-bit.small {
+    --from: scale(0.8);
+  }
+
+  .ss-ex-gap {
+    position: relative;
+    container-type: inline-size;
+  }
+  .ss-ex-rail {
+    position: absolute;
+    top: calc(var(--y) - 1px);
+    right: 6px;
+    left: 6px;
+    border-top: 1.75px solid var(--ink-3);
+    opacity: 0;
+    clip-path: inset(-3px 100% -3px 0);
+    transition:
+      opacity 0.14s ease-out,
+      clip-path 0s 0.14s;
+  }
+  .ss-ex-rail.dashed {
+    border-top-style: dashed;
+  }
+  .ss-ex-rail.on {
+    opacity: 1;
+    clip-path: inset(-3px 0 -3px 0);
+    transition: clip-path var(--t, 0.6s) var(--move) var(--d, 0s);
+  }
+  .ss-ex-token {
+    --size: 24px;
+    --far: translateX(calc(100cqw - var(--size)));
+    position: absolute;
+    top: calc(var(--y) - var(--size) / 2);
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: var(--size);
+    height: var(--size);
+    color: var(--ink-2);
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-in);
+    opacity: 0;
+    transition:
+      opacity 0.16s ease-out,
+      transform 0s 0.16s;
+  }
+  .ss-ex-token.dot {
+    --size: 9px;
+    background: var(--accent);
+    border: 0;
+    border-radius: 99px;
+  }
+  .ss-ex-token:is(.go, .there) {
+    transform: var(--far);
+  }
+  .ss-ex-token.back {
+    transform: var(--far);
+  }
+  .ss-ex-token.back:is(.go, .there) {
+    transform: none;
+  }
+  .ss-ex-token.go {
+    opacity: 1;
+    transition:
+      transform var(--t, 0.6s) var(--move) var(--d, 0s),
+      opacity 0.12s ease-out var(--d, 0s);
+  }
+  .ss-ex-online {
+    position: absolute;
+    top: calc(var(--y) - 12px);
+    right: 0;
+    left: 0;
+    display: grid;
+    justify-items: center;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .ss-ex-online > * {
+    grid-area: 1 / 1;
+  }
+  .ss-ex-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 10px;
+    white-space: nowrap;
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: 99px;
+  }
+  .ss-ex-pill.set-aside {
+    border-style: dashed;
+    border-radius: var(--r-in);
+  }
+
+  /* The lines of a file, moved apart by what is written into it. */
+  .ss-ex-lines {
+    position: relative;
+    height: 58px;
+  }
+  .ss-ex-lines.long {
+    height: 110px;
+  }
+  .ss-ex-lines > * {
+    position: absolute;
+    top: calc(var(--n) * 26px + 5px);
+    right: 8px;
+    left: 8px;
+  }
+  .ss-ex-lines .line {
+    display: block;
+    height: 22px;
+    padding: 0 7px;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-radius: var(--r-tag);
+  }
+  .ss-ex-lines .line.own {
+    color: var(--ink-2);
+    background: none;
+  }
+  .ss-ex-lines .own-at {
+    transition:
+      transform 0s,
+      opacity 0.2s ease-out;
+  }
+  .ss-ex-lines .own-at.moved {
+    transform: translateY(calc(var(--shift) * 26px));
+    transition:
+      transform 0.35s var(--out),
+      opacity 0.2s ease-out;
+  }
+  .ss-ex-lines .own-at.gone {
+    opacity: 0;
+  }
+
+  .ss-ex-folder {
+    flex: none;
+    overflow: visible;
+    stroke: var(--ink-2);
+    stroke-width: 1.75;
+    stroke-linejoin: round;
+    fill: var(--line-2);
+  }
+  .ss-ex-folder path:last-child {
+    fill: var(--sunken);
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .ss-ex-folder.open path:last-child {
+    transform: skewX(-18deg) scaleY(0.72);
+    transition: transform 0.36s var(--spring-bounce);
+  }
+  .dark .ss-ex-folder path:last-child {
+    fill: var(--line);
+  }
+  :root[data-theme='playful']:not(.dark) .ss-ex-folder {
+    fill: var(--pc);
+  }
+  :root[data-theme='playful']:not(.dark) .ss-ex-folder path:last-child {
+    fill: var(--pa);
+  }
+
+  /* Folders looked at one after another, each with its result on the same line. */
+  .ss-ex-scan {
+    --t: 0.36s;
+    position: relative;
+  }
+  .ss-ex-scan > .bar {
+    position: absolute;
+    inset: 0 -6px auto;
+    height: 32px;
+    background: var(--sel);
+    border-radius: var(--r-in);
+    opacity: 0;
+    transform: translateY(calc(var(--row) * 32px));
+    transition:
+      opacity 0.2s ease,
+      transform 0.24s var(--out);
+  }
+  .ss-ex-scan > .bar.on {
+    opacity: 1;
+  }
+  .ss-ex-scan .line {
+    position: relative;
+    align-items: center;
+    height: 32px;
+  }
+  .ss-ex-scan .ss-ex-gap {
+    height: 32px;
+  }
+  .ss-ex-scan .side {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding-left: calc(var(--depth, 0) * 22px);
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .ss-ex-scan .note {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ss-ex-scan .n {
+    flex: none;
+    font-family: var(--fm);
+    color: var(--ink);
+  }
+  .ss-ex-scan .result {
+    display: grid;
+    align-items: center;
+    justify-items: start;
+    font-size: 12.5px;
+    line-height: 1.25;
+    color: var(--ink-3);
+  }
+  .ss-ex-scan .result > * {
+    grid-area: 1 / 1;
+  }
+  .ss-ex-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    height: 24px;
+    padding: 0 9px;
+    font: 600 12.5px/1 var(--fm);
+    color: var(--ink);
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-ctl);
+    white-space: nowrap;
+  }
+  .ss-ex-chip::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    background: var(--ok);
+    border-radius: 99px;
+  }
+
+  /* A form that is its own picture: each row runs from what skillshare has to where a tool reads it,
+     and is joined once that place is known. */
+  .ss-join {
+    container: join / inline-size;
+    background: var(--sunken);
+    border: var(--frame);
+    border-radius: var(--r-inner);
+    overflow: hidden;
+  }
+  .ss-join-h,
+  .ss-join-r {
+    display: grid;
+    grid-template-columns: 158px 76px minmax(0, 1fr);
+    column-gap: 4px;
+    align-items: center;
+  }
+  .ss-join-r {
+    align-items: start;
+  }
+  .ss-join-r .ss-inp {
+    height: 38px;
+  }
+  .ss-join-h {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    border-bottom: var(--sep);
+  }
+  .ss-join-h > :last-child {
+    grid-column: 3;
+  }
+  .ss-join-b {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+  .ss-join-r .what {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 11px;
+    font-size: 13.5px;
+    font-weight: 600;
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-ctl);
+  }
+  .ss-join-r .what > svg {
+    flex: none;
+    color: var(--ink-2);
+  }
+  .ss-join-r .what > :last-child:not(svg, .t) {
+    margin-left: auto;
+  }
+  .ss-join-r .way {
+    position: relative;
+    height: 38px;
+  }
+  .ss-join-r .way::before {
+    content: '';
+    position: absolute;
+    top: 18px;
+    right: 6px;
+    left: 6px;
+    border-top: 1.5px dashed var(--line-2);
+    transition: opacity 0.1s;
+  }
+  .ss-join-r.on .way::before {
+    opacity: 0;
+    transition: opacity 0.1s 0.4s;
+  }
+  .ss-join-r .ss-ex-rail {
+    --t: 0.45s;
+    right: 2px;
+  }
+  .ss-ex-page .end,
+  .ss-join-r .end {
+    position: absolute;
+    top: 14px;
+    right: -8px;
+    z-index: 1;
+    width: 10px;
+    height: 10px;
+    background: var(--ok);
+    border: 2px solid var(--sunken);
+    border-radius: 99px;
+  }
+  .ss-ex-page .end.start {
+    top: 20px;
+    right: auto;
+    left: -5px;
+  }
+  .ss-join-r .where {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: 38px;
+  }
+  .ss-join-r .where > .path {
+    padding-left: 10px;
+    overflow: hidden;
+    font: 13px/1.4 var(--fm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ss-join-r .where > .off {
+    padding-left: 10px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  /* Rows that are joined from the start still show the line being drawn. */
+  @starting-style {
+    .ss-join-r .ss-ex-rail.on {
+      clip-path: inset(-3px 100% -3px 0);
+    }
+    .ss-join-r .end.on {
+      opacity: 0;
+      transform: var(--from);
+    }
+  }
+  /* One line about the field in focus; every sentence keeps its room. */
+  .ss-join-help {
+    display: grid;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+    color: var(--ink-2);
+    border-top: var(--sep);
+  }
+  .ss-join-help > * {
+    grid-area: 1 / 1;
+  }
+  .ss-join-help b {
+    display: inline-block;
+    margin-inline-end: 9px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  @container join (max-width: 519px) {
+    .ss-join-h > :first-child,
+    .ss-join-r .way {
+      display: none;
+    }
+    .ss-join-h,
+    .ss-join-r {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 6px;
+    }
+    .ss-join-h > :last-child {
+      grid-column: 1;
+    }
+    .ss-join-r .where > .path {
+      padding-left: 2px;
+    }
+    .ss-join-r .where {
+      min-height: 24px;
+    }
+  }
+
+  /* A picture on an empty page. */
+  .ss-ex-page {
+    --node: 25px;
+    container: ex / inline-size;
+    align-self: stretch;
+    margin-top: -16px;
+    text-align: left;
+  }
+  .ss-ex-page > .again {
+    display: flex;
+    justify-content: flex-end;
+    margin-inline-end: -8px;
+  }
+  /* A skill goes from the CLI that ships it into the source. */
+  .ss-ex-cli {
+    /* Slow enough to follow: it plays once, when someone is asked to agree to it. */
+    --t: 1.2s;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 16px 20px;
+  }
+  .ss-ex-cli > .ss-ex-replay {
+    align-self: flex-end;
+    margin: 0 -8px 4px;
+  }
+  .ss-ex-cli > .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) 124px minmax(0, 1.15fr);
+    align-items: center;
+  }
+  .ss-ex-cli .cli .top .n {
+    font-family: inherit;
+  }
+  .ss-ex-cli .ss-ex-row {
+    height: 35px;
+  }
+  .ss-ex-cli .top:last-child {
+    border-bottom: 0;
+  }
+  .ss-ex-cli .ss-ex-gap {
+    height: 72px;
+    margin: 0 6px;
+  }
+
+  .ss-ex-page > .stage {
+    position: relative;
+    max-width: 580px;
+    margin: 0 auto 10px;
+  }
+  .ss-ex-page .ss-ex-card {
+    border-radius: var(--r-inner);
+  }
+
+  /* One definition runs to every tool's own file. */
+  .ss-ex-fan {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) 104px minmax(0, 1fr);
+    align-items: center;
+  }
+  .ss-ex-fan.two .files {
+    justify-content: space-around;
+    height: 170px;
+  }
+  /* From GitHub into the source, and from there to the tools. */
+  .ss-ex-page > .stage:has(> .ss-ex-git) {
+    max-width: 640px;
+  }
+  .ss-ex-page > .stage:has(> .ss-ex-install) {
+    max-width: 690px;
+  }
+  .ss-ex-install {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px minmax(0, 1.05fr) 64px minmax(0, 1fr);
+    align-items: center;
+  }
+  .ss-ex-install .ss-ex-gap {
+    height: 170px;
+  }
+  .ss-ex-page :is(.ss-ex-git, .ss-ex-install, .words) .top .n {
+    font-family: inherit;
+  }
+  .ss-ex-page .files {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ss-ex-page .file {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 50px;
+    padding: 0 12px;
+  }
+  .ss-ex-wires {
+    height: 170px;
+    overflow: visible;
+  }
+  .ss-ex-wires path {
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+    transition:
+      opacity 0.14s ease-out,
+      stroke-dashoffset 0s 0.14s;
+  }
+  .ss-ex-wires path.on {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transition:
+      stroke-dashoffset 0.6s var(--move) var(--d, 0s),
+      opacity 0s calc(var(--d, 0s) + 0.03s);
+  }
+  .ss-ex-swap-out {
+    transition: opacity 0.14s ease-out var(--d, 0s);
+  }
+  .ss-ex-swap-out.gone {
+    opacity: 0;
+  }
+
+  /* A conversation from its start to its end, stopping where the hook runs. */
+  .ss-ex-road {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .ss-ex-road::before,
+  .ss-ex-road > .done {
+    content: '';
+    position: absolute;
+    top: 22px;
+    right: 10%;
+    left: 10%;
+    border-top: 2px solid var(--line);
+  }
+  .ss-ex-road > .done {
+    border-color: var(--ink-2);
+    transform: scaleX(var(--reached));
+    transform-origin: 0 50%;
+  }
+  .ss-ex-road > .done.go {
+    transition: transform var(--d) linear;
+  }
+  .ss-ex-road button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 0 2px;
+    font-size: 12.5px;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--ink-2);
+    border-radius: var(--r-inner);
+  }
+  .ss-ex-road button[aria-checked='true'] {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ss-ex-road .stop {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    color: var(--ink-3);
+    background: var(--surface);
+    border: 2px solid var(--line-2);
+    border-radius: 99px;
+    transition:
+      color 0.2s ease var(--d, 0s),
+      background-color 0.2s ease var(--d, 0s),
+      border-color 0.2s ease var(--d, 0s);
+  }
+  .ss-ex-road button:hover .stop {
+    color: var(--ink);
+  }
+  .ss-ex-road .stop.past {
+    color: var(--ink);
+    border-color: var(--ink-2);
+  }
+  .ss-ex-road .stop.here {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+  /* What runs there, hung under its stop and kept inside the picture. */
+  .ss-ex-hang {
+    --at: calc((var(--stop) * 2 + 1) * 10%);
+    position: relative;
+    height: 88px;
+  }
+  .ss-ex-hang .stem {
+    position: absolute;
+    top: 4px;
+    left: calc(var(--at) - 1px);
+    height: 18px;
+    border-left: 2px solid var(--accent);
+    transform-origin: 50% 0;
+    --from: scaleY(0.2);
+  }
+  .ss-ex-hang .what {
+    position: absolute;
+    top: 22px;
+    left: clamp(0px, var(--at) - 150px, 100% - 300px);
+    width: min(300px, 100%);
+    padding: 10px 12px;
+    --from: translateY(-5px);
+  }
+  .ss-ex-hang .what > * {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+  }
+
+  /* Everything that takes room in a conversation, and how much. */
+  .ss-ex-context {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) 96px minmax(0, 1.1fr);
+    align-items: stretch;
+  }
+  .ss-ex-context .load {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    height: 27px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .ss-ex-context .load b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ss-ex-context .what {
+    justify-items: end;
+    white-space: nowrap;
+  }
+  .ss-ex-context .part {
+    display: block;
+    height: 10px;
+    background: var(--ink-3);
+    clip-path: inset(0 86% 0 0 round 3px);
+    transition:
+      clip-path 0.5s var(--move),
+      background-color 0.3s ease;
+  }
+  .ss-ex-context .part.tool {
+    clip-path: inset(0 55% 0 0 round 3px);
+  }
+  .ss-ex-context .part.whole {
+    background: var(--ink);
+    clip-path: inset(0 round 3px);
+  }
+
+  /* A file that flatten takes out of its folder, with the folder struck from its path. */
+  .ss-ex-row.lift {
+    padding-left: 30px;
+  }
+  .ss-ex-row.lift > :is(.mark, .n, .ss-ex-end) {
+    transition: transform 0.5s var(--move);
+  }
+  .ss-ex-row.lift.out > .mark {
+    transform: translate(-20px, -27px);
+  }
+  .ss-ex-row.lift.out > .n {
+    transform: translate(calc(5ch - 19px), -27px);
+  }
+  .ss-ex-row.lift.out > .ss-ex-end {
+    transform: translateY(-27px);
+  }
+  .ss-ex-row.lift .was {
+    position: absolute;
+    top: -27px;
+    left: 31px;
+    font-family: var(--fm);
+    line-height: 27px;
+    text-decoration: line-through;
+    color: var(--ink-3);
+  }
+  .ss-ex-slant {
+    position: absolute;
+    top: 75px;
+    left: 6px;
+    width: calc(100% - 12px);
+    height: 27px;
+    overflow: visible;
+    clip-path: inset(-2px 100% -2px 0);
+    opacity: 0;
+    transition: opacity 0.14s ease-out;
+  }
+  .ss-ex-slant.on {
+    clip-path: inset(-2px 0 -2px 0);
+    opacity: 1;
+    transition: clip-path 0.5s var(--move);
+  }
+  .ss-ex-slant path {
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 1.75;
+  }
+
+  /* Two conversations with the notes between them. */
+  .ss-ex-page > .stage:has(> .ss-ex-memory) {
+    max-width: 720px;
+  }
+  .ss-ex-memory {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 0.72fr) 72px minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .ss-ex-memory > .ss-ex-bit {
+    display: grid;
+  }
+  .ss-ex-memory .talk {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+    min-height: 92px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .ss-ex-memory .me {
+    align-self: flex-end;
+    max-width: 92%;
+    padding: 4px 9px;
+    background: var(--sunken);
+    border-radius: var(--r-in);
+  }
+  .ss-ex-memory .note {
+    border-radius: var(--r-tag);
+    transition: background-color 0.3s ease;
+  }
+  .ss-ex-memory .note:nth-child(2) {
+    margin-top: 2px;
+  }
+  .ss-ex-memory .note.lit {
+    background: var(--sel);
+  }
+
+  /* What is installed, with a bar that goes down it. */
+  .ss-ex-page > .stage:has(> .ss-ex-audit) {
+    max-width: 480px;
+  }
+  .ss-ex-audit {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface);
+    border: var(--bw) solid var(--line-2);
+    border-radius: var(--r-inner);
+  }
+  .ss-ex-audit > .bar {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 44px;
+    background: var(--sel);
+    opacity: 0;
+    transform: translateY(calc(var(--row) * 44px));
+    transition:
+      opacity 0.2s ease,
+      transform 0.24s var(--out);
+  }
+  .ss-ex-audit > .bar.on {
+    opacity: 1;
+  }
+  .ss-ex-audit .line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .ss-ex-audit .n {
+    flex: none;
+    width: 92px;
+    font: 600 12.5px/1 var(--fm);
+    color: var(--ink);
+  }
+  .ss-ex-audit .says {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+  }
+  .ss-ex-audit .says.bad {
+    color: var(--bad);
+  }
+  .ss-ex-audit .found {
+    display: grid;
+    flex: none;
+    justify-items: end;
+    min-width: 62px;
+  }
+
+  /* The source on two computers, with the repo they share between them. */
+  .ss-ex-git {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr) 76px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* A box that opens and gives out what is in it, then goes whole into each tool. */
+  .ss-ex-kit {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr) 54px minmax(0, 0.8fr);
+    column-gap: 14px;
+    align-items: center;
+  }
+  .ss-ex-kit .ss-ex-gap {
+    height: 150px;
+    margin-inline: -14px;
+  }
+  .ss-ex-kit .items,
+  .ss-ex-kit .tools {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ss-ex-kit .item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 42px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .ss-ex-kit .item > svg {
+    flex: none;
+  }
+  .ss-ex-kit .bracket {
+    position: absolute;
+    top: 0;
+    left: 6px;
+    width: 10px;
+    height: 100%;
+    border: 1.5px solid var(--ink-3);
+    border-left: 0;
+    border-radius: 0 8px 8px 0;
+  }
+  .ss-ex-kit .ss-ex-rail {
+    --t: 0.35s;
+    left: 16px;
+    right: 2px;
+  }
+  .ss-ex-box {
+    --face: var(--sunken);
+    --side: var(--line-2);
+    overflow: visible;
+    stroke: var(--ink-2);
+    stroke-width: 1.75;
+    stroke-linejoin: round;
+  }
+  .dark .ss-ex-box {
+    --face: var(--line);
+  }
+  :root[data-theme='playful']:not(.dark) .ss-ex-box {
+    --face: var(--pa);
+    --side: var(--pc);
+  }
+  .ss-ex-box .face {
+    fill: var(--face);
+  }
+  .ss-ex-box .side {
+    fill: var(--side);
+  }
+  .ss-ex-box .top,
+  .ss-ex-box rect {
+    fill: var(--surface);
+  }
+  .ss-ex-box .shade {
+    fill: var(--ink);
+    fill-opacity: 0.2;
+    stroke: none;
+  }
+  .ss-ex-box .flap {
+    vector-effect: non-scaling-stroke;
+    transition: transform 0.2s var(--out);
+  }
+  .ss-ex-box.open .flap {
+    transition: transform 0.5s var(--spring-bounce) var(--d, 0s);
+  }
+  .ss-ex-box .lid {
+    transition: opacity 0s 0.2s;
+  }
+  .ss-ex-box.open .lid {
+    opacity: 0;
+    transition: opacity 0.14s ease-out;
+  }
+  .ss-ex-box .tape {
+    transition:
+      opacity 0.2s ease-out,
+      transform 0.2s var(--out);
+  }
+  .ss-ex-box.open .tape {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  .ss-ex-box .sheet {
+    opacity: 0;
+    transform: translateY(-4px);
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transition:
+      opacity 0.14s ease-out,
+      transform 0s 0.14s;
+  }
+  .ss-ex-box .sheet.up {
+    opacity: 1;
+    transform: var(--fan);
+    transition:
+      transform 0.55s var(--spring-bounce) var(--d, 0s),
+      opacity 0.22s ease-out var(--d, 0s);
+  }
+
+  /* The pictures read left to right; the words in them keep the order of their own language. */
+  .ss-ex-h .ss-ex-cols > *,
+  .ss-join-h > *,
+  .ss-join-r .where > .off,
+  .ss-join-r .hp,
+  .ss-ex-scan .note,
+  .ss-ex-scan .result > *,
+  .ss-ex-lines .line,
+  .ss-ex-end > *,
+  .ss-ex-pill,
+  .ss-ex-swap-out,
+  .ss-ex-hang .what > * {
+    unicode-bidi: plaintext;
+    text-align: left;
+  }
+
+  /* Too narrow for two sides: one above the other, and lines run down. */
+  @container ex (max-width: 519px) {
+    .ss-ex-cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ss-ex-h .ss-ex-cols {
+      display: block;
+      padding: 7px 32px 7px 0;
+      line-height: 1.25;
+    }
+    /* Goes to a second line whole when both do not fit. */
+    .ss-ex-h .to {
+      display: inline-block;
+      padding: 0 0 0 5px;
+    }
+    /* The arrow alone, still read out. */
+    .ss-ex-h .ss-ex-replay span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .ss-ex-h .to::before {
+      content: '→ ';
+    }
+    .ss-ex-b .ss-ex-cols > .ss-ex-gap {
+      height: 40px;
+    }
+    .ss-ex-rail {
+      top: 4px;
+      right: auto;
+      bottom: 4px;
+      left: 24px;
+      border-top: 0;
+      border-left: 1.75px solid var(--ink-3);
+      clip-path: inset(0 -3px 100% -3px);
+    }
+    .ss-ex-rail.dashed {
+      border-left-style: dashed;
+    }
+    .ss-ex-rail.on {
+      clip-path: inset(0 -3px 0 -3px);
+    }
+    /* One line stands for all of them. */
+    .ss-ex-rail ~ .ss-ex-rail:not(.on) {
+      opacity: 0;
+    }
+    .ss-ex-token {
+      --far: translateY(calc(40px - var(--size)));
+      top: 0;
+      left: calc(25px - var(--size) / 2);
+    }
+    /* A list keeps its two sides, with less said between them. */
+    .ss-ex-scan .line.ss-ex-cols {
+      grid-template-columns: max-content minmax(12px, 1fr) minmax(0, auto);
+      gap: 6px;
+    }
+    .ss-ex-scan .side {
+      padding-left: calc(var(--depth, 0) * 14px);
+    }
+    .ss-ex-stack.center {
+      align-items: start;
+    }
+    .ss-ex-online {
+      top: 8px;
+      left: 38px;
+      justify-items: start;
+    }
+    .ss-ex-context,
+    .ss-ex-memory,
+    .ss-ex-git,
+    .ss-ex-install {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ss-ex-context .ss-ex-gap,
+    .ss-ex-memory .ss-ex-gap,
+    .ss-ex-git .ss-ex-gap,
+    .ss-ex-install .ss-ex-gap {
+      height: 40px;
+    }
+    .ss-ex-fan,
+    .ss-ex-kit {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 14px;
+    }
+    .ss-ex-install > :last-child {
+      margin-top: 14px;
+    }
+    .ss-ex-audit .line {
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 5px 9px;
+      height: 60px;
+    }
+    .ss-ex-audit .n {
+      flex: 1;
+    }
+    .ss-ex-audit .says {
+      flex: none;
+      order: 1;
+      width: 100%;
+      padding-left: 24px;
+    }
+    .ss-ex-audit > .bar {
+      height: 60px;
+      transform: translateY(calc(var(--row) * 60px));
+    }
+    .ss-ex-wires,
+    .ss-ex-slant,
+    .ss-ex-page .end,
+    .ss-ex-kit .ss-ex-gap {
+      display: none;
+    }
+    .ss-ex-kit > :first-child {
+      justify-self: center;
+    }
+    .ss-ex-scan .line .ss-ex-gap {
+      height: 32px;
+    }
+    .ss-ex-scan .side > .note {
+      display: none;
+    }
+    .ss-ex-scan .ss-ex-rail {
+      top: 15px;
+      right: 0;
+      bottom: auto;
+      left: 0;
+      border-top: 1.75px dashed var(--ink-3);
+      border-left: 0;
+      clip-path: inset(-3px 100% -3px 0);
+    }
+    .ss-ex-scan .ss-ex-rail.on {
+      clip-path: inset(-3px 0 -3px 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Nothing to play: the picture rests on its end. */
+    .ss-ex-replay {
+      display: none;
+    }
+    .ss-ex-bit,
+    .ss-ex-bit.on,
+    .ss-ex-rail,
+    .ss-ex-rail.on,
+    .ss-ex-token,
+    .ss-ex-token.go,
+    .ss-ex-wires path,
+    .ss-ex-wires path.on,
+    .ss-ex-box .sheet,
+    .ss-ex-box .sheet.up {
+      transition: opacity 0.15s;
+    }
+    .ss-ex-lines .own-at,
+    .ss-ex-lines .own-at.moved,
+    .ss-ex-row.lift > *,
+    .ss-ex-slant.on,
+    .ss-ex-memory .note,
+    .ss-ex-road > .done.go,
+    .ss-ex-road .stop,
+    .ss-ex-box.open :is(.flap, .lid, .tape),
+    .ss-ex-folder path:last-child,
+    .ss-ex-folder.open path:last-child,
+    .ss-ex-audit > .bar,
+    .ss-ex-context .part,
+    .ss-ex-scan > .bar,
+    .ss-join-r .way::before,
+    .ss-join-r.on .way::before {
+      transition: none;
+    }
+  }
+}

@@ -296,6 +296,9 @@ func (s *Server) uninstallSkills(items []uninstall.Item, force bool) []uninstall
 	if out.SaveErr != nil {
 		log.Printf("warning: failed to save metadata: %v", out.SaveErr)
 	}
+	if out.CommandErr != nil {
+		log.Printf("warning: failed to withdraw the approval of an install command: %v", out.CommandErr)
+	}
 	if s.IsProjectMode() {
 		var removed []string
 		for _, r := range out.Results {

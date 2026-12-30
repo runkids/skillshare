@@ -204,29 +204,28 @@ func TestHandleCollectScan_AgentKind(t *testing.T) {
 }
 
 func TestHandleCollectScan_BothKinds(t *testing.T) {
-	tgtPath := filepath.Join(t.TempDir(), "claude-skills")
-	agentPath := filepath.Join(t.TempDir(), "claude-agents")
-	agentsSource := filepath.Join(t.TempDir(), "agents-source")
-	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": tgtPath})
-
-	// Write config YAML with both skills and agents paths.
-	cfgPath := os.Getenv("SKILLSHARE_CONFIG")
-	raw := "source: " + sourceDir + "\nagents_source: " + agentsSource +
-		"\nmode: merge\ntargets:\n  claude:\n    skills:\n      path: " + tgtPath +
-		"\n    agents:\n      path: " + agentPath + "\n"
-	if err := os.WriteFile(cfgPath, []byte(raw), 0644); err != nil {
-		t.Fatalf("failed to update config: %v", err)
+	s, sourceDir := newTestServerWithTargets(t, nil)
+	raw := "source: " + sourceDir + "\nagents_source: " + t.TempDir() + "\nmode: merge\ntargets:\n"
+	for _, name := range []string{"cursor", "codex", "claude"} {
+		skills, agents := t.TempDir(), t.TempDir()
+		raw += "  " + name + ":\n    skills:\n      path: " + skills + "\n    agents:\n      path: " + agents + "\n"
+		if name != "codex" {
+			continue
+		}
+		local := filepath.Join(skills, "notes")
+		if err := os.Mkdir(local, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(local, "SKILL.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(agents, "tutor.md"), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	os.MkdirAll(agentsSource, 0755)
-
-	// Create a local skill in skill target.
-	localSkill := filepath.Join(tgtPath, "local-skill")
-	os.MkdirAll(localSkill, 0755)
-	os.WriteFile(filepath.Join(localSkill, "SKILL.md"), []byte("local"), 0644)
-
-	// Create a local agent in agent target.
-	os.MkdirAll(agentPath, 0755)
-	os.WriteFile(filepath.Join(agentPath, "reviewer.md"), []byte("# reviewer agent"), 0644)
+	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	// No kind parameter — should return both.
 	req := httptest.NewRequest(http.MethodGet, "/api/collect/scan", nil)
@@ -238,13 +237,27 @@ func TestHandleCollectScan_BothKinds(t *testing.T) {
 	}
 
 	var resp struct {
+		Targets    []scanTarget
 		TotalCount int `json:"totalCount"`
 	}
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if resp.TotalCount != 2 {
-		t.Fatalf("expected totalCount=2 (1 skill + 1 agent), got %d", resp.TotalCount)
+	if resp.TotalCount != 2 || len(resp.Targets) != 3 {
+		t.Fatalf("unexpected scan: %+v", resp)
+	}
+	for i, name := range []string{"claude", "codex", "cursor"} {
+		target := resp.Targets[i]
+		if target.TargetName != name {
+			t.Errorf("target %d: want %s, got %s", i, name, target.TargetName)
+		}
+		if name == "codex" {
+			if len(target.Skills) != 2 || target.Skills[0].Kind != kindSkill || target.Skills[1].Kind != kindAgent {
+				t.Errorf("want skill and agent, got %+v", target)
+			}
+		} else if len(target.Skills) != 0 {
+			t.Errorf("want empty target, got %+v", target)
+		}
 	}
 }
 
@@ -484,4 +497,36 @@ func TestHandleCollectScan_UnreadableAgentManifest(t *testing.T) {
 			t.Errorf("%s: want %d and the reason, without the copy; got %d: %s", query, want, rr.Code, body)
 		}
 	}
+}
+
+func TestHandleCollect_NestedSkill(t *testing.T) {
+	target := t.TempDir()
+	s, source := newTestServerWithTargets(t, map[string]string{"hermes": target})
+	write := func(dir, content string) {
+		t.Helper()
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(target, "mlops", "axolotl"), "nested")
+	collect := func(want int) {
+		t.Helper()
+		body := "{\"skills\":[{\"name\":\"mlops__axolotl\",\"targetName\":\"hermes\"}],\"force\":true}"
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/collect", strings.NewReader(body)))
+		if rr.Code != want {
+			t.Fatalf("got %d, want %d: %s", rr.Code, want, rr.Body.String())
+		}
+		got, err := os.ReadFile(filepath.Join(source, "mlops__axolotl", "SKILL.md"))
+		if err != nil || string(got) != "nested" {
+			t.Fatalf("collected %q, err %v", got, err)
+		}
+	}
+	collect(http.StatusOK)
+	// A second path with the same display name must not silently win.
+	write(filepath.Join(target, "mlops__axolotl"), "flat")
+	collect(http.StatusBadRequest)
 }

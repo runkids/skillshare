@@ -128,6 +128,7 @@ Version
 | Lockfile | Chế độ dự án, chỉ hiển thị khi không đọc được `.skillshare/skills.lock.json`, chẳng hạn sau một xung đột hợp nhất. Đây là lỗi. Trong `--json`, kiểm tra là `lockfile` |
 | Source logins | Chế độ dự án, chỉ hiển thị khi URL nguồn trong `config.yaml` hoặc `.skillshare/skills.lock.json` chứa thông tin đăng nhập, như các bản phát hành đến v0.38.10 đã ghi. Đây là cảnh báo có nêu tên các mục: hãy xóa thông tin đăng nhập khỏi URL trong từng tệp, và thu hồi mật khẩu hoặc token đã được commit. Trong `--json`, kiểm tra là `source_logins` |
 | Agents | Chế độ dự án, chỉ hiển thị khi có vấn đề: lỗi khi không đọc được `.skillshare/agents.lock.json`, và cảnh báo cho tracked agent repo được `.skillshare/agents/.gitignore` nêu tên nhưng `config.yaml` thì không, khi repo đó chưa được cài ở đây. Trong `--json`, kiểm tra là `project_agents` |
+| Hermes | Chế độ dự án có target `hermes` tại `.hermes/skills`, chỉ hiển thị khi có vấn đề: cảnh báo khi thư mục dự án không chứa `.git`, khi Hermes tắt `skills.project_discovery`, hoặc khi dự án không nằm trong `skills.trusted_project_dirs` của Hermes. Trong mỗi trường hợp, Hermes không nạp skill của dự án từ thư mục đó. Trong `--json`, kiểm tra là `hermes_project_skills` |
 | Links | Hệ thống có thể tạo symlink |
 | Git | Trạng thái repo và cấu hình remote của thư mục mà [`git_root`](./commit.md#git-root-scope) chọn. Cảnh báo về những gì `commit` và `push` từ chối: một `git_root` không phải phạm vi hợp lệ, một repo trong thư mục khác, và một thư mục con có `.git` riêng mà không bị bỏ qua cũng không phải submodule |
 
@@ -224,6 +225,13 @@ Cách giải quyết: đổi tên một trong mỗi cặp (thư mục của nó 
 ```
 
 Cách giải quyết: dừng theo dõi file (`git rm --cached`) nếu nó không nên được commit, hoặc giữ nó và chấp nhận rằng thay đổi của nó hiển thị trong `git status`.
+
+**`hermes_project_skills`** — chạy ở chế độ dự án khi dự án có target `hermes` đang bật skill. [Hermes](../targets/supported-targets.md#hermes) chỉ nạp skill của một dự án từ thư mục chứa `.git`, và chỉ sau khi thư mục đó được tin cậy, nên một lần sync báo `linked` vẫn có thể khiến Hermes không có gì. Kiểm tra này đọc `config.yaml` trong thư mục home của Hermes (`HERMES_HOME`, hoặc `~/.hermes`). Thư mục dự án không có `.git` luôn bị cảnh báo. Hai cảnh báo còn lại không báo gì ở những trường hợp skillshare không thể biết Hermes đọc gì: khi thư mục đó không tồn tại hoặc không đọc được tệp, khi một hồ sơ Hermes khác `default` đang hoạt động hoặc `HERMES_DATA_DIR_SUFFIX` được đặt, trên Windows không có `HERMES_HOME`, và khi danh sách tin cậy chứa đường dẫn tương đối. Toàn bộ kiểm tra được bỏ qua khi target có đường dẫn skill riêng và khi dự án chính là thư mục home của bạn.
+
+```text
+! hermes: this project is not in skills.trusted_project_dirs of ~/.hermes/config.yaml, so Hermes does not load its skills
+  suggestion: Run `hermes skills trust` in this project (Hermes 0.20.3 or later; earlier releases read no project skills).
+```
 
 ### Phiên bản {#version}
 
@@ -433,6 +441,8 @@ Một bản cài đặt uv, pipx hoặc pip nhận lệnh của trình cài đ�
 ## Đầu ra JSON {#json-output}
 
 Ở chế độ toàn cục, Skillshare cảnh báo về các khóa không nhận diện được trong `config.yaml`. Ví dụ, hãy sửa `targets.claude.skills.excludes` thành `targets.claude.skills.exclude`. Khóa viết sai bị bỏ qua nên quá trình đồng bộ vẫn có thể sao chép hoặc liên kết các skill bạn muốn loại trừ. Tên phép kiểm tra trong JSON là `config_unknown_keys`.
+
+Ở chế độ toàn cục, `skillshare doctor` cảnh báo khi `sources` ghi đè khóa cũ. Hãy cập nhật giá trị trong `sources` rồi xóa khóa thừa. `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`. (`--json` → `shadowed_source_settings`)
 
 Dùng `--json` cho đầu ra đọc được bằng máy trong pipeline CI và tự động hóa:
 

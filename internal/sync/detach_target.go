@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
 
@@ -17,6 +18,7 @@ import (
 type DetachOptions struct {
 	Source string
 	DryRun bool
+	Force  bool
 }
 
 // DetachReport lists target paths removed, restored as copies, and left in place.
@@ -72,10 +74,98 @@ func ManagedCopies(targetPath string) []string {
 	return names
 }
 
+// AgentDetach turns an agent folder's managed links into independent copies. The
+// links stay until Apply, so a removal that fails leaves them as they were.
+type AgentDetach struct {
+	Report  DetachReport // what Apply does
+	staging string       // folder holding the copies; "" when Apply has nothing to do
+}
+
+var ErrAgentsUnavailable = errors.New("agents source not available or empty")
+
+// PrepareAgentDetach copies what the managed agent links in path lead to, so a
+// copy that fails changes nothing. Call Discard when done, applied or not.
+func PrepareAgentDetach(path string, opts DetachOptions) (*AgentDetach, error) {
+	preview := opts
+	preview.DryRun = true
+	report, err := detachTarget(path, preview, true)
+	if err != nil {
+		return nil, err
+	}
+	if !opts.Force && len(report.Removed) > 0 && SourceUnavailable(opts.Source) {
+		return nil, fmt.Errorf("%w: %s; --force removes the links without copies", ErrAgentsUnavailable, opts.Source)
+	}
+	d := &AgentDetach{Report: report}
+	if opts.DryRun || len(report.Removed) == 0 {
+		return d, nil
+	}
+	// Stage where Apply writes, so an unwritable place fails now: beside a
+	// folder link, else inside the folder.
+	dir := path
+	if report.Removed[0] == path {
+		dir = filepath.Dir(path)
+	}
+	if d.staging, err = os.MkdirTemp(dir, ".agents-*"); err != nil {
+		return nil, err
+	}
+	for _, link := range report.CopiedBack {
+		if err := copyDirectorySkipGit(link, filepath.Join(d.staging, filepath.Base(link))); err != nil {
+			d.Discard()
+			return nil, fmt.Errorf("restore %s: %w", link, err)
+		}
+	}
+	return d, nil
+}
+
+// Apply puts each copy in its link's place and reports whether it changed any.
+// A link already gone, as when a target sharing the folder applied first, is skipped.
+func (d *AgentDetach) Apply() (changed bool, err error) {
+	if d.staging == "" {
+		return false, nil
+	}
+	for _, link := range d.Report.Removed {
+		if !utils.IsSymlinkOrJunction(link) {
+			continue
+		}
+		if err := removeTargetPath(link); err != nil {
+			return changed, fmt.Errorf("remove %s: %w", link, err)
+		}
+		changed = true
+		if !slices.Contains(d.Report.CopiedBack, link) {
+			continue
+		}
+		if err := os.Rename(filepath.Join(d.staging, filepath.Base(link)), link); err != nil {
+			return changed, fmt.Errorf("restore %s: %w", link, err)
+		}
+	}
+	return changed, nil
+}
+
+// Discard deletes the copies Apply did not use.
+func (d *AgentDetach) Discard() {
+	if d.staging != "" {
+		os.RemoveAll(d.staging)
+	}
+}
+
+func ownsAgentLink(root, name, dest string) bool {
+	if !strings.EqualFold(filepath.Ext(name), ".md") {
+		return false
+	}
+	// Preserve the immediate filename even when the agent is itself a link.
+	d := filepath.Join(evalOrClean(filepath.Dir(dest)), filepath.Base(dest))
+	rel, err := filepath.Rel(root, d)
+	return err == nil && filepath.IsLocal(rel) && resource.AgentFlatName(rel) == name
+}
+
 // DetachSkillsTarget removes what sync owns in a skills folder before its target leaves
 // the config: the folder symlink, or the manifest and the symlinks into the source.
 // Copies and local skills stay.
 func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
+	return detachTarget(path, opts, false)
+}
+
+func detachTarget(path string, opts DetachOptions, agents bool) (DetachReport, error) {
 	report := DetachReport{}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
@@ -93,9 +183,12 @@ func DetachSkillsTarget(path string, opts DetachOptions) (DetachReport, error) {
 			}
 		}
 		report.Removed = append(report.Removed, path)
+		if agents && !SourceUnavailable(opts.Source) {
+			report.CopiedBack = append(report.CopiedBack, path)
+		}
 	} else if root == TargetRootExternalLink || (root == TargetRootPlain && info.IsDir()) {
 		// Merge mode: remove individual skill symlinks pointing to source
-		if err := unlinkMergeSymlinks(path, opts, &report); err != nil {
+		if err := unlinkMergeSymlinks(path, opts, &report, agents); err != nil {
 			return report, fmt.Errorf("failed to clean target symlinks: %w", err)
 		}
 	} else {
@@ -235,7 +328,7 @@ func RestoreFolderLink(targetPath, sourcePath string) error {
 
 // unlinkMergeSymlinks removes symlinks in targetPath that point under the
 // source directory and copies back skills whose folders are there and not empty.
-func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachReport) error {
+func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachReport, agents bool) error {
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
 		return err
@@ -269,13 +362,23 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 			continue
 		}
 
-		if !utils.PathHasPrefix(absLink, absSourcePrefix) {
+		owned := utils.PathHasPrefix(absLink, absSourcePrefix)
+		if agents {
+			owned = ownsAgentLink(evalOrClean(absSource), entry.Name(), absLink)
+		}
+		if !owned {
 			report.Retained = append(report.Retained, skillPath)
 			continue
 		}
 
 		links = append(links, skillPath)
-		if _, err := os.Stat(absLink); err != nil || isEmptyFolder(absLink) {
+		if _, err := os.Stat(absLink); err != nil {
+			if agents && !os.IsNotExist(err) {
+				return fmt.Errorf("inspect agent %s: %w", absLink, err)
+			}
+			continue
+		}
+		if isEmptyFolder(absLink) {
 			continue
 		}
 		if opts.DryRun {
@@ -296,20 +399,22 @@ func unlinkMergeSymlinks(targetPath string, opts DetachOptions, report *DetachRe
 		copies[skillPath] = staged
 	}
 
-	// Remove manifest if present (merge/copy mode); another tool's link
-	// stays, and what sync wrote through it goes.
-	manifestPath := filepath.Join(targetPath, ManifestFile)
-	if opts.DryRun {
-		_, err = os.Lstat(manifestPath)
-	} else {
-		err = removeTargetPath(manifestPath)
-	}
-	if err == nil {
-		report.Removed = append(report.Removed, manifestPath)
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("failed to remove target manifest: %w", err)
-	}
+	if !agents {
+		// Remove manifest if present (merge/copy mode); another tool's link
+		// stays, and what sync wrote through it goes.
+		manifestPath := filepath.Join(targetPath, ManifestFile)
+		if opts.DryRun {
+			_, err = os.Lstat(manifestPath)
+		} else {
+			err = removeTargetPath(manifestPath)
+		}
+		if err == nil {
+			report.Removed = append(report.Removed, manifestPath)
+		} else if !os.IsNotExist(err) {
+			return fmt.Errorf("failed to remove target manifest: %w", err)
+		}
 
+	}
 	for _, skillPath := range links {
 		if !opts.DryRun {
 			if err := removeTargetPath(skillPath); err != nil {

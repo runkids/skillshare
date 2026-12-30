@@ -17,6 +17,7 @@ import (
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
+	"skillshare/internal/validate"
 )
 
 func cmdInstallProject(args []string, root string) (installLogSummary, error) {
@@ -44,8 +45,14 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 	summary.FrozenMode = parsed.frozen
 
 	// A check never creates the project it checks.
-	if parsed.frozen && !projectConfigExists(root) {
+	hasConfig := projectConfigExists(root)
+	if parsed.frozen && !hasConfig {
 		return summary, projectSetupError{fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")}
+	}
+	if !hasConfig && parsed.opts.Into != "" {
+		if err := validate.IntoPath(parsed.opts.Into); err != nil {
+			return summary, err
+		}
 	}
 	// A preview writes only when it regenerates a missing gitignored config.
 	if !parsed.opts.DryRun || regeneratesProjectConfig(root) {
@@ -71,6 +78,13 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 	if parsed.opts.AuditThreshold == "" {
 		parsed.opts.AuditThreshold = resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold
 	}
+	parsed.opts.Commands = newCommandRunner(parsed.jsonOutput)
+	defer parsed.opts.Commands.Close()
+	parsed.opts.KeepCopy = keepCopyInTrash(root)
+	defer parsed.forgetReplacedCommands(runtime.sourcePath)()
+	if err := parsed.approveCommand(); err != nil {
+		return summary, err
+	}
 	parsed.opts.AuditProjectRoot = root
 	parsed.opts.SourceFollow = runtime.skillsWalk().Follow
 	summary.AuditThreshold = parsed.opts.AuditThreshold
@@ -94,6 +108,12 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 			parsed.opts.Update = true
 		}
 		return installFromProjectConfig(runtime, parsed.opts)
+	}
+
+	if hasConfig && parsed.opts.Into != "" {
+		if err := validate.InstallIntoPath(parsed.opts.Into, runtime.sourcePath, parsed.opts.SourceFollow); err != nil {
+			return summary, err
+		}
 	}
 
 	// A forced reinstall moves a skill that is already pinned.
@@ -260,15 +280,12 @@ func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.Instal
 
 	if opts.DryRun {
 		spinner.Stop()
-		if err := allSkillsFailedError(total-len(result.Failures), result.Failures); err != nil {
-			return summary, err
-		}
 		// The skills that would move are not left over: do not advise to remove them.
 		for to, from := range opts.Moved {
 			runtime.skillsStore.MovePath(from, to)
 		}
 		ui.Next(warnUndeclaredSkills(runtime)...)
-		return summary, nil
+		return summary, configSkillsFailedError(total-len(result.Failures), result.Failures)
 	}
 
 	spinner.Stop()
@@ -280,7 +297,7 @@ func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.Instal
 	next := []string{"skillshare sync", "link them into your targets"}
 	ui.Next(append(next, warnUndeclaredSkills(runtime)...)...)
 
-	return summary, nil
+	return summary, configSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
 // warnUndeclaredSkills names installed skills that config.yaml no longer lists,

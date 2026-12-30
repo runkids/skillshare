@@ -108,7 +108,8 @@ Skills added upstream are a third: `check`, the dashboard check stream, and `upd
 
 ## Completion Criteria
 
-- The failing test now passes, along with proportionate neighboring tests.
+- The failing test and its neighbors pass.
 - Handler split, dual-mode behavior, structured output, oplog, Web API, and all five shell completions were reviewed.
 - Public behavior changes were synchronized after loading `documentation`.
+- A new feature has its film if due (`feature-guide`).
 - Commands were verified inside the devcontainer using `testing` guidance.

@@ -83,7 +83,7 @@ skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --da
 
 ### target remove
 
-移除某個 target，並將其 skills 還原為一般目錄。
+移除某個 target，並將其 skills 和 agents 還原為一般檔案。
 
 ```bash
 skillshare target remove cursor           # 移除單一 target
@@ -108,7 +108,11 @@ skillshare target remove cursor --force   # source 資料夾已經永久消失
 
 如果 skills 資料夾是另一個工具的連結（dotfiles manager），該連結會保留，第 2 步會在它指向的目錄中執行。資料夾指向的目錄與另一個 target 相同時，視為與該 target 共用。
 
-[關閉 skills](#skills-off) 的 target 沒有任何同步內容，因此同樣會略過第 2 步，其資料夾維持原樣。
+[關閉 skills](#skills-off) 的 target 沒有任何同步內容，因此同樣會略過第 2 步，其 skills 資料夾維持原樣。
+
+Agent 連結會變成一般副本，但與 skills 分開判斷：只有另一個 target 也將 agents 同步到同一個資料夾，或該資料夾就是 agents source 時，它們才會維持原樣。共用 skills 資料夾或關閉 skills 都不影響 agents。
+
+如果 target 的 skills 無法解除連結，或 agents 無法複製，該 target 會保留在設定中，指令以錯誤結束。如果之後無法取代 agent 連結，指令同樣以錯誤結束，但 target 已被移除。如果 agents 來源無法存取或為空，請重新連接來源，或使用 `--force` 移除連結而不保留副本。
 
 如果另一個 target 的工具也會讀這個資料夾（例如 goose 會讀 project 的 `.claude/skills`），它會繼續載入第 2 步留下的 skills，而這些 skills 不再跟隨你的 source。`target remove` 會警告哪些 target 讀取它們，`--dry-run` 也會先顯示同樣的警告；不想讓那些工具載入的話，請刪除它們。
 

@@ -327,6 +327,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 
 	checkSource(cfg, walk, result, discovered, discoverErr)
 	checkAgentsSource(cfg, result)
+	if !isProject {
+		checkShadowedSourceSettings(cfg, result)
+	}
 	checkSkillignore(result, stats)
 	checkUndeclaredSourceLinks(cfg.EffectiveSkillsSource(), walk, result)
 	checkLeftovers(cfg.EffectiveSkillsSource(), walk, isProject, result)
@@ -356,6 +359,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 		checkProjectLockfile(projectRoot, result)
 		checkSourceLogins(projectRoot, result)
 		checkProjectAgents(projectRoot, result)
+		checkHermesProjectSkills(cfg, projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -597,17 +601,48 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 	}
 }
 
-func checkSymlinkSupport(result *doctorResult) {
-	testLink := filepath.Join(os.TempDir(), "skillshare_symlink_test")
-	testTarget := filepath.Join(os.TempDir(), "skillshare_symlink_target")
-	os.Remove(testLink)
-	os.RemoveAll(testTarget)
-	os.MkdirAll(testTarget, 0755)
-	defer os.Remove(testLink)
-	defer os.RemoveAll(testTarget)
+func checkShadowedSourceSettings(cfg *config.Config, result *doctorResult) {
+	pairs := []struct {
+		legacyKey string
+		legacyVal string
+		modernKey string
+		modernVal string
+	}{
+		{"source", cfg.Source, "sources.skills", cfg.Sources.Skills},
+		{"agents_source", cfg.AgentsSource, "sources.agents", cfg.Sources.Agents},
+		{"extras_source", cfg.ExtrasSource, "sources.extras", cfg.Sources.Extras},
+	}
+	for _, pair := range pairs {
+		if pair.legacyVal == "" || pair.modernVal == "" {
+			continue
+		}
+		var msg string
+		if filepath.Clean(pair.legacyVal) == filepath.Clean(pair.modernVal) {
+			msg = fmt.Sprintf("%s is ignored because %s is also set; remove the redundant %s field", pair.legacyKey, pair.modernKey, pair.legacyKey)
+		} else {
+			msg = fmt.Sprintf("%s (%s) is ignored because %s (%s) takes precedence; update %s or remove %s",
+				pair.legacyKey, shortenPath(pair.legacyVal), pair.modernKey, shortenPath(pair.modernVal), pair.modernKey, pair.legacyKey)
+		}
+		ui.Row(ui.MarkWarn, "Config", msg, doctorWidth)
+		result.addWarning()
+		result.addCheck("shadowed_source_settings", checkWarning, msg, nil)
+	}
+}
 
-	// Use sync.CreateSymlink which handles Windows junctions
-	if err := sync.CreateSymlink(testLink, testTarget, ""); err != nil {
+func checkSymlinkSupport(result *doctorResult) {
+	// A folder of its own: another doctor, or files another user left in a
+	// shared temporary folder, must not look like missing link support.
+	os.MkdirAll(os.TempDir(), 0755) // TMPDIR can name a folder nobody made yet; MkdirTemp reports a failure
+	dir, err := os.MkdirTemp("", "skillshare-doctor-")
+	if err == nil {
+		defer os.RemoveAll(dir)
+		target := filepath.Join(dir, "target")
+		if err = os.Mkdir(target, 0755); err == nil {
+			// Use sync.CreateSymlink which handles Windows junctions
+			err = sync.CreateSymlink(filepath.Join(dir, "link"), target, "")
+		}
+	}
+	if err != nil {
 		ui.Row(ui.MarkFail, "Links", fmt.Sprintf("not supported: %v", err), doctorWidth)
 		result.addError()
 		result.addCheck("symlink_support", checkError, fmt.Sprintf("Link not supported: %v", err), nil)
@@ -1073,7 +1108,7 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 
 	details := make([]string, 0, len(missingRepos))
 	for _, repo := range missingRepos {
-		detail := repo.Name
+		detail := repo.Name + " (" + missingTrackedRepoReason(filepath.Join(source, repo.Name)) + ")"
 		if repo.Source != "" {
 			detail += " ← " + repo.Source
 		}
@@ -1086,7 +1121,7 @@ func checkMissingTrackedRepos(source string, result *doctorResult, isProject boo
 	result.addCheckWithSuggestions(
 		"tracked_repos",
 		checkWarning,
-		fmt.Sprintf("%d tracked repository clone(s) are missing", len(missingRepos)),
+		fmt.Sprintf("%d tracked repository clone(s) are missing or have no Git data (.git)", len(missingRepos)),
 		details,
 		[]string{suggestion},
 	)

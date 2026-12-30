@@ -44,6 +44,22 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `--machine-local` 會把選擇儲存到這台機器的 plugin 狀態，而不是共用設定，因此其他機器仍沿用共用設定的選擇。在這台機器上，`sync plugins`、`update --all` 和 `check` 都會遵循它，`list` 與 `inspect` 會把該 target 標為 `enabled on this machine only` 或 `disabled on this machine only`。選擇共用設定已經選定的狀態（例如對已啟用的 target 執行 `enable --machine-local`）會清除這項覆寫；不帶該選項的 `enable` 或 `disable` 也會清除，同時還會更改共用設定。移除該 target 或套件同樣會清除它；其他機器從共用設定中移除時，這台機器會在下次 sync 或其他變更時清除。
 
+## Pi Roam {#pi-roam}
+
+在全域模式的 **Plugins → 新增 plugin** 貼上 Git 儲存庫或本機資料夾。Skillshare 會辨識 Pi Roam 的 manifest schema 或 `@earendil-works/pi-roam` 同儕相依套件。若來源只支援 Pi Roam，會自動顯示原生安裝預覽。若使用 `npm:`，請從目標清單選擇 Pi Roam，或直接貼上 `pi-roam plugin install npm:@scope/package`。
+
+只有本機 Pi Roam 1.12.x 執行中 default 實例的擁有者能管理來源。在 macOS 和 Linux 上，確認警告、勾選要啟用的外掛，再按「安裝並交由 Skillshare 管理」。Pi Roam 會安裝整個來源，預設啟用的外掛可能在 Skillshare 關閉未勾選項目前就已執行。獨立的 Pi Roam 區塊會列出已安裝的來源。透過網頁安裝成功後會自動納管。其他來源可展開後選擇「交由 Skillshare 管理」並確認。這只會在本機記錄目前的啟用狀態，不會重新安裝或更改開關。頁面會一併檢查遠端來源的更新。更新前請確認版本或 commit 和受影響的所有外掛。Windows 請用 CLI 安裝。若舊 Pi 帳號名為 `pi-roam`，請先重新命名並更新引用。
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+`enable` 和 `disable` 使用外掛名稱。`inspect`、`update`、`retry`（失敗時重試）、`unimport`（解除綁定）與 `remove` 使用來源鍵。移除會影響所有外掛，包括已停用的項目。請在 Roam 確認相依和鎖定狀態。`check` 會連線檢查更新。
+
 ## Commands
 
 | Command | Behavior |
@@ -149,7 +165,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 ### Audit {#unpack-audit}
 
-每個 skill 在寫入前都會經過 audit。只要有 finding 達到或超過封鎖門檻，整個 unpack（或 update）會在寫入任何內容之前停止。門檻取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否則取設定中的 `audit.block_threshold`，再否則取預設值。`--accept-audit` 會繼續執行，並把這些 finding 記錄為對所檢視的 commit 已接受，之後的 update 不會再因它們停下。`--skip-audit` 會略過掃描。兩者是不同的旗標：接受會留下紀錄，略過不會。
+每個 skill 在寫入前都會經過 audit。只要有 finding 達到或超過封鎖門檻，整個 unpack（或 update）會在寫入任何內容之前停止。門檻取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否則與 `install` 相同：先取 `audit.block_threshold`，再取 `audit.profile` 對應的等級，最後取預設值。專案中未設定的項目取自全域設定。`--accept-audit` 會繼續執行，並把這些 finding 記錄為對所檢視的 commit 已接受，之後的 update 不會再因它們停下。`--skip-audit` 會略過掃描。兩者是不同的旗標：接受會留下紀錄，略過不會。
 
 ### 範圍與 `bundles` 紀錄 {#unpack-bundles}
 
@@ -171,7 +187,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新 |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新。受管理的外掛內容有變、版本相同或留空時，以 `--keep-data` 重裝。已停用的外掛會略過，CLI 不支援此旗標時會阻止重裝。 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins 根目錄 manifest 或 Claude manifest | Yes | No | 重新整理已審閱的來源後再次 add，僅限在 Codex 中為啟用狀態 |
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |
@@ -539,7 +555,7 @@ Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plu
   再匯入。以指令為基礎的 source 不會自動核准。
 - 完整的 source 快照會保留 plugin 腳本、資產，以及安全的相對 symlink（包含
   `AGENTS.md → CLAUDE.md`）。絕對路徑、逃逸路徑、懸空、循環，以及參照 `.git` 的連結與特殊檔案
-  都會被拒絕；source 上限為 20,000 個檔案與 100 MiB。
+  都會被拒絕；source 上限為 20,000 個檔案與 100 MiB。 若市集超過上限，只複製目錄清單、選取的外掛資料夾與連結所需的檔案。單一套件與所有選取項目的總和都必須符合上限。
 - 原生安裝不代表已在執行期啟用。請重新啟動/重新載入該 Agent，並在該 Agent 中完成驗證或
   hook 信任。
 - Codex 會從 `PATH` 執行 `codex`。不在 `PATH` 上時，Skillshare 會依序嘗試 Homebrew 的
@@ -549,6 +565,7 @@ Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plu
 - 此 adapter 不提供 Codex 原生的專案安裝。全域 Codex 安裝的 sync 選擇仍然可用。
 - Codex 沒有 update 指令，因此更新會以重新整理後的快照再次 add 該 plugin。add 一定會啟用它，所以在 Codex 中被停用的 plugin 會被略過。匯入的 Codex plugin 會以 `codex plugin marketplace upgrade NAME` 更新，這會重新安裝 Codex 從該 marketplace 安裝的所有 plugin，Codex 啟動時也會這麼做。
 - 更新會回報失敗的 target 及其原因，同時繼續處理正常的 target；有意略過的目標仍待後續 sync 處理。預演會輸出完整計畫，失敗時以非零狀態結束；隔離的失敗在 JSON 中包含 `failed: true`。
+- 更新匯入的 Claude plugin 時，Skillshare 會先重新整理 marketplace。如果安裝的版本沒變，結果會顯示 `unchanged`。
 - 匯入的 plugin 會保留其原始的 marketplace 身分。對於沒有 source 的匯入 plugin，`check` 無法
   推斷是否有新版本可用，但 Pi 的 npm 套件會向 npm 檢查。若匯入的 Claude 或 Codex plugin 的原生 marketplace 已經不在，
   sync 和 update 會略過該 target 並說明原因。新機器即使有同名 marketplace，仍需要明確在本機匯入，除非 binding 宣告了 [native ID](#native-ids)。請在 Agent 中恢復該 marketplace，或移除該

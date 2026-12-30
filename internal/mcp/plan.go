@@ -51,8 +51,13 @@ func switchOnly(target string, entry map[string]any) bool {
 // in project mode that root is current, the scope itself, which reports as "".
 func changeRoot(target, path, current string, roots []string) string {
 	if root, ok := strings.CutPrefix(target, claudeOffPrefix); ok {
-		if root == current {
+		if current != "" && (root == current || root == claudeProjectRoot(current)) {
 			return ""
+		}
+		for _, candidate := range roots {
+			if candidate == root || claudeProjectRoot(candidate) == root {
+				return candidate
+			}
 		}
 		return root
 	}
@@ -62,6 +67,18 @@ func changeRoot(target, path, current string, roots []string) string {
 		}
 	}
 	return ""
+}
+
+// Several mcp.projects folders can share a single Claude off list. Only
+// legacy ownership without a recorded scope needs path-based inference.
+func (o ownership) changeRoot(current string, roots []string) string {
+	if strings.HasPrefix(o.Target, claudeOffPrefix) && o.Root != nil {
+		if current != "" {
+			return ""
+		}
+		return *o.Root
+	}
+	return changeRoot(o.Target, o.Path, current, roots)
 }
 
 // Plan is a redacted, optimistic-concurrency-protected preview.
@@ -151,6 +168,7 @@ type filePlan struct {
 	mode          os.FileMode
 	section       string
 	changes       map[string]map[string]any
+	switchRoots   map[string]string // Claude off-list server to declaring project
 	// museDrop names Skillshare's own copies under Muse's mcp_servers that go, a write of
 	// its own.
 	museDrop map[string]bool
@@ -225,7 +243,7 @@ func (s *Service) loadLedger() (ledger, []byte, error) {
 func (s *Source) forget(state ledger, current string) {
 	roots := sortedKeys(s.Projects)
 	for key, owned := range state.Entries {
-		if owned.Owner == s.ConfigPath && s.unmanaged[changeRoot(owned.Target, owned.Path, current, roots)+"\x00"+owned.Name] {
+		if owned.Owner == s.ConfigPath && s.unmanaged[owned.changeRoot(current, roots)+"\x00"+owned.Name] {
 			delete(state.Entries, key)
 		}
 	}
@@ -425,6 +443,9 @@ func (s *Service) renderScope(desired map[fileKey]map[string]map[string]any, roo
 				entry["name"] = name
 			}
 			key := fileKey{path, native}
+			if err := roamOverlap(desired, key); err != nil {
+				return err
+			}
 			if native == "omp" && desired[fileKey{path, "pi"}] != nil || native == "pi" && desired[fileKey{path, "omp"}] != nil {
 				return fmt.Errorf("Pi and OMP MCP destinations overlap at %s; use separate config directories", path)
 			}
@@ -504,7 +525,7 @@ func (s *Service) destination(target string, server Server) (string, string, err
 		global := *s
 		global.ProjectRoot = ""
 		path, err := global.nativePath(target)
-		return path, claudeOffPrefix + s.ProjectRoot, err
+		return path, claudeOffPrefix + claudeProjectRoot(s.ProjectRoot), err
 	}
 	path, err := s.nativePath(target)
 	return path, target, err
@@ -514,9 +535,17 @@ func (s *Service) destination(target string, server Server) (string, string, err
 // project scopes still support cleanup after a project is removed from the source.
 func (s *Service) ownedHomeResolves(owned ownership, source *Source, missing map[string]bool) bool {
 	agent := shownTarget(owned.Target)
+	ownedClaudeRoot, isClaudeOff := strings.CutPrefix(owned.Target, claudeOffPrefix)
 	matches := func(scoped *Service) bool {
-		path, target, err := scoped.destination(agent, Server{Disabled: strings.HasPrefix(owned.Target, claudeOffPrefix)})
-		return err == nil && target == owned.Target && (path == owned.Path || agent == "pi" && piAdapterPath(path) == owned.Path)
+		path, target, err := scoped.destination(agent, Server{Disabled: isClaudeOff})
+		if err != nil || !(path == owned.Path || agent == "pi" && piAdapterPath(path) == owned.Path) {
+			return false
+		}
+		if target == owned.Target {
+			return true
+		}
+		return isClaudeOff && scoped.ProjectRoot != "" &&
+			(ownedClaudeRoot == scoped.ProjectRoot || target == claudeOffPrefix+claudeProjectRoot(ownedClaudeRoot))
 	}
 	roots := []string{s.ProjectRoot}
 	if owned.Root != nil {
@@ -568,7 +597,7 @@ func (s *Service) claudeLocalServers() map[string]any {
 		} `json:"projects"`
 	}
 	_ = json.Unmarshal(data, &document)
-	return document.Projects[s.ProjectRoot].McpServers
+	return document.Projects[claudeProjectRoot(s.ProjectRoot)].McpServers
 }
 
 // From Claude Code's MCP docs. The withheld list is the names the docs give; they say "such as".
@@ -586,6 +615,8 @@ func (s *Service) checkScope(name, target string, server Server) error {
 		return fmt.Errorf("MCP %s: disabled only applies in project mode, where it turns off a server from the Agent's global config; here, unselect the Agent instead", name)
 	case target == "omp" && len(name) > 100:
 		return fmt.Errorf("OMP MCP %s: server names must be at most 100 characters", name)
+	case target == "pi-roam" && strings.Contains(name, "."):
+		return fmt.Errorf("Pi Roam MCP %s: use letters, digits, underscores or hyphens", name)
 	case target == "pi" && strings.Contains(name, "."):
 		return fmt.Errorf("Pi built-in MCP %s: use letters, digits, underscores or hyphens", name)
 	case target == "pi" && s.ProjectRoot != "" && server.PiOptions["auth"] != nil:
@@ -722,6 +753,9 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 	})
 	for _, fk := range keys {
 		path, target := fk.path, fk.target
+		if err := roamOverlap(desired, fk); err != nil {
+			return nil, err
+		}
 		data, exists, mode, err := safeRead(path)
 		if err != nil {
 			return nil, err
@@ -811,7 +845,21 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 					changed = nil
 				}
 			}
-			change := Change{Target: shown, Path: path, Name: name, Root: changeRoot(target, path, s.ProjectRoot, projectRoots)}
+			change := Change{Target: shown, Path: path, Name: name}
+			if strings.HasPrefix(target, claudeOffPrefix) {
+				if want == nil {
+					root = owned.changeRoot(s.ProjectRoot, projectRoots)
+				}
+				if s.ProjectRoot == "" {
+					change.Root = root
+				}
+				if f.switchRoots == nil {
+					f.switchRoots = make(map[string]string)
+				}
+				f.switchRoots[name] = root
+			} else {
+				change.Root = changeRoot(target, path, s.ProjectRoot, projectRoots)
+			}
 			if change.Switch = switchOnly(target, want); want == nil {
 				change.Switch = switchOnly(target, current)
 			}
@@ -920,6 +968,8 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				p.Blocked = true
 			} else if target == "claude" && want != nil && local[path][name] != nil {
 				change.Message = "a local scope server of the same name in ~/.claude.json overrides this one in this project; remove it with: claude mcp remove " + name + " -s local"
+			} else if claudeRoot, ok := strings.CutPrefix(target, claudeOffPrefix); ok && want != nil && root != "" && isClaudeRepo(claudeRoot) {
+				change.Message = "turns off the server for the whole repository (" + claudeRoot + "), including its worktrees"
 			}
 			p.Changes = append(p.Changes, change)
 		}
@@ -933,6 +983,13 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		p.files = append(p.files, f)
+	}
+	for _, f := range p.files {
+		if f.target == "pi-roam" {
+			if err := s.checkRoamFile(f, p.files, desired[fileKey{f.path, f.target}]); err != nil {
+				return nil, err
+			}
+		}
 	}
 	p.Revision = digest([]byte(revision))
 	if piMoves {

@@ -199,31 +199,35 @@ Nếu bạn đã dùng git submodule:
 
 ### Bước 1: Xuất nội dung submodule
 
+Xuất các tệp từ Git index của từng submodule đã khởi tạo. Đưa các thay đổi muốn giữ vào staging trước và dùng cùng phiên shell để nhập.
+
 ```bash
 # Trong repo skill hiện có của bạn
-git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$name'
+export_dir=$(mktemp -d) && export export_dir &&
+git submodule foreach 'git checkout-index --all --prefix="${export_dir:?}/$sm_path/"'
 ```
 
 ### Bước 2: Khởi tạo skillshare
 
 ```bash
-skillshare init
+skillshare init -g
 ```
 
 ### Bước 3: Nhập skill
 
 ```bash
 # Sao chép vào source
-cp -r ~/temp-skills/* ~/.config/skillshare/skills/
+source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/skills"
+cp -Rn "${export_dir:?}/." "$source_dir/"
 
 # Hoặc cài đặt dưới dạng repo tracked
-skillshare install github.com/org/skill-repo --track
+skillshare install github.com/org/skill-repo --track -g
 ```
 
 ### Bước 4: Sync
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
 ---

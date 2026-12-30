@@ -19,7 +19,6 @@ import (
 	"skillshare/internal/audit"
 	"skillshare/internal/install"
 	"skillshare/internal/mcp"
-	"skillshare/internal/skillmove"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/uninstall"
 )
@@ -287,10 +286,9 @@ func (s *Service) Unpack(ctx context.Context, req UnpackRequest) (*UnpackResult,
 	}
 
 	if b.Skills != nil && b.Into != "" {
-		opts := skillmove.Options{SourceDir: s.SkillsSource, Install: true}
 		// Plugin namespaces also allow names such as my.plugin.
-		if _, refusal := skillmove.CheckDest(path.Clean(b.Into), opts); refusal != nil && refusal.Code != skillmove.CodeInvalidDest {
-			return nil, refusal
+		if err := install.CheckGroup(s.SkillsSource, b.Into, nil); err != nil {
+			return nil, err
 		}
 	}
 
@@ -939,7 +937,9 @@ func (s *Service) publishBundleSkills(
 			accepted[rel] = slices.Clone(store.AuditAccepted[rel])
 		}
 	}
-	if err := s.trashSkills(root, store, takeovers, opts.force); err != nil {
+	trashWarnings, err := s.trashSkills(root, store, takeovers, opts.force)
+	warnings = append(warnings, trashWarnings...)
+	if err != nil {
 		return nil, items, warnings, err
 	}
 	// Check and move deselected parents before installing anything under them.
@@ -954,7 +954,8 @@ func (s *Service) publishBundleSkills(
 			removed = append(removed, rel)
 		}
 	}
-	trashErr := s.trashSkills(root, store, removed, opts.force)
+	trashWarnings, trashErr := s.trashSkills(root, store, removed, opts.force)
+	warnings = append(warnings, trashWarnings...)
 
 	var installErr error
 	for _, stg := range staged {
@@ -1529,8 +1530,9 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		if err != nil {
 			return res, err
 		}
-		err = s.trashSkills(root, store, removed, force)
+		warnings, err := s.trashSkills(root, store, removed, force)
 		root.Close()
+		res.Warnings = append(res.Warnings, warnings...)
 		if err != nil {
 			return res, err
 		}
@@ -1676,12 +1678,12 @@ func isLocalDir(source string) bool {
 // skill that its move left empty are removed. The caller saves store, which
 // also holds the records of skills whose folders were already gone. force also
 // moves a skill that holds a tracked repo with uncommitted changes.
-func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore, rels []string, force bool) error {
+func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore, rels []string, force bool) (warnings []string, err error) {
 	if len(rels) == 0 {
-		return nil
+		return nil, nil
 	}
 	if s.TrashDir == "" {
-		return errors.New("no trash directory to move replaced skills into")
+		return nil, errors.New("no trash directory to move replaced skills into")
 	}
 	var items []uninstall.Item
 	for _, rel := range rels {
@@ -1694,7 +1696,7 @@ func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore,
 		items = append(items, uninstall.Item{Name: rel, Path: p, TrashName: rel})
 	}
 	if len(items) == 0 {
-		return nil
+		return nil, nil
 	}
 	out := uninstall.Run(items, uninstall.Options{SourceDir: s.SkillsSource, TrashDir: s.TrashDir, Store: store, Force: force})
 	var errs []error
@@ -1713,7 +1715,10 @@ func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore,
 	if out.SaveErr != nil {
 		errs = append(errs, fmt.Errorf("save skill metadata: %w", out.SaveErr))
 	}
-	return errors.Join(errs...)
+	if out.CommandErr != nil {
+		warnings = append(warnings, fmt.Sprintf("could not withdraw the approval of an unused install command: %v", out.CommandErr))
+	}
+	return warnings, errors.Join(errs...)
 }
 
 func describeMCPServer(s mcp.Server) string {

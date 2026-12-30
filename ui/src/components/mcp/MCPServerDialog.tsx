@@ -63,8 +63,8 @@ function useSkillTargets(enabled: boolean, project?: string) {
   return { names: on.map((x) => x.name), synced };
 }
 
-// Pi has its own section; every other Agent can take native per-server fields.
-const optionAgents = mcpTargets.filter((x) => x !== 'pi');
+// Pi has its own section. Roam only accepts portable fields.
+const optionAgents = mcpTargets.filter((x) => x !== 'pi' && x !== 'pi-roam');
 
 const isURL = (text: string) => /^https?:\/\//i.test(text.trim());
 

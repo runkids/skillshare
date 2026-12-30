@@ -425,6 +425,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			local.Legacy = nil
 			b.Pending = ""
 			outcome.Status, outcome.Message = "installed", "Native installation recorded. Reload the Agent and complete any required login or hook trust."
+			if c.nativeBefore != "" && b.Version == c.nativeBefore {
+				outcome.Status = "unchanged"
+				outcome.Message = "unchanged, " + b.Version
+			}
 			if c.Action == "remove" || c.Action == "forget" {
 				local.Applied = nil
 				outcome.Status = "removed"

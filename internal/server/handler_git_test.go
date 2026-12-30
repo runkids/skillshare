@@ -220,6 +220,52 @@ func TestHandleSetGitRoot_WithRemote_WiresOrigin(t *testing.T) {
 	}
 }
 
+// A computer set up without Git adds the remote on the page and pulls: the
+// .gitignore the first request writes must not count as a local change.
+func TestHandleSetGitRoot_WithRemote_CanPull(t *testing.T) {
+	for _, first := range []string{"", `{"scope":"skills"}`} {
+		t.Run("earlier request "+first, func(t *testing.T) {
+			s, src := newTestServer(t)
+			remote := filepath.Join(t.TempDir(), "remote.git")
+			testutil.RunGit(t, "", "init", "--bare", remote)
+			pushRemoteFile(t, remote, "pdf/SKILL.md", "# pdf\n")
+
+			for _, body := range []string{first, `{"scope":"skills","remoteURL":"` + filepath.ToSlash(remote) + `"}`} {
+				if body == "" {
+					continue
+				}
+				rr := httptest.NewRecorder()
+				s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/git/root", strings.NewReader(body)))
+				if rr.Code != http.StatusOK {
+					t.Fatalf("git/root: %d %s", rr.Code, rr.Body.String())
+				}
+			}
+
+			if rr := postPull(s, `{}`); rr.Code != http.StatusOK {
+				t.Fatalf("pull: %d %s", rr.Code, rr.Body.String())
+			}
+			if _, err := os.Stat(filepath.Join(src, "pdf", "SKILL.md")); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// Discard deletes uncommitted skills once a repo has a commit, so adding a
+// remote must not make the first one while there are any.
+func TestHandleSetGitRoot_KeepsDiscardOffWithLocalSkills(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "mine")
+
+	for _, path := range []string{"/api/git/root", "/api/git/discard"} {
+		s.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"scope":"skills"}`)))
+	}
+
+	if _, err := os.Stat(filepath.Join(src, "mine", "SKILL.md")); err != nil {
+		t.Error(err)
+	}
+}
+
 // POST /api/git/root rejects unknown or empty scopes with 400.
 func TestHandleSetGitRoot_InvalidScope_Rejected(t *testing.T) {
 	s, _ := newTestServer(t)

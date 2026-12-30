@@ -69,7 +69,8 @@ func ReadOrder(it config.InstructionsTarget, global bool) []Entry {
 }
 
 // ImportLines returns the 1-based numbers of the lines that are @path
-// imports: tool-specific syntax other tools read as plain text.
+// imports: tool-specific syntax other tools read as plain text. A space in the
+// path is written as "\ ".
 func ImportLines(content string) []int {
 	var out []int
 	fence := false
@@ -87,7 +88,7 @@ func ImportLines(content string) []int {
 }
 
 func isImport(trimmed string) bool {
-	return len(trimmed) > 1 && trimmed[0] == '@' && !strings.ContainsAny(trimmed, " \t")
+	return len(trimmed) > 1 && trimmed[0] == '@' && !strings.ContainsAny(strings.ReplaceAll(trimmed, `\ `, ""), " \t")
 }
 
 func fileExists(path string) bool {

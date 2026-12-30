@@ -88,8 +88,11 @@ export function saveCopiesSummary(copies: SharedCopyResult[]): {
 export const readChain = (entries: InstructionsEntry[]) =>
   entries.filter((e) => e.kind !== 'unread' && !(e.kind === 'rules' && !e.count));
 
-/** An @path line: tool-specific import syntax, as the server's ImportLines sees it. */
-export const isImportLine = (text: string) => /^\s*@\S+\s*$/.test(text);
+/** An @path line: tool-specific import syntax, as the server's ImportLines sees it. A space in the path is written as "\ ". */
+export const isImportLine = (text: string) => /^\s*@(?:\\ |\S)+\s*$/.test(text);
+
+/** The path an import line points at, with its escaped spaces restored. */
+const importPath = (line: string) => line.trim().slice(1).replaceAll('\\ ', ' ');
 
 /** 1-based first and last lines of the managed import block (markers included), as the server's ManagedImportLines sees it. */
 export function managedBlock(lines: string[]): [number, number] | null {
@@ -103,7 +106,7 @@ export function managedBlock(lines: string[]): [number, number] | null {
 
 /** The shared file an import line of the managed block points at: its folder under extras. */
 export function sharedOfImport(line: string, names: string[]): string | undefined {
-  const parts = line.trim().slice(1).split(/[\\/]/);
+  const parts = importPath(line).split(/[\\/]/);
   return names.find((n) => n === parts[parts.length - 2]);
 }
 
@@ -123,7 +126,7 @@ export function previewParts(
   const imports = lines
     .slice(blk[0], blk[1] - 1)
     .filter(isImportLine)
-    .map((l) => sharedOfImport(l, names) ?? l.trim().slice(1));
+    .map((l) => sharedOfImport(l, names) ?? importPath(l));
   return {
     before: strip(lines.slice(0, blk[0] - 1).join('\n')),
     imports,

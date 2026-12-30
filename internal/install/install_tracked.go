@@ -152,7 +152,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 
 	// Check if already exists
 	replacing := false
-	if _, err := os.Stat(destPath); err == nil {
+	if _, err := os.Stat(destPath); err == nil && !opts.restoreGit {
 		// Tracked repos store a git remote; read it for comparison.
 		existingURL := getRemoteURL(destPath)
 		// A sparse checkout of the same repo holds only the subdirectories
@@ -244,6 +244,28 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		}
 	}
 
+	if opts.restoreGit {
+		// Discard cached checkout sizes so Git compares synced LF files by
+		// content even when core.autocrlf wrote CRLF in the staging clone.
+		if _, err := gitOutput(clonePath, "read-tree", "HEAD"); err != nil {
+			return nil, fmt.Errorf("cannot compare the files with upstream, so nothing was changed: %q", err.Error())
+		}
+		paths, err := readStatusPaths(clonePath, destPath)
+		if err != nil {
+			return nil, fmt.Errorf("cannot compare the files with upstream, so nothing was changed: %q", err.Error())
+		}
+		if len(paths) > 0 {
+			names := make([]string, 0, len(paths))
+			for p := range paths {
+				names = append(names, strconv.Quote(p))
+			}
+			slices.Sort(names)
+			if len(names) > 20 {
+				names = append(names[:20], fmt.Sprintf("and %d more", len(names)-20))
+			}
+			return nil, fmt.Errorf("files differ from upstream: %s; nothing was changed", strings.Join(names, ", "))
+		}
+	}
 	if err := checkoutLinksWithin(clonePath); err != nil {
 		return nil, err
 	}
@@ -298,7 +320,11 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		return nil, err
 	}
 
-	if replacing {
+	if opts.restoreGit {
+		if err := src.Rename(filepath.Join(cloneRel, ".git"), filepath.Join(destRel, ".git")); err != nil {
+			return nil, fmt.Errorf("cannot add Git data (.git): %w", err)
+		}
+	} else if replacing {
 		// Keep the old repo until the new one is in place, as SwapStagedIntoSource does.
 		backup := filepath.Join(filepath.Dir(destRel), ".skillshare-"+filepath.Base(destRel)+".old."+stamp)
 		if err := src.Rename(destRel, backup); err != nil {
@@ -316,7 +342,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	} else if err := src.Rename(cloneRel, destRel); err != nil {
 		return nil, fmt.Errorf("failed to move the new clone into place: %w", err)
 	}
-	installed = true
+	installed = !opts.restoreGit           // a restore leaves the clone's files to clean up
 	if replacing && opts.Kind != "agent" { // RecordTrackedAgentRepo records those
 		if err := recordTrackedSource(sourceDir, destRel); err != nil {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to record the new source: %v", err))

@@ -60,6 +60,22 @@ changes the shared config. Removing the target or package drops it too; when
 another machine removes it from the shared config, this machine drops it on its
 next sync or other change.
 
+## Pi Roam {#pi-roam}
+
+In global mode, paste a Git repository or local folder into **Plugins → Add plugin**. Skillshare recognizes the Pi Roam manifest schema or the `@earendil-works/pi-roam` peer dependency. For a Roam-only source it shows the native installation preview automatically. For `npm:` packages, choose Pi Roam in the target list or paste `pi-roam plugin install npm:@scope/package` directly.
+
+Only the owner of a running local default instance of Pi Roam 1.12.x can manage sources. On macOS and Linux, review the staged plugins and warnings, then select the plugins to enable. Pi Roam installs the entire source. Plugins enabled by default may run before Skillshare switches off unselected plugins. The separate **Pi Roam** section lists installed sources. Choose **Install and manage** to save the verified settings locally. For sources installed outside the dashboard, expand the source in **Plugins → Pi Roam**, choose **Manage with Skillshare** and confirm. This records the current settings without reinstalling or changing any switches. The page checks remote sources alongside other plugins. Review the version or commit and all affected plugins before updating a source. On Windows use the CLI for installation. If an older Pi account is named `pi-roam`, rename that account and its references first.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+Use `enable` or `disable` with a plugin name. Use `inspect`, `update`, `retry` (failed sources), `unimport` (forget the binding) or `remove` with a source key. Removal affects every plugin, including disabled ones. Review dependencies and locked switches in Roam. Only `check` queries upstream for updates.
+
 ## Commands
 
 | Command | Behavior |
@@ -178,7 +194,7 @@ An unpacked plugin owns the skills and servers it wrote. Skills are marked in th
 
 ### Audit {#unpack-audit}
 
-Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else `audit.block_threshold` from the config, else the default. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
+Every skill is audited before it is written. A finding at or above the block threshold stops the whole unpack (or update) before anything is written. The threshold is `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, or `c|h|m|l|i`), else the one `install` uses: `audit.block_threshold`, else the level of `audit.profile`, else the default. A project takes what it does not set from the global config. `--accept-audit` proceeds and records the findings as accepted for the commit reviewed, so later updates do not stop on them again. `--skip-audit` skips the scan. They are separate flags: accepting keeps a record, skipping does not.
 
 ### Scope and the `bundles` record {#unpack-bundles}
 
@@ -200,7 +216,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update. For managed plugins with changed content and an unchanged or empty version, reinstall with `--keep-data`. Skip disabled plugins and block if the CLI lacks that flag. |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins root manifest, or Claude manifest | Yes | No | Refresh reviewed source and add it again, only if enabled in Codex |
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, or root `plugin.json` with an explicit name | Yes | Yes | Replace reviewed local copy |
@@ -853,7 +869,7 @@ your own plugin store.
   install natively and import. Command-based sources are not auto-approved.
 - Complete source snapshots retain plugin scripts, assets, and safe relative
   symlinks (including `AGENTS.md → CLAUDE.md`). Absolute, escaping, dangling,
-  cyclic, and `.git`-referencing links and special files are rejected; sources are limited to 20,000 files and 100 MiB.
+  cyclic, and `.git`-referencing links and special files are rejected; sources are limited to 20,000 files and 100 MiB. For larger marketplaces, only the catalogs, selected plugin folders and files needed by their links are copied. The limits apply both per package and to the combined selection.
 - Native installation is not proof of runtime activation. Restart/reload the
   Agent and complete authentication or hook trust in that Agent.
 - Codex runs `codex` from `PATH`. When it is not there, Skillshare tries Homebrew's
@@ -871,6 +887,7 @@ your own plugin store.
 - An update reports a failed target and its reason while continuing healthy targets;
   intentional skips remain pending for a later sync. A dry run prints the complete
   plan and exits nonzero on failure; isolated failures include `failed: true` in JSON.
+- When updating an imported Claude plugin, Skillshare refreshes its marketplace first. If the installed version stays the same, the result is `unchanged`.
 - Imported plugins retain their original marketplace identity. `check` cannot
   infer release availability for an imported plugin without a source, except an npm
   package in Pi, which it checks against npm. If an

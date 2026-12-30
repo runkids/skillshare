@@ -1,7 +1,8 @@
+import { targetDisplay } from '../lib/targetDisplay';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus, Target as TargetIcon } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { api, type Target } from '../api/client';
 import { isPiTarget } from '../api/piExtensions';
 import { isOmpTarget } from '../api/ompExtensions';
@@ -9,6 +10,7 @@ import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
+import SourcePicture from '../components/SourcePicture';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AddTargetDialog from '../components/targets/AddTargetDialog';
@@ -152,11 +154,7 @@ export default function TargetsPage() {
 
   return (
     <div className="animate-page-in">
-      <PageHeader
-        title={t('targets.title')}
-        subtitle={t('targets.subtitle')}
-        actions={<span data-tour="targets-grid">{addButton}</span>}
-      />
+      <PageHeader title={t('targets.title')} subtitle={t('targets.subtitle')} actions={addButton} />
 
       {isPending ? (
         <PageSkeleton />
@@ -166,9 +164,9 @@ export default function TargetsPage() {
         </div>
       ) : targets.length === 0 ? (
         <EmptyState
-          icon={TargetIcon}
+          picture={<SourcePicture kind="targets" />}
           title={t('targets.emptyTitle')}
-          description={t('targets.emptyDescription')}
+          pictureText={t('targets.picture')}
           action={addButton}
         />
       ) : (
@@ -190,12 +188,12 @@ export default function TargetsPage() {
                 <Link
                   to={`/targets/${encodeURIComponent(tg.name)}`}
                   className="ss-rl -mx-4 -mt-2 flex min-w-0 flex-1 items-center gap-3 self-stretch px-4 pt-2 @4xl:-mb-2 @4xl:pb-2"
-                  aria-label={tg.name}
+                  aria-label={targetDisplay(tg.name)}
                 >
                   <AgentTile target={tg.name} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex flex-wrap items-center gap-x-2">
-                      <span className="font-semibold">{tg.name}</span>
+                      <span className="font-semibold">{targetDisplay(tg.name)}</span>
                       {tg.name === 'universal' && (
                         <span className="ss-tag max-w-full">
                           <span className="truncate leading-[17px]">{t('targets.sharedPath')}</span>
@@ -274,7 +272,7 @@ export default function TargetsPage() {
               <div key={a.name} className="ss-r">
                 <AgentTile target={a.name} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold">{a.name}</span>
+                  <span className="font-semibold">{targetDisplay(a.name)}</span>
                   <span className="truncate font-mono text-[12px] text-ink-3">
                     {shortenHome(a.path)}
                   </span>
@@ -283,7 +281,7 @@ export default function TargetsPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => setAdding({ initial: a.name })}
-                  aria-label={t('targets.add.addNamed', { name: a.name })}
+                  aria-label={t('targets.add.addNamed', { name: targetDisplay(a.name) })}
                 >
                   <Plus size={14} />
                   {t('targets.add.button')}

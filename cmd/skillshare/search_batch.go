@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	gosync "sync"
 	"time"
@@ -20,9 +23,11 @@ import (
 type searchInstallResult struct {
 	name     string
 	source   string
-	status   string // "installed", "skipped", "failed"
+	status   string // "installed", "skipped", "failed", "choose"
 	detail   string
 	warnings []string
+
+	discovery *install.DiscoveryResult // what to choose from, for "choose"
 }
 
 // searchInstallProgress displays batch install progress using pterm.AreaPrinter.
@@ -221,6 +226,8 @@ func (sp *searchInstallProgress) doneSkill(name string, r searchInstallResult) {
 		case "failed":
 			sp.states[i] = "error"
 			sp.details[i] = r.detail
+		case "choose":
+			sp.states[i] = "choose"
 		}
 		break
 	}
@@ -278,9 +285,10 @@ func groupByRepo(selected []search.SearchResult, opts install.ParseOptions, reso
 		// matchDiscoveredSkill re-parses sr.Source, which only yields the right
 		// subdir when the ref is a single path segment.
 		if err != nil || !src.IsGit() || src.Subdir == "" ||
-			src.HasAmbiguousWebRef() || strings.Contains(src.Branch, "/") {
+			src.HasAmbiguousWebRef() || strings.Contains(src.Branch, "/") ||
+			sr.Skill != "" && sr.Skill != path.Base(src.Subdir) {
 			// Cannot group: parse failure, local path, root-level repo skill,
-			// unresolved ref, or a ref containing "/"
+			// unresolved ref, a ref containing "/", or one skill of a folder
 			singles = append(singles, sr)
 			continue
 		}
@@ -336,6 +344,75 @@ func matchDiscoveredSkill(discovery *install.DiscoveryResult, sr search.SearchRe
 	return install.SkillInfo{}, false
 }
 
+// installSearchPick installs a search result. One that names a skill of its
+// source installs only that skill, found by its name or its path there. One that
+// names none while there are several returns a severalSkillsError.
+func installSearchPick(source *install.Source, destPath, skill string, opts install.InstallOptions) (*install.InstallResult, error) {
+	if skill == "" && !asksWhichSkills(source, skill) {
+		return install.Install(source, destPath, opts)
+	}
+	discovery, err := discoverSource(source, opts.Commands, opts.OnProgress)
+	if err != nil {
+		return nil, err
+	}
+	if skill == "" && len(discovery.Skills) > 1 {
+		return nil, &severalSkillsError{discovery}
+	}
+	defer install.CleanupDiscovery(discovery)
+	if skill == "" {
+		if _, err := os.Stat(destPath); err == nil {
+			return nil, install.ErrSkipSameRepo // it has no other skill to add
+		}
+		if source.IsGit() || len(discovery.Skills) == 0 {
+			// Its files stay as they are in the repository, links included.
+			return install.Install(source, destPath, opts)
+		}
+		return install.InstallFromDiscovery(discovery, discovery.Skills[0], destPath, opts)
+	}
+	picked, err := namedSkill(discovery.Skills, skill, source.Raw)
+	if err != nil && len(discovery.Skills) == 1 && discovery.Skills[0].Path == "." {
+		picked, err = discovery.Skills[0], nil // the source is the skill's own folder
+	}
+	if err != nil {
+		return nil, err
+	}
+	folder := source.Type == install.SourceTypeLocalPath || source.IsGit() && source.HasSubdir()
+	if picked.Path == "." && len(discovery.Skills) > 1 && folder {
+		// The skill is the whole folder; a pick would leave out the skills below it.
+		// Not for a whole repository or ZIP: update keeps only SKILL.md of that one,
+		// so installing more would lose files later.
+		return install.Install(source, destPath, opts)
+	}
+	result, err := install.InstallFromDiscovery(discovery, picked, destPath, opts)
+	if result != nil {
+		result.Warnings = append(slices.Clone(discovery.Warnings), result.Warnings...)
+	}
+	return result, err
+}
+
+// namedSkill finds the one skill of source called name, or else the one at that
+// path. It does not choose between several with the name.
+func namedSkill(skills []install.SkillInfo, name, source string) (install.SkillInfo, error) {
+	var named []install.SkillInfo
+	var paths []string
+	for _, s := range skills {
+		if strings.EqualFold(s.Name, name) {
+			named, paths = append(named, s), append(paths, s.Path)
+		}
+	}
+	if len(named) == 1 {
+		return named[0], nil
+	}
+	if s, ok := skillAtPath(skills, name); ok {
+		return s, nil
+	}
+	if len(named) > 1 {
+		return install.SkillInfo{}, fmt.Errorf("%d skills are called %s: %s\nInstall one by its path: skillshare install %s -s %s",
+			len(named), name, strings.Join(paths, ", "), source, shellArg(examplePath(paths)))
+	}
+	return install.SkillInfo{}, fmt.Errorf("skill not found: %s\nAvailable: %s", name, skillNames(skills))
+}
+
 // collectSearchInstall uses the same policy snapshot as grouped installs.
 func collectSearchInstall(result search.SearchResult, sourceDir string, opts install.InstallOptions, onProgress install.ProgressCallback) searchInstallResult {
 	r := searchInstallResult{
@@ -353,18 +430,25 @@ func collectSearchInstall(result search.SearchResult, sourceDir string, opts ins
 	destPath := filepath.Join(sourceDir, result.Name)
 
 	// Check if already exists
-	if _, err := os.Stat(destPath); err == nil {
+	if occupied(result, source, sourceDir) {
 		r.status = "skipped"
 		r.detail = "already exists"
 		return r
 	}
 
 	opts.OnProgress = onProgress
-	if result.Skill != "" {
-		opts.Skills = []string{result.Skill}
+	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
+	var several *severalSkillsError
+	if errors.As(err, &several) {
+		r.status = "choose"
+		r.discovery = several.discovery
+		return r
 	}
-
-	installResult, err := install.Install(source, destPath, opts)
+	if errors.Is(err, install.ErrSkipSameRepo) {
+		r.status = "skipped"
+		r.detail = "already exists"
+		return r
+	}
 	if err != nil {
 		r.status = "failed"
 		r.detail = err.Error()
@@ -403,7 +487,9 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 	batchStart := time.Now()
 	progress := newSearchInstallProgress(names)
 
-	// Build a result map keyed by skill name for ordered output later.
+	// Build a result map for ordered output later. Two sources can hold a skill
+	// of the same name.
+	resultKey := func(sr search.SearchResult) string { return sr.Name + "\t" + sr.Source + "\t" + sr.Skill }
 	resultMap := make(map[string]searchInstallResult, len(selected))
 
 	// Resolve source directory for the current mode.
@@ -420,7 +506,10 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 	if mode == modeProject {
 		modeStr = "project"
 		cfgPath = config.ProjectConfigPath(cwd)
-		projectRT, _ = loadProjectRuntime(cwd)
+		if projectRT, err = loadProjectRuntime(cwd); err != nil {
+			progress.stop()
+			return fmt.Errorf("load config: %w", err)
+		}
 	}
 
 	// Group by repo: skills sharing the same CloneURL are cloned once.
@@ -451,7 +540,7 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 					status: "failed",
 					detail: fmt.Sprintf("clone failed: %v", cloneErr),
 				}
-				resultMap[sr.Name] = r
+				resultMap[resultKey(sr)] = r
 				logSkillInstallOp(cfgPath, sr, r, modeStr)
 				progress.doneSkill(sr.Name, r)
 			}
@@ -470,7 +559,7 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 				fallback = append(fallback, sr)
 				continue
 			}
-			resultMap[sr.Name] = r
+			resultMap[resultKey(sr)] = r
 			logSkillInstallOp(cfgPath, sr, r, modeStr)
 			progress.doneSkill(sr.Name, r)
 		}
@@ -480,12 +569,19 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 	}
 
 	// Phase 2: singles — install individually (original per-skill flow).
+	// Questions wait until the progress display is gone.
+	var toChoose []searchInstallResult
 	for _, sr := range singles {
 		progress.startSkill(sr.Name)
 		onProgress := progress.progressCallbackFor(sr.Name)
 
 		r := collectSearchInstall(sr, sourceDir, installOpts, onProgress)
-		resultMap[sr.Name] = r
+		if r.status == "choose" {
+			toChoose = append(toChoose, r)
+			progress.doneSkill(sr.Name, r)
+			continue
+		}
+		resultMap[resultKey(sr)] = r
 		logSkillInstallOp(cfgPath, sr, r, modeStr)
 		progress.doneSkill(sr.Name, r)
 	}
@@ -493,9 +589,11 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 	progress.stop()
 
 	// Build ordered results slice matching the original selection order.
-	results := make([]searchInstallResult, len(selected))
-	for i, sr := range selected {
-		results[i] = resultMap[sr.Name]
+	results := make([]searchInstallResult, 0, len(selected))
+	for _, sr := range selected {
+		if r, ok := resultMap[resultKey(sr)]; ok {
+			results = append(results, r)
+		}
 	}
 
 	// Phase 3: reconcile once after all installs.
@@ -521,7 +619,26 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 		_ = config.ReconcileGlobalSkills(cfg, store)
 	}
 
-	renderBatchSearchInstallSummary(results, mode, time.Since(batchStart))
+	if len(results) > 0 {
+		renderBatchSearchInstallSummary(results, mode, time.Since(batchStart))
+	}
+
+	var errs []error
+	for _, r := range toChoose {
+		start := time.Now()
+		summary := installLogSummary{Source: r.source, Mode: modeStr}
+		installCfg := cfg
+		if mode == modeProject {
+			installCfg = configFromProjectRuntime(projectRT)
+		}
+		fmt.Println()
+		err := installChosenSkills(r.discovery, installCfg, projectRT, installOpts, &summary)
+		logInstallOp(cfgPath, r.source, start, err, summary)
+		errs = append(errs, err)
+		if errors.Is(err, install.ErrInterrupted) {
+			break // do not ask about the next source
+		}
+	}
 
 	// Return error if any failed
 	var failed []string
@@ -531,9 +648,9 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 		}
 	}
 	if len(failed) > 0 {
-		return fmt.Errorf("failed to install %d skill(s): %s", len(failed), strings.Join(failed, ", "))
+		errs = append(errs, fmt.Errorf("failed to install %d skill(s): %s", len(failed), strings.Join(failed, ", ")))
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // resolveBatchSource returns the skill source directory and install options for the mode.

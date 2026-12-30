@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/clisource"
 	"skillshare/internal/duplicates"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
@@ -44,8 +45,10 @@ type skillItem struct {
 	Version string `json:"version,omitempty"`
 	Branch  string `json:"branch,omitempty"`
 	// Bundle names the unpacked plugin that owns the skill; per-skill update, move and source edits refuse it.
-	Bundle   string `json:"bundle,omitempty"`
-	Disabled bool   `json:"disabled"`
+	Bundle string `json:"bundle,omitempty"`
+	// CLI is the program whose own installer, or public repository, provides the skill.
+	CLI      *skillCLI `json:"cli,omitempty"`
+	Disabled bool      `json:"disabled"`
 	// ManualOnly mirrors disable-model-invocation: installed and invocable by name, but the
 	// model does not load it on its own. The list TUI toggles it with M.
 	ManualOnly bool `json:"manualOnly,omitempty"`
@@ -56,6 +59,22 @@ type skillItem struct {
 	// FolderInstall is the install a skill without a record of its own came
 	// with: a folder of skills that is installed, checked and updated as one.
 	FolderInstall *folderInstallItem `json:"folderInstall,omitempty"`
+}
+
+type skillCLI struct {
+	ID    string `json:"id,omitempty"` // empty for a CLI that is not on Skillshare's list
+	Label string `json:"label"`
+}
+
+func skillCLIOf(source string) *skillCLI {
+	if command, ok := install.SourceCommand(source); ok {
+		id, label := commandLabel(command)
+		return &skillCLI{ID: id, Label: label}
+	}
+	if p, ok := clisource.ForSource(source); ok {
+		return &skillCLI{ID: p.ID, Label: p.Label}
+	}
+	return nil
 }
 
 type folderInstallItem struct {
@@ -139,7 +158,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 	walk := s.skillsWalk()
 	s.mu.RUnlock()
 
-	var items []skillItem
+	items := []skillItem{}
 	sourceLinks := []sourceLinkItem{}
 	dupes := []duplicates.Set{}
 
@@ -190,6 +209,9 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 				item.Version = entry.Version
 				item.Branch = entry.Branch
 				item.Bundle = entry.Bundle
+				if !d.IsInRepo {
+					item.CLI = skillCLIOf(entry.Source)
+				}
 			} else if !d.IsInRepo {
 				item.FolderInstall = s.folderInstallOf(source, d.RelPath, folders)
 			}

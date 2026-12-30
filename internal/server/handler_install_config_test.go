@@ -290,6 +290,56 @@ func TestHandleMissingConfigEntries_ListsAbsentEntries(t *testing.T) {
 	}
 }
 
+func TestHandleInstallFromConfig_RestoresOnlyMissingGit(t *testing.T) {
+	s, src := newTestServer(t)
+	base := t.TempDir()
+	remote := testutil.SetupBareRemoteRepo(t, base)
+	testutil.SeedRemoteBranch(t, base, remote, "main", map[string]string{"demo/SKILL.md": "# Demo\n"})
+	store := install.LoadMetadataOrNew(src)
+	store.Set("_team", &install.MetadataEntry{Source: "file://" + remote, Tracked: true, Branch: "main"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(src, "_team")
+	if err := os.MkdirAll(filepath.Join(dir, "demo"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "demo", "SKILL.md")
+	if err := os.WriteFile(file, []byte("# Demo\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleMissingConfigEntries(rr, httptest.NewRequest(http.MethodGet, "/api/install/missing", nil))
+	if !strings.Contains(rr.Body.String(), `"missingGit":true`) {
+		t.Fatalf("expected Git recovery, got %s", rr.Body.String())
+	}
+	rr = httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config?kind=skill", nil))
+	if !strings.Contains(rr.Body.String(), `"restoredRepos":1`) || !install.IsGitRepo(dir) {
+		t.Fatalf("expected one recovery, got %s", rr.Body.String())
+	}
+}
+
+func TestHandleInstallFromConfig_ServerStops(t *testing.T) {
+	s, src := newTestServer(t)
+	from := t.TempDir()
+	writeSizedSkill(t, from, "one", 10)
+	store := install.LoadMetadataOrNew(src)
+	store.Set("one", &install.MetadataEntry{Source: filepath.Join(from, "one"), Type: "local"})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	s.stopping.Store(true)
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	if !strings.Contains(rr.Body.String(), install.ErrStopping.Error()) {
+		t.Errorf("%d: %s, want the reason it stopped", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(src, "one")); !os.IsNotExist(err) {
+		t.Errorf("installed while stopping: %v", err)
+	}
+}
+
 func TestHandleInstallFromConfig_NothingMissing(t *testing.T) {
 	s, _ := newTestServer(t)
 	rr := httptest.NewRecorder()
@@ -849,5 +899,26 @@ func TestHandleUpdate_ASkillLeavesTheProjectsAgentsAlone(t *testing.T) {
 		if got := strings.Contains(string(saved), "group: grp"); got != (kind == "agent") {
 			t.Errorf("%s update: config follows the move = %v", kind, got)
 		}
+	}
+}
+
+func TestHandleInstallFromConfig_KeepsRefusedRecord(t *testing.T) {
+	s, src := newTestServer(t)
+	vendor := t.TempDir()
+	addSkill(t, src, "guide")
+	addSkill(t, vendor, "other")
+	store := install.LoadMetadataOrNew(src)
+	store.Set("guide/tutor", &install.MetadataEntry{Group: "guide", Source: filepath.Join(vendor, "tutor")})
+	store.Set("other", &install.MetadataEntry{Source: filepath.Join(vendor, "other")})
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handleInstallFromConfig(rr, httptest.NewRequest(http.MethodPost, "/api/install/from-config", nil))
+	if _, err := os.Stat(filepath.Join(src, "other", "SKILL.md")); err != nil {
+		t.Fatalf("%v: %s", err, rr.Body)
+	}
+	if install.LoadMetadataOrNew(src).Get("guide/tutor") == nil {
+		t.Fatal("lost refused record")
 	}
 }

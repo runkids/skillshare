@@ -60,6 +60,7 @@ Một số target, chẳng hạn OpenCode và Crush, cũng giữ skill của ch�
 
 :::note
 Nếu bạn đặt `XDG_CONFIG_HOME` sau khi thiết lập ban đầu, hãy tự di chuyển thư mục `~/.config/skillshare/` hiện có tới vị trí mới.
+Trong `sources:` của `config.yaml`, chỉ sửa những đường dẫn trỏ vào thư mục cũ. Chạy `skillshare sync -g` để cập nhật các liên kết toàn cục.
 :::
 
 ---

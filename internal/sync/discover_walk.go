@@ -17,16 +17,17 @@ import (
 
 // discoverOptions controls the behavior of discoverSourceSkillsInternal.
 type discoverOptions struct {
-	failOnWalkError  bool
-	parseFrontmatter bool                   // parse SKILL.md frontmatter for targets
-	collectIgnored   bool                   // collect ignored skill paths into IgnoreStats
-	collectTracked   bool                   // collect tracked repo paths (for Lite mode)
-	collectContext   bool                   // compute DescChars/BodyChars during walk (for analyze)
-	includeIgnored   bool                   // include ignored skills in results with Disabled=true
-	forAudit         bool                   // also inspect staging folders and skill dependencies
-	fileIgnore       *skillignore.Matcher   // copy-sync file ignores; hidden-files skips what they match
-	pruneDir         func(path string) bool // skips a folder below the root it returns true for
-	walk             sourcewalk.Options
+	failOnWalkError     bool
+	parseFrontmatter    bool                   // parse SKILL.md frontmatter for targets
+	collectIgnored      bool                   // collect ignored skill paths into IgnoreStats
+	collectTracked      bool                   // collect tracked repo paths (for Lite mode)
+	collectContext      bool                   // compute DescChars/BodyChars during walk (for analyze)
+	includeIgnored      bool                   // include ignored skills in results with Disabled=true
+	includeDependencies bool                   // count what a whole-source link exposes, without delivering it separately
+	forAudit            bool                   // also inspect staging folders and skill dependencies
+	fileIgnore          *skillignore.Matcher   // copy-sync file ignores; hidden-files skips what they match
+	pruneDir            func(path string) bool // skips a folder below the root it returns true for
+	walk                sourcewalk.Options
 }
 
 var (
@@ -187,6 +188,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 		}
 	}
 
+	var dependencyRoot string
 	visit := func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			if opts.failOnWalkError {
@@ -209,8 +211,17 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 		// Skip .git and nested target dotdirs (.claude, .cursor, ...) so a skill
 		// that ships its own target copies is not re-discovered as nested skills.
 		if (info.IsDir() && info.Name() == ".git") || sourcewalk.SkipTargetDotDir(walkRoot, path, info) ||
-			(!opts.forAudit && sourcewalk.SkipSkillDir(walkRoot, path, info)) {
+			(!opts.forAudit && sourcewalk.SkipStagingDir(walkRoot, path, info)) {
 			return filepath.SkipDir
+		}
+		if !opts.forAudit && sourcewalk.SkipSkillDependencies(walkRoot, path, info) {
+			if !opts.includeDependencies {
+				return filepath.SkipDir
+			}
+			// The walk is depth first. Keep the outer root across nested packages.
+			if dependencyRoot == "" || !strings.HasPrefix(path, dependencyRoot) {
+				dependencyRoot = path + string(filepath.Separator)
+			}
 		}
 		if opts.pruneDir != nil && info.IsDir() && path != walkRoot && opts.pruneDir(path) {
 			return filepath.SkipDir
@@ -380,6 +391,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 				Description:    ctx.Description,
 				ManualOnly:     ctx.ManualOnly,
 				LintIssues:     lintIssues,
+				dependency:     dependencyRoot != "" && strings.HasPrefix(path, dependencyRoot),
 				Disabled:       disabled,
 			})
 		}

@@ -53,10 +53,13 @@ The router runs on the host and needs only Python 3.8+. On Windows, use `py` or 
 | Topic | Use when |
 |---|---|
 | `architecture` | Tracing repository structure, data flow, or CLI/Web API boundaries |
+| `install-sources` | Changing installs, checks or updates from HTTPS archives or a CLI's own install command |
 | `cli-development` | Adding or changing Go CLI commands, flags, handlers, TUIs, or mutating behavior |
 | `testing` | Building, testing, reproducing bugs, or using the devcontainer/ssenv |
 | `e2e-runbooks` | Writing or running `ai_docs/tests` E2E runbooks, or verifying on a Windows guest |
 | `frontend` | Changing React, CSS, layout, or visual behavior in `ui/` or `website/` |
+| `motion` | Designing or building an animation that explains what a dashboard feature does |
+| `feature-guide` | Adding a user-facing feature, a new dashboard page or a more complex screen: it may need a film in the feature guide |
 | `herdr` | Changing the native Herdr panel, gallery packages, or layout integration |
 | `documentation` | Updating README files, website docs, command flags, translations, or the built-in skill |
 | `release` | Writing changelogs or release notes, bumping versions, tagging, or releasing |

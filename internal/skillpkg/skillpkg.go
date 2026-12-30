@@ -49,8 +49,17 @@ type Package struct {
 var errTooLarge = fmt.Errorf("is larger than %d MiB", MaxBytes>>20)
 
 // Load reads the skill in dir. The error says why the directory is not a
-// valid package. .git directories are left out; links are neither listed nor read.
+// valid package. .git entries are left out; links are neither listed nor read.
 func Load(dir string) (*Package, error) {
+	return load(dir, false)
+}
+
+// LoadTrackedRoot validates a tracked root under its declared skill name.
+func LoadTrackedRoot(dir string) (*Package, error) {
+	return load(dir, true)
+}
+
+func load(dir string, trackedRoot bool) (*Package, error) {
 	dirName := filepath.Base(filepath.Clean(dir)) // a followed link's name, not its target's
 	dir = utils.ResolveSymlink(dir)
 	// A linked SKILL.md would be missing from the manifest, which lists no links.
@@ -71,6 +80,12 @@ func Load(dir string) (*Package, error) {
 		return nil, fmt.Errorf("SKILL.md has %w", err)
 	}
 	name, _ := fm["name"].(string)
+	// A tracked checkout is named _repo, which can never equal a skill name.
+	// Its top-level skill is addressed by that name instead, so the directory
+	// check uses the name. A nested skill keeps the real directory.
+	if trackedRoot {
+		dirName = name
+	}
 	if reason := ValidateName(name, dirName); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -110,7 +125,7 @@ func Load(dir string) (*Package, error) {
 			p.Directories = append(p.Directories, filepath.ToSlash(rel))
 			return nil
 		}
-		if !info.Mode().IsRegular() {
+		if info.Name() == ".git" || !info.Mode().IsRegular() {
 			return nil
 		}
 		rel, err := filepath.Rel(dir, path)

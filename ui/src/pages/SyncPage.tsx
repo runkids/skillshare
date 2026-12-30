@@ -11,6 +11,7 @@ import {
   Folder,
   Gauge,
   Globe,
+  Plus,
   RefreshCw,
   Square,
   SquareCheck,
@@ -25,7 +26,9 @@ import SyncChangesDialog, { type SyncChangesTarget } from '../components/sync/Sy
 import { Checkbox } from '../components/Input';
 import PageHeader from '../components/PageHeader';
 import Reveal from '../components/Reveal';
+import EmptyState from '../components/EmptyState';
 import { Select } from '../components/Select';
+import SourcePicture from '../components/SourcePicture';
 import { SkillContextMenu } from '../components/TargetMenu';
 import { useHeldWhileClosing } from '../hooks/usePresence';
 import { useStuck } from '../hooks/useStuck';
@@ -747,9 +750,9 @@ export default function SyncPage() {
   // A kept copy stays listed after a sync, so done means nothing left to write.
   const done =
     written > 0 && !running && failures.length === 0 && !loading && count === 0 && !leftOut;
+  const noTargets = !loading && !diff.error && !done && diffs.length === 0 && previewEmpty;
 
   // The status line and the pinned bar show the same count; the header and the bar the same actions.
-  // The tour points at the header's.
   const tallyLine = !loading && Object.values(total).some(Boolean) && (
     <span className="text-[13px]">
       <Tally marks={total} />
@@ -793,11 +796,8 @@ export default function SyncPage() {
       ]}
     />
   );
-  const syncActions = (tour: boolean) => (
-    <div
-      className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap"
-      data-tour={tour ? 'sync-actions' : undefined}
-    >
+  const syncActions = (
+    <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
       {toDiscard.length > 0 && (
         <Button variant="ghost" disabled={running} onClick={() => setDiscarding(true)}>
           <Undo2 size={16} />
@@ -845,7 +845,7 @@ export default function SyncPage() {
         actionsOnTitleRow
         actionsAlign="end"
         narrowTitle
-        actions={syncActions(true)}
+        actions={syncActions}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-3">
             {tallyLine && (
@@ -893,7 +893,7 @@ export default function SyncPage() {
               <span className="ss-h2">{t('sync.title')}</span>
               {tallyLine}
               <span className="flex-1" />
-              {syncActions(false)}
+              {syncActions}
             </div>
           </div>
         )}
@@ -957,7 +957,20 @@ export default function SyncPage() {
         <ListingSettingsNotice settings={outcome?.listing_settings} error={listingError} />
       </div>
 
-      {(loading || diff.error || done || (previewEmpty && !leftOut)) && (
+      {noTargets && !leftOut && (
+        <EmptyState
+          picture={<SourcePicture kind="targets" />}
+          title={t('targets.emptyTitle')}
+          pictureText={t('targets.picture')}
+          action={
+            <Link to="/targets" className="ss-btn pri">
+              <Plus size={15} />
+              {t('sync.addTarget')}
+            </Link>
+          }
+        />
+      )}
+      {(loading || diff.error || done || (previewEmpty && !leftOut && !noTargets)) && (
         <div className="ss-list">
           {loading ? (
             <div className="ss-r gap-2 text-[13px] text-ink-2">
@@ -968,13 +981,6 @@ export default function SyncPage() {
             <div className="ss-r text-[13px] text-bad">
               <AlertCircle size={16} />
               <SyncError error={diff.error.message} />
-            </div>
-          ) : diffs.length === 0 && previewEmpty && !done ? (
-            <div className="ss-r text-[13px] text-ink-2">
-              <span className="flex-1">{t('sync.noTargets')}</span>
-              <Link to="/targets" className="ss-btn sm">
-                {t('sync.addTarget')}
-              </Link>
             </div>
           ) : done ? (
             <div className="ss-r animate-page-in !min-h-[72px] gap-3.5">

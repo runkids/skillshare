@@ -8,7 +8,7 @@ skillshare 開箱即用支援的 AI CLI 完整清單。
 
 ## 總覽
 
-skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
+skillshare 提供 **88 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
 
 ---
 
@@ -50,6 +50,7 @@ skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-droid">Droid</a>
   <a className="target-badge" href="#target-firebender">Firebender</a>
   <a className="target-badge" href="#target-forgecode">ForgeCode</a>
+  <a className="target-badge" href="#target-freebuff">Freebuff</a>
   <a className="target-badge" href="#target-fx">fx</a>
   <a className="target-badge" href="#target-gemini">Gemini CLI</a>
   <a className="target-badge" href="#target-gitlab-duo">GitLab Duo</a>
@@ -79,6 +80,7 @@ skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -147,6 +149,7 @@ skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
 <tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-freebuff"><td>freebuff</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -177,6 +180,7 @@ skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -205,10 +209,21 @@ skillshare 提供 **86 個內建 targets**，包含共用的 Universal target。
 </table>
 
 :::info Universal target
-**universal** target（`&#126;/.agents/skills`）是一個共用的 Agent 目錄，多個 AI CLI 都能從中讀取。當偵測到任何其他 Agent 時，`skillshare init` 會自動偵測它。在 Project mode 中，`amp`、`codex`、`cursor`、`dexto`、`kimi`、`purecode`、`replit`、`warp`、`witsy`、`zed` 和 `zencoder` 共用同一個 `.agents/skills` 路徑，並會自動歸類在 `universal` 之下。
+**universal** target（`&#126;/.agents/skills`）是一個共用的 Agent 目錄，多個 AI CLI 都能從中讀取。當偵測到任何其他 Agent 時，`skillshare init` 會自動偵測它。在 Project mode 中，`amp`、`codex`、`cursor`、`dexto`、`freebuff`、`kimi`、`purecode`、`replit`、`warp`、`witsy`、`zed` 和 `zencoder` 共用同一個 `.agents/skills` 路徑，並會自動歸類在 `universal` 之下。
 
 這與 [npx skills CLI](https://github.com/vercel-labs/skills) 使用的是同一個路徑。共存細節請參閱 [FAQ：搭配 npx skills 使用 universal](/docs/troubleshooting/faq#using-universal-alongside-npx-skills)。
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+
+在「目標」或「專案」選擇 `pi-roam`。macOS 也會偵測 ~/Applications 或 /Applications 中的 Pi Roam.app。Pi CLI 與 Roam 共用專案的 `.pi/skills`，兩者都能讀取其中的技能。設定 `PI_CODING_AGENT_DIR` 後，Roam 全域技能仍位於 `~/.config/pi/skills`。請另外管理 Roam 外掛和 MCP。以下用 Extras 分享現有的 Markdown 提示詞。
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -276,6 +291,23 @@ Crow 讀取 `universal` 的目錄 `~/.agents/skills`。在專案中，它讀取 
 
 ForgeCode 把檔案放在 `~/.forge`，但如果 `~/forge` 資料夾已經存在，就會改用它。skillshare 對 skills 與 `AGENTS.md` 採用同樣的規則。skillshare 不會跟隨 `FORGE_CONFIG`，而 ForgeCode 會最先檢查它，並將其用作自己的資料夾；如果你設定了它，請為 `forgecode` target 指定明確的 skills 路徑；如果你使用共用的 `AGENTS.md` extra，也請為它指定明確的路徑。
 
+## Freebuff
+
+Freebuff CLI 也會掃描家目錄與專案下的 `.claude/skills`。偵測時使用 `~/.config/manicode` 或 `FREEBUFF_CONFIG_DIR` 指定的絕對路徑。資料夾名稱必須和 skill 的 `name` 相同，且只能使用小寫英文字母、數字和單一連字號分隔，否則 Freebuff 會直接略過。若有巢狀 skill，可在同步共用目錄的 target 設定 `--target-naming standard`。
+
+全域初始化與專案設定請使用正式名稱 `freebuff`。
+
+```bash
+skillshare init --targets freebuff -g
+skillshare target add freebuff -p
+```
+
+## Hermes
+
+Hermes Agent 0.20.3 及更新版本會從含有 `.git` 的資料夾中的 `.hermes/skills` 與 `.agents/skills` 載入 project 的 skills，而且只有在你信任該儲存庫之後才會載入：請在其中執行一次 `hermes skills trust`。更早的版本不會讀取任何 project 資料夾。只同步檔案並不會啟用探索功能，`hermes skills list` 也不會提示它略過了哪些 skill。當 project 不是 Git 根目錄，或它讀取的 Hermes home（`HERMES_HOME` 或 `~/.hermes`）未信任該 project 或關閉了 project 探索功能時，`skillshare doctor -p` 會提出警告。參見 [Hermes 的 project 本機 skills 文件](https://hermesagent.com/docs/user-guide/features/skills)。
+
+由於 Hermes 會讀取這兩個資料夾，同時設定了 `hermes` 與 `universal` target 的 project 會把每個 skill 交給它兩次，這時 Hermes 1.1.2 兩份副本都不會列出。`skillshare doctor -p` 會回報這種重疊。請只保留這兩個 target 的其中一個：對另一個執行 `skillshare target remove <name> -p`，然後刪除它留在該 target 資料夾中的 skills，因為移除 target 會保留其檔案。如果只有 `hermes` target，`sync -p` 也會清除 skillshare 留在 `.agents/skills` 中的 skills。
+
 ## JCode
 
 JCode 也會讀取全域的 `~/.agents/skills`，以及 project 中的 `.agents/skills` 與 `.claude/skills`，所以重疊檢查依此處理。這些資料夾中有同名 skill 時，JCode 只會載入其中一個。skillshare 不會跟隨 JCode 用於沙盒執行的 `JCODE_HOME`。它會把 JCode 自己的資料夾移到 `$JCODE_HOME/skills`，把上面的全域資料夾移到 `$JCODE_HOME/external/.agents/skills`；如果你設定了它，請為 `jcode` target 指定明確的 skills 路徑，此時 JCode 的重疊檢查結果並不準確。
@@ -301,7 +333,7 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 
 ### 各工具自己的資料夾變數 {#tool-folder-variables}
 
-許多工具會讀取自己的變數，用來指定自己的資料夾。對上面的工具來說，它優先於 `XDG_CONFIG_HOME`。當它是絕對路徑時，skillshare 會跟隨它。Goose 會忽略相對路徑的值，Letta Code 會拒絕，其他工具則會依各自啟動的位置解析相對路徑，而 skillshare 無從得知那個位置，所以請給絕對路徑：
+許多工具會讀取自己的變數，用來指定自己的資料夾。對上面的工具來說，它優先於 `XDG_CONFIG_HOME`。當它是絕對路徑時，skillshare 會跟隨它。Goose 會忽略相對路徑的值，Freebuff 和 Letta Code 會拒絕，其他工具則會依各自啟動的位置解析相對路徑，而 skillshare 無從得知那個位置，所以請給絕對路徑：
 
 | 變數 | Target | 會移動的內容 |
 |------|--------|--------------|
@@ -317,6 +349,7 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills、agents 與 `AGENTS.md` 放入變數所指的資料夾，而不是 `~/.config/opencode` |
 | `PI_CODING_AGENT_DIR` | `pi`、`omp` | Skills、`AGENTS.md` 與 `APPEND_SYSTEM.md` 放入變數所指的資料夾，而不是 `~/.pi/agent` 與 `~/.omp/agent`。兩個工具都會讀取這個變數，因此兩個 target 都開啟時，它們會[共用該資料夾](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` 放入變數所指的資料夾。Skills 留在 `~/.kilo/skills`，Kilo 仍會讀取該資料夾 |
+| `FREEBUFF_CONFIG_DIR` | `freebuff` | 只變更偵測目錄，skills 仍在 `~/.agents/skills` |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` 和它掃描的 `~/.config/goose/skills` 放入 `<GOOSE_PATH_ROOT>/config`，所有平台皆然。Skills 留在 `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills 放入變數所指的資料夾，路徑可以用 `~` 或 `$HOME` 這類變數開頭。Crush 不會讀取其他全域 skills 資料夾 |
 
@@ -342,6 +375,7 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `deep-agents` | `deepagents` | 帶連字號的變體 |
 | `factory` | `droid` | 品牌／設定目錄名稱 |
 | `forge-code` | `forgecode` | 帶連字號的變體 |
+| `codebuff` | `freebuff` | Codebuff |
 | `gemini-cli` | `gemini` | 帶 CLI 後綴 |
 | `github-copilot` | `copilot` | 完整產品名稱 |
 | `iflow-cli` | `iflow` | 帶 CLI 後綴 |
@@ -356,14 +390,14 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `tabnine-cli` | `tabnine` | 帶 CLI 後綴 |
 | `zenflow` | `zencoder` | 完整產品名稱 |
 
-你可以在所有指令中使用別名或正式名稱：
+選擇技能目標時可使用別名或正式名稱。以下兩個專案指令效果相同。
 
 ```bash
-skillshare target add claude           # 正式名稱
-skillshare target add claude-code      # 別名 — 結果相同
+skillshare target add -p claude           # 正式名稱
+skillshare target add -p claude-code      # 別名 — 結果相同
 ```
 
-別名會自動被解析。設定檔與狀態輸出中使用的是正式名稱。
+新增目標會儲存正式名稱。既有設定檔中完全相符的名稱優先。MCP 也會優先使用自己的用戶端 ID，因此 `factory` 在 MCP 中代表 Factory，在技能目標中則代表 `droid`。
 
 ---
 

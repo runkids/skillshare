@@ -40,11 +40,15 @@ func WriteScopeGitignore(dir, scope string) error {
 		return nil
 	}
 
+	return os.WriteFile(gitignore, []byte(defaultGitignore(scope)), 0o644)
+}
+
+func defaultGitignore(scope string) string {
 	lines := []string{".DS_Store", "__pycache__/", "*.pyc"}
 	if scope == "root" {
 		lines = append([]string{ConfigIgnoreRule}, lines...)
 	}
-	return os.WriteFile(gitignore, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // ConfigIgnoreRule is the .gitignore line that keeps skillshare's own
@@ -189,6 +193,65 @@ func hasDefaultAttributes(dir string) bool {
 	}
 	data, err := os.ReadFile(path)
 	return err == nil && string(data) == defaultAttributes
+}
+
+// CommitScaffold makes the first commit of a repo that holds only what
+// skillshare put there: the files InitScopeRepo wrote and the built-in skill.
+// Left untracked they count as local changes, and the first pull refuses. With
+// anything else in the repo it does nothing: a first commit lets Discard delete
+// the files left out of it, and lets a pull replace the ones an ignore rule hides.
+func CommitScaffold(dir, scope string) error {
+	if _, err := GetCurrentFullHash(dir); err == nil {
+		return nil // has history
+	}
+	// A source inside another repo must not add a commit to that one.
+	prefix := gitenv.Command("rev-parse", "--show-prefix")
+	prefix.Dir = dir
+	if out, err := prefix.Output(); err != nil || strings.TrimSpace(string(out)) != "" {
+		return err
+	}
+	if !hasDefaultGitignore(dir, scope) {
+		return nil
+	}
+	skills := ""
+	if scope == "root" {
+		skills = "skills/"
+	}
+	files, err := listLocalFiles(dir, "--cached", "--others", "--exclude-from=.gitignore")
+	if err != nil {
+		return err
+	}
+	shown, err := listLocalFiles(dir, "--cached", "--others", "--exclude-standard")
+	if err != nil || !slices.Equal(files, shown) {
+		return err // a rule besides the default .gitignore hides a file
+	}
+	for _, path := range files {
+		switch {
+		case path == ".gitignore":
+		case path == ".gitattributes" && hasDefaultAttributes(dir):
+		case strings.HasSuffix(path, "/"): // another repo
+			return nil
+		case scope != "skills" && scope != "root":
+			return nil
+		case path == skills+install.MetadataFileName, strings.HasPrefix(path, skills+"skillshare/"):
+		default:
+			return nil
+		}
+	}
+	for _, args := range [][]string{{"add", "--all"}, {"commit", "-m", "Initial commit"}} {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = dir
+		cmd.Env = append(cmd.Env, FallbackIdentityEnv(dir)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("git %s failed: %w: %s", args[0], err, strings.TrimSpace(string(out)))
+		}
+	}
+	return nil
+}
+
+func hasDefaultGitignore(dir, scope string) bool {
+	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	return err == nil && string(data) == defaultGitignore(scope)
 }
 
 // ensureGitignoreEntry appends entry as a line to dir/.gitignore when absent,

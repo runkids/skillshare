@@ -50,7 +50,7 @@ func ResolveRelativeLink(path, dest string) string {
 		return written
 	}
 	reached := filepath.Join(realParent, dest)
-	if PathsEqual(resolveExisting(written), resolveExisting(reached)) {
+	if PathsEqual(ResolveExisting(written), ResolveExisting(reached)) {
 		return written
 	}
 	return reached

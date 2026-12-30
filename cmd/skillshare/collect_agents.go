@@ -116,6 +116,7 @@ func cmdCollectProjectAgents(projectRoot string, opts collectOptions, start time
 		return summary, collectCommandError(fmt.Errorf("cannot load project config: %w", err), opts.jsonOutput)
 	}
 
+	opts.targetName = projCfg.ResolveTargetKey(opts.targetName)
 	targets, err := selectCollectProjectAgentTargets(projCfg, projectRoot, opts.targetName, opts.collectAll, opts.jsonOutput)
 	if err != nil {
 		return summary, collectCommandError(err, opts.jsonOutput)

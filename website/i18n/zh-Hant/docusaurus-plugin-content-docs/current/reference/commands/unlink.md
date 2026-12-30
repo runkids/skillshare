@@ -46,6 +46,8 @@ $ skillshare unlink my-skill
 | `<name> is not a link` | 該項目是一般目錄或檔案；請改用 [`uninstall`](./uninstall.md) |
 | `"<name>" is not a first-level name` | 名稱含有路徑分隔符號，或是 `.` / `..` |
 
+在專案模式下，除非設定中仍有同名技能或追蹤中的儲存庫，否則解除連結時會移除對應的 `.gitignore` 管理規則。還原連結時會重新加入規則。
+
 ## 選項
 
 | 旗標 | 說明 |

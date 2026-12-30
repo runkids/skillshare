@@ -60,6 +60,22 @@ thay đổi cấu hình dùng chung. Gỡ target hoặc gói cũng bỏ ghi đè
 một máy khác gỡ nó khỏi cấu hình dùng chung, máy này bỏ ghi đè ở
 lần sync hoặc thay đổi tiếp theo.
 
+## Pi Roam {#pi-roam}
+
+Trong chế độ toàn cục, nhập kho Git hoặc thư mục cục bộ vào **Plugin → Thêm plugin**. Skillshare nhận diện schema của manifest Pi Roam hoặc phụ thuộc ngang hàng `@earendil-works/pi-roam` và tự động hiển thị bản xem trước cài đặt nếu nguồn chỉ hỗ trợ Pi Roam. Với `npm:`, chọn Pi Roam trong danh sách đích hoặc dán `pi-roam plugin install npm:@scope/package`.
+
+Chỉ chủ sở hữu phiên bản default của Pi Roam 1.12.x đang chạy cục bộ mới quản lý được nguồn. Trên macOS và Linux, xem cảnh báo, chọn plugin cần bật rồi cài đặt. Pi Roam cài cả nguồn nên plugin bật mặc định có thể chạy trước khi Skillshare tắt các mục không được chọn. Mục Pi Roam riêng liệt kê các nguồn đã cài. Nguồn cài từ bảng điều khiển được quản lý tự động. Với nguồn khác, chọn “Quản lý bằng Skillshare” rồi xác nhận để lưu trạng thái mà không cài lại hay thay đổi trạng thái bật tắt. Trang cũng kiểm tra cập nhật cho nguồn từ xa. Trước khi cập nhật, xem phiên bản hoặc commit và mọi plugin bị ảnh hưởng. Trên Windows, dùng CLI để cài đặt. Nếu tài khoản Pi cũ có tên `pi-roam`, hãy đổi tên và cập nhật các tham chiếu trước.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+Dùng tên plugin cho `enable`, `disable` và khóa nguồn cho `inspect`, `update`, `retry` (khi lỗi), `unimport` (bỏ liên kết), `remove`. Gỡ nguồn ảnh hưởng cả plugin đã tắt. Kiểm tra phụ thuộc và khóa trong Roam. `check` kết nối mạng để tìm bản cập nhật.
+
 ## Các lệnh
 
 | Lệnh | Hành vi |
@@ -178,7 +194,7 @@ Một plugin đã giải nén sở hữu các skill và server nó đã ghi. Ski
 
 ### Audit {#unpack-audit}
 
-Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở hoặc trên ngưỡng chặn sẽ dừng toàn bộ việc giải nén (hoặc cập nhật) trước khi bất cứ thứ gì được ghi. Ngưỡng là `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, hoặc `c|h|m|l|i`), nếu không là `audit.block_threshold` từ cấu hình, nếu không là mặc định. `--accept-audit` tiếp tục và ghi các phát hiện là đã chấp nhận cho commit đã xem lại, nên các lần cập nhật sau không dừng vì chúng nữa. `--skip-audit` bỏ qua việc quét. Chúng là các cờ riêng: chấp nhận giữ một bản ghi, bỏ qua thì không.
+Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở hoặc trên ngưỡng chặn sẽ dừng toàn bộ việc giải nén (hoặc cập nhật) trước khi bất cứ thứ gì được ghi. Ngưỡng là `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, hoặc `c|h|m|l|i`), nếu không là ngưỡng mà `install` dùng: `audit.block_threshold`, nếu không là mức của `audit.profile`, nếu không là mặc định. Dự án lấy những gì nó không đặt từ cấu hình toàn cục. `--accept-audit` tiếp tục và ghi các phát hiện là đã chấp nhận cho commit đã xem lại, nên các lần cập nhật sau không dừng vì chúng nữa. `--skip-audit` bỏ qua việc quét. Chúng là các cờ riêng: chấp nhận giữ một bản ghi, bỏ qua thì không.
 
 ### Phạm vi và bản ghi `bundles` {#unpack-bundles}
 
@@ -200,7 +216,7 @@ Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở
 
 | Target | Định dạng | Toàn cục | Dự án | Cập nhật |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Có | Có | Cập nhật gốc |
+| Claude Code | `.claude-plugin/plugin.json` | Có | Có | Cập nhật gốc. Nếu nội dung plugin được quản lý thay đổi nhưng phiên bản giữ nguyên hoặc để trống, cài lại với `--keep-data`. Bỏ qua plugin đã tắt và chặn nếu CLI không hỗ trợ cờ này. |
 | Codex | `.codex-plugin/plugin.json`, manifest gốc Agent Plugins, hoặc manifest Claude | Có | Không | Làm mới source đã xem lại và thêm lại, chỉ khi được bật trong Codex |
 | Cursor | `.cursor-plugin/plugin.json` hoặc manifest gốc Agent Plugins | Có | Không | Thay thế bản sao cục bộ đã xem lại |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, hoặc `plugin.json` gốc với một tên rõ ràng | Có | Có | Thay thế bản sao cục bộ đã xem lại |
@@ -850,7 +866,7 @@ kho plugin của chính bạn.
   cài đặt gốc và nhập. Các source dựa trên lệnh không được tự động phê duyệt.
 - Các ảnh chụp source hoàn chỉnh giữ các script, tài sản plugin, và các symlink
   tương đối an toàn (bao gồm `AGENTS.md → CLAUDE.md`). Các symlink tuyệt đối, thoát ra ngoài, treo,
-  vòng lặp và tham chiếu `.git` cùng các tệp đặc biệt bị từ chối; các source bị giới hạn ở 20.000 tệp và 100 MiB.
+  vòng lặp và tham chiếu `.git` cùng các tệp đặc biệt bị từ chối; các source bị giới hạn ở 20.000 tệp và 100 MiB. Với marketplace lớn hơn, chỉ sao chép danh mục, thư mục plugin đã chọn và các tệp cần cho liên kết. Giới hạn áp dụng cho từng gói và cả tập hợp đã chọn.
 - Việc cài đặt gốc không phải bằng chứng kích hoạt runtime. Hãy khởi động lại/tải lại
   Agent và hoàn tất xác thực hoặc tin cậy hook trong Agent đó.
 - Codex chạy `codex` từ `PATH`. Khi nó không ở đó, Skillshare thử `/opt/homebrew/bin` và `/usr/local/bin` của Homebrew,
@@ -868,6 +884,7 @@ kho plugin của chính bạn.
 - Một bản cập nhật báo một target thất bại và lý do của nó trong khi tiếp tục các target lành mạnh;
   các lần bỏ qua có chủ đích vẫn chờ một lần sync sau. Một lần chạy thử in kế hoạch hoàn chỉnh
   và thoát với mã khác 0 khi thất bại; các thất bại cô lập bao gồm `failed: true` trong JSON.
+- Khi cập nhật plugin Claude đã nhập, Skillshare làm mới marketplace trước. Nếu phiên bản đã cài không đổi, kết quả là `unchanged`.
 - Các plugin đã nhập giữ danh tính marketplace gốc của chúng. `check` không thể
   suy ra tính khả dụng của bản phát hành cho một plugin đã nhập không có source, trừ một gói npm
   trong Pi, gói nó kiểm tra đối chiếu npm. Nếu

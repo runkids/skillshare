@@ -1,13 +1,15 @@
+import { targetDisplay } from '../lib/targetDisplay';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ChevronRight, Folder, Folders, HardDrive, Plus } from 'lucide-react';
+import { ArrowRight, ChevronRight, Folder, HardDrive, Plus } from 'lucide-react';
 import { api, type ProjectList } from '../api/client';
 import AgentStack from '../components/AgentStack';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
+import SourcePicture from '../components/SourcePicture';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AddProjectDialog from '../components/projects/AddProjectDialog';
@@ -132,9 +134,9 @@ export default function ProjectsPage() {
         </div>
       ) : rows.length === 0 ? (
         <EmptyState
-          icon={Folders}
+          picture={<SourcePicture kind="projects" />}
           title={t('projects.emptyTitle')}
-          description={t('projects.emptyDescription')}
+          pictureText={t('projects.emptyDescription')}
           action={addButton}
         />
       ) : (
@@ -195,7 +197,11 @@ export default function ProjectsPage() {
                 <span className="order-last flex w-full items-center gap-3 pl-[42px] @4xl:order-none @4xl:w-auto @4xl:shrink-0 @4xl:pl-0">
                   <span className="shrink-0 empty:hidden @4xl:w-[120px] @4xl:empty:block">
                     {tools.length > 0 && (
-                      <AgentStack targets={tools} max={STACK} title={tools.join(', ')} />
+                      <AgentStack
+                        targets={tools}
+                        max={STACK}
+                        title={tools.map(targetDisplay).join(', ')}
+                      />
                     )}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2 @4xl:w-[270px] @4xl:flex-none">
@@ -239,7 +245,11 @@ export default function ProjectsPage() {
                     {t('projects.convert.from', { targets: c.targets.join(', ') })}
                   </span>
                 </span>
-                <AgentStack targets={c.tools} max={STACK} title={c.tools.join(', ')} />
+                <AgentStack
+                  targets={c.tools}
+                  max={STACK}
+                  title={c.tools.map(targetDisplay).join(', ')}
+                />
                 <Button variant="secondary" size="sm" onClick={() => setConverting(c)}>
                   <ArrowRight size={14} />
                   {t('projects.convert.button')}

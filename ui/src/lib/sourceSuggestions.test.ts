@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../api/client';
-import { folderSuggestions, sourceSuggestions, suggestionRows } from './sourceSuggestions';
+import {
+  folderSuggestions,
+  sourceKey,
+  sourceSuggestions,
+  suggestionRows,
+} from './sourceSuggestions';
 
 const skill = (over: Partial<Skill>): Skill => ({
   name: 'x',
@@ -21,6 +26,10 @@ const team = (path: string, installedAt: string) =>
   });
 
 describe('sourceSuggestions', () => {
+  it('leaves out the commands CLIs install with, which are not sources to type', () => {
+    expect(sourceSuggestions([skill({ source: 'command:rex skill setup#skill=rex' })])).toEqual([]);
+  });
+
   it('merges skills from one repo and branch into one suggestion', () => {
     const [s] = sourceSuggestions([team('a', '2026-01-01'), team('b', '2026-01-02')]);
     expect(s).toMatchObject({ value: 'github.com/acme/team', branch: 'dev', count: 2 });
@@ -115,5 +124,17 @@ describe('folderSuggestions', () => {
 
   it('leaves out git sources', () => {
     expect(folderSuggestions([], [team('a', '')])).toEqual([]);
+  });
+});
+
+describe('sourceKey', () => {
+  it.each([
+    ['Owner/Repo/docx', 'https://github.com/owner/repo.git/docx', true],
+    ['git@github.com:Owner/Repo.git', 'owner/repo/', true],
+    ['owner/repo/docx', 'owner/repo/DOCX', false],
+    ['https://github.com/owner/repo//docx', 'https://github.com/owner/repo//DOCX', false],
+    ['https://gitlab.com/o/r.git', 'https://gitlab.com/o/R.git', false],
+  ])('%s and %s: same is %s', (a, b, same) => {
+    expect(sourceKey(a) === sourceKey(b)).toBe(same);
   });
 });

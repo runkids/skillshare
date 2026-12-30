@@ -217,6 +217,14 @@ func (m *uninstallMode) reinstallCommand(target *uninstallTarget) string {
 		return ""
 	}
 	args := []string{"skillshare install", shellArg(source.Raw)}
+	if command, ok := install.SourceCommand(source.Raw); ok {
+		// A command given as a source does not run without an approval, and
+		// the uninstall may have withdrawn it.
+		args = []string{"skillshare install --from-command", shellArg(command)}
+		if source.Subdir != "" {
+			args = append(args, "--skill", shellArg(source.Subdir))
+		}
+	}
 	name := filepath.Base(target.name)
 	defaultName := source.Name
 	if target.isTrackedRepo || entry.Tracked {
@@ -803,6 +811,9 @@ func runUninstallSkills(opts *uninstallOptions, mode *uninstallMode, rawArgs []s
 	}
 	if out.SaveErr != nil {
 		ui.Warning("Failed to update metadata after uninstall: %v", out.SaveErr)
+	}
+	if out.CommandErr != nil {
+		ui.Warning("Failed to withdraw the approval of the install command: %v", out.CommandErr)
 	}
 	if len(succeeded) > 0 && mode.afterRemove != nil {
 		mode.afterRemove(succeeded)

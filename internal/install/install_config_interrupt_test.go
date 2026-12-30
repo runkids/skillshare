@@ -114,10 +114,14 @@ func TestInstallFromConfig_InterruptedAfterFullBatch(t *testing.T) {
 	}
 }
 
-type interruptingContext struct{ *declaredInstallContext }
+// interruptingContext sends the signal while it handles batch number at.
+type interruptingContext struct {
+	*declaredInstallContext
+	at int
+}
 
 func (c interruptingContext) PostInstallSkills(names []string) error {
-	if len(c.batches) == 0 {
+	if len(c.batches) == c.at {
 		_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -125,14 +129,27 @@ func (c interruptingContext) PostInstallSkills(names []string) error {
 }
 
 func TestInstallFromConfig_InterruptedInsideGroup(t *testing.T) {
-	names := make([]string, maxPendingRecords+1)
+	setSaveInterval(t, time.Hour)
+	names := make([]string, maxPendingRecords+2)
 	for i := range names {
 		names[i] = fmt.Sprintf("s%02d", i)
 	}
 	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: remoteConfigSkills(t, names...)}
-	result, err := InstallFromConfig(interruptingContext{ctx}, InstallOptions{Quiet: true})
-	if err == nil || !strings.Contains(err.Error(), "install interrupted") || result.Installed != maxPendingRecords {
+	result, err := InstallFromConfig(interruptingContext{ctx, 1}, InstallOptions{Quiet: true})
+	if err == nil || !strings.Contains(err.Error(), "install interrupted") || result.Installed != maxPendingRecords+1 {
 		t.Fatalf("installed %d, error: %v", result.Installed, err)
+	}
+}
+
+// The dashboard's own shutdown handles signals; an install must not take them.
+func TestInstallFromConfig_ServerKeepsItsSignals(t *testing.T) {
+	received := make(chan os.Signal, 1)
+	signal.Notify(received, syscall.SIGINT)
+	defer signal.Stop(received)
+	ctx := &declaredInstallContext{metadataInstallContext: metadataInstallContext{dir: t.TempDir()}, skills: remoteConfigSkills(t, "a", "b", "c")}
+	result, err := InstallFromConfig(interruptingContext{ctx, 0}, InstallOptions{Quiet: true, StopBatch: func() bool { return false }})
+	if err != nil || result.Installed != 3 {
+		t.Errorf("installed %d, %v, want all 3", result.Installed, err)
 	}
 }
 
@@ -221,7 +238,7 @@ func TestFollowTeamMoves_InterruptedAfterTheLastMove(t *testing.T) {
 	if err := store.Save(dir); err != nil {
 		t.Fatal(err)
 	}
-	ctx := interruptingContext{&declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{{Name: "web/one", Source: "S"}}}}
+	ctx := interruptingContext{&declaredInstallContext{metadataInstallContext: metadataInstallContext{dir}, skills: []SkillEntryDTO{{Name: "web/one", Source: "S"}}}, 0}
 
 	moved, _, err := FollowTeamMoves(ctx, false)
 	if err == nil || !strings.Contains(err.Error(), "interrupted") || moved["web/one"] != "one" {

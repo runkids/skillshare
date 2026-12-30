@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  Check,
   CircleX,
   Download,
   ExternalLink,
@@ -30,11 +31,13 @@ import {
   type SearchResult,
 } from '../api/client';
 import { clearAuditCache } from '../lib/auditCache';
+import { explainInstallStop, joinItemErrors } from '../lib/batchStop';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
 import { parseSkillMarkdown } from '../lib/frontmatter';
-import { parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
-import type { SkillsAddCommand } from '../lib/skillsAddCommand';
+import { commandCLI, requestFailure } from '../lib/cliCommand';
+import { hubEntryRequest, parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
 import Switch from './Switch';
+import TrackScene from './TrackScene';
 import CodeView from './CodeView';
 import MarkdownView, { ViewToggle } from './MarkdownView';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -42,6 +45,8 @@ import { existingFolders, linkPrefix, skillNameFromSource } from '../lib/moveFol
 import { formatSkillDisplayName } from '../lib/resourceNames';
 import { useI18n, useT } from '../i18n';
 import Button from './Button';
+import CLIPicture from './CLIPicture';
+import CLIIcon from './CLIIcon';
 import ConfigInstallPanel from './ConfigInstallPanel';
 import { Checkbox } from './Checkbox';
 import { useDraftClose } from '../hooks/useDraftClose';
@@ -50,9 +55,10 @@ import EmptyState from './EmptyState';
 import { useInstallAuditViews, type BlockedInstall } from './useInstallAuditViews';
 import FolderPicker from './FolderPicker';
 import SourceSuggestInput from './SourceSuggestInput';
-import { sourceSuggestions } from '../lib/sourceSuggestions';
+import { sourceKey, sourceSuggestions } from '../lib/sourceSuggestions';
 import { useNewFolderStep } from './useNewFolderStep';
 import { Select } from './Select';
+import Reveal from './Reveal';
 import Spinner from './Spinner';
 import { useToast } from './Toast';
 import { useSkillsQuery } from '../hooks/useSharedQueries';
@@ -89,8 +95,8 @@ const WIDTH: Record<Tab | View, string> = {
   search: '!max-w-[700px]',
   url: '!max-w-[700px]',
   preview: '!max-w-[640px]',
-  blocked: '!max-w-[600px]',
-  warnings: '!max-w-[600px]',
+  blocked: '!max-w-[860px]',
+  warnings: '!max-w-[860px]',
   kind: '!max-w-[460px]',
   folder: '!max-w-[560px]',
 };
@@ -104,14 +110,6 @@ function isGitSource(s: string) {
 
 const sameURL = (a: string, b: string) =>
   a.trim().replace(/\/+$/, '') === b.trim().replace(/\/+$/, '');
-
-function sourceKey(source: string): string {
-  const value = source.trim().replace(/\/+$/, '');
-  const github =
-    value.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)(.+)$/i)?.[1] ??
-    (/^[^/:.]+\/[^/]+/.test(value) ? value : null);
-  return github ? `github:${github.replace(/\.git(?=\/|$)/i, '').toLowerCase()}` : value;
-}
 
 // The sources a skill found in `source` may be recorded under: the server joins
 // with "/", "//" (SSH, file://) or ".git/" (GitLab, Bitbucket), and joined
@@ -156,11 +154,14 @@ export default function InstallDialog({
   kind,
   initialTab,
   initialSource,
+  initialSkill,
   onClose,
 }: {
   kind: Kind;
   initialTab: Tab;
   initialSource?: string;
+  /** The one skill of `initialSource` a hub entry stands for. */
+  initialSkill?: string;
   onClose: () => void;
 }) {
   const t = useT();
@@ -206,8 +207,9 @@ export default function InstallDialog({
   const [found, setFound] = useState<{ source: string; items: DiscoveredSkill[] } | null>(null);
   // The source whose discovery came back empty; the notice stays until the source changes.
   const [nothing, setNothing] = useState<string | null>(null);
-  // Skills named by a pasted `npx skills add --skill`; discovery of that source preselects only these.
-  const [wanted, setWanted] = useState<SkillsAddCommand | null>(null);
+  // Skills named by a hub entry or a pasted `npx skills add --skill`; discovery of that source
+  // preselects only these.
+  const [wanted, setWanted] = useState(hubEntryRequest(initialSource ?? '', initialSkill));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
   // The source picked from the installed list, and how many items use it; the hint shows until the source changes.
@@ -240,6 +242,8 @@ export default function InstallDialog({
     discoveredSources(from, item.path).some((s) => isInstalled(item.kind ?? 'skill', s));
   const isInstalledResult = (result: SearchResult) => {
     if (!result.skill) return isInstalled(kind, result.source);
+    const byPath = discoveredSources(result.source, result.skill);
+    if (byPath.some((s) => isInstalled(kind, s))) return true;
     const source = sourceKey(result.source);
     // "/" also covers the "//" join; see discoveredSources.
     return (skillsData?.resources ?? []).some(
@@ -251,6 +255,13 @@ export default function InstallDialog({
           ['/', '.git/'].some((join) => sourceKey(item.source!).startsWith(source + join))),
     );
   };
+
+  const { data: cliSkills } = useQuery({
+    queryKey: queryKeys.cliSkills,
+    queryFn: () => api.listCliSkills(),
+    enabled: !isAgent,
+  });
+  const [commandError, setCommandError] = useState('');
 
   const { data: hubConfig } = useQuery({
     queryKey: queryKeys.hubConfig,
@@ -288,6 +299,10 @@ export default function InstallDialog({
   const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
   const locked = busy !== null && busy !== 'search';
   const src = source.trim();
+  // Install commands provide skills only.
+  const cli = isAgent ? null : commandCLI(src, cliSkills?.providers ?? []);
+  const commandAllowed =
+    !!cliSkills && (cliSkills.canEnterCommand || src === cli?.provider?.command);
   const picked = found?.items.filter((i) => selected.has(i.path)) ?? [];
   // For the folder caption and the new-folder step's link names; null when the source does not say.
   // --name renames the one skill that is installed, so it wins; several picks name no single skill.
@@ -319,7 +334,7 @@ export default function InstallDialog({
     filter,
   });
   const folderExit = useDraftClose(newFolder.back, { name: newFolder.name });
-  const canTrack = !src || isGitSource(src);
+  const canTrack = !cli && (!src || isGitSource(src));
   const tracking = track && canTrack;
 
   const withBusy = async (key: string, fn: () => Promise<void>) => {
@@ -428,24 +443,24 @@ export default function InstallDialog({
     }
     const blockedItems: DiscoveredSkill[] = [];
     const findings: Finding[] = [];
-    const errors: string[] = [];
+    const errors: { name: string; error: string }[] = [];
     const existing: string[] = [];
     const warningLines: string[] = [];
     let threshold = '';
     let ok = 0;
-    for (const item of res.results) {
+    for (const [i, item] of res.results.entries()) {
       if (item.error && isAuditBlock(item.error)) {
         threshold = threshold || thresholdOf(item.error);
         findings.push(
           ...parseFindings(item.error.split('\n'), false).map((f) => ({ ...f, name: item.name })),
         );
-        const skill = opts.skills.find((s) => s.name === item.name);
+        const skill = opts.skills[i]; // one result per skill, in order; names can repeat
         if (skill) blockedItems.push(skill);
       } else if (item.action === 'skipped' || item.error?.startsWith('already exists')) {
         // Kept as installed. The server's hint is a CLI command; the dialog's own Force overwrite option does the same
         existing.push(formatSkillDisplayName(item.name));
       } else if (item.error) {
-        errors.push(`${formatSkillDisplayName(item.name)}: ${item.error}`);
+        errors.push({ name: formatSkillDisplayName(item.name), error: item.error });
       } else {
         ok++;
       }
@@ -456,9 +471,21 @@ export default function InstallDialog({
         t('install.toast.exists', { count: existing.length, names: existing.join(', ') }),
         'warning',
       );
-    if (errors.length > 0)
-      toast(t('common.nFailed', { count: errors.length, details: errors.join('; ') }), 'error');
-    if (ok > 0) toast(res.summary, blockedItems.length > 0 ? 'warning' : 'success');
+    const stop = explainInstallStop(errors, t);
+    if (stop.others.length > 0)
+      toast(
+        t('common.nFailed', {
+          count: stop.others.length,
+          details: joinItemErrors(stop.others),
+        }),
+        'error',
+      );
+    if (stop.message)
+      toast(stop.message, 'error', {
+        title: t('install.stop.title', { done: ok, total: res.results.length }),
+      });
+    else if (ok > 0)
+      toast(res.summary, blockedItems.length > 0 || errors.length > 0 ? 'warning' : 'success');
     for (const note of res.notes ?? []) toast(note, 'warning');
     if (blockedItems.length > 0) {
       if (ok > 0) refresh();
@@ -486,7 +513,7 @@ export default function InstallDialog({
     for (const w of d.warnings ?? []) toast(w, 'warning');
   };
 
-  const applyDiscovery = (from: string, d: DiscoverResult) => {
+  const applyDiscovery = (from: string, d: DiscoverResult, named = wanted) => {
     toastWarnings(d);
     const skills = d.skills.map((s) => ({ ...s, kind: 'skill' as const }));
     const agents = (d.agents ?? []).map((a) => ({
@@ -498,7 +525,7 @@ export default function InstallDialog({
       setSource(from);
       setFound({ source: from, items });
       const preselected =
-        requestedSkills(wanted, from, items) ??
+        requestedSkills(named, from, items)?.picked ??
         items.filter((i) => !isDiscoveredInstalled(from, i));
       setSelected(new Set(preselected.map((i) => i.path)));
       setFilter('');
@@ -532,8 +559,34 @@ export default function InstallDialog({
     skipAudit,
   });
 
+  // The command shown in the field is the one that runs; pressing the button is the approval.
+  const runCommand = () =>
+    withBusy('primary', async () => {
+      setCommandError('');
+      try {
+        const { results, notes } = await api.installFromCommand(src, into || undefined, force);
+        const failed = results.filter((r) => r.action !== 'installed');
+        const installed = results.filter((r) => r.action === 'installed').map((r) => r.name);
+        if (installed.length > 0) {
+          toast(t('install.toast.installed', { label: installed.join(', ') }), 'success');
+          for (const note of notes ?? []) toast(note, 'warning');
+          refresh();
+        }
+        if (failed.length > 0)
+          setCommandError(failed.map((r) => `${r.name}: ${r.message ?? ''}`).join('\n'));
+        else onClose();
+      } catch (e) {
+        if (installLost(e)) return;
+        setCommandError(requestFailure(e, cli?.label ?? '', t).message);
+      }
+    });
+
   const primary = () => {
     if (!src || locked) return;
+    if (cli) {
+      if (commandAllowed) void runCommand();
+      return;
+    }
     const opts = formOpts();
     if (tracking) {
       void withBusy('primary', () => runSingle({ source: src, track: true, ...opts }));
@@ -559,16 +612,16 @@ export default function InstallDialog({
   const installResult = (r: SearchResult) =>
     withBusy(`row:${r.source}`, async () => {
       const d = await api.discover(r.source);
-      const matched = r.skill ? d.skills.filter((s) => s.name === r.skill) : [];
-      if (matched.length > 0) {
+      const named = hubEntryRequest(r.source, r.skill);
+      const only = d.skills.length === 1 && !d.agents?.length ? d.skills : [];
+      const skills = requestedSkills(named, r.source.trim(), d.skills)?.picked ?? only;
+      if (skills.length > 0) {
         toastWarnings(d);
-        await runBatch({ source: r.source, skills: matched });
-      } else if (d.skills.length === 1 && !d.agents?.length) {
-        toastWarnings(d);
-        await runBatch({ source: r.source, skills: d.skills });
+        await runBatch({ source: r.source, skills });
       } else {
         setTrack(false);
-        applyDiscovery(r.source, d);
+        setWanted(named);
+        applyDiscovery(r.source.trim(), d, named);
       }
     });
 
@@ -1029,6 +1082,15 @@ export default function InstallDialog({
     const filtered = (found?.items ?? []).filter(
       (i) => !f || i.name.toLowerCase().includes(f) || i.description?.toLowerCase().includes(f),
     );
+    // Skills in different folders can share a name; their paths tell them apart.
+    const seen = new Set<string>();
+    const sharedNames = new Set<string>();
+    for (const i of found?.items ?? []) {
+      const n = i.name.toLowerCase();
+      (seen.has(n) ? sharedNames : seen).add(n);
+    }
+    const sharesName = (i: DiscoveredSkill) => sharedNames.has(i.name.toLowerCase());
+    const asked = found && !agents ? requestedSkills(wanted, found.source, found.items) : null;
     const allSelected = found !== null && selected.size === found.items.length;
     const toggle = (path: string) => {
       const next = new Set(selected);
@@ -1037,21 +1099,30 @@ export default function InstallDialog({
       setSelected(next);
     };
     const count = selected.size;
-    const primaryLabel = tracking
-      ? t('install.url.installRepo')
-      : found
-        ? t('install.url.install', { items: countLabel(agents ? 'agent' : 'skill', count) })
-        : t(isAgent ? 'install.url.findAgents' : 'install.url.findSkills');
+    const primaryLabel = cli
+      ? t('cliSkills.install.run')
+      : tracking
+        ? t('install.url.installRepo')
+        : found
+          ? t('install.url.install', { items: countLabel(agents ? 'agent' : 'skill', count) })
+          : t(isAgent ? 'install.url.findAgents' : 'install.url.findSkills');
     body = (
       <>
         <ConfigInstallPanel kind={kind} />
         {tabs}
         <div className="ss-fld">
-          <label htmlFor={`${ids}src`}>{t('install.url.sourceLabel')}</label>
+          <label htmlFor={`${ids}src`}>
+            {t(isAgent ? 'install.url.sourceLabel' : 'cliSkills.install.source')}
+          </label>
           <span className="ss-inp">
-            <LinkIcon size={15} className="shrink-0 text-ink-3" />
+            {cli ? (
+              <CLIIcon id={cli.provider?.id} size={18} />
+            ) : (
+              <LinkIcon size={15} className="shrink-0 text-ink-3" />
+            )}
             <SourceSuggestInput
               id={`${ids}src`}
+              className={cli ? 'font-mono text-[13px]' : undefined}
               autoFocus
               value={source}
               suggestions={usedSources}
@@ -1061,6 +1132,7 @@ export default function InstallDialog({
                 setSource(command?.source ?? value);
                 setWanted(command);
                 setFound(null);
+                setCommandError('');
               }}
               onPick={(row) => {
                 setSource(row.value);
@@ -1076,12 +1148,34 @@ export default function InstallDialog({
               placeholder="owner/repo"
             />
           </span>
-          <span className="hp">
-            {filledFrom?.source === source
-              ? t('install.url.filledIn', { items: countLabel(kind, filledFrom.count) })
-              : t('install.url.sourceHint')}
-          </span>
+          {!cli && (
+            <span className="hp">
+              {filledFrom?.source === source
+                ? t('install.url.filledIn', { items: countLabel(kind, filledFrom.count) })
+                : t('install.url.sourceHint')}
+            </span>
+          )}
         </div>
+
+        {cli && (
+          <>
+            <CLIPicture
+              id={cli.provider?.id}
+              label={cli.label}
+              skills={cli.provider?.command === src ? cli.provider.skills : []}
+            />
+            <p className="m-0 text-[13.5px] text-ink-2">
+              {t(commandAllowed ? 'cliSkills.install.body' : 'cliSkills.thisComputer', {
+                cli: cli.label,
+              })}
+            </p>
+            <Reveal open={commandError !== ''}>
+              <pre className="m-0 max-h-[200px] overflow-auto rounded-[var(--r-ctl)] bg-bad-bg px-3 py-2.5 font-mono text-[13px] whitespace-pre-wrap text-bad [overflow-wrap:anywhere]">
+                {commandError}
+              </pre>
+            </Reveal>
+          </>
+        )}
 
         {nothing === src && !found && !tracking && (
           <div className="ss-note inf">
@@ -1138,6 +1232,22 @@ export default function InstallDialog({
                 </div>
               </div>
             )}
+            {asked && asked.shared.length > 0 && (
+              <div className="ss-note inf mb-2.5">
+                <Info size={16} />
+                <div className="flex-1">
+                  {t('install.url.sharedName', { names: asked.shared.join(', ') })}
+                </div>
+              </div>
+            )}
+            {asked && asked.missing.length > 0 && (
+              <div className="ss-note inf mb-2.5">
+                <Info size={16} />
+                <div className="flex-1">
+                  {t('install.url.notInSource', { names: asked.missing.join(', ') })}
+                </div>
+              </div>
+            )}
             {/* Rows scroll inside the list frame, so the dialog keeps its height */}
             <div className="ss-list !shadow-none flex flex-col">
               <div className="max-h-[264px] overflow-y-auto">
@@ -1150,14 +1260,17 @@ export default function InstallDialog({
                     }}
                   >
                     <Checkbox
-                      label={item.name}
+                      label={sharesName(item) ? `${item.name} (${item.path})` : item.name}
                       hideLabel
                       checked={selected.has(item.path)}
                       onChange={() => toggle(item.path)}
                     />
                     <span className="nm m w-[170px] shrink-0 truncate">{item.name}</span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">
-                      {item.description}
+                    <span className="flex min-w-0 flex-1 flex-col text-[13px] text-ink-2">
+                      {sharesName(item) && (
+                        <span className="font-mono [overflow-wrap:anywhere]">{item.path}</span>
+                      )}
+                      <span className="truncate">{item.description}</span>
                     </span>
                     {isDiscoveredInstalled(found.source, item) && (
                       <span className="ss-st ok shrink-0 text-ok">Installed</span>
@@ -1170,19 +1283,22 @@ export default function InstallDialog({
         )}
 
         {canTrack && (
-          <div className="flex items-start gap-3.5">
-            <Switch
-              checked={track}
-              aria-labelledby={`${ids}track`}
-              className="mt-0.5"
-              onChange={setTrack}
-            />
-            <div className="flex flex-1 flex-col gap-0.5">
-              <span id={`${ids}track`} className="font-semibold">
-                {t('install.url.track')}
-              </span>
-              <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start gap-3.5">
+              <Switch
+                checked={track}
+                aria-labelledby={`${ids}track`}
+                className="mt-0.5"
+                onChange={setTrack}
+              />
+              <div className="flex flex-1 flex-col gap-0.5">
+                <span id={`${ids}track`} className="font-semibold">
+                  {t('install.url.track')}
+                </span>
+                <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
+              </div>
             </div>
+            <TrackScene track={track} agents={isAgent} />
           </div>
         )}
 
@@ -1201,7 +1317,7 @@ export default function InstallDialog({
             caption={tracking ? undefined : <InstallsTo folder={into} skill={skillName} />}
             hint="--into"
           />
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className={`grid grid-cols-2 gap-3.5 ${cli ? 'hidden' : ''}`}>
             {canTrack && (
               <Field
                 label={t('install.url.branch')}
@@ -1238,12 +1354,14 @@ export default function InstallDialog({
             checked={force}
             onChange={setForce}
           />
-          <Option
-            label={t('install.url.skipAudit')}
-            hint={t('install.url.skipAuditHint')}
-            checked={skipAudit}
-            onChange={setSkipAudit}
-          />
+          {!cli && (
+            <Option
+              label={t('install.url.skipAudit')}
+              hint={t('install.url.skipAuditHint')}
+              checked={skipAudit}
+              onChange={setSkipAudit}
+            />
+          )}
         </div>
       </>
     );
@@ -1255,11 +1373,19 @@ export default function InstallDialog({
         <Button
           variant="primary"
           loading={busy === 'primary'}
-          disabled={!src || locked || (found !== null && !tracking && count === 0)}
+          disabled={
+            !src || locked || (cli ? !commandAllowed : found !== null && !tracking && count === 0)
+          }
           onClick={primary}
         >
           {busy !== 'primary' &&
-            (found || tracking ? <Download size={15} /> : <Search size={15} />)}
+            (cli ? (
+              <Check size={15} />
+            ) : found || tracking ? (
+              <Download size={15} />
+            ) : (
+              <Search size={15} />
+            ))}
           {primaryLabel}
         </Button>
       </>

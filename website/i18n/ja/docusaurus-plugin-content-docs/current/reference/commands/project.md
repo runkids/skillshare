@@ -37,6 +37,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`、`standard`、`prefixed` のいずれか。空の値で継承に戻します |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 繰り返して複数の glob パターンを指定します。対応するリストを置き換え、空の値で解除します |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agent 用で、置き換えの扱いは同じです。フィルタには merge または copy モードが必要です |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | スキルのパターンを 1 つ追加または削除し、ほかのパターンはそのまま残します。複数指定するには繰り返します。すでにあるパターンを追加しても何も変わらず、存在しないパターンの削除は警告だけです。最後の include パターンを削除すると、すべてのスキルが再び同期されます。スキルが有効で、merge または copy モードである必要があります |
+| `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Agent 用で、動作は同じです |
 | `--git-exclude`, `--no-git-exclude` | add, edit | sync がフォルダーに配置したものを Git の `info/exclude` に載せる、または載せるのをやめます。どちらも指定しない場合は [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) に従います。[sync したファイルを git status に出さない](#git-exclude)を参照してください |
 | `--scan DIR` | add | ルート内のこのフォルダー以下にある各 Git checkout も同じ設定で追加します。複数のフォルダーは繰り返し指定します。[ワークスペース内の checkout](#scan) を参照してください |
 | `--machine-local` | add | `config.yaml` ではなく、このマシンだけに保存します |
@@ -51,7 +53,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 
 名前の変更でプロジェクトに届くスキルやエージェントが変わる場合、CLI と API は差分を表示し、保存を中止します。`app` を `shop` に変更するときに `app@claude` 専用のスキルを残すには、先にその `targets` に `shop@claude` を追加し、変更後に古い名前を削除します。
 
-リソースの設定を指定するとそのリソースが有効になり、既存の `enabled: false` も解除されます。設定を省略した場合、無効状態は保持されます。edit は指定した設定だけを変更し、既存のリソースを有効化してもその設定は保持されます。相反するトグルや、`--no-skills --skills-mode copy` のような無効化と設定の組み合わせは拒否されます。Agent の命名方式のフラグはありません。[`target`](/docs/reference/commands/target) と異なり、これらの include/exclude フラグは個々のパターンを追加・削除するのではなく、リストを置き換えます。
+リソースの設定を指定するとそのリソースが有効になり、既存の `enabled: false` も解除されます。設定を省略した場合、無効状態は保持されます。edit は指定した設定だけを変更し、既存のリソースを有効化してもその設定は保持されます。相反するトグルや、`--no-skills --skills-mode copy` のような無効化と設定の組み合わせは拒否されます。Agent の命名方式のフラグはありません。`--skills-include`、`--skills-exclude` と、その Agent 用のフラグはリスト全体を置き換えます。個々のパターンを変更するには、[`target`](/docs/reference/commands/target) と同じ名前の追加・削除フラグを使います。同じリストに対して両方を組み合わせることはできません。追加・削除フラグがリソースを有効にすることはないため、多数のプロジェクトに同じコマンドを実行しても、スキルや Agent が無効なプロジェクトで同期が始まることはありません。
 
 ## 例 {#examples}
 
@@ -98,6 +100,15 @@ skillshare project edit shop-web --skills-include 'frontend-*' --skills-include 
 skillshare project edit shop-web --skills-exclude= --skills-mode= --name=
 skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
+```
+
+ほかのフィルタを変えずに、1 つのスキルを複数のプロジェクトから除外します。
+
+```bash
+for project in shop-web shop-api; do
+  skillshare project edit "$project" --add-exclude legacy-review
+done
+skillshare project edit shop-web --remove-exclude legacy-review
 ```
 
 add と edit は、書き込む前に有効な設定全体を検証します。`config.yaml` に書き込む project の変更では、このマシンだけの project を除いた内容も検証します。ほかのマシンはその内容を読み込むためです。この検証に失敗すると何も保存されません。保存しようとしている project を変更するか、`config.yaml` 内のもう一方の project を直接変更してください。このマシンに保存された project では、`project edit` はローカルのコピーだけを変更します。編集は project が保存されている場所（`config.yaml`、またはこのマシンだけの project ならこのマシン）に保存されます。`config.yaml` では、YAML アンカーで宣言された project を編集すると、そのアンカーのエイリアスも変更されます。変更の結果には影響を受けたルートが列挙されます。何も変わらない add や edit は `applied: false` と `unchanged: true` を返し、それでも `--sync` は実行されます。異なる設定で add を繰り返すと失敗し、`project edit` を案内します。`--scan` を付けた場合は、そのフォルダーをスキップします。カスタム名はルートに見える形（例: `~name`、`./name`、`C:name`）にはできません。

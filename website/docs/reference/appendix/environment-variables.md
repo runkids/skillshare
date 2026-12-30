@@ -60,7 +60,8 @@ export XDG_CONFIG_HOME=~/my-config
 Some targets, such as OpenCode and Crush, keep their skills under it too; see [Targets under `~/.config`](../targets/supported-targets.md#targets-under-config).
 
 :::note
-If you set `XDG_CONFIG_HOME` after initial setup, move your existing `~/.config/skillshare/` directory to the new location manually. Then update the `sources:` paths in `config.yaml` to the new directory and run `skillshare sync`. Paths that still point at `~/.config/skillshare/` make `sync` fail, because that source is gone.
+If you set `XDG_CONFIG_HOME` after initial setup, move your existing `~/.config/skillshare/` directory to the new location manually.
+Update only the paths under `sources:` in `config.yaml` that pointed into the old directory. Run `skillshare sync -g` to refresh the global links.
 :::
 
 ---

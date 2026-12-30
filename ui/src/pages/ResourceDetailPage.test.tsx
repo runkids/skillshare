@@ -24,6 +24,7 @@ vi.mock('../api/client', async (load) => ({
     batchUninstall: vi.fn(),
     moveResources: vi.fn(),
     update: vi.fn(),
+    listCliSkills: vi.fn(),
   },
 }));
 vi.mock('../api/hubDrafts', () => ({ gitRefs: vi.fn() }));
@@ -465,4 +466,36 @@ it('saves and disables the nested agent when two paths share a flat name', async
   await user.click(await screen.findByRole('button', { name: 'More actions' }));
   await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
   expect(api.disableResource).toHaveBeenCalledWith('team/guide.md', 'agent');
+});
+
+it('opens the CLI dialog when the command of a skill fails', async () => {
+  const user = userEvent.setup();
+  const source = 'command:rex skill setup#skill=rex';
+  const rex: Skill = {
+    name: 'rex',
+    kind: 'skill',
+    flatName: 'rex',
+    relPath: 'rex',
+    sourcePath: '/skills/rex',
+    isInRepo: false,
+    source,
+    type: 'command-subdir',
+  };
+  renderDetail('/skills/rex', [rex], []);
+  vi.mocked(api.update).mockResolvedValue({
+    results: [
+      { name: 'rex', action: 'error', code: 'command.failed', output: 'unknown command: setup' },
+    ],
+  } as never);
+  vi.mocked(api.listCliSkills).mockResolvedValue({
+    setup: [],
+    recorded: [{ path: 'rex', label: 'Rex', command: 'rex skill setup', approved: true }],
+    providers: [],
+    canEnterCommand: true,
+  });
+  await user.click(await screen.findByRole('button', { name: 'More actions' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Update' }));
+  const dialog = await screen.findByRole('dialog', { name: 'rex was not updated' });
+  expect(within(dialog).getByText('unknown command: setup')).toBeInTheDocument();
+  expect(within(dialog).getByText("Paste Rex's new install command")).toBeInTheDocument();
 });

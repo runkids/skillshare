@@ -81,12 +81,19 @@ func TestDiscoverFolders_LeavesUnchangedSkillsOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unchanged := func(subdir, _, _ string) bool { return subdir == "skills/alpha" }
+	var index *repoTreeIndex
+	unchanged := func(subdir string, d *DiscoveryResult) bool {
+		index = d.gitTreeIndex()
+		return subdir == "skills/alpha"
+	}
 	d, ok := discoverFolders(source, []string{"skills/alpha", "skills/beta"}, unchanged, nil)
 	if !ok {
 		t.Fatal("expected the folders to be fetched alone")
 	}
 	defer CleanupDiscovery(d)
+	if index == nil || d.gitTreeIndex() != index || d.subdirTreeHash("skills/alpha") == "" {
+		t.Fatal("the sparse discovery must reuse the index of the complete tree")
+	}
 	if len(d.Skills) != 1 || d.Skills[0].Path != "skills/beta" {
 		t.Fatalf("want only skills/beta checked out, got %+v", d.Skills)
 	}

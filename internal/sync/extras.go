@@ -2,6 +2,7 @@ package sync
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io"
 	"maps"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
 )
@@ -55,8 +57,13 @@ func discoverExtraFiles(sourcePath string, strict bool) ([]string, error) {
 		return nil, fmt.Errorf("extras source is not a directory: %s", sourcePath)
 	}
 
+	walkRoot, err := resolveLinkRoot(sourcePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve extras source: %w", err)
+	}
+
 	var files []string
-	err = filepath.Walk(sourcePath, func(path string, fi os.FileInfo, walkErr error) error {
+	err = filepath.Walk(walkRoot, func(path string, fi os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			if strict {
 				return walkErr
@@ -72,7 +79,7 @@ func discoverExtraFiles(sourcePath string, strict bool) ([]string, error) {
 		if fi.Name() == reservedMetadataFile {
 			return nil // skillshare's internal tracking store, never sync it
 		}
-		rel, relErr := filepath.Rel(sourcePath, path)
+		rel, relErr := filepath.Rel(walkRoot, path)
 		if relErr != nil {
 			if strict {
 				return relErr
@@ -138,6 +145,11 @@ func (o ExtraSyncOptions) checkOutput(target, rel string) error {
 func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTargetConfig, spec *ExtensionSpec, opts ExtraSyncOptions) (*ExtraResult, error) {
 	if err := checkSourceApart(targetPath, sourcePath, mode == "symlink"); err != nil {
 		return nil, err
+	}
+	if mode != "symlink" {
+		if err := checkExtraOverlap(targetPath, sourcePath); err != nil {
+			return nil, err
+		}
 	}
 	if spec != nil {
 		// Transform extensions emit generated files into the target, so only
@@ -310,9 +322,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			default:
 				// Regular file: idempotent if identical, otherwise needs --force.
 				if existing, readErr := os.ReadFile(tgtFile); readErr == nil && bytes.Equal(existing, out) {
-					copies.record(tgtRel)
+					copies.record(tgtRel, sourcePath)
 					copies.recordSource(tgtRel, srcFile)
-					copies.recordSourceDir(tgtRel, sourcePath)
 					result.Synced++
 					continue
 				}
@@ -338,9 +349,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: write target: %v", rel, wErr))
 			continue
 		}
-		copies.record(tgtRel)
+		copies.record(tgtRel, sourcePath)
 		copies.recordSource(tgtRel, srcFile)
-		copies.recordSourceDir(tgtRel, sourcePath)
 		result.Synced++
 	}
 
@@ -351,7 +361,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 const (
 	ExtraLinkSynced    = "synced"           // a link to the source
 	ExtraLinkMissing   = "missing"          // nothing there yet
-	ExtraLinkElsewhere = "linked elsewhere" // a link to another path; replaced only with --force
+	ExtraLinkElsewhere = "linked elsewhere" // a link to another path
 	ExtraLinkNotLink   = "not a symlink"    // a real file or folder; --force replaces it only when it holds nothing but what sync placed
 	// ExtraFolderHoldsOwnFiles is a real folder that holds files skillshare did
 	// not place: not replaced, even with --force.
@@ -373,6 +383,20 @@ func ExtraDirLinkState(sourcePath, targetPath string) string {
 		return ExtraLinkElsewhere
 	}
 	return ExtraLinkSynced
+}
+
+// CanRepairExtraDirLink reports whether plain sync can replace a link
+// pointing to the project's former location after a folder move.
+func CanRepairExtraDirLink(sourcePath, targetPath string) bool {
+	return brokenFormerLink(sourcePath, targetPath)
+}
+
+func brokenFormerLink(sourcePath, targetPath string) bool {
+	if _, err := os.Stat(targetPath); !os.IsNotExist(err) {
+		return false
+	}
+	old := projectdir.BeforeMove(sourcePath)
+	return old != "" && LinksTo(targetPath, old)
 }
 
 // OwnExtraFiles lists what sits in dir that a directory extra synced from
@@ -457,7 +481,7 @@ func syncExtraSymlinkMode(sourcePath, targetPath string, dryRun, force bool, pro
 		result.Synced = 1
 		return result, nil
 	case ExtraLinkElsewhere:
-		if !force {
+		if !force && !CanRepairExtraDirLink(absSrc, targetPath) {
 			result.Skipped = 1
 			return result, nil
 		}
@@ -582,6 +606,26 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			continue
 		}
 
+		// Remove a managed file before creating children at its former path.
+		if copies != nil {
+			parent, err := extraManagedParent(targetPath, sourcePath, tgtRel, copies)
+			if err != nil {
+				result.Errors = append(result.Errors, err.Error())
+				continue
+			}
+			if parent != "" {
+				if dryRun {
+					result.Synced++
+					continue
+				}
+				if err := os.Remove(parent); err != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("prune %s: %v", parent, err))
+					continue
+				}
+				result.Pruned++
+			}
+		}
+
 		if dryRun {
 			if err := result.previewExtraParent(tgtFile); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("%s: failed to create parent dir: %v", rel, err))
@@ -622,17 +666,16 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 		if mode == "merge" {
 			pruned, pruneErrors := pruneExtraOrphans(targetPath, sourcePath, sourceSet, mode, empty, dryRun)
-			result.Pruned = pruned
+			result.Pruned += pruned
 			result.Errors = append(result.Errors, pruneErrors...)
 		}
 		if copies != nil {
 			// Outputs another extra's extension converted share this manifest,
 			// and this extra does not own them. Its own earlier outputs, from
 			// before it stopped using an extension, are pruned.
-			for key, dir := range copies.m.SourceDirs {
-				if dir != sourcePath {
-					sourceSet[filepath.FromSlash(key)] = true
-				}
+			copies.keepOtherExtraOutputs(sourceSet, sourcePath)
+			for key := range copies.m.Origins {
+				sourceSet[filepath.FromSlash(key)] = true
 			}
 			removed, err := copies.pruneOrphans(sourceSet, empty, dryRun)
 			if err != nil {
@@ -765,11 +808,50 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
-			copies.record(tgtRel)
+			copies.record(tgtRel, "")
 		}
 	}
 
 	return 1, 0, nil
+}
+
+// extraManagedParent returns the first parent of rel that we can prune. It
+// stops at a user's file, but looks for our old links under a user's folder link.
+func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (string, error) {
+	parts := strings.Split(rel, string(filepath.Separator))
+	for i := range parts[:len(parts)-1] {
+		parent := filepath.Join(parts[:i+1]...)
+		path := filepath.Join(root, parent)
+		info, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() {
+			link := utils.IsLinkMode(path, info.Mode())
+			key := filepath.ToSlash(parent)
+			if copies.m.Origins[key] != "" {
+				return "", nil
+			}
+			dir := cmp.Or(copies.m.SourceDirs[key], sourcePath)
+			if link && linkPointsIntoSource(path, sourcePath) {
+				dest, err := utils.ResolveLinkTarget(path)
+				if err != nil || filepath.Base(dest) != filepath.Base(parent) {
+					return "", fmt.Errorf("%s: failed to create parent dir: unrelated link", rel)
+				}
+				return path, nil
+			}
+			if dir == sourcePath && copies.owns(parent) {
+				return path, nil
+			}
+			if !link {
+				return "", nil
+			}
+		}
+	}
+	return "", nil
 }
 
 // pruneExtraOrphans walks the target directory and removes files that have no
@@ -777,10 +859,21 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 // user-created local files, links elsewhere and the links that empty keeps are
 // preserved. Empty parent directories are cleaned up. A dry run removes nothing.
 func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]bool, mode string, empty *EmptySources, dryRun bool) (pruned int, errors []string) {
+	if ClassifyTargetRoot(targetPath, sourcePath) == TargetRootSourceLink || utils.SameDir(targetPath, sourcePath) {
+		return 0, nil
+	}
+	if err := checkExtraOverlap(targetPath, sourcePath); err != nil {
+		return 0, []string{err.Error()}
+	}
+	walkRoot, err := resolveLinkRoot(targetPath)
+	if err != nil {
+		return 0, nil
+	}
+
 	// Collect paths to prune (walk first, delete after to avoid mutation during walk)
 	var toRemove []string
 
-	_ = filepath.Walk(targetPath, func(path string, info os.FileInfo, walkErr error) error {
+	_ = filepath.Walk(walkRoot, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return nil
 		}
@@ -791,13 +884,13 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 			// A directory occupying a claimed output path is a skipped conflict
 			// (the source wanted a file there but we refused to clobber it).
 			// Leave its contents entirely untouched — never prune inside it.
-			if rel, relErr := filepath.Rel(targetPath, path); relErr == nil && sourceFiles[rel] {
+			if rel, relErr := filepath.Rel(walkRoot, path); relErr == nil && sourceFiles[rel] {
 				return filepath.SkipDir
 			}
 			return nil
 		}
 
-		rel, relErr := filepath.Rel(targetPath, path)
+		rel, relErr := filepath.Rel(walkRoot, path)
 		if relErr != nil {
 			return nil
 		}
@@ -839,8 +932,8 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 		}
 		pruned++
 
-		// Clean empty parent directories up to targetPath
-		cleanEmptyParents(filepath.Dir(path), targetPath)
+		// Clean empty parent directories up to walkRoot
+		cleanEmptyParents(filepath.Dir(path), walkRoot)
 	}
 
 	return pruned, errors
@@ -874,6 +967,12 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 	case "merge":
 		return PruneExtraTarget(targetPath, sourcePath, mode)
 	case "copy":
+		if utils.SameDir(targetPath, sourcePath) {
+			return 0, nil
+		}
+		if err := checkExtraOverlap(targetPath, sourcePath); err != nil {
+			return 0, []string{err.Error()}
+		}
 		return pruneExtraManagedFiles(targetPath, managedFiles)
 	case "symlink":
 		return pruneExtraSymlinkTarget(targetPath)
@@ -1002,15 +1101,19 @@ func pruneExtraManagedFiles(targetPath string, managedFiles map[string]bool) (pr
 	if len(managedFiles) == 0 {
 		return 0, nil
 	}
-	if _, err := os.Lstat(targetPath); err != nil {
+	if _, err := os.Stat(targetPath); err != nil {
 		if os.IsNotExist(err) {
 			return 0, nil
 		}
 		return 0, []string{fmt.Sprintf("prune %s: %v", targetPath, err)}
 	}
+	walkRoot, err := resolveLinkRoot(targetPath)
+	if err != nil {
+		return 0, []string{fmt.Sprintf("prune %s: %v", targetPath, err)}
+	}
 
 	var toRemove []string
-	_ = filepath.Walk(targetPath, func(path string, info os.FileInfo, walkErr error) error {
+	_ = filepath.Walk(walkRoot, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			errors = append(errors, fmt.Sprintf("prune %s: %v", path, walkErr))
 			return nil
@@ -1019,7 +1122,7 @@ func pruneExtraManagedFiles(targetPath string, managedFiles map[string]bool) (pr
 			if info.Name() == ".git" {
 				return filepath.SkipDir
 			}
-			if rel, relErr := filepath.Rel(targetPath, path); relErr == nil && managedFiles[rel] {
+			if rel, relErr := filepath.Rel(walkRoot, path); relErr == nil && managedFiles[rel] {
 				return filepath.SkipDir
 			}
 			return nil
@@ -1027,7 +1130,7 @@ func pruneExtraManagedFiles(targetPath string, managedFiles map[string]bool) (pr
 		if strings.HasPrefix(info.Name(), ".") {
 			return nil
 		}
-		rel, relErr := filepath.Rel(targetPath, path)
+		rel, relErr := filepath.Rel(walkRoot, path)
 		if relErr != nil {
 			return nil
 		}
@@ -1046,10 +1149,10 @@ func pruneExtraManagedFiles(targetPath string, managedFiles map[string]bool) (pr
 			continue
 		}
 		pruned++
-		if rel, err := filepath.Rel(targetPath, path); err == nil {
+		if rel, err := filepath.Rel(walkRoot, path); err == nil {
 			copies.forget(rel)
 		}
-		cleanEmptyParents(filepath.Dir(path), targetPath)
+		cleanEmptyParents(filepath.Dir(path), walkRoot)
 	}
 	if err := copies.save(); err != nil {
 		errors = append(errors, fmt.Sprintf("prune %s: %v", targetPath, err))
@@ -1258,6 +1361,16 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 	if _, err := os.Stat(targetDir); os.IsNotExist(err) {
 		return nil, fmt.Errorf("target directory does not exist: %s", targetDir)
 	}
+	if utils.SameDir(targetDir, sourceDir) {
+		return result, nil
+	}
+	if err := checkExtraOverlap(targetDir, sourceDir); err != nil {
+		return nil, err
+	}
+	walkTarget, err := resolveLinkRoot(targetDir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve target directory: %w", err)
+	}
 
 	// Ensure source directory exists
 	if !opts.DryRun {
@@ -1283,7 +1396,7 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 	claimed := make(map[string]bool)
 	filter := newExtraFilter(target.Include, target.Exclude)
 
-	err := filepath.Walk(targetDir, func(path string, info os.FileInfo, walkErr error) error {
+	err = filepath.Walk(walkTarget, func(path string, info os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return nil
 		}
@@ -1309,7 +1422,7 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 			return nil // skillshare's copy tracking, not user content
 		}
 
-		rel, err := filepath.Rel(targetDir, path)
+		rel, err := filepath.Rel(walkTarget, path)
 		if err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("cannot compute relative path: %s", path))
 			return nil
@@ -1411,4 +1524,16 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 	}
 
 	return result, nil
+}
+
+// Per-file operations walk through a linked target root. Neither tree may
+// contain the other, or a target walk can move or prune the source itself.
+func checkExtraOverlap(target, source string) error {
+	if source == "" || utils.SameDir(target, source) {
+		return nil
+	}
+	if holds(target, sourcewalk.Canonical(source)) || holds(source, sourcewalk.Canonical(target)) {
+		return fmt.Errorf("target folder %s overlaps the source %s: %s", target, source, apartAdvice)
+	}
+	return nil
 }

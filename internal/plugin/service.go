@@ -440,6 +440,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			}
 			selectors = nil
 		}
+		if err := discovered.selectionWithinLimits(selectors); err != nil {
+			return nil, err
+		}
 		for _, selector := range selectors {
 			idx := slices.IndexFunc(discovered.Candidates, func(c Candidate) bool {
 				return c.Name == selector || (selector == "" && len(discovered.Candidates) == 1)
@@ -520,7 +523,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				digest := hash([]byte(digestInput))[:16]
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
-				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
+				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.digestFor(c.Name), Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
 				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
 					b.ID = c.Name
@@ -942,6 +945,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					c.MessageKey = "plugins.note.selection"
 				case "check", "update":
 					c, err = s.checkOrUpdate(ctx, r, c, action, decl, declared, exists, host(target))
+					if agent == "claude" && exists && c.Action == "update" && c.Binding.Source == "" {
+						c.nativeBefore = item.Version
+					}
 					if err != nil {
 						return nil, err
 					}
@@ -1319,10 +1325,35 @@ func (s *Service) prepareChange(ctx context.Context, r Request, d *document, hos
 			}
 		}
 	}
+	if c.Action == "update" && agent == "claude" && c.Binding.Source != "" {
+		for _, item := range h.Installed {
+			if item.ID != c.ID {
+				continue
+			}
+			// Claude's native plugin update skips a plugin whose version did not change.
+			// Reinstall so updated content reaches Claude, but never re-enable one the
+			// user disabled natively.
+			if c.Binding.Version == "" || item.Version == c.Binding.Version {
+				if item.EnabledKnown && !item.Enabled {
+					skip("plugins.skip.keepEnablement", "Update in Claude Code to preserve native enablement.", map[string]string{"agent": "Claude Code"})
+				} else {
+					c.claudeReinstall = true
+				}
+			}
+			break
+		}
+	}
 	// Only changes that will run a native command need native support; an intentional skip above
 	// is not a failed target.
 	if c.Action != "blocked" && c.Action != "noop" && c.Action != "forget" && c.Action != "skip" && c.Action != "import" && c.Action != "update-available" && c.Action != "native-check" {
-		if err := s.verifyCommand(ctx, c.Target, c.Action, c.ID); err != nil {
+		if c.claudeReinstall {
+			for _, op := range []string{"remove-for-reinstall", "install"} {
+				if err := s.verifyCommand(ctx, c.Target, op, c.ID); err != nil {
+					failChange(err.Error(), "", nil)
+					break
+				}
+			}
+		} else if err := s.verifyCommand(ctx, c.Target, c.Action, c.ID); err != nil {
 			failChange(err.Error(), "", nil)
 		}
 	}
@@ -1435,7 +1466,8 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	c.Components, c.sourceVersion = candidate.TargetInfo[agent].Components, &candidate.Version
-	if disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
+	digest := disc.digestFor(plugin)
+	if digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
 		c.Action = "noop"
 	} else if r.Action == "check" {
 		c.Action = "update-available"
@@ -1445,9 +1477,9 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		c.Binding.Source, c.Binding.SourceRef, c.Binding.Plugin, c.Binding.Entry = source, ref, plugin, entry
 		c.Binding.Version = candidate.TargetInfo[agent].Version
 		c.Binding.Commit = disc.Commit
-		c.Binding.Digest = disc.Digest
+		c.Binding.Digest = digest
 	} else {
-		c.Binding.Digest = disc.Digest
+		c.Binding.Digest = digest
 		c.Binding.Commit = disc.Commit
 		c.Binding.SourceRef = disc.SourceRef
 		c.Binding.Version = candidate.TargetInfo[agent].Version

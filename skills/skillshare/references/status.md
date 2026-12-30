@@ -70,6 +70,8 @@ skillshare search <query> -n 10     # Limit results (default: 20)
 
 **Requires:** GitHub auth (`gh` CLI or `GITHUB_TOKEN` env var).
 
+A result (or a `--hub` entry without `skill`) that is a whole repository or ZIP with several skills opens a second picker for which to install. Without a terminal, use `skillshare install <source> -s <names>` instead.
+
 **Query examples:**
 - `react performance` - Performance optimization
 - `pr review` - Code review skills
@@ -85,6 +87,8 @@ In global and project mode, each first-level symlink or Windows junction in the 
 A first-level link to a folder, or to a missing place, in the agents source is info too: agent discovery never follows it, and `follow_source_links` does not apply to agents. Move the agent files into the agents source, or link each `.md` file instead. A link named `*.md` counts as an agent and gets no line. In `doctor --json`, each reported link is an `agents_source_links` check.
 
 In project mode, a `.skillshare/skills.lock.json` that cannot be read, such as after a merge conflict, is a `lockfile` error; without a problem the check is not listed. The same goes for `project_agents`: an error for an unreadable `.skillshare/agents.lock.json`, a warning for a tracked agent repo that `agents/.gitignore` names but `config.yaml` does not. `source_logins` is a warning for a source URL in `config.yaml` or the lockfile that holds a login, as older releases wrote it.
+
+In project mode with a `hermes` target, `hermes_project_skills` warns when Hermes will load none of the synced skills: the project folder does not hold `.git`, Hermes has `skills.project_discovery` off, or the project is not trusted yet (`hermes skills trust`, Hermes 0.20.3 or later). It reads the Hermes home (`HERMES_HOME`, or `~/.hermes`) and says nothing about trust when another Hermes profile is active.
 
 Hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the source are a `leftover_folders` warning. They are not skills, and `commit`, `push` and `pull` leave them out. Doctor suggests `skillshare uninstall <folder>` (moves it to trash), or renaming it back when it is the only copy of the skill; never delete one without checking that.
 
@@ -173,3 +177,5 @@ commits once.
 `list` and `status` warn when an enabled `follow_source_links` policy skips an unavailable first-level source link; healthy skills remain in the inventory. With `--json`, warnings go to stderr so stdout stays valid JSON.
 
 The dashboard Updates tab lists followed Git checkouts as information only, with the link name and target path. It does not check, update, or force-retry them; manage them yourself or use `skillshare update <link>` explicitly.
+
+Global `doctor` reports `shadowed_source_settings` when `sources.skills`, `sources.agents`, or `sources.extras` overrides `source`, `agents_source`, or `extras_source`, respectively. Update the nested value and remove the redundant key.

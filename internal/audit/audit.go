@@ -10,8 +10,13 @@ import (
 var ErrBlocked = errors.New("blocked by security audit")
 
 const (
-	maxScanFileSize        = 1_000_000 // 1MB
-	maxScanDepth           = 6
+	maxScanFileSize = 1_000_000 // 1MB
+	maxScanDepth    = 6
+	// A hidden folder above either limit is a local environment or package
+	// store: reading a small Python .venv takes ten seconds. The largest one in
+	// 2,657 published skills has 22 files and 0.2 MB.
+	maxHiddenFiles         = 200
+	maxHiddenBytes         = 2_000_000
 	analyzabilityThreshold = 0.70
 )
 
@@ -75,7 +80,7 @@ func RuleContextNote(context string) string {
 // categoryForPattern maps a rule pattern name to a broad category.
 func categoryForPattern(pattern string) string {
 	switch {
-	case strings.Contains(pattern, "injection") || strings.Contains(pattern, "unsafe-deserialization") || strings.Contains(pattern, "hidden-comment") || pattern == "prompt-leakage" || pattern == "anti-refusal":
+	case strings.Contains(pattern, "injection") || strings.Contains(pattern, "unsafe-deserialization") || strings.Contains(pattern, "hidden-comment") || pattern == "prompt-leakage" || pattern == "anti-refusal" || pattern == "run-on-install":
 		return CategoryInjection
 	case strings.Contains(pattern, "exfiltration") || strings.Contains(pattern, "ssrf-") || strings.Contains(pattern, "fetch-with-pipe") || pattern == "agent-snooping":
 		return CategoryExfiltration

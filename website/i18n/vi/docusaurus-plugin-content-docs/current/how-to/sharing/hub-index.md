@@ -134,7 +134,7 @@ skillshare search --hub ./skillshare-hub.json
 :::tip Repo riêng & GitHub Enterprise
 Source hub SSH được clone bằng SSH agent/khóa của bạn, nên chúng hoạt động cho repo riêng và host GitHub Enterprise (GHE) nơi raw URL HTTPS chuyển hướng tới trang đăng nhập. Đường dẫn chỉ mục trong repo lấy từ hậu tố `//path` và mặc định là `skillshare-hub.json` ở thư mục gốc repo. Cả URL dạng scp (`git@host:org/repo.git`) và dạng scheme (`ssh://git@host/org/repo.git`) đều dùng được. Lưu nó một lần bằng [`hub add`](/docs/reference/commands/hub#hub-add) để tìm kiếm theo nhãn thay thế.
 
-Khi một hub GitHub/GHE được tải qua SSH, source skill có tiền tố miền cùng host thừa hưởng danh tính SSH của hub. Ví dụ, URL hub `acme@acme.ghe.com:Org/skills.git//hubs/team.json` cho phép một source mục `acme.ghe.com/Org/skills/skills/reviewer` cài qua SSH. Nếu hub được tải qua HTTP, một file cục bộ, hoặc một host khác, source có tiền tố miền vẫn là source HTTPS.
+Khi một hub GitHub/GHE được tải qua SSH, source skill có tiền tố miền cùng host thừa hưởng danh tính SSH của hub. Ví dụ, URL hub `acme@acme.ghe.com:Org/skills.git//hubs/team.json` cho phép một source mục `acme.ghe.com/Org/skills/skills/reviewer` cài qua SSH. Nếu hub được tải qua HTTP, một file cục bộ, hoặc một host khác, source có tiền tố miền vẫn là source HTTPS. Mục `github.com` được ghim vào một nhánh, tag hoặc commit, như `github.com/Org/skills/tree/v1.2.0/skills/reviewer`, giữ nguyên URL HTTPS, vì URL SSH không thể chỉ định ref. Nếu bạn chỉ có quyền truy cập SSH, hãy cài bằng `--branch` thay thế: `skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`.
 :::
 
 ## Web dashboard
@@ -203,7 +203,7 @@ Chỉ mục tuân theo Schema v1:
 | `name` | Có | Tên hiển thị của skill |
 | `source` | Có | Source cài đặt (dạng rút gọn GitHub, URL hoặc đường dẫn cục bộ) |
 | `description` | Khuyến nghị | Mô tả ngắn để khớp tìm kiếm |
-| `skill` | Không | Tên skill cụ thể trong một repo nhiều skill (dùng với `install -s`) |
+| `skill` | Không | Một skill trong repo nhiều skill, theo tên hoặc theo đường dẫn tương đối so với `source`, chẳng hạn `skills/pdf`. Chỉ skill đó được cài. Khi nhiều skill trùng tên, giá trị này chỉ skill nằm đúng tại đường dẫn đó; nếu không có, `search` dừng lại và liệt kê đường dẫn của chúng, còn dashboard sẽ yêu cầu bạn chọn. Khi không có `skill` và `source` là một repo hoặc tệp ZIP có nhiều skill, cả hai đều hỏi bạn muốn cài skill nào |
 | `tags` | Không | Thẻ phân loại để lọc và nhóm |
 
 ### Trường cấp tài liệu

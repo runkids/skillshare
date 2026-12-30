@@ -90,6 +90,7 @@ func importsAgents(path, agents string) bool {
 	lines := strings.Split(string(data), "\n")
 	for _, n := range ImportLines(string(data)) {
 		ref := strings.TrimPrefix(strings.TrimSpace(lines[n-1]), "@")
+		ref = strings.ReplaceAll(ref, `\ `, " ")
 		if !filepath.IsAbs(ref) {
 			ref = filepath.Join(filepath.Dir(path), ref)
 		}

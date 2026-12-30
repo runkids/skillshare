@@ -167,10 +167,14 @@ func (t *copyTracker) owns(rel string) bool {
 	return err == nil && h == sum
 }
 
-// record remembers rel's current content. New content drops the source it was
-// converted from; a transform records its source again right after.
-func (t *copyTracker) record(rel string) {
+// record tracks rel as copied. sourceDir is the source folder of the extra
+// that converted it, or "" for any other copy.
+func (t *copyTracker) record(rel, sourceDir string) {
 	key := filepath.ToSlash(rel)
+	if t.m.SourceDirs[key] != sourceDir {
+		delete(t.m.Sources, key)
+		t.recordSourceDir(key, sourceDir)
+	}
 	if h, err := utils.FileHash(filepath.Join(t.dir, rel)); err == nil && t.m.Managed[key] != h {
 		t.m.Managed[key] = h
 		delete(t.m.Sources, key)
@@ -194,18 +198,19 @@ func (t *copyTracker) recordSource(rel, srcPath string) {
 	t.changed = true
 }
 
-// recordSourceDir remembers which extra's source folder rel was converted
-// from, so a merge extra sharing the folder can tell it from its own.
-func (t *copyTracker) recordSourceDir(rel, sourceDir string) {
-	key := filepath.ToSlash(rel)
-	if t.m.SourceDirs[key] == sourceDir {
+// recordSourceDir remembers which extra's source folder an output was
+// converted from, so a merge extra sharing the folder can tell it from its own.
+func (t *copyTracker) recordSourceDir(key, sourceDir string) {
+	t.changed = true
+	if sourceDir == "" {
+		delete(t.m.SourceDirs, key)
 		return
 	}
+	delete(t.m.Origins, key)
 	if t.m.SourceDirs == nil {
 		t.m.SourceDirs = make(map[string]string)
 	}
 	t.m.SourceDirs[key] = sourceDir
-	t.changed = true
 }
 
 // convertedMatches requires both the output and its source to match
@@ -251,7 +256,7 @@ func (t *copyTracker) forget(rel string) {
 func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, outputExt string) {
 	origins := make(map[string]string)
 	for _, a := range agents {
-		if name := ApplyOutputExt(a.FlatName, outputExt); t.m.Managed[name] != "" {
+		if name := ApplyOutputExt(a.FlatName, outputExt); t.m.Managed[name] != "" && t.m.SourceDirs[name] == "" {
 			origins[name] = filepath.ToSlash(a.RelPath) // of two with one name, the last is the copy
 		}
 	}
@@ -264,6 +269,16 @@ func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, output
 		}
 		t.m.Origins[name] = origin
 		t.changed = true
+	}
+}
+
+// keepOtherExtraOutputs protects converted extras in a shared target.
+// Agents pass an empty sourceDir because they own no extra outputs.
+func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir string) {
+	for key, dir := range t.m.SourceDirs {
+		if dir != sourceDir {
+			expected[filepath.FromSlash(key)] = true
+		}
 	}
 }
 

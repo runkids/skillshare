@@ -27,6 +27,7 @@ import (
 
 // Server holds the HTTP server state
 type Server struct {
+	roamTickets sync.Map // one-use preview IDs to *plugin.RoamPreview
 	cfg         *config.Config
 	skillsStore *install.MetadataStore
 	agentsStore *install.MetadataStore
@@ -45,6 +46,10 @@ type Server struct {
 
 	// follow is nil while follow_source_links is off; see snapshotFollow.
 	follow atomic.Pointer[followConfig]
+
+	// stopping is set once shutdown starts: batches save after the current item
+	// and start no other, since the process exits soon after.
+	stopping atomic.Bool
 
 	// pluginStop asks the running plugin batch update to start no further plugins.
 	pluginStop atomic.Bool
@@ -522,6 +527,7 @@ func (s *Server) StartWithContext(ctx context.Context) error {
 	case <-ctx.Done():
 	}
 
+	s.stopping.Store(true)
 	fmt.Println("\nShutting down server...")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -611,6 +617,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("DELETE /api/projects", s.requireGlobalProjects(s.handleRemoveProject))
 	s.mux.HandleFunc("POST /api/projects/convert", s.requireGlobalProjects(s.handleConvertProject))
 	s.mux.HandleFunc("POST /api/projects/scan", s.requireGlobalProjects(s.handleScanProjects))
+	s.mux.HandleFunc("POST /api/projects/exclude", s.requireGlobalProjects(s.handleProjectExclude))
 
 	// Sync matrix
 	s.mux.HandleFunc("GET /api/sync-matrix", s.handleSyncMatrix)
@@ -657,6 +664,9 @@ func (s *Server) registerRoutes() {
 	// Update & Check
 	s.mux.HandleFunc("POST /api/update", withLongWriteDeadline(s.changesProject(s.handleUpdate)))
 	s.mux.HandleFunc("GET /api/update/stream", requireSameOrigin(s.handleUpdateStream))
+	s.mux.HandleFunc("GET /api/cli-skills", s.handleListCLISkills)
+	s.mux.HandleFunc("POST /api/cli-skills/update", s.requireLocalCommand(s.changesProject(s.handleUpdateCLISkills)))
+	s.mux.HandleFunc("POST /api/cli-skills/install", s.requireLocalCommand(s.changesProject(s.handleInstallFromCommand)))
 	s.mux.HandleFunc("GET /api/check/stream", s.handleCheckStream)
 	s.mux.HandleFunc("GET /api/check", withLongWriteDeadline(s.handleCheck))
 
@@ -695,6 +705,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/trash/empty", s.handleEmptyTrash)
 
 	// Extras
+	s.mux.HandleFunc("POST /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamAction))
+	s.mux.HandleFunc("GET /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamInventory))
 	s.mux.HandleFunc("GET /api/plugins", s.requireLocalPlugin(s.handlePluginList))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files", s.requireLocalPlugin(s.handlePluginFiles))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files/{filepath...}", s.requireLocalPlugin(s.handlePluginFile))

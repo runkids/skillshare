@@ -7,6 +7,17 @@ sidebar_position: 3
 ポータブルな MCP 接続定義を管理し、ネイティブな Agent 設定を同期します。
 まずは [Set up MCP once](/docs/how-to/daily-tasks/sharing-mcp) から始めてください。
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Pi CLI と共有するプロジェクトファイルの書き込み先は一つだけ選択します。stdio と HTTP に対応します。プロジェクトでグローバルサーバーを無効にできますが、接続の再定義はできません。認証情報は Roam で管理します。ヘッダー、埋め込み認証、ネイティブオプション、変数展開は非対応です。同名の環境変数を継承できます。
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## コマンド
 
 ```bash
@@ -388,7 +399,7 @@ OpenCode 2 は global サーバーを同名の project エントリで置き換�
 
 Claude Code は 1 つのスコープからサーバーエントリ全体を取得し、フィールドをマージすることは決してないため、`.mcp.json` 内のスイッチはサーバーをオフにするのではなく置き換えてしまいます。Claude Code は
 `/mcp` パネルが編集するのと同じ、project ごとの独自のオフリストを `~/.claude.json` に保持しています。
-Skillshare はこの project の絶対パスの下にその名前を追加し、`.mcp.json` には何も書き込みません。
+Skillshare はシンボリックリンクを解決したメインリポジトリのルートに名前を追加し、`.mcp.json` には書き込みません。サブフォルダやリンクされた worktree で実行しても、リポジトリ全体とすべての worktree でサーバーが無効になります。
 
 ```bash
 skillshare mcp add company-docs --disabled --target claude
@@ -903,6 +914,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `mcp serve` は、Skill の同期先フォルダーにアクセスできない Agent（使い捨ての VM 上の Agent や MCP gateway の背後にある Agent など）向けの MCP サーバーで、[編集をオンにしない限り](#edit-skills-over-mcp)読み取り専用です。[Skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension)
 （`io.modelcontextprotocol/skills`、SEP-2640）の `skills/list`、`skills/get`、`resources/list`、`resources/read`、`resources/directory/read` を実装しています。各 Skill は 1 つのエントリで、その URI は `skill://_team/tools/pdf/SKILL.md` のように source 内のパスに従います。エントリには frontmatter 全体と、`sha256` ダイジェストとサイズ付きのすべてのファイルが含まれます。自分のマシン上の Agent はすでに `sync` で Skill を受け取っているため、それらを `mcp serve` にも接続すると各 Skill が二重に表示されます。
 
+追跡対象リポジトリのルートにある Skill は例外です。フォルダー名の先頭の `_` は Skill 名に使えないため、`skill://_rodboev-pr/pr/SKILL.md` のように名前を追加します。入れ子の Skill は元のパスを使います。`pr/` にも Skill がある場合はそちらを優先し、ルートの Skill をスキップします。
+
 `resources/list` は、提供する `SKILL.md` の frontmatter の名前と説明を一覧表示します。
 `directoryRead: true` により、client は `resources/directory/read`（`uri`、任意の `cursor`）で
 `skill://_team/tools/pdf` のような Skill のルートとそのサブディレクトリを参照できます。応答の `resources` は直下の項目のみで、
@@ -911,13 +924,13 @@ MIME タイプが `inode/directory` の空ディレクトリも含みます。�
 両方の一覧は URI 順で、1 ページ最大 100 件です。`nextCursor` を `cursor` として渡すと
 続きが取得でき、Skill と同じ選択・更新ルールが適用されます。
 
-ほとんどの Agent はまだ Skills extension に対応していないため（下記参照）、サーバーは 2 つのツールも提供します。`list_skills` は名前、説明、URI を一覧表示し（`query` で絞り込み可能。1 回の応答は最大 200 件）、`read_skill` は Skill の `SKILL.md` または他のファイルを読み、`SKILL.md` の場合はその Skill の他のファイルも一覧表示します。MCP ツールを使える Agent なら、ツールを中継する gateway 経由でも、この方法で Skill を読めます。Skills extension を宣言したクライアントは Skill をネイティブに読み込み、この 2 つのツールは提供されないため、各 Skill が二重に表示されることはありません。Claude Code（v2.1.332）は Skill 一覧を要求するときにだけ extension を宣言するため、Skill はネイティブに読み込まれますが、2 つのツールも提供されます。両方のツールには `readOnlyHint` が付いているため、データを変更するツールの前に確認するクライアントや gateway も、確認なしで呼び出します。ツール経由で読んだ内容は Agent にとって通常のテキストであり、Agent 自身の Skill 承認は適用されません。
+ほとんどの Agent はまだ Skills extension に対応していないため（下記参照）、サーバーは 2 つのツールも提供します。`list_skills` は名前、説明、URI を一覧表示し（`query` で絞り込み、`group` でグループまたは `skill://` URI の接頭辞を指定できます。`limit` と `offset` でページを指定でき、該当する総件数も表示されます。既定では 1 ページ最大 200 件です）、`read_skill` は Skill の `SKILL.md` または他のファイルを読み、`SKILL.md` の場合はその Skill の他のファイルも一覧表示します。MCP ツールを使える Agent なら、ツールを中継する gateway 経由でも、この方法で Skill を読めます。Skills extension を宣言したクライアントは Skill をネイティブに読み込み、この 2 つのツールは提供されないため、各 Skill が二重に表示されることはありません。Claude Code（v2.1.332）は Skill 一覧を要求するときにだけ extension を宣言するため、Skill はネイティブに読み込まれますが、2 つのツールも提供されます。両方のツールには `readOnlyHint` が付いているため、データを変更するツールの前に確認するクライアントや gateway も、確認なしで呼び出します。ツール経由で読んだ内容は Agent にとって通常のテキストであり、Agent 自身の Skill 承認は適用されません。
 
 - **選択。** `--target` を指定しない場合、有効なすべての Skill が提供されます。`--target NAME`
   は、sync mode にかかわらず、その target の `include`/`exclude` フィルターと frontmatter の `targets` を適用します。Skill は常に source から取得されます。Skill がオフになっている target を指定するとエラーになります。
 - **スキップされる Skill。** 次の場合、Skill は stderr に警告を出してスキップされます。`SKILL.md`
   がリンクである、または frontmatter で始まっていない場合。`name` が Agent Skills の命名規則に違反している、
-  またはディレクトリ名と異なる場合（`install --name` の後など）。説明がない、または 1,024 文字を超える場合、
+  またはディレクトリ名と異なる場合（`install --name` の後など。上記の追跡対象リポジトリのルートは例外です）。説明がない、または 1,024 文字を超える場合、
   あるいは `compatibility` が空または 500 文字を超える場合。ファイルが 512 個を超える、または 16 MiB を超える場合。
   提供されないネストした Skill を含む場合。
   `skillshare mcp serve --check` は、同じ選択フラグでそれらの Skill と理由を一覧表示し、提供せずに終了します。
@@ -993,7 +1006,7 @@ mcp:
 - **`not_writable`**: Skill が一覧にない、追跡対象のリポジトリ内にある、または upstream からインストールされた場合。`update` がそれらの変更を上書きしてしまうためです。
 - **`conflict`**: 読み取りまたはプレビューの後にファイルが変更された場合。もう一度読み取ってください。
 - **`invalid`**: 新しい内容では Skill が検証に失敗する、またはファイルが UTF-8 テキストではない場合。
-- **`audit_blocked`**: 新しい内容では Skill に `audit.block_threshold` 以上の検出結果がある、または audit を実行できなかった場合。`install` と同様に、`install --force` で受け入れた検出結果はブロックしません。各検出結果は新規か既存かが示され、行番号ではなくルールと一致した行で照合されるため、編集で何が増えるかが分かります。
+- **`audit_blocked`**: 新しい内容では Skill に `install` と同じブロックしきい値以上の検出結果がある、または audit を実行できなかった場合。`install` と同様に、`install --force` で受け入れた検出結果はブロックしません。各検出結果は新規か既存かが示され、行番号ではなくルールと一致した行で照合されるため、編集で何が増えるかが分かります。
 - **`expired`**: プレビューが `preview_ttl` より古い、すでに適用済み、またはサーバーが再起動した場合。
 
 変更できるのは既存のファイルだけです。編集でファイルを作成、削除、名前変更することはできません。書き込みはアトミックで、ファイルのモードを保持し、source への他の書き込みと同じリンクチェックを通ります。保存のたびに、ファイルとその古いリビジョン・新しいリビジョンが、操作ログに `mcp serve` として記録され、各 audit は audit ログ（`skillshare log --audit`）に記録されます。古い内容は[ファイル履歴](/docs/reference/commands/backup#file-history)に残り、`skillshare backup files restore` で戻せます。ソースにレガシーの `registry.yaml` が残っている間は、どの Skill も編集できません。他のコマンドを実行すると移行されます。ターゲットは次の `sync` で変更を受け取ります。`skillshare mcp serve --check` は、提供している Skill のうち編集可能な数を報告します。

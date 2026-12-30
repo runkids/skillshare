@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -418,7 +419,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		repoResults = append(repoResults, checkRepoResult{
 			Name:    repo.Name,
 			Status:  "missing",
-			Message: missingTrackedRepoMessage(repo.Name, projectRoot != ""),
+			Message: missingTrackedRepoMessage(sourceDir, repo.Name, projectRoot != ""),
 		})
 	}
 
@@ -513,7 +514,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		case "local":
 			local++
 			if showDetails {
-				rows = append(rows, checkRow{ui.MarkNone, s.Name, "local source"})
+				rows = append(rows, checkRow{ui.MarkNone, s.Name, cmp.Or(s.Message, "local source")})
 			}
 		case "update_available":
 			updatableSkills++
@@ -696,7 +697,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	seen := map[string]bool{}
 	var resolveWarnings []string
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
-	items := newUpdatableItems(sourceDir, walks...)
+	items := &updatableItems{sourceDir: sourceDir, walks: walks, store: checkStore}
 	var follow *sourcewalk.Follow
 	if len(walks) > 0 {
 		follow = walks[0].Follow
@@ -705,7 +706,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
 		if isGroupDir(name, sourceDir, checkStore, follow) {
-			groupMatches, groupErr := resolveGroupUpdatable(name, sourceDir, walks...)
+			groupMatches, groupErr := resolveGroupWithStore(name, sourceDir, checkStore, walks...)
 			if groupErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
 				continue
@@ -744,7 +745,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	}
 
 	for _, group := range opts.groups {
-		groupMatches, err := resolveGroupUpdatable(group, sourceDir, walks...)
+		groupMatches, err := resolveGroupWithStore(group, sourceDir, checkStore, walks...)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 			continue
@@ -793,10 +794,15 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	}
 
 	// --- Partition targets for parallel check ---
+	var missing []checkRepoResult
 	var repoNames []string
 	var skillNames []string
 	for _, t := range targets {
 		if t.isRepo {
+			if !install.IsGitRepo(t.path) {
+				missing = append(missing, checkRepoResult{Name: t.name, Status: "missing", Message: missingTrackedRepoMessage(sourceDir, t.name, projectRoot != "")})
+				continue
+			}
 			repoNames = append(repoNames, t.name)
 		} else {
 			skillNames = append(skillNames, t.name)
@@ -835,7 +841,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		spinner.Stop()
 	}
 
-	repoResults := toRepoResults(repoOutputs)
+	repoResults := append(toRepoResults(repoOutputs), missing...)
 
 	if opts.json {
 		output := checkOutput{
@@ -986,7 +992,7 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 			}
 			return singleCheckResult{ui.MarkWarn, s.Message, "skillshare check " + s.Name + " --diff", "see the changes; update --force discards them"}
 		case "local":
-			return singleCheckResult{mark: ui.MarkNone, text: "local source, nothing to compare"}
+			return singleCheckResult{mark: ui.MarkNone, text: cmp.Or(s.Message, "local source, nothing to compare")}
 		case "error":
 			return singleCheckResult{mark: ui.MarkFail, text: skillErrorMessage(s)}
 		default:

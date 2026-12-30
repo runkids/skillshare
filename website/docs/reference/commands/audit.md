@@ -355,16 +355,15 @@ Scan errors take precedence over findings. Partial structured reports are still 
 
 ## Scanned Files
 
-The audit scans text-based files in skill directories:
+The audit reads every text file in a skill directory, whatever its extension, down to six levels. A file is text unless one of its first 512 bytes is a NUL byte. `SKILL.md`, `references/*.md`, `scripts/*.sh`, `.env`, `page.html` and `data.dat` are all inspected; images, fonts and other binaries are not.
 
-- `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
-- `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
-- Files without extensions (e.g., `Makefile`, `Dockerfile`)
+Hidden folders inside a skill, such as `.notes/` or `.github/`, are read too, because they reach your tools with the skill. Three places are left out of the text scan:
 
-Text scanning skips hidden directories and is recursive within the remaining skill directory, so `SKILL.md`, nested `references/*.md`, and `scripts/*.sh` are all inspected when they match supported text file types. A whole-repository scan, such as the one `install --track` and tracked updates run, measures hidden directories inside each skill it contains, so a skill in `.agents/skills/` or `.curated/` gets the full text scan while target copies such as `.claude/skills/` stay header-only.
+- `.git` and `.skillshare`.
+- Hidden folders outside every skill, in a scan of a whole repository such as the one `install --track` and tracked updates run. A repository's own `.github/` or a target copy in `.claude/skills/` is not part of a skill, unless the repository itself is the skill (`SKILL.md` at its root). Skills in `.agents/skills/` or `.curated/` are.
+- A hidden folder with more than 200 files or 2 MB of them, usually a local environment such as `.venv`. `skillshare audit` and the dashboard report it as `hidden-folder-not-scanned` (MEDIUM) instead of reading it. Install and update read such a folder in full when it comes with the skill, so padding a folder hides nothing. Files over 1 MB are not read, and do not count here.
 
-Before text filtering, audit checks the first 512 bytes of each regular file (and reads a bounded PE header at its declared offset when needed) to classify executables, CPython bytecode, ZIP/JAR archives, and disguised shebang scripts. Hidden directories inside a skill receive header classification only; `__pycache__` is also included. Symlinks to non-special files retain their existing text scanning; special targets are skipped and direct audits of them return an error; `.git`, `.skillshare`, internal metadata, OS metadata, symlinks and special files are excluded from header reads. Binary and oversized files receive no full text analysis. Summaries report `binaryFiles`, `skippedFiles` and `oversizedFiles`; these counts overlap. Header classification does not analyze runtime behavior or archive contents. See [Executable and archive headers](../../understand/audit-engine.md#executable-headers) for formats, severity and limits. The structure analyzer also reads the skill’s `.claude/settings.json` and `.claude/settings.local.json` for [bundled hooks and settings](../../understand/audit-engine.md#bundled-hooks-and-settings).
+Before text filtering, audit checks the first 512 bytes of each regular file (and reads a bounded PE header at its declared offset when needed) to classify executables, CPython bytecode, ZIP/JAR archives, and disguised shebang scripts. Hidden directories and `__pycache__` are included, also where the text scan does not go. Symlinks to non-special files are text-scanned, whatever their size; special targets are skipped and direct audits of them return an error; `.git`, `.skillshare`, internal metadata, OS metadata, symlinks and special files are excluded from header reads. Binary and oversized files receive no full text analysis. Summaries report `binaryFiles`, `skippedFiles` and `oversizedFiles`; these counts overlap. Header classification does not analyze runtime behavior or archive contents. See [Executable and archive headers](../../understand/audit-engine.md#executable-headers) for formats, severity and limits. The structure analyzer also reads the skill’s `.claude/settings.json` and `.claude/settings.local.json` for [bundled hooks and settings](../../understand/audit-engine.md#bundled-hooks-and-settings).
 
 ## Options
 

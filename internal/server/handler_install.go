@@ -117,8 +117,8 @@ func (s *Server) checkInstallInto(w http.ResponseWriter, into, kind string) bool
 }
 
 func discoverInstallSource(source *install.Source) (*install.DiscoveryResult, error) {
-	if source.Type == install.SourceTypeArchive {
-		return install.DiscoverArchive(source, nil)
+	if source.Type.IsPackage() {
+		return install.DiscoverPackage(source, nil, nil) // runs no command; see handler_cli_skills.go
 	}
 	if source.IsGit() {
 		if source.HasSubdir() {
@@ -311,8 +311,21 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		installOpts.SourceDir, installOpts.SourceFollow = s.agentsSource(), nil
 	}
 
+	saved := 0
+	batchOpts := install.MetadataBatchOptions{Stop: s.stopping.Load, OnFlush: func() { saved = len(results) }}
+	if !isAgent {
+		batchOpts.Discovery = discovery
+	}
+	batch := install.NewMetadataBatch(installOpts.SourceDir, batchOpts)
+	defer func() { _ = batch.Close() }()
+	batchInstallOpts := batch.InstallOptions(installOpts)
+
 	archiveNames := make(map[string]bool)
+	installedFrom := make(map[string]string, len(body.Skills)) // destination → path of the skill there
 	for _, sel := range body.Skills {
+		if batch.Halted() {
+			break
+		}
 		skillName := sel.Name
 		if body.Name != "" && len(body.Skills) == 1 {
 			skillName = body.Name
@@ -337,7 +350,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				Path:     sel.Path,
 				FileName: filepath.Base(sel.Path),
 			}
-			res, err := install.InstallAgentFromDiscovery(discovery, agentInfo, agentsDir, installOpts)
+			res, err := install.InstallAgentFromDiscovery(discovery, agentInfo, agentsDir, batchInstallOpts)
 			if err != nil {
 				results = append(results, batchResultItem{
 					Name:  skillName,
@@ -353,12 +366,17 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// Skill install: copy directory to skills source
 			destPath := filepath.Join(s.cfg.EffectiveSkillsSource(), body.Into, skillName)
+			if first, taken := installedFrom[destPath]; taken {
+				results = append(results, batchResultItem{Name: skillName, Error: fmt.Sprintf("the source has another skill with this name, and %s is installed. To add %s too, install it alone with another name", first, sel.Path)})
+				continue
+			}
 			res, err := install.InstallFromDiscovery(discovery, install.SkillInfo{
 				Name: sel.Name,
 				Path: sel.Path,
-			}, destPath, installOpts)
+			}, destPath, batchInstallOpts)
 			if errors.Is(err, install.ErrSkipSameRepo) {
 				// Already installed from this repo: kept, as an existing agent is.
+				installedFrom[destPath] = sel.Path
 				results = append(results, batchResultItem{Name: skillName, Action: "skipped"})
 				continue
 			}
@@ -369,10 +387,30 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 				})
 				continue
 			}
+			installedFrom[destPath] = sel.Path
 			results = append(results, batchResultItem{
 				Name:     skillName,
 				Action:   res.Action,
 				Warnings: res.Warnings,
+			})
+		}
+		if err := batch.FlushIfFull(); err != nil {
+			break
+		}
+	}
+	batchErr := batch.Close()
+	if batchErr != nil {
+		// Report the saved chunks, unsaved copies and unattempted items separately.
+		for i := saved; i < len(results); i++ {
+			if results[i].Error == "" && results[i].Action != "skipped" && results[i].Action != "up-to-date" {
+				results[i].Action = ""
+				results[i].Error = batchErr.Error()
+			}
+		}
+		for _, item := range body.Skills[len(results):] {
+			results = append(results, batchResultItem{
+				Name:  item.Name,
+				Error: install.NotAttempted(batchErr).Error(),
 			})
 		}
 	}
@@ -709,6 +747,8 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := install.Install(source, destPath, install.InstallOptions{
+		SourceDir:      s.cfg.EffectiveSkillsSource(),
+		Into:           body.Into,
 		SourceFollow:   s.skillsWalk().Follow,
 		Name:           body.Name,
 		Force:          body.Force,

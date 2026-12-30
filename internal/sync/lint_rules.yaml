@@ -70,7 +70,7 @@ rules:
     category: quality
     check: body-tokens-max
     threshold: 5000
-    message: "Skill body uses about {tokens} tokens; keep SKILL.md under 5000 and move detail into reference files"
+    message: "Skill body uses about {tokens} tokens; the Agent Skills spec recommends under 5000. Consider moving detail into reference files"
 
   # --- Files (warning) ---
   - id: hidden-files

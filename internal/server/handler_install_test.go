@@ -179,6 +179,38 @@ func TestHandleInstallBatch_KeptItemsAreSkipped(t *testing.T) {
 	}
 }
 
+// Two skills of one source can share a name; the second must not replace the first.
+func TestHandleInstallBatch_SharedNameKeepsTheFirst(t *testing.T) {
+	s, _ := newTestServer(t)
+	repoDir := t.TempDir()
+	for _, dir := range []string{"a", "b"} {
+		if err := os.MkdirAll(filepath.Join(repoDir, dir, "demo"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(repoDir, dir, "demo", "SKILL.md"), []byte("# "+dir), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initGitRepo(t, repoDir)
+	for _, force := range []bool{false, false, true} { // new, kept, replaced
+		payload, err := json.Marshal(map[string]any{"source": "file://" + repoDir, "force": force, "skills": []map[string]string{
+			{"name": "demo", "path": "a/demo"}, {"name": "demo", "path": "b/demo"},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rr := httptest.NewRecorder()
+		s.mux.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/install/batch", bytes.NewReader(payload)))
+		if !strings.Contains(rr.Body.String(), "a/demo is installed. To add b/demo too") {
+			t.Errorf("force=%v: %d %s", force, rr.Code, rr.Body.String())
+		}
+		got, err := os.ReadFile(filepath.Join(s.cfg.EffectiveSkillsSource(), "demo", "SKILL.md"))
+		if err != nil || string(got) != "# a" {
+			t.Errorf("force=%v: installed %q, %v, want the first", force, got, err)
+		}
+	}
+}
+
 func TestHandleDiscover_LocalSourceReturnsAgents(t *testing.T) {
 	s, _ := newTestServer(t)
 
@@ -593,6 +625,9 @@ func TestHandleInstall_TrackOtherSubdirIsCoded(t *testing.T) {
 // refused with move's codes before anything is created, on both endpoints.
 func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 	s, src := newTestServer(t)
+	if err := os.Symlink(t.TempDir(), filepath.Join(src, "_g-dev")); err != nil {
+		t.Fatal(err)
+	}
 	addSkill(t, src, "holder")
 	addTrackedRepo(t, src, "_team")
 
@@ -604,6 +639,7 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 		}{
 			{"holder/sub", http.StatusConflict, "dest_is_skill"},
 			{"_team/sub", http.StatusConflict, "dest_inside_tracked_repo"},
+			{" _g-dev", http.StatusBadRequest, "invalid_dest"},
 			{"../out", http.StatusBadRequest, "invalid_dest"},
 		} {
 			t.Run(endpoint+" "+tc.into, func(t *testing.T) {
@@ -624,7 +660,7 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 			})
 		}
 	}
-	for _, rel := range []string{"holder/sub", "_team/sub"} {
+	for _, rel := range []string{"holder/sub", "_team/sub", " _g-dev"} {
 		if _, err := os.Stat(filepath.Join(src, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s was created by a refused install", rel)
 		}
@@ -755,5 +791,27 @@ func TestHandleInstall_ProjectSaysWhatToCommit(t *testing.T) {
 		if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "commit .skillshare/skills/") {
 			t.Errorf("%s = %d %s, want the folder to commit", path, rr.Code, rr.Body)
 		}
+	}
+}
+
+// The record of a skill in a folder belongs to the source, where the next
+// install looks for it.
+func TestHandleInstall_IntoRecordsAtTheSource(t *testing.T) {
+	s, src := newTestServer(t)
+	for i, want := range []int{http.StatusOK, http.StatusInternalServerError} {
+		from := filepath.Join(t.TempDir(), "one")
+		writeSizedSkill(t, filepath.Dir(from), "one", 10)
+		body, _ := json.Marshal(map[string]any{"source": from, "into": "team"})
+		rr := httptest.NewRecorder()
+		s.handleInstall(rr, httptest.NewRequest(http.MethodPost, "/api/install", bytes.NewReader(body)))
+		if rr.Code != want {
+			t.Errorf("install %d = %d: %s, want %d", i+1, rr.Code, rr.Body.String(), want)
+		}
+	}
+	if !install.LoadMetadataOrNew(src).Has("team/one") {
+		t.Error("no record in the source")
+	}
+	if _, err := os.Stat(filepath.Join(src, "team", install.MetadataFileName)); !os.IsNotExist(err) {
+		t.Errorf("records inside the folder: %v", err)
 	}
 }

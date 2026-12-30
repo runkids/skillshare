@@ -109,7 +109,11 @@ Nếu một target khác ghi vào cùng thư mục skill, chẳng hạn `codex` 
 
 Nếu thư mục skill là liên kết của một công cụ khác (trình quản lý dotfiles), liên kết ở lại và bước 2 chạy trong thư mục nó dẫn tới. Một target mà thư mục của nó dẫn tới cùng thư mục như của một target khác được tính là dùng chung nó.
 
-Một target [tắt skill](#skills-off) không có gì được sync, nên bước 2 cũng bị bỏ qua đối với nó và thư mục của nó được để nguyên.
+Khi [tắt skill](#skills-off), bước 2 bỏ qua thư mục skill của target.
+
+Các liên kết agent được thay bằng bản sao riêng, trừ khi target khác dùng chung thư mục agent hoặc thư mục đó là nguồn agent. Việc tắt skill hoặc dùng chung thư mục skill không ảnh hưởng đến agent.
+
+Nếu không thể tách skill hoặc sao chép agent, lệnh báo lỗi và giữ target trong cấu hình. Nếu không thể thay liên kết agent sau khi lưu, lệnh báo lỗi nhưng target đã bị xóa. Nếu nguồn agent không truy cập được hoặc trống, hãy kết nối lại hoặc dùng `--force` để xóa liên kết mà không sao chép.
 
 Nếu công cụ của một target khác cũng đọc thư mục, chẳng hạn goose đọc `.claude/skills` của một dự án, nó vẫn tiếp tục tải các skill bước 2 để lại ở đó, vốn không còn đi theo source của bạn nữa. `target remove` cảnh báo những target nào đọc chúng, và `--dry-run` hiển thị cùng cảnh báo trước; hãy xóa chúng nếu những công cụ đó không nên tải chúng.
 

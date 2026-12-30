@@ -160,6 +160,7 @@ func createAllBackups(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
+	targetName = config.ResolveTargetKey(cfg.Targets, targetName)
 	backupDir, agents, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil {
 		return err
@@ -182,6 +183,7 @@ func createBackup(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
+	targetName = config.ResolveTargetKey(cfg.Targets, targetName)
 	run := backup.NewRun(backup.BackupDir(), time.Now(), targetName == "" && len(cfg.Targets) > 1)
 	return createSkillBackups(cfg, targetName, dryRun, run)
 }
@@ -522,6 +524,7 @@ func cmdRestore(args []string) error {
 		return err
 	}
 
+	targetName = config.ResolveTargetKey(cfg.Targets, targetName)
 	target, exists := cfg.Targets[targetName]
 	if !exists {
 		return fmt.Errorf("target '%s' not found in config", targetName)

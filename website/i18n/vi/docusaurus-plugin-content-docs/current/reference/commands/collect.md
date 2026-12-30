@@ -29,6 +29,8 @@ Ví dụ:
 
 Một thư mục skill phải chứa `SKILL.md`; các thư mục khác trong một target (chẳng hạn thư mục tạm) không được collect. Một liên kết tới một skill bên ngoài source mà skillshare không tạo, chẳng hạn liên kết do một công cụ khác cài đặt, vẫn thuộc về công cụ đó và cũng không được collect. `diff` và dashboard liệt kê nó là **From another tool**. Sau khi bạn chuyển một target từ copy mode sang merge mode, một bản sao chưa sửa mà skillshare đã tạo sẽ không được collect, ngay cả trước lần `sync` tiếp theo hoặc khi skill của nó không còn trong source. Một bản sao mà `name:` của nó đã được viết lại cho `target_naming: prefixed` được tính là đã sửa: sync trước sẽ loại bỏ nó và mọi sửa đổi, trừ khi một source skill sync dưới tên của nó hoặc một source link không khả dụng. Một thư mục skill mà tên của nó bị [vô hiệu hóa](/docs/reference/commands/enable) trong `.skillignore` hoặc `.skillignore.local` ở gốc source sẽ không được collect, ngay cả với `--force`. Với [đặt tên target](/docs/understand/sync-modes#target-naming) `standard` hoặc `prefixed`, một skill lồng nhau bị vô hiệu hóa theo đường dẫn của nó, chẳng hạn `frontend/foo`, không được nhận diện từ tên thư mục target, nên một `foo` cục bộ vẫn được collect, như một skill riêng. Một agent bị vô hiệu hóa trong `.agentignore` hoặc `.agentignore.local` của source agent cũng không được collect.
 
+Collect tìm trong các thư mục con và dừng khi gặp một skill. Ví dụ, `mlops/axolotl` được sao chép vào nguồn với tên `mlops__axolotl`. Nếu hai đường dẫn trong cùng một đích tạo ra cùng một tên, quá trình quét đích đó sẽ thất bại. Hãy đổi tên một trong hai thư mục rồi thử lại.
+
 ## Điều gì xảy ra {#what-happens}
 
 ```mermaid
@@ -132,6 +134,10 @@ Local agents in targets
 ```
 
 Ngay cả với `--force`, `collect` bỏ qua một skill nếu thư mục source của nó là một nhóm (skill trong một thư mục không có `SKILL.md` riêng), hoặc một skill có skill lồng nhau mà bản sao ở target không có, vì thay thế thư mục có thể xóa chúng. Để collect nó bất chấp, hãy đổi tên thư mục của nó trong target, và `name:` trong `SKILL.md` của nó cho khớp.
+
+Khi nhiều target có mục trùng tên, `collect --all` lấy mục từ target đầu tiên theo thứ tự tên và bỏ qua các mục còn lại, kể cả khi dùng `--force`.
+
+Để chọn phiên bản khác, hãy chỉ định target, ví dụ `skillshare collect cursor` hoặc `skillshare collect agents cursor` cho agent. Thêm `--force` nếu tên đó đã có trong nguồn.
 
 ## Quy trình {#workflow}
 

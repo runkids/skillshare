@@ -614,7 +614,9 @@ extras:
 
 `import` は `@` 行を `<!-- skillshare:instructions:begin -->` と
 `<!-- skillshare:instructions:end -->` の間に置き、ファイルの残りの部分は一切変更しません。
-Claude Code のように `@` import に従うツールでのみ使ってください。
+Claude Code のように `@` import に従うツールでのみ使ってください。Claude Code は通常のスペースで
+import を終わらせるため、パス内のスペースは `\ ` と書かれます。以前のバージョンがバックスラッシュなしで
+書いた行は、次の sync で書き直されます。
 
 ルール:
 
