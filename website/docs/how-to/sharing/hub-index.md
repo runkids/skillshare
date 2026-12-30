@@ -203,7 +203,7 @@ The index follows Schema v1:
 | `name` | Yes | Skill display name |
 | `source` | Yes | Install source (GitHub shorthand, URL, or local path) |
 | `description` | Recommended | Short description for search matching |
-| `skill` | No | Specific skill name within a multi-skill repo (used with `install -s`) |
+| `skill` | No | One skill of a multi-skill repo, by its name or by its path relative to `source`, such as `skills/pdf`. Only that skill is installed |
 | `tags` | No | Classification tags for filtering and grouping |
 
 ### Document-Level Fields

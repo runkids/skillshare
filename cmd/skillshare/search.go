@@ -457,9 +457,6 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
 	opts := searchProjectInstallOptions(runtime)
-	if result.Skill != "" {
-		opts.Skills = []string{result.Skill}
-	}
 	if ui.IsTTY() {
 		opts.OnProgress = func(line string) {
 			if text := parseGitProgressLine(line); text != "" {
@@ -468,7 +465,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 		}
 	}
 
-	installResult, err := install.Install(source, destPath, opts)
+	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
 	spinner.Stop()
 	if err != nil {
 		logSummary.FailedSkills = []string{result.Name}
@@ -525,9 +522,6 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s...", result.Source))
 
 	opts := searchInstallOptions(cfg)
-	if result.Skill != "" {
-		opts.Skills = []string{result.Skill}
-	}
 	if ui.IsTTY() {
 		opts.OnProgress = func(line string) {
 			if text := parseGitProgressLine(line); text != "" {
@@ -536,7 +530,7 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 		}
 	}
 
-	installResult, err := install.Install(source, destPath, opts)
+	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
 	spinner.Stop()
 	if err != nil {
 		logSummary.FailedSkills = []string{result.Name}
