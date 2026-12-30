@@ -106,6 +106,8 @@ cursor
 | Local only | 仅存在于 Target 中、不在 Source 中的技能文件夹（含 `SKILL.md`） | 使用 `collect` 导入 |
 | From another tool | 指向 Source 之外、并非 skillshare 创建的技能的链接（例如其他工具安装的） | 无：sync 和 `collect` 不会处理它 |
 
+在 copy 模式下，如果你移除了目标脚本的执行权限，仅更改时间戳或升级不会恢复权限。若权限更改有冲突，请先解决再同步。来源链接失效时，预览会将受影响的技能和暂时保留的副本标为跳过。
+
 ## 文件级详情
 
 ### `--stat`
