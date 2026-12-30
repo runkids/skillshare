@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	gosync "sync"
@@ -278,9 +279,10 @@ func groupByRepo(selected []search.SearchResult, opts install.ParseOptions, reso
 		// matchDiscoveredSkill re-parses sr.Source, which only yields the right
 		// subdir when the ref is a single path segment.
 		if err != nil || !src.IsGit() || src.Subdir == "" ||
-			src.HasAmbiguousWebRef() || strings.Contains(src.Branch, "/") {
+			src.HasAmbiguousWebRef() || strings.Contains(src.Branch, "/") ||
+			sr.Skill != "" && sr.Skill != path.Base(src.Subdir) {
 			// Cannot group: parse failure, local path, root-level repo skill,
-			// unresolved ref, or a ref containing "/"
+			// unresolved ref, a ref containing "/", or one skill of a folder
 			singles = append(singles, sr)
 			continue
 		}
@@ -336,6 +338,50 @@ func matchDiscoveredSkill(discovery *install.DiscoveryResult, sr search.SearchRe
 	return install.SkillInfo{}, false
 }
 
+// installSearchPick installs a search result. One that names a skill of its
+// source installs only that skill, found by its name or its path there.
+func installSearchPick(source *install.Source, destPath, skill string, opts install.InstallOptions) (*install.InstallResult, error) {
+	if skill == "" {
+		return install.Install(source, destPath, opts)
+	}
+	discovery, err := discoverSource(source, opts.OnProgress)
+	if err != nil {
+		return nil, err
+	}
+	defer install.CleanupDiscovery(discovery)
+	picked, err := namedSkill(discovery.Skills, skill, source.Raw)
+	if err != nil && len(discovery.Skills) == 1 && discovery.Skills[0].Path == "." {
+		picked, err = discovery.Skills[0], nil // the source is the skill's own folder
+	}
+	if err != nil {
+		return nil, err
+	}
+	return install.InstallFromDiscovery(discovery, picked, destPath, opts)
+}
+
+// namedSkill finds the skill of source called name or, when none is, the one at
+// that path. It does not choose between several with the name.
+func namedSkill(skills []install.SkillInfo, name, source string) (install.SkillInfo, error) {
+	var named []install.SkillInfo
+	var paths []string
+	for _, s := range skills {
+		if strings.EqualFold(s.Name, name) {
+			named, paths = append(named, s), append(paths, s.Path)
+		}
+	}
+	if len(named) == 1 {
+		return named[0], nil
+	}
+	if len(named) > 1 {
+		return install.SkillInfo{}, fmt.Errorf("%d skills are called %s: %s\nInstall one by its path: skillshare install %s -s %s",
+			len(named), name, strings.Join(paths, ", "), source, paths[0])
+	}
+	if s, ok := skillAtPath(skills, name); ok {
+		return s, nil
+	}
+	return install.SkillInfo{}, fmt.Errorf("skill not found: %s\nAvailable: %s", name, skillNames(skills))
+}
+
 // collectSearchInstall uses the same policy snapshot as grouped installs.
 func collectSearchInstall(result search.SearchResult, sourceDir string, opts install.InstallOptions, onProgress install.ProgressCallback) searchInstallResult {
 	r := searchInstallResult{
@@ -360,11 +406,7 @@ func collectSearchInstall(result search.SearchResult, sourceDir string, opts ins
 	}
 
 	opts.OnProgress = onProgress
-	if result.Skill != "" {
-		opts.Skills = []string{result.Skill}
-	}
-
-	installResult, err := install.Install(source, destPath, opts)
+	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
 	if err != nil {
 		r.status = "failed"
 		r.detail = err.Error()

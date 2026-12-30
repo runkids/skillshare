@@ -157,7 +157,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Selective Install (Non-Interactive)
 
-Pick specific skills from a multi-skill repo without prompts. The `--skill` flag supports **fuzzy matching** and **glob patterns** — if an exact name isn't found, it tries glob matching (`*`, `?`, `[...]`), then falls back to the closest substring match:
+Pick specific skills from a multi-skill repo without prompts. The `--skill` flag supports **fuzzy matching** and **glob patterns** — if an exact name isn't found, it tries glob matching (`*`, `?`, `[...]`), then falls back to the closest substring match, and last to the path of a skill in the repository:
 
 ```bash
 # Install specific skills by name (exact or fuzzy)
@@ -165,6 +165,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # Install skills matching a glob pattern
 skillshare install anthropics/skills -s "core-*"
+
+# Install the skill at a path in the repository, for example when two share a name
+skillshare install anthropics/skills -s skills/pdf
 
 # Install all discovered skills
 skillshare install anthropics/skills --all
@@ -349,7 +352,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
 | `--kind <skill\|agent>` | | Limit install to one resource kind |
 | `--agent <names>` | `-a` | Select specific agents from a repo or local folder (comma-separated) |
-| `--skill` | `-s` | Select specific skills from a multi-skill repo or local folder (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
+| `--skill` | `-s` | Select specific skills from a multi-skill repo or local folder (comma-separated; supports glob patterns like `core-*` and paths in the repository like `skills/pdf`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
 | `--all` | | Install all discovered skills without the selection prompt |
 | `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |
@@ -803,7 +806,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 When skills are excluded, a message shows what was skipped: `Excluded 2 skills: cli-sentry, delayed-command`.
 
-With skills named `b[2]` and `b2`, `--exclude "b[2]"` skips only `b[2]`: an exact name wins over a pattern.
+`--exclude` takes names, not paths. With skills named `b[2]` and `b2`, `--exclude "b[2]"` skips only `b[2]`: an exact name wins over a pattern.
 
 :::note Requires multi-skill discovery
 `--exclude` only works when installing from a **git repo**, or a local folder with `--skill`, that contains multiple skills. It works with `--all`, `--yes`, `--skill`, and interactive selection modes. For direct installs (a local folder installed whole, or single-skill git URLs), `--exclude` is not applicable — a warning is shown if specified.

@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Selective Install（非交互式）
 
-无需提示，从多 Skill 仓库中挑选特定 Skill。`--skill` flag 支持**模糊匹配**和 **glob 模式** —— 如果找不到精确名称，会先尝试 glob 匹配（`*`、`?`、`[...]`），然后回退到最接近的子串匹配：
+无需提示，从多 Skill 仓库中挑选特定 Skill。`--skill` flag 支持**模糊匹配**和 **glob 模式** —— 如果找不到精确名称，会先尝试 glob 匹配（`*`、`?`、`[...]`），然后回退到最接近的子串匹配，最后才匹配 Skill 在仓库中的路径：
 
 ```bash
 # 按名称安装特定 Skill（精确或模糊匹配）
@@ -162,6 +162,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # 安装匹配 glob 模式的 Skill
 skillshare install anthropics/skills -s "core-*"
+
+# 用仓库中的路径安装，例如有两个同名的 Skill 时
+skillshare install anthropics/skills -s skills/pdf
 
 # 安装所有发现的 Skill
 skillshare install anthropics/skills --all
@@ -342,7 +345,7 @@ skillshare sync
 | `--track` | `-t` | 为 tracked repo 保留 `.git`。不能与 `--all`、`--yes`、`--skill` 或 `--agent` 同时使用。 |
 | `--kind <skill\|agent>` | | 限制只安装某一种资源类型 |
 | `--agent <names>` | `-a` | 从仓库或本地文件夹中选择指定的 agent（逗号分隔） |
-| `--skill` | `-s` | 从多 Skill 仓库或本地文件夹中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式）。不能与 `--all` 或 `--yes` 同时使用。 |
+| `--skill` | `-s` | 从多 Skill 仓库或本地文件夹中选择指定的 Skill（逗号分隔；支持像 `core-*` 这样的 glob 模式，以及像 `skills/pdf` 这样的仓库内路径）。不能与 `--all` 或 `--yes` 同时使用。 |
 | `--exclude` | | 安装时跳过特定的 Skill（逗号分隔；支持像 `test-*` 这样的 glob 模式） |
 | `--all` | | 不经选择提示安装所有发现的 Skill |
 | `--yes` | `-y` | 自动接受所有提示（对 CI/CD 友好）。在终端中仍会询问 audit findings |
@@ -794,7 +797,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 当有 Skill 被排除时，会显示一条消息说明跳过了哪些内容：`Excluded 2 skills: cli-sentry, delayed-command`。
 
-如果有名为 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只会跳过 `b[2]`：完全相同的名称优先于模式。
+`--exclude` 只接受名称，不接受路径。如果有名为 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只会跳过 `b[2]`：完全相同的名称优先于模式。
 
 :::note 需要多 Skill Discovery
 `--exclude` 仅在从包含多个 Skill 的**git 仓库**，或加了 `--skill` 的本地文件夹安装时生效。它可以与 `--all`、`--yes`、`--skill` 以及交互式选择模式配合使用。对于直接安装（整个安装的本地文件夹，或单 Skill 的 git URL），`--exclude` 不适用 —— 如果指定了它，会显示一条警告。
