@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "همه چیز مرتب است — {count} یافته که پیش‌تر پذیرفته شده‌اند شمرده نمی‌شوند",
   "dashboard.security.quickScan": "اسکن سریع",
   "dashboard.source.label": "منبع",
-  "dashboard.starCta.dismiss": "رد کردن یادآوری ستاره",
-  "dashboard.starCta.enjoying": "از skillshare لذت می‌برید؟",
   "dashboard.starCta.link": "در GitHub به آن ستاره بدهید",
   "dashboard.stats.agents": "عامل‌ها",
   "dashboard.stats.extras": "موارد اضافی",

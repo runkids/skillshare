@@ -18,11 +18,9 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Star,
   Trash2,
   TriangleAlert,
   Webhook,
-  X,
 } from 'lucide-react';
 import { ApiError, api } from '../api/client';
 import type { AuditAllResponse, CheckResult, LogEntry, Overview, Target } from '../api/client';
@@ -61,8 +59,6 @@ import { useDismiss } from '../hooks/useDismiss';
 import EmptyState from '../components/EmptyState';
 
 const RelationMap = lazy(() => import('../components/relation-map/RelationMap'));
-
-const STAR_CTA_DISMISSED_KEY = 'skillshare.dashboard.starCta.dismissed';
 
 type Kind = 'ok' | 'warn' | 'bad' | 'off';
 interface Health {
@@ -394,8 +390,6 @@ export default function DashboardPage() {
           {(data.trackedRepos?.length ?? 0) > 0 && <TrackedRepos repos={data.trackedRepos} />}
           <Versions data={data} />
         </div>
-
-        <StarReminder />
       </div>
       {mapOpened && (
         <div hidden={!onMap} className={`ss-map-pane ${switched ? 'slide' : ''}`}>
@@ -1023,52 +1017,6 @@ function Versions({ data }: { data: Overview }) {
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-
-/* ── Star reminder ── */
-
-function StarReminder() {
-  const t = useT();
-  const [show, setShow] = useState(() => {
-    try {
-      return window.localStorage.getItem(STAR_CTA_DISMISSED_KEY) !== '1';
-    } catch {
-      return true;
-    }
-  });
-  if (!show) return null;
-  const dismiss = () => {
-    setShow(false);
-    try {
-      window.localStorage.setItem(STAR_CTA_DISMISSED_KEY, '1');
-    } catch {
-      // Storage unavailable: the reminder simply comes back next visit.
-    }
-  };
-  return (
-    <div className="flex items-center gap-2 text-[13px] text-ink-2">
-      <Star size={14} />
-      <span>
-        {t('dashboard.starCta.enjoying')}{' '}
-        <a
-          href="https://github.com/runkids/skillshare"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold text-ink hover:underline"
-        >
-          {t('dashboard.starCta.link')}
-        </a>
-      </span>
-      <button
-        type="button"
-        className="ss-ib !w-6 !h-6"
-        onClick={dismiss}
-        aria-label={t('dashboard.starCta.dismiss')}
-      >
-        <X size={14} />
-      </button>
     </div>
   );
 }

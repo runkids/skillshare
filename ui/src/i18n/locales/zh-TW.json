@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "一切正常，先前已接受的 {count} 個發現未計入",
   "dashboard.security.quickScan": "快速掃描",
   "dashboard.source.label": "來源",
-  "dashboard.starCta.dismiss": "關閉提醒",
-  "dashboard.starCta.enjoying": "喜歡 skillshare 嗎？",
   "dashboard.starCta.link": "在 GitHub 上給顆星",
   "dashboard.stats.agents": "Agents",
   "dashboard.stats.extras": "Extras",
