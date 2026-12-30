@@ -142,7 +142,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 
 ### Audit {#unpack-audit}
 
-모든 skill은 기록하기 전에 audit됩니다. 차단 threshold 이상의 finding이 있으면 아무것도 기록되기 전에 unpack(또는 update) 전체가 중단됩니다. threshold는 `--audit-threshold`(`critical`, `high`, `medium`, `low`, `info`, 또는 `c|h|m|l|i`), 없으면 config의 `audit.block_threshold`, 그것도 없으면 기본값입니다. `--accept-audit`은 계속 진행하고 검토한 커밋에 대해 finding을 승인한 것으로 기록하므로, 이후 update에서 다시 멈추지 않습니다. `--skip-audit`은 스캔을 건너뜁니다. 둘은 별개의 플래그입니다. 승인은 기록을 남기고, 건너뛰기는 남기지 않습니다.
+모든 skill은 기록하기 전에 audit됩니다. 차단 threshold 이상의 finding이 있으면 아무것도 기록되기 전에 unpack(또는 update) 전체가 중단됩니다. threshold는 `--audit-threshold`(`critical`, `high`, `medium`, `low`, `info`, 또는 `c|h|m|l|i`), 없으면 `install`과 같은 값입니다. 즉 `audit.block_threshold`, 없으면 `audit.profile`의 수준, 그것도 없으면 기본값입니다. 프로젝트에서 설정하지 않은 항목은 전역 config의 값을 사용합니다. `--accept-audit`은 계속 진행하고 검토한 커밋에 대해 finding을 승인한 것으로 기록하므로, 이후 update에서 다시 멈추지 않습니다. `--skip-audit`은 스캔을 건너뜁니다. 둘은 별개의 플래그입니다. 승인은 기록을 남기고, 건너뛰기는 남기지 않습니다.
 
 ### 범위와 `bundles` 기록 {#unpack-bundles}
 

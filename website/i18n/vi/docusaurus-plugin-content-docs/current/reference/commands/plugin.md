@@ -178,7 +178,7 @@ Một plugin đã giải nén sở hữu các skill và server nó đã ghi. Ski
 
 ### Audit {#unpack-audit}
 
-Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở hoặc trên ngưỡng chặn sẽ dừng toàn bộ việc giải nén (hoặc cập nhật) trước khi bất cứ thứ gì được ghi. Ngưỡng là `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, hoặc `c|h|m|l|i`), nếu không là `audit.block_threshold` từ cấu hình, nếu không là mặc định. `--accept-audit` tiếp tục và ghi các phát hiện là đã chấp nhận cho commit đã xem lại, nên các lần cập nhật sau không dừng vì chúng nữa. `--skip-audit` bỏ qua việc quét. Chúng là các cờ riêng: chấp nhận giữ một bản ghi, bỏ qua thì không.
+Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở hoặc trên ngưỡng chặn sẽ dừng toàn bộ việc giải nén (hoặc cập nhật) trước khi bất cứ thứ gì được ghi. Ngưỡng là `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, hoặc `c|h|m|l|i`), nếu không là ngưỡng mà `install` dùng: `audit.block_threshold`, nếu không là mức của `audit.profile`, nếu không là mặc định. Dự án lấy những gì nó không đặt từ cấu hình toàn cục. `--accept-audit` tiếp tục và ghi các phát hiện là đã chấp nhận cho commit đã xem lại, nên các lần cập nhật sau không dừng vì chúng nữa. `--skip-audit` bỏ qua việc quét. Chúng là các cờ riêng: chấp nhận giữ một bản ghi, bỏ qua thì không.
 
 ### Phạm vi và bản ghi `bundles` {#unpack-bundles}
 

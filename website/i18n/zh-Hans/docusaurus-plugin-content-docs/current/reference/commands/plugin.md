@@ -150,7 +150,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 
 ### Audit {#unpack-audit}
 
-每个 skill 在写入前都会经过 audit。只要有 finding 达到或超过阻止阈值，整个 unpack（或 update）会在写入任何内容之前停止。阈值取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否则取 config 中的 `audit.block_threshold`，再否则取默认值。`--accept-audit` 会继续执行，并把这些 finding 记录为对所审阅的 commit 已接受，之后的 update 不会再因它们停下。`--skip-audit` 会跳过扫描。两者是不同的标志：接受会留下记录，跳过不会。
+每个 skill 在写入前都会经过 audit。只要有 finding 达到或超过阻止阈值，整个 unpack（或 update）会在写入任何内容之前停止。阈值取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否则与 `install` 相同：先取 `audit.block_threshold`，再取 `audit.profile` 对应的级别，最后取默认值。项目中未设置的项取自全局 config。`--accept-audit` 会继续执行，并把这些 finding 记录为对所审阅的 commit 已接受，之后的 update 不会再因它们停下。`--skip-audit` 会跳过扫描。两者是不同的标志：接受会留下记录，跳过不会。
 
 ### 范围与 `bundles` 记录 {#unpack-bundles}
 

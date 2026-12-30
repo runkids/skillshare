@@ -1085,7 +1085,7 @@ mcp:
   `update` 會覆蓋這些變更。
 - **`conflict`**：檔案在被讀取或預覽之後有變動。請重新讀取。
 - **`invalid`**：套用新內容後該 skill 無法通過驗證，或檔案不是 UTF-8 文字。
-- **`audit_blocked`**：套用新內容後該 skill 存在達到或超過 `audit.block_threshold` 的發現，或稽核無法執行。
+- **`audit_blocked`**：套用新內容後該 skill 存在達到或超過 `install` 所用封鎖門檻的發現，或稽核無法執行。
   與 `install` 相同，透過 `install --force` 接受的發現不會阻擋編輯。每個發現都會標示為新增或既有，
   依規則與符合的行而不是行號來比對，所以你可以看到這次編輯新增了什麼。
 - **`expired`**：預覽已超過 `preview_ttl`、已被套用，或 server 已重新啟動。
