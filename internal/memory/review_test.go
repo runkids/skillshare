@@ -33,7 +33,7 @@ func TestDoctorReviewKeepsCurrentNotes(t *testing.T) {
 		"old.md":      "> Superseded by [new](live.md)\n\n" + pair,
 		"archived.md": "> Archived: 2021-01-01\n> Reason: Retired\n\n" + pair,
 	})
-	findings, err := Doctor(root)
+	findings, err := Doctor(root, "")
 	if err != nil || len(findings) != 1 || findings[0].Code != "review_due" || findings[0].Path != "live.md" {
 		t.Fatalf("doctor: %+v %v", findings, err)
 	}

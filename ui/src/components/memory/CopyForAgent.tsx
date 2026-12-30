@@ -7,12 +7,13 @@ import CopyButton from '../CopyButton';
  *  handoff, record that it took over and close it, so it is the same for any number of agents. */
 export default function CopyForAgent({
   handoff: { id, owner = '', project },
-  primary = false,
   className = '',
+  animateWidth = false,
 }: {
   handoff: MemoryHandoff;
-  primary?: boolean;
   className?: string;
+  /** In a dialog, where the button glides to the width of its other label. */
+  animateWidth?: boolean;
 }) {
   const t = useT();
   const { projectRoot } = useAppContext();
@@ -33,7 +34,8 @@ export default function CopyForAgent({
       errorMessage={t('memory.copyFailed')}
       size={14}
       unstyled
-      className={`ss-btn sm shrink-0 ${primary ? 'pri' : ''} ${className}`}
+      animateWidth={animateWidth}
+      className={`ss-btn sm shrink-0 ${className}`}
     />
   );
 }

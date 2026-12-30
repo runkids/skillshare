@@ -67,7 +67,7 @@ func toolGuidance(scope string) string {
 	if scope == ScopeProject {
 		flag = "-p"
 	}
-	return fmt.Sprintf("To find relevant passages, run `skillshare extras memory recall \"keywords\" %s`. If the CLI is unavailable, disallowed, fails or reads another folder, search the Markdown here directly. Skip notes starting with `> Archived:` even if linked. When a note starts with `> Superseded by [...]`, follow the link and use that note instead.", flag)
+	return fmt.Sprintf("Use the task’s specific terms and topic to find relevant passages with `skillshare extras memory recall \"keywords\" %s`. If the CLI is unavailable, disallowed, fails or reads another folder, search the Markdown here directly. Skip notes starting with `> Archived:` even if linked. When a note starts with `> Superseded by [...]`, follow the link and use that note instead.", flag)
 }
 
 // handoffRule is the same in both scopes: the flag depends on the work, not on

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Search } from 'lucide-react';
@@ -32,7 +32,8 @@ import type { MemoryDialog } from './memoryDialog';
 import { useMemoryChecks } from './useMemoryChecks';
 import { Checkbox } from '../Checkbox';
 import { invalidate } from '../../lib/queryEvents';
-import { findingKey } from './memoryView';
+import { editLine, findingKey } from './memoryView';
+import type { EditReason } from './memoryView';
 import { needsFileSync } from './guidanceFiles';
 import { useHandoffDraft } from './useHandoffDraft';
 
@@ -65,6 +66,14 @@ export default function MemoryNotes({
   const [notice, setNotice] = useState('');
   const [handoffDraft, setHandoffDraft] = useHandoffDraft();
   const [backupPath, setBackupPath] = useState('');
+  /** A place to show in a note's editor, asked for from a finding. Never in the address. */
+  const [locate, setLocate] = useState<{
+    id: number;
+    path: string;
+    line?: number;
+    text?: string;
+  } | null>(null);
+  const asked = useRef(0);
   const query = search.trim();
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.memory.list,
@@ -116,6 +125,8 @@ export default function MemoryNotes({
   const openNote = useCallback(
     (path: string, edit = false) => {
       setSearch('');
+      // A place asked for earlier and never reached, such as behind a draft that was kept.
+      setLocate(null);
       setParams((prev) => {
         const next = new URLSearchParams(prev);
         next.set('note', path);
@@ -126,7 +137,8 @@ export default function MemoryNotes({
     },
     [setParams],
   );
-  const endEdit = () =>
+  const endEdit = () => {
+    setLocate(null);
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -135,13 +147,21 @@ export default function MemoryNotes({
       },
       { replace: true },
     );
+  };
   const keepContent = (note: MemoryNote) =>
     queryClient.setQueryData(queryKeys.memory.content(note.path), note);
-  const editNote = async (path: string) => {
+  /** With a reason, the editor comes into view at the line the reason is about, if that is certain. */
+  const editNote = async (path: string, reason?: EditReason) => {
     try {
       // An edit starts from what is on disk now, not from a cached copy.
-      keepContent(await api.readMemoryNote(path));
+      const note = await api.readMemoryNote(path);
+      keepContent(note);
       openNote(path, true);
+      if (!reason) return;
+      const content = note.content ?? '';
+      const line = editLine(content, path, reason);
+      const text = line ? content.split('\n')[line - 1]?.replace(/\r$/, '') : undefined;
+      setLocate({ id: ++asked.current, path, line, text });
     } catch (err) {
       toast(errorMessage(err), 'error');
     }
@@ -271,6 +291,7 @@ export default function MemoryNotes({
           root={data.root}
           busy={busy}
           findings={findings}
+          locate={locate}
           onEdit={(path) => void editNote(path)}
           onEditEnd={endEdit}
           onSaved={(note) => {
@@ -348,7 +369,7 @@ export default function MemoryNotes({
           }}
           notes={data.notes}
           onOpen={openNote}
-          onEdit={(path) => void editNote(path)}
+          onEdit={(path, reason) => void editNote(path, reason)}
           onOrganize={() => setDialog({ kind: 'organize' })}
           onClose={closeDialog}
         />
@@ -379,6 +400,7 @@ export default function MemoryNotes({
       )}
       {fixing && 'superseded' in fixing && (
         <ProblemDialog
+          quiet
           title={t('memory.fix.superseded.title')}
           problem={t('memory.fix.superseded.problem', {
             name: fixing.superseded.title || fixing.superseded.path,
@@ -397,7 +419,7 @@ export default function MemoryNotes({
         <NoteFixDialog
           finding={fixing}
           notes={data.notes}
-          onEdit={(path) => void editNote(path)}
+          onEdit={(path, reason) => void editNote(path, reason)}
           onClose={() => setFixing(null)}
         />
       )}
@@ -442,7 +464,7 @@ export default function MemoryNotes({
             {t('common.cancel')}
           </Button>
           <Button
-            variant="primary"
+            variant="secondary"
             onClick={() => archiving && void setArchived(archiving, reason.trim())}
             loading={busy}
             disabled={!reason.trim()}
@@ -480,7 +502,12 @@ export default function MemoryNotes({
           <Button variant="ghost" onClick={() => setMoving(null)} disabled={busy}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" onClick={() => void move()} loading={busy} disabled={!canMove}>
+          <Button
+            variant="secondary"
+            onClick={() => void move()}
+            loading={busy}
+            disabled={!canMove}
+          >
             {t('memory.moveConfirm')}
           </Button>
         </div>
@@ -520,7 +547,7 @@ export default function MemoryNotes({
             {t('common.cancel')}
           </Button>
           <Button
-            variant="primary"
+            variant="secondary"
             onClick={() => void create()}
             loading={busy}
             disabled={!name.trim().toLowerCase().endsWith('.md')}

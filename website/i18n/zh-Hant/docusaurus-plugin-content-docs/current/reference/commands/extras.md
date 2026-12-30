@@ -49,7 +49,11 @@ Extras 是 skillshare 管理的額外資源類型——可以把它想成「給�
 未指定時自動判斷 scope。預設 global 路徑為 `~/.config/skillshare/extras/memory/`，
 project 為 `.skillshare/extras/memory/`；沿用既有 extras source 覆寫設定。
 
-Recall 直接掃描本機 Markdown 段落，不需要資料庫。查詢依空白分詞、不分大小寫，完整命中優先於部分命中。同分時先看標題和路徑是否命中，再依路徑和行號排序。檢索品質評測使用開發測試的模擬筆記，沒有獨立的評測指令。
+Recall 直接搜尋本機 Markdown，無需資料庫。查詢不分大小寫，依空白及常見標點分詞。子章節可透過上層標題補足關鍵字。完整詞優先於相鄰漢字的部分命中。同分時依標題、關鍵字提示、路徑和行號排序。開發測試以模擬筆記評估檢索品質。
+
+摘要 JSON 的 `budget` 和 `used` 分別是上限與回傳文字的 Unicode 字元數。`archived` 和 `superseded` 統計目前資料夾內已封存與已被取代的筆記。命中段落包含主題 `topic` 與命中詞 `matched`。
+
+僅限專案記憶。另起一行寫 `> Watch: ui/package.json` 或 `> Watch: README.md#Build`，使用相對於專案根目錄的路徑和完整標題。若檔案比筆記新，`doctor` 和 `recap` 會顯示 `source_changed`。無法確認檔案或章節時顯示 `source_missing`。章節檢查只讀取 1 MiB 以內的 UTF-8 Markdown，略過符號連結和隱藏路徑。切換版本可能改變時間戳，儲存筆記會重設比較基準。筆記仍有效。
 
 要標示整篇筆記已被取代，請在前 20 行內、程式碼區塊之外單獨寫一行。
 

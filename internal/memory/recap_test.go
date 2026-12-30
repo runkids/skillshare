@@ -104,7 +104,7 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 	recapGit(t, repo, recapNow.AddDate(0, 0, -1), "add", "-A", "--", "docs/team memory/flip.md", "docs/team memory/deep")
 	recapGit(t, repo, recapNow.AddDate(0, 0, -1), "commit", "-q", "-m", "second")
 
-	report, err := Recap(root, 7, recapNow)
+	report, err := Recap(root, "", 7, recapNow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,14 +147,14 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 	if err := os.Remove(filepath.Join(huge, "gone-big.md")); err != nil {
 		t.Fatal(err)
 	}
-	large, err := Recap(huge, 7, recapNow)
+	large, err := Recap(huge, "", 7, recapNow)
 	if err != nil || large.Mode != RecapGit || len(large.Changes) != 1 || large.Changes[0].Path != "ok.md" ||
 		len(large.Limitations) != 1 || large.Limitations[0].Code != "baseline_too_large" || !slices.Equal(large.Limitations[0].Paths, []string{"big.md", "gone-big.md"}) {
 		t.Fatalf("oversize baseline: %+v %v", large, err)
 	}
 
 	// A baseline before every change in the period is not the start of history.
-	wide, err := Recap(root, 30, recapNow)
+	wide, err := Recap(root, "", 30, recapNow)
 	if err != nil || wide.Mode != RecapGit || wide.Baseline != "" || !slices.Contains(recapLimits(wide), "history_starts_in_period") || recapKinds(wide)["same.md"] != "added" || recapKinds(wide)["gone.md"] != "" {
 		t.Fatalf("whole history: %+v %v", wide, err)
 	}
@@ -164,7 +164,7 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 	recapFiles(t, quiet, map[string]string{"INDEX.md": "# Index\n"})
 	recapGit(t, quiet, recapNow.AddDate(0, 0, -20), "add", "-A")
 	recapGit(t, quiet, recapNow.AddDate(0, 0, -20), "commit", "-q", "-m", "baseline")
-	empty, err := Recap(quiet, 7, recapNow)
+	empty, err := Recap(quiet, "", 7, recapNow)
 	if err != nil || empty.Mode != RecapGit || len(empty.Changes) != 0 || len(empty.Counts) != 0 {
 		t.Fatalf("empty period: %+v %v", empty, err)
 	}
@@ -199,7 +199,7 @@ func TestRecapNeverRunsRepositoryPrograms(t *testing.T) {
 	}
 	os.Remove(trap)
 	recapFiles(t, repo, map[string]string{"note.md": "# Note\nsecond\n"})
-	report, err := Recap(repo, 7, recapNow)
+	report, err := Recap(repo, "", 7, recapNow)
 	if err != nil || report.Mode != RecapGit || recapKinds(report)["note.md"] != "edited" {
 		t.Fatalf("report: %+v %v", report, err)
 	}
@@ -265,7 +265,7 @@ func TestRecapWithoutBaselineListsFileTimesOnly(t *testing.T) {
 		"partial clone":   {partial, "partial_clone", nil},
 		"missing folder":  {filepath.Join(plain, "absent"), "no_git", nil},
 	} {
-		report, err := Recap(tc.root, 7, recapNow)
+		report, err := Recap(tc.root, "", 7, recapNow)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -292,11 +292,11 @@ func TestRecapWithoutBaselineListsFileTimesOnly(t *testing.T) {
 		}
 	}
 	for _, days := range []int{0, -1, MaxRecapDays + 1} {
-		if _, err := Recap(plain, days, recapNow); err == nil {
+		if _, err := Recap(plain, "", days, recapNow); err == nil {
 			t.Errorf("accepted %d days", days)
 		}
 	}
-	if report, err := Recap(plain, 1, recapNow.AddDate(0, 0, 10)); err != nil || len(report.Changes) != 0 || len(report.Counts) != 0 {
+	if report, err := Recap(plain, "", 1, recapNow.AddDate(0, 0, 10)); err != nil || len(report.Changes) != 0 || len(report.Counts) != 0 {
 		t.Fatalf("empty period: %+v %v", report, err)
 	}
 }
@@ -310,11 +310,11 @@ func TestRecapStaysInsideItsScope(t *testing.T) {
 	recapFiles(t, repo, map[string]string{"global/shared.md": "# Shared\n", "project-other/x.md": "# X\n"})
 	recapGit(t, repo, recapNow.AddDate(0, 0, -1), "add", "-A")
 	recapGit(t, repo, recapNow.AddDate(0, 0, -1), "commit", "-q", "-m", "change")
-	project, err := Recap(filepath.Join(repo, "project"), 7, recapNow)
+	project, err := Recap(filepath.Join(repo, "project"), "", 7, recapNow)
 	if err != nil || project.Mode != RecapGit || len(project.Changes) != 0 {
 		t.Fatalf("project sees other scopes: %+v %v", project, err)
 	}
-	global, err := Recap(filepath.Join(repo, "global"), 7, recapNow)
+	global, err := Recap(filepath.Join(repo, "global"), "", 7, recapNow)
 	if err != nil || len(global.Changes) != 1 || global.Changes[0].Path != "shared.md" {
 		t.Fatalf("global: %+v %v", global, err)
 	}

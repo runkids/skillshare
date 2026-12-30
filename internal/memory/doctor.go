@@ -30,7 +30,7 @@ type PassageLocation struct {
 }
 
 // Doctor retains fingerprints and locations, so the scan need not keep note bodies.
-func Doctor(root string) ([]Finding, error) {
+func Doctor(root, project string) ([]Finding, error) {
 	findings := []Finding{}
 	add := func(code, path, detail string) *Finding {
 		findings = append(findings, Finding{Code: code, Path: path, Paths: []string{path}, Detail: detail})
@@ -42,6 +42,11 @@ func Doctor(root string) ([]Finding, error) {
 	var notes []Note
 	today := time.Now().Format(time.DateOnly)
 	var reviews []Finding
+	var watches []sourceWatch
+	var watchList *[]sourceWatch
+	if project != "" {
+		watchList = &watches
+	}
 	catalog, err := scanCatalog(root, func(n Note) {
 		if n.Invalid != "" && n.Path != "INDEX.md" {
 			add("unreadable", n.Path, n.Invalid)
@@ -55,7 +60,7 @@ func Doctor(root string) ([]Finding, error) {
 		// An archived note is history: its text is not compared with current notes.
 		var live []passage
 		if n.Archived == "" {
-			live = paragraphs(n.Content)
+			live = paragraphs(n, watchList)
 		}
 		for _, sec := range live {
 			body := strings.Join(strings.Fields(sec.Body), " ")
@@ -128,5 +133,5 @@ func Doctor(root string) ([]Finding, error) {
 			findings = append(findings, f)
 		}
 	}
-	return findings, nil
+	return append(findings, checkSources(project, watches, catalog)...), nil
 }

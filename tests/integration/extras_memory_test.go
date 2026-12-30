@@ -57,12 +57,14 @@ func TestExtrasMemory_ProjectSourceAndUpdate(t *testing.T) {
 	if err := json.Unmarshal([]byte(shown.Stdout), &note); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(input, []byte("# Second\n"), 0644); err != nil {
+	if err := os.WriteFile(input, []byte("# Second\n\n> Watch: missing.md#Build\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	sb.RunCLIInDir(project, "extras", "memory", "write", "decisions.md", "--from", input, "--version", note.Version).AssertSuccess(t)
 	sb.RunCLIInDir(project, "extras", "memory", "write", "decisions.md", "--from", input, "--version", note.Version).AssertFailure(t)
 	sb.RunCLIInDir(project, "extras", "memory", "show", "decisions.md").AssertOutputContains(t, "# Second")
+	sb.RunCLIInDir(project, "extras", "memory", "doctor", "-p").AssertOutputContains(t, "source_missing")
+	sb.RunCLIInDir(project, "extras", "memory", "recap", "--json", "-p").AssertOutputContains(t, "missing.md#Build")
 }
 
 func TestExtrasMemory_Delete(t *testing.T) {
@@ -122,6 +124,9 @@ func TestExtrasMemory_Retrieval(t *testing.T) {
 			var brief memory.Briefing
 			if err := json.Unmarshal([]byte(result.Stdout), &brief); err != nil {
 				t.Fatal(err)
+			}
+			if brief.Budget != 2000 || brief.Used == 0 || len(brief.Sections) == 0 || brief.Sections[0].Topic != "Docker" {
+				t.Fatalf("preview: %+v", brief)
 			}
 			if plain := sb.RunCLI(args...); plain.Stdout != brief.Text {
 				t.Fatalf("unexpected text outside briefing: %q", plain.Stdout)

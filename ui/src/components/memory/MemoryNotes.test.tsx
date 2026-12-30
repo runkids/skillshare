@@ -140,7 +140,8 @@ it('keeps a newly created note when updating its index conflicts', async () => {
 const edit = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled());
   await user.click(screen.getByRole('button', { name: 'Edit' }));
-  await user.type(await screen.findByRole('textbox', { name: 'Build notes' }), text);
+  const box = await screen.findByRole('textbox', { name: 'Build notes' });
+  if (text) await user.type(box, text);
 };
 
 it('saves against the version read from disk', async () => {
@@ -250,6 +251,30 @@ it('asks before another note takes the place of a draft, and keeps it when told 
   await user.click(screen.getByRole('button', { name: /Deploy notes/ }));
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
   expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+});
+
+it('asks before Escape drops a draft, keeps it when told to, and leaves a clean editor at once', async () => {
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  // Wherever the focus is: here it has left the editor.
+  act(() => screen.getByRole('textbox', { name: 'Build notes' }).blur());
+  await user.keyboard('{Escape}');
+  expect(within(screen.getByRole('dialog')).getByText('Unsaved Changes')).toBeInTheDocument();
+  // The same key answers the question with "keep editing", and does not ask again by itself.
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+  await user.keyboard('{Escape}');
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }));
+  expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  expect(api.writeMemoryNote).not.toHaveBeenCalled();
+  // Nothing typed, nothing to ask.
+  await edit(user, '');
+  await user.keyboard('{Escape}');
+  expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('moves a note with its read version and selects the new path', async () => {
@@ -628,4 +653,136 @@ it('reconfirms only the checked date and preserves CRLF and the review interval'
     content.replace('2024-01-01', '2026-03-02'),
     'old',
   );
+});
+
+it('shows the note beside a reminder about a project file, and reads or writes nothing else', async () => {
+  const content = '# Build\n\n> Watch: docs/ci.md\nUse the new runner.\n';
+  vi.mocked(api.readMemoryNote).mockResolvedValue({
+    path: 'build.md',
+    title: 'Build notes',
+    version: 'old',
+    content,
+  });
+  vi.mocked(api.checkMemory).mockResolvedValue({
+    findings: [
+      {
+        code: 'source_changed',
+        path: 'build.md',
+        paths: ['build.md'],
+        detail: '',
+        start: 3,
+        target: 'docs/ci.md',
+      },
+    ],
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await user.click(screen.getByRole('button', { name: 'Checks' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  const line = await dialog.findByText('> Watch: docs/ci.md');
+  expect(line.parentElement).toHaveAttribute('data-mark');
+  expect(dialog.getByText('Use the new runner.')).toBeInTheDocument();
+  expect(dialog.getByText('As it is now')).toBeInTheDocument();
+  expect(dialog.queryByRole('button', { name: 'Fix this' })).toBeNull();
+  expect(vi.mocked(api.readMemoryNote).mock.calls.every(([path]) => path === 'build.md')).toBe(
+    true,
+  );
+  expect(api.writeMemoryNote).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['the rendered note', false],
+  ['its source', true],
+])(
+  'previews a draft opened from %s without saving it, and keeps it for the editor',
+  async (_, source) => {
+    const user = userEvent.setup();
+    renderNotes();
+    await screen.findByRole('heading', { name: 'Build notes' });
+    const more = async (name: string) => {
+      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+    };
+    if (source) await more('View source');
+    await edit(user, '!');
+    await more('View preview');
+    expect(await screen.findByRole('heading', { name: 'Build!' })).toBeInTheDocument();
+    expect(api.writeMemoryNote).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await more('View source');
+    expect(screen.queryByRole('heading', { name: 'Build!' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue('# Build!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.writeMemoryNote).toHaveBeenCalledWith('build.md', '# Build!', 'old');
+    // Reading goes on the way it was before the edit.
+    await screen.findByRole('button', { name: 'Edit' });
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: source ? 'View preview' : 'View source' }),
+    ).toBeInTheDocument();
+  },
+);
+
+it('opens a new note in its editor, not in the preview the last draft was left in', async () => {
+  vi.mocked(api.listMemoryNotes).mockImplementation(async () => ({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: [
+      { path: 'build.md', title: 'Build notes', version: 'old' },
+      ...vi.mocked(api.writeMemoryNote).mock.calls.map(([path]) => ({
+        path,
+        title: 'decisions',
+        version: 'new',
+      })),
+    ],
+    instructions: noGuidance,
+  }));
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '');
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'View preview' }));
+  await user.click(screen.getByRole('button', { name: 'New note' }));
+  await user.type(screen.getByLabelText('File name'), 'decisions.md');
+  await user.click(screen.getByRole('button', { name: 'Create' }));
+  await screen.findByRole('heading', { name: 'decisions' });
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'View preview' })).toBeInTheDocument();
+});
+
+it('keeps a draft, and writes nothing, when a finding opens the editor of the note being previewed', async () => {
+  const content = '# Build\n\n> Watch: docs/ci.md\nUse the new runner.\n';
+  vi.mocked(api.readMemoryNote).mockResolvedValue({
+    path: 'build.md',
+    title: 'Build notes',
+    version: 'old',
+    content,
+  });
+  vi.mocked(api.checkMemory).mockResolvedValue({
+    findings: [
+      {
+        code: 'source_changed',
+        path: 'build.md',
+        paths: ['build.md'],
+        detail: '',
+        start: 3,
+        target: 'docs/ci.md',
+      },
+    ],
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, 'mine');
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'View preview' }));
+  await user.click(screen.getByRole('button', { name: 'Checks' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Edit note' })).toBeEnabled());
+  await user.click(dialog.getByRole('button', { name: 'Edit note' }));
+  expect(await screen.findByRole('textbox', { name: 'Build notes' })).toHaveValue(`${content}mine`);
+  expect(api.writeMemoryNote).not.toHaveBeenCalled();
 });

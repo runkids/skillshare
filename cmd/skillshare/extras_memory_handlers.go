@@ -97,6 +97,9 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			}
 			for _, hit := range hits {
 				fmt.Printf("%s:%d-%d  %s\n%s\n", hit.Path, hit.Start, hit.End, hit.Heading, hit.Excerpt)
+				if hit.Topic != "" && hit.Topic != hit.Heading {
+					fmt.Println("Topic:", hit.Topic)
+				}
 				label := "Matched"
 				if hit.Partial {
 					label = "Partial match"
@@ -118,7 +121,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		}
 	case "doctor":
 		var findings []memory.Finding
-		findings, err = memory.Doctor(root)
+		findings, err = memory.Doctor(root, projectRoot)
 		result = map[string]any{"findings": findings}
 		if err == nil && !opts.json {
 			if len(findings) == 0 {
@@ -175,7 +178,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		result, err = memory.Restore(root, opts.path, opts.version)
 	case "recap":
 		var report memory.RecapReport
-		report, err = memory.Recap(root, opts.days, time.Now())
+		report, err = memory.Recap(root, projectRoot, opts.days, time.Now())
 		result = report
 		if err == nil && !opts.json {
 			printMemoryRecap(report)

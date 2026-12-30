@@ -279,16 +279,27 @@ export const memoryCheck: Story = {
 
 /** A chat in the browser cannot read files of this computer, so what the notes say about the task is pasted in. */
 export const memoryPrompt: Story = {
-  beats: [900, 1300, 2300, 1900, 1500, 700, 500, 2400, 2200, 1200],
-  says: [0, 3, 7],
+  beats: [900, 1300, 2300, 1900, 1500, 2300, 500, 2400, 2200, 1200],
+  says: [0, 3, 5, 7],
   gap: 180,
   cols: [
     [
-      sheet('brief', 'memory.brief.next', [line('memory.demo.task', { from: 3, typed: true })], {
-        icon: Pencil,
-        from: 3,
-        w: 290,
-      }),
+      sheet(
+        'brief',
+        'memory.brief.next',
+        [
+          line('memory.demo.task', { from: 3, typed: true }),
+          // The smallest size is the one it starts with; a larger one holds more notes.
+          {
+            says: [
+              { text: 'memory.brief.size', words: true, end: '2,000', until: 5 },
+              { text: 'memory.brief.size', words: true, end: '6,000', endTone: 'new', from: 5 },
+            ],
+            control: { kind: 'row', press: 5 },
+          },
+        ],
+        { icon: Pencil, from: 3, w: 290 },
+      ),
       holder(
         'notes',
         NOTES,
@@ -355,8 +366,8 @@ export const memoryTidy: Story = {
 
 /** A keyword still brings up the retired runner. Keep the note without recommending it. */
 export const memoryArchive: Story = {
-  beats: [950, 1300, 1250, 650, 750, 1600, 650, 2300, 1000, 750, 2900, 2100, 2600],
-  says: [0, 3, 7, 9, 11],
+  beats: [950, 1300, 1250, 650, 750, 1600, 650, 2300, 1000, 750, 2900, 2100, 2600, 3000],
+  says: [0, 3, 7, 9, 11, 13],
   cols: [
     [
       sheet(
@@ -407,11 +418,20 @@ export const memoryArchive: Story = {
         [
           swap(
             { text: 'memory.review.schedule', words: true, until: 12 },
-            { text: 'memory.fix.review_due.notice', words: true, from: 12, tone: 'warn' },
+            {
+              text: 'memory.fix.review_due.notice',
+              words: true,
+              from: 12,
+              until: 13,
+              tone: 'warn',
+            },
+            { text: '> Watch: docs/ci.md', from: 13 },
           ),
           swap(
             { text: '> Review after: 90d', until: 12 },
-            { text: 'memory.fix.review_due.action', words: true, from: 12, icon: Check },
+            { text: 'memory.fix.review_due.action', words: true, from: 12, until: 13, icon: Check },
+            // A reminder the note asked for itself, in a project: the file it names has changed.
+            { text: 'guide.demo.sourceChanged', words: true, from: 13, tone: 'warn' },
           ),
         ],
         { from: 11, w: 350 },

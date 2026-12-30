@@ -26,7 +26,7 @@ func BenchmarkMemorySearch(b *testing.B) {
 	if err := os.WriteFile(filepath.Join(root, "INDEX.md"), []byte(index.String()), 0600); err != nil {
 		b.Fatal(err)
 	}
-	for _, q := range []string{"release", "build"} {
+	for _, q := range []string{"release", "build", "檢查測試筆記內容"} {
 		b.Run("Recall/"+q, func(b *testing.B) {
 			for b.Loop() {
 				if _, err := Recall(root, q, 20, History{}); err != nil {

@@ -63,7 +63,11 @@ Phạm vi được tự động phát hiện khi bị bỏ qua. Source mặc đ�
 trong một dự án. `sources.extras`, `extras_source` toàn cục và các ghi đè
 `source` riêng cho từng extra hiện có tuân theo cùng cách phân giải như các extras khác.
 
-Recall quét các phần Markdown cục bộ mà không cần cơ sở dữ liệu. Nó tách truy vấn theo khoảng trắng, bỏ qua chữ hoa/thường và xếp hạng các kết quả khớp đầy đủ trên các kết quả khớp một phần. Kết quả khớp tiêu đề và đường dẫn phá vỡ thế hòa trước thứ tự đường dẫn và dòng. Các kiểm tra chất lượng truy xuất dùng ghi chú kiểm tra tổng hợp và chạy trong quá trình phát triển. Không có lệnh đánh giá riêng.
+Recall tìm trong Markdown cục bộ mà không cần cơ sở dữ liệu. Truy vấn được tách theo khoảng trắng và dấu câu thông dụng, không phân biệt chữ hoa hay thường. Tiêu đề cha có thể bổ sung từ khớp cho mục con. Từ nguyên vẹn được ưu tiên hơn cặp chữ Hán liền nhau. Nếu bằng điểm, xét tiêu đề, gợi ý, đường dẫn rồi số dòng. Kiểm thử dùng ghi chú giả lập.
+
+Trong JSON tóm tắt, `budget` và `used` là giới hạn và số ký tự Unicode của văn bản trả về. `archived` và `superseded` đếm ghi chú đã lưu trữ và đã thay thế trong thư mục hiện tại. Mục khớp có `topic` và `matched`.
+
+Chỉ trong bộ nhớ dự án, thêm một dòng riêng như `> Watch: ui/package.json` hoặc `> Watch: README.md#Build` với đường dẫn tương đối từ gốc dự án và tiêu đề chính xác. `doctor` và `recap` báo `source_changed` khi tệp mới hơn ghi chú và `source_missing` nếu không xác minh được tệp hoặc tiêu đề. Kiểm tra tiêu đề chỉ đọc Markdown UTF-8 tối đa 1 MiB, bỏ qua liên kết tượng trưng và đường dẫn ẩn. Checkout có thể đổi thời gian tệp và việc lưu ghi chú đặt lại mốc so sánh. Ghi chú vẫn có hiệu lực.
 
 Để cho nghỉ hưu cả một ghi chú, hãy đặt dòng độc lập này trong 20 dòng đầu tiên của nó, ngoài các khối mã.
 

@@ -11,6 +11,7 @@ import (
 const DefaultRecallLimit = 5
 
 type Hit struct {
+	Topic   string   `json:"topic,omitempty"`
 	Path    string   `json:"path"`
 	Heading string   `json:"heading"`
 	Start   int      `json:"start"`
@@ -28,6 +29,7 @@ type Hit struct {
 type rankedHit struct {
 	Hit
 	headingMatches, pathMatches int
+	direct                      int
 }
 
 // History selects retired notes. The two kinds are independent: either can
@@ -35,6 +37,9 @@ type rankedHit struct {
 type History struct{ Superseded, Archived bool }
 
 func (a rankedHit) before(b rankedHit) bool {
+	if a.direct != b.direct {
+		return a.direct > b.direct
+	}
 	if len(a.Matched) != len(b.Matched) {
 		return len(a.Matched) > len(b.Matched)
 	}
@@ -69,23 +74,16 @@ func Recall(root, query string, limit int, history History) ([]Hit, error) {
 type searchOptions struct {
 	limit int
 	// history shows superseded notes themselves; archived includes archived ones.
-	history, archived, skipIndex bool
+	history, archived, brief bool
 }
 
 // Briefing can request the link graph alone by omitting the query.
 func searchCatalog(root, query string, opts searchOptions) ([]Hit, noteCatalog, error) {
-	terms := []string{}
-	seen := map[string]bool{}
-	for _, term := range strings.Fields(strings.ToLower(query)) {
-		if !seen[term] {
-			terms = append(terms, term)
-			seen[term] = true
-		}
-	}
+	task := parseTask(query)
 	var candidates []rankedHit
 	leads := map[string]Hit{}
 	catalog, err := scanCatalog(root, func(note Note) {
-		if len(terms) == 0 || note.Invalid != "" || (opts.skipIndex && note.Path == "INDEX.md") || (note.Archived != "" && !opts.archived) {
+		if len(task.terms) == 0 || note.Invalid != "" || (opts.brief && note.Path == "INDEX.md") || (note.Archived != "" && !opts.archived) {
 			return
 		}
 		path := strings.ToLower(note.Path)
@@ -93,11 +91,13 @@ func searchCatalog(root, query string, opts searchOptions) ([]Hit, noteCatalog, 
 		// lines still count from the top of the file.
 		offset := strings.Count(note.Content[:note.marker], "\n")
 		sections, hints := splitSections(note.body(), 6, true)
+		start := len(candidates)
+		var trail topicTrail
 		for i, section := range sections {
 			keywords := hints[section.Start]
 			section.Start += offset
 			section.End += offset
-			hit := rankSection(note.Path, path, section, keywords, terms, i == 0)
+			hit := rankSection(note.Path, path, section, keywords, task, trail.next(section), i == 0)
 			hit.Archived = note.Archived != ""
 			if i == 0 {
 				leads[note.Path] = hit.Hit
@@ -106,6 +106,12 @@ func searchCatalog(root, query string, opts searchOptions) ([]Hit, noteCatalog, 
 				candidates = append(candidates, hit)
 			}
 		}
+		// When the task already gets a passage from this note, a bare
+		// navigation heading should not consume another slot in the brief.
+		if opts.brief && slices.ContainsFunc(candidates[start:], func(h rankedHit) bool { return h.Excerpt != "" }) {
+			kept := slices.DeleteFunc(candidates[start:], func(h rankedHit) bool { return h.Excerpt == "" })
+			candidates = candidates[:start+len(kept)]
+		}
 	})
 	if err != nil {
 		return nil, noteCatalog{}, err
@@ -113,12 +119,12 @@ func searchCatalog(root, query string, opts searchOptions) ([]Hit, noteCatalog, 
 	return rankedResults(candidates, leads, catalog, opts), catalog, nil
 }
 
-func rankSection(rel, path string, section passage, hints, terms []string, first bool) rankedHit {
+func rankSection(rel, path string, section passage, hints []string, task taskQuery, parents []string, first bool) rankedHit {
 	hit := rankedHit{Hit: Hit{Path: rel, Heading: section.Heading, Start: section.Start, End: section.End}}
 	prose := section.Body
 	heading, body := strings.ToLower(section.Heading), strings.ToLower(prose)
 	pos := -1
-	for _, term := range terms {
+	match := func(term string) bool {
 		inHeading, inPath := strings.Contains(heading, term), strings.Contains(path, term)
 		if inHeading {
 			hit.headingMatches++
@@ -134,16 +140,49 @@ func rankSection(rel, path string, section passage, hints, terms []string, first
 		}
 		if inHeading || inPath || inHint || index >= 0 {
 			hit.Matched = append(hit.Matched, term)
+		} else {
+			return false
 		}
 		if index >= 0 && (pos < 0 || index < pos) {
 			pos = index
 		}
+		return true
 	}
+	for _, term := range task.terms {
+		if match(term) {
+			hit.direct++
+		}
+	}
+	if hit.direct < len(task.terms) && len(task.pairs) > 0 {
+		for _, word := range task.terms {
+			if slices.Contains(hit.Matched, word) {
+				continue
+			}
+			for _, pair := range task.pairs[word] {
+				if !slices.Contains(hit.Matched, pair) {
+					match(pair)
+				}
+			}
+		}
+	}
+	// A parent can complete a local match, including a partial Han match.
+	if len(hit.Matched) > 0 && len(task.terms) > 1 && hit.direct < len(task.terms) {
+		for _, parent := range parents {
+			lower := strings.ToLower(parent)
+			for _, term := range task.terms {
+				if strings.Contains(lower, term) && !slices.Contains(hit.Matched, term) {
+					hit.Matched = append(hit.Matched, term)
+					hit.direct++
+				}
+			}
+		}
+	}
+	hit.Partial = hit.direct < len(task.terms)
 	if first || len(hit.Matched) > 0 {
+		hit.Topic = taskTopic(rel, parents, section.Heading, hit.Matched)
 		hit.Excerpt = recallExcerpt(prose, utf8.RuneCountInString(body[:max(0, pos)]))
 	}
 
-	hit.Partial = len(hit.Matched) < len(terms)
 	return hit
 }
 

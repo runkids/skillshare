@@ -93,7 +93,7 @@ type RecapReport struct {
 
 // Recap reports which notes changed in the last days. It never writes, and
 // it carries paths, kinds and counts only, never note text.
-func Recap(root string, days int, now time.Time) (RecapReport, error) {
+func Recap(root, project string, days int, now time.Time) (RecapReport, error) {
 	if days < 1 || days > MaxRecapDays {
 		return RecapReport{}, fmt.Errorf("days must be between 1 and %d", MaxRecapDays)
 	}
@@ -171,7 +171,7 @@ func Recap(root string, days int, now time.Time) (RecapReport, error) {
 	for _, change := range report.Changes {
 		report.Counts[change.Kind]++
 	}
-	if report.Suggestions, err = Doctor(root); err != nil {
+	if report.Suggestions, err = Doctor(root, project); err != nil {
 		return RecapReport{}, err
 	}
 	return report, nil

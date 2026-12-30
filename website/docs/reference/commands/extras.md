@@ -63,7 +63,11 @@ Scope is auto-detected when omitted. The default source is
 in a project. Existing `sources.extras`, global `extras_source`, and per-extra
 `source` overrides follow the same resolution as other extras.
 
-Recall scans local Markdown sections without a database. It splits the query on whitespace, ignores case and ranks full matches above partial ones. Heading and path matches break ties before path and line order. The retrieval quality checks use synthetic test notes and run during development. There is no separate evaluation command.
+Recall scans local Markdown without a database. It ignores case and separates terms at whitespace and common punctuation. A parent heading can complete a match in a subsection. Whole terms outrank partial matches from adjacent Han character pairs. Ties use headings, keyword hints, paths and line order. Retrieval tests use synthetic notes during development.
+
+In brief JSON, `budget` and `used` count Unicode code points in the allowance and returned text. `archived` and `superseded` count notes in the selected folder. Match sections include `topic` and `matched`.
+
+In project memory only, add a standalone quote such as `> Watch: ui/package.json` or `> Watch: README.md#Build`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. The note stays active.
 
 To retire a whole note, place this standalone line in its first 20 lines, outside code blocks.
 

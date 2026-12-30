@@ -15,10 +15,14 @@ vi.mock('../../api/client', async (load) => {
   return { ...actual, api: { ...actual.api, getOverview: vi.fn(), briefMemory: vi.fn() } };
 });
 
-const brief = (query: string, exclude: string[] = []): MemoryBrief => ({
+const brief = (query: string, exclude: string[] = [], budget = 2000): MemoryBrief => ({
   text: `brief for "${query}" without "${exclude.join()}"`,
   truncated: false,
   omitted: 0,
+  budget,
+  used: 0,
+  archived: 0,
+  superseded: 0,
   sections: [
     {
       key: 'match:a.md:8',
@@ -27,6 +31,8 @@ const brief = (query: string, exclude: string[] = []): MemoryBrief => ({
       start: 8,
       end: 10,
       heading: 'Paging',
+      topic: 'ops / Deploy / Paging',
+      matched: ['release'],
       chars: 76,
       included: !exclude.includes('match:a.md:8'),
       excluded: exclude.includes('match:a.md:8'),
@@ -98,4 +104,67 @@ it('cannot copy the old text after a note is unchecked, and keeps the note to ch
   await user.click(copyButton());
   expect(write.mock.lastCall?.[0]).toContain('brief for "release" without "match:a.md:8"');
   expect(screen.getByRole('checkbox', { name: /Paging/ })).not.toBeChecked();
+});
+
+it('asks again for another size, and cannot copy the smaller text meanwhile', async () => {
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, 'writeText');
+  renderBrief();
+  await user.type(task(), 'release');
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  expect(vi.mocked(api.briefMemory).mock.lastCall?.[1]).toBe(2000);
+  let answer: (() => void) | undefined;
+  vi.mocked(api.briefMemory).mockImplementation(
+    (query, budget) =>
+      new Promise((resolve) => {
+        answer = () => resolve({ ...brief(query, [], budget), text: `brief of ${budget}` });
+      }),
+  );
+  await user.click(screen.getByRole('button', { name: '6,000' }));
+  expect(copyButton()).toBeDisabled();
+  await user.click(copyButton());
+  expect(write).not.toHaveBeenCalled();
+  answer?.();
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  await user.click(copyButton());
+  expect(write.mock.lastCall?.[0]).toMatch(/\nbrief of 6000$/);
+});
+
+it('takes a task of several lines whole, and copies it as it was typed', async () => {
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, 'writeText');
+  renderBrief();
+  await user.type(task(), 'check the search{Enter}then the download links');
+  await user.click(task());
+  await user.paste('\nand the changelog');
+  expect(task()).toHaveValue('check the search\nthen the download links\nand the changelog');
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  expect(vi.mocked(api.briefMemory).mock.lastCall?.[0]).toBe(
+    'check the search\nthen the download links\nand the changelog',
+  );
+  await user.click(copyButton());
+  expect(write.mock.lastCall?.[0]).toMatch(
+    /^What I am doing next: check the search\nthen the download links\nand the changelog\n/,
+  );
+});
+
+it('searches nothing for blanks alone, and copies a pasted task with its indentation', async () => {
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, 'writeText');
+  renderBrief();
+  await user.type(task(), '  {Enter}');
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(api.briefMemory).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Copy for a new conversation' })).toBeNull();
+  await user.clear(task());
+  await user.click(task());
+  await user.paste('    - check the search\n    - then the links');
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  expect(vi.mocked(api.briefMemory).mock.lastCall?.[0]).toBe(
+    '- check the search\n    - then the links',
+  );
+  await user.click(copyButton());
+  expect(write.mock.lastCall?.[0]).toMatch(
+    /^What I am doing next:     - check the search\n    - then the links\n\nBelow/,
+  );
 });

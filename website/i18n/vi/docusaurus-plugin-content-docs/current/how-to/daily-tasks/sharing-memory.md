@@ -117,6 +117,8 @@ tìm kiếm. Bật **Bao gồm các ghi chú đã bị thay thế** để tìm k
 
 Ở đầu tab Bộ nhớ, chọn **Ghi chú cho một cuộc trò chuyện mới**. Nhập một tác vụ, chọn những đoạn văn nào để bao gồm, kiểm tra văn bản để dán, và sao chép nó.
 
+Nhập tác vụ để xem trước các đoạn phù hợp, thư mục, tiêu đề, từ khớp và số dòng. Chọn giới hạn 2.000, 6.000 hoặc 20.000 ký tự. Chỉ tính ghi chú đã chọn, không tính tiêu đề tác vụ và danh sách tệp khác. Bản xem trước không xác nhận agent đã đọc gì.
+
 Với công việc chưa hoàn thành, chọn **Bàn giao → Bàn giao mới** ở chế độ toàn cục hoặc dự án. Kiểm tra ảnh chụp nhanh và đích trước khi lưu. Chọn **Sao chép cho một agent** và dán kết quả vào một cuộc trò chuyện mới. Khi công việc hoàn thành, chọn **Đóng bàn giao**. Để nhận một bàn giao, dùng `resume --claim` trong CLI.
 
 ![Tìm kiếm tiếng Anh trả về một ghi chú lồng nhau](/img/memory-search-demo.png)
@@ -170,6 +172,8 @@ theo yêu cầu của bạn, và hướng dẫn `active` yêu cầu chúng lưu 
 trong bộ nhớ riêng của công cụ, như đã mô tả ở trên: một sự thật vừa trong một hoặc hai câu đi
 dưới dạng một gạch đầu dòng dưới `## Notes` trong `INDEX.md`, và chỉ một ghi chú dài hơn mới có file riêng của nó. Tính năng này không bật bộ nhớ tự động gốc,
 học tự động, hay một tích hợp Obsidian.
+
+Dreaming có thể đề xuất đưa bài học lặp lại vào hướng dẫn tác vụ, chỉ dẫn chung của dự án hoặc kiểm thử tự động. Phê duyệt riêng thay đổi dự án và giữ bằng chứng.
 
 ## Chế độ dự án {#project-mode}
 
@@ -310,6 +314,8 @@ Trong trình chỉnh sửa, chọn **Xem lại sau** rồi chọn 30, 60, 90 ho�
 ```
 
 Từ ngày đã hẹn, kiểm tra bộ nhớ và `doctor` sẽ nhắc bạn. **Vẫn còn hiệu lực** chỉ cập nhật ngày. Bạn có thể sửa hoặc lưu trữ ghi chú. Xóa hai dòng để ngừng nhắc. Ghi chú đến hạn vẫn có trong tìm kiếm và tóm tắt. Ghi chú không có lịch không hết hạn.
+
+Chỉ trong bộ nhớ dự án, thêm một dòng riêng như `> Watch: ui/package.json` hoặc `> Watch: README.md#Build` với đường dẫn tương đối từ gốc dự án và tiêu đề chính xác. `doctor` và `recap` báo `source_changed` khi tệp mới hơn ghi chú và `source_missing` nếu không xác minh được tệp hoặc tiêu đề. Kiểm tra tiêu đề chỉ đọc Markdown UTF-8 tối đa 1 MiB, bỏ qua liên kết tượng trưng và đường dẫn ẩn. Checkout có thể đổi thời gian tệp và việc lưu ghi chú đặt lại mốc so sánh. Ghi chú vẫn có hiệu lực.
 
 ## Xóa một ghi chú {#delete-a-note}
 

@@ -191,7 +191,8 @@ export default function NewHandoffDialog({
               errorMessage={t('memory.copyFailed')}
               size={14}
               unstyled
-              className="ss-btn pri sm"
+              animateWidth
+              className="ss-btn sm"
             />
           </>
         ) : step === 'write' ? (
@@ -201,7 +202,7 @@ export default function NewHandoffDialog({
             </Button>
             <span className="flex-1" />
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               loading={busy}
               disabled={!validHandoffId(draft.id) || used === draft.id || !filled}
@@ -216,7 +217,7 @@ export default function NewHandoffDialog({
               {t('memory.handoff.edit')}
             </Button>
             <span className="flex-1" />
-            <Button variant="primary" size="sm" loading={busy} onClick={() => confirm(save)}>
+            <Button variant="secondary" size="sm" loading={busy} onClick={() => confirm(save)}>
               {t('memory.handoff.save')}
             </Button>
           </>

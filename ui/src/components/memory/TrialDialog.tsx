@@ -68,7 +68,7 @@ export default function TrialDialog({
           title={t('memory.trial.noneTitle')}
           description={t('memory.trial.noneHint')}
           action={
-            <Button variant="primary" size="sm" onClick={onConnect}>
+            <Button variant="secondary" size="sm" onClick={onConnect}>
               {t('memory.trial.connect')}
             </Button>
           }
@@ -162,7 +162,7 @@ export default function TrialDialog({
             <b className="text-[13.5px]">{t('memory.trial.passed')}</b>
             <span className="text-ink-2">{t('memory.trial.passedHint')}</span>
           </div>
-          <Button variant="primary" size="sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             {t('memory.trial.finish')}
           </Button>
         </div>

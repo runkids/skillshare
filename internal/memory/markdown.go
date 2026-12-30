@@ -63,14 +63,19 @@ func splitSections(content string, maxLevel int, search bool) ([]passage, map[in
 				}
 				for i := 0; i < p.Lines().Len(); i++ {
 					seg := p.Lines().At(i)
-					value, ok := strings.CutPrefix(strings.TrimSpace(string(seg.Value(source))), "Keywords:")
+					raw := string(seg.Value(source))
+					value, ok := strings.CutPrefix(strings.TrimSpace(raw), "Keywords:")
+					watch := watchTarget(content, seg.Start, raw) != ""
 					review := i+1 < p.Lines().Len() && reviewAt(content, seg.Start-2) != nil
-					if !ok && !review {
+					if !ok && !review && !watch {
 						continue
 					}
 					line += strings.Count(content[offset:seg.Start], "\n")
 					offset = seg.Start
 					omit = append(omit, line)
+					if watch {
+						continue
+					}
 					if review {
 						omit = append(omit, line+1)
 						i++
@@ -105,12 +110,16 @@ func splitSections(content string, maxLevel int, search bool) ([]passage, map[in
 
 // Parse actual Markdown paragraphs so unrelated lists and fenced examples
 // cannot hide or manufacture duplicate prose.
-func paragraphs(content string) []passage {
+func paragraphs(n Note, watches *[]sourceWatch) []passage {
+	content := n.Content
 	source := []byte(content)
 	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
 	var result []passage
 	offset, line := 0, 1
 	for node := doc.FirstChild(); node != nil; node = node.NextSibling() {
+		if watches != nil && node.Kind() == ast.KindBlockquote {
+			offset, line = watchQuote(n, node, source, watches, offset, line)
+		}
 		if node.Kind() != ast.KindParagraph || node.Lines().Len() == 0 {
 			continue
 		}

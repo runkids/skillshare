@@ -7,9 +7,27 @@ import { instructionsErrorMessage } from '../instructions/instructionsView';
 const lower = (text: string) =>
   Array.from(text, (letter) => String.fromCodePoint(letter.toLowerCase().codePointAt(0)!)).join('');
 
-/** A search box's text as the server splits it: lower case, each word once. */
+/** A search box's text as the server splits it: lower case, each word once, cut at spaces and at
+ *  the punctuation of a sentence. */
 export const searchTerms = (query: string) =>
-  Array.from(new Set(lower(query).split(/\s+/).filter(Boolean)));
+  Array.from(
+    new Set(
+      lower(query)
+        .split(/[\s\u0085，。、！？；,!?;]+/u)
+        .filter(Boolean),
+    ),
+  );
+
+/**
+ * The terms asked for that a hit does not hold. A long Han phrase found by some of its two-character
+ * pieces is not among them: part of it is there, and the hit still counts as a partial one.
+ */
+export const missingTerms = (terms: string[], matched: string[] | null) =>
+  terms.filter(
+    (term) =>
+      !matched?.includes(term) &&
+      !matched?.some((piece) => /^\p{Script=Han}{2}$/u.test(piece) && term.includes(piece)),
+  );
 
 /** Text cut into runs, the ones that match a term marked. Joined, they give the text back. */
 export function markTerms(text: string, terms: string[]): { text: string; hit: boolean }[] {
@@ -30,11 +48,13 @@ const FINDING_GROUPS: { code: MemoryFinding['code']; tone: 'warn' | 'off' }[] = 
   { code: 'index_error', tone: 'warn' },
   { code: 'unreadable', tone: 'warn' },
   { code: 'broken_link', tone: 'warn' },
+  { code: 'source_missing', tone: 'warn' },
   { code: 'archived_link', tone: 'warn' },
   { code: 'replacement', tone: 'warn' },
   { code: 'unindexed', tone: 'off' },
   { code: 'duplicate', tone: 'off' },
   { code: 'large_index', tone: 'off' },
+  { code: 'source_changed', tone: 'off' },
   { code: 'review_due', tone: 'off' },
 ];
 
@@ -57,6 +77,44 @@ export function bundleUnlisted(findings: MemoryFinding[]): MemoryFinding[] {
 
 export const findingKey = (f: MemoryFinding) =>
   [f.code, f.path, f.target ?? '', f.start ?? ''].join('\0');
+
+/** A finding about a project file the note names. Nothing fixes it but the reader. */
+export const isSourceFinding = (f: MemoryFinding) =>
+  f.code === 'source_changed' || f.code === 'source_missing';
+
+/** The line of a note that names the source of such a finding, if it is still where it was found. */
+export function watchLine(content: string, f: MemoryFinding) {
+  const line = f.start ? content.split('\n')[f.start - 1] : undefined;
+  // As the check reads it: a top-level quote, and the whole target, blanks around it aside. A line that
+  // now names another file, or a heading of the same one, is another source.
+  const named = line?.startsWith('> Watch: ') ? line.slice('> Watch: '.length).trim() : undefined;
+  return named && named === f.target ? f.start : undefined;
+}
+
+/** What an edit is opened for: a finding, and the change a fix would make if there is one. */
+export interface EditReason {
+  finding?: MemoryFinding;
+  change?: { path: string; before: string; after: string };
+}
+
+/**
+ * The line, counted from 1, where an edit of `path` should start, given the note as it reads now.
+ * Only a line known to be in this note as it is: the first one a fix would change, or the one that
+ * names a watched source. Anything else has no line.
+ */
+export function editLine(content: string, path: string, { finding, change }: EditReason) {
+  if (change?.path === path) {
+    if (change.before !== content || change.before === change.after) return undefined;
+    const before = change.before.split('\n');
+    const after = change.after.split('\n');
+    const first = before.findIndex((line, i) => line !== after[i]);
+    // Lines only added at the end start after the last one there is.
+    return first < 0 ? before.length : first + 1;
+  }
+  return finding && isSourceFinding(finding) && finding.path === path
+    ? watchLine(content, finding)
+    : undefined;
+}
 
 /** The findings on screen plus the new ones: a fixed one stays, for its row to close. */
 export function mergeFindings(shown: MemoryFinding[], current: MemoryFinding[]) {
@@ -128,7 +186,12 @@ export const archiveKept = (path: string) => /^(?:index|learned)\.md$/i.test(pat
  * notes pasted cannot open them.
  */
 export function briefNotes({ text, sections, truncated }: MemoryBrief): string {
-  const lines = (truncated ? text.replace(/\n?…$/, '') : text).split('\n');
+  // The server ends a cut text with "…" only where there is room for it. A text exactly as long as
+  // its entries has none, even when a note itself ends in one.
+  const held = sections.filter((s) => s.included);
+  const packed = held.reduce((sum, s) => sum + s.chars, 0) + Math.max(0, held.length - 1);
+  const marked = truncated && charCount(text) !== packed;
+  const lines = (marked ? text.replace(/\n?…$/, '') : text).split('\n');
   for (const section of sections.filter((s) => s.kind === 'index' && s.included).reverse())
     if (lines.at(-1)?.startsWith(`- ${section.path}`)) lines.pop();
   return lines.join('\n');
@@ -150,6 +213,23 @@ export function briefParts(brief: MemoryBrief, notes: string): { key: string; te
       return { key: s.key, text };
     });
   return parts.map((p) => p.text).join('\n') === notes ? parts : [{ key: 'all', text: notes }];
+}
+
+/** The sizes a brief can be asked for, in characters. The first is the CLI's own; the last is the
+ *  most the server takes. */
+export const BRIEF_BUDGETS = [2000, 6000, 20000] as const;
+
+/** Characters as the server counts them: an emoji is one. */
+export const charCount = (text: string) => Array.from(text).length;
+
+/** Why a match is not in the text: unchecked by hand, or no room left in the size asked for. */
+export const briefOmission = (section: { included: boolean; excluded: boolean }) =>
+  section.excluded ? 'unchecked' : section.included ? undefined : 'noRoom';
+
+/** What a topic says beyond the heading already on screen: the folder and the headings above. */
+export function topicAbove(topic = '', heading = '') {
+  if (topic === heading) return '';
+  return heading && topic.endsWith(` / ${heading}`) ? topic.slice(0, -heading.length - 3) : topic;
 }
 
 /** What a refused change to a handoff says: someone else changed it, or it is gone. */

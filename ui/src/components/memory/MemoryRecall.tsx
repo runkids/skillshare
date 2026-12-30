@@ -10,12 +10,13 @@ import EmptyState from '../EmptyState';
 import Spinner from '../Spinner';
 import Switch from '../Switch';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
-import { recallExcerpt, markTerms, searchTerms } from './memoryView';
+import { recallExcerpt, markTerms, missingTerms, searchTerms, topicAbove } from './memoryView';
 
 const LIMIT = 20;
 
-function Marked({ text, terms }: { text: string; terms: string[] }) {
-  return markTerms(text, terms).map((run, i) =>
+// A passage shown for the note it replaces can come with no terms at all.
+function Marked({ text, terms }: { text: string; terms: string[] | null }) {
+  return markTerms(text, terms ?? []).map((run, i) =>
     run.hit ? (
       <mark key={i} className="ss-hit">
         {run.text}
@@ -61,6 +62,8 @@ export default function MemoryRecall({
     placeholderData: keepPreviousData,
     staleTime: staleTimes.extras,
   });
+  // What was asked for. What is marked in a hit is what the server found there, which for a long
+  // Han phrase can be two-character pieces of it.
   const terms = searchTerms(data?.query ?? '');
   const hits = data?.hits ?? [];
   const old = useMemo(
@@ -68,7 +71,7 @@ export default function MemoryRecall({
     [notes],
   );
   const note = (hit: MemoryRecallHit) => {
-    const missing = terms.filter((term) => !hit.matched.includes(term));
+    const missing = missingTerms(terms, hit.matched);
     return [
       hit.replaces && t('memory.recall.replaces', { path: hit.replaces }),
       hit.keywords?.length && t('memory.recall.keywords', { terms: hit.keywords.join(', ') }),
@@ -135,15 +138,22 @@ export default function MemoryRecall({
                     {hit.heading && (
                       <span className="nm min-w-0 [overflow-wrap:anywhere]">
                         <bdi>
-                          <Marked text={hit.heading} terms={terms} />
+                          <Marked text={hit.heading} terms={hit.matched} />
                         </bdi>
                       </span>
                     )}
                     <span className="font-mono text-[12px] text-ink-3 [overflow-wrap:anywhere]">
                       <bdi>
-                        <Marked text={hit.path} terms={terms} />:{hit.start}-{hit.end}
+                        <Marked text={hit.path} terms={hit.matched} />:{hit.start}-{hit.end}
                       </bdi>
                     </span>
+                    {topicAbove(hit.topic, hit.heading) && (
+                      <span className="text-[12px] text-ink-3 [overflow-wrap:anywhere]">
+                        <bdi>
+                          <Marked text={topicAbove(hit.topic, hit.heading)} terms={hit.matched} />
+                        </bdi>
+                      </span>
+                    )}
                     {hit.archived && (
                       <span className="ss-tag" title={t('memory.archived')}>
                         {t('memory.archivedTag')}
@@ -158,7 +168,10 @@ export default function MemoryRecall({
                   {hit.excerpt && (
                     <span className="whitespace-pre-line text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
                       <bdi>
-                        <Marked text={recallExcerpt(hit.excerpt, terms)} terms={terms} />
+                        <Marked
+                          text={recallExcerpt(hit.excerpt, hit.matched ?? [])}
+                          terms={hit.matched}
+                        />
                       </bdi>
                     </span>
                   )}

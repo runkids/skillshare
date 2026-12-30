@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CalendarClock, FileText, FlaskConical, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarClock, FileText, FlaskConical, ListChecks, Plus } from 'lucide-react';
 import { api } from '../../api/client';
 import { useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
@@ -12,7 +12,7 @@ import MemoryPicture from './MemoryPicture';
 const TOOLS = [
   { kind: 'trial', icon: FlaskConical, label: 'memory.trial', hint: 'memory.tool.trial' },
   { kind: 'brief', icon: FileText, label: 'memory.brief.title', hint: 'memory.tool.brief' },
-  { kind: 'organize', icon: Sparkles, label: 'memory.tidy', hint: 'memory.tool.tidy' },
+  { kind: 'organize', icon: ListChecks, label: 'memory.tidy', hint: 'memory.tool.tidy' },
   { kind: 'recap', icon: CalendarClock, label: 'memory.recap', hint: 'memory.tool.recap' },
 ] as const;
 

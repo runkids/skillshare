@@ -8,6 +8,7 @@ import Spinner from '../Spinner';
 import { useToast } from '../Toast';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { findingText } from './findingText';
+import type { EditReason } from './memoryView';
 import { useNoteFix } from './useNoteFix';
 
 /** Says what is wrong with a note and why it matters, and fixes it only after a yes. */
@@ -19,7 +20,8 @@ export default function NoteFixDialog({
 }: {
   finding: MemoryFinding;
   notes: MemoryNote[];
-  onEdit: (path: string) => void;
+  /** Opens the note to edit by hand, at the place the finding is about. */
+  onEdit: (path: string, reason: EditReason) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -34,9 +36,11 @@ export default function NoteFixDialog({
   };
   return (
     <ProblemDialog
+      quiet
       title={text.title}
       problem={text.problem}
       reason={text.reason}
+      reasonTitle={text.reasonTitle}
       confirmText={fix && text.action(fix)}
       onConfirm={() => void save()}
       onClose={onClose}
@@ -45,10 +49,11 @@ export default function NoteFixDialog({
       extra={
         <Button
           variant="ghost"
-          disabled={busy}
+          // Which note the fix changes is known only once it is read.
+          disabled={busy || loading}
           onClick={() => {
             onClose();
-            onEdit(changes[0]?.path ?? finding.path);
+            onEdit(changes[0]?.path ?? finding.path, { finding, change: changes[0] });
           }}
         >
           {t('problem.selfEdit')}

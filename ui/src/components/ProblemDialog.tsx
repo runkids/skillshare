@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useSizeMotion } from '../hooks/useSizeMotion';
 import { useT } from '../i18n';
 import Button from './Button';
 import DialogHeader from './DialogHeader';
@@ -15,6 +16,8 @@ export default function ProblemDialog({
   extra,
   busy = false,
   disabled = false,
+  quiet = false,
+  reasonTitle,
   children,
 }: {
   title: string;
@@ -28,10 +31,17 @@ export default function ProblemDialog({
   extra?: ReactNode;
   busy?: boolean;
   disabled?: boolean;
+  /** The confirm button as a plain one, where a solid one is too heavy. */
+  quiet?: boolean;
+  /** Another name for the second part, where it says what to do next and not why it matters. */
+  reasonTitle?: string;
   /** The ways to fix it and the change each makes. */
   children?: ReactNode;
 }) {
   const t = useT();
+  // Where the button names the fix picked above it, it glides to each width. Only a quiet one is
+  // measured.
+  const confirmButton = useSizeMotion<HTMLButtonElement>('width', `${confirmText}\n${busy}`, 200);
   return (
     <DialogShell
       open
@@ -44,7 +54,7 @@ export default function ProblemDialog({
       <DialogHeader title={title} onClose={onClose} closeDisabled={busy} />
       <div className="db !gap-[18px]">
         <Part title={t('problem.what')}>{problem}</Part>
-        <Part title={t('problem.why')}>{reason}</Part>
+        <Part title={reasonTitle ?? t('problem.why')}>{reason}</Part>
         {children}
       </div>
       <div className="df flex-wrap">
@@ -54,7 +64,13 @@ export default function ProblemDialog({
           {t(confirmText ? 'common.cancel' : 'common.close')}
         </Button>
         {confirmText && (
-          <Button variant="primary" onClick={onConfirm} loading={busy} disabled={disabled}>
+          <Button
+            ref={quiet ? confirmButton : undefined}
+            variant={quiet ? 'secondary' : 'primary'}
+            onClick={onConfirm}
+            loading={busy}
+            disabled={disabled}
+          >
             {confirmText}
           </Button>
         )}

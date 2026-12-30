@@ -62,7 +62,7 @@ func (s *Server) handleMemoryDoctor(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	findings, err := memory.Doctor(root)
+	findings, err := memory.Doctor(root, s.projectRoot)
 	if err != nil {
 		writeMemoryError(w, err)
 		return

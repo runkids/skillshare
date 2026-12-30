@@ -49,7 +49,11 @@ Extras 是 skillshare 管理的额外资源类型 —— 可以把它们理解�
 未指定时自动判断 scope。默认 global 路径为 `~/.config/skillshare/extras/memory/`，
 project 为 `.skillshare/extras/memory/`；沿用现有 extras source 覆盖设置。
 
-Recall 直接扫描本地 Markdown 段落，无需数据库。查询按空白分词、忽略大小写，完整匹配优先于部分匹配。同分时先看标题和路径是否匹配，再按路径和行号排序。检索质量评测使用开发测试的模拟笔记，没有独立的评测命令。
+Recall 直接搜索本地 Markdown，无需数据库。查询不区分大小写，按空白和常见标点分词。子章节可通过上级标题补足关键词。完整词优先于相邻汉字的部分匹配。同分时按标题、关键词提示、路径和行号排序。开发测试用模拟笔记评估检索质量。
+
+摘要 JSON 的 `budget` 和 `used` 分别为上限与返回文本的 Unicode 字符数。`archived` 和 `superseded` 统计当前文件夹内已归档和已被替代的笔记。匹配段落包含主题 `topic` 和匹配词 `matched`。
+
+仅限项目记忆。另起一行写 `> Watch: ui/package.json` 或 `> Watch: README.md#Build`，使用相对于项目根目录的路径和完整标题。若文件比笔记新，`doctor` 和 `recap` 会显示 `source_changed`。无法确认文件或章节时显示 `source_missing`。章节检查仅读取 1 MiB 以内的 UTF-8 Markdown，跳过符号链接和隐藏路径。切换版本可能改变时间戳，保存笔记会重置比较基准。笔记仍有效。
 
 要标记整篇笔记已被替代，请在前 20 行内、代码块之外单独写一行。
 

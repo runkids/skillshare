@@ -15,12 +15,20 @@ note if linking fails. Broken links are reported without rewriting user-owned in
 The CLI and `handler_memory_tools.go` share request-scoped operations in
 `internal/memory`. `scanCatalog` visits readable and invalid notes once, resolves
 whole-note replacement chains, and discards bodies after each visitor. Recall
-ranks Markdown passages. Brief reuses that scan for ranked excerpts and current
+ranks Markdown passages by task terms. Topics follow directory and heading
+ancestry with a matched-word fallback. For unspaced Han text, try at most
+32 adjacent pairs after full terms. Brief reuses that scan for ranked excerpts and current
 index links, reserving space for pinned guidance first. Brief sections
-report inclusion and character counts. Repeated `exclude` keys skip optional
+report inclusion, topic, matched words and character counts. JSON also
+reports the budget, used characters and archived and superseded note counts. Repeated `exclude` keys skip optional
 entries without counting them as budget omissions. Doctor groups normalized
 paragraphs by digest and reports index and replacement problems without writes.
-Evaluation uses synthetic Go fixtures. The browser list adds `superseded_by`
+Project Doctor and recap check explicit `> Watch: file#Heading` quotes
+against the project root. A newer modification time or an unavailable source
+prompts manual review. A `source_missing` finding carries `reason: heading_missing`
+only after a successful read. Otherwise it reports `file_unavailable`.
+Saving the note resets the comparison. Never follow
+links or watch global sources. Evaluation uses synthetic Go fixtures. The browser list adds `superseded_by`
 without changing the legacy CLI list or the metadata-only recent scan.
 
 Local handoffs use global or canonical checkout keys. Only the global list
@@ -102,13 +110,14 @@ cap, and known character limits are review warnings. Guidance paths inside a pro
 external sources remain absolute. GET reports file-based configuration state,
 never agent reads. Fresh-session read events provide manual verification only.
 
-The Memory tab opens with a manual save/read/cleanup check, a selectable brief
-review prompts and a read-only recap. Guidance copy is
+The Memory tab opens with a manual save/read/cleanup check, a task preview with
+2,000, 6,000 and 20,000 character budgets, review prompts and a read-only recap. Guidance copy is
 in the connection settings, refresh beside the note search.
 The dashboard links to Memory. The recent endpoint includes the source root
 without extra note reads. Retrospectives review available session evidence
 for durable lessons and separate memory proposals from project-check advice.
-Dreaming can synthesize saved lessons with multi-session provenance; no private
+Dreaming may propose promoting recurring lessons to a guide, common rule or
+test. Project changes need separate approval. Preserve provenance. No private
 history scan or transcript archive is required. The dialog shows the full
 scoped prompt. Copying stays disabled until
 the overview confirms global/project scope and, for projects, the project root.

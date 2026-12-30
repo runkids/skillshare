@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react';
+import { api } from '../../api/client';
+import { useSizeMotion } from '../../hooks/useSizeMotion';
 import type { MemoryFinding, MemoryNote } from '../../api/memory';
 import { plural, useT } from '../../i18n';
 import Button from '../Button';
@@ -15,9 +18,13 @@ import {
   findingKey,
   bundleUnlisted,
   groupFindings,
+  isSourceFinding,
   mergeFindings,
+  watchLine,
 } from './memoryView';
+import type { EditReason } from './memoryView';
 import type { NoteChange } from './noteFixes';
+import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import { useMemoryChecks } from './useMemoryChecks';
 import { useNoteFix } from './useNoteFix';
 import { useSecondPress } from './useSecondPress';
@@ -38,7 +45,8 @@ export default function ChecksDialog({
   initial?: string;
   onArchive: (note: MemoryNote) => void;
   onOpen: (path: string) => void;
-  onEdit: (path: string) => void;
+  /** Opens the note to edit by hand, at the place the finding is about. */
+  onEdit: (path: string, reason: EditReason) => void;
   onOrganize: () => void;
   onClose: () => void;
 }) {
@@ -61,6 +69,18 @@ export default function ChecksDialog({
     list[0];
   const key = current ? findingKey(current) : '';
   const open = live.has(key);
+  const listBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = listBox.current;
+    const on = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!box || !on) return;
+    // Only the list moves; scrollIntoView would take the page along. Layout sizes, not the ones on
+    // screen: the dialog is still scaled while it comes in.
+    const top = on.offsetTop;
+    const bottom = top + on.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
+  }, [key, list.length]);
   /** The way back from each fix made here. */
   const [undo, setUndo] = useState<Record<string, NoteChange[]>>({});
   // The same button fixes the next finding once this one is done.
@@ -68,6 +88,12 @@ export default function ChecksDialog({
   const work = useNoteFix(open ? current : undefined, notes);
   const { fix, fixes } = work;
   const text = current && findingText(current, notes, t);
+  // Its label names the fix and it waits with a spinner: it glides to each width.
+  const applyButton = useSizeMotion<HTMLButtonElement>(
+    'width',
+    `${key}\n${fix?.id ?? ''}\n${work.busy}`,
+    200,
+  );
   const left = list.filter((f) => live.has(findingKey(f))).length;
   // INDEX.md is also reported when it is missing.
   const there = current && notes.find((note) => note.path === current.path && !note.invalid);
@@ -85,34 +111,65 @@ export default function ChecksDialog({
       setUndo((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => id !== key)));
   };
   const change = open ? fix?.changes[0] : undefined;
-  const pane = change ? (
-    <>
-      {fix!.changes.map((item) => (
-        <FilePane key={item.path} {...item} note={t('problem.after')} />
-      ))}
-    </>
-  ) : (
-    <div className="grid flex-1 place-items-center p-10 text-center text-[13px] text-ink-3">
-      {open && work.loading ? (
-        <Spinner />
-      ) : open ? (
-        t('memory.check.byHand')
-      ) : (
-        <span className="ss-st ok">{t('memory.check.fixed')}</span>
-      )}
-    </div>
-  );
+  // A reminder about a project file has no fix. Its note is shown as it is, so the line that names
+  // the file can be read here; the project file itself is never read.
+  const source = open && there && isSourceFinding(current) ? current : undefined;
+  const noted = useQuery({
+    queryKey: queryKeys.memory.content(source?.path ?? ''),
+    queryFn: () => api.readMemoryNote(source!.path),
+    enabled: !!source,
+    staleTime: staleTimes.extras,
+  });
+  const body = noted.data?.content;
+  const marked = source && body != null ? watchLine(body, source) : undefined;
+  const pane =
+    source && body != null ? (
+      <FilePane
+        path={source.path}
+        before={body}
+        after={body}
+        note={
+          <>
+            {t('memory.check.current')}
+            {marked && (
+              <span className="ss-tag warn ms-2 tabular-nums">
+                {t('memory.check.atLine', { line: marked })}
+              </span>
+            )}
+          </>
+        }
+        mark={marked}
+      />
+    ) : change ? (
+      <>
+        {fix!.changes.map((item) => (
+          <FilePane key={item.path} {...item} note={t('problem.after')} />
+        ))}
+      </>
+    ) : (
+      <div className="grid flex-1 place-items-center p-10 text-center text-[13px] text-ink-3">
+        {(open && work.loading) || (source && noted.isPending) ? (
+          <Spinner />
+        ) : open ? (
+          t('memory.check.byHand')
+        ) : (
+          <span className="ss-st ok">{t('memory.check.fixed')}</span>
+        )}
+      </div>
+    );
   return (
     <SplitDialog
       title={t('memory.check.title')}
       busy={work.busy}
       onClose={onClose}
-      bodyClassName="md:h-[min(45vw,32rem)]"
+      className="ss-mem"
+      maxWidth="5xl"
+      bodyClassName="md:h-[min(62dvh,26rem)]"
       pane={current ? pane : undefined}
       footer={
         <>
-          <span className="flex min-w-[140px] flex-1 flex-wrap items-center gap-1 text-[13px] text-ink-2">
-            <span aria-live="polite">
+          <span className="flex min-w-[140px] flex-1 flex-wrap items-center gap-1">
+            <span aria-live="polite" className="me-2 text-[12.5px] text-ink-3 tabular-nums">
               {left > 0
                 ? t(plural('memory.check.left', left), { count: left })
                 : list.length > 0 && t('memory.check.allDone')}
@@ -132,7 +189,7 @@ export default function ChecksDialog({
                   {t('memory.connect.undo')}
                 </Button>
               )}
-              <Button variant="primary" onClick={onClose}>
+              <Button variant="secondary" onClick={onClose}>
                 {t('common.close')}
               </Button>
             </>
@@ -149,11 +206,12 @@ export default function ChecksDialog({
               )}
               {there && (
                 <Button
-                  variant={fix ? 'ghost' : 'primary'}
-                  disabled={work.busy}
+                  variant={fix ? 'ghost' : 'secondary'}
+                  // Which note the fix changes is known only once it is read.
+                  disabled={work.busy || work.loading}
                   onClick={() => {
                     onClose();
-                    onEdit(change?.path ?? current.path);
+                    onEdit(change?.path ?? current.path, { finding: current, change });
                   }}
                 >
                   {t('problem.selfEdit')}
@@ -161,7 +219,7 @@ export default function ChecksDialog({
               )}
               {!there && notes.some((note) => note.path === current.path) && (
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   onClick={() => {
                     onClose();
                     onOpen(current.path);
@@ -172,7 +230,8 @@ export default function ChecksDialog({
               )}
               {fix && (
                 <Button
-                  variant="primary"
+                  ref={applyButton}
+                  variant="secondary"
                   loading={work.busy}
                   disabled={!work.ready}
                   onClick={() => confirm(() => void apply())}
@@ -182,7 +241,7 @@ export default function ChecksDialog({
               )}
             </>
           ) : (
-            <Button variant="primary" onClick={onClose}>
+            <Button variant="secondary" onClick={onClose}>
               {t('common.close')}
             </Button>
           )}
@@ -194,61 +253,76 @@ export default function ChecksDialog({
       ) : list.length === 0 ? (
         <EmptyState icon={CircleCheck} title={t('memory.check.clear')} />
       ) : (
-        <div
-          className={`ss-list !shadow-none ${list.length > 5 ? 'max-h-[300px] !overflow-y-auto' : ''}`}
-        >
-          {list.map((f) => {
-            const id = findingKey(f);
-            const fixed = !live.has(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={id === key}
-                disabled={work.busy}
-                className={`ss-r link !min-h-[56px] w-full text-start ${id === key ? 'sel' : ''}`}
-                onClick={() => setPicked(id)}
-              >
-                {fixed ? (
-                  <CircleCheck size={16} className="shrink-0 text-ok" />
-                ) : (
-                  <TriangleAlert size={16} className="shrink-0 text-warn" />
-                )}
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-[13.5px] font-semibold [overflow-wrap:anywhere]">
-                    {findingText(f, notes, t).title}
+        <div className="flex flex-col gap-2.5">
+          {/* What the check is for, before the first finding is read. */}
+          <p className="text-[12.5px] leading-[1.55] text-ink-3">{t('memory.check.intro')}</p>
+          <div
+            ref={listBox}
+            className={`ss-list relative !shadow-none ${list.length > 3 ? 'max-h-[172px] !overflow-y-auto' : ''}`}
+          >
+            {list.map((f) => {
+              const id = findingKey(f);
+              const fixed = !live.has(id);
+              const on = id === key;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={work.busy}
+                  className={`ss-r link !min-h-[52px] w-full !gap-3 !py-2 text-start ${on ? 'sel' : ''}`}
+                  onClick={() => setPicked(id)}
+                >
+                  {fixed ? (
+                    <CircleCheck size={16} className="shrink-0 text-ok" />
+                  ) : (
+                    <TriangleAlert size={16} className="shrink-0 text-warn" />
+                  )}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-[13px] font-semibold [overflow-wrap:anywhere]">
+                      {findingText(f, notes, t).title}
+                    </span>
+                    <span
+                      className={`line-clamp-2 text-[11.5px] text-ink-3 [overflow-wrap:anywhere] ${fixed ? '' : 'font-mono'}`}
+                    >
+                      {fixed
+                        ? t('memory.check.fixed')
+                        : f.path === 'INDEX.md'
+                          ? f.path
+                          : f.paths.join(t('instructions.shared.listSep'))}
+                    </span>
                   </span>
-                  <span className="line-clamp-2 text-[12px] text-ink-3 [overflow-wrap:anywhere]">
-                    {fixed
-                      ? t('memory.check.fixed')
-                      : f.path === 'INDEX.md'
-                        ? f.path
-                        : f.paths.join(t('instructions.shared.listSep'))}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
       {open && text && (
-        <>
-          <div className="flex flex-col gap-1 text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
-            <p>{text.problem}</p>
-            <p>{text.reason}</p>
+        <div className="flex flex-col gap-3.5 [overflow-wrap:anywhere]">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-[12px] font-semibold text-ink-3">{t('problem.what')}</h3>
+            <p className="text-[13px] leading-[1.6]">{text.problem}</p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-[12px] font-semibold text-ink-3">
+              {text.reasonTitle ?? t('problem.why')}
+            </h3>
+            <p className="text-[13px] leading-[1.6] text-ink-2">{text.reason}</p>
           </div>
           {work.error && (
             <div className="ss-note bad">{instructionsErrorMessage(work.error, t)}</div>
           )}
           {fixes.length > 1 && fix && (
             <OptionList
+              label={t('problem.how')}
               value={fix.id}
               onChange={work.pick}
               disabled={work.busy}
               options={fixes.map((item) => ({ value: item.id, ...text.option(item) }))}
             />
           )}
-        </>
+        </div>
       )}
     </SplitDialog>
   );

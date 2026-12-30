@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useBeforeUnload, useBlocker } from 'react-router-dom';
 import { ApiError, api } from '../../api/client';
 import type { MemoryNote } from '../../api/memory';
+import { topDialog } from '../../lib/topDialog';
 import { useT } from '../../i18n';
 import Button from '../Button';
 import { hasReviewSchedule } from './noteFixes';
@@ -18,12 +20,18 @@ import { useSaveShortcut } from '../instructions/useSaveShortcut';
 export default function NoteEditor({
   note,
   hint,
+  preview,
+  locate,
   onSaved,
   onClose,
 }: {
   note: MemoryNote;
   /** Something about the note still to deal with. */
   hint?: string;
+  /** Set while the draft is shown as it will read, in place of the editor. Nothing is saved. */
+  preview?: (draft: string) => ReactNode;
+  /** Asked to show a place in the note, once per `id`. `text` is that line as it was read on disk. */
+  locate?: { id: number; line?: number; text?: string };
   onSaved: (note: MemoryNote) => void;
   onClose: () => void;
 }) {
@@ -40,6 +48,16 @@ export default function NoteEditor({
   const [discarding, setDiscarding] = useState(false);
   const [overwriting, setOverwriting] = useState(false);
   const dirty = draft !== start;
+  // Decided once, against the draft as it is when asked: a line that moved or changed in the draft is
+  // not guessed at, and typing afterwards never takes the cursor back.
+  const [reveal, setReveal] = useState<{ id: number; line?: number }>();
+  if (locate && locate.id !== reveal?.id) {
+    const { id, line, text } = locate;
+    const there = !!line && draft.split('\n')[line - 1]?.replace(/\r$/, '') === text;
+    setReveal({ id, line: there ? line : undefined });
+  }
+  // Kept between renders: typing in the search beside it does not draw the Markdown again.
+  const shown = useMemo(() => preview?.(draft), [preview, draft]);
   // Set once the note is saved: it may be left now, though this render still has the old text.
   const leaving = useRef(false);
 
@@ -93,9 +111,39 @@ export default function NoteEditor({
     }
   });
   const blocked = blocker.state === 'blocked';
+  // Leaves, and asks first when there is a draft to lose.
+  const cancel = () => (dirty ? setDiscarding(true) : onClose());
+  const root = useRef<HTMLDivElement>(null);
+  // Escape is Cancel, wherever the focus is on the page, in the editor and in the draft's preview.
+  // Whatever else is open uses the key first: a dialog, a menu, a list of choices, a popup of the
+  // editor, a text still being composed. A field outside the editor keeps it too, as the search does,
+  // and so does the page while a search covers the editor.
+  const onEscape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    const box = root.current;
+    if (saving || !box || box.closest('.hidden')) return;
+    if (topDialog() || document.querySelector('[role="menu"], [role="listbox"]')) return;
+    if (box.querySelector('.cm-tooltip, .cm-panel')) return;
+    const at = e.target instanceof Element ? e.target : null;
+    if (at && !box.contains(at) && at.closest('input, textarea, select, [contenteditable="true"]'))
+      return;
+    e.preventDefault();
+    cancel();
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => onEscape(e);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 @min-[700px]:overflow-y-auto">
-      <div className="ss-code flex h-[min(560px,70dvh)] @min-[700px]:h-auto @min-[700px]:min-h-[220px] @min-[700px]:flex-1 min-w-0 flex-col !overflow-hidden !p-0 !whitespace-normal">
+    <div
+      ref={root}
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 @min-[700px]:overflow-y-auto"
+    >
+      {/* The editor stays mounted behind the preview, with its undo history. */}
+      <div
+        className={`ss-code ${preview ? 'hidden' : 'flex'} h-[min(560px,70dvh)] @min-[700px]:h-auto @min-[700px]:min-h-[220px] @min-[700px]:flex-1 min-w-0 flex-col !overflow-hidden !p-0 !whitespace-normal`}
+      >
         <CodeEditor
           value={draft}
           onChange={setDraft}
@@ -103,9 +151,15 @@ export default function NoteEditor({
           disabled={saving}
           wrap
           fill
+          reveal={reveal}
           className="min-h-0 flex-1 !rounded-none !border-0"
         />
       </div>
+      {preview && (
+        <div className="ss-list min-h-[220px] flex-1 !overflow-y-auto">
+          <div className="px-6 py-5">{shown}</div>
+        </div>
+      )}
       {gone && (
         <div role="status" className="ss-note warn">
           {t('memory.noteGone')}
@@ -151,12 +205,7 @@ export default function NoteEditor({
             }}
           />
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={saving}
-          onClick={() => (dirty ? setDiscarding(true) : onClose())}
-        >
+        <Button variant="ghost" size="sm" disabled={saving} onClick={cancel}>
           {t('common.cancel')}
         </Button>
         <Button

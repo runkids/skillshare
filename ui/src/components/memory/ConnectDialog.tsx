@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '../../api/client';
 import type { MemoryUpdateMode } from '../../api/memory';
+import { useSizeMotion } from '../../hooks/useSizeMotion';
 import { plural, useT } from '../../i18n';
 import { fileName, shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
@@ -195,6 +196,20 @@ export default function ConnectDialog({
     </div>
   );
   const title = t(fresh ? 'memory.init' : 'memory.connect.title');
+  const applyLabel =
+    changing.length === 0
+      ? t(
+          fresh
+            ? 'memory.connect.folderOnly'
+            : firstPicked
+              ? 'memory.connect.step.same'
+              : 'memory.connect.pickFirst',
+        )
+      : t(plural(fresh ? 'memory.connect.create' : 'memory.connect.apply', changing.length), {
+          count: changing.length,
+        });
+  // The button says what it will do, and waits with a spinner: it glides to each width.
+  const applyButton = useSizeMotion<HTMLButtonElement>('width', `${applyLabel}\n${busy}`, 200);
   return (
     <SplitDialog
       title={title}
@@ -221,25 +236,13 @@ export default function ConnectDialog({
             {t('common.cancel')}
           </Button>
           <Button
-            variant="primary"
+            ref={applyButton}
+            variant="secondary"
             onClick={() => void apply()}
             loading={busy}
             disabled={changing.length === 0 ? !fresh : !ready || changes.length === 0}
           >
-            {changing.length === 0
-              ? t(
-                  fresh
-                    ? 'memory.connect.folderOnly'
-                    : firstPicked
-                      ? 'memory.connect.step.same'
-                      : 'memory.connect.pickFirst',
-                )
-              : t(
-                  plural(fresh ? 'memory.connect.create' : 'memory.connect.apply', changing.length),
-                  {
-                    count: changing.length,
-                  },
-                )}
+            {applyLabel}
           </Button>
         </>
       }
@@ -395,6 +398,7 @@ export default function ConnectDialog({
             copiedLabel={t('memory.copied')}
             errorMessage={t('memory.copyFailed')}
             unstyled
+            animateWidth
             className="ss-btn ghost sm"
           />
         )}

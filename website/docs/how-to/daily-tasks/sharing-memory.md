@@ -121,6 +121,8 @@ the search. Turn on **Include superseded notes** to search older decisions, or *
 
 At the top of the Memory tab, choose **Notes for a new conversation**. Enter a task, choose which passages to include, check the text to paste, and copy it.
 
+Enter your task to preview likely passages. Check the folder and heading trail, matched words and line numbers. Choose a limit of 2,000, 6,000 or 20,000 characters. The count covers the selected notes only. It excludes the task heading and the list of other files. The preview cannot confirm what an agent actually read.
+
 For unfinished work, choose **Handoffs → New handoff** in global or project mode. Check the snapshot and destination before saving. Choose **Copy for an agent** and paste the result into a new conversation. When the work is done, choose **Close handoff**. To claim a handoff, use `resume --claim` in the CLI.
 
 ![English search returning a nested note](/img/memory-search-demo.png)
@@ -175,6 +177,8 @@ at your request, and `active` guidance has them save such facts here instead of
 in the tool's own memory, as described above: a fact that fits in a sentence or two goes
 as one bullet under `## Notes` in `INDEX.md`, and only a longer note gets its own file. This feature does not enable native automatic memory,
 automatic learning, or an Obsidian integration.
+
+During Dreaming, recurring lessons can become proposals for task guides, project-wide instructions or automated tests. Approve project edits separately and keep the evidence.
 
 ## Project mode
 
@@ -333,6 +337,8 @@ In the note editor, choose **Review after** and select 30, 60, 90 or 180 days. S
 ```
 
 On or after the due date, **Memory check** and `doctor` show a reminder. **Still valid** updates only the verification date. You can also edit or archive the note. Remove both lines to stop reminders. A due note remains available to search and briefs. Notes without a schedule never expire.
+
+In project memory only, add a standalone quote such as `> Watch: ui/package.json` or `> Watch: README.md#Build`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. The note stays active.
 
 ## Delete a note
 

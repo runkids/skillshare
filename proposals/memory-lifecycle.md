@@ -147,9 +147,27 @@ updates only the date after a version check. The user may instead edit the
 advice or archive it with a reason. Ignore fenced examples and leave existing
 notes without a schedule alone.
 
+## 8. Task reading preview and project evidence
+
+- Search the selected memory once per task. Derive topics from folder names
+  and heading ancestry, falling back to matched words in untitled prose.
+  Prefer full terms to adjacent Han character pairs. Show the matching terms,
+  topic and source lines. Do not require tags or import a project catalog.
+- Reuse the existing Unicode character budget and whole-entry packing.
+  Show the actual size of selected notes, the limit and omitted entries.
+  The dashboard omits the trailing file list and keeps the task header separate.
+  This is a preview, never evidence that an agent read a file.
+- A project note can opt in with `> Watch: README.md#Build` or
+  `> Watch: ui/package.json`. Doctor and recap check explicit project sources
+  only. File times can change on checkout, so a reminder never retires advice.
+- During Dreaming, propose moving durable procedures to their task guide,
+  universal constraints to project instructions and mechanical checks to tests.
+  Preserve evidence. Get separate approval for project edits and any later
+  note changes. No background process edits either source.
+
 ## Delivery and acceptance
 
-Ship all six parts together. Exercise domain rules, CLI text and JSON, HTTP
+Ship these parts together. Exercise domain rules, CLI text and JSON, HTTP
 handlers, dashboard interactions and localized strings. Update command help,
 the built-in skill, review prompts, user documentation and matching translations.
 Include a runbook covering a bilingual note, archive and restore, both recap

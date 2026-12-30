@@ -20,6 +20,15 @@ func TestMemoryToolsAPI(t *testing.T) {
 		return rr.Body.String()
 	}
 	call("POST", "init", "", 200)
+	call("PUT", "notes/content", `{"path":"guide.md","content":"# UI\n\n## Search\n> Watch: missing.md#Build\n\nCheck rendering."}`, 200)
+	for _, url := range []string{"doctor", "recap"} {
+		if got := call("GET", url, "", 200); !strings.Contains(got, `"code":"source_missing"`) || !strings.Contains(got, `"reason":"file_unavailable"`) {
+			t.Errorf("%s: %s", url, got)
+		}
+	}
+	if got := call("GET", "brief?query=UI+rendering&budget=210", "", 200); !strings.Contains(got, `"topic":"UI / Search"`) || !strings.Contains(got, `"budget":210`) || !strings.Contains(got, `"matched":`) {
+		t.Fatal(got)
+	}
 	call("PUT", "notes/content", `{"path":"setup.md","content":"# Docker\nUse pnpm."}`, 200)
 	call("PUT", "notes/content", `{"path":"old.md","content":"> Superseded by [current](setup.md)"}`, 200)
 	if got := call("GET", "notes?search=old.md", "", 200); !strings.Contains(got, `"superseded_by":"setup.md"`) {

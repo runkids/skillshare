@@ -66,7 +66,7 @@ func (s *Server) handleMemoryRecap(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	report, err := memory.Recap(root, days, time.Now())
+	report, err := memory.Recap(root, s.projectRoot, days, time.Now())
 	if err != nil {
 		writeMemoryError(w, err)
 		return

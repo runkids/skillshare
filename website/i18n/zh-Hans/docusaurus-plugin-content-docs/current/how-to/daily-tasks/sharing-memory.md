@@ -89,6 +89,8 @@ Update notes when the user asks you to remember a decision.
 
 在 Memory 标签页最上方打开 **给新对话的笔记**，输入任务、勾选段落，看过要粘贴的内容后复制。全局和项目都可选 **新建交接**，保存前请确认内容与位置。点击 **复制给 Agent** 粘贴到新对话，工作完成后点击 **关闭交接**。
 
+输入任务即可预览可能用到的段落，查看目录、标题层级、匹配词和行号。可选 2,000、6,000 或 20,000 字。用量只计入所选笔记，不含任务标题和其他文件列表。预览无法证明 Agent 实际读过哪些内容。
+
 ![英文搜索显示嵌套笔记](/img/memory-search-demo.png)
 
 你也可使用文本编辑器。重新加载 dashboard 可查看外部更改。若编辑中的笔记被修改，过期的保存会被拒绝，草稿会保留。编辑器显示 **Latest saved version** 供比较，并提供 **Copy draft**。自行比较或合并后，点击 **Save my draft** 并确认替换。保存会使用更新后的 version 并备份已保存内容；若再次发生外部修改，仍会产生冲突。
@@ -129,6 +131,8 @@ Update notes when the user asks you to remember a decision.
 
 
 需要记录经验时，请要求 Agent 更新 `LEARNED.md` 的背景、结论与证据。两种模式都会在每个 task 开始时读 `INDEX.md`。笔记由用户管理：`passive` 指引让 Agent 提出值得记的事实、只在用户要求时更新；`active` 指引则让 Agent 按上述规则把这类事实保存在这里，而不是工具自己的记忆：一两句话说得完的事实，直接作为 `INDEX.md` 中 `## Notes` 下的一个条目，较长的笔记才另建文件。本功能不启用 native automatic memory、自动学习或 Obsidian 集成。
+
+Dreaming 可以建议把反复验证的经验写进任务指南、项目通用指令或自动测试。修改项目需单独批准，并保留原始证据。
 
 ## Project mode
 
@@ -263,6 +267,8 @@ skillshare extras memory recap --days 30 -g
 ```
 
 从计划日期起，“记忆检查”和 `doctor` 会提醒你。“仍然有效”只更新确认日期，也可以编辑或归档笔记。移除这两行即可停止提醒。 待复核的笔记仍可用于搜索和任务摘要。没有设置周期的笔记不会过期。
+
+仅限项目记忆。另起一行写 `> Watch: ui/package.json` 或 `> Watch: README.md#Build`，使用相对于项目根目录的路径和完整标题。若文件比笔记新，`doctor` 和 `recap` 会显示 `source_changed`。无法确认文件或章节时显示 `source_missing`。章节检查仅读取 1 MiB 以内的 UTF-8 Markdown，跳过符号链接和隐藏路径。切换版本可能改变时间戳，保存笔记会重置比较基准。笔记仍有效。
 
 ## 删除笔记
 

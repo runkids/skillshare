@@ -26,6 +26,7 @@ import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
 import CodeView from '../CodeView';
 import MarkdownView from '../MarkdownView';
+import Reveal from '../Reveal';
 import Spinner from '../Spinner';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
@@ -49,6 +50,7 @@ export default function MemoryBrowser({
   root,
   busy,
   findings,
+  locate,
   onEdit,
   onEditEnd,
   onSaved,
@@ -68,6 +70,8 @@ export default function MemoryBrowser({
   busy: boolean;
   /** What the check found in these notes. */
   findings: MemoryFinding[];
+  /** A place to show in the editor of one note, once per `id`. */
+  locate?: { id: number; path: string; line?: number; text?: string } | null;
   /** Opens a note's editor, which `?edit` keeps in the address. */
   onEdit: (path: string) => void;
   onEditEnd: () => void;
@@ -88,6 +92,8 @@ export default function MemoryBrowser({
   const [params] = useSearchParams();
   const picked = params.get('note') ?? '';
   const [source, setSource] = useState(false);
+  /** The draft is shown as it will read. Apart from `source`, which belongs to reading. */
+  const [draftShown, setDraftShown] = useState(false);
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   const nav = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -115,6 +121,8 @@ export default function MemoryBrowser({
   const [listed, setListed] = useState(path);
   if (listed !== path) {
     setListed(path);
+    // Another note's editor may open straight from this one's, and starts as an editor.
+    setDraftShown(false);
     setFolds((prev) =>
       Object.fromEntries(
         Object.entries(prev).filter(
@@ -126,22 +134,46 @@ export default function MemoryBrowser({
   }
   useEffect(() => {
     const box = nav.current;
-    const on = box?.querySelector('[aria-current]');
+    // A folder shrinking away still holds the row that was picked before: that one does not count.
+    const on = [...(box?.querySelectorAll('[aria-current]') ?? [])].find(
+      (el) => !el.closest('[inert]'),
+    );
     if (!box || !on) return;
-    // Only the list moves; scrollIntoView would take the page along.
-    const { top, bottom } = on.getBoundingClientRect();
-    const frame = box.getBoundingClientRect();
-    if (top < frame.top) box.scrollTop -= frame.top - top + 6;
-    else if (bottom > frame.bottom) box.scrollTop += bottom - frame.bottom + 6;
+    const show = () => {
+      // Only the list moves; scrollIntoView would take the page along.
+      const { top, bottom } = on.getBoundingClientRect();
+      const frame = box.getBoundingClientRect();
+      if (top < frame.top) box.scrollTop -= frame.top - top + 6;
+      else if (bottom > frame.bottom) box.scrollTop += bottom - frame.bottom + 6;
+    };
+    show();
+    // Another note can open the folder around it and shut one above it: the note is looked for
+    // again where it ends up, once every folder moving now has come to rest. A folder opened or
+    // closed by hand later moves nothing.
+    const moving = (box.getAnimations?.({ subtree: true }) ?? []).filter(
+      (a) => (a as CSSTransition).transitionProperty === 'grid-template-rows',
+    );
+    if (!moving.length) return;
+    let current = true;
+    // One cut short by the next change is left alone.
+    void Promise.all(moving.map((a) => a.finished)).then(
+      () => current && show(),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
   }, [path]);
   const paths = useMemo(() => new Set(notes.map((note) => note.path)), [notes]);
   // Searching keeps the editor mounted. Reuse the rendered note too, especially
   // a long INDEX.md with hundreds of links behind the results.
-  const preview = useMemo(() => {
-    if (!selected || !file.data || source || (editing && path === picked)) return null;
+  const title = selected && titleOf(selected);
+  const render = useMemo(() => {
     const noteLink = (to: string) => {
       const next = new URLSearchParams(params);
       next.set('note', to);
+      // A link in a draft's preview opens the other note to read, as the list does.
+      next.delete('edit');
       return `?${next}`;
     };
     const markdown: Components = {
@@ -168,12 +200,17 @@ export default function MemoryBrowser({
         );
       },
     };
-    return (
+    return (content: string) => (
       <MarkdownView size="lg" components={markdown}>
-        {withoutTitle(withoutArchiveMark(file.data.content ?? ''), titleOf(selected))}
+        {withoutTitle(withoutArchiveMark(content), title ?? '')}
       </MarkdownView>
     );
-  }, [selected, file.data, source, editing, picked, params, path, paths, t]);
+  }, [title, params, path, paths, t]);
+  const preview = useMemo(
+    () =>
+      !file.data || source || (editing && path === picked) ? null : render(file.data.content ?? ''),
+    [file.data, source, editing, picked, path, render],
+  );
   const unavailable = busy || !!invalid || !file.data || file.isFetching;
   const notePath = `${root}/${path}`;
   const copyPath = async () => {
@@ -209,6 +246,15 @@ export default function MemoryBrowser({
         findingNotice(problem, mine.filter((f) => f.code === problem.code).length, path, notes, t);
   // Only the note asked for: another one may stand in while the list still loads.
   const edits = editing && path === picked && !!file.data;
+  // The next edit starts in the editor.
+  if (!edits && draftShown) setDraftShown(false);
+  // A place asked for is in the editor, so a draft shown as it will read gives way to it, once.
+  const here = edits && locate?.path === path ? locate : undefined;
+  const [located, setLocated] = useState(0);
+  if (here && here.id !== located) {
+    setLocated(here.id);
+    setDraftShown(false);
+  }
 
   const searching = !!results;
   const navigation = useMemo(() => {
@@ -217,10 +263,6 @@ export default function MemoryBrowser({
     // Folders opened or closed by hand; the others go by how many notes there are.
     const isOpen = (folder: string) =>
       folds[folder] ?? (notes.length <= FEW_NOTES || path.startsWith(`${folder}/`));
-    const shown = list.rows.filter((row) => {
-      const parts = ('note' in row ? row.note.path : row.folder).split('/').slice(0, -1);
-      return parts.every((_, i) => isOpen(parts.slice(0, i + 1).join('/')));
-    });
     const row = (note: MemoryNote, depth = 0) => {
       const on = !searching && note.path === path;
       // Two notes of one name are told apart by their files.
@@ -229,7 +271,7 @@ export default function MemoryBrowser({
         <button
           key={note.path}
           type="button"
-          className={`ss-tn w-full shrink-0 text-start ${on ? 'sel' : ''}`}
+          className={`ss-tn w-full shrink-0 text-start focus-visible:!-outline-offset-2 ${on ? 'sel' : ''}`}
           style={{ '--d': depth } as CSSProperties}
           disabled={busy}
           aria-current={on ? 'true' : undefined}
@@ -255,9 +297,9 @@ export default function MemoryBrowser({
     };
     const fold = (key: string, label: string, count: number, depth: number, open: boolean) => (
       <button
-        key={`${key}/`}
+        key={`//toggle/${key}`}
         type="button"
-        className="ss-tn w-full shrink-0 text-start"
+        className="ss-tn w-full shrink-0 text-start focus-visible:!-outline-offset-2"
         style={{ '--d': depth } as CSSProperties}
         aria-expanded={open}
         onClick={() => setFolds((prev) => ({ ...prev, [key]: !open }))}
@@ -265,7 +307,7 @@ export default function MemoryBrowser({
         <ChevronRight
           size={14}
           aria-hidden
-          className={`ms-1 shrink-0 text-ink-3 ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
+          className={`ms-1 shrink-0 text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
         />
         {key !== OLD && key !== ARCHIVED && (
           <Folder size={14} aria-hidden className="shrink-0 text-ink-3" />
@@ -278,6 +320,38 @@ export default function MemoryBrowser({
         <span className="shrink-0 text-[11.5px] text-ink-3">{count}</span>
       </button>
     );
+    // What a folder holds grows in under it and shrinks away, and is drawn only while it is open. One
+    // open from the start is there at once.
+    const inside = (key: string, open: boolean, rows: () => ReactNode) => (
+      // No path starts with //, so these keys and the folder buttons' are no note's.
+      <Reveal key={`//body/${key}`} open={open} still className="!grow-0 shrink-0">
+        {open && rows()}
+      </Reveal>
+    );
+    // The rows come flat, each folder before what it holds: everything deeper, up to the next row
+    // at its own depth.
+    const tree = (from: number, to: number): ReactNode[] => {
+      const { rows } = list;
+      const out: ReactNode[] = [];
+      for (let i = from; i < to; i++) {
+        const item = rows[i];
+        if ('note' in item) {
+          out.push(row(item.note, item.depth));
+          continue;
+        }
+        let end = i + 1;
+        while (end < to && rows[end].depth > item.depth) end++;
+        const start = i + 1;
+        const stop = end;
+        const open = isOpen(item.folder);
+        out.push(
+          fold(item.folder, item.label, item.count, item.depth, open),
+          inside(item.folder, open, () => tree(start, stop)),
+        );
+        i = end - 1;
+      }
+      return out;
+    };
     const oldOpen = folds[OLD] ?? list.old.some((note) => note.path === path);
     const archivedOpen = folds[ARCHIVED] ?? list.archived.some((note) => note.path === path);
     return (
@@ -287,16 +361,12 @@ export default function MemoryBrowser({
         aria-label={t('memory.title')}
       >
         {list.index && row(list.index)}
-        {shown.map((item) =>
-          'note' in item
-            ? row(item.note, item.depth)
-            : fold(item.folder, item.label, item.count, item.depth, isOpen(item.folder)),
-        )}
+        {tree(0, list.rows.length)}
         {list.old.length > 0 && fold(OLD, t('memory.superseded'), list.old.length, 0, oldOpen)}
-        {oldOpen && list.old.map((note) => row(note, 1))}
+        {inside(OLD, oldOpen, () => list.old.map((note) => row(note, 1)))}
         {list.archived.length > 0 &&
           fold(ARCHIVED, t('memory.archived'), list.archived.length, 0, archivedOpen)}
-        {archivedOpen && list.archived.map((note) => row(note, 1))}
+        {inside(ARCHIVED, archivedOpen, () => list.archived.map((note) => row(note, 1)))}
       </nav>
     );
   }, [busy, folds, list, locale, notes, onOpen, path, searching, t]);
@@ -316,7 +386,7 @@ export default function MemoryBrowser({
             className={`min-h-0 min-w-0 flex-1 flex-col gap-3.5 ${results ? 'hidden' : 'flex'}`}
             aria-label={titleOf(selected)}
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-end gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <h2 className="text-[20px] font-bold [overflow-wrap:anywhere]">
                   {titleOf(selected)}
@@ -394,6 +464,8 @@ export default function MemoryBrowser({
                 key={path}
                 note={{ ...file.data!, superseded_by: selected.superseded_by }}
                 hint={notice}
+                preview={draftShown ? render : undefined}
+                locate={here}
                 onSaved={onSaved}
                 onClose={onEditEnd}
               />
@@ -431,9 +503,12 @@ export default function MemoryBrowser({
               items={[
                 {
                   key: 'source',
-                  label: t(source ? 'memory.viewPreview' : 'memory.viewSource'),
-                  icon: source ? <Eye size={14} /> : <Code size={14} />,
-                  onSelect: () => setSource(!source),
+                  // While editing, the source is the editor and the preview shows the draft.
+                  label: t(
+                    (edits ? !draftShown : source) ? 'memory.viewPreview' : 'memory.viewSource',
+                  ),
+                  icon: (edits ? !draftShown : source) ? <Eye size={14} /> : <Code size={14} />,
+                  onSelect: () => (edits ? setDraftShown(!draftShown) : setSource(!source)),
                 },
                 {
                   key: 'copy',

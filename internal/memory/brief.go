@@ -17,22 +17,28 @@ func (*PinBudgetError) Error() string {
 }
 
 type BriefSection struct {
-	Key      string `json:"key"`
-	Kind     string `json:"kind"`
-	Path     string `json:"path"`
-	Start    int    `json:"start"`
-	End      int    `json:"end"`
-	Heading  string `json:"heading"`
-	Chars    int    `json:"chars"`
-	Included bool   `json:"included"`
-	Excluded bool   `json:"excluded"`
+	Topic    string   `json:"topic,omitempty"`
+	Matched  []string `json:"matched,omitempty"`
+	Key      string   `json:"key"`
+	Kind     string   `json:"kind"`
+	Path     string   `json:"path"`
+	Start    int      `json:"start"`
+	End      int      `json:"end"`
+	Heading  string   `json:"heading"`
+	Chars    int      `json:"chars"`
+	Included bool     `json:"included"`
+	Excluded bool     `json:"excluded"`
 }
 
 type Briefing struct {
-	Sections  []BriefSection `json:"sections"`
-	Omitted   int            `json:"omitted"`
-	Text      string         `json:"text"`
-	Truncated bool           `json:"truncated"`
+	Budget     int            `json:"budget"`
+	Used       int            `json:"used"`
+	Archived   int            `json:"archived"`
+	Superseded int            `json:"superseded"`
+	Sections   []BriefSection `json:"sections"`
+	Omitted    int            `json:"omitted"`
+	Text       string         `json:"text"`
+	Truncated  bool           `json:"truncated"`
 }
 
 // Brief packs whole entries in priority order. Pins must fit even when no
@@ -50,7 +56,7 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 	for _, key := range exclude {
 		excluded[key] = true
 	}
-	b := Briefing{Sections: []BriefSection{}}
+	b := Briefing{Budget: budget, Sections: []BriefSection{}}
 	var text strings.Builder
 	appendEntry := func(section BriefSection, entry string) bool {
 		section.Key = fmt.Sprintf("%s:%d:%d:%s", section.Kind, section.Start, section.End, section.Path)
@@ -93,10 +99,12 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 		}
 	}
 	included := map[string]bool{"INDEX.md": true}
-	hits, catalog, err := searchCatalog(root, query, searchOptions{limit: DefaultRecallLimit, skipIndex: true})
+	hits, catalog, err := searchCatalog(root, query, searchOptions{limit: DefaultRecallLimit, brief: true})
 	if err != nil {
 		return Briefing{}, err
 	}
+	b.Archived = len(catalog.archived)
+	b.Superseded = len(catalog.targets)
 	for _, hit := range hits {
 		entry := fmt.Sprintf("%s:%d-%d %s\n%s", hit.Path, hit.Start, hit.End, hit.Heading, hit.Excerpt)
 		if hit.Warning != "" {
@@ -105,7 +113,7 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 		if hit.Replaces != "" {
 			entry += "\nReplaces: " + hit.Replaces
 		}
-		if appendEntry(BriefSection{Kind: "match", Path: hit.Path, Start: hit.Start, End: hit.End, Heading: hit.Heading}, strings.TrimSpace(entry)) {
+		if appendEntry(BriefSection{Kind: "match", Topic: hit.Topic, Matched: hit.Matched, Path: hit.Path, Start: hit.Start, End: hit.End, Heading: hit.Heading}, strings.TrimSpace(entry)) {
 			included[hit.Path] = true
 		}
 	}
@@ -139,5 +147,6 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 		text.WriteString("…")
 	}
 	b.Text = text.String()
+	b.Used = utf8.RuneCountInString(b.Text)
 	return b, nil
 }

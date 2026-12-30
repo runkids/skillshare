@@ -216,7 +216,7 @@ func TestArchivedNotesLeaveRecallBriefAndIndexAdvice(t *testing.T) {
 	if err != nil || strings.Contains(brief.Text, "ci.md") || strings.Contains(brief.Text, "Retry the upload job") || !strings.Contains(brief.Text, "live.md") {
 		t.Fatalf("brief: %q %v", brief.Text, err)
 	}
-	findings, err := Doctor(root)
+	findings, err := Doctor(root, "")
 	if err != nil {
 		t.Fatal(err)
 	}

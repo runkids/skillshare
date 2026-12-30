@@ -93,8 +93,10 @@ export interface MemoryRecallHit {
   start: number;
   end: number;
   excerpt: string;
-  /** The query's terms this section holds, lower case. */
-  matched: string[];
+  /** Where the section stands: its folder and the headings above it, joined by " / ". */
+  topic?: string;
+  /** What was found here, lower case: the query's terms, or two-character pieces of a Han phrase. */
+  matched: string[] | null;
   /** Some of the query's terms are missing. */
   partial: boolean;
   /** The older note that matched; this section belongs to its replacement. */
@@ -122,7 +124,9 @@ export interface MemoryFinding {
     | 'unreadable'
     | 'large_index'
     | 'duplicate'
-    | 'replacement';
+    | 'replacement'
+    | 'source_changed'
+    | 'source_missing';
   path: string;
   review?: { verified: string; due: string; today: string; version: string };
   /** Every note involved; a duplicate names both. */
@@ -133,7 +137,7 @@ export interface MemoryFinding {
   locations?: { path: string; start: number; end: number }[];
   start?: number;
   end?: number;
-  /** The link's missing destination. */
+  /** The link's missing destination. For a watched source, the project file, with `#Heading` if one is named. */
   target?: string;
   reason?: string;
   chars?: number;
@@ -165,6 +169,10 @@ export interface MemoryBriefSection {
   start: number;
   end: number;
   heading: string;
+  /** A match's place: its folder and the headings above it, joined by " / ". */
+  topic?: string;
+  /** What a match was found by. Left out for the other kinds. */
+  matched?: string[];
   chars: number;
   included: boolean;
   /** Left out by hand, so it does not count as omitted. */
@@ -177,6 +185,14 @@ export interface MemoryBrief {
   truncated: boolean;
   /** How many matches did not fit the budget. */
   omitted: number;
+  /** The most characters `text` may hold. */
+  budget: number;
+  /** The characters of `text`, the list of other files it ends with included. */
+  used: number;
+  /** Archived notes, which a brief never holds. */
+  archived: number;
+  /** Notes replaced by a newer one, which a brief holds in their place. */
+  superseded: number;
 }
 
 export interface MemoryHandoff {

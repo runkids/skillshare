@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MemoryBrief, MemoryFinding } from '../../api/memory';
 import {
+  editLine,
   archiveKept,
   briefNotes,
   briefParts,
@@ -11,6 +12,11 @@ import {
   mergeFindings,
   noteList,
   recapKinds,
+  missingTerms,
+  watchLine,
+  briefOmission,
+  charCount,
+  topicAbove,
   recapGroups,
   recallExcerpt,
   searchTerms,
@@ -20,6 +26,14 @@ import {
 
 it('splits a query like the server: lower case, each word once', () => {
   expect(searchTerms('  pnpm Docker\u3000PNPM 測試 ')).toEqual(['pnpm', 'docker', '測試']);
+  expect(searchTerms('修正 deploy，再跑測試。 a.b?c;--dry-run!')).toEqual([
+    '修正',
+    'deploy',
+    '再跑測試',
+    'a.b',
+    'c',
+    '--dry-run',
+  ]);
 });
 
 it('lowers letters one by one, like Go, so a full match is not listed as missing', () => {
@@ -153,6 +167,8 @@ it('leaves out the list of other files a brief ends with, and nothing a note say
   expect(brief('- b.md\n…', ['b.md'], true)).toBe('');
 });
 
+const NO_COUNTS = { budget: 2000, used: 0, archived: 0, superseded: 0 };
+
 const part = (key: string, text: string, kind: 'match' | 'index' = 'match') => ({
   key,
   kind,
@@ -172,6 +188,7 @@ it('splits a brief into its notes, past an emoji and without the files listed at
     text: [a, b, index].join('\n'),
     truncated: false,
     omitted: 0,
+    ...NO_COUNTS,
     sections: [part('a', a), part('b', b), part('c', index, 'index')],
   };
   expect(briefParts(brief, briefNotes(brief))).toEqual([
@@ -185,6 +202,7 @@ it('keeps a brief whole when its notes do not add up to the text', () => {
     text: 'something else',
     truncated: false,
     omitted: 0,
+    ...NO_COUNTS,
     sections: [part('a', 'a note')],
   };
   expect(briefParts(brief, briefNotes(brief))).toEqual([{ key: 'all', text: 'something else' }]);
@@ -209,4 +227,101 @@ it('keeps matching index entries on separate lines as plain text', () => {
     '• Ship · release.md\n• Tests · ci.md',
   );
   expect(recallExcerpt('a\nb\nc\nd\ne', ['d'])).toBe('c\nd\ne');
+});
+
+it('counts what is copied as the server counts, and says why a match is left out', () => {
+  expect(charCount('a😀測')).toBe(3);
+  expect(briefOmission({ included: true, excluded: false })).toBeUndefined();
+  expect(briefOmission({ included: false, excluded: false })).toBe('noRoom');
+  expect(briefOmission({ included: false, excluded: true })).toBe('unchecked');
+});
+
+it('shows only the part of a topic that the heading does not already say', () => {
+  expect(topicAbove('ops / Deploy / Paging', 'Paging')).toBe('ops / Deploy');
+  expect(topicAbove('Paging', 'Paging')).toBe('');
+  expect(topicAbove('ops', '')).toBe('ops');
+  expect(topicAbove(undefined, 'Paging')).toBe('');
+});
+
+it('puts a watched source that is gone among what breaks reading, a changed one among the rest', () => {
+  const codes = groupFindings(
+    ['review_due', 'source_changed', 'unindexed', 'source_missing'].map((code) =>
+      finding(code, 'a.md'),
+    ),
+  ).map((group) => [group.code, group.tone]);
+  expect(codes).toEqual([
+    ['source_missing', 'warn'],
+    ['unindexed', 'off'],
+    ['source_changed', 'off'],
+    ['review_due', 'off'],
+  ]);
+});
+
+it('keeps a pinned note that ends in … when the brief is full and nothing was added after it', () => {
+  const pin = `Pinned\n${'x'.repeat(1992)}…`;
+  const brief: MemoryBrief = {
+    text: pin,
+    truncated: true,
+    omitted: 1,
+    ...NO_COUNTS,
+    sections: [
+      { ...part('pin', pin), kind: 'pinned' },
+      { ...part('a', 'a note'), included: false },
+    ],
+  };
+  expect(briefNotes(brief)).toBe(pin);
+  expect(briefParts(brief, briefNotes(brief))).toEqual([{ key: 'pin', text: pin }]);
+  // With room left, the server ends the text with a mark of its own, and that one goes.
+  expect(briefNotes({ ...brief, text: `${pin}\n…` })).toBe(pin);
+});
+
+it('points at the line that names a watched source only while it is still there', () => {
+  const note = '# CI\r\n\r\n> Watch: docs/ci.md#Runner\r\nUse the new runner.\r\n';
+  const watch = (start?: number, target = 'docs/ci.md#Runner') =>
+    watchLine(note, finding('source_changed', 'ci.md', { start, target }));
+  expect(watch(3)).toBe(3);
+  // The note was edited since the check: no line is better than the wrong one.
+  expect(watch(4)).toBeUndefined();
+  expect(watch(3, 'docs/other.md')).toBeUndefined();
+  expect(watch()).toBeUndefined();
+  // The whole target, as the check reads it: a line that now names a heading of the same file is
+  // another source.
+  const line = (text: string, target = 'README.md') =>
+    watchLine(`# CI\n${text}\n`, finding('source_changed', 'ci.md', { start: 2, target }));
+  expect(line('> Watch: README.md#Build')).toBeUndefined();
+  expect(line('> Watch: docs/README.md')).toBeUndefined();
+  expect(line('> Watch: README.md')).toBe(2);
+  expect(line('> Watch:   README.md  \r')).toBe(2);
+  expect(line('Watch: README.md')).toBeUndefined();
+});
+
+it('does not call a long Han phrase missing when pieces of it were found, and keeps the other terms', () => {
+  const terms = searchTerms('Dashboard 修正搜尋渲染問題 docker');
+  expect(missingTerms(terms, ['dashboard', '搜尋', '渲染'])).toEqual(['docker']);
+  expect(missingTerms(terms, ['dashboard'])).toEqual(['修正搜尋渲染問題', 'docker']);
+  // Only a two-character Han piece stands for its phrase, not any other term that is part of a word.
+  expect(missingTerms(['pnpm', 'npm'], ['npm'])).toEqual(['pnpm']);
+  expect(missingTerms(terms, null)).toEqual(terms);
+});
+
+it('finds the line an edit starts at only in the note opened, as it was read', () => {
+  const before = '# Notes\n\n- [One](one.md)\n- [Two](two.md)\n';
+  const change = { path: 'INDEX.md', before, after: before.replace('- [One](one.md)\n', '') };
+  expect(editLine(before, 'INDEX.md', { change })).toBe(3);
+  // Lines only added at the end: the last line there is.
+  expect(
+    editLine('# Notes', 'INDEX.md', {
+      change: { path: 'INDEX.md', before: '# Notes', after: '# Notes\n- [a](a.md)' },
+    }),
+  ).toBe(1);
+  // Another note, or the same one changed since.
+  expect(editLine(before, 'a.md', { change })).toBeUndefined();
+  expect(editLine(`intro\n${before}`, 'INDEX.md', { change })).toBeUndefined();
+  const watch = finding('source_changed', 'ci.md', { start: 2, target: 'docs/ci.md' });
+  expect(editLine('# CI\n> Watch: docs/ci.md\n', 'ci.md', { finding: watch })).toBe(2);
+  expect(editLine('# CI\n> Watch: docs/ci.md\n', 'INDEX.md', { finding: watch })).toBeUndefined();
+  // A finding with a line of another kind says nothing reliable about where to edit.
+  expect(
+    editLine('a\nb\n', 'ci.md', { finding: finding('replacement', 'ci.md', { start: 2 }) }),
+  ).toBeUndefined();
 });

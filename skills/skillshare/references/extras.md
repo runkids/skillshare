@@ -383,6 +383,18 @@ skillshare extras memory doctor --json -p
   Include active task IDs and states only when requested with `--handoffs` in the selected scope.
 - `doctor` reports structural findings without changing notes or starting Dreaming.
 
+Use the task's specific words in `recall` or `brief --query`. The inferred
+`topic` follows folders and heading ancestry. For a sentence without spaces,
+some `matched` terms may be adjacent Han character pairs. Treat partial hits
+as leads. Compare `used` to `budget` in brief JSON. Never discard pinned rules.
+
+For a project source that may change, offer a standalone quote such as
+`> Watch: ui/package.json` or `> Watch: README.md#Build`. Use paths from the
+project root and literal Markdown headings. Project doctor and recap report
+`source_changed` for a file newer than the note and `source_missing` for an
+unavailable file or heading. Check the content before proposing edits. A
+checkout can change timestamps and saving the note resets the comparison.
+
 ### Retire and review notes
 
 When advice expires without a successor, offer to archive the note. Confirm

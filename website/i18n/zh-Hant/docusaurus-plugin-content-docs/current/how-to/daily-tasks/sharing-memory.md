@@ -89,6 +89,8 @@ Update notes when the user asks you to remember a decision.
 
 在 Memory 分頁最上方開啟 **挑筆記貼到新對話**，輸入任務、勾選段落，看過要貼上的內容後複製。全域和專案都可選 **新增交接**，儲存前請確認內容與位置。按 **複製給 Agent** 貼到新對話，工作完成後按 **結案**。
 
+輸入任務即可預覽可能用到的段落，查看目錄、標題層級、命中詞與行號。可選 2,000、6,000 或 20,000 字。用量只計入所選筆記，不含任務標題和其他檔案清單。預覽無法證明 Agent 實際讀過哪些內容。
+
 ![英文搜尋顯示巢狀筆記](/img/memory-search-demo.png)
 
 你也可使用文字編輯器。重新載入 dashboard 可查看外部變更。若編輯中的筆記被修改，過期的儲存會被拒絕，草稿會保留。編輯器顯示 **Latest saved version** 供比較，並提供 **Copy draft**。自行比較或合併後，點擊 **Save my draft** 並確認取代。儲存會使用更新後的 version 並備份已儲存內容；若再次發生外部修改，仍會產生衝突。
@@ -129,6 +131,8 @@ Update notes when the user asks you to remember a decision.
 
 
 需要記錄經驗時，請要求 Agent 更新 `LEARNED.md` 的背景、結論與證據。兩種模式都會在每個 task 開始時讀 `INDEX.md`。筆記由使用者管理：`passive` 指引讓 Agent 提出值得記的事實、只在使用者要求時更新；`active` 指引則讓 Agent 依上述規則把這類事實存在這裡，而不是工具自己的記憶：一兩句話說得完的事實，直接作為 `INDEX.md` 中 `## Notes` 下的一個項目，較長的筆記才另建檔案。本功能不啟用 native automatic memory、自動學習或 Obsidian 整合。
+
+Dreaming 可以建議把反覆驗證的經驗寫進任務指南、專案共用指令或自動測試。修改專案需另行核准，並保留原始證據。
 
 ## Project mode
 
@@ -263,6 +267,8 @@ skillshare extras memory recap --days 30 -g
 ```
 
 從預定日期起，「記憶檢查」和 `doctor` 會提醒你。「仍然有效」只更新確認日期，也可以編輯或封存筆記。移除這兩行即可停止提醒。 待確認的筆記仍可用於搜尋和任務摘要。沒有設定週期的筆記不會過期。
+
+僅限專案記憶。另起一行寫 `> Watch: ui/package.json` 或 `> Watch: README.md#Build`，使用相對於專案根目錄的路徑和完整標題。若檔案比筆記新，`doctor` 和 `recap` 會顯示 `source_changed`。無法確認檔案或章節時顯示 `source_missing`。章節檢查只讀取 1 MiB 以內的 UTF-8 Markdown，略過符號連結和隱藏路徑。切換版本可能改變時間戳，儲存筆記會重設比較基準。筆記仍有效。
 
 ## 刪除筆記
 

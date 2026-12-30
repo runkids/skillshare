@@ -9,29 +9,35 @@ export interface FileChangeProps {
   after: string;
   /** Said beside the path, such as what the view shows. */
   note?: ReactNode;
+  /** A line to point at, counted from 1, in a file shown as it is (`before` equal to `after`). */
+  mark?: number;
 }
 
 // Lines above the first change that stay in view, and a pane's sticky header.
 const LEAD = 110;
 
-function Lines({ before, after }: { before: string; after: string }) {
+function Lines({ before, after, mark }: Pick<FileChangeProps, 'before' | 'after' | 'mark'>) {
   const ref = useRef<HTMLDivElement>(null);
   const lines = useMemo(() => gitDiff(before, after), [before, after]);
   // A change far down a long file would sit out of sight. On a phone the whole dialog scrolls,
   // and that is left alone.
   useLayoutEffect(() => {
     const box = ref.current?.closest('.ss-pair > .r, [data-scroll]');
-    const changed = [...(ref.current?.querySelectorAll('.add, .del') ?? [])];
+    const changed = [...(ref.current?.querySelectorAll('.add, .del, [data-mark]') ?? [])];
     // The marker above a block changes with every edit; what the reader looks for is in the block.
     const line = changed.find((el) => !el.textContent?.includes('<!-- skillshare:')) ?? changed[0];
     if (!box || !line || box.querySelector('.ss-diff') !== ref.current) return;
     const top = line.getBoundingClientRect().top - box.getBoundingClientRect().top;
     box.scrollTop = Math.max(0, box.scrollTop + top - LEAD);
-  }, [before, after]);
+  }, [before, after, mark]);
   return (
     <div ref={ref} className="ss-diff" dir="auto">
       {lines.map((l, i) => (
-        <div key={i} className={l.kind === 'same' ? undefined : l.kind}>
+        <div
+          key={i}
+          className={l.kind === 'same' ? (i + 1 === mark ? 'bg-warn-bg' : undefined) : l.kind}
+          data-mark={i + 1 === mark ? '' : undefined}
+        >
           <span aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ''}</span>
           <span>{l.text || ' '}</span>
         </div>
@@ -41,7 +47,7 @@ function Lines({ before, after }: { before: string; after: string }) {
 }
 
 /** A file and what changes in it, for the right side of a SplitDialog. */
-export function FilePane({ path, before, after, note }: FileChangeProps) {
+export function FilePane({ path, before, after, note, mark }: FileChangeProps) {
   return (
     <>
       <div className="sticky top-0 z-1 flex flex-wrap items-center gap-2 bg-sunken px-[18px] py-[11px] [border-bottom:var(--sep)]">
@@ -50,7 +56,7 @@ export function FilePane({ path, before, after, note }: FileChangeProps) {
         </b>
         {note && <span className="text-[12px] text-ink-3">{note}</span>}
       </div>
-      <Lines before={before} after={after} />
+      <Lines before={before} after={after} mark={mark} />
     </>
   );
 }

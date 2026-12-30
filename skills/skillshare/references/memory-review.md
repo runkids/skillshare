@@ -79,6 +79,21 @@ Preserve unique facts, user preferences, and evidence when merging notes. Age al
 does not justify deletion. Do not require a session archive, candidate journal,
 metadata schema, or a fixed number of sources. Never record secrets.
 
+### Promote a recurring lesson during Dreaming
+
+When independent incidents support the same conclusion, propose the narrowest
+durable home. Put a task procedure in its existing guide, a rule needed on
+every task in project instructions, and a mechanical invariant in a test or CI.
+Keep personal preferences in shared memory and project decisions in project
+memory. For example, repeated failed releases caused by a missing artifact
+can justify an upload check with a failing fixture.
+
+Show the incidents, target path, proposed diff and verification step. Obtain
+separate approval for project changes. Only after verifying an accepted change
+may you propose replacing duplicate advice with a reference to the new source.
+Preserve the original evidence and ask before changing the note. Do not use a
+note replacement marker to point outside memory.
+
 ## Propose before changing
 
 Present a few proposals in impact order. For each, give the problem, available
