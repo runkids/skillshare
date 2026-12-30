@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **86 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **87 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -51,6 +51,7 @@ skillshare は、共有の Universal target を含む **86 の組み込み targe
   <a className="target-badge" href="#target-droid">Droid</a>
   <a className="target-badge" href="#target-firebender">Firebender</a>
   <a className="target-badge" href="#target-forgecode">ForgeCode</a>
+  <a className="target-badge" href="#target-freebuff">Freebuff</a>
   <a className="target-badge" href="#target-fx">fx</a>
   <a className="target-badge" href="#target-gemini">Gemini CLI</a>
   <a className="target-badge" href="#target-gitlab-duo">GitLab Duo</a>
@@ -148,6 +149,7 @@ skillshare は、共有の Universal target を含む **86 の組み込み targe
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
 <tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-freebuff"><td>freebuff</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -208,7 +210,7 @@ skillshare は、共有の Universal target を含む **86 の組み込み targe
 :::info Universal target
 **universal** target（`&#126;/.agents/skills`）は、複数の AI CLI が読み取れる共有 Agent
 ディレクトリです。他の Agent が見つかった場合、`skillshare init` 実行時に自動検出されます。
-プロジェクトモードでは、`amp`、`codex`、`cursor`、`dexto`、`kimi`、`purecode`、`replit`、`warp`、
+プロジェクトモードでは、`amp`、`codex`、`cursor`、`dexto`、`freebuff`、`kimi`、`purecode`、`replit`、`warp`、
 `witsy`、`zed`、`zencoder` は同じ `.agents/skills` パスを共有し、自動的に `universal` としてグループ化されます。
 
 これは [npx skills CLI](https://github.com/vercel-labs/skills) が使用するのと同じパスです。
@@ -285,6 +287,17 @@ CUGA が `.cuga/skills` を読み込むのは、`settings.toml` で `[skills] en
 
 ForgeCode はファイルを `~/.forge` に置きますが、`~/forge` フォルダがすでにある場合はそちらを使います。skillshare も skills と `AGENTS.md` について同じルールに従います。skillshare は、ForgeCode が最初に確認して自身のフォルダとして使う `FORGE_CONFIG` には従いません。設定している場合は `forgecode` target に skills パスを明示し、共有の `AGENTS.md` extra を使っているならそのパスも明示してください。
 
+## Freebuff
+
+Freebuff CLI はホームとプロジェクトの `.claude/skills` も検索します。検出には `~/.config/manicode` または `FREEBUFF_CONFIG_DIR` の絶対パスを使います。フォルダ名が skill の `name` と一致しない場合や、小文字の英数字と区切りの単一ハイフン以外を含む場合は警告なしでスキップされます。入れ子の skill には共有フォルダを同期する target で `--target-naming standard` を指定してください。
+
+グローバルの初期化とプロジェクトの設定には正式名 `freebuff` を使います。
+
+```bash
+skillshare init --targets freebuff -g
+skillshare target add freebuff -p
+```
+
 ## JCode
 
 JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.claude/skills` も読むため、重複チェックはそれを前提に扱います。これらのフォルダに同名の skill がある場合、JCode が読み込むのはそのうち 1 つだけです。skillshare は JCode がサンドボックス実行に使う `JCODE_HOME` には従いません。この変数は JCode 自身のフォルダを `$JCODE_HOME/skills` に、上記の global フォルダを `$JCODE_HOME/external/.agents/skills` に移します。設定している場合は `jcode` target に skills パスを明示してください。その場合、JCode の重複チェックは正しくなりません。
@@ -310,7 +323,7 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 
 ### 各ツール独自のフォルダ変数 {#tool-folder-variables}
 
-多くのツールは、自分のフォルダを指定する独自の変数を読み込みます。上記のツールでは、その変数が `XDG_CONFIG_HOME` よりも優先されます。skillshare は、その変数が絶対パスの場合に従います。Goose は相対パスの値を無視し、Letta Code は受け付けず、ほかのツールは起動した場所を基準に相対パスを読み込みますが、その場所は skillshare にはわからないため、絶対パスを指定してください。
+多くのツールは、自分のフォルダを指定する独自の変数を読み込みます。上記のツールでは、その変数が `XDG_CONFIG_HOME` よりも優先されます。skillshare は、その変数が絶対パスの場合に従います。Goose は相対パスの値を無視し、Freebuff と Letta Code は受け付けず、ほかのツールは起動した場所を基準に相対パスを読み込みますが、その場所は skillshare にはわからないため、絶対パスを指定してください。
 
 | 変数 | Target | 移動するもの |
 |----------|--------|------------|
@@ -326,6 +339,7 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | `OPENCODE_CONFIG_DIR` | `opencode` | skills、agents、`AGENTS.md` は `~/.config/opencode` ではなく変数のフォルダに置かれます |
 | `PI_CODING_AGENT_DIR` | `pi`、`omp` | skills、`AGENTS.md`、`APPEND_SYSTEM.md` は `~/.pi/agent` と `~/.omp/agent` ではなく変数のフォルダに置かれます。どちらのツールもこの変数を読むため、両方の target をオンにすると[そのフォルダを共有します](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` は変数のフォルダに置かれます。skills は Kilo が引き続き読み込む `~/.kilo/skills` のままです |
+| `FREEBUFF_CONFIG_DIR` | `freebuff` | 検出先のみが変わります。skills は `~/.agents/skills` のままです |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` とスキャン対象の `~/.config/goose/skills` は、すべてのプラットフォームで `<GOOSE_PATH_ROOT>/config` に置かれます。skills は `~/.agents/skills` のままです |
 | `CRUSH_SKILLS_DIR` | `crush` | skills は変数のフォルダに置かれます。このフォルダは `~` や `$HOME` などの変数で始まってもかまいません。Crush はほかの global の skills フォルダを読み込みません |
 
@@ -351,6 +365,7 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | `deep-agents` | `deepagents` | ハイフン区切りのバリエーション |
 | `factory` | `droid` | ブランド名 / Config ディレクトリ名 |
 | `forge-code` | `forgecode` | ハイフン区切りのバリエーション |
+| `codebuff` | `freebuff` | Codebuff |
 | `gemini-cli` | `gemini` | CLI サフィックス付き |
 | `github-copilot` | `copilot` | 正式な製品名 |
 | `iflow-cli` | `iflow` | CLI サフィックス付き |
