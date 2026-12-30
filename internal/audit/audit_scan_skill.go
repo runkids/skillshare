@@ -338,13 +338,7 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, fro
 			rulesForFile, &skillTierProfile,
 			hasStatic, dfEnabled, isShellFile(fi.Name()),
 		)
-		if bundled || isClaudeSettings(normalizedRel) {
-			// Existing visible hook text findings remain covered, but arbitrary
-			// JSON content must be redacted before any report receives it.
-			for i := range staticFindings {
-				staticFindings[i].Snippet = bundledEvidence(staticFindings[i].Snippet)
-			}
-		}
+		redactHookFile(normalizedRel, staticFindings)
 		result.Findings = append(result.Findings, staticFindings...)
 		result.Findings = append(result.Findings,
 			DeduplicateDataflow(dfFindings, staticFindings)...)
@@ -699,6 +693,10 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 		}, nil, linkRules)...)
 	} else {
 		result.Findings = ScanContentWithRules(data, filepath.Base(filePath), resolvedRules)
+		// The folder decides for settings files, so a relative path is not enough.
+		if abs, err := filepath.Abs(filePath); err == nil {
+			redactHookFile(filepath.ToSlash(abs), result.Findings)
+		}
 		result.TierProfile = DetectCommandTiers(data)
 		if isShellFile(info.Name()) {
 			dfFindings = ScanShellDataflow(data, filepath.Base(filePath))

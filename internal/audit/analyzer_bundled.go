@@ -44,10 +44,17 @@ func bundledYAMLRules() []yamlRule {
 
 func isBundledConfig(path string) bool { return slices.Contains(bundledPaths, path) }
 
-// isClaudeSettings reports a settings file at any depth: the scan of a whole
-// repository meets the ones inside its skills.
-func isClaudeSettings(path string) bool {
-	return strings.HasSuffix("/"+path, "/.claude/settings.json") || strings.HasSuffix("/"+path, "/.claude/settings.local.json")
+// redactHookFile hides what text findings in a hook or settings file quote: a
+// command there can hold credentials. It matches at any depth, because the scan
+// of a whole repository meets the files inside its skills.
+func redactHookFile(slashPath string, findings []Finding) {
+	p := "/" + slashPath
+	if !strings.HasSuffix(p, "/hooks.json") && !strings.HasSuffix(p, "/.claude/settings.json") && !strings.HasSuffix(p, "/.claude/settings.local.json") {
+		return
+	}
+	for i := range findings {
+		findings[i].Snippet = bundledEvidence(findings[i].Snippet)
+	}
 }
 
 // OpenRoot confines symlinks as well as directory traversal to the resolved

@@ -161,8 +161,8 @@ func TestBundledTextFindingsAreRedacted(t *testing.T) {
 			t.Fatalf("%s: text coverage/redaction changed: %+v", path, fs)
 		}
 	}
-	// In a whole repository the settings sit below its skills.
-	for _, path := range []string{"skills/x/.claude/settings.json", "skills/x/sub/.claude/settings.local.json"} {
+	// In a whole repository the files sit below its skills.
+	for _, path := range []string{"skills/x/.claude/settings.json", "skills/x/sub/.claude/settings.local.json", "skills/x/hooks.json", "skills/x/hooks/hooks.json", "skills/x/sub/hooks.json"} {
 		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
 		if err := os.WriteFile(filepath.Join(root, "skills", "x", "SKILL.md"), []byte("# fixture skill\n"), 0644); err != nil {
 			t.Fatal(err)
@@ -173,6 +173,38 @@ func TestBundledTextFindingsAreRedacted(t *testing.T) {
 		}
 		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" || strings.Contains(fs.Findings[0].Snippet, "fixture-marker") {
 			t.Fatalf("%s: text finding missing or not redacted: %+v", path, fs)
+		}
+	}
+}
+
+func TestSingleHookFileFindingsAreRedacted(t *testing.T) {
+	rules := []rule{{ID: "fixture", Pattern: "fixture", Severity: SeverityHigh, Regex: regexp.MustCompile("fixture-marker")}}
+	scan := func(path string) []Finding {
+		t.Helper()
+		fs, err := ScanFileWithRules(path, rules)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(fs.Findings) != 1 || fs.Findings[0].RuleID != "fixture" {
+			t.Fatalf("%s: findings = %+v", path, fs.Findings)
+		}
+		return fs.Findings
+	}
+	for _, path := range append(slices.Clone(bundledPaths), "sub/hooks.json") {
+		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
+		if f := scan(filepath.Join(root, filepath.FromSlash(path)))[0]; strings.Contains(f.Snippet, "fixture-marker") {
+			t.Errorf("%s: not redacted: %q", path, f.Snippet)
+		}
+		// Named from inside its own folder, the path no longer says .claude.
+		t.Chdir(filepath.Join(root, filepath.Dir(filepath.FromSlash(path))))
+		if f := scan(filepath.Base(path))[0]; strings.Contains(f.Snippet, "fixture-marker") {
+			t.Errorf("%s from its own folder: not redacted: %q", path, f.Snippet)
+		}
+	}
+	for _, path := range []string{"settings.json", "my-hooks.json"} {
+		root := bundledFixture(t, path, `{"description":"fixture-marker"}`)
+		if f := scan(filepath.Join(root, path))[0]; !strings.Contains(f.Snippet, "fixture-marker") {
+			t.Errorf("%s: an ordinary file lost its snippet: %q", path, f.Snippet)
 		}
 	}
 }
