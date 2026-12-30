@@ -55,6 +55,7 @@ skillshare 知道這些指示檔案：
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | 否 |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | 否 |
 | forgecode | `~/.forge/AGENTS.md`（如果 `~/forge` 存在，則為 `~/forge/AGENTS.md`） | `AGENTS.md` | 否 |
+| freebuff | `~/.AGENTS.md` (若不存在則讀取 `~/.CLAUDE.md`) | `AGENTS.md` | 否 |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | 否 |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，加上 `~/.grok/rules/` | `AGENTS.md`，加上 `.grok/rules/` | 否 |
