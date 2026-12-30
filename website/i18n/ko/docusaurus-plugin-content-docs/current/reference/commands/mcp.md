@@ -501,8 +501,7 @@ OpenCode 2는 global 서버를 같은 이름의 project 항목으로 교체하�
 Claude Code는 한 scope에서 전체 서버 항목을 가져오며 필드를 병합하지 않으므로,
 `.mcp.json`의 스위치는 서버를 끄는 대신 대체해 버립니다. Claude Code는 `/mcp` 패널이
 편집하는, `~/.claude.json`에 있는 자체 프로젝트별 off 목록을 유지합니다. Skillshare는
-이 프로젝트의 절대 경로 아래에 이름을 추가하며, `.mcp.json`에는 아무것도 쓰지
-않습니다.
+심볼릭 링크를 해석한 후 기본 저장소 루트에 이름을 추가하며, `.mcp.json`에는 아무것도 쓰지 않습니다. 하위 폴더나 연결된 worktree에서 실행해도 저장소 전체와 모든 worktree에서 서버가 꺼집니다.
 
 ```bash
 skillshare mcp add company-docs --disabled --target claude

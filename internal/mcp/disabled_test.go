@@ -117,7 +117,11 @@ func TestClaudeDisabledUsesProjectOffList(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := *global
-	s.ProjectRoot = filepath.Join(s.Home, "project")
+	home, err := filepath.EvalSymlinks(s.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.ProjectRoot = filepath.Join(home, "project")
 	s.ConfigPath = filepath.Join(s.ProjectRoot, ".skillshare", "config.yaml")
 	if err := os.MkdirAll(filepath.Dir(s.ConfigPath), 0755); err != nil {
 		t.Fatal(err)
@@ -188,7 +192,10 @@ func TestClaudeDisabledUsesProjectOffList(t *testing.T) {
 // root under mcp.projects that turns one of them off. Both live in that one file.
 func TestClaudeProjectsOffListSharesTheGlobalFile(t *testing.T) {
 	s := testService(t)
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(s.Home, ".claude.json")
 	write := func(project string) {
 		t.Helper()
@@ -251,7 +258,11 @@ func TestClaudeProjectsOffListSharesTheGlobalFile(t *testing.T) {
 // Claude Code lets a local-scope server win over .mcp.json and the user scope, whole.
 func TestClaudeLocalScopeShadowIsReported(t *testing.T) {
 	s := testService(t)
-	s.ProjectRoot = filepath.Join(s.Home, "project")
+	home, err := filepath.EvalSymlinks(s.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.ProjectRoot = filepath.Join(home, "project")
 	local, _ := json.Marshal(map[string]any{"projects": map[string]any{s.ProjectRoot: map[string]any{"mcpServers": map[string]any{"docs": map[string]any{"command": "other"}}}}})
 	if err := os.WriteFile(filepath.Join(s.Home, ".claude.json"), local, 0600); err != nil {
 		t.Fatal(err)
@@ -551,5 +562,237 @@ func TestPiSwitchNamedInTargetsStays(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"pi"}) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+func TestClaudeDisabledResolvesWorktreeSubfolderAndSymlink(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mainRepo := filepath.Join(base, "repo")
+	worktreeGitDir := filepath.Join(mainRepo, ".git", "worktrees", "wt")
+	if err := os.MkdirAll(worktreeGitDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktreeGitDir, "commondir"), []byte("../..\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	worktree := filepath.Join(base, "wt")
+	if err := os.MkdirAll(worktree, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktree, ".git"), []byte("gitdir: "+worktreeGitDir+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	subfolder := filepath.Join(mainRepo, "packages", "app")
+	if err := os.MkdirAll(subfolder, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	realStandalone := filepath.Join(base, "disk", "standalone")
+	if err := os.MkdirAll(realStandalone, 0755); err != nil {
+		t.Fatal(err)
+	}
+	linkParent := filepath.Join(base, "code")
+	if err := os.Symlink(filepath.Join(base, "disk"), linkParent); err != nil {
+		t.Fatal(err)
+	}
+	symlinkedProj := filepath.Join(linkParent, "standalone")
+
+	readOffLists := func(claudeFile string) map[string][]string {
+		t.Helper()
+		data, err := os.ReadFile(claudeFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Projects map[string]struct {
+				DisabledMcpServers []string `json:"disabledMcpServers"`
+			} `json:"projects"`
+		}
+		if err := json.Unmarshal(data, &doc); err != nil {
+			t.Fatalf("%v: %s", err, data)
+		}
+		out := map[string][]string{}
+		for k, v := range doc.Projects {
+			if len(v.DisabledMcpServers) > 0 {
+				out[k] = v.DisabledMcpServers
+			}
+		}
+		return out
+	}
+
+	for _, tc := range []struct {
+		name        string
+		projectRoot string
+		wantKey     string
+		wantMessage bool
+	}{
+		{name: "main repo", projectRoot: mainRepo, wantKey: mainRepo, wantMessage: true},
+		{name: "linked worktree", projectRoot: worktree, wantKey: mainRepo, wantMessage: true},
+		{name: "repository subfolder", projectRoot: subfolder, wantKey: mainRepo, wantMessage: true},
+		{name: "symlinked project", projectRoot: symlinkedProj, wantKey: realStandalone, wantMessage: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testService(t)
+			s.ProjectRoot = tc.projectRoot
+			s.ConfigPath = filepath.Join(tc.projectRoot, ".skillshare", "config.yaml")
+			if err := os.MkdirAll(filepath.Dir(s.ConfigPath), 0755); err != nil {
+				t.Fatal(err)
+			}
+			source := "mcp:\n  servers:\n    docs:\n      disabled: true\n      targets: [claude]\n"
+			if err := os.WriteFile(s.ConfigPath, []byte(source), 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			plan, err := s.Preview()
+			if err != nil || plan.Blocked || len(plan.Changes) != 1 {
+				t.Fatalf("preview: %+v %v", plan, err)
+			}
+			msg := plan.Changes[0].Message
+			if tc.wantMessage && (!strings.Contains(msg, tc.wantKey) || !strings.Contains(msg, "worktrees")) {
+				t.Fatalf("expected repo-wide message naming %s, got %q", tc.wantKey, msg)
+			}
+			if !tc.wantMessage && msg != "" {
+				t.Fatalf("unexpected message %q", msg)
+			}
+
+			if _, err := s.Apply(plan.Revision); err != nil {
+				t.Fatal(err)
+			}
+			claudeFile := filepath.Join(s.Home, ".claude.json")
+			got := readOffLists(claudeFile)
+			if want := map[string][]string{tc.wantKey: {"docs"}}; !reflect.DeepEqual(got, want) {
+				t.Fatalf("got off lists %v, want %v", got, want)
+			}
+
+			// Removing the switch cleans up the resolved key.
+			if err := os.WriteFile(s.ConfigPath, []byte("mcp:\n  servers: {}\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			plan, err = s.Preview()
+			if err != nil || len(plan.Changes) != 1 || plan.Changes[0].Action != "remove" {
+				t.Fatalf("remove preview: %+v %v", plan, err)
+			}
+			if _, err := s.Apply(plan.Revision); err != nil {
+				t.Fatal(err)
+			}
+			if got := readOffLists(claudeFile); len(got) != 0 {
+				t.Fatalf("expected empty off lists after removal, got %v", got)
+			}
+		})
+	}
+
+	t.Run("migrates legacy worktree key on sync", func(t *testing.T) {
+		s := testService(t)
+		s.ProjectRoot = worktree
+		s.ConfigPath = filepath.Join(worktree, ".skillshare", "config.yaml")
+		if err := os.MkdirAll(filepath.Dir(s.ConfigPath), 0755); err != nil {
+			t.Fatal(err)
+		}
+		claudeFile := filepath.Join(s.Home, ".claude.json")
+		legacyDoc, _ := json.Marshal(map[string]any{
+			"projects": map[string]any{
+				worktree: map[string]any{"disabledMcpServers": []string{"docs"}},
+			},
+		})
+		if err := os.WriteFile(claudeFile, legacyDoc, 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		legacyTarget := claudeOffPrefix + worktree
+		legacyRoot := worktree
+		legacyState := ledger{
+			Version: 1,
+			Entries: map[string]ownership{
+				ownershipKey(legacyTarget, claudeFile, "docs"): {
+					Owner:  s.ConfigPath,
+					Target: legacyTarget,
+					Path:   claudeFile,
+					Name:   "docs",
+					Hash:   entryHash(managedEntry(legacyTarget, map[string]any{"disabled": true})),
+					Root:   &legacyRoot,
+				},
+			},
+		}
+		stateData, _ := json.MarshalIndent(legacyState, "", "  ")
+		if err := os.MkdirAll(filepath.Dir(s.statePath()), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(s.statePath(), append(stateData, '\n'), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(s.ConfigPath, []byte("mcp:\n  servers:\n    docs:\n      disabled: true\n      targets: [claude]\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		plan, err := s.Preview()
+		if err != nil || plan.Blocked || len(plan.Notices) != 0 {
+			t.Fatalf("legacy migration preview: %+v %v (notices=%v)", plan, err, plan.Notices)
+		}
+		if _, err := s.Apply(plan.Revision); err != nil {
+			t.Fatal(err)
+		}
+		if got := readOffLists(claudeFile); !reflect.DeepEqual(got, map[string][]string{mainRepo: {"docs"}}) {
+			t.Fatalf("expected legacy worktree entry migrated to main repo, got %v", got)
+		}
+	})
+}
+
+func TestClaudeDisabledSiblingProjects(t *testing.T) {
+	s, tmp := projectsService(t, `mcp:
+  targets: [claude]
+  servers:
+    docs:
+      url: https://example.com/docs
+    tools:
+      url: https://example.com/tools
+  projects:
+    $TMP/p1:
+      targets: [claude]
+      servers:
+        tools:
+          disabled: true
+    $TMP/p2:
+      targets: [claude]
+      servers:
+        docs:
+          disabled: true
+`)
+	if err := os.Mkdir(filepath.Join(tmp, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Preview()
+	if err != nil || p.Blocked {
+		t.Fatalf("preview: %+v %v", p, err)
+	}
+	second := filepath.Join(tmp, "p2")
+	file := filepath.Join(tmp, ".claude.json")
+	for _, c := range p.Changes {
+		if c.Switch && c.Name == "docs" && c.Root != second {
+			t.Errorf("wrong scope: %+v", c)
+		}
+	}
+	if got := p.EntryChanges(file, second); len(got) != 1 || got[0].Path != "docs" {
+		t.Errorf("wrong changes: %+v", got)
+	}
+	if _, err := s.ApplyProject(p.Revision, second); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil || !strings.Contains(string(data), `"docs"`) || strings.Contains(string(data), `"tools"`) {
+		t.Fatalf("wrong switches: %s, %v", data, err)
+	}
+	state, _, err := s.loadLedger()
+	if err != nil || len(state.Entries) != 1 {
+		t.Fatalf("ownership: %+v, %v", state, err)
+	}
+	p.source.unmanaged = map[string]bool{second + "\x00docs": true}
+	p.source.forget(state, "")
+	if len(state.Entries) != 0 {
+		t.Fatalf("still owned: %+v", state)
 	}
 }
