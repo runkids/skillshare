@@ -342,7 +342,7 @@ skillshare audit --json | jq '.skills[].findings'  # Inspect findings programmat
 
 :::note 结构性、分级和跨 skill 检查
 
-`dangling-link`、`vendored-node-modules`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing` 和 `content-unexpected` 属于**结构性检查**（文件系统查找和哈希比较，而非正则表达式）。`low-analyzability` 是由 [Analyzability Score](/docs/understand/audit-engine#analyzability-score) 生成的**可分析性发现结果**。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter` 和 `tier-interpreter-network` 是由 [Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) profile 生成的**分级组合发现结果**。`cross-skill-*` 发现结果由 [Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) 生成。标头检查还会生成 [Executable and archive headers](/docs/understand/audit-engine#executable-headers) 中说明的 `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact` 和 `uncertain-header` 发现结果。以上这些都出现在下面的表格中，但并未定义在 `rules.yaml` 里。
+`dangling-link`、`vendored-node-modules`、`hidden-folder-not-scanned`、`reference-escapes-root`、`reference-check-incomplete`、`content-tampered`、`content-oversize`、`content-missing` 和 `content-unexpected` 属于**结构性检查**（文件系统查找和哈希比较，而非正则表达式）。`low-analyzability` 是由 [Analyzability Score](/docs/understand/audit-engine#analyzability-score) 生成的**可分析性发现结果**。`tier-stealth`、`tier-destructive-network`、`tier-network-heavy`、`tier-interpreter` 和 `tier-interpreter-network` 是由 [Command Safety Tiering](/docs/understand/audit-engine#command-safety-tiering) profile 生成的**分级组合发现结果**。`cross-skill-*` 发现结果由 [Cross-Skill Interaction Detection](/docs/understand/audit-engine#cross-skill-interaction-detection) 生成。标头检查还会生成 [Executable and archive headers](/docs/understand/audit-engine#executable-headers) 中说明的 `disguised-executable`、`python-bytecode`、`executable-artifact`、`archive-artifact` 和 `uncertain-header` 发现结果。以上这些都出现在下面的表格中，但并未定义在 `rules.yaml` 里。
 
 `bundled-*` 是 `structure` 的结构化 JSON 检查，支持列出、禁用及覆盖严重性；元数据的正则表达式不匹配文本。 [随附的 hooks 与设置](/docs/understand/audit-engine#bundled-hooks-and-settings)。
 
@@ -452,6 +452,7 @@ skillshare audit --json | jq '.skills[].findings'  # Inspect findings programmat
 | `untrusted-install-0` | untrusted-install | MEDIUM |
 | `untrusted-install-1` | untrusted-install | MEDIUM |
 | `vendored-node-modules` | vendored-node-modules | MEDIUM |
+| `hidden-folder-not-scanned` | hidden-folder-not-scanned | MEDIUM |
 | `insecure-http-0` | insecure-http | LOW |
 | `external-link-0` | external-link | LOW |
 | `dangling-link` | dangling-link | LOW |

@@ -22,7 +22,6 @@ import {
   Square,
   Table,
   Unplug,
-  Webhook,
 } from 'lucide-react';
 import type { HookInventory } from '../../api/hooks';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -30,6 +29,7 @@ import { plural, useI18n, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
+import HookPicture from './HookPicture';
 import EmptyState from '../EmptyState';
 import Spinner from '../Spinner';
 import MapFoot from '../relation-map/MapFoot';
@@ -106,9 +106,9 @@ export default function HooksTimeline(props: TimelineProps) {
   if (timeline.lanes.length === 0 && timeline.off.length === 0)
     return (
       <EmptyState
-        icon={Webhook}
+        picture={<HookPicture />}
         title={t('hooks.empty')}
-        description={t('hooks.emptyHint')}
+        pictureText={t('hooks.emptyHint')}
         action={
           <Button variant="primary" onClick={props.onAdd}>
             <Plus size={15} />

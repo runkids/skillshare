@@ -2,38 +2,32 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ArrowLeft,
-  Bot,
   Check,
   ChevronDown,
-  FileText,
-  Folder,
+  ChevronRight,
   FolderPlus,
-  Layers,
-  Pencil,
-  Plug,
   Plus,
   Search,
-  SquareTerminal,
   Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api, type AvailableTarget, type Target } from '../../api/client';
-import { mcpTargets } from '../../api/mcp';
 import { staleTimes } from '../../lib/queryKeys';
 import { useAppContext } from '../../context/AppContext';
 import { shortenHome } from '../../lib/paths';
 import { useI18n, plural } from '../../i18n';
-import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import { Checkbox } from '../Input';
+import Reveal from '../Reveal';
 import { setupPathProblem } from '../instructions/instructionsView';
 import { mcpClient } from '../mcp/mcpView';
 import { useMcpQuery } from '../../hooks/useSharedQueries';
-import { SwitchMark } from '../Switch';
+import AccountTargetForm from './AccountTargetForm';
+import CustomTargetForm from './CustomTargetForm';
+import KnownTargetPanel from './KnownTargetPanel';
 
 const PREVIEW_COUNT = 5;
 const SHARED_ICONS = 5;
@@ -50,42 +44,6 @@ const dataDirProblem = (dir: string) =>
     .replace(/[\\/]+$/, '')
     .split(/[\\/]/)
     .pop() !== 'muse';
-
-function FolderField({
-  id,
-  label,
-  value,
-  onChange,
-  hint,
-  placeholder,
-  disabled,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  hint: string;
-  placeholder?: string;
-  disabled: boolean;
-}) {
-  return (
-    <div className="ss-fld">
-      <label htmlFor={id}>{label}</label>
-      <span className="ss-inp">
-        <Folder size={15} className="shrink-0 text-ink-3" />
-        <input
-          id={id}
-          className="font-mono"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          disabled={disabled}
-        />
-      </span>
-      <span className="hp">{hint}</span>
-    </div>
-  );
-}
 
 /** Pick a known tool (defaults filled from targets.yaml), describe a custom one, or add another account of a known one. */
 export default function AddTargetDialog({
@@ -143,8 +101,6 @@ export default function AddTargetDialog({
   const instructionsProblem =
     mode === 'custom' ? setupPathProblem(instructions.path, isProjectMode) : null;
   const instructionsExample = `${isProjectMode ? '' : '~/'}.${draft.name.trim() || 'my-tool'}/AGENTS.md`;
-  // Which folder is open for editing; the rest show as one line each.
-  const [editing, setEditing] = useState<'skills' | 'agents' | null>(null);
   const mcp = useMcpQuery({ staleTime: staleTimes.extras, enabled: !isProjectMode });
   const mcpPaths = mcp.data?.paths ?? {};
   const [busy, setBusy] = useState(false);
@@ -251,39 +207,11 @@ export default function AddTargetDialog({
     });
   };
 
-  const mcpWrites = (a: AvailableTarget) =>
-    (mcpTargets as readonly string[]).includes(mcpClient(a.name));
-  const managedMark = (
-    <span className="flex items-center gap-1 text-[12px] text-ok">
-      <Check size={13} strokeWidth={2.5} />
-      {t('targets.add.managed')}
-    </span>
-  );
-  // One line per thing skillshare writes for the picked tool: what, where, and its control.
-  const writeRow = (
-    key: string,
-    Icon: LucideIcon,
-    label: string,
-    value: ReactNode,
-    control?: ReactNode,
-  ) => (
-    <div
-      key={key}
-      className="grid grid-cols-[104px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line py-2 first-of-type:border-t-0"
-    >
-      <span className="flex items-center gap-1.5 text-[13px] font-semibold">
-        <Icon size={13} className="shrink-0 text-ink-3" />
-        {label}
-      </span>
-      <span className="flex min-w-0 flex-col">{value}</span>
-      {control || <span />}
-    </div>
-  );
   const row = (a: AvailableTarget, intro?: ReactNode) => {
     const on = !custom && draft.name === a.name;
     const reads = a.readsFrom?.length ? a.readsFrom : null;
     return (
-      <div key={a.name} className={`ss-r !block !p-0 ${on ? 'sel' : ''}`}>
+      <div key={a.name} className="ss-r !block !p-0">
         <button
           type="button"
           role="radio"
@@ -292,7 +220,6 @@ export default function AddTargetDialog({
           onClick={() => {
             setDraft({ name: a.name, path: a.path, agentPath: a.agentPath ?? '' });
             setSkills(!reads);
-            setEditing(null);
           }}
           disabled={busy}
         >
@@ -312,118 +239,25 @@ export default function AddTargetDialog({
             </span>
           )}
         </button>
-        {intro}
-        {on && (
-          <div className="flex flex-col pb-3 pl-[60px] pr-4">
-            <span className="pb-1.5 text-[12px] text-ink-3">{t('targets.add.writes')}</span>
-            {writeRow(
-              'skills',
-              Layers,
-              'Skills',
-              skills ? (
-                editing === 'skills' ? (
-                  <FolderField
-                    id="target-path"
-                    label={t('targets.add.skillsFolder')}
-                    value={draft.path}
-                    onChange={(path) => setDraft({ ...draft, path })}
-                    hint={
-                      a.detected
-                        ? t('targets.add.detectedHint', { name: a.name })
-                        : t('targets.add.createdHint')
-                    }
-                    disabled={busy}
-                  />
-                ) : (
-                  <span className="truncate font-mono text-[12.5px]">
-                    {shortenHome(draft.path)}
-                  </span>
-                )
-              ) : (
-                <span className="truncate text-[12.5px] text-ink-3">
-                  {reads ? readsHint(a) : t('targets.add.skillsOffValue')}
-                </span>
-              ),
-              <span className="flex items-center gap-1">
-                {skills && editing !== 'skills' && (
-                  <button
-                    type="button"
-                    className="ss-ib !h-7 !w-7"
-                    aria-label={t('targets.add.changeFolder', { name: 'Skills' })}
-                    onClick={() => setEditing('skills')}
-                    disabled={busy}
-                  >
-                    <Pencil size={13} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={skills}
-                  aria-label={t('targets.add.syncSkills')}
-                  className="grid h-7 place-items-center"
-                  onClick={() => setSkills(!skills)}
-                  disabled={busy}
-                >
-                  <SwitchMark checked={skills} />
-                </button>
-              </span>,
-            )}
-            {a.agentPath &&
-              writeRow(
-                'agents',
-                Bot,
-                'Agents',
-                editing === 'agents' ? (
-                  <FolderField
-                    id="target-agent-path"
-                    label={t('targets.add.agentsFolder')}
-                    value={draft.agentPath}
-                    onChange={(agentPath) => setDraft({ ...draft, agentPath })}
-                    hint={t('targets.add.agentsHint')}
-                    disabled={busy}
-                  />
-                ) : (
-                  <span className="truncate font-mono text-[12.5px]">
-                    {shortenHome(draft.agentPath)}
-                  </span>
-                ),
-                editing !== 'agents' && (
-                  <button
-                    type="button"
-                    className="ss-ib !h-7 !w-7"
-                    aria-label={t('targets.add.changeFolder', { name: 'Agents' })}
-                    onClick={() => setEditing('agents')}
-                    disabled={busy}
-                  >
-                    <Pencil size={13} />
-                  </button>
-                ),
-              )}
-            {mcpWrites(a) &&
-              writeRow(
-                'mcp',
-                Plug,
-                'MCP',
-                <span className="truncate font-mono text-[12.5px]">
-                  {mcpPaths[mcpClient(a.name)]
-                    ? shortenHome(mcpPaths[mcpClient(a.name)])
-                    : t('targets.add.mcpConfig')}
-                </span>,
-                managedMark,
-              )}
-            {a.instructionsFile &&
-              writeRow(
-                'instructions',
-                FileText,
-                a.instructionsFile,
-                <span className="truncate font-mono text-[12.5px]">
-                  {shortenHome(a.instructionsPath ?? a.instructionsFile)}
-                </span>,
-                managedMark,
-              )}
-          </div>
-        )}
+        {intro && <div className="px-4 pb-3">{intro}</div>}
+        <Reveal open={on} still>
+          {on && (
+            <div className="flex flex-col gap-3 px-4 pb-4 pt-0.5">
+              <KnownTargetPanel
+                tool={a}
+                path={draft.path}
+                agentPath={draft.agentPath}
+                onPath={(path) => setDraft({ ...draft, path })}
+                onAgentPath={(agentPath) => setDraft({ ...draft, agentPath })}
+                skills={skills}
+                onSkills={setSkills}
+                skillsOff={reads ? readsHint(a) : t('targets.add.skillsOffValue')}
+                mcpPath={mcpPaths[mcpClient(a.name)]}
+                disabled={busy}
+              />
+            </div>
+          )}
+        </Reveal>
       </div>
     );
   };
@@ -442,6 +276,26 @@ export default function AddTargetDialog({
       account: 'targets.add.accountSubtitle',
     }[mode],
   );
+  // The way to a tool that is not in the list.
+  const elsewhere = (Icon: LucideIcon, to: 'custom' | 'account', hint: string) => (
+    <div className="ss-list !shadow-none">
+      <button
+        type="button"
+        className="ss-r link w-full !px-3.5 text-left"
+        onClick={() => open(to)}
+        disabled={busy}
+      >
+        <Icon size={18} className="shrink-0 text-ink-2" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold">
+            {t(to === 'custom' ? 'targets.add.customTitle' : 'targets.add.accountTitle')}
+          </span>
+          <span className="text-[12.5px] text-ink-3">{hint}</span>
+        </span>
+        <ChevronRight size={15} className="shrink-0 text-ink-3 rtl:-scale-x-100" />
+      </button>
+    </div>
+  );
   const nameField = (
     <div className="ss-fld">
       <label htmlFor="target-name">{t('targets.add.name')}</label>
@@ -455,12 +309,16 @@ export default function AddTargetDialog({
             setAccount({ ...account, named: true });
           }}
           placeholder={mode === 'account' ? `${account.agent}-work` : 'my-tool'}
+          aria-invalid={taken || undefined}
+          aria-describedby={taken ? 'target-name-problem' : undefined}
           disabled={busy}
         />
       </span>
-      <span className={`hp ${taken ? '!text-bad' : ''}`}>
-        {taken ? t('targets.add.nameTaken') : t('targets.add.nameHint')}
-      </span>
+      {taken && (
+        <span id="target-name-problem" className="hp !text-bad">
+          {t('targets.add.nameTaken')}
+        </span>
+      )}
     </div>
   );
   return (
@@ -470,7 +328,7 @@ export default function AddTargetDialog({
       padding="none"
       preventClose={busy}
       ariaLabel={title}
-      className="!max-w-[720px]"
+      className="!max-w-[760px]"
     >
       <DialogHeader title={title} subtitle={subtitle} onClose={onClose} closeDisabled={busy} />
       <form
@@ -482,195 +340,39 @@ export default function AddTargetDialog({
         }}
       >
         {mode === 'account' ? (
-          <>
-            <div
-              className="flex flex-wrap gap-x-5 gap-y-3"
-              role="radiogroup"
-              aria-label={t('targets.add.accountAgent')}
-            >
-              {accountAgents.map((a) => (
-                <button
-                  key={a.name}
-                  type="button"
-                  role="radio"
-                  aria-checked={a.name === account.agent}
-                  aria-label={a.name}
-                  className={`ss-tgl ${a.name === account.agent ? 'on' : ''}`}
-                  onClick={() => setAccount({ ...account, agent: a.name })}
-                  disabled={busy}
-                >
-                  <span className="ic">
-                    <AgentIcon target={a.name} size={20} />
-                    <i>
-                      <Check size={9} strokeWidth={3.5} />
-                    </i>
-                  </span>
-                  {a.name}
-                </button>
-              ))}
-            </div>
-            <FolderField
-              id="target-config-dir"
-              label={t('targets.add.accountFolder')}
-              value={account.dir}
-              onChange={setDir}
-              placeholder={
-                // Muse reads only a folder named muse, under $XDG_CONFIG_HOME. OMP keeps plugins
-                // per named profile, so only a profile's agent folder gets them.
-                accountAgent?.name === 'muse'
-                  ? '~/.muse-work/muse'
-                  : accountAgent?.name === 'omp'
-                    ? '~/.omp/profiles/work/agent'
-                    : accountAgent
-                      ? `${shortenHome(accountAgent.configDir!)}-work`
-                      : ''
-              }
-              hint={t('targets.add.accountFolderHint', { name: account.agent })}
-              disabled={busy}
-            />
-            <div className="ss-fld">
-              <label htmlFor="target-cli">{t('targets.add.accountCli')}</label>
-              <span className={`ss-inp ${cliInvalid ? 'err' : ''}`}>
-                <SquareTerminal size={15} className="shrink-0 text-ink-3" />
-                <input
-                  id="target-cli"
-                  className="font-mono"
-                  value={account.cli}
-                  onChange={(e) => setAccount({ ...account, cli: e.target.value })}
-                  placeholder={account.agent}
-                  spellCheck={false}
-                  autoComplete="off"
-                  disabled={busy}
-                />
-              </span>
-              <span className={`hp ${cliInvalid ? '!text-bad' : ''}`}>
-                {cliInvalid
-                  ? t('targets.add.accountCliInvalid')
-                  : t('targets.add.accountCliHint', { name: account.agent })}
-              </span>
-            </div>
-            {isMuse && (
-              <div className="ss-fld">
-                <label htmlFor="target-data-dir">{t('targets.add.accountDataDir')}</label>
-                <span className={`ss-inp ${dataDirInvalid ? 'err' : ''}`}>
-                  <Folder size={15} className="shrink-0 text-ink-3" />
-                  <input
-                    id="target-data-dir"
-                    className="font-mono"
-                    value={account.dataDir}
-                    onChange={(e) => setAccount({ ...account, dataDir: e.target.value })}
-                    placeholder={`~/.local/share/${draft.name || 'muse-work'}/muse`}
-                    spellCheck={false}
-                    autoComplete="off"
-                    disabled={busy}
-                  />
-                </span>
-                <span className={`hp ${dataDirInvalid ? '!text-bad' : ''}`}>
-                  {dataDirInvalid
-                    ? t('targets.add.accountDataDirInvalid')
-                    : t('targets.add.accountDataDirHint')}
-                </span>
-              </div>
-            )}
-            {nameField}
-            {dir && (
-              <div className="ss-note inf">
-                <span className="flex flex-1 flex-col gap-1">
-                  <span>{t('targets.add.accountWrites')}</span>
-                  {[accountSkills, moved(accountAgent?.agentPath)].filter(Boolean).map((path) => (
-                    <span key={path} className="break-all font-mono text-[12px]">
-                      {path}
-                    </span>
-                  ))}
-                  {cli && !cliInvalid && (
-                    <>
-                      <span className="mt-1">{t('targets.add.accountCliRuns')}</span>
-                      <span className="break-all font-mono text-[12px]">{cli}</span>
-                    </>
-                  )}
-                  {dataDir && !dataDirInvalid && (
-                    <>
-                      <span className="mt-1">{t('targets.add.accountPluginsIn')}</span>
-                      <span className="break-all font-mono text-[12px]">{dataDir}</span>
-                    </>
-                  )}
-                </span>
-              </div>
-            )}
-          </>
+          <AccountTargetForm
+            agents={accountAgents}
+            account={account}
+            dir={dir}
+            onAgent={(agent) => setAccount({ ...account, agent })}
+            onDir={setDir}
+            onCli={(cli) => setAccount({ ...account, cli })}
+            onDataDir={(dataDir) => setAccount({ ...account, dataDir })}
+            skillsPath={accountSkills}
+            agentsPath={moved(accountAgent?.agentPath)}
+            cliInvalid={cliInvalid}
+            dataDirInvalid={dataDirInvalid}
+            name={draft.name}
+            nameField={nameField}
+            disabled={busy}
+          />
         ) : custom ? (
-          <>
-            {nameField}
-            <div className="flex flex-col gap-1">
-              <Checkbox
-                label={t('targets.add.syncSkills')}
-                checked={skills}
-                onChange={setSkills}
-                size="sm"
-                disabled={busy}
-              />
-              <span className="pl-[26px] text-[12.5px] text-ink-3">
-                {t('targets.add.syncSkillsHint')}
-              </span>
-            </div>
-            <FolderField
-              id="target-path"
-              label={t('targets.add.skillsFolder')}
-              value={draft.path}
-              onChange={(path) => setDraft({ ...draft, path })}
-              placeholder="~/tools/my-tool/skills"
-              hint={t('targets.add.customSkillsHint')}
-              disabled={busy}
-            />
-            <FolderField
-              id="target-agent-path"
-              label={t('targets.add.agentsFolder')}
-              value={draft.agentPath}
-              onChange={(agentPath) => setDraft({ ...draft, agentPath })}
-              placeholder={t('targets.add.optional')}
-              hint={t('targets.add.customAgentsHint')}
-              disabled={busy}
-            />
-            <div className="ss-fld">
-              <label htmlFor="target-instructions">{t('targets.add.instructionsFile')}</label>
-              <span className={`ss-inp ${instructionsProblem ? 'err' : ''}`}>
-                <FileText size={15} className="shrink-0 text-ink-3" />
-                <input
-                  id="target-instructions"
-                  className="font-mono"
-                  value={instructions.path}
-                  onChange={(e) => setInstructions({ ...instructions, path: e.target.value })}
-                  placeholder={instructionsExample}
-                  spellCheck={false}
-                  autoComplete="off"
-                  disabled={busy}
-                />
-              </span>
-              <span className={`hp ${instructionsProblem ? '!text-bad' : ''}`}>
-                {instructionsProblem
-                  ? t(`instructions.setup.problem.${instructionsProblem}`)
-                  : t(
-                      isProjectMode
-                        ? 'targets.add.instructionsHintProject'
-                        : 'targets.add.instructionsHint',
-                    )}
-              </span>
-            </div>
-            {instructions.path.trim() && (
-              <Checkbox
-                label={t('instructions.setup.import')}
-                checked={instructions.import}
-                onChange={(v) => setInstructions({ ...instructions, import: v })}
-                size="sm"
-                disabled={busy}
-              />
-            )}
-            {skills && (
-              <div className="ss-note inf">
-                <span className="flex-1">{t('targets.add.createdHint')}</span>
-              </div>
-            )}
-          </>
+          <CustomTargetForm
+            name={draft.name}
+            nameField={nameField}
+            path={draft.path}
+            agentPath={draft.agentPath}
+            instructions={instructions}
+            instructionsExample={instructionsExample}
+            problem={instructionsProblem && t(`instructions.setup.problem.${instructionsProblem}`)}
+            skills={skills}
+            projectMode={isProjectMode}
+            onPath={(path) => setDraft({ ...draft, path })}
+            onAgentPath={(agentPath) => setDraft({ ...draft, agentPath })}
+            onInstructions={setInstructions}
+            onSkills={setSkills}
+            disabled={busy}
+          />
         ) : (
           <>
             <span className="ss-inp">
@@ -698,7 +400,7 @@ export default function AddTargetDialog({
                   </div>
                   {row(
                     shared,
-                    <div className="flex flex-col gap-1.5 pb-3 pl-[60px] pr-4 text-[13px] text-ink-2">
+                    <div className="flex flex-col gap-1.5 pl-[44px] text-[13px] text-ink-2">
                       <span>{t('targets.add.sharedHint')}</span>
                       {(shared.readBy?.length ?? 0) > 0 && (
                         <span className="flex flex-wrap items-center gap-2">
@@ -764,26 +466,11 @@ export default function AddTargetDialog({
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              className="flex w-fit items-center gap-2 text-[13px] font-semibold hover:text-accent"
-              onClick={() => open('custom')}
-              disabled={busy}
-            >
-              <FolderPlus size={15} />
-              {t('targets.add.customLink')}
-            </button>
-            {accountAgents.length > 0 && (
-              <button
-                type="button"
-                className="flex w-fit items-center gap-2 text-[13px] font-semibold hover:text-accent"
-                onClick={() => open('account')}
-                disabled={busy}
-              >
-                <Users size={15} />
-                {t('targets.add.accountLink')}
-              </button>
-            )}
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {elsewhere(FolderPlus, 'custom', t('targets.add.customLinkHint'))}
+              {accountAgents.length > 0 &&
+                elsewhere(Users, 'account', t('targets.add.accountLinkHint'))}
+            </div>
           </>
         )}
         {error && (

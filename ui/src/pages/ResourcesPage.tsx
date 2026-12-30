@@ -9,7 +9,6 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Bot,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -32,7 +31,6 @@ import {
   Package,
   Plus,
   Power,
-  Puzzle,
   RefreshCw,
   Search,
   Target,
@@ -87,6 +85,7 @@ import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
 import InstallDialog from '../components/InstallDialog';
+import InstallPicture from '../components/InstallPicture';
 import SyncPreviewModal from '../components/SyncPreviewModal';
 import { countChanges, resourceGroups } from '../components/sync/syncView';
 import PageHeader from '../components/PageHeader';
@@ -1417,9 +1416,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     content =
       items.length === 0 ? (
         <EmptyState
-          icon={isAgent ? Bot : Puzzle}
+          picture={<InstallPicture kind={isAgent ? 'agents' : 'skills'} />}
           title={t(isAgent ? 'resources.agents.empty.title' : 'resources.skills.empty.title')}
-          description={t(
+          pictureText={t(
             isAgent ? 'resources.agents.empty.description' : 'resources.skills.empty.description',
           )}
           action={
@@ -1670,11 +1669,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 </Link>
               )}
               <span className="ss-btnpair">
-                <Button
-                  variant="primary"
-                  data-tour="install-button"
-                  onClick={() => setInstall('url')}
-                >
+                <Button variant="primary" onClick={() => setInstall('url')}>
                   <Download size={15} />
                   {t('resources.install')}
                 </Button>
@@ -1697,7 +1692,6 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
       <Tabs
         className="overflow-x-auto overflow-y-hidden"
         aria-label={t(isAgent ? 'layout.nav.agents' : 'layout.nav.skills')}
-        data-tour="skills-view"
       >
         {(
           [

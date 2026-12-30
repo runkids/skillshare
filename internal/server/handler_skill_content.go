@@ -260,7 +260,7 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 
 	// For tracked repos, update ALL skills sharing the same git repo.
 	if repoAgent {
-		entry.Source, _ = install.RedactRepoURL(req.Source)
+		entry.Source = install.DeclaredSource(req.Source)
 		entry.RepoURL = newRepoURL
 		updated = 1
 	} else if oldRepoURL != "" && isTracked {
@@ -345,7 +345,8 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 			relRepo = filepath.ToSlash(rel)
 		}
 	}
-	oldBase := strings.TrimSuffix(oldRepoURL, ".git")
+	newRepoURL = install.DeclaredSource(newRepoURL)
+	oldBase := strings.TrimSuffix(install.DeclaredSource(oldRepoURL), ".git")
 	newBase := strings.TrimSuffix(newRepoURL, ".git")
 
 	cfgChanged := false
@@ -356,7 +357,7 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 		}
 		fullName := sk.FullName()
 		if newSrc, ok := updatedSources[fullName]; ok && newSrc != "" {
-			if sk.Source != newSrc {
+			if newSrc = install.DeclaredSource(newSrc); sk.Source != newSrc {
 				sk.Source = newSrc
 				cfgChanged = true
 			}
@@ -364,8 +365,8 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 		}
 		if m.Kind == "skill" && relRepo != "" && sk.Tracked && fullName == relRepo {
 			newSrc := newRepoURL
-			if oldBase != "" && oldBase != newBase && strings.Contains(sk.Source, oldBase) {
-				newSrc = strings.Replace(sk.Source, oldBase, newBase, 1)
+			if oldBase != "" && oldBase != newBase && strings.Contains(install.DeclaredSource(sk.Source), oldBase) {
+				newSrc = strings.Replace(install.DeclaredSource(sk.Source), oldBase, newBase, 1)
 			}
 			if newSrc != "" && sk.Source != newSrc {
 				sk.Source = newSrc

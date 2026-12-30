@@ -3,9 +3,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 )
 
@@ -80,5 +82,48 @@ func TestCmdCheckProject_InvalidLockfile(t *testing.T) {
 	err := cmdCheckProject(root, &checkOptions{})
 	if err == nil || !strings.Contains(err.Error(), "invalid "+install.LockFileName) {
 		t.Fatalf("expected invalid lockfile error, got: %v", err)
+	}
+}
+
+func TestCheckSourceLogins(t *testing.T) {
+	const clean, login = "https://example.com/o/r.git/x", "https://user:s3cret@example.com/o/r.git/x"
+	for name, tt := range map[string]struct {
+		config, lock  string
+		configIsLocal bool
+		want          []string
+	}{
+		"both files":           {config: login, lock: login, want: []string{"config.yaml: x", "skills.lock.json: x"}},
+		"left in the lockfile": {config: clean, lock: login, want: []string{"skills.lock.json: x"}},
+		"config not shared":    {config: login, lock: clean, configIsLocal: true},
+		"none":                 {config: clean, lock: clean},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, projDir := setupTestProjectDir(t)
+			cfg := &config.ProjectConfig{Skills: []config.SkillEntry{{Name: "x", Source: tt.config}}}
+			if err := cfg.Save(root); err != nil {
+				t.Fatal(err)
+			}
+			lock := install.Lock{Skills: map[string]install.LockEntry{"x": {Source: tt.lock}}}
+			if err := lock.Save(projDir); err != nil {
+				t.Fatal(err)
+			}
+			if tt.configIsLocal {
+				if err := os.WriteFile(filepath.Join(projDir, ".gitignore"), []byte("config.yaml\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := &doctorResult{}
+			output := captureStdout(t, func() { checkSourceLogins(root, result) })
+			var got []string
+			for _, check := range result.checks {
+				got = append(got, check.Details...)
+			}
+			if !slices.Equal(got, tt.want) || result.warnings != min(1, len(tt.want)) {
+				t.Errorf("details = %q, warnings = %d, want %q", got, result.warnings, tt.want)
+			}
+			if strings.Contains(output, "s3cret") {
+				t.Errorf("the output repeats the login: %s", output)
+			}
+		})
 	}
 }

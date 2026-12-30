@@ -272,7 +272,7 @@ export default function DashboardPage() {
         title={t('dashboard.title')}
         subtitle={subtitle}
         actions={
-          <span data-tour="quick-actions" className="flex items-center gap-3">
+          <span className="flex items-center gap-3">
             {pending > 0 && (
               <span className="ss-st warn">{t('dashboard.pending', { count: pending })}</span>
             )}
@@ -312,7 +312,7 @@ export default function DashboardPage() {
         hidden={onMap}
         className={`ss-over-pane @container ${onMap ? '' : 'flex flex-col gap-7'} ${switched ? 'slide' : ''}`}
       >
-        <div data-tour="stats-grid" className="flex flex-col gap-7">
+        <div className="flex flex-col gap-7">
           <div className="ss-counts fold grid-cols-2 @md:grid-cols-3 @4xl:grid-cols-6">
             {counts.map(({ kind, icon: Icon, value, label, to }) => (
               <Link key={kind} to={to}>
