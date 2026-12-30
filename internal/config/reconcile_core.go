@@ -73,6 +73,10 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		existing := store.GetByPath(fullPath)
 		if existing != nil && existing.Tracked && install.CanRestoreGit(path) {
 			if _, followed := walk.Follow.Resolve(path); !followed {
+				// Pruning compares live paths against the stored keys.
+				if store.MigrateLegacyKey(fullPath, existing) {
+					result.changed = true
+				}
 				result.live[fullPath] = true
 				return filepath.SkipDir
 			}

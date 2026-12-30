@@ -794,3 +794,23 @@ func TestRestoreGitWithoutTrackedFlag(t *testing.T) {
 		t.Fatalf("expected clean checkout, got %q, %v", status, err)
 	}
 }
+
+func TestRestoreGitRelativeSource(t *testing.T) {
+	const content = "# Skill\n"
+	remote := configGroupRemote(t, map[string]string{"SKILL.md": content}, nil)
+	t.Chdir(t.TempDir())
+	repo := filepath.Join("skills", "_repo")
+	if err := os.MkdirAll(repo, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "SKILL.md"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	source := &Source{Type: SourceTypeGitHTTPS, Raw: fileURL(remote), CloneURL: fileURL(remote), Name: "repo"}
+	if _, err := InstallTrackedRepo(source, "./skills", InstallOptions{restoreGit: true, Name: "repo"}); err != nil {
+		t.Fatal(err)
+	}
+	if status, err := gitOutput(repo, "status", "--porcelain"); err != nil || status != "" {
+		t.Fatalf("expected clean checkout, got %q, %v", status, err)
+	}
+}

@@ -18,7 +18,16 @@ func gitStatusPaths(dir string) map[string]bool {
 func readStatusPaths(dir, workTree string) (map[string]bool, error) {
 	var args []string
 	if workTree != "" {
-		args = append(args, "--git-dir="+filepath.Join(dir, ".git"), "--work-tree="+workTree)
+		// Git resolves both options from cmd.Dir, not the caller's directory.
+		gitDir, err := filepath.Abs(filepath.Join(dir, ".git"))
+		if err != nil {
+			return nil, err
+		}
+		workTree, err = filepath.Abs(workTree)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--git-dir="+gitDir, "--work-tree="+workTree)
 	}
 	args = append(args, "status", "--porcelain", "-z", "-uall", "--no-renames")
 	cmd := gitenv.Command(args...)
