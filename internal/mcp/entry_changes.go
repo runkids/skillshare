@@ -15,7 +15,7 @@ func (p *Plan) EntryChanges(path, project string) []install.FileChange {
 	out := []install.FileChange{}
 	for _, f := range p.files {
 		off := strings.HasPrefix(f.target, claudeOffPrefix)
-		if f.path != path || len(f.changes) == 0 || off != (project != "") || off && f.target != claudeOffPrefix+project {
+		if f.path != path || len(f.changes) == 0 || off != (project != "") || off && f.target != claudeOffPrefix+project && f.target != claudeOffPrefix+claudeProjectRoot(project) {
 			continue
 		}
 		before, err := ParseNative(f.target, f.before)

@@ -51,8 +51,13 @@ func switchOnly(target string, entry map[string]any) bool {
 // in project mode that root is current, the scope itself, which reports as "".
 func changeRoot(target, path, current string, roots []string) string {
 	if root, ok := strings.CutPrefix(target, claudeOffPrefix); ok {
-		if root == current {
+		if current != "" && (root == current || root == claudeProjectRoot(current)) {
 			return ""
+		}
+		for _, candidate := range roots {
+			if candidate == root || claudeProjectRoot(candidate) == root {
+				return candidate
+			}
 		}
 		return root
 	}
@@ -504,7 +509,7 @@ func (s *Service) destination(target string, server Server) (string, string, err
 		global := *s
 		global.ProjectRoot = ""
 		path, err := global.nativePath(target)
-		return path, claudeOffPrefix + s.ProjectRoot, err
+		return path, claudeOffPrefix + claudeProjectRoot(s.ProjectRoot), err
 	}
 	path, err := s.nativePath(target)
 	return path, target, err
@@ -514,9 +519,17 @@ func (s *Service) destination(target string, server Server) (string, string, err
 // project scopes still support cleanup after a project is removed from the source.
 func (s *Service) ownedHomeResolves(owned ownership, source *Source, missing map[string]bool) bool {
 	agent := shownTarget(owned.Target)
+	ownedClaudeRoot, isClaudeOff := strings.CutPrefix(owned.Target, claudeOffPrefix)
 	matches := func(scoped *Service) bool {
-		path, target, err := scoped.destination(agent, Server{Disabled: strings.HasPrefix(owned.Target, claudeOffPrefix)})
-		return err == nil && target == owned.Target && (path == owned.Path || agent == "pi" && piAdapterPath(path) == owned.Path)
+		path, target, err := scoped.destination(agent, Server{Disabled: isClaudeOff})
+		if err != nil || !(path == owned.Path || agent == "pi" && piAdapterPath(path) == owned.Path) {
+			return false
+		}
+		if target == owned.Target {
+			return true
+		}
+		return isClaudeOff && scoped.ProjectRoot != "" &&
+			(ownedClaudeRoot == scoped.ProjectRoot || target == claudeOffPrefix+claudeProjectRoot(ownedClaudeRoot))
 	}
 	roots := []string{s.ProjectRoot}
 	if owned.Root != nil {
@@ -568,7 +581,7 @@ func (s *Service) claudeLocalServers() map[string]any {
 		} `json:"projects"`
 	}
 	_ = json.Unmarshal(data, &document)
-	return document.Projects[s.ProjectRoot].McpServers
+	return document.Projects[claudeProjectRoot(s.ProjectRoot)].McpServers
 }
 
 // From Claude Code's MCP docs. The withheld list is the names the docs give; they say "such as".
@@ -920,6 +933,8 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				p.Blocked = true
 			} else if target == "claude" && want != nil && local[path][name] != nil {
 				change.Message = "a local scope server of the same name in ~/.claude.json overrides this one in this project; remove it with: claude mcp remove " + name + " -s local"
+			} else if claudeRoot, ok := strings.CutPrefix(target, claudeOffPrefix); ok && want != nil && root != "" && evalExistingSymlinks(root) != claudeRoot {
+				change.Message = "turns off the server for the whole repository (" + claudeRoot + "), including its worktrees"
 			}
 			p.Changes = append(p.Changes, change)
 		}
