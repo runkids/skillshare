@@ -37,6 +37,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`, `standard`, `prefixed` 중 하나. 빈 값은 상속으로 돌아갑니다 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 여러 glob 패턴은 반복해서 지정합니다. 해당 목록을 교체하며, 빈 값은 목록을 지웁니다 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | agent에 대해 같은 교체 규칙을 적용합니다. 필터에는 merge 또는 copy mode가 필요합니다 |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 스킬 패턴 하나를 추가하거나 제거하고 나머지는 그대로 둡니다. 여러 개는 반복해서 지정합니다. 이미 있는 패턴을 추가하면 아무것도 바뀌지 않고, 없는 패턴을 제거하면 경고만 표시합니다. 스킬이 켜져 있고 merge 또는 copy mode여야 합니다 |
+| `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | agent에 대해 같은 규칙을 적용합니다 |
 | `--git-exclude`, `--no-git-exclude` | add, edit | sync가 폴더에 배치한 항목을 Git의 `info/exclude`에 나열하거나, 나열을 중단합니다. 둘 다 지정하지 않으면 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude)가 결정합니다. [sync한 파일을 git status에서 제외하기](#git-exclude) 참고 |
 | `--scan DIR` | add | 루트 안의 이 폴더 아래에 있는 각 Git checkout도 같은 설정으로 추가합니다. 여러 폴더는 반복해서 지정합니다. [워크스페이스의 checkout](#scan) 참고 |
 | `--machine-local` | add | `config.yaml`이 아니라 이 기기에만 저장합니다 |
@@ -51,7 +53,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 
 이름 변경으로 프로젝트가 받는 스킬이나 에이전트가 달라지면 CLI와 API에 변경 사항이 표시되고 저장이 중단됩니다. `app`을 `shop`으로 바꿀 때 `app@claude` 전용 스킬을 유지하려면 먼저 해당 스킬의 `targets`에 `shop@claude`를 추가하고 이름 변경 후 기존 이름을 삭제하세요.
 
-리소스 설정을 지정하면 해당 리소스가 켜지며, 기존의 `enabled: false`도 해제됩니다. 설정을 생략하면 꺼진 상태가 유지됩니다. edit은 지정한 설정만 변경하며, 기존 리소스를 켜도 그 설정은 유지됩니다. 서로 반대되는 토글이나 `--no-skills --skills-mode copy`처럼 끄기와 설정을 함께 쓰는 조합은 거부됩니다. agent 이름 지정 방식 플래그는 없습니다. [`target`](/docs/reference/commands/target)과 달리, 이 include/exclude 플래그는 개별 패턴을 추가하거나 제거하는 대신 목록을 교체합니다.
+리소스 설정을 지정하면 해당 리소스가 켜지며, 기존의 `enabled: false`도 해제됩니다. 설정을 생략하면 꺼진 상태가 유지됩니다. edit은 지정한 설정만 변경하며, 기존 리소스를 켜도 그 설정은 유지됩니다. 서로 반대되는 토글이나 `--no-skills --skills-mode copy`처럼 끄기와 설정을 함께 쓰는 조합은 거부됩니다. agent 이름 지정 방식 플래그는 없습니다. `--skills-include`, `--skills-exclude`와 agent용 플래그는 목록 전체를 교체합니다. 개별 패턴을 바꾸려면 [`target`](/docs/reference/commands/target)과 이름이 같은 추가·제거 플래그를 사용하세요. 같은 목록에 두 종류를 함께 쓸 수는 없습니다. 추가·제거 플래그는 리소스를 켜지 않으므로, 여러 프로젝트에 같은 명령을 실행해도 스킬이나 agent가 꺼진 프로젝트에서 sync가 시작되지 않습니다.
 
 ## 예시 {#examples}
 
@@ -98,6 +100,15 @@ skillshare project edit shop-web --skills-include 'frontend-*' --skills-include 
 skillshare project edit shop-web --skills-exclude= --skills-mode= --name=
 skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
+```
+
+다른 필터는 그대로 두고 스킬 하나를 여러 프로젝트에서 제외합니다.
+
+```bash
+for project in shop-web shop-api; do
+  skillshare project edit "$project" --add-exclude legacy-review
+done
+skillshare project edit shop-web --remove-exclude legacy-review
 ```
 
 add와 edit은 쓰기 전에 유효한 전체 설정을 검증합니다. `config.yaml`에 쓰는 프로젝트 변경은 이 기기에만 저장된 프로젝트를 제외한 내용도 검증합니다. 다른 기기는 그 내용을 읽기 때문입니다. 이 검증에 실패하면 아무것도 저장되지 않습니다. 저장하려는 프로젝트를 바꾸거나, `config.yaml`에서 다른 쪽 프로젝트를 직접 바꾸세요. 이 기기에 저장된 프로젝트의 경우 `project edit`은 로컬 사본만 바꿉니다. 편집은 프로젝트가 저장된 곳, 즉 `config.yaml` 또는 이 기기에 저장됩니다. `config.yaml`에서 YAML 앵커로 선언된 프로젝트를 편집하면 그 앵커의 별칭도 함께 바뀝니다. 변경 결과에는 영향을 받은 루트가 나열됩니다. 아무것도 바뀌지 않는 add나 edit은 `applied: false`와 `unchanged: true`를 반환하며, `--sync`는 그대로 수행합니다. 다른 설정으로 add를 반복하면 실패하고 `project edit`을 안내합니다. `--scan`을 쓰면 그 폴더를 건너뜁니다. 사용자 지정 이름은 루트처럼 보이면 안 됩니다(예: `~name`, `./name`, `C:name`).

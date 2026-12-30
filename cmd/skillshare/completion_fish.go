@@ -45,6 +45,14 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l shared -d
 complete -c skillshare -n '__fish_skillshare_using_command project' -l force -s f -d 'Edit, remove: also remove links whose source is not available or empty'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-include -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-exclude -r
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-include -r -d 'Edit: add a skills include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-exclude -r -d 'Edit: add a skills exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-include -r -d 'Edit: remove a skills include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-exclude -r -d 'Edit: remove a skills exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-agent-include -r -d 'Edit: add an agents include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-agent-exclude -r -d 'Edit: add an agents exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-agent-include -r -d 'Edit: remove an agents include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-agent-exclude -r -d 'Edit: remove an agents exclude filter'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l sync
 complete -c skillshare -n '__fish_skillshare_using_command project' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command project' -l yes

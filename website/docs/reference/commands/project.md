@@ -38,6 +38,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`, `standard`, or `prefixed`; empty value inherits |
 | `--skills-include P`, `--skills-exclude P` | add, edit | Repeat for multiple glob patterns; replaces the corresponding list; empty value clears it |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Same replacement semantics for agents; filters require merge or copy mode |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | Add or remove one skills pattern and keep the others; repeat for more. An added pattern that is already there changes nothing; removing one that is not there only warns. Skills must be on and in merge or copy mode |
+| `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | The same for agents |
 | `--git-exclude`, `--no-git-exclude` | add, edit | List what sync delivers into the folder in its Git `info/exclude`, or stop; without either, [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) decides. See [keep synced files out of git status](#git-exclude) |
 | `--scan DIR` | add | Also add each Git checkout below this folder of the root, with the same settings; repeat for more folders. See [checkouts in a workspace](#scan) |
 | `--machine-local` | add | Save on this machine only, not in `config.yaml` |
@@ -52,7 +54,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 
 If a rename would change which skills or agents reach the project, the CLI and API list the changes and stop before saving. To keep a skill limited to `app@claude` when renaming `app` to `shop`, add `shop@claude` to its `targets` first. Remove the old name after the rename.
 
-Resource settings turn on that resource, including clearing an existing `enabled: false`. Omitted settings preserve its disabled state. Editing changes only supplied settings; enabling an existing resource keeps its settings. Opposing toggles and disable-plus-setting combinations such as `--no-skills --skills-mode copy` are rejected. There is no agents naming flag. Unlike [`target`](/docs/reference/commands/target), these include/exclude flags replace lists rather than add or remove individual patterns.
+Resource settings turn on that resource, including clearing an existing `enabled: false`. Omitted settings preserve its disabled state. Editing changes only supplied settings; enabling an existing resource keeps its settings. Opposing toggles and disable-plus-setting combinations such as `--no-skills --skills-mode copy` are rejected. There is no agents naming flag. `--skills-include`, `--skills-exclude` and their agents versions replace the whole list. To change single patterns, use the add and remove flags, named as in [`target`](/docs/reference/commands/target); both kinds cannot be combined for the same list. The add and remove flags never turn a resource on, so one command run over many projects does not start syncing where skills or agents are off.
 
 ## Examples {#examples}
 
@@ -99,6 +101,15 @@ skillshare project edit shop-web --skills-include 'frontend-*' --skills-include 
 skillshare project edit shop-web --skills-exclude= --skills-mode= --name=
 skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
+```
+
+Keep one skill out of several projects, without touching their other filters:
+
+```bash
+for project in shop-web shop-api; do
+  skillshare project edit "$project" --add-exclude legacy-review
+done
+skillshare project edit shop-web --remove-exclude legacy-review
 ```
 
 Add and edit validate the full effective configuration before writing. Any project change that writes `config.yaml` also checks that file without this machine's local projects, because other machines read it that way. When that check fails, nothing is saved. Change the project you are saving, or the other one in `config.yaml` itself: for a project saved on this machine, `project edit` changes only the local copy. An edit is saved where the project is: in `config.yaml`, or on this machine for a machine-local project. In `config.yaml`, editing a project declared through a YAML anchor also changes the aliases of that anchor. Mutation results list every affected root. A no-op add or edit returns `applied: false` and `unchanged: true`, and still honors `--sync`. Repeating add with different settings fails and points at `project edit`; with `--scan` that folder is skipped instead. Custom names must not look like roots (for example `~name`, `./name`, or `C:name`).

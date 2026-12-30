@@ -37,6 +37,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`、`standard` 或 `prefixed`；空值表示继承 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 重复使用以指定多个 glob 模式；替换对应的列表；空值会清空列表 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agent 使用相同的替换规则；过滤器需要 merge 或 copy 模式 |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 添加或移除一个技能模式，保留其余模式；可重复指定。添加已有的模式不会改变任何内容，移除不存在的模式只会警告。技能必须已启用，并使用 merge 或 copy 模式 |
+| `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Agent 使用相同的规则 |
 | `--git-exclude`, `--no-git-exclude` | add, edit | 把 sync 放进文件夹的内容列入 Git 的 `info/exclude`，或停止列入；两者都不指定时，由 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) 决定。参见[让同步的文件不出现在 git status 中](#git-exclude) |
 | `--scan DIR` | add | 同时添加根路径中此文件夹下的每个 Git checkout，设置相同；可重复指定多个文件夹。参见[工作区中的 checkout](#scan) |
 | `--machine-local` | add | 只保存在本机，不写入 `config.yaml` |
@@ -51,7 +53,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 
 如果改名会改变项目收到的技能或代理，CLI 和 API 会列出差异并停止保存。例如，要把 `app` 改名为 `shop` 并保留仅提供给 `app@claude` 的技能，请先在该技能的 `targets` 中添加 `shop@claude`，改名后再移除旧名称。
 
-指定资源设置会启用该资源，包括清除已有的 `enabled: false`。省略设置时会保留其禁用状态。edit 只修改你提供的设置；启用一个已有资源时会保留它的设置。相互冲突的开关，以及禁用与设置的组合（例如 `--no-skills --skills-mode copy`）都会被拒绝。没有 Agent 命名方式的参数。与 [`target`](/docs/reference/commands/target) 不同，这些 include/exclude 参数会替换整个列表，而不是逐个添加或删除模式。
+指定资源设置会启用该资源，包括清除已有的 `enabled: false`。省略设置时会保留其禁用状态。edit 只修改你提供的设置；启用一个已有资源时会保留它的设置。相互冲突的开关，以及禁用与设置的组合（例如 `--no-skills --skills-mode copy`）都会被拒绝。没有 Agent 命名方式的参数。`--skills-include`、`--skills-exclude` 及对应的 Agent 参数会替换整个列表。要修改单个模式，请使用添加和移除参数，名称与 [`target`](/docs/reference/commands/target) 相同；同一个列表不能同时使用这两类参数。添加和移除参数不会启用资源，因此对许多项目执行同一条命令时，不会让技能或 Agent 已关闭的项目开始同步。
 
 ## 示例 {#examples}
 
@@ -98,6 +100,15 @@ skillshare project edit shop-web --skills-include 'frontend-*' --skills-include 
 skillshare project edit shop-web --skills-exclude= --skills-mode= --name=
 skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
+```
+
+让一个技能不进入多个项目，同时不改动它们的其他过滤器：
+
+```bash
+for project in shop-web shop-api; do
+  skillshare project edit "$project" --add-exclude legacy-review
+done
+skillshare project edit shop-web --remove-exclude legacy-review
 ```
 
 add 和 edit 会在写入前校验完整的有效配置。任何会写入 `config.yaml` 的项目变更，还会校验该文件不含仅本机项目时的内容，因为其他机器读到的就是这样。校验失败时不会保存任何内容。请修改正要保存的项目，或直接在 `config.yaml` 中修改另一个项目：对保存在本机的项目，`project edit` 只会改到本机副本。编辑会保存在项目所在的位置：`config.yaml`，或仅本机项目所在的本机。在 `config.yaml` 中，编辑通过 YAML 锚点声明的项目，也会改变该锚点的别名。变更结果会列出受影响的根路径。没有任何变化的 add 或 edit 会返回 `applied: false` 和 `unchanged: true`，但仍会执行 `--sync`。用不同的设置重复执行 add 会失败，并提示改用 `project edit`；加上 `--scan` 时则会跳过该文件夹。自定义名称不能看起来像根路径（例如 `~name`、`./name` 或 `C:name`）。

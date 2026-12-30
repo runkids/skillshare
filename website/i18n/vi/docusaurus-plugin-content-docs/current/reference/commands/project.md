@@ -38,6 +38,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`, `standard` hoặc `prefixed`; giá trị rỗng kế thừa |
 | `--skills-include P`, `--skills-exclude P` | add, edit | Lặp lại cho nhiều mẫu glob; thay thế danh sách tương ứng; giá trị rỗng xóa danh sách |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Cùng ngữ nghĩa thay thế cho agent; bộ lọc yêu cầu merge mode hoặc copy mode |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | Thêm hoặc xóa một mẫu skill và giữ nguyên các mẫu khác; lặp lại cho nhiều mẫu hơn. Thêm một mẫu đã có sẽ không thay đổi gì; xóa một mẫu không có chỉ hiện cảnh báo. Skill phải đang bật và ở merge mode hoặc copy mode |
+| `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Tương tự cho agent |
 | `--git-exclude`, `--no-git-exclude` | add, edit | Liệt kê những gì sync đưa vào thư mục trong `info/exclude` của Git của nó, hoặc dừng việc đó; nếu không có flag nào, [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) quyết định. Xem [giữ file đã sync khỏi git status](#git-exclude) |
 | `--scan DIR` | add | Thêm cả mỗi checkout Git bên dưới thư mục này của thư mục gốc, với cùng cài đặt; lặp lại cho nhiều thư mục hơn. Xem [các checkout trong một workspace](#scan) |
 | `--machine-local` | add | Chỉ lưu trên máy này, không lưu trong `config.yaml` |
@@ -52,7 +54,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 
 Nếu việc đổi tên làm thay đổi các skill hoặc agent mà dự án nhận được, CLI và API sẽ liệt kê các thay đổi và dừng trước khi lưu. Khi đổi tên `app` thành `shop`, để giữ skill chỉ dành cho `app@claude`, hãy thêm `shop@claude` vào `targets` của skill trước, rồi xóa tên cũ sau khi đổi tên.
 
-Cài đặt tài nguyên sẽ bật tài nguyên đó, kể cả việc xóa một `enabled: false` hiện có. Cài đặt bị bỏ qua sẽ giữ nguyên trạng thái tắt của nó. Việc chỉnh sửa chỉ thay đổi các cài đặt được cung cấp; bật một tài nguyên hiện có sẽ giữ nguyên cài đặt của nó. Các công tắc đối nghịch và tổ hợp tắt kèm cài đặt như `--no-skills --skills-mode copy` bị từ chối. Không có flag đặt tên cho agent. Khác với [`target`](/docs/reference/commands/target), các flag include/exclude này thay thế danh sách thay vì thêm hoặc xóa từng mẫu riêng lẻ.
+Cài đặt tài nguyên sẽ bật tài nguyên đó, kể cả việc xóa một `enabled: false` hiện có. Cài đặt bị bỏ qua sẽ giữ nguyên trạng thái tắt của nó. Việc chỉnh sửa chỉ thay đổi các cài đặt được cung cấp; bật một tài nguyên hiện có sẽ giữ nguyên cài đặt của nó. Các công tắc đối nghịch và tổ hợp tắt kèm cài đặt như `--no-skills --skills-mode copy` bị từ chối. Không có flag đặt tên cho agent. `--skills-include`, `--skills-exclude` và các flag tương ứng cho agent thay thế toàn bộ danh sách. Để thay đổi từng mẫu, hãy dùng các flag thêm và xóa, có tên giống như trong [`target`](/docs/reference/commands/target); không thể kết hợp cả hai loại cho cùng một danh sách. Các flag thêm và xóa không bao giờ bật một tài nguyên, nên một lệnh chạy trên nhiều dự án không khiến dự án đang tắt skill hoặc agent bắt đầu đồng bộ.
 
 ## Ví dụ {#examples}
 
@@ -99,6 +101,15 @@ skillshare project edit shop-web --skills-include 'frontend-*' --skills-include 
 skillshare project edit shop-web --skills-exclude= --skills-mode= --name=
 skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
+```
+
+Giữ một skill ngoài nhiều dự án mà không đụng đến các bộ lọc khác của chúng:
+
+```bash
+for project in shop-web shop-api; do
+  skillshare project edit "$project" --add-exclude legacy-review
+done
+skillshare project edit shop-web --remove-exclude legacy-review
 ```
 
 Add và edit kiểm tra toàn bộ cấu hình hiệu lực trước khi ghi. Mọi thay đổi dự án có ghi vào `config.yaml` còn kiểm tra file đó khi không có các dự án cục bộ của máy này, vì các máy khác đọc file theo cách đó. Khi bước kiểm tra này thất bại, không có gì được lưu. Hãy thay đổi dự án bạn đang lưu, hoặc dự án còn lại ngay trong `config.yaml`: với dự án lưu trên máy này, `project edit` chỉ thay đổi bản sao cục bộ. Một chỉnh sửa được lưu tại nơi dự án nằm: trong `config.yaml`, hoặc trên máy này đối với dự án chỉ thuộc máy này. Trong `config.yaml`, việc chỉnh sửa một dự án khai báo qua một anchor YAML cũng thay đổi các bí danh của anchor đó. Kết quả thay đổi liệt kê mọi thư mục gốc bị ảnh hưởng. Một add hoặc edit không làm gì trả về `applied: false` và `unchanged: true`, và vẫn tôn trọng `--sync`. Lặp lại add với cài đặt khác sẽ thất bại và chỉ tới `project edit`; với `--scan`, thư mục đó bị bỏ qua thay vào đó. Tên tùy chỉnh không được trông giống thư mục gốc (ví dụ `~name`, `./name` hoặc `C:name`).

@@ -457,6 +457,14 @@ _skillshare() {
                         '*--skills-exclude[Replace skills exclude filters]:pattern: ' \
                         '*--agents-include[Replace agents include filters]:pattern: ' \
                         '*--agents-exclude[Replace agents exclude filters]:pattern: ' \
+                        '*--add-include[Edit: add a skills include filter]:pattern: ' \
+                        '*--add-exclude[Edit: add a skills exclude filter]:pattern: ' \
+                        '*--remove-include[Edit: remove a skills include filter]:pattern: ' \
+                        '*--remove-exclude[Edit: remove a skills exclude filter]:pattern: ' \
+                        '*--add-agent-include[Edit: add an agents include filter]:pattern: ' \
+                        '*--add-agent-exclude[Edit: add an agents exclude filter]:pattern: ' \
+                        '*--remove-agent-include[Edit: remove an agents include filter]:pattern: ' \
+                        '*--remove-agent-exclude[Edit: remove an agents exclude filter]:pattern: ' \
                         '*--scan[Also add Git checkouts below this folder]:folder:_directories' \
                         '--machine-local[Save a new project on this machine only]' \
                         '--shared[Save in config.yaml, or also remove its copy]' \
