@@ -153,6 +153,11 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if parsed.Type == install.SourceTypeCommand {
+		writeError(w, http.StatusBadRequest, "A command cannot be entered as a source. Use Install, or skillshare install --from-command")
+		return
+	}
+
 	newRepoURL := req.Source
 	if parsed.IsGit() {
 		newRepoURL = parsed.CloneURL
@@ -190,7 +195,7 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		entry = &install.MetadataEntry{}
 	}
 
-	if entry.IsArchive() && parsed.Type == install.SourceTypeLocalPath {
+	if entry.IsPackage() && parsed.Type == install.SourceTypeLocalPath {
 		writeError(w, http.StatusBadRequest, "Copy the skill and edits to a new folder outside this installation. Install that copy with the same --name, --into if grouped, and --force.")
 		return
 	}
@@ -285,7 +290,7 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 			updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 			updated++
 		}
-	} else if entry.IsArchive() || parsed.Type == install.SourceTypeArchive {
+	} else if entry.IsPackage() || parsed.Type == install.SourceTypeArchive {
 		entry.SetSource(parsed)
 		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
@@ -299,6 +304,9 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 	if err := m.Store.Save(m.StoreDir); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save metadata: "+err.Error())
 		return
+	}
+	if command, ok := install.SourceCommand(oldSource); ok {
+		forgetUnusedCommands([]string{command}, m.StoreDir)
 	}
 
 	if s.IsProjectMode() && s.projectCfg != nil {

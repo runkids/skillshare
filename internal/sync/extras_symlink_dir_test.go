@@ -191,3 +191,36 @@ func TestCollectExtraFiles_SymlinkTargetDir(t *testing.T) {
 		t.Fatalf("expected new.md in target to become a symlink")
 	}
 }
+
+func TestExtraLinkedTargetContainingSource(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "src")
+	if err := os.Mkdir(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(src, "base.md")
+	if err := os.WriteFile(base, []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(src, "alias.md")
+	symlinkDirOrSkip(t, base, alias)
+	target := filepath.Join(t.TempDir(), "linked")
+	symlinkDirOrSkip(t, root, target)
+	if _, err := syncExtraDir(src, target, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err == nil {
+		t.Error("sync accepted overlap")
+	}
+	for _, mode := range []string{"merge", "copy"} {
+		if n, errs := PruneExtraTargetFiles(target, src, mode, map[string]bool{"src/alias.md": true}); n != 0 || len(errs) == 0 {
+			t.Errorf("prune %s: %d, %v", mode, n, errs)
+		}
+	}
+	if _, err := os.Readlink(alias); err != nil {
+		t.Error(err)
+	}
+	if _, err := CollectExtraFiles(src, target, config.ExtraTargetConfig{Mode: "merge"}, ExtraSyncOptions{}); err == nil {
+		t.Error("collect accepted overlap")
+	}
+	if info, err := os.Lstat(base); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("source changed: %v %v", info, err)
+	}
+}

@@ -40,6 +40,22 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `--machine-local` は、選択を共有設定ではなくこのマシンの plugin 状態に保存するため、ほかのマシンは共有設定の選択のままです。このマシンでは `sync plugins`、`update --all`、`check` がこの選択に従い、`list` と `inspect` は target に `enabled on this machine only` または `disabled on this machine only` と表示します。共有設定がすでに選んでいる内容を選んだ場合（たとえば、すでに有効な target への `enable --machine-local`）は、この上書きが解除されます。共有設定も変更する通常の `enable` や `disable` でも同様です。target や package を削除したときも解除されます。ほかのマシンが共有設定から削除した場合は、このマシンの次の sync やほかの変更のときに解除されます。
 
+## Pi Roam {#pi-roam}
+
+グローバルモードの **プラグイン → プラグインを追加** に Git リポジトリまたはローカルフォルダーを入力します。Pi Roam のマニフェストスキーマまたは `@earendil-works/pi-roam` のピア依存関係を検出し、Pi Roam 専用ならインストールのプレビューを自動表示します。`npm:` は対象一覧から Pi Roam を選ぶか、`pi-roam plugin install npm:@scope/package` を貼り付けてください。
+
+ローカルで稼働中の Pi Roam 1.12.x の default インスタンスの所有者が対象です。macOS と Linux では警告を確認し、有効にするプラグインを選んでインストールします。Pi Roam はソース全体をインストールするため、既定で有効なプラグインは未選択でも無効化前に実行されることがあります。Pi Roam 専用欄にインストール済みのソースが並びます。画面からのインストール後は自動で管理されます。その他のソースは「Skillshare で管理」を選び、確認してください。再インストールや有効状態の変更はありません。リモートソースも更新チェックに含まれます。更新前にバージョンまたはコミットと対象の全プラグインを確認してください。Windows では CLI でインストールします。以前の Pi アカウントが `pi-roam` なら先に名前と参照を変更してください。
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+`enable` と `disable` にはプラグイン名、`inspect`、`update`、`retry`（失敗時）、`unimport`（関連付け解除）、`remove` にはソースキーを指定します。削除は無効なものを含む全プラグインに影響します。依存関係とロックは Roam で確認します。`check` はネットワークで更新を確認します。
+
 ## コマンド
 
 | コマンド | 動作 |

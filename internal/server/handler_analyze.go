@@ -71,7 +71,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	mcpService := s.mcpService()
 	s.mu.RUnlock()
 
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(source, ignorePatterns, s.skillsWalk())
+	discovered, err := ssync.DiscoverSkillsForTargetAnalysis(source, ignorePatterns, targets, defaultMode, s.skillsWalk())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

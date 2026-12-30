@@ -1,26 +1,32 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownToLine,
   Bot,
+  Check,
   CircleCheck,
   CircleMinus,
   CircleX,
   Puzzle,
   RefreshCw,
 } from 'lucide-react';
-import { api, type LocalSkillInfo } from '../api/client';
+import { api, type CLIProvider, type LocalSkillInfo } from '../api/client';
 import { queryKeys } from '../lib/queryKeys';
 import { formatSize } from '../lib/format';
 import { formatAgentDisplayName } from '../lib/resourceNames';
-import { useT, plural } from '../i18n';
+import { requestFailure, commandFailure, joinNames } from '../lib/cliCommand';
+import { useI18n, useT, plural } from '../i18n';
 import AgentIcon from './AgentIcon';
 import Button from './Button';
+import CLIIcon from './CLIIcon';
+import CommandBlock from './CommandBlock';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
 import { Checkbox } from './Input';
 import SegmentedControl from './SegmentedControl';
+import Reveal from './Reveal';
 import Spinner from './Spinner';
+import Switch from './Switch';
 import SyncPreviewModal from './SyncPreviewModal';
 import { useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
@@ -57,6 +63,16 @@ const KindMark = ({ kind }: { kind?: string }) => (
   </span>
 );
 
+/** The logo of the CLI that ships the skill, or what kind of item it is. */
+const ItemMark = ({ item, cli }: { item: LocalSkillInfo; cli?: CLIProvider }) =>
+  cli ? (
+    <span className="grid w-[26px] shrink-0 place-items-center">
+      <CLIIcon id={cli.id} />
+    </span>
+  ) : (
+    <KindMark kind={item.kind} />
+  );
+
 /** Moves skills and agents created inside targets into the source. Without `target` it scans every target. */
 export default function CollectDialog({
   target,
@@ -68,7 +84,9 @@ export default function CollectDialog({
   onClose: () => void;
 }) {
   const t = useT();
+  const { locale } = useI18n();
   const queryClient = useQueryClient();
+  const ids = useId();
   const [scope, setScope] = useState<Kind | 'both'>(kind ?? 'both');
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,6 +116,56 @@ export default function CollectDialog({
     if (next.has(key)) next.delete(key);
     else next.add(key);
     setPicked(next);
+  };
+
+  // A skill one of the installed CLIs ships: it can start updating as it is collected.
+  const cliData = useQuery({
+    queryKey: queryKeys.cliSkills,
+    queryFn: () => api.listCliSkills(),
+    enabled: kind !== 'agent',
+  });
+  const cliOf = (i: LocalSkillInfo) =>
+    i.kind === 'agent' ? undefined : cliData.data?.providers.find((p) => p.skills.includes(i.name));
+  const [keepUpdated, setKeepUpdated] = useState(true);
+  const clis = [...new Set(chosenItems.map(cliOf).filter((p) => p !== undefined))];
+  const settingUp = keepUpdated && clis.length > 0;
+  const commands = clis.flatMap((p) => (p.command ? [p.command] : []));
+  const repos = clis.flatMap((p) => (p.repo ? [`github.com/${p.repo}`] : []));
+
+  /** Gives the collected CLI skills their source; one that fails stays collected as it is. */
+  const setUp = async (outcomes: Outcome[]) => {
+    const { setup } = await api.listCliSkills();
+    // A collected skill lands at its name in the source, so its path there is the name. Another
+    // folder may hold a skill of the same name that was not collected.
+    const pulled = new Set(
+      outcomes.filter((o) => o.outcome === 'pulled' && cliOf(o.item)).map((o) => o.item.name),
+    );
+    const failed = new Map<string, string>();
+    const updated = new Set<string>();
+    for (const cli of clis) {
+      const paths = setup
+        .filter((s) => s.provider === cli.id && pulled.has(s.path))
+        .map((s) => s.path);
+      if (paths.length === 0) continue;
+      try {
+        const { results } = await api.updateCliSkills(paths, cli.command);
+        for (const r of results) {
+          if (r.action === 'updated') updated.add(r.name);
+          else failed.set(r.name, commandFailure(r, cli.label, t)?.message ?? r.message ?? '');
+        }
+      } catch (err) {
+        const { message } = requestFailure(err, cli.label, t);
+        for (const path of paths) failed.set(path, message);
+      }
+    }
+    for (const o of outcomes) {
+      const cli = o.outcome === 'pulled' ? cliOf(o.item) : undefined;
+      if (!cli) continue;
+      const { name } = o.item;
+      if (failed.has(name))
+        o.reason = t('cliSkills.collect.failed', { cli: cli.label, error: failed.get(name)! });
+      else if (updated.has(name)) o.reason = t('cliSkills.collect.updates', { cli: cli.label });
+    }
   };
 
   const noun = kind ?? 'item';
@@ -133,6 +201,21 @@ export default function CollectDialog({
                 ? { item, outcome: 'pulled' }
                 : { item, outcome: 'skipped', reason: res.warnings?.[item.name] },
           );
+        }
+      }
+      if (settingUp) {
+        try {
+          await setUp(outcomes);
+        } catch (err) {
+          // They are collected all the same.
+          for (const o of outcomes) {
+            const cli = o.outcome === 'pulled' ? cliOf(o.item) : undefined;
+            if (cli)
+              o.reason = t('cliSkills.collect.failed', {
+                cli: cli.label,
+                error: (err as Error).message,
+              });
+          }
         }
       }
       setResults(outcomes);
@@ -178,7 +261,7 @@ export default function CollectDialog({
                 ) : (
                   <CircleX size={16} className="mt-[5px] shrink-0 text-bad" />
                 )}
-                <KindMark kind={item.kind} />
+                <ItemMark item={item} cli={cliOf(item)} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
                   {/* As tall as the kind mark, so the first line centres on it. */}
                   <span className="flex min-h-[26px] flex-wrap items-center gap-x-3">
@@ -196,7 +279,7 @@ export default function CollectDialog({
                     className={`text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
                   >
                     {outcome === 'pulled'
-                      ? t('collectDialog.pulled')
+                      ? [t('collectDialog.pulled'), reason].filter(Boolean).join(' · ')
                       : outcome === 'skipped'
                         ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
                         : t('collectDialog.failed', { error: why ?? '' })}
@@ -232,7 +315,7 @@ export default function CollectDialog({
       padding="none"
       preventClose={busy}
       ariaLabel={title}
-      className="!max-w-[620px]"
+      className="!max-w-[700px]"
     >
       <DialogHeader
         title={title}
@@ -323,6 +406,7 @@ export default function CollectDialog({
                   const key = keyOf(item);
                   const on = chosen.has(key);
                   const clash = conflict(item);
+                  const cli = cliOf(item);
                   return (
                     <div key={key} className={`ss-r !min-h-11 ${on ? 'sel' : ''}`}>
                       <Checkbox
@@ -332,7 +416,7 @@ export default function CollectDialog({
                         onChange={() => toggle(key)}
                         disabled={busy}
                       />
-                      <KindMark kind={item.kind} />
+                      <ItemMark item={item} cli={cli} />
                       <span
                         className="w-[180px] shrink-0 truncate font-mono text-[13px] font-semibold"
                         title={displayName(item)}
@@ -344,7 +428,9 @@ export default function CollectDialog({
                       >
                         {clash
                           ? t(on ? 'collectDialog.replaces' : 'collectDialog.exists')
-                          : formatSize(item.size)}
+                          : cli
+                            ? t('cliSkills.comesWith', { cli: cli.label })
+                            : formatSize(item.size)}
                       </span>
                     </div>
                   );
@@ -352,6 +438,40 @@ export default function CollectDialog({
               </div>
             ))}
           </div>
+        )}
+        {clis.length > 0 && (
+          <>
+            <div className="flex items-start gap-3.5">
+              <div className="flex flex-1 flex-col gap-0.5">
+                <span id={`${ids}keep`} className="font-semibold">
+                  {t('cliSkills.collect.switch', {
+                    names: joinNames(
+                      clis.map((p) => p.label),
+                      locale,
+                    ),
+                  })}
+                </span>
+                <span className="text-[13px] text-ink-2">{t('cliSkills.collect.switchHint')}</span>
+              </div>
+              <Switch
+                checked={keepUpdated}
+                onChange={setKeepUpdated}
+                aria-labelledby={`${ids}keep`}
+                className="mt-0.5 shrink-0"
+                disabled={busy}
+              />
+            </div>
+            <Reveal open={settingUp} still>
+              <div className="flex flex-col gap-4">
+                {commands.length > 0 && (
+                  <CommandBlock label={t('cliSkills.collect.runs')} commands={commands} />
+                )}
+                {repos.length > 0 && (
+                  <CommandBlock label={t('cliSkills.accept.downloads')} commands={repos} />
+                )}
+              </div>
+            </Reveal>
+          </>
         )}
         {error && (
           <div className="ss-note bad">
@@ -367,10 +487,12 @@ export default function CollectDialog({
           {t('common.cancel')}
         </Button>
         <Button variant="primary" onClick={run} loading={busy} disabled={chosenItems.length === 0}>
-          {!busy && <ArrowDownToLine size={15} />}
-          {t(plural(`collectDialog.run.${noun}`, chosenItems.length), {
-            count: chosenItems.length,
-          })}
+          {!busy && (settingUp ? <Check size={15} /> : <ArrowDownToLine size={15} />)}
+          {settingUp
+            ? t(plural('cliSkills.collect.run', chosenItems.length), { count: chosenItems.length })
+            : t(plural(`collectDialog.run.${noun}`, chosenItems.length), {
+                count: chosenItems.length,
+              })}
         </Button>
       </div>
     </DialogShell>

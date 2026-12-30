@@ -443,6 +443,9 @@ func (s *Service) renderScope(desired map[fileKey]map[string]map[string]any, roo
 				entry["name"] = name
 			}
 			key := fileKey{path, native}
+			if err := roamOverlap(desired, key); err != nil {
+				return err
+			}
 			if native == "omp" && desired[fileKey{path, "pi"}] != nil || native == "pi" && desired[fileKey{path, "omp"}] != nil {
 				return fmt.Errorf("Pi and OMP MCP destinations overlap at %s; use separate config directories", path)
 			}
@@ -612,6 +615,8 @@ func (s *Service) checkScope(name, target string, server Server) error {
 		return fmt.Errorf("MCP %s: disabled only applies in project mode, where it turns off a server from the Agent's global config; here, unselect the Agent instead", name)
 	case target == "omp" && len(name) > 100:
 		return fmt.Errorf("OMP MCP %s: server names must be at most 100 characters", name)
+	case target == "pi-roam" && strings.Contains(name, "."):
+		return fmt.Errorf("Pi Roam MCP %s: use letters, digits, underscores or hyphens", name)
 	case target == "pi" && strings.Contains(name, "."):
 		return fmt.Errorf("Pi built-in MCP %s: use letters, digits, underscores or hyphens", name)
 	case target == "pi" && s.ProjectRoot != "" && server.PiOptions["auth"] != nil:
@@ -748,6 +753,9 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 	})
 	for _, fk := range keys {
 		path, target := fk.path, fk.target
+		if err := roamOverlap(desired, fk); err != nil {
+			return nil, err
+		}
 		data, exists, mode, err := safeRead(path)
 		if err != nil {
 			return nil, err
@@ -975,6 +983,13 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		p.files = append(p.files, f)
+	}
+	for _, f := range p.files {
+		if f.target == "pi-roam" {
+			if err := s.checkRoamFile(f, p.files, desired[fileKey{f.path, f.target}]); err != nil {
+				return nil, err
+			}
+		}
 	}
 	p.Revision = digest([]byte(revision))
 	if piMoves {

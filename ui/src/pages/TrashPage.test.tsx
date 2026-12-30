@@ -47,6 +47,7 @@ describe('TrashPage', () => {
   });
 
   it('restores the selected version of a repeated name', async () => {
+    vi.mocked(api.restoreTrash).mockResolvedValue({ success: true, warning: 'Check .gitignore' });
     const older = {
       ...trashItem('pack', 'skill'),
       timestamp: '2026-06-01_10-00-00',
@@ -61,6 +62,7 @@ describe('TrashPage', () => {
     const buttons = await screen.findAllByRole('button', { name: /restore/i });
     await user.click(buttons[1]);
     expect(api.restoreTrash).toHaveBeenCalledWith('pack', 'skill', older.timestamp);
+    expect(await screen.findByText('Check .gitignore')).toBeTruthy();
   });
 
   it('empties only the trash of the tab kind after confirmation', async () => {

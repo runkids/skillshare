@@ -175,6 +175,7 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var warning string
 	switch resolved.kind {
 	case trashKindAgent:
 		done, _, openErr := s.trackProjectAgents(true)
@@ -189,7 +190,13 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 			err = uninstall.IgnoreRestoredRepos(resolved.dest, resolved.entry.Name)
 		}
 		if err == nil && !trash.IsPluginCopy(resolved.entry.Name) {
-			s.reconcileSkillsConfig(resolved.dest, resolved.entry.Name)
+			if s.IsProjectMode() && resolved.entry.LinkTarget != "" {
+				if reconcileErr := s.reconcileSkills(resolved.dest, true, resolved.entry.Name); reconcileErr != nil {
+					warning = fmt.Sprintf("Link restored, but project settings could not be updated: %v", reconcileErr)
+				}
+			} else {
+				s.reconcileSkillsConfig(resolved.dest, resolved.entry.Name)
+			}
 		}
 	}
 	if err != nil {
@@ -197,14 +204,20 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeOpsLog("trash", "ok", start, map[string]any{
+	status := "ok"
+	response := map[string]any{"success": true}
+	if warning != "" {
+		status = "partial"
+		response["warning"] = warning
+	}
+	s.writeOpsLog("trash", status, start, map[string]any{
 		"action": "restore",
 		"name":   name,
 		"kind":   string(resolved.kind),
 		"scope":  "ui",
-	}, "")
+	}, warning)
 
-	writeJSON(w, map[string]any{"success": true})
+	writeJSON(w, response)
 }
 
 // handleDeleteTrash permanently deletes a single trashed item.

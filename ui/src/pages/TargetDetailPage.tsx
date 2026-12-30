@@ -1,3 +1,4 @@
+import { targetDisplay } from '../lib/targetDisplay';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -265,7 +266,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
       await api.updateTarget(target.name, payload);
       // The refreshed target is the baseline for the unsaved settings guard.
       await invalidate(queryClient, 'targetsChanged');
-      toast(t('targetDetail.saved', { name: target.name }), 'success');
+      toast(t('targetDetail.saved', { name: targetDisplay(target.name) }), 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -417,7 +418,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
     try {
       await api.updateTarget(target.name, { skills_enabled: true });
       void invalidate(queryClient, 'targetsChanged');
-      toast(t('targetDetail.skillsOff.resumed', { name: target.name }), 'success');
+      toast(t('targetDetail.skillsOff.resumed', { name: targetDisplay(target.name) }), 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -441,8 +442,11 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
   return (
     <div className="animate-page-in">
       <PageHeader
-        crumbs={[{ label: t('targets.title'), to: '/targets' }, { label: target.name }]}
-        title={target.name}
+        crumbs={[
+          { label: t('targets.title'), to: '/targets' },
+          { label: targetDisplay(target.name) },
+        ]}
+        title={targetDisplay(target.name)}
         subtitle={
           (subtitle || target.cli || target.dataDir) && (
             <span className="flex flex-wrap items-center gap-x-2">
@@ -495,7 +499,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
               {diagnostic ? (
                 <>
                   <span className="font-mono">{diagnostic.path}</span>:{' '}
-                  {t(diagnostic.key, { name: target.name })}
+                  {t(diagnostic.key, { name: targetDisplay(target.name) })}
                 </>
               ) : (
                 warning
@@ -614,14 +618,14 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <EmptyState
             className="!py-16 [&>p]:max-w-md"
             icon={CirclePause}
-            title={t('targetDetail.skillsOff.title', { name: target.name })}
+            title={t('targetDetail.skillsOff.title', { name: targetDisplay(target.name) })}
             description={
               <>
                 {t('targetDetail.skillsOff.noWrites', { path: shortenHome(target.path) })}
                 <br />
                 {readFrom
                   ? t(plural('targetDetail.skillsOff.readsFrom', readFrom.linkedCount), {
-                      name: target.name,
+                      name: targetDisplay(target.name),
                       from: readFrom.name,
                       path: shortenHome(readFrom.path),
                       count: readFrom.linkedCount,
@@ -762,10 +766,10 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                       <span className="text-[13px] text-warn">
                         {t(plural('sync.skipped', target.skippedSkillCount ?? 0), {
                           count: target.skippedSkillCount ?? 0,
-                          name: target.name,
+                          name: targetDisplay(target.name),
                         })}{' '}
                         {targetSkipHints(target)
-                          .map((key) => t(key, { name: target.name }))
+                          .map((key) => t(key, { name: targetDisplay(target.name) }))
                           .join(' ')}
                       </span>
                     )}
@@ -799,10 +803,12 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <section className="flex flex-col gap-3">
             <ProjectSectionHead
               icon={agent ? <Bot size={16} /> : <Puzzle size={16} />}
-              title={t(`targetDetail.syncTo.${agent ? 'agents' : 'skills'}`, { name: target.name })}
+              title={t(`targetDetail.syncTo.${agent ? 'agents' : 'skills'}`, {
+                name: targetDisplay(target.name),
+              })}
               count={preview.data ? `${synced} / ${entries.length}` : undefined}
               hint={t(`targetDetail.syncHint.${agent ? 'agents' : 'skills'}`, {
-                name: target.name,
+                name: targetDisplay(target.name),
               })}
             >
               {!agent && (
@@ -811,7 +817,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                   type="button"
                   role="switch"
                   aria-checked
-                  aria-label={t('targetDetail.syncTo.skills', { name: target.name })}
+                  aria-label={t('targetDetail.syncTo.skills', { name: targetDisplay(target.name) })}
                   className="grid h-7 shrink-0 place-items-center disabled:opacity-50"
                   disabled={saving}
                   onClick={() => setStoppingSkills(true)}
@@ -876,7 +882,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           onRemoved={(warnings) => {
             removed.current = true;
             void invalidate(queryClient, 'targetsChanged');
-            toast(t('targets.targetRemoved', { name: target.name }), 'success');
+            toast(t('targets.targetRemoved', { name: targetDisplay(target.name) }), 'success');
             warnings.forEach((warning) => toast(warning, 'warning'));
             void navigate('/targets');
           }}
@@ -894,7 +900,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
             void invalidate(queryClient, 'targetsChanged');
             toast(
               t(plural('targetDetail.skillsOff.stopped', removed), {
-                name: target.name,
+                name: targetDisplay(target.name),
                 count: removed,
               }),
               'success',

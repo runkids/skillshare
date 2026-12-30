@@ -26,6 +26,7 @@ func (uc *updateContext) noteNewUpstream(fresh []install.NewUpstreamSkill) {
 // upstream: it holds back the sync hint, which reportUpstream folds into one
 // Next block with its own.
 func updateSingleSkill(uc *updateContext, name string) (updateResult, error) {
+	defer func() { uc.commands.Close() }()
 	r, err := updateRegularSkill(uc, name)
 	r.addSingleItem(name, "skill", err)
 	if len(uc.newUpstream) == 0 {

@@ -146,6 +146,11 @@ func syncExtraDir(sourcePath, targetPath, mode string, target config.ExtraTarget
 	if err := checkSourceApart(targetPath, sourcePath, mode == "symlink"); err != nil {
 		return nil, err
 	}
+	if mode != "symlink" {
+		if err := checkExtraOverlap(targetPath, sourcePath); err != nil {
+			return nil, err
+		}
+	}
 	if spec != nil {
 		// Transform extensions emit generated files into the target, so only
 		// copy semantics apply. Reject merge/symlink here so the API and the
@@ -857,6 +862,9 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 	if ClassifyTargetRoot(targetPath, sourcePath) == TargetRootSourceLink || utils.SameDir(targetPath, sourcePath) {
 		return 0, nil
 	}
+	if err := checkExtraOverlap(targetPath, sourcePath); err != nil {
+		return 0, []string{err.Error()}
+	}
 	walkRoot, err := resolveLinkRoot(targetPath)
 	if err != nil {
 		return 0, nil
@@ -959,6 +967,12 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 	case "merge":
 		return PruneExtraTarget(targetPath, sourcePath, mode)
 	case "copy":
+		if utils.SameDir(targetPath, sourcePath) {
+			return 0, nil
+		}
+		if err := checkExtraOverlap(targetPath, sourcePath); err != nil {
+			return 0, []string{err.Error()}
+		}
 		return pruneExtraManagedFiles(targetPath, managedFiles)
 	case "symlink":
 		return pruneExtraSymlinkTarget(targetPath)
@@ -1350,6 +1364,9 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 	if utils.SameDir(targetDir, sourceDir) {
 		return result, nil
 	}
+	if err := checkExtraOverlap(targetDir, sourceDir); err != nil {
+		return nil, err
+	}
 	walkTarget, err := resolveLinkRoot(targetDir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve target directory: %w", err)
@@ -1507,4 +1524,16 @@ func CollectExtraFiles(sourceDir, targetDir string, target config.ExtraTargetCon
 	}
 
 	return result, nil
+}
+
+// Per-file operations walk through a linked target root. Neither tree may
+// contain the other, or a target walk can move or prune the source itself.
+func checkExtraOverlap(target, source string) error {
+	if source == "" || utils.SameDir(target, source) {
+		return nil
+	}
+	if holds(target, sourcewalk.Canonical(source)) || holds(source, sourcewalk.Canonical(target)) {
+		return fmt.Errorf("target folder %s overlaps the source %s: %s", target, source, apartAdvice)
+	}
+	return nil
 }

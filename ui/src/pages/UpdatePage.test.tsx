@@ -582,6 +582,84 @@ describe('UpdatePage', () => {
     expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
   });
 
+  it('shows the command of a missing skill and runs it only once agreed', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: 'use-yaak',
+          source: 'command:yaak agent install#skill=use-yaak',
+          tracked: false,
+          command: 'yaak agent install',
+        },
+      ],
+      file: '.skillshare/config.yaml',
+    });
+    vi.mocked(api.installFromConfig).mockClear();
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('yaak agent install')).toBeInTheDocument();
+    expect(api.installFromConfig).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Agree and install' }));
+    expect(api.installFromConfig).toHaveBeenCalledWith('skill', ['yaak agent install']);
+  });
+
+  it('can install the other missing skills without running the command', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: 'use-yaak',
+          source: 'command:yaak agent install#skill=use-yaak',
+          tracked: false,
+          command: 'yaak agent install',
+        },
+        { kind: 'skill', name: 'pdf', source: 'anthropics/skills/skills/pdf', tracked: false },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockClear();
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: ['use-yaak'],
+      failures: [
+        { name: 'use-yaak', error: 'not approved on this machine', code: 'command.not_approved' },
+      ],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(api.installFromConfig).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /install missing/i }));
+    await user.click(await screen.findByRole('button', { name: 'Install the others only' }));
+    expect(api.installFromConfig).toHaveBeenCalledWith('skill');
+    expect(await screen.findByText('Installed 1 skill, 1 skipped')).toBeInTheDocument();
+    // What was left out can still be installed.
+    expect(screen.getByRole('button', { name: /install missing/i })).toBeInTheDocument();
+  });
+
   it('distinguishes Git recovery from installing a missing checkout', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
     vi.mocked(api.missingConfigEntries).mockResolvedValue({

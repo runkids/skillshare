@@ -88,6 +88,7 @@ export const CHAPTERS: Chapter[] = [
       hub: skills.hub,
       newSkill: skills.newSkill,
       tracked: skills.tracked,
+      cliSkill: skills.cliSkill,
       edit: skills.edit,
       skillTargets: skills.skillTargets,
       disable: skills.disable,

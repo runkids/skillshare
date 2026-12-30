@@ -545,3 +545,211 @@ func TestUnlink_ProjectRelinkInstallPreservesPersonalSkill(t *testing.T) {
 		})
 	}
 }
+
+func TestLink_ProjectGitignorePreventsCommittingLinkForTeammates(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "skills", "shared", "SKILL.md"), "---\nname: shared\n---\n# shared")
+
+	testutil.RunGit(t, root, "init", "-q")
+	testutil.RunGit(t, root, "add", "-A")
+	testutil.RunGit(t, root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "initial")
+
+	res := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p", "--enable")
+	res.AssertSuccess(t)
+	res.AssertOutputContains(t, "Ignored _team in")
+
+	giPath := filepath.Join(root, ".skillshare", ".gitignore")
+	gi := sb.ReadFile(giPath)
+	if !strings.Contains(gi, "\n/skills/_team\n") {
+		t.Fatalf(".skillshare/.gitignore missing /skills/_team:\n%s", gi)
+	}
+	if strings.Contains(gi, "skills/_team/") {
+		t.Fatalf(".skillshare/.gitignore must not have trailing slash for symlink:\n%s", gi)
+	}
+
+	// Git must ignore the symlink so `git add -A && git commit` does not commit it.
+	status := testutil.RunGit(t, root, "status", "--porcelain", "-uall")
+	if strings.Contains(status, "_team") {
+		t.Fatalf("git status still shows linked folder:\n%s", status)
+	}
+
+	testutil.RunGit(t, root, "add", "-A")
+	testutil.RunGit(t, root, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "link local team skills")
+
+	cloneDir := filepath.Join(sb.Root, "teammate-clone")
+	testutil.RunGit(t, sb.Root, "clone", "-q", root, cloneDir)
+
+	if _, err := os.Lstat(filepath.Join(cloneDir, ".skillshare", "skills", "_team")); !os.IsNotExist(err) {
+		t.Fatalf("symlink was committed and cloned by teammate: %v", err)
+	}
+
+	// Create a stale skill symlink in teammate's target to confirm sync prunes normally.
+	staleTarget := filepath.Join(cloneDir, ".claude", "skills", "stale")
+	if err := os.MkdirAll(filepath.Dir(staleTarget), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.CreateSymlink(filepath.Join(cloneDir, ".skillshare", "skills", "gone"), staleTarget)
+
+	syncRes := sb.RunCLIInDir(cloneDir, "sync", "-p")
+	syncRes.AssertSuccess(t)
+	syncRes.AssertOutputNotContains(t, "source link _team not followed")
+	syncRes.AssertOutputNotContains(t, "nothing pruned this run")
+	if _, err := os.Lstat(staleTarget); !os.IsNotExist(err) {
+		t.Fatalf("teammate sync failed to prune stale target link: %v", err)
+	}
+	if !sb.FileExists(filepath.Join(cloneDir, ".claude", "skills", "shared", "SKILL.md")) {
+		t.Fatal("teammate sync did not link shared skill")
+	}
+}
+
+func TestLink_ProjectGitignoreLifecycle(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	testutil.RunGit(t, root, "init", "-q")
+
+	giPath := filepath.Join(root, ".skillshare", ".gitignore")
+	source := filepath.Join(root, ".skillshare", "skills")
+
+	// 1. Refused link must not add an ignore rule for the link.
+	sb.RunCLIInDir(root, "link", filepath.Join(root, ".claude"), "--name", "_claude", "-p").AssertFailure(t)
+	if got := sb.ReadFile(giPath); strings.Contains(got, "_claude") {
+		t.Fatalf("refused link added _claude to .gitignore:\n%s", got)
+	}
+
+	// 2. Link creates /skills/_team; manually removing symlink and relinking is idempotent.
+	sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p").AssertSuccess(t)
+	if err := os.Remove(filepath.Join(source, "_team")); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p").AssertSuccess(t)
+	gi := sb.ReadFile(giPath)
+	if count := strings.Count(gi, "/skills/_team"); count != 1 {
+		t.Fatalf("expected exactly one /skills/_team entry, got %d:\n%s", count, gi)
+	}
+
+	// 3. Unlink (using shorthand without leading _) removes the managed .gitignore entry.
+	sb.RunCLIInDir(root, "unlink", "team", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(giPath); strings.Contains(got, "_team") {
+		t.Fatalf("unlink left _team in .gitignore:\n%s", got)
+	}
+
+	// 4. Trash restore re-adds /skills/_team so git ignores the restored link again.
+	sb.RunCLIInDir(root, "trash", "restore", "_team", "-p").AssertSuccess(t)
+	if got := sb.ReadFile(giPath); !strings.Contains(got, "\n/skills/_team\n") {
+		t.Fatalf("trash restore did not re-add /skills/_team:\n%s", got)
+	}
+	if status := testutil.RunGit(t, root, "status", "--porcelain", "-uall"); strings.Contains(status, "_team") {
+		t.Fatalf("restored link not ignored by git:\n%s", status)
+	}
+
+	// 5. Special characters (spaces and glob chars) are ignored by Git and cleaned up on unlink.
+	for _, special := range []string{"-my notes", "_dev [a]* skills"} {
+		sb.RunCLIInDir(root, "link", checkout, "--name", special, "-p").AssertSuccess(t)
+		if status := testutil.RunGit(t, root, "status", "--porcelain", "-uall"); strings.Contains(status, special) {
+			t.Fatalf("special link %q not ignored by git:\n%s", special, status)
+		}
+		sb.RunCLIInDir(root, "unlink", "-p", "--", special).AssertSuccess(t)
+		if got := sb.ReadFile(giPath); strings.Contains(got, "notes") || strings.Contains(got, "[a]") {
+			t.Fatalf("special link %q left in .gitignore after unlink:\n%s", special, got)
+		}
+	}
+}
+
+func TestLink_ProjectEnableFailureDoesNotUpdateGitignore(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	cfgPath := filepath.Join(root, ".skillshare", "config.yaml")
+	giPath := filepath.Join(root, ".skillshare", ".gitignore")
+
+	if err := os.Chmod(cfgPath, 0444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(cfgPath, 0644) })
+	if f, err := os.OpenFile(cfgPath, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		t.Skip("requires file write permissions to be enforced")
+	}
+
+	res := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "--enable", "-p")
+	res.AssertFailure(t)
+	if got := sb.ReadFile(giPath); strings.Contains(got, "_team") {
+		t.Fatalf("rolled-back link added _team to .gitignore:\n%s", got)
+	}
+}
+
+func TestLink_ProjectReadOnlyGitignoreWarnsPartial(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	giPath := filepath.Join(root, ".skillshare", ".gitignore")
+
+	if err := os.Chmod(giPath, 0444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(giPath, 0644) })
+	if f, err := os.OpenFile(giPath, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		t.Skip("requires file write permissions to be enforced")
+	}
+
+	res := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p")
+	res.AssertSuccess(t)
+	res.AssertOutputContains(t, "Linked _team")
+	res.AssertAnyOutputContains(t, "Linked, but .gitignore may not protect this link")
+
+	entries, err := oplog.Read(filepath.Join(root, ".skillshare", "config.yaml"), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Command != "link" || entries[0].Status != "partial" {
+		t.Fatalf("expected partial oplog entry, got %+v %v", entries, err)
+	}
+}
+
+func TestLink_GlobalDoesNotCreateGitignore(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	sb.RunCLI("link", checkout, "--name", "_team", "-g").AssertSuccess(t)
+	if _, err := os.Stat(filepath.Join(sb.SourcePath, ".gitignore")); !os.IsNotExist(err) {
+		t.Fatalf("global link unexpectedly created .gitignore: %v", err)
+	}
+}
+
+func TestLink_ProjectAlreadyTracked(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	testutil.RunGit(t, root, "init", "-q")
+	path := ".skillshare/skills/_team"
+	if err := os.Symlink(t.TempDir(), filepath.Join(root, path)); err != nil {
+		t.Skip(err)
+	}
+	testutil.RunGit(t, root, "add", "-f", "--", path)
+	before := testutil.RunGit(t, root, "ls-files", "--stage", "--", path)
+	sb.RunCLIInDir(root, "unlink", "_team", "-p").AssertSuccess(t)
+	r := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p")
+	r.AssertSuccess(t)
+	r.AssertAnyOutputContains(t, "already tracked")
+	if after := testutil.RunGit(t, root, "ls-files", "--stage", "--", path); before == "" || before != after {
+		t.Fatalf("index changed: %q -> %q", before, after)
+	}
+}
+
+func TestLink_ProjectIgnoreOverridden(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	testutil.RunGit(t, root, "init", "-q")
+	path := filepath.Join(root, ".skillshare", "skills", ".gitignore")
+	sb.WriteFile(path, "!_team\n")
+	res := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p")
+	res.AssertSuccess(t)
+	res.AssertAnyOutputContains(t, "Git does not ignore")
+	res.AssertOutputNotContains(t, "Ignored _team in")
+	if got := sb.ReadFile(path); got != "!_team\n" {
+		t.Fatalf("user rule changed: %q", got)
+	}
+}
