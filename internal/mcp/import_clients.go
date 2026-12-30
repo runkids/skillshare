@@ -48,8 +48,11 @@ func normalizeClientImport(target string, entry map[string]any, c *Candidate) {
 			entry["type"] = "http"
 		}
 	}
-	if target == "gemini" && entry["url"] != nil {
+	if target == "gemini" && entry["url"] != nil && entry["httpUrl"] == nil && entry["type"] != "http" {
 		c.Problems = append(c.Problems, "Gemini url uses SSE; only httpUrl (Streamable HTTP) is supported")
+		if entry["type"] == "sse" {
+			delete(entry, "type")
+		}
 	}
 	if format.urlKey != "url" {
 		if value, exists := entry[format.urlKey]; exists {
