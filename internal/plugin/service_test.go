@@ -1138,6 +1138,21 @@ func TestClaudeUpdateOfAnImportRefreshesItsMarketplace(t *testing.T) {
 	}
 }
 
+func TestClaudeUpdateOfAnImportUsesLiveVersion(t *testing.T) {
+	s, agents := importedDemo(t)
+	agents.installed["claude"][0].Version = "2.0.0"
+	agents.version = "2.0.0"
+	req := Request{Action: "update", Name: "demo", Targets: []string{"claude"}}
+	p, err := s.Preview(context.Background(), req)
+	if err != nil || p.Blocked {
+		t.Fatalf("preview: %+v %v", p, err)
+	}
+	result, err := s.Apply(context.Background(), req, p.Revision)
+	if err != nil || len(result.Results) != 1 || result.Results[0].Status != "unchanged" {
+		t.Fatalf("update after a native upgrade: %+v, %v", result, err)
+	}
+}
+
 // An imported plugin updates to whatever its native marketplace now holds, and records it.
 func TestClaudeUpdateOfAnImportRecordsTheVersionItInstalled(t *testing.T) {
 	s, _ := importedDemo(t)

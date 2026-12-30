@@ -216,37 +216,31 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 			return agentError{cause: err, key: "plugins.error.ompRuntimeSafety", message: err.Error()}
 		}
 	}
+	registered := false
 	if (c.Action == "install" || c.Action == "update") && b.Source != "" {
 		path, err := s.materialize(ctx, *b, c.Target)
 		if err != nil {
 			return err
 		}
-		registered := false
-		if c.Action == "install" || c.Action == "update" {
-			// Re-adding our own marketplace is unnecessary on retry, and an update needs it back
-			// if it went missing. Query native registration first, and refuse a same-name
-			// registration owned elsewhere.
-			registered, err = s.registered(ctx, c.Target, b.ID, path)
-			if err != nil {
+		// Refuse a same-name registration owned elsewhere before refreshing.
+		registered, err = s.registered(ctx, c.Target, b.ID, path)
+		if err != nil {
+			return err
+		}
+		if !registered {
+			if err := s.addMarketplace(ctx, c.Target, path); err != nil {
 				return err
-			}
-			if !registered {
-				if err := s.addMarketplace(ctx, c.Target, path); err != nil {
-					return err
-				}
 			}
 		}
-		// Codex reads a local marketplace in place; its marketplace upgrade is for Git ones.
-		// Claude and omp cache catalog metadata when a marketplace is added, so refresh it on
-		// update and when reinstalling from an already-registered marketplace.
-		if (c.Action == "update" || c.Action == "install" && registered) && (agent == "claude" || agent == "omp") {
-			market := marketOf(b.ID)
-			if err := s.checkApplyIntent(); err != nil {
-				return err
-			}
-			if _, err := s.run(ctx, c.Target, "plugin", "marketplace", "update", market); err != nil {
-				return err
-			}
+	}
+	// Claude caches even imported marketplaces. OMP refreshes only
+	// marketplaces Skillshare manages. Codex reads local catalogs in place.
+	if (c.Action == "update" || c.Action == "install" && registered) && (agent == "claude" || agent == "omp" && b.Source != "") {
+		if err := s.checkApplyIntent(); err != nil {
+			return err
+		}
+		if _, err := s.run(ctx, c.Target, "plugin", "marketplace", "update", marketOf(b.ID)); err != nil {
+			return err
 		}
 	}
 	if (c.Action == "remove" || c.Action == "uninstall") && b.Source != "" {
@@ -287,18 +281,6 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 		if upgrade {
 			market := marketOf(b.ID)
 			args, err = []string{"plugin", "marketplace", "upgrade", market}, nil
-		}
-		// An imported Claude plugin has no source of ours, so the refresh above never
-		// ran. Claude compares the plugin with its cached marketplace and finds nothing
-		// new until that cache is updated.
-		if agent == "claude" && c.Action == "update" && b.Source == "" {
-			market := marketOf(b.ID)
-			if err := s.checkApplyIntent(); err != nil {
-				return err
-			}
-			if _, err := s.run(ctx, c.Target, "plugin", "marketplace", "update", market); err != nil {
-				return err
-			}
 		}
 		if err != nil {
 			return err
