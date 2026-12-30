@@ -50,7 +50,7 @@ Each answer has a default, so pressing <kbd>Enter</kbd> through every question g
 
 **Change settings** in the summary edits the source path, the sync mode, and what git versions.
 
-**Connect my existing repo** is for a second machine. It checks the repo first, without writing anything, and works out its layout: a repo pushed with `--git-root root` becomes the whole skillshare folder, and a repo whose skills sit in a `skills/` folder uses it as the source. Skills that exist both on this machine and in the repo use the repo version; one already in the source folder is copied to the [trash](./trash.md) first. Skills only on this machine are offered to keep, and are added to the repo on your next `skillshare push`.
+**Connect my existing repo** is for a second machine. It checks the repo first, without writing anything, and works out its layout: a repo pushed with `--git-root root` becomes the whole skillshare folder, and a repo whose skills sit in a `skills/` folder uses it as the source. Skills that exist both on this machine and in the repo use the repo version; one already in the source folder is copied to the [trash](./trash.md) first. Skills only on this machine are offered to keep, and are added to the repo on your next `skillshare push`. The repo does not include `config.yaml`, so the summary notes that the other machine's targets, paths and `include` / `exclude` filters are not pulled. See [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
 
 During the first sync, a tool's skill folder is replaced with a link if the tool receives that skill and the folder is byte-for-byte identical to the source copy. The folder is moved to the trash first, and `skillshare trash list` shows it under `replaced-by-init/<tool>/` until trash cleanup removes it (7 days). `trash restore` refuses these entries, because it restores into the source, which already holds the same skill; copy the folder back from the trash by hand if you need it. Folders that differ or contain `.git` at any depth, and links another tool put on a skill's name, are kept and listed; run `skillshare sync --force` to replace them. An agent file a tool already has under an agent's name is kept and listed the same way; `skillshare sync agents --force` replaces it.
 
@@ -68,7 +68,7 @@ When stdin or stdout is not a terminal (CI, scripts, an AI agent), `init` asks n
 ✓ Sync     merge (--mode)
 ```
 
-With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. A skill already in the source folder is copied to the trash before the repo version replaces it, and any other replaced file, such as an agent, is saved to the [file history](./backup.md#file-history). Output without a terminal has no colors or escape codes.
+With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. A skill already in the source folder is copied to the trash before the repo version replaces it, and any other replaced file, such as an agent, is saved to the [file history](./backup.md#file-history). The plan also notes that `config.yaml` is not pulled. Nothing asks before the first sync here, so pass `--no-targets` to set up targets and their filters first. Output without a terminal has no colors or escape codes.
 
 A fresh `root` setup pulls the default branch even if it contains only agents, extras or a README. It keeps both sets of `.gitignore` rules, with local rules last, and keeps `config.yaml` local. If the remote tracks `config.yaml`, remove it from tracking there before pulling. An existing local root repository keeps its history. Run `skillshare pull` before pushing.
 
@@ -116,10 +116,10 @@ Re-run init on an existing setup to detect and add new AI CLI targets:
 
 ```bash
 skillshare init --discover              # Interactive selection
-skillshare init --discover --select codex,opencode  # Non-interactive
+skillshare init --discover --select cursor,opencode  # Non-interactive
 ```
 
-Scans for newly installed AI CLIs not yet in your config and asks which to add; all start checked. Without a terminal, every new tool is added. The `universal` target (`~/.agents/skills`) is automatically recommended whenever any CLI is detected.
+Scans for newly installed AI CLIs not yet in your config and asks which to add; all start checked. Without a terminal, every new tool is added. The `universal` target (`~/.agents/skills`) is automatically recommended whenever any CLI is detected. Codex reads that folder, so `--select codex` adds `universal` when Codex is found on the machine.
 
 ### Project
 
@@ -158,7 +158,7 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--no-copy` | Skip copying skills from tools. Existing skills stay in the source. |
 | `--targets, -t <list>` | Comma-separated target names |
 | `--all-targets` | Add all detected targets |
-| `--no-targets` | Skip target selection |
+| `--no-targets` | Skip target selection. With no targets, `init` runs no first sync |
 | `--mode, -m <mode>` | Set default mode for newly configured targets (`merge`, `copy`, `symlink`). With `--discover`, affects only newly added targets. |
 | `--git` | Initialize git without prompting (the default) |
 | `--no-git` | Skip git initialization |
