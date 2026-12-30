@@ -236,7 +236,16 @@ func normalizeTypedPath(name string) string {
 // so a caller that wants a bad destination to fail the request, not each name,
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
-	dest = normalizeTypedPath(dest)
+	normalized := normalizeTypedPath(dest)
+	if o.Install {
+		// Preserve literal link names, including leading spaces. Normalizing
+		// must never turn a different name into a link-only exception.
+		raw := strings.TrimRight(filepath.ToSlash(dest), "/")
+		if raw != normalized && (validate.IntoPath(normalized) != nil || validate.InstallIntoPath(raw, o.SourceDir, o.Follow) == nil) {
+			normalized = raw
+		}
+	}
+	dest = normalized
 	if dest == "." {
 		return "", nil
 	}
@@ -250,7 +259,11 @@ func checkGroup(dest string, o Options) *Refusal {
 	if r := install.CheckTrackedDestination(o.SourceDir, dest, o.Follow); r != nil {
 		return &Refusal{Code(r.Code), r.Msg}
 	}
-	if err := validate.IntoPath(dest); err != nil {
+	var follow *sourcewalk.Follow
+	if o.Install {
+		follow = o.Follow
+	}
+	if err := validate.InstallIntoPath(dest, o.SourceDir, follow); err != nil {
 		return &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
 	}
 	if r := install.WalkDestination(o.SourceDir, dest, o.Install); r != nil {

@@ -27,7 +27,11 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 
 	trackSourceDir := cfg.EffectiveSkillsSource()
 	if trackedKind == "agent" {
-		trackSourceDir = cfg.EffectiveAgentsSource()
+		_, opts, err = agentInstallDest(cfg, opts)
+		if err != nil {
+			return installLogSummary{}, err
+		}
+		trackSourceDir = opts.SourceDir
 	} else if err := checkIntoFolder(trackSourceDir, opts); err != nil {
 		return installLogSummary{}, err
 	}
@@ -1218,6 +1222,12 @@ func truncateDesc(s string, max int) string {
 func agentInstallDest(cfg *config.Config, opts install.InstallOptions) (string, install.InstallOptions, error) {
 	agentOpts := opts
 	agentOpts.SourceDir = cfg.EffectiveAgentsSource()
+	agentOpts.SourceFollow = nil
+	if opts.Into != "" {
+		if err := validate.AgentGroup(opts.Into); err != nil {
+			return "", agentOpts, fmt.Errorf("invalid agent group: %w", err)
+		}
+	}
 	var err error
 	if opts.DryRun && opts.Into != "" {
 		err = sourcefs.EnsureDirIn(agentOpts.SourceDir, opts.Into, true, nil)
