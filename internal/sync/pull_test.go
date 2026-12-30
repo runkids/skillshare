@@ -13,6 +13,38 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
+func TestFindLocalSkills_NestedFolders(t *testing.T) {
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "source")
+	tgt := filepath.Join(tmp, "target")
+	os.MkdirAll(filepath.Join(tgt, "mlops", "axolotl"), 0755)
+	os.MkdirAll(filepath.Join(tgt, "devops", "k8s"), 0755)
+	os.WriteFile(filepath.Join(tgt, "mlops", "axolotl", "SKILL.md"), []byte("axolotl"), 0644)
+	os.WriteFile(filepath.Join(tgt, "devops", "k8s", "SKILL.md"), []byte("k8s"), 0644)
+	os.MkdirAll(filepath.Join(tgt, "top"), 0755)
+	os.WriteFile(filepath.Join(tgt, "top", "SKILL.md"), []byte("top"), 0644)
+	// A skill's own nested skill stays with it.
+	os.MkdirAll(filepath.Join(tgt, "top", "child"), 0755)
+	os.WriteFile(filepath.Join(tgt, "top", "child", "SKILL.md"), []byte("child"), 0644)
+
+	skills, err := FindLocalSkills(tgt, src, "merge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, s := range skills {
+		got[s.Name] = true
+	}
+	for _, name := range []string{"mlops__axolotl", "devops__k8s", "top"} {
+		if !got[name] {
+			t.Errorf("missing %s in %v", name, got)
+		}
+	}
+	if got["top__child"] {
+		t.Errorf("a nested skill of a skill was collected on its own: %v", got)
+	}
+}
+
 func TestFindLocalSkills_EmptyTarget(t *testing.T) {
 	tmp := t.TempDir()
 	src := filepath.Join(tmp, "source")

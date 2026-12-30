@@ -188,26 +188,46 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string, ignorePatterns ...
 		return nil, fmt.Errorf("failed to read manifest: %w", err)
 	}
 
-	entries, err := os.ReadDir(targetPath)
-	if err != nil {
-		return nil, err
-	}
-
 	var scan localClassifier
-	for _, entry := range entries {
-		if scan.classify(targetPath, entry.Name(), sourcePath, syncMode, manifest, ignorePatterns...) != LocalSkill {
-			continue
-		}
-		skillPath := filepath.Join(targetPath, entry.Name())
-		skillInfo, err := os.Lstat(skillPath)
+	var walk func(dir, rel string) error
+	walk = func(dir, rel string) error {
+		entries, err := os.ReadDir(dir)
 		if err != nil {
-			continue
+			return err
 		}
-		skills = append(skills, LocalSkillInfo{
-			Name:    entry.Name(),
-			Path:    skillPath,
-			ModTime: skillInfo.ModTime(),
-		})
+		for _, entry := range entries {
+			name := entry.Name()
+			nested := name
+			if rel != "" {
+				nested = rel + "/" + name
+			}
+			kind := scan.classify(dir, name, sourcePath, syncMode, manifest, ignorePatterns...)
+			if kind == LocalSkill {
+				skillPath := filepath.Join(dir, name)
+				skillInfo, err := os.Lstat(skillPath)
+				if err != nil {
+					continue
+				}
+				skills = append(skills, LocalSkillInfo{
+					Name:    strings.ReplaceAll(nested, "/", "__"),
+					Path:    skillPath,
+					ModTime: skillInfo.ModTime(),
+				})
+				continue
+			}
+			// A grouping folder such as hermes/skills/mlops holds skills one level
+			// down and has no SKILL.md of its own. Look inside it, and stop at a
+			// skill, whose own nested skills belong to it.
+			if kind == NotLocal && entry.IsDir() && !utils.IsHidden(name) && !HasSkillFile(filepath.Join(dir, name)) {
+				if err := walk(filepath.Join(dir, name), nested); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	if err := walk(targetPath, ""); err != nil {
+		return nil, err
 	}
 
 	return skills, nil
