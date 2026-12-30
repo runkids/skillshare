@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/textdiff"
 	"skillshare/internal/utils"
 )
@@ -126,6 +127,15 @@ func (f ExtraFile) isOurLink() bool {
 	return err == nil && filepath.Clean(resolveReadlink(dest, f.Target)) == filepath.Clean(f.Source)
 }
 
+func (f ExtraFile) ownsFileLink() bool {
+	return f.isOurLink() || brokenFormerLink(f.Source, f.Target)
+}
+
+func (f ExtraFile) beforeMove() ExtraFile {
+	f.Source = projectdir.BeforeMove(f.Source)
+	return f
+}
+
 // NeedsCopy reports whether the tool ignores links outside the target folder.
 func NeedsCopy(path string) bool {
 	return filepath.Base(path) == ".goosehints"
@@ -182,8 +192,8 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 	case err != nil:
 		return nil, fmt.Errorf("failed to inspect target: %w", err)
 	case utils.IsSymlinkOrJunction(f.Target):
-		ourLink := f.isOurLink()
-		if !copyMode && ourLink && fileLinkUsable(f.Target) {
+		ourLink := f.ownsFileLink()
+		if !copyMode && f.isOurLink() && fileLinkUsable(f.Target) {
 			dest, _ := os.Readlink(f.Target)
 			if linkNeedsReformat(dest, relative) && !dryRun {
 				if err := reformatLink(f.Target, f.Source, relative); err != nil {
@@ -201,7 +211,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 			if os.IsPermission(err) {
 				return nil, err
 			}
-			base, leavingImport = f.removeUnsharedImports(string(data))
+			base, leavingImport = f.removeUnsharedImports(f.removeDuplicateOldBlock(string(data)))
 			block, err := f.findContentBlock(strings.Split(base, "\n"))
 			if err != nil {
 				return nil, err
@@ -267,7 +277,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		var hadImport, hadBlock bool
 		if data, err := os.ReadFile(f.Target); err == nil {
 			base, hadImport = f.removeImport(string(data))
-			base, hadBlock = f.removeContentBlock(base)
+			base, hadBlock = f.removeContentBlock(f.removeDuplicateOldBlock(base))
 		}
 		same := contentEqual(f.Source, f.Target)
 		if copyMode && same {
@@ -403,6 +413,14 @@ func FormatImportLine(path string) string {
 // ownImportLines returns every line that may import the source: absolute or
 // relative, and with the unescaped spaces that earlier versions wrote.
 func (f ExtraFile) ownImportLines() []string {
+	lines := f.sourceImportLines()
+	if old := f.beforeMove(); old.Source != "" {
+		lines = append(lines, old.sourceImportLines()...)
+	}
+	return lines
+}
+
+func (f ExtraFile) sourceImportLines() []string {
 	var lines []string
 	for _, path := range []string{f.Source, f.relativeImportPath()} {
 		lines = append(lines, FormatImportLine(path), "@"+path)
@@ -420,6 +438,13 @@ func (f ExtraFile) removeImport(content string) (string, bool) {
 		content, _ = removeImportLine(content, line)
 	}
 	return content, content != original
+}
+
+func (f ExtraFile) removeOldImport(content string) (string, bool) {
+	if old := f.beforeMove(); old.Source != "" {
+		return old.removeImport(content)
+	}
+	return content, false
 }
 
 // escapeImport rewrites this extra's import lines with unescaped spaces in
@@ -496,7 +521,7 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 
 	// A link to the source is left over from symlink mode; writing through it
 	// would edit the source, so it is replaced by a new file.
-	ourLink := f.isOurLink()
+	ourLink := f.ownsFileLink()
 	var data []byte
 	var err error
 	if dryRun && f.previewBase != nil {
@@ -511,6 +536,8 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		return nil, fmt.Errorf("%s has a damaged managed import block; restore or repair it before syncing", f.Target)
 	}
 	exists := ourLink || err == nil
+	original := string(data)
+	data = []byte(f.removeDuplicateOldBlock(original))
 	// This extra's content block is left over from prepend or append mode; the
 	// import line takes its place only if the block still matches its marker.
 	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
@@ -524,7 +551,8 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		stripped, _ := f.removeContentBlock(string(data))
 		data = []byte(stripped)
 	}
-	rest, others := splitImportBlock(string(data))
+	cleaned, _ := f.removeOldImport(string(data))
+	rest, others := splitImportBlock(cleaned)
 
 	// A whole-file copy is left over from copy mode: unedited when it is what
 	// skillshare wrote or, apart from other extras' import lines, the source.
@@ -551,7 +579,8 @@ func syncExtraImport(f ExtraFile, dryRun bool) (*ExtraResult, error) {
 		if !f.hasImport(updated) {
 			updated, _ = addImportLine(updated, f.importLine())
 		}
-		changed = updated != string(data)
+		updated, _ = f.removeOldImport(updated)
+		changed = updated != original
 	}
 	if editedCopy {
 		warning := replacementWarning(f.Target, dryRun)
@@ -750,7 +779,9 @@ func ExtraFileStatus(f ExtraFile) string {
 	if f.Mode == "import" {
 		data, err := os.ReadFile(f.Target)
 		if err == nil && !f.isOurLink() && f.hasImport(string(data)) {
-			return "synced"
+			if _, moved := f.removeOldImport(string(data)); !moved {
+				return "synced"
+			}
 		}
 		return "drift"
 	}
@@ -844,8 +875,8 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 // block mode when nothing matches: a sibling may own the file's restore point.
 func (f ExtraFile) detachMode() (string, error) {
 	linked := utils.IsSymlinkOrJunction(f.Target)
-	if linked && f.isOurLink() {
-		return f.Mode, nil
+	if linked && f.ownsFileLink() {
+		return "symlink", nil
 	}
 	info, err := os.Stat(f.Target)
 	if os.IsNotExist(err) || err == nil && !info.Mode().IsRegular() {
@@ -858,7 +889,7 @@ func (f ExtraFile) detachMode() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	content := string(data)
+	content := f.removeDuplicateOldBlock(string(data))
 	block, err := f.findContentBlock(strings.Split(content, "\n"))
 	if err != nil {
 		return "", err
@@ -880,7 +911,7 @@ func extraRestoreOwnership(f ExtraFile, info os.FileInfo) (owned, drift bool) {
 	if info == nil {
 		return false, false
 	}
-	owned = f.isOurLink() || f.Mode == "copy" && info.Mode().IsRegular() && extraAttached(f.Target) && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
+	owned = f.ownsFileLink() || f.Mode == "copy" && info.Mode().IsRegular() && extraAttached(f.Target) && (contentEqual(f.Source, f.Target) || isOurExtraCopy(f.Target))
 	return owned, !owned && info.Mode().IsRegular() && extraAttached(f.Target)
 }
 

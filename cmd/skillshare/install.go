@@ -323,7 +323,7 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 
 	if result.opts.Into != "" {
 		result.opts.Into = normalizeIntoPath(result.opts.Into)
-		if err := validate.IntoPath(result.opts.Into); err != nil {
+		if err := validate.IntoPathSyntax(result.opts.Into); err != nil {
 			return nil, false, err
 		}
 	}
@@ -715,6 +715,14 @@ func cmdInstall(args []string) error {
 	}
 
 	parsed.opts.SourceDir = cfg.EffectiveSkillsSource()
+	if parsed.opts.Into != "" {
+		if err := validate.InstallIntoPath(parsed.opts.Into, parsed.opts.SourceDir, parsed.opts.SourceFollow); err != nil {
+			if parsed.jsonOutput {
+				return jsonWriteError(err)
+			}
+			return err
+		}
+	}
 	source, resolvedFromMeta, err := resolveInstallSource(parsed.sourceArg, parsed.opts, cfg)
 	if err == nil && parsed.opts.Branch != "" {
 		source.Branch = parsed.opts.Branch

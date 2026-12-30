@@ -30,7 +30,7 @@ func declares(d SkillEntryDTO, entry *MetadataEntry) bool {
 func checkDeclaredAgent(d SkillEntryDTO) error {
 	group, name := d.EffectiveParts()
 	if group != "" {
-		if err := validate.IntoPath(group); err != nil {
+		if err := validate.AgentGroup(group); err != nil {
 			return fmt.Errorf("invalid group: %w", err)
 		}
 	}

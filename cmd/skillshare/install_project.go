@@ -17,6 +17,7 @@ import (
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/ui"
 	"skillshare/internal/utils"
+	"skillshare/internal/validate"
 )
 
 func cmdInstallProject(args []string, root string) (installLogSummary, error) {
@@ -44,8 +45,14 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 	summary.FrozenMode = parsed.frozen
 
 	// A check never creates the project it checks.
-	if parsed.frozen && !projectConfigExists(root) {
+	hasConfig := projectConfigExists(root)
+	if parsed.frozen && !hasConfig {
 		return summary, projectSetupError{fmt.Errorf("no project config found: --frozen checks an existing project and does not create one")}
+	}
+	if !hasConfig && parsed.opts.Into != "" {
+		if err := validate.IntoPath(parsed.opts.Into); err != nil {
+			return summary, err
+		}
 	}
 	// A preview writes only when it regenerates a missing gitignored config.
 	if !parsed.opts.DryRun || regeneratesProjectConfig(root) {
@@ -94,6 +101,12 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 			parsed.opts.Update = true
 		}
 		return installFromProjectConfig(runtime, parsed.opts)
+	}
+
+	if hasConfig && parsed.opts.Into != "" {
+		if err := validate.InstallIntoPath(parsed.opts.Into, runtime.sourcePath, parsed.opts.SourceFollow); err != nil {
+			return summary, err
+		}
 	}
 
 	// A forced reinstall moves a skill that is already pinned.
