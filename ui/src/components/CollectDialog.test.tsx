@@ -121,12 +121,15 @@ describe('CollectDialog', () => {
       failed: {},
     });
     vi.spyOn(api, 'listCliSkills').mockResolvedValue({
-      setup: [{ path: 'rex', provider: 'rex', label: 'Rex' }], // rex-two is not offered
+      setup: [
+        { path: 'rex', provider: 'rex', label: 'Rex' }, // rex-two is not offered
+        { path: 'team/rex', provider: 'rex', label: 'Rex' }, // was in the source before
+      ],
       recorded: [],
       providers: [rex],
       canEnterCommand: true,
     });
-    vi.spyOn(api, 'updateCliSkills').mockResolvedValue({
+    const update = vi.spyOn(api, 'updateCliSkills').mockResolvedValue({
       results: [{ name: 'rex', action: 'updated' }] as never,
     });
     render(
@@ -139,6 +142,7 @@ describe('CollectDialog', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Agree and collect 2/ }));
 
     await screen.findByRole('dialog', { name: 'Collect results' });
+    expect(update).toHaveBeenCalledExactlyOnceWith(['rex'], 'rex skill setup');
     expect(screen.getByText('rex').closest('.ss-r')).toHaveTextContent('updates from Rex');
     expect(screen.getByText('rex-two').closest('.ss-r')).not.toHaveTextContent('updates from Rex');
   });

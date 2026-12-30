@@ -125,9 +125,7 @@ export default function CollectDialog({
     enabled: kind !== 'agent',
   });
   const cliOf = (i: LocalSkillInfo) =>
-    i.kind === 'agent'
-      ? undefined
-      : cliData.data?.providers.find((p) => p.skills.includes(i.name.split('__').pop()!));
+    i.kind === 'agent' ? undefined : cliData.data?.providers.find((p) => p.skills.includes(i.name));
   const [keepUpdated, setKeepUpdated] = useState(true);
   const clis = [...new Set(chosenItems.map(cliOf).filter((p) => p !== undefined))];
   const settingUp = keepUpdated && clis.length > 0;
@@ -137,34 +135,33 @@ export default function CollectDialog({
   /** Gives the collected CLI skills their source; one that fails stays collected as it is. */
   const setUp = async (outcomes: Outcome[]) => {
     const { setup } = await api.listCliSkills();
+    // A collected skill lands at its name in the source, so its path there is the name. Another
+    // folder may hold a skill of the same name that was not collected.
     const pulled = new Set(
-      outcomes
-        .filter((o) => o.outcome === 'pulled' && cliOf(o.item))
-        .map((o) => o.item.name.split('__').pop()!),
+      outcomes.filter((o) => o.outcome === 'pulled' && cliOf(o.item)).map((o) => o.item.name),
     );
     const failed = new Map<string, string>();
     const updated = new Set<string>();
     for (const cli of clis) {
       const paths = setup
-        .filter((s) => s.provider === cli.id && pulled.has(s.path.split('/').pop()!))
+        .filter((s) => s.provider === cli.id && pulled.has(s.path))
         .map((s) => s.path);
       if (paths.length === 0) continue;
       try {
         const { results } = await api.updateCliSkills(paths, cli.command);
         for (const r of results) {
-          const name = r.name.split('/').pop()!;
-          if (r.action === 'updated') updated.add(name);
-          else failed.set(name, commandFailure(r, cli.label, t)?.message ?? r.message ?? '');
+          if (r.action === 'updated') updated.add(r.name);
+          else failed.set(r.name, commandFailure(r, cli.label, t)?.message ?? r.message ?? '');
         }
       } catch (err) {
         const { message } = requestFailure(err, cli.label, t);
-        for (const path of paths) failed.set(path.split('/').pop()!, message);
+        for (const path of paths) failed.set(path, message);
       }
     }
     for (const o of outcomes) {
       const cli = o.outcome === 'pulled' ? cliOf(o.item) : undefined;
       if (!cli) continue;
-      const name = o.item.name.split('__').pop()!;
+      const { name } = o.item;
       if (failed.has(name))
         o.reason = t('cliSkills.collect.failed', { cli: cli.label, error: failed.get(name)! });
       else if (updated.has(name)) o.reason = t('cliSkills.collect.updates', { cli: cli.label });
