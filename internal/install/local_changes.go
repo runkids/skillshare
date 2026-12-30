@@ -55,7 +55,7 @@ func LocalChanges(entry *MetadataEntry, parseOpts ParseOptions, dir string, foll
 	// Archives and edited sources without an installed commit have file hashes only.
 	commit := installedCommit(entry)
 	needsInstalled := slices.ContainsFunc(changes, func(c FileChange) bool { return c.Status != "added" })
-	if entry.IsArchive() || entry.IsLocalSource() || needsInstalled && commit == "" {
+	if entry.IsPackage() || entry.IsLocalSource() || needsInstalled && commit == "" {
 		return changes, nil
 	}
 

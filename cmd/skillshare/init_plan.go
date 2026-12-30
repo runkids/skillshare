@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -86,8 +87,8 @@ func newInitPlan(opts *initOptions, detected []detectedDir, home string) *initPl
 	case opts.targetsArg != "":
 		known := config.DefaultTargets()
 		for _, name := range strings.Split(opts.targetsArg, ",") {
-			name = strings.TrimSpace(name)
-			if name == "" {
+			name = config.TargetKey(strings.TrimSpace(name))
+			if name == "" || slices.Contains(p.targets, name) {
 				continue
 			}
 			if _, ok := known[name]; !ok {
@@ -133,8 +134,9 @@ func (p *initPlan) defaultGitScope() string {
 
 // copyFromDir resolves --copy-from as a detected tool name or a path.
 func copyFromDir(arg string, detected []detectedDir, home string) (detectedDir, bool) {
+	name := config.TargetKey(arg)
 	for _, d := range detected {
-		if strings.EqualFold(d.name, arg) {
+		if strings.EqualFold(d.name, name) {
 			return d, true
 		}
 	}

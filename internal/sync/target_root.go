@@ -150,3 +150,29 @@ func SkillsFolderKeptBy(targets map[string]config.TargetConfig, name string, lea
 	}
 	return ""
 }
+
+// AgentsFolderKeptBy checks agent writers independently of skills settings.
+func AgentsFolderKeptBy(targets map[string]config.TargetConfig, name string, leaving map[string]bool, source string, projectMode bool) (path, keeper string) {
+	folders := make(map[string]config.TargetConfig, len(targets))
+	for key, target := range targets {
+		if dir := ResolveAgentTargetPath(target, nil, key, projectMode); dir != "" {
+			folders[key] = config.TargetConfig{Path: dir}
+		}
+	}
+	path = folders[name].Path
+	if path == "" {
+		return "", ""
+	}
+	// Count the source itself.
+	folders["the agents source"] = config.TargetConfig{Path: source}
+	// A parent alias can expose the same directory entry under two names.
+	// Leave the final component intact: distinct links to the source are independent.
+	if ClassifyTargetRoot(path, source) == TargetRootSourceLink {
+		for other, folder := range folders {
+			if other != name && !leaving[other] && filepath.Base(path) == filepath.Base(folder.Path) && utils.SameDir(filepath.Dir(path), filepath.Dir(folder.Path)) {
+				return path, other
+			}
+		}
+	}
+	return path, SkillsFolderKeptBy(folders, name, leaving, source)
+}

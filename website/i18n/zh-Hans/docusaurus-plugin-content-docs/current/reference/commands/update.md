@@ -68,6 +68,24 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### CLI 附带的 skill {#cli-skills}
+
+用 [`install --from-command`](./install.md#cli-skills) 安装的 skill，更新时会再次运行该命令。如果找不到 CLI、命令失败或结果被审计拦截，已安装的副本保持不变，并显示 CLI 自己的消息。这台电脑尚未同意的命令会先显示出来；没有终端或使用 `--json` 时会跳过该 skill。
+
+有些 CLI 的 skill 你可能是手动复制，或用 [`collect`](./collect.md) 收进 source 的，Skillshare 认识这几个：
+
+| CLI | 更新来源 |
+|-----|----------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+这类 skill 没有安装记录，并且这台电脑装有它的 CLI 时，`update <name>` 和 `update --all` 会显示更新来源并询问一次。同意后，你的副本会移到回收站，换成 CLI 的版本，之后就会一起更新。`--dry-run`、`--json` 和没有终端时只会列出 skill 名称。从 GitHub 获取的 skill 可能比你安装的 CLI 版本稍新。
+
 ## 选项
 
 | Flag | Description |
@@ -124,7 +142,7 @@ skillshare update --all --json
 
 可选的 `warnings` 数组列出选择技能时发现的问题，例如找不到指定的技能或来源链接失效。其中也会说明 `--all` 跳过已安装文件夹的原因；这类文件夹会计入 `skipped`，并有自己的条目。其他警告不会增加 `skipped` 计数，而且所有警告都不会让原本成功的更新失败。如果指定的名称或组全部被拒绝，则只输出 `error`，并附上原因。
 
-`new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止或安装失败的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
+`new_skills` 列出 update 已记为看过但没有安装的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式与 `check --json` 相同：不加 `--discover` 时是找到的所有新 skill，加 `--discover` 时是被审计阻止、安装失败，或执行中断而没装到的那些。没有时以及 `--dry-run` 时为 `[]`。之后的 `update` 与 `check` 不会再报告它们，所以执行 `update --json` 的脚本应根据这个列表处理。
 
 当元数据中声明了 tracked repos 但在磁盘上缺失时，每个都会被报告为 `skipped` 的 `repo` 项，并附带简短的 `error`（`clone directory absent` 或 `files are here, Git data (.git) is missing`），同时一个聚合的 `missing_tracked_repos` 摘要会列出名称和一次性的恢复提示：
 
@@ -346,7 +364,7 @@ New upstream
 - **安装到哪里。** 每个 skill 会装在同一来源已有 skills 旁边：它们共用一个文件夹时就放在那里，否则放在 skills source 的最上层。
 - **安全性。** 每个 skill 都走和 `skillshare install` 相同的安装与 audit。在终端中，达到或超过阈值的发现会询问是否仍要安装；没有终端或使用 `--json` 时则会拦下该 skill，列为 `✗` 并附上第一条发现（加上 `--audit-verbose` 则列出全部发现），并让命令以非零退出码结束。低于阈值的发现会以 skill 名称列在各行下方。`--skip-audit` 与 `-T` 的用法和更新相同。 `--force` 不会让这些 skills 跳过 audit；Next 会为每个被拦下的 skill 给出一条 `skillshare install`，它会显示发现，并在终端中再次询问，或在你读完发现后用 `--force` 安装。
 - **名称已被占用。** 名称与你现有 skill 相同的 skill 会被跳过并列出，不会覆盖任何东西。
-- **只提示一次。** 更新会移动仓库的记录，所以已安装、被跳过或被拦下的 skill，下次 `check` 或 `update --discover` 不会再提供。Next 会给出被拦下或安装失败的 skill 的安装命令；被跳过的可以用 `skillshare install` 手动安装。
+- **只提示一次。** 更新会移动仓库的记录，所以已安装、被跳过或被拦下的 skill，下次 `check` 或 `update --discover` 不会再提供。Next 会给出被拦下、安装失败或因执行中断而没装到的 skill 的安装命令；被跳过的可以用 `skillshare install` 手动安装。
 
 `--discover` 不能与 `--dry-run` 同时使用。它只适用于 skills；agents 与 tracked 仓库不会被扫描。
 

@@ -102,6 +102,7 @@ const (
 	SourceTypeGitHTTPS
 	SourceTypeGitSSH
 	SourceTypeArchive
+	SourceTypeCommand
 )
 
 func (t SourceType) String() string {
@@ -116,9 +117,17 @@ func (t SourceType) String() string {
 		return "git-ssh"
 	case SourceTypeArchive:
 		return "archive"
+	case SourceTypeCommand:
+		return "command"
 	default:
 		return "unknown"
 	}
+}
+
+// IsPackage reports whether the source is fetched as a whole tree without Git
+// history: a downloaded archive, or what a CLI's install command writes.
+func (t SourceType) IsPackage() bool {
+	return t == SourceTypeArchive || t == SourceTypeCommand
 }
 
 // Source represents a parsed installation source
@@ -241,6 +250,10 @@ func ParseSourceWithOptions(input string, opts ParseOptions) (*Source, error) {
 	}
 	if strings.IndexFunc(input, unicode.IsControl) >= 0 {
 		return nil, fmt.Errorf("source contains a control character: %q", input)
+	}
+
+	if strings.HasPrefix(input, commandPrefix) {
+		return parseCommandSource(&Source{Raw: input})
 	}
 
 	// Expand GitHub shorthand: owner/repo -> github.com/owner/repo

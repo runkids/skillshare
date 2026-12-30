@@ -345,12 +345,41 @@ func remoteHead(ctx context.Context, source string) (string, error) {
 }
 
 func DiscoverOptions(ctx context.Context, source, ref, entry string) (*Discovery, error) {
+	return discoverOptions(ctx, source, ref, entry, false)
+}
+
+// DiscoverAdd also checks the already acquired tree for native Pi Roam plugins.
+// Ordinary CLI discovery and managed snapshots never route into a terminal handoff.
+func (s *Service) DiscoverAdd(ctx context.Context, source, ref string) (*Discovery, error) {
+	if s.ProjectRoot != "" || isNpmSource(source) {
+		return s.Discover(ctx, source, ref, "")
+	}
+	d, err := discoverOptions(ctx, source, ref, "", true)
+	if err != nil {
+		return nil, err
+	}
+	return s.withAccounts(d), nil
+}
+
+func discoverOptions(ctx context.Context, source, ref, entry string, detectRoam bool) (*Discovery, error) {
 	root, normalized, cleanup, err := acquireRef(ctx, source, ref)
 	if err != nil {
 		return nil, err
 	}
 	defer cleanup()
 	d, err := discoverRoot(root, normalized, entry)
+	if detectRoam {
+		key, _ := ErrorKey(err)
+		if err == nil || key == "plugins.error.noPluginSource" {
+			if arg := roamAddArgument(root, normalized, ref); arg != "" {
+				if err != nil {
+					d = &Discovery{Source: normalized, Candidates: []Candidate{}}
+					err = nil
+				}
+				d.RoamSource = arg
+			}
+		}
+	}
 	if err == nil {
 		d.SourceRef = ref
 		// An npm release is immutable: its version pins the snapshot as a commit pins a Git one.

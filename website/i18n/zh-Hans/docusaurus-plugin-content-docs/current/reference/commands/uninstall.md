@@ -46,6 +46,8 @@ flowchart TD
 
 source 中因此变空的文件夹也会一并移除，但 source 文件夹本身保留。
 
+移除最后一个使用某个 [CLI 安装命令](./install.md#cli-skills)的 skill 时，这台电脑对该命令的同意也会一起撤回。恢复该 skill 后，`update` 会先询问，再运行命令。
+
 ## 选项
 
 | Flag | Description |

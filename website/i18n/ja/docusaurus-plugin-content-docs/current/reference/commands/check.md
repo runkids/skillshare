@@ -56,6 +56,7 @@ result=$(skillshare check --json)
 7. **Skill レベルの `targets` 検証** — SKILL.md の `targets` フロントマターフィールドにある未知の Target 名について警告
 8. **upstream で追加された skill** — 前回インストールまたは更新した後にソースリポジトリへ追加された skill を一覧表示します（[upstream で追加された Skill](#new-skills-upstream) を参照）
 9. **HTTPS アーカイブの Skill** — 記録した URL ごとに一度だけダウンロードし、各 Skill のインストール時のファイルをそのメンバーの現在のファイルと比較します。アーカイブの再パックや他のメンバーの変更は報告せず、アーカイブにないメンバーはエラーになります。`check <name> --diff` は行単位の差分なしで変更ファイルを一覧表示します。クエリを含む URL からインストールした Skill には記録された URL がないため、チェックしません
+10. **CLI に付属する Skill** — コマンドを実行するのは [`update`](./update.md#cli-skills) だけなので、チェックしません。行には実行するコマンドが表示されます
 
 `update` とは異なり、`check` はファイルを一切変更しません。
 

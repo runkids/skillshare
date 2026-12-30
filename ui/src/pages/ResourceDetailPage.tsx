@@ -1,4 +1,5 @@
 import { copyText } from '../lib/copyText';
+import { stoppedItemMessage } from '../lib/batchStop';
 import { scalarText } from '../lib/scalarText';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -34,6 +35,7 @@ import {
   api,
   isConnectionLost,
   type AuditResult,
+  type CLISkill,
   type DiffTarget,
   type Skill,
   type SyncMatrixEntry,
@@ -42,6 +44,7 @@ import RelatedLocations from '../components/audit/RelatedLocations';
 import { gitRefs } from '../api/hubDrafts';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
+import { commandFailure, sourceCommand, type CLIFailure } from '../lib/cliCommand';
 import { SEV, parseFindings, thresholdOf } from '../lib/auditMessage';
 import { parseSkillMarkdown } from '../lib/frontmatter';
 import { formatVersion } from '../lib/format';
@@ -58,6 +61,7 @@ import { previewReason } from '../components/targets/targetView';
 import { formatDateTime, formatNumber, formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
+import CLIUpdateDialog from '../components/CLIUpdateDialog';
 import ConfirmDialog from '../components/ConfirmDialog';
 import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
@@ -111,6 +115,11 @@ export default function ResourceDetailPage() {
   const name = decodeURIComponent(pathname.split('/')[2]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [cliDialog, setCliDialog] = useState<{
+    skill: CLISkill;
+    canEnterCommand: boolean;
+    failure?: CLIFailure;
+  } | null>(null);
   const { toast } = useToast();
   const t = useT();
   const requestedKind =
@@ -265,6 +274,16 @@ export default function ResourceDetailPage() {
         item?.action === 'blocked' ||
         (item?.action === 'skipped' && isForceRetryable(item.message));
       if (!retryable) setSwitchTo(null);
+      if (item?.code) {
+        // The CLI's command needs approval, or failed: the dialog the Updates page shows.
+        const { recorded, canEnterCommand } = await api.listCliSkills();
+        const skill = recorded.find((s) => s.path === resource.relPath);
+        if (skill) {
+          const failure = commandFailure(item, skill.label, t) ?? undefined;
+          setCliDialog({ skill, canEnterCommand, failure });
+          return;
+        }
+      }
       if (item?.action === 'updated') {
         setBlocked(null);
         const auditInfo = item.auditRiskLabel
@@ -290,7 +309,10 @@ export default function ResourceDetailPage() {
       } else if (item?.action === 'blocked') {
         setBlocked(item.message ?? '');
       } else if (item?.action === 'error') {
-        toast(item.message ?? t('resourceDetail.toast.updateFailed'), 'error');
+        toast(
+          stoppedItemMessage(item.message, t) ?? t('resourceDetail.toast.updateFailed'),
+          'error',
+        );
       } else if (item?.action === 'skipped' && isForceRetryable(item.message)) {
         setCanMerge(isMergeable(item.message));
         setModified(true);
@@ -663,6 +685,22 @@ export default function ResourceDetailPage() {
         )}
       </div>
       {moveDialog}
+      {cliDialog && (
+        <CLIUpdateDialog
+          {...cliDialog}
+          onClose={() => setCliDialog(null)}
+          onDone={() => {
+            setCliDialog(null);
+            markUpToDate();
+            toast(
+              t('cliSkills.done', { name: resource.name, cli: cliDialog.skill.label }),
+              'success',
+            );
+            clearAuditCache(queryClient);
+            void refreshResource();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -818,7 +856,12 @@ function MetaBox({
         <ExternalLink size={12} className="shrink-0 text-ink-3" />
       </a>
     ) : resource.source ? (
-      <span className="block truncate font-mono">{resource.source}</span>
+      <span
+        className="block truncate font-mono"
+        title={sourceCommand(resource.source) ?? undefined}
+      >
+        {sourceCommand(resource.source) ?? resource.source}
+      </span>
     ) : (
       t('resourceDetail.meta.local')
     ),

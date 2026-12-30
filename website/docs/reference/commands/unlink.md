@@ -47,6 +47,8 @@ $ skillshare unlink my-skill
 | `<name> is not a link` | The entry is a regular directory or file; use [`uninstall`](./uninstall.md) |
 | `"<name>" is not a first-level name` | The name contains a path separator or is `.` / `..` |
 
+In project mode, unlink removes the managed ignore rule unless the same name is still declared as a skill or tracked repository. Restoring the link adds the rule again.
+
 ## Options
 
 | Flag | Description |

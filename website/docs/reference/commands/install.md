@@ -65,6 +65,25 @@ Metadata keeps the URL, the selected member as `#skill=<path>` and a hash of the
 
 A URL with a query (`?…`), such as a signed download link, can carry a token, so it is never written to metadata or project config. The skill still installs, with a warning, as an unmanaged copy: any earlier record or project config entry for that path is removed, `check` and `update` skip it, and the dashboard will not save such a URL as a skill's source. To update it, install the URL again with `--force` and the same `--name` and `--into`.
 
+### Skills That Come With a CLI {#cli-skills}
+
+Some CLIs and apps ship their own skills and have a command that installs them. Give Skillshare that command:
+
+```bash
+skillshare install --from-command "yaak agent install"
+```
+
+Skillshare runs the command with a temporary home folder, then audits the skills it wrote there and copies them to your source. [`update`](./update.md#cli-skills) runs the same command again, so you do not have to remember it. `-s`, `--name` and `--into` work as for other sources; `--track`, `--branch` and agents do not.
+
+- **Approval stays on this computer.** Typing the command approves it here. On another computer, Skillshare shows the command and asks before it runs; without a terminal or with `--json` it refuses. A changed command has to be approved again. Approvals are kept in `~/.local/state/skillshare/approved-commands.json`, and removed when no installed skill uses the command any more, for example after you uninstall its last skill or switch to a new command. To withdraw one sooner, remove its entry from that list; delete the file to withdraw all of them.
+- **One command, without a shell.** Pipes, variables and redirects are rejected, and the command has two minutes. It gets `PATH` and your language settings, but none of your other environment variables.
+- **Use it only with programs you trust.** The temporary home folder is not a sandbox: a program that ignores `HOME` can still write to your own files.
+- **Keep passwords and tokens out of the command.** It is saved as plain text in `.metadata.json` and, in a project, in `.skillshare/config.yaml`.
+
+When a CLI renames its install command, run `skillshare install --from-command "<new command>"`. It replaces the skill the old command installed without `--force`, and the previous copy goes to the [trash](./trash.md). For a skill in a folder or under another name, add its `--into`, `-s` and `--name` too; a failed `update` prints the whole command.
+
+`install -p --frozen` cannot install these skills, because a command has no commit to pin.
+
 ### GitHub Shorthand
 
 Use `owner/repo` format — automatically expands to `github.com/owner/repo`:
@@ -365,6 +384,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--global` | `-g` | Install into global `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | Preview only |
 | `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json` and every tracked agent repo `.skillshare/agents.lock.json`, and never write either ([Frozen install for CI](#frozen-install)) |
+| `--from-command <command>` | | Install the skills a CLI ships by running its install command, and run it again on update ([Skills That Come With a CLI](#cli-skills)). Takes the place of a source argument |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
 
 ## JSON Output
@@ -426,7 +446,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. When an install from a source is interrupted or cannot save its records, `failed` also lists the skills it did not reach, and the command exits non-zero. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {
@@ -497,6 +517,10 @@ skillshare install owner/repo-b --name my-skill
 Run your own command again with `--force` added, and keep its other options, such as `--name` and `--into`. `--force` applies to everything the command selects, and accepts their audit findings, so to replace only some skills, use `--skill` in place of `--all` or `--yes`. `--json` also selects everything unless you name them. With `--track`, it always replaces the whole repo.
 
 If the name belongs to a folder that groups other skills, `--force` deletes that folder with every skill in it, so install under another name (`--name`) or into another folder (`--into`) instead.
+
+### Folder without an install record
+
+A folder can lack its install record, for example when the disk was full while the record was saved. Run the same install again: if the folder holds exactly the skill you are installing, only the record is added and the folder stays as it is. If anything differs, apart from files your system adds such as `.DS_Store`, the folder is kept and the install reports that it already exists.
 
 ## Common Scenarios
 

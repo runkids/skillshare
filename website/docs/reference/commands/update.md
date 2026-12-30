@@ -69,6 +69,24 @@ flowchart TD
 
 `update` downloads the recorded URL and reinstalls the selected member only when its files differ from those it was installed with. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into an archive skill, and `--force` restores the upstream copy. A skill installed from a URL with a query has no recorded URL, so `update` skips it; install the URL again with `--force` and the same `--name` and `--into` instead.
 
+### For Skills That Come With a CLI {#cli-skills}
+
+A skill installed with [`install --from-command`](./install.md#cli-skills) is updated by running that command again. If the CLI is missing, the command fails or the audit blocks the result, the installed copy stays as it is and the CLI's own message is shown. A command that is not approved on this computer is shown first; without a terminal or with `--json` the skill is skipped.
+
+Skillshare also knows some CLIs whose skills you may have copied into your source by hand or with [`collect`](./collect.md):
+
+| CLI | Updates from |
+|-----|--------------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+When such a skill has no install record and its CLI is on this computer, `update <name>` and `update --all` show where it would update from and ask once. Answer yes and your copy goes to the trash, the CLI's version takes its place, and later updates include it. `--dry-run`, `--json` and runs without a terminal only name the skill. A skill from GitHub can be slightly newer than the CLI version you have installed.
+
 ## Options
 
 | Flag | Description |
@@ -125,7 +143,7 @@ Skills counted in `up_to_date` or `pruned` have no entry in `items`.
 
 The optional `warnings` array lists problems found while selecting skills, such as a missing name or a broken source link. It also says why `--all` skipped an installed folder, which counts in `skipped` and has its own item. The other warnings do not increase `skipped`, and none cause an otherwise successful update to fail. If every requested name or group is rejected, the output is only `error`, with the reasons.
 
-`new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked or whose install failed. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
+`new_skills` lists the [skills added upstream](/docs/reference/commands/check#new-skills-upstream) that the update recorded as seen without installing, in the same form as `check --json`: every new skill it found without `--discover`, and with `--discover` the ones the audit blocked, whose install failed, or that an interrupted run did not reach. It is `[]` when there are none and with `--dry-run`. A later `update` or `check` no longer reports them, so a script that runs `update --json` should act on this list.
 
 When tracked repos are declared in metadata but missing on disk, each is reported as a skipped `repo` item with a concise `error` (`clone directory absent`, or `files are here, Git data (.git) is missing`), and an aggregated `missing_tracked_repos` summary carries the names plus a one-shot rehydration hint:
 
@@ -347,7 +365,7 @@ New upstream
 - **Where they go.** Each skill installs beside the skills already installed from its source, in their folder when they share one, otherwise at the top level of the skills source.
 - **Security.** Each one goes through the same install and audit as `skillshare install`. In a terminal, findings at or above the threshold ask whether to install anyway; without a terminal, or with `--json`, they block the skill, which is listed as `✗` with its first finding (every finding with `--audit-verbose`) and makes the command exit non-zero. Findings below the threshold are listed under the rows, named by skill. `--skip-audit` and `-T` apply as for an update. `--force` does not override the audit for these skills; Next names a `skillshare install` for each blocked one, which shows the findings and asks again in a terminal, or installs with `--force` once you have read them.
 - **Name already in use.** A skill whose name is taken by a skill you already have is skipped and listed; nothing is overwritten.
-- **Once.** The update moves the repository's record, so a skill that was installed, skipped or blocked is not offered again by the next `check` or `update --discover`. Next names the install for a blocked skill or one whose install failed; install a skipped one by hand with `skillshare install`.
+- **Once.** The update moves the repository's record, so a skill that was installed, skipped or blocked is not offered again by the next `check` or `update --discover`. Next names the install for a blocked skill, one whose install failed, or one an interrupted run did not reach; install a skipped one by hand with `skillshare install`.
 
 `--discover` cannot be combined with `--dry-run`. It applies to skills; agents and tracked repositories are not scanned.
 

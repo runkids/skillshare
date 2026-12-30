@@ -62,6 +62,25 @@ skillshare install
 
 ## Source 형식
 
+### CLI에 포함된 skill {#cli-skills}
+
+일부 CLI와 앱은 자체 skill과 이를 설치하는 명령을 제공합니다. 그 명령을 Skillshare에 전달하세요.
+
+```bash
+skillshare install --from-command "yaak agent install"
+```
+
+Skillshare는 임시 홈 폴더로 명령을 실행한 뒤, 명령이 쓴 skill을 감사하고 source로 복사합니다. [`update`](./update.md#cli-skills)가 같은 명령을 다시 실행하므로 명령을 기억할 필요가 없습니다. `-s`, `--name`, `--into`는 다른 source와 똑같이 동작합니다. `--track`, `--branch`, agent는 지원하지 않습니다.
+
+- **승인은 이 컴퓨터에서만 유효합니다.** 명령을 입력하면 이 컴퓨터에서 승인한 것입니다. 다른 컴퓨터에서는 실행하기 전에 명령을 보여 주고 묻습니다. 터미널이 없거나 `--json`을 사용하면 실행을 거부합니다. 명령이 바뀌면 다시 승인해야 합니다. 승인은 `~/.local/state/skillshare/approved-commands.json`에 저장되며, 그 명령을 쓰는 skill이 더 이상 없으면 삭제됩니다(마지막 skill을 제거하거나 새 명령으로 바꾼 경우 등). 그 전에 취소하려면 목록에서 해당 항목을 삭제하세요. 파일을 삭제하면 모든 승인이 취소됩니다.
+- **shell 없이 실행하는 명령 하나만 가능합니다.** 파이프, 변수, 리디렉션은 거부되며 제한 시간은 2분입니다. 명령은 `PATH`와 언어 설정을 받지만 다른 환경 변수는 받지 않습니다.
+- **신뢰하는 프로그램에만 사용하세요.** 임시 홈 폴더는 샌드박스가 아닙니다. `HOME`을 무시하는 프로그램은 여전히 사용자의 파일에 쓸 수 있습니다.
+- **비밀번호나 토큰을 명령에 넣지 마세요.** 명령은 `.metadata.json`에, 프로젝트에서는 `.skillshare/config.yaml`에도 일반 텍스트로 저장됩니다.
+
+CLI의 설치 명령이 바뀌면 `skillshare install --from-command "<새 명령>"`을 실행하세요. `--force` 없이 이전 명령으로 설치한 skill을 교체하고, 기존 복사본은 [휴지통](./trash.md)으로 옮깁니다. 폴더 안에 있거나 다른 이름을 쓰는 skill이라면 같은 `--into`, `-s`, `--name`도 붙이세요. `update`가 실패하면 전체 명령을 보여 줍니다.
+
+`install -p --frozen`은 이런 skill을 설치할 수 없습니다. 명령에는 고정할 commit이 없기 때문입니다.
+
 ### GitHub Shorthand
 
 `owner/repo` 형식을 사용하세요 — 자동으로 `github.com/owner/repo`로 확장됩니다.
@@ -358,6 +377,7 @@ skillshare sync
 | `--global` | `-g` | global `~/.config/skillshare/skills/`에 설치 |
 | `--dry-run` | `-n` | 미리보기만 |
 | `--frozen` | | `-p`와 함께, source 인자 없이 사용합니다. 원격 skill이 `.skillshare/skills.lock.json`과, 또는 tracked agent repo가 `.skillshare/agents.lock.json`과 일치하지 않으면 실패하며 두 잠금 파일 모두 쓰지 않습니다([CI용 frozen 설치](#frozen-install)) |
+| `--from-command <command>` | | CLI의 설치 명령을 실행해 포함된 skill을 설치하고, 업데이트할 때 다시 실행합니다([CLI에 포함된 skill](#cli-skills)). source 인자 대신 사용합니다 |
 | `--json` | | 비인터랙티브 JSON 출력. `--skill`/`--agent` 필터가 없으면 모두 선택. 기존 skill과 agent를 덮어쓰려면 `--force`가 필요하며 감사 차단은 계속 적용됨 |
 
 ## JSON 출력
@@ -419,7 +439,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 선택한 agent 중 하나라도 실패하면 skill이 설치되었더라도 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 agent가 담깁니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요. `--frozen`에서는 하나라도 불일치하거나 설치에 실패하면 종료 코드 1이 되며, 다른 skill이 일치해도 해당 skill이 `failed`에 나열됩니다.
+tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 소스에서 설치하는 중에 중단되거나 기록을 저장하지 못하면 아직 처리하지 못한 skill도 `failed`에 들어가고 명령은 0이 아닌 코드로 종료됩니다. 선택한 agent 중 하나라도 실패하면 skill이 설치되었더라도 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 agent가 담깁니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요. `--frozen`에서는 하나라도 불일치하거나 설치에 실패하면 종료 코드 1이 되며, 다른 skill이 일치해도 해당 skill이 `failed`에 나열됩니다.
 
 ```json
 {
@@ -490,6 +510,10 @@ skillshare install owner/repo-b --name my-skill
 `--name`, `--into` 같은 다른 옵션은 그대로 두고, 같은 명령에 `--force`를 추가해 다시 실행하세요. `--force`는 명령이 선택하는 모든 항목에 적용되며, 해당 항목의 audit findings도 수락합니다. 일부 skill만 교체하려면 `--all`이나 `--yes` 대신 `--skill`을 사용하세요. `--json`도 이름을 지정하지 않으면 모두 선택합니다. `--track`에서는 항상 저장소 전체가 교체됩니다.
 
 그 이름이 다른 skill을 묶는 폴더의 이름이면 `--force`는 안의 모든 skill과 함께 폴더를 삭제합니다. 다른 이름(`--name`)이나 다른 폴더(`--into`)에 설치하세요.
+
+### 설치 기록이 없는 폴더 {#folder-without-an-install-record}
+
+기록을 저장하는 동안 디스크가 가득 찬 경우처럼 폴더에 설치 기록이 없을 수 있습니다. 같은 설치를 다시 실행하세요. 폴더의 내용이 설치하려는 skill과 정확히 같으면 기록만 추가되고 폴더는 그대로 유지됩니다. 하나라도 다르면(`.DS_Store`처럼 시스템이 추가하는 파일은 제외) 폴더를 유지하고, 이미 존재한다고 알려 줍니다.
 
 ## 일반적인 시나리오
 

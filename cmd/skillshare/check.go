@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -513,7 +514,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		case "local":
 			local++
 			if showDetails {
-				rows = append(rows, checkRow{ui.MarkNone, s.Name, "local source"})
+				rows = append(rows, checkRow{ui.MarkNone, s.Name, cmp.Or(s.Message, "local source")})
 			}
 		case "update_available":
 			updatableSkills++
@@ -991,7 +992,7 @@ func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult) singl
 			}
 			return singleCheckResult{ui.MarkWarn, s.Message, "skillshare check " + s.Name + " --diff", "see the changes; update --force discards them"}
 		case "local":
-			return singleCheckResult{mark: ui.MarkNone, text: "local source, nothing to compare"}
+			return singleCheckResult{mark: ui.MarkNone, text: cmp.Or(s.Message, "local source, nothing to compare")}
 		case "error":
 			return singleCheckResult{mark: ui.MarkFail, text: skillErrorMessage(s)}
 		default:

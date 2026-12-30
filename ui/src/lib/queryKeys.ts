@@ -73,6 +73,8 @@ export const queryKeys = {
   updateCheck: ['update-check'] as const,
   // Skills the last full check found added upstream, kept client-side (see UpdatePage).
   updateNewSkills: ['update-new-skills'] as const,
+  // Skills that CLIs provide, and the CLIs installed on this computer.
+  cliSkills: ['cli-skills'] as const,
   // The default branch of each remote a check reached, kept client-side (see UpdatePage).
   defaultBranches: ['default-branches'] as const,
   syncMatrix: (target?: string) => ['sync-matrix', target ?? '__all'] as const,

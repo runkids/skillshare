@@ -1,3 +1,4 @@
+import { targetDisplay } from '../../lib/targetDisplay';
 import { Folder, Globe } from 'lucide-react';
 import AgentStack from '../AgentStack';
 import Tooltip from '../Tooltip';
@@ -27,7 +28,7 @@ export default function SyncTargets({ targets, max = 5 }: { targets: string[]; m
                 <Globe size={12} aria-hidden="true" />
                 {t('resources.targets.global')}
               </span>
-              <span className="opacity-70">{global.join(', ')}</span>
+              <span className="opacity-70">{global.map(targetDisplay).join(', ')}</span>
             </span>
           }
         >
@@ -48,7 +49,7 @@ export default function SyncTargets({ targets, max = 5 }: { targets: string[]; m
                 <span className="font-semibold">
                   {t('app.project')} <span className="font-mono">{projects[0][0]}</span>
                 </span>
-                <span className="opacity-70">{projects[0][1].join(', ')}</span>
+                <span className="opacity-70">{projects[0][1].map(targetDisplay).join(', ')}</span>
               </span>
             ) : (
               <span className="flex min-w-[200px] flex-col gap-1">
@@ -61,7 +62,7 @@ export default function SyncTargets({ targets, max = 5 }: { targets: string[]; m
                       <Folder size={12} aria-hidden="true" className="opacity-70" />
                       <span className="font-mono">{name}</span>
                     </span>
-                    <span className="opacity-70">{list.join(', ')}</span>
+                    <span className="opacity-70">{list.map(targetDisplay).join(', ')}</span>
                   </span>
                 ))}
                 {rest > 0 && (

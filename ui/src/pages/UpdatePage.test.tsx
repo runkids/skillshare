@@ -582,6 +582,154 @@ describe('UpdatePage', () => {
     expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
   });
 
+  it('shows the command of a missing skill and runs it only once agreed', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: 'use-yaak',
+          source: 'command:yaak agent install#skill=use-yaak',
+          tracked: false,
+          command: 'yaak agent install',
+        },
+      ],
+      file: '.skillshare/config.yaml',
+    });
+    vi.mocked(api.installFromConfig).mockClear();
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('yaak agent install')).toBeInTheDocument();
+    expect(api.installFromConfig).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Agree and install' }));
+    expect(api.installFromConfig).toHaveBeenCalledWith('skill', ['yaak agent install']);
+  });
+
+  it('can install the other missing skills without running the command', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: 'use-yaak',
+          source: 'command:yaak agent install#skill=use-yaak',
+          tracked: false,
+          command: 'yaak agent install',
+        },
+        { kind: 'skill', name: 'pdf', source: 'anthropics/skills/skills/pdf', tracked: false },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockClear();
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: ['use-yaak'],
+      failures: [
+        { name: 'use-yaak', error: 'not approved on this machine', code: 'command.not_approved' },
+      ],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(api.installFromConfig).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /install missing/i }));
+    await user.click(await screen.findByRole('button', { name: 'Install the others only' }));
+    expect(api.installFromConfig).toHaveBeenCalledWith('skill');
+    expect(await screen.findByText('Installed 1 skill, 1 skipped')).toBeInTheDocument();
+    // What was left out can still be installed.
+    expect(screen.getByRole('button', { name: /install missing/i })).toBeInTheDocument();
+  });
+
+  it('distinguishes Git recovery from installing a missing checkout', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: '_team',
+          source: 'github.com/org/team',
+          tracked: true,
+          missingGit: true,
+        },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 1,
+      restoredRepos: 1,
+      installedRepoSkills: 3,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+    expect(await screen.findByText('Missing .git')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Restore Git data' }));
+    expect(await screen.findByText(/Restored Git data for 1 tracked repo/)).toBeInTheDocument();
+    expect(screen.queryByText('Missing .git')).not.toBeInTheDocument();
+  });
+
+  it('explains project changes and keeps restored repos out of the retry', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: '_team',
+          source: 'github.com/org/team',
+          tracked: true,
+          missingGit: true,
+        },
+        { kind: 'skill', name: 'notes', source: 'github.com/org/notes', tracked: false },
+      ],
+      file: '.skillshare/config.yaml',
+    });
+    vi.mocked(api.installFromConfig)
+      .mockResolvedValueOnce({
+        installed: 1,
+        installedRepos: 1,
+        restoredRepos: 1,
+        installedRepoSkills: 3,
+        skipped: 0,
+        moved: 0,
+        warnings: null,
+        failed: ['notes'],
+        failures: [{ name: 'notes', error: 'unavailable' }],
+      })
+      .mockReturnValueOnce(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderUpdatePage();
+    expect(await screen.findByText(/also applies project moves/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Install and restore' }));
+    expect(await screen.findByText('Restored Git data for 1 tracked repo, 1 failed')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.queryByText('Missing .git')).not.toBeInTheDocument();
+  });
+
   // Each page shows and installs its own kind only (#1743).
   it('installs only the missing agents on the Agents page', async () => {
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });

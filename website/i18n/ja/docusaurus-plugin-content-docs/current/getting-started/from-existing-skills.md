@@ -114,6 +114,8 @@ skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
 
+リポジトリに `config.yaml` は含まれないため、以前のマシンの Target、パス、`include` / `exclude` フィルターは引き継がれません。[新しいマシンの Target とフィルター](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)を参照してください。
+
 tracked な依存は gitignore されているため、クローンには含まれません。init のあとに再インストールしてください:
 
 ```bash

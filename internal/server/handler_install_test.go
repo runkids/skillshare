@@ -793,3 +793,25 @@ func TestHandleInstall_ProjectSaysWhatToCommit(t *testing.T) {
 		}
 	}
 }
+
+// The record of a skill in a folder belongs to the source, where the next
+// install looks for it.
+func TestHandleInstall_IntoRecordsAtTheSource(t *testing.T) {
+	s, src := newTestServer(t)
+	for i, want := range []int{http.StatusOK, http.StatusInternalServerError} {
+		from := filepath.Join(t.TempDir(), "one")
+		writeSizedSkill(t, filepath.Dir(from), "one", 10)
+		body, _ := json.Marshal(map[string]any{"source": from, "into": "team"})
+		rr := httptest.NewRecorder()
+		s.handleInstall(rr, httptest.NewRequest(http.MethodPost, "/api/install", bytes.NewReader(body)))
+		if rr.Code != want {
+			t.Errorf("install %d = %d: %s, want %d", i+1, rr.Code, rr.Body.String(), want)
+		}
+	}
+	if !install.LoadMetadataOrNew(src).Has("team/one") {
+		t.Error("no record in the source")
+	}
+	if _, err := os.Stat(filepath.Join(src, "team", install.MetadataFileName)); !os.IsNotExist(err) {
+		t.Errorf("records inside the folder: %v", err)
+	}
+}

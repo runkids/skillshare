@@ -79,7 +79,7 @@ func (s *Server) planSkillCheck(sourceDir, projectRoot string, walk sourcewalk.O
 		if only != nil && !only[name] {
 			continue
 		}
-		if followedCheckout(filepath.Join(sourceDir, name), walk.Follow) != "" {
+		if install.FollowedCheckout(filepath.Join(sourceDir, name), walk.Follow) != "" {
 			continue
 		}
 		skills = append(skills, check.Skill{Name: name, Entry: s.skillEntry(name), Dir: filepath.Join(sourceDir, name), Follow: walk.Follow})

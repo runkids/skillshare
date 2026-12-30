@@ -31,14 +31,30 @@ esac
 SH
 cat > "$TEST_ROOT/mock-bin/sudo" <<'SH'
 #!/bin/sh
+set -e
 echo "$*" >> "$INSTALL_TEST_SUDO_LOG"
-# This fixture owns the protected directory; make the simulated sudo move possible.
-if [ "$1" = mv ]; then
-  case "$3" in
-    "$INSTALL_TEST_ROOT"/*) chmod u+w "$3" ;;
-    *) echo 'Refusing sudo outside the test fixture' >&2; exit 1 ;;
-  esac
+case "$3" in
+  "$INSTALL_TEST_ROOT"/*) ;;
+  *) echo 'Refusing sudo outside the test fixture' >&2; exit 1 ;;
+esac
+if [ "$1" = "${INSTALL_TEST_DENY_SUDO:-}" ]; then
+  echo "sudo $1 denied" >&2
+  exit 1
 fi
+# Simulate a root-owned directory that only the sudo move can write to.
+case "$1" in
+  mkdir)
+    parent=$(dirname "$3")
+    while [ ! -d "$parent" ]; do
+      parent=$(dirname "$parent")
+    done
+    chmod u+w "$parent"
+    # Preserve the inherited traversal bits so a restrictive umask is visible.
+    umask a-w
+    ;;
+  mv) chmod u+w "$3" ;;
+  *) exit 1 ;;
+esac
 "$@"
 SH
 chmod +x "$TEST_ROOT/mock-bin/"*
@@ -61,6 +77,14 @@ assert_contains() {
   if ! grep -Fq -- "$2" "$1"; then
     cat "$1"
     echo "FAIL: expected $2" >&2
+    exit 1
+  fi
+}
+
+assert_mode() {
+  if [ -z "$(find "$1" -prune -perm "$2" -print)" ]; then
+    ls -ld "$1" >&2
+    echo "FAIL: expected mode $2 for $1" >&2
     exit 1
   fi
 }
@@ -99,12 +123,14 @@ echo 'PASS: verifies the new binary and reports an older PATH entry'
 
 case_home="$TEST_ROOT/custom"
 custom_dir="$TEST_ROOT/custom bin/nested"
-run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$custom_dir"
+(umask 077; run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$custom_dir")
+assert_mode "$custom_dir" 700
 test -x "$custom_dir/skillshare"
 test ! -e "$case_home/.local/bin/skillshare"
 test ! -e "$case_home/sudo"
 assert_contains "$case_home/output" "export PATH=\"$custom_dir:\$PATH\""
 run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$custom_dir"
+assert_mode "$custom_dir" 700
 test "$(wc -l < "$case_home/executed")" -eq 2
 echo 'PASS: custom directories, spaces, and repeated installs'
 
@@ -118,9 +144,41 @@ mkdir -p "$protected_dir"
 chmod u-w "$protected_dir"
 run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$protected_dir"
 test -x "$protected_dir/skillshare"
+test "$(wc -l < "$case_home/sudo")" -eq 1
 assert_contains "$case_home/sudo" "mv "
 assert_contains "$case_home/output" "Need sudo to install to $protected_dir"
 echo 'PASS: explicit protected directory retains sudo installation'
+
+protected_parent="$TEST_ROOT/protected prefix"
+mkdir "$protected_parent"
+chmod u-w "$protected_parent"
+case_home="$TEST_ROOT/denied"
+if run_install "$case_home" "$TEST_PATH" Darwin INSTALL_DIR="$protected_parent/bin" INSTALL_TEST_DENY_SUDO=mkdir > /dev/null; then
+  echo 'FAIL: installer ignored a failed sudo mkdir' >&2
+  exit 1
+fi
+assert_contains "$case_home/output" 'sudo mkdir denied'
+test "$(cat "$case_home/sudo")" = "mkdir -p $protected_parent/bin"
+test ! -e "$case_home/executed"
+echo 'PASS: denied directory creation stops before moving or running the binary'
+
+case_home="$TEST_ROOT/missing"
+run_install "$case_home" "$TEST_PATH" Darwin INSTALL_DIR="$protected_parent/bin"
+test -x "$protected_parent/bin/skillshare"
+assert_contains "$case_home/sudo" "mkdir -p $protected_parent/bin"
+assert_contains "$case_home/sudo" 'mv '
+assert_contains "$case_home/output" 'skillshare mock v0.0.0'
+echo 'PASS: sudo creates a missing directory under a protected parent and installs there'
+
+case_home="$TEST_ROOT/strict"
+chmod u-w "$protected_parent"
+strict_prefix="$protected_parent/local tools"
+(umask 077; run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$strict_prefix/bin")
+assert_mode "$strict_prefix" 755
+assert_mode "$strict_prefix/bin" 755
+# The version check should still create its log with the caller's umask.
+assert_mode "$case_home/executed" 600
+echo 'PASS: sudo creates traversable directories without changing the installer umask'
 
 cat > "$TEST_ROOT/archive/skillshare" <<'SH'
 #!/bin/sh

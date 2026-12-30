@@ -53,6 +53,7 @@ The router runs on the host and needs only Python 3.8+. On Windows, use `py` or 
 | Topic | Use when |
 |---|---|
 | `architecture` | Tracing repository structure, data flow, or CLI/Web API boundaries |
+| `install-sources` | Changing installs, checks or updates from HTTPS archives or a CLI's own install command |
 | `cli-development` | Adding or changing Go CLI commands, flags, handlers, TUIs, or mutating behavior |
 | `testing` | Building, testing, reproducing bugs, or using the devcontainer/ssenv |
 | `e2e-runbooks` | Writing or running `ai_docs/tests` E2E runbooks, or verifying on a Windows guest |

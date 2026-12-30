@@ -62,6 +62,25 @@ skillshare install
 
 ## Source 格式
 
+### CLI 附带的 skill {#cli-skills}
+
+有些 CLI 和 app 会附带自己的 skill，并提供安装命令。把该命令交给 Skillshare：
+
+```bash
+skillshare install --from-command "yaak agent install"
+```
+
+Skillshare 会用临时的主目录运行命令，然后审计它写出的 skill，并复制到你的 source。[`update`](./update.md#cli-skills) 会再次运行同一命令，所以你不用记住它。`-s`、`--name` 和 `--into` 的用法与其他 source 相同；`--track`、`--branch` 和 agent 不适用。
+
+- **同意只在这台电脑有效。** 输入命令就等于在这台电脑同意。换到另一台电脑时，Skillshare 会先显示命令并询问；没有终端或使用 `--json` 时会拒绝运行。命令改变后需要重新同意。 同意记录保存在 `~/.local/state/skillshare/approved-commands.json`，没有任何 skill 再使用该命令时就会清除，例如卸载了最后一个 skill，或改用新命令。想提前撤回，从列表中删除该项；删除整个文件会撤回全部同意。
+- **只能是一条命令，不经过 shell。** 不接受管道、变量和重定向，运行时间上限为两分钟。命令会获得 `PATH` 和语言设置，但拿不到你的其他环境变量。
+- **只用于你信任的程序。** 临时主目录不是沙箱：不理会 `HOME` 的程序仍可能写入你自己的文件。
+- **不要把密码或 token 放进命令。** 命令会以纯文本保存在 `.metadata.json`，在项目中还会保存在 `.skillshare/config.yaml`。
+
+CLI 更改安装命令时，运行 `skillshare install --from-command "<新命令>"`。它不需要 `--force` 就会替换旧命令安装的 skill，原来的副本会移到[回收站](./trash.md)。 如果 skill 在文件夹里或用了别的名称，也要加上相同的 `--into`、`-s` 和 `--name`；`update` 失败时会显示完整的命令。
+
+`install -p --frozen` 无法安装这类 skill，因为命令没有可以固定的 commit。
+
 ### GitHub 简写形式
 
 使用 `owner/repo` 格式 —— 会自动展开为 `github.com/owner/repo`：
@@ -358,6 +377,7 @@ skillshare sync
 | `--global` | `-g` | 安装到 global 的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 仅预览 |
 | `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致，或任一 tracked agent repo 与 `.skillshare/agents.lock.json` 不一致时失败，且不会写入这两个锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
+| `--from-command <command>` | | 运行 CLI 的安装命令来安装它附带的 skill，更新时会再运行一次（[CLI 附带的 skill](#cli-skills)）。用来代替 source 参数 |
 | `--json` | | 以非交互式 JSON 输出；未指定 `--skill`/`--agent` 过滤条件时全选。覆盖已有 skill 或 agent 需要 `--force`；安全审计拦截仍然生效 |
 
 ## JSON 输出
@@ -419,7 +439,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-整个安装失败时，例如 tracked 仓库、单个 skill，或来源或 config 中的所有 skill 都被安全审计拦截，命令以非零状态退出，`error` 字段列出每个失败的 skill 及原因。只有部分 skill 失败时，它们会列在 `failed` 中，命令以 0 退出。只要有任何所选 agent 安装失败，命令就以非零状态退出，`error` 字段列出每个失败的 agent，即使 skill 已安装成功。要在有审计发现的情况下仍然安装，请加上 `--force`。 使用 `--frozen` 时，只要有一个不一致或安装失败就以退出码 1 结束，且即使其他 Skill 一致，该 Skill 也会列在 `failed` 中。
+整个安装失败时，例如 tracked 仓库、单个 skill，或来源或 config 中的所有 skill 都被安全审计拦截，命令以非零状态退出，`error` 字段列出每个失败的 skill 及原因。只有部分 skill 失败时，它们会列在 `failed` 中，命令以 0 退出。从来源安装时若执行被中断或无法保存记录，`failed` 也会列出还没处理到的 skill，命令以非零状态退出。只要有任何所选 agent 安装失败，命令就以非零状态退出，`error` 字段列出每个失败的 agent，即使 skill 已安装成功。要在有审计发现的情况下仍然安装，请加上 `--force`。 使用 `--frozen` 时，只要有一个不一致或安装失败就以退出码 1 结束，且即使其他 Skill 一致，该 Skill 也会列在 `failed` 中。
 
 ```json
 {
@@ -490,6 +510,10 @@ skillshare install owner/repo-b --name my-skill
 保留 `--name`、`--into` 等其他选项，加上 `--force` 重新运行同一条命令。`--force` 会应用于该命令选中的所有内容，并接受它们的 audit 发现项。如果只想替换部分 skill，请用 `--skill` 代替 `--all` 或 `--yes`。`--json` 在未指定名称时也会选中全部内容。使用 `--track` 时，始终替换整个仓库。
 
 如果该名称是一个存放其他 skill 的文件夹，`--force` 会删除整个文件夹和其中所有 skill。请改用其他名称（`--name`）或其他文件夹（`--into`）安装。
+
+### 没有安装记录的文件夹 {#folder-without-an-install-record}
+
+文件夹可能缺少安装记录，例如保存记录时磁盘已满。再运行一次同样的安装即可：如果文件夹的内容和要安装的 skill 完全相同，就只补上记录，文件夹保持原样。只要有任何不同（系统自动加入的文件除外，例如 `.DS_Store`），文件夹会保留，安装则报告它已存在。
 
 ## 常见场景
 

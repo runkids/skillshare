@@ -69,6 +69,24 @@ flowchart TD
 
 `update` tải URL đã ghi và cài đặt lại thành viên đã chọn chỉ khi các file của nó khác với các file nó được cài đặt cùng. Một lần tải xuống, giải nén hoặc audit thất bại để nguyên bản sao đã cài đặt. Các chỉnh sửa cục bộ được bảo vệ như thường lệ; `--merge` không thể hợp nhất chúng vào một skill lưu trữ, và `--force` restore bản sao upstream. Một skill được cài đặt từ một URL có truy vấn không có URL đã ghi, vì vậy `update` bỏ qua nó; thay vào đó hãy cài đặt URL lại với `--force` và cùng `--name` và `--into`.
 
+### Với skill đi kèm một CLI {#cli-skills}
+
+Skill được cài đặt bằng [`install --from-command`](./install.md#cli-skills) được cập nhật bằng cách chạy lại lệnh đó. Nếu thiếu CLI, lệnh thất bại hoặc audit chặn kết quả, bản đã cài đặt được giữ nguyên và thông báo của chính CLI được hiển thị. Lệnh chưa được chấp thuận trên máy này sẽ được hiển thị trước; khi không có terminal hoặc dùng `--json`, skill đó bị bỏ qua.
+
+Skillshare cũng nhận biết một số CLI có skill mà bạn có thể đã sao chép vào source bằng tay hoặc bằng [`collect`](./collect.md):
+
+| CLI | Cập nhật từ |
+|-----|-------------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+Khi một skill như vậy không có bản ghi cài đặt và CLI của nó có trên máy này, `update <name>` và `update --all` hiển thị nơi cập nhật và hỏi một lần. Nếu bạn đồng ý, bản sao của bạn được chuyển vào thùng rác, phiên bản của CLI thay thế nó và các lần cập nhật sau sẽ bao gồm skill này. `--dry-run`, `--json` và khi chạy không có terminal chỉ nêu tên skill. Skill lấy từ GitHub có thể mới hơn một chút so với phiên bản CLI bạn đã cài đặt.
+
 ## Tùy chọn {#options}
 
 | Flag | Mô tả |
@@ -125,7 +143,7 @@ Các skill được đếm trong `up_to_date` hoặc `pruned` không có mục t
 
 Mảng tùy chọn `warnings` liệt kê các vấn đề tìm thấy khi chọn skill, chẳng hạn tên bị thiếu hoặc source link bị hỏng. Nó cũng cho biết lý do `--all` bỏ qua một thư mục đã cài đặt, thư mục này được tính trong `skipped` và có mục riêng của nó. Các cảnh báo còn lại không làm tăng `skipped`, và không cảnh báo nào khiến một lần cập nhật vốn thành công bị thất bại. Nếu mọi tên hoặc nhóm được yêu cầu đều bị từ chối, đầu ra chỉ là `error`, kèm các lý do.
 
-`new_skills` liệt kê các [skill được thêm ở upstream](/docs/reference/commands/check#new-skills-upstream) mà lần cập nhật đã ghi là đã thấy mà không cài đặt, dưới cùng dạng như `check --json`: mọi skill mới nó tìm thấy mà không có `--discover`, và với `--discover` là những skill mà audit đã chặn hoặc việc cài đặt của chúng thất bại. Nó là `[]` khi không có skill nào và với `--dry-run`. Một lần `update` hoặc `check` sau này không còn báo cáo chúng nữa, vì vậy một script chạy `update --json` nên hành động dựa trên danh sách này.
+`new_skills` liệt kê các [skill được thêm ở upstream](/docs/reference/commands/check#new-skills-upstream) mà lần cập nhật đã ghi là đã thấy mà không cài đặt, dưới cùng dạng như `check --json`: mọi skill mới nó tìm thấy mà không có `--discover`, và với `--discover` là những skill mà audit đã chặn, việc cài đặt của chúng thất bại, hoặc lần chạy bị gián đoạn chưa cài tới. Nó là `[]` khi không có skill nào và với `--dry-run`. Một lần `update` hoặc `check` sau này không còn báo cáo chúng nữa, vì vậy một script chạy `update --json` nên hành động dựa trên danh sách này.
 
 Khi các tracked repo được khai báo trong siêu dữ liệu nhưng bị thiếu trên đĩa, mỗi repo được báo cáo là một mục `repo` bị bỏ qua với một `error` ngắn gọn (`clone directory absent` hoặc `files are here, Git data (.git) is missing`), và một tóm tắt tổng hợp `missing_tracked_repos` chứa các tên cộng với một gợi ý tái tạo một lần:
 
@@ -347,7 +365,7 @@ New upstream
 - **Chúng đi đâu.** Mỗi skill cài đặt bên cạnh các skill đã được cài đặt từ source của nó, trong thư mục của chúng khi chúng dùng chung một thư mục, nếu không thì ở cấp cao nhất của skills source.
 - **Bảo mật.** Mỗi skill đi qua cùng quá trình cài đặt và audit như `skillshare install`. Trong một terminal, các phát hiện ở hoặc trên ngưỡng sẽ hỏi có cài đặt bất kể thế nào hay không; không có terminal, hoặc với `--json`, chúng chặn skill, skill này được liệt kê là `✗` kèm phát hiện đầu tiên của nó (mọi phát hiện với `--audit-verbose`) và khiến lệnh thoát với mã khác 0. Các phát hiện dưới ngưỡng được liệt kê dưới các hàng, được nêu tên theo skill. `--skip-audit` và `-T` áp dụng như đối với một lần cập nhật. `--force` không ghi đè việc audit đối với các skill này; Next nêu tên một `skillshare install` cho mỗi skill bị chặn, lệnh này hiển thị các phát hiện và hỏi lại trong một terminal, hoặc cài đặt với `--force` một khi bạn đã đọc chúng.
 - **Tên đã được dùng.** Một skill mà tên của nó đã bị một skill bạn đã có chiếm sẽ bị bỏ qua và được liệt kê; không có gì bị ghi đè.
-- **Một lần.** Lần cập nhật di chuyển bản ghi của repo, vì vậy một skill đã được cài đặt, bị bỏ qua hoặc bị chặn không được đề xuất lại bởi lần `check` hoặc `update --discover` tiếp theo. Next nêu tên lệnh cài đặt cho một skill bị chặn hoặc một skill mà việc cài đặt của nó thất bại; hãy cài đặt một skill bị bỏ qua bằng tay với `skillshare install`.
+- **Một lần.** Lần cập nhật di chuyển bản ghi của repo, vì vậy một skill đã được cài đặt, bị bỏ qua hoặc bị chặn không được đề xuất lại bởi lần `check` hoặc `update --discover` tiếp theo. Next nêu tên lệnh cài đặt cho một skill bị chặn, một skill mà việc cài đặt của nó thất bại, hoặc một skill mà lần chạy bị gián đoạn chưa cài tới; hãy cài đặt một skill bị bỏ qua bằng tay với `skillshare install`.
 
 `--discover` không thể kết hợp với `--dry-run`. Nó áp dụng cho skill; agent và tracked repo không được quét.
 

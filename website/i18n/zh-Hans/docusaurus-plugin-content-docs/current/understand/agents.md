@@ -16,7 +16,7 @@ sidebar_position: 6
 |---|---|---|
 | **形态** | 包含 `SKILL.md` + 可选文件的目录 | 单个 `.md` 文件 |
 | **名称解析** | `SKILL.md` frontmatter 中的 `name` 字段 | 文件名(例如 `tutor.md` = "tutor"),可选的 frontmatter `name` 覆盖 |
-| **Source 目录** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/`(可通过 `agents_source` 自定义) |
+| **Source 目录** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/`(可通过 `sources.agents` 自定义) |
 | **Project source** | `.skillshare/skills/` | `.skillshare/agents/` |
 | **忽略文件** | `.skillignore` | `.agentignore` |
 | **同步单位** | 目录符号链接(merge)、整目录符号链接(symlink)、目录复制(copy) | 文件符号链接(merge)、整目录符号链接(symlink)、文件复制(copy) |
@@ -59,15 +59,18 @@ sidebar_position: 6
 
 ### 自定义 Source 目录
 
-在 Global mode 中,agent source 默认是 `~/.config/skillshare/agents/`。要使用自定义位置,在 `config.yaml` 中设置 `agents_source`:
+在 Global mode 中,agent source 默认是 `~/.config/skillshare/agents/`。要使用自定义位置,在 `config.yaml` 中设置 `sources.agents`:
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  agents: ~/my-agents
 ```
 
-Project mode 始终使用 `.skillshare/agents/`,不支持 `agents_source`。
+在全局模式下，如果 `sources` 覆盖了旧字段，`skillshare doctor` 会发出警告。请更新嵌套值并删除多余的旧字段。 (`sources.agents` → `agents_source`)
 
-详情参见 [Configuration — agents_source](/docs/reference/targets/configuration#agents-source)。
+项目默认使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
+
+详情参见 [Configuration — sources.agents](/docs/reference/targets/configuration#agents-source)。
 
 ---
 
@@ -134,7 +137,7 @@ Agent 同步支持全部三种模式,与 Skills 相同:
 | **symlink** | 整个 agents 目录被符号链接。 |
 | **copy** | Agent 文件被复制为真实文件。Target 中你自己的 agent 文件，以及指向其他位置文件的链接，都会被保留。 |
 
-如果你自己的文件，或指向 agents source 之外的链接，已经占用了某个 agent 的名称，sync 会保留它，并以 `kept local agents` 报告。运行 `skillshare sync agents --force` 可以替换它。在 symlink 模式下，指向另一个 agents 文件夹的链接同样会被保留，并以 `kept the agents folder as it is` 报告。所指文件已不存在的链接会被替换。如果 agents source 移到新文件夹（例如修改了 `agents_source`），而旧文件夹仍然存在，指向旧文件夹的链接也会被视为你自己的，此时请运行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 则不同：转换 agent 时，它会覆盖与输出同名的内容。
+如果你自己的文件，或指向 agents source 之外的链接，已经占用了某个 agent 的名称，sync 会保留它，并以 `kept local agents` 报告。运行 `skillshare sync agents --force` 可以替换它。在 symlink 模式下，指向另一个 agents 文件夹的链接同样会被保留，并以 `kept the agents folder as it is` 报告。所指文件已不存在的链接会被替换。如果 agents source 移到新文件夹（例如修改了 `sources.agents`），而旧文件夹仍然存在，指向旧文件夹的链接也会被视为你自己的，此时请运行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 则不同：转换 agent 时，它会覆盖与输出同名的内容。
 
 ```bash
 # Sync skills, agents, extras, MCP, and hooks

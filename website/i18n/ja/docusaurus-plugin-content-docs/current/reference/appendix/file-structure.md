@@ -54,6 +54,7 @@ skillshare のディレクトリレイアウトとファイルの場所です。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # このコンピューターで承認したコマンド
 ├── handoffs/                # 範囲別の引き継ぎ
 │   ├── global/<id>.md
 │   └── <checkout-hash>/<id>.md
@@ -121,8 +122,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # Optional; defaults to <source parent>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -192,7 +194,7 @@ Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/age
 | `kind`、`tracked`、`group` | `kind` は Agent のエントリでは `agent`、Skill では省略されます。`tracked` は Tracked repo（`_` プレフィックス付き）を示し、`group` はエントリのインストール先フォルダです |
 | `version`、`commit`、`tree_hash` | インストール済みのリビジョン。`commit` は完全な SHA で、Project モードでは `skills.lock.json` に固定されます |
 | `file_hashes` | ファイルごとの hash。`audit` がファイルの変更を検出するために使います |
-| `content_hash` | HTTPS アーカイブの Skill：アーカイブからインストールしたファイル全体の hash。`check` と `update` がアーカイブの現在のファイルと比較します |
+| `content_hash` | HTTPS アーカイブの Skill と、[CLI のコマンド](/docs/reference/commands/install#cli-skills)が書き出した Skill：インストールしたファイル全体の hash。`update`（アーカイブでは `check` も）が現在のファイルと比較します |
 | `not_installed` | `skillshare install` が Skill をインストールできなかったときに設定され、インストールが成功するか、アンインストールまたは拒否するまで、フォルダーのないエントリを残します |
 | `installed_at`、`layout` | インストール日時と、ローカルまたは Git からコピーした範囲（`SKILL.md` のみ、ディレクトリ全体、または入れ子のスキルを除いたディレクトリ） |
 | `audit_accepted` | `--force` またはダッシュボードの Audit ページで受け入れた audit の検出結果。エントリが書き換えられても保持されます |
@@ -326,9 +328,7 @@ Agent は Skill とは別のリソース種別です。隣接する Source デ�
 .skillshare/agents/               # Project mode
 ```
 
-Agent の Source は `skillshare init` ではなく、Agent を追加する最初のコマンドによって作成されます。Global の場所は
-`agents_source` config フィールドで上書きできます。Project mode は常に `.skillshare/agents/` を
-使います。
+最初のエージェントを追加するとディレクトリが作成されます。 グローバル設定では、`config.yaml` の `sources.agents` を変更すると、既定の `~/.config/skillshare/agents/` から場所を変更できます。`agents_source` より優先されます。 プロジェクトの既定値は `.skillshare/agents/` です。`.skillshare/config.yaml` の `sources.agents` で変更できます。
 
 ### Agent ファイルのフォーマット
 
