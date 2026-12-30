@@ -81,7 +81,9 @@ func (s *Server) handleCreateSourceLink(w http.ResponseWriter, r *http.Request) 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	res, err := sourcelink.Create(s.skillsSource(), config.SkillsTargetPaths(s.cfg.Targets), body.Path, body.Name)
+	// The dashboard field is typed, not shelled, so a leading ~ reaches us
+	// unexpanded; expand it like the Install field does (#1917).
+	res, err := sourcelink.Create(s.skillsSource(), config.SkillsTargetPaths(s.cfg.Targets), config.ExpandPath(body.Path), body.Name)
 	args := map[string]any{"name": body.Name, "target": body.Path, "enable": body.Enable, "scope": "ui"}
 	if err != nil {
 		s.writeOpsLog("link", "error", start, args, err.Error())

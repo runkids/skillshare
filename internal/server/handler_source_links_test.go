@@ -57,6 +57,33 @@ func TestHandleCreateSourceLink_Success(t *testing.T) {
 	}
 }
 
+// #1917: the Link folder field is typed in the dashboard, so "~/kit"
+// arrives unexpanded and must be accepted like the Install field accepts it.
+func TestHandleCreateSourceLink_TildePath(t *testing.T) {
+	s, src := newTestServer(t)
+	home := t.TempDir()
+	kit := filepath.Join(home, "kit")
+	if err := os.MkdirAll(kit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	rr := postSourceLink(t, s, sourceLinkRequest{Path: "~/kit"})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("got %d: %s", rr.Code, rr.Body.String())
+	}
+	var res struct{ Path, Target, Kind, Warning string }
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Path != filepath.Join(src, "_kit") || res.Target != kit {
+		t.Fatalf("unexpected result: %+v, want target %q", res, kit)
+	}
+	if got, err := utils.ResolveLinkTarget(res.Path); err != nil || got != kit {
+		t.Fatalf("link = %q, %v", got, err)
+	}
+}
+
 func TestHandleCreateSourceLink_GuardRefusal(t *testing.T) {
 	s, src := newTestServer(t)
 	for _, tc := range []struct{ path, reason string }{
