@@ -217,7 +217,7 @@ func (summary *installLogSummary) applyExclude(selected, available []install.Ski
 // filterSkillsByName matches requested names against discovered skills.
 // It tries exact match first, then glob pattern matching (if the name
 // contains wildcards) or case-insensitive substring matching, and last the
-// path in the repository, which a hub made from installed skills names.
+// path in the source, which a hub made from installed skills names.
 func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []install.SkillInfo, notFound []string) {
 	skillByName := make(map[string]install.SkillInfo, len(skills))
 	for _, s := range skills {
@@ -284,7 +284,7 @@ func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []i
 	return unique, notFound
 }
 
-// skillAtPath returns the skill at path in the repository.
+// skillAtPath returns the skill at path in the source.
 func skillAtPath(skills []install.SkillInfo, path string) (install.SkillInfo, bool) {
 	i := slices.IndexFunc(skills, func(s install.SkillInfo) bool { return s.Path == path })
 	if i < 0 {

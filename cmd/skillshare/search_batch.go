@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	gosync "sync"
 	"time"
@@ -356,11 +357,20 @@ func installSearchPick(source *install.Source, destPath, skill string, opts inst
 	if err != nil {
 		return nil, err
 	}
-	return install.InstallFromDiscovery(discovery, picked, destPath, opts)
+	if picked.Path == "." && len(discovery.Skills) > 1 {
+		// The skill is the whole source; a pick would leave out the files beside
+		// the skills below it.
+		return install.Install(source, destPath, opts)
+	}
+	result, err := install.InstallFromDiscovery(discovery, picked, destPath, opts)
+	if result != nil {
+		result.Warnings = append(slices.Clone(discovery.Warnings), result.Warnings...)
+	}
+	return result, err
 }
 
-// namedSkill finds the skill of source called name or, when none is, the one at
-// that path. It does not choose between several with the name.
+// namedSkill finds the one skill of source called name, or else the one at that
+// path. It does not choose between several with the name.
 func namedSkill(skills []install.SkillInfo, name, source string) (install.SkillInfo, error) {
 	var named []install.SkillInfo
 	var paths []string
@@ -372,12 +382,14 @@ func namedSkill(skills []install.SkillInfo, name, source string) (install.SkillI
 	if len(named) == 1 {
 		return named[0], nil
 	}
-	if len(named) > 1 {
-		return install.SkillInfo{}, fmt.Errorf("%d skills are called %s: %s\nInstall one by its path: skillshare install %s -s %s",
-			len(named), name, strings.Join(paths, ", "), source, paths[0])
-	}
 	if s, ok := skillAtPath(skills, name); ok {
 		return s, nil
+	}
+	if len(named) > 1 {
+		// A path without "/" can also be a name, which -s tries first.
+		example := paths[max(0, slices.IndexFunc(paths, func(p string) bool { return strings.Contains(p, "/") }))]
+		return install.SkillInfo{}, fmt.Errorf("%d skills are called %s: %s\nInstall one by its path: skillshare install %s -s %s",
+			len(named), name, strings.Join(paths, ", "), source, example)
 	}
 	return install.SkillInfo{}, fmt.Errorf("skill not found: %s\nAvailable: %s", name, skillNames(skills))
 }

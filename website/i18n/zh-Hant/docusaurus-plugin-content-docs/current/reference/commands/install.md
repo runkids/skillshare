@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Selective Install（非互動）
 
-從多 skill 的 repo 中挑選特定 skills，不需要提示。`--skill` 旗標支援**模糊比對**與 **glob patterns** — 如果找不到完全相符的名稱，會先嘗試 glob 比對（`*`、`?`、`[...]`），再退回最接近的子字串比對，最後才比對 skill 在 repo 中的路徑：
+從多 skill 的 repo 中挑選特定 skills，不需要提示。`--skill` 旗標支援**模糊比對**與 **glob patterns** — 如果找不到完全相符的名稱，會先嘗試 glob 比對（`*`、`?`、`[...]`），再退回最接近的子字串比對，最後才比對 skill 相對於來源的路徑：
 
 ```bash
 # 依名稱安裝特定 skills（精確或模糊比對）
@@ -163,7 +163,7 @@ skillshare install anthropics/skills -s pdf,commit
 # 安裝符合 glob pattern 的 skills
 skillshare install anthropics/skills -s "core-*"
 
-# 用 repo 中的路徑安裝，例如有兩個同名的 skill 時
+# 用相對於來源的路徑安裝，例如有兩個同名的 skill 時
 skillshare install anthropics/skills -s skills/pdf
 
 # 安裝所有發現的 skills
@@ -345,7 +345,7 @@ skillshare sync
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
 | `--kind <skill\|agent>` | | 限制只安裝一種資源類型 |
 | `--agent <names>` | `-a` | 從 repo 或本機資料夾中選擇特定 agents（以逗號分隔） |
-| `--skill` | `-s` | 從多 skill repo 或本機資料夾中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`，以及 repo 中的路徑，如 `skills/pdf`）。不能與 `--all` 或 `--yes` 同時使用。 |
+| `--skill` | `-s` | 從多 skill repo 或本機資料夾中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`，以及相對於來源的路徑，如 `skills/pdf`）。不能與 `--all` 或 `--yes` 同時使用。 |
 | `--exclude` | | 安裝時跳過特定 skills（以逗號分隔；支援 glob patterns，如 `test-*`） |
 | `--all` | | 安裝所有發現的 skills，不顯示選擇提示 |
 | `--yes` | `-y` | 自動接受所有提示（適合 CI/CD）。在終端機上仍會詢問 audit findings |

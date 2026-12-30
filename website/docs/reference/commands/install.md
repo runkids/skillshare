@@ -157,7 +157,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Selective Install (Non-Interactive)
 
-Pick specific skills from a multi-skill repo without prompts. The `--skill` flag supports **fuzzy matching** and **glob patterns** — if an exact name isn't found, it tries glob matching (`*`, `?`, `[...]`), then falls back to the closest substring match, and last to the path of a skill in the repository:
+Pick specific skills from a multi-skill repo without prompts. The `--skill` flag supports **fuzzy matching** and **glob patterns** — if an exact name isn't found, it tries glob matching (`*`, `?`, `[...]`), then falls back to the closest substring match, and last to the path of a skill relative to the source:
 
 ```bash
 # Install specific skills by name (exact or fuzzy)
@@ -166,7 +166,7 @@ skillshare install anthropics/skills -s pdf,commit
 # Install skills matching a glob pattern
 skillshare install anthropics/skills -s "core-*"
 
-# Install the skill at a path in the repository, for example when two share a name
+# Install the skill at a path relative to the source, for example when two share a name
 skillshare install anthropics/skills -s skills/pdf
 
 # Install all discovered skills
@@ -352,7 +352,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
 | `--kind <skill\|agent>` | | Limit install to one resource kind |
 | `--agent <names>` | `-a` | Select specific agents from a repo or local folder (comma-separated) |
-| `--skill` | `-s` | Select specific skills from a multi-skill repo or local folder (comma-separated; supports glob patterns like `core-*` and paths in the repository like `skills/pdf`). Rejects `--all` and `--yes`. |
+| `--skill` | `-s` | Select specific skills from a multi-skill repo or local folder (comma-separated; supports glob patterns like `core-*` and paths relative to the source like `skills/pdf`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
 | `--all` | | Install all discovered skills without the selection prompt |
 | `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |

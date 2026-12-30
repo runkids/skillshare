@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -11,11 +12,11 @@ import (
 	"skillshare/internal/testutil"
 )
 
-// A hub entry can name one skill of a larger repository. Installing it copied
-// the whole repository into a folder with the entry's name.
-func TestSearchInstall_OnlyTheNamedSkill(t *testing.T) {
+// skillRepo commits one skill per folder, each with the name it maps to.
+func skillRepo(t *testing.T, skills map[string]string) string {
+	t.Helper()
 	repo := t.TempDir()
-	for dir, name := range map[string]string{"skills/pdf": "pdf", "skills/docx": "docx", "old/docx": "docx"} {
+	for dir, name := range skills {
 		if err := os.MkdirAll(filepath.Join(repo, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -24,16 +25,22 @@ func TestSearchInstall_OnlyTheNamedSkill(t *testing.T) {
 		}
 	}
 	testutil.RunGit(t, repo, "init", "-q")
+	commitAll(t, repo)
+	return repo
+}
+
+func commitAll(t *testing.T, repo string) {
+	t.Helper()
 	testutil.RunGit(t, repo, "add", "-A")
 	testutil.RunGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "skills")
+}
 
-	whole := t.TempDir()
-	if err := os.WriteFile(filepath.Join(whole, "SKILL.md"), []byte("---\nname: whole\ndescription: d\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, whole, "init", "-q")
-	testutil.RunGit(t, whole, "add", "-A")
-	testutil.RunGit(t, whole, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "skill")
+// A hub entry can name one skill of a larger repository. Installing it copied
+// the whole repository into a folder with the entry's name.
+func TestSearchInstall_OnlyTheNamedSkill(t *testing.T) {
+	repo := skillRepo(t, map[string]string{"skills/pdf": "pdf", "skills/docx": "docx", "old/docx": "docx"})
+	whole := skillRepo(t, map[string]string{"": "whole"})
+	flat := skillRepo(t, map[string]string{"docx": "docx", "other/docx": "docx"})
 
 	url := "file://" + filepath.ToSlash(repo)
 	for _, tc := range []struct{ label, source, skill, subdir string }{
@@ -44,6 +51,7 @@ func TestSearchInstall_OnlyTheNamedSkill(t *testing.T) {
 		{"its own folder", url + "//skills/pdf", "pdf", "skills/pdf"},
 		{"its own folder under another name", url + "//skills/pdf", "pdf-tools", "skills/pdf"},
 		{"a repository that is one skill", "file://" + filepath.ToSlash(whole), "other", "."},
+		{"a top-level folder with a shared name", "file://" + filepath.ToSlash(flat), "docx", "docx"},
 		{"a folder with only another skill", url + "//old", "pdf", ""},
 		{"a name two skills share", url, "docx", ""},
 		{"a skill that is gone", url, "xlsx", ""},
@@ -80,9 +88,10 @@ func TestSearchInstall_OnlyTheNamedSkill(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			from, subdir := repo, tc.subdir
+			from, subdir := strings.TrimPrefix(tc.source, "file://"), tc.subdir
+			from, _, _ = strings.Cut(from, "//")
 			if subdir == "." {
-				from, subdir = whole, ""
+				subdir = ""
 			}
 			want, err := os.ReadFile(filepath.Join(from, subdir, "SKILL.md"))
 			if err != nil {
@@ -110,4 +119,57 @@ func TestSearchInstall_OnlyTheNamedSkill(t *testing.T) {
 			})
 		})
 	}
+}
+
+// The path in the advice must not also be a name, which install -s tries first.
+func TestNamedSkill_AdvicePath(t *testing.T) {
+	skills := []install.SkillInfo{{Name: "docx", Path: "docx"}, {Name: "docx", Path: "other/docx"}}
+	_, err := namedSkill(skills, "DOCX", "o/r")
+	if err == nil || !strings.HasSuffix(err.Error(), "skillshare install o/r -s other/docx") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// The skill at the root of the source owns all of it, also the files beside the
+// skills below it.
+func TestInstallSearchPick_RootSkillKeepsItsFiles(t *testing.T) {
+	repo := skillRepo(t, map[string]string{"": "root", "skills/child": "child"})
+	if err := os.WriteFile(filepath.Join(repo, "run.sh"), []byte("echo hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	commitAll(t, repo)
+	dest := pickFrom(t, repo, filepath.Base(repo)).SkillPath
+	for _, f := range []string{"SKILL.md", "run.sh", "skills/child/SKILL.md"} {
+		if _, err := os.Stat(filepath.Join(dest, f)); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestInstallSearchPick_WarnsSkippedSubmodule(t *testing.T) {
+	repo := skillRepo(t, map[string]string{"skills/pdf": "pdf", "skills/docx": "docx"})
+	modules := "[submodule \"v\"]\n\tpath = skills/pdf/vendor\n\turl = https://example.com/v.git\n"
+	if err := os.WriteFile(filepath.Join(repo, ".gitmodules"), []byte(modules), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, repo, "add", "-A")
+	testutil.RunGit(t, repo, "update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",skills/pdf/vendor")
+	testutil.RunGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "submodule")
+	if got := strings.Join(pickFrom(t, repo, "pdf").Warnings, "\n"); !strings.Contains(got, `skipped git submodule "skills/pdf/vendor"`) {
+		t.Errorf("warnings = %q", got)
+	}
+}
+
+func pickFrom(t *testing.T, repo, skill string) *install.InstallResult {
+	t.Helper()
+	source, err := install.ParseSource("file://" + filepath.ToSlash(repo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	skills := t.TempDir()
+	result, err := installSearchPick(source, filepath.Join(skills, "picked"), skill, install.InstallOptions{SourceDir: skills})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
 }

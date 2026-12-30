@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## 선택적 설치 (비인터랙티브)
 
-프롬프트 없이 여러 skill이 있는 repo에서 특정 skill을 선택할 수 있습니다. `--skill` 플래그는 **fuzzy matching**과 **glob 패턴**을 지원합니다 — 정확한 이름을 찾지 못하면 glob 매칭(`*`, `?`, `[...]`)을 시도한 후, 가장 가까운 substring 매치로 폴백하고, 마지막으로 repo 안의 skill 경로와 비교합니다.
+프롬프트 없이 여러 skill이 있는 repo에서 특정 skill을 선택할 수 있습니다. `--skill` 플래그는 **fuzzy matching**과 **glob 패턴**을 지원합니다 — 정확한 이름을 찾지 못하면 glob 매칭(`*`, `?`, `[...]`)을 시도한 후, 가장 가까운 substring 매치로 폴백하고, 마지막으로 소스 기준 skill 상대 경로와 비교합니다.
 
 ```bash
 # 이름으로 특정 skill 설치 (정확히 일치 또는 fuzzy)
@@ -163,7 +163,7 @@ skillshare install anthropics/skills -s pdf,commit
 # glob 패턴에 일치하는 skill 설치
 skillshare install anthropics/skills -s "core-*"
 
-# repo 안의 경로로 설치 (예: 이름이 같은 skill이 두 개일 때)
+# 소스 기준 상대 경로로 설치 (예: 이름이 같은 skill이 두 개일 때)
 skillshare install anthropics/skills -s skills/pdf
 
 # 발견된 모든 skill 설치
@@ -345,7 +345,7 @@ skillshare sync
 | `--track` | `-t` | tracked repo용으로 `.git`을 유지. `--all`, `--yes`, `--skill`, `--agent`와 함께 사용할 수 없습니다. |
 | `--kind <skill\|agent>` | | 설치를 하나의 리소스 종류로 제한 |
 | `--agent <names>` | `-a` | repo 또는 로컬 폴더에서 특정 agent만 선택 (쉼표로 구분) |
-| `--skill` | `-s` | multi-skill repo 또는 로컬 폴더에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴과 `skills/pdf`와 같은 repo 안의 경로 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
+| `--skill` | `-s` | multi-skill repo 또는 로컬 폴더에서 특정 skill 선택 (쉼표로 구분; `core-*`와 같은 glob 패턴과 `skills/pdf`와 같은 소스 기준 상대 경로 지원). `--all`, `--yes`와 함께 사용할 수 없습니다. |
 | `--exclude` | | 설치 중 특정 skill 건너뛰기 (쉼표로 구분; `test-*`와 같은 glob 패턴 지원) |
 | `--all` | | 선택 프롬프트 없이 발견된 모든 skill 설치 |
 | `--yes` | `-y` | 모든 프롬프트 자동 승인 (CI/CD에 적합). 터미널에서는 audit findings 확인을 계속 묻습니다 |

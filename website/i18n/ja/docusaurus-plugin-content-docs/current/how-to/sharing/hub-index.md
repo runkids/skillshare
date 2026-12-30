@@ -249,7 +249,7 @@ Hub Source は有効な skillshare 設定に保存され、CLI と共有され�
 | `name` | はい | Skill の表示名 |
 | `source` | はい | インストール Source（GitHub の省略形、URL、またはローカルパス） |
 | `description` | 推奨 | 検索マッチング用の短い説明 |
-| `skill` | いいえ | 複数の Skill を含むリポジトリ内の 1 つの Skill。名前、または `skills/pdf` のようなリポジトリ内のパスで指定します。その Skill だけがインストールされます |
+| `skill` | いいえ | 複数の Skill を含むリポジトリ内の 1 つの Skill。名前、または `skills/pdf` のような `source` からの相対パスで指定します。その Skill だけがインストールされます |
 | `tags` | いいえ | フィルタリングとグループ化のための分類タグ |
 
 ### ドキュメントレベルのフィールド

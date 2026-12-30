@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## 選択インストール（非インタラクティブ）
 
-プロンプトなしで、複数 Skill を含むリポジトリから特定の Skill を選びます。`--skill` フラグは **fuzzy matching** と **glob パターン** をサポートしています。完全一致する名前が見つからない場合、glob マッチング（`*`、`?`、`[...]`）を試し、それでも見つからなければ最も近い部分文字列マッチにフォールバックし、最後にリポジトリ内の Skill のパスと照合します。
+プロンプトなしで、複数 Skill を含むリポジトリから特定の Skill を選びます。`--skill` フラグは **fuzzy matching** と **glob パターン** をサポートしています。完全一致する名前が見つからない場合、glob マッチング（`*`、`?`、`[...]`）を試し、それでも見つからなければ最も近い部分文字列マッチにフォールバックし、最後にソースからの Skill の相対パスと照合します。
 
 ```bash
 # 名前で特定の Skill をインストール（完全一致または fuzzy）
@@ -163,7 +163,7 @@ skillshare install anthropics/skills -s pdf,commit
 # glob パターンに一致する Skill をインストール
 skillshare install anthropics/skills -s "core-*"
 
-# リポジトリ内のパスで指定してインストール（同名の Skill が 2 つある場合など）
+# ソースからの相対パスで指定してインストール（同名の Skill が 2 つある場合など）
 skillshare install anthropics/skills -s skills/pdf
 
 # 検出されたすべての Skill をインストール
@@ -345,7 +345,7 @@ skillshare sync
 | `--track` | `-t` | トラック対象リポジトリとして `.git` を保持。`--all`、`--yes`、`--skill`、`--agent` との併用は拒否されます。 |
 | `--kind <skill\|agent>` | | インストールを 1 種類のリソースに限定 |
 | `--agent <names>` | `-a` | リポジトリまたはローカルフォルダから特定の agent を選択（カンマ区切り） |
-| `--skill` | `-s` | 複数 Skill リポジトリまたはローカルフォルダから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンと、`skills/pdf` のようなリポジトリ内のパスをサポート）。`--all`、`--yes` との併用は拒否されます。 |
+| `--skill` | `-s` | 複数 Skill リポジトリまたはローカルフォルダから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンと、`skills/pdf` のようなソースからの相対パスをサポート）。`--all`、`--yes` との併用は拒否されます。 |
 | `--exclude` | | インストール時に特定の Skill をスキップ（カンマ区切り。`test-*` のような glob パターンをサポート） |
 | `--all` | | 選択プロンプトなしで検出されたすべての Skill をインストール |
 | `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け）。audit findings の確認はターミナルでは引き続き表示されます |
