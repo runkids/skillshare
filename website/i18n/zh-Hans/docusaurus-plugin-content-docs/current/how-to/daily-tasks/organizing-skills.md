@@ -77,8 +77,8 @@ skillshare 使用 `__`（双底线）作为分隔符，将文件夹路径转换�
 - `list` 与 `sync` 会在任意深度发现嵌套的 Skill
 - `check` 与 `update` 也支持嵌套的 Skill
 
-:::note Agent 不支持嵌套
-本页讲的是如何组织 **Skill**。Agent 永远是单一的 `.md` 文件，直接放在 `~/.config/skillshare/agents/`（Project mode 下则是 `.skillshare/agents/`）之下——它们不支持文件夹嵌套或自动扁平化。若要组织 Agent，请使用命名规范（例如 `frontend-reviewer.md`、`backend-auditor.md`）以及 `.agentignore` 模式。
+:::note 嵌套 Agent
+Agent 可放在子目录中。逐文件同步会将 `team/guide.md` 映射到 `team__guide.md`。如果两个选中的 Agent 对应同一个输出文件，该目标的 Agent 同步会停止。请重命名其中一个文件，或用 `targets` 分别指定不同的工具。整个目录的符号链接会保留原始路径。
 :::
 
 ---

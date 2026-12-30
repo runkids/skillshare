@@ -9,6 +9,7 @@ import de from './locales/de.json';
 import fa from './locales/fa.json';
 import ptBR from './locales/pt-BR.json';
 import id from './locales/id.json';
+import vi from './locales/vi.json';
 
 export const DEFAULT_LOCALE = 'en';
 export const LOCALE_STORAGE_KEY = 'skillshare:locale';
@@ -25,6 +26,7 @@ export const supportedLocales = [
   { code: 'fa', nativeName: 'فارسی', dir: 'rtl' },
   { code: 'pt-BR', nativeName: 'Português (BR)' },
   { code: 'id', nativeName: 'Bahasa Indonesia' },
+  { code: 'vi', nativeName: 'Tiếng Việt' },
 ] as const;
 
 export type Locale = (typeof supportedLocales)[number]['code'];
@@ -43,6 +45,7 @@ export const messagesByLocale: Record<Locale, Messages> = {
   fa,
   'pt-BR': ptBR,
   id,
+  vi,
 };
 
 export const supportedLocaleCodes = supportedLocales.map((locale) => locale.code);

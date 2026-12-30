@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -64,6 +65,31 @@ func TestSkipTargetDotDir(t *testing.T) {
 		}
 		if got := SkipTargetDotDir(root, path, info); got != want {
 			t.Errorf("SkipTargetDotDir(%q) = %v, want %v", dir, got, want)
+		}
+	}
+}
+
+func TestSkipStagingDir(t *testing.T) {
+	root := filepath.Join(t.TempDir(), ".skillshare-source")
+	for dir, want := range map[string]bool{
+		".":                                    false, // the source root is never skipped
+		".skillshare-notes.old.dnrfdebdvb94":   true,
+		"group/.skillshare-notes.dnrfdebdvb94": true,
+		".skillshare-clone-dnrfdebdvb94":       true,
+		".skillshare-helper":                   false,
+		".skillshare":                          false,
+		".system":                              false,
+	} {
+		path := filepath.Join(root, dir)
+		if err := os.MkdirAll(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := SkipStagingDir(root, path, info); got != want {
+			t.Errorf("SkipStagingDir(%q) = %v, want %v", dir, got, want)
 		}
 	}
 }
@@ -342,5 +368,25 @@ func TestAgentsSkillsDirRequiresRealDirectories(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestStagingDirs(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{
+		".skillshare-notes.old.dnrfdebdvb94/.skillshare-inner.old.dnrfdebdvb94",
+		"group/.skillshare-collect-dnrfdebdvb94",
+		"_team/.git",
+		"_team/.skillshare-own.old.dnrfdebdvb94", // the repo's own content
+		".skillshare-helper",
+	} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want := []string{".skillshare-notes.old.dnrfdebdvb94", filepath.Join("group", ".skillshare-collect-dnrfdebdvb94")}
+	if got := StagingDirs(root, Options{}); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

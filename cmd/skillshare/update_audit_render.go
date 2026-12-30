@@ -11,6 +11,7 @@ import (
 
 // updateResult tracks the result of an update operation
 type updateResult struct {
+	resolveWarnings     []string
 	updated             int
 	upToDate            int // grouped skills already at the upstream commit
 	skipped             int
@@ -59,7 +60,7 @@ func batchAuditEntryFromAuditResult(name string, ar *audit.Result, skipAudit boo
 	for _, f := range ar.Findings {
 		msg := fmt.Sprintf("audit %s: %s (%s:%d)", f.Severity, f.ExplainedMessage(), f.File, f.Line)
 		if f.Snippet != "" {
-			msg += fmt.Sprintf("\n       %q", f.Snippet)
+			msg += "\n       " + audit.QuoteSnippet(f.Snippet)
 		}
 		entry.warnings = append(entry.warnings, msg)
 	}
@@ -259,7 +260,7 @@ func displayModifiedWarning(modified []string) {
 	for _, name := range modified {
 		ui.Row(ui.MarkWarn, name, modifiedSkillReason, width)
 	}
-	ui.Note("Run 'skillshare check <name> --diff' to see the changes. Update with --merge to keep them and merge upstream changes, or --force to discard them and reinstall")
+	ui.Note("Run 'skillshare check <name> --diff" + hintFlag + "' to see the changes. Use --force to discard them and reinstall. For Git skills, use --merge to keep them and merge upstream changes")
 }
 
 // displayNotMergedSection lists skills an update --merge left unchanged: a
@@ -277,7 +278,7 @@ func displayNotMergedSection(entries []batchBlockedEntry) {
 	for _, e := range entries {
 		ui.Row(ui.MarkFail, e.name, e.errMsg, width)
 	}
-	ui.Note("Kept the local versions. Run 'skillshare check <name> --diff' to see your changes, or update with --force to discard them and reinstall")
+	ui.Note("Kept the local versions. Run 'skillshare check <name> --diff" + hintFlag + "' to see your changes, or update with --force to discard them and reinstall")
 }
 
 // displayMissingTrackedReposWarning warns about tracked repos declared in
@@ -293,4 +294,27 @@ func displayMissingTrackedReposWarning(missing []string, isProject bool) {
 		ui.Row(ui.MarkWarn, name, missingTrackedRepoShortReason, width)
 	}
 	ui.Note(missingTrackedRepoHint(isProject))
+}
+
+func (r *updateResult) record(item updateJSONItem) {
+	r.items = append(r.items, item)
+	if item.Status == "updated" {
+		r.updated++
+	} else {
+		r.skipped++
+	}
+}
+
+func (r *updateResult) addSingleItem(name, kind string, err error) {
+	if len(r.items) > 0 || (r.updated == 0 && r.skipped == 0) {
+		return
+	}
+	item := updateJSONItem{Name: name, Type: kind, Status: "skipped"}
+	if r.updated > 0 {
+		item.Status = "updated"
+	} else if err != nil {
+		item.Status = "failed"
+		item.Error = err.Error()
+	}
+	r.items = append(r.items, item)
 }

@@ -74,7 +74,7 @@ Agent のみを変更した（または Agent 対応の Target にのみ Agent �
 skillshare sync agents
 ```
 
-`skillshare sync` は Skill と Agent の両方を一度に実行します。Agent ファイルのフォーマットと対応する Target については [Agents](/docs/understand/agents) を参照してください。
+通常の `skillshare sync` は Skill のみを同期します。Skill、Agent、extras、MCP、hooks をまとめて同期するには `skillshare sync --all` を使ってください（plugin を含める場合は `--plugins` を追加します）。Agent ファイルのフォーマットと対応する Target については [Agents](/docs/understand/agents) を参照してください。
 
 ---
 

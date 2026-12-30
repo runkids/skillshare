@@ -82,7 +82,7 @@ Expected:
 ### 4. Sync all — agents go to targets with agents path
 
 ```bash
-ss sync all -g
+ss sync --all -g
 ```
 
 Expected:

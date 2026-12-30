@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
+	"skillshare/internal/utils"
 )
 
 func cmdExtrasInit(args []string) error {
@@ -165,6 +167,8 @@ func (o extrasInitOptions) extra() config.ExtraConfig {
 		et := config.ExtraTargetConfig{Path: t.path, Flatten: t.flatten, As: t.as, Include: t.include, Exclude: t.exclude}
 		if t.mode != "" {
 			et.Mode = t.mode
+		} else if o.file != "" && sync.NeedsCopy(singleFileTargetPath(extra, et)) {
+			et.Mode = "copy"
 		}
 		extra.Targets = append(extra.Targets, et)
 	}
@@ -206,19 +210,45 @@ func checkExtraSourceFile(sourceDir, file string) error {
 	return nil
 }
 
+// extrasSourceDisplayPath names the folder extras init created or will
+// sync from: relative to base (the config dir in global mode, the project
+// root in project mode) when it sits inside it, otherwise the fuller
+// home-folded path. The result ends in a slash, like the messages it feeds.
+func extrasSourceDisplayPath(sourceDir, base string) string {
+	if rel, err := filepath.Rel(base, sourceDir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return filepath.ToSlash(rel) + "/"
+	}
+	return filepath.ToSlash(utils.FoldHomePath(sourceDir)) + "/"
+}
+
 func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 
+	var replaced []config.ExtraConfig
 	if o.force {
+		replaced = cfg.Extras
 		cfg.Extras = removeExtraByName(cfg.Extras, o.name)
 	} else if err := config.ValidateExtraNameUnique(o.name, cfg.Extras); err != nil {
 		return err
 	}
 
 	extra := o.extra()
+	extra.Source, err = storedExtraTargetPath(modeGlobal, extra.Source)
+	if err != nil {
+		return fmt.Errorf("resolve source path: %w", err)
+	}
+	for i, target := range extra.Targets {
+		if target.Path == "" {
+			return fmt.Errorf("--target requires a path argument")
+		}
+		extra.Targets[i].Path, err = storedExtraTargetPath(modeGlobal, target.Path)
+		if err != nil {
+			return fmt.Errorf("resolve target path: %w", err)
+		}
+	}
 	sourceDir := config.ResolveExtrasSourceDir(extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 	if err := checkExtraSourceFile(sourceDir, o.file); err != nil {
 		return err
@@ -240,8 +270,14 @@ func extrasInitGlobal(o extrasInitOptions, start time.Time) error {
 	if o.file != "" {
 		printSingleFileExtraCreated(extra, sourceDir, "")
 	} else {
-		ui.Done(ui.MarkOK, fmt.Sprintf("Created extras/%s/ with %s", o.name, plural(len(o.targets), "target")), 0)
-		ui.Next("skillshare sync extras", fmt.Sprintf("after adding files to extras/%s/", o.name))
+		shown := extrasSourceDisplayPath(sourceDir, config.BaseDir())
+		ui.Done(ui.MarkOK, fmt.Sprintf("Created %s with %s", shown, plural(len(o.targets), "target")), 0)
+		ui.Next("skillshare sync extras", fmt.Sprintf("after adding files to %s", shown))
+		for _, old := range replaced {
+			if old.Name == o.name {
+				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDir(old, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource()), sourceDir), "-g")
+			}
+		}
 	}
 
 	// Oplog
@@ -261,7 +297,9 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 		return err
 	}
 
+	var replaced []config.ExtraConfig
 	if o.force {
+		replaced = projCfg.Extras
 		projCfg.Extras = removeExtraByName(projCfg.Extras, o.name)
 	} else if err := config.ValidateExtraNameUnique(o.name, projCfg.Extras); err != nil {
 		return err
@@ -273,10 +311,8 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 		return err
 	}
 	projCfg.Extras = append(projCfg.Extras, extra)
-	if o.file != "" {
-		if err := projCfg.ValidateExtras(cwd, o.name); err != nil {
-			return err
-		}
+	if err := projCfg.ValidateExtras(cwd, o.name); err != nil {
+		return err
 	}
 
 	// Create source directory
@@ -291,8 +327,14 @@ func extrasInitProject(cwd string, o extrasInitOptions, start time.Time) error {
 	if o.file != "" {
 		printSingleFileExtraCreated(extra, sourceDir, " -p")
 	} else {
-		ui.Done(ui.MarkOK, fmt.Sprintf("Created .skillshare/extras/%s/ with %s", o.name, plural(len(o.targets), "target")), 0)
-		ui.Next("skillshare sync extras -p", fmt.Sprintf("after adding files to .skillshare/extras/%s/", o.name))
+		shown := extrasSourceDisplayPath(sourceDir, cwd)
+		ui.Done(ui.MarkOK, fmt.Sprintf("Created %s with %s", shown, plural(len(o.targets), "target")), 0)
+		ui.Next("skillshare sync extras -p", fmt.Sprintf("after adding files to %s", shown))
+		for _, old := range replaced {
+			if old.Name == o.name {
+				noteOldExtraLinks(oldExtraLinkDirs(old, config.ResolveExtrasSourceDirProject(old, projCfg.EffectiveExtrasSource(cwd), cwd), sourceDir), "-p")
+			}
+		}
 	}
 
 	// Oplog
@@ -364,7 +406,7 @@ func printExtrasInitHelp() {
 			{"--source <path>", "Custom source directory (overrides extras_source and default;\nrelative to the project root in project mode, to the extras source for a project extra)"},
 			{"--file <filename>", "Sync only this file from the source directory (single-file extra)"},
 			{"--as <filename>", "Target filename for every --target (requires --file; default: the --file name)"},
-			{"--mode <mode>", "Sync mode: merge (default), copy, symlink; import, prepend or append for single-file extras"},
+			{"--mode <mode>", "Sync mode: merge (default; copy for a .goosehints target file), copy, symlink;\nimport, prepend or append for single-file extras"},
 			{"--flatten", "Flatten files from subdirectories into target root (folder extras only)"},
 			{"--include <pattern>", "Sync only files matching this .gitignore pattern (repeatable; folder extras only)"},
 			{"--exclude <pattern>", "Skip files matching this .gitignore pattern (repeatable; folder extras only)"},

@@ -1,8 +1,13 @@
-import { useEffect, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { dialogGhost } from '../lib/exitGhost';
 import { topDialog } from '../lib/topDialog';
+import FocusTrap from './FocusTrap';
+
+// A form and its confirmation can unmount together, in either order.
+let openDialogs = 0;
+let previousOverflow = '';
 
 const maxWidthClass = {
   sm: 'max-w-sm',
@@ -36,6 +41,8 @@ interface DialogShellProps {
   preventClose?: boolean;
   className?: string;
   ariaLabel?: string;
+  /** Where the focus goes on close when what opened the dialog is gone, like a deleted row */
+  focusNext?: () => HTMLElement | null;
 }
 
 export default function DialogShell({
@@ -47,8 +54,10 @@ export default function DialogShell({
   preventClose = false,
   className = '',
   ariaLabel,
+  focusNext,
 }: DialogShellProps) {
-  const trapRef = useFocusTrap(open);
+  const trapRef = useRef<HTMLDivElement>(null);
+  useReturnFocus(open, trapRef, focusNext);
 
   useEffect(() => {
     if (!open) return;
@@ -70,33 +79,42 @@ export default function DialogShell({
   // Prevent background scroll while modal is open
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (openDialogs === 0) {
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openDialogs++;
     return () => {
-      document.body.style.overflow = prev;
+      openDialogs--;
+      if (openDialogs === 0) document.body.style.overflow = previousOverflow;
     };
   }, [open]);
 
   if (!open) return null;
 
   return createPortal(
-    <div
-      ref={dialogGhost}
-      className="ss-scrim p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={ariaLabel}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !preventClose) onClose();
-      }}
-    >
+    <FocusTrap inside={trapRef}>
       <div
-        ref={trapRef as RefObject<HTMLDivElement>}
-        className={`ss-dlg relative w-full max-h-[calc(100vh-2rem)] ${maxWidthClass[maxWidth]} ${paddingClass[padding]} animate-dialog-in ${className}`}
+        ref={dialogGhost}
+        className="ss-scrim p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel}
+        onMouseDown={(e) => {
+          if (e.target !== e.currentTarget || preventClose) return;
+          // The rest of the press would take the focus away from what opened the dialog.
+          e.preventDefault();
+          onClose();
+        }}
       >
-        {children}
+        <div
+          ref={trapRef}
+          className={`ss-dlg relative w-full max-h-[calc(100vh-2rem)] ${maxWidthClass[maxWidth]} ${paddingClass[padding]} animate-dialog-in ${className}`}
+        >
+          {children}
+        </div>
       </div>
-    </div>,
+    </FocusTrap>,
     document.body,
   );
 }

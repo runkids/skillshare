@@ -11,7 +11,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import { instructionsErrorMessage, formatSize, lineCount, lineDiff } from './instructionsView';
 import Tabs, { TabButton } from '../Tabs';
 
-/** Restore one target, or remove one other location: shows what its file goes back to before taking the shared file off it. */
+/** Removing one other location: shows what its file goes back to before taking the shared file off it. */
 export default function RestorePreviewDialog({
   name,
   target,
@@ -20,37 +20,26 @@ export default function RestorePreviewDialog({
   busy,
   onConfirm,
   onClose,
-  location = false,
 }: {
   name: string;
-  /** A target's name, or with location the location's folder as stored. */
+  /** The location's folder as stored. */
   target: string;
-  /** How the target gets the file: an import target only loses the import line. */
+  /** How the location gets the file: an import one only loses the import line. */
   mode: string;
-  /** The target as the row names it (Codex for a tool that is not a target). */
+  /** The location as the row names it. */
   label: string;
   busy: boolean;
   onConfirm: () => void;
   onClose: () => void;
-  /** target is another location: removing it also takes it out of the list. */
-  location?: boolean;
 }) {
   const t = useT();
   const [tab, setTab] = useState<'content' | 'diff'>('content');
   const { data, error } = useQuery({
-    queryKey: location
-      ? queryKeys.instructions.locationRestorePreview(name, target)
-      : queryKeys.instructions.restorePreview(name, target),
-    queryFn: () =>
-      location
-        ? api.getLocationRestorePreview(name, target)
-        : api.getSharedRestorePreview(name, target),
+    queryKey: queryKeys.instructions.locationRestorePreview(name, target),
+    queryFn: () => api.getLocationRestorePreview(name, target),
     gcTime: 0,
   });
-  const title = t(
-    location ? 'instructions.locations.removeTitle' : 'instructions.restorePreview.title',
-    { name, target: label },
-  );
+  const title = t('instructions.locations.removeTitle', { name, target: label });
   const lines = data ? data.content.replace(/\n$/, '').split('\n') : [];
   // The record behind the preview is kept per target file, not per shared file, so
   // its time can be another shared file's; the line says what happens, without a time.
@@ -153,13 +142,8 @@ export default function RestorePreviewDialog({
         <Button variant="ghost" onClick={onClose} disabled={busy}>
           {t('common.cancel')}
         </Button>
-        <Button
-          variant={location ? 'danger' : 'primary'}
-          onClick={onConfirm}
-          loading={busy}
-          disabled={!data}
-        >
-          {t(location ? 'instructions.locations.removeConfirm' : 'instructions.detail.restore')}
+        <Button variant="danger" onClick={onConfirm} loading={busy} disabled={!data}>
+          {t('instructions.locations.removeConfirm')}
         </Button>
       </div>
     </DialogShell>

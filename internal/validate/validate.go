@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"skillshare/internal/utils"
+	"skillshare/internal/sourcewalk"
 )
 
 var validTargetNameRegex = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]*$`)
@@ -187,11 +187,35 @@ func SourceLinkName(name string) error {
 // Rules:
 //   - Cannot be empty
 //   - Cannot be an absolute path
-//   - Split by "/", each segment must pass SkillName() validation except
-//     an existing first-level link under linkSource (empty disables links)
+//   - Split by "/", each segment must pass SkillName() validation
 //   - No empty, ".", or ".." segments
 //   - Total length max 256 characters
-func IntoPath(p, linkSource string) error {
+func IntoPath(p string) error {
+	return intoPath(p, nil)
+}
+
+// AgentGroup accepts a leading underscore for groups recorded by mixed
+// installs into a source link. The agent directory itself is never followed.
+func AgentGroup(p string) error {
+	return intoPath(p, func(name string) bool { return TrackedRepoName(name) == nil })
+}
+
+// IntoPathSyntax checks --into before the CLI knows the source directory.
+// InstallIntoPath must confirm any nonstandard first segment after loading it.
+func IntoPathSyntax(p string) error {
+	return intoPath(p, func(string) bool { return true })
+}
+
+// InstallIntoPath also accepts an existing first-level source link when
+// the skills source policy permits following it.
+func InstallIntoPath(p, source string, follow *sourcewalk.Follow) error {
+	return intoPath(p, func(name string) bool {
+		_, ok := follow.Resolve(filepath.Join(source, name))
+		return ok
+	})
+}
+
+func intoPath(p string, allowLink func(string) bool) error {
 	if p == "" {
 		return fmt.Errorf("--into path cannot be empty")
 	}
@@ -208,7 +232,7 @@ func IntoPath(p, linkSource string) error {
 			return fmt.Errorf("--into path contains invalid segment: %q", seg)
 		}
 		if err := SkillName(seg); err != nil {
-			if i == 0 && linkSource != "" && SourceLinkName(seg) == nil && utils.IsSymlinkOrJunction(filepath.Join(linkSource, seg)) {
+			if i == 0 && allowLink != nil && SourceLinkName(seg) == nil && allowLink(seg) {
 				continue
 			}
 			return fmt.Errorf("--into path segment %q: %w", seg, err)

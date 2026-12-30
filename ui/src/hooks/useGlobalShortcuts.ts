@@ -64,12 +64,15 @@ interface UseGlobalShortcutsOptions {
   onToggleHelp: () => void;
   onRefresh?: () => void;
   onNavigate?: (path: string) => void;
+  /** Something covers the whole page, so nothing behind it may move */
+  paused?: boolean;
 }
 
 export function useGlobalShortcuts({
   onToggleHelp,
   onRefresh,
   onNavigate,
+  paused = false,
 }: UseGlobalShortcutsOptions) {
   const defaultNavigate = useNavigate();
   const navigate = onNavigate ?? defaultNavigate;
@@ -100,12 +103,14 @@ export function useGlobalShortcuts({
           // Reset modifier state immediately — macOS often swallows the
           // Meta keyup after a Cmd+key shortcut, leaving the HUD stuck.
           setModifierHeld(false);
-          void navigate('/sync');
+          if (!paused) void navigate('/sync');
           return;
         }
         // All other modifier combos: let browser handle natively
         return;
       }
+
+      if (paused) return;
 
       // Skip when focus is inside an input, textarea, or contenteditable
       const tag = (e.target as HTMLElement)?.tagName;
@@ -200,7 +205,7 @@ export function useGlobalShortcuts({
       clearChord();
       clearModifierTimer();
     };
-  }, [navigate, onToggleHelp, onRefresh, clearChord]);
+  }, [navigate, onToggleHelp, onRefresh, clearChord, paused]);
 
   return { modifierHeld };
 }
