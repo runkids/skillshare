@@ -464,32 +464,41 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		return logSummary, fmt.Errorf("interactive selection not available in non-TTY mode")
 	}
 
-	fmt.Println()
-
-	selected, err := promptSkillSelection(skills)
-	if err != nil {
+	batchSummary, err := askAndInstallSkills(skills, discovery, cfg, opts, &logSummary)
+	if batchSummary == nil || err != nil {
 		return logSummary, err
 	}
-
-	if len(selected) == 0 {
-		ui.Done(ui.MarkNone, "No skills selected", 0)
-		return logSummary, nil
-	}
-	if err := resolveSkillUpdateNames(selected, source, cfg, opts); err != nil {
-		return logSummary, err
-	}
-
-	batchSummary := installSelectedSkills(selected, discovery, cfg, opts)
-	if batchSummary.Err != nil {
-		return logSummary, batchSummary.Err
-	}
-	logSummary.InstalledSkills = append(logSummary.InstalledSkills, batchSummary.InstalledSkills...)
-	logSummary.FailedSkills = append(logSummary.FailedSkills, batchSummary.FailedSkills...)
-	logSummary.SkippedSkills = append(logSummary.SkippedSkills, batchSummary.SkippedSkills...)
-	logSummary.SkillCount = len(logSummary.InstalledSkills)
 	agentErr := installDiscoveredAgents(discovery, cfg, opts, &logSummary)
 
 	return logSummary, firstError(allSkillsFailedError(len(batchSummary.InstalledSkills)+len(batchSummary.SkippedSkills), batchSummary.Failures), agentErr)
+}
+
+// askAndInstallSkills lets the user choose from skills, installs those, and adds
+// them to summary. It returns nil when nothing was chosen.
+func askAndInstallSkills(skills []install.SkillInfo, discovery *install.DiscoveryResult, cfg *config.Config, opts install.InstallOptions, summary *installLogSummary) (*installBatchSummary, error) {
+	fmt.Println()
+
+	selected, err := askWhichSkills(skills)
+	if err != nil {
+		return nil, err
+	}
+	if len(selected) == 0 {
+		ui.Done(ui.MarkNone, "No skills selected", 0)
+		return nil, nil
+	}
+	if err := resolveSkillUpdateNames(selected, discovery.Source, cfg, opts); err != nil {
+		return nil, err
+	}
+
+	batch := installSelectedSkills(selected, discovery, cfg, opts)
+	if batch.Err != nil {
+		return nil, batch.Err
+	}
+	summary.InstalledSkills = append(summary.InstalledSkills, batch.InstalledSkills...)
+	summary.FailedSkills = append(summary.FailedSkills, batch.FailedSkills...)
+	summary.SkippedSkills = append(summary.SkippedSkills, batch.SkippedSkills...)
+	summary.SkillCount = len(summary.InstalledSkills)
+	return &batch, nil
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
