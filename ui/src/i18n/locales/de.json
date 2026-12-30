@@ -1523,6 +1523,8 @@
   "install.url.install": "{items} installieren",
   "install.url.onlySkills": "Keine Agents gefunden. skillshare sucht nur im obersten agents/-Ordner der Quelle, daher sind dies Skills und erscheinen auf der Skills-Seite. Für Agents aus einem Unterordner den Pfad anhängen: owner/repo/path/to/folder.",
   "install.url.onlyAgents": "Keine Skills in dieser Quelle. Dies sind Agents und erscheinen auf der Agents-Seite.",
+  "install.url.sharedName": "Mehrere Skills heißen hier {names}. Wähle den gewünschten anhand seines Ordners.",
+  "install.url.notInSource": "In dieser Quelle gibt es keinen Skill namens {names}, daher wurde dafür nichts ausgewählt.",
   "install.url.demo.to": "Dein Quellordner",
   "install.url.demo.new": "Neue Version",
   "install.url.demo.again": "Erneut laden",

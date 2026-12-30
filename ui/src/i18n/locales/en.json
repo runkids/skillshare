@@ -1523,6 +1523,8 @@
   "install.url.install": "Install {items}",
   "install.url.onlySkills": "No agents found. skillshare looks for an agents/ folder at the top of the source, so these are skills and will show on the Skills page. To get agents from a subfolder, add its path: owner/repo/path/to/folder.",
   "install.url.onlyAgents": "No skills found in this source. These are agents and will show on the Agents page.",
+  "install.url.sharedName": "Several skills here are called {names}. Pick the one you want by its folder.",
+  "install.url.notInSource": "This source has no skill called {names}, so nothing was picked for it.",
   "install.url.demo.to": "Your source folder",
   "install.url.demo.new": "New version",
   "install.url.demo.again": "Download again",

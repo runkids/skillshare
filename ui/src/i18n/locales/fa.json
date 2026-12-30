@@ -1523,6 +1523,8 @@
   "install.url.install": "نصب {items}",
   "install.url.onlySkills": "هیچ agent پیدا نشد. skillshare فقط پوشه agents/ را در بالاترین سطح منبع جست‌وجو می‌کند، پس این‌ها skill هستند و در صفحه Skills نمایش داده می‌شوند. برای agentهای یک زیرپوشه، مسیر آن را اضافه کنید: owner/repo/path/to/folder.",
   "install.url.onlyAgents": "این منبع هیچ skill ندارد. این‌ها agent هستند و در صفحه Agents نمایش داده می‌شوند.",
+  "install.url.sharedName": "چند skill در اینجا {names} نام دارند. آن را که می‌خواهید از روی پوشه‌اش انتخاب کنید.",
+  "install.url.notInSource": "این منبع skillی به نام {names} ندارد، پس چیزی برای آن انتخاب نشد.",
   "install.url.demo.to": "پوشهٔ منبع شما",
   "install.url.demo.new": "نسخهٔ جدید",
   "install.url.demo.again": "دانلود دوباره",
