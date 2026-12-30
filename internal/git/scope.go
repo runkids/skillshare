@@ -40,11 +40,15 @@ func WriteScopeGitignore(dir, scope string) error {
 		return nil
 	}
 
+	return os.WriteFile(gitignore, []byte(defaultGitignore(scope)), 0o644)
+}
+
+func defaultGitignore(scope string) string {
 	lines := []string{".DS_Store", "__pycache__/", "*.pyc"}
 	if scope == "root" {
 		lines = append([]string{ConfigIgnoreRule}, lines...)
 	}
-	return os.WriteFile(gitignore, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // ConfigIgnoreRule is the .gitignore line that keeps skillshare's own
@@ -189,6 +193,55 @@ func hasDefaultAttributes(dir string) bool {
 	}
 	data, err := os.ReadFile(path)
 	return err == nil && string(data) == defaultAttributes
+}
+
+// CommitScaffold commits the files InitScopeRepo wrote, when they are all that
+// a repo without commits holds. Left untracked they count as local changes, and
+// the first pull refuses. With anything else in the repo it does nothing: the
+// pull would refuse anyway, and a first commit lets Discard delete the rest.
+func CommitScaffold(dir, scope string) error {
+	if _, err := GetCurrentFullHash(dir); err == nil {
+		return nil // has history
+	}
+	// A source inside another repo must not add a commit to that one.
+	prefix := gitenv.Command("rev-parse", "--show-prefix")
+	prefix.Dir = dir
+	if out, err := prefix.Output(); err != nil || strings.TrimSpace(string(out)) != "" {
+		return err
+	}
+	changes, err := GetStatus(dir)
+	if err != nil || changes == "" {
+		return err
+	}
+	var paths []string
+	for _, line := range strings.Split(changes, "\n") {
+		path := line[3:] // after the two status letters and a space
+		switch {
+		case path == ".gitignore" && hasDefaultGitignore(dir, scope):
+		case path == ".gitattributes" && hasDefaultAttributes(dir):
+		default:
+			return nil
+		}
+		paths = append(paths, path)
+	}
+	run := func(args ...string) error {
+		cmd := gitenv.Command(append(append(args, "--"), paths...)...)
+		cmd.Dir = dir
+		cmd.Env = append(cmd.Env, FallbackIdentityEnv(dir)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("git %s failed: %w: %s", args[0], err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+	if err := run("add"); err != nil {
+		return err
+	}
+	return run("commit", "-m", "Initial commit")
+}
+
+func hasDefaultGitignore(dir, scope string) bool {
+	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	return err == nil && string(data) == defaultGitignore(scope)
 }
 
 // ensureGitignoreEntry appends entry as a line to dir/.gitignore when absent,

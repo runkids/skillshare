@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+
+	"skillshare/internal/testutil"
 )
 
 func TestCheckUnpushedConfigHistory(t *testing.T) {
@@ -1247,5 +1249,100 @@ func TestInitScopeRepoPreservesAttributes(t *testing.T) {
 				t.Fatalf("unexpected attributes: %q, %v", data, err)
 			}
 		})
+	}
+}
+
+func TestCommitScaffold(t *testing.T) {
+	write := func(t *testing.T, path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, parent, dir string)
+		want  string // commits in the repo that holds dir
+	}{
+		{"only the scaffold", func(*testing.T, string, string) {}, "1"},
+		{"a skill", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, "mine", "SKILL.md"), "x") }, "0"},
+		{"an edited .gitignore", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, ".gitignore"), "drafts/\n") }, "0"},
+		{"edited attributes", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, ".gitattributes"), "* text\n") }, "0"},
+		{"a staged file", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "note.md"), "x")
+			testutil.RunGit(t, dir, "init")
+			testutil.RunGit(t, dir, "add", "note.md")
+		}, "0"},
+		{"history", func(t *testing.T, _, dir string) {
+			testutil.RunGit(t, dir, "init")
+			testutil.ConfigureGitUser(t, dir)
+			testutil.RunGit(t, dir, "commit", "--allow-empty", "-m", "mine")
+		}, "1"},
+		{"another repo around it", func(t *testing.T, parent, _ string) { testutil.RunGit(t, parent, "init") }, "0"},
+		{"another repo that ignores it", func(t *testing.T, parent, _ string) {
+			testutil.RunGit(t, parent, "init")
+			write(t, filepath.Join(parent, ".gitignore"), "skills/\n")
+		}, "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "skills")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			tc.setup(t, parent, dir)
+			if _, err := InitScopeRepo(dir, "skills", false); err != nil {
+				t.Fatal(err)
+			}
+			if err := CommitScaffold(dir, "skills"); err != nil {
+				t.Fatal(err)
+			}
+			if got := testutil.RunGit(t, dir, "rev-list", "--count", "--all"); got != tc.want {
+				t.Errorf("commits = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// A commit that fails is tried again when the remote is added again.
+func TestCommitScaffold_RetriesAfterFailure(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := InitScopeRepo(dir, "skills", true); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, dir, "config", "commit.gpgsign", "true")
+	testutil.RunGit(t, dir, "config", "gpg.program", "no-such-program")
+	if err := CommitScaffold(dir, "skills"); err == nil {
+		t.Fatal("want an error from the failed signing")
+	}
+	testutil.RunGit(t, dir, "config", "commit.gpgsign", "false")
+
+	if err := CommitScaffold(dir, "skills"); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.RunGit(t, dir, "ls-tree", "--name-only", "HEAD"); got != ".gitignore" {
+		t.Errorf("committed files = %q", got)
+	}
+}
+
+func TestCommitScaffold_WithoutIdentity(t *testing.T) {
+	for _, key := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"} {
+		t.Setenv(key, "")
+		os.Unsetenv(key)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	dir := t.TempDir()
+	testutil.RunGit(t, dir, "init") // a repo of the user's own gets no local identity
+	testutil.RunGit(t, dir, "config", "user.useConfigOnly", "true")
+	if _, err := InitScopeRepo(dir, "skills", true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CommitScaffold(dir, "skills"); err != nil {
+		t.Error(err)
 	}
 }

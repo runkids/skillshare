@@ -11,7 +11,7 @@ import type {
 export const gitApi = {
   gitStatus: () => http.get<GitStatus>('/git/status'),
   gitSetRoot: (scope: string, remoteURL?: string) =>
-    http.post<{ success: boolean; scope: string; gitRoot: string }>(
+    http.post<{ success: boolean; scope: string; gitRoot: string; warnings: string[] }>(
       '/git/root',
       remoteURL ? { scope, remoteURL } : { scope },
     ),
