@@ -57,6 +57,34 @@ func TestHandleCreateSourceLink_Success(t *testing.T) {
 	}
 }
 
+func TestHandleCreateSourceLink_TildePath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(t.TempDir())
+
+	s, src := newTestServer(t)
+	target := filepath.Join(home, "dev", "kit")
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := postSourceLink(t, s, sourceLinkRequest{Path: "~/dev/kit"})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("got %d: %s", rr.Code, rr.Body.String())
+	}
+	var res struct{ Path, Target string }
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Path != filepath.Join(src, "_kit") || res.Target != target {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+	if got, err := utils.ResolveLinkTarget(res.Path); err != nil || got != target {
+		t.Fatalf("link = %q, %v", got, err)
+	}
+}
+
 func TestHandleCreateSourceLink_GuardRefusal(t *testing.T) {
 	s, src := newTestServer(t)
 	for _, tc := range []struct{ path, reason string }{
