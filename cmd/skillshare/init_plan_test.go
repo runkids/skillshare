@@ -98,6 +98,57 @@ func TestInspectRemote_FindsSkillsFolder(t *testing.T) {
 	}
 }
 
+func TestInspectRemote_FindsSkillsFolderInDotfilesRepo(t *testing.T) {
+	repo := t.TempDir()
+	for _, rel := range []string{
+		"README.md",
+		filepath.Join("skills", "one", "SKILL.md"),
+		filepath.Join("zsh", "rc"),
+	} {
+		full := filepath.Join(repo, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "dotfiles")
+
+	r := inspectRemote(repo)
+
+	if r.subdir != "skills" || !slices.Equal(r.names, []string{"one"}) || r.skills != 1 {
+		t.Errorf("subdir = %q, names = %v, skills = %d; want subdir=skills, names=[one], skills=1", r.subdir, r.names, r.skills)
+	}
+}
+
+func TestInspectRemote_RootUsedWhenSkillsExistOutsideSkillsFolder(t *testing.T) {
+	repo := t.TempDir()
+	for _, rel := range []string{
+		filepath.Join("skills", "one", "SKILL.md"),
+		filepath.Join("other", "two", "SKILL.md"),
+	} {
+		full := filepath.Join(repo, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "mixed skills")
+
+	r := inspectRemote(repo)
+
+	if r.subdir != "" || r.skills != 2 {
+		t.Errorf("subdir = %q, skills = %d; want subdir=\"\" and skills=2 when skills exist outside skills/", r.subdir, r.skills)
+	}
+}
+
 func TestInspectRemote_AnchoredConfigRuleMeansRootScope(t *testing.T) {
 	repo := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(repo, "skills", "pdf"), 0o755); err != nil {

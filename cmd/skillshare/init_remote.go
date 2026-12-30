@@ -369,12 +369,19 @@ func resetToRemoteBranch(gitRoot, ref string) error {
 	return nil
 }
 
-// hasSkillDirsBesides reports whether dir holds a skill folder other than
-// the one named skip.
+// hasSkillDirsBesides reports whether dir holds a skill (a folder with
+// SKILL.md, directly or in a subfolder) outside the folder named skip.
 func hasSkillDirsBesides(dir, skip string) bool {
-	entries, _ := os.ReadDir(dir)
-	for _, e := range entries {
-		if e.Name() != skip && isSkillEntry(dir, e) {
+	if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err == nil {
+		return true
+	}
+	skills, _, err := ssync.DiscoverSourceSkillsLite(dir)
+	if err != nil {
+		return false
+	}
+	prefix := skip + "/"
+	for _, s := range skills {
+		if s.RelPath != skip && !strings.HasPrefix(s.RelPath, prefix) {
 			return true
 		}
 	}
