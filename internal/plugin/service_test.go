@@ -1116,6 +1116,28 @@ func loadBinding(t *testing.T, s *Service) Binding {
 	return cfg.packages["demo"].Bindings["claude"]
 }
 
+// An imported Claude plugin has no source of ours, so its marketplace cache is refreshed first.
+// A version that does not move is reported as unchanged rather than installed.
+func TestClaudeUpdateOfAnImportRefreshesItsMarketplace(t *testing.T) {
+	s, agents := importedDemo(t)
+	agents.version = "1.0.0"
+	agents.commands = nil
+	p, err := s.Preview(context.Background(), Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+	if err != nil || p.Blocked {
+		t.Fatalf("preview: %+v %v", p, err)
+	}
+	result, err := s.Apply(context.Background(), Request{Action: "update", Name: "demo", Targets: []string{"claude"}}, p.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(agents.commands[:2], []string{"claude plugin marketplace update team", "claude plugin update demo@team --scope user --json"}) {
+		t.Fatalf("commands: %q", agents.commands)
+	}
+	if len(result.Results) != 1 || result.Results[0].Status != "unchanged" || result.Results[0].Message != "unchanged, 1.0.0" {
+		t.Fatalf("result: %+v", result.Results)
+	}
+}
+
 // An imported plugin updates to whatever its native marketplace now holds, and records it.
 func TestClaudeUpdateOfAnImportRecordsTheVersionItInstalled(t *testing.T) {
 	s, _ := importedDemo(t)

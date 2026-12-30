@@ -363,6 +363,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			intent = local.Applied.Intent
 		}
 		b := c.Binding
+		before := b.Version
 		b.Cleanup, b.ContextChanged, b.RefChanged, b.ImportRetained, b.MachineLocal, b.SharedSync = false, false, false, false, false, nil
 		local.Pending = &receipt{Intent: intent, Store: s.storeIdentity(c.Target), Binding: b, Action: c.Action}
 		if c.ompRemoval != nil {
@@ -382,6 +383,7 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			c.ompRemoval = &removal
 		}
 		applyErr := s.applyChange(ctx, c, &b)
+		c.Unchanged = c.Action == "update" && c.Binding.Source == "" && before != "" && b.Version == before
 		if applyErr == nil && view != nil && view.Resume {
 			applyErr = s.applyHerdrLayoutView(ctx, d, view, &local)
 		}
@@ -425,6 +427,10 @@ func (s *Service) applyPlan(ctx context.Context, r Request, p *Plan) (_ *Result,
 			local.Legacy = nil
 			b.Pending = ""
 			outcome.Status, outcome.Message = "installed", "Native installation recorded. Reload the Agent and complete any required login or hook trust."
+			if c.Unchanged {
+				outcome.Status = "unchanged"
+				outcome.Message = "unchanged, " + b.Version
+			}
 			if c.Action == "remove" || c.Action == "forget" {
 				local.Applied = nil
 				outcome.Status = "removed"

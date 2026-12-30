@@ -288,6 +288,18 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 			market := marketOf(b.ID)
 			args, err = []string{"plugin", "marketplace", "upgrade", market}, nil
 		}
+		// An imported Claude plugin has no source of ours, so the refresh above never
+		// ran. Claude compares the plugin with its cached marketplace and finds nothing
+		// new until that cache is updated.
+		if agent == "claude" && c.Action == "update" && b.Source == "" {
+			market := marketOf(b.ID)
+			if err := s.checkApplyIntent(); err != nil {
+				return err
+			}
+			if _, err := s.run(ctx, c.Target, "plugin", "marketplace", "update", market); err != nil {
+				return err
+			}
+		}
 		if err != nil {
 			return err
 		}
