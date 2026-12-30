@@ -290,7 +290,7 @@ func cmdUpdate(args []string) error {
 		}
 	} else {
 		bundleNames := configuredBundleNames("", &resolveWarnings)
-		items := newUpdatableItems(sourcePath, walk)
+		items := &updatableItems{sourceDir: sourcePath, walks: []sourcewalk.Options{walk}, store: metaStore}
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
@@ -310,7 +310,7 @@ func cmdUpdate(args []string) error {
 			}
 
 			if isGroupDir(name, sourcePath, metaStore, walk.Follow) {
-				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
+				groupMatches, groupErr := resolveGroupWithStore(name, sourcePath, metaStore, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
 					continue
@@ -341,7 +341,7 @@ func cmdUpdate(args []string) error {
 		}
 
 		for _, group := range opts.groups {
-			groupMatches, err := resolveGroupUpdatable(group, sourcePath, walk)
+			groupMatches, err := resolveGroupWithStore(group, sourcePath, metaStore, walk)
 			if err != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 				continue
@@ -399,7 +399,7 @@ func cmdUpdate(args []string) error {
 		var r updateResult
 		var updateErr error
 		if t.isRepo {
-			if mr, missing := missingTrackedRepoResult(t); opts.all && missing {
+			if mr, missing := missingTrackedRepoResult(t); missing {
 				r = mr
 			} else {
 				r, updateErr = updateTrackedRepo(uc, t.name)
@@ -420,7 +420,7 @@ func cmdUpdate(args []string) error {
 			r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 			return jsonWriteResult(&r, updateErr)
 		}
-		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
+		displayMissingTrackedReposWarning(sourcePath, r.missingTrackedRepos, false)
 		return updateErr
 	}
 

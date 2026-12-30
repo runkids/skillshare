@@ -118,7 +118,7 @@ skillshare update --all --json
 
 가능한 `status` 값: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, 그리고 `--discover`가 설치한 새 skill은 `installed`입니다. 항목이 실패하면 `error` 필드가 포함됩니다. 로컬 변경 때문에 건너뛴 원격 skill은 `"error": "local changes since install"`이 있는 `skipped` 항목입니다. `--merge`를 사용하면 upstream 변경 사항이 편집 내용에 병합된 skill은 `merged` 항목이 되며 업데이트된 것으로 집계됩니다. 병합하지 못한 skill은 `conflict` 항목이 되고, 그 `error`에 충돌한 파일이 표시되며 건너뜀으로 집계됩니다. 직접 만든 커밋이 upstream과 충돌한 tracked 저장소도 `--force` 여부와 관계없이 `conflict` 항목이 됩니다.
 
-배치 업데이트에서 원격 skill이 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
+배치 업데이트에서 원격 skill이나 tracked repo가 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
 
 `up_to_date` 또는 `pruned`로 집계된 skill은 `items`에 포함되지 않습니다.
 
@@ -126,7 +126,7 @@ skillshare update --all --json
 
 `new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나, 설치에 실패했거나, 실행이 중단되어 설치하지 못한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
 
-tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없는 경우, 각각은 간결한 `error`(`clone directory absent`)와 함께 skipped `repo` 항목으로 보고되며, 집계된 `missing_tracked_repos` 요약에는 이름과 일회성 재수화(rehydration) 힌트가 포함됩니다:
+tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없는 경우, 각각은 간결한 `error`(`clone directory absent` 또는 `files are here, Git data (.git) is missing`)와 함께 skipped `repo` 항목으로 보고되며, 집계된 `missing_tracked_repos` 요약에는 이름과 일회성 재수화(rehydration) 힌트가 포함됩니다:
 
 ```json
 {
@@ -289,12 +289,14 @@ Next
 `.metadata.json`이 tracked 저장소(`tracked: true`)를 선언했지만 클론 디렉터리가 디스크에 없는 경우 — 클론 디렉터리가 관리되는 `.gitignore` 블록에 있기 때문에 새 머신에서 흔히 발생합니다 — `update --all`은 더 이상 이를 조용히 건너뛰지 않습니다. 누락된 각 저장소를 보고하고 재수화 방법을 안내합니다:
 
 ```
-! 1 tracked repo declared in metadata but missing on disk
+! 1 tracked repo with Git data missing on disk
 ! _team-skills  clone directory absent
   Run 'skillshare install -g' to rehydrate tracked repositories, or 'skillshare uninstall <name> -g' to remove an unwanted declaration
 ```
 
 이는 global mode와 project(`-p`) mode 모두에 적용됩니다. metadata로부터 클론을 다시 생성하려면 인수 없이 [install](/docs/reference/commands/install)을 실행하세요([Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) 참고).
+
+폴더는 있지만 `.git`이 없는 repo도 `files are here, Git data (.git) is missing`이라는 이유와 함께 같은 방식으로 보고되며, 인수 없는 `install`이 [Git 데이터를 추가](/docs/understand/tracked-repositories#files-without-git)합니다.
 
 global mode에서는 checkout이 없는 불필요한 선언을 `skillshare uninstall <name> -g`로 제거할 수도 있습니다. trash로 이동하지 않으므로 trash에서 복원할 수 없습니다. project mode에서는 `skillshare uninstall <name> -p`로 공유 `config.yaml`에서도 제거할 수 있습니다.
 

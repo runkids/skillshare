@@ -248,6 +248,8 @@ Tracked repos are pinned too. They are reset to the pinned commit but stay on th
 
 A pin only moves when you move the skill, with `update` or a forced reinstall. If a teammate's pin is newer than your copy, other commands leave the pin alone until `skillshare install -p` brings your copy up to it. `install -p` does not move a skill you edited or a tracked repo with commits of your own; it says so and leaves the copy alone. `install -p --dry-run` does not fetch, so for a repo with commits of your own it only warns that the move may be refused. `skillshare install -p --force` replaces your changes with the pinned commit. A Git checkout, which is a tracked repo or a skill folder that has its own `.git`, is not moved even then while it has uncommitted changes; commit or discard them first. A folder with the same name but no install record, such as a skill you wrote, is also left alone and reported as failed. If its files are committed to the project, it is skipped without an error, except with `--frozen`; so is a committed copy that you or a pull changed. Rename it to keep both, or run `skillshare install -p --force` to replace it. `--force` also installs skills the audit would block; deleting the folder and running `skillshare install -p` does not.
 
+For a tracked repo missing `.git`, `install -p` compares files with the pinned commit even without `.metadata.json`. If they match, it restores only `.git`. If they differ, even `--force` leaves the folder untouched.
+
 Skills installed with an earlier skillshare version have no recorded commit. They are pinned the next time they are updated or reinstalled.
 
 Agents have a lockfile of their own, `.skillshare/agents.lock.json`: see [Share project agents with your team](./agents.md#share-project-agents).

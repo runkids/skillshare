@@ -276,6 +276,8 @@ even with `--force`; update them by name instead.
 
 **Safety:** Tracked repos with uncommitted changes are skipped, unless every file already is the upstream file (a file sync copied them without `.git`); then the new commit is audited and the branch moves without writing files. The refusal marks such paths `(already matches upstream)`; `--dry-run` does not compare. Repos whose git status cannot be read fail. A remote skill whose files changed since install is skipped too; `check` reports it as `modified`. Use `--force` to override all three, or `--merge` to keep a modified skill's edits and merge upstream's changes into them. After a clean merge the skill stays `modified`, so later updates need `--merge` again. A tracked repo checked out on another branch than the one it records is skipped with an error (`checked out feature, tracking main`), and `--force` does not change that; `git switch` back first.
 
+**Tracked repo without `.git`:** When a file sync copied the files but not `.git`, `update` skips the repo with `files are here, Git data (.git) is missing`. Run `skillshare install -g` (or `-p`): if every file matches upstream, apart from ignored files, untracked OS files such as `.DS_Store` and an untracked root `.skillignore.local`, and passes the audit, it adds `.git` without rewriting them; otherwise it changes nothing and lists what differs. In a pinned project, the comparison uses the locked commit even without `.metadata.json`. `--force` does not override that comparison. If the files are from an older commit, run `update` on the machine that has `.git`, let the sync finish, then run `install` again.
+
 Only one skillshare process updates a Git checkout at a time; another waits up to a minute, then fails with `another skillshare process is still updating <path>`.
 
 **Security:** Tracked updates (including `install --track --update`) pull and audit
@@ -333,7 +335,7 @@ skillshare uninstall my-skill --json
 
 **Folders without a record:** When saving the record failed (a full disk, for example), run the same install again without `--force`: a folder that holds exactly the skill being installed only gets its record. A folder that differs in any way, apart from files the system adds such as `.DS_Store`, is kept and reported as `already exists`.
 
-**After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
+**After reconcile:** If `install` or another reconcile walks a followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. A plain folder, an absent path or an unfollowed or unavailable link is not normalized this way.
 
 **Linked roots:** Use `unlink` for a linked root containing `SKILL.md`. Even with `--force`, `uninstall` refuses that root and a batch reports it as failed while processing other items. Uninstalling a child can move it out of the actual checkout. A real folder and its child named together move to trash only once.
 

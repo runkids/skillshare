@@ -118,7 +118,7 @@ skillshare update --all --json
 
 可能的 `status` 值：`updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`，以及由 `--discover` 安裝的新 skill 會是 `installed`。當某個項目失敗時，會包含 `error` 欄位。因本機變更而被略過的遠端 skill，是一個帶有 `"error": "local changes since install"` 的 `skipped` 項目。使用 `--merge` 時，upstream 變更已合併進其編輯內容的 skill 是一個 `merged` 項目，並計入已更新；無法合併的是一個 `conflict` 項目，其 `error` 會列出衝突的檔案，並計入已略過。自己的 commit 與 upstream 衝突的 tracked 儲存庫也是一個 `conflict` 項目，無論是否使用 `--force`。
 
-批次更新時，若遠端 skill 已在 upstream commit，會保持不變並計入 `up_to_date` 欄位。數量為 0 時省略此欄位。
+批次更新時，若遠端 skill 或 tracked 儲存庫已在 upstream commit，會保持不變並計入 `up_to_date` 欄位。數量為 0 時省略此欄位。
 
 計入 `up_to_date` 或 `pruned` 的 skill 不會出現在 `items` 中。
 
@@ -126,7 +126,7 @@ skillshare update --all --json
 
 `new_skills` 列出 update 已記為看過但沒有安裝的[上游新增 skills](/docs/reference/commands/check#new-skills-upstream)，格式與 `check --json` 相同：不加 `--discover` 時是找到的所有新 skill，加 `--discover` 時是被稽核阻擋、安裝失敗，或執行中斷而沒裝到的那些。沒有時以及 `--dry-run` 時為 `[]`。之後的 `update` 與 `check` 不會再回報它們，所以執行 `update --json` 的 script 應依這份清單處理。
 
-當 tracked 儲存庫已在 metadata 中宣告但實際磁碟上缺失時，每個項目會被回報為已跳過的 `repo` 項目，附上簡短的 `error`（`clone directory absent`），並在彙總的 `missing_tracked_repos` 中列出名稱及一次性的復原提示：
+當 tracked 儲存庫已在 metadata 中宣告但實際磁碟上缺失時，每個項目會被回報為已跳過的 `repo` 項目，附上簡短的 `error`（`clone directory absent` 或 `files are here, Git data (.git) is missing`），並在彙總的 `missing_tracked_repos` 中列出名稱及一次性的復原提示：
 
 ```json
 {
@@ -289,12 +289,14 @@ Next
 若 `.metadata.json` 宣告了某個 tracked 儲存庫（`tracked: true`），但其 clone 目錄在磁碟上不存在 — 這在全新的機器上很常見，因為 clone 目錄位於受管理的 `.gitignore` 區塊中 — `update --all` 不會再靜默跳過它。它會回報每個缺失的儲存庫，並提示你進行復原：
 
 ```
-! 1 tracked repo declared in metadata but missing on disk
+! 1 tracked repo with Git data missing on disk
 ! _team-skills  clone directory absent
   Run 'skillshare install -g' to rehydrate tracked repositories, or 'skillshare uninstall <name> -g' to remove an unwanted declaration
 ```
 
 這適用於 global 與 project（`-p`）模式。若要從 metadata 重新建立 clones，執行不帶參數的 [install](/docs/reference/commands/install)（詳見 [Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone)）。
+
+資料夾存在但沒有 `.git` 的儲存庫也會以同樣方式回報，原因為 `files are here, Git data (.git) is missing`；不帶參數的 `install` 會[補上 Git 資料](/docs/understand/tracked-repositories#files-without-git)。
 
 在 global 模式下，也可以執行 `skillshare uninstall <name> -g` 移除沒有 checkout 的多餘宣告；不會移入 trash，因此無法透過 trash 復原。在 project 模式下，`skillshare uninstall <name> -p` 也會將它從共用的 `config.yaml` 移除。
 

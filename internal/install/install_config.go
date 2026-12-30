@@ -30,10 +30,11 @@ var ErrUnrecordedFolder = errors.New("no install record for this folder, so it m
 
 // configSkillEntry pairs a SkillEntryDTO with its parsed Source.
 type configSkillEntry struct {
-	dto    SkillEntryDTO
-	source *Source
-	relock bool // already installed, but at another commit than the lockfile's
-	fresh  bool // takes the place of a folder that is not a copy of the skill
+	dto        SkillEntryDTO
+	source     *Source
+	relock     bool // already installed, but at another commit than the lockfile's
+	restoreGit bool
+	fresh      bool // takes the place of a folder that is not a copy of the skill
 	// unrecorded: a folder without a record stands there. When it holds this very
 	// skill, such as one an earlier run could not record, it gets its record.
 	unrecorded bool
@@ -181,8 +182,23 @@ func MetadataSkillEntries(store *MetadataStore) []SkillEntryDTO {
 	return dtos
 }
 
+const MissingGitReason = "files are here, Git data (.git) is missing"
+
+// CanRestoreGit excludes links and any existing .git, including dangling links.
+func CanRestoreGit(dir string) bool {
+	if !utils.IsTrackedRepoDir(filepath.Base(dir)) {
+		return false
+	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || utils.IsLinkMode(dir, info.Mode()) {
+		return false
+	}
+	_, err = os.Lstat(filepath.Join(dir, ".git"))
+	return os.IsNotExist(err)
+}
+
 // MissingFromConfig returns the config skills InstallFromConfig would install:
-// entries with a name whose directory does not exist on disk.
+// absent directories and tracked directories missing Git data.
 func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 	sourcePath := ctx.SourcePath()
 	var missing []SkillEntryDTO
@@ -190,7 +206,8 @@ func MissingFromConfig(ctx InstallContext) []SkillEntryDTO {
 		if _, bareName := skill.EffectiveParts(); strings.TrimSpace(bareName) == "" {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(sourcePath, filepath.FromSlash(skill.FullName()))); err != nil {
+		dir := filepath.Join(sourcePath, filepath.FromSlash(skill.FullName()))
+		if _, err := os.Stat(dir); err != nil || skill.Tracked && skill.Source != "" && CanRestoreGit(dir) {
 			missing = append(missing, skill)
 		}
 	}
@@ -331,8 +348,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		relock, fresh, unrecorded, pinned := false, false, false, false
 		// A dry run leaves the folder that would move away.
 		vacated := opts.DryRun && !followed && slices.Contains(slices.Collect(maps.Values(opts.Moved)), displayName)
-		if _, err := os.Stat(destPath); err == nil && !vacated {
-			// Exact, so a nested skill never borrows the record of a root namesake.
+		// File sync may omit both .git and the local install record. Compare
+		// against the staged checkout even with --force, never replace the folder.
+		restoreGit := skill.Tracked && skill.Source != "" && !vacated && CanRestoreGit(destPath)
+		if _, err := os.Stat(destPath); err == nil && !vacated && !restoreGit {
 			entry := store.GetExact(at)
 			pinned = (opts.Force || opts.Update) && locked != ""
 			unrecorded = !skill.Tracked && !opts.DryRun && !opts.KeepUnrecorded && !(pinned && opts.Force) && !IsGitRepo(destPath) &&
@@ -416,7 +435,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			continue
 		}
 
-		e := configSkillEntry{dto: skill, relock: relock, fresh: fresh, unrecorded: unrecorded, pinned: pinned}
+		e := configSkillEntry{dto: skill, relock: relock, restoreGit: restoreGit, fresh: fresh, unrecorded: unrecorded, pinned: pinned}
 		if err := CheckGroup(sourcePath, group, opts.SourceFollow); err != nil {
 			failEntry(e, err)
 			continue
@@ -460,7 +479,9 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			fail(displayName, err)
 			continue
 		}
-		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, e.optsFor(opts))
+		trackOpts := e.optsFor(opts)
+		trackOpts.restoreGit = e.restoreGit
+		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, trackOpts)
 		if installed.err != nil {
 			fail(displayName, installed.err)
 			continue

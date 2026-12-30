@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -39,8 +40,8 @@ func (folders refusedFolders) addTo(result *updateResult, err error, opts *updat
 // folders, with the returned warning, so that the skills in it are still found.
 func (folders *refusedFolders) updateTargetForDir(root, dir string, store *install.MetadataStore, nested map[string]*install.NestedSkillError, follow *sourcewalk.Follow, parseOpts install.ParseOptions) (updateTarget, bool, string) {
 	rel, _ := filepath.Rel(root, dir)
-	if install.IsTrackedCheckout(dir) {
-		return updateTarget{name: rel, path: dir, isRepo: true}, true, ""
+	if install.IsTrackedCheckout(dir) || recordedRepo(store, filepath.ToSlash(rel), dir) {
+		return updateTarget{name: filepath.ToSlash(rel), path: dir, isRepo: true}, true, ""
 	}
 	entry := store.GetExact(rel)
 	if entry == nil || entry.Source == "" || entry.Bundle != "" {
@@ -79,12 +80,18 @@ func keptFolder(name string, err *install.FolderKeptError) (updateJSONItem, stri
 		fmt.Sprintf("%s was not updated: %v", filepath.ToSlash(name), err)
 }
 
+func recordedRepo(store *install.MetadataStore, rel, dir string) bool {
+	entry := store.GetExact(rel)
+	return entry != nil && entry.Source != "" && entry.Tracked && install.CanRestoreGit(dir)
+}
+
 // updatableItems is a source's tracked repos and updatable skills. They are
 // read on first use, then once for all the names a command resolves.
 type updatableItems struct {
 	sourceDir string
 	walks     []sourcewalk.Options
 	loaded    bool
+	missing   []string
 	repos     []string
 	skills    []string
 	named     map[string][]string // skills by path and by folder name, in order
@@ -92,7 +99,7 @@ type updatableItems struct {
 }
 
 func newUpdatableItems(sourceDir string, walks ...sourcewalk.Options) *updatableItems {
-	return &updatableItems{sourceDir: sourceDir, walks: walks}
+	return &updatableItems{sourceDir: sourceDir, walks: walks, store: install.LoadMetadataOrNew(sourceDir)}
 }
 
 func (u *updatableItems) load() {
@@ -101,9 +108,8 @@ func (u *updatableItems) load() {
 	}
 	u.loaded = true
 	u.repos, _ = updatableRepos(u.sourceDir, u.walks...)
-	skills, _ := install.GetUpdatableSkills(u.sourceDir)
-	u.skills = filterOutRepos(skills, u.repos)
-	u.store, _ = install.LoadMetadata(u.sourceDir)
+	u.missing = install.DeclarationsWithoutCheckout(u.sourceDir, u.store)
+	u.skills = filterOutRepos(u.store.UpdatableSkills(u.sourceDir), u.repos)
 	u.named = make(map[string][]string, len(u.skills))
 	for _, s := range u.skills {
 		u.named[s] = append(u.named[s], s)
@@ -154,7 +160,17 @@ func (u *updatableItems) byBasename(name string) (updateTarget, error) {
 	}
 	name = path.Clean(filepath.ToSlash(name)) // "team/" names the same item as "team"
 	matches := u.withName(name)
+	missing, exact, missingErr := install.MatchTrackedDeclaration(u.missing, name)
+	if exact {
+		return updateTarget{name: missing, path: filepath.Join(u.sourceDir, missing), isRepo: true}, nil
+	}
 	if len(matches) == 0 {
+		if missingErr != nil {
+			return updateTarget{}, missingErr
+		}
+		if missing != "" {
+			return updateTarget{name: missing, path: filepath.Join(u.sourceDir, missing), isRepo: true}, nil
+		}
 		return updateTarget{}, fmt.Errorf("'%s' not found as tracked repo or skill with metadata", name)
 	}
 	if len(matches) == 1 {
@@ -177,7 +193,7 @@ func (u *updatableItems) byGlob(pattern string) []updateTarget {
 	u.load()
 	var matches []updateTarget
 
-	for _, r := range u.repos {
+	for _, r := range slices.Concat(u.repos, u.missing) {
 		if matchGlob(pattern, filepath.Base(r)) {
 			matches = append(matches, updateTarget{name: r, path: filepath.Join(u.sourceDir, r), isRepo: true})
 		}
@@ -195,6 +211,14 @@ func (u *updatableItems) byGlob(pattern string) []updateTarget {
 // resolveGroupUpdatable finds all updatable items (tracked repos or skills with
 // metadata) under a group directory. Local skills without metadata are skipped.
 func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options) ([]updateTarget, error) {
+	store, err := install.LoadMetadata(sourceDir)
+	if err != nil {
+		return nil, err
+	}
+	return resolveGroupWithStore(group, sourceDir, store, walks...)
+}
+
+func resolveGroupWithStore(group, sourceDir string, store *install.MetadataStore, walks ...sourcewalk.Options) ([]updateTarget, error) {
 	group = strings.TrimSuffix(group, "/")
 	groupPath := filepath.Join(sourceDir, group)
 
@@ -208,12 +232,6 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 		return nil, fmt.Errorf("group '%s' resolves outside source directory", group)
 	}
 	resolvedSourceDir := utils.ResolveSymlink(sourceDir)
-
-	// Load store once before walk (not per iteration)
-	store, err := install.LoadMetadata(resolvedSourceDir)
-	if err != nil {
-		return nil, err
-	}
 
 	var matches []updateTarget
 	if walkErr := filepath.Walk(walkRoot, func(path string, fi os.FileInfo, err error) error {
@@ -239,8 +257,8 @@ func resolveGroupUpdatable(group, sourceDir string, walks ...sourcewalk.Options)
 		}
 
 		// Tracked repo (_-prefixed checkout)
-		if install.IsTrackedCheckout(path) {
-			matches = append(matches, updateTarget{name: rel, path: logicalPath, isRepo: true})
+		if install.IsTrackedCheckout(path) || recordedRepo(store, filepath.ToSlash(rel), logicalPath) {
+			matches = append(matches, updateTarget{name: filepath.ToSlash(rel), path: logicalPath, isRepo: true})
 			return filepath.SkipDir
 		}
 
@@ -269,7 +287,7 @@ func isGroupDir(name, sourceDir string, store *install.MetadataStore, follow ...
 		return false
 	}
 	// Not a tracked repo or followed linked checkout
-	if install.IsTrackedCheckout(path) {
+	if install.IsTrackedCheckout(path) || recordedRepo(store, filepath.Clean(name), path) {
 		return false
 	}
 	if len(follow) > 0 {
