@@ -7,6 +7,7 @@ import {
   FolderGit2,
   Folders,
   Globe,
+  ListChecks,
   Monitor,
   PackageOpen,
   Plug,
@@ -15,7 +16,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { file, hook, leave, plug, project, skill, thenSync } from './kit';
-import { button, holder, row, sheet, type Story } from './story';
+import { button, holder, row, sheet, type Row, type Story } from './story';
 
 /*
  * A project is a folder one can look into, and what it gets are cards that land in it. Each clip
@@ -183,6 +184,47 @@ export const projectPick: Story = {
   links: [
     { from: 'src', to: 'web', on: 0 },
     { from: 'src', to: 'api', on: 0 },
+  ],
+  look: { 0: '' },
+};
+
+/** One switch on the Skills page takes a skill out of every project. */
+const notWanted = (): Row => ({
+  says: [
+    { text: 'figma', icon: Puzzle, until: 5 },
+    { text: 'figma', icon: Puzzle, from: 5, until: 7, tone: 'struck' },
+  ],
+});
+export const projectSwitch: Story = {
+  beats: [2200, 1300, 500, 1000, 500, 1100, 500, 2400, 1500],
+  says: [0, 1, 7],
+  gap: 190,
+  cols: [
+    [
+      sheet(
+        'menu',
+        'resources.setTargets',
+        [
+          skill('figma'),
+          row('resources.groupTargets.allProjects', {
+            icon: Folders,
+            words: true,
+            // Pressed at 2, but off only once that is confirmed.
+            control: { kind: 'switch', on: true, press: 2, turns: [2, 5] },
+          }),
+          ...['my-app', 'blog', 'shop'].map((name) =>
+            row(name, { icon: Folder, control: { kind: 'switch', on: true, turns: [5] } }),
+          ),
+        ],
+        { icon: ListChecks, w: 290 },
+      ),
+      button('stop', 'resources.groupTargets.stop', 4, { from: 3, ...thenSync(5, 6) }),
+    ],
+    [
+      project('app', 'my-app', [notWanted(), skill('pdf')], { tools: [{ id: 'claude' }] }),
+      project('blog', 'blog', [notWanted()], { tools: [{ id: 'claude' }] }),
+      project('shop', 'shop', [notWanted(), skill('pdf')], { tools: [{ id: 'claude' }] }),
+    ],
   ],
   look: { 0: '' },
 };

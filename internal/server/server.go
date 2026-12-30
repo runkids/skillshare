@@ -611,6 +611,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("DELETE /api/projects", s.requireGlobalProjects(s.handleRemoveProject))
 	s.mux.HandleFunc("POST /api/projects/convert", s.requireGlobalProjects(s.handleConvertProject))
 	s.mux.HandleFunc("POST /api/projects/scan", s.requireGlobalProjects(s.handleScanProjects))
+	s.mux.HandleFunc("POST /api/projects/exclude", s.requireGlobalProjects(s.handleProjectExclude))
 
 	// Sync matrix
 	s.mux.HandleFunc("GET /api/sync-matrix", s.handleSyncMatrix)

@@ -144,7 +144,7 @@ skillshare init -p --visible
 
 - 既存のプロジェクトには影響しません。
 - 両方のディレクトリが存在する場合、`.skillshare/` が優先されます。
-- 既存のプロジェクトを移行するには、`mv .skillshare skillshare` を実行し、次に `skillshare sync -p` を実行して、まだ古いディレクトリを指している target の symlink を修復してください。`sources` の設定が `.skillshare/` を明示的に参照している場合は、sync する前に `config.yaml` 内のそれらのパスを更新してください。
+- 既存のプロジェクトを移行するには、`mv .skillshare skillshare` を実行し、次に `skillshare sync -p --all` を実行して、まだ古いディレクトリを指している target を修復してください。`sources` の設定が `.skillshare/` を明示的に参照している場合は、sync する前に `config.yaml` 内のそれらのパスを更新してください。
 
 `--visible` を付けない `init -p` は、これまでどおり `.skillshare/` を作成します。
 
@@ -246,6 +246,8 @@ Skillshare はソース URL のログイン情報をどちらのファイルに�
 Tracked リポジトリも固定されます。固定されたコミットにリセットされますが、ブランチ上には留まるため、`skillshare update` は引き続き pull できます。`config.yaml` 内の skill の `source` が一致しなくなると、固定は無視されます。ローカルパスの source にはコミットがなく、固定されません。
 
 固定が動くのは、`update` または強制再インストールで skill を動かしたときだけです。チームメイトの固定が手元のコピーより新しい場合、他のコマンドはその固定を変更せず、`skillshare install -p` を実行すると手元のコピーがそのコミットに揃います。`install -p` は、手元で編集した skill や独自のコミットがある Tracked リポジトリを移動せず、その理由を表示します。`install -p --dry-run` は fetch を行わないため、独自のコミットがあるリポジトリについては、移動が拒否される可能性があると警告するだけです。`skillshare install -p --force` を実行すると、手元の変更は固定されたコミットで置き換えられます。Git チェックアウト（Tracked リポジトリ、または独自の `.git` を持つ skill フォルダー）にコミットされていない変更がある場合は、`--force` でも移動されません。先にコミットするか破棄してください。インストール記録のない同名のフォルダー（自分で書いた skill など）もそのまま残り、失敗として報告されます。ファイルがプロジェクトにコミットされている場合は、`--frozen` を除きエラーにせずスキップします。自分や pull が変更したコミット済みのコピーも同様です。両方を残すには名前を変更し、置き換えるには `skillshare install -p --force` を実行してください。`--force` は audit がブロックする skill もインストールします。フォルダーを削除して `skillshare install -p` を実行する場合は、ブロックされたままです。
+
+追跡対象のリポジトリに `.git` がない場合、`install -p` は `.metadata.json` がなくてもファイルを固定コミットと比較します。一致すれば `.git` だけを復元します。差異があれば `--force` を指定してもフォルダーを変更しません。
 
 以前のバージョンの skillshare でインストールした skill にはコミットが記録されていません。次に更新または再インストールしたときに固定されます。
 

@@ -281,7 +281,7 @@
   },
   {
     "file": "cmd/skillshare/update_resolve.go",
-    "function": "resolveGroupUpdatable",
+    "function": "resolveGroupWithStore",
     "callee": "filepath.Walk",
     "root": "walkRoot",
     "reason": "skill-dir",
@@ -1174,6 +1174,14 @@
     "root": "targetPath",
     "reason": "target",
     "note": "Discover local skills in target"
+  },
+  {
+    "file": "internal/sync/pull.go",
+    "function": "(*localClassifier).localSkillsInEntry",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Scan real grouping directories inside a collect target, stopping at links and skills"
   },
   {
     "file": "internal/sync/source_folder.go",

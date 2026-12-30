@@ -136,6 +136,12 @@ skillshare sync -p
 
 `status`, `check`, `update --all` và `doctor` báo cáo các bản clone tracked repo còn thiếu và gợi ý `skillshare install` thay vì âm thầm bỏ qua chúng.
 
+### Tệp được đồng bộ mà không có `.git` {#files-without-git}
+
+Nếu công cụ đồng bộ chỉ sao chép các tệp của tracked repo, hãy chạy lại `skillshare install -g` hoặc `skillshare install -p` cho dự án. Lệnh này kiểm tra bảo mật và so sánh các tệp với upstream hoặc commit trong lockfile của dự án. Nếu khớp, lệnh chỉ thêm `.git` và giữ nguyên các tệp. Các tệp bị Git bỏ qua, tệp hệ thống chưa được theo dõi như `.DS_Store` và `.skillignore.local` chưa được theo dõi ở thư mục gốc không ảnh hưởng đến phép so sánh.
+
+Nếu có khác biệt, lệnh giữ nguyên thư mục và liệt kê tối đa 20 đường dẫn khác nhau, kể cả khi dùng `--force`. Hãy cập nhật repo trên máy có `.git` rồi đồng bộ lại trước khi thử lại.
+
 ---
 
 ## Cập nhật tracked repo

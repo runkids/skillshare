@@ -89,7 +89,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	}
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
-	items := newUpdatableItems(sourcePath, sourcewalk.Options{Follow: follow})
+	items := &updatableItems{sourceDir: sourcePath, walks: []sourcewalk.Options{{Follow: follow}}, store: metaStore}
 	for _, name := range opts.names {
 		// "*/.." is a pattern that matches nothing, not the folder its cleaned
 		// path leads to.
@@ -102,7 +102,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		// so "feature-radar" expands to all skills rather than
 		// matching a single nested "feature-radar/feature-radar").
 		if isGroupDir(name, sourcePath, metaStore, follow) {
-			groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, sourcewalk.Options{Follow: follow})
+			groupMatches, groupErr := resolveGroupWithStore(name, sourcePath, metaStore, sourcewalk.Options{Follow: follow})
 			if groupErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
 				continue
@@ -139,7 +139,23 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 
 		// Regular skill with metadata
 		skillPath := filepath.Join(sourcePath, name)
-		if info, err := os.Stat(skillPath); err == nil && info.IsDir() {
+		info, statErr := os.Stat(skillPath)
+		exists := statErr == nil && info.IsDir()
+		if rel, exact, err := install.FindTrackedDeclaration(sourcePath, metaStore, name); exact || !exists {
+			if err != nil {
+				resolveWarnings = append(resolveWarnings, err.Error())
+				continue
+			}
+			if rel != "" {
+				repoPath := filepath.Join(sourcePath, rel)
+				if !seen[repoPath] {
+					seen[repoPath] = true
+					targets = append(targets, updateTarget{name: rel, path: repoPath, isRepo: true})
+				}
+				continue
+			}
+		}
+		if exists {
 			entry := metaStore.GetByPath(name)
 			if bErr := install.BundleSkillError(name, entry); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
@@ -170,7 +186,7 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 	}
 
 	for _, group := range opts.groups {
-		groupMatches, err := resolveGroupUpdatable(group, sourcePath, sourcewalk.Options{Follow: follow})
+		groupMatches, err := resolveGroupWithStore(group, sourcePath, metaStore, sourcewalk.Options{Follow: follow})
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 			continue
@@ -210,7 +226,12 @@ func cmdUpdateProjectBatch(sourcePath string, opts *updateOptions, projectRoot s
 		var r updateResult
 		var updateErr error
 		if t.isRepo {
-			r, updateErr = updateTrackedRepo(uc, t.name)
+			if mr, missing := missingTrackedRepoResult(t); missing {
+				r = mr
+				displayMissingTrackedReposWarning(sourcePath, r.missingTrackedRepos, true)
+			} else {
+				r, updateErr = updateTrackedRepo(uc, t.name)
+			}
 		} else {
 			r, updateErr = updateSingleSkill(uc, t.name)
 		}
@@ -306,7 +327,7 @@ func updateAllProjectSkills(uc *updateContext, walk sourcewalk.Options) (*update
 		if t.isRepo {
 			if mr, missing := missingTrackedRepoResult(t); missing {
 				r = mr
-				displayMissingTrackedReposWarning(r.missingTrackedRepos, true)
+				displayMissingTrackedReposWarning(uc.sourcePath, r.missingTrackedRepos, true)
 			} else {
 				r, updateErr = updateTrackedRepo(uc, t.name)
 			}

@@ -156,6 +156,25 @@ func setupUpdatableSkill(t *testing.T, sourceDir, name string) {
 	store.Save(sourceDir)
 }
 
+func setupSyncedRepo(t *testing.T, src, name string) {
+	t.Helper()
+	setupUpdatableSkill(t, src, name)
+	store, _ := install.LoadMetadata(src)
+	store.Get(name).Type = "" // a tracked repo's record has none
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdatableItems_GlobRepoWithoutTrackedFlag(t *testing.T) {
+	src := t.TempDir()
+	setupSyncedRepo(t, src, "_team")
+	matches := newUpdatableItems(src).byGlob("_t*")
+	if len(matches) != 1 || !matches[0].isRepo || matches[0].name != "_team" {
+		t.Fatalf("expected only the missing repo, got %+v", matches)
+	}
+}
+
 func TestUpdatableItems_GlobMatchesTrackedRepos(t *testing.T) {
 	src := t.TempDir()
 	setupTrackedRepo(t, src, "_team-auth")
@@ -292,8 +311,12 @@ func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
 	setupUpdatableSkill(t, src, "frontend/ui")
 	setupUpdatableSkill(t, src, "backend/ui")
 	setupUpdatableSkill(t, src, "frontend/forms")
+	setupSyncedRepo(t, src, "org/_synced")
 
 	items := newUpdatableItems(src)
+	if items.store == nil || items.loaded {
+		t.Fatal("expected metadata without loading tracked repos and skills")
+	}
 	if m, err := items.byBasename("forms"); err != nil || m.name != "frontend/forms" {
 		t.Fatalf("forms = %+v, %v", m, err)
 	}
@@ -308,6 +331,12 @@ func TestUpdatableItems_ReadsTheSourceOnce(t *testing.T) {
 		if !m.isRepo && (m.meta == nil || m.meta.Source != "github.com/test/"+want) {
 			t.Errorf("%s: install record = %+v, want the one of %s", name, m.meta, want)
 		}
+	}
+	if m, err := items.byBasename("synced"); err != nil || !m.isRepo || m.name != "org/_synced" {
+		t.Errorf("synced = %+v, %v", m, err)
+	}
+	if got := items.byGlob("_syn*"); len(got) != 1 || got[0].name != "org/_synced" {
+		t.Errorf("_syn* = %+v", got)
 	}
 	if _, err := items.byBasename("ui"); err == nil || !strings.Contains(err.Error(), "matches multiple items") {
 		t.Errorf("ui: err = %v, want both skills listed", err)

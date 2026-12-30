@@ -136,7 +136,11 @@ func SkillRecordWithoutFolder(sourceDir string, store *MetadataStore, input stri
 // Only declarations with no checkout are returned; exact distinguishes an
 // occupied declared path from shorthand that must yield to an existing skill.
 func FindTrackedDeclaration(sourceDir string, store *MetadataStore, input string) (name string, exact bool, err error) {
-	names := DeclarationsWithoutCheckout(sourceDir, store)
+	return MatchTrackedDeclaration(DeclarationsWithoutCheckout(sourceDir, store), input)
+}
+
+// MatchTrackedDeclaration resolves input against previously collected declarations.
+func MatchTrackedDeclaration(names []string, input string) (name string, exact bool, err error) {
 	for _, rel := range names {
 		if rel == cleanName(input) {
 			return rel, true, nil

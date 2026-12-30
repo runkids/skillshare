@@ -63,6 +63,7 @@ func PreviewDetach(f ExtraFile, previous *string) (ExtraRestorePreview, error) {
 		var stripped string
 		var changed bool
 		if block {
+			content = f.removeDuplicateOldBlock(content)
 			found, err := f.findContentBlock(strings.Split(content, "\n"))
 			if err != nil {
 				return p, err

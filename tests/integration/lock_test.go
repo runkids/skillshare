@@ -683,28 +683,53 @@ func TestLock_InstallFillsAnEmptyFolder(t *testing.T) {
 	}
 }
 
-// A tracked entry whose folder is no checkout cannot be updated, so --force
-// clones it anew.
-func TestLock_ForceReplacesAnUnrecordedTrackedFolder(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	source, _ := lockRemote(t, sb)
-	project := sb.SetupProjectDir("claude")
-	sb.RunCLIInDir(project, "install", strings.TrimSuffix(source, "//skills/demo"), "--track", "--name", "team", "-p").AssertSuccess(t)
-	other := teammate(t, sb, project)
-	dir := filepath.Join(other, ".skillshare", "skills", "_team")
-	mine := filepath.Join(dir, "mine.md")
-	sb.WriteFile(mine, "my notes\n")
-
-	sb.RunCLIInDir(other, "install", "-p").AssertAnyOutputContains(t, "no install record")
-	if !sb.FileExists(mine) {
-		t.Fatal("install -p removed the user's file")
+// A teammate may sync the files and lock but neither .git nor the local
+// install record. Even --force must not replace their files during recovery.
+func TestLock_RestoreGitWithoutInstallRecord(t *testing.T) {
+	for _, flag := range []string{"", "--frozen", "--force"} {
+		t.Run("install"+flag, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			source, bump := lockRemote(t, sb)
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, "install", strings.TrimSuffix(source, "//skills/demo"), "--track", "--name", "team", "-p").AssertSuccess(t)
+			other := teammate(t, sb, project)
+			dir := filepath.Join(other, ".skillshare", "skills", "_team")
+			for _, path := range []string{"skills/demo/SKILL.md", "skills/other/SKILL.md"} {
+				sb.WriteFile(filepath.Join(dir, path), sb.ReadFile(filepath.Join(project, ".skillshare", "skills", "_team", path)))
+			}
+			bump("newer than the lock")
+			args := []string{"install", "-p"}
+			if flag != "" {
+				args = append(args, flag)
+			}
+			file := filepath.Join(dir, "skills/demo/SKILL.md")
+			original := sb.ReadFile(file)
+			mine := filepath.Join(dir, "mine.md")
+			sb.WriteFile(mine, "my notes\n")
+			sb.WriteFile(file, "my edit\n")
+			refused := sb.RunCLIInDir(other, args...)
+			refused.AssertFailure(t)
+			refused.AssertAnyOutputContains(t, "files differ from upstream")
+			if sb.FileExists(filepath.Join(dir, ".git")) || sb.ReadFile(mine) != "my notes\n" || sb.ReadFile(file) != "my edit\n" {
+				t.Fatal("recovery changed the mismatched folder")
+			}
+			if err := os.Remove(mine); err != nil {
+				t.Fatal(err)
+			}
+			sb.WriteFile(file, original)
+			before, err := os.Stat(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLIInDir(other, args...).AssertSuccess(t)
+			after, err := os.Stat(file)
+			if err != nil || !os.SameFile(before, after) || !sb.FileExists(filepath.Join(dir, ".git")) {
+				t.Fatal("expected only .git to be restored")
+			}
+			sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+		})
 	}
-	sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
-	if sb.FileExists(mine) || !sb.FileExists(filepath.Join(dir, ".git")) {
-		t.Error("--force did not replace the folder with a checkout")
-	}
-	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
 }
 
 // The record follows a skill moved by hand, so its old path has none; there is
