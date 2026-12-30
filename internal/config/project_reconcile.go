@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/sourcewalk"
@@ -54,8 +55,14 @@ func IgnoreProjectSourceLink(projectRoot, sourcePath, linkName string) (string, 
 	if dir == "" {
 		return "", nil
 	}
+	if utils.IsSymlinkOrJunction(filepath.Join(dir, ".gitignore")) {
+		return "", fmt.Errorf("refusing to edit a linked .gitignore")
+	}
 	if err := install.UpdateGitIgnoreLink(dir, rel); err != nil {
 		return "", err
+	}
+	if gitenv.IsTracked(dir, ":(literal)"+rel) {
+		return "", fmt.Errorf("%q is already tracked by Git; untrack the link with git rm --cached before committing", rel)
 	}
 	return filepath.Join(dir, ".gitignore"), nil
 }
@@ -72,6 +79,9 @@ func UnignoreProjectSourceLink(projectRoot, sourcePath, linkName string, project
 		return s.EffectiveKind() == "skill" && s.FullName() == linkName
 	}) {
 		return nil
+	}
+	if utils.IsSymlinkOrJunction(filepath.Join(dir, ".gitignore")) {
+		return fmt.Errorf("refusing to edit a linked .gitignore")
 	}
 	_, err := install.RemoveFromGitIgnore(dir, rel)
 	return err
@@ -100,7 +110,7 @@ func ReconcileProjectSkills(projectRoot string, projectCfg *ProjectConfig, store
 		}
 		if utils.IsSymlinkOrJunction(filepath.Join(sourcePath, r)) {
 			if _, err := IgnoreProjectSourceLink(projectRoot, sourcePath, r); err != nil {
-				return fmt.Errorf("failed to update .gitignore: %w", err)
+				return fmt.Errorf("cannot keep the restored link out of Git: %w", err)
 			}
 		}
 	}

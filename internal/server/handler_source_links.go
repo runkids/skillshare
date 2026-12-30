@@ -121,7 +121,7 @@ func (s *Server) handleCreateSourceLink(w http.ResponseWriter, r *http.Request) 
 	var logMsg string
 	if s.IsProjectMode() {
 		if _, igErr := config.IgnoreProjectSourceLink(s.projectRoot, s.skillsSource(), filepath.Base(res.Path)); igErr != nil {
-			msg := fmt.Sprintf("Linked, but could not update .gitignore: %v", igErr)
+			msg := fmt.Sprintf("Linked, but .gitignore may not protect this link: %v", igErr)
 			log.Printf("warning: %s", msg)
 			warnings = append(warnings, msg)
 			status = "partial"
@@ -158,8 +158,10 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 	if res.ReloadErr != nil {
 		log.Printf("warning: failed to reload skills metadata: %v", res.ReloadErr)
 	}
+	gitignoreWarning := false
 	if s.IsProjectMode() {
 		if igErr := config.UnignoreProjectSourceLink(s.projectRoot, s.skillsSource(), name, s.projectCfg); igErr != nil {
+			gitignoreWarning = true
 			msg := fmt.Sprintf("Unlinked, but could not update .gitignore: %v", igErr)
 			warnings = append(warnings, msg)
 			log.Printf("warning: %s", msg)
@@ -173,5 +175,5 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 		status = "partial"
 	}
 	s.writeOpsLog("unlink", status, start, args, warning)
-	writeJSON(w, map[string]any{"success": true, "name": name, "warning": warning})
+	writeJSON(w, map[string]any{"success": true, "name": name, "warning": warning, "gitignoreWarning": gitignoreWarning})
 }

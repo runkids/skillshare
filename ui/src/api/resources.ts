@@ -26,7 +26,7 @@ import type {
 export const resourcesApi = {
   createSourceLink: (body: SourceLinkRequest) => http.post<SourceLinkResult>('/source-links', body),
   removeSourceLink: (name: string) =>
-    http.delete<{ success: boolean; name: string; warning?: string }>(
+    http.delete<{ success: boolean; name: string; warning?: string; gitignoreWarning?: boolean }>(
       `/source-links/${encodeURIComponent(name)}`,
     ),
   getOverview: () => http.get<Overview>('/overview'),

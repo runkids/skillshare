@@ -207,3 +207,23 @@ func TestReconcileProjectSkills_ReignoresRestoredSourceLink(t *testing.T) {
 		t.Fatalf("restored link not added to .gitignore:\n%s", raw)
 	}
 }
+
+func TestProjectSourceLinkLeavesLinkedIgnoreFileAlone(t *testing.T) {
+	root := t.TempDir()
+	other := filepath.Join(t.TempDir(), "other")
+	if err := os.WriteFile(other, []byte("mine\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, filepath.Join(root, ".gitignore")); err != nil {
+		t.Skip(err)
+	}
+	if _, err := IgnoreProjectSourceLink(root, root, "_team"); err == nil {
+		t.Fatal("expected warning")
+	}
+	if err := UnignoreProjectSourceLink(root, root, "_team", nil); err == nil {
+		t.Fatal("expected warning")
+	}
+	if got, err := os.ReadFile(other); err != nil || string(got) != "mine\n" {
+		t.Fatalf("outside file: %q %v", got, err)
+	}
+}

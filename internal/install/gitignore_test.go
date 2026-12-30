@@ -330,3 +330,15 @@ func TestUpdateGitIgnoreLink_EscapesLiteralNamesAndRoundTrips(t *testing.T) {
 		t.Fatalf("leftover entries after removing all links:\ngot:  %q\nwant: %q", string(raw), want)
 	}
 }
+
+func TestUpdateGitIgnoreLinkRejectsLineBreaks(t *testing.T) {
+	dir := t.TempDir()
+	for _, entry := range []string{"skills/foo\nother", "skills/foo\rother"} {
+		if err := UpdateGitIgnoreLink(dir, entry); err == nil {
+			t.Errorf("accepted %q", entry)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".gitignore")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected write: %v", err)
+	}
+}

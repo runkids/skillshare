@@ -205,7 +205,7 @@ func cmdLink(args []string) error {
 		gitignorePath, igErr = scope.ignoreLink(linkName)
 		if igErr != nil {
 			status = "partial"
-			opErr = fmt.Errorf("Linked, but could not update .gitignore: %w", igErr)
+			opErr = fmt.Errorf("Linked, but .gitignore may not protect this link: %w", igErr)
 		}
 	}
 	logLinkOp(scope.configPath, "link", map[string]any{"name": name, "target": path}, start, status, opErr)
@@ -302,7 +302,7 @@ func logLinkOp(cfgPath, op string, args map[string]any, start time.Time, status 
 }
 
 func printLinkHelp() {
-	printHelp("skillshare link <path> [options]", "Link a folder, such as your own skills checkout, directly under the skills source.\nWith follow_source_links on, skillshare lists and syncs the skills inside it.\nIn project mode, the link is added to the managed .gitignore block so\nmachine-local absolute paths are not committed.\nThe link is refused when the folder is the source or a parent of it, sits\ninside the source, overlaps a sync target, or is not a directory.\nOn Windows a junction is created, or a directory symlink when that fails.",
+	printHelp("skillshare link <path> [options]", "Link a folder, such as your own skills checkout, directly under the skills source.\nWith follow_source_links on, skillshare lists and syncs the skills inside it.\nFor a source inside the project, link -p adds a managed .gitignore rule.\nGit still tracks previously committed links until you untrack them.\nThe link is refused when the folder is the source or a parent of it, sits\ninside the source, overlaps a sync target, or is not a directory.\nOn Windows a junction is created, or a directory symlink when that fails.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--name <name>", "Link name in the source (default: _<folder name>)"},
 			{"--enable", "Also set follow_source_links: true"},

@@ -277,7 +277,7 @@ func TestHandleCreateSourceLink_ProjectGitignoreFailureWarnsPartial(t *testing.T
 		t.Fatalf("got %d: %s", rr.Code, rr.Body.String())
 	}
 	var body struct{ Warning string }
-	if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil || !strings.Contains(body.Warning, "Linked, but could not update .gitignore") {
+	if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil || !strings.Contains(body.Warning, "Linked, but .gitignore may not protect this link") {
 		t.Fatalf("missing gitignore warning: %s %v", rr.Body.String(), err)
 	}
 	entries, err := oplog.Read(s.configPath(), oplog.OpsFile, 10)
@@ -355,5 +355,56 @@ func TestHandleRemoveSourceLink_MetadataReloadFailure(t *testing.T) {
 	}
 	if got, err := os.ReadFile(install.MetadataPath(src)); err != nil || !bytes.Equal(got, invalid) || !s.skillsStore.Has("_team") {
 		t.Fatalf("reload failure saved stale metadata: %q, %v", got, err)
+	}
+}
+
+func TestRestoreSourceLinkIgnoreFailure(t *testing.T) {
+	s, root := newProjectTargetServer(t, nil)
+	if rr := postSourceLink(t, s, sourceLinkRequest{Path: t.TempDir(), Name: "_team"}); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/source-links/_team", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	path := filepath.Join(root, ".skillshare", ".gitignore")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/trash/_team/restore", nil))
+	var result struct {
+		Success bool
+		Warning string
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &result); err != nil || !result.Success || !strings.Contains(result.Warning, ".gitignore") {
+		t.Fatalf("missing partial restore: %s", rr.Body.String())
+	}
+}
+
+func TestUnlinkReportsIgnoreWarning(t *testing.T) {
+	s, root := newProjectTargetServer(t, nil)
+	if rr := postSourceLink(t, s, sourceLinkRequest{Path: t.TempDir(), Name: "_team"}); rr.Code != http.StatusOK {
+		t.Fatal(rr.Body.String())
+	}
+	path := filepath.Join(root, ".skillshare", ".gitignore")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/source-links/_team", nil))
+	var result struct {
+		GitignoreWarning bool
+		Warning          string
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &result); err != nil || !result.GitignoreWarning || !strings.Contains(result.Warning, ".gitignore") {
+		t.Fatalf("missing ignore warning: %s", rr.Body.String())
 	}
 }

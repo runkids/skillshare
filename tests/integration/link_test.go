@@ -699,7 +699,7 @@ func TestLink_ProjectReadOnlyGitignoreWarnsPartial(t *testing.T) {
 	res := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p")
 	res.AssertSuccess(t)
 	res.AssertOutputContains(t, "Linked _team")
-	res.AssertAnyOutputContains(t, "Linked, but could not update .gitignore")
+	res.AssertAnyOutputContains(t, "Linked, but .gitignore may not protect this link")
 
 	entries, err := oplog.Read(filepath.Join(root, ".skillshare", "config.yaml"), oplog.OpsFile, 1)
 	if err != nil || len(entries) != 1 || entries[0].Command != "link" || entries[0].Status != "partial" {
@@ -715,5 +715,25 @@ func TestLink_GlobalDoesNotCreateGitignore(t *testing.T) {
 	sb.RunCLI("link", checkout, "--name", "_team", "-g").AssertSuccess(t)
 	if _, err := os.Stat(filepath.Join(sb.SourcePath, ".gitignore")); !os.IsNotExist(err) {
 		t.Fatalf("global link unexpectedly created .gitignore: %v", err)
+	}
+}
+
+func TestLink_ProjectAlreadyTracked(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	testutil.RunGit(t, root, "init", "-q")
+	path := ".skillshare/skills/_team"
+	if err := os.Symlink(t.TempDir(), filepath.Join(root, path)); err != nil {
+		t.Skip(err)
+	}
+	testutil.RunGit(t, root, "add", "-f", "--", path)
+	before := testutil.RunGit(t, root, "ls-files", "--stage", "--", path)
+	sb.RunCLIInDir(root, "unlink", "_team", "-p").AssertSuccess(t)
+	r := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p")
+	r.AssertSuccess(t)
+	r.AssertAnyOutputContains(t, "already tracked")
+	if after := testutil.RunGit(t, root, "ls-files", "--stage", "--", path); before == "" || before != after {
+		t.Fatalf("index changed: %q -> %q", before, after)
 	}
 }

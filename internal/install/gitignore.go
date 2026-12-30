@@ -100,6 +100,9 @@ func GitignoreLiteralPattern(rel string) string {
 // exists for the same path, it is upgraded in place because a trailing slash
 // does not ignore symlinks in Git.
 func UpdateGitIgnoreLink(dir, entry string) error {
+	if strings.ContainsAny(entry, "\r\n") {
+		return fmt.Errorf("a path containing a line break cannot be ignored")
+	}
 	pattern := GitignoreLiteralPattern(entry)
 	if pattern == "" {
 		return nil
