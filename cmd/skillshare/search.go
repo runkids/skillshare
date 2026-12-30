@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -447,7 +448,7 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 	destPath := filepath.Join(runtime.sourcePath, result.Name)
 
 	// Check if already exists
-	if _, err := os.Stat(destPath); err == nil {
+	if occupied(result, source, runtime.sourcePath) {
 		skipOccupiedDest(result, destPath, "-p")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
@@ -467,6 +468,15 @@ func installFromSearchResultProject(result search.SearchResult, cwd string) (err
 
 	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
 	spinner.Stop()
+	var several *severalSkillsError
+	if errors.As(err, &several) {
+		return installChosenSkills(several.discovery, configFromProjectRuntime(runtime), runtime, opts, &logSummary)
+	}
+	if errors.Is(err, install.ErrSkipSameRepo) {
+		skipOccupiedDest(result, destPath, "-p")
+		logSummary.SkippedSkills = []string{result.Name}
+		return nil
+	}
 	if err != nil {
 		logSummary.FailedSkills = []string{result.Name}
 		ui.StepFail("Install", result.Name)
@@ -512,7 +522,7 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 	destPath := filepath.Join(cfg.EffectiveSkillsSource(), result.Name)
 
 	// Check if already exists
-	if _, err := os.Stat(destPath); err == nil {
+	if occupied(result, source, cfg.EffectiveSkillsSource()) {
 		skipOccupiedDest(result, destPath, "-g")
 		logSummary.SkippedSkills = []string{result.Name}
 		return nil
@@ -532,6 +542,15 @@ func installFromSearchResult(result search.SearchResult, cfg *config.Config) (er
 
 	installResult, err := installSearchPick(source, destPath, result.Skill, opts)
 	spinner.Stop()
+	var several *severalSkillsError
+	if errors.As(err, &several) {
+		return installChosenSkills(several.discovery, cfg, nil, opts, &logSummary)
+	}
+	if errors.Is(err, install.ErrSkipSameRepo) {
+		skipOccupiedDest(result, destPath, "-g")
+		logSummary.SkippedSkills = []string{result.Name}
+		return nil
+	}
 	if err != nil {
 		logSummary.FailedSkills = []string{result.Name}
 		ui.StepFail("Install", result.Name)
