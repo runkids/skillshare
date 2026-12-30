@@ -224,7 +224,7 @@ _skillshare() {
                 esac
                 ;;
             hooks)
-                if [[ "${subcmd}" == external ]]; then
+                if [[ "${subcmd}" == external || "${subcmd}" == blocked ]]; then
                     if [[ ${cword} -eq 3 ]]; then
                         COMPREPLY=($(compgen -W "list add remove ${hooks_external_flags} ${global_flags}" -- "${cur}"))
                     else
@@ -308,7 +308,7 @@ _skillshare() {
         plugin)     COMPREPLY=($(compgen -W "add discover import unimport list inspect sync check update enable disable remove prune unpack --target --from --plugin --name --source-ref --entry --place --no-place --revision --all -a --into --skills --exclude-skills --all-skills --no-skills --mcp --exclude-mcp --all-mcp --no-mcp --force -f --accept-audit --yes -y --skip-audit --share --accept-native --machine-local --audit-threshold --dry-run -n --json --no-tui --help -h ${global_flags}" -- "${cur}")) ;;
         mcp)        COMPREPLY=($(compgen -W "add check edit import list remove restore serve ${mcp_flags} ${global_flags}" -- "${cur}")) ;;
         status)     COMPREPLY=($(compgen -W "${status_flags} ${global_flags}" -- "${cur}")) ;;
-        hooks)      COMPREPLY=($(compgen -W "add disable edit enable external import list remove restore sync ${hooks_flags} ${global_flags}" -- "${cur}")) ;;
+        hooks)      COMPREPLY=($(compgen -W "add blocked disable edit enable external import list remove restore sync ${hooks_flags} ${global_flags}" -- "${cur}")) ;;
         diff)       COMPREPLY=($(compgen -W "${diff_flags} ${global_flags}" -- "${cur}")) ;;
         backup)     COMPREPLY=($(compgen -W "${backup_flags} ${global_flags}" -- "${cur}")) ;;
         restore)    COMPREPLY=($(compgen -W "${restore_flags} ${global_flags}" -- "${cur}")) ;;

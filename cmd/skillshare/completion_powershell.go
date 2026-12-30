@@ -61,6 +61,7 @@ $_skillshareCompleter = {
         )
         'hooks' = @(
             @{ Name = 'add'; Desc = 'Hooks add' }
+            @{ Name = 'blocked'; Desc = 'Hooks skillshare removes on sync (hooks.blocked)' }
             @{ Name = 'disable'; Desc = 'Hooks disable' }
             @{ Name = 'edit'; Desc = 'Hooks edit' }
             @{ Name = 'enable'; Desc = 'Hooks enable' }
@@ -75,6 +76,11 @@ $_skillshareCompleter = {
             @{ Name = 'list'; Desc = 'List ignore rules' }
             @{ Name = 'add'; Desc = 'Ignore hooks a rule matches' }
             @{ Name = 'remove'; Desc = 'Stop ignoring them' }
+        )
+        'hooks blocked' = @(
+            @{ Name = 'list'; Desc = 'List block rules' }
+            @{ Name = 'add'; Desc = 'Block hooks a rule matches' }
+            @{ Name = 'remove'; Desc = 'Stop blocking them' }
         )
         'plugin' = @(
             @{ Name = 'add'; Desc = 'Plugin add' }
@@ -244,6 +250,7 @@ $_skillshareCompleter = {
         'tui' = '--help', '-h'
         'hooks' = '--file', '--from', '--sync', '--replace', '--keep-files', '--trust', '--yes', '-y', '--revision', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'hooks external' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'hooks blocked' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'completion' = '--install', '--help', '-h'
     }
 

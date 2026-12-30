@@ -185,6 +185,9 @@ func (s *Service) draftSource(m Mutation) (*Source, map[string]bool, map[string]
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	if m.Block != nil || m.Unblock != nil {
+		return source, nil, nil, source.draftRule(m)
+	}
 	if m.Adopt && (m.Entry == nil || m.Name == "") {
 		return nil, nil, nil, fmt.Errorf("adopt takes a hook name and entry")
 	}
@@ -372,7 +375,7 @@ func (s *Service) Mutate(m Mutation, revision string, sync bool) (*Result, error
 	}
 	// The plan was computed from the draft, which is now the saved source.
 	result, err := s.applyScoped(p, scope)
-	if err != nil && len(source.touched)+len(source.touchedProjects) > 0 {
+	if err != nil && (len(source.touched)+len(source.touchedProjects) > 0 || source.touchedRules) {
 		return result, fmt.Errorf("source saved; synchronization incomplete: %w", err)
 	}
 	return result, err

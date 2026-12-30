@@ -60,6 +60,9 @@ skillshare hooks restore BACKUP_ID
 skillshare hooks external
 skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
+skillshare hooks blocked
+skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
+skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
 Without a subcommand, `hooks` lists entries. `add` and `edit` read an Entry JSON
@@ -200,6 +203,40 @@ one to ignore. The dialog lists every hook the rule would ignore before you add
 it, and adding saves it to the config at once. **Ignored hooks** lists the
 rules with the hooks each one ignores; removing a rule asks first.
 
+## Keep a tool's hooks out {#blocked}
+
+Some tools add their hooks back every time they start or update. A rule in
+`hooks.blocked` makes each sync take them out again:
+
+```yaml
+hooks:
+  blocked:
+    - command: '*/pane-status.sh *'   # hooks in a settings file, matched by command
+    - file: pane-status*              # hook files or folders, matched by name
+```
+
+```bash
+skillshare hooks blocked add --command '*/pane-status.sh *'   # lists what goes, then adds the rule
+skillshare hooks sync --dry-run                               # the full preview
+skillshare hooks sync                                         # removes them, with a backup of each file
+skillshare hooks blocked                                      # each rule with the hooks it matches now
+skillshare hooks blocked remove --command '*/pane-status.sh *'
+```
+
+Rules match in the same way as [`hooks.external`](#external), and `add` and `remove`
+take the same `--dry-run`, `--json`, `-g` and `-p`. Adding a rule changes only the
+config; the next sync removes the hooks. A hook that any Skillshare config manages is
+never removed by a rule. A hook that matches both lists is removed.
+
+Sync does not write through links or delete folders. A matching hook in a linked file, or
+a matching folder, stays; the preview lists it as `inactive` with the reason.
+
+Removing a rule does not bring the hooks back. Restore the file from its backup
+with `hooks restore`, or let the tool write them again.
+
+A release that does not know `hooks.blocked` reports the hooks config as invalid,
+so update Skillshare on every machine that shares the config before you add a rule.
+
 ## Source fields
 
 Declarations live in `hooks.entries` in the selected Skillshare config. A name
@@ -288,6 +325,35 @@ hooks:
           files:
             lint.sh: { from: hooks/lint.sh }
 ```
+
+### Scripts stored with a hook {#files}
+
+A command Agent's `files` are written to its `hooks/skillshare/<entry>/` folder.
+Write `{files}` in the command where that folder goes, and sync fills it in for each
+Agent and each machine:
+
+```yaml
+hooks:
+  entries:
+    lint:
+      bindings:
+        claude:
+          events:
+            PostToolUse:
+              - matcher: Edit|Write
+                hooks:
+                  - type: command
+                    command: sh {files}/lint.sh
+          files:
+            lint.sh: |
+              #!/bin/sh
+              npm run lint >&2 || exit 2
+```
+
+In a project, the path never names your machine: it starts from the Agent's own project
+variable such as `$CLAUDE_PROJECT_DIR`, from the repository root for Codex, or from the
+project folder. The file you commit works on every machine. `{files}` is replaced only in a binding that has `files`; a command that
+names the folder itself keeps working. For Git, see [Git hooks](#git-hooks).
 
 ### Oh My Pi code bindings {#omp}
 

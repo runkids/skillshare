@@ -133,7 +133,7 @@ _skillshare() {
                         '-h[Show help]'
                     ;;
                 hooks)
-                    if [[ ${words[2]} == external ]] && (( CURRENT > 2 )); then
+                    if [[ ${words[2]} == (external|blocked) ]] && (( CURRENT > 2 )); then
                         shift words; (( CURRENT-- ))
                         _arguments \
                             '1:command:(list add remove)' \
@@ -146,7 +146,7 @@ _skillshare() {
                             '--help[Show help]'
                     else
                         _arguments \
-                            '1:command:(add disable edit enable external import list remove restore sync)' \
+                            '1:command:(add blocked disable edit enable external import list remove restore sync)' \
                             '--file[Entry or native file]:file:_files' \
                             '--from[Import Agent]:agent:' \
                             '--sync[Sync after saving]' \

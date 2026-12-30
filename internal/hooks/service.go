@@ -61,6 +61,9 @@ type Mutation struct {
 	// Unmanage, with Remove and a Name, also forgets which native registrations the
 	// hook wrote, so sync leaves them in place as the user's own hooks.
 	Unmanage bool `json:"unmanage,omitempty"`
+	// Block adds a hooks.blocked rule and Unblock takes one out. Each stands alone.
+	Block   *External `json:"block,omitempty"`
+	Unblock *External `json:"unblock,omitempty"`
 }
 
 // Change carries the commands a shared hooks file runs, but no code, scripts or file contents.
@@ -79,6 +82,8 @@ type Change struct {
 	// Commands lists, per native event of a shared hooks file, the commands this
 	// change's registrations run, as written.
 	Commands map[string][]string `json:"commands,omitempty"`
+	// Blocked is the hooks.blocked rule that takes out a hook no config owns.
+	Blocked *External `json:"blocked,omitempty"`
 }
 
 // EventChanges is the event-level detail of a change to a shared hooks file: events
@@ -165,6 +170,8 @@ type SourceInfo struct {
 	Problems []Problem `json:"problems,omitempty"`
 	// External are the hooks.external rules, in config order.
 	External []External `json:"external,omitempty"`
+	// Blocked are the hooks.blocked rules, in config order.
+	Blocked []External `json:"blocked,omitempty"`
 }
 
 // Problem is a hook the config holds but sync refuses. It stays listed so the rest

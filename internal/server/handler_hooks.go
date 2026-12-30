@@ -157,6 +157,11 @@ func (s *Server) handleHooksConfigure(w http.ResponseWriter, r *http.Request) {
 	if body.Mutation.Name != "" {
 		args["name"] = body.Mutation.Name
 	}
+	for key, rule := range map[string]*hooks.External{"block": body.Mutation.Block, "unblock": body.Mutation.Unblock} {
+		if rule != nil {
+			args[key] = rule.Command + rule.File
+		}
+	}
 	s.writeOpsLog("hooks configure", opStatus(err), start, args, "")
 	if errors.Is(err, hooks.ErrUnknownProject) {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -174,8 +179,20 @@ func (s *Server) handleHooksConfigure(w http.ResponseWriter, r *http.Request) {
 }
 
 type hooksNativeRequest struct {
-	Edits    []hooks.NativeEdit `json:"edits"`
-	Revision string             `json:"revision"`
+	Edits []hooks.NativeEdit `json:"edits"`
+	// Drop takes out the hooks with these IDs of GET /api/hooks/native, in place of Edits.
+	Drop     []string `json:"drop,omitempty"`
+	Revision string   `json:"revision"`
+}
+
+func (r hooksNativeRequest) edits(s *hooks.Service) ([]hooks.NativeEdit, error) {
+	if len(r.Drop) == 0 {
+		return r.Edits, nil
+	}
+	if len(r.Edits) > 0 {
+		return nil, errors.New("send edits or drop, not both")
+	}
+	return s.DropEdits(r.Drop)
 }
 
 // handleHooksNativePreview plans changes to hooks Skillshare does not manage.
@@ -186,7 +203,13 @@ func (s *Server) handleHooksNativePreview(w http.ResponseWriter, r *http.Request
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	p, err := s.hooksService().PreviewNativeEdits(body.Edits)
+	service := s.hooksService()
+	edits, err := body.edits(service)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	p, err := service.PreviewNativeEdits(edits)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -210,14 +233,19 @@ func (s *Server) handleHooksNativeApply(w http.ResponseWriter, r *http.Request) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	start := time.Now()
-	result, err := s.hooksService().ApplyNativeEdits(body.Edits, body.Revision)
+	service := s.hooksService()
+	var result *hooks.Result
+	edits, err := body.edits(service)
+	if err == nil {
+		result, err = service.ApplyNativeEdits(edits, body.Revision)
+	}
 	targets := []string{}
-	for _, e := range body.Edits {
+	for _, e := range edits {
 		if at := e.Target + "@" + e.Root; !slices.Contains(targets, strings.TrimSuffix(at, "@")) {
 			targets = append(targets, strings.TrimSuffix(at, "@"))
 		}
 	}
-	s.writeOpsLog("hooks edit-native", opStatus(err), start, map[string]any{"scope": "ui", "edits": len(body.Edits), "targets": strings.Join(targets, ", ")}, "")
+	s.writeOpsLog("hooks edit-native", opStatus(err), start, map[string]any{"scope": "ui", "edits": len(edits), "targets": strings.Join(targets, ", ")}, "")
 	if err != nil {
 		writeHooksFailure(w, result, err)
 		return
