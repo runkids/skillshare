@@ -90,7 +90,7 @@ install() {
   else
     warn "Need sudo to install to $INSTALL_DIR"
     if [ ! -d "$INSTALL_DIR" ]; then
-      sudo mkdir -p "$INSTALL_DIR"
+      (umask 022; sudo mkdir -p "$INSTALL_DIR")
     fi
     sudo mv "$TMP_DIR/$BINARY_NAME" "$INSTALL_DIR/"
   fi

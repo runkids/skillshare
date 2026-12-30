@@ -44,8 +44,13 @@ fi
 # Simulate a root-owned directory that only the sudo move can write to.
 case "$1" in
   mkdir)
-    chmod u+w "$(dirname "$3")"
-    umask 222
+    parent=$(dirname "$3")
+    while [ ! -d "$parent" ]; do
+      parent=$(dirname "$parent")
+    done
+    chmod u+w "$parent"
+    # Preserve the inherited traversal bits so a restrictive umask is visible.
+    umask a-w
     ;;
   mv) chmod u+w "$3" ;;
   *) exit 1 ;;
@@ -72,6 +77,14 @@ assert_contains() {
   if ! grep -Fq -- "$2" "$1"; then
     cat "$1"
     echo "FAIL: expected $2" >&2
+    exit 1
+  fi
+}
+
+assert_mode() {
+  if [ -z "$(find "$1" -prune -perm "$2" -print)" ]; then
+    ls -ld "$1" >&2
+    echo "FAIL: expected mode $2 for $1" >&2
     exit 1
   fi
 }
@@ -110,12 +123,14 @@ echo 'PASS: verifies the new binary and reports an older PATH entry'
 
 case_home="$TEST_ROOT/custom"
 custom_dir="$TEST_ROOT/custom bin/nested"
-run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$custom_dir"
+(umask 077; run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$custom_dir")
+assert_mode "$custom_dir" 700
 test -x "$custom_dir/skillshare"
 test ! -e "$case_home/.local/bin/skillshare"
 test ! -e "$case_home/sudo"
 assert_contains "$case_home/output" "export PATH=\"$custom_dir:\$PATH\""
 run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$custom_dir"
+assert_mode "$custom_dir" 700
 test "$(wc -l < "$case_home/executed")" -eq 2
 echo 'PASS: custom directories, spaces, and repeated installs'
 
@@ -154,6 +169,16 @@ assert_contains "$case_home/sudo" "mkdir -p $protected_parent/bin"
 assert_contains "$case_home/sudo" 'mv '
 assert_contains "$case_home/output" 'skillshare mock v0.0.0'
 echo 'PASS: sudo creates a missing directory under a protected parent and installs there'
+
+case_home="$TEST_ROOT/strict"
+chmod u-w "$protected_parent"
+strict_prefix="$protected_parent/local tools"
+(umask 077; run_install "$case_home" "$TEST_PATH" Linux INSTALL_DIR="$strict_prefix/bin")
+assert_mode "$strict_prefix" 755
+assert_mode "$strict_prefix/bin" 755
+# The version check should still create its log with the caller's umask.
+assert_mode "$case_home/executed" 600
+echo 'PASS: sudo creates traversable directories without changing the installer umask'
 
 cat > "$TEST_ROOT/archive/skillshare" <<'SH'
 #!/bin/sh
