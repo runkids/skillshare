@@ -71,7 +71,11 @@
   }
   :root[data-theme='playful'] .ss-inp:focus-within {
     border-color: var(--line);
-    box-shadow: 3px 3px 0 var(--accent);
+    outline: none;
+    /* A yellow note under the field, with its own ink edge so it reads on cream and on dark. */
+    box-shadow:
+      3px 3px 0 var(--pa),
+      3px 3px 0 var(--bw) var(--line);
   }
   :root[data-theme='playful'] .ss-inp.err {
     box-shadow: 3px 3px 0 var(--bad);

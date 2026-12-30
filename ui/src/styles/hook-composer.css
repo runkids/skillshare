@@ -411,37 +411,17 @@
       transform: scale(1.05, 1.5);
     }
   }
-  /* Pointing at a moment marks its places; it takes no room, so nothing moves under the pointer. */
-  .hc-gap > i {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    pointer-events: none;
-    opacity: 0;
-    transform: translateY(-50%);
-    font: 600 12px/1.5 var(--f);
-    color: var(--ink);
-    white-space: nowrap;
-    transition: opacity 0.12s ease;
+  /* Pointing at a moment opens its places and shows the card faintly: what a press would give.
+     The short wait keeps a pointer that only passes by from moving the conversation. */
+  .hc-gap.hint {
+    grid-template-rows: 1fr;
+    transition-delay: 0.1s;
   }
-  .hc-gap > i::after {
-    content: '';
-    flex: 1;
-    border-top: 1.5px dashed var(--ink);
-  }
-  .hc-gap.hint > i {
-    opacity: 1;
-  }
-  .hc-gap > i {
-    text-shadow:
-      0 0 3px var(--sunken),
-      0 0 3px var(--sunken),
-      0 0 3px var(--sunken);
+  .hc-gap.hint .hc-card {
+    opacity: 0.5;
+    transform: none;
+    visibility: visible;
+    transition-delay: 0.1s;
   }
   .playing .later {
     opacity: 0.3;

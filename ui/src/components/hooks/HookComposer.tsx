@@ -1220,6 +1220,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
           accounts={accounts}
           taken={groups}
           hint={hint}
+          runsAt={(a, slot) => hasMoment(ctx, a, slot)}
           mutation={{
             ...mutation(d, false),
             name: initial?.name ?? (nameProblem(d, []) ? 'new-hook' : d.name),

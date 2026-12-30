@@ -160,10 +160,12 @@ interface Props {
   /** Moments picked, whichever Agent they belong to. */
   taken: string[];
   hint: string | null;
+  /** Whether an Agent can run something at a moment. */
+  runsAt: (agent: string, slot: string) => boolean;
   mutation: HookMutation;
 }
 
-export default function HookComposerPreview({ d, accounts, taken, hint, mutation }: Props) {
+export default function HookComposerPreview({ d, accounts, taken, hint, runsAt, mutation }: Props) {
   const t = useT();
   const [tab, setTab] = useState<'talk' | 'file'>('talk');
   const [peek, setPeek] = useState<string | null>(null);
@@ -192,6 +194,9 @@ export default function HookComposerPreview({ d, accounts, taken, hint, mutation
   );
   const lines = git ? GIT_LINES : talkLines(t, scene);
   const runs = lines.filter((l) => taken.includes(l.at ?? '') && hit(l));
+  /** Where the moment pointed at would run: the same card, faint, while nothing plays. */
+  const would =
+    step < 0 ? lines.filter((l) => !runs.includes(l) && l.at === hint && hit(l, hint)) : [];
   // The play goes over what is said and done, and stops where the hook runs.
   const steps = lines.filter((l) => !l.at || runs.includes(l)).map((l) => l.id);
   const now = steps[step];
@@ -245,13 +250,13 @@ export default function HookComposerPreview({ d, accounts, taken, hint, mutation
   const line = (l: Line) => {
     if (l.at) {
       const on = runs.includes(l);
-      const who = agents.filter((a) => d.at[a].includes(l.at!));
+      const who = agents.filter((a) => (on ? d.at[a].includes(l.at!) : runsAt(a, l.at!)));
       return (
         <div
           key={l.id}
           data-l={l.id}
           aria-hidden={!on}
-          className={`hc-gap ${on ? 'on' : ''} ${!on && l.at === hint && hit(l, hint) ? 'hint' : ''} ${cls(l.id)}`}
+          className={`hc-gap ${on ? 'on' : ''} ${would.includes(l) ? 'hint' : ''} ${cls(l.id)}`}
         >
           <div>
             <div className={`hc-card ${now === l.id ? 'fire' : ''}`}>
@@ -268,7 +273,6 @@ export default function HookComposerPreview({ d, accounts, taken, hint, mutation
               )}
             </div>
           </div>
-          <i>{t('hooks.compose.runsHere')}</i>
         </div>
       );
     }
@@ -320,6 +324,10 @@ export default function HookComposerPreview({ d, accounts, taken, hint, mutation
               {rich(t(plural('hooks.compose.ran', count)), { count: <b>{count}</b> })}
               <span>{t('hooks.compose.pretend')}</span>
             </>
+          ) : would.length ? (
+            rich(t(plural('hooks.compose.wouldRun', would.length)), {
+              count: <b>{would.length}</b>,
+            })
           ) : !taken.length ? (
             t('hooks.compose.pickToSee')
           ) : apart.length ? (
