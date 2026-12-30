@@ -536,3 +536,32 @@ func TestNormalizeAuditGroup(t *testing.T) {
 		t.Error("explicit directory selector fe/ui/ should match only fe/ui/button")
 	}
 }
+
+// A hub made from installed skills names a skill by its path (#2304). Whatever
+// a name, a pattern or part of a name already finds stays as it was.
+func TestFilterSkillsByName_Path(t *testing.T) {
+	skills := []install.SkillInfo{
+		{Name: "docx", Path: "a/docx"}, {Name: "docx", Path: "b/docx"},
+		{Name: "review", Path: "skill"}, {Name: "my-skill", Path: "a/my-skill"},
+		{Name: "b2", Path: "a/b2"}, {Name: "b[2]", Path: "a/b[2]"},
+	}
+	for _, tc := range []struct{ name, want string }{
+		{"a/docx", "a/docx"},
+		{"b/docx", "b/docx"},
+		{"a/b[2]", "a/b[2]"},
+		{"skill", "a/my-skill"},
+		{"a/none", ""},
+		{"a/*", ""},
+	} {
+		got, missing := filterSkillsByName(skills, []string{tc.name})
+		if tc.want == "" {
+			if len(got) != 0 || len(missing) != 1 {
+				t.Errorf("%s: got %v, missing %v", tc.name, got, missing)
+			}
+			continue
+		}
+		if len(got) != 1 || got[0].Path != tc.want || len(missing) != 0 {
+			t.Errorf("%s: got %v, missing %v, want %s", tc.name, got, missing, tc.want)
+		}
+	}
+}

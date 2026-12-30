@@ -144,6 +144,20 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 	return logSummary, nil
 }
 
+// discoverSource lists what a repository, an archive or a local folder holds.
+func discoverSource(source *install.Source, onProgress install.ProgressCallback) (*install.DiscoveryResult, error) {
+	switch {
+	case source.Type == install.SourceTypeArchive:
+		return install.DiscoverArchive(source, onProgress)
+	case source.Type == install.SourceTypeLocalPath:
+		return install.DiscoverLocal(source)
+	case source.HasSubdir():
+		return install.DiscoverFromGitSubdirWithProgress(source, onProgress)
+	default:
+		return install.DiscoverFromGitWithProgress(source, onProgress)
+	}
+}
+
 // handleGitInstall installs what discovery finds in a repository, an archive,
 // or a local folder the flags pick something out of.
 func handleGitInstall(source *install.Source, cfg *config.Config, opts install.InstallOptions) (installLogSummary, error) {
@@ -172,17 +186,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 	}
 
-	var discovery *install.DiscoveryResult
-	var err error
-	if source.Type == install.SourceTypeArchive {
-		discovery, err = install.DiscoverArchive(source, opts.OnProgress)
-	} else if source.Type == install.SourceTypeLocalPath {
-		discovery, err = install.DiscoverLocal(source)
-	} else if source.HasSubdir() {
-		discovery, err = install.DiscoverFromGitSubdirWithProgress(source, opts.OnProgress)
-	} else {
-		discovery, err = install.DiscoverFromGitWithProgress(source, opts.OnProgress)
-	}
+	discovery, err := discoverSource(source, opts.OnProgress)
 	if err != nil {
 		treeSpinner.Fail("Failed to prepare source")
 		return logSummary, err
