@@ -313,7 +313,9 @@ type Change struct {
 	// nativeShare records an import's native ID in shared config.
 	nativeShare string
 	// piRecordAfter records the entry Pi writes on install, which keeps another version's filters.
-	piRecordAfter   bool
+	piRecordAfter bool
+	// Compare imported updates with the live version, since Claude can update independently.
+	nativeBefore    string
 	Failed          bool   `json:"failed,omitempty"`
 	ompRefresh      bool   // the install of an OMP update's refresh, under a fresh cache identity
 	ompDependencies string // OMP cache folder whose missing npm dependencies a noop installs

@@ -868,6 +868,7 @@ kho plugin của chính bạn.
 - Một bản cập nhật báo một target thất bại và lý do của nó trong khi tiếp tục các target lành mạnh;
   các lần bỏ qua có chủ đích vẫn chờ một lần sync sau. Một lần chạy thử in kế hoạch hoàn chỉnh
   và thoát với mã khác 0 khi thất bại; các thất bại cô lập bao gồm `failed: true` trong JSON.
+- Khi cập nhật plugin Claude đã nhập, Skillshare làm mới marketplace trước. Nếu phiên bản đã cài không đổi, kết quả là `unchanged`.
 - Các plugin đã nhập giữ danh tính marketplace gốc của chúng. `check` không thể
   suy ra tính khả dụng của bản phát hành cho một plugin đã nhập không có source, trừ một gói npm
   trong Pi, gói nó kiểm tra đối chiếu npm. Nếu
