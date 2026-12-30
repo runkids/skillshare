@@ -225,7 +225,7 @@ func TestSyncExtra_MergePreservesLocalParent(t *testing.T) {
 		file := filepath.Join(tgt, "guide.md")
 		writeFile(t, file, "agent")
 		copies := loadCopyTracker(tgt)
-		copies.record("guide.md")
+		copies.record("guide.md", "")
 		copies.m.Origins = map[string]string{"guide.md": "guide.md"}
 		if err := copies.save(); err != nil {
 			t.Fatal(err)

@@ -182,6 +182,8 @@ skillshare install anthropics/skills --all -p
 
 Glob matching is case-insensitive: `"Core-*"` matches `core-auth`, `CORE-DB`, etc.
 
+When several skills of the source share a name, `-s` lists their paths and installs none of them; pass the path of the one you want, or `.` for the skill at the root of the source. If the name is also one of those paths, such as `pdf` for a top-level `pdf/` folder, that skill is installed. From a Git source, `--all` and glob patterns install one of them and print the command that adds another; with `--update`, or from a ZIP, they stop instead.
+
 :::tip Shell glob protection
 Always quote glob patterns (`"core-*"`) to prevent your shell from expanding `*` into file names in the current directory.
 :::

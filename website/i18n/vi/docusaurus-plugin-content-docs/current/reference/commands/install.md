@@ -180,6 +180,8 @@ skillshare install anthropics/skills --all -p
 
 Khớp glob không phân biệt chữ hoa/thường: `"Core-*"` khớp `core-auth`, `CORE-DB`, v.v.
 
+Khi nhiều skill trong nguồn trùng tên, `-s` liệt kê đường dẫn của chúng và không cài skill nào; hãy truyền đường dẫn của skill bạn muốn, hoặc `.` cho skill ở gốc của nguồn. Nếu tên đó cũng chính là một trong các đường dẫn, chẳng hạn `pdf` cho thư mục `pdf/` ở cấp cao nhất, skill đó sẽ được cài. Với nguồn Git, `--all` và mẫu glob cài một trong số đó và in ra lệnh để thêm skill khác; khi dùng `--update` hoặc cài từ ZIP, chúng dừng lại.
+
 :::tip Bảo vệ glob của shell
 Luôn đặt mẫu glob trong dấu ngoặc kép (`"core-*"`) để ngăn shell mở rộng `*` thành tên file trong thư mục hiện tại.
 :::

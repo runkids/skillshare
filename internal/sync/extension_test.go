@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -347,6 +348,18 @@ func TestSyncExtraTransform_IdempotentWhenIdentical(t *testing.T) {
 	}
 	if res.Synced != 1 || res.Skipped != 0 {
 		t.Errorf("Synced=%d Skipped=%d, want 1/0", res.Synced, res.Skipped)
+	}
+
+	manifest := filepath.Join(tgtDir, ManifestFile)
+	stamp := time.Unix(1000000000, 0)
+	if err := os.Chtimes(manifest, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := syncExtraDir(srcDir, tgtDir, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(manifest); err != nil || !info.ModTime().Equal(stamp) {
+		t.Errorf("unchanged sync rewrote or lost manifest: %v", err)
 	}
 }
 
