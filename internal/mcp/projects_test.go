@@ -14,6 +14,15 @@ func projectsService(t *testing.T, config string) (*Service, string) {
 	t.Helper()
 	tmp := t.TempDir()
 	s := &Service{ConfigPath: filepath.Join(tmp, "config.yaml"), Home: tmp, StateDir: filepath.Join(tmp, "state")}
+	// These fixtures model checked-out projects, even before their first sync.
+	for _, line := range strings.Split(config, "\n") {
+		if root, ok := strings.CutPrefix(strings.TrimSpace(line), "$TMP/"); ok {
+			name, _, _ := strings.Cut(root, ":")
+			if err := os.MkdirAll(filepath.Join(tmp, name), 0755); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	config = strings.ReplaceAll(config, "$TMP", tmp)
 	if err := os.WriteFile(s.ConfigPath, []byte(config), 0600); err != nil {
 		t.Fatal(err)
@@ -146,7 +155,7 @@ func TestLegacyRemovedProjectIsParkedWithRecovery(t *testing.T) {
 
 func TestLegacyProjectScopeBackfilledOnPiSettingsUpdate(t *testing.T) {
 	s := testService(t)
-	root := filepath.Join(s.Home, "project")
+	root := t.TempDir()
 	config := "mcp:\n  projects:\n    " + root + ":\n      targets: [pi]\n      servers:\n        docs:\n          command: docs-tool\n          piOptions: {timeout: 10}\n"
 	write := func(config string) {
 		t.Helper()

@@ -154,6 +154,58 @@ func TestRestoreExtraTarget_AfterResolvingEditRestoresPreAttachState(t *testing.
 	}
 }
 
+func TestRestoreExtraTarget_AfterResolvingIdenticalCopyEdit(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		resolve func(ExtraFile, string) error
+		want    string
+	}{
+		{"reapply", ReapplyExtraFile, "shared"},
+		{"collect", CollectBackExtraFile, "edited"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "shared")
+			f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
+			writeFile(t, f.Target, "shared")
+			if _, err := SyncExtraFile(f, false, ""); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, f.Target, "edited")
+			if err := tc.resolve(f, ""); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, f.Target); got != tc.want || readFile(t, f.Source) != tc.want {
+				t.Fatalf("source and target should both contain %q after %s", tc.want, tc.name)
+			}
+			if _, err := RestoreExtraTarget(f); err != nil {
+				t.Fatal(err)
+			}
+			if got := readFile(t, f.Target); got != "shared" {
+				t.Fatalf("after detach = %q, want shared", got)
+			}
+		})
+	}
+}
+
+func TestExtraFileStatus_SourceEditAfterCollectingUnattachedCopy(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "shared")
+	f := NewExtraFile(src, "AGENTS.md", tgt, "", "copy")
+	writeFile(t, f.Target, "local")
+	if err := CollectBackExtraFile(f, ""); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, f.Source, "updated")
+	if got := ExtraFileStatus(f); got != "drift" {
+		t.Fatalf("status = %q, want drift", got)
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, f.Target); got != "local" {
+		t.Fatalf("restored target = %q, want local", got)
+	}
+}
+
 func TestRestoreExtraTarget_KeepsUserFile(t *testing.T) {
 	src, tgt := setupExtraFileTest(t, "# agents")
 	target := filepath.Join(tgt, "AGENTS.md")
@@ -565,5 +617,183 @@ func TestSyncExtraFile_ModeSwitchPreservesEmptyImportBase(t *testing.T) {
 	run("import")
 	if got := readFile(t, f.Target); strings.Contains(got, "old local content") {
 		t.Fatalf("deleted import content resurrected: %q", got)
+	}
+}
+
+func TestRestoreExtraTarget_ModeChangedBeforeSyncRemovesEarlierBlockOrImport(t *testing.T) {
+	cases := [][2]string{
+		{"import", "copy"},
+		{"import", "merge"},
+		{"import", "append"},
+		{"append", "copy"},
+		{"append", "merge"},
+		{"prepend", "merge"},
+		{"prepend", "copy"},
+	}
+	for _, tc := range cases {
+		t.Run(tc[0]+"->"+tc[1], func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "Shared text\n")
+			target := filepath.Join(tgt, "CLAUDE.md")
+			os.WriteFile(target, []byte("My own rules\n"), 0644)
+
+			synced := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", tc[0])
+			if _, err := SyncExtraFile(synced, false, ""); err != nil {
+				t.Fatal(err)
+			}
+
+			removed := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", tc[1])
+			preview := PreviewRestoreExtraTarget(removed)
+			if preview.Kind != RestoreKindContent || strings.TrimSpace(preview.Content) != "My own rules" {
+				t.Fatalf("preview = %+v, want user content only", preview)
+			}
+
+			changed, err := RestoreExtraTarget(removed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !changed {
+				t.Fatalf("RestoreExtraTarget reported changed=false")
+			}
+			if got := readFile(t, target); strings.TrimSpace(got) != "My own rules" {
+				t.Fatalf("after remove = %q, want %q", got, "My own rules")
+			}
+		})
+	}
+}
+
+func TestRestoreExtraTarget_UnsyncedBlockPreservesSibling(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "Shared text\n")
+	first := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "append")
+	if _, err := SyncExtraFile(first, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	want := readFile(t, first.Target)
+	second := NewExtraFile(src, "other.md", tgt, "CLAUDE.md", "append")
+	if p := PreviewRestoreExtraTarget(second); p.Kind != RestoreKindContent || p.Content != want {
+		t.Errorf("removing an unsynced sibling should preserve the target, got %q", p.Kind)
+	}
+	if changed, err := RestoreExtraTarget(second); err != nil || changed {
+		t.Errorf("unexpected removal: changed=%v err=%v", changed, err)
+	}
+	if got := readFile(t, first.Target); got != want {
+		t.Fatalf("sibling content changed: %q", got)
+	}
+}
+
+func TestRestoreExtraTarget_PreviousImportThroughUserLink(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "Shared text\n")
+	dot := filepath.Join(t.TempDir(), "dotfile")
+	const original = "User rules\n"
+	if err := os.WriteFile(dot, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := NewExtraFile(src, "AGENTS.md", tgt, "CLAUDE.md", "import")
+	if err := os.Symlink(dot, f.Target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.Mode = "copy"
+	if p := PreviewRestoreExtraTarget(f); p.Kind != RestoreKindContent || p.Content != original {
+		t.Errorf("unexpected preview: %+v", p)
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if link, err := os.Readlink(f.Target); err != nil || link != dot || readFile(t, dot) != original {
+		t.Fatalf("expected original linked dotfile: %q, %v", link, err)
+	}
+}
+
+func TestSyncExtraFile_GooseLinkWarning(t *testing.T) {
+	t.Run("project link to a folder outside", func(t *testing.T) {
+		src, _ := setupExtraFileTest(t, "team")
+		f := NewExtraFile(src, "AGENTS.md", t.TempDir(), ".goosehints", "merge")
+		for range 2 {
+			res, err := SyncExtraFile(f, false, filepath.Dir(src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w := res.FileWarnings; len(w) != 1 || w[0].Code != "goose_link" {
+				t.Fatalf("expected Goose link warning, got %v", w)
+			}
+		}
+	})
+
+	t.Run("folder in the way", func(t *testing.T) {
+		src, tgt := setupExtraFileTest(t, "team")
+		f := NewExtraFile(src, "AGENTS.md", tgt, ".goosehints", "merge")
+		if err := os.Mkdir(f.Target, 0755); err != nil {
+			t.Fatal(err)
+		}
+		res, err := SyncExtraFile(f, false, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.FileWarnings) != 1 || res.FileWarnings[0].Code != "target_directory" {
+			t.Fatalf("expected only the folder warning, since no link was made, got %v", res.FileWarnings)
+		}
+	})
+
+	t.Run("inside project", func(t *testing.T) {
+		src, tgt := setupExtraFileTest(t, "team")
+		f := NewExtraFile(src, "AGENTS.md", tgt, ".goosehints", "merge")
+		res, err := SyncExtraFile(f, false, filepath.Dir(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.FileWarnings) != 0 {
+			t.Fatalf("unexpected warnings: %v", res.FileWarnings)
+		}
+	})
+
+	for _, tc := range []struct {
+		name, mode string
+		warn       bool
+	}{
+		{".goosehints", "symlink", true},
+		{".goosehints", "merge", true},
+		{".goosehints", "copy", false},
+		{"AGENTS.md", "symlink", false},
+	} {
+		t.Run(tc.name+"/"+tc.mode, func(t *testing.T) {
+			src, tgt := setupExtraFileTest(t, "team")
+			f := NewExtraFile(src, "AGENTS.md", tgt, tc.name, tc.mode)
+			for range 2 {
+				res, err := SyncExtraFile(f, false, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				w := res.FileWarnings
+				if tc.warn {
+					if len(w) != 1 || w[0].Code != "goose_link" || w[0].Params["path"] != f.Target {
+						t.Fatalf("expected Goose link warning, got %v", w)
+					}
+				} else if len(w) != 0 {
+					t.Fatalf("unexpected warnings: %v", w)
+				}
+			}
+		})
+	}
+}
+
+func TestSyncExtraFile_IdenticalCopyKeepsOriginal(t *testing.T) {
+	src, tgt := setupExtraFileTest(t, "team")
+	f := NewExtraFile(src, "AGENTS.md", tgt, ".goosehints", "copy")
+	if err := os.WriteFile(f.Target, []byte("team"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !isOurExtraCopy(f.Target) {
+		t.Fatal("identical copy was not recorded")
+	}
+	if _, err := RestoreExtraTarget(f); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, f.Target); got != "team" {
+		t.Errorf("restored hints = %q", got)
 	}
 }

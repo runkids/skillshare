@@ -25,7 +25,7 @@ type projectScanJSON struct {
 
 // runProjectScan runs project add --scan, then syncs the root and every added
 // or kept checkout when --sync is set. release unlocks the config before syncing.
-func runProjectScan(o projectOptions, cfg *config.Config, service *projects.Service, root string, entry config.ManagedProject, storage string, release func(), start time.Time) error {
+func runProjectScan(o projectOptions, service *projects.Service, root string, entry config.ManagedProject, storage string, release func(), start time.Time) error {
 	scan, err := service.Scan(root, entry, o.values["--scan"], projects.PutOptions{DryRun: o.dryRun, Storage: storage})
 	if release != nil {
 		release()
@@ -42,7 +42,7 @@ func runProjectScan(o projectOptions, cfg *config.Config, service *projects.Serv
 		result.Warnings = append(result.Warnings, noProjectAgentsWarning(entry)...)
 	}
 	if !o.dryRun && result.Registration == "updated" {
-		logProject(cfg, "project", "add", root, "ok", nil, start, map[string]any{"scan": o.values["--scan"], "added": scan.Added()})
+		logProject("project", "add", root, "ok", nil, start, map[string]any{"scan": o.values["--scan"], "added": scan.Added()})
 	}
 
 	rows := make([]projectScanRow, len(scan.Rows))
@@ -70,7 +70,7 @@ func runProjectScan(o projectOptions, cfg *config.Config, service *projects.Serv
 		}
 		if !o.dryRun {
 			status := projectSyncStatus(projectResult{Result: projects.Result{Item: scanned.Item, Expanded: result.Expanded}, Sync: synced}, err)
-			logProject(result.Expanded, "sync", "sync", scanned.Item.Root, status, err, start, nil)
+			logProject("sync", "sync", scanned.Item.Root, status, err, start, nil)
 		}
 	}
 	var opErr error

@@ -3,13 +3,11 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ChevronDown,
   Download,
   Eye,
   Globe,
   Pencil,
   Package,
-  Plug,
   Plus,
   PowerOff,
   ToggleRight,
@@ -24,6 +22,7 @@ import {
   type MCPSettings,
 } from '../api/mcp';
 import Button from '../components/Button';
+import McpPicture from '../components/mcp/McpPicture';
 import { useAppContext } from '../context/AppContext';
 import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
@@ -159,7 +158,7 @@ function MCPHeader({
       title="MCP"
       subtitle={t('mcp.subtitle')}
       actions={
-        <span className="flex flex-wrap items-center gap-2.5" data-tour="mcp-actions">
+        <span className="flex flex-wrap items-center gap-2.5">
           {source && (
             <SourcePathButton path={source.path} configPath={source.configPath} section="mcp" />
           )}
@@ -177,17 +176,7 @@ function MCPHeader({
   );
 }
 
-function MCPFilesRail({
-  data,
-  model,
-  allFiles,
-  onShowAll,
-}: {
-  data: MCPList;
-  model: PageModel;
-  allFiles: boolean;
-  onShowAll: () => void;
-}) {
+function MCPFilesRail({ data, model }: { data: MCPList; model: PageModel }) {
   const t = useT();
   const { files, undetected, detected } = model;
   return (
@@ -212,30 +201,14 @@ function MCPFilesRail({
           ))}
       </RailGroup>
       {undetected.length > 0 && (
-        <RailGroup
-          label={t('mcp.notDetected')}
-          count={undetected.length}
-          right={
-            <button
-              type="button"
-              className="ss-ib !h-6 !w-6"
-              aria-expanded={allFiles}
-              aria-label={t('mcp.moreFiles', { count: undetected.length })}
-              onClick={() => onShowAll()}
-            >
-              <ChevronDown size={14} className={allFiles ? 'rotate-180' : ''} />
-            </button>
-          }
-        >
-          {allFiles && (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-0.5 text-[13px] text-ink-2">
-              {undetected.map((target) => (
-                <span key={target} className="truncate" title={data.paths[target]}>
-                  {targetLabel(target)}
-                </span>
-              ))}
-            </div>
-          )}
+        <RailGroup label={t('mcp.notDetected')} count={undetected.length} fold>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-0.5 text-[13px] text-ink-2">
+            {undetected.map((target) => (
+              <span key={target} className="truncate" title={data.paths[target]}>
+                {targetLabel(target)}
+              </span>
+            ))}
+          </div>
         </RailGroup>
       )}
     </RailSection>
@@ -246,8 +219,6 @@ interface ContentProps {
   data: MCPList;
   model: PageModel;
   order: readonly string[];
-  allFiles: boolean;
-  onShowAll: () => void;
   busy: boolean;
   onToggle: (name: string, target: string, on: boolean, follow: boolean) => void;
   onInherit: (name: string) => void;
@@ -272,8 +243,6 @@ function MCPContent({
   data,
   model,
   order,
-  allFiles,
-  onShowAll,
   busy,
   onToggle,
   onInherit,
@@ -362,7 +331,7 @@ function MCPContent({
           )}
 
           <MCPContextCard />
-          <MCPFilesRail data={data} model={model} allFiles={allFiles} onShowAll={onShowAll} />
+          <MCPFilesRail data={data} model={model} />
         </>
       }
     >
@@ -477,9 +446,9 @@ function MCPContent({
         serverList(rows)
       ) : (
         <EmptyState
-          icon={Plug}
+          picture={<McpPicture />}
           title={t('mcp.empty')}
-          description={t('mcp.emptyHint')}
+          pictureText={t('mcp.emptyHint')}
           action={
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => onImport({})}>
@@ -724,7 +693,6 @@ export default function MCPPage() {
   const [replace, setReplace] = useState<{ plan: MCPPlan; mutation: MCPMutation } | null>(null);
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
-  const [allFiles, setAllFiles] = useState(false);
   const check = useMCPCheck();
 
   const refresh = () => void invalidate(cache, 'mcpChanged');
@@ -907,8 +875,6 @@ export default function MCPPage() {
               data={data}
               model={model}
               order={order}
-              allFiles={allFiles}
-              onShowAll={() => setAllFiles(!allFiles)}
               busy={busy}
               onToggle={toggle}
               onInherit={(name) => void inheritTargets(name)}

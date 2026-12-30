@@ -423,3 +423,65 @@ func TestHandleCollect_RejectsFolderWithoutSkillMd(t *testing.T) {
 		t.Fatalf("expected 400, got %d: %s", rr.Code, rr.Body.String())
 	}
 }
+
+// A target the scan cannot read must not hide what the others hold.
+func TestHandleCollectScan_UnreadableManifestKeepsOtherTargets(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	broken, healthy := filepath.Join(t.TempDir(), "claude"), filepath.Join(t.TempDir(), "cursor")
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": broken, "cursor": healthy})
+	for _, dir := range []string{filepath.Join(broken, "mine"), filepath.Join(healthy, "mine")} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: mine\n---\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(broken, ssync.ManifestFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/collect/scan", nil))
+	var resp struct {
+		TotalCount int           `json:"totalCount"`
+		Failed     []scanFailure `json:"failed"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if rr.Code != http.StatusOK || resp.TotalCount != 1 || len(resp.Failed) != 1 || resp.Failed[0].TargetName != "claude" {
+		t.Errorf("want cursor's skill and claude's failure, got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/collect/scan?target=claude", nil))
+	if rr.Code != http.StatusInternalServerError {
+		t.Errorf("a scan of the broken target alone: got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleCollectScan_UnreadableAgentManifest(t *testing.T) {
+	agentPath, agentsSource := t.TempDir(), t.TempDir()
+	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": t.TempDir()})
+	raw := "source: " + sourceDir + "\nagents_source: " + agentsSource +
+		"\nmode: merge\ntargets:\n  claude:\n    skills:\n      path: " + t.TempDir() +
+		"\n    agents:\n      path: " + agentPath + "\n      mode: copy\n"
+	if err := os.WriteFile(os.Getenv("SKILLSHARE_CONFIG"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentPath, "helper.md"), []byte("# a copy of ours"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(agentPath, ssync.ManifestFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	for query, want := range map[string]int{"kind=agent": http.StatusOK, "kind=agent&target=claude": http.StatusInternalServerError} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/collect/scan?"+query, nil))
+		if body := rr.Body.String(); rr.Code != want || !strings.Contains(body, "failed to read manifest") || strings.Contains(body, "helper.md") {
+			t.Errorf("%s: want %d and the reason, without the copy; got %d: %s", query, want, rr.Code, body)
+		}
+	}
+}

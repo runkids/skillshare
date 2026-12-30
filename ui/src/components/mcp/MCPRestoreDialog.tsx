@@ -81,21 +81,25 @@ export default function MCPRestoreDialog({ backups, initialId, onClose, onRestor
                 onClick={() => setSelected(b.id)}
                 disabled={busy}
               >
-                <span className={`ss-chk rad ${on ? 'on' : ''}`} />
-                <AgentTile target={b.target} />
-                <span className="flex min-w-0 flex-1 flex-col gap-px">
-                  <span className="truncate font-mono text-[13px]" title={b.path}>
-                    {shortenHome(b.path)}
+                <span className="ss-first">
+                  <span className="ss-lead">
+                    <span className={`ss-chk rad ${on ? 'on' : ''}`} />
+                    <AgentTile target={b.target} />
                   </span>
-                  <span className={`text-xs ${on && conflict ? 'text-warn' : 'text-ink-3'}`}>
-                    {formatDateTime(backupTime(b.id), locale, {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                    {on && conflict && ` · ${describeMessage(t, conflict.message)}`}
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="truncate font-mono text-[13px]" title={b.path}>
+                      {shortenHome(b.path)}
+                    </span>
+                    <span className={`text-xs ${on && conflict ? 'text-warn' : 'text-ink-3'}`}>
+                      {formatDateTime(backupTime(b.id), locale, {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                      {on && conflict && ` · ${describeMessage(t, conflict.message)}`}
+                    </span>
                   </span>
                 </span>
               </button>

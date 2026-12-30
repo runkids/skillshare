@@ -164,7 +164,7 @@ func TestFetchPyPILatestVersion(t *testing.T) {
 	pypiJSONURL = srv.URL
 	t.Cleanup(func() { pypiJSONURL = old })
 
-	got, err := FetchPyPILatestVersion()
+	got, err := FetchPyPILatestVersion(fetchTimeout)
 	if err != nil || got != "0.32.1" {
 		t.Fatalf("FetchPyPILatestVersion() = %q, %v; want 0.32.1", got, err)
 	}
@@ -194,7 +194,7 @@ func TestFetchPyPILatestVersionMissingProject(t *testing.T) {
 	pypiJSONURL = srv.URL
 	t.Cleanup(func() { pypiJSONURL = old })
 
-	if got, err := FetchPyPILatestVersion(); err == nil {
+	if got, err := FetchPyPILatestVersion(fetchTimeout); err == nil {
 		t.Fatalf("FetchPyPILatestVersion() = %q, want an error for a project PyPI does not have", got)
 	}
 }

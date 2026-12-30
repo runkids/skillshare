@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ChevronDown, ChevronRight, Copy, Link2, Plus, Trash2 } from 'lucide-react';
+import { Archive, ChevronRight, Copy, Link2, Plus, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { ApiError } from '../api/http';
 import type { BackupInfo, RestoreValidateResponse } from '../api/client';
@@ -15,6 +15,7 @@ import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
 import ProgressBar from '../components/ProgressBar';
+import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
 import Skeleton from '../components/Skeleton';
 import Spinner from '../components/Spinner';
@@ -23,11 +24,13 @@ import FileBackups from '../components/backups/FileBackups';
 import HooksBackups from '../components/backups/HooksBackups';
 import MCPBackups from '../components/backups/MCPBackups';
 import RetentionPopover from '../components/backups/RetentionPopover';
-import { backupItem, filterItems, retentionSummary } from '../components/backups/backupView';
+import { backupItems, filterItems, retentionSummary } from '../components/backups/backupView';
+import type { BackupItem } from '../components/backups/backupView';
 import { TargetAgents } from '../components/targetAgents';
 import { useAppContext } from '../context/AppContext';
 import { formatDateTime, formatRelativeTime, formatSize, useI18n, useT, plural } from '../i18n';
 import type { Locale } from '../i18n/locales';
+import { copyText } from '../lib/copyText';
 import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { SettingsTabs } from './SettingsPage';
@@ -180,7 +183,7 @@ function FolderBackups({ creating }: { creating: boolean }) {
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
   const [deleting, setDeleting] = useState<BackupInfo | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [restore, setRestore] = useState<{ backup: BackupInfo; target: string } | null>(null);
+  const [restore, setRestore] = useState<{ backup: BackupInfo; item: BackupItem } | null>(null);
   const agentOf = useContext(TargetAgents);
 
   const backups = data?.backups ?? [];
@@ -238,17 +241,19 @@ function FolderBackups({ creating }: { creating: boolean }) {
     },
   });
 
-  const items = backups.flatMap((b) => b.targets.map(backupItem));
+  const items = backups.flatMap(backupItems);
   const targets = [...new Set(items.map((i) => i.target))].sort();
   const bothKinds =
     items.some((i) => i.kind === 'agents') && items.some((i) => i.kind === 'skills');
   const rows = backups
-    .map((b) => ({ backup: b, items: filterItems(b.targets.map(backupItem), filter) }))
+    .map((b) => ({ backup: b, items: filterItems(backupItems(b), filter) }))
     .filter((r) => r.items.length > 0);
 
   const copyPath = (b: BackupInfo) => {
-    void navigator.clipboard?.writeText(b.path);
-    toast(t('backup.toast.pathCopied'), 'success');
+    void copyText(b.path).then(
+      () => toast(t('backup.toast.pathCopied'), 'success'),
+      () => toast(t('memory.copyFailed'), 'error'),
+    );
   };
 
   return (
@@ -387,67 +392,68 @@ function FolderBackups({ creating }: { creating: boolean }) {
                         <span className="w-[80px] shrink-0 text-right font-mono text-[13px] text-ink-2">
                           {b.sizeBytes > 0 ? formatSize(b.sizeBytes, locale) : '—'}
                         </span>
-                        {expanded ? (
-                          <ChevronDown size={15} className="shrink-0 text-ink-3" />
-                        ) : (
-                          <ChevronRight size={15} className="shrink-0 text-ink-3" />
-                        )}
+                        <ChevronRight
+                          size={15}
+                          className={`shrink-0 text-ink-3 transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${expanded ? 'rotate-90' : ''}`}
+                        />
                       </button>
-                      {expanded && (
-                        <div className="ss-r fold !flex-col !items-stretch !gap-0 !py-2 @2xl:!pl-[148px]">
-                          {shown.map((it) => {
-                            const e = entries.get(it.name);
-                            return (
-                              <div key={it.name} className="flex items-center gap-2.5 py-1.5">
-                                <AgentTile target={it.target} iconSize={14} />
-                                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-                                  <span className="font-mono text-[13px]">{it.target}</span>
-                                  <span className="ss-tag">{it.kind}</span>
-                                  {e && (
-                                    <span className="text-xs text-ink-3">
-                                      {t(plural('backup.item.files', e.files), {
-                                        count: e.files,
-                                        size: formatSize(e.sizeBytes, locale),
-                                      })}
-                                    </span>
-                                  )}
-                                </span>
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => setRestore({ backup: b, target: it.name })}
-                                >
-                                  {t('backup.actions.restore')}
-                                </Button>
-                              </div>
-                            );
-                          })}
-                          <div
-                            className="mt-1 flex items-center gap-1 pt-2"
-                            style={{ borderTop: 'var(--sep)' }}
-                          >
-                            <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
-                              {shortenHome(b.path)}
-                            </span>
-                            <button
-                              type="button"
-                              className="ss-btn sm ghost"
-                              onClick={() => copyPath(b)}
+                      <Reveal open={expanded} still className="ss-rv">
+                        {expanded && (
+                          <div className="ss-r fold !flex-col !items-stretch !gap-0 !py-2 @2xl:!pl-[148px]">
+                            {shown.map((it) => {
+                              const e = entries.get(it.name);
+                              return (
+                                <div key={it.name} className="flex items-center gap-2.5 py-1.5">
+                                  <AgentTile target={it.target} iconSize={14} />
+                                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                                    <span className="font-mono text-[13px]">{it.target}</span>
+                                    <span className="ss-tag">{it.kind}</span>
+                                    {e && (
+                                      <span className="text-xs text-ink-3">
+                                        {t(plural('backup.item.files', e.files), {
+                                          count: e.files,
+                                          size: formatSize(e.sizeBytes, locale),
+                                        })}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => setRestore({ backup: b, item: it })}
+                                  >
+                                    {t('backup.actions.restore')}
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                            <div
+                              className="mt-1 flex items-center gap-1 pt-2"
+                              style={{ borderTop: 'var(--sep)' }}
                             >
-                              <Copy size={14} />
-                              {t('common.copyPath')}
-                            </button>
-                            <button
-                              type="button"
-                              className="ss-btn sm ghost !text-bad"
-                              onClick={() => setDeleting(b)}
-                            >
-                              <Trash2 size={14} />
-                              {t('backup.actions.delete')}
-                            </button>
+                              <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
+                                {shortenHome(b.path)}
+                              </span>
+                              <button
+                                type="button"
+                                className="ss-btn sm ghost"
+                                onClick={() => copyPath(b)}
+                              >
+                                <Copy size={14} />
+                                {t('common.copyPath')}
+                              </button>
+                              <button
+                                type="button"
+                                className="ss-btn sm ghost !text-bad"
+                                onClick={() => setDeleting(b)}
+                              >
+                                <Trash2 size={14} />
+                                {t('backup.actions.delete')}
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </Reveal>
                     </div>
                   );
                 })}
@@ -480,7 +486,7 @@ function FolderBackups({ creating }: { creating: boolean }) {
       {restore && (
         <RestoreDialog
           backup={restore.backup}
-          target={restore.target}
+          item={restore.item}
           onClose={() => setRestore(null)}
           onDone={() => {
             setRestore(null);
@@ -529,12 +535,12 @@ function FolderBackups({ creating }: { creating: boolean }) {
 
 function RestoreDialog({
   backup,
-  target,
+  item,
   onClose,
   onDone,
 }: {
   backup: BackupInfo;
-  target: string;
+  item: BackupItem;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -542,6 +548,7 @@ function RestoreDialog({
   const { locale } = useI18n();
   const { toast } = useToast();
   const [more, setMore] = useState(false);
+  const target = item.name;
 
   const check = useQuery<RestoreValidateResponse>({
     queryKey: queryKeys.restoreValidate(backup.timestamp, target),
@@ -549,9 +556,26 @@ function RestoreDialog({
     staleTime: 0,
   });
   const conflicts = check.data?.conflicts ?? [];
+  const mayHold = check.data?.mayHold;
+  const refused =
+    check.error?.message ??
+    (mayHold
+      ? t('backup.restore.mayHold', {
+          kind: mayHold.kind,
+          target: mayHold.target,
+          path: shortenHome(`${backup.path}/${item.name}`),
+        })
+      : check.data?.valid === false
+        ? check.data.error
+        : '');
   const run = useMutation({
     mutationFn: () =>
-      api.restore({ timestamp: backup.timestamp, target, force: conflicts.length > 0 }),
+      api.restore({
+        timestamp: backup.timestamp,
+        target,
+        force: conflicts.length > 0,
+        otherFolder: !!check.data?.madeFrom,
+      }),
     onSuccess: () => {
       toast(t('backup.toast.restored', { target }), 'success');
       onDone();
@@ -577,13 +601,13 @@ function RestoreDialog({
 
       <div className="db">
         <div className="ss-r !min-h-0 !px-0">
-          <ItemLabel name={target} />
+          <ItemLabel item={item} />
         </div>
         {check.isPending ? (
           <p className="text-[13px] text-ink-3">{t('backup.restore.checkingTarget')}</p>
-        ) : check.error ? (
+        ) : refused ? (
           <div className="ss-note bad">
-            <span className="flex-1">{check.error.message}</span>
+            <span className="min-w-0 flex-1 break-words">{refused}</span>
           </div>
         ) : conflicts.length > 0 ? (
           <div className="ss-note warn flex-col !items-stretch">
@@ -610,7 +634,17 @@ function RestoreDialog({
         ) : (
           <p className="text-[13px] text-ink-2">{t('backup.restore.emptyOrMissing')}</p>
         )}
-        {check.data?.currentIsSymlink && (
+        {!refused && check.data?.madeFrom && (
+          <div className="ss-note warn">
+            <span className="min-w-0 flex-1 break-words">
+              {t('backup.restore.otherFolder', {
+                from: shortenHome(check.data.madeFrom),
+                to: shortenHome(check.data.path),
+              })}
+            </span>
+          </div>
+        )}
+        {!refused && check.data?.currentIsSymlink && (
           <div className="ss-note inf">
             <Link2 size={15} />
             <span className="flex-1">{t('backup.restore.symlinkNote')}</span>
@@ -625,7 +659,7 @@ function RestoreDialog({
           variant="danger"
           onClick={() => run.mutate()}
           loading={run.isPending}
-          disabled={check.isPending || !!check.error}
+          disabled={check.isPending || !!refused}
         >
           {conflicts.length > 0
             ? t('backup.actions.restoreOverwrite')
@@ -637,8 +671,7 @@ function RestoreDialog({
 }
 
 /** A snapshot folder as target and kind: `claude-agents` reads as claude with an agents tag. */
-function ItemLabel({ name }: { name: string }) {
-  const it = backupItem(name);
+function ItemLabel({ item: it }: { item: BackupItem }) {
   return (
     <>
       <AgentTile target={it.target} iconSize={16} />

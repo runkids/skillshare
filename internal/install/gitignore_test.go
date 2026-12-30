@@ -199,3 +199,42 @@ func TestRemoveFromGitIgnore_NormalizesBackslashes(t *testing.T) {
 		t.Errorf("entry should have been removed, got:\n%s", string(content))
 	}
 }
+
+// What a moved skill's line hid stays hidden, and nothing else becomes so.
+func TestMoveGitIgnoreEntries_RenamesOnlyWhatWasIgnored(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("skills/own/\n"), 0644); err != nil { // the user's line
+		t.Fatal(err)
+	}
+	if err := UpdateGitIgnoreBatch(dir, []string{"skills/a"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := MoveGitIgnoreEntries(dir, map[string]string{"skills/a": "skills/g/a", "skills/b": "skills/g/b", "skills/own": "skills/g/own"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for entry, want := range map[string]bool{"skills/a": false, "skills/g/a": true, "skills/g/b": false, "skills/own": true, "skills/g/own": false} {
+		if got, err := GitignoreContains(filepath.Join(dir, ".gitignore"), entry); err != nil || got != want {
+			t.Errorf("%s ignored = %v (%v), want %v", entry, got, err, want)
+		}
+	}
+}
+
+func TestMergeManagedGitignore(t *testing.T) {
+	block := func(entries string) []byte {
+		return []byte(gitignoreMarkerStart + "\n" + entries + gitignoreMarkerEnd + "\n")
+	}
+	base := block("_removed/\n")
+	local := block("_shared/\n_one/\n")
+	remote := block("_removed/\n_shared/\n_two/\n")
+	merged, ok := MergeManagedGitignore(base, local, remote)
+	if !ok || string(merged) != string(block("_shared/\n_one/\n_two/\n")) {
+		t.Fatalf("expected unique additions and the removal to survive, got %q", merged)
+	}
+	for _, bad := range [][]byte{nil, []byte(gitignoreMarkerStart), append(local, local...)} {
+		if _, ok := MergeManagedGitignore(base, bad, remote); ok {
+			t.Errorf("unexpected merge for %q", bad)
+		}
+	}
+}

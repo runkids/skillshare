@@ -342,7 +342,7 @@ func TestAuditConfirm_RelockRecordsAcceptedFindings(t *testing.T) {
 	var asked []AuditGateResult
 	opts := InstallOptions{SourceDir: sourceDir, AuditThreshold: audit.SeverityHigh, AuditConfirm: answer(true, nil, &asked)}
 
-	if err := relockGitRepo(dest, pinned, opts); err != nil {
+	if err := relockGitRepo(dest, pinned, "", opts); err != nil {
 		t.Fatal(err)
 	}
 	if len(asked) != 1 {

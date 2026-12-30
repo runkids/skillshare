@@ -3,6 +3,7 @@ import type { MCPToolCostServer } from '../../api/mcpCheck';
 import type { AnalyzeSkill } from '../../api/types/diagnostics';
 import {
   nextCostSort,
+  shownAnalysis,
   sortMCPServers,
   sortSkillCosts,
   type MCPServerSort,
@@ -81,5 +82,41 @@ const skillCases: [SkillCostSort['column'], SkillCostSort['direction'], string[]
 describe('sortSkillCosts', () => {
   it.each(skillCases)('sorts skills by %s %s', (column, direction, names) => {
     expect(sortSkillCosts(skills, { column, direction }).map((s) => s.name)).toEqual(names);
+  });
+});
+
+describe('shownAnalysis', () => {
+  const full = (data?: string, dataUpdatedAt = 0, isFetching = false, isError = false) => ({
+    data,
+    dataUpdatedAt,
+    isFetching,
+    isError,
+  });
+  const quick = (dataUpdatedAt: number) => ({ data: 'quick', dataUpdatedAt });
+
+  it.each([
+    ['the quick answer until the first full one', full(undefined, 0, true), quick(1), 'quick'],
+    [
+      'a newer quick answer while the full one is refreshed',
+      full('full', 1, true),
+      quick(2),
+      'quick',
+    ],
+    ['the full answer until the quick one catches up', full('full', 2, true), quick(1), 'full'],
+    [
+      'the full answer once it is in, even when the quick one came last',
+      full('full', 1),
+      quick(2),
+      'full',
+    ],
+    [
+      'the quick answer when the full one failed',
+      full(undefined, 0, false, true),
+      quick(1),
+      'quick',
+    ],
+    ['a newer quick answer when a refresh failed', full('full', 1, false, true), quick(2), 'quick'],
+  ])('shows %s', (_, fullAnswer, quickAnswer, shown) => {
+    expect(shownAnalysis(fullAnswer, quickAnswer)).toBe(shown);
   });
 });

@@ -473,3 +473,30 @@ targets:
 		t.Error("failed restore should not modify files")
 	}
 }
+
+func TestBackup_DryRunMatchesMergeBackup(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "# Notes"})
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + target + `
+`)
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	check := func(preview, actual string) {
+		t.Helper()
+		dry := sb.RunCLI("backup", "claude", "--dry-run")
+		dry.AssertSuccess(t)
+		real := sb.RunCLI("backup", "claude")
+		real.AssertSuccess(t)
+		real.AssertOutputContains(t, actual)
+		dry.AssertOutputContains(t, preview)
+	}
+	check("nothing to back up", "Nothing to back up")
+	sb.WriteFile(filepath.Join(target, "local.txt"), "original")
+	check("would back up to", "Backed up 1 target")
+}

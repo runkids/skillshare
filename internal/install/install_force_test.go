@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/sourcewalk"
 )
 
 // forceInstall installs a local skill at sourceDir/demo, then reinstalls it
@@ -152,5 +153,146 @@ func TestInstall_ForceDoesNotCopyItsBackup(t *testing.T) {
 
 	if copied, _ := filepath.Glob(filepath.Join(dest, "installed", ".skillshare-demo.old.*")); len(copied) != 0 {
 		t.Fatalf("backup copied into the new version: %v", copied)
+	}
+}
+
+// A record that cannot be read blocks only the replacement of the skill it lies in.
+func TestInstallForce_UnreadableRecordElsewhere(t *testing.T) {
+	root, upstream, drive := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "drive")
+	writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
+	writeTree(t, root, map[string]string{"tools/SKILL.md": "old"})
+	writeTree(t, drive, map[string]string{"team/kid/SKILL.md": "kid"})
+	if err := os.Symlink(drive, filepath.Join(root, "work")); err != nil {
+		t.Skipf("directory symlink unavailable: %v", err)
+	}
+	store := NewMetadataStore()
+	store.Set("tools", &MetadataEntry{Source: upstream, Type: "local"})
+	store.Set("work/team/kid", &MetadataEntry{Source: "kid", Type: "local", Group: "work/team"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	follow := sourcewalk.NewFollow(root, nil)
+	if err := os.RemoveAll(drive); err != nil {
+		t.Fatal(err)
+	}
+	src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
+	if _, err := Install(src, filepath.Join(root, "tools"), InstallOptions{SourceDir: root, SourceFollow: follow, Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "tools", "SKILL.md")); err != nil || string(got) != "new" {
+		t.Errorf("tools = %q, %v", got, err)
+	}
+}
+
+func TestInstallNestedSkill(t *testing.T) {
+	for _, mode := range []string{"direct", "discovery", "missing", "preview", "alias", "update", "dot-group"} {
+		t.Run(mode, func(t *testing.T) {
+			root, upstream := t.TempDir(), t.TempDir()
+			group := "group"
+			if mode == "dot-group" {
+				group = ""
+			}
+			parent := filepath.ToSlash(filepath.Join(group, "tools"))
+			dest := filepath.Join(root, group, "tools")
+			writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
+			writeTree(t, dest, map[string]string{"SKILL.md": "old"})
+			store := NewMetadataStore()
+			store.Set(parent, &MetadataEntry{Source: upstream, Type: "local"})
+			child := &MetadataEntry{Group: "group/tools"}
+			if mode == "update" {
+				child.Bundle = "papers"
+			}
+			if mode == "dot-group" {
+				store.Set("tools/notes", &MetadataEntry{Group: "./tools", Bundle: "papers"})
+			} else {
+				store.Set("notes", child)
+			}
+			if mode == "missing" {
+				// An intermediate directory may have become a regular file.
+				store.Set("group/tools/sub/old", &MetadataEntry{})
+				writeTree(t, dest, map[string]string{"sub": "file"})
+			}
+			if err := store.Save(root); err != nil {
+				t.Fatal(err)
+			}
+			if mode != "missing" {
+				writeTree(t, dest, map[string]string{"notes/SKILL.md": "edited"})
+			}
+			src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
+			opts := InstallOptions{SourceDir: root, Into: group}
+			discover := func() error {
+				_, err := InstallFromDiscovery(&DiscoveryResult{Source: src, RepoPath: upstream}, SkillInfo{Name: "tools", Path: "."}, dest, opts)
+				return err
+			}
+			switch mode {
+			case "preview":
+				opts.DryRun = true
+				if _, err := Install(src, dest, opts); err != nil {
+					t.Errorf("direct preview: %v", err)
+				}
+				if err := discover(); err != nil {
+					t.Errorf("discovery preview: %v", err)
+				}
+				return
+			case "alias":
+				if err := os.Symlink("group", filepath.Join(root, "alias")); err != nil {
+					t.Skipf("directory symlink unavailable: %v", err)
+				}
+				opts.SourceFollow = sourcewalk.NewFollow(root, nil)
+				opts.Into = "alias"
+				dest = filepath.Join(root, "alias", "tools")
+			}
+			opts.Update = mode == "update" || mode == "dot-group"
+			opts.Force = !opts.Update
+			for _, dry := range []bool{true, false} {
+				opts.DryRun = dry
+				var err error
+				if mode == "discovery" {
+					err = discover()
+				} else {
+					_, err = Install(src, dest, opts)
+				}
+				if mode == "missing" {
+					if err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
+				if err == nil || !strings.Contains(err.Error(), parent+"/notes") {
+					t.Fatalf("dry=%v: expected nested skill refusal, got %v", dry, err)
+				}
+				if opts.Update {
+					if !strings.Contains(err.Error(), "papers") || !strings.Contains(err.Error(), "--into") {
+						t.Errorf("expected plugin relocation instructions, got %v", err)
+					}
+				} else if !strings.Contains(err.Error(), "skillshare move") {
+					t.Errorf("expected move instructions, got %v", err)
+				}
+				if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != "old" {
+					t.Fatalf("parent = %q, %v", got, err)
+				}
+				if got, err := os.ReadFile(filepath.Join(dest, "notes", "SKILL.md")); err != nil || string(got) != "edited" {
+					t.Fatalf("child = %q, %v", got, err)
+				}
+			}
+		})
+	}
+}
+
+// move refuses a tracked repo, so the refusal names another way out.
+func TestInstallForce_TrackedRepoInside(t *testing.T) {
+	root, upstream := t.TempDir(), t.TempDir()
+	writeTree(t, upstream, map[string]string{"SKILL.md": "new"})
+	writeTree(t, root, map[string]string{"tools/SKILL.md": "old", "tools/_repo/SKILL.md": "repo"})
+	store := NewMetadataStore()
+	store.Set("tools", &MetadataEntry{Source: upstream, Type: "local"})
+	store.Set("tools/_repo", &MetadataEntry{Source: "o/repo", Tracked: true, Group: "tools"})
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	src := &Source{Type: SourceTypeLocalPath, Path: upstream, Raw: upstream, Name: "tools"}
+	_, err := Install(src, filepath.Join(root, "tools"), InstallOptions{SourceDir: root, Force: true})
+	if err == nil || !strings.Contains(err.Error(), "uninstall it") || strings.Contains(err.Error(), "skillshare move") {
+		t.Fatalf("error = %v, want uninstall instructions", err)
 	}
 }

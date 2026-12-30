@@ -276,12 +276,16 @@ skillshare pull
 
 ### Push 실패 (Remote가 앞서 있음)
 
+Git이 `fetch first` 또는 `non-fast-forward`를 표시하면 원격의 새 커밋을 먼저 가져오세요. `[remote rejected]`가 표시되면 오류 위에 있는 서버의 설명을 확인하세요. 풀을 실행해도 브랜치 보호 규칙이나 파일 크기 제한은 해제되지 않습니다.
+
 ```
 $ skillshare push
-Push failed
+✗ Push failed
   Remote may have newer changes
-  Run: skillshare pull
-  Then: skillshare push
+
+Next
+  skillshare pull  get them first
+  skillshare push  then push again
 ```
 
 **해결 방법:**
@@ -318,7 +322,7 @@ git stash pop
 
 ### 병합 충돌
 
-두 머신 모두 커밋한 경우 `pull`이 이를 병합합니다. `.metadata.json`의 충돌은 자동으로 해결됩니다. 그 외의 파일에서 충돌이 발생하면 pull이 중단되고, 병합이 되돌려지며, 해당 파일이 표시됩니다:
+첫 pull에서도 `.metadata.json`을 항목별로 병합하고 두 컴퓨터에서 `.gitignore` 관리 블록에 추가한 규칙을 합칩니다. 한쪽에서 삭제한 규칙은 복원되지 않습니다. 블록 밖의 충돌은 직접 해결해야 합니다. 다른 충돌이 발생하면 pull이 중지되고 병합을 되돌린 뒤 해당 파일을 표시합니다.
 
 ```
 $ skillshare pull

@@ -37,6 +37,8 @@ export interface InstallResult {
   repoName?: string;
   action: string;
   warnings: string[];
+  /** What the skills still need to reach teammates of the project. */
+  notes?: string[] | null;
   skillCount?: number;
   skills?: string[];
 }
@@ -72,6 +74,8 @@ export interface BatchInstallResultItem {
 export interface BatchInstallResult {
   results: BatchInstallResultItem[];
   summary: string;
+  /** What the skills still need to reach teammates of the project. */
+  notes?: string[] | null;
 }
 
 // Check types
@@ -95,6 +99,7 @@ export interface SkillCheckResult {
 }
 
 export interface ConfigEntry {
+  kind: 'skill' | 'agent';
   name: string;
   source: string;
   tracked: boolean;
@@ -104,9 +109,16 @@ export interface ConfigEntry {
 export interface InstallFromConfigResult {
   installed: number;
   installedRepos: number;
+  /** The skills in those repos, or the agents when agents were installed. */
   installedRepoSkills: number;
   skipped: number;
+  /** Already installed at another path and moved. Each also counts as installed, skipped or failed. */
+  moved: number;
+  /** What to know about the moves, such as a skill that `.skillignore` now enables. */
+  warnings: string[] | null;
   failed: string[];
+  /** Why each entry in `failed` was not installed. */
+  failures: { name: string; error: string }[];
 }
 
 /** A skill added to its source repo after the last install or update from it, and not installed. */
