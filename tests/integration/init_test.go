@@ -1821,6 +1821,23 @@ func TestInitExistingRootRemoteWithHistory(t *testing.T) {
 	}
 }
 
+func TestInitRemoteUnbornDefaultUsesFallbackBranch(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.Remove(sb.ConfigPath)
+	remote := testutil.SetupBareRemoteRepo(t, sb.Home)
+	testutil.SeedRemoteBranch(t, sb.Home, remote, "develop", map[string]string{"pdf/SKILL.md": "# PDF"})
+	testutil.RunGit(t, remote, "symbolic-ref", "HEAD", "refs/heads/main")
+	result := sb.RunCLI("init", "--remote", "file://"+filepath.ToSlash(remote), "--no-copy", "--no-targets", "--no-skill", "--git-root", "skills")
+	result.AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "pdf", "SKILL.md")) {
+		t.Fatal(result.Output())
+	}
+	if branch := testutil.RunGit(t, sb.SourcePath, "rev-parse", "--abbrev-ref", "@{upstream}"); branch != "origin/develop" {
+		t.Fatalf("upstream = %q, want origin/develop", branch)
+	}
+}
+
 func TestInitRemoteRootUsesInspectedBranch(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

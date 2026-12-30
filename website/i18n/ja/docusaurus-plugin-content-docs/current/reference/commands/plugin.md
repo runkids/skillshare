@@ -142,7 +142,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 ### Audit {#unpack-audit}
 
-すべての skill は書き込み前に audit されます。ブロックしきい値以上の検出があると、何も書き込まれる前に unpack（または update）全体が停止します。しきい値は `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`、または `c|h|m|l|i`）、なければ config の `audit.block_threshold`、それもなければデフォルトです。`--accept-audit` は処理を続行し、レビューしたコミットについて検出を承認済みとして記録するため、以降の update で再び止まることはありません。`--skip-audit` はスキャンを省略します。この 2 つは別のフラグです。承認は記録を残し、スキップは残しません。
+すべての skill は書き込み前に audit されます。ブロックしきい値以上の検出があると、何も書き込まれる前に unpack（または update）全体が停止します。しきい値は `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`、または `c|h|m|l|i`）、なければ `install` と同じ値です。つまり `audit.block_threshold`、なければ `audit.profile` のレベル、それもなければデフォルトです。プロジェクトで設定していない項目はグローバル config の値を使います。`--accept-audit` は処理を続行し、レビューしたコミットについて検出を承認済みとして記録するため、以降の update で再び止まることはありません。`--skip-audit` はスキャンを省略します。この 2 つは別のフラグです。承認は記録を残し、スキップは残しません。
 
 ### スコープと `bundles` の記録 {#unpack-bundles}
 
@@ -164,7 +164,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 | Target | フォーマット | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | ネイティブ update |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | ネイティブ update。管理対象の内容が変わり、バージョンが同じか空の場合は `--keep-data` で再インストールします。無効なプラグインはスキップし、CLI がこのオプションに未対応なら処理を停止します。 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins ルートマニフェスト、または Claude マニフェスト | Yes | No | レビュー済みの Source を更新して再度 add。Codex で有効な場合のみ |
 | Cursor | `.cursor-plugin/plugin.json` または Agent Plugins ルートマニフェスト | Yes | No | reviewed されたローカルコピーを置き換え |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、またはルートの `plugin.json`（明示的な名前が必要） | Yes | Yes | reviewed されたローカルコピーを置き換え |
@@ -525,7 +525,7 @@ Muse Code は、レビュー済みのスナップショットを `muse plugins i
 - Claude はネイティブな `.claude-plugin/plugin.json` package を必要とします。
 - Codex は `.codex-plugin/plugin.json` と、認識可能なポータブルなルート `plugin.json` package を受け付けます。両方を含む package では Codex がポータブルなルート `plugin.json` からインストールするため、Skillshare はその manifest のバージョンを、ない場合は `1.0.0` を想定します。どちらもなく `.claude-plugin/plugin.json` を持つ package も Codex に提供されます。Codex がその manifest を自身で読み、skills や MCP サーバーなど対応する部分だけを使うため、Claude の agent は Codex に提供されません。agent だけの package など、対応する部分を持たない package は Codex に提供されません。Skillshare は package を変換も書き換えもしません。Codex と同様に、不正な JSON または無関係なルート `plugin.json` は無視されます。明示的な `.codex-plugin/plugin.json` または認識可能な Agent Plugins ルート manifest は、無効、非対応、またはリンクであっても Claude の manifest で置き換えられることはありません。
 - source にはローカル plugin エントリを含むマーケットプレイスが含まれる場合があります。ネイティブカタログは plugin 名でマージされ、target ごとの package パスを保持します。外部エントリはそのリポジトリを直接追加するか、ネイティブにインストールしてインポートするよう指示とともに報告されます。コマンドベースの source は自動承認されません。
-- 完全な source スナップショットは、plugin のスクリプト、アセット、および安全な相対 symlink（`AGENTS.md → CLAUDE.md` を含む）を保持します。絶対パス、脱出、dangling、循環、`.git` を参照する symlink や特殊ファイルは拒否されます。source は 20,000 ファイルおよび 100 MiB に制限されます。
+- 完全な source スナップショットは、plugin のスクリプト、アセット、および安全な相対 symlink（`AGENTS.md → CLAUDE.md` を含む）を保持します。絶対パス、脱出、dangling、循環、`.git` を参照する symlink や特殊ファイルは拒否されます。source は 20,000 ファイルおよび 100 MiB に制限されます。 これを超えるマーケットプレイスでは、カタログ、選択したプラグインのフォルダー、リンク先の必要なファイルだけをコピーします。上限は各パッケージと選択全体の両方に適用されます。
 - ネイティブインストールは、ランタイムでの有効化を証明するものではありません。Agent を再起動/再読み込みし、その Agent 内で認証または hook trust を完了してください。
 - Codex は `PATH` の `codex` を実行します。`PATH` にない場合、Skillshare は Homebrew の
   `/opt/homebrew/bin` と `/usr/local/bin`、次に Codex デスクトップ app に同梱の CLI

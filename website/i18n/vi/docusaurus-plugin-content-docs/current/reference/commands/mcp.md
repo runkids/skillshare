@@ -918,6 +918,7 @@ yêu cầu HTTP, chạy một lệnh hoặc ghi một file, trừ khi bạn thê
 |---|---|
 | Một biến `fromEnv` trong `env`, `headers` hoặc `bearerToken` chưa đặt hoặc trống | error |
 | `command` của một máy chủ cục bộ không được tìm thấy trên `PATH` (`~/` ở đầu được mở rộng) | error |
+| Sync ghi nguyên văn `command` bắt đầu bằng `~/` nên Claude Code không thể chạy lệnh. Hãy dùng đường dẫn tuyệt đối hoặc tên lệnh trong `PATH` | error với Claude Code, warning với các Agent khác |
 | Một máy chủ cục bộ chạy `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` trên một gói không có phiên bản chính xác (không có, `latest`, một dist-tag như `next`, một khoảng như `^1.2`, hoặc một ký tự đại diện `==1.*`), bao gồm mỗi `--package` của npx và `--with` của uvx, hoặc trên một hình ảnh không có thẻ hoặc `latest` | warning |
 | Hình ảnh của một máy chủ cục bộ có một thẻ nhưng không có digest `@sha256:`, vì vậy thẻ có thể di chuyển | info |
 | Máy chủ của một máy chủ từ xa không phân giải qua DNS (giới hạn 3 giây; bỏ qua với `--no-dns`) | warning |
@@ -973,6 +974,7 @@ Với `--json`, báo cáo có hình dạng này:
 `tools`, `tool-change` hoặc `live`.
 `target` đặt tên Agent hoặc tài khoản, và trống khi phát hiện là về
 chính máy chủ.
+Phát hiện về lệnh bắt đầu bằng `~/` không có `subject`.
 `subject` đặt tên biến, lệnh, gói, hình ảnh hoặc máy chủ cho các phát hiện `env`, `command`,
 `pin` và `dns`, tên một máy chủ báo cáo cho một lần thăm dò `live` thành công, và
 URL siêu dữ liệu tài nguyên của một cảnh báo đăng nhập `live`; nó bị bỏ qua nếu không.
@@ -1304,7 +1306,7 @@ Một chỉnh sửa bị từ chối, và không gì được ghi, khi:
 - **`invalid`**: skill sẽ không qua xác thực với nội dung mới, hoặc file
   không phải văn bản UTF-8.
 - **`audit_blocked`**: với nội dung mới, skill có một phát hiện ở hoặc trên
-  `audit.block_threshold`, hoặc audit không thể chạy. Như với `install`, một phát hiện
+  ngưỡng chặn mà `install` dùng, hoặc audit không thể chạy. Như với `install`, một phát hiện
   được chấp nhận với `install --force` không chặn. Mỗi phát hiện được đánh dấu mới hoặc hiện có,
   khớp theo rule và dòng đã khớp thay vì số dòng, để bạn có thể thấy những gì
   chỉnh sửa thêm.

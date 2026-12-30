@@ -57,8 +57,8 @@ func ResolvePolicy(in PolicyInputs) Policy {
 	preset := profilePresets[profile]
 
 	threshold := coalesce(in.Threshold, in.ConfigThreshold, preset.Threshold)
-	if in.Profile != "" && in.Threshold == "" && SeverityRank(preset.Threshold) > SeverityRank(threshold) {
-		threshold = preset.Threshold
+	if in.Profile != "" && in.Threshold == "" {
+		threshold = StricterThreshold(threshold, preset.Threshold)
 	}
 
 	dedupe := resolveDedupeMode(coalesce(in.Dedupe, in.ConfigDedupe))
@@ -78,6 +78,20 @@ func ResolvePolicy(in PolicyInputs) Policy {
 		DedupeMode:       dedupe,
 		EnabledAnalyzers: analyzers,
 	}
+}
+
+// ProfileThreshold returns the severity a profile blocks at by default.
+func ProfileThreshold(p Profile) string {
+	return profilePresets[p].Threshold
+}
+
+// StricterThreshold returns the threshold that blocks more, or a when both
+// block the same.
+func StricterThreshold(a, b string) string {
+	if SeverityRank(b) > SeverityRank(a) {
+		return b
+	}
+	return a
 }
 
 // EffectiveAnalyzers returns the active analyzer IDs.

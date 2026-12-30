@@ -5,10 +5,15 @@ import { queryKeys as k } from './queryKeys';
 const keys = (...list: QueryKey[]): InvalidateQueryFilters[] =>
   list.map((queryKey) => ({ queryKey }));
 
+/**
+ * Everything read from the skills themselves: the list, what they cost on the Context page and
+ * each one's audit. The list is a large payload: add this to an event only when the skills really change.
+ */
+const skills = [k.skills.all, k.analyze, k.audit.skills];
 /** Everything that shows a target's config or its effect. */
 const targets = [k.targets.all, k.projects, k.config, k.overview, k.diff(), k.syncMatrix()];
-const sourceLinks = [k.skills.all, k.overview, k.config, k.diff(), k.syncMatrix(), k.versionCheck];
-const ignoreFile = [k.diff(), k.overview, k.skills.all, k.doctor];
+const sourceLinks = [...skills, k.overview, k.config, k.diff(), k.syncMatrix(), k.versionCheck];
+const ignoreFile = [k.diff(), k.overview, ...skills, k.doctor];
 /** The unpacked plugins and what they own, without their update check, which fetches every source. */
 const bundleList: InvalidateQueryFilters = { queryKey: k.bundles, exact: true };
 /** What the Agents report about plugins, without the update check that also sits under `plugins`. */
@@ -25,11 +30,12 @@ const configReads = (): InvalidateQueryFilters[] => [
     k.updatePolicy,
     k.versionCheck,
     k.config,
+    k.audit.compiled,
     k.mcp,
     k.overview,
     k.targets.all,
     k.projects,
-    k.skills.all,
+    ...skills,
     k.extras,
     k.extrasDiff(),
     k.diff(),
@@ -48,30 +54,30 @@ const configReads = (): InvalidateQueryFilters[] => [
 const events = {
   // Skills and agents
   // Doctor reports skills installed twice, so events that add, remove or disable a skill refresh it.
-  skillsChanged: () => keys(k.skills.all, k.overview, k.diff(), k.versionCheck, k.doctor),
+  skillsChanged: () => keys(...skills, k.overview, k.diff(), k.versionCheck, k.doctor),
   // A project's config.yaml declares the branch, so the config editor reloads too.
-  skillBranchSwitched: () => keys(k.skills.all, k.overview, k.diff(), k.config),
+  skillBranchSwitched: () => keys(...skills, k.overview, k.diff(), k.config),
   // The list shows frontmatter (description, manual only), so an edit refreshes it too.
-  skillEdited: (name: string) => keys(k.skills.all, k.skills.detail(name)),
+  skillEdited: (name: string) => keys(...skills, k.skills.detail(name)),
   // The version card reads the built-in skill and .skillignore from the source, so events that add, remove or disable a skill refresh it.
-  installDialogClosed: () => keys(k.skills.all, k.versionCheck, k.doctor),
-  reposChanged: () => keys(k.overview, k.skills.all, k.trash, k.missingConfigEntries, k.doctor),
+  installDialogClosed: () => keys(...skills, k.versionCheck, k.doctor),
+  reposChanged: () => keys(k.overview, ...skills, k.trash, k.missingConfigEntries, k.doctor),
   skillsMoved: () =>
-    keys(k.skills.all, k.overview, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
+    keys(...skills, k.overview, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
   // An unpacked plugin's skill can be uninstalled or restored, which changes what the plugin owns.
   skillsUninstalled: () => [
-    ...keys(k.skills.all, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
+    ...keys(...skills, k.overview, k.trash, k.syncMatrixAll, k.diff(), k.versionCheck, k.doctor),
     bundleList,
   ],
   trashChanged: () => [
-    ...keys(k.trash, k.skills.all, k.syncMatrixAll, k.versionCheck, k.doctor),
+    ...keys(k.trash, ...skills, k.syncMatrixAll, k.versionCheck, k.doctor),
     bundleList,
   ],
-  skillSyncChanged: () => keys(k.skills.all, k.syncMatrixAll, k.versionCheck),
+  skillSyncChanged: () => keys(...skills, k.syncMatrixAll, k.versionCheck),
   // Disabling a skill or agent writes its ignore file, which the config editor shows.
   skillsToggled: () =>
     keys(
-      k.skills.all,
+      ...skills,
       k.syncMatrixAll,
       k.overview,
       k.versionCheck,
@@ -79,12 +85,12 @@ const events = {
       k.skillignore,
       k.agentignore,
     ),
-  skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll),
+  skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll, k.analyze),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),
   collected: (target?: string) =>
     keys(
-      k.skills.all,
+      ...skills,
       k.overview,
       k.targets.all,
       k.diff(),
@@ -93,14 +99,7 @@ const events = {
       k.versionCheck,
     ),
   configInstalled: () =>
-    keys(
-      k.missingConfigEntries,
-      k.skills.all,
-      k.overview,
-      k.syncMatrixAll,
-      k.diff(),
-      k.versionCheck,
-    ),
+    keys(k.missingConfigEntries, ...skills, k.overview, k.syncMatrixAll, k.diff(), k.versionCheck),
 
   // Targets, projects and sync
   // Filters and skills on or off change what a target lists, which the listing usage counts.
@@ -127,7 +126,10 @@ const events = {
   skillignoreSaved: () => keys(k.skillignore, ...ignoreFile, k.versionCheck),
   agentignoreSaved: () => keys(k.agentignore, ...ignoreFile),
   extensionsChanged: () => keys(k.extensions, k.extrasExtensions),
-  auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled),
+  auditRulesChanged: () => keys(k.audit.rules, k.audit.compiled, k.audit.skills),
+  // The full scans are scored against the policy too. The Audit page runs the one it shows
+  // again itself; other pages call clearAuditCache.
+  auditPolicyChanged: () => keys(k.audit.compiled, k.audit.skills, k.config, k.doctor, k.logAll),
   // Not the full scan: the Audit page runs that again itself and shows the old one meanwhile.
   auditFindingAccepted: () => keys(k.audit.skills, k.logAll),
 
@@ -159,7 +161,7 @@ const events = {
   bundlesChanged: () =>
     keys(
       k.bundles,
-      k.skills.all,
+      ...skills,
       k.mcp,
       k.config,
       k.overview,
@@ -188,7 +190,7 @@ const events = {
     ...keys(
       k.gitStatus,
       k.gitBranches,
-      k.skills.all,
+      ...skills,
       k.overview,
       k.config,
       k.skillignore,

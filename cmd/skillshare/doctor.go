@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -353,6 +354,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 	}
 	if isProject && projectRoot != "" {
 		checkProjectLockfile(projectRoot, result)
+		checkSourceLogins(projectRoot, result)
 		checkProjectAgents(projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
@@ -596,16 +598,19 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 }
 
 func checkSymlinkSupport(result *doctorResult) {
-	testLink := filepath.Join(os.TempDir(), "skillshare_symlink_test")
-	testTarget := filepath.Join(os.TempDir(), "skillshare_symlink_target")
-	os.Remove(testLink)
-	os.RemoveAll(testTarget)
-	os.MkdirAll(testTarget, 0755)
-	defer os.Remove(testLink)
-	defer os.RemoveAll(testTarget)
-
-	// Use sync.CreateSymlink which handles Windows junctions
-	if err := sync.CreateSymlink(testLink, testTarget, ""); err != nil {
+	// A folder of its own: another doctor, or files another user left in a
+	// shared temporary folder, must not look like missing link support.
+	os.MkdirAll(os.TempDir(), 0755) // TMPDIR can name a folder nobody made yet; MkdirTemp reports a failure
+	dir, err := os.MkdirTemp("", "skillshare-doctor-")
+	if err == nil {
+		defer os.RemoveAll(dir)
+		target := filepath.Join(dir, "target")
+		if err = os.Mkdir(target, 0755); err == nil {
+			// Use sync.CreateSymlink which handles Windows junctions
+			err = sync.CreateSymlink(filepath.Join(dir, "link"), target, "")
+		}
+	}
+	if err != nil {
 		ui.Row(ui.MarkFail, "Links", fmt.Sprintf("not supported: %v", err), doctorWidth)
 		result.addError()
 		result.addCheck("symlink_support", checkError, fmt.Sprintf("Link not supported: %v", err), nil)
@@ -1153,6 +1158,48 @@ func checkProjectLockfile(projectRoot string, result *doctorResult) {
 		result.addError()
 		result.addCheck("lockfile", checkError, err.Error(), nil)
 	}
+}
+
+// checkSourceLogins reports logins in the source URLs of config.yaml and the
+// lockfile. Releases up to v0.38.10 wrote them there, and both are committed.
+// They stay until the user removes them: teammates may install with them.
+func checkSourceLogins(projectRoot string, result *doctorResult) {
+	var found []string
+	add := func(file string, names []string) {
+		if len(names) > 0 {
+			found = append(found, file+": "+strings.Join(names, ", "))
+		}
+	}
+	if cfg, err := config.LoadProject(projectRoot); err == nil && !config.ProjectConfigIsLocal(projectRoot) {
+		var names []string
+		for _, entry := range slices.Concat(cfg.Skills, cfg.Agents) {
+			if install.DeclaredSource(entry.Source) != entry.Source {
+				names = append(names, entry.FullName())
+			}
+		}
+		add(projectdir.ConfigFileName, names)
+	}
+	if lock, err := install.LoadLock(projectdir.Resolve(projectRoot)); err == nil {
+		var names []string
+		for _, name := range slices.Sorted(maps.Keys(lock.Skills)) {
+			if source := lock.Skills[name].Source; install.DeclaredSource(source) != source {
+				names = append(names, name)
+			}
+		}
+		add(install.LockFileName, names)
+	}
+	if len(found) == 0 {
+		return
+	}
+	const message = "A source URL that teammates get through Git holds a login"
+	const fix = "Take the login out of the URL in each file. If you committed a password or token, revoke it too: Git keeps the old version. Everyone then needs their own access to the repository. A machine that installed with the revoked login keeps using it until you install again from the URL without it, with the same options, such as --track or --into, and --force, which discards local changes."
+	ui.Row(ui.MarkWarn, "Source logins", message, doctorWidth)
+	indent := strings.Repeat(" ", doctorWidth+4)
+	for _, line := range append(slices.Clone(found), fix) {
+		fmt.Println(indent + theme.Dim().Render(line))
+	}
+	result.addWarning()
+	result.addCheckWithSuggestions("source_logins", checkWarning, message, found, []string{fix})
 }
 
 // checkProjectAgents reports an unreadable agents.lock.json, and the tracked

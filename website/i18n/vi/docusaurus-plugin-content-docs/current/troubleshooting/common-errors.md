@@ -717,7 +717,7 @@ Xem [Bộ lọc target](/docs/reference/targets/configuration#include--exclude-t
 
 ### Cảnh báo: `No agents folder: <targets>`
 
-**Nguyên nhân:** Bạn đã chạy `skillshare sync`, `skillshare sync agents`, hoặc `skillshare project add`, `edit` hay `sync`, và một hoặc nhiều target không định nghĩa thư mục agent. Chỉ các target trong [Agent — Các target được hỗ trợ](/docs/understand/agents#supported-targets) mới có đường dẫn agent tích hợp sẵn; các target khác bị bỏ qua.
+**Nguyên nhân:** Bạn đã chạy `skillshare sync --all`, `skillshare sync agents`, hoặc `skillshare project add`, `edit` hay `sync`, và một hoặc nhiều target không định nghĩa thư mục agent. Chỉ các target trong [Agent — Các target được hỗ trợ](/docs/understand/agents#supported-targets) mới có đường dẫn agent tích hợp sẵn; các target khác bị bỏ qua.
 
 **Giải pháp:**
 

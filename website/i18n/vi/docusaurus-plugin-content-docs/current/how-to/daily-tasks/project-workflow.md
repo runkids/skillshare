@@ -76,7 +76,7 @@ git add .skillshare/agents/
 git commit -m "Add my-agent"
 ```
 
-`skillshare sync` (không có `agents`) sync cả skill và agent trong một lần. Dùng `skillshare disable my-agent --kind agent -p` để thêm một mục vào `.skillshare/agents/.agentignore` mà không xóa file.
+Lệnh `skillshare sync` thông thường chỉ sync skill; dùng `skillshare sync --all` để sync đồng thời skill, agent, extras, MCP và hooks (thêm `--plugins` để bao gồm plugin). Dùng `skillshare disable my-agent --kind agent -p` để thêm một mục vào `.skillshare/agents/.agentignore` mà không xóa file.
 
 ### Cài đặt skill từ xa
 

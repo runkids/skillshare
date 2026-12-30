@@ -113,7 +113,8 @@ type rule struct {
 	packedCode         bool // built-in packed-code-exec-0; see rulesForFile
 	// fileExclude is set per file by rulesForFile: exec on the file's RegExp constants.
 	fileExclude    *regexp.Regexp
-	upperLabelOnly bool // set per file by rulesForFile
+	upperLabelOnly bool         // set per file by rulesForFile
+	skipLines      map[int]bool // set per file by rulesForFile
 	// lines is set per file by rulesForFile and replaces the per-line match.
 	lines map[int]bool
 	// acceptanceContext is set per file by rulesForFile and copied to findings.
@@ -157,6 +158,9 @@ type rulesFile struct {
 
 // reportsLine reports whether the rule applies to a line, counted from 1.
 func (r rule) reportsLine(number int, line string) bool {
+	if r.skipLines[number] {
+		return false
+	}
 	if r.lines != nil {
 		return r.lines[number]
 	}

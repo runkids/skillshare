@@ -72,7 +72,7 @@ const cached = {
 };
 type Label = keyof typeof cached;
 
-const S: Label[] = ['skills', 'skill'];
+const S: Label[] = ['skills', 'skill', 'analyze', 'auditSkill'];
 const T: Label[] = ['targets', 'targetsAvailable'];
 const X: Label[] = ['extras', 'extrasExtensions'];
 const N: Label[] = [
@@ -94,6 +94,7 @@ const CONFIG_READS: Label[] = [
   'policy',
   'version',
   'config',
+  'auditCompiled',
   ...M,
   'overview',
   ...T,
@@ -120,7 +121,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   trashChanged: ['trash', ...S, ...SM, 'version', 'doctor', 'bundles'],
   skillSyncChanged: [...S, ...SM, 'version'],
   skillsToggled: [...S, ...SM, 'overview', 'version', 'doctor', 'skillignore', 'agentignore'],
-  skillTargetFilterChanged: [...T, ...SM, 'diff', 'diffClaude'],
+  skillTargetFilterChanged: [...T, ...SM, 'diff', 'diffClaude', 'analyze'],
   sourceLinked: [...S, 'overview', 'config', 'diff', 'syncMatrix', 'version'],
   sourceUnlinked: [
     ...S,
@@ -154,7 +155,8 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   skillignoreSaved: ['skillignore', 'diff', 'overview', ...S, 'doctor', 'version'],
   agentignoreSaved: ['agentignore', 'diff', 'overview', ...S, 'doctor'],
   extensionsChanged: ['extensions', 'extrasExtensions'],
-  auditRulesChanged: ['auditRules', 'auditCompiled'],
+  auditRulesChanged: ['auditRules', 'auditCompiled', 'auditSkill'],
+  auditPolicyChanged: ['auditCompiled', 'auditSkill', 'config', 'doctor', 'log'],
   auditFindingAccepted: ['auditSkill', 'log'],
 
   extrasChanged: [...X, 'extrasDiff', 'config', 'overview', ...N],

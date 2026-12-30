@@ -308,6 +308,12 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
     staleTime: staleTimes.extras,
   });
   const found = useSources(guidance?.targets ?? []);
+  const { data: memory, isLoading: reading } = useQuery({
+    queryKey: queryKeys.memory.list,
+    queryFn: () => api.listMemoryNotes(),
+    staleTime: staleTimes.extras,
+    enabled: page === 'memory',
+  });
   const [measure, width] = useMeasure<HTMLDivElement>('clientWidth');
   const [closed, setClosed] = useState(() => {
     try {
@@ -325,7 +331,13 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
     }
   };
   // Drawn once both are here, so nothing moves after it is drawn.
-  if (isPending || !found || found.sources.length === 0) return null;
+  if (isPending || reading || !found || found.sources.length === 0) return null;
+  // Nothing to read yet: the page explains itself with a picture instead. Notes that cannot be read do not count.
+  const nothing =
+    page === 'memory'
+      ? memory && !memory.initialized && memory.notes.length === 0
+      : found.hubs.length === 0 && found.sources.every((source) => source.missing);
+  if (nothing) return null;
   const picture =
     width > 0 && readingPath(found.sources, found.hubs, guidance?.targets ?? [], width);
   const steps = t(`readingPath.${page}`).split(/[→←]/);

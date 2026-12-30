@@ -125,6 +125,8 @@ export interface CompiledRulesResponse {
   patterns: PatternGroup[];
   /** Preset the scan runs under: default, strict, or permissive. */
   profile: string;
+  /** Severity at which install and update refuse a resource. */
+  threshold: string;
   builtin: BuiltinRulesState;
 }
 

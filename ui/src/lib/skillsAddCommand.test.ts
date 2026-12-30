@@ -2,12 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { parseSkillsAddCommand, requestedSkills } from './skillsAddCommand';
 
 describe('requestedSkills', () => {
-  const items = [{ name: 'Codebase-Design' }, { name: 'code-review' }];
+  const items = [
+    { name: 'Codebase-Design', path: 'skills/codebase-design' },
+    { name: 'code-review', path: 'skills/review' },
+  ];
 
   it('picks named skills regardless of letter case', () => {
     expect(requestedSkills({ source: 'o/r', skills: ['codebase-design'] }, 'o/r', items)).toEqual([
-      { name: 'Codebase-Design' },
+      items[0],
     ]);
+  });
+
+  it('picks a skill by its path in the repository', () => {
+    expect(requestedSkills({ source: 'o/r', skills: ['skills/review'] }, 'o/r', items)).toEqual([
+      items[1],
+    ]);
+  });
+
+  it('prefers a name over the path of another skill', () => {
+    const swapped = [
+      { name: 'a', path: 'b' },
+      { name: 'b', path: 'a' },
+    ];
+    expect(requestedSkills({ source: 'o/r', skills: ['a'] }, 'o/r', swapped)).toEqual([swapped[0]]);
   });
 
   it('keeps the default for another source', () => {

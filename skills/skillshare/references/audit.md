@@ -48,7 +48,7 @@ skillshare audit --analyzer static # Run only the static analyzer
 | `strict` | `HIGH` | `global` | Security-conscious teams |
 | `permissive` | `CRITICAL` | `legacy` | Legacy deduplication; still blocks CRITICAL |
 
-Explicit flags always override profile defaults. `--profile` makes a looser `audit.block_threshold` in config stricter, never the other way round; `audit.profile` in config does not. `init` writes `block_threshold: CRITICAL`, so set it to `HIGH` to always block on HIGH+.
+Explicit flags always override profile defaults. `--profile` makes a looser `audit.block_threshold` in config stricter, never the other way round; `audit.profile` in config does not. `init` writes `block_threshold: CRITICAL`, so set it to `HIGH` to always block on HIGH+. Choosing `strict` in the dashboard saves `HIGH` over a looser threshold.
 
 ## Severity Levels
 
@@ -97,7 +97,7 @@ Disable or override severity/confidence by rule ID or pattern in global/project
 
 The `structure` analyzer inspects `hooks.json`, `hooks/hooks.json`, `.claude/settings.json`, and `.claude/settings.local.json` inside a skill, with confined reads capped at 1,000,000 bytes per file. It reports lifecycle commands at MEDIUM and recognized network commands, remote POST, broad permissions, and command-valued helpers at HIGH. Findings describe potential behavior if activated. Malformed, unsupported, oversized, or unreadable declarations produce `bundled-config-unparsed` at INFO; they do not establish a clean surface. Arguments and URLs are redacted before reporting. The six `bundled-*` IDs are listed by `audit rules` and honor disabling/severity overrides. Command-valued settings inspection is limited to `apiKeyHelper` and `statusLine`; other command-valued settings are not inspected. No declaration is executed and no live settings are read.
 
-Broad grants include `*`, bare tools, `Bash(*)`, `Bash(:*)`, and MCP server-wide grants (`mcp__server__*`). Narrow prefixes such as `Bash(git diff:*)` and scoped paths such as `Read(./docs/**)` and MCP tool prefixes such as `mcp__github__get_*` stay clean. POST evidence must come from the network command's own segment. Hidden settings receive declaration analysis only and remain excluded from text-rule scans and analyzability bytes. Existing text findings in the two visible hook files are redacted, changing their fingerprints/acceptance keys and requiring prior acceptances to be renewed.
+Broad grants include `*`, bare tools, `Bash(*)`, `Bash(:*)`, and MCP server-wide grants (`mcp__server__*`). Narrow prefixes such as `Bash(git diff:*)` and scoped paths such as `Read(./docs/**)` and MCP tool prefixes such as `mcp__github__get_*` stay clean. POST evidence must come from the network command's own segment. The text rules read all four files too. Their text findings are redacted, also for a `hooks.json` or `.claude` settings file in a subfolder, a whole repository or a single-file audit, changing their fingerprints/acceptance keys and requiring prior acceptances to be renewed.
 
 ## Config
 
@@ -193,7 +193,16 @@ skillshare log --audit
 
 ## File headers and coverage
 
-Before text extension/size filters, the static analyzer checks the first 512 header
+Every text file in a skill is read, whatever its extension, hidden folders included.
+A file is text unless its first 512 bytes hold a NUL byte. Left out: `.git`,
+`.skillshare`, hidden folders outside every skill in a whole-repository scan (a
+repository's `.github/`, target copies in `.claude/skills/`; a root `SKILL.md`
+makes the whole repository a skill), and a hidden folder
+with more than 200 files or 2 MB (often a local `.venv`), which `audit` reports as
+`hidden-folder-not-scanned` (MEDIUM). Install and update read such a
+folder in full when it comes with the skill.
+
+Before the size filter, the static analyzer checks the first 512 header
 bytes per regular file, with a bounded extra read at a PE header offset when needed, including hidden paths and `__pycache__`. Disguised native
 executables/WASM and shebang scripts are HIGH; ordinary executable artifacts are
 MEDIUM; recognized CPython 3.6–3.14 bytecode is HIGH, or MEDIUM when a matching regular Python source exists. ZIP/JAR signatures and uncertain
@@ -201,18 +210,17 @@ headers are INFO. This does not analyze runtime behavior or archive members.
 `.git`, `.skillshare`, internal/OS metadata, symlinks and special files are excluded
 from header reads; the existing source-link policy and six-level depth limit stay
 in effect. There is no file-count cap; directory scans count header read failures as skipped
-and continue. An unreadable direct-file target still returns an error. Hidden
-directories inside a skill receive header classification only. A whole-repository
-scan (`install --track`, tracked updates) text-scans skills found in hidden
-directories such as `.agents/skills/` or `.curated/`, but not target copies.
-Links to non-special files keep existing text scanning. Special targets are
+and continue. An unreadable direct-file target still returns an error. A
+whole-repository scan (`install --track`, tracked updates) text-scans skills found
+in hidden directories such as `.agents/skills/` or `.curated/`.
+Links to non-special files are text-scanned. Special targets are
 skipped; direct audits of them return an error. Hidden names alone do not imply disguise. HIGH requires a document,
 image or configuration extension or a `.cache`/`__pycache__` parent directory;
 other native binaries, including `.venv/bin/python`, are MEDIUM.
 JSON results and summaries expose `binaryFiles`, `skippedFiles`, `oversizedFiles`;
 CLI and dashboard summaries show the same counts; the dashboard, Markdown and SARIF also report per-resource counts. Skipped includes read failures, binary,
-unsupported, oversized and regular files below hidden directories inside a skill, so the counters
-overlap. Special files and links to special targets outside hidden directories count as skipped; other links are not counted just for skipping header reads. Header
+oversized and regular files in hidden folders that the text scan leaves out, so the counters
+overlap. Special files and links to special targets count as skipped; other links are not counted just for skipping header reads. Header
 bytes are not auditable text. The rules `disguised-executable`, `python-bytecode`,
 `executable-artifact`, `archive-artifact`, `uncertain-header` can be disabled by ID
 with `enabled: false` in `audit-rules.yaml`.
