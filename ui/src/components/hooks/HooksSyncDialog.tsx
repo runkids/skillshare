@@ -7,7 +7,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import HooksPreview from './HooksPreview';
 import { rootPlan } from './hooksView';
 import { invalidate } from '../../lib/queryEvents';
@@ -25,7 +25,7 @@ export default function HooksSyncDialog({
 }: {
   project?: string;
   /** Replace this hook's conflicting native outputs. That plan applies as a whole, since `replace` is not kept in the source. */
-  takeover?: { name: string; entry: HookEntry };
+  takeover?: { name: string; entry: HookEntry; rows?: string[] };
   /** Offered on the conflicts of a sync: stages take-over for that hook in this preview. */
   canTakeOver?: (c: HookChange) => boolean;
   onClose: () => void;
@@ -35,11 +35,19 @@ export default function HooksSyncDialog({
   const t = useT();
   const cache = useQueryClient();
   const [replacing, setReplacing] = useState<string[]>(() => (takeover ? [takeover.name] : []));
+  const rows = takeover && replacing.includes(takeover.name) ? (takeover.rows ?? []) : [];
+  const picked = rows.length > 0 && { replaceRows: rows };
   const mutation: HookMutation =
     replacing.length === 1 && takeover && replacing[0] === takeover.name
-      ? { ...(project && { project }), name: takeover.name, entry: takeover.entry, replace: true }
+      ? {
+          ...(project && { project }),
+          name: takeover.name,
+          entry: takeover.entry,
+          replace: true,
+          ...picked,
+        }
       : replacing.length > 0
-        ? { ...(project && { project }), replaceNames: replacing }
+        ? { ...(project && { project }), replaceNames: replacing, ...picked }
         : {};
   const {
     data: plan,
@@ -115,7 +123,7 @@ export default function HooksSyncDialog({
             <span className="flex-1">{t('hooks.syncDialog.done')}</span>
           </div>
         ) : isPending ? (
-          <Spinner size="sm" />
+          <CodeSkeleton />
         ) : (
           view && <HooksPreview plan={view} canTakeOver={canStage} onTakeover={stageTakeover} />
         )}

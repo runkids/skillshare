@@ -8,7 +8,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import HooksPreview from './HooksPreview';
 import { rulePattern } from './hooksExternal';
 import { writes } from './hooksView';
@@ -78,7 +78,7 @@ export default function HooksBlockDialog({
         subtitle={t('hooks.board.blockSubtitle')}
       />
       <div className="db">
-        {!plan && isFetching && <Spinner size="sm" />}
+        {!plan && isFetching && <CodeSkeleton />}
         {plan && <HooksPreview plan={{ ...plan, changes: sorted }} />}
         <p className="text-[13px] text-ink-2">{t('hooks.board.blockGap')}</p>
         <p className="text-[13px] text-ink-2">{t('hooks.board.blockNeeds')}</p>

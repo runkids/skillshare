@@ -762,7 +762,11 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
       {takeOwner?.entry && (
         <HooksSyncDialog
           project={takeOwner.project}
-          takeover={{ name: takeOwner.name, entry: takeOwner.entry }}
+          takeover={{
+            name: takeOwner.name,
+            entry: takeOwner.entry,
+            rows: takeOwner.conflicting.map((h) => h.id),
+          }}
           canTakeOver={canTakeOver}
           onSynced={() => void markSeen()}
           onClose={() => {

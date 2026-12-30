@@ -52,6 +52,8 @@ export interface HookMutation {
   unmanage?: boolean;
   replace?: boolean;
   replaceNames?: string[];
+  /** With replace: native hooks (NativeHook ids) picked as edited copies, replaced in place. */
+  replaceRows?: string[];
   /** Save an imported entry as the owner of the native registrations it was read from, so sync adopts them instead of reporting a conflict. */
   adopt?: boolean;
   /** Unmanaged filename being adopted so sync writes Skillshare's file and deletes the original after taking a backup. */

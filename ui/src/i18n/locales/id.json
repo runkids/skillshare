@@ -410,6 +410,7 @@
   "bundle.add.failSkill": "Kamu sudah punya skill di {name} yang tidak ditambahkan plugin ini, jadi dipertahankan. Lewati yang ini atau taruh skill plugin di sebuah folder.",
   "bundle.add.failServer": "Kamu sudah punya server MCP bernama {name} yang tidak ditambahkan plugin ini, jadi dipertahankan. Lewati yang ini.",
   "common.cancel": "Batal",
+  "common.loading": "Memuat",
   "common.close": "Tutup",
   "common.confirm": "Konfirmasi",
   "common.scrollToTop": "Gulir ke atas",

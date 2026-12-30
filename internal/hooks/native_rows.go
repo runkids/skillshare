@@ -510,3 +510,38 @@ func codexInline(path string) map[string][]any {
 	}
 	return out
 }
+
+// itemKey names one element of a native hooks file by its content.
+func itemKey(path, event string, item any) string {
+	return path + "\x00" + event + "\x00" + elementHash(item)
+}
+
+// pickedItems resolves native hook IDs to the elements that hold them. An element that also
+// holds a hook the user did not pick is left out, because replacing it would delete that one.
+func (s *Service) pickedItems(source *Source, ids []string) (map[string]bool, error) {
+	state, _, err := s.loadLedger()
+	if err != nil {
+		return nil, err
+	}
+	rows := s.nativeHooks(source, state)
+	items, others := map[string]bool{}, map[*nativePart]bool{}
+	for _, row := range rows {
+		if row.part != nil && !slices.Contains(ids, row.ID) {
+			others[row.part] = true
+		}
+	}
+	for _, id := range ids {
+		i := slices.IndexFunc(rows, func(r NativeHook) bool { return r.ID == id })
+		if i < 0 || rows[i].Entry != "" || rows[i].Other {
+			return nil, fmt.Errorf("a hook to replace is no longer in its file; refresh and try again")
+		}
+		if row := rows[i]; row.part != nil && !others[row.part] {
+			for event, list := range row.part.events {
+				for _, item := range list.([]any) {
+					items[itemKey(row.Path, event, item)] = true
+				}
+			}
+		}
+	}
+	return items, nil
+}

@@ -12,7 +12,7 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import { useToast } from '../Toast';
 import { FileDiff } from './HooksPreview';
 import { uniq } from './hooksBoardData';
@@ -127,7 +127,7 @@ export default function HooksDropDialog({
             </section>
           );
         })}
-        {isFetching && <Spinner size="sm" />}
+        {isFetching && <CodeSkeleton />}
         {(previewError || error) && (
           <div className="ss-note bad" role="alert">
             <AlertCircle size={16} />

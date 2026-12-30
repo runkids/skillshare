@@ -10,11 +10,11 @@ import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import HookCode from './HookCode';
 import { Mark } from './HookOwnerParts';
 import { ownerTitle, uniq } from './hooksBoardData';
-import { eventsText, keepFile } from './hooksCompare';
+import { changedLines, eventsText, keepFile } from './hooksCompare';
 import type { HookOwner } from './hooksModel';
 import { agentOfKey, keyLabel } from './hooksView';
 
@@ -41,7 +41,13 @@ export default function HooksCompareDialog({
   const change = owner.conflicts[0];
   const key = change.target;
   const { project, name, entry } = owner;
-  const takeover = { ...(project && { project }), name, entry, replace: true };
+  const takeover = {
+    ...(project && { project }),
+    name,
+    entry,
+    replace: true,
+    ...(owner.conflicting.length > 0 && { replaceRows: owner.conflicting.map((h) => h.id) }),
+  };
   const preview = useQuery({
     queryKey: queryKeys.hooksSyncPreview(project ?? '', [name, 'compare']),
     queryFn: () => hooksApi.preview(takeover),
@@ -83,7 +89,7 @@ export default function HooksCompareDialog({
     }
   };
 
-  const side = (own: boolean, title: string, text: string, other: string[]) => (
+  const side = (own: boolean, title: string, text: string, marks: number[]) => (
     <section>
       <label className={`hc-from ${ours === own ? 'on' : ''}`}>
         <input
@@ -96,17 +102,16 @@ export default function HooksCompareDialog({
         <span className={`ss-chk rad ${ours === own ? 'on' : ''}`} />
         {title}
       </label>
-      {file && (
-        <HookCode
-          text={text}
-          lang="json"
-          marks={text.split('\n').flatMap((l, i) => (l !== other[i] ? [i] : []))}
-        />
+      {preview.isPending ? (
+        <CodeSkeleton lines={14} />
+      ) : (
+        file && <HookCode text={text} lang="json" marks={marks} />
       )}
     </section>
   );
   const before = file ? eventsText(file.before, events) : '';
   const after = file ? eventsText(file.after, events) : '';
+  const marks = changedLines(before, after);
   const failed = error || preview.error?.message || found.error?.message;
 
   return (
@@ -137,10 +142,9 @@ export default function HooksCompareDialog({
           </span>
         }
       />
-      {preview.isPending && <Spinner size="sm" />}
       <div className="hc-diff">
-        {side(false, t('hooks.board.compare.file'), before, after.split('\n'))}
-        {side(true, t('hooks.board.compare.ours'), after, before.split('\n'))}
+        {side(false, t('hooks.board.compare.file'), before, marks.del)}
+        {side(true, t('hooks.board.compare.ours'), after, marks.add)}
       </div>
       {failed && (
         <div className="ss-note bad mx-5" role="alert">

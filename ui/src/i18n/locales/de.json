@@ -408,6 +408,7 @@
   "bundle.add.failSkill": "Du hast bereits einen Skill unter {name}, den dieses Plugin nicht hinzugefügt hat, daher bleibt er erhalten. Lass diesen aus oder lege die Skills des Plugins in einen Ordner.",
   "bundle.add.failServer": "Du hast bereits einen MCP-Server namens {name}, den dieses Plugin nicht hinzugefügt hat, daher bleibt er erhalten. Lass diesen aus.",
   "common.cancel": "Abbrechen",
+  "common.loading": "Wird geladen",
   "common.close": "Schließen",
   "common.confirm": "Bestätigen",
   "common.nFailed": "{count} fehlgeschlagen: {details}",

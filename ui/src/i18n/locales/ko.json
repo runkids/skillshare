@@ -408,6 +408,7 @@
   "bundle.add.failSkill": "이 플러그인이 추가하지 않은 스킬이 {name}에 이미 있어 그대로 유지됩니다. 이 항목을 제외하거나 플러그인의 스킬을 폴더에 넣으세요.",
   "bundle.add.failServer": "이 플러그인이 추가하지 않은 {name}이라는 MCP 서버가 이미 있어 그대로 유지됩니다. 이 항목을 제외하세요.",
   "common.cancel": "취소",
+  "common.loading": "불러오는 중",
   "common.close": "닫기",
   "common.confirm": "확인",
   "common.nFailed": "{count}개 실패: {details}",

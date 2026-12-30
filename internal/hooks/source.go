@@ -34,6 +34,8 @@ type Source struct {
 	unmanaged map[string]bool
 	// adoptSources maps root+"\x00"+entry to an unmanaged filename being adopted.
 	adoptSources map[string]string
+	// replaceItems are the native elements a mutation replaces by choice; see itemKey.
+	replaceItems map[string]bool
 	nativeImport bool
 	// Problems are entries kept as written although sync refuses them.
 	Problems []Problem

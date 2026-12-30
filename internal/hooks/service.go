@@ -45,6 +45,10 @@ type Mutation struct {
 	// identical unmanaged registration, an unmanaged file at an output path, or an
 	// owned output edited outside Skillshare. It never overrides another config.
 	Replace bool `json:"replace,omitempty"`
+	// ReplaceRows, with Replace or ReplaceNames, are the NativeHook IDs the user picked as edited copies of
+	// those entries' registrations: they are replaced in place. Without it a copy that runs
+	// something else stays beside the entry's own.
+	ReplaceRows []string `json:"replaceRows,omitempty"`
 	// ReplaceNames scopes explicit takeover across multiple named entries in one sync.
 	ReplaceNames []string `json:"replaceNames,omitempty"`
 	// Adopt saves an imported entry as the owner of the native registrations it was

@@ -643,7 +643,8 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		AdoptSources map[string]string
 		NativeImport bool
 		Blocked      []External
-	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources, source.nativeImport, source.Blocked})
+		ReplaceItems []string
+	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources, source.nativeImport, source.Blocked, sortedKeys(source.replaceItems)})
 	revision := digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	owned, _ := json.Marshal(state)
 	fingerprint := digest(proposal) + digest(owned)
@@ -1028,6 +1029,13 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			if !pl.replaces(w.root, w.entry) {
 				pl.note(target, path, w.root, w.entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it")
 				continue
+			}
+			if agent != "antigravity" && i < 0 {
+				// The user picked this element as the edited copy, so nobody guesses.
+				i = slices.IndexFunc(items, func(item any) bool { return pl.source.replaceItems[itemKey(path, w.event, item)] })
+				if i >= 0 && taken[w.event][i] != "" {
+					i = -1
+				}
 			}
 			op := elementOp{Key: key, Event: w.event, Index: -1, Value: w.value}
 			message := "adding a registration removed outside Skillshare"

@@ -8,7 +8,7 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import HooksPreview from './HooksPreview';
 import { backupTime } from './hooksView';
 import { queryKeys } from '../../lib/queryKeys';
@@ -108,7 +108,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
         <div className="ss-fld">
           <span className="text-[13px] font-semibold">{t('mcp.restorePreview')}</span>
           {preview.isPending ? (
-            <Spinner size="sm" />
+            <CodeSkeleton />
           ) : preview.error || error ? (
             <div className="ss-note bad" role="alert">
               <span className="flex-1 whitespace-pre-wrap">{error || preview.error?.message}</span>

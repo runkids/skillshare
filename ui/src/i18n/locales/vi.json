@@ -452,6 +452,7 @@
   "bundle.add.failSkill": "Bạn đã có skill tại {name} mà plugin này không thêm, nên nó được giữ nguyên. Hãy bỏ qua skill này hoặc đặt skill của plugin vào một thư mục.",
   "bundle.add.failServer": "Bạn đã có máy chủ MCP tên {name} mà plugin này không thêm, nên nó được giữ nguyên. Hãy bỏ qua máy chủ này.",
   "common.cancel": "Hủy",
+  "common.loading": "Đang tải",
   "common.close": "Đóng",
   "common.confirm": "Xác nhận",
   "common.nFailed": "{count} thất bại: {details}",

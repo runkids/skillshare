@@ -256,6 +256,16 @@ func (s *Service) draftSource(m Mutation) (*Source, map[string]bool, map[string]
 	if m.Replace {
 		replace[root+"\x00"+m.Name] = true
 	}
+	if len(m.ReplaceRows) > 0 {
+		if len(replace) == 0 {
+			return nil, nil, nil, fmt.Errorf("replaceRows needs replace")
+		}
+		items, err := s.pickedItems(source, m.ReplaceRows)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		source.replaceItems = items
+	}
 	if m.Adopt {
 		source.nativeImport = m.NativeImport
 		adopt[root+"\x00"+m.Name] = true

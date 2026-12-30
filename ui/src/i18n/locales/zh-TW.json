@@ -408,6 +408,7 @@
   "bundle.add.failSkill": "你在 {name} 已有一個不是這個 plugin 加入的 Skill，所以會保留。請略過這個，或把 plugin 的 Skills 放進資料夾。",
   "bundle.add.failServer": "你已有一個名為 {name} 的 MCP 伺服器，不是這個 plugin 加入的，所以會保留。請略過這個。",
   "common.cancel": "取消",
+  "common.loading": "載入中",
   "common.close": "關閉",
   "common.confirm": "確認",
   "common.nFailed": "{count} 個失敗：{details}",

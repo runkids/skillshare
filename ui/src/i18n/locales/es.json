@@ -410,6 +410,7 @@
   "bundle.add.failSkill": "Ya tienes un skill en {name} que este plugin no añadió, así que se conserva. Omite este o pon los skills del plugin en una carpeta.",
   "bundle.add.failServer": "Ya tienes un servidor MCP llamado {name} que este plugin no añadió, así que se conserva. Omite este.",
   "common.cancel": "Cancelar",
+  "common.loading": "Cargando",
   "common.close": "Cerrar",
   "common.confirm": "Confirmar",
   "common.scrollToTop": "Volver arriba",

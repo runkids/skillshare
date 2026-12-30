@@ -410,6 +410,7 @@
   "common.nFailed": "{count} 件失敗: {details}",
   "common.connectionLost": "サーバーの応答前に接続が切れました。変更は反映されている可能性があるため、再試行する前に確認してください。",
   "common.cancel": "キャンセル",
+  "common.loading": "読み込み中",
   "common.close": "閉じる",
   "common.confirm": "確認",
   "common.scrollToTop": "トップへ戻る",

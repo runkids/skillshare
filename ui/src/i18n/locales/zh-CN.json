@@ -410,6 +410,7 @@
   "bundle.add.failSkill": "你在 {name} 已有一个不是这个插件添加的技能，所以会保留。请略过这个，或把插件的技能放进文件夹。",
   "bundle.add.failServer": "你已有一个名为 {name} 的 MCP 服务器，不是这个插件添加的，所以会保留。请略过这个。",
   "common.cancel": "取消",
+  "common.loading": "加载中",
   "common.close": "关闭",
   "common.confirm": "确认",
   "common.scrollToTop": "回到顶部",

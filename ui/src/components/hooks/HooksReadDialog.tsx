@@ -9,7 +9,7 @@ import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import HookCode from './HookCode';
 import { HookCommand, Mark, type OwnerHandlers } from './HookOwnerParts';
 import { matchWords, ownerTitle, removableIds, uniq, whenOf } from './hooksBoardData';
@@ -28,7 +28,7 @@ function ScriptFile({ row, path }: { row: NativeHook; path: string }) {
     queryFn: () => hooksApi.nativeFile(row.id, path),
     retry: false,
   });
-  if (isPending) return <Spinner size="sm" />;
+  if (isPending) return <CodeSkeleton />;
   if (error) {
     const status = error instanceof ApiError ? error.status : 0;
     return (

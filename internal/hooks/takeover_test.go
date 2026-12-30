@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -145,6 +146,56 @@ func TestReplace_OwnedRegistrationEditedOutsideIsReplacedInPlace(t *testing.T) {
 		if p, _ := e.service.Preview(); actions(p) != "claude:claude-stop:unchanged" {
 			t.Fatalf("after replace: %s", actions(p))
 		}
+	}
+}
+
+func TestReplace_PickedCopyThatRunsSomethingElse(t *testing.T) {
+	const own = `{"matcher":"Bash","hooks":[{"type":"command","command":"my-own"}]}`
+	const managed = `{"matcher":"Bash","hooks":[{"type":"command","command":"guard"}]}`
+	for name, tt := range map[string]struct {
+		copy string
+		pick bool
+		want []string
+	}{
+		"picked":                          {strings.Replace(managed, `"guard"`, `"guard --soft"`, 1), true, []string{"guard", "my-own"}},
+		"not picked":                      {strings.Replace(managed, `"guard"`, `"guard --soft"`, 1), false, []string{"guard --soft", "my-own", "guard"}},
+		"picked beside a hook of its own": {strings.Replace(managed, `[{`, `[{"type":"command","command":"mine"},{`, 1), true, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			path := filepath.Join(e.home, ".claude", "settings.json")
+			save(t, e.service, Mutation{Name: "guard", Entry: entry(t, `{"bindings":{"claude":{"events":{"PreToolUse":[`+managed+`]}}}}`)})
+			copy := tt.copy
+			if tt.want == nil {
+				copy = strings.Replace(copy, `"guard"`, `"guard --soft"`, 1)
+			}
+			write(t, path, `{"hooks":{"PreToolUse":[`+copy+","+own+`]}}`)
+			m := Mutation{Name: "guard", Replace: true}
+			if tt.pick {
+				list, err := e.service.NativeHooks()
+				must(t, err)
+				for _, row := range list.Hooks {
+					if strings.HasPrefix(row.Commands[0], "guard") {
+						m.ReplaceRows = append(m.ReplaceRows, row.ID)
+					}
+				}
+			}
+			save(t, e.service, m)
+			var got []string
+			for _, item := range events(t, path, true)["PreToolUse"] {
+				got = append(got, handlerNames(item)...)
+			}
+			want := tt.want
+			if want == nil {
+				want = []string{"mine", "guard --soft", "my-own", "guard"}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("file runs %q, want %q", got, want)
+			}
+		})
+	}
+	if _, err := newEnv(t).service.PreviewMutation(Mutation{ReplaceRows: []string{"x"}}); err == nil {
+		t.Error("replaceRows without replace must be refused")
 	}
 }
 

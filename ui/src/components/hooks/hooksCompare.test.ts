@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HookCandidate, HookEntry } from '../../api/hooks';
-import { eventsText, keepFile } from './hooksCompare';
+import { changedLines, eventsText, keepFile } from './hooksCompare';
 
 const item = (command: string) => ({ hooks: [{ type: 'command', command }] });
 const entry = (commands: string[]): HookEntry => ({
@@ -21,10 +21,21 @@ describe('keepFile', () => {
     );
   });
 
+  it("leaves out another program's hook at the same moment", () => {
+    const both = { ...found('guard -x'), entry: entry(['guard -x', 'policy']) };
+    expect(keepFile(entry(['guard']), 'claude', [both], ['guard -x'])).toEqual(entry(['guard -x']));
+  });
+
   it('refuses when replacing the event would drop a command that is in place', () => {
     expect(
       keepFile(entry(['guard', 'lint']), 'claude', [found('guard -x')], ['guard -x']),
     ).toBeUndefined();
+  });
+});
+
+describe('changedLines', () => {
+  it('marks only the lines one side has, not those pushed down by them', () => {
+    expect(changedLines('a\nb\nc', 'a\nx\ny\nc')).toEqual({ del: [1], add: [1, 2] });
   });
 });
 
