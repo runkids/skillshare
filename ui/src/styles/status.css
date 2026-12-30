@@ -190,6 +190,11 @@
     margin-left: -6px;
     box-shadow: 0 0 0 2px var(--surface);
   }
+  /* Leave room for both marks when the Roam tile overlaps a neighbour. */
+  .ss-stack .ss-at + .ss-at:has(> [data-logo='pi-roam']),
+  .ss-stack .ss-at:has(> [data-logo='pi-roam']) + .ss-at {
+    margin-left: -3px;
+  }
   .ss-stack .ss-at:first-child {
     margin-left: 0;
   }

@@ -62,6 +62,25 @@ skillshare install
 
 ## ソースの形式
 
+### CLI に付属する Skill {#cli-skills}
+
+CLI やアプリの中には、独自の Skill とそのインストールコマンドを備えているものがあります。そのコマンドを Skillshare に渡します。
+
+```bash
+skillshare install --from-command "yaak agent install"
+```
+
+Skillshare は一時的なホームフォルダでコマンドを実行し、書き出された Skill を監査してソースにコピーします。[`update`](./update.md#cli-skills) は同じコマンドを再実行するため、コマンドを覚えておく必要はありません。`-s`、`--name`、`--into` は他のソースと同じように使えます。`--track`、`--branch`、agent には対応していません。
+
+- **承認はこのコンピューターでのみ有効です。** コマンドを入力すると、このコンピューターで承認したことになります。別のコンピューターでは、実行前にコマンドを表示して確認します。ターミナルがない場合や `--json` を使う場合は実行を拒否します。コマンドが変わったときは、もう一度承認が必要です。 承認は `~/.local/state/skillshare/approved-commands.json` に保存され、そのコマンドを使う Skill がなくなると削除されます（最後の Skill をアンインストールしたときや、新しいコマンドに切り替えたときなど）。先に取り消すには、一覧からその項目を削除します。ファイルを削除すると、すべての承認を取り消せます。
+- **shell を使わない 1 つのコマンドだけです。** パイプ、変数、リダイレクトは使えず、制限時間は 2 分です。コマンドには `PATH` と言語設定が渡されますが、その他の環境変数は渡されません。
+- **信頼できるプログラムにだけ使ってください。** 一時的なホームフォルダはサンドボックスではありません。`HOME` を無視するプログラムは、あなたのファイルに書き込めます。
+- **パスワードやトークンをコマンドに含めないでください。** コマンドは `.metadata.json` に、プロジェクトでは `.skillshare/config.yaml` にも平文で保存されます。
+
+CLI のインストールコマンドが変わったときは、`skillshare install --from-command "<新しいコマンド>"` を実行します。`--force` なしで、以前のコマンドでインストールした Skill を置き換え、元のコピーは[ゴミ箱](./trash.md)に移ります。 フォルダ内の Skill や別名の Skill では、同じ `--into`、`-s`、`--name` も付けます。`update` が失敗すると、コマンド全体が表示されます。
+
+`install -p --frozen` ではこれらの Skill をインストールできません。コマンドには固定できる commit がないためです。
+
 ### GitHub 省略形
 
 `owner/repo` 形式を使うと、自動的に `github.com/owner/repo` に展開されます。
@@ -358,6 +377,7 @@ skillshare sync
 | `--global` | `-g` | グローバルの `~/.config/skillshare/skills/` へインストール |
 | `--dry-run` | `-n` | プレビューのみ |
 | `--frozen` | | `-p` と併用し、ソース引数なしで実行します。リモート skill が `.skillshare/skills.lock.json` と、または tracked agent リポジトリが `.skillshare/agents.lock.json` と一致しない場合は失敗し、どちらのロックファイルも書き込みません（[CI 向け frozen インストール](#frozen-install)） |
+| `--from-command <command>` | | CLI のインストールコマンドを実行して付属の Skill をインストールし、更新時に再実行します（[CLI に付属する Skill](#cli-skills)）。ソース引数の代わりに使います |
 | `--json` | | 非インタラクティブな JSON 出力。`--skill`/`--agent` フィルターがなければ全選択。既存の skill や agent の上書きには `--force` が必要。監査によるブロックは引き続き適用 |
 
 ## JSON 出力

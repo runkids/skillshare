@@ -182,6 +182,7 @@ func targetAdd(args []string) error {
 		return targetAddAgentConfigDir(name, args[1:], noSkills)
 	}
 
+	name = config.TargetKey(name)
 	path, err := storedExtraTargetPath(modeGlobal, path)
 	if err != nil {
 		return fmt.Errorf("resolve target path: %w", err)
@@ -222,7 +223,7 @@ func targetAdd(args []string) error {
 		return err
 	}
 
-	if _, exists := cfg.Targets[name]; exists {
+	if _, exists := cfg.Targets[config.ResolveTargetKey(cfg.Targets, name)]; exists {
 		return fmt.Errorf("target '%s' already exists", name)
 	}
 
@@ -267,7 +268,7 @@ func targetAddAgentConfigDir(name string, args []string, noSkills bool) error {
 		}
 		switch args[i] {
 		case "--agent":
-			agent = args[i+1]
+			agent = config.TargetKey(args[i+1])
 		case "--config-dir":
 			dir = args[i+1]
 		case "--data-dir":
@@ -348,6 +349,7 @@ func resolveTargetsToRemove(cfg *config.Config, opts *targetRemoveOptions) ([]st
 		return toRemove, nil
 	}
 
+	opts.name = config.ResolveTargetKey(cfg.Targets, opts.name)
 	if _, exists := cfg.Targets[opts.name]; !exists {
 		return nil, fmt.Errorf("target '%s' not found", opts.name)
 	}
@@ -734,6 +736,7 @@ func targetInfo(name string, args []string) error {
 		return err
 	}
 
+	name = config.ResolveTargetKey(cfg.Targets, name)
 	target, exists := cfg.Targets[name]
 	if !exists {
 		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)

@@ -68,6 +68,24 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### CLI 附带的 skill {#cli-skills}
+
+用 [`install --from-command`](./install.md#cli-skills) 安装的 skill，更新时会再次运行该命令。如果找不到 CLI、命令失败或结果被审计拦截，已安装的副本保持不变，并显示 CLI 自己的消息。这台电脑尚未同意的命令会先显示出来；没有终端或使用 `--json` 时会跳过该 skill。
+
+有些 CLI 的 skill 你可能是手动复制，或用 [`collect`](./collect.md) 收进 source 的，Skillshare 认识这几个：
+
+| CLI | 更新来源 |
+|-----|----------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+这类 skill 没有安装记录，并且这台电脑装有它的 CLI 时，`update <name>` 和 `update --all` 会显示更新来源并询问一次。同意后，你的副本会移到回收站，换成 CLI 的版本，之后就会一起更新。`--dry-run`、`--json` 和没有终端时只会列出 skill 名称。从 GitHub 获取的 skill 可能比你安装的 CLI 版本稍新。
+
 ## 选项
 
 | Flag | Description |

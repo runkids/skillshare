@@ -68,6 +68,24 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### CLI에 포함된 skill {#cli-skills}
+
+[`install --from-command`](./install.md#cli-skills)로 설치한 skill은 그 명령을 다시 실행해 업데이트합니다. CLI가 없거나 명령이 실패하거나 감사가 결과를 차단하면, 설치된 복사본은 그대로 두고 CLI의 메시지를 보여 줍니다. 이 컴퓨터에서 승인하지 않은 명령은 먼저 보여 줍니다. 터미널이 없거나 `--json`을 사용하면 그 skill을 건너뜁니다.
+
+직접 복사했거나 [`collect`](./collect.md)로 source에 넣은 skill이라도, Skillshare는 다음 CLI를 알고 있습니다.
+
+| CLI | 업데이트 출처 |
+|-----|---------------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+이런 skill에 설치 기록이 없고 해당 CLI가 이 컴퓨터에 있으면, `update <name>`과 `update --all`이 업데이트 출처를 보여 주고 한 번 묻습니다. 동의하면 기존 복사본은 휴지통으로 가고 CLI의 버전으로 바뀌며, 이후 업데이트에 포함됩니다. `--dry-run`, `--json`, 터미널 없는 실행은 skill 이름만 알려 줍니다. GitHub에서 받은 skill은 설치된 CLI 버전보다 조금 더 새것일 수 있습니다.
+
 ## 옵션
 
 | Flag | 설명 |

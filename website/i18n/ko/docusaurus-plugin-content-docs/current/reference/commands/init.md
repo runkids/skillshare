@@ -49,7 +49,7 @@ flowchart TD
 
 요약의 **Change settings**에서 source 경로, sync mode, git이 버전 관리할 범위를 바꿀 수 있습니다.
 
-**Connect my existing repo**는 두 번째 머신용입니다. 아무것도 쓰지 않고 먼저 저장소를 확인해 구조를 판단합니다. `--git-root root`로 push한 저장소는 skillshare 폴더 전체가 되고, skill이 `skills/` 폴더에 있는 저장소는 그 폴더를 source로 사용합니다. 이 머신과 저장소 양쪽에 있는 같은 이름의 skill은 저장소 버전을 사용합니다. source 폴더에 이미 있는 skill은 먼저 [trash](./trash.md)로 복사됩니다. 이 머신에만 있는 skill은 유지할지 묻고, 다음 `skillshare push` 때 저장소에 추가됩니다.
+**Connect my existing repo**는 두 번째 머신용입니다. 아무것도 쓰지 않고 먼저 저장소를 확인해 구조를 판단합니다. `--git-root root`로 push한 저장소는 skillshare 폴더 전체가 되고, skill이 `skills/` 폴더에 있는 저장소는 그 폴더를 source로 사용합니다. 이 머신과 저장소 양쪽에 있는 같은 이름의 skill은 저장소 버전을 사용합니다. source 폴더에 이미 있는 skill은 먼저 [trash](./trash.md)로 복사됩니다. 이 머신에만 있는 skill은 유지할지 묻고, 다음 `skillshare push` 때 저장소에 추가됩니다. 저장소에는 `config.yaml`이 포함되지 않으므로, 요약에는 다른 머신의 targets, 경로, `include` / `exclude` 필터는 pull되지 않는다고 표시됩니다. [새 머신의 Target과 필터](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)를 참고하세요.
 
 첫 sync에서 도구가 받는 skill 중 source와 바이트 단위로 같은 도구 쪽 폴더는 링크로 바뀝니다. 폴더는 먼저 trash로 옮겨지며, trash 정리로 삭제될 때까지(7일) `skillshare trash list`의 `replaced-by-init/<tool>/` 아래에 표시됩니다. `trash restore`는 source로 복원하는데 source에는 같은 skill이 이미 있으므로, 이 항목은 복원할 수 없습니다. 필요하면 trash 폴더에서 직접 복사하세요. 내용이 다른 폴더, 깊이와 관계없이 `.git`이 들어 있는 폴더, 다른 도구가 skill과 같은 이름으로 둔 링크는 유지하고 목록으로 보여 주며, `skillshare sync --force`로 바꿀 수 있습니다. 도구에 agent와 같은 이름의 파일이 이미 있으면 같은 방식으로 유지하고 목록으로 보여 주며, `skillshare sync agents --force`로 바꿀 수 있습니다.
 
@@ -67,7 +67,7 @@ stdin 또는 stdout이 터미널이 아니면(CI, 스크립트, AI agent) `init`
 ✓ Sync     merge (--mode)
 ```
 
-`--remote`를 지정하면 skill이 있는 저장소를 pull하고, 같은 이름의 skill은 저장소 버전을 사용하며 그 이름을 보여 줍니다. source 폴더에 이미 있는 skill은 저장소 버전으로 바뀌기 전에 trash로 복사되고, agent 등 교체되는 다른 파일은 [파일 기록](./backup.md#file-history)에 저장됩니다. 터미널이 없을 때의 출력에는 색이나 escape 코드가 없습니다.
+`--remote`를 지정하면 skill이 있는 저장소를 pull하고, 같은 이름의 skill은 저장소 버전을 사용하며 그 이름을 보여 줍니다. source 폴더에 이미 있는 skill은 저장소 버전으로 바뀌기 전에 trash로 복사되고, agent 등 교체되는 다른 파일은 [파일 기록](./backup.md#file-history)에 저장됩니다. 계획에도 `config.yaml`은 pull되지 않는다고 표시됩니다. 여기서는 첫 sync 전에 아무것도 묻지 않으므로, target과 그 필터를 먼저 설정하려면 `--no-targets`를 전달하세요. 터미널이 없을 때의 출력에는 색이나 escape 코드가 없습니다.
 
 `root`를 처음 설정할 때 기본 브랜치에 agents, extras 또는 README만 있어도 가져옵니다. 두 `.gitignore`의 규칙을 모두 유지하며 로컬 규칙을 마지막에 둡니다. `config.yaml`은 로컬에만 남습니다. 원격에서 추적 중이라면 먼저 추적을 해제하세요. 기존 로컬 root 저장소의 기록은 유지됩니다. 푸시하기 전에 `skillshare pull`을 실행하세요.
 
@@ -78,7 +78,7 @@ AI CLI가 감지되면, `init`은 자동으로 **universal** target(`~/.agents/s
 :::
 
 :::tip Agents source path
-agents source의 기본값은 `<source parent>/agents`입니다 (기본 설치의 경우 `~/.config/skillshare/agents/`). 위치를 변경하려면 `config.yaml`에서 `agents_source:`를 설정하세요. 프로젝트 모드는 항상 프로젝트 디렉터리 안의 `agents/`를 사용하며 `agents_source`를 따르지 않습니다. [Agent를 지원하는 target](/docs/understand/agents#supported-targets)은 `skillshare sync agents`(또는 `skillshare sync --all`)를 실행하면 agent를 자동으로 인식합니다.
+전역 설정에서 기본 경로 `~/.config/skillshare/agents/`를 바꾸려면 `config.yaml`의 `sources.agents`를 수정하세요. 이 값은 `agents_source`보다 우선합니다. 프로젝트의 기본 경로는 `.skillshare/agents/`입니다. `.skillshare/config.yaml`의 `sources.agents`로 변경할 수 있습니다. [Agent를 지원하는 target](/docs/understand/agents#supported-targets)은 `skillshare sync agents`(또는 `skillshare sync --all`)를 실행하면 agent를 자동으로 인식합니다.
 :::
 
 ## Project Mode
@@ -115,10 +115,10 @@ init 이후, 프로젝트 디렉터리를 git에 commit하세요 (`skills/`, 그
 
 ```bash
 skillshare init --discover              # Interactive selection
-skillshare init --discover --select codex,opencode  # Non-interactive
+skillshare init --discover --select cursor,opencode  # Non-interactive
 ```
 
-config에 아직 없는 새로 설치된 AI CLI를 스캔하고 어떤 것을 추가할지 묻습니다(모두 선택된 상태). 터미널이 없으면 새 도구를 모두 추가합니다. `universal` target(`~/.agents/skills`)은 CLI가 감지될 때마다 자동으로 추천됩니다.
+config에 아직 없는 새로 설치된 AI CLI를 스캔하고 어떤 것을 추가할지 묻습니다(모두 선택된 상태). 터미널이 없으면 새 도구를 모두 추가합니다. `universal` target(`~/.agents/skills`)은 CLI가 감지될 때마다 자동으로 추천됩니다. Codex는 이 폴더를 읽으므로, 이 컴퓨터에서 Codex가 발견되면 `--select codex`는 `universal`을 추가합니다.
 
 ### Project
 
@@ -157,7 +157,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--no-copy` | 도구에서 스킬을 복사하지 않습니다. 소스에 있는 기존 스킬은 유지됩니다. |
 | `--targets, -t <list>` | 쉼표로 구분된 target 이름 |
 | `--all-targets` | 감지된 모든 target 추가 |
-| `--no-targets` | target 선택 생략 |
+| `--no-targets` | target 선택 생략. target이 없으면 `init`은 첫 sync를 실행하지 않음 |
 | `--mode, -m <mode>` | 새로 구성되는 target의 기본 mode 설정 (`merge`, `copy`, `symlink`). `--discover`와 함께 사용하면 새로 추가된 target에만 영향을 줌 |
 | `--git` | 프롬프트 없이 git 초기화 (기본값) |
 | `--no-git` | git 초기화 생략 |

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,7 +39,10 @@ type Manifest struct {
 	Origins map[string]string `json:"origins,omitempty"`
 	// Rewritten stores the delivered checksum when prefixed naming rewrites SKILL.md.
 	Rewritten map[string]string `json:"rewritten,omitempty"`
-	UpdatedAt time.Time         `json:"updated_at"`
+	// Executables lists executable source files at the last recorded copy stamp.
+	// A missing key means an older manifest, not a known empty set.
+	Executables map[string][]string `json:"executables,omitempty"`
+	UpdatedAt   time.Time           `json:"updated_at"`
 }
 
 // ReadManifest reads the manifest from a target directory.
@@ -77,6 +81,7 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 func (m *Manifest) Remove(name string) {
 	delete(m.Managed, name)
 	delete(m.Mtimes, name)
+	delete(m.Executables, name)
 	delete(m.Naming, name)
 	delete(m.Origins, name)
 	delete(m.Rewritten, name)
@@ -337,6 +342,7 @@ func WriteManifest(targetPath string, m *Manifest) error {
 		maps.Equal(prev.Managed, m.Managed) && maps.Equal(prev.Mtimes, m.Mtimes) &&
 		maps.Equal(prev.Sources, m.Sources) && maps.Equal(prev.SourceDirs, m.SourceDirs) &&
 		maps.Equal(prev.Naming, m.Naming) && maps.Equal(prev.Origins, m.Origins) &&
+		maps.EqualFunc(prev.Executables, m.Executables, slices.Equal[[]string]) &&
 		maps.Equal(prev.Rewritten, m.Rewritten) {
 		m.UpdatedAt = prev.UpdatedAt
 		return nil

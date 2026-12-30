@@ -12,6 +12,7 @@ python3 scripts/ai-context.py <topic>
 | Topic | Use when | Main sources |
 |---|---|---|
 | `architecture` | Tracing repository structure, data flow, or CLI/Web API boundaries | `architecture.md` |
+| `install-sources` | Changing installs, checks or updates from HTTPS archives or a CLI's own install command | `install-sources.md` |
 | `cli-development` | Adding or changing Go CLI commands, flags, handlers, TUIs, or mutating behavior | `cli-development.md` |
 | `testing` | Building, testing, reproducing bugs, or using the devcontainer/ssenv | `testing.md`, `CONTRIBUTING.md` |
 | `e2e-runbooks` | Writing or running `ai_docs/tests` E2E runbooks, or verifying on a Windows guest | `e2e-runbooks.md` |

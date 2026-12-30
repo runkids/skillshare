@@ -7,6 +7,11 @@ and MCP client support are identical.
 
 The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
 
+Pi Roam (`pi-roam`) uses `~/.config/pi/skills` and optionally `~/.config/pi/AGENTS.md`.
+Use `skillshare project add ~/work/shop --target pi-roam` for a registered project
+or `skillshare init -p --targets pi-roam` for repository mode. Both use `.pi/skills`,
+which Pi CLI can also read. Manage Roam plugins and MCP separately.
+
 Global `pi` and `omp` skills, `AGENTS.md` and `APPEND_SYSTEM.md` follow
 `PI_CODING_AGENT_DIR`, after trimming whitespace; empty or relative values are ignored.
 With both targets on they share that folder: if their filters, mode or naming differ, each

@@ -68,6 +68,24 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### CLI に付属する Skill の場合 {#cli-skills}
+
+[`install --from-command`](./install.md#cli-skills) でインストールした Skill は、そのコマンドを再実行して更新します。CLI が見つからない、コマンドが失敗した、または結果が監査でブロックされた場合、インストール済みのコピーは変わらず、CLI のメッセージが表示されます。このコンピューターで未承認のコマンドは先に表示されます。ターミナルがない場合や `--json` を使う場合、その Skill はスキップされます。
+
+手作業や [`collect`](./collect.md) でソースにコピーした Skill についても、Skillshare は次の CLI を認識します。
+
+| CLI | 更新元 |
+|-----|--------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+このような Skill にインストール記録がなく、その CLI がこのコンピューターにある場合、`update <name>` と `update --all` は更新元を表示して一度だけ確認します。同意すると、手元のコピーはゴミ箱に移り、CLI の版に置き換わり、以後の更新に含まれます。`--dry-run`、`--json`、ターミナルなしの実行では Skill 名を示すだけです。GitHub から取得した Skill は、インストール済みの CLI より少し新しいことがあります。
+
 ## オプション
 
 | フラグ | 説明 |

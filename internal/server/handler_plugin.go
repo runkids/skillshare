@@ -126,15 +126,23 @@ func (s *Server) handlePluginHostsStream(w http.ResponseWriter, r *http.Request)
 func (s *Server) handlePluginDiscover(w http.ResponseWriter, r *http.Request) {
 	// Name is set for a plugin already managed here, whose snapshot can answer instead of the network.
 	var body struct {
-		Name      string `json:"name,omitempty"`
-		Source    string `json:"source"`
-		SourceRef string `json:"sourceRef,omitempty"`
-		Entry     string `json:"entry,omitempty"`
+		DetectRoam bool   `json:"detectRoam,omitempty"`
+		Name       string `json:"name,omitempty"`
+		Source     string `json:"source"`
+		SourceRef  string `json:"sourceRef,omitempty"`
+		Entry      string `json:"entry,omitempty"`
 	}
 	if !decodePluginRequest(w, r, &body) {
 		return
 	}
-	result, err := s.pluginServiceSnapshot().DiscoverManaged(r.Context(), body.Name, body.Source, body.SourceRef, body.Entry)
+	service := s.pluginServiceSnapshot()
+	var result *plugin.Discovery
+	var err error
+	if body.DetectRoam && body.Name == "" && body.Entry == "" {
+		result, err = service.DiscoverAdd(r.Context(), body.Source, body.SourceRef)
+	} else {
+		result, err = service.DiscoverManaged(r.Context(), body.Name, body.Source, body.SourceRef, body.Entry)
+	}
 	if err != nil {
 		// A fixed failure carries its key as the error code, so the dashboard can translate it.
 		if key, args := plugin.ErrorKey(err); key != "" {

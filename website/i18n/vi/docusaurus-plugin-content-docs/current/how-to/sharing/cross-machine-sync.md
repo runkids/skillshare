@@ -33,6 +33,32 @@ Codex`"]
 
 ---
 
+## Những gì di chuyển giữa các máy {#what-moves}
+
+`push` và `pull` quản lý phiên bản các file trong thư mục git root. `config.yaml` không bao giờ là một phần của repository đó: phạm vi `skills` mặc định giữ nó ngoài repo, và phạm vi `root` bỏ qua nó. Mỗi máy giữ `config.yaml` riêng, nên một máy mới bắt đầu với các công cụ mà `init` phát hiện trên đó, đường dẫn mặc định của chúng, và không có bộ lọc target nào.
+
+| Tài nguyên | Lưu trong | Di chuyển theo `push` / `pull` |
+|---|---|---|
+| Skill | Source skill | Với `git_root: skills` (mặc định) hoặc `root` |
+| Agent | Source agent | Với `git_root: agents` hoặc `root` |
+| Extras | Source extras | Với `git_root: extras` hoặc `root` |
+| `.skillignore` và trường `targets` của mỗi skill | Source skill | Đi cùng skill |
+| Target, đường dẫn của chúng, chế độ sync, bộ lọc `include` / `exclude`, và các định nghĩa `extras:` | `config.yaml` | Không |
+| Máy chủ MCP | `config.yaml`, hoặc file được `sources.mcp` đặt tên | Chỉ khi file đó nằm trong repository |
+| Plugin | `plugins:` trong `config.yaml` | Không |
+| Hook | `hooks:` trong `config.yaml` | Không |
+
+### Bộ lọc {#filters}
+
+Các quy tắc quyết định skill nào đến công cụ nào nằm ở hai nơi, và chỉ nơi đầu tiên được di chuyển:
+
+- **Trong repository:** `.skillignore`, và trường `targets` trong `SKILL.md` của một skill. Mọi máy pull repo đều tuân theo chúng.
+- **Trên từng máy:** các mẫu `include` / `exclude` của mỗi target trong `config.yaml`, và `.skillignore.local`. Chúng chỉ áp dụng trên máy nơi bạn đặt, nên hãy đặt lại trên mỗi máy cần chúng. Xem [Target và bộ lọc trên máy mới](#second-machine-filters).
+
+[Tài liệu tham chiếu về lọc](/docs/reference/filtering) có cú pháp và thứ tự áp dụng các quy tắc.
+
+---
+
 ## Thiết lập máy đầu tiên
 
 ### Tương tác (hướng dẫn theo gợi ý)
@@ -73,7 +99,7 @@ Thêm remote vào một thiết lập có sẵn:
 ```bash
 skillshare init --remote git@github.com:you/my-skills.git
 ```
-Cách này dùng được ngay cả sau thiết lập ban đầu — nó chỉ thêm remote.
+Cách này dùng được ngay cả sau thiết lập ban đầu. Nó thêm remote, và pull skill của repo khi máy này chưa có skill nào.
 :::
 
 ---
@@ -98,7 +124,7 @@ Init kiểm tra repo trước khi ghi bất cứ thứ gì, rồi pull nó xuố
 1. Clone repo vào một thư mục tạm để đếm skill của nó và phát hiện bố cục: một repo toàn thư mục được push bằng `--git-root root`, hoặc skill trong thư mục `skills/`
 2. Skill trên máy này trùng tên với skill trong repo sẽ dùng phiên bản của repo; skill chỉ có trên máy này được giữ lại và thêm vào ở lần `skillshare push` tiếp theo
 3. Sau khi bạn xác nhận: tạo source, khởi tạo git, thêm remote, reset về nhánh remote và thiết lập theo dõi
-4. Cấu hình các target cục bộ đã phát hiện và đề nghị sync lần đầu
+4. Cấu hình các công cụ phát hiện được trên máy này và đề nghị sync lần đầu. Khi không có terminal, nó chạy lần sync đó mà không hỏi
 :::
 
 Nếu bạn thích kiểm soát thủ công:
@@ -109,6 +135,41 @@ git clone git@github.com:you/my-skills.git ~/.config/skillshare/skills
 skillshare init --source ~/.config/skillshare/skills
 skillshare sync
 ```
+
+### Target và bộ lọc trên máy mới {#second-machine-filters}
+
+Repo không bao gồm `config.yaml`, nên `init` thiết lập các công cụ nó phát hiện trên máy này mà không có bộ lọc `include` / `exclude` nào. Lần sync đầu tiên khi đó gửi mọi skill tới từng công cụ đó, trừ khi `.skillignore` hoặc trường `targets` của một skill quy định khác. Trên một máy chưa có cấu hình, `init --remote` cho biết điều này trước khi pull:
+
+```text
+Remote   git@github.com:you/my-skills.git (12 skills → this machine)
+         config.yaml is not pulled: targets, paths, include/exclude filters
+```
+
+Cách `git clone` thủ công ở trên cũng bắt đầu như vậy, chỉ là không có dòng đó.
+
+Nếu máy kia giới hạn những skill mà một công cụ nhận, hãy đặt cùng các bộ lọc ở đây. Cách đơn giản nhất là làm sau lần sync đầu tiên: thêm từng bộ lọc rồi chạy lại `skillshare sync`.
+
+```bash
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+```
+
+Ở chế độ merge và copy, `sync` sau đó gỡ những gì nó đã đặt vào công cụ đó cho các skill mà bộ lọc loại ra. Bản sao bạn đã chỉnh sửa bên trong công cụ được giữ lại và liệt kê. Chế độ symlink liên kết toàn bộ thư mục, nên bộ lọc target không có tác dụng ở đó.
+
+Để giữ các skill đó ra khỏi công cụ ngay từ đầu, hãy đặt bộ lọc trước lần sync đầu tiên:
+
+- **Có gợi ý:** trả lời **No** cho "Sync to N tools now?", thêm bộ lọc, rồi chạy `skillshare sync`.
+- **Không có terminal:** không có gì hỏi trước lần sync đầu tiên. Hãy bắt đầu không có target, rồi tự thêm target và bộ lọc của chúng:
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git --no-targets
+skillshare init --discover --select claude,cursor
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+skillshare sync agents   # khi repo có agent
+```
+
+Lần sync đầu tiên bạn tự chạy làm ít việc hơn lần mà `init` chạy. Nó để agent cho `skillshare sync agents`, và giữ lại thư mục skill mà công cụ đã có, kể cả khi giống hệt bản sao của repo. `sync` liệt kê các thư mục đó, và `skillshare sync --force` thay chúng bằng phiên bản của repo sau khi sao lưu thư mục của công cụ.
 
 ---
 
@@ -149,16 +210,7 @@ Nó commit thay đổi của bạn, merge nội dung các máy khác đã push, 
 
 ## Plugin, MCP và hook {#plugins-mcp-hooks}
 
-`push` và `pull` quản lý phiên bản các file trong thư mục git root. Plugin, hook và máy chủ MCP là cài đặt trong `config.yaml`, và `config.yaml` không bao giờ là một phần của repository đó: phạm vi `skills` mặc định giữ nó ngoài repo, và phạm vi `root` bỏ qua nó. Mỗi máy giữ `config.yaml` riêng, với target và đường dẫn riêng.
-
-| Tài nguyên | Lưu trong | Di chuyển theo `push` / `pull` |
-|---|---|---|
-| Skill | Source skill | Có |
-| Agent | Source agent | Với `git_root: agents` hoặc `root` |
-| Extras | Source extras | Với `git_root: extras` hoặc `root` |
-| Máy chủ MCP | `config.yaml`, hoặc file được `sources.mcp` đặt tên | Chỉ khi file đó nằm trong repository |
-| Plugin | `plugins:` trong `config.yaml` | Không |
-| Hook | `hooks:` trong `config.yaml` | Không |
+Plugin, hook và máy chủ MCP là cài đặt trong `config.yaml`, mà `push` và `pull` không bao giờ mang theo. Xem [Những gì di chuyển giữa các máy](#what-moves).
 
 Sau khi pull trên máy khác, hãy tự áp dụng phần còn lại:
 
@@ -225,6 +277,7 @@ Hook không có file riêng. Sao chép phần `hooks:` của `config.yaml` sang 
 
 ### Nội dung ở lại trên mỗi máy {#per-machine}
 
+- Target, đường dẫn của chúng, chế độ sync và bộ lọc `include` / `exclude`, tất cả đều trong `config.yaml`. Xem [Target và bộ lọc trên máy mới](#second-machine-filters).
 - Các CLI native cài plugin (`claude`, `codex`, v.v.) phải được cài và nằm trên `PATH` nơi Skillshare chạy. Một tác vụ theo lịch thường có `PATH` ngắn hơn terminal của bạn. Codex cũng được tìm thấy bên trong ứng dụng desktop Codex và trong các thư mục của Homebrew; đặt [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) trên máy nơi nó ở chỗ khác.
 - Đăng nhập, token OAuth, gợi ý tin cậy native và trạng thái bật/tắt ở lại trong từng agent.
 - Giá trị của biến môi trường mà máy chủ MCP tham chiếu.

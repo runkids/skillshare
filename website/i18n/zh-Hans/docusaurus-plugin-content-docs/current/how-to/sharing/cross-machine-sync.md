@@ -32,6 +32,32 @@ Codex`"]
 
 ---
 
+## What Moves Between Machines {#what-moves}
+
+`push` 和 `pull` 只对 git root 目录中的文件做版本控制。`config.yaml` 永远不在这个 repository 中：默认的 `skills` scope 把它放在 repo 之外，`root` scope 则会 ignore 它。每台机器都保留自己的 `config.yaml`，所以新机器一开始只有 `init` 在本机检测到的工具、它们的默认路径，并且没有任何 target 过滤器。
+
+| 资源 | 存储位置 | 是否随 `push` / `pull` 移动 |
+|---|---|---|
+| Skills | Skills source | `git_root: skills`（默认）或 `root` 时 |
+| Agents | Agents source | `git_root: agents` 或 `root` 时 |
+| Extras | Extras source | `git_root: extras` 或 `root` 时 |
+| `.skillignore` 和每个 skill 的 `targets` 字段 | Skills source | 随 skills 一起 |
+| Targets、它们的路径、sync mode、`include` / `exclude` 过滤器，以及 `extras:` 定义 | `config.yaml` | 否 |
+| MCP servers | `config.yaml`，或 `sources.mcp` 指定的文件 | 仅当该文件位于 repository 内时 |
+| Plugins | `config.yaml` 中的 `plugins:` | 否 |
+| Hooks | `config.yaml` 中的 `hooks:` | 否 |
+
+### Filters {#filters}
+
+决定哪些 skills 到达哪些工具的规则位于两个地方，只有第一处会随之移动：
+
+- **在 repository 中：** `.skillignore`，以及 skill 的 `SKILL.md` 中的 `targets` 字段。每台 pull 这个 repo 的机器都会遵循它们。
+- **在每台机器上：** `config.yaml` 中每个 target 的 `include` / `exclude` 规则，以及 `.skillignore.local`。它们只在设置它们的机器上生效，所以需要的机器都要重新设置一次。参见 [Targets and filters on the new machine](#second-machine-filters)。
+
+语法以及规则的应用顺序见[过滤参考](/docs/reference/filtering)。
+
+---
+
 ## First Machine Setup
 
 ### Interactive（引导式提示）
@@ -72,7 +98,7 @@ skillshare push
 ```bash
 skillshare init --remote git@github.com:you/my-skills.git
 ```
-即使在初次设置之后执行，这个指令依然有效——它只会加入 remote。
+即使在初次设置之后执行，这个指令依然有效。它会加入 remote，并在这台机器还没有任何 skill 时拉取 repo 中的 skills。
 :::
 
 ---
@@ -97,7 +123,7 @@ Init 会先检查 repo（不写入任何东西），再把它拉取下来，不�
 1. 把 repo clone 到临时文件夹，统计 skills 数量并判断结构：用 `--git-root root` 推送的整个文件夹，或放在 `skills/` 文件夹中的 skills
 2. 这台机器上与 repo 同名的 skills 使用 repo 版本；只存在于这台机器的 skills 会保留，并在下次 `skillshare push` 时加入 repo
 3. 确认后：创建 source、初始化 git、添加 remote、重置为 remote 分支并设置 tracking
-4. 配置检测到的本地 targets，并询问是否进行首次同步
+4. 配置在这台机器上检测到的工具，并询问是否进行首次同步。没有终端时，它会直接执行该同步而不询问
 :::
 
 若你偏好手动控制：
@@ -108,6 +134,41 @@ git clone git@github.com:you/my-skills.git ~/.config/skillshare/skills
 skillshare init --source ~/.config/skillshare/skills
 skillshare sync
 ```
+
+### Targets and filters on the new machine {#second-machine-filters}
+
+repo 不包含 `config.yaml`，所以 `init` 在设置这台机器上检测到的工具时，不带任何 `include` / `exclude` 过滤器。首次 sync 随后会把每个 skill 发送到这些工具中的每一个，除非 `.skillignore` 或某个 skill 的 `targets` 字段另有规定。在还没有配置的机器上，`init --remote` 会在 pull 之前说明这一点：
+
+```text
+Remote   git@github.com:you/my-skills.git (12 skills → this machine)
+         config.yaml is not pulled: targets, paths, include/exclude filters
+```
+
+上面手动 `git clone` 的方式起点相同，只是不会显示这一行。
+
+如果另一台机器限制了某个工具接收哪些 skills，请在这里设置相同的过滤器。最简单的方式是在首次 sync 之后进行：逐个添加过滤器，再运行一次 `skillshare sync`。
+
+```bash
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+```
+
+在 merge 和 copy 模式下，`sync` 随后会移除自己为被过滤器排除的 skills 放进该工具的内容。你在工具里编辑过的副本会保留并列出。symlink 模式链接整个文件夹，所以 target 过滤器在那里不起作用。
+
+若要让这些 skills 从一开始就不进入该工具，请在首次 sync 之前设置过滤器：
+
+- **有提示时：** 对 "Sync to N tools now?" 回答 **No**，添加过滤器，然后运行 `skillshare sync`。
+- **没有终端时：** 首次 sync 之前不会有任何询问。先不带任何 target 开始，再自己添加 targets 及其过滤器：
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git --no-targets
+skillshare init --discover --select claude,cursor
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+skillshare sync agents   # 当 repo 有 agents 时
+```
+
+你自己运行的首次 sync 做的事比 `init` 运行的那次少。它把 agents 留给 `skillshare sync agents`，并保留工具中已有的 skill 文件夹，即使与 repo 的副本完全相同。`sync` 会列出这些文件夹，`skillshare sync --force` 会先备份工具的文件夹，再用 repo 版本替换它们。
 
 ---
 
@@ -148,16 +209,7 @@ skillshare push --pull -m "Update my-skill"
 
 ## Plugins, MCP and Hooks {#plugins-mcp-hooks}
 
-`push` 和 `pull` 只对 git root 目录中的文件做版本控制。Plugins、hooks 和 MCP server 是 `config.yaml` 中的设置，而 `config.yaml` 永远不在这个 repository 中：默认的 `skills` scope 把它放在 repo 之外，`root` scope 则会 ignore 它。每台机器都保留自己的 `config.yaml`，以及自己的 targets 和路径。
-
-| 资源 | 存储位置 | 是否随 `push` / `pull` 移动 |
-|---|---|---|
-| Skills | Skills source | 是 |
-| Agents | Agents source | `git_root: agents` 或 `root` 时 |
-| Extras | Extras source | `git_root: extras` 或 `root` 时 |
-| MCP servers | `config.yaml`，或 `sources.mcp` 指定的文件 | 仅当该文件位于 repository 内时 |
-| Plugins | `config.yaml` 中的 `plugins:` | 否 |
-| Hooks | `config.yaml` 中的 `hooks:` | 否 |
+Plugins、hooks 和 MCP server 是 `config.yaml` 中的设置，而 `push` 和 `pull` 永远不会带走 `config.yaml`。参见 [What Moves Between Machines](#what-moves)。
 
 在另一台机器 pull 之后，其余部分需要自己应用：
 
@@ -204,6 +256,7 @@ Hooks 没有独立的文件。把 `config.yaml` 的 `hooks:` 部分复制到另�
 
 ### What Stays on Each Machine {#per-machine}
 
+- Targets、它们的路径、sync mode 以及 `include` / `exclude` 过滤器，全部位于 `config.yaml` 中。参见 [Targets and filters on the new machine](#second-machine-filters)。
 - 安装 plugin 用的 native CLI（`claude`、`codex` 等）必须安装在 Skillshare 运行的环境中，并且位于 `PATH` 上。计划任务的 `PATH` 通常比你的终端短。Codex 也会从 Codex 桌面 app 和 Homebrew 的文件夹里找；装在其他位置的机器，请设置 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli)。
 - 登录状态、OAuth token、native 信任确认以及启用/禁用状态，都保留在各个 Agent 中。
 - MCP server 引用的环境变量的值。

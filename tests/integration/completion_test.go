@@ -238,6 +238,23 @@ func TestCompletion_InstallFrozen_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_InstallFromCommand_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--json --from-command",
+		"zsh":        "'--from-command[Install the skills a CLI ships by running its command]:command:'",
+		"fish":       "install' -l from-command -r",
+		"powershell": "'--from-command'",
+		"nushell":    "--from-command: string",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
 func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

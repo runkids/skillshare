@@ -114,6 +114,8 @@ skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
 
+repo 不包含 `config.yaml`，所以前一台機器的 targets、路徑和 `include` / `exclude` 篩選器不會跟著過來。參見[新機器上的 targets 與篩選器](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)。
+
 Tracked 相依項目已被 gitignore，不會跟著 clone 下來。init 之後重新安裝它們：
 
 ```bash
