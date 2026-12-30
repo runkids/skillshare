@@ -117,6 +117,11 @@ func (c *localClassifier) classify(targetPath, name, sourcePath, syncMode string
 	if !info.IsDir() || (syncMode == "copy" && manifest.Records(name)) || !HasSkillFile(path) {
 		return NotLocal
 	}
+	return c.classifySkill(path, name, sourcePath, manifest, ignorePatterns)
+}
+
+// classifySkill checks a real skill directory against its destination name.
+func (c *localClassifier) classifySkill(path, name, sourcePath string, manifest *Manifest, ignorePatterns []string) LocalKind {
 	if c.ignore == nil {
 		c.ignore = skillignore.ReadMatcher(sourcePath)
 	}
@@ -188,28 +193,68 @@ func FindLocalSkills(targetPath, sourcePath, syncMode string, ignorePatterns ...
 		return nil, fmt.Errorf("failed to read manifest: %w", err)
 	}
 
+	var scan localClassifier
 	entries, err := os.ReadDir(targetPath)
 	if err != nil {
 		return nil, err
 	}
-
-	var scan localClassifier
+	seen := make(map[string]string)
 	for _, entry := range entries {
-		if scan.classify(targetPath, entry.Name(), sourcePath, syncMode, manifest, ignorePatterns...) != LocalSkill {
-			continue
-		}
-		skillPath := filepath.Join(targetPath, entry.Name())
-		skillInfo, err := os.Lstat(skillPath)
+		items, err := scan.localSkillsInEntry(targetPath, entry.Name(), sourcePath, syncMode, manifest, ignorePatterns)
 		if err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			if prev, ok := seen[item.Name]; ok {
+				return nil, fmt.Errorf("ambiguous skill name %q: %q and %q", item.Name, prev, item.Path)
+			}
+			seen[item.Name] = item.Path
+			skills = append(skills, item)
+		}
+	}
+	return skills, nil
+}
+
+// LocalSkillsInEntry lists collectable skills under one target entry for diff.
+// Like status, diff skips unreadable entries. Collect reports scan errors.
+func LocalSkillsInEntry(targetPath, name, sourcePath, mode string, manifest *Manifest, ignorePatterns []string) []LocalSkillInfo {
+	var scan localClassifier
+	items, _ := scan.localSkillsInEntry(targetPath, name, sourcePath, mode, manifest, ignorePatterns)
+	return items
+}
+
+func (c *localClassifier) localSkillsInEntry(targetPath, name, sourcePath, mode string, manifest *Manifest, ignorePatterns []string) ([]LocalSkillInfo, error) {
+	if utils.IsHidden(name) || (mode == "copy" && manifest.Records(name)) {
+		return nil, nil
+	}
+	path := filepath.Join(targetPath, name)
+	info, err := os.Lstat(path)
+	if err != nil || !info.IsDir() || utils.IsLinkMode(path, info.Mode()) {
+		return nil, nil
+	}
+	if HasSkillFile(path) {
+		name = strings.ReplaceAll(filepath.ToSlash(name), "/", utils.NestedSeparator)
+		if c.classifySkill(path, name, sourcePath, manifest, ignorePatterns) != LocalSkill {
+			return nil, nil
+		}
+		return []LocalSkillInfo{{Name: name, Path: path, ModTime: info.ModTime()}}, nil
+	}
+	// Only direct children can be recorded in the target manifest.
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, err
+	}
+	var skills []LocalSkillInfo
+	for _, child := range entries {
+		if !child.IsDir() || utils.IsHidden(child.Name()) {
 			continue
 		}
-		skills = append(skills, LocalSkillInfo{
-			Name:    entry.Name(),
-			Path:    skillPath,
-			ModTime: skillInfo.ModTime(),
-		})
+		items, err := c.localSkillsInEntry(targetPath, filepath.Join(name, child.Name()), sourcePath, mode, nil, ignorePatterns)
+		if err != nil {
+			return nil, err
+		}
+		skills = append(skills, items...)
 	}
-
 	return skills, nil
 }
 

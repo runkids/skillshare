@@ -126,6 +126,8 @@ For full extras management (`init`, `list`, `remove`, `collect`), see [extras.md
 
 Import skills or agents from target(s) to source.
 
+Collect searches subfolders until it finds a skill. It copies `mlops/axolotl` into the source as `mlops__axolotl`. If two paths in one target produce the same name, the scan fails for that target. Rename one of the folders and try again.
+
 ```bash
 # Global
 skillshare collect claude      # From specific target

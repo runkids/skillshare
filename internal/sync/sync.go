@@ -1312,8 +1312,9 @@ func CheckStatusMerge(targetPath, sourcePath string, ignorePatterns ...string) (
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns...) == LocalSkill {
-			localCount++
+		} else {
+			items, _ := scan.localSkillsInEntry(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns)
+			localCount += len(items)
 		}
 	}
 
