@@ -81,17 +81,17 @@ import {
   toDraft,
   toEntry,
   draftFile,
-  uniq,
   type Draft,
   type DraftContext,
   type Missing,
   type Origin,
 } from './hookDraft';
 import { RECIPES, type Recipe } from './hookRecipes';
-import { brief, phrase, rich, slotName } from './hookText';
+import { brief, phrase, rich, momentName } from './hookText';
 import { agentOfKey, keyLabel, rootName, rootPlan, scopeEntries, writes } from './hooksView';
 import { COLS } from './hookMoments';
 import type { HookEntry, HookUnmanaged } from '../../api/hooks';
+import { uniq } from '../../lib/uniq';
 
 interface Props {
   /** Edit; absent means create. */
@@ -361,7 +361,12 @@ function Composer(props: Props & { catalog: HookCatalog }) {
       try {
         await hooksApi.configure(m, plan!.revision, true);
       } catch (e) {
-        if (!(e instanceof ApiError) || e.status !== 409) throw e;
+        if (!(e instanceof ApiError) || e.status !== 409) {
+          // The hook may be saved, and some files written, before the sync failed.
+          await invalidate(cache, 'hooksChanged');
+          await invalidate(cache, 'hooksSynced');
+          throw e;
+        }
         // Show what a sync would write now; nothing is written until it is confirmed again.
         await preview(takeover);
         setRefreshed(true);
@@ -371,7 +376,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
     });
 
   const scope = useRef<HTMLDivElement>(null);
-  useSaveShortcut(() => d && !plan && save(), true, scope);
+  useSaveShortcut(() => d && !plan && !ask && save(), true, scope);
 
   if (full) return <FullEditor {...props} />;
 
@@ -583,6 +588,8 @@ function Composer(props: Props & { catalog: HookCatalog }) {
       open(x, { entry: c.entry, draft: x });
       setBase('');
     };
+    const leave = (to: 'out' | 'back') =>
+      paste.text.trim() ? setQuit(to) : to === 'back' ? setPaste(null) : onClose();
     return frame(
       t('hooks.compose.paste.title'),
       t('hooks.compose.paste.sub'),
@@ -596,7 +603,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
       />,
       <>
         <span className="hc-files">{error || t('hooks.compose.readOnly')}</span>
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" onClick={() => leave('out')}>
           {t('common.cancel')}
         </Button>
         <Button
@@ -610,8 +617,11 @@ function Composer(props: Props & { catalog: HookCatalog }) {
             : t('hooks.compose.next')}
         </Button>
       </>,
-      onClose,
-      () => setPaste(null),
+      () => leave('out'),
+      () => leave('back'),
+      leaving(t('hooks.compose.quit.text'), t('hooks.compose.quit.typed'), (to) =>
+        to === 'back' ? setPaste(null) : onClose(),
+      ),
     );
   }
 
@@ -1086,7 +1096,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
               <p key={a} className="text-[13px] text-warn">
                 {t('hooks.compose.lacksMoments', {
                   agent: label(a),
-                  moments: c.map((s) => slotName(t, s)).join(t('hooks.compose.sep')),
+                  moments: c.map((s) => momentName(t, s)).join(t('hooks.compose.sep')),
                 })}
               </p>
             ))}
@@ -1107,7 +1117,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
                           ariaLabel={t('hooks.compose.momentsOf', { agent: label(a) })}
                           values={d.at[a]}
                           summary={
-                            d.at[a].map((c) => slotName(t, c)).join(t('hooks.compose.sep')) ||
+                            d.at[a].map((c) => momentName(t, c)).join(t('hooks.compose.sep')) ||
                             t('hooks.compose.pickMoment')
                           }
                           onChangeValues={(v: string[]) =>
@@ -1115,7 +1125,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
                           }
                           options={COLS.filter((c) => hasMoment(ctx, a, c)).map((c) => ({
                             value: c,
-                            label: slotName(t, c),
+                            label: momentName(t, c),
                           }))}
                         />
                       </div>

@@ -10,7 +10,7 @@ import type { Tool } from './hookMoments';
 import { ICON } from './hooksBoardData';
 import { GIT_EVENTS, badMatcher, toolSlot } from './hookDraft';
 import type { Draft } from './hookDraft';
-import { TOOL_ICON, slotName } from './hookText';
+import { TOOL_ICON, momentName } from './hookText';
 
 const SLOT_ICON: Record<string, LucideIcon> = {
   ...ICON,
@@ -93,7 +93,7 @@ export function When({ d, set, taken, onToggle, offered, missing, bad, setHint }
               type="button"
               aria-pressed={on}
               aria-disabled={none || undefined}
-              aria-label={`${slotName(t, slot)}${t('hooks.compose.sep')}${none ? t('hooks.compose.noMoment') : hintOf(slot)}`}
+              aria-label={`${momentName(t, slot)}${t('hooks.compose.sep')}${none ? t('hooks.compose.noMoment') : hintOf(slot)}`}
               className="hc-mo"
               onClick={() => !none && onToggle(slot)}
               onPointerEnter={(e) => e.pointerType === 'mouse' && show()}
@@ -102,7 +102,7 @@ export function When({ d, set, taken, onToggle, offered, missing, bad, setHint }
               onBlur={hide}
             >
               <Icon size={18} data-mo={none ? undefined : slot} />
-              <span>{slotName(t, slot)}</span>
+              <span>{momentName(t, slot)}</span>
             </button>
           );
           return none ? (

@@ -36,12 +36,12 @@ import {
   runsNow,
   slotName,
   slotWhat,
-  uniq,
 } from './hooksBoardData';
 import { SLOTS, WALK, type Slot } from './hookMoments';
 import { brokenHooks, type HookOwner, type ModelHook } from './hooksModel';
 import { agentOfKey, rootName } from './hooksView';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { uniq } from '../../lib/uniq';
 import useLeave from './useLeave';
 
 /** Moments that always stand on the canvas; the others only when something runs there. */
@@ -332,7 +332,7 @@ export default function HooksBoard({
     } as CSSProperties;
   };
 
-  const edges = useMemo(() => {
+  const edges = (() => {
     const left = new Map<string, ModelHook[]>(),
       right = new Map<string, ModelHook[]>();
     hooks.forEach((h) => {
@@ -406,9 +406,7 @@ export default function HooksBoard({
         'r',
       ),
     ];
-    // The positions follow from these; the maps are rebuilt on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hooks, owners, W, H, ww]);
+  })();
 
   const {
     box,

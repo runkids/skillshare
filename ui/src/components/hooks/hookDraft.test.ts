@@ -474,6 +474,11 @@ describe('AI answer', () => {
     expect(firstMissing(ctx, d, [])).toBeUndefined();
   });
 
+  it('finds the JSON after a block in another language', () => {
+    const reply = `First run:\n\`\`\`bash\necho '{ "x" }'\n\`\`\`\nThen:\n${answer({ name: 'a', command: 'ls' })}`;
+    expect(readAnswer(ctx, reply, ['claude'])).toMatchObject({ command: 'ls' });
+  });
+
   it('says why an answer cannot be used', () => {
     expect(readAnswer(ctx, 'Write me a hook.', ['claude'])).toBe('prompt');
     expect(readAnswer(ctx, 'no idea', ['claude'])).toBe('json');

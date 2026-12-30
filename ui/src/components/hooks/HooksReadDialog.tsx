@@ -5,6 +5,7 @@ import { ApiError } from '../../api/http';
 import { plural, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
+import { uniq } from '../../lib/uniq';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
@@ -12,7 +13,7 @@ import DialogShell from '../DialogShell';
 import { CodeSkeleton } from '../Skeleton';
 import HookCode from './HookCode';
 import { HookCommand, Mark, type OwnerHandlers } from './HookOwnerParts';
-import { matchWords, ownerTitle, removableIds, uniq, whenOf } from './hooksBoardData';
+import { matchWords, ownerTitle, removableIds, whenOf } from './hooksBoardData';
 import { brokenHooks, missingFiles, type HookOwner, type ModelHook } from './hooksModel';
 import { fileName, keyLabel } from './hooksView';
 

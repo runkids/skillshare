@@ -1,13 +1,14 @@
 import { plural, useT } from '../../i18n';
 import { relativeTo, shortenHome } from '../../lib/paths';
 import type { HookTargetDef } from '../../api/hooks';
+import { uniq } from '../../lib/uniq';
 import AgentStack from '../AgentStack';
 import AgentTile from '../AgentTile';
 import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { targetLabel } from '../mcp/mcpView';
-import { uniq } from './hooksBoardData';
+import {} from './hooksBoardData';
 import type { ModelHook } from './hooksModel';
 import { hookNote, keyLabel } from './hooksView';
 
@@ -62,7 +63,7 @@ export default function HooksAgentsDialog({
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <button
                       type="button"
-                      className="self-start text-[13px] font-semibold hover:underline"
+                      className="min-h-6 self-start text-[13px] font-semibold hover:underline"
                       onClick={() => onPick(tg.name)}
                     >
                       {name}

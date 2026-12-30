@@ -22,7 +22,7 @@ export const rich = (text: string, parts: Record<string, ReactNode>) =>
     );
   });
 
-export const slotName = (t: T, slot: string) =>
+export const momentName = (t: T, slot: string) =>
   (COLS as readonly string[]).includes(slot)
     ? t(momentKey(COL_MOMENT[slot as Col]))
     : t(`hooks.compose.git.${slot}`);

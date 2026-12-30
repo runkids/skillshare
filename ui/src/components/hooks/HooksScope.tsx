@@ -50,7 +50,7 @@ import {
   type RunLog,
 } from './HookOwnerParts';
 import { AgentPanel, MomentPanel, OwnerFacts, OwnerPanel } from './HooksSidePanel';
-import { destHooks, ownerTitle, removableIds, wireBinding } from './hooksBoardData';
+import { destHooks, ownerTitle, removableIds, runsNow, wireBinding } from './hooksBoardData';
 import { catalogQuery } from './hookCatalog';
 import { type Slot } from './hookMoments';
 import { hooksModel, type HookOwner, type ModelHook } from './hooksModel';
@@ -120,19 +120,23 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const [comparing, setComparing] = useState('');
   const [takingOver, setTakingOver] = useState('');
   const [blocking, setBlocking] = useState('');
-  const [dropping, setDropping] = useState<{ owner: string; places: string[] } | null>(null);
+  const [dropping, setDropping] = useState<{
+    owner: string;
+    ids: string[];
+    places: string[];
+  } | null>(null);
   const [reading, setReading] = useState<ModelHook[] | null>(null);
   const [panel, setPanel] = useState<'writers' | 'agents' | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [trusting, setTrusting] = useState(false);
-  const [backups, setBackups] = useState<{ initialId?: string } | null>(null);
+  const [backups, setBackups] = useState<{ ids?: string[] } | null>(null);
   const [stopping, setStopping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [col, setCol] = useState<Slot>();
   const [near, setNear] = useState<string[]>([]);
   const [fresh, setFresh] = useState<string[]>([]);
   // A toast that leads to the backups: after a removal, and after unblocking what was removed.
-  const [undo, setUndo] = useState<{ text: string; button: string; backupId?: string } | null>(
+  const [undo, setUndo] = useState<{ text: string; button: string; backupIds?: string[] } | null>(
     null,
   );
 
@@ -145,6 +149,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const inScope = model.owners.filter((o) => !project || o.project === project);
   const shown = inScope.filter((o) => !o.hidden);
   const hooks = shown.flatMap((o) => o.hooks);
+  const running = shown.filter((o) => o.hooks.some(runsNow)).length;
   const hidden = inScope.length - shown.length;
   const byId = (id: string) => inScope.find((o) => o.id === id);
   const accounts = hookAccounts(data.targets);
@@ -208,13 +213,13 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     go({ hook: p?.owner ?? null, agent: p?.agent ?? null });
   };
 
-  const refresh = () => void invalidate(cache, 'hooksChanged');
+  const refresh = () => invalidate(cache, 'hooksChanged');
   const done = (message: string) => {
     setEditing(null);
     setImporting(null);
     setRemoving('');
     setBackups(null);
-    refresh();
+    void refresh();
     toast(message, 'success');
   };
   /** One write without a dialog; the others wait for it, since each save sends the revision it previewed. */
@@ -226,8 +231,9 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
+      // The next save builds on what this one wrote, so its buttons wait for it.
+      await refresh();
       setBusy(false);
-      refresh();
     }
   };
   const scoped = (owner: HookOwner) => ({ ...(owner.project && { project: owner.project }) });
@@ -264,6 +270,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     onDrop: (owner, ids = removableIds(owner)) => {
       setDropping({
         owner: owner.id,
+        ids,
         places: owner.hooks.filter((h) => ids.includes(h.id)).map(placeOf),
       });
     },
@@ -280,8 +287,8 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
+      await refresh();
       setBusy(false);
-      refresh();
     }
   };
   const writersOn = {
@@ -298,7 +305,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     setBusy(true);
     try {
       await hooksApi.save({ project, remove: true });
-      refresh();
+      void refresh();
       toast(t('projects.hooks.stopped', { name: shortenHome(project) }), 'success');
       onRemoved?.();
     } catch (e) {
@@ -550,7 +557,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           </span>,
           project
             ? t('hooks.board.sub.project')
-            : t(plural('hooks.board.sub.auto', shown.length), { count: shown.length }),
+            : t(plural('hooks.board.sub.auto', running), { count: running }),
         )}
         {/* The map pulls up under what is above it, so the notes keep their own room below. */}
         <div className={`flex flex-col gap-3 pb-5 ${project ? 'pt-5 empty:pb-0' : 'empty:hidden'}`}>
@@ -614,6 +621,11 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
         actions={(owner) => (
           <>
             <OwnerSwitch owner={owner} on={on} />
+            {owner.hooks.length > 0 && (
+              <Button variant="secondary" onClick={() => setReading(owner.hooks)}>
+                {t('hooks.board.view')}
+              </Button>
+            )}
             <OwnerButtons owner={owner} on={on} />
           </>
         )}
@@ -661,9 +673,11 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const editProject = editOwner ? editOwner.project : project;
   const external = data.external ?? [];
   const dropOwner = owned(dropping?.owner ?? '');
-  const dropHooks = (dropOwner?.hooks ?? []).filter(
-    (h) => h.native?.removable && dropping?.places.includes(placeOf(h)),
-  );
+  const droppable = (dropOwner?.hooks ?? []).filter((h) => h.native?.removable);
+  const named = droppable.filter((h) => dropping?.ids.includes(h.id));
+  const dropHooks = named.length
+    ? named
+    : droppable.filter((h) => dropping?.places.includes(placeOf(h)));
 
   return (
     <>
@@ -819,8 +833,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
               partial ? 'hooks.board.toast.partly' : plural('hooks.board.toast.dropped', count),
               { count },
             );
-            if (backupIds.length)
-              setUndo({ text, button: t('hooks.board.undo'), backupId: backupIds[0] });
+            if (backupIds.length) setUndo({ text, button: t('hooks.board.undo'), backupIds });
             else toast(text, partial ? 'warning' : 'success');
           }}
         />
@@ -873,8 +886,11 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
       {backups && (
         <HooksRestoreDialog
           // An undo can point at a project's file, which the global list leaves out.
-          backups={backups.initialId ? data.backups : scopeHooksBackups}
-          initialId={backups.initialId}
+          backups={
+            backups.ids
+              ? data.backups.filter((b) => backups.ids!.includes(b.id))
+              : scopeHooksBackups
+          }
           onClose={() => setBackups(null)}
           onRestored={() => done(t('hooks.toast.restored'))}
         />
@@ -903,7 +919,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
             onClick={() => {
               // This button goes, so the dialog hands the focus back to the canvas.
               document.querySelector<HTMLElement>('.ss-map')?.focus({ preventScroll: true });
-              setBackups({ initialId: undo.backupId });
+              setBackups({ ids: undo.backupIds });
               setUndo(null);
             }}
           >

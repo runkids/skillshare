@@ -5,6 +5,7 @@
  */
 import { hookAgents } from '../../api/hooks';
 import type { HookBinding, HookEntry } from '../../api/hooks';
+import { uniq } from '../../lib/uniq';
 import { codeTemplate, timeoutUnit } from './hookCatalog';
 import type { HookCatalog } from './hookCatalog';
 import { COLS, MATCH, TOOLS, colEvent } from './hookMoments';
@@ -52,7 +53,6 @@ export const CODE_AGENTS = hookAgents.filter(isCodeAgent);
 export const kindOf = (agent: string): Kind =>
   agent === 'git' ? 'git' : isCodeAgent(agent) ? 'code' : 'talk';
 
-export const uniq = <T>(list: T[]) => [...new Set(list)];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const isObject = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -702,7 +702,7 @@ const listOf = (x: unknown): unknown[] => (Array.isArray(x) ? x : typeof x === '
 export function readAnswer(ctx: DraftContext, reply: string, keys: string[]): Answer | AnswerError {
   if (reply.trimStart().startsWith(OPENING)) return 'prompt';
   const kind = kindOf(agentOfKey(ctx.accounts, keys[0]));
-  const blocks = [...reply.matchAll(/```(?:json)?[ \t]*\n([\s\S]*?)\n[ \t]*```/g)]
+  const blocks = [...reply.matchAll(/```[^\s`]*[ \t]*\n([\s\S]*?)\n[ \t]*```/g)]
     .map((m) => m[1])
     .reverse();
   let found: Record<string, unknown> | undefined;

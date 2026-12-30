@@ -46,14 +46,14 @@
     align-self: flex-start;
     max-width: 100%;
     padding: 7px 13px;
-    border-radius: 14px 14px 14px 4px;
+    border-radius: var(--r-box) var(--r-box) var(--r-box) calc(var(--r-box) / 3);
     background: var(--surface);
     font-size: 13.5px;
     line-height: 1.45;
   }
   .hv-scene p.you {
     align-self: flex-end;
-    border-radius: 14px 14px 4px 14px;
+    border-radius: var(--r-box) var(--r-box) calc(var(--r-box) / 3) var(--r-box);
     background: var(--ink);
     color: var(--surface);
   }
@@ -102,7 +102,7 @@
     top: 20px;
     width: 10px;
     height: 10px;
-    border-radius: 99px;
+    border-radius: 50%;
     border: 1.5px solid var(--ink-3);
     background: var(--surface);
     transition:

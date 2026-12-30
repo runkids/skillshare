@@ -22,7 +22,16 @@ import CopyButton from '../CopyButton';
 import EmptyState from '../EmptyState';
 import PageHeader from '../PageHeader';
 import { useStepMove } from '../../hooks/useStepMove';
-import { countIn, runsNow, slotName, slotWhat, uniq, removableLost } from './hooksBoardData';
+import { uniq } from '../../lib/uniq';
+import {
+  countIn,
+  matchWords,
+  ownerState,
+  runsNow,
+  slotName,
+  slotWhat,
+  removableLost,
+} from './hooksBoardData';
 import { WALK, type Col, type Slot } from './hookMoments';
 import { brokenHooks, type HookOwner, type ModelHook } from './hooksModel';
 import { agentOfKey, isCodeAgent, keyLabel, rootName } from './hooksView';
@@ -318,12 +327,25 @@ export default function HooksCanvas({
             at={(c) => {
               const list = own.filter((h) => h.slot === c);
               return list.length
-                ? ofAgents(list).map((key) => (
-                    <div key={key} className="hv-agent">
-                      <AgentTile target={agentOfKey(accounts, key)} size="md" />
-                      <span className="min-w-0 truncate">{label(key)}</span>
-                    </div>
-                  ))
+                ? ofAgents(list).map((key) => {
+                    const limits = uniq(
+                      list
+                        .filter((h) => h.key === key)
+                        .flatMap((h) => [matchWords(t, h.agent, h.matcher), h.cond ?? ''])
+                        .filter(Boolean),
+                    );
+                    return (
+                      <div key={key} className="hv-agent">
+                        <AgentTile target={agentOfKey(accounts, key)} size="md" />
+                        <span className="min-w-0">
+                          {label(key)}
+                          {limits.length > 0 && (
+                            <small>{limits.join(t('hooks.board.listSep'))}</small>
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })
                 : null;
             }}
           />
@@ -354,23 +376,7 @@ export default function HooksCanvas({
     (c ? seen : hooks).some((h) => h.owner === o.id && (!c || h.slot === c) && runsNow(h));
   const card = (o: HookOwner, list: ModelHook[], c: Slot) => {
     const gone = brokenHooks(list).length > 0;
-    const word = o.problem
-      ? 'hooks.fix.needed'
-      : o.blocked
-        ? 'hooks.board.state.blocked'
-        : gone
-          ? 'hooks.board.state.missing'
-          : o.off
-            ? 'hooks.disabled'
-            : o.conflicts.length
-              ? 'hooks.board.state.conflict'
-              : list.some((h) => h.state === 'wait')
-                ? 'hooks.board.state.wait'
-                : list.some((h) => h.state === 'leaving')
-                  ? 'hooks.board.state.leaving'
-                  : list.some((h) => h.state === 'held')
-                    ? 'hooks.board.state.held'
-                    : '';
+    const word = ownerState(o, list).key;
     const state = word ? t(word) : !project && o.project ? rootName(o.project) : '';
     const fire = now === c && live(o, c);
     return (

@@ -7,6 +7,7 @@ import { plural, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
 import { queryKeys } from '../../lib/queryKeys';
+import { uniq } from '../../lib/uniq';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
@@ -15,7 +16,7 @@ import DialogShell from '../DialogShell';
 import { CodeSkeleton } from '../Skeleton';
 import { useToast } from '../Toast';
 import { FileDiff } from './HooksPreview';
-import { uniq } from './hooksBoardData';
+import {} from './hooksBoardData';
 import type { ModelHook } from './hooksModel';
 import { keyLabel } from './hooksView';
 

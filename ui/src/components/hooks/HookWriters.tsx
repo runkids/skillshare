@@ -8,9 +8,10 @@ import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
 import Switch from '../Switch';
 import { Mark, type OwnerHandlers } from './HookOwnerParts';
-import { uniq, whenAll } from './hooksBoardData';
+import { whenAll } from './hooksBoardData';
 import { sightings, writers, type Writer } from './hookWritersData';
 import type { HookExternalRule } from '../../api/hooks';
+import { uniq } from '../../lib/uniq';
 import type { HookOwner, ModelHook } from './hooksModel';
 import { agentOfKey, keyLabel, rootName } from './hooksView';
 
@@ -73,7 +74,7 @@ export default function HookWriters({
             {w.owner && w.hooks.length && !w.owner.hidden ? (
               <button
                 type="button"
-                className="truncate text-left text-[13px] font-semibold hover:underline"
+                className="min-h-6 truncate text-left text-[13px] font-semibold hover:underline"
                 onClick={() => onOpen(w.owner!)}
               >
                 {w.name}

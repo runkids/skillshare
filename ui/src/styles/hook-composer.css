@@ -282,8 +282,8 @@
   .hc-say span:not(.ss-at) {
     max-width: 84%;
     padding: 9px 14px;
-    border-radius: 14px;
-    border-end-start-radius: 4px;
+    border-radius: var(--r-box);
+    border-end-start-radius: calc(var(--r-box) / 3);
     background: var(--surface);
     font-size: 13.5px;
     line-height: 1.45;
@@ -303,8 +303,8 @@
     justify-content: flex-end;
   }
   .hc-say.you > span {
-    border-end-start-radius: 14px;
-    border-end-end-radius: 4px;
+    border-end-start-radius: var(--r-box);
+    border-end-end-radius: calc(var(--r-box) / 3);
     background: var(--ink);
     color: var(--surface);
   }
@@ -468,7 +468,7 @@
     margin-top: -4px;
   }
   .hc-code .mk {
-    border-radius: 4px;
+    border-radius: calc(var(--r-sm) / 2);
     background: var(--warn-bg);
     color: var(--ink);
   }

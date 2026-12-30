@@ -7,6 +7,7 @@ import type { HookMutation } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
+import { uniq } from '../../lib/uniq';
 import AgentIcon from '../AgentIcon';
 import AgentSelect from '../AgentSelect';
 import AgentTile from '../AgentTile';
@@ -15,7 +16,6 @@ import SegmentedControl from '../SegmentedControl';
 import HookCode, { pretty } from './HookCode';
 import { MATCH, TOOLS } from './hookMoments';
 import type { Tool } from './hookMoments';
-import { uniq } from './hookDraft';
 import type { Draft } from './hookDraft';
 import { RECIPES } from './hookRecipes';
 import { sceneFor, type Scene } from './hookScenes';
@@ -23,11 +23,24 @@ import { TOOL_ICON, brief, rich } from './hookText';
 import { agentOfKey, fileName, keyLabel } from './hooksView';
 
 /** Whether a tool of the picture runs the hook, also when the tools were typed in by name. */
-const covers = (d: Draft, accounts: Record<string, string>, tool: Tool) => {
-  if (!d.raw) return d.tools.includes(tool);
+const covers = (
+  d: Draft,
+  accounts: Record<string, string>,
+  tool: Tool,
+  keys = Object.keys(d.at),
+) => {
+  if (!d.raw) {
+    if (!d.tools.includes(tool)) return false;
+    // With every tool ticked nothing is filtered; otherwise the Agent needs a name for this one.
+    return (
+      d.tools.length === TOOLS.length ||
+      !keys.length ||
+      keys.some((key) => MATCH[agentOfKey(accounts, key)]?.[tool])
+    );
+  }
   try {
     const re = new RegExp(`^(?:${d.raw})$`);
-    return Object.keys(d.at).some((key) =>
+    return keys.some((key) =>
       (MATCH[agentOfKey(accounts, key)]?.[tool] ?? '')
         .replace(/[\^$()]/g, '')
         .split('|')
@@ -80,8 +93,9 @@ const GIT_LINES: Line[] = [
   { id: 'post-checkout', at: 'post-checkout' },
 ];
 
-/** The ready-made guard up to its message, which is in the dashboard's language. */
-const GUARD = RECIPES.find((r) => r.id === 'guard')!.command.split('{message}')[0];
+/** The ready-made guard around its message, which is in the dashboard's language. */
+const GUARD = RECIPES.find((r) => r.id === 'guard')!.command.split('{message}');
+const guards = (command: string) => command.startsWith(GUARD[0]) && command.endsWith(GUARD[1]);
 
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -181,16 +195,16 @@ export default function HookComposerPreview({ d, accounts, taken, hint, runsAt, 
   const git = d.kind === 'git';
   const agents = Object.keys(d.at);
   const shownAgent = peek && agents.includes(peek) ? peek : agents[0];
-  const hit = (l: Line, slot = l.at) =>
+  const hit = (l: Line, slot = l.at, keys?: string[]) =>
     Boolean(
       l.at &&
       l.at === slot &&
-      (!l.id.includes(':') || covers(d, accounts, l.id.split(':')[1] as Tool)),
+      (!l.id.includes(':') || covers(d, accounts, l.id.split(':')[1] as Tool, keys)),
     );
   const scene = sceneFor(
     taken,
     TOOLS.filter((tool) => covers(d, accounts, tool)),
-    d.command.startsWith(GUARD),
+    guards(d.command),
   );
   const lines = git ? GIT_LINES : talkLines(t, scene);
   const runs = lines.filter((l) => taken.includes(l.at ?? '') && hit(l));
@@ -202,7 +216,11 @@ export default function HookComposerPreview({ d, accounts, taken, hint, runsAt, 
   const now = steps[step];
   // Agents that run it at different moments are counted apart: the sum is nobody's number.
   const each = agents.map(
-    (a) => [keyLabel(accounts, a), runs.filter((l) => d.at[a].includes(l.at!)).length] as const,
+    (a) =>
+      [
+        keyLabel(accounts, a),
+        runs.filter((l) => d.at[a].includes(l.at!) && hit(l, l.at, [a])).length,
+      ] as const,
   );
   const apart = uniq(each.map(([, n]) => n)).length > 1 ? each : [];
   const firing = runs.some((l) => l.id === now);

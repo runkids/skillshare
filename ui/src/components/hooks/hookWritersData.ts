@@ -1,6 +1,7 @@
 import type { HookExternalRule } from '../../api/hooks';
+import { uniq } from '../../lib/uniq';
 import { rulePattern } from './hooksExternal';
-import { ruleName, uniq } from './hooksBoardData';
+import { ruleName } from './hooksBoardData';
 import type { HookOwner, ModelHook } from './hooksModel';
 
 /** A program that wrote hooks, or one only a blocked rule still names. */

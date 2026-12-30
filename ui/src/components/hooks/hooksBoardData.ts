@@ -15,6 +15,7 @@ import type { HookEntry } from '../../api/hooks';
 import { plural, type useT } from '../../i18n';
 import { rulePattern } from './hooksExternal';
 import { copyDraft, type HookCatalog } from './hookCatalog';
+import { uniq } from '../../lib/uniq';
 import { matcherTool, MATCH, SLOTS, TOOLS, type Slot } from './hookMoments';
 import { brokenHooks, type HookOwner, type ModelHook } from './hooksModel';
 import {
@@ -41,8 +42,6 @@ export const ICON: Record<Slot, LucideIcon> = {
 };
 
 type TFunction = ReturnType<typeof useT>;
-
-export const uniq = <T>(list: T[]) => [...new Set(list)];
 
 /** The card a hook stands under on the right: its project's on the global page, else its Agent or account. */
 export const destOf = (owner: HookOwner | undefined, hook: ModelHook, project?: string) =>

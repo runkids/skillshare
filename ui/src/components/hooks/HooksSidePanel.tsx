@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { AlertCircle, ArrowLeft, ChevronRight, Plus, RefreshCw } from 'lucide-react';
 import { plural, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
+import { uniq } from '../../lib/uniq';
 import AgentIcon from '../AgentIcon';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
@@ -21,7 +22,6 @@ import {
   ownerTitle,
   runsNow,
   slotName,
-  uniq,
   whenAll,
   removableLost,
 } from './hooksBoardData';
