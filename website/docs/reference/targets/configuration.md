@@ -672,22 +672,23 @@ Starting from v0.16.2, installed skill entries moved from `config.yaml` to a sep
 
 ### `sources.agents` (legacy: `agents_source`) {#agents-source}
 
-Custom source directory for agents. Overrides the default `~/.config/skillshare/agents/`.
+Global setup writes `sources.agents` in `config.yaml`. Change that value to move the source from its usual location, `~/.config/skillshare/agents/`. It takes precedence over `agents_source`. Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it.
+
+Since v0.19.16, global settings are resolved separately for each source. A nonempty value in the left column wins. The legacy key on the right still works if the matching value on the left is absent or empty. Existing configs need no migration.
+
+| Preferred | Legacy |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
+
+For example, to migrate `agents_source: ~/my-agents`, edit the existing `sources` block created by `skillshare init`. Keep its other entries, set `agents` as shown, and remove the top-level `agents_source`. If both are set, `skillshare doctor` warns that the old key is ignored.
 
 ```yaml
 sources:
+  skills: ~/.config/skillshare/skills
   agents: ~/my-agents
 ```
-
-When set, all agents are read from this directory instead of the default. Supports `~` expansion.
-
-Default: `~/.config/skillshare/agents/` (auto-detected, no need to set explicitly unless you want a custom location).
-
-:::note
-Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it.
-
-Configs created by `skillshare init` write `sources.agents`. The legacy top-level `agents_source` field is still accepted when `sources.agents` is unset, but `sources.agents` always takes precedence when both are present. The same applies to `sources.skills` over `source` and `sources.extras` over `extras_source`. In global mode, `skillshare doctor` warns when a setting in `sources` overrides a legacy key. Update the nested value and remove the redundant key.
-:::
 
 See [Agents](/docs/understand/agents) for details on agent file format, sync behavior, and supported targets.
 

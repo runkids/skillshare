@@ -689,24 +689,23 @@ v0.16.2 以降、インストール済み Skill のエントリは `config.yaml`
 
 ### `sources.agents` {#agents-source}
 
-Agent 用のカスタム Source ディレクトリ。デフォルトの `~/.config/skillshare/agents/` を上書きします。
+グローバル設定では、`config.yaml` の `sources.agents` を変更すると、既定の `~/.config/skillshare/agents/` から場所を変更できます。`agents_source` より優先されます。 プロジェクトの既定値は `.skillshare/agents/` です。`.skillshare/config.yaml` の `sources.agents` で変更できます。
+
+v0.19.16 以降、グローバル設定はソースごとに判定されます。左の値が空でなければ優先され、未設定または空なら右の旧キーが使われます。既存の設定を移行する必要はありません。
+
+| 優先 | 旧キー |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
+
+例えば `agents_source: ~/my-agents` を移行する場合、`skillshare init` が作成した `sources` 内の他の項目は残し、次のように `agents` を変更してトップレベルの `agents_source` を削除します。両方に値があると、`skillshare doctor` が旧キーは無視されると警告します。
 
 ```yaml
 sources:
+  skills: ~/.config/skillshare/skills
   agents: ~/my-agents
 ```
-
-設定すると、すべての Agent がデフォルトの代わりにこのディレクトリから読み込まれます。`~` の展開に
-対応しています。
-
-デフォルト: `~/.config/skillshare/agents/`（自動検出されるため、カスタムの場所を使いたい場合を
-除き明示的に設定する必要はありません）。
-
-:::note
-グローバル設定では、`config.yaml` の `sources.agents` を変更すると、既定の `~/.config/skillshare/agents/` から場所を変更できます。`agents_source` より優先されます。 プロジェクトの既定値は `.skillshare/agents/` です。`.skillshare/config.yaml` の `sources.agents` で変更できます。
-
-グローバルモードでは、`sources` が旧キーより優先される場合に `skillshare doctor` が警告します。`sources` の値を更新し、不要な旧キーを削除してください。 `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`.
-:::
 
 Agent ファイルフォーマット、Sync の挙動、対応する Target の詳細は [Agents](/docs/understand/agents)
 を参照してください。

@@ -665,22 +665,23 @@ v0.16.2부터 설치된 skill 항목이 `config.yaml`에서 별도 파일로 이
 
 ### `sources.agents` {#agents-source}
 
-Agent를 위한 Custom source 디렉터리. 기본값인 `~/.config/skillshare/agents/`를 재정의합니다.
+전역 설정에서 기본 경로 `~/.config/skillshare/agents/`를 바꾸려면 `config.yaml`의 `sources.agents`를 수정하세요. 이 값은 `agents_source`보다 우선합니다. 프로젝트의 기본 경로는 `.skillshare/agents/`입니다. `.skillshare/config.yaml`의 `sources.agents`로 변경할 수 있습니다.
+
+v0.19.16부터 전역 설정은 소스별로 결정됩니다. 왼쪽 값이 비어 있지 않으면 우선하며, 없거나 비어 있으면 오른쪽의 이전 키가 적용됩니다. 기존 설정은 그대로 사용할 수 있습니다.
+
+| 우선 | 이전 키 |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
+
+예를 들어 `agents_source: ~/my-agents`를 이전하려면 `skillshare init`이 만든 `sources` 블록의 다른 항목은 유지하고 아래와 같이 `agents`를 수정한 후 최상위 `agents_source`를 삭제하세요. 두 값이 모두 설정되면 `skillshare doctor`가 이전 키를 무시한다고 경고합니다.
 
 ```yaml
 sources:
+  skills: ~/.config/skillshare/skills
   agents: ~/my-agents
 ```
-
-설정하면, 모든 agent가 기본값 대신 이 디렉터리에서 읽힙니다. `~` 확장을 지원합니다.
-
-Default: `~/.config/skillshare/agents/` (자동 감지되므로, custom 위치를 원하지 않는 한 명시적으로 설정할 필요 없음).
-
-:::note
-전역 설정에서 기본 경로 `~/.config/skillshare/agents/`를 바꾸려면 `config.yaml`의 `sources.agents`를 수정하세요. 이 값은 `agents_source`보다 우선합니다. 프로젝트의 기본 경로는 `.skillshare/agents/`입니다. `.skillshare/config.yaml`의 `sources.agents`로 변경할 수 있습니다.
-
-전역 모드에서 `sources` 설정이 이전 키보다 우선하면 `skillshare doctor`가 경고합니다. 중첩된 값을 수정하고 중복 키를 삭제하세요. `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`.
-:::
 
 Agent 파일 형식, Sync 동작, 지원되는 Target에 대한 자세한 내용은 [Agents](/docs/understand/agents)를 참고하세요.
 

@@ -660,22 +660,23 @@ skills:
 
 ### `sources.agents` {#agents-source}
 
-Agent 的自訂 Source 目錄。覆寫預設的 `~/.config/skillshare/agents/`。
+要變更預設目錄 `~/.config/skillshare/agents/`，請修改全域 `config.yaml` 裡的 `sources.agents`。這個值優先於 `agents_source`。 專案預設使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
+
+從 v0.19.16 起，全域設定會依來源分別判斷。左欄的值非空時優先使用，未設定或為空時仍會讀取右欄的舊欄位。既有設定不必遷移。
+
+| 優先欄位 | 舊欄位 |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
+
+例如，要遷移 `agents_source: ~/my-agents`，請直接編輯 `skillshare init` 建立的 `sources` 區塊，保留其他設定，依下例修改 `agents`，再移除最外層的 `agents_source`。兩者都有值時，`skillshare doctor` 會提醒你舊欄位已被忽略。
 
 ```yaml
 sources:
+  skills: ~/.config/skillshare/skills
   agents: ~/my-agents
 ```
-
-設定後，所有 Agent 都會從這個目錄讀取，而非預設位置。支援 `~` 展開。
-
-預設值：`~/.config/skillshare/agents/`（自動偵測，除非你想要自訂位置，否則不需要明確設定）。
-
-:::note
-要變更預設目錄 `~/.config/skillshare/agents/`，請修改全域 `config.yaml` 裡的 `sources.agents`。這個值優先於 `agents_source`。 專案預設使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
-
-在全域模式下，如果 `sources` 覆蓋舊欄位，`skillshare doctor` 會發出警告。請更新巢狀設定值並移除多餘的舊欄位。 `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`.
-:::
 
 Agent 檔案格式、同步行為與支援的 Target 詳情，請參閱 [Agents](/docs/understand/agents)。
 

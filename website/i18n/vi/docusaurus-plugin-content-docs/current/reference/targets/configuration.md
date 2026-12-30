@@ -670,22 +670,23 @@ Kể từ v0.16.2, các mục skill đã cài chuyển từ `config.yaml` sang m
 
 ### `sources.agents` {#agents-source}
 
-Thư mục source tùy chỉnh cho agent. Ghi đè mặc định `~/.config/skillshare/agents/`.
+Để đổi thư mục mặc định `~/.config/skillshare/agents/`, hãy sửa `sources.agents` trong `config.yaml` toàn cục. Giá trị này được ưu tiên hơn `agents_source`. Dự án mặc định dùng `.skillshare/agents/`. Bạn có thể đổi bằng `sources.agents` trong `.skillshare/config.yaml`.
+
+Từ v0.19.16, mỗi nguồn được xét riêng trong cấu hình toàn cục. Giá trị khác rỗng bên trái được ưu tiên. Nếu thiếu hoặc để trống, khóa cũ bên phải vẫn có hiệu lực. Bạn không cần chuyển đổi cấu hình hiện có.
+
+| Ưu tiên | Khóa cũ |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
+
+Ví dụ, để chuyển `agents_source: ~/my-agents`, hãy giữ các mục khác trong khối `sources` do `skillshare init` tạo, sửa `agents` như bên dưới và xóa `agents_source` ở cấp cao nhất. Khi cả hai có giá trị, `skillshare doctor` cảnh báo rằng khóa cũ bị bỏ qua.
 
 ```yaml
 sources:
+  skills: ~/.config/skillshare/skills
   agents: ~/my-agents
 ```
-
-Khi được đặt, mọi agent được đọc từ thư mục này thay vì mặc định. Hỗ trợ mở rộng `~`.
-
-Mặc định: `~/.config/skillshare/agents/` (tự động phát hiện, không cần đặt rõ ràng trừ khi bạn muốn một vị trí tùy chỉnh).
-
-:::note
-Để đổi thư mục mặc định `~/.config/skillshare/agents/`, hãy sửa `sources.agents` trong `config.yaml` toàn cục. Giá trị này được ưu tiên hơn `agents_source`. Dự án mặc định dùng `.skillshare/agents/`. Bạn có thể đổi bằng `sources.agents` trong `.skillshare/config.yaml`.
-
-Ở chế độ toàn cục, `skillshare doctor` cảnh báo khi `sources` ghi đè khóa cũ. Hãy cập nhật giá trị trong `sources` rồi xóa khóa thừa. `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`.
-:::
 
 Xem [Agent](/docs/understand/agents) để biết chi tiết về định dạng file agent, hành vi sync và các target được hỗ trợ.
 
