@@ -1273,6 +1273,17 @@ func TestCommitScaffold(t *testing.T) {
 			write(t, filepath.Join(dir, ".metadata.json"), "{}")
 		}, "1"},
 		{"a skill", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, "mine", "SKILL.md"), "x") }, "0"},
+		{"a file another ignore rule hides in the built-in skill", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "skillshare", "notes.md"), "x")
+			write(t, filepath.Join(dir, "skillshare", ".gitignore"), "notes.md\n")
+		}, "0"},
+		{"a repo in place of the built-in skill", func(t *testing.T, _, dir string) {
+			nested := filepath.Join(dir, "skillshare")
+			write(t, filepath.Join(nested, "SKILL.md"), "x")
+			testutil.RunGit(t, nested, "init", "-q")
+			testutil.RunGit(t, nested, "add", "-A")
+			testutil.RunGit(t, nested, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
+		}, "0"},
 		{"a skill another ignore rule hides", func(t *testing.T, _, dir string) {
 			write(t, filepath.Join(dir, "mine", "SKILL.md"), "x")
 			write(t, filepath.Join(dir, "mine", ".gitignore"), "*\n")

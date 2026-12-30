@@ -217,15 +217,20 @@ func CommitScaffold(dir, scope string) error {
 	if scope == "root" {
 		skills = "skills/"
 	}
-	// Only the default .gitignore applies, so files other rules hide are listed.
 	files, err := listLocalFiles(dir, "--cached", "--others", "--exclude-from=.gitignore")
 	if err != nil {
 		return err
+	}
+	shown, err := listLocalFiles(dir, "--cached", "--others", "--exclude-standard")
+	if err != nil || !slices.Equal(files, shown) {
+		return err // a rule besides the default .gitignore hides a file
 	}
 	for _, path := range files {
 		switch {
 		case path == ".gitignore":
 		case path == ".gitattributes" && hasDefaultAttributes(dir):
+		case strings.HasSuffix(path, "/"): // another repo
+			return nil
 		case scope != "skills" && scope != "root":
 			return nil
 		case path == skills+install.MetadataFileName, strings.HasPrefix(path, skills+"skillshare/"):
