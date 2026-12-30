@@ -441,8 +441,6 @@
   "dashboard.security.allClearAccepted.other": "Tout est en ordre — {count} constats acceptés plus tôt ne sont pas comptés",
   "dashboard.security.quickScan": "Analyse rapide",
   "dashboard.source.label": "Source",
-  "dashboard.starCta.dismiss": "Fermer le rappel d'étoile",
-  "dashboard.starCta.enjoying": "Vous aimez skillshare ?",
   "dashboard.starCta.link": "Donnez-lui une étoile sur GitHub",
   "dashboard.stats.agents": "Agents",
   "dashboard.stats.extras": "Extras",
