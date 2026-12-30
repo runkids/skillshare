@@ -36,7 +36,7 @@ jobs:
           source: ./skills
           audit: true
           audit-threshold: high
-      - run: skillshare sync --dry-run
+      - run: skillshare sync -g --dry-run
 ```
 
 ### 带 SARIF 上传的 GitHub Actions
@@ -74,7 +74,7 @@ jobs:
           sarif_file: results.sarif
           category: skillshare-audit
 
-      - run: skillshare sync --dry-run
+      - run: skillshare sync -g --dry-run
 
       - name: Fail on audit findings
         if: steps.skillshare.outputs.audit-exit-code != '0'
@@ -94,9 +94,9 @@ jobs:
       - run: |
           curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: skillshare init --no-copy --all-targets --no-git --no-skill --source ./skills
-      - run: skillshare audit --threshold high --format json
-      - run: skillshare sync --dry-run
+      - run: skillshare init -g --no-copy --all-targets --no-git --no-skill --source ./skills
+      - run: skillshare audit -g --threshold high --format json
+      - run: skillshare sync -g --dry-run
 ```
 
 ### GitLab CI
@@ -105,13 +105,14 @@ jobs:
 
 ```yaml
 skill-validation:
-  image: ghcr.io/runkids/skillshare-ci:latest
+  image:
+    name: ghcr.io/runkids/skillshare-ci:latest
+    entrypoint: [""]
   stage: test
   script:
-    - skillshare init
-    - skillshare install . --into ci-check
-    - skillshare audit --threshold high --format json
-    - skillshare sync --dry-run
+    - skillshare init -g --no-copy --all-targets --no-git --no-skill --source "$CI_PROJECT_DIR/skills"
+    - skillshare audit -g --threshold high --format json
+    - skillshare sync -g --dry-run
   rules:
     - changes:
         - skills/**/*
@@ -130,7 +131,7 @@ jobs:
       image: ghcr.io/runkids/skillshare-ci:latest
     steps:
       - uses: actions/checkout@v4
-      - run: skillshare init && skillshare audit --format json
+      - run: skillshare init -g --no-copy --all-targets --no-git --no-skill --source "$PWD/skills" && skillshare audit -g --format json
 ```
 
 ## Output Formats
@@ -189,13 +190,13 @@ skillshare audit -p --format markdown > report.md  # Project mode
 
 ```bash
 # 列出所有存在 CRITICAL findings 的 Skill
-skillshare audit --json | jq '[.skills[] | select(.findings[] | .severity == "CRITICAL")]'
+skillshare audit --json | jq '[.results[]? | select(any(.findings[]?; .severity == "CRITICAL"))]'
 
 # 提取所有 Skill 的风险分数
-skillshare audit --json | jq '.skills[] | {name: .skillName, score: .riskScore, label: .riskLabel}'
+skillshare audit --json | jq '.results[]? | {name: .skillName, score: .riskScore, label: .riskLabel}'
 
 # 按严重程度统计 findings 数量
-skillshare audit --json | jq '[.skills[].findings[].severity] | group_by(.) | map({(.[0]): length}) | add'
+skillshare audit --json | jq '[.results[]?.findings[]?.severity] | group_by(.) | map({(.[0]): length}) | add // {}'
 ```
 
 ## Verification

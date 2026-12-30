@@ -465,7 +465,10 @@ Entrypoint của image CI là chính `skillshare`, nên bạn truyền lệnh co
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # Cài đặt chạy thử để kiểm chứng một repo
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Image sandbox

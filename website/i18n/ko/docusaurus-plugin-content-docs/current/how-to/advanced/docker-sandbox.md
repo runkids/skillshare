@@ -464,7 +464,10 @@ CI 이미지의 entrypoint는 `skillshare` 자체이므로, 하위 명령어를 
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # repo 검증을 위한 dry-run install
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox 이미지

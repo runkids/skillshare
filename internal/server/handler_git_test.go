@@ -138,6 +138,27 @@ func TestHandleGitCheckout_FetchFailureStopsCheckout(t *testing.T) {
 	s, src := newTestServer(t)
 	initServerGitRepo(t, src)
 	base := testutil.RunGit(t, src, "branch", "--show-current")
+	addFailingOriginRemote(t, src)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(`{"branch":"remote-only"}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "git fetch failed") || strings.Contains(rr.Body.String(), "exit status") {
+		t.Fatalf("response %q should report git's fetch error message", rr.Body.String())
+	}
+	if current := testutil.RunGit(t, src, "branch", "--show-current"); current != base {
+		t.Fatalf("current branch = %q, want %q", current, base)
+	}
+}
+
+func TestHandleGitCheckout_LocalBranchSwitchesWhenRemoteUnreachable(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	base := testutil.RunGit(t, src, "branch", "--show-current")
 	testutil.RunGit(t, src, "checkout", "-b", "feature")
 	testutil.RunGit(t, src, "checkout", base)
 	addFailingOriginRemote(t, src)
@@ -146,14 +167,11 @@ func TestHandleGitCheckout_FetchFailureStopsCheckout(t *testing.T) {
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
-	if !strings.Contains(rr.Body.String(), "git fetch failed") {
-		t.Fatalf("response %q does not mention fetch failure", rr.Body.String())
-	}
-	if current := testutil.RunGit(t, src, "branch", "--show-current"); current != base {
-		t.Fatalf("current branch = %q, want %q", current, base)
+	if current := testutil.RunGit(t, src, "branch", "--show-current"); current != "feature" {
+		t.Fatalf("current branch = %q, want feature", current)
 	}
 }
 
