@@ -386,10 +386,8 @@ func namedSkill(skills []install.SkillInfo, name, source string) (install.SkillI
 		return s, nil
 	}
 	if len(named) > 1 {
-		// A path without "/" can also be a name, which -s tries first.
-		example := paths[max(0, slices.IndexFunc(paths, func(p string) bool { return strings.Contains(p, "/") }))]
 		return install.SkillInfo{}, fmt.Errorf("%d skills are called %s: %s\nInstall one by its path: skillshare install %s -s %s",
-			len(named), name, strings.Join(paths, ", "), source, example)
+			len(named), name, strings.Join(paths, ", "), source, shellArg(examplePath(paths)))
 	}
 	return install.SkillInfo{}, fmt.Errorf("skill not found: %s\nAvailable: %s", name, skillNames(skills))
 }
