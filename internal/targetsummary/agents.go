@@ -143,11 +143,33 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 	return summary, nil
 }
 
+// A stale link can still point into the source after an agent is excluded
+// or renamed. Check each expected output against the file it should deliver.
+func countDeliveredAgentLinks(dir string, agents []resource.DiscoveredResource) int {
+	linked := make(map[string]bool)
+	for _, agent := range agents {
+		path := filepath.Join(dir, agent.FlatName)
+		if linked[agent.FlatName] || !utils.IsSymlinkOrJunction(path) {
+			continue
+		}
+		got, err := os.Stat(path)
+		if err != nil {
+			continue
+		}
+		if want, err := os.Stat(agent.AbsPath); err == nil && os.SameFile(got, want) {
+			linked[agent.FlatName] = true
+		}
+	}
+	return len(linked)
+}
+
 func countManagedAgents(targetPath, mode, extension, sourcePath string, expectedCount int, agents []resource.DiscoveredResource) int {
 	if extension != "" {
 		return ssync.SyncedExtensionOutputs(targetPath, agents)
 	}
 	switch mode {
+	case "merge":
+		return countDeliveredAgentLinks(targetPath, agents) + ssync.SyncedAgentCopies(targetPath, agents)
 	case "copy":
 		_, managed, _ := ssync.CheckStatusCopy(targetPath, sourcePath)
 		return managed + ssync.SyncedAgentCopies(targetPath, agents)
@@ -157,48 +179,33 @@ func countManagedAgents(targetPath, mode, extension, sourcePath string, expected
 		}
 		return 0
 	default:
-		linked, _ := CountAgentLinksAndBroken(targetPath, agents)
-		return linked + ssync.SyncedAgentCopies(targetPath, agents)
+		return countHealthyAgentLinks(targetPath)
 	}
 }
 
-// CountAgentLinksAndBroken counts healthy links for expected agents and all broken Markdown links.
-func CountAgentLinksAndBroken(dir string, expected []resource.DiscoveredResource) (linked, broken int) {
+func countHealthyAgentLinks(dir string) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0, 0
+		return 0
 	}
-	// Only links to expected agents' sources count as linked; a leftover link, or
-	// the user's own link with an agent's name, must not stand in for a missing one.
-	want := make(map[string][]string, len(expected))
-	for _, a := range expected {
-		want[a.FlatName] = append(want[a.FlatName], a.AbsPath)
-	}
-	for _, e := range entries {
-		if e.IsDir() {
+
+	linked := 0
+	for _, entry := range entries {
+		if entry.IsDir() {
 			continue
 		}
-		if !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+		if !strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {
 			continue
 		}
-		path := filepath.Join(dir, e.Name())
-		if !utils.IsLinkMode(path, e.Type()) {
+		if !utils.IsLinkMode(filepath.Join(dir, entry.Name()), entry.Type()) {
 			continue
 		}
-		// It's a symlink — check if target exists (os.Stat follows symlinks)
-		info, statErr := os.Stat(path)
-		if statErr != nil {
-			broken++
-			continue
-		}
-		for _, source := range want[e.Name()] {
-			if expectedInfo, err := os.Stat(source); err == nil && os.SameFile(info, expectedInfo) {
-				linked++
-				break
-			}
+		if _, err := os.Stat(filepath.Join(dir, entry.Name())); err == nil {
+			linked++
 		}
 	}
-	return linked, broken
+
+	return linked
 }
 
 func countLocalAgents(targetPath, sourcePath string) int {

@@ -60,7 +60,7 @@ func TestHandleListTargets_IncludesProjectBuiltinAgents(t *testing.T) {
 	agentFile := addAgentFile(t, filepath.Join(projectRoot, ".skillshare", "agents"), "reviewer.md")
 	agentTarget := filepath.Join(projectRoot, ".claude", "agents")
 	addAgentLink(t, agentTarget, "local.md", addAgentFile(t, t.TempDir(), "local.md"))
-	addAgentLink(t, agentTarget, "reviewer.md", addAgentFile(t, t.TempDir(), "reviewer.md"))
+	addAgentLink(t, agentTarget, "old.md", agentFile)
 	before := fetchTargetByName(t, s, "claude")
 	if before.AgentLinkedCount == nil || *before.AgentLinkedCount != 0 {
 		t.Fatalf("unrelated link counted before sync: %+v", before)

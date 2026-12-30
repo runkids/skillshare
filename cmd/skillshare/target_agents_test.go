@@ -155,9 +155,13 @@ func TestTargetListJSON_CountsOnlyAgentsDeliveredFromSource(t *testing.T) {
 		t.Helper()
 		agent := writeAgentFile(t, source, "reviewer.md")
 		agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: agent}}
-		linkAgentFile(t, target, "reviewer.md", writeAgentFile(t, t.TempDir(), "reviewer.md"))
+		linkAgentFile(t, target, "old.md", agent)
+		foreign := linkAgentFile(t, target, "reviewer.md", writeAgentFile(t, t.TempDir(), "reviewer.md"))
 		if got := captureSingleTarget(t, run).AgentLinkedCount; got == nil || *got != 0 {
 			t.Error("before sync: unrelated same-name link counted as linked")
+		}
+		if err := os.Remove(foreign); err != nil {
+			t.Fatal(err)
 		}
 		for _, mode := range []string{"merge", "copy"} {
 			if _, err := sync.SyncAgents(agents, source, target, mode, false, false); err != nil {
@@ -187,27 +191,22 @@ func TestTargetListJSON_CountsOnlyAgentsDeliveredFromSource(t *testing.T) {
 	})
 }
 
-func TestCountAgentLinksAndBroken_SharedFlatName(t *testing.T) {
+func TestTargetAgentLinks_SharedFlatName(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	nested := writeAgentFile(t, filepath.Join(source, "a"), "b.md")
+	writeAgentFile(t, source, "a__b.md")
 	linkAgentFile(t, target, "a__b.md", nested)
-	expected := []resource.DiscoveredResource{
-		{FlatName: "a__b.md", AbsPath: nested},
-		{FlatName: "a__b.md", AbsPath: writeAgentFile(t, source, "a__b.md")},
-	}
-	if linked, broken := targetsummary.CountAgentLinksAndBroken(target, expected); linked != 1 || broken != 0 {
-		t.Errorf("linked = %d, broken = %d, want 1, 0", linked, broken)
-	}
+	checkManagedAgentCount(t, source, target, 1)
 }
 
-func TestCountAgentLinksAndBroken_ParentAfterSymlink(t *testing.T) {
+func TestTargetAgentLinks_ParentAfterSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		// Windows collapses current/.. before following current, so the link opens the expected source.
 		t.Skip("requires following the symlink before resolving ..")
 	}
 
 	source, elsewhere, target := t.TempDir(), t.TempDir(), t.TempDir()
-	agent := writeAgentFile(t, source, "notes.md")
+	writeAgentFile(t, source, "notes.md")
 	writeAgentFile(t, elsewhere, "notes.md")
 	subdir := filepath.Join(elsewhere, "subdir")
 	if err := os.Mkdir(subdir, 0755); err != nil {
@@ -216,9 +215,23 @@ func TestCountAgentLinksAndBroken_ParentAfterSymlink(t *testing.T) {
 	current := linkAgentFile(t, source, "current", subdir)
 	// Preserve .. so the filesystem resolves current before walking up.
 	linkAgentFile(t, target, "notes.md", current+filepath.FromSlash("/../notes.md"))
-	expected := []resource.DiscoveredResource{{FlatName: "notes.md", AbsPath: agent}}
-	if linked, broken := targetsummary.CountAgentLinksAndBroken(target, expected); linked != 0 || broken != 0 {
-		t.Errorf("linked = %d, broken = %d, want 0, 0", linked, broken)
+	checkManagedAgentCount(t, source, target, 0)
+}
+
+func checkManagedAgentCount(t *testing.T, source, target string, want int) {
+	t.Helper()
+	builder, err := targetsummary.NewProjectBuilder(source, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := builder.ProjectTarget(config.ProjectTargetEntry{
+		Name: "claude", Agents: &config.ResourceTargetConfig{Path: target, Mode: "merge"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary == nil || summary.ManagedCount != want {
+		t.Errorf("got %+v, want %d managed", summary, want)
 	}
 }
 
