@@ -11,11 +11,12 @@ import { useMemoryChecks } from './useMemoryChecks';
 /** The page header's buttons on the Memory tab. */
 export default function MemoryActions({ onOpen }: { onOpen: (dialog: MemoryDialog) => void }) {
   const t = useT();
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: queryKeys.memory.list,
     queryFn: () => api.listMemoryNotes(),
     staleTime: staleTimes.extras,
   });
+  const first = data?.notes.length === 0;
   // Also when a starter file is gone: that is one of the things it reports.
   const checks = useMemoryChecks(!!data?.notes.length);
   const count = bundleUnlisted(checks.data ?? []).length;
@@ -32,9 +33,14 @@ export default function MemoryActions({ onOpen }: { onOpen: (dialog: MemoryDialo
           </span>
         </Button>
       )}
-      <Button variant="primary" onClick={() => onOpen({ kind: 'create' })}>
+      {/* Before there is any memory it does what the empty tab offers. */}
+      <Button
+        variant="primary"
+        className={isPending ? 'invisible' : ''}
+        onClick={() => onOpen({ kind: first ? 'connect' : 'create' })}
+      >
         <Plus size={15} />
-        {t('memory.new')}
+        {t(first ? 'memory.init' : 'memory.new')}
       </Button>
     </>
   );

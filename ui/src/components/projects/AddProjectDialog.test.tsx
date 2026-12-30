@@ -106,8 +106,8 @@ describe('Add project dialog', () => {
       .mockResolvedValueOnce({ applied: false, rows: [row('.'), row('app-a')], warnings: [] })
       .mockResolvedValueOnce({ applied: true, rows: [row('.'), row('app-a')], warnings: [] });
     open();
-    await userEvent.click(screen.getByRole('checkbox', { name: /Also add each checkout/ }));
-    await userEvent.type(screen.getByLabelText('Look in'), '.worktrees{Enter}');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Make every Git repo/ }));
+    await userEvent.type(screen.getByLabelText('Where to look'), '.worktrees{Enter}');
     await userEvent.type(screen.getByLabelText('Project folder'), '~/work/docs');
     await userEvent.click(screen.getByRole('button', { name: 'pick claude' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review' }));
@@ -138,7 +138,7 @@ describe('Add project dialog', () => {
       .mockResolvedValueOnce({ applied: false, rows: [row('.', 'added')], warnings: [] })
       .mockResolvedValueOnce({ applied: false, rows: [row('.', 'kept')], warnings: [] });
     open();
-    await userEvent.click(screen.getByRole('checkbox', { name: /Also add each checkout/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Make every Git repo/ }));
     await userEvent.type(screen.getByLabelText('Project folder'), '~/work/docs');
     await userEvent.click(screen.getByRole('button', { name: 'pick claude' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review' }));
@@ -153,7 +153,7 @@ describe('Add project dialog', () => {
     vi.mocked(mcpApi.save).mockRejectedValue(new Error('mcp save failed'));
     open();
     await userEvent.click(screen.getByRole('checkbox', { name: /^MCP/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Also add each checkout/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Make every Git repo/ }));
     await userEvent.type(screen.getByLabelText('Project folder'), '~/work/docs');
     await userEvent.click(screen.getByRole('button', { name: 'pick claude' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review' }));

@@ -34,6 +34,7 @@ import {
 import AgentIcon from '../components/AgentIcon';
 import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
+import PluginPicture from '../components/plugins/PluginPicture';
 import { Checkbox } from '../components/Checkbox';
 import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
@@ -754,9 +755,9 @@ export default function PluginsPage() {
                 </div>
                 {packages.length === 0 && bundles.length === 0 ? (
                   <EmptyState
-                    icon={Package}
+                    picture={<PluginPicture />}
                     title={t('plugins.empty')}
-                    description={t('plugins.emptyHelp')}
+                    pictureText={t('plugins.emptyHelp')}
                     action={addActions}
                   />
                 ) : (

@@ -10,7 +10,9 @@ import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
 import { useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
+import Reveal from '../Reveal';
 import PatternInput from '../targets/PatternInput';
+import ScanScene from './ScanScene';
 import ProjectTools from './ProjectTools';
 import { baseName, projectUrl, writeFolders } from './projectView';
 import { opensProject, renamed, scanCounts, scanNote, scanWarning } from './scanView';
@@ -37,6 +39,16 @@ const PART_LABEL: Record<PartName, string> = {
   agents: 'Agents',
   mcp: 'MCP',
   hooks: 'Hooks',
+};
+/** Brings a block that opens at the foot of the form into view once it has grown. */
+const showOpened = (el: HTMLElement | null) => {
+  if (!el) return;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const timer = setTimeout(
+    () => el.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }),
+    260,
+  );
+  return () => clearTimeout(timer);
 };
 const RESULT = {
   added: { label: 'Added', tone: 'ok' },
@@ -210,7 +222,7 @@ export default function AddProjectDialog({
       padding="none"
       preventClose={saving}
       ariaLabel={t('projects.add.title')}
-      className="!max-w-[640px]"
+      className="!max-w-[760px]"
     >
       <div className={`dh ${review ? '!gap-2' : ''}`}>
         {review && (
@@ -409,23 +421,27 @@ export default function AddProjectDialog({
                     </span>
                   </span>
                 </button>
-                {scan && (
-                  <div className="flex flex-col gap-2 border-t border-line-soft bg-sunken px-4 py-3">
-                    <label htmlFor="add-project-scan" className="text-[13px] text-ink-2">
-                      {t('projects.scan.lookIn')}
-                    </label>
-                    <PatternInput
-                      id="add-project-scan"
-                      patterns={scanDirs}
-                      onChange={setScanDirs}
-                      placeholder={t('projects.scan.addFolder')}
-                      disabled={saving}
-                    />
-                    <span className={`hp ${scanError ? '!text-bad' : ''}`}>
-                      {scanError || t('projects.scan.foldersHint')}
-                    </span>
+                <Reveal open={scan}>
+                  <div
+                    ref={showOpened}
+                    className="flex flex-col gap-3 border-t border-line-soft px-4 py-3.5"
+                  >
+                    <ScanScene dirs={scanDirs} />
+                    <div className="ss-fld">
+                      <label htmlFor="add-project-scan">{t('projects.scan.lookIn')}</label>
+                      <PatternInput
+                        id="add-project-scan"
+                        patterns={scanDirs}
+                        onChange={setScanDirs}
+                        placeholder={t('projects.scan.addFolder')}
+                        disabled={saving}
+                      />
+                      <span className={`hp ${scanError ? '!text-bad' : ''}`}>
+                        {scanError || t('projects.scan.foldersHint')}
+                      </span>
+                    </div>
                   </div>
-                )}
+                </Reveal>
               </div>
             </div>
           </>

@@ -16,6 +16,7 @@ import { useToast } from '../Toast';
 import { dropsLinks, isAgentsExtra } from '../instructions/instructionsView';
 import { FILE_MODES, MODES, applyDraftChange } from './ExtraEditDialogs';
 import MonoText, { marked } from './MonoText';
+import { FileScene, FolderScene } from './ExtraScene';
 import { TargetMark } from './TargetMark';
 import { cleanRelPath, fullExtraName, leavesProject, projectSourceHint } from './projectExtras';
 
@@ -229,34 +230,6 @@ function DraftFields({
   );
 }
 
-function DraftHints({ extensions }: { extensions: string[] }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-0.5 text-[12.5px] text-ink-3">
-      <span>
-        {t('extras.hint.extension')}{' '}
-        {extensions.length === 0 && (
-          <Link to="/config?tab=extensions" className="font-semibold text-ink-2 hover:text-ink">
-            {t('extras.installExtensionHint')}
-          </Link>
-        )}
-      </span>
-      <span>{t('extras.hint.flatten')}</span>
-    </div>
-  );
-}
-
-function FileDraftHints({ fileName }: { fileName: string }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-0.5 text-[12.5px] text-ink-3">
-      <span>{t('extras.hint.fileAs', { file: fileName || '…' })}</span>
-      <span>{t('extras.hint.fileModes')}</span>
-      <span>{t('extras.hint.fileBackup')}</span>
-    </div>
-  );
-}
-
 export function AddExtraDialog({
   onClose,
   onCreated,
@@ -294,6 +267,13 @@ export function AddExtraDialog({
   const [drafts, setDrafts] = useState<Draft[]>(() => [
     { ...newDraft(), path: initial?.target ?? '' },
   ]);
+  // The picture below the list follows the target changed last.
+  const [changed, setChanged] = useState('');
+  const shown = drafts.find((d) => d.id === changed) ?? drafts[0];
+  const changeDraft = (i: number, next: Draft) => {
+    setDrafts(drafts.map((x, j) => (j === i ? next : x)));
+    setChanged(next.id);
+  };
   const [saving, setSaving] = useState(false);
   const { requestClose, confirmation } = useDraftClose(onClose, {
     name,
@@ -597,7 +577,7 @@ export function AddExtraDialog({
                   {single ? (
                     <FileDraftFields
                       draft={d}
-                      onChange={(next) => setDrafts(drafts.map((x, j) => (j === i ? next : x)))}
+                      onChange={(next) => changeDraft(i, next)}
                       fileName={fileName}
                       known={known}
                       project={project?.name}
@@ -606,7 +586,7 @@ export function AddExtraDialog({
                   ) : (
                     <DraftFields
                       draft={d}
-                      onChange={(next) => setDrafts(drafts.map((x, j) => (j === i ? next : x)))}
+                      onChange={(next) => changeDraft(i, next)}
                       extensions={extensions}
                       known={known}
                       project={project?.name}
@@ -638,7 +618,14 @@ export function AddExtraDialog({
               </button>
             </div>
           </div>
-          {single ? <FileDraftHints fileName={fileName} /> : <DraftHints extensions={extensions} />}
+          {!single && extensions.length === 0 && (
+            <span className="text-[12.5px] text-ink-3">
+              {t('extras.hint.extension')}{' '}
+              <Link to="/config?tab=extensions" className="font-semibold text-ink-2 hover:text-ink">
+                {t('extras.installExtensionHint')}
+              </Link>
+            </span>
+          )}
           {project && (
             <span className="text-[12.5px] text-ink-3">
               <MonoText
@@ -656,6 +643,15 @@ export function AddExtraDialog({
             </span>
           )}
         </div>
+        {single ? (
+          <FileScene mode={modeOf(shown, fileName)} />
+        ) : (
+          <FolderScene
+            mode={shown.extension ? 'copy' : shown.mode || 'merge'}
+            flatten={shown.flatten}
+            extension={shown.extension !== ''}
+          />
+        )}
       </div>
       <div className="df">
         {outside >= 0 ? (

@@ -139,7 +139,7 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 	walk := s.skillsWalk()
 	s.mu.RUnlock()
 
-	var items []skillItem
+	items := []skillItem{}
 	sourceLinks := []sourceLinkItem{}
 	dupes := []duplicates.Set{}
 
