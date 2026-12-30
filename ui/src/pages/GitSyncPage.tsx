@@ -239,7 +239,9 @@ export default function GitSyncPage() {
     run('scope', async () => {
       const res = await api.gitSetRoot(scope, remoteURL);
       toast(t('gitSync.scope.switched', { scope: res.scope }), 'success');
-      for (const w of res.warnings) toast(w, 'warning');
+      if (res.commitError) {
+        toast(t('gitSync.scope.commitFailed', { error: res.commitError }), 'warning');
+      }
     });
 
   const header = (actions?: React.ReactNode) => (

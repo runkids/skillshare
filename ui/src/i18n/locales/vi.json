@@ -557,6 +557,7 @@
   "gitSync.scope.confirmTitle": "Đổi phạm vi git?",
   "gitSync.scope.confirmMessage": "Chuyển sang \"{scope}\" sẽ khởi tạo một git repo tại thư mục đó nếu chưa có, và quản lý phiên bản phạm vi đó từ nay. Thao tác này sẽ KHÔNG chuyển lịch sử repo hiện tại của bạn. Phạm vi \"root\" quản lý phiên bản skill, agent và extras cùng nhau.",
   "gitSync.scope.switched": "Đã đổi phạm vi git sang {scope}",
+  "gitSync.scope.commitFailed": "Commit đầu tiên thất bại, nên chưa thể pull cho đến khi bạn commit. {error}",
   "gitSync.scope.remoteLabel": "URL remote (tùy chọn)",
   "gitSync.scope.remoteHint": "Để trống để đặt remote sau. Nếu đã có remote, URL của nó sẽ bị thay thế.",
   "gitSync.scope.initTitle": "Khởi tạo git repo?",

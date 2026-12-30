@@ -707,6 +707,7 @@
   "gitSync.scope.confirmTitle": "Ubah cakupan git?",
   "gitSync.scope.confirmMessage": "Beralih ke \"{scope}\" akan menginisialisasi repositori git di direktori tersebut jika belum ada, dan mulai sekarang akan memversikan cakupan tersebut. Ini TIDAK akan memindahkan riwayat repositori Anda saat ini. Cakupan \"root\" memversikan skills, agents, dan extras secara bersamaan.",
   "gitSync.scope.switched": "Cakupan git diubah menjadi {scope}",
+  "gitSync.scope.commitFailed": "Commit pertama gagal, jadi pull ditolak sampai Anda melakukan commit. {error}",
   "gitSync.scope.remoteLabel": "URL remote (opsional)",
   "gitSync.scope.remoteHint": "Kosongkan untuk mengatur remote nanti. Jika remote sudah ada, URL-nya akan diganti.",
   "gitSync.scope.initTitle": "Inisialisasi repositori git?",

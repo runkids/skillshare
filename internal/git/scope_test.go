@@ -1268,7 +1268,15 @@ func TestCommitScaffold(t *testing.T) {
 		want  string // commits in the repo that holds dir
 	}{
 		{"only the scaffold", func(*testing.T, string, string) {}, "1"},
+		{"the built-in skill", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "skillshare", "SKILL.md"), "x")
+			write(t, filepath.Join(dir, ".metadata.json"), "{}")
+		}, "1"},
 		{"a skill", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, "mine", "SKILL.md"), "x") }, "0"},
+		{"a skill another ignore rule hides", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "mine", "SKILL.md"), "x")
+			write(t, filepath.Join(dir, "mine", ".gitignore"), "*\n")
+		}, "0"},
 		{"an edited .gitignore", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, ".gitignore"), "drafts/\n") }, "0"},
 		{"edited attributes", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, ".gitattributes"), "* text\n") }, "0"},
 		{"a staged file", func(t *testing.T, _, dir string) {
@@ -1344,5 +1352,35 @@ func TestCommitScaffold_WithoutIdentity(t *testing.T) {
 
 	if err := CommitScaffold(dir, "skills"); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestCommitScaffold_BuiltInSkillByScope(t *testing.T) {
+	for scope, want := range map[string]string{"root": "1", "agents": "0"} {
+		t.Run(scope, func(t *testing.T) {
+			dir := t.TempDir()
+			skill := filepath.Join(dir, "skillshare")
+			if scope == "root" {
+				skill = filepath.Join(dir, "skills", "skillshare")
+				if err := os.WriteFile(filepath.Join(dir, "config.yaml"), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.MkdirAll(skill, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := InitScopeRepo(dir, scope, true); err != nil {
+				t.Fatal(err)
+			}
+			if err := CommitScaffold(dir, scope); err != nil {
+				t.Fatal(err)
+			}
+			if got := testutil.RunGit(t, dir, "rev-list", "--count", "--all"); got != want {
+				t.Errorf("commits = %s, want %s", got, want)
+			}
+		})
 	}
 }

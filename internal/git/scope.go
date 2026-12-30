@@ -195,10 +195,11 @@ func hasDefaultAttributes(dir string) bool {
 	return err == nil && string(data) == defaultAttributes
 }
 
-// CommitScaffold commits the files InitScopeRepo wrote, when they are all that
-// a repo without commits holds. Left untracked they count as local changes, and
-// the first pull refuses. With anything else in the repo it does nothing: the
-// pull would refuse anyway, and a first commit lets Discard delete the rest.
+// CommitScaffold makes the first commit of a repo that holds only what
+// skillshare put there: the files InitScopeRepo wrote and the built-in skill.
+// Left untracked they count as local changes, and the first pull refuses. With
+// anything else in the repo it does nothing: a first commit lets Discard delete
+// the files left out of it, and lets a pull replace the ones an ignore rule hides.
 func CommitScaffold(dir, scope string) error {
 	if _, err := GetCurrentFullHash(dir); err == nil {
 		return nil // has history
@@ -209,34 +210,38 @@ func CommitScaffold(dir, scope string) error {
 	if out, err := prefix.Output(); err != nil || strings.TrimSpace(string(out)) != "" {
 		return err
 	}
-	changes, err := GetStatus(dir)
-	if err != nil || changes == "" {
+	if !hasDefaultGitignore(dir, scope) {
+		return nil
+	}
+	skills := ""
+	if scope == "root" {
+		skills = "skills/"
+	}
+	// Only the default .gitignore applies, so files other rules hide are listed.
+	files, err := listLocalFiles(dir, "--cached", "--others", "--exclude-from=.gitignore")
+	if err != nil {
 		return err
 	}
-	var paths []string
-	for _, line := range strings.Split(changes, "\n") {
-		path := line[3:] // after the two status letters and a space
+	for _, path := range files {
 		switch {
-		case path == ".gitignore" && hasDefaultGitignore(dir, scope):
+		case path == ".gitignore":
 		case path == ".gitattributes" && hasDefaultAttributes(dir):
+		case scope != "skills" && scope != "root":
+			return nil
+		case path == skills+install.MetadataFileName, strings.HasPrefix(path, skills+"skillshare/"):
 		default:
 			return nil
 		}
-		paths = append(paths, path)
 	}
-	run := func(args ...string) error {
-		cmd := gitenv.Command(append(append(args, "--"), paths...)...)
+	for _, args := range [][]string{{"add", "--all"}, {"commit", "-m", "Initial commit"}} {
+		cmd := gitenv.Command(args...)
 		cmd.Dir = dir
 		cmd.Env = append(cmd.Env, FallbackIdentityEnv(dir)...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("git %s failed: %w: %s", args[0], err, strings.TrimSpace(string(out)))
 		}
-		return nil
 	}
-	if err := run("add"); err != nil {
-		return err
-	}
-	return run("commit", "-m", "Initial commit")
+	return nil
 }
 
 func hasDefaultGitignore(dir, scope string) bool {
