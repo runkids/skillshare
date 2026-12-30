@@ -128,7 +128,7 @@ Version
 | Lockfile | project 모드 전용. 병합 충돌 이후처럼 `.skillshare/skills.lock.json`을 읽을 수 없을 때만 오류로 표시됩니다. `--json`에서 이 검사의 이름은 `lockfile`입니다 |
 | Source logins | project 모드 전용. `config.yaml` 또는 `.skillshare/skills.lock.json`의 소스 URL에 로그인 정보가 있을 때만 표시됩니다(v0.38.10까지의 버전이 기록한 것). 해당 항목을 알려 주는 경고입니다. 각 파일의 URL에서 로그인 정보를 지우고, 이미 커밋한 비밀번호나 token은 폐기하세요. `--json`에서 이 검사의 이름은 `source_logins`입니다 |
 | Agents | project 모드 전용. 문제가 있을 때만 표시: `.skillshare/agents.lock.json`을 읽을 수 없으면 오류이고, `.skillshare/agents/.gitignore`에는 이름이 있지만 `config.yaml`에는 없는 tracked agent repo가 여기에 설치되어 있지 않으면 경고입니다. `--json`에서 이 검사의 이름은 `project_agents`입니다 |
-| Hermes | `.hermes/skills`를 쓰는 `hermes` target이 있는 project 모드에서 문제가 있을 때만 표시: project 폴더에 `.git`이 없거나, Hermes의 `skills.project_discovery`가 꺼져 있거나, project가 Hermes의 `skills.trusted_project_dirs`에 없으면 경고입니다. 어느 경우든 Hermes는 동기화된 skill을 하나도 불러오지 않습니다. `--json`에서 이 검사의 이름은 `hermes_project_skills`입니다 |
+| Hermes | `.hermes/skills`를 쓰는 `hermes` target이 있는 project 모드에서 문제가 있을 때만 표시: project 폴더에 `.git`이 없거나, Hermes의 `skills.project_discovery`가 꺼져 있거나, project가 Hermes의 `skills.trusted_project_dirs`에 없으면 경고입니다. 어느 경우든 Hermes는 그 폴더에서 project의 skills를 불러오지 않습니다. `--json`에서 이 검사의 이름은 `hermes_project_skills`입니다 |
 | Links | 시스템이 symlink를 생성할 수 있는지 여부 |
 | Git | [`git_root`](./commit.md#git-root-scope)가 가리키는 폴더의 저장소 상태 및 remote 구성. `commit`과 `push`가 거부하는 상태를 경고합니다. `git_root` 값이 유효하지 않거나, 저장소가 다른 폴더에 있거나, ignore 대상도 submodule도 아닌 하위 폴더에 자체 `.git`이 있는 경우입니다 |
 
@@ -226,7 +226,7 @@ JCode(`jcode`)도 `~/.agents/skills`, project의 `.agents/skills`와 `.claude/sk
 
 해결 방법: 커밋하지 않을 파일이면 추적을 중단하고(`git rm --cached`), 유지하려면 변경 사항이 `git status`에 표시되는 것을 감수하세요.
 
-**`hermes_project_skills`** — project에 skills가 켜진 `hermes` target이 있을 때 project 모드에서 실행됩니다. [Hermes](../targets/supported-targets.md#hermes)는 `.git`이 있는 폴더에서만, 그리고 그 폴더를 신뢰한 뒤에만 project의 skills를 불러오므로, 동기화가 `linked`를 보고해도 Hermes에는 아무것도 없을 수 있습니다. 이 검사는 Hermes 홈 폴더(`HERMES_HOME` 또는 `~/.hermes`)의 `config.yaml`을 읽습니다. Hermes가 무엇을 읽는지 알 수 없는 경우에는 아무것도 표시하지 않습니다. 그 폴더가 없거나 파일을 읽을 수 없는 경우, `default`가 아닌 Hermes profile이 활성화된 경우, `HERMES_HOME`이 없는 Windows인 경우, target에 자체 skills 경로가 있는 경우, project가 홈 폴더인 경우가 그렇습니다.
+**`hermes_project_skills`** — project에 skills가 켜진 `hermes` target이 있을 때 project 모드에서 실행됩니다. [Hermes](../targets/supported-targets.md#hermes)는 `.git`이 있는 폴더에서만, 그리고 그 폴더를 신뢰한 뒤에만 project의 skills를 불러오므로, 동기화가 `linked`를 보고해도 Hermes에는 아무것도 없을 수 있습니다. 이 검사는 Hermes 홈 폴더(`HERMES_HOME` 또는 `~/.hermes`)의 `config.yaml`을 읽습니다. `.git`이 없는 project 폴더는 항상 경고합니다. 나머지 두 경고는 skillshare가 Hermes가 무엇을 읽는지 알 수 없는 경우에는 아무것도 표시하지 않습니다. 그 폴더가 없거나 파일을 읽을 수 없는 경우, `default`가 아닌 Hermes profile이 활성화되었거나 `HERMES_DATA_DIR_SUFFIX`가 설정된 경우, `HERMES_HOME`이 없는 Windows인 경우, 신뢰 목록에 상대 경로가 있는 경우가 그렇습니다. target에 자체 skills 경로가 있거나 project가 홈 폴더이면 검사 전체를 건너뜁니다.
 
 ```text
 ! hermes: this project is not in skills.trusted_project_dirs of ~/.hermes/config.yaml, so Hermes does not load its skills

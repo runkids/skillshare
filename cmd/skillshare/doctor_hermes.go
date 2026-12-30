@@ -21,10 +21,12 @@ import (
 // (find_project_root and is_project_root_trusted in agent/skill_utils.py,
 // NousResearch/hermes-agent v1.1.2).
 //
-// It speaks only where it can know what Hermes does, and is silent for a
-// target path Hermes does not read, a project in the home folder (Hermes never
-// takes it as a project root), a Hermes profile or data-folder suffix, the
-// Windows default home, a machine without Hermes and a config it cannot read.
+// It is silent for a target path Hermes does not read and a project in the
+// home folder, which Hermes never takes as a project root. A project folder
+// without .git always warns. The trust and discovery warnings need Hermes's
+// config, and are silent where that cannot be known: a Hermes profile or
+// data-folder suffix, the Windows default home, a machine without Hermes, a
+// config that cannot be read and a relative trusted path.
 func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *doctorResult) {
 	target, ok := cfg.Targets["hermes"]
 	if !ok || !target.WritesSkills() {
@@ -47,7 +49,7 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 	}
 	if _, err := os.Lstat(filepath.Join(projectRoot, ".git")); err != nil {
 		warn("Hermes loads project skills only from the folder that holds .git, and this project folder does not",
-			"Sync Hermes skills globally, or set this project up in the repository root (`skillshare init -p` there, then move .skillshare/skills).")
+			"Sync Hermes skills globally, or move this skillshare project to the repository root.")
 		return
 	}
 
@@ -82,7 +84,7 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 		return
 	}
 	// Hermes turns discovery off only for a YAML false; 0 and "false" keep it on.
-	if d := hermes.Skills.ProjectDiscovery; d.Tag == "!!bool" && !yamlTrue(d.Value) {
+	if d := hermes.Skills.ProjectDiscovery; d.Kind == yaml.ScalarNode && d.Style == 0 && yamlFalse(d.Value) {
 		warn(fmt.Sprintf("skills.project_discovery is off in %s, so Hermes loads no project skills", shortenPath(hermesConfig)),
 			"Remove that setting to let Hermes read this project's skills.")
 		return
@@ -95,22 +97,25 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 		_ = t.Decode(&trusted)
 	}
 	for _, dir := range trusted {
-		dir = config.ExpandPath(os.ExpandEnv(dir))
-		if !filepath.IsAbs(dir) {
-			return // Hermes reads it against the folder it was started in.
-		}
-		if sourcewalk.Canonical(dir) == root {
-			return
+		// Hermes keeps a $NAME or ${NAME} that is not set, as a folder name may
+		// hold one, so the entry as written counts too.
+		for _, dir := range []string{config.ExpandPath(dir), config.ExpandPath(os.ExpandEnv(dir))} {
+			if !filepath.IsAbs(dir) {
+				return // Hermes reads it against the folder it was started in.
+			}
+			if sourcewalk.Canonical(dir) == root {
+				return
+			}
 		}
 	}
 	warn(fmt.Sprintf("this project is not in skills.trusted_project_dirs of %s, so Hermes does not load its skills", shortenPath(hermesConfig)),
 		"Run `hermes skills trust` in this project (Hermes 0.20.3 or later; earlier releases read no project skills).")
 }
 
-// yamlTrue reports whether a YAML boolean scalar is one of the true spellings.
-func yamlTrue(value string) bool {
+// yamlFalse reports whether a plain YAML scalar is one Hermes's parser reads as false.
+func yamlFalse(value string) bool {
 	switch strings.ToLower(value) {
-	case "true", "yes", "on", "y":
+	case "false", "no", "off":
 		return true
 	}
 	return false

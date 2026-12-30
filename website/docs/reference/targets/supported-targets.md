@@ -302,7 +302,7 @@ skillshare target add freebuff -p
 
 ## Hermes
 
-Hermes Agent 0.20.3 and later loads a project's skills from `.hermes/skills` and `.agents/skills` in the folder that holds `.git`, and only after you trust that repository: run `hermes skills trust` in it once. Earlier releases read no project folder. Syncing files alone does not enable discovery, and `hermes skills list` says nothing about skills it skipped. `skillshare doctor -p` warns when the project is not a Git root or is not trusted in Hermes's default profile. See [Hermes's project-local skills documentation](https://hermesagent.com/docs/user-guide/features/skills).
+Hermes Agent 0.20.3 and later loads a project's skills from `.hermes/skills` and `.agents/skills` in the folder that holds `.git`, and only after you trust that repository: run `hermes skills trust` in it once. Earlier releases read no project folder. Syncing files alone does not enable discovery, and `hermes skills list` says nothing about skills it skipped. `skillshare doctor -p` warns when the project is not a Git root, or when the Hermes home it reads (`HERMES_HOME`, or `~/.hermes`) does not trust it or has project discovery off. See [Hermes's project-local skills documentation](https://hermesagent.com/docs/user-guide/features/skills).
 
 Because Hermes reads both folders, a project with the `hermes` and `universal` targets hands it every skill twice, and Hermes 1.1.2 then lists neither copy. `skillshare doctor -p` reports the overlap. Keep one of the two: run `skillshare target remove <name> -p` for the other, then delete the skills it left in that target's folder, because removing a target keeps its files. With only the `hermes` target, `sync -p` also clears skills that skillshare left in `.agents/skills`.
 

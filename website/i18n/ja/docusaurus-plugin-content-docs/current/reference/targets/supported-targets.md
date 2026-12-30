@@ -300,7 +300,7 @@ skillshare target add freebuff -p
 
 ## Hermes
 
-Hermes Agent 0.20.3 以降は、project の skills を `.git` があるフォルダの `.hermes/skills` と `.agents/skills` から読み込みます。ただし、そのリポジトリを信頼した後に限られるため、そのリポジトリで `hermes skills trust` を一度実行してください。それより前のバージョンは project のフォルダを読みません。ファイルを同期しただけでは検出は有効にならず、`hermes skills list` はスキップした skill について何も表示しません。project が Git のルートでない場合や、Hermes のデフォルトプロファイルで信頼されていない場合は、`skillshare doctor -p` が警告します。[Hermes の project-local skills のドキュメント](https://hermesagent.com/docs/user-guide/features/skills)を参照してください。
+Hermes Agent 0.20.3 以降は、project の skills を `.git` があるフォルダの `.hermes/skills` と `.agents/skills` から読み込みます。ただし、そのリポジトリを信頼した後に限られるため、そのリポジトリで `hermes skills trust` を一度実行してください。それより前のバージョンは project のフォルダを読みません。ファイルを同期しただけでは検出は有効にならず、`hermes skills list` はスキップした skill について何も表示しません。`skillshare doctor -p` は、project が Git のルートでない場合や、読み取る Hermes のホーム（`HERMES_HOME` または `~/.hermes`）で project が信頼されていないか project の検出がオフになっている場合に警告します。[Hermes の project-local skills のドキュメント](https://hermesagent.com/docs/user-guide/features/skills)を参照してください。
 
 Hermes は両方のフォルダを読むため、`hermes` と `universal` の target を持つ project では、すべての skill が 2 回渡されます。この場合、Hermes 1.1.2 はどちらのコピーも一覧に表示しません。この重複は `skillshare doctor -p` が報告します。2 つの target のうち一方だけを残してください。もう一方には `skillshare target remove <name> -p` を実行し、そのあと、その target のフォルダに残った skills を削除します。target を削除してもファイルは残るためです。`hermes` target だけがある場合は、`sync -p` が `.agents/skills` に skillshare が残した skills も削除します。
 

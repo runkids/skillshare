@@ -293,7 +293,7 @@ skillshare target add freebuff -p
 
 ## Hermes
 
-Hermes Agent 0.20.3 이상은 `.git`이 있는 폴더의 `.hermes/skills`와 `.agents/skills`에서 project의 skills를 불러오며, 해당 저장소를 신뢰한 뒤에만 불러옵니다. 그 저장소에서 `hermes skills trust`를 한 번 실행하세요. 이전 버전은 project 폴더를 읽지 않습니다. 파일을 동기화하는 것만으로는 검색이 켜지지 않으며, `hermes skills list`는 건너뛴 skill에 대해 아무것도 알려 주지 않습니다. project가 Git 루트가 아니거나 Hermes의 기본 profile에서 신뢰되지 않은 경우 `skillshare doctor -p`가 경고합니다. [Hermes의 project-local skills 문서](https://hermesagent.com/docs/user-guide/features/skills)를 참고하세요.
+Hermes Agent 0.20.3 이상은 `.git`이 있는 폴더의 `.hermes/skills`와 `.agents/skills`에서 project의 skills를 불러오며, 해당 저장소를 신뢰한 뒤에만 불러옵니다. 그 저장소에서 `hermes skills trust`를 한 번 실행하세요. 이전 버전은 project 폴더를 읽지 않습니다. 파일을 동기화하는 것만으로는 검색이 켜지지 않으며, `hermes skills list`는 건너뛴 skill에 대해 아무것도 알려 주지 않습니다. `skillshare doctor -p`는 project가 Git 루트가 아니거나, 읽어 들이는 Hermes 홈(`HERMES_HOME` 또는 `~/.hermes`)에서 project를 신뢰하지 않거나 project 검색이 꺼져 있으면 경고합니다. [Hermes의 project-local skills 문서](https://hermesagent.com/docs/user-guide/features/skills)를 참고하세요.
 
 Hermes는 두 폴더를 모두 읽으므로, `hermes`와 `universal` target이 있는 project는 모든 skill을 두 번 전달하며, 이때 Hermes 1.1.2는 두 사본 중 어느 것도 목록에 표시하지 않습니다. 이 중복은 `skillshare doctor -p`가 알려 줍니다. 두 target 중 하나만 유지하세요. 다른 하나에는 `skillshare target remove <name> -p`를 실행한 다음, 그 target의 폴더에 남은 skills를 삭제하세요. target을 제거해도 파일은 남기 때문입니다. `hermes` target만 있으면 `sync -p`가 skillshare가 `.agents/skills`에 남긴 skills도 정리합니다.
 

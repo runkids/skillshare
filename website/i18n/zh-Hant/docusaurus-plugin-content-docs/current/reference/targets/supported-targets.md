@@ -291,7 +291,7 @@ skillshare target add freebuff -p
 
 ## Hermes
 
-Hermes Agent 0.20.3 及更新版本會從含有 `.git` 的資料夾中的 `.hermes/skills` 與 `.agents/skills` 載入 project 的 skills，而且只有在你信任該儲存庫之後才會載入：請在其中執行一次 `hermes skills trust`。更早的版本不會讀取任何 project 資料夾。只同步檔案並不會啟用探索功能，`hermes skills list` 也不會提示它略過了哪些 skill。當 project 不是 Git 根目錄，或未在 Hermes 的預設 profile 中受信任時，`skillshare doctor -p` 會提出警告。參見 [Hermes 的 project 本機 skills 文件](https://hermesagent.com/docs/user-guide/features/skills)。
+Hermes Agent 0.20.3 及更新版本會從含有 `.git` 的資料夾中的 `.hermes/skills` 與 `.agents/skills` 載入 project 的 skills，而且只有在你信任該儲存庫之後才會載入：請在其中執行一次 `hermes skills trust`。更早的版本不會讀取任何 project 資料夾。只同步檔案並不會啟用探索功能，`hermes skills list` 也不會提示它略過了哪些 skill。當 project 不是 Git 根目錄，或它讀取的 Hermes home（`HERMES_HOME` 或 `~/.hermes`）未信任該 project 或關閉了 project 探索功能時，`skillshare doctor -p` 會提出警告。參見 [Hermes 的 project 本機 skills 文件](https://hermesagent.com/docs/user-guide/features/skills)。
 
 由於 Hermes 會讀取這兩個資料夾，同時設定了 `hermes` 與 `universal` target 的 project 會把每個 skill 交給它兩次，這時 Hermes 1.1.2 兩份副本都不會列出。`skillshare doctor -p` 會回報這種重疊。請只保留這兩個 target 的其中一個：對另一個執行 `skillshare target remove <name> -p`，然後刪除它留在該 target 資料夾中的 skills，因為移除 target 會保留其檔案。如果只有 `hermes` target，`sync -p` 也會清除 skillshare 留在 `.agents/skills` 中的 skills。
 

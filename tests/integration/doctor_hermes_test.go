@@ -34,7 +34,11 @@ func TestDoctor_HermesProjectSkills(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if hermesConfig != "-" {
+		if hermesConfig == "none" {
+			if err := os.MkdirAll(filepath.Join(sb.Home, ".hermes"), 0755); err != nil {
+				t.Fatal(err)
+			}
+		} else if hermesConfig != "-" {
 			home := filepath.Join(sb.Home, ".hermes")
 			if err := os.MkdirAll(home, 0755); err != nil {
 				t.Fatal(err)
@@ -43,6 +47,13 @@ func TestDoctor_HermesProjectSkills(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(config), 0644); err != nil {
 				t.Fatal(err)
 			}
+		}
+		// Every case may name the project as ~/link, and none selects another profile.
+		if err := os.Symlink(root, filepath.Join(sb.Home, "link")); err != nil {
+			t.Fatal(err)
+		}
+		if hermesConfig != "-" {
+			sb.WriteFile(filepath.Join(sb.Home, ".hermes", "active_profile"), "default\n")
 		}
 		return sb, root
 	}
@@ -54,9 +65,11 @@ func TestDoctor_HermesProjectSkills(t *testing.T) {
 	}{
 		{"not trusted", "skills: {}\n", "hermes skills trust", true},
 		{"another project trusted", "skills:\n  trusted_project_dirs:\n    - {root}-other\n", "hermes skills trust", true},
+		{"another project trusted through ~", "skills:\n  trusted_project_dirs:\n    - ~/elsewhere\n", "hermes skills trust", true},
 		{"discovery off", "skills:\n  project_discovery: false\n  trusted_project_dirs:\n    - {root}\n", "project_discovery", true},
 		{"not a git root", trusted, ".git", false},
-		{"no Hermes config yet", "", "hermes skills trust", true},
+		{"no Hermes config yet", "none", "hermes skills trust", true},
+		{"the default profile is active", "skills: {}\n", "hermes skills trust", true},
 	}
 	for _, tc := range warns {
 		t.Run(tc.name, func(t *testing.T) {
@@ -75,6 +88,8 @@ func TestDoctor_HermesProjectSkills(t *testing.T) {
 		{"trusted", trusted},
 		{"Hermes not set up", "-"},
 		{"trusted as one string", "skills:\n  trusted_project_dirs: {root}\n"},
+		{"trusted through ~ and a link", "skills:\n  trusted_project_dirs:\n    - ~/link\n"},
+		{"discovery on", "skills:\n  project_discovery: true\n  trusted_project_dirs:\n    - {root}\n"},
 		{"discovery set to 0, which Hermes reads as on", "skills:\n  project_discovery: 0\n  trusted_project_dirs:\n    - {root}\n"},
 		{"unparsable Hermes config", "skills: [oops\n"},
 		{"a relative trusted path", "skills:\n  trusted_project_dirs:\n    - other\n"},
@@ -86,6 +101,29 @@ func TestDoctor_HermesProjectSkills(t *testing.T) {
 				t.Errorf("want no hermes_project_skills check, got %+v", check)
 			}
 		})
+	}
+}
+
+// Hermes keeps an unset $NAME in a trusted path, so a folder may be named app$v2.
+func TestDoctor_HermesProjectSkills_DollarInProjectPath(t *testing.T) {
+	for _, name := range []string{"app$v2", "app${v2}"} {
+		t.Run(name, func(t *testing.T) { hermesTrustedProjectNamed(t, name) })
+	}
+}
+
+func hermesTrustedProjectNamed(t *testing.T, name string) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Join(sb.Root, name)
+	sb.WriteFile(filepath.Join(root, ".skillshare", "config.yaml"), "targets:\n  - hermes\n")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "skills", "review", "SKILL.md"), "---\nname: review\ndescription: d\n---\n")
+	sb.WriteFile(filepath.Join(root, ".git", "HEAD"), "ref: refs/heads/main\n")
+	sb.WriteFile(filepath.Join(sb.Home, ".hermes", "config.yaml"), "skills:\n  trusted_project_dirs:\n    - "+root+"\n")
+
+	for _, c := range parseDoctorJSON(t, sb.RunCLIInDir(root, "doctor", "-p", "--json").Stdout).Checks {
+		if c.Name == "hermes_project_skills" {
+			t.Errorf("want no hermes_project_skills check, got %+v", c)
+		}
 	}
 }
 
