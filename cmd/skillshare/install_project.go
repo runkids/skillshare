@@ -260,15 +260,12 @@ func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.Instal
 
 	if opts.DryRun {
 		spinner.Stop()
-		if err := allSkillsFailedError(total-len(result.Failures), result.Failures); err != nil {
-			return summary, err
-		}
 		// The skills that would move are not left over: do not advise to remove them.
 		for to, from := range opts.Moved {
 			runtime.skillsStore.MovePath(from, to)
 		}
 		ui.Next(warnUndeclaredSkills(runtime)...)
-		return summary, nil
+		return summary, configSkillsFailedError(total-len(result.Failures), result.Failures)
 	}
 
 	spinner.Stop()
@@ -280,7 +277,7 @@ func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.Instal
 	next := []string{"skillshare sync", "link them into your targets"}
 	ui.Next(append(next, warnUndeclaredSkills(runtime)...)...)
 
-	return summary, nil
+	return summary, configSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
 // warnUndeclaredSkills names installed skills that config.yaml no longer lists,

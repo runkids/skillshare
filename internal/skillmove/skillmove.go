@@ -38,10 +38,10 @@ const (
 	CodeDestDeclared          Code = "dest_declared"
 	CodeDestExists            Code = "dest_exists"
 	CodeInsideTrackedRepo     Code = "inside_tracked_repo"
-	CodeDestInsideTrackedRepo Code = "dest_inside_tracked_repo"
-	CodeLinkedFolder          Code = "linked_folder"
-	CodeDestIsSkill           Code = "dest_is_skill"
-	CodeInvalidDest           Code = "invalid_dest"
+	CodeDestInsideTrackedRepo Code = install.CodeDestInsideTrackedRepo
+	CodeLinkedFolder          Code = install.CodeLinkedFolder
+	CodeDestIsSkill           Code = install.CodeDestIsSkill
+	CodeInvalidDest           Code = install.CodeInvalidDest
 	CodeDestInsideSource      Code = "dest_inside_source_folder"
 	CodeDuplicateDest         Code = "duplicate_dest"
 	CodeOverlappingSources    Code = "overlapping_sources"
@@ -203,7 +203,7 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 		if destErr != nil {
 			p.Err = destErr
 		} else {
-			resolve(&p, discovered, normalize(name), destRel, o)
+			resolve(&p, discovered, normalizeTypedPath(name), destRel, o)
 		}
 		planned[i] = p
 	}
@@ -224,8 +224,8 @@ func Plan(discovered []sync.DiscoveredSkill, names []string, dest string, o Opti
 	return planned
 }
 
-// normalize turns a typed name into a slash path without a trailing slash.
-func normalize(name string) string {
+// normalizeTypedPath turns a typed name into a slash path without a trailing slash.
+func normalizeTypedPath(name string) string {
 	name = strings.ReplaceAll(strings.TrimSpace(name), `\`, "/")
 	name = strings.TrimRight(name, "/")
 	return strings.TrimPrefix(name, "./")
@@ -236,39 +236,39 @@ func normalize(name string) string {
 // so a caller that wants a bad destination to fail the request, not each name,
 // can ask first.
 func CheckDest(dest string, o Options) (string, *Refusal) {
-	dest = normalize(dest)
+	dest = normalizeTypedPath(dest)
 	if dest == "." {
 		return "", nil
 	}
-	// A _ folder cannot be typed, so look for the checkout before validating:
-	// the refusal then says what is wrong instead of what is not allowed.
-	if repo, ok := install.TrackedAncestor(o.SourceDir, dest+"/x", o.Follow); ok {
-		return "", &Refusal{CodeDestInsideTrackedRepo, fmt.Sprintf("destination %q is inside the tracked repo %s", dest, repo)}
-	}
-	prefix := ""
-	for _, seg := range strings.Split(dest, "/") {
-		prefix = path.Join(prefix, seg)
-		abs := filepath.Join(o.SourceDir, filepath.FromSlash(prefix))
-		info, err := os.Lstat(abs)
-		linked := err == nil && utils.IsLinkMode(abs, info.Mode())
-		if err != nil {
-			break
-		}
-		switch {
-		case linked && !o.Install:
-			return "", &Refusal{CodeLinkedFolder, fmt.Sprintf("destination %q is below the source link %s", dest, prefix)}
-		case linked:
-		case !info.IsDir():
-			return "", &Refusal{CodeInvalidDest, fmt.Sprintf("destination %q: %s is a file", dest, prefix)}
-		}
-		if _, err := os.Stat(filepath.Join(abs, "SKILL.md")); err == nil {
-			return "", &Refusal{CodeDestIsSkill, fmt.Sprintf("destination %q is inside the skill %s", dest, prefix)}
-		}
-	}
-	if err := validate.IntoPath(dest); err != nil {
-		return "", &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
+	if refusal := checkGroup(dest, o); refusal != nil {
+		return "", refusal
 	}
 	return dest, nil
+}
+
+func checkGroup(dest string, o Options) *Refusal {
+	if r := install.CheckTrackedDestination(o.SourceDir, dest, o.Follow); r != nil {
+		return &Refusal{Code(r.Code), r.Msg}
+	}
+	if err := validate.IntoPath(dest); err != nil {
+		return &Refusal{CodeInvalidDest, fmt.Sprintf("invalid destination %q: %v", dest, err)}
+	}
+	if r := install.WalkDestination(o.SourceDir, dest, o.Install); r != nil {
+		return &Refusal{Code(r.Code), r.Msg}
+	}
+	return nil
+}
+
+// CheckInstallGroup checks an optional typed --into destination.
+func CheckInstallGroup(sourceDir, into string, follow *sourcewalk.Follow) error {
+	if into == "" {
+		return nil
+	}
+	_, r := CheckDest(into, Options{SourceDir: sourceDir, Follow: follow, Install: true})
+	if r != nil {
+		return fmt.Errorf("%s (%s)", r.Error(), r.Code)
+	}
+	return nil
 }
 
 // resolve fills p for one typed name. An exact path wins over a flat name or
