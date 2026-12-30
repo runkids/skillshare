@@ -486,6 +486,11 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 			default:
 				dir := filepath.Join(root, clean)
 				found, err := inspect(dir, explicit...)
+				if errors.Is(err, errSourceTooLarge) {
+					c.Path = filepath.ToSlash(clean)
+					c.block("", name+": "+err.Error(), nil)
+					break
+				}
 				ompPackage := false
 				if info, ok := found.TargetInfo["omp"]; path == ".omp-plugin/marketplace.json" && ok && info.Manifest == "package.json" && (info.Problem == "" || info.ProblemKey == "plugins.problem.ompName") {
 					// A marketplace names an OMP package independently of its optional npm name.
@@ -726,6 +731,7 @@ func outside(keep map[string]bool) func(string) bool {
 // hashPayload is hashTree over keep, first adding to keep whatever a safe link inside it
 // needs, so a shared file is limited and copied too rather than left dangling.
 func hashPayload(root string, keep map[string]bool) (string, map[string]bool, map[string]int64, error) {
+	files := map[string]int64{}
 	for added := true; added; {
 		added = false
 		ignore := outside(keep)
@@ -751,12 +757,24 @@ func hashPayload(root string, keep map[string]bool) (string, map[string]bool, ma
 				return errSourceTooLarge
 			}
 			info, err := entry.Info()
-			if err != nil || !utils.IsLinkMode(path, info.Mode()) {
+			if err != nil {
 				return err
+			}
+			files[rel] = 0 // Directories and links count toward the combined entry limit.
+			if !utils.IsLinkMode(path, info.Mode()) {
+				if info.Mode().IsRegular() {
+					files[rel] = info.Size()
+				}
+				return nil
 			}
 			var links []string
 			// An unsafe or broken link is left out, as hashTree does.
 			if target, err := resolveSourcePath(root, path, func(link string) { links = append(links, link) }); err == nil {
+				// A link back to an ancestor closes a cycle. The regular
+				// link validator skips it, so never expand its subtree here.
+				if back, err := filepath.Rel(target, path); err == nil && filepath.IsLocal(back) {
+					return nil
+				}
 				for _, needed := range append(links, target) {
 					need(needed)
 				}
@@ -769,30 +787,6 @@ func hashPayload(root string, keep map[string]bool) (string, map[string]bool, ma
 	}
 	ignore := outside(keep)
 	digest, skipped, err := hashTree(root, ignore)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	files := map[string]int64{}
-	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(root, path)
-		if rel != "." && (entry.Name() == ".git" || ignore(filepath.ToSlash(rel))) {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if entry.Type().IsRegular() {
-			info, err := entry.Info()
-			if err != nil {
-				return err
-			}
-			files[rel] = info.Size()
-		}
-		return nil
-	})
 	return digest, skipped, files, err
 }
 

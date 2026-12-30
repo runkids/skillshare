@@ -539,7 +539,7 @@ Muse Code 以 `muse plugins install` 安裝已檢視的快照，並以 `muse plu
   再匯入。以指令為基礎的 source 不會自動核准。
 - 完整的 source 快照會保留 plugin 腳本、資產，以及安全的相對 symlink（包含
   `AGENTS.md → CLAUDE.md`）。絕對路徑、逃逸路徑、懸空、循環，以及參照 `.git` 的連結與特殊檔案
-  都會被拒絕；source 上限為 20,000 個檔案與 100 MiB。
+  都會被拒絕；source 上限為 20,000 個檔案與 100 MiB。 若市集超過上限，只複製目錄清單、選取的外掛資料夾與連結所需的檔案。單一套件與所有選取項目的總和都必須符合上限。
 - 原生安裝不代表已在執行期啟用。請重新啟動/重新載入該 Agent，並在該 Agent 中完成驗證或
   hook 信任。
 - Codex 會從 `PATH` 執行 `codex`。不在 `PATH` 上時，Skillshare 會依序嘗試 Homebrew 的

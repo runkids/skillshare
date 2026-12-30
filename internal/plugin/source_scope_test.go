@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,6 +24,31 @@ func sparseFile(t *testing.T, path string, size int64) {
 	}
 }
 
+func TestInspectRejectsOversizedManifestBeforeParsing(t *testing.T) {
+	root := t.TempDir()
+	sparseFile(t, filepath.Join(root, "package.json"), maxSourceBytes+1)
+	if _, err := inspect(root); !errors.Is(err, errSourceTooLarge) {
+		t.Fatalf("expected size error, got %v", err)
+	}
+}
+
+func TestScopedPayloadCountsDirectoriesAndLinks(t *testing.T) {
+	root := t.TempDir()
+	writePluginFile(t, root, "pkg/file", "hello")
+	if err := os.Symlink("file", filepath.Join(root, "pkg", "link")); err != nil {
+		t.Fatal(err)
+	}
+	_, _, files, err := hashPayload(root, map[string]bool{"pkg": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{".", "pkg", filepath.Join("pkg", "link")} {
+		if size, ok := files[path]; !ok || size != 0 {
+			t.Errorf("missing zero-byte entry for %s: %v", path, files)
+		}
+	}
+}
+
 func TestOversizedMarketplaceInstallsOnlyTheSelectedPackage(t *testing.T) {
 	root := t.TempDir()
 	entry := func(name string) string { return `{"name":"` + name + `","source":"./apps/` + name + `"}` }
@@ -33,6 +59,9 @@ func TestOversizedMarketplaceInstallsOnlyTheSelectedPackage(t *testing.T) {
 	}
 	writePluginFile(t, root, "shared/note.md", "shared")
 	if err := os.Symlink("../../shared/note.md", filepath.Join(root, "apps", "small", "note.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../..", filepath.Join(root, "apps", "small", "back")); err != nil {
 		t.Fatal(err)
 	}
 	sparseFile(t, filepath.Join(root, "unrelated", "video.bin"), maxSourceBytes+1)

@@ -317,6 +317,7 @@ internal/plugin/apply.go	(*Service).materialize	os.Rename	expected, backup	plugi
 internal/plugin/apply.go	(*Service).materialize	os.Rename	temp, expected	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, ".skillshare-digest")	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, ".skillshare-owner")	plugin
+internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, partialMarker)	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	p	plugin
 internal/plugin/config.go	(*Service).save	os.CreateTemp	filepath.Dir(path)	plugin
 internal/plugin/config.go	(*Service).save	os.MkdirAll	filepath.Dir(path)	plugin
