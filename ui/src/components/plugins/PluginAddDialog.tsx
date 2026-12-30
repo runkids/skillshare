@@ -1133,7 +1133,7 @@ export default function PluginAddDialog({
             onClick={() => void installRoam()}
           >
             {busy && <Spinner size="sm" />}
-            {t('resources.install')}
+            {t('plugins.roamInstallManage')}
           </Button>
         ) : (
           <>

@@ -62,15 +62,15 @@ describe('PluginAddDialog targets', () => {
     expect(screen.getByText('review warning')).toBeTruthy();
     expect(pluginsApi.roamPreview).toHaveBeenCalledWith(arg);
     expect(pluginsApi.roamConfirm).not.toHaveBeenCalled();
-    expect(screen.getByText('resources.install').closest('button')?.disabled).toBe(true);
+    expect(screen.getByText('plugins.roamInstallManage').closest('button')?.disabled).toBe(true);
     fireEvent.click(screen.getByText('resources.select.selectAll'));
     expect((screen.getByRole('checkbox', { name: 'demo.two' }) as HTMLInputElement).checked).toBe(
       true,
     );
     fireEvent.click(screen.getByText('resources.select.clear'));
-    expect(screen.getByText('resources.install').closest('button')?.disabled).toBe(true);
+    expect(screen.getByText('plugins.roamInstallManage').closest('button')?.disabled).toBe(true);
     fireEvent.click(screen.getByRole('checkbox', { name: 'demo.one' }));
-    fireEvent.click(screen.getByText('resources.install'));
+    fireEvent.click(screen.getByText('plugins.roamInstallManage'));
     await waitFor(() =>
       expect(pluginsApi.roamConfirm).toHaveBeenCalledWith('install', 'review', ['demo.one']),
     );

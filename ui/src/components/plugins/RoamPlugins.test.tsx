@@ -87,3 +87,48 @@ it('focuses only the clicked source and keeps built-ins collapsed when cleared',
   ).toBe('false');
   list.mockRestore();
 });
+
+it('only manages an external source after confirmation without repeating the plugin list', async () => {
+  const source = 'npm:demo';
+  const plugins = ['demo.one', 'demo.two'];
+  const change = vi.spyOn(pluginsApi, 'roamChange').mockResolvedValue({});
+  const list = vi.spyOn(pluginsApi, 'roam').mockResolvedValue({
+    version: '1.12.0',
+    instance: 'default',
+    revision: 'reviewed',
+    sources: [
+      { source, managed: false, plugins, state: { kind: 'ready' }, listing: { layer: 'app' } },
+    ],
+    plugins: plugins.map((name) => ({
+      name,
+      state: 'off',
+      origin: 'installed',
+      switch: { kind: 'free', on: false },
+    })),
+    plans: [{ action: 'import', source, argument: source, affected: plugins }],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider>
+        <ToastProvider>
+          <RoamPlugins dialog={{ open: true, source, setOpen: vi.fn() }} />
+        </ToastProvider>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  const search = await screen.findByRole('searchbox');
+  await userEvent.clear(search);
+  await userEvent.type(search, 'demo.one');
+  expect(await screen.findByText('demo.two')).toBeTruthy();
+  const manage = await screen.findByRole('button', { name: 'Manage with Skillshare' });
+  expect(screen.queryByText(plugins.join(', '))).toBeNull();
+  await userEvent.click(manage);
+  expect(await screen.findByText(/Plugins affected: 2/)).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(change).not.toHaveBeenCalled();
+  await userEvent.click(manage);
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+  expect(change).toHaveBeenCalledExactlyOnceWith('import', source, 'reviewed');
+  list.mockRestore();
+  change.mockRestore();
+});

@@ -48,7 +48,7 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 在全局模式的 **Plugins → 添加 plugin** 中粘贴 Git 仓库或本地文件夹。Skillshare 会识别 Pi Roam 的 manifest schema 或 `@earendil-works/pi-roam` 对等依赖。如果来源仅支持 Pi Roam，会自动显示原生安装预览。使用 `npm:` 时，请从目标列表选择 Pi Roam，或直接粘贴 `pi-roam plugin install npm:@scope/package`。
 
-仅限本机运行中的 Pi Roam 1.12.x 默认实例所有者管理来源。在 macOS 和 Linux 上，确认警告、勾选要启用的插件，再点击“安装”。Pi Roam 会安装整个来源，默认启用的插件可能在 Skillshare 关闭未勾选项之前运行。独立的 Pi Roam 区域会列出已安装的来源。在“插件 → Pi Roam”展开来源并导入已安装项，即可在本机管理。页面会一并检查远程来源的更新。更新前请确认版本或 commit 和受影响的所有插件。Windows 请使用 CLI 安装。若旧 Pi 账号名为 `pi-roam`，请先重命名并更新引用。
+仅限本机运行中的 Pi Roam 1.12.x 默认实例所有者管理来源。在 macOS 和 Linux 上，确认警告、勾选要启用的插件，再点击“安装并交由 Skillshare 管理”。Pi Roam 会安装整个来源，默认启用的插件可能在 Skillshare 关闭未勾选项之前运行。独立的 Pi Roam 区域会列出已安装的来源。通过网页成功安装后会自动纳管。其他来源可展开后选择“交由 Skillshare 管理”并确认。此操作仅在本机记录当前状态，不会重新安装或更改开关。页面会一并检查远程来源的更新。更新前请确认版本或 commit 和受影响的所有插件。Windows 请使用 CLI 安装。若旧 Pi 账号名为 `pi-roam`，请先重命名并更新引用。
 
 ```bash
 skillshare plugin list --target pi-roam -g --json

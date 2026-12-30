@@ -15,6 +15,7 @@ import IconButton from '../IconButton';
 import { Input } from '../Input';
 import AgentTile from '../AgentTile';
 import DialogHeader from '../DialogHeader';
+import ConfirmDialog from '../ConfirmDialog';
 import DialogShell from '../DialogShell';
 
 export function RoamDisclosure({
@@ -61,6 +62,7 @@ export default function RoamPlugins({
   const t = useT();
   const [localOpen, setLocalOpen] = useState(false);
   const { open, setOpen } = dialog ?? { open: localOpen, setOpen: setLocalOpen };
+  const [adopt, setAdopt] = useState<{ source: string; count: number; revision: string }>();
   const [changing, setChanging] = useState(false);
   const [failure, setFailure] = useState('');
   const { data, error, isFetching, refetch } = useQuery({
@@ -89,6 +91,7 @@ export default function RoamPlugins({
   const close = () => {
     if (changing) return;
     setFailure('');
+    setAdopt(undefined);
     setCommandsOpen(false);
     setOpen(false);
     setSearch(undefined);
@@ -384,29 +387,29 @@ export default function RoamPlugins({
                               ))}
                             </ul>
                           )}
-                          <ul className="divide-y divide-line">
-                            {s.plugins.filter((n) => matches(s.source) || matches(n)).map(row)}
-                          </ul>
+                          <ul className="divide-y divide-line">{s.plugins.map(row)}</ul>
                           {plans.map((plan) =>
                             plan.action === 'import' || plan.action === 'update' ? (
                               <div
                                 key={plan.action}
-                                className="flex flex-wrap items-center gap-2 border-t border-line pt-3"
+                                className="flex justify-end border-t border-line pt-3"
                               >
-                                <span className="min-w-0 flex-1 text-xs text-ink-2 [overflow-wrap:anywhere]">
-                                  {plan.affected.join(', ')}
-                                </span>
                                 <Button
                                   disabled={changing || isFetching || !data.revision}
-                                  onClick={() =>
-                                    void change(
-                                      plan.action === 'import' ? 'import' : 'update',
-                                      s.source,
-                                    )
-                                  }
+                                  onClick={() => {
+                                    if (plan.action === 'import' && data.revision) {
+                                      setAdopt({
+                                        source: s.source,
+                                        count: plan.affected.length,
+                                        revision: data.revision,
+                                      });
+                                    } else if (plan.action === 'update') {
+                                      void change('update', s.source);
+                                    }
+                                  }}
                                 >
                                   {plan.action === 'import'
-                                    ? t('plugins.import')
+                                    ? t('plugins.roamManage')
                                     : t('resourceDetail.actions.update')}
                                 </Button>
                               </div>
@@ -472,6 +475,25 @@ export default function RoamPlugins({
           )}
         </div>
       </DialogShell>
+      {adopt && (
+        <ConfirmDialog
+          open
+          title={t('plugins.roamManage')}
+          message={
+            <div className="space-y-2">
+              <p className="break-all font-medium text-ink">{adopt.source}</p>
+              <p>{t('plugins.roamManageHelp', { count: adopt.count })}</p>
+            </div>
+          }
+          onCancel={() => setAdopt(undefined)}
+          disabled={isFetching || changing || data?.revision !== adopt.revision}
+          onConfirm={() => {
+            if (data?.revision !== adopt.revision) return;
+            setAdopt(undefined);
+            void change('import', adopt.source);
+          }}
+        />
+      )}
     </>
   );
 }

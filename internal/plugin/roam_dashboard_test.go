@@ -75,6 +75,22 @@ func TestRoamSwitchesStayWithinReviewedSource(t *testing.T) {
 			t.Fatalf("switch %v: %v, %v", on, got, err)
 		}
 	}
+	s := Service{StateDir: t.TempDir()}
+	if err := s.manageRoamInstall(inv, &p, []string{"one"}); err == nil {
+		t.Fatal("managed an installation with mismatched switches")
+	}
+	registry, _, err := s.roamRegistry()
+	if err != nil || len(registry.Sources) != 0 {
+		t.Fatal("unexpected binding after failed verification", err)
+	}
+	if err := s.manageRoamInstall(inv, &p, []string{"two"}); err != nil {
+		t.Fatal(err)
+	}
+	registry, _, err = s.roamRegistry()
+	got := registry.Sources[inv.key(p.Source)]
+	if err != nil || len(got) != 2 || got["one"] || !got["two"] {
+		t.Fatal("reviewed selection was not saved", got, err)
+	}
 	inv.Plugins[1].State = "on_pending"
 	if got, err := p.switches(inv, []string{"one"}, false, false); err != nil || len(got) != 1 || got[0] != "two" {
 		t.Fatal("pending activation prevented deactivation")

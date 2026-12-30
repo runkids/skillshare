@@ -157,6 +157,9 @@ func (s *Service) InstallRoam(ctx context.Context, p *RoamPreview, selected []st
 	if err != nil || inv.Revision() != p.revision || inv.dataDir != p.dir {
 		return errors.New("Pi Roam changed. Preview again")
 	}
+	if slices.ContainsFunc(inv.Sources, func(row RoamSource) bool { return row.Source == p.Source }) {
+		return errors.New("source already installed in Pi Roam")
+	}
 	for _, pl := range inv.Plugins {
 		for _, candidate := range p.Plugins {
 			if pl.Name == candidate.Name {
@@ -199,12 +202,21 @@ func (s *Service) InstallRoam(ctx context.Context, p *RoamPreview, selected []st
 			return ErrRoamSwitch
 		}
 	}
+	return s.manageRoamInstall(now, p, selected)
+}
+
+func (s *Service) manageRoamInstall(now RoamInventory, p *RoamPreview, selected []string) error {
 	for _, on := range []bool{false, true} {
 		if names, err := p.switches(now, selected, on, true); err != nil || len(names) > 0 {
 			return ErrRoamSwitch
 		}
 	}
-	return nil
+	plan, err := now.Plan("import", p.Source)
+	if err != nil {
+		return err
+	}
+	_, err = s.saveRoamBinding(now, plan, plan.Action)
+	return err
 }
 
 func (p *RoamPreview) switches(inv RoamInventory, selected []string, on, verify bool) ([]string, error) {

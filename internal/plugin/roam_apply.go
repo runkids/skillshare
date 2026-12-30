@@ -64,6 +64,11 @@ func (s *Service) ApplyRoam(ctx context.Context, before RoamInventory, plan Roam
 		// explicitly imported after inspecting the native key and plugin list.
 		return now, nil
 	}
+	return s.saveRoamBinding(now, plan, op)
+}
+
+// The caller holds the service lock and has verified the native result.
+func (s *Service) saveRoamBinding(now RoamInventory, plan RoamPlan, op string) (RoamInventory, error) {
 	registry, path, err := s.roamRegistry()
 	if err != nil {
 		return now, err
