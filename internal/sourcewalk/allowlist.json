@@ -304,6 +304,14 @@
     "note": "Inspect one skill's content integrity; root remapping deferred"
   },
   {
+    "file": "internal/audit/skill_roots.go",
+    "function": "(*skillRoots).hiddenSize",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Measure one hidden folder inside a skill"
+  },
+  {
     "file": "internal/backup/backup.go",
     "function": "CheckReadable",
     "callee": "filepath.WalkDir",
@@ -806,6 +814,14 @@
     "root": "dir",
     "reason": "plugin",
     "note": "Name the files changed in a managed plugin folder that Skillshare refused to replace or remove"
+  },
+  {
+    "file": "internal/plugin/source.go",
+    "function": "hashPayload",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Resolve marketplace package links and count selected plugin entries before copying"
   },
   {
     "file": "internal/plugin/source.go",

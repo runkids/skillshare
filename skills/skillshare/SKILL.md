@@ -173,6 +173,7 @@ skillshare project add ~/work/app --target claude,codex --skills-mode copy --dry
 skillshare project add ~/work/app --target claude,codex --skills-mode copy --sync
 skillshare project add ~/work/suite --scan . --scan .worktrees --target codex --dry-run
 skillshare project edit app --skills-include 'frontend-*'
+skillshare project edit app --add-exclude legacy-review   # one pattern; keeps the others
 skillshare project sync app --json
 skillshare project remove app --dry-run --json
 ```

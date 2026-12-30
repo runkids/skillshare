@@ -126,6 +126,7 @@ Version
 | Agents link | agents source 바로 아래에서 폴더나 없는 위치를 가리키는 symlink 또는 Windows junction마다 한 줄: info, `not followed by agent discovery; its contents are invisible to skillshare`. [`follow_source_links`](../targets/configuration.md#follow_source_links)는 agents에 적용되지 않습니다. 이름이 `*.md`인 링크는 agent로 계산되며 줄이 표시되지 않습니다. `--json`에서 검사 이름은 `agents_source_links`입니다 |
 | Leftovers | 해당 폴더가 있을 때만 표시. install, update 또는 `collect`가 중단되어 skills source에 남은 숨김 폴더 `.skillshare-*`입니다. skill로 나열되지 않으며 `commit`, `push`, `pull`에서도 제외됩니다. Doctor는 이 폴더를 삭제하지 않고, 휴지통으로 옮기는 `skillshare uninstall <folder>`를 제안합니다. 해당 skill의 유일한 사본이면 폴더 이름을 원래대로 바꾸도록 제안합니다. `--json`에서 이 검사의 이름은 `leftover_folders`입니다 |
 | Lockfile | project 모드 전용. 병합 충돌 이후처럼 `.skillshare/skills.lock.json`을 읽을 수 없을 때만 오류로 표시됩니다. `--json`에서 이 검사의 이름은 `lockfile`입니다 |
+| Source logins | project 모드 전용. `config.yaml` 또는 `.skillshare/skills.lock.json`의 소스 URL에 로그인 정보가 있을 때만 표시됩니다(v0.38.10까지의 버전이 기록한 것). 해당 항목을 알려 주는 경고입니다. 각 파일의 URL에서 로그인 정보를 지우고, 이미 커밋한 비밀번호나 token은 폐기하세요. `--json`에서 이 검사의 이름은 `source_logins`입니다 |
 | Agents | project 모드 전용. 문제가 있을 때만 표시: `.skillshare/agents.lock.json`을 읽을 수 없으면 오류이고, `.skillshare/agents/.gitignore`에는 이름이 있지만 `config.yaml`에는 없는 tracked agent repo가 여기에 설치되어 있지 않으면 경고입니다. `--json`에서 이 검사의 이름은 `project_agents`입니다 |
 | Links | 시스템이 symlink를 생성할 수 있는지 여부 |
 | Git | [`git_root`](./commit.md#git-root-scope)가 가리키는 폴더의 저장소 상태 및 remote 구성. `commit`과 `push`가 거부하는 상태를 경고합니다. `git_root` 값이 유효하지 않거나, 저장소가 다른 폴더에 있거나, ignore 대상도 submodule도 아닌 하위 폴더에 자체 `.git`이 있는 경우입니다 |

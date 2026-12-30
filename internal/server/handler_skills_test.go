@@ -30,8 +30,9 @@ func TestHandleListSkills_Empty(t *testing.T) {
 		Resources []any `json:"resources"`
 	}
 	json.Unmarshal(rr.Body.Bytes(), &resp)
-	if len(resp.Resources) != 0 {
-		t.Errorf("expected 0 resources, got %d", len(resp.Resources))
+	// The dashboard filters the list, so none is [] and not null.
+	if resp.Resources == nil || len(resp.Resources) != 0 {
+		t.Errorf("expected an empty list, got %s", rr.Body.String())
 	}
 }
 

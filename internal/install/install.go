@@ -351,6 +351,13 @@ func CloneURLKey(u string) string {
 	return normalizeCloneURL(u)
 }
 
+// sameCloneURL is repoURLsMatch without regard to a login: a clone's origin has
+// the one it was cloned with, and a declared source has none.
+func sameCloneURL(a, b string) bool {
+	key := CloneURLKey(a)
+	return key != "" && key == CloneURLKey(b)
+}
+
 func normalizeCloneURL(u string) string {
 	u = strings.TrimSpace(u)
 	u = strings.TrimSuffix(u, ".git")

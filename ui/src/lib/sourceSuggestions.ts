@@ -120,3 +120,17 @@ export function suggestionRows(suggestions: SourceSuggestion[], query: string): 
   }
   return rows;
 }
+
+/**
+ * One key for the ways to write a source: GitHub ignores the case of the owner and the
+ * repository, but two folders of a repository can differ in case only.
+ */
+export function sourceKey(source: string): string {
+  const value = source.trim().replace(/\/+$/, '');
+  const github =
+    value.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)(.+)$/i)?.[1] ??
+    (/^[^/:.]+\/[^/]+/.test(value) ? value : null);
+  if (!github) return value;
+  const path = github.replace(/\.git(?=\/|$)/i, '');
+  return `github:${path.replace(/^[^/]+\/[^/]+/, (repo) => repo.toLowerCase())}`;
+}

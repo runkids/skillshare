@@ -157,7 +157,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Selective Install (Non-Interactive)
 
-Pick specific skills from a multi-skill repo without prompts. The `--skill` flag supports **fuzzy matching** and **glob patterns** — if an exact name isn't found, it tries glob matching (`*`, `?`, `[...]`), then falls back to the closest substring match:
+Pick specific skills from a multi-skill repo without prompts. The `--skill` flag supports **fuzzy matching** and **glob patterns** — if an exact name isn't found, it tries glob matching (`*`, `?`, `[...]`), then falls back to the closest substring match, and last to the path of a skill relative to the source:
 
 ```bash
 # Install specific skills by name (exact or fuzzy)
@@ -165,6 +165,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # Install skills matching a glob pattern
 skillshare install anthropics/skills -s "core-*"
+
+# Install the skill at a path relative to the source, for example when two share a name
+skillshare install anthropics/skills -s skills/pdf
 
 # Install all discovered skills
 skillshare install anthropics/skills --all
@@ -178,6 +181,8 @@ skillshare install anthropics/skills --all -p
 ```
 
 Glob matching is case-insensitive: `"Core-*"` matches `core-auth`, `CORE-DB`, etc.
+
+When several skills of the source share a name, `-s` lists their paths and installs none of them; pass the path of the one you want, or `.` for the skill at the root of the source. If the name is also one of those paths, such as `pdf` for a top-level `pdf/` folder, that skill is installed. From a Git source, `--all` and glob patterns install one of them and print the command that adds another; with `--update`, or from a ZIP, they stop instead.
 
 :::tip Shell glob protection
 Always quote glob patterns (`"core-*"`) to prevent your shell from expanding `*` into file names in the current directory.
@@ -349,7 +354,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--track` | `-t` | Keep `.git` for tracked repos. Cannot combine with `--all`, `--yes`, `--skill`, or `--agent`. |
 | `--kind <skill\|agent>` | | Limit install to one resource kind |
 | `--agent <names>` | `-a` | Select specific agents from a repo or local folder (comma-separated) |
-| `--skill` | `-s` | Select specific skills from a multi-skill repo or local folder (comma-separated; supports glob patterns like `core-*`). Rejects `--all` and `--yes`. |
+| `--skill` | `-s` | Select specific skills from a multi-skill repo or local folder (comma-separated; supports glob patterns like `core-*` and paths relative to the source like `skills/pdf`). Rejects `--all` and `--yes`. |
 | `--exclude` | | Skip specific skills during install (comma-separated; supports glob patterns like `test-*`) |
 | `--all` | | Install all discovered skills without the selection prompt |
 | `--yes` | `-y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |
@@ -638,6 +643,8 @@ Platform-specific variables take priority over `SKILLSHARE_GIT_TOKEN`.
 
 The token reaches git through a credential helper scoped to the host, so it never appears in process arguments such as `ps` output. While a token applies to a host, git does not ask your own credential helper or keychain for that host and stores nothing there.
 
+Keep the token out of the URL itself. A project's `config.yaml` and `skills.lock.json`, and the index that [`hub index`](./hub.md) writes, leave out the login of a source URL, so teammates need their own access to the repository. The machine that installed with the login keeps it for updates, in the install record (`.metadata.json`) and in the clone of a tracked repo; `skillshare push` carries the global record. Up to v0.38.10 the project files and the index held the login too. Run `hub index` again for a clean index. Updates and `install -p` leave project entries that already hold a login as they are, since teammates may install with it: [`skillshare doctor -p`](./doctor.md) lists them. Take the login out of the URL in both files, and revoke a token that was committed. A machine that installed with it keeps using it until you install again from the URL without the login, with the same options, such as `--track` or `--into`, and `--force`, which discards local changes.
+
 Official token documentation:
 - GitHub: [Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab: [Token overview](https://docs.gitlab.com/security/tokens/)
@@ -801,7 +808,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 When skills are excluded, a message shows what was skipped: `Excluded 2 skills: cli-sentry, delayed-command`.
 
-With skills named `b[2]` and `b2`, `--exclude "b[2]"` skips only `b[2]`: an exact name wins over a pattern.
+`--exclude` takes names, not paths. With skills named `b[2]` and `b2`, `--exclude "b[2]"` skips only `b[2]`: an exact name wins over a pattern.
 
 :::note Requires multi-skill discovery
 `--exclude` only works when installing from a **git repo**, or a local folder with `--skill`, that contains multiple skills. It works with `--all`, `--yes`, `--skill`, and interactive selection modes. For direct installs (a local folder installed whole, or single-skill git URLs), `--exclude` is not applicable — a warning is shown if specified.

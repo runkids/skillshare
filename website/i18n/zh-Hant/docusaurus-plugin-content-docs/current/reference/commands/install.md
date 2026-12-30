@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Selective Install（非互動）
 
-從多 skill 的 repo 中挑選特定 skills，不需要提示。`--skill` 旗標支援**模糊比對**與 **glob patterns** — 如果找不到完全相符的名稱，會先嘗試 glob 比對（`*`、`?`、`[...]`），再退回最接近的子字串比對：
+從多 skill 的 repo 中挑選特定 skills，不需要提示。`--skill` 旗標支援**模糊比對**與 **glob patterns** — 如果找不到完全相符的名稱，會先嘗試 glob 比對（`*`、`?`、`[...]`），再退回最接近的子字串比對，最後才比對 skill 相對於來源的路徑：
 
 ```bash
 # 依名稱安裝特定 skills（精確或模糊比對）
@@ -162,6 +162,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # 安裝符合 glob pattern 的 skills
 skillshare install anthropics/skills -s "core-*"
+
+# 用相對於來源的路徑安裝，例如有兩個同名的 skill 時
+skillshare install anthropics/skills -s skills/pdf
 
 # 安裝所有發現的 skills
 skillshare install anthropics/skills --all
@@ -175,6 +178,8 @@ skillshare install anthropics/skills --all -p
 ```
 
 Glob 比對不分大小寫：`"Core-*"` 會比對到 `core-auth`、`CORE-DB` 等。
+
+來源中有多個同名的 skill 時，`-s` 會列出它們的路徑，不會安裝任何一個；請改為指定你要的路徑，位於來源根目錄的 skill 用 `.`。如果名稱剛好也是其中一個路徑，例如最上層 `pdf/` 資料夾的 `pdf`，就會安裝那一個。從 Git 來源安裝時，`--all` 和 glob patterns 會安裝其中一個，並顯示加入其他 skill 的指令；使用 `--update` 或從 ZIP 安裝時則會停止，不會安裝。
 
 :::tip Shell glob 保護
 請務必為 glob patterns 加上引號（`"core-*"`），避免 shell 把 `*` 展開成目前目錄中的檔名。
@@ -342,7 +347,7 @@ skillshare sync
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
 | `--kind <skill\|agent>` | | 限制只安裝一種資源類型 |
 | `--agent <names>` | `-a` | 從 repo 或本機資料夾中選擇特定 agents（以逗號分隔） |
-| `--skill` | `-s` | 從多 skill repo 或本機資料夾中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`）。不能與 `--all` 或 `--yes` 同時使用。 |
+| `--skill` | `-s` | 從多 skill repo 或本機資料夾中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`，以及相對於來源的路徑，如 `skills/pdf`）。不能與 `--all` 或 `--yes` 同時使用。 |
 | `--exclude` | | 安裝時跳過特定 skills（以逗號分隔；支援 glob patterns，如 `test-*`） |
 | `--all` | | 安裝所有發現的 skills，不顯示選擇提示 |
 | `--yes` | `-y` | 自動接受所有提示（適合 CI/CD）。在終端機上仍會詢問 audit findings |
@@ -629,6 +634,8 @@ skillshare install https://github.com/org/private-skills.git --track
 
 token 會透過限定於該主機的 credential helper 傳給 git，因此不會出現在 `ps` 輸出等行程參數中。token 套用於某個主機期間，git 不會向你自己的 credential helper 或鑰匙圈查詢該主機，也不會在其中儲存任何內容。
 
+不要把 token 寫在 URL 裡。專案的 `config.yaml` 與 `skills.lock.json`，以及 [`hub index`](./hub.md) 產生的索引，都不會寫入來源 URL 的登入資料，因此隊友需要自己有該 repo 的存取權限。用登入資料安裝的那台機器會保留它供更新使用：存在安裝記錄（`.metadata.json`），以及 tracked repo 的 clone 裡；`skillshare push` 會攜帶 global 的記錄。v0.38.10 及更早的版本也會把登入資料寫進專案檔案和索引。重新執行 `hub index` 即可得到乾淨的索引。更新與 `install -p` 不會改動專案中已含有登入資料的項目，因為隊友可能靠它安裝：[`skillshare doctor -p`](./doctor.md) 會列出這些項目。請從兩個檔案的 URL 中移除；已經 commit 的 token 請一併撤銷。用它安裝過的機器會繼續使用它，直到你以不含登入資料的 URL，加上與原本相同的選項（例如 `--track`、`--into`）和 `--force`，重新安裝一次；`--force` 會捨棄本機修改。
+
 官方 token 文件：
 - GitHub：[Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab：[Token overview](https://docs.gitlab.com/security/tokens/)
@@ -792,7 +799,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 排除 skills 時，會顯示訊息說明跳過了哪些：`Excluded 2 skills: cli-sentry, delayed-command`。
 
-如果有名為 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只會跳過 `b[2]`：完全相同的名稱優先於模式。
+`--exclude` 只接受名稱，不接受路徑。如果有名為 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只會跳過 `b[2]`：完全相同的名稱優先於模式。
 
 :::note 需要多 skill discovery
 `--exclude` 只在從包含多個 skills 的 **git repo**，或加了 `--skill` 的本機資料夾安裝時才有效。它可以搭配 `--all`、`--yes`、`--skill` 以及互動式選擇模式使用。對於直接安裝（整個安裝的本機資料夾，或單一 skill 的 git URL），`--exclude` 不適用 — 若指定了會顯示警告。

@@ -919,7 +919,8 @@ HTTP request, runs a command or writes a file, unless you add [`--live`](#probe-
 | Check | Level |
 |---|---|
 | A `fromEnv` variable in `env`, `headers` or `bearerToken` is unset or empty | error |
-| A local server's `command` is not found on `PATH` (a leading `~/` is expanded) | error |
+| A local server's `command` is not found on `PATH` (a leading `~/` is expanded for this lookup) | error |
+| A local server's `command` starts with `~/`. Sync writes it as is, and Claude Code cannot start it; use the full path or a name on `PATH` | error for Claude Code, warning for other Agents |
 | A local server runs `npx`, `uvx`, `pipx run`, `docker run` or `podman run` on a package without an exact version (none, `latest`, a dist-tag such as `next`, a range such as `^1.2`, or a `==1.*` wildcard), including each npx `--package` and uvx `--with`, or on an image with no tag or `latest` | warning |
 | A local server's image has a tag but no `@sha256:` digest, so the tag can move | info |
 | A remote server's host does not resolve through DNS (3-second limit; skip with `--no-dns`) | warning |
@@ -976,7 +977,7 @@ With `--json`, the report has this shape:
 `target` names the Agent or account, and is empty when the finding is about the
 server itself.
 `subject` names the variable, command, package, image or host for `env`, `command`,
-`pin` and `dns` findings, the name a server reports for a successful `live` probe, and the resource
+`pin` and `dns` findings (except the `~/` command finding), the name a server reports for a successful `live` probe, and the resource
 metadata URL of a `live` sign-in warning; it is omitted otherwise.
 `project` is the server's `mcp.projects` root as an absolute path (a leading `~` is
 expanded), and is omitted for a global server. `summary` counts every server in the
@@ -1165,7 +1166,11 @@ implements the [Skills extension](https://modelcontextprotocol.io/seps/2640-skil
 (`io.modelcontextprotocol/skills`, SEP-2640): `skills/list`, `skills/get`,
 `resources/list`, `resources/read` and `resources/directory/read`. Each skill is one entry whose URI follows its source path, such as
 `skill://_team/tools/pdf/SKILL.md`, with its full frontmatter and every file with a
-`sha256` digest and size. Agents on your own machine already receive skills through
+`sha256` digest and size. A tracked repo's top-level skill is the exception: its folder
+starts with `_`, which cannot be a skill name, so it is served one segment deeper, as
+`skill://_rodboev-pr/pr/SKILL.md`. Nested skills of that repo keep their source path. When
+the repo also has a skill in its own `pr/` folder, that nested skill keeps the address and
+the top-level skill is skipped. Agents on your own machine already receive skills through
 `sync`; connecting them to `mcp serve` as well shows each skill twice.
 
 `resources/list` enumerates served `SKILL.md` files with their frontmatter name and
@@ -1178,8 +1183,9 @@ Both listings use URI order and at most 100 resources per page; pass `nextCursor
 as `cursor` to continue. They use the same selection and refresh rules as skills.
 
 Most Agents do not support the Skills extension yet (see below), so the server also offers
-two tools: `list_skills` lists names, descriptions and URIs (`query` narrows them; one
-answer lists at most 200), and `read_skill` reads a `SKILL.md` or another file of a skill,
+two tools: `list_skills` lists names, descriptions and URIs (`query` narrows them, `group`
+filters by group or `skill://` URI prefix, and `limit`/`offset` page the matches with a total
+count; one answer lists at most 200 by default), and `read_skill` reads a `SKILL.md` or another file of a skill,
 and for a `SKILL.md` lists the skill's other files. Any Agent that uses MCP tools can read
 skills this way, including through a gateway that passes tools on. A client that declares
 the Skills extension loads skills natively and is not offered these two tools, so it does not
@@ -1194,7 +1200,8 @@ is ordinary text to the Agent: its own skill approval does not apply.
   an error.
 - **Skipped skills.** A skill is skipped, with a warning on stderr, when its `SKILL.md`
   is a link or does not begin with its frontmatter, when its `name` breaks the Agent Skills naming
-  rules or differs from its directory name (for example after `install --name`), when
+  rules or differs from its directory name (for example after `install --name`; the top-level skill
+  of a tracked repo is served under its name instead, unless a nested skill already has that folder), when
   its description is missing or over 1,024 characters or its `compatibility` is empty or over 500,
   when it has more than 512 files
   or 16 MiB, or when it contains a nested skill that is not served.
@@ -1308,7 +1315,7 @@ An edit is refused, and nothing is written, when:
 - **`invalid`**: the skill would fail validation with the new content, or the file is
   not UTF-8 text.
 - **`audit_blocked`**: with the new content the skill has a finding at or above
-  `audit.block_threshold`, or the audit could not run. As with `install`, a finding
+  the block threshold `install` uses, or the audit could not run. As with `install`, a finding
   accepted with `install --force` does not block. Each finding is marked new or existing,
   matched by rule and matched line rather than line number, so you can see what the
   edit adds.

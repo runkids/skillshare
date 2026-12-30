@@ -55,12 +55,16 @@ type GitRemote struct {
 	ParseOptions install.ParseOptions
 }
 
-func (r GitRemote) Hash(repoURL, branch string) (string, string, error) {
+func (r GitRemote) Hash(repoURL, branch string) (hash, defaultBranch string, err error) {
 	if branch != "" {
-		hash, err := git.GetRemoteRefHashWithAuth(repoURL, branch, r.ParseOptions)
-		return hash, "", err
+		hash, err = git.GetRemoteRefHashWithAuth(repoURL, branch, r.ParseOptions)
+	} else {
+		hash, defaultBranch, err = git.GetRemoteHeadWithAuth(repoURL, r.ParseOptions)
 	}
-	return git.GetRemoteHeadWithAuth(repoURL, r.ParseOptions)
+	if err != nil {
+		err = install.NameRefusedLogin(repoURL, err)
+	}
+	return hash, defaultBranch, err
 }
 
 func (r GitRemote) TreeHashes(repoURL, branch string) *RemoteTrees {

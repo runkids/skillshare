@@ -273,13 +273,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	for _, skill := range skills {
-		_, bareName := skill.EffectiveParts()
+		group, bareName := skill.EffectiveParts()
 		if strings.TrimSpace(bareName) == "" {
 			continue
 		}
 
 		displayName := skill.FullName()
-		sources[displayName] = skill.Source
 		at := displayName
 		from, followed := opts.Moved[displayName]
 		if followed {
@@ -292,6 +291,8 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				ui.StepDone(displayName, action)
 			}
 		}
+		skill.Source = withRecordedLogin(skill.Source, store.GetExact(at))
+		sources[displayName] = skill.Source
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(at))
 		locked := opts.Lock.CommitFor(displayName, skill.Source)
 
@@ -312,6 +313,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				if !followed && !opts.Quiet {
 					ui.StepDone(displayName, "skipped (already exists)")
 				}
+				continue
+			}
+			if err := CheckGroup(sourcePath, group, opts.SourceFollow); err != nil {
+				fail(displayName, err)
 				continue
 			}
 			fresh = IsUnrecordedFolder(destPath, entry, skill.Tracked)
@@ -385,6 +390,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			continue
 		}
 
+		if err := CheckGroup(sourcePath, group, opts.SourceFollow); err != nil {
+			fail(displayName, err)
+			continue
+		}
 		source, err := ParseSourceWithOptions(skill.Source, parseOpts)
 		if err != nil {
 			fail(displayName, fmt.Errorf("invalid source: %w", err))
@@ -419,6 +428,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		source.Branch = skill.Branch
 		source.Commit = opts.Lock.CommitFor(displayName, skill.Source)
 
+		if err := CheckGroup(sourcePath, groupDir, opts.SourceFollow); err != nil {
+			fail(displayName, err)
+			continue
+		}
 		installed := installTrackedFromConfig(source, sourcePath, displayName, groupDir, e.optsFor(opts))
 		if installed.err != nil {
 			fail(displayName, installed.err)
@@ -516,6 +529,10 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 				continue
 			}
 
+			if err := CheckGroup(sourcePath, groupDir, opts.SourceFollow); err != nil {
+				fail(displayName, err)
+				continue
+			}
 			if groupDir != "" {
 				if err := sourcefs.EnsureDirIn(sourcePath, groupDir, opts.DryRun, opts.SourceFollow); err != nil {
 					fail(displayName, fmt.Errorf("failed to create group directory: %w", err))
@@ -711,7 +728,9 @@ func installPlainFromConfig(
 		return fmt.Errorf("invalid name: %w", err)
 	}
 
-	// Ensure group directory exists.
+	if err := CheckGroup(sourcePath, groupDir, opts.SourceFollow); err != nil {
+		return err
+	}
 	if groupDir != "" {
 		if err := sourcefs.EnsureDirIn(sourcePath, groupDir, opts.DryRun, opts.SourceFollow); err != nil {
 			return fmt.Errorf("failed to create group directory: %w", err)

@@ -632,7 +632,12 @@ func TestInstallProject_SuggestsNoUninstallThatTakesAnotherSkill(t *testing.T) {
 
 			result := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
 
-			result.AssertSuccess(t)
+			if tc.declared != "" {
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "dest_is_skill")
+			} else {
+				result.AssertSuccess(t)
+			}
 			result.AssertAnyOutputContains(t, "not in config.yaml: "+leftover)
 			if !tc.suggested {
 				result.AssertAnyOutputContains(t, "tools also holds other skills")

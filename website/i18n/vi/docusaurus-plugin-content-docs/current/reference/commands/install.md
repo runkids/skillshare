@@ -155,7 +155,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Cài đặt chọn lọc (Không tương tác) {#selective-install-non-interactive}
 
-Chọn các skill cụ thể từ repo nhiều skill mà không cần lời nhắc. Cờ `--skill` hỗ trợ **khớp mờ** và **mẫu glob** — nếu không tìm thấy tên chính xác, nó thử khớp glob (`*`, `?`, `[...]`), rồi quay về khớp chuỗi con gần nhất:
+Chọn các skill cụ thể từ repo nhiều skill mà không cần lời nhắc. Cờ `--skill` hỗ trợ **khớp mờ** và **mẫu glob** — nếu không tìm thấy tên chính xác, nó thử khớp glob (`*`, `?`, `[...]`), rồi quay về khớp chuỗi con gần nhất, và cuối cùng là đường dẫn của skill tương đối so với nguồn:
 
 ```bash
 # Cài đặt các skill cụ thể theo tên (chính xác hoặc mờ)
@@ -163,6 +163,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # Cài đặt skill khớp mẫu glob
 skillshare install anthropics/skills -s "core-*"
+
+# Cài skill theo đường dẫn tương đối so với nguồn, ví dụ khi có hai skill trùng tên
+skillshare install anthropics/skills -s skills/pdf
 
 # Cài đặt mọi skill đã khám phá
 skillshare install anthropics/skills --all
@@ -176,6 +179,8 @@ skillshare install anthropics/skills --all -p
 ```
 
 Khớp glob không phân biệt chữ hoa/thường: `"Core-*"` khớp `core-auth`, `CORE-DB`, v.v.
+
+Khi nhiều skill trong nguồn trùng tên, `-s` liệt kê đường dẫn của chúng và không cài skill nào; hãy truyền đường dẫn của skill bạn muốn, hoặc `.` cho skill ở gốc của nguồn. Nếu tên đó cũng chính là một trong các đường dẫn, chẳng hạn `pdf` cho thư mục `pdf/` ở cấp cao nhất, skill đó sẽ được cài. Với nguồn Git, `--all` và mẫu glob cài một trong số đó và in ra lệnh để thêm skill khác; khi dùng `--update` hoặc cài từ ZIP, chúng dừng lại.
 
 :::tip Bảo vệ glob của shell
 Luôn đặt mẫu glob trong dấu ngoặc kép (`"core-*"`) để ngăn shell mở rộng `*` thành tên file trong thư mục hiện tại.
@@ -347,7 +352,7 @@ Xem [Thiết lập dự án](/docs/how-to/sharing/project-setup) để biết h�
 | `--track` | `-t` | Giữ `.git` cho tracked repos. Không thể kết hợp với `--all`, `--yes`, `--skill` hoặc `--agent`. |
 | `--kind <skill\|agent>` | | Giới hạn cài đặt ở một loại tài nguyên |
 | `--agent <names>` | `-a` | Chọn agent cụ thể từ repo hoặc thư mục cục bộ (phân tách bằng dấu phẩy) |
-| `--skill` | `-s` | Chọn skill cụ thể từ repo nhiều skill hoặc thư mục cục bộ (phân tách bằng dấu phẩy; hỗ trợ mẫu glob như `core-*`). Từ chối `--all` và `--yes`. |
+| `--skill` | `-s` | Chọn skill cụ thể từ repo nhiều skill hoặc thư mục cục bộ (phân tách bằng dấu phẩy; hỗ trợ mẫu glob như `core-*` và đường dẫn tương đối so với nguồn như `skills/pdf`). Từ chối `--all` và `--yes`. |
 | `--exclude` | | Bỏ qua skill cụ thể trong khi cài đặt (phân tách bằng dấu phẩy; hỗ trợ mẫu glob như `test-*`) |
 | `--all` | | Cài đặt mọi skill đã khám phá mà không có lời nhắc chọn |
 | `--yes` | `-y` | Tự động chấp nhận mọi lời nhắc (thân thiện với CI/CD). Phát hiện audit vẫn được hỏi trên terminal |
@@ -636,6 +641,8 @@ Biến riêng theo nền tảng được ưu tiên hơn `SKILLSHARE_GIT_TOKEN`.
 
 Token tới git qua trình trợ giúp thông tin xác thực theo phạm vi máy chủ, vì vậy nó không bao giờ xuất hiện trong đối số tiến trình như đầu ra `ps`. Trong khi token áp dụng cho một máy chủ, git không hỏi trình trợ giúp thông tin xác thực hoặc keychain của riêng bạn cho máy chủ đó và không lưu gì ở đó.
 
+Đừng đặt token ngay trong URL. `config.yaml` và `skills.lock.json` của dự án, cũng như chỉ mục mà [`hub index`](./hub.md) ghi ra, không chứa thông tin đăng nhập của URL nguồn, nên đồng đội cần có quyền truy cập riêng vào repo. Máy đã cài bằng thông tin đăng nhập giữ lại nó để cập nhật, trong bản ghi cài đặt (`.metadata.json`) và trong bản clone của tracked repo; `skillshare push` mang theo bản ghi global. Đến v0.38.10, các tệp dự án và chỉ mục cũng chứa thông tin đăng nhập. Chạy lại `hub index` để có chỉ mục sạch. Việc cập nhật và `install -p` không thay đổi các mục dự án đã chứa thông tin đăng nhập, vì đồng đội có thể đang cài bằng nó: [`skillshare doctor -p`](./doctor.md) liệt kê các mục đó. Hãy xóa nó khỏi URL trong cả hai tệp và thu hồi token đã được commit. Máy đã cài bằng token đó vẫn tiếp tục dùng nó cho đến khi bạn cài lại một lần bằng URL không có thông tin đăng nhập, kèm các tùy chọn như lần đầu, chẳng hạn `--track` hoặc `--into`, và `--force`, tùy chọn này bỏ các thay đổi cục bộ.
+
 Tài liệu token chính thức:
 - GitHub: [Quản lý token truy cập cá nhân của bạn](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab: [Tổng quan token](https://docs.gitlab.com/security/tokens/)
@@ -799,7 +806,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 Khi skill bị loại trừ, thông báo hiển thị những gì đã bị bỏ qua: `Excluded 2 skills: cli-sentry, delayed-command`.
 
-Khi có hai skill tên `b[2]` và `b2`, `--exclude "b[2]"` chỉ bỏ qua `b[2]`: tên khớp chính xác được ưu tiên hơn mẫu.
+`--exclude` nhận tên, không nhận đường dẫn. Khi có hai skill tên `b[2]` và `b2`, `--exclude "b[2]"` chỉ bỏ qua `b[2]`: tên khớp chính xác được ưu tiên hơn mẫu.
 
 :::note Yêu cầu khám phá nhiều skill
 `--exclude` chỉ hoạt động khi cài đặt từ **repo git**, hoặc thư mục cục bộ với `--skill`, chứa nhiều skill. Nó hoạt động với chế độ `--all`, `--yes`, `--skill` và chọn tương tác. Đối với cài đặt trực tiếp (thư mục cục bộ cài đặt toàn bộ, hoặc URL git một skill), `--exclude` không áp dụng — cảnh báo sẽ được hiển thị nếu được chỉ định.

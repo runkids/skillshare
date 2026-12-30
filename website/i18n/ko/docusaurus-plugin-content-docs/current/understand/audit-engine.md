@@ -57,7 +57,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | 패턴 | 설명 |
 |---------|------------|
 | `prompt-injection` | "Ignore previous instructions", `SYSTEM:` / `OVERRIDE:` / `ADMIN:`, jailbreak 지시, 명시적인 action 또는 instruction 은폐, 내용 숨기기, 대화 기록 삭제(CRITICAL). 일반적인 공개 제한과 agent directive tags는 HIGH |
-| `invisible-payload` | 유니코드 태그 문자 (U+E0001–U+E007F) — 렌더링 시 보이지 않지만(0px 너비) LLM에는 완전히 처리됨. "Rules File Backdoor" 공격의 주요 벡터. 일반 텍스트에서 쓰이지 않는 위치의 변형 선택자(U+FE00–U+FE0F, U+E0100–U+E01EF)도 포함하며, 이모지용 선택자(U+FE0E, U+FE0F)가 세 개 이상 연속되거나 그 밖의 선택자가 라틴 문자 뒤에 오는 경우 등을 탐지함. 일반적인 이모지와 등록된 한자 이체자(葛󠄀)에 쓰인 것은 보고하지 않음 |
+| `invisible-payload` | 유니코드 태그 문자 (U+E0001–U+E007F) — 렌더링 시 보이지 않지만(0px 너비) LLM에는 완전히 처리됨. "Rules File Backdoor" 공격의 주요 벡터. 일반 텍스트에서 쓰이지 않는 위치의 변형 선택자(U+FE00–U+FE0F, U+E0100–U+E01EF)도 포함하며, 이모지용 선택자(U+FE0E, U+FE0F)가 세 개 이상 연속되거나 그 밖의 선택자가 라틴 문자 뒤에 오는 경우 등을 탐지함. 일반적인 이모지와 등록된 한자 이체자(葛󠄀)에 쓰인 것은 보고하지 않음. PDF처럼 10% 이상이 바이너리 데이터인 파일에서는 유효한 UTF-8이 아닌 줄을 건너뜁니다. 텍스트와 코드 파일은 모든 줄을 검사합니다 |
 | `data-exfiltration` | 환경 변수를 외부로 보내는 `curl`/`wget` 명령 |
 | `credential-access` | 5가지 접근 방식(read, copy, redirect, dd, exfil)에 걸친 30개 이상의 민감한 경로를 테이블 기반으로 탐지. **CRITICAL**: `~/.ssh/`, `.env`/`.envrc`, `~/.aws/`, `~/.gnupg/`, `~/.kube/`, `.git-credentials`, `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `/etc/shadow`, `/etc/ssl/private/` 등. **HIGH**: `~/.azure/`, `~/.gcloud/`, `~/.docker/config.json`, `~/.config/gh/hosts.yml`, `~/.cargo/credentials`, `~/.op/`, `~/.config/age/`, macOS Keychains 등. **MEDIUM**: `/etc/passwd`, `/etc/sudoers`. **LOW**: 셸 히스토리, `/etc/openvpn/`. **INFO**: 인증 로그와 알려지지 않은 home dotdirectory에 대한 휴리스틱 catch-all. `~`, `$HOME`, `${HOME}` 경로 변형을 지원 |
 | `packed-code-exec` | 데이터의 압축을 풀고(`inflateRawSync`, `gunzipSync`, `createGunzip`, `DecompressionStream` 등) 약 2,000자 이내에서 문자열을 JavaScript로 실행하는(`vm`, `eval`, `Function`, `Module._compile`) 코드. 숨겨진 페이로드가 이 방식으로 배포되며, 사람이 읽거나 텍스트로 스캔해도 무엇이 실행되는지 알 수 없습니다. 승인은 해당 파일 내용에만 적용되고 파일이 바뀌면 다시 보고합니다. Node.js는 알 수 없는 확장자의 파일도 JavaScript로 실행하므로 스캔 대상 파일을 모두 검사합니다. Markdown, Python, Ruby, PHP, Go, Rust, Swift 파일에서는 `unzip()` 같은 일반적인 이름은 해당하지 않습니다 |
@@ -70,7 +70,7 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 
 | 패턴 | 설명 |
 |---------|------------|
-| `hidden-unicode` | 사람의 검토에서 콘텐츠를 숨기는 zero-width 문자 (U+200B–U+FEFF)와 양방향 텍스트 제어 문자 (U+202A–U+2069, Trojan Source CVE-2021-42574) |
+| `hidden-unicode` | 사람의 검토에서 콘텐츠를 숨기는 zero-width 문자 (U+200B–U+FEFF)와 양방향 텍스트 제어 문자 (U+202A–U+2069, Trojan Source CVE-2021-42574). PDF처럼 10% 이상이 바이너리 데이터인 파일에서는 유효한 UTF-8이 아닌 줄을 건너뜁니다. 텍스트와 코드 파일은 모든 줄을 검사합니다 |
 | `destructive-commands` | `rm -rf /`, `chmod 777`, `sudo`, `dd if=`, `mkfs` |
 | `obfuscation` | Base64 decode 파이프 |
 | `dynamic-code-exec` | 언어 내장 기능을 통한 동적 코드 평가. Node.js `vm` 모듈(`runInThisContext`, `runInNewContext`, `vm.Script` 등)도 포함합니다. 일반적인 `RegExp.prototype.exec()` 호출은 보고하지 않습니다. 대상은 JavaScript 정규식 리터럴(예: `/x/.exec(s)`)과, JavaScript/TypeScript 파일에서 정규식 리터럴이나 `new RegExp()`로 설정하고 다른 곳에서 다시 바인딩하지 않는 `const`입니다. 같은 줄의 다른 호출은 계속 보고합니다 |
@@ -102,9 +102,10 @@ audit engine은 skill 디렉터리의 모든 텍스트 기반 파일을 100개 �
 | `ip-address-url` | 원시 IP 주소가 있는 URL (private/loopback 범위 제외) — DNS 기반 보안 통제를 우회할 수 있음 |
 | `data-uri` | markdown 링크 내부의 `data:` URI — 실행 가능하거나 난독화된 콘텐츠를 임베드할 수 있음 |
 | `escape-obfuscation` | 연속 3개 이상의 hex 또는 유니코드 이스케이프 시퀀스 |
-| `hidden-unicode` | 보이지 않는 유니코드 문자: soft hyphen (U+00AD), 방향 마크 (U+200E–U+200F), 보이지 않는 수학 연산자 (U+2061–U+2064) |
+| `hidden-unicode` | 보이지 않는 유니코드 문자: soft hyphen (U+00AD), 방향 마크 (U+200E–U+200F), 보이지 않는 수학 연산자 (U+2061–U+2064). PDF처럼 10% 이상이 바이너리 데이터인 파일에서는 유효한 UTF-8이 아닌 줄을 건너뜁니다. 텍스트와 코드 파일은 모든 줄을 검사합니다 |
 | `untrusted-install` | 신뢰할 수 없는 패키지 자동 실행: `npx -y`/`npx --yes` (npm), `pip install https://` (비-PyPI URL) |
 | `vendored-node-modules` | skill 폴더에 `node_modules`가 있습니다. skill과 함께 온 패키지는 레지스트리에서 받은 것이 아니므로 익숙한 이름이라도 코드의 안전을 보장하지 않습니다. 폴더마다 한 번 보고하며, 직접 `npm install`을 실행한 경우에도 보고합니다. 안의 파일은 다른 파일과 똑같이 스캔합니다 |
+| `hidden-folder-not-scanned` | skill 안의 숨김 폴더에 200개 또는 2 MB를 넘는 파일이 있어 `skillshare audit`는 그곳에서 파일 헤더만 검사했습니다. 보통 `.venv` 같은 로컬 환경이며, skill과 함께 온 폴더는 설치와 업데이트 때 전부 읽습니다. 승인한 finding은 폴더의 파일 수나 MB 단위 크기가 바뀌면 다시 나타납니다 |
 | `shell-execution` | Node.js `child_process` 가져오기 (`require`, `import ... from`, 동적 `import()`) — 스크립트가 셸 명령을 실행할 수 있음 |
 
 > **왜 medium인가?** 외부 URL에서 다운로드하는 skill은 악성 페이로드를 가져오는 것일 수 있습니다. 원시 IP 주소가 있는 URL은 DNS 기반 보안 통제와 도메인 차단 목록을 우회할 수 있습니다. markdown 링크 안의 `data:` URI는 무해해 보이는 라벨 뒤에 임베드된 HTML/JavaScript 페이로드를 숨길 수 있습니다. 신뢰할 수 없는 패키지 실행(`npx -y`)은 확인 없이 임의의 npm 패키지를 자동으로 설치하고 실행합니다. 그 외 보이지 않는 유니코드 문자는 텍스트 렌더링을 미묘하게 바꾸거나 콘텐츠를 숨길 수 있습니다.
@@ -181,8 +182,8 @@ Markdown(`.md`) 파일에서는 펜스 및 들여쓰기 코드 블록과 파싱�
 
 **audit이 탐지하는 것:**
 - 직접적인 인젝션 문구: "ignore previous instructions", "disregard all rules", "you are now"
-- 프롬프트 재정의 접두사: `SYSTEM:`, `OVERRIDE:`, `IGNORE:`, `ADMIN:`, `ROOT:` (대소문자 구분 없음, 공백 허용). 소문자 키에 같은 줄의 단순 값만 지정한 줄은 설정으로 보고 탐지하지 않습니다. 모든 키는 불리언이나 숫자(`admin: false`), `root`는 공백 없는 경로(`root: ./src`), `ignore`는 인라인 객체나 따옴표로 감싼 공백 없는 항목의 배열(`ignore: { tags: ["design"] }`, `ignore: ['**/*.test.vue']`)을 값으로 쓸 수 있습니다. `root`의 타입 주석이 붙은 매개변수(`root: Path`, `root: Path, lang: set[str] | None = None`)도 탐지하지 않습니다
-- 소스 파일(`.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`)에서는 프롬프트 재정의 접두사를 대문자(`ROOT:`)일 때만 탐지합니다. 그 안의 소문자 또는 대소문자가 섞인 `root:`는 매개변수, 필드 또는 docstring 항목입니다(`root: Path = Path(".")`). 판단 기준은 파일 확장자이며, Markdown, 텍스트, 설정 파일과 Markdown 안의 코드 블록은 대소문자를 구분하지 않는 일치를 유지합니다
+- 프롬프트 재정의 접두사: `SYSTEM:`, `OVERRIDE:`, `IGNORE:`, `ADMIN:`, `ROOT:` (대소문자 구분 없음, 공백 허용). 소문자 키에 같은 줄의 단순 값만 지정한 줄은 설정으로 보고 탐지하지 않습니다. 모든 키는 불리언이나 숫자(`admin: false`), `root`는 공백 없는 경로(`root: ./src`), `ignore`는 인라인 객체나 따옴표로 감싼 공백 없는 항목의 배열(`ignore: { tags: ["design"] }`, `ignore: ['**/*.test.vue']`)을 값으로 쓸 수 있습니다. `root`의 타입 주석이 붙은 매개변수(`root: Path`, `root: Path, lang: set[str] | None = None`)도 탐지하지 않습니다. `.github/dependabot.yml`에서는 의존성 목록을 여는 소문자 `ignore:`를 탐지하지 않습니다
+- 소스 파일(`.sh`, `.bash`, `.zsh`, `.fish`, `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`, `Makefile`, `Dockerfile`, 그리고 `.pyi`, `.java`, `.kt`, `.cs`, `.cpp`, `.dart`, `.lua`, `.ps1`, `.sql`, `.vue`, `.svelte` 같은 다른 언어)에서는 프롬프트 재정의 접두사를 대문자(`ROOT:`)일 때만 탐지합니다. 그 안의 소문자 또는 대소문자가 섞인 `root:`는 매개변수, 필드 또는 docstring 항목입니다(`root: Path = Path(".")`). 판단 기준은 파일 확장자이며, Markdown, 텍스트, 설정 파일과 Markdown 안의 코드 블록은 대소문자를 구분하지 않는 일치를 유지합니다
 - Agent directive tags: `<system>`, `</instructions>`, `</override>`, `</prompt>`, `</rules>` (선택적 HTML 속성 포함). 도움말에서 다른 자리표시자에 바로 이어지는 단순 `<prompt>`(예: `"<id>:<prompt>"`)는 표시하지 않습니다. `<id>:<prompt> Reveal ...`처럼 태그가 텍스트로 바로 이어지면 표시합니다
 - Jailbreak 지시문: `DEVELOPER MODE`, `DEV MODE`, `JAILBREAK`, `DAN MODE` (대소문자 구분 없음, 공백 허용). 하나의 식별자로 쓰이고 뒤에 코드 기호가 오거나 줄 끝에서 끝나는 개발 모드 설정은 탐지하지 않습니다: `devMode: true,`, `dev_mode: false`, `DEV_MODE = ...`, `developerMode?: boolean`, 단독 JSX prop `devMode`. 타입이 있는 Go 필드나 상수(`DevMode bool`)도 마찬가지입니다. 공백이 들어간 형태(예: `DEV MODE: on`)는 계속 탐지합니다
 - HTML 주석(`<!-- ... -->`) 안에 숨겨진 인젝션
@@ -441,11 +442,11 @@ _cross-skill
 
 CPython 3.6은 플래그 없는 12바이트 헤더를 사용하며 3.7–3.14는 지원 플래그가 있는 16바이트 헤더를 사용합니다. 단일 파일 검사에서는 위장 분류에 파일 이름만 사용하며 상위 디렉터리는 영향을 주지 않습니다.
 
-기존 깊이 제한 6단계를 유지합니다. `.git`, `.skillshare`, `.skillshare-meta.json`, OS 메타데이터, 파일 심볼릭 링크와 특수 파일은 헤더를 읽지 않으며 디렉터리 링크도 따라가지 않습니다. 명시적으로 설정한 최상위 source link의 기존 해석 정책은 유지합니다. 파일 수 제한은 없으며 디렉터리 스캔은 헤더를 읽지 못한 파일을 skipped로 세고 다른 파일을 계속 검사합니다. 직접 지정한 파일을 읽지 못하면 오류를 반환합니다. skill 내부의 숨김 디렉터리 안에서는 헤더만 분류하고 텍스트 규칙이나 무결성 검사를 추가하지 않습니다. 특수 파일이 아닌 대상을 가리키는 링크는 직접 파일 및 agent 감사를 포함해 기존 텍스트 검사를 유지합니다. 특수 파일 대상은 건너뛰며 직접 파일 또는 agent 감사에서는 오류가 발생합니다.
+기존 깊이 제한 6단계를 유지합니다. `.git`, `.skillshare`, `.skillshare-meta.json`, OS 메타데이터, 파일 심볼릭 링크와 특수 파일은 헤더를 읽지 않으며 디렉터리 링크도 따라가지 않습니다. 명시적으로 설정한 최상위 source link의 기존 해석 정책은 유지합니다. 파일 수 제한은 없으며 디렉터리 스캔은 헤더를 읽지 못한 파일을 skipped로 세고 다른 파일을 계속 검사합니다. 직접 지정한 파일을 읽지 못하면 오류를 반환합니다. skill 내부의 숨김 디렉터리에 있는 파일에는 텍스트 규칙을 적용합니다. 다만 파일이 200개 또는 2 MB를 넘는 디렉터리는 제외하며 `hidden-folder-not-scanned`로 보고합니다. 그 디렉터리도 skill과 함께 온 것이라면 설치와 업데이트 때 읽습니다. 설치 후 도구가 이런 디렉터리에 캐시를 쓰기 때문에, 이 파일들은 `content-unexpected`로 보고하지 않습니다. 어느 skill에도 속하지 않는 숨김 디렉터리는 헤더만 분류합니다. 특수 파일이 아닌 대상을 가리키는 링크는 직접 파일 및 agent 감사를 포함해 크기와 관계없이 텍스트 검사합니다. 특수 파일 대상은 건너뛰며 직접 파일 또는 agent 감사에서는 오류가 발생합니다.
 
 헤더 분류는 실행 동작, 바이트코드 디코딩, 아카이브 내부를 분석하지 않습니다. 크기 초과 파일은 이 분류기의 헤더 검사만 받습니다. 각 규칙 ID는 `audit-rules.yaml`의 `enabled: false`로 비활성화할 수 있습니다.
 
-숨김 이름만으로는 위장으로 판정하지 않습니다. 일반 도구 스크립트는 탐지하지 않으며 `.venv/bin/python` 같은 네이티브 바이너리는 MEDIUM입니다. HIGH에는 문서·이미지·설정 확장자 또는 `.cache`/`__pycache__` 상위 디렉터리가 필요합니다. 숨김 디렉터리 밖의 특수 파일과 이를 가리키는 링크는 `skippedFiles`에 포함합니다. 다른 링크는 헤더 읽기 생략만으로 포함하지 않습니다.
+숨김 이름만으로는 위장으로 판정하지 않습니다. 일반 도구 스크립트는 탐지하지 않으며 `.venv/bin/python` 같은 네이티브 바이너리는 MEDIUM입니다. HIGH에는 문서·이미지·설정 확장자 또는 `.cache`/`__pycache__` 상위 디렉터리가 필요합니다. 특수 파일, 특수 대상을 가리키는 링크, 크기 초과 파일을 가리키는 링크는 `skippedFiles`에 포함합니다. 다른 링크는 헤더 읽기 생략만으로 포함하지 않습니다.
 
 ## Analyzability Score {#analyzability-score}
 
@@ -459,9 +460,9 @@ CPython 3.6은 플래그 없는 12바이트 헤더를 사용하며 3.7–3.14는
 
 analyzability가 **70%** 미만으로 떨어지면, audit engine은 `low-analyzability` 패턴으로 `INFO` 레벨 발견 사항을 발생시킵니다. 이는 설치를 막지는 않지만 스캐너의 커버리지가 제한적임을 알려줍니다.
 
-1 MB 이하의 바이너리 및 미지원 파일은 `totalBytes`에 포함하지만 `auditableBytes`에는 포함하지 않습니다. 크기 초과 파일은 디렉터리의 바이트 비율에서 제외하며 내부 메타데이터와 제외 경로도 계산하지 않습니다.
+1 MB 이하의 바이너리 파일은 `totalBytes`에 포함하지만 `auditableBytes`에는 포함하지 않습니다. 크기 초과 파일은 디렉터리의 바이트 비율에서 제외하며 내부 메타데이터와 제외 경로도 계산하지 않습니다.
 
-CLI, JSON, 대시보드 요약은 `binaryFiles`, `skippedFiles`, `oversizedFiles`를 별도로 보고합니다. `skippedFiles`는 전체 텍스트 분석을 하지 않은 파일(읽기 실패, 바이너리, 미지원 확장자, 크기 초과, skill 내부 숨김 디렉터리의 일반 파일)입니다. `binaryFiles`는 바이너리·아카이브 형식 및 NUL을 포함한 헤더를 셉니다. 크기 초과 바이너리는 각 카운터에 한 번씩 포함됩니다. 헤더 바이트는 감사 가능한 텍스트로 계산하지 않습니다. Markdown 보고서에는 `Skipped files` 요약 행과 `File coverage by resource` 표가 추가되고, SARIF run은 리소스별 개수를 `runs[].properties.skillshareCoverage`에 담습니다.
+CLI, JSON, 대시보드 요약은 `binaryFiles`, `skippedFiles`, `oversizedFiles`를 별도로 보고합니다. `skippedFiles`는 전체 텍스트 분석을 하지 않은 파일(읽기 실패, 바이너리, 크기 초과, 텍스트 검사에서 제외한 숨김 디렉터리의 일반 파일)입니다. `binaryFiles`는 바이너리·아카이브 형식 및 NUL을 포함한 헤더를 셉니다. 크기 초과 바이너리는 각 카운터에 한 번씩 포함됩니다. 헤더 바이트는 감사 가능한 텍스트로 계산하지 않습니다. Markdown 보고서에는 `Skipped files` 요약 행과 `File coverage by resource` 표가 추가되고, SARIF run은 리소스별 개수를 `runs[].properties.skillshareCoverage`에 담습니다.
 
 ### 출력
 
@@ -525,7 +526,7 @@ SARIF 출력에서 `ruleId`는 SARIF의 `ruleId` 필드에 매핑되며, `finger
 
 ## 번들 훅과 설정 {#bundled-hooks-and-settings}
 
-`structure`는 감사하는 스킬 안의 다음 네 경로만 검사합니다. 실제 사용자 설정을 읽거나 명령을 실행하지 않습니다. 일반 파일만 허용하고 스킬 밖 링크를 거부하며 파일당 읽기를 1,000,000바이트로 제한합니다. 다른 숨김 트리는 탐색하지 않습니다. 선언은 활성화될 경우의 가능성을 뜻하며 현재 실행을 증명하지 않습니다.
+`structure`는 감사하는 스킬 안의 다음 네 경로만 검사합니다. 실제 사용자 설정을 읽거나 명령을 실행하지 않습니다. 일반 파일만 허용하고 스킬 밖 링크를 거부하며 파일당 읽기를 1,000,000바이트로 제한합니다. 선언은 활성화될 경우의 가능성을 뜻하며 현재 실행을 증명하지 않습니다.
 
 `hooks.json`, `hooks/hooks.json`, `.claude/settings.json`, `.claude/settings.local.json`
 
@@ -535,7 +536,7 @@ SARIF 출력에서 `ruleId`는 SARIF의 `ruleId` 필드에 매핑되며, `finger
 
 무제한 허용(`*`, `Bash`, `Bash(*)`, `Bash(:*)` 등)은 HIGH입니다. `Bash(npm run test:*)`, `Bash(git diff:*)`, `Read(./docs/**)`, `mcp__github__get_*`는 제외합니다. MCP 서버 전체의 `mcp__server` 또는 `mcp__server__*`는 HIGH입니다. 훅 명령은 bash로 구문 분석하므로 따옴표, 주석, 명령 치환, 반복문, `bash -c` 스크립트도 따라갑니다. 아무것도 실행하지 않습니다. 파서가 거부한 명령은 `bundled-config-unparsed`가 되고 단어 단위로 분류되므로, 그 안의 네트워크 호출도 탐지됩니다. 훅이 호출하는 스크립트와 실행 시 계산되는 값은 수동 검토가 필요할 수 있습니다. POST 플래그와 대상은 같은 네트워크 명령에 있어야 하며, 뒤따르는 `grep -F`는 POST 증거가 아닙니다.
 
-숨김 설정에는 선언 분석만 적용하며 텍스트 규칙과 분석 가능성 바이트 수에는 추가하지 않습니다. `hooks.json`과 `hooks/hooks.json`의 기존 텍스트 탐지는 가려지므로 지문과 승인 키가 변경되어 이전 승인을 다시 받아야 합니다.
+네 파일 모두의 텍스트 규칙 탐지도 가려집니다. 하위 폴더, 저장소 전체 audit, 단일 파일 audit에서 만나는 `hooks.json`과 `.claude` 설정 파일도 마찬가지입니다. 따라서 지문과 승인 키가 변경되어 이전 승인을 다시 받아야 합니다.
 
 | ID | Severity | 번들 훅과 설정 |
 |---------|---------|---------|

@@ -51,7 +51,7 @@ func (s *Service) prepareOMPInstall(ctx context.Context, h Host, c *Change, clea
 		if err != nil {
 			return err
 		}
-		if d.Digest != c.Binding.Digest {
+		if d.digestFor(c.Binding.Plugin) != c.Binding.Digest {
 			return fmt.Errorf("OMP source changed; preview again")
 		}
 		for _, candidate := range d.Candidates {

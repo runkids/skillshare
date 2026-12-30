@@ -138,8 +138,8 @@ Agent sync supports all three modes, same as skills:
 When your own file, or a link that leads outside the agents source, already has an agent's name, sync keeps it and reports it as `kept local agents`. `skillshare sync agents --force` replaces it. In symlink mode, a link to another agents folder is kept the same way and reported as `kept the agents folder as it is`. A link whose file is gone is replaced. If the agents source moves to a new folder, such as through `agents_source`, and the old one stays in place, links into the old folder count as your own too, so run `sync agents --force` once. An [extension](#extensions) is different: when it converts an agent, it overwrites what has the name of its output.
 
 ```bash
-# Sync everything (skills + agents)
-skillshare sync
+# Sync skills, agents, extras, MCP, and hooks
+skillshare sync --all
 
 # Sync agents only
 skillshare sync agents
@@ -275,7 +275,7 @@ To scope to agents, most commands accept an `agents` positional argument; `insta
 | `install --kind agent` | `skillshare install repo --kind agent` | Install only agents from a repo |
 | `install -a` | `skillshare install repo -a tutor` | Install specific agent(s) by name |
 
-Without the kind filter, commands operate on **both** skills and agents.
+Without a kind filter, positional-kind commands (`list`, `check`, `audit`, `sync`, `collect`, `update`) default to **skills** only — pass `--all` to `list`, `check`, `trash`, or `backup` for both skills and agents, or `sync --all` for skills, agents, extras, MCP, and hooks (plugins also require `--plugins`). By contrast, `install` auto-detects both skills and agents, and `enable`/`disable` match both when `--kind` is omitted.
 
 ---
 
@@ -316,7 +316,7 @@ skillshare install github.com/user/repo --kind agent -p
 skillshare update agents --all -p
 
 # Sync project agents
-skillshare sync -p
+skillshare sync agents -p
 ```
 
 Project agent source: `.skillshare/agents/`

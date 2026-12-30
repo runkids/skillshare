@@ -88,6 +88,16 @@ func installFailureReason(err error) (reason string, blocked bool) {
 	return firstWarningLine(err.Error()), false
 }
 
+// A refused group must surface even on dry runs and partial installs.
+func configSkillsFailedError(succeeded int, failures []install.SkillFailure) error {
+	for _, f := range failures {
+		if errors.As(f.Err, new(*install.DestinationError)) {
+			return allSkillsFailedError(0, failures)
+		}
+	}
+	return allSkillsFailedError(succeeded, failures)
+}
+
 // allSkillsFailedError reports an install in which every skill failed, so the
 // exit code and --json show it. succeeded counts installed and skipped skills;
 // any success makes the install partial, which still succeeds.
@@ -391,14 +401,7 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 // checkIntoFolder reports why opts.Into is no place for an install, with the
 // code move uses for it; nil when it is fine or unset.
 func checkIntoFolder(sourceDir string, opts install.InstallOptions) error {
-	if opts.Into == "" {
-		return nil
-	}
-	_, refusal := skillmove.CheckDest(opts.Into, skillmove.Options{SourceDir: sourceDir, Follow: opts.SourceFollow, Install: true})
-	if refusal == nil {
-		return nil
-	}
-	return fmt.Errorf("%s (%s)", refusal.Error(), refusal.Code)
+	return skillmove.CheckInstallGroup(sourceDir, opts.Into, opts.SourceFollow)
 }
 
 // parseOptsFromConfig builds install.ParseOptions from the global config.
@@ -911,7 +914,7 @@ func printInstallHelp() {
 			{"-b, --branch <ref>", "Git branch, tag, or commit SHA to install from (default: remote default)"},
 			{"-t, --track", "Keep a Git checkout for updates; no selection prompt.\nCannot combine with --all, --yes, --skill, or --agent"},
 			{"-a, --agent <names>", "Select specific agents from a repo or local folder (comma-separated);\ninstalls no skills unless --skill is given too"},
-			{"-s, --skill <names>", "Select specific skills from a repo or local folder (comma-separated;\nsupports glob patterns like \"core-*\", \"test-?\")"},
+			{"-s, --skill <names>", "Select specific skills from a repo or local folder (comma-separated;\nsupports glob patterns like \"core-*\" and paths relative\nto the source like skills/pdf)"},
 			{"--exclude <names>", "Skip specific skills during install (comma-separated;\nsupports glob patterns like \"test-*\")"},
 			{"--all", "Install all discovered skills without the selection prompt"},
 			{"-y, --yes", "Auto-accept all prompts (equivalent to --all for multi-skill repos); audit findings are still asked about"},

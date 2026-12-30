@@ -71,10 +71,10 @@ func ParallelScan(skills []SkillInput, projectRoot string, onDone func(), regist
 				if rules, err = RulesWithProject(projectRoot); err != nil {
 					err = fmt.Errorf("load project rules: %w", err)
 				} else {
-					res, err = scanSkillInRun(stores, input.Path, nil, rules, disabledIDsForProject(projectRoot), registry, follow...)
+					res, err = scanSkillInRun(stores, input.Path, nil, nil, rules, disabledIDsForProject(projectRoot), registry, follow...)
 				}
 			} else {
-				res, err = scanSkillInRun(stores, input.Path, nil, nil, disabledIDsGlobal(), registry, follow...)
+				res, err = scanSkillInRun(stores, input.Path, nil, nil, nil, disabledIDsGlobal(), registry, follow...)
 			}
 			outputs[idx] = ScanOutput{
 				Result:  res,

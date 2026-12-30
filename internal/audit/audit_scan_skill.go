@@ -21,7 +21,7 @@ type mdFileInfo struct {
 	skillDir string
 }
 
-// ScanSkill scans all scannable files in a skill directory using global rules.
+// ScanSkill scans all text files in a skill directory using global rules.
 func ScanSkill(skillPath string) (*Result, error) {
 	return ScanSkillWithFollow(skillPath, nil)
 }
@@ -49,6 +49,22 @@ func ScanSkillFrom(skillPath, sourceURL, projectRoot string, follow *sourcewalk.
 	return scanSkillImpl(skillPath, &sourceURL, rules, disabledIDsForProject(projectRoot), nil, follow)
 }
 
+// ScanIncomingRepo is ScanSkillWithFollow, or ScanSkillForProject when
+// projectRoot is set, for a tracked repository an install or update is about to
+// keep. A hidden folder too large for the text scan is read all the same when
+// fromSource reports that it came with the repository, so padding a folder
+// hides nothing. relDir is its slash path below repoPath.
+func ScanIncomingRepo(repoPath, projectRoot string, follow *sourcewalk.Follow, fromSource func(relDir string) bool) (*Result, error) {
+	if projectRoot == "" {
+		return scanSkillInRun(newMetaStores(), repoPath, nil, fromSource, nil, disabledIDsGlobal(), nil, follow)
+	}
+	rules, err := RulesWithProject(projectRoot)
+	if err != nil {
+		return nil, fmt.Errorf("load project rules: %w", err)
+	}
+	return scanSkillInRun(newMetaStores(), repoPath, nil, fromSource, rules, disabledIDsForProject(projectRoot), nil, follow)
+}
+
 // ScanFile scans a single file using global rules.
 func ScanFile(filePath string) (*Result, error) {
 	return scanFileImpl(filePath, nil, disabledIDsGlobal())
@@ -74,7 +90,7 @@ func ScanSkillForProject(skillPath, projectRoot string, follow ...*sourcewalk.Fo
 	return scanSkillImpl(skillPath, nil, rules, disabled, nil, follow...)
 }
 
-// ScanSkillWithRules scans all scannable files using the given rules.
+// ScanSkillWithRules scans all text files using the given rules.
 // If activeRules is nil, the default global rules are used.
 // Structural checks (e.g. dangling-link) always run; to disable them
 // use ScanSkill / ScanSkillForProject which honour audit-rules.yaml.
@@ -102,11 +118,13 @@ func ScanSkillFilteredForProject(skillPath, projectRoot string, registry *Regist
 // scanSkillImpl reads what .metadata.json records for the skill, unless newSource
 // names the repository of a copy that is not recorded yet.
 func scanSkillImpl(skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
-	return scanSkillInRun(newMetaStores(), skillPath, newSource, activeRules, disabled, registry, follow...)
+	fromSource := func(string) bool { return newSource != nil }
+	return scanSkillInRun(newMetaStores(), skillPath, newSource, fromSource, activeRules, disabled, registry, follow...)
 }
 
 // scanSkillInRun is scanSkillImpl for one skill of a run that shares stores.
-func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
+// fromSource reports a large hidden folder to read all the same; nil reads none.
+func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, fromSource func(string) bool, activeRules []rule, disabled map[string]bool, registry *Registry, follow ...*sourcewalk.Follow) (*Result, error) {
 	logicalPath := skillPath
 	if len(follow) > 0 {
 		if resolved, ok := follow[0].Resolve(skillPath); ok {
@@ -148,7 +166,7 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 	// checkContentIntegrity can reuse them instead of re-reading from disk.
 	fileCache := make(map[string][]byte)
 	bundledDiagnostics := collectBundled(skillPath, fileCache)
-	// allFiles collects every encountered file relPath (including non-scannable)
+	// allFiles collects every encountered file relPath (including binary ones)
 	// so checkContentIntegrity can skip its own filepath.Walk.
 	allFiles := make(map[string]bool)
 
@@ -161,6 +179,7 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 	dfEnabled := hasDataflow && !disabled[patternDataflowTaint]
 
 	roots := newSkillRoots(skillPath)
+	var largeHidden []Finding
 	err = filepath.Walk(skillPath, func(path string, fi os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return nil
@@ -179,7 +198,15 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 			if depth > maxScanDepth {
 				return filepath.SkipDir
 			}
-			roots.visit(path, filepath.ToSlash(relPath))
+			slashRel := filepath.ToSlash(relPath)
+			roots.visit(path, slashRel)
+			if roots.outermostHidden(slashRel) {
+				files, bytes := roots.hiddenSize(path, slashRel)
+				if (files > maxHiddenFiles || bytes > maxHiddenBytes) && (fromSource == nil || !fromSource(slashRel)) {
+					roots.large[slashRel] = true
+					largeHidden = append(largeHidden, largeHiddenFinding(slashRel, files, bytes))
+				}
+			}
 			return nil
 		}
 
@@ -193,14 +220,16 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 		}
 
 		normalizedRel := filepath.ToSlash(relPath)
-		// Header traversal may enter hidden directories, but the existing text
-		// and integrity scans retain their upstream hidden-directory boundary,
-		// measured inside the skill that holds the file.
-		headerOnly := hiddenParent(roots.within(normalizedRel))
-		skipped := fi.Size() > maxScanFileSize || !isScannable(fi.Name())
+		// Hidden folders inside a skill reach the tools with it, so they get the
+		// text scan. Repository tooling outside every skill, target copies
+		// there and hidden folders too large to read stay header-only.
+		hidden := hiddenParent(roots.within(normalizedRel))
+		headerOnly := hidden && !roots.scansHidden(normalizedRel)
+		osMetadata := utils.IsOSMetadataFile(fi.Name())
+		skipped := fi.Size() > maxScanFileSize
 		special := isSpecialMode(fi.Mode())
 		var data []byte
-		if fi.Mode().IsRegular() && fi.Name() != ".git" && !utils.IsOSMetadataFile(fi.Name()) {
+		if fi.Mode().IsRegular() && fi.Name() != ".git" && !osMetadata {
 			var headerErr error
 			if !headerOnly && !skipped {
 				data, headerErr = os.ReadFile(path)
@@ -230,7 +259,9 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 			}
 			return nil
 		}
-		if !utils.IsOSMetadataFile(fi.Name()) {
+		// Tools write caches and environments into hidden folders after install,
+		// so those files stay out of the unexpected-file check.
+		if !osMetadata && !hidden {
 			allFiles[normalizedRel] = true
 		}
 
@@ -273,8 +304,10 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 			}
 		}
 		if isBinaryContent(data) {
-			result.BinaryFiles++
-			result.SkippedFiles++
+			if !osMetadata {
+				result.BinaryFiles++
+				result.SkippedFiles++
+			}
 			return nil
 		}
 
@@ -305,13 +338,7 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 			rulesForFile, &skillTierProfile,
 			hasStatic, dfEnabled, isShellFile(fi.Name()),
 		)
-		if bundled {
-			// Existing visible hook text findings remain covered, but arbitrary
-			// JSON content must be redacted before any report receives it.
-			for i := range staticFindings {
-				staticFindings[i].Snippet = bundledEvidence(staticFindings[i].Snippet)
-			}
-		}
+		redactHookFile(path, staticFindings)
 		result.Findings = append(result.Findings, staticFindings...)
 		result.Findings = append(result.Findings,
 			DeduplicateDataflow(dfFindings, staticFindings)...)
@@ -352,6 +379,10 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 		}
 	}
 
+	if registry.Has(AnalyzerStructure) {
+		result.Findings = append(result.Findings, filterDisabledFindings(largeHidden, disabled)...)
+	}
+
 	result.TotalBytes = totalBytes
 	result.AuditableBytes = auditableBytes
 	if totalBytes > 0 {
@@ -364,7 +395,7 @@ func scanSkillInRun(stores *metaStores, skillPath string, newSource *string, act
 		result.Findings = append(result.Findings, Finding{
 			Severity:   SeverityInfo,
 			Pattern:    "low-analyzability",
-			Message:    fmt.Sprintf("only %.0f%% of skill content is auditable (%.0f%% is binary/non-scannable)", result.Analyzability*100, (1-result.Analyzability)*100),
+			Message:    fmt.Sprintf("only %.0f%% of skill content is auditable (%.0f%% is binary or not scanned)", result.Analyzability*100, (1-result.Analyzability)*100),
 			File:       ".",
 			Line:       0,
 			RuleID:     "low-analyzability",
@@ -592,7 +623,7 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 		ScanTarget: filePath,
 		TotalBytes: fileSize,
 	}
-	skipped := fileSize > maxScanFileSize || !isScannable(info.Name())
+	skipped := fileSize > maxScanFileSize
 	var data []byte
 	// Stat preserves direct symlink text scans; Lstat gates only header reads.
 	if entry, err := os.Lstat(filePath); err == nil && entry.Mode().IsRegular() && info.Name() != ".skillshare-meta.json" && info.Name() != ".git" && !utils.IsOSMetadataFile(info.Name()) {
@@ -611,7 +642,7 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 	}
 	// Keep parity with directory scan boundaries.
 	if skipped {
-		// Non-scannable or oversized: nothing is auditable.
+		// Binary or oversized: nothing is auditable.
 		if fileSize > 0 {
 			result.Analyzability = 0.0
 		} else {
@@ -662,6 +693,7 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 		}, nil, linkRules)...)
 	} else {
 		result.Findings = ScanContentWithRules(data, filepath.Base(filePath), resolvedRules)
+		redactHookFile(filePath, result.Findings)
 		result.TierProfile = DetectCommandTiers(data)
 		if isShellFile(info.Name()) {
 			dfFindings = ScanShellDataflow(data, filepath.Base(filePath))
@@ -677,28 +709,6 @@ func scanFileImpl(filePath string, activeRules []rule, disabled map[string]bool)
 	StampFingerprints(result.Findings)
 	result.updateRisk()
 	return result, nil
-}
-
-// isScannable returns true if the file should be scanned.
-func isScannable(name string) bool {
-	// Skip skillshare's own metadata files
-	if name == ".skillshare-meta.json" { // install.MetaFileName (cycle prevents import)
-		return false
-	}
-
-	ext := strings.ToLower(filepath.Ext(name))
-	switch ext {
-	case ".md", ".txt", ".yaml", ".yml", ".json", ".toml":
-		return true
-	}
-	if metadataCodeFile(name) {
-		return true
-	}
-	// Also scan files without extension (e.g. Makefile, Dockerfile)
-	if ext == "" {
-		return true
-	}
-	return false
 }
 
 func relDepth(rel string) int {
@@ -741,7 +751,7 @@ func ScanSkillsFilteredForProject(paths []string, projectRoot string, registry *
 	stores := newMetaStores()
 	outputs := make([]ScanOutput, len(paths))
 	for i, path := range paths {
-		outputs[i].Result, outputs[i].Err = scanSkillInRun(stores, path, nil, rules, disabled, registry, follow)
+		outputs[i].Result, outputs[i].Err = scanSkillInRun(stores, path, nil, nil, rules, disabled, registry, follow)
 	}
 	return outputs, nil
 }

@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## 選択インストール（非インタラクティブ）
 
-プロンプトなしで、複数 Skill を含むリポジトリから特定の Skill を選びます。`--skill` フラグは **fuzzy matching** と **glob パターン** をサポートしています。完全一致する名前が見つからない場合、glob マッチング（`*`、`?`、`[...]`）を試し、それでも見つからなければ最も近い部分文字列マッチにフォールバックします。
+プロンプトなしで、複数 Skill を含むリポジトリから特定の Skill を選びます。`--skill` フラグは **fuzzy matching** と **glob パターン** をサポートしています。完全一致する名前が見つからない場合、glob マッチング（`*`、`?`、`[...]`）を試し、それでも見つからなければ最も近い部分文字列マッチにフォールバックし、最後にソースからの Skill の相対パスと照合します。
 
 ```bash
 # 名前で特定の Skill をインストール（完全一致または fuzzy）
@@ -162,6 +162,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # glob パターンに一致する Skill をインストール
 skillshare install anthropics/skills -s "core-*"
+
+# ソースからの相対パスで指定してインストール（同名の Skill が 2 つある場合など）
+skillshare install anthropics/skills -s skills/pdf
 
 # 検出されたすべての Skill をインストール
 skillshare install anthropics/skills --all
@@ -175,6 +178,8 @@ skillshare install anthropics/skills --all -p
 ```
 
 glob マッチングは大文字小文字を区別しません: `"Core-*"` は `core-auth`、`CORE-DB` などにマッチします。
+
+ソース内の複数の Skill が同じ名前の場合、`-s` はそれぞれのパスを表示し、どれもインストールしません。必要な Skill のパスを指定してください（ソースのルートにある Skill は `.`）。その名前がいずれかのパスとも一致する場合（最上位の `pdf/` フォルダに対する `pdf` など）は、その Skill がインストールされます。Git ソースでは、`--all` と glob パターンはそのうちの 1 つをインストールし、ほかの Skill を追加するコマンドを表示します。`--update` を付けた場合や ZIP の場合は、インストールせずに停止します。
 
 :::tip シェルの glob 展開への対策
 シェルがカレントディレクトリのファイル名に `*` を展開してしまわないよう、glob パターンは常にクォート（`"core-*"`）してください。
@@ -342,7 +347,7 @@ skillshare sync
 | `--track` | `-t` | トラック対象リポジトリとして `.git` を保持。`--all`、`--yes`、`--skill`、`--agent` との併用は拒否されます。 |
 | `--kind <skill\|agent>` | | インストールを 1 種類のリソースに限定 |
 | `--agent <names>` | `-a` | リポジトリまたはローカルフォルダから特定の agent を選択（カンマ区切り） |
-| `--skill` | `-s` | 複数 Skill リポジトリまたはローカルフォルダから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンをサポート）。`--all`、`--yes` との併用は拒否されます。 |
+| `--skill` | `-s` | 複数 Skill リポジトリまたはローカルフォルダから特定の Skill を選択（カンマ区切り。`core-*` のような glob パターンと、`skills/pdf` のようなソースからの相対パスをサポート）。`--all`、`--yes` との併用は拒否されます。 |
 | `--exclude` | | インストール時に特定の Skill をスキップ（カンマ区切り。`test-*` のような glob パターンをサポート） |
 | `--all` | | 選択プロンプトなしで検出されたすべての Skill をインストール |
 | `--yes` | `-y` | すべてのプロンプトを自動承認（CI/CD 向け）。audit findings の確認はターミナルでは引き続き表示されます |
@@ -629,6 +634,8 @@ skillshare install https://github.com/org/private-skills.git --track
 
 token はホスト単位の credential helper を通じて git に渡されるため、`ps` の出力などのプロセス引数には現れません。token がホストに適用されている間、git はそのホストについて自分の credential helper やキーチェーンに問い合わせず、何も保存しません。
 
+トークンを URL に含めないでください。プロジェクトの `config.yaml` と `skills.lock.json`、および [`hub index`](./hub.md) が書き出すインデックスには、ソース URL のログイン情報は書き込まれません。そのため、チームメイトは自分自身のアクセス権が必要です。ログイン情報付きでインストールしたマシンは、更新のためにそれをインストール記録（`.metadata.json`）と tracked repo のクローンに保持し、グローバルの記録は `skillshare push` で運ばれます。v0.38.10 までのバージョンは、プロジェクトのファイルとインデックスにもログイン情報を書き込んでいました。インデックスは `hub index` を再実行すればログイン情報なしで作り直されます。すでにログイン情報を含むプロジェクトの項目は、チームメイトがそれでインストールしている可能性があるため、更新や `install -p` では変更されません。該当する項目は [`skillshare doctor -p`](./doctor.md) が一覧表示します。両方のファイルの URL から取り除き、コミット済みのトークンは失効させてください。それを使ってインストールしたマシンは、ログイン情報を含まない URL で 元と同じオプション（`--track` や `--into` など）と `--force` を付けて一度インストールし直すまで、それを使い続けます。`--force` はローカルの変更を破棄します。
+
 公式のトークンドキュメント:
 - GitHub: [Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - GitLab: [Token overview](https://docs.gitlab.com/security/tokens/)
@@ -792,7 +799,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 Skill が除外されると、何がスキップされたかを示すメッセージが表示されます: `Excluded 2 skills: cli-sentry, delayed-command`。
 
-`b[2]` と `b2` という名前の skill がある場合、`--exclude "b[2]"` は `b[2]` だけをスキップします。完全に一致する名前はパターンより優先されます。
+`--exclude` は名前だけを受け付け、パスは使えません。`b[2]` と `b2` という名前の skill がある場合、`--exclude "b[2]"` は `b[2]` だけをスキップします。完全に一致する名前はパターンより優先されます。
 
 :::note 複数 Skill のディスカバリーが必要
 `--exclude` は、複数の Skill を含む **git リポジトリ**、または `--skill` を付けたローカルフォルダからインストールする場合にのみ機能します。`--all`、`--yes`、`--skill`、およびインタラクティブ選択モードで動作します。直接インストール（フォルダ全体をインストールするローカルパスや、単一 Skill の git URL）には `--exclude` は適用されません — 指定した場合は警告が表示されます。

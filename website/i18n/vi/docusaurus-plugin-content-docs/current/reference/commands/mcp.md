@@ -918,6 +918,7 @@ yêu cầu HTTP, chạy một lệnh hoặc ghi một file, trừ khi bạn thê
 |---|---|
 | Một biến `fromEnv` trong `env`, `headers` hoặc `bearerToken` chưa đặt hoặc trống | error |
 | `command` của một máy chủ cục bộ không được tìm thấy trên `PATH` (`~/` ở đầu được mở rộng) | error |
+| Sync ghi nguyên văn `command` bắt đầu bằng `~/` nên Claude Code không thể chạy lệnh. Hãy dùng đường dẫn tuyệt đối hoặc tên lệnh trong `PATH` | error với Claude Code, warning với các Agent khác |
 | Một máy chủ cục bộ chạy `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` trên một gói không có phiên bản chính xác (không có, `latest`, một dist-tag như `next`, một khoảng như `^1.2`, hoặc một ký tự đại diện `==1.*`), bao gồm mỗi `--package` của npx và `--with` của uvx, hoặc trên một hình ảnh không có thẻ hoặc `latest` | warning |
 | Hình ảnh của một máy chủ cục bộ có một thẻ nhưng không có digest `@sha256:`, vì vậy thẻ có thể di chuyển | info |
 | Máy chủ của một máy chủ từ xa không phân giải qua DNS (giới hạn 3 giây; bỏ qua với `--no-dns`) | warning |
@@ -973,6 +974,7 @@ Với `--json`, báo cáo có hình dạng này:
 `tools`, `tool-change` hoặc `live`.
 `target` đặt tên Agent hoặc tài khoản, và trống khi phát hiện là về
 chính máy chủ.
+Phát hiện về lệnh bắt đầu bằng `~/` không có `subject`.
 `subject` đặt tên biến, lệnh, gói, hình ảnh hoặc máy chủ cho các phát hiện `env`, `command`,
 `pin` và `dns`, tên một máy chủ báo cáo cho một lần thăm dò `live` thành công, và
 URL siêu dữ liệu tài nguyên của một cảnh báo đăng nhập `live`; nó bị bỏ qua nếu không.
@@ -1164,6 +1166,8 @@ triển khai [tiện ích mở rộng Skills](https://modelcontextprotocol.io/se
 digest `sha256` và kích thước. Các Agent trên máy riêng của bạn đã nhận skill thông qua
 `sync`; kết nối chúng với `mcp serve` nữa hiển thị mỗi skill hai lần.
 
+Skill ở thư mục gốc của repo được theo dõi là ngoại lệ. Vì tên skill không được bắt đầu bằng `_` như tên thư mục repo, URI có thêm tên skill, ví dụ `skill://_rodboev-pr/pr/SKILL.md`. Các skill con giữ đường dẫn gốc. Nếu `pr/` cũng chứa một skill, skill con giữ URI này và skill ở thư mục gốc bị bỏ qua.
+
 `resources/list` liệt kê các file `SKILL.md` được phục vụ với tên và
 mô tả frontmatter của chúng. Với `directoryRead: true`, client có thể duyệt một thư mục gốc skill như
 `skill://_team/tools/pdf` hoặc bất kỳ thư mục con nào của nó thông qua
@@ -1174,8 +1178,8 @@ Cả hai danh sách dùng thứ tự URI và tối đa 100 tài nguyên mỗi tr
 dưới dạng `cursor` để tiếp tục. Chúng dùng cùng các rules lựa chọn và làm mới như skill.
 
 Hầu hết các Agent chưa hỗ trợ tiện ích mở rộng Skills (xem bên dưới), vì vậy máy chủ cũng đưa ra
-hai công cụ: `list_skills` liệt kê tên, mô tả và URI (`query` thu hẹp chúng; một
-câu trả lời liệt kê tối đa 200), và `read_skill` đọc một `SKILL.md` hoặc một file khác của một skill,
+hai công cụ: `list_skills` liệt kê tên, mô tả và URI (`query` thu hẹp kết quả, `group` lọc theo nhóm hoặc tiền tố URI `skill://`,
+`limit` và `offset` phân trang kèm tổng số kết quả khớp, mặc định tối đa 200 mục mỗi trang), và `read_skill` đọc một `SKILL.md` hoặc một file khác của một skill,
 và đối với một `SKILL.md` liệt kê các file khác của skill. Bất kỳ Agent nào dùng công cụ MCP đều có thể đọc
 skill theo cách này, bao gồm thông qua một gateway truyền các công cụ đi. Một client khai báo
 tiện ích mở rộng Skills tải skill gốc và không được đưa ra hai công cụ này, vì vậy nó không
@@ -1190,7 +1194,7 @@ là văn bản thông thường đối với Agent: phê duyệt skill riêng c�
   một lỗi.
 - **Skill bị bỏ qua.** Một skill bị bỏ qua, với một cảnh báo trên stderr, khi `SKILL.md` của nó
   là một liên kết hoặc không bắt đầu với frontmatter của nó, khi `name` của nó vi phạm các rules đặt tên Agent Skills
-  hoặc khác tên thư mục của nó (ví dụ sau `install --name`), khi
+  hoặc khác tên thư mục của nó (ví dụ sau `install --name`, trừ trường hợp repo được theo dõi nêu trên), khi
   mô tả của nó bị thiếu hoặc trên 1.024 ký tự hoặc `compatibility` của nó trống hoặc trên 500,
   khi nó có hơn 512 file
   hoặc 16 MiB, hoặc khi nó chứa một skill lồng nhau không được phục vụ.
@@ -1304,7 +1308,7 @@ Một chỉnh sửa bị từ chối, và không gì được ghi, khi:
 - **`invalid`**: skill sẽ không qua xác thực với nội dung mới, hoặc file
   không phải văn bản UTF-8.
 - **`audit_blocked`**: với nội dung mới, skill có một phát hiện ở hoặc trên
-  `audit.block_threshold`, hoặc audit không thể chạy. Như với `install`, một phát hiện
+  ngưỡng chặn mà `install` dùng, hoặc audit không thể chạy. Như với `install`, một phát hiện
   được chấp nhận với `install --force` không chặn. Mỗi phát hiện được đánh dấu mới hoặc hiện có,
   khớp theo rule và dòng đã khớp thay vì số dòng, để bạn có thể thấy những gì
   chỉnh sửa thêm.

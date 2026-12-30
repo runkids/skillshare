@@ -138,8 +138,8 @@ Việc sync agent hỗ trợ cả ba chế độ, giống như skill:
 Khi file của riêng bạn, hoặc một liên kết dẫn ra ngoài source agent, đã có tên của một agent, sync giữ lại nó và báo cáo là `kept local agents`. `skillshare sync agents --force` thay thế nó. Ở chế độ symlink, liên kết tới một thư mục agent khác được giữ nguyên theo cách tương tự và báo cáo là `kept the agents folder as it is`. Liên kết mà file của nó đã mất sẽ bị thay thế. Nếu source agent chuyển sang thư mục mới, chẳng hạn qua `agents_source`, và thư mục cũ vẫn còn, các liên kết vào thư mục cũ cũng được tính là của riêng bạn, nên hãy chạy `sync agents --force` một lần. [Extension](#extensions) thì khác: khi nó chuyển đổi một agent, nó ghi đè bất cứ thứ gì có tên đầu ra của nó.
 
 ```bash
-# Sync mọi thứ (skill + agent)
-skillshare sync
+# Sync skill, agent, extras, MCP và hooks
+skillshare sync --all
 
 # Chỉ sync agent
 skillshare sync agents
@@ -275,7 +275,7 @@ skillshare install github.com/user/repo -s my-skill
 | `install --kind agent` | `skillshare install repo --kind agent` | Chỉ cài đặt agent từ một repo |
 | `install -a` | `skillshare install repo -a tutor` | Cài đặt (các) agent cụ thể theo tên |
 
-Không có bộ lọc loại, các lệnh hoạt động trên **cả** skill và agent.
+Khi không có bộ lọc loại, các lệnh nhận loại theo vị trí (`list`, `check`, `audit`, `sync`, `collect`, `update`) mặc định chỉ áp dụng cho **skill** — hãy truyền `--all` cho `list`, `check`, `trash` hoặc `backup` để áp dụng cho cả skill và agent, hoặc dùng `sync --all` để sync skill, agent, extras, MCP và hooks (plugin cần thêm `--plugins`). Ngược lại, `install` tự động phát hiện cả skill lẫn agent, còn `enable`/`disable` khớp cả hai khi bỏ qua `--kind`.
 
 ---
 
@@ -316,7 +316,7 @@ skillshare install github.com/user/repo --kind agent -p
 skillshare update agents --all -p
 
 # Sync agent dự án
-skillshare sync -p
+skillshare sync agents -p
 ```
 
 Source agent dự án: `.skillshare/agents/`

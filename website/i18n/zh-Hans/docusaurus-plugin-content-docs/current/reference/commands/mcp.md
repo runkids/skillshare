@@ -780,6 +780,7 @@ skillshare mcp check --no-dns
 |---|---|
 | `env`、`headers` 或 `bearerToken` 中的 `fromEnv` 变量未设置或为空 | error |
 | 在 `PATH` 上找不到本地 server 的 `command`（开头的 `~/` 会被展开） | error |
+| 同步会原样写入以 `~/` 开头的 `command`，Claude Code 无法启动它。请改用绝对路径或 `PATH` 中的命令 | Claude Code 为 error，其他 Agent 为 warning |
 | 本地 server 用 `npx`、`uvx`、`pipx run`、`docker run` 或 `podman run` 运行的包没有确切版本（未指定、`latest`、`next` 之类的 dist-tag、`^1.2` 之类的范围或 `==1.*` 通配符，包括 npx 的每个 `--package` 和 uvx 的 `--with`），或镜像没有标签或为 `latest` | warning |
 | 本地 server 的镜像有 tag 但没有 `@sha256:` digest，tag 可能被移动 | info |
 | 远程 server 的主机无法通过 DNS 解析（限时 3 秒；用 `--no-dns` 跳过） | warning |
@@ -832,6 +833,7 @@ skillshare mcp check --no-dns
 
 `check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change` 或 `live` 之一。
 `target` 表示 Agent 或账户；当该发现针对的是 server 本身时为空。
+以 `~/` 开头的命令提示不含 `subject`。
 `subject` 在 `env`、`command`、`pin` 和 `dns` 发现中表示变量、命令、包、镜像或主机；在成功的 `live` 探测中表示
 server 报告的名称；在 `live` 登录 warning 中表示资源元数据 URL；其他情况下省略。
 `project` 是该 server 所在的 `mcp.projects` 根目录，以绝对路径表示（开头的 `~` 会被展开）；
@@ -996,6 +998,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `sha256` 摘要和大小。你自己机器上的 Agent 已经通过 `sync` 获得 skill；
 再把它们连接到 `mcp serve`，每个 skill 就会出现两次。
 
+受跟踪仓库的顶层技能是例外。仓库文件夹名称开头的 `_` 不能用在技能名称中，因此 URI 会多一层技能名称，例如 `skill://_rodboev-pr/pr/SKILL.md`。嵌套技能沿用原始路径。如果 `pr/` 也有技能，该技能会保留这个地址，顶层技能则会跳过。
+
 `resources/list` 列出所提供 `SKILL.md` 的 frontmatter 名称和描述。
 `directoryRead: true` 让 client 通过 `resources/directory/read`（`uri`、可选 `cursor`）
 浏览 skill 根目录（例如 `skill://_team/tools/pdf`）及其子目录；响应的 `resources` 只含直接子项，包括 MIME 类型为
@@ -1004,7 +1008,7 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 并使用与 skills 相同的选择和刷新规则。
 
 大多数 Agent 尚不支持 Skills extension（见下文），因此这个 server 还提供两个工具：
-`list_skills` 列出名称、描述和 URI（`query` 可缩小范围；一次最多列出 200 个），
+`list_skills` 列出名称、描述和 URI（`query` 可缩小范围，`group` 可按分组或 `skill://` URI 前缀筛选，`limit` 和 `offset` 可分页并显示匹配总数，默认每页最多 200 条），
 `read_skill` 读取某个 skill 的 `SKILL.md` 或其他文件，读取 `SKILL.md` 时还会列出该 skill 的
 其他文件。任何使用 MCP 工具的 Agent 都能以这种方式读取 skill，包括通过会转发工具的 gateway。
 声明了 Skills extension 的 client 会以原生方式加载 skill，不会得到这两个工具，因此不会看到
@@ -1016,7 +1020,7 @@ gateway 调用它们时不会请求确认。通过工具读取的内容对 Agent
   skill 始终来自 source。关闭了 skills 的 target 会报错。
 - **跳过的 skill。** 以下情况的 skill 会被跳过，并在 stderr 上给出 warning：其 `SKILL.md`
   是链接或不以 frontmatter 开头；其 `name` 违反 Agent Skills 命名规则或与目录名不同
-  （例如在 `install --name` 之后）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
+  （例如在 `install --name` 之后，上述受跟踪仓库的顶层技能除外）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
   超过 500 个字符；文件超过 512 个或总大小超过 16 MiB；或者它包含一个不会被提供的嵌套 skill。
   `skillshare mcp serve --check` 会使用相同的选择标志列出这些 skill 及原因，然后退出，不提供服务。
 - **变更。** source 最多每 5 秒重新读取一次，因此 `install`、`update`、`enable` 和
@@ -1107,7 +1111,7 @@ mcp:
   `update` 会覆盖这些更改。
 - **`conflict`**：文件在被读取或预览之后发生了变化。请重新读取。
 - **`invalid`**：使用新内容后该 skill 无法通过验证，或文件不是 UTF-8 文本。
-- **`audit_blocked`**：使用新内容后该 skill 存在达到或超过 `audit.block_threshold` 的发现，或审计无法运行。
+- **`audit_blocked`**：使用新内容后该 skill 存在达到或超过 `install` 所用阻止阈值的发现，或审计无法运行。
   与 `install` 一样，通过 `install --force` 接受的发现不会阻止编辑。每个发现都会标记为新增或已有，
   按规则和匹配的行而不是行号来匹配，因此你可以看到这次编辑新增了什么。
 - **`expired`**：预览已超过 `preview_ttl`、已被应用，或 server 已重启。

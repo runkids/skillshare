@@ -800,6 +800,7 @@ skillshare mcp check --no-dns
 |---|---|
 | `env`, `headers`, `bearerToken`의 `fromEnv` 변수가 설정되지 않았거나 비어 있음 | error |
 | 로컬 서버의 `command`를 `PATH`에서 찾을 수 없음 (앞의 `~/`는 확장됨) | error |
+| 동기화 시 `~/`로 시작하는 `command`가 그대로 기록되어 Claude Code에서 실행할 수 없습니다. 절대 경로나 `PATH`에 있는 명령 이름을 사용하세요 | Claude Code는 error, 다른 Agent는 warning |
 | 로컬 서버가 `npx`, `uvx`, `pipx run`, `docker run`, `podman run`으로 실행하는 패키지에 정확한 버전이 없음(없음, `latest`, `next` 같은 dist-tag, `^1.2` 같은 범위, `==1.*` 와일드카드. npx의 각 `--package`와 uvx `--with` 포함), 또는 이미지에 태그가 없거나 `latest`임 | warning |
 | 로컬 서버의 이미지에 tag는 있지만 `@sha256:` digest가 없어 tag가 바뀔 수 있음 | info |
 | 원격 서버의 호스트가 DNS로 조회되지 않음 (제한 3초, `--no-dns`로 건너뜀) | warning |
@@ -854,6 +855,7 @@ warning으로는 실패하지 않습니다. 알 수 없는 서버 이름은 erro
 `check`는 `env`, `command`, `pin`, `url`, `dns`, `client-rule`, `sync`, `targets`,
 `tools`, `tool-change`, `live` 중 하나입니다.
 `target`은 Agent 또는 계정을 나타내며, 결과가 서버 자체에 관한 것이면 비어 있습니다.
+`~/`로 시작하는 명령에 대한 진단에는 `subject`가 없습니다.
 `subject`는 `env`, `command`, `pin`, `dns` 결과에서 변수, 명령, 패키지, 이미지, 호스트를 나타내고, 성공한 `live` 프로브에서는
 서버가 보고한 이름을, `live` 로그인 warning에서는 resource metadata URL을 나타내며, 그 외에는 생략됩니다.
 `project`는 서버의 `mcp.projects` root를 절대 경로로 나타내며 (앞의 `~`는 확장됨), global 서버에서는
@@ -1029,6 +1031,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 전체 frontmatter와 함께 모든 파일이 `sha256` digest 및 크기와 함께 제공됩니다.
 내 컴퓨터의 Agent는 이미 `sync`로 skill을 받으므로, 여기에 `mcp serve`까지 연결하면 각 skill이 두 번 보입니다.
 
+추적하는 저장소의 최상위 스킬은 예외입니다. 폴더 이름의 첫 글자 `_`는 스킬 이름에 사용할 수 없으므로 `skill://_rodboev-pr/pr/SKILL.md`처럼 이름을 덧붙입니다. 하위 스킬은 기존 경로를 유지합니다. `pr/`에도 스킬이 있으면 하위 스킬이 이 주소를 사용하고 최상위 스킬은 건너뜁니다.
+
 `resources/list`는 제공되는 `SKILL.md`의 frontmatter 이름과 설명을 나열합니다.
 `directoryRead: true`로 client는 `resources/directory/read`(`uri`, 선택 사항인 `cursor`)를 통해
 `skill://_team/tools/pdf` 같은 skill 루트와 그 하위 디렉터리를 탐색할 수 있습니다. 응답의 `resources`는 바로 아래 항목만 포함하며,
@@ -1037,7 +1041,7 @@ MIME 타입이 `inode/directory`인 빈 디렉터리도 포함합니다. 디렉�
 100개를 반환합니다. `nextCursor`를 `cursor`로 전달하여 계속하며, skill과 같은 선택 및 갱신 규칙을 따릅니다.
 
 대부분의 Agent는 아직 Skills extension을 지원하지 않으므로(아래 참고), 서버는 도구 두 개도 제공합니다.
-`list_skills`는 이름, 설명, URI를 나열하며(`query`로 좁힐 수 있고, 한 번의 응답에 최대 200개),
+`list_skills`는 이름, 설명, URI를 나열하며(`query`로 범위를 좁히고 `group`으로 그룹 또는 `skill://` URI 접두사를 지정할 수 있습니다. `limit`과 `offset`으로 페이지를 지정하며 일치하는 총 개수도 표시합니다. 기본값은 페이지당 최대 200개입니다),
 `read_skill`은 skill의 `SKILL.md`나 다른 파일을 읽고, `SKILL.md`를 읽을 때는 그 skill의 다른 파일 목록도 보여 줍니다.
 MCP 도구를 사용하는 Agent라면 도구를 그대로 전달하는 게이트웨이를 거쳐도 이 방식으로 skill을 읽을 수 있습니다.
 Skills extension을 선언한 client는 skill을 네이티브로 로드하며 이 두 도구를 제공받지 않으므로 각 skill이 두 번 보이지 않습니다.
@@ -1050,7 +1054,7 @@ Claude Code(v2.1.332)는 skill 목록을 요청할 때만 extension을 선언하
   skill은 항상 source에서 가져옵니다. skills가 꺼진 target을 지정하면 오류입니다.
 - **건너뛰는 skill.** 다음 경우 skill은 stderr에 경고를 출력하고 건너뜁니다: `SKILL.md`가 링크이거나
   frontmatter로 시작하지 않을 때, `name`이 Agent Skills 명명 규칙을 어기거나 디렉터리 이름과 다를 때
-  (예: `install --name` 이후), description이 없거나 1,024자를 넘을 때, `compatibility`가 비어 있거나 500자를 넘을 때,
+  (예: `install --name` 이후, 위에서 설명한 추적 저장소 최상위 스킬은 제외), description이 없거나 1,024자를 넘을 때, `compatibility`가 비어 있거나 500자를 넘을 때,
   파일이 512개 또는 16 MiB를 넘을 때, 제공되지 않는 중첩 skill을 포함할 때.
   `skillshare mcp serve --check`는 같은 선택 플래그로 그런 skill과 사유를 나열하고, 서버를 시작하지 않고 종료합니다.
 - **변경 사항.** source는 최대 5초마다 다시 읽으므로 `install`, `update`, `enable`, `disable`이
@@ -1144,7 +1148,7 @@ mcp:
   `update`가 그 변경을 덮어쓰기 때문입니다.
 - **`conflict`**: 파일을 읽거나 미리 본 뒤에 파일이 바뀐 경우. 다시 읽으세요.
 - **`invalid`**: 새 내용으로는 skill이 검증에 실패하거나, 파일이 UTF-8 텍스트가 아닌 경우.
-- **`audit_blocked`**: 새 내용으로 skill에 `audit.block_threshold` 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
+- **`audit_blocked`**: 새 내용으로 skill에 `install`이 쓰는 차단 threshold 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
   `install`과 마찬가지로 `install --force`로 수락한 finding은 차단하지 않습니다. 각 finding에는 새것인지 기존 것인지
   표시되며, 줄 번호가 아니라 규칙과 일치한 줄로 대응시키므로 편집이 무엇을 추가하는지 볼 수 있습니다.
 - **`expired`**: preview가 `preview_ttl`보다 오래되었거나, 이미 적용되었거나, 서버가 재시작된 경우.
