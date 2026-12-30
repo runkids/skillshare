@@ -55,6 +55,7 @@ skillshare 知道這些指示檔案：
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | 否 |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | 否 |
 | forgecode | `~/.forge/AGENTS.md`（如果 `~/forge` 存在，則為 `~/forge/AGENTS.md`） | `AGENTS.md` | 否 |
+| freebuff | `~/.AGENTS.md` (若不存在則讀取 `~/.CLAUDE.md`) | `AGENTS.md` | 否 |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | 否 |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，加上 `~/.grok/rules/` | `AGENTS.md`，加上 `.grok/rules/` | 否 |
@@ -65,6 +66,7 @@ skillshare 知道這些指示檔案：
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | 否 |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | 否 |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | 否 |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | 否 |
 | qoder | `~/.qoder/AGENTS.md`，加上 `~/.qoder/rules/` | `AGENTS.md`，加上 `.qoder/rules/` | 是 |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | 是 |

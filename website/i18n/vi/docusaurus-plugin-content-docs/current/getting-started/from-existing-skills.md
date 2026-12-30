@@ -115,6 +115,8 @@ skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
 
+Repo không bao gồm `config.yaml`, nên target, đường dẫn và bộ lọc `include` / `exclude` của máy trước không đi cùng nó. Xem [Target và bộ lọc trên máy mới](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
+
 Phụ thuộc tracked đã gitignore và sẽ không đi xuống cùng bản clone. Cài đặt lại chúng sau init:
 
 ```bash

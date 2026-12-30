@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/clisource"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/sourcefs"
@@ -1079,5 +1080,71 @@ func TestAgents_FailedMoveLeavesTheRecordOfAMovedAgent(t *testing.T) {
 	}
 	if ignored, err := install.GitignoreContains(filepath.Join(source, ".gitignore"), "old/_up"); err != nil || !ignored {
 		t.Errorf("old/_up ignored = %v, %v, want its line kept", ignored, err)
+	}
+}
+
+func TestRun_ForgetsACommandWithItsLastSkill(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	t.Setenv("SKILLSHARE_CONFIG", "")
+	src, project := filepath.Join(home, "skills"), filepath.Join(home, "app")
+	add := func(source, name, command string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(source, name), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(source, name, "SKILL.md"), []byte("---\nname: x\n---\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		store := install.LoadMetadataOrNew(source)
+		store.Set(name, &install.MetadataEntry{Source: install.CommandSource(command, name), Subdir: name})
+		if err := store.Save(source); err != nil {
+			t.Fatal(err)
+		}
+		if err := clisource.Approve(config.StateDir(), command); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(src, "one", "demo add")
+	add(src, "two", "demo add")
+	add(src, "shared", "tool add")
+	projectSrc := filepath.Join(project, ".skillshare", "skills")
+	add(projectSrc, "shared", "tool add")
+	add(src, "both", "other add")
+	add(projectSrc, "both", "other add")
+	for path, data := range map[string]string{
+		filepath.Join(home, "config", "skillshare", "config.yaml"): "source: " + src + "\ntargets: {}\nprojects:\n  " + project + ": {}\n  " + filepath.Join(home, "gone") + ": {}\n",
+		filepath.Join(project, ".skillshare", "config.yaml"):       "targets: []\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, step := range []struct {
+		source, remove, command string
+		approved                bool
+	}{
+		{src, "one", "demo add", true},    // "two" still uses it
+		{src, "two", "demo add", false},   // the last one
+		{src, "shared", "tool add", true}, // a registered project still uses it
+		{projectSrc, "shared", "tool add", false},
+		{projectSrc, "both", "other add", true}, // the global source still uses it
+		{src, "both", "other add", false},
+	} {
+		out := Run([]Item{{Name: step.remove, Path: filepath.Join(step.source, step.remove), TrashName: step.remove}},
+			Options{SourceDir: step.source, TrashDir: filepath.Join(home, "trash"), Store: install.LoadMetadataOrNew(step.source)})
+		if out.Results[0].Err != nil || out.SaveErr != nil || out.CommandErr != nil {
+			t.Fatalf("%s: %+v", step.remove, out)
+		}
+		if got, err := clisource.Approved(config.StateDir(), step.command); err != nil || got != step.approved {
+			t.Errorf("after removing %s, %q approved = %v (%v), want %v", step.remove, step.command, got, err, step.approved)
+		}
 	}
 }

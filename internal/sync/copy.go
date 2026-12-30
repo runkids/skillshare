@@ -45,7 +45,8 @@ func (e *linkError) Error() string {
 
 func (e *linkError) Unwrap() error { return e.err }
 
-func isLinkError(err error) bool {
+// IsLinkError reports whether copy can skip this skill and continue.
+func IsLinkError(err error) bool {
 	var link *linkError
 	return errors.As(err, &link)
 }
@@ -137,6 +138,16 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
+		// A failed link must not move a legacy copy to its new name.
+		var executable []string
+		currentStamp, validStamp, linkErr := copyStamp(skill.SourcePath, ignorePatterns, &executable)
+		if linkErr != nil {
+			if !IsLinkError(linkErr) {
+				return nil, fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, linkErr)
+			}
+			result.Warnings = append(result.Warnings, linkWarning(resolved.TargetName, linkErr))
+			continue
+		}
 		activeName, targetSkillPath, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, ignorePatterns, dryRun)
 		if err != nil {
 			return nil, err
@@ -144,9 +155,6 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		if onProgress != nil {
 			onProgress(i+1, len(resolution.Skills), activeName)
 		}
-
-		// Compute the source stamp for the fast-path skip
-		currentStamp, stampErr := DirStampWithIgnore(skill.SourcePath, ignorePatterns)
 
 		// Fast path: if the source stamp is unchanged AND target is still a valid dir, skip checksum
 		oldChecksum, isManaged := manifest.Managed[activeName]
@@ -176,7 +184,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 				manifest.Naming[activeName] = naming
 			}
 		}
-		if stampErr == nil && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentStamp) {
+		if validStamp && isManaged && !force && !namingChanged && manifest.CopyUnchanged(activeName, skill.RelPath, currentStamp) {
 			// Verify target still exists as a directory (user may have replaced it)
 			if ti, err := os.Lstat(targetSkillPath); err == nil && ti.IsDir() {
 				recordNaming()
@@ -187,7 +195,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 		// Stamp changed or no record — compute full checksum
 		srcChecksum, err := DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
-		if isLinkError(err) {
+		if IsLinkError(err) {
 			result.Warnings = append(result.Warnings, linkWarning(activeName, err))
 			continue
 		}
@@ -196,8 +204,12 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		}
 
 		recordStamp := func() {
-			if stampErr == nil && currentStamp != oldStamp && (oldChecksum != srcChecksum || !tracked()) {
+			if validStamp && currentStamp != oldStamp && (oldChecksum != srcChecksum || !tracked()) {
 				manifest.Mtimes[activeName] = currentStamp
+				if manifest.Executables == nil {
+					manifest.Executables = make(map[string][]string)
+				}
+				manifest.Executables[activeName] = executable
 			}
 		}
 		deliver := func() error {
@@ -266,8 +278,11 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
-				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum &&
-					(stampErr != nil || !ExecutableChanged(skill.SourcePath, sc.Path, activeName, ignorePatterns)) {
+				var modeChanged, localMode bool
+				if !force && isManaged {
+					modeChanged, localMode = manifest.CopyModeChanges(skill.SourcePath, sc.Path, activeName, ignorePatterns, validStamp)
+				}
+				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum && !modeChanged && !localMode {
 					if !dryRun {
 						recordStamp()
 					}
@@ -276,7 +291,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
-				if !force && manifest.KeepCopy(activeName, targetSkillPath, ignorePatterns) {
+				if !force && (localMode || manifest.KeepCopy(activeName, targetSkillPath, ignorePatterns)) {
 					result.Skipped = append(result.Skipped, activeName)
 					result.KeptLocal = append(result.KeptLocal, activeName)
 					continue
@@ -443,11 +458,9 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 			continue
 		}
 		// Before the edited-copy check, whose advice to use force would not remove it.
-		if hold {
-			if info, err := os.Lstat(entryPath); err == nil && info.IsDir() {
-				result.Held = append(result.Held, entryName)
-				continue
-			}
+		if HoldCopy(hold, entryPath) {
+			result.Held = append(result.Held, entryName)
+			continue
 		}
 		if !force && result.keepEditedCopy(manifest, entryName, entryPath) {
 			continue
@@ -528,6 +541,10 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 // being so: a hash of every path, size, ModTime and executable bit. It never
 // reads file content and skips .git directories. An empty dir has stamp 0.
 func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
+	return dirStamp(dir, ignorePatterns, nil)
+}
+
+func dirStamp(dir string, ignorePatterns []string, executable *[]string) (int64, error) {
 	h := sha256.New()
 	hasFile, hasSymlink := false, false
 	ignore := compileFileIgnore(ignorePatterns)
@@ -559,6 +576,9 @@ func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 			return nil
 		}
 		hasFile = true
+		if executable != nil && isExecutable(info) {
+			*executable = append(*executable, relPath)
+		}
 		// Include both states so a legacy stamp cannot hide a removed executable bit.
 		fmt.Fprintf(h, "%s\x00%d\x00%d\x00%t\x00", relPath, info.Size(), info.ModTime().UnixNano(), isExecutable(info))
 		return nil
@@ -575,28 +595,75 @@ func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 	return int64(binary.BigEndian.Uint64(h.Sum(nil))>>1) | 1, nil // positive: 0 means no record
 }
 
+// CopyDiffStamp also checks links before diff can report a new, edited or
+// missing copy. A valid stamp already proves there are no links to check.
+func CopyDiffStamp(dir string, ignorePatterns []string) (stamp int64, valid bool, linkErr error) {
+	return copyStamp(dir, ignorePatterns, nil)
+}
+
+func copyStamp(dir string, ignorePatterns []string, executable *[]string) (int64, bool, error) {
+	stamp, err := dirStamp(dir, ignorePatterns, executable)
+	if err == nil {
+		return stamp, true, nil
+	}
+	err = walkCopiedFiles(dir, "", map[string]bool{}, compileFileIgnore(ignorePatterns), func(string, string) error { return nil })
+	return 0, false, err
+}
+
+const HeldCopyReason = "not pruned: a skill could not be copied because of a link"
+
+// HoldCopy reports whether a failed link leaves this directory as a possible
+// last copy of a moved skill. Links and non-directories are not copies.
+func HoldCopy(hold bool, path string) bool {
+	if !hold {
+		return false
+	}
+	info, err := os.Lstat(path)
+	return err == nil && info.IsDir()
+}
+
 // ExecutableChangedReason is the diff reason for a copy whose contents match
 // the source but where a file became executable or stopped being so.
 const ExecutableChangedReason = "executable bit changed"
 
-// ExecutableChanged reports whether sync copies the skill at src again to its
-// copy name in targetPath because a file is executable in only one of them.
-// Ask only when a valid source stamp has changed and the checksum, which leaves the
-// bit out, has not. A target filesystem may not keep the bit, so it is false
-// where sync records no new stamp to end the comparison: for a skill that holds
-// links, which has none, and for a manifest tracked in Git.
-func ExecutableChanged(src, targetPath, name string, ignorePatterns []string) bool {
+// CopyModeChanges distinguishes a source chmod from a local edit. A local
+// change holds the entire copy, including any pending source changes. Do not
+// advance its stamp until the conflict is resolved.
+func (m *Manifest) CopyModeChanges(src, targetPath, name string, ignorePatterns []string, validStamp bool) (changed, local bool) {
+	if !recordedCopy(m, name) {
+		return false, false
+	}
+	previous, known := m.Executables[name]
 	files, err := CopiedFiles(src, ignorePatterns)
 	if err != nil {
-		return false
+		return false, true
+	}
+	wasExecutable := make(map[string]bool, len(previous))
+	for _, rel := range previous {
+		wasExecutable[rel] = true
 	}
 	for rel, info := range files {
 		copied, err := os.Stat(filepath.Join(targetPath, name, filepath.FromSlash(rel)))
-		if err == nil && isExecutable(info) != isExecutable(copied) {
-			return !gitenv.IsTracked(targetPath, ManifestFile)
+		if err != nil || isExecutable(info) == isExecutable(copied) {
+			continue
 		}
+		// On upgrade, an old stamp cannot identify which side changed.
+		// Allow removing execute permission but never grant it by guessing.
+		if isExecutable(info) && (!known || wasExecutable[rel]) {
+			// Never restore execute permission removed locally, even for
+			// a Git-tracked manifest whose cache must stay untouched.
+			return false, true
+		}
+		if known && !isExecutable(info) && !wasExecutable[rel] {
+			local = true
+		}
+		changed = true
 	}
-	return false
+	// A tracked stamp cannot be refreshed after a mode-only change.
+	if !changed || !validStamp || gitenv.IsTracked(targetPath, ManifestFile) {
+		return false, false
+	}
+	return !local, local
 }
 
 func isExecutable(info os.FileInfo) bool { return info.Mode()&0o111 != 0 }

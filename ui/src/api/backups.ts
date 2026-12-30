@@ -31,7 +31,7 @@ export const backupsApi = {
     http.post<{ success: boolean; backup_id?: string }>('/file-backups/restore', body),
   listTrash: () => http.get<TrashListResponse>('/trash'),
   restoreTrash: (name: string, kind: 'skill' | 'agent', timestamp: string) =>
-    http.post<{ success: boolean }>(
+    http.post<{ success: boolean; warning?: string }>(
       `/trash/${encodeURIComponent(name)}/restore${kindQuery(kind)}&timestamp=${encodeURIComponent(timestamp)}`,
     ),
   deleteTrash: (name: string, kind: 'skill' | 'agent', timestamp: string) =>

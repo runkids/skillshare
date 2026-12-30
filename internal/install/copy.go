@@ -46,21 +46,28 @@ func copyDirWithin(src, dst, boundary string, excludes map[string]bool, finalDst
 		}
 	}
 
+	links := checkoutLinkTexts(src)
 	if resolvedBoundary != "" {
 		// Walked once without writing, so a refused link leaves nothing half copied.
-		if err := copyDirWithState(src, dst, dsts, resolvedBoundary, "", excludes, map[string]bool{}, true); err != nil {
+		if err := copyDirWithState(src, dst, dsts, resolvedBoundary, "", excludes, links, map[string]bool{}, true); err != nil {
 			return err
 		}
 	}
-	return copyDirWithState(src, dst, dsts, resolvedBoundary, "", excludes, map[string]bool{}, false)
+	return copyDirWithState(src, dst, dsts, resolvedBoundary, "", excludes, links, map[string]bool{}, false)
 }
 
 // copyDirWithState copies src into dst; with checkOnly it walks the same
 // links and checks them without writing.
-func copyDirWithState(src, dst string, dsts []string, resolvedBoundary, relPrefix string, excludes, active map[string]bool, checkOnly bool) error {
+func copyDirWithState(src, dst string, dsts []string, resolvedBoundary, relPrefix string, excludes map[string]bool, links checkoutLinks, active map[string]bool, checkOnly bool) error {
 	resolvedSrc, err := resolveCopyRoot(src)
 	if err != nil {
 		return err
+	}
+	if links.root != "" {
+		resolvedSrc, err = filepath.Abs(resolvedSrc)
+		if err != nil {
+			return err
+		}
 	}
 	if err := checkCopyBoundary(resolvedSrc, resolvedBoundary, relPrefix); err != nil {
 		return err
@@ -114,10 +121,10 @@ func copyDirWithState(src, dst string, dsts []string, resolvedBoundary, relPrefi
 			return os.MkdirAll(dstPath, info.Mode().Perm()|0700)
 		}
 
-		if utils.IsLinkMode(path, info.Mode()) {
-			resolvedTarget, resolveErr := resolveCopyRoot(path)
+		if utils.IsLinkMode(path, info.Mode()) || links.paths[path] {
+			resolvedTarget, resolveErr := links.resolve(path)
 			if resolveErr != nil {
-				if resolvedBoundary != "" && errors.Is(resolveErr, fs.ErrNotExist) {
+				if !info.Mode().IsRegular() && resolvedBoundary != "" && errors.Is(resolveErr, fs.ErrNotExist) {
 					if err := danglingWithin(resolvedBoundary, path, fullRel); err != nil {
 						return err
 					}
@@ -141,7 +148,7 @@ func copyDirWithState(src, dst string, dsts []string, resolvedBoundary, relPrefi
 				if len(excludes) > 0 && fullRel != "" && excludes[fullRel] {
 					return nil
 				}
-				return copyDirWithState(resolvedTarget, dstPath, dsts, resolvedBoundary, fullRel, excludes, active, checkOnly)
+				return copyDirWithState(resolvedTarget, dstPath, dsts, resolvedBoundary, fullRel, excludes, links, active, checkOnly)
 			}
 			if checkOnly {
 				return nil
@@ -161,6 +168,97 @@ func resolveCopyRoot(path string) (string, error) {
 		path = sourcewalk.Canonical(path)
 	}
 	return filepath.EvalSymlinks(path)
+}
+
+type checkoutLinks struct {
+	root  string
+	paths map[string]bool
+}
+
+// Git may check out a mode 120000 entry as a regular file. Index names
+// relative to the repository so a link can lead outside the chosen subdir.
+func checkoutLinkTexts(src string) checkoutLinks {
+	root, err := gitOutput(src, "rev-parse", "--show-toplevel")
+	if err != nil || root == "" {
+		return checkoutLinks{}
+	}
+	root = sourcewalk.Canonical(root)
+	out, err := gitOutput(root, "ls-files", "--stage", "-z")
+	if err != nil {
+		return checkoutLinks{}
+	}
+	links := checkoutLinks{root: root, paths: map[string]bool{}}
+	for _, entry := range strings.Split(out, "\x00") {
+		meta, name, ok := strings.Cut(entry, "\t")
+		if ok && strings.HasPrefix(meta, "120000 ") {
+			links.paths[filepath.Join(root, filepath.FromSlash(name))] = true
+		}
+	}
+	return links
+}
+
+func (links checkoutLinks) resolve(path string) (string, error) {
+	if len(links.paths) == 0 {
+		return resolveCopyRoot(path)
+	}
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	seen := make(map[string]bool)
+	for {
+		// Resolve indexed directory links before looking up their children.
+		prefix := path
+		for !links.paths[prefix] && filepath.Dir(prefix) != prefix {
+			prefix = filepath.Dir(prefix)
+		}
+		if !links.paths[prefix] {
+			prefix = path
+		}
+		suffix, err := filepath.Rel(prefix, path)
+		if err != nil {
+			return "", err
+		}
+		resolved, err := resolveCopyRoot(prefix)
+		if err != nil {
+			return "", err
+		}
+		if len(seen) > 0 {
+			if err := checkCopyBoundary(resolved, links.root, path); err != nil {
+				return "", err
+			}
+		}
+		if !links.paths[resolved] {
+			if suffix != "." {
+				path = filepath.Join(resolved, suffix)
+				continue
+			}
+			return resolved, nil
+		}
+		info, err := os.Lstat(resolved)
+		if err != nil {
+			return "", err
+		}
+		if !info.Mode().IsRegular() {
+			return resolveCopyRoot(path)
+		}
+		if seen[resolved] {
+			return "", fmt.Errorf("symlink cycle at %s", resolved)
+		}
+		seen[resolved] = true
+		text, err := os.ReadFile(resolved)
+		if err != nil {
+			return "", err
+		}
+		path = string(text)
+		if path == "" {
+			return "", fmt.Errorf("empty link at %s", resolved)
+		}
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(filepath.Dir(resolved), path)
+		}
+		path = filepath.Join(path, suffix)
+	}
 }
 
 func checkCopyBoundary(resolvedTarget, resolvedBoundary, relPath string) error {
@@ -223,6 +321,10 @@ func startsWithParentTraversal(path string) bool {
 
 // copyFileWithin copies a single file, enforcing boundary when non-empty.
 func copyFileWithin(src, dst, boundary string) error {
+	src, err := checkoutLinkTexts(filepath.Dir(src)).resolve(src)
+	if err != nil {
+		return err
+	}
 	if boundary != "" {
 		resolvedBoundary, err := resolveCopyRoot(boundary)
 		if err != nil {

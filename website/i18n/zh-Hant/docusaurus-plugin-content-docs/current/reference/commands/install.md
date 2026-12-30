@@ -62,6 +62,25 @@ skillshare install
 
 ## Source 格式
 
+### CLI 附帶的 skill {#cli-skills}
+
+有些 CLI 和 app 會附上自己的 skill，並提供安裝指令。把那個指令交給 Skillshare：
+
+```bash
+skillshare install --from-command "yaak agent install"
+```
+
+Skillshare 會用暫時的家目錄執行指令，再稽核它寫出的 skill，並複製到你的來源。[`update`](./update.md#cli-skills) 會再執行同一個指令，所以你不用記住它。`-s`、`--name` 和 `--into` 的用法與其他來源相同；`--track`、`--branch` 和 agent 不適用。
+
+- **同意只在這台電腦有效。** 輸入指令就等於在這台電腦同意。換到別台電腦時，Skillshare 會先顯示指令並詢問；沒有終端機或使用 `--json` 時會拒絕執行。指令改變後要重新同意。 同意紀錄存在 `~/.local/state/skillshare/approved-commands.json`，沒有任何 skill 再使用該指令時就會清掉，例如移除了最後一個 skill，或改用新指令。想提早撤回，從清單中刪掉該項；刪掉整個檔案會撤回全部同意。
+- **只能是一個指令，不經過 shell。** 不接受管線、變數和重新導向，執行時間上限為兩分鐘。指令會取得 `PATH` 和語言設定，但拿不到你的其他環境變數。
+- **只用在你信任的程式。** 暫時的家目錄不是沙箱：不理會 `HOME` 的程式仍可能寫入你自己的檔案。
+- **不要把密碼或 token 放進指令。** 指令會以純文字存在 `.metadata.json`，在專案中還會存在 `.skillshare/config.yaml`。
+
+CLI 改了安裝指令時，執行 `skillshare install --from-command "<新指令>"`。它不需要 `--force` 就會取代舊指令安裝的 skill，原本的副本會移到[垃圾桶](./trash.md)。 如果 skill 在資料夾裡或用了別的名稱，也要加上相同的 `--into`、`-s` 和 `--name`；`update` 失敗時會顯示完整的指令。
+
+`install -p --frozen` 無法安裝這類 skill，因為指令沒有可以固定的 commit。
+
 ### GitHub 簡寫
 
 使用 `owner/repo` 格式 — 會自動展開為 `github.com/owner/repo`：
@@ -358,6 +377,7 @@ skillshare sync
 | `--global` | `-g` | 安裝到全域的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 只預覽 |
 | `--frozen` | | 與 `-p` 一起使用，且不帶 source 參數。任何遠端 skill 與 `.skillshare/skills.lock.json` 不一致，或任何 tracked agent repo 與 `.skillshare/agents.lock.json` 不一致時失敗，且不會寫入這兩個鎖定檔（見[CI 中的 frozen 安裝](#frozen-install)） |
+| `--from-command <command>` | | 執行 CLI 的安裝指令來安裝它附帶的 skill，更新時會再執行一次（[CLI 附帶的 skill](#cli-skills)）。用來取代 source 參數 |
 | `--json` | | 以非互動式 JSON 輸出；未指定 `--skill`/`--agent` 篩選時全選。覆寫既有 skill 或 agent 需要 `--force`；安全稽核阻擋仍然有效 |
 
 ## JSON 輸出

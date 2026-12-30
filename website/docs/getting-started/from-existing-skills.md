@@ -115,6 +115,8 @@ skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
 
+The repo does not include `config.yaml`, so the previous machine's targets, paths and `include` / `exclude` filters do not come with it. See [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
+
 Tracked dependencies are gitignored and won't come down with the clone. Re-install them after init:
 
 ```bash

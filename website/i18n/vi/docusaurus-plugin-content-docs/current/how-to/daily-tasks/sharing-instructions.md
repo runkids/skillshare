@@ -67,6 +67,7 @@ skillshare biết các file hướng dẫn này:
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | Không |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | Không |
 | forgecode | `~/.forge/AGENTS.md` (`~/forge/AGENTS.md` nếu `~/forge` tồn tại) | `AGENTS.md` | Không |
+| freebuff | `~/.AGENTS.md` (nếu không có thì đọc `~/.CLAUDE.md`) | `AGENTS.md` | Không |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | Không |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | Không |
 | grok | `~/.grok/AGENTS.md`, cùng `~/.grok/rules/` | `AGENTS.md`, cùng `.grok/rules/` | Không |
@@ -77,6 +78,7 @@ skillshare biết các file hướng dẫn này:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Có |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | Không |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | Không |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | Không |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | Không |
 | qoder | `~/.qoder/AGENTS.md`, cùng `~/.qoder/rules/` | `AGENTS.md`, cùng `.qoder/rules/` | Có |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Có |

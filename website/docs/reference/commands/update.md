@@ -69,6 +69,24 @@ flowchart TD
 
 `update` downloads the recorded URL and reinstalls the selected member only when its files differ from those it was installed with. A failed download, extraction or audit leaves the installed copy untouched. Local edits are protected as usual; `--merge` cannot merge them into an archive skill, and `--force` restores the upstream copy. A skill installed from a URL with a query has no recorded URL, so `update` skips it; install the URL again with `--force` and the same `--name` and `--into` instead.
 
+### For Skills That Come With a CLI {#cli-skills}
+
+A skill installed with [`install --from-command`](./install.md#cli-skills) is updated by running that command again. If the CLI is missing, the command fails or the audit blocks the result, the installed copy stays as it is and the CLI's own message is shown. A command that is not approved on this computer is shown first; without a terminal or with `--json` the skill is skipped.
+
+Skillshare also knows some CLIs whose skills you may have copied into your source by hand or with [`collect`](./collect.md):
+
+| CLI | Updates from |
+|-----|--------------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+When such a skill has no install record and its CLI is on this computer, `update <name>` and `update --all` show where it would update from and ask once. Answer yes and your copy goes to the trash, the CLI's version takes its place, and later updates include it. `--dry-run`, `--json` and runs without a terminal only name the skill. A skill from GitHub can be slightly newer than the CLI version you have installed.
+
 ## Options
 
 | Flag | Description |

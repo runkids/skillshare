@@ -86,10 +86,15 @@ func FetchWithEnv(repoPath string, extraEnv []string) error {
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		if msg := strings.TrimSpace(string(out)); msg != "" {
-			return fmt.Errorf("%s", msg)
+		// Resolve the default fetch remote locally, including a non-origin upstream.
+		remote := gitenv.Command("ls-remote", "--get-url")
+		remote.Dir = repoPath
+		url, lookupErr := remote.Output()
+		if lookupErr != nil {
+			return err
 		}
-		return err
+		_, redact := install.RedactRepoURL(strings.TrimSpace(string(url)))
+		return install.WrapGitError(redact.Replace(string(out)), err, install.UsedTokenAuth(extraEnv))
 	}
 	return nil
 }
@@ -1395,7 +1400,7 @@ func ListRemoteBranches(repoPath string) ([]string, error) {
 
 // HasLocalBranch reports whether branch exists as a local ref.
 func HasLocalBranch(repoPath, branch string) bool {
-	check := gitenv.Command("rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	check := gitenv.Command("show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	check.Dir = repoPath
 	return check.Run() == nil
 }

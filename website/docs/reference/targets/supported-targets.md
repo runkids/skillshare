@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 86 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 88 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **86 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **88 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -51,6 +51,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-droid">Droid</a>
   <a className="target-badge" href="#target-firebender">Firebender</a>
   <a className="target-badge" href="#target-forgecode">ForgeCode</a>
+  <a className="target-badge" href="#target-freebuff">Freebuff</a>
   <a className="target-badge" href="#target-fx">fx</a>
   <a className="target-badge" href="#target-gemini">Gemini CLI</a>
   <a className="target-badge" href="#target-gitlab-duo">GitLab Duo</a>
@@ -80,6 +81,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -148,6 +150,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
 <tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-freebuff"><td>freebuff</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -178,6 +181,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -206,10 +210,21 @@ These are auto-detected during `skillshare init`:
 </table>
 
 :::info Universal target
-The **universal** target (`&#126;/.agents/skills`) is a shared agent directory that multiple AI CLIs can read from. It is auto-detected during `skillshare init` when any other agent is found. In project mode, `amp`, `codex`, `cursor`, `dexto`, `kimi`, `purecode`, `replit`, `warp`, `witsy`, `zed`, and `zencoder` share the same `.agents/skills` path and are grouped under `universal` automatically.
+The **universal** target (`&#126;/.agents/skills`) is a shared agent directory that multiple AI CLIs can read from. It is auto-detected during `skillshare init` when any other agent is found. In project mode, `amp`, `codex`, `cursor`, `dexto`, `freebuff`, `kimi`, `purecode`, `replit`, `warp`, `witsy`, `zed`, and `zencoder` share the same `.agents/skills` path and are grouped under `universal` automatically.
 
 This is the same path used by the [npx skills CLI](https://github.com/vercel-labs/skills). See [FAQ: Using universal alongside npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills) for coexistence details.
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+
+Choose `pi-roam` in Targets or Projects. On macOS, Skillshare also detects Pi Roam.app in ~/Applications or /Applications. Pi CLI and Roam share `.pi/skills` in a project. Both can read skills placed there. Global Roam skills stay in `~/.config/pi/skills` even when `PI_CODING_AGENT_DIR` is set. Manage Roam plugins and MCP separately. To share a prompt with Extras, use an existing Markdown file.
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -287,6 +302,23 @@ CUGA reads `.cuga/skills` only when `[skills] enabled = true` in its `settings.t
 
 ForgeCode keeps its files in `~/.forge`, but uses `~/forge` instead when that folder already exists. skillshare follows the same rule for skills and `AGENTS.md`. skillshare does not follow `FORGE_CONFIG`, which ForgeCode checks first and uses as its folder; if you set it, give the `forgecode` target an explicit skills path, and give a shared `AGENTS.md` extra an explicit path too if you use one.
 
+## Freebuff
+
+The Freebuff CLI also scans `.claude/skills` in your home and project directories. Detection uses `~/.config/manicode` or the absolute path in `FREEBUFF_CONFIG_DIR`. Freebuff silently skips folders whose names differ from the skill’s `name` or contain characters other than lowercase letters, digits and single separating hyphens. For nested skills, use `--target-naming standard` on the target that syncs the shared folder.
+
+Use the canonical name `freebuff` for global initialization and project setup.
+
+```bash
+skillshare init --targets freebuff -g
+skillshare target add freebuff -p
+```
+
+## Hermes
+
+Hermes Agent 0.20.3 and later loads a project's skills from `.hermes/skills` and `.agents/skills` in the folder that holds `.git`, and only after you trust that repository: run `hermes skills trust` in it once. Earlier releases read no project folder. Syncing files alone does not enable discovery, and `hermes skills list` says nothing about skills it skipped. `skillshare doctor -p` warns when the project is not a Git root, or when the Hermes home it reads (`HERMES_HOME`, or `~/.hermes`) does not trust it or has project discovery off. See [Hermes's project-local skills documentation](https://hermesagent.com/docs/user-guide/features/skills).
+
+Because Hermes reads both folders, a project with the `hermes` and `universal` targets hands it every skill twice, and Hermes 1.1.2 then lists neither copy. `skillshare doctor -p` reports the overlap. Keep one of the two: run `skillshare target remove <name> -p` for the other, then delete the skills it left in that target's folder, because removing a target keeps its files. With only the `hermes` target, `sync -p` also clears skills that skillshare left in `.agents/skills`.
+
 ## JCode
 
 JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/skills` in a project, so overlap checks treat it that way. When these folders hold skills with the same name, JCode loads only one of them. skillshare does not follow `JCODE_HOME`, which JCode uses for sandboxed runs. It moves JCode's own folder to `$JCODE_HOME/skills` and the global folder above to `$JCODE_HOME/external/.agents/skills`; if you set it, give the `jcode` target an explicit skills path, and expect overlap checks for JCode to be wrong.
@@ -312,7 +344,7 @@ Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder 
 
 ### Each tool's own folder variable {#tool-folder-variables}
 
-Many tools read a variable of their own that names their folder. For a tool above, it goes ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, Letta Code refuses one, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
+Many tools read a variable of their own that names their folder. For a tool above, it goes ahead of `XDG_CONFIG_HOME`. skillshare follows it when it is an absolute path. Goose ignores a relative value, Freebuff and Letta Code refuse one, and the other tools read one from wherever they start, which skillshare cannot know, so give an absolute path:
 
 | Variable | Target | What moves |
 |----------|--------|------------|
@@ -328,6 +360,7 @@ Many tools read a variable of their own that names their folder. For a tool abov
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skills, agents and `AGENTS.md` go to the variable's folder instead of `~/.config/opencode` |
 | `PI_CODING_AGENT_DIR` | `pi`, `omp` | Skills, `AGENTS.md` and `APPEND_SYSTEM.md` go to the variable's folder instead of `~/.pi/agent` and `~/.omp/agent`. Both tools read this variable, so with both targets on they [share that folder](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` goes to the variable's folder. Skills stay in `~/.kilo/skills`, which Kilo still reads |
+| `FREEBUFF_CONFIG_DIR` | `freebuff` | Only the detection directory moves. Skills stay in `~/.agents/skills` |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` and the scanned `~/.config/goose/skills` go to `<GOOSE_PATH_ROOT>/config`, on every platform. Skills stay in `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skills go to the variable's folder, which may start with `~` or a variable such as `$HOME`. Crush reads no other global skills folder |
 
@@ -353,6 +386,7 @@ Some targets have alternative names for backward compatibility or convenience:
 | `deep-agents` | `deepagents` | Hyphenated variant |
 | `factory` | `droid` | Brand / config dir name |
 | `forge-code` | `forgecode` | Hyphenated variant |
+| `codebuff` | `freebuff` | Codebuff |
 | `gemini-cli` | `gemini` | With CLI suffix |
 | `github-copilot` | `copilot` | Full product name |
 | `iflow-cli` | `iflow` | With CLI suffix |
@@ -367,14 +401,14 @@ Some targets have alternative names for backward compatibility or convenience:
 | `tabnine-cli` | `tabnine` | With CLI suffix |
 | `zenflow` | `zencoder` | Full product name |
 
-You can use either the alias or the canonical name in all commands:
+Use either name when selecting a skill target. These project commands are equivalent.
 
 ```bash
-skillshare target add claude           # canonical
-skillshare target add claude-code      # alias — same result
+skillshare target add -p claude           # canonical
+skillshare target add -p claude-code      # alias — same result
 ```
 
-Aliases are resolved automatically. The canonical name is used in config files and status output.
+New targets use the canonical name. An exact name in an existing config takes precedence. MCP client IDs also take precedence, so `factory` selects Factory for MCP and `droid` for skills.
 
 ---
 

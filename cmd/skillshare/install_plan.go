@@ -22,7 +22,7 @@ func (s *installLogSummary) planAgents(source *install.Source, agents []install.
 }
 
 func plannedPath(source *install.Source, path string) string {
-	if (source.IsGit() || source.Type == install.SourceTypeArchive) && source.HasSubdir() {
+	if (source.IsGit() || source.Type.IsPackage()) && source.HasSubdir() {
 		return filepath.ToSlash(filepath.Join(source.Subdir, path))
 	}
 	return path

@@ -9,7 +9,7 @@ const keys = (...list: QueryKey[]): InvalidateQueryFilters[] =>
  * Everything read from the skills themselves: the list, what they cost on the Context page and
  * each one's audit. The list is a large payload: add this to an event only when the skills really change.
  */
-const skills = [k.skills.all, k.analyze, k.audit.skills];
+const skills = [k.skills.all, k.analyze, k.audit.skills, k.cliSkills];
 /** Everything that shows a target's config or its effect. */
 const targets = [k.targets.all, k.projects, k.config, k.overview, k.diff(), k.syncMatrix()];
 const sourceLinks = [...skills, k.overview, k.config, k.diff(), k.syncMatrix(), k.versionCheck];
@@ -176,7 +176,7 @@ const events = {
   // Turning an Agent on or off moves no source or version, so the update check (also under `plugins`) stands.
   pluginTargetsToggled: () => pluginReads(),
   // The Tools panel asks the Agents again; checking for updates is the header button's job.
-  pluginAgentsRefreshed: () => pluginReads(),
+  pluginAgentsRefreshed: () => [...pluginReads(), ...keys(k.targets.available)],
   piExtensionsStale: (target: string) => keys(k.piExtensions(target)),
   piExtensionsChanged: (target: string) => keys(k.piExtensions(target), k.plugins),
   ompExtensionsStale: (target: string) => keys(k.ompExtensions(target)),

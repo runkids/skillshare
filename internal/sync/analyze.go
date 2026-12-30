@@ -164,7 +164,17 @@ func keptCopies(targetPath, mode string, skills []ResolvedTargetSkill, manifest 
 		default:
 			// Hashing every copy on each run is slow, and one with the SKILL.md
 			// that sync delivers measures the same.
-			kept[name] = !deliversSkillFile(skill, path) && manifest.KeepCopy(name, path, ignorePatterns)
+			if deliversSkillFile(skill, path) {
+				continue
+			}
+			kept[name] = manifest.KeepCopy(name, path, ignorePatterns)
+			if !kept[name] {
+				src := skill.Skill.SourcePath
+				_, valid, err := CopyDiffStamp(src, ignorePatterns)
+				if err == nil {
+					_, kept[name] = manifest.CopyModeChanges(src, targetPath, name, ignorePatterns, valid)
+				}
+			}
 		}
 	}
 	return kept

@@ -327,6 +327,9 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 
 	checkSource(cfg, walk, result, discovered, discoverErr)
 	checkAgentsSource(cfg, result)
+	if !isProject {
+		checkShadowedSourceSettings(cfg, result)
+	}
 	checkSkillignore(result, stats)
 	checkUndeclaredSourceLinks(cfg.EffectiveSkillsSource(), walk, result)
 	checkLeftovers(cfg.EffectiveSkillsSource(), walk, isProject, result)
@@ -356,6 +359,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 		checkProjectLockfile(projectRoot, result)
 		checkSourceLogins(projectRoot, result)
 		checkProjectAgents(projectRoot, result)
+		checkHermesProjectSkills(cfg, projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -594,6 +598,34 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 		message := name + ": not followed by agent discovery; its contents are invisible to skillshare"
 		ui.Row(ui.MarkNone, "Agents link", message, doctorWidth)
 		result.addInfo("agents_source_links", message)
+	}
+}
+
+func checkShadowedSourceSettings(cfg *config.Config, result *doctorResult) {
+	pairs := []struct {
+		legacyKey string
+		legacyVal string
+		modernKey string
+		modernVal string
+	}{
+		{"source", cfg.Source, "sources.skills", cfg.Sources.Skills},
+		{"agents_source", cfg.AgentsSource, "sources.agents", cfg.Sources.Agents},
+		{"extras_source", cfg.ExtrasSource, "sources.extras", cfg.Sources.Extras},
+	}
+	for _, pair := range pairs {
+		if pair.legacyVal == "" || pair.modernVal == "" {
+			continue
+		}
+		var msg string
+		if filepath.Clean(pair.legacyVal) == filepath.Clean(pair.modernVal) {
+			msg = fmt.Sprintf("%s is ignored because %s is also set; remove the redundant %s field", pair.legacyKey, pair.modernKey, pair.legacyKey)
+		} else {
+			msg = fmt.Sprintf("%s (%s) is ignored because %s (%s) takes precedence; update %s or remove %s",
+				pair.legacyKey, shortenPath(pair.legacyVal), pair.modernKey, shortenPath(pair.modernVal), pair.modernKey, pair.legacyKey)
+		}
+		ui.Row(ui.MarkWarn, "Config", msg, doctorWidth)
+		result.addWarning()
+		result.addCheck("shadowed_source_settings", checkWarning, msg, nil)
 	}
 }
 

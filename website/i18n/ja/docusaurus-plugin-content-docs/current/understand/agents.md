@@ -16,7 +16,7 @@ Skill と並んで管理される単一ファイルの `.md` リソース — �
 |---|---|---|
 | **形** | `SKILL.md` と任意のファイルを含むディレクトリ | 単一の `.md` ファイル |
 | **名前解決** | `SKILL.md` frontmatter の `name` フィールド | ファイル名（例：`tutor.md` = "tutor"）、任意で frontmatter の `name` による上書き |
-| **Source ディレクトリ** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/`（`agents_source` でカスタマイズ可能） |
+| **Source ディレクトリ** | `~/.config/skillshare/skills/` | `~/.config/skillshare/agents/`（`sources.agents` でカスタマイズ可能） |
 | **Project の Source** | `.skillshare/skills/` | `.skillshare/agents/` |
 | **無視ファイル** | `.skillignore` | `.agentignore` |
 | **Sync 単位** | ディレクトリの symlink（merge）、ディレクトリ全体の symlink（symlink）、ディレクトリのコピー（copy） | ファイルの symlink（merge）、ディレクトリ全体の symlink（symlink）、ファイルのコピー（copy） |
@@ -59,15 +59,18 @@ Skill と並んで管理される単一ファイルの `.md` リソース — �
 
 ### カスタム Source ディレクトリ
 
-Global モードでは、agent の Source はデフォルトで `~/.config/skillshare/agents/` になります。カスタムの場所を使うには、`config.yaml` に `agents_source` を設定します。
+Global モードでは、agent の Source はデフォルトで `~/.config/skillshare/agents/` になります。カスタムの場所を使うには、`config.yaml` に `sources.agents` を設定します。
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  agents: ~/my-agents
 ```
 
-Project モードでは常に `.skillshare/agents/` を使用し、`agents_source` はサポートされません。
+グローバルモードでは、`sources` が旧キーより優先される場合に `skillshare doctor` が警告します。`sources` の値を更新し、不要な旧キーを削除してください。 (`sources.agents` → `agents_source`)
 
-詳細は [Configuration — agents_source](/docs/reference/targets/configuration#agents-source) を参照してください。
+プロジェクトの既定値は `.skillshare/agents/` です。`.skillshare/config.yaml` の `sources.agents` で変更できます。
+
+詳細は [Configuration — sources.agents](/docs/reference/targets/configuration#agents-source) を参照してください。
 
 ---
 
@@ -134,7 +137,7 @@ Agent の sync は、skill と同じく 3 つのモードすべてに対応し�
 | **symlink** | agents ディレクトリ全体を symlink します。 |
 | **copy** | Agent ファイルを実ファイルとしてコピーします。Target 内の自分の agent ファイルと、別の場所のファイルへのリンクは保持されます。 |
 
-自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`agents_source` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
+自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`sources.agents` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
 
 ```bash
 # Sync skills, agents, extras, MCP, and hooks

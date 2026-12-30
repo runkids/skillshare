@@ -1,3 +1,4 @@
+import { targetDisplay } from '../lib/targetDisplay';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -345,7 +346,7 @@ export default function DashboardPage() {
                 >
                   <AgentTile target={tgt.name} />
                   <span className="flex flex-col min-w-0 flex-1 gap-px">
-                    <span className="font-semibold">{tgt.name}</span>
+                    <span className="font-semibold">{targetDisplay(tgt.name)}</span>
                     <span className="font-mono text-xs text-ink-3 truncate">{tgt.path}</span>
                   </span>
                   {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
@@ -599,8 +600,8 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
     if (healths[i].kind !== 'bad') return;
     const title =
       tgt.status === 'not exist'
-        ? t('dashboard.attention.targetMissing', { name: tgt.name })
-        : `${tgt.name}: ${tgt.status}`;
+        ? t('dashboard.attention.targetMissing', { name: targetDisplay(tgt.name) })
+        : `${targetDisplay(tgt.name)}: ${tgt.status}`;
     rows.push({
       key: `target-${tgt.name}`,
       kind: 'bad',

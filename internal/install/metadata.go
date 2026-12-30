@@ -222,7 +222,7 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 // and the folder still counts as a separate skill.
 func (e *MetadataEntry) Release() {
 	e.Bundle = ""
-	if e.RepoURL == "" && !e.IsArchive() {
+	if e.RepoURL == "" && !e.IsPackage() {
 		*e = MetadataEntry{Group: e.Group, Into: e.Into}
 	}
 }
@@ -262,6 +262,14 @@ func (e *MetadataEntry) IsArchive() bool {
 	return e != nil && (e.Type == "archive" || e.Type == "archive-subdir")
 }
 
+// IsCommand reports whether the entry was installed by a CLI's own command.
+func (e *MetadataEntry) IsCommand() bool {
+	return e != nil && (e.Type == "command" || e.Type == "command-subdir")
+}
+
+// IsPackage reports whether the entry came from a SourceType.IsPackage source.
+func (e *MetadataEntry) IsPackage() bool { return e.IsArchive() || e.IsCommand() }
+
 // Local collections use the folder update checks instead. Check the recorded
 // root so deleting SKILL.md cannot turn an edited skill into a collection.
 func (e *MetadataEntry) hasSkillBaseline() bool {
@@ -281,7 +289,7 @@ func (e *MetadataEntry) hasSkillBaseline() bool {
 }
 
 func (e *MetadataEntry) hasRemoteFileHashes() bool {
-	return e != nil && !e.Tracked && (e.RepoURL != "" || e.IsArchive()) && len(e.FileHashes) > 0
+	return e != nil && !e.Tracked && (e.RepoURL != "" || e.IsPackage()) && len(e.FileHashes) > 0
 }
 
 // MatchesDeclaration reports whether this plain-skill record still installs
