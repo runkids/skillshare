@@ -380,14 +380,14 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | `tabnine-cli` | `tabnine` | CLI サフィックス付き |
 | `zenflow` | `zencoder` | 正式な製品名 |
 
-すべてのコマンドで、エイリアスまたは正式名称のどちらでも使用できます。
+スキルのターゲットにはエイリアスと正式名称のどちらも使えます。次の 2 つのプロジェクトコマンドは同じ動作をします。
 
 ```bash
-skillshare target add claude           # 正式名称
-skillshare target add claude-code      # エイリアス — 結果は同じ
+skillshare target add -p claude           # 正式名称
+skillshare target add -p claude-code      # エイリアス — 結果は同じ
 ```
 
-エイリアスは自動的に解決されます。Config ファイルとステータス出力では正式名称が使用されます。
+新しいターゲットは正式名称で保存されます。既存の設定に完全に一致する名前があれば、その名前が優先されます。MCP ではクライアント ID が優先されるため、`factory` は MCP では Factory、スキルでは `droid` を指します。
 
 ---
 

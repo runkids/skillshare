@@ -353,6 +353,7 @@ func runAnalyze(opts *analyzeOptions) error {
 // runAnalyzeCore reports the skill targets and, for a whole-source run, the MCP targets of
 // the config mcpScope ("-g" or "-p") selects.
 func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
+	opts.targetName = config.ResolveTargetKey(targets, opts.targetName)
 	var sp *ui.Spinner
 	if !opts.json {
 		sp = ui.StartSpinner("Analyzing skills...")

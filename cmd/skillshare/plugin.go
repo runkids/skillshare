@@ -74,9 +74,9 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			}
 			switch a {
 			case "--target":
-				o.request.Targets = append(o.request.Targets, plugin.NormalizeTarget(v))
+				o.request.Targets = append(o.request.Targets, config.SupportedTargetName(plugin.NormalizeTarget(v), plugin.Targets))
 			case "--from":
-				o.request.From = plugin.NormalizeTarget(v)
+				o.request.From = config.SupportedTargetName(plugin.NormalizeTarget(v), plugin.Targets)
 			case "--plugin":
 				o.request.Plugin = v
 			case "--name":

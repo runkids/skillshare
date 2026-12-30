@@ -373,14 +373,14 @@ skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴
 | `tabnine-cli` | `tabnine` | CLI 접미사가 붙은 형태 |
 | `zenflow` | `zencoder` | 전체 제품명 |
 
-모든 명령어에서 alias 또는 정식 이름 중 하나를 사용할 수 있습니다.
+스킬 대상을 선택할 때 별칭과 정식 이름을 모두 사용할 수 있습니다. 다음 두 프로젝트 명령은 같은 결과를 냅니다.
 
 ```bash
-skillshare target add claude           # 정식 이름
-skillshare target add claude-code      # alias — 결과는 동일
+skillshare target add -p claude           # 정식 이름
+skillshare target add -p claude-code      # alias — 결과는 동일
 ```
 
-Alias는 자동으로 해석됩니다. Config 파일과 status 출력에는 정식 이름이 사용됩니다.
+새 대상은 정식 이름으로 저장됩니다. 기존 설정에 정확히 일치하는 이름이 있으면 해당 이름이 우선합니다. MCP에서는 클라이언트 ID가 우선하므로 `factory`는 MCP에서 Factory를, 스킬에서는 `droid`를 가리킵니다.
 
 ---
 

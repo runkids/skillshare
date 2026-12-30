@@ -883,6 +883,72 @@ func CanonicalTargetName(name string) string {
 	return canonicalTargetNames[name]
 }
 
+// TargetKey normalizes only the tool part of a managed project key.
+// Unknown names belong to the user and keep their spelling.
+func TargetKey(name string) string {
+	project, tool, qualified := SplitProjectTarget(name)
+	canonical := CanonicalTargetName(tool)
+	if canonical == "" {
+		return name
+	}
+	if qualified {
+		return ProjectTargetName(project, canonical)
+	}
+	return canonical
+}
+
+// SupportedTargetName preserves client-specific IDs (factory is both an MCP
+// client and a skill alias for droid). Leave unsupported names for validation.
+func SupportedTargetName(name string, supported []string) string {
+	if slices.Contains(supported, name) {
+		return name
+	}
+	if key := TargetKey(name); slices.Contains(supported, key) {
+		return key
+	}
+	return name
+}
+
+// ResolveTargetKey prefers an exact configured name, then the registry name,
+// then a unique legacy alias. Never infer identity from paths.
+func ResolveTargetKey(targets map[string]TargetConfig, name string) string {
+	return resolveTargetKey(name, func(key string) bool {
+		_, ok := targets[key]
+		return ok
+	})
+}
+
+func (c *ProjectConfig) ResolveTargetKey(name string) string {
+	return resolveTargetKey(name, func(key string) bool {
+		return slices.ContainsFunc(c.Targets, func(entry ProjectTargetEntry) bool { return entry.Name == key })
+	})
+}
+
+func resolveTargetKey(name string, exists func(string) bool) string {
+	if name == "" || exists(name) {
+		return name
+	}
+	key := TargetKey(name)
+	if exists(key) {
+		return key
+	}
+	project, tool, qualified := SplitProjectTarget(key)
+	spec, _ := globalSpec(tool)
+	match := name
+	for _, alias := range spec.Aliases {
+		if qualified {
+			alias = ProjectTargetName(project, alias)
+		}
+		if exists(alias) {
+			if match != name {
+				return name // Multiple legacy entries require an exact name.
+			}
+			match = alias
+		}
+	}
+	return match
+}
+
 // MatchesTargetName checks explicit target declarations, including aliases and
 // targets sharing a folder for this resource and scope.
 func MatchesTargetName(skillTarget, configTarget string, agents, project bool) bool {

@@ -432,6 +432,7 @@ func cmdDiffGlobal(targetName string, kind resourceKindFilter, opts diffRenderOp
 		return err
 	}
 
+	targetName = config.ResolveTargetKey(cfg.Targets, targetName)
 	// Agent-only diff
 	if kind == kindAgents {
 		return diffGlobalAgents(cfg, targetName, opts, start)
