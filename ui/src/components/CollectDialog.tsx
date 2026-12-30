@@ -34,6 +34,8 @@ type Outcome = {
 };
 
 function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT>) {
+  const chosen = reason?.match(/^in more than one target; selected the one from (.+)$/);
+  if (chosen) return t('collectDialog.skipReason.duplicate', { target: chosen[1] });
   switch (reason) {
     case 'already in source; collect cannot copy it onto itself':
       return t('collectDialog.skipReason.selfCopy');
@@ -104,26 +106,32 @@ export default function CollectDialog({
     setError('');
     const outcomes: Outcome[] = [];
     try {
-      // A name the source already has is only collected with force, which replaces the source copy.
+      // Results are keyed by name only. A skill and an agent may share a name.
+      const skills = chosenItems.filter((i) => i.kind !== 'agent');
+      const agents = chosenItems.filter((i) => i.kind === 'agent');
       for (const [group, force] of [
-        [chosenItems.filter((i) => !conflict(i)), false],
-        [chosenItems.filter(conflict), true],
+        [skills.filter((i) => !conflict(i)), false],
+        [agents.filter((i) => !conflict(i)), false],
+        [skills.filter(conflict), true],
+        [agents.filter(conflict), true],
       ] as const) {
         if (!group.length) continue;
         const res = await api.collect({
           skills: group.map((i) => ({ name: i.name, targetName: i.targetName, kind: i.kind })),
           force,
         });
+        const reported = new Set<string>();
         for (const item of group) {
-          const failure = res.failed?.[item.name];
+          // The API reports by name, so only the first copy sent can have been pulled or failed.
+          const first = !reported.has(item.name);
+          reported.add(item.name);
+          const failure = first ? res.failed?.[item.name] : undefined;
           outcomes.push(
             failure
               ? { item, outcome: 'failed', error: failure }
-              : {
-                  item,
-                  outcome: res.pulled?.includes(item.name) ? 'pulled' : 'skipped',
-                  reason: res.warnings?.[item.name],
-                },
+              : first && res.pulled?.includes(item.name)
+                ? { item, outcome: 'pulled' }
+                : { item, outcome: 'skipped', reason: res.warnings?.[item.name] },
           );
         }
       }
@@ -162,21 +170,30 @@ export default function CollectDialog({
         <div className="db">
           <div className="ss-list !shadow-none">
             {results.map(({ item, outcome, error: why, reason }) => (
-              <div key={keyOf(item)} className="ss-r !min-h-11">
+              <div key={keyOf(item)} className="ss-r !min-h-11 !items-start !py-2.5">
                 {outcome === 'pulled' ? (
-                  <CircleCheck size={16} className="shrink-0 text-ok" />
+                  <CircleCheck size={16} className="mt-[5px] shrink-0 text-ok" />
                 ) : outcome === 'skipped' ? (
-                  <CircleMinus size={16} className="shrink-0 text-ink-3" />
+                  <CircleMinus size={16} className="mt-[5px] shrink-0 text-ink-3" />
                 ) : (
-                  <CircleX size={16} className="shrink-0 text-bad" />
+                  <CircleX size={16} className="mt-[5px] shrink-0 text-bad" />
                 )}
                 <KindMark kind={item.kind} />
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-0.5">
-                  <span className="min-w-0 flex-auto break-words font-mono text-[13px] font-semibold">
-                    {displayName(item)}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere]">
+                  {/* As tall as the kind mark, so the first line centres on it. */}
+                  <span className="flex min-h-[26px] flex-wrap items-center gap-x-3">
+                    <span className="min-w-0 font-mono text-[13px] font-semibold">
+                      {displayName(item)}
+                    </span>
+                    {!target && (
+                      <span className="flex items-center gap-1.5 text-[13px] text-ink-3">
+                        <AgentIcon target={item.targetName} size={14} />
+                        {item.targetName}
+                      </span>
+                    )}
                   </span>
                   <span
-                    className={`min-w-0 break-words text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
+                    className={`text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
                   >
                     {outcome === 'pulled'
                       ? t('collectDialog.pulled')

@@ -132,6 +132,10 @@ Local agents in targets
 
 source 폴더가 그룹(자체 `SKILL.md` 없이 skill을 모아 둔 폴더)이거나, target 쪽 사본에는 없는 skill이 안에 들어 있는 skill이면, 폴더를 교체할 때 안에 있는 skill이 삭제될 수 있으므로 `collect`는 `--force`를 사용해도 해당 항목을 건너뜁니다. 그래도 수집하려면 target에서 폴더 이름을 바꾸고 `SKILL.md`의 `name:`도 같은 이름으로 맞추세요.
 
+여러 target에 같은 이름의 항목이 있으면 `collect --all`은 target 이름순으로 첫 번째 target의 항목을 수집하고 나머지는 건너뜁니다. `--force`를 사용해도 마찬가지입니다.
+
+다른 target의 항목을 사용하려면 `skillshare collect cursor`(agent는 `skillshare collect agents cursor`)처럼 해당 target을 지정해 수집하세요. source에 같은 이름이 이미 있으면 `--force`를 추가하세요.
+
 ## 워크플로우
 
 target에서 skill을 생성한 후의 일반적인 워크플로우입니다.

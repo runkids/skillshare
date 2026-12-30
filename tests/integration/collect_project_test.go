@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"skillshare/internal/testutil"
@@ -206,5 +207,56 @@ func TestCollectProject_KeepsGroup(t *testing.T) {
 				t.Errorf("%s changed: %q", name, got)
 			}
 		}
+	}
+}
+
+func TestCollectProject_SharedName(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, second string
+		args               []string
+	}{
+		{"notes", "skills/notes/SKILL.md", ".agents", []string{"collect"}},
+		{"tutor.md", "agents/tutor.md", ".cursor", []string{"collect", "agents"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("cursor", "claude")
+			sb.WriteFile(filepath.Join(root, ".claude", tc.path), "claude")
+			sb.WriteFile(filepath.Join(root, tc.second, tc.path), "cursor")
+			dest := filepath.Join(root, ".skillshare", tc.path)
+
+			type report struct {
+				Pulled, Skipped []string
+				Warnings        map[string]string
+			}
+			check := func(want report, flags ...string) {
+				t.Helper()
+				args := append(tc.args, "--all", "-p", "--json")
+				result := sb.RunCLIInDir(root, append(args, flags...)...)
+				result.AssertSuccess(t)
+				var got report
+				if err := json.Unmarshal([]byte(result.Stdout), &got); err != nil {
+					t.Fatalf("%v: %s", err, result.Stdout)
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("flags %v: got %+v, want %+v", flags, got, want)
+				}
+			}
+			want := report{
+				Pulled: []string{tc.name}, Skipped: []string{tc.name},
+				Warnings: map[string]string{tc.name: "in more than one target; selected the one from claude"},
+			}
+			check(want, "--dry-run")
+			if sb.FileExists(dest) {
+				t.Fatal("preview wrote to source")
+			}
+			check(want)
+			check(want, "--dry-run", "--force")
+			check(want, "--force")
+			if data, err := os.ReadFile(dest); err != nil || string(data) != "claude" {
+				t.Fatalf("collected %q, err %v", data, err)
+			}
+		})
 	}
 }

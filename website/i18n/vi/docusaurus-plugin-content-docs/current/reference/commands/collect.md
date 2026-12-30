@@ -133,6 +133,10 @@ Local agents in targets
 
 Ngay cả với `--force`, `collect` bỏ qua một skill nếu thư mục source của nó là một nhóm (skill trong một thư mục không có `SKILL.md` riêng), hoặc một skill có skill lồng nhau mà bản sao ở target không có, vì thay thế thư mục có thể xóa chúng. Để collect nó bất chấp, hãy đổi tên thư mục của nó trong target, và `name:` trong `SKILL.md` của nó cho khớp.
 
+Khi nhiều target có mục trùng tên, `collect --all` lấy mục từ target đầu tiên theo thứ tự tên và bỏ qua các mục còn lại, kể cả khi dùng `--force`.
+
+Để chọn phiên bản khác, hãy chỉ định target, ví dụ `skillshare collect cursor` hoặc `skillshare collect agents cursor` cho agent. Thêm `--force` nếu tên đó đã có trong nguồn.
+
 ## Quy trình {#workflow}
 
 Quy trình điển hình sau khi tạo một skill trong một target:
