@@ -202,17 +202,19 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "target entry is not a directory", Kind: kindSkill})
 				} else if manifest.KeepCopy(resolved.TargetName, targetSkillPath, ignorePatterns) {
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "skip", Reason: ssync.EditedCopyReason, Kind: kindSkill})
-				} else if recorded := manifest.Naming[resolved.TargetName]; recorded != "" && recorded != resolved.Naming {
-					// A copy made under another naming carries another name:, so sync re-copies it.
-					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.NamingChangedReason, Kind: kindSkill})
 				} else {
-
-					if validStamp && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
+					recorded := manifest.Naming[resolved.TargetName]
+					namingChanged := recorded != "" && recorded != resolved.Naming
+					if !namingChanged && validStamp && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
 						continue
 					}
 					modeChanged, localMode := manifest.CopyModeChanges(skill.SourcePath, sc.Path, resolved.TargetName, ignorePatterns, validStamp)
 					if localMode {
 						dt.Items = append(dt.Items, diffItem{Action: "skip", Skill: resolved.TargetName, Reason: ssync.EditedCopyReason, Kind: kindSkill})
+						continue
+					}
+					if namingChanged {
+						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.NamingChangedReason, Kind: kindSkill})
 						continue
 					}
 					srcChecksum, checksumErr := ssync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)

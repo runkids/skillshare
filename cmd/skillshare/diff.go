@@ -815,19 +815,18 @@ func collectCopyDiff(r *targetDiffResult, targetName, targetPath, source string,
 			r.items = append(r.items, copyDiffEntry{action: "skip", name: resolved.TargetName, reason: sync.EditedCopyReason, srcDir: srcDir, dstDir: dstDir})
 			continue
 		}
-		// A copy made under another naming carries another name:, so sync re-copies it.
-		if recorded := manifest.Naming[resolved.TargetName]; recorded != "" && recorded != resolved.Naming {
-			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.NamingChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
-			continue
-		}
-		// Fast path: the source is as it was when copied
-
-		if validStamp && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
+		recorded := manifest.Naming[resolved.TargetName]
+		namingChanged := recorded != "" && recorded != resolved.Naming
+		if !namingChanged && validStamp && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
 			continue
 		}
 		modeChanged, localMode := manifest.CopyModeChanges(skill.SourcePath, targetPath, resolved.TargetName, ignorePatterns, validStamp)
 		if localMode {
 			r.items = append(r.items, copyDiffEntry{action: "skip", name: resolved.TargetName, reason: sync.EditedCopyReason})
+			continue
+		}
+		if namingChanged {
+			r.items = append(r.items, copyDiffEntry{action: "modify", name: resolved.TargetName, reason: sync.NamingChangedReason, isSync: true, srcDir: srcDir, dstDir: dstDir})
 			continue
 		}
 		srcChecksum, err := sync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)

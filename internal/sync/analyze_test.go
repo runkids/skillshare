@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"skillshare/internal/config"
@@ -203,6 +204,24 @@ func TestTargetSkills_CopyModeCountsEditedCopies(t *testing.T) {
 		writeAnalyzeSkill(t, src, "notes", "source")
 		syncCopy(t, target, src)
 		writeAnalyzeSkill(t, dst, "notes", "edited")
+		want(t, analyze(), "notes", true)
+	})
+	t.Run("permission conflict holds older content", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("no executable bits")
+		}
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "notes", "source")
+		if err := os.WriteFile(filepath.Join(src, "notes", "run.sh"), []byte("run"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		syncCopy(t, target, src)
+		if err := os.Chmod(filepath.Join(dst, "notes", "run.sh"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		writeAnalyzeSkill(t, src, "notes", "updated source")
+		want(t, analyze(), "notes", true)
+		syncCopy(t, target, src)
 		want(t, analyze(), "notes", true)
 	})
 	t.Run("source changed, copy unedited", func(t *testing.T) {
