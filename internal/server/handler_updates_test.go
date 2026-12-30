@@ -76,6 +76,8 @@ func TestManualVersionCheckSkillResult(t *testing.T) {
 		} {
 			t.Run(mode+"/"+tt.name, func(t *testing.T) {
 				t.Setenv(config.AutoUpdateCheckEnv, "false")
+				t.Setenv("XDG_CACHE_HOME", t.TempDir())
+				versioncheck.SaveRemoteSkillVersion("") // an earlier failed check
 				source := t.TempDir()
 				if err := os.MkdirAll(filepath.Join(source, "skillshare"), 0755); err != nil {
 					t.Fatal(err)
@@ -123,6 +125,8 @@ func TestManualVersionCheckSkillResult(t *testing.T) {
 					}
 				} else if body["skillLatest"] != "1.0.0" || body["skillUpdateAvailable"] != false || body["cliUpdateAvailable"] != false {
 					t.Fatalf("current versions not verified: %s", rec.Body.String())
+				} else if got := versioncheck.CachedRemoteSkillVersion(); got != "1.0.0" {
+					t.Fatalf("cached skill version = %q, want the manual check's 1.0.0", got)
 				}
 			})
 		}

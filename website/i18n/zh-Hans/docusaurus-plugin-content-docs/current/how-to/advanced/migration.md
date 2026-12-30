@@ -126,7 +126,7 @@ skillshare backup -g
 skillshare backup -g --list
 ```
 
-检查输出中的失败，确认实际 skill 文件已覆盖。Target 备份会**跳过 symlink**，不会备份链接指向的内容，也不包含 target 目录外的 npx lock。它只是第 1 步快照的补充，不能取代快照。
+检查输出中的失败，确认实际 skill 文件已覆盖。指向 Skillshare source 以外的链接，target 备份只会保存链接本身，**不包含链接指向的文件**。只有链接的 target 完全不会备份，target 目录外的 npx lock 也不会包含在内。它只是第 1 步快照的补充，不能取代快照。
 
 ### 第 3 步：选择本地副本或上游跟踪
 
@@ -182,7 +182,7 @@ Force 会作用于配置的 targets，不是单个 skill 的迁移开关。若�
 
 Skillshare 不会移除旧 npx lock 条目。交接后不要对已迁移的 skills 使用 `npx skills update`、`remove`、`install` 或 `sync`。部分迁移时，避免未指定范围而包含它们的批量命令。
 
-若要回滚，先暂停两个管理工具，再一起恢复保存的原始文件、链接布局与 lock。Skillshare target 备份可协助恢复本地文件，但无法单独重建原始 npx symlink 或 lock。
+若要回滚，先暂停两个管理工具，再一起恢复保存的原始文件、链接布局与 lock。Skillshare target 备份可协助恢复本地文件和部分链接，但不要靠它恢复原始的 npx 链接布局，而且它不包含 lock。
 
 ### 项目安装与 npm 同步
 
@@ -358,9 +358,9 @@ cp -r ~/.config/skillshare/skills/deploy-rules .skillshare/skills/
 ### 第 3 步：从 Global 中移除（可选）
 
 ```bash
-skillshare uninstall api-guide
-skillshare uninstall deploy-rules
-skillshare sync   # 清理 Global 符号链接
+skillshare uninstall api-guide -g
+skillshare uninstall deploy-rules -g
+skillshare sync -g   # 清理 Global 符号链接
 ```
 
 ### 第 4 步：Sync 并提交
@@ -412,8 +412,13 @@ skillshare restore cursor
 ### 重新开始
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 目标备份不包含 config.yaml。保留原文件，同步前恢复 MCP、钩子、extras 和过滤器设置。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

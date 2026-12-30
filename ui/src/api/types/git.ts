@@ -44,6 +44,10 @@ export interface PushResponse {
   success: boolean;
   message: string;
   dryRun?: boolean;
+  /** What a finished push warned about; also part of the message. */
+  warnings?: string[];
+  /** Sources outside the repository, which a push leaves out. */
+  notBackedUp?: { name: string; path: string }[];
 }
 
 export interface PullResponse {

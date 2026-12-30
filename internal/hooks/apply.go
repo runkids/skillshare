@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -253,6 +254,7 @@ func (s *Service) draftSource(m Mutation) (*Source, map[string]bool, map[string]
 		replace[root+"\x00"+m.Name] = true
 	}
 	if m.Adopt {
+		source.nativeImport = m.NativeImport
 		adopt[root+"\x00"+m.Name] = true
 		if m.AdoptSource != "" {
 			source.adoptSources[root+"\x00"+m.Name] = m.AdoptSource
@@ -376,24 +378,25 @@ func (s *Service) Mutate(m Mutation, revision string, sync bool) (*Result, error
 	return result, err
 }
 
-// recordAdopted claims the registrations an import adopts without syncing, so the
-// next sync adopts them in place instead of reporting a conflict.
+// recordAdopted claims the registrations an import adopts without syncing, and
+// drops any stale records it released, so the next sync adopts them in place
+// instead of reporting a conflict.
 func (s *Service) recordAdopted(p *Plan) error {
-	if len(p.adopted) == 0 && len(p.adoptedFiles) == 0 {
+	if len(p.adopted) == 0 && len(p.adoptedFiles) == 0 && len(p.released) == 0 {
 		return nil
 	}
 	state, _, err := s.loadLedger()
 	if err != nil {
 		return err
 	}
-	for _, key := range p.adopted {
-		if r, ok := p.state.Records[key]; ok {
-			r.Adopted = true
-			state.Records[key] = r
-		}
+	for key, r := range p.adopted {
+		state.Records[key] = r
 	}
 	for key, r := range p.adoptedFiles {
 		state.Records[key] = r
+	}
+	for _, key := range p.released {
+		delete(state.Records, key)
 	}
 	return writeJSONFile(s.statePath(), state)
 }
@@ -449,6 +452,11 @@ func (s *Service) ApplyProject(revision, root string) (*Result, error) {
 	if revision != p.Revision {
 		return nil, ErrStaleRevision
 	}
+	// Only this root's files are written, also when another one blocks the plan.
+	for _, moved := range p.moved {
+		p.Warnings = slices.DeleteFunc(p.Warnings, func(w string) bool { return slices.Contains(moved, w) })
+	}
+	p.Warnings = append(p.Warnings, p.moved[root]...)
 	return s.applyScoped(p, &root)
 }
 
@@ -487,9 +495,8 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 	// Persist adoptions before the first write: Mutate has already saved the source, so
 	// a later refresh or write error must not lose ownership of the imported native hook.
 	adoptedChanged := false
-	for _, key := range p.adopted {
-		if r, ok := p.state.Records[key]; ok && inScope(r.Root) {
-			r.Adopted = true
+	for key, r := range p.adopted {
+		if inScope(r.Root) {
 			state.Records[key] = r
 			adoptedChanged = true
 		}
@@ -497,6 +504,12 @@ func (s *Service) applyScoped(p *Plan, root *string) (*Result, error) {
 	for key, r := range p.adoptedFiles {
 		if inScope(r.Root) {
 			state.Records[key] = r
+			adoptedChanged = true
+		}
+	}
+	for _, key := range p.released {
+		if r, ok := state.Records[key]; ok && inScope(r.Root) {
+			delete(state.Records, key)
 			adoptedChanged = true
 		}
 	}
@@ -920,6 +933,7 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 	}
 	f := &filePlan{path: b.Path, target: b.Target, agent: scope.agentOf(b.Target), root: b.Root, base: base, kind: b.Kind, before: current, exists: exists, mode: mode}
 	change := Change{Target: b.Target, Path: b.Path, Root: b.Root, Action: "restore"}
+	var moved []string
 	conflict := func(message string) {
 		change.Action, change.Message = "conflict", message
 		p.Blocked = true
@@ -1175,6 +1189,13 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 					p.state.Records[key] = r
 				}
 			}
+			if f.agent == "codex" {
+				written, err := parseNative(f.agent, after)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", b.Path, err)
+				}
+				moved = movedCodexHooks(b.Path, b.Root, b.Owner, s.ProjectRoot != "", doc, written, p.state.Records)
+			}
 		}
 	}
 	gitRevision := ""
@@ -1196,6 +1217,8 @@ func (s *Service) PreviewRestore(id string) (*Plan, error) {
 		f.ops, f.write, f.remove, f.keys = nil, nil, false, nil
 		f.include, f.gitSection = nil, nil
 		p.state = ledger{Version: 1, Records: state.Records, Created: state.Created, NewFiles: state.NewFiles, Dirs: state.Dirs}
+	} else {
+		p.Warnings = append(p.Warnings, moved...)
 	}
 	p.Changes = append(p.Changes, change)
 	p.files = []*filePlan{f}

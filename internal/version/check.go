@@ -19,6 +19,9 @@ const (
 	githubRepo    = "runkids/skillshare"
 	checkInterval = 24 * time.Hour
 	cacheFileName = "version-check.json"
+
+	fetchTimeout = 15 * time.Second // for a lookup the user asked for
+	checkTimeout = time.Second      // for an automatic check, which commands wait for
 )
 
 // Cache holds version check cache data
@@ -170,17 +173,24 @@ func parseVersionParts(ver string) ([]int, error) {
 // FetchLatestVersionFor asks the source the install updates from: Homebrew
 // for a brew install, PyPI for a wheel, and GitHub releases otherwise.
 func FetchLatestVersionFor(method InstallMethod) (string, error) {
+	return fetchLatestVersionFor(method, fetchTimeout)
+}
+
+// fetchLatestVersionFor limits the HTTP lookups to timeout. brew has no limit,
+// since starting it can take longer than checkTimeout.
+func fetchLatestVersionFor(method InstallMethod, timeout time.Duration) (string, error) {
 	switch {
 	case method == InstallBrew:
 		return FetchBrewLatestVersion()
 	case method.IsPyPI():
-		return FetchPyPILatestVersion()
+		return FetchPyPILatestVersion(timeout)
 	}
-	return FetchLatestVersionOnly()
+	return FetchLatestVersionOnly(timeout)
 }
 
 // Check checks if a new version is available, asking the source that
-// FetchLatestVersionFor picks for method.
+// FetchLatestVersionFor picks for method. A failed attempt counts as the check
+// for this checkInterval, so an unreachable source does not delay every command.
 // Returns nil if no check is needed or if there's no update.
 func Check(currentVersion string, method InstallMethod) *CheckResult {
 	// Don't check for dev builds
@@ -209,22 +219,20 @@ func Check(currentVersion string, method InstallMethod) *CheckResult {
 	needsFetch := cache == nil || time.Since(cache.LastChecked) > checkInterval
 
 	if needsFetch {
-		latestVersion, err := FetchLatestVersionFor(method)
-
-		if err != nil {
-			// Silently fail - don't bother user with network errors
-			return nil
+		if cache == nil {
+			cache = &Cache{}
+		}
+		// Silently fail - don't bother user with network errors, and keep the version already known
+		if latestVersion, err := fetchLatestVersionFor(method, checkTimeout); err == nil {
+			cache.LatestVersion = latestVersion
 		}
 
 		// Update cache
-		cache = &Cache{
-			LastChecked:   time.Now(),
-			LatestVersion: latestVersion,
-		}
+		cache.LastChecked = time.Now()
 		_ = saveCache(cache) // Ignore save errors
 	}
 
-	if cache == nil || cache.LatestVersion == "" {
+	if cache.LatestVersion == "" {
 		return nil
 	}
 

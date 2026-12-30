@@ -276,12 +276,16 @@ skillshare pull
 
 ### Push が失敗する（remote が先に進んでいる）
 
+Git が `fetch first` または `non-fast-forward` を返した場合は、先にリモートの新しいコミットを取り込んでください。`[remote rejected]` の場合は、エラーの上にあるサーバーの説明を確認してください。プルしてもブランチ保護やファイルサイズの制限は解除されません。
+
 ```
 $ skillshare push
-Push failed
+✗ Push failed
   Remote may have newer changes
-  Run: skillshare pull
-  Then: skillshare push
+
+Next
+  skillshare pull  get them first
+  skillshare push  then push again
 ```
 
 **解決策:**
@@ -318,7 +322,7 @@ git stash pop
 
 ### マージの競合
 
-両方のマシンでコミットした場合、`pull` はそれらをマージします。`.metadata.json` の競合は自動で解決されます。それ以外のファイルで競合が起きると、`pull` は停止してマージを取り消し、該当ファイルを表示します:
+初回の pull でも `.metadata.json` をエントリごとにマージし、両マシンで `.gitignore` の管理ブロックに追加したルールをまとめます。どちらかで削除したルールは復活しません。ブロック外の競合は手動で解決してください。 その他の競合があると pull は停止し、マージを取り消して対象ファイルを表示します。
 
 ```
 $ skillshare pull

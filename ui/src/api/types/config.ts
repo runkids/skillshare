@@ -39,6 +39,7 @@ export interface SkillignoreResponse {
   exists: boolean;
   path: string;
   raw: string;
+  revision: string;
   local?: IgnoreLocalFile;
   stats?: SkillignoreStats;
 }
@@ -55,6 +56,7 @@ export interface AgentignoreResponse {
   exists: boolean;
   path: string;
   raw: string;
+  revision: string;
   local?: IgnoreLocalFile;
   stats?: AgentignoreStats;
 }

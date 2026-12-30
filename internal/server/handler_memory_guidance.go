@@ -46,6 +46,7 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 	for _, t := range s.instructionTargets() {
 		reader := memory.GuidanceReader{Name: t.Name, MaxChars: t.MaxChars}
 		own := memory.GuidanceSource{Read: t.Path, Live: true}
+		firstImport := 0
 		for _, a := range t.Assigned {
 			extra, ok := s.sharedExtra(a.Name)
 			if !ok {
@@ -53,23 +54,31 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 			}
 			src := memory.GuidanceSource{Read: filepath.Join(s.extrasSourceDir(extra), extra.File), Shared: a.Name, Live: a.Status == "synced"}
 			src.Write = src.Read
-			if a.Mode != "import" {
-				// A link or copy is the target's own file; edit the source.
-				own.Write, own.Shared, own.Live = src.Write, a.Name, src.Live
-				if !src.Live {
-					own = src
+			switch a.Mode {
+			case "import":
+				if src.Live && firstImport == 0 {
+					firstImport = len(reader.Sources) + 1
+				}
+			case "prepend", "append":
+				// Each embedded block has its own sync state and write destination.
+				// Keep the last synced block as the default when adding guidance.
+				if !own.LocalOnly || src.Live {
+					reader.Dest = len(reader.Sources) + 1
+				}
+				own.LocalOnly = true
+			default:
+				// A link or copy replaces the entire target.
+				own = src
+				if src.Live {
+					own.Read = t.Path
 				}
 				continue
 			}
 			reader.Sources = append(reader.Sources, src)
 		}
 		reader.Sources = append([]memory.GuidanceSource{own}, reader.Sources...)
-		// A tool that imports shared files gets the block in the first synced one.
-		for i, src := range reader.Sources[1:] {
-			if src.Live {
-				reader.Dest = i + 1
-				break
-			}
+		if firstImport != 0 {
+			reader.Dest = firstImport
 		}
 		in.Readers = append(in.Readers, reader)
 	}
@@ -90,6 +99,7 @@ func (s *Server) handleMemoryGuidance(w http.ResponseWriter, r *http.Request) {
 
 type guidanceRequest struct {
 	Targets []string          `json:"targets"`
+	Remove  []string          `json:"remove"`
 	Modes   map[string]string `json:"modes"` // target name to passive or active
 	Token   string            `json:"token"`
 }
@@ -118,6 +128,7 @@ func (s *Server) handleMemoryGuidancePlan(w http.ResponseWriter, r *http.Request
 		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
 		return
 	}
+	in.Remove = body.Remove
 	plan, err := memory.PlanGuidance(in, body.Targets, body.Modes)
 	if err != nil {
 		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
@@ -143,6 +154,7 @@ func (s *Server) handleMemoryGuidanceApply(w http.ResponseWriter, r *http.Reques
 		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
 		return
 	}
+	in.Remove = body.Remove
 	res, err := memory.ApplyGuidance(in, body.Targets, body.Modes, body.Token, func(c memory.GuidanceChange) []memory.GuidanceFailure {
 		var out []memory.GuidanceFailure
 		if extra, ok := s.sharedExtra(c.Shared); ok && c.Shared != "" {
@@ -179,7 +191,7 @@ func (s *Server) handleMemoryGuidanceApply(w http.ResponseWriter, r *http.Reques
 	if len(failures) > 0 {
 		status, msg = "partial", failures[0].Path+": "+failures[0].Error
 	}
-	s.writeOpsLog("memory-guidance", status, start, map[string]any{"targets": body.Targets, "modes": body.Modes, "files": applied, "scope": "ui"}, msg)
+	s.writeOpsLog("memory-guidance", status, start, map[string]any{"targets": body.Targets, "remove": body.Remove, "modes": body.Modes, "files": applied, "scope": "ui"}, msg)
 	// Syncing copies changes what the chains show, so resolve them again.
 	in, _ = s.guidanceInput()
 	writeJSON(w, map[string]any{"success": len(failures) == 0, "applied": applied, "errors": failures, "targets": memory.GuidanceStatus(in)})

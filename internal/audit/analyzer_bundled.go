@@ -44,6 +44,26 @@ func bundledYAMLRules() []yamlRule {
 
 func isBundledConfig(path string) bool { return slices.Contains(bundledPaths, path) }
 
+// redactHookFile hides what text findings in a hook or settings file quote: a
+// command there can hold credentials. It matches at any depth, because the scan
+// of a whole repository meets the files inside its skills. The full path decides:
+// the scanned root can be the .claude folder itself.
+func redactHookFile(path string, findings []Finding) {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	p := "/" + filepath.ToSlash(path)
+	if !strings.HasSuffix(p, "/hooks.json") && !strings.HasSuffix(p, "/.claude/settings.json") && !strings.HasSuffix(p, "/.claude/settings.local.json") {
+		return
+	}
+	for i := range findings {
+		findings[i].Snippet = bundledEvidence(findings[i].Snippet)
+		for j, l := range findings[i].RelatedLocations {
+			findings[i].RelatedLocations[j].Snippet = bundledEvidence(l.Snippet)
+		}
+	}
+}
+
 // OpenRoot confines symlinks as well as directory traversal to the resolved
 // skill root. Check type before opening so FIFOs/devices cannot block the scan.
 func collectBundled(root string, cache map[string][]byte) (gaps []Finding) {

@@ -456,3 +456,56 @@ func TestFormatHooksExternalLog_NamesTheRule(t *testing.T) {
 		t.Fatalf("unexpected pairs: %+v", pairs)
 	}
 }
+
+func TestFormatAuditRulesLog_ShowsActionTargetSeverityAndScope(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       map[string]any
+		wantDetail string
+		wantPairs  map[string]string
+	}{
+		{
+			name:       "enable ids",
+			args:       map[string]any{"action": "enable", "ids": []any{"rule-a", "rule-b"}, "scope": "global"},
+			wantDetail: "enable, ids=rule-a, rule-b, scope=global",
+			wantPairs:  map[string]string{"action": "enable", "ids": "rule-a,rule-b", "scope": "global"},
+		},
+		{
+			name:       "severity pattern",
+			args:       map[string]any{"action": "severity", "pattern": "prompt-injection", "severity": "medium", "scope": "project"},
+			wantDetail: "severity, pattern=prompt-injection, severity=MEDIUM, scope=project",
+			wantPairs:  map[string]string{"action": "severity", "pattern": "prompt-injection", "severity": "MEDIUM", "scope": "project"},
+		},
+		{
+			name:       "reset",
+			args:       map[string]any{"action": "reset", "scope": "global"},
+			wantDetail: "reset, scope=global",
+			wantPairs:  map[string]string{"action": "reset", "scope": "global"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			e := oplog.Entry{Command: "audit-rules", Args: tc.args}
+			if got := formatLogDetail(e, false); got != tc.wantDetail {
+				t.Fatalf("detail = %q, want %q", got, tc.wantDetail)
+			}
+			gotPairs := map[string]string{}
+			for _, p := range formatLogDetailPairs(e) {
+				if p.isList {
+					gotPairs[p.key] = strings.Join(p.listValues, ",")
+				} else {
+					gotPairs[p.key] = p.value
+				}
+			}
+			if len(gotPairs) != len(tc.wantPairs) {
+				t.Fatalf("pairs = %v, want %v", gotPairs, tc.wantPairs)
+			}
+			for k, want := range tc.wantPairs {
+				if gotPairs[k] != want {
+					t.Errorf("pair %s = %q, want %q", k, gotPairs[k], want)
+				}
+			}
+		})
+	}
+}

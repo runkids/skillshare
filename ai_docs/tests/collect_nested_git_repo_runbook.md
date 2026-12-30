@@ -3,8 +3,9 @@
 ## Scope
 
 Verifies that `skillshare collect` correctly handles skills with nested directory
-structures (e.g., a git-cloned multi-skill repo like `obra/superpowers` placed
-directly in a target). Key behaviors:
+structures (e.g., a git-cloned repo like `obra/superpowers` placed directly in a
+target). Collect takes only folders with a `SKILL.md` at their root, so the
+fixture has one. Key behaviors:
 
 - Nested files and directories are fully copied to source (not just empty dirs)
 - `.git/` directory is skipped during collect (not copied to source)
@@ -70,7 +71,8 @@ echo "// commit command" > "$REPO/commands/commit/index.js"
 
 echo "# Superpowers Docs" > "$REPO/docs/README.md"
 
-# Root-level file
+# Root-level files
+echo "# Superpowers" > "$REPO/SKILL.md"
 echo "// gemini extension" > "$REPO/gemini-extension.js"
 
 # Verify structure
@@ -92,7 +94,7 @@ Expected:
 SOURCE=$(ss status --json | jq -r '.source.path')
 TARGET=$(ss status --json | jq -r '.targets[] | select(.name == "claude") | .path')
 
-# Run collect targeting claude, with --json (implies --force)
+# Run collect targeting claude, with --json (skips the confirmation)
 ss collect claude --json
 ```
 

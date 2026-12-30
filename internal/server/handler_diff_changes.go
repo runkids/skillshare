@@ -182,7 +182,12 @@ func agentCopyChanges(name string, target config.TargetConfig, agentPath, flatNa
 	if err != nil {
 		return nil, err
 	}
-	filtered = ssync.FilterAgentsByTarget(filtered, name)
+	filtered, _ = ssync.SelectTargetAgents(filtered, name, ac)
+	for _, c := range ssync.CheckAgentCollisions(filtered, "") {
+		if c.FlatName == flatName {
+			return nil, fmt.Errorf("%w: %v", errNotSynced, c)
+		}
+	}
 	i := slices.IndexFunc(filtered, func(a resource.DiscoveredResource) bool { return a.FlatName == flatName })
 	if i < 0 {
 		return nil, fmt.Errorf("%s %w %s", flatName, errNotSynced, name)

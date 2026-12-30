@@ -31,6 +31,7 @@ vi.mock('../api/client', async (original) => {
       ...mod.api,
       getHubConfig: vi.fn(),
       putHubConfig: vi.fn(),
+      addHub: vi.fn(),
       listSkills: vi.fn(),
       searchHub: vi.fn(),
       discover: vi.fn(),
@@ -354,4 +355,22 @@ it('adds skills from a picked source pinned to the branch it was installed from'
   expect(
     screen.getByDisplayValue('github.com/acme/skills/tree/dev/skills/review'),
   ).toBeInTheDocument();
+});
+
+it('adds a hub under a name that no saved hub has, and opens the path the server saved', async () => {
+  const other = { label: 'hub.json', url: '/other/hub.json' };
+  const saved = { label: 'hub.json (2)', url: '/home/me/hub.json' };
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole('button', { name: 'Add or create a Hub' }));
+  // Added in the terminal after this page loaded.
+  vi.mocked(api.getHubConfig).mockResolvedValue({ hubs: [other], default: '' });
+  vi.mocked(api.addHub).mockImplementation(async () => {
+    vi.mocked(api.getHubConfig).mockResolvedValue({ hubs: [other, saved], default: '' });
+    return { success: true, hub: saved };
+  });
+  await user.type(screen.getByPlaceholderText('URL or file path'), './hub.json{Enter}');
+  await waitFor(() => expect(api.searchHub).toHaveBeenCalledWith('', saved.url));
+  expect(api.addHub).toHaveBeenCalledWith({ label: 'hub.json (2)', url: './hub.json' });
+  expect(api.putHubConfig).not.toHaveBeenCalled();
 });

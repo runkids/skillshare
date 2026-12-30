@@ -28,7 +28,9 @@ type SkillMeta struct {
 	FileHashes  map[string]string `json:"file_hashes,omitempty"` // sha256:<hex> per file
 	Branch      string            `json:"branch,omitempty"`      // Git branch (when non-default)
 	Commit      string            `json:"commit,omitempty"`      // Full commit SHA, what the lockfile records
-	Layout      string            `json:"layout,omitempty"`      // Files a local install copied
+	Layout      string            `json:"layout,omitempty"`      // Files the install copied
+	// SkillFilter selects the original root before --name is applied.
+	SkillFilter string `json:"skill_filter,omitempty"`
 	// ContentHash digests an archive skill's installed file hashes. Carried
 	// FileHashes may change; this stays the upstream baseline.
 	ContentHash string `json:"content_hash,omitempty"`

@@ -37,6 +37,8 @@ function collectSkipReason(reason: string | undefined, t: ReturnType<typeof useT
   switch (reason) {
     case 'already in source; collect cannot copy it onto itself':
       return t('collectDialog.skipReason.selfCopy');
+    case 'source folder holds other skills; rename the skill in the target to collect it':
+      return t('collectDialog.skipReason.holdsSkills');
     case 'followed source link preserved; collect cannot replace it':
       return t('collectDialog.skipReason.sourceLink');
     default:
@@ -169,18 +171,19 @@ export default function CollectDialog({
                   <CircleX size={16} className="shrink-0 text-bad" />
                 )}
                 <KindMark kind={item.kind} />
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold">
-                  {displayName(item)}
-                </span>
-                <span
-                  className={`min-w-0 truncate text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
-                  title={why ?? collectSkipReason(reason, t)}
-                >
-                  {outcome === 'pulled'
-                    ? t('collectDialog.pulled')
-                    : outcome === 'skipped'
-                      ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
-                      : t('collectDialog.failed', { error: why ?? '' })}
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-0.5">
+                  <span className="min-w-0 flex-auto break-words font-mono text-[13px] font-semibold">
+                    {displayName(item)}
+                  </span>
+                  <span
+                    className={`min-w-0 break-words text-[13px] ${outcome === 'failed' ? 'text-bad' : 'text-ink-2'}`}
+                  >
+                    {outcome === 'pulled'
+                      ? t('collectDialog.pulled')
+                      : outcome === 'skipped'
+                        ? (collectSkipReason(reason, t) ?? t('collectDialog.skipped'))
+                        : t('collectDialog.failed', { error: why ?? '' })}
+                  </span>
                 </span>
               </div>
             ))}
@@ -249,6 +252,13 @@ export default function CollectDialog({
             </Button>
           </div>
         )}
+        {scan.data?.failed?.map((f) => (
+          <div key={`${f.targetName}/${f.error}`} className="ss-note bad">
+            <span className="min-w-0 flex-1 break-words">
+              {f.targetName}: {f.error}
+            </span>
+          </div>
+        ))}
         {scan.isPending ? (
           <div className="flex items-center gap-2 text-[13px] text-ink-2">
             <Spinner size="sm" />
@@ -259,11 +269,13 @@ export default function CollectDialog({
             <span className="flex-1">{scan.error.message}</span>
           </div>
         ) : items.length === 0 ? (
-          <div className="ss-note inf">
-            <span className="flex-1">
-              {t(target ? 'collectDialog.emptyTarget' : 'collectDialog.emptyAll')}
-            </span>
-          </div>
+          !scan.data.failed && (
+            <div className="ss-note inf">
+              <span className="flex-1">
+                {t(target ? 'collectDialog.emptyTarget' : 'collectDialog.emptyAll')}
+              </span>
+            </div>
+          )
         ) : (
           <div className="ss-list max-h-[360px] overflow-y-auto !shadow-none">
             <div className="ss-lh !px-4">

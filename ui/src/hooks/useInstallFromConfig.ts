@@ -11,10 +11,10 @@ export type ConfigInstallPhase = 'idle' | 'running' | 'done' | 'closing';
 const COLLAPSE_MS = 450;
 
 /**
- * Installs what config records but the disk lacks, like bare `skillshare install`.
+ * Installs what config records but the disk lacks, like bare `skillshare install`, for one kind.
  * While a run is shown, `entries` stays the list it started from so rows can show their results.
  */
-export function useInstallFromConfig() {
+export function useInstallFromConfig(kind: ConfigEntry['kind']) {
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: queryKeys.missingConfigEntries,
@@ -28,15 +28,19 @@ export function useInstallFromConfig() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const live = data?.entries ?? [];
+  const live = (data?.entries ?? []).filter((e) => e.kind === kind);
   const entries = phase === 'idle' ? live : snapshot;
   const t = useT();
-  const counts = useEntryCounts();
+  const counts = useEntryCounts(kind);
   const done = phase === 'done' || phase === 'closing';
   const repoSkills = useCountUp(result?.installedRepoSkills ?? 0, done);
   const failed = new Set(result?.failed ?? []);
+  /** Why the run failed, or one line per failed entry. An entry may be missing from `entries`, which lists absent ones only. */
+  const reasons = error ?? (result?.failures ?? []).map((f) => `${f.name}: ${f.error}`).join('\n');
+  const warnings = (result?.warnings ?? []).join('\n');
   const installedRepos = result?.installedRepos ?? 0;
   const installed = result?.installed ?? 0;
+  const moved = result?.moved ?? 0;
   const repos = entries.filter((e) => e.tracked).length;
   /** What a finished run did: "Installed 1 tracked repo (12 skills), 1 failed". */
   const summary = [
@@ -48,6 +52,7 @@ export function useInstallFromConfig() {
           installedRepos > 0 ? repoSkills : undefined,
         ),
       }),
+    moved > 0 && t('install.fromConfig.moved', { count: moved }),
     failed.size > 0 && t('install.fromConfig.failed', { count: failed.size }),
   ]
     .filter(Boolean)
@@ -56,11 +61,11 @@ export function useInstallFromConfig() {
   const contents = counts(repos, entries.length - repos);
 
   const run = useCallback(async () => {
-    setSnapshot(live);
+    setSnapshot(entries); // a retry keeps its rows: what did install is no longer missing
     setPhase('running');
     setError(null);
     try {
-      const r = await api.installFromConfig();
+      const r = await api.installFromConfig(kind);
       setResult(r);
       setPhase('done');
       void invalidate(queryClient, 'configInstalled');
@@ -71,9 +76,9 @@ export function useInstallFromConfig() {
       } else {
         setError((err as Error).message);
       }
-      setPhase('idle');
+      setPhase(done ? 'done' : 'idle'); // idle hides the panel when nothing is missing
     }
-  }, [live, queryClient, t]);
+  }, [kind, entries, done, queryClient, t]);
 
   /** Collapses the finished panel, then hands the list back to the query. */
   const dismiss = useCallback(() => {
@@ -90,6 +95,8 @@ export function useInstallFromConfig() {
     phase,
     done,
     failed,
+    reasons,
+    warnings,
     summary,
     contents,
     error,
@@ -125,20 +132,17 @@ function useCountUp(target: number, active: boolean) {
   return value;
 }
 
-/** "1 tracked repo, 2 skills": what a list of config entries holds. */
-function useEntryCounts() {
+/** "1 tracked repo, 2 skills": what a list of config entries of one kind holds. */
+function useEntryCounts(kind: ConfigEntry['kind']) {
   const t = useT();
-  return (repos: number, skills: number, repoSkills?: number) => {
+  const items = (n: number) => t(plural(`install.fromConfig.${kind}s`, n), { count: n });
+  return (repos: number, single: number, inRepos?: number) => {
     const parts: string[] = [];
     if (repos > 0) {
       const label = t(plural('install.fromConfig.repos', repos), { count: repos });
-      parts.push(
-        repoSkills === undefined
-          ? label
-          : `${label} (${t(plural('install.fromConfig.skills', repoSkills), { count: repoSkills })})`,
-      );
+      parts.push(inRepos === undefined ? label : `${label} (${items(inRepos)})`);
     }
-    if (skills > 0) parts.push(t(plural('install.fromConfig.skills', skills), { count: skills }));
+    if (single > 0) parts.push(items(single));
     return parts.join(', ');
   };
 }

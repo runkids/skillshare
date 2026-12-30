@@ -20,6 +20,9 @@ type CompiledRule struct {
 	Exclude              string   `json:"exclude,omitempty"`
 	Enabled              bool     `json:"enabled"`
 	Source               string   `json:"source"` // "builtin", "global", "project"
+	// BuiltinOff marks a built-in rule that is off because the `builtin` key
+	// turned all built-in rules off, whatever its own override says.
+	BuiltinOff bool `json:"builtinOff,omitempty"`
 	// SeverityContext names a context that lowers this rule's findings,
 	// e.g. SeverityContextPythonInert; empty when none applies.
 	SeverityContext string `json:"severityContext,omitempty"`
@@ -37,33 +40,32 @@ type PatternGroup struct {
 // ListRules returns all rules (builtin + global overrides) with enable/disable status.
 // Disabled rules are included with Enabled=false.
 func ListRules() ([]CompiledRule, error) {
-	base := builtinYAML()
-	globalUser, err := loadUserRules(globalAuditRulesPath())
+	global, err := loadUserRulesFile(globalAuditRulesPath())
 	if err != nil {
 		return nil, err
 	}
-	return buildCompiledList(base, globalUser, nil)
+	return buildCompiledList(builtinYAML(), global, nil)
 }
 
 // ListRulesWithProject returns all rules (builtin + global + project overrides)
 // with enable/disable status.
 func ListRulesWithProject(projectRoot string) ([]CompiledRule, error) {
-	base := builtinYAML()
-	globalUser, err := loadUserRules(globalAuditRulesPath())
+	global, err := loadUserRulesFile(globalAuditRulesPath())
 	if err != nil {
 		return nil, err
 	}
 	projectPath := filepath.Join(projectdir.Resolve(projectRoot), auditRulesFileName)
-	projectUser, err := loadUserRules(projectPath)
+	project, err := loadUserRulesFile(projectPath)
 	if err != nil {
 		return nil, err
 	}
-	return buildCompiledList(base, globalUser, projectUser)
+	return buildCompiledList(builtinYAML(), global, project)
 }
 
 // buildCompiledList merges base, global user, and project user rule layers
 // and produces the full listing. Disabled rules are included with Enabled=false.
-func buildCompiledList(base, globalUser, projectUser []yamlRule) ([]CompiledRule, error) {
+func buildCompiledList(base []yamlRule, global, project *rulesFile) ([]CompiledRule, error) {
+	globalUser, projectUser := global.rules(), project.rules()
 	for _, layer := range [][]yamlRule{base, globalUser, projectUser} {
 		for _, r := range layer {
 			if err := validateRuleFiles(r.Files); err != nil {
@@ -80,13 +82,7 @@ func buildCompiledList(base, globalUser, projectUser []yamlRule) ([]CompiledRule
 	projectPatternOverrides := patternLevelSet(projectUser)
 
 	// Merge layers: base → global → project
-	merged := base
-	if globalUser != nil {
-		merged = mergeYAMLRules(merged, globalUser)
-	}
-	if projectUser != nil {
-		merged = mergeYAMLRules(merged, projectUser)
-	}
+	merged, switchedOff := mergeRuleLayers(base, global, project)
 
 	var result []CompiledRule
 	for _, yr := range merged {
@@ -125,6 +121,7 @@ func buildCompiledList(base, globalUser, projectUser []yamlRule) ([]CompiledRule
 			Exclude:              yr.Exclude,
 			Enabled:              enabled,
 			Source:               source,
+			BuiltinOff:           switchedOff[yr.ID],
 			SeverityContext:      severityContext,
 		})
 	}

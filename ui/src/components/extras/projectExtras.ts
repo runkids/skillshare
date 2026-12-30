@@ -52,13 +52,13 @@ export const underProject = (rel: string) => (rel === '.' ? '' : rel);
 export const projectDest = (project: string, rel: string, file?: string) =>
   `${project}/${[underProject(rel), file].filter(Boolean).join('/')}`;
 
-export type GroupAction = 'sync' | 'force' | 'edit' | 'remove' | 'editInProject';
+export type GroupAction = 'map' | 'sync' | 'force' | 'edit' | 'remove' | 'editInProject';
 
 /**
  * The actions in an extra's group menu. A project's extra is edited on its project's page,
- * so the Extras page offers a link there instead of edit and remove.
+ * so the Extras page offers a link there instead of edit and remove. Its relation map is there too.
  */
 export function groupActions(extra: Pick<Extra, 'project'>, onProjectPage: boolean): GroupAction[] {
   if (extra.project && !onProjectPage) return ['sync', 'force', 'editInProject'];
-  return ['sync', 'force', 'edit', 'remove'];
+  return ['map', 'sync', 'force', 'edit', 'remove'];
 }

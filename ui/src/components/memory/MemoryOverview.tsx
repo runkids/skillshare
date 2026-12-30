@@ -1,55 +1,23 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BookOpen, ChevronRight, FileText, Plus } from 'lucide-react';
+import { BookOpen, ChevronRight, Plus } from 'lucide-react';
 import { api } from '../../api/client';
-import type { MemoryNotesResponse } from '../../api/memory';
+import type { MemoryGuidanceTarget } from '../../api/memory';
 import { formatDateTime, formatRelativeTime, plural, useI18n, useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
-import { invalidate } from '../../lib/queryEvents';
+import AgentStack from '../AgentStack';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import Skeleton from '../Skeleton';
-import { useToast } from '../Toast';
-import { updatedNotes } from './memoryView';
-import MemoryTools from './MemoryTools';
+import { targetNames } from '../instructions/instructionsView';
+import ConnectDialog from './ConnectDialog';
 
-export function MemorySummary({ data }: { data: MemoryNotesResponse }) {
-  const t = useT();
-  const { locale } = useI18n();
-  const { data: guidance } = useQuery({
-    queryKey: queryKeys.memory.guidance,
-    queryFn: api.getMemoryGuidance,
-    enabled: data.initialized,
-    staleTime: staleTimes.extras,
-  });
-  const latest = updatedNotes(data.notes)[0]?.modified_at;
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
-      <span>{t(plural('memory.noteCount', data.notes.length), { count: data.notes.length })}</span>
-      {latest && (
-        <span title={formatDateTime(latest, locale)}>
-          {t('memory.updated', { time: formatRelativeTime(latest, locale) })}
-        </span>
-      )}
-      {guidance && (
-        <span>
-          {t('memory.connectedCount', {
-            count: guidance.targets.filter((target) => target.state === 'configured').length,
-            total: guidance.targets.length,
-          })}
-        </span>
-      )}
-    </div>
-  );
-}
-
+/** Who reads the shared notes, and the latest ones, on the dashboard. */
 export default function MemoryOverview() {
   const t = useT();
   const { locale } = useI18n();
-  const client = useQueryClient();
-  const { toast } = useToast();
-  const [busy, setBusy] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.memory.overview,
     queryFn: api.getMemoryOverview,
@@ -63,17 +31,24 @@ export default function MemoryOverview() {
   });
   const notes = data?.notes ?? [];
   const onlyStarters = notes.length > 0 && notes.every((note) => note.starter);
-  const initialize = async () => {
-    setBusy(true);
-    try {
-      await api.initMemory();
-      await invalidate(client, 'memoryNotesChanged');
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const fresh = !!data && !data.initialized;
+  const targets = guidance?.targets ?? [];
+  const inState = (...states: MemoryGuidanceTarget['state'][]) =>
+    targets.filter((target) => states.includes(target.state)).map((target) => target.name);
+  const reading = inState('configured');
+  const behind = inState('outdated', 'broken');
+  const left = inState('unconfigured');
+  const names = (list: string[]) => targetNames(list, t);
+  const rest = [
+    behind.length > 0 && t('memory.overview.behind', { targets: names(behind) }),
+    left.length > 0 && t('memory.overview.left', { targets: names(left) }),
+  ].filter(Boolean);
+  const create = (
+    <Button variant="primary" onClick={() => setConnecting(true)}>
+      <Plus size={15} />
+      {t('memory.init')}
+    </Button>
+  );
   return (
     <section aria-label={t('memory.title')}>
       <div className="ss-sec">
@@ -83,7 +58,6 @@ export default function MemoryOverview() {
             {t(plural('memory.noteCount', data.count), { count: data.count })}
           </span>
         )}
-        {data?.initialized && <MemoryTools root={data.root} disabled={false} />}
         <Link to="/extras?tab=memory" className="more">
           {t('memory.open')}
         </Link>
@@ -92,88 +66,86 @@ export default function MemoryOverview() {
         <Skeleton variant="card" />
       ) : error ? (
         <div className="ss-note bad">{error.message}</div>
+      ) : fresh && data.count === 0 ? (
+        <EmptyState
+          icon={BookOpen}
+          title={t('memory.empty')}
+          description={t('memory.startHint')}
+          action={create}
+        />
       ) : (
-        data && (
-          <>
-            {!data.initialized && data.count === 0 ? (
-              <EmptyState
-                icon={BookOpen}
-                title={t('memory.empty')}
-                description={t('memory.startHint')}
-                action={
-                  <Button variant="primary" loading={busy} onClick={() => void initialize()}>
-                    <Plus size={15} />
-                    {t('memory.init')}
-                  </Button>
-                }
-              />
-            ) : (
-              <div className="ss-list">
-                {onlyStarters ? (
-                  <div className="ss-r text-[13px] text-ink-2">{t('memory.starterHint')}</div>
-                ) : (
-                  <div className="ss-lh">{t('memory.recentlyUpdated')}</div>
-                )}
-                {notes.length === 0 && (
-                  <div className="ss-r text-[13px] text-ink-3">
-                    {t(data.count ? 'memory.invalid' : 'memory.empty')}
-                  </div>
-                )}
-                {notes.map((note) => (
-                  <Link
-                    key={note.path}
-                    className="ss-r link !min-h-[64px] flex-wrap"
-                    to={`/extras?tab=memory&note=${encodeURIComponent(note.path)}`}
-                  >
-                    <span className="ss-cat extra sm">
-                      <FileText size={16} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-mono text-[13px] font-semibold">
-                        {note.path}
-                      </span>
-                      <span className="block truncate text-[13px] text-ink-3">{note.title}</span>
-                    </span>
-                    {!note.starter && note.modified_at && (
-                      <time
-                        dateTime={note.modified_at}
-                        title={formatDateTime(note.modified_at, locale)}
-                        className="text-[12.5px] text-ink-3"
-                      >
-                        {formatRelativeTime(note.modified_at, locale)}
-                      </time>
-                    )}
-                    <ChevronRight size={15} className="text-ink-3" />
-                  </Link>
-                ))}
-                <div className="ss-r !min-h-[52px] flex-wrap bg-sunken text-[12.5px] gap-y-2">
-                  {guidance && (
-                    <span
-                      className={`ss-st ${guidance.targets.some((target) => target.state === 'configured') ? 'ok' : 'off'}`}
-                    >
-                      {t('memory.connectedCount', {
-                        count: guidance.targets.filter((target) => target.state === 'configured')
-                          .length,
-                        total: guidance.targets.length,
-                      })}
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1 text-ink-3">
-                    {guidanceError
-                      ? guidanceError.message
-                      : t(data.initialized ? 'memory.configuredHint' : 'memory.startHint')}
+        <div className="ss-list">
+          {fresh ? (
+            <div className="ss-r !min-h-[60px] flex-wrap bg-sunken !gap-y-2">
+              <span className="min-w-0 flex-1 text-[13px] text-ink-2">{t('memory.startHint')}</span>
+              {create}
+            </div>
+          ) : guidanceError ? (
+            <div className="ss-r bg-sunken text-[13px] text-bad">{guidanceError.message}</div>
+          ) : (
+            targets.length > 0 && (
+              <div className="ss-r !min-h-[60px] flex-wrap bg-sunken !gap-y-2">
+                {reading.length > 0 && <AgentStack targets={reading} max={4} showRest />}
+                <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
+                  <span className="nm">
+                    {reading.length > 0
+                      ? t('memory.overview.ready', { targets: names(reading) })
+                      : t('memory.overview.nobody')}
                   </span>
-                  {!data.initialized && (
-                    <Button variant="primary" loading={busy} onClick={() => void initialize()}>
-                      <Plus size={15} />
-                      {t('memory.init')}
+                  <span className="text-[13px] text-ink-2">
+                    {rest.length > 0
+                      ? rest.join(t('instructions.shared.listSep'))
+                      : t('memory.overview.allSet')}
+                  </span>
+                </span>
+                {behind.length > 0 ? (
+                  <Link to="/extras?tab=memory" className="ss-btn sm">
+                    {t('memory.overview.fix')}
+                  </Link>
+                ) : (
+                  left.length > 0 && (
+                    <Button variant="secondary" size="sm" onClick={() => setConnecting(true)}>
+                      {t('memory.reads.connect')}
                     </Button>
-                  )}
-                </div>
+                  )
+                )}
               </div>
-            )}
-          </>
-        )
+            )
+          )}
+          {onlyStarters && (
+            <div className="ss-r text-[13px] text-ink-2">{t('memory.starterHint')}</div>
+          )}
+          {notes.length === 0 && (
+            <div className="ss-r text-[13px] text-ink-3">
+              {t(data.count ? 'memory.invalid' : 'memory.empty')}
+            </div>
+          )}
+          {notes.map((note) => (
+            <Link
+              key={note.path}
+              className="ss-r link !min-h-[56px]"
+              to={`/extras?tab=memory&note=${encodeURIComponent(note.path)}`}
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="nm truncate">{note.path}</span>
+                <span className="truncate text-[13px] text-ink-3">{note.title}</span>
+              </span>
+              {!note.starter && note.modified_at && (
+                <time
+                  dateTime={note.modified_at}
+                  title={formatDateTime(note.modified_at, locale)}
+                  className="shrink-0 text-[12.5px] text-ink-3"
+                >
+                  {formatRelativeTime(note.modified_at, locale)}
+                </time>
+              )}
+              <ChevronRight size={15} className="shrink-0 text-ink-3" />
+            </Link>
+          ))}
+        </div>
+      )}
+      {connecting && (
+        <ConnectDialog fresh={fresh} preselect={left} onClose={() => setConnecting(false)} />
       )}
     </section>
   );

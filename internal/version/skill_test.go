@@ -1,6 +1,8 @@
 package version
 
 import (
+	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -193,5 +195,47 @@ func TestCachedRemoteSkillVersion_RefetchesWhenCLIReleaseIsNewer(t *testing.T) {
 
 	if got := CachedRemoteSkillVersion(); got == "1.0.0" {
 		t.Fatal("CachedRemoteSkillVersion() kept a skill cache older than the cached CLI release")
+	}
+}
+
+type skillRoundTrip func(*http.Request) (*http.Response, error)
+
+func (f skillRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCachedRemoteSkillVersion_CountsTheFailure(t *testing.T) {
+	tests := []struct {
+		name string
+		age  time.Duration // of the cached skill version
+		cli  string        // the cached CLI release
+	}{
+		{name: "expired cache", age: 2 * checkInterval, cli: "1.0.0"},
+		{name: "cache older than the CLI release", cli: "2.0.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			_ = saveCacheAt(skillCachePath(), &Cache{LastChecked: time.Now().Add(-tt.age), LatestVersion: "1.0.0"})
+			_ = saveCache(&Cache{LastChecked: time.Now(), LatestVersion: tt.cli})
+			calls := 0
+			old := http.DefaultTransport
+			http.DefaultTransport = skillRoundTrip(func(r *http.Request) (*http.Response, error) {
+				calls++
+				if deadline, ok := r.Context().Deadline(); !ok || time.Until(deadline) > checkTimeout {
+					t.Errorf("request may outlast checkTimeout: deadline %v", deadline)
+				}
+				return nil, errors.New("no route to host")
+			})
+			t.Cleanup(func() { http.DefaultTransport = old })
+
+			for range 2 {
+				// The old version would make status say "up to date" without having checked.
+				if got := CachedRemoteSkillVersion(); got != "" {
+					t.Fatalf("CachedRemoteSkillVersion() = %q, want none", got)
+				}
+			}
+			if calls != 1 {
+				t.Fatalf("remote fetched %d times within checkInterval, want 1", calls)
+			}
+		})
 	}
 }
