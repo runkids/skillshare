@@ -691,7 +691,17 @@ func TestReconcileSkills_FollowedNonCheckoutNormalizesTrackedFlag(t *testing.T) 
 			if err := os.WriteFile(filepath.Join(sourceDir, "legacy", "SKILL.md"), []byte("# legacy\n"), 0644); err != nil {
 				t.Fatal(err)
 			}
+			// The link itself is not a checkout, but a real child may be
+			// waiting for Git data after a file sync.
+			group := filepath.Join(root, "group")
+			if err := os.MkdirAll(filepath.Join(group, "_repo"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(group, filepath.Join(sourceDir, "team")); err != nil {
+				t.Fatal(err)
+			}
 			store := install.NewMetadataStore()
+			store.Set("team/_repo", &install.MetadataEntry{Source: "https://example.com/repo.git", Tracked: true})
 			store.Set("_team", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true, Branch: "main", FileHashes: map[string]string{"SKILL.md": "old"}})
 			store.Set("legacy", &install.MetadataEntry{Source: "https://example.com/legacy.git", Tracked: true})
 			store.AuditAccepted = map[string][]string{"_team": {"accepted-finding"}}
@@ -703,6 +713,9 @@ func TestReconcileSkills_FollowedNonCheckoutNormalizesTrackedFlag(t *testing.T) 
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if got := store.Get("team/_repo"); got == nil || !got.Tracked {
+				t.Errorf("tracked repo under the link lost its flag: %+v", got)
 			}
 			if got := store.Get("_team"); got == nil || got.Tracked || got.Source != "https://example.com/team.git" || got.Branch != "main" || !reflect.DeepEqual(got.FileHashes, map[string]string{"SKILL.md": "old"}) {
 				t.Errorf("team = %+v; project=%v", got, project)

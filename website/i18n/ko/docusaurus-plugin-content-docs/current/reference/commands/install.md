@@ -271,7 +271,7 @@ global mode에서는 설치한 agent와 tracked agent repo가 agents source(기�
 - 잠금 항목이 없거나, 항목이 다른 source로 만들어졌습니다.
 - 항목에 전체 커밋 SHA가 없어 검증할 수 없습니다.
 - 다른 커밋으로 설치되어 있습니다. `--frozen`은 설치된 복사본을 옮기지 않으므로 `skillshare install -p`로 잠긴 커밋에 맞추세요.
-- 설치 기록이 없는 폴더(예: 직접 작성한 skill)와 이름이 같습니다. 폴더 이름을 바꾸거나 `skillshare install -p --force`로 교체하세요.
+- 설치 기록이 없는 폴더(예: 직접 작성한 skill)와 이름이 같습니다. 폴더 이름을 바꾸거나 `skillshare install -p --force`로 교체하세요. 추적 중인 저장소에 `.git`이 없으면 `install -p`는 `.metadata.json`이 없어도 파일을 고정된 커밋과 비교합니다. 일치하면 `.git`만 복원합니다. 다르면 `--force`를 사용해도 폴더를 변경하지 않습니다.
 - 로컬 변경이 있습니다. 잠긴 `tree_hash` 또는 설치된 내용과 다른 파일이 있거나, tracked 저장소 checkout에 커밋되지 않은 변경이 있습니다.
 
 신뢰할 수 없는 잠금은 아무것도 설치하기 전에 실패합니다. 없는 skill만 평소처럼 audit을 거쳐 잠긴 커밋으로 설치되므로 새 CI checkout도 통과합니다. 로컬 경로 source의 skill은 잠기지 않으며 그렇게 표시됩니다. 설치할 수 없으면 역시 종료 코드 1로 실패하고, 잠금 불일치와 별도로 보고됩니다.

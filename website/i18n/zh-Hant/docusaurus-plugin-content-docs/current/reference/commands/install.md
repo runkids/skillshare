@@ -271,7 +271,7 @@ skillshare sync
 - 沒有鎖定項目，或項目是針對其他 source 建立的；
 - 項目沒有完整的 commit SHA，因此無法驗證；
 - 安裝在其他 commit 上。`--frozen` 不會移動已安裝的副本，請執行 `skillshare install -p` 讓它回到鎖定的 commit；
-- 與一個沒有安裝紀錄的資料夾同名，例如你自己寫的 skill。請將資料夾改名，或執行 `skillshare install -p --force` 取代它；
+- 與一個沒有安裝紀錄的資料夾同名，例如你自己寫的 skill。請將資料夾改名，或執行 `skillshare install -p --force` 取代它。當 tracked repo 缺少 `.git` 時，即使沒有 `.metadata.json`，`install -p` 也會將檔案與釘選的 commit 比對。相符時只還原 `.git`，不相符時即使加上 `--force` 也會保留原資料夾。
 - 有本機變更：檔案與鎖定的 `tree_hash` 或安裝時的內容不同，或 tracked repo 的 checkout 中有未提交的變更。
 
 不可信的鎖定檔會在安裝任何東西之前失敗。只有缺少的 skill 會依鎖定的 commit 安裝（照常執行 audit），所以全新的 CI checkout 也能通過。使用本機路徑 source 的 skill 不會被鎖定，輸出中會如實標示；如果無法安裝，指令同樣以結束碼 1 失敗，並與鎖定不一致分開回報。

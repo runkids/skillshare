@@ -271,7 +271,7 @@ skillshare sync
 - 没有锁定条目，或条目是针对其他 source 创建的；
 - 条目没有完整的 commit SHA，因此无法校验；
 - 安装在其他 commit 上。`--frozen` 不会移动已安装的副本，请运行 `skillshare install -p` 使其回到锁定的 commit；
-- 与一个没有安装记录的文件夹同名，例如你自己编写的 Skill。请给文件夹改名，或运行 `skillshare install -p --force` 替换它；
+- 与一个没有安装记录的文件夹同名，例如你自己编写的 Skill。请给文件夹改名，或运行 `skillshare install -p --force` 替换它。如果跟踪的仓库缺少 `.git`，即使没有 `.metadata.json`，`install -p` 也会将文件与锁定的提交进行比对。一致时只恢复 `.git`，不一致时即使使用 `--force` 也会保留原文件夹。
 - 有本地改动：文件与锁定的 `tree_hash` 或安装时的内容不同，或 tracked 仓库的 checkout 中有未提交的改动。
 
 不可信的锁定文件会在安装任何内容之前失败。只有缺失的 Skill 会按锁定的 commit 安装（照常执行 audit），因此全新的 CI checkout 也能通过。使用本地路径 source 的 Skill 不会被锁定，输出中会如实标明；如果无法安装，命令同样以退出码 1 失败，并与锁定不一致分开报告。

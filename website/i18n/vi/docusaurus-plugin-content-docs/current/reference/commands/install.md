@@ -276,7 +276,7 @@ Với `-p`, `--frozen` biến cài đặt không đối số thành kiểm tra �
 - không có mục lock, hoặc mục của nó được tạo cho source khác;
 - có mục không có SHA commit đầy đủ, vì vậy không thể xác minh;
 - được cài đặt ở commit khác. `--frozen` không bao giờ di chuyển bản sao đã cài đặt, vì vậy hãy chạy `skillshare install -p` để đưa nó tới commit đã khóa;
-- có tên của thư mục không có bản ghi cài đặt, chẳng hạn skill bạn tự viết. Đổi tên thư mục, hoặc thay thế nó bằng `skillshare install -p --force`;
+- có tên của thư mục không có bản ghi cài đặt, chẳng hạn skill bạn tự viết. Đổi tên thư mục, hoặc thay thế nó bằng `skillshare install -p --force`. Khi tracked repo thiếu `.git`, `install -p` so sánh các tệp với commit đã ghim ngay cả khi thiếu `.metadata.json`. Nếu khớp, lệnh chỉ khôi phục `.git`. Nếu khác, lệnh giữ nguyên thư mục kể cả khi có `--force`.
 - có thay đổi cục bộ: file khác với `tree_hash` đã khóa hoặc với những gì đã cài đặt, hoặc thay đổi chưa commit trong bản sao tracked repo.
 
 Lock không đáng tin cậy sẽ thất bại trước khi bất cứ thứ gì được cài đặt. Chỉ các skill còn thiếu mới được cài đặt tại commit đã khóa của chúng, với audit như thường lệ, vì vậy bản sao CI mới sẽ đạt. Skill có source đường dẫn cục bộ không bị khóa và được hiển thị như vậy. Nếu một skill không thể cài đặt, lệnh cũng thoát 1 và báo cáo nó riêng khỏi các không khớp lock.

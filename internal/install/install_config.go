@@ -183,7 +183,7 @@ func CanRestoreGit(dir string) bool {
 		return false
 	}
 	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() {
+	if err != nil || !info.IsDir() || utils.IsLinkMode(dir, info.Mode()) {
 		return false
 	}
 	_, err = os.Lstat(filepath.Join(dir, ".git"))
@@ -318,11 +318,11 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		relock, fresh := false, false
 		// A dry run leaves the folder that would move away.
 		vacated := opts.DryRun && !followed && slices.Contains(slices.Collect(maps.Values(opts.Moved)), displayName)
-		// A lock pin alone does not identify an existing folder as our checkout.
-		// Keep the unrecorded-folder checks for a teammate's local files.
-		entry := store.GetExact(at)
-		restoreGit := skill.Tracked && skill.Source != "" && !vacated && (locked == "" || entry != nil) && CanRestoreGit(destPath)
+		// File sync may omit both .git and the local install record. Compare
+		// against the staged checkout even with --force, never replace the folder.
+		restoreGit := skill.Tracked && skill.Source != "" && !vacated && CanRestoreGit(destPath)
 		if _, err := os.Stat(destPath); err == nil && !vacated && !restoreGit {
+			entry := store.GetExact(at)
 			if (!opts.Force && !opts.Update) || locked == "" || InstalledCommit(destPath, entry) == locked {
 				result.Skipped++
 				result.SkippedSkills = append(result.SkippedSkills, displayName)
