@@ -54,6 +54,7 @@ skillshare 的目錄配置與檔案位置。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # 在這台電腦同意過的指令
 ├── handoffs/                # 依範圍分開的本機交接
 │   ├── global/<id>.md
 │   └── <checkout-hash>/<id>.md
@@ -187,7 +188,7 @@ ignore:
 | `kind`、`tracked`、`group` | `kind` 在 agent 項目中為 `agent`，skill 項目則省略；`tracked` 標示 tracked repo（以 `_` 為前綴）；`group` 是項目安裝到的資料夾 |
 | `version`、`commit`、`tree_hash` | 已安裝的版本；`commit` 是完整 SHA，project 模式會把它鎖定在 `skills.lock.json` |
 | `file_hashes` | 各檔案的 hash，`audit` 用來偵測檔案是否被修改 |
-| `content_hash` | HTTPS 封存檔 skills：從封存檔安裝的檔案整體的 hash，`check` 和 `update` 用它與封存檔現在的檔案比對 |
+| `content_hash` | HTTPS 封存檔 skills，以及 [CLI 指令](/docs/reference/commands/install#cli-skills)產生的 skills：已安裝檔案整體的 hash，`update`（封存檔還包括 `check`）用它與現在的檔案比對 |
 | `not_installed` | `skillshare install` 無法安裝該 skill 時會設定此欄位，讓沒有資料夾的項目保留下來，直到安裝成功，或你將它解除安裝或拒絕安裝 |
 | `installed_at`、`layout` | 安裝時間，以及本機或 Git 安裝時複製的範圍（僅 `SKILL.md`、整個目錄，或排除巢狀技能的目錄） |
 | `audit_accepted` | 透過 `--force` 或在儀表板的 Audit 頁面接受的 audit findings，項目被改寫時仍會保留 |

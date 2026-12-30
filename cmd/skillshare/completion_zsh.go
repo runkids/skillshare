@@ -214,6 +214,7 @@ _skillshare() {
                         '--dry-run[Preview changes]' \
                         '-n[Preview changes]' \
                         '--frozen[Fail unless skills match the lockfile]' \
+                        '--from-command[Install the skills a CLI ships by running its command]:command:' \
                         '--skip-audit[Skip security audit]' \
                         '--audit-verbose[Verbose audit output]' \
                         '--audit-threshold[Set audit threshold]:level:(low medium high critical)' \

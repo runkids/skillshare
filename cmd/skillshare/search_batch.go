@@ -351,7 +351,7 @@ func installSearchPick(source *install.Source, destPath, skill string, opts inst
 	if skill == "" && !asksWhichSkills(source, skill) {
 		return install.Install(source, destPath, opts)
 	}
-	discovery, err := discoverSource(source, opts.OnProgress)
+	discovery, err := discoverSource(source, opts.Commands, opts.OnProgress)
 	if err != nil {
 		return nil, err
 	}

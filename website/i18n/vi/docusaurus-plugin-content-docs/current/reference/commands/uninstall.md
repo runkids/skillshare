@@ -47,6 +47,8 @@ flowchart TD
 
 Các thư mục bên trong source trở nên trống do việc này cũng bị gỡ. Chính thư mục source luôn ở lại.
 
+Khi gỡ skill cuối cùng dùng [lệnh cài đặt của một CLI](./install.md#cli-skills), sự chấp thuận lệnh đó trên máy này cũng bị hủy. Nếu bạn khôi phục skill, `update` sẽ hỏi trước khi chạy lại lệnh.
+
 ## Tùy chọn {#options}
 
 | Flag | Mô tả |

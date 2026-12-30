@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -137,7 +138,7 @@ func parseUpdateArgs(args []string) (*updateOptions, bool, error) {
 	return opts, false, nil
 }
 
-func cmdUpdate(args []string) error {
+func cmdUpdate(args []string) (cmdErr error) {
 	start := time.Now()
 
 	mode, rest, err := parseModeArgs(args, "--audit-threshold", "--threshold", "-T", "--group", "-G")
@@ -232,11 +233,36 @@ func cmdUpdate(args []string) error {
 		return err
 	}
 
+	uc := &updateContext{sourcePath: sourcePath, registryDir: cfg.RegistryDir, opts: opts, parseOpts: parseOptsFromConfig(cfg), follow: walk.Follow}
+	uc.reconcile = func(...string) error {
+		store, err := install.LoadMetadataWithMigration(sourcePath, "")
+		if err != nil {
+			return err
+		}
+		return config.ReconcileGlobalSkills(cfg, store)
+	}
+	defer func() {
+		uc.commands.Close()
+		if uc.setUpErr != nil && !errors.Is(cmdErr, uc.setUpErr) {
+			cmdErr = errors.Join(uc.setUpErr, cmdErr)
+		}
+	}()
+
 	// --- Resolve targets ---
 	var targets []updateTarget
 	var refused refusedFolders
 	seen := map[string]bool{}
-	var resolveWarnings []string
+	changed, resolveWarnings, err := setUpCLISkills(uc, metaStore, walk)
+	if err == nil && changed {
+		metaStore, err = install.LoadMetadataWithMigration(sourcePath, "")
+	}
+	if err != nil {
+		logUpdateOp(config.ConfigPath(), opts.names, opts, "global", start, err, nil)
+		if opts.jsonOutput {
+			return jsonWriteError(err)
+		}
+		return err
+	}
 
 	if opts.all {
 		// Recursive discovery for --all
@@ -383,15 +409,6 @@ func cmdUpdate(args []string) error {
 	}
 
 	// --- Execute ---
-	uc := &updateContext{sourcePath: sourcePath, registryDir: cfg.RegistryDir, opts: opts, parseOpts: parseOptsFromConfig(cfg), follow: walk.Follow}
-	uc.reconcile = func(...string) error {
-		store, err := install.LoadMetadataWithMigration(sourcePath, "")
-		if err != nil {
-			return err
-		}
-		return config.ReconcileGlobalSkills(cfg, store)
-	}
-
 	if len(targets) == 1 {
 		// Single target: verbose path
 		t := targets[0]
@@ -415,7 +432,7 @@ func cmdUpdate(args []string) error {
 		} else {
 			opNames = opts.names
 		}
-		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, updateErr, &r)
+		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, cmp.Or(updateErr, uc.setUpErr), &r)
 		if opts.jsonOutput {
 			r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 			return jsonWriteResult(&r, updateErr)
@@ -437,7 +454,7 @@ func cmdUpdate(args []string) error {
 			opNames = append(opNames, "--group="+g)
 		}
 	}
-	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, batchErr, &batchResult)
+	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, cmp.Or(batchErr, uc.setUpErr), &batchResult)
 
 	if opts.jsonOutput {
 		batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)

@@ -70,6 +70,8 @@ export interface Skill {
   description?: string;
   /** Frontmatter `metadata.version` as written; `version` is the installed commit. */
   metadataVersion?: string;
+  /** The program whose own installer, or public repository, provides the skill. */
+  cli?: { id?: string; label: string };
   /** The folder of skills this one was installed with; it is checked and updated as one. */
   folderInstall?: FolderInstall;
   branch?: string;

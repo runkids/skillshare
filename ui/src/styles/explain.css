@@ -591,6 +591,37 @@
     justify-content: flex-end;
     margin-inline-end: -8px;
   }
+  /* A skill goes from the CLI that ships it into the source. */
+  .ss-ex-cli {
+    /* Slow enough to follow: it plays once, when someone is asked to agree to it. */
+    --t: 1.2s;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 16px 20px;
+  }
+  .ss-ex-cli > .ss-ex-replay {
+    align-self: flex-end;
+    margin: 0 -8px 4px;
+  }
+  .ss-ex-cli > .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) 124px minmax(0, 1.15fr);
+    align-items: center;
+  }
+  .ss-ex-cli .cli .top .n {
+    font-family: inherit;
+  }
+  .ss-ex-cli .ss-ex-row {
+    height: 35px;
+  }
+  .ss-ex-cli .top:last-child {
+    border-bottom: 0;
+  }
+  .ss-ex-cli .ss-ex-gap {
+    height: 72px;
+    margin: 0 6px;
+  }
+
   .ss-ex-page > .stage {
     position: relative;
     max-width: 580px;

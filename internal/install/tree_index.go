@@ -117,7 +117,7 @@ func (idx *repoTreeIndex) fileBlobHash(file string) string {
 }
 
 func (d *DiscoveryResult) gitTreeIndex() *repoTreeIndex {
-	if d == nil || (d.Source != nil && d.Source.Type == SourceTypeArchive) {
+	if d == nil || (d.Source != nil && d.Source.Type.IsPackage()) {
 		return nil
 	}
 	if d.treeIndexDone {
@@ -157,7 +157,7 @@ func (d *DiscoveryResult) commitHash() string {
 	if d.CommitHash != "" {
 		return d.CommitHash
 	}
-	if !d.commitDone && (d.Source == nil || d.Source.Type != SourceTypeArchive) {
+	if !d.commitDone && (d.Source == nil || !d.Source.Type.IsPackage()) {
 		// A local path may sit in an unrelated repository. Its enclosing HEAD
 		// must not become the advertised version of agents in this discovery.
 		d.commitDone = true

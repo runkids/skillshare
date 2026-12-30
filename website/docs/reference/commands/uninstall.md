@@ -47,6 +47,8 @@ flowchart TD
 
 Folders inside the source that this leaves empty are removed too. The source folder itself always stays.
 
+When this removes the last skill that uses a [CLI's install command](./install.md#cli-skills), the approval of that command on this computer goes too. If you restore the skill, `update` asks before it runs the command again.
+
 ## Options
 
 | Flag | Description |
