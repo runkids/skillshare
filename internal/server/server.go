@@ -663,6 +663,9 @@ func (s *Server) registerRoutes() {
 	// Update & Check
 	s.mux.HandleFunc("POST /api/update", withLongWriteDeadline(s.changesProject(s.handleUpdate)))
 	s.mux.HandleFunc("GET /api/update/stream", requireSameOrigin(s.handleUpdateStream))
+	s.mux.HandleFunc("GET /api/cli-skills", s.handleListCLISkills)
+	s.mux.HandleFunc("POST /api/cli-skills/update", s.requireLocalCommand(s.changesProject(s.handleUpdateCLISkills)))
+	s.mux.HandleFunc("POST /api/cli-skills/install", s.requireLocalCommand(s.changesProject(s.handleInstallFromCommand)))
 	s.mux.HandleFunc("GET /api/check/stream", s.handleCheckStream)
 	s.mux.HandleFunc("GET /api/check", withLongWriteDeadline(s.handleCheck))
 

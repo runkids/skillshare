@@ -67,6 +67,7 @@ skillshare biết các file hướng dẫn này:
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | Không |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | Không |
 | forgecode | `~/.forge/AGENTS.md` (`~/forge/AGENTS.md` nếu `~/forge` tồn tại) | `AGENTS.md` | Không |
+| freebuff | `~/.AGENTS.md` (nếu không có thì đọc `~/.CLAUDE.md`) | `AGENTS.md` | Không |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | Không |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | Không |
 | grok | `~/.grok/AGENTS.md`, cùng `~/.grok/rules/` | `AGENTS.md`, cùng `.grok/rules/` | Không |

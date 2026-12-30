@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/clisource"
 	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
@@ -24,10 +25,11 @@ import (
 
 // installArgs holds parsed install command arguments
 type installArgs struct {
-	sourceArg  string
-	opts       install.InstallOptions
-	jsonOutput bool
-	frozen     bool
+	sourceArg   string
+	opts        install.InstallOptions
+	jsonOutput  bool
+	frozen      bool
+	fromCommand string // --from-command; sourceArg is then its source string
 }
 
 // installJSONOutput is the JSON representation for install --json output.
@@ -241,6 +243,15 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 			result.jsonOutput = true
 		case arg == "--frozen":
 			result.frozen = true
+		case arg == "--from-command":
+			if i+1 >= len(args) {
+				return nil, false, fmt.Errorf("--from-command requires a value")
+			}
+			i++
+			if _, err := clisource.Split(args[i]); err != nil {
+				return nil, false, fmt.Errorf("--from-command: %w", err)
+			}
+			result.fromCommand = strings.TrimSpace(args[i])
 		case arg == "--help" || arg == "-h":
 			return nil, true, nil // showHelp = true
 		case strings.HasPrefix(arg, "-"):
@@ -252,6 +263,13 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 			result.sourceArg = arg
 		}
 		i++
+	}
+
+	if result.fromCommand != "" {
+		if result.sourceArg != "" {
+			return nil, false, fmt.Errorf("--from-command cannot be used with a source argument")
+		}
+		result.sourceArg = install.CommandSource(result.fromCommand, "")
 	}
 
 	// Clean --skill input
@@ -336,6 +354,15 @@ func parseInstallArgs(args []string) (*installArgs, bool, error) {
 	}
 
 	return result, false, nil
+}
+
+// approveCommand records the command typed after --from-command: typing it is
+// the consent. A preview does not run it.
+func (a *installArgs) approveCommand() error {
+	if a.fromCommand == "" || a.opts.DryRun {
+		return nil
+	}
+	return a.opts.Commands.Approve(a.fromCommand)
 }
 
 func applyInstallJSONDefaults(parsed *installArgs) {
@@ -573,8 +600,8 @@ func resolveInstallSource(sourceArg string, opts install.InstallOptions, cfg *co
 
 // dispatchInstall routes to the appropriate install handler
 func dispatchInstall(source *install.Source, cfg *config.Config, opts install.InstallOptions) (installLogSummary, error) {
-	if source.Type == install.SourceTypeArchive && (opts.Track || opts.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter()) {
-		return installLogSummary{}, fmt.Errorf("archive sources support skills only, without Git tracking or refs")
+	if source.Type.IsPackage() && (opts.Track || opts.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter()) {
+		return installLogSummary{}, fmt.Errorf("archive and command sources support skills only, without Git tracking or refs")
 	}
 	if opts.Track {
 		return handleTrackedRepoInstall(source, cfg, opts)
@@ -582,7 +609,7 @@ func dispatchInstall(source *install.Source, cfg *config.Config, opts install.In
 
 	// A local folder is copied as one skill, unless the flags pick something out of it.
 	picks := opts.HasSkillFilter() || opts.HasAgentFilter() || opts.IsAgentMode()
-	if source.IsGit() || source.Type == install.SourceTypeArchive || source.Type == install.SourceTypeLocalPath && picks {
+	if source.IsGit() || source.Type.IsPackage() || source.Type == install.SourceTypeLocalPath && picks {
 		return handleGitInstall(source, cfg, opts)
 	}
 
@@ -600,7 +627,7 @@ func dispatchInstall(source *install.Source, cfg *config.Config, opts install.In
 func cmdInstall(args []string) error {
 	start := time.Now()
 
-	mode, rest, err := parseModeArgs(args, "--name", "--audit-threshold", "--threshold", "-T", "--branch", "-b", "--kind", "--agent", "-a", "--skill", "-s", "--exclude", "--into")
+	mode, rest, err := parseModeArgs(args, "--from-command", "--name", "--audit-threshold", "--threshold", "-T", "--branch", "-b", "--kind", "--agent", "-a", "--skill", "-s", "--exclude", "--into")
 	if err != nil {
 		return err
 	}
@@ -703,6 +730,17 @@ func cmdInstall(args []string) error {
 	}
 
 	parsed.opts.SourceFollow = cfg.SkillsWalk().Follow
+
+	parsed.opts.Commands = newCommandRunner(parsed.jsonOutput)
+	defer parsed.opts.Commands.Close()
+	parsed.opts.KeepCopy = keepCopyInTrash("")
+	defer parsed.forgetReplacedCommands(cfg.EffectiveSkillsSource())()
+	if err := parsed.approveCommand(); err != nil {
+		if parsed.jsonOutput {
+			return jsonWriteError(err)
+		}
+		return err
+	}
 
 	// No source argument: install from global config
 	if parsed.sourceArg == "" {
@@ -911,6 +949,7 @@ func printInstallHelp() {
 			{"github.com/user/repo/path", "Subdirectory in GitHub repo (direct install)"},
 			{"https://github.com/...", "HTTPS git URL"},
 			{"git@github.com:...", "SSH git URL"},
+			{"--from-command \"<command>\"", "Skills a CLI ships: runs its install command in a temporary home,\nand again on update"},
 			{"~/path/to/skill", "Local directory, copied as one skill; --skill, --agent and\n--kind agent pick from inside it"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
@@ -942,6 +981,7 @@ func printInstallHelp() {
 			helpRow{"skillshare install ComposioHQ/awesome-claude-skills", ""},
 			helpRow{"skillshare install ~/my-skill", ""},
 			helpRow{"skillshare install github.com/user/repo --force", ""},
+			helpRow{"skillshare install --from-command \"yaak agent install\"", "Skills that come with a CLI"},
 			helpRow{"skillshare install ~/my-skill --skip-audit", "Bypass scan (no findings generated)"},
 			helpRow{"skillshare install user/repo --all --audit-verbose", ""},
 			helpRow{"skillshare install ~/my-skill -T high", "Override block threshold for this run"},

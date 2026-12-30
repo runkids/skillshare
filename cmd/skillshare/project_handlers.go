@@ -285,8 +285,8 @@ func patchProject(entry config.ManagedProject, o projectOptions) (config.Managed
 		entry.Targets = nil
 		for _, value := range values {
 			for _, target := range strings.Split(value, ",") {
-				target = strings.TrimSpace(target)
-				if target != "" {
+				target = config.TargetKey(strings.TrimSpace(target))
+				if target != "" && !slices.Contains(entry.Targets, target) {
 					entry.Targets = append(entry.Targets, target)
 				}
 			}

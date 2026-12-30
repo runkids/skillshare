@@ -106,6 +106,8 @@ cursor
 | Local only | target에만 존재하고 source에는 없는 skill 폴더(`SKILL.md` 포함) | `collect`로 가져오기 |
 | From another tool | skillshare가 만들지 않은, source 밖 skill로 향하는 링크(예: 다른 도구가 설치한 것) | 없음: sync와 `collect`는 건드리지 않음 |
 
+copy 모드에서 대상 스크립트의 실행 권한을 제거한 경우 타임스탬프 변경이나 업그레이드만으로 권한이 복원되지 않습니다. 권한 변경이 충돌하면 먼저 해결한 후 동기화하세요. 소스 링크가 끊어지면 미리보기에 해당 스킬과 삭제를 보류한 복사본이 건너뛴 항목으로 표시됩니다.
+
 ## File 단위 세부 정보
 
 ### `--stat`

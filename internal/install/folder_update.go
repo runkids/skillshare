@@ -239,10 +239,10 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 	var lost, takenOut []string
 	for _, skill := range skillsIn(entry.FileHashes) {
 		_, here := installed[path.Join(skill, "SKILL.md")]
-		_, err := os.Stat(filepath.Join(source, filepath.FromSlash(skill), "SKILL.md"))
-		if here && err != nil {
+		present := skillFileExists(filepath.Join(source, filepath.FromSlash(skill)))
+		if here && !present {
 			lost = append(lost, path.Join(rel, skill))
-		} else if !here && err == nil {
+		} else if !here && present {
 			takenOut = append(takenOut, path.Join(rel, skill))
 		}
 	}

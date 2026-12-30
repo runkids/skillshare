@@ -144,6 +144,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	}
 	batch := s.newSkillBatch(skillNames, force, skipAudit, merge, walk.Follow)
 	batch.all = all
+	defer batch.commands.Close()
 
 	// As in handleUpdate. It also runs when the client left: what was updated
 	// until then keeps its pin.

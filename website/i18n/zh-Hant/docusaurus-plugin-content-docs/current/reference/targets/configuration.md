@@ -852,7 +852,7 @@ bundles:
 
 ### `ignore`
 
-探索技能時，即使未設定 `ignore`，也會跳過技能內的 `node_modules`，避免將相依套件的 `SKILL.md` 當成獨立技能。若要避免複製套件檔案，請在 `ignore` 保留 `**/node_modules/**`。透過連結仍可讀取原始檔案，因此 `audit` 會繼續檢查它們。
+探索技能時，即使未設定 `ignore`，也會跳過技能內的 `node_modules`，避免將相依套件的 `SKILL.md` 當成獨立技能。若要避免複製套件檔案，請在 `ignore` 保留 `**/node_modules/**`。透過連結仍可讀取原始檔案，因此 `audit` 會繼續檢查它們。 當 symlink 目標連結整個來源時，`analyze` 和同步摘要會計入這些巢狀技能，但不會單獨安裝它們。
 
 同步期間要跳過的檔案 glob 樣式。`diff` 比對 copy 模式的 target 時，也會排除相同的檔案。
 

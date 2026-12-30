@@ -32,6 +32,14 @@
     "note": "Compare agent target contents"
   },
   {
+    "file": "internal/install/command.go",
+    "function": "collectCommandSkills",
+    "callee": "os.ReadDir",
+    "root": "skills",
+    "reason": "skill-dir",
+    "note": "List the skills a CLI wrote into a temporary home folder"
+  },
+  {
     "file": "internal/install/placement.go",
     "function": "folderShape",
     "callee": "filepath.WalkDir",
@@ -1081,7 +1089,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirStampWithIgnore",
+    "function": "dirStamp",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",

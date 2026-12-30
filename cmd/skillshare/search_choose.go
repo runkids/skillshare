@@ -32,7 +32,7 @@ func asksWhichSkills(source *install.Source, skill string) bool {
 		return false
 	}
 	_ = (&install.RemoteRefs{}).Resolve(source) // the install reports the error
-	return !source.HasSubdir() && (source.IsGit() || source.Type == install.SourceTypeArchive)
+	return !source.HasSubdir() && (source.IsGit() || source.Type.IsPackage())
 }
 
 // occupied reports whether the folder of a search result is taken. One skill

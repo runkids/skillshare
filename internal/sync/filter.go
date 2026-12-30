@@ -311,7 +311,7 @@ type targetSkillSelection struct {
 }
 
 func enabledSkills(skills []DiscoveredSkill) []DiscoveredSkill {
-	return slices.DeleteFunc(slices.Clone(skills), func(s DiscoveredSkill) bool { return s.Disabled })
+	return slices.DeleteFunc(slices.Clone(skills), func(s DiscoveredSkill) bool { return s.Disabled || s.dependency })
 }
 
 func selectTargetSkills(skills []DiscoveredSkill, targetName string, sc config.ResourceTargetConfig) (targetSkillSelection, error) {

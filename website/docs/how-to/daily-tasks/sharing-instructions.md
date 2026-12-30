@@ -67,6 +67,7 @@ skillshare knows these instruction files:
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | No |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | No |
 | forgecode | `~/.forge/AGENTS.md` (`~/forge/AGENTS.md` if `~/forge` exists) | `AGENTS.md` | No |
+| freebuff | `~/.AGENTS.md` (if absent `~/.CLAUDE.md`) | `AGENTS.md` | No |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | No |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, plus `~/.grok/rules/` | `AGENTS.md`, plus `.grok/rules/` | No |
