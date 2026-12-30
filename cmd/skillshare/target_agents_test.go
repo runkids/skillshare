@@ -705,3 +705,16 @@ func TestBuildTargetSkillSyncSummary_PlainTextOmitsZeroCounts(t *testing.T) {
 		t.Fatalf("got summary %q, text %q", summary, text)
 	}
 }
+
+func TestTargetAgentLinks_SharedCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	nested := writeAgentFile(t, filepath.Join(source, "a"), "b.md")
+	agents := []resource.DiscoveredResource{{FlatName: "a__b.md", AbsPath: nested}}
+	if _, err := sync.SyncAgents(agents, source, target, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "a__b.md"), []byte("# b.md"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	checkManagedAgentCount(t, source, target, 1)
+}

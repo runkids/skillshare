@@ -274,7 +274,12 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, targetDir string,
 func SyncedAgentCopies(targetDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
 	copies := loadCopyTracker(targetDir)
 	n := 0
+	// Different sources can flatten to the same tracked file.
+	counted := make(map[string]bool)
 	for _, a := range agents {
+		if counted[a.FlatName] {
+			continue
+		}
 		if canCreateFileLink() {
 			if _, tracked := copies.m.Managed[a.FlatName]; !tracked {
 				continue
@@ -285,6 +290,7 @@ func SyncedAgentCopies(targetDir string, agents []resource.DiscoveredResource, p
 			if len(preserved) > 0 && !copies.owns(a.FlatName) {
 				*preserved[0]++
 			}
+			counted[a.FlatName] = true
 			n++
 		}
 	}
