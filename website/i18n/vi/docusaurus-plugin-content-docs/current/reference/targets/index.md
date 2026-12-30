@@ -16,7 +16,7 @@ flowchart LR
     TGT_CURSOR["cursor &nbsp; ~/.cursor/skills"]
     TGT_CODEX["codex &nbsp; ~/.agents/skills"]
     TGT_GEMINI["gemini &nbsp; ~/.gemini/skills"]
-    TGT_MORE["... &nbsp; 86 target được hỗ trợ"]
+    TGT_MORE["... &nbsp; 87 target được hỗ trợ"]
 
     SRC -->|sync| TGT_CLAUDE
     SRC -->|sync| TGT_CURSOR
@@ -37,7 +37,7 @@ flowchart LR
 
 | Chủ đề | Mô tả |
 |-------|-------------|
-| [Các target được hỗ trợ](./supported-targets.md) | Danh sách đầy đủ 86 AI CLI được hỗ trợ |
+| [Các target được hỗ trợ](./supported-targets.md) | Danh sách đầy đủ 87 AI CLI được hỗ trợ |
 | [Thêm custom targets](./adding-custom-targets.md) | Thêm bất kỳ công cụ nào có thư mục skills |
 | [Cấu hình](./configuration.md) | Tài liệu tham chiếu file cấu hình |
 

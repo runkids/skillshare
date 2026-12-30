@@ -894,7 +894,7 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 			continue
 		}
 
-		if _, exists := existingCfg.Targets[name]; exists {
+		if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists {
 			continue
 		}
 
@@ -917,7 +917,7 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 	// Auto-include universal if any new agent is found but universal isn't
 	// already configured and not yet in the candidate list.
 	if len(newAgents) > 0 || universalAlias {
-		if _, configured := existingCfg.Targets["universal"]; !configured {
+		if _, configured := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, "universal")]; !configured {
 			if !sliceHasName(newAgents, "universal", func(a agentInfo) string { return a.name }) {
 				if target, ok := defaultTargets["universal"]; ok {
 					newAgents = append(newAgents, agentInfo{
@@ -1062,7 +1062,7 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 	var addedNames []string
 
 	for _, name := range names {
-		name = strings.TrimSpace(name)
+		name = config.TargetKey(strings.TrimSpace(name))
 		if name == "" {
 			continue
 		}
@@ -1070,7 +1070,7 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 		// Check if it's in the available new agents
 		if !availableAgents[name] {
 			// Check if it's already in config
-			if _, exists := existingCfg.Targets[name]; exists {
+			if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists {
 				fmt.Printf("  %s is already set up (skipped)\n", name)
 			} else if _, ok := defaultTargets[name]; !ok {
 				ui.Warning("Unknown AI tool: %s (skipped)", name)
@@ -1084,6 +1084,7 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 		if target, ok := defaultTargets[name]; ok {
 			target.EnsureSkills().Mode = modeOverrideForTarget(mode, existingCfg.Mode)
 			existingCfg.Targets[name] = target
+			delete(availableAgents, name)
 			addedNames = append(addedNames, name)
 		}
 	}

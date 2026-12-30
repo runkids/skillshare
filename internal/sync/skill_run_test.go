@@ -4,9 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/config"
 )
@@ -427,5 +429,124 @@ func TestVisibleAfterRenameKeepsLiveLinks(t *testing.T) {
 		} else if r, err := syncExtraSymlinkMode(source, link, false, false, root); err != nil || r.Skipped != 1 || !LinksTo(link, old) {
 			t.Errorf("live extra link: %+v, %v", r, err)
 		}
+	}
+}
+
+func TestCopyKeepsLocalExecutableChange(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix executable bit")
+	}
+	for _, legacy := range []bool{false, true} {
+		src, dst := t.TempDir(), t.TempDir()
+		writeAnalyzeSkill(t, src, "alpha", "body")
+		script := filepath.Join(src, "alpha", "run.sh")
+		if err := os.WriteFile(script, []byte("#!/bin/sh\n"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		cfg := skillTarget(dst, "copy")
+		if _, err := SyncTargetCopy("claude", cfg, src, false, false); err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(dst, "alpha", "run.sh")
+		if err := os.Chmod(target, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if legacy {
+			m, err := ReadManifest(dst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := WriteManifest(dst, &Manifest{Managed: m.Managed, Mtimes: map[string]int64{"alpha": 1}}); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			stamp := time.Unix(1700000000, 0)
+			if err := os.Chtimes(script, stamp, stamp); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, dry := range []bool{true, false} {
+			r, err := SyncTargetCopy("claude", cfg, src, dry, false)
+			if err != nil || len(r.Updated) != 0 {
+				t.Errorf("legacy=%v dry=%v: %+v %v", legacy, dry, r, err)
+			}
+		}
+		if info, err := os.Stat(target); err != nil || isExecutable(info) {
+			t.Errorf("legacy=%v: local mode lost", legacy)
+		}
+	}
+}
+
+func TestCopyModeConflictRemainsPending(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix executable bit")
+	}
+	src, dst := t.TempDir(), t.TempDir()
+	writeAnalyzeSkill(t, src, "alpha", "body")
+	for _, n := range []string{"one", "two"} {
+		if err := os.WriteFile(filepath.Join(src, "alpha", n), []byte("#!/bin/sh\n"), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := skillTarget(dst, "copy")
+	run := func() *CopyResult {
+		r, err := SyncTargetCopy("claude", cfg, src, false, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	run()
+	local := filepath.Join(dst, "alpha", "one")
+	if err := os.Chmod(local, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(src, "alpha", "two"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if r := run(); len(r.KeptLocal) != 1 {
+			t.Errorf("expected local permission warning: %+v", r)
+		}
+	}
+	if err := os.Chmod(local, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if r := run(); len(r.Updated) != 1 {
+		t.Fatalf("source chmod was forgotten: %+v", r)
+	}
+	if info, err := os.Stat(filepath.Join(dst, "alpha", "two")); err != nil || isExecutable(info) {
+		t.Fatal("source chmod not applied")
+	}
+	if err := os.Chmod(local, 0644); err != nil {
+		t.Fatal(err)
+	}
+	writeAnalyzeSkill(t, src, "alpha", "changed")
+	if r := run(); len(r.KeptLocal) != 1 {
+		t.Errorf("content update overwrote local chmod: %+v", r)
+	}
+}
+func TestCopyBrokenLinkKeepsName(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	repo := filepath.Join(src, "_library")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeAnalyzeSkill(t, repo, "notes", "body")
+	cfg := skillTarget(dst, "copy")
+	cfg.Skills.TargetNaming = "standard"
+	if _, err := SyncTargetCopy("claude", cfg, src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing", filepath.Join(repo, "notes", "link")); err != nil {
+		t.Skip(err)
+	}
+	cfg.Skills.TargetNaming = "prefixed"
+	r, err := SyncTargetCopy("claude", cfg, src, false, false)
+	if err != nil || len(r.Warnings) != 1 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err := os.Stat(filepath.Join(dst, "notes", "SKILL.md")); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -1089,7 +1089,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirStampWithIgnore",
+    "function": "dirStamp",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",

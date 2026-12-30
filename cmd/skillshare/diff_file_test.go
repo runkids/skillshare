@@ -379,3 +379,40 @@ func TestDiffPrefixedCopy(t *testing.T) {
 		}
 	}
 }
+
+func TestCopyDiffBrokenLinkHoldsOrphans(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "broken/SKILL.md", "# Broken")
+	writeTestFile(t, dst, "old/SKILL.md", "# Old")
+	if err := os.Symlink("missing", filepath.Join(src, "broken", "link")); err != nil {
+		t.Skip(err)
+	}
+	sum, err := sync.DirChecksum(filepath.Join(dst, "old"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &sync.Manifest{Managed: map[string]string{"old": sum}}
+	resolved := []sync.ResolvedTargetSkill{{TargetName: "broken", Skill: sync.DiscoveredSkill{SourcePath: filepath.Join(src, "broken"), FlatName: "broken"}}}
+	var r targetDiffResult
+	collectCopyDiff(&r, "claude", dst, src, resolved, map[string]bool{"broken": true}, nil, m, nil, nil)
+	if len(r.items) != 2 {
+		t.Fatalf("want skipped skill and held orphan: %+v", r.items)
+	}
+	for _, i := range r.items {
+		if i.isSync || i.action != "skip" {
+			t.Errorf("unexpected change: %+v", i)
+		}
+	}
+	link := filepath.Join(src, "broken", "link")
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".", link); err != nil {
+		t.Fatal(err)
+	}
+	r = targetDiffResult{}
+	collectCopyDiff(&r, "claude", dst, src, resolved, map[string]bool{"broken": true}, nil, m, nil, nil)
+	if r.errMsg == "" || len(r.items) != 0 {
+		t.Fatalf("want target error for cycle: %+v", r)
+	}
+}

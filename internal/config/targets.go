@@ -80,15 +80,15 @@ type targetInstructions struct {
 	SameAs string `yaml:"same_as,omitempty"`
 	// MaxChars is the length past which the runtime cuts the global file.
 	MaxChars int `yaml:"max_chars,omitempty"`
-	// ProjectFallback is the file read in a project that has no Project file.
+	// Fallback files are read when the corresponding primary file is absent.
+	GlobalFallback  string `yaml:"global_fallback,omitempty"`
 	ProjectFallback string `yaml:"project_fallback,omitempty"`
 	// Rules is a directory of extra .md files the runtime loads as well.
 	Rules targetPathPair `yaml:"rules,omitempty"`
 }
 
-// InstructionsTarget is a target's instruction file. Path (and Rules) are
-// tilde-expanded in global mode and relative to the project root in project
-// mode. Fallback is set in project mode only.
+// InstructionsTarget is a target's instruction file. Paths are tilde-expanded
+// in global mode and relative to the project root in project mode.
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
@@ -391,7 +391,7 @@ func LookupInstructions(name string, project bool) (InstructionsTarget, bool) {
 
 func specInstructions(spec targetSpec, project bool) (InstructionsTarget, bool) {
 	in := spec.Instructions
-	it := InstructionsTarget{Path: in.Global, Import: in.Import, SameAs: in.SameAs, MaxChars: in.MaxChars, Rules: in.Rules.Global}
+	it := InstructionsTarget{Path: in.Global, Fallback: in.GlobalFallback, Import: in.Import, SameAs: in.SameAs, MaxChars: in.MaxChars, Rules: in.Rules.Global}
 	if project {
 		it = InstructionsTarget{Path: in.Project, Import: in.Import, Fallback: in.ProjectFallback, Rules: in.Rules.Project}
 	}
@@ -883,6 +883,72 @@ func CanonicalTargetName(name string) string {
 	return canonicalTargetNames[name]
 }
 
+// TargetKey normalizes only the tool part of a managed project key.
+// Unknown names belong to the user and keep their spelling.
+func TargetKey(name string) string {
+	project, tool, qualified := SplitProjectTarget(name)
+	canonical := CanonicalTargetName(tool)
+	if canonical == "" {
+		return name
+	}
+	if qualified {
+		return ProjectTargetName(project, canonical)
+	}
+	return canonical
+}
+
+// SupportedTargetName preserves client-specific IDs (factory is both an MCP
+// client and a skill alias for droid). Leave unsupported names for validation.
+func SupportedTargetName(name string, supported []string) string {
+	if slices.Contains(supported, name) {
+		return name
+	}
+	if key := TargetKey(name); slices.Contains(supported, key) {
+		return key
+	}
+	return name
+}
+
+// ResolveTargetKey prefers an exact configured name, then the registry name,
+// then a unique legacy alias. Never infer identity from paths.
+func ResolveTargetKey(targets map[string]TargetConfig, name string) string {
+	return resolveTargetKey(name, func(key string) bool {
+		_, ok := targets[key]
+		return ok
+	})
+}
+
+func (c *ProjectConfig) ResolveTargetKey(name string) string {
+	return resolveTargetKey(name, func(key string) bool {
+		return slices.ContainsFunc(c.Targets, func(entry ProjectTargetEntry) bool { return entry.Name == key })
+	})
+}
+
+func resolveTargetKey(name string, exists func(string) bool) string {
+	if name == "" || exists(name) {
+		return name
+	}
+	key := TargetKey(name)
+	if exists(key) {
+		return key
+	}
+	project, tool, qualified := SplitProjectTarget(key)
+	spec, _ := globalSpec(tool)
+	match := name
+	for _, alias := range spec.Aliases {
+		if qualified {
+			alias = ProjectTargetName(project, alias)
+		}
+		if exists(alias) {
+			if match != name {
+				return name // Multiple legacy entries require an exact name.
+			}
+			match = alias
+		}
+	}
+	return match
+}
+
 // MatchesTargetName checks explicit target declarations, including aliases and
 // targets sharing a folder for this resource and scope.
 func MatchesTargetName(skillTarget, configTarget string, agents, project bool) bool {
@@ -1077,6 +1143,7 @@ func inFolder(path, folder string) (string, bool) {
 //   - continue: CONTINUE_GLOBAL_DIR replaces ~/.continue (core/util/paths.ts)
 //   - copilot: COPILOT_HOME replaces ~/.copilot for skills, agents and
 //     copilot-instructions.md (ran 1.0.129)
+//   - freebuff: FREEBUFF_CONFIG_DIR replaces ~/.config/manicode for detection only (cli/src/utils/config-dir.ts)
 //   - goose: GOOSE_PATH_ROOT holds config/, data/ and state/; ~/.agents/skills stays
 //     (crates/goose/src/config/paths.rs, crates/goose/src/skills/mod.rs)
 //   - grok: GROK_HOME replaces ~/.grok for skills, AGENTS.md and rules (ran 1.0.116)
@@ -1097,6 +1164,7 @@ var toolConfigDirs = map[string]struct{ env, folder, sub string }{
 	"codex":     {env: "CODEX_HOME", folder: "~/.codex"},
 	"continue":  {env: "CONTINUE_GLOBAL_DIR", folder: "~/.continue"},
 	"copilot":   {env: "COPILOT_HOME", folder: "~/.copilot"},
+	"freebuff":  {env: "FREEBUFF_CONFIG_DIR", folder: "~/.config/manicode"},
 	"goose":     {env: "GOOSE_PATH_ROOT", folder: "~/.config/goose", sub: "config"},
 	"grok":      {env: "GROK_HOME", folder: "~/.grok"},
 	"hermes":    {env: "HERMES_HOME", folder: "~/.hermes"},
