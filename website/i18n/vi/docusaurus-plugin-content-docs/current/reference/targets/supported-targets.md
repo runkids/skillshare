@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: 87 target AI CLI tích hợp sẵn mà skillshare phát hiện khi chạy init, kèm đường dẫn skill, alias và cách kiểm tra đường dẫn của một target.
+description: 88 target AI CLI tích hợp sẵn mà skillshare phát hiện khi chạy init, kèm đường dẫn skill, alias và cách kiểm tra đường dẫn của một target.
 ---
 
 # Các target được hỗ trợ
@@ -9,7 +9,7 @@ Danh sách đầy đủ các AI CLI mà skillshare hỗ trợ sẵn.
 
 ## Tổng quan
 
-skillshare cung cấp **87 target tích hợp sẵn**, bao gồm target Universal dùng chung. Khi bạn chạy `skillshare init`, công cụ sẽ tự động phát hiện và cấu hình mọi công cụ đã cài đặt.
+skillshare cung cấp **88 target tích hợp sẵn**, bao gồm target Universal dùng chung. Khi bạn chạy `skillshare init`, công cụ sẽ tự động phát hiện và cấu hình mọi công cụ đã cài đặt.
 
 ---
 
@@ -81,6 +81,7 @@ Các target này được tự động phát hiện khi chạy `skillshare init`
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -180,6 +181,7 @@ Các target này được tự động phát hiện khi chạy `skillshare init`
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -212,6 +214,17 @@ Target **universal** (`&#126;/.agents/skills`) là thư mục agent dùng chung 
 
 Đây cũng là đường dẫn mà [npx skills CLI](https://github.com/vercel-labs/skills) sử dụng. Xem [FAQ: Dùng universal cùng npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills) để biết chi tiết về việc dùng song song.
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+
+Chọn `pi-roam` trong mục tiêu hoặc dự án. Trên macOS, Skillshare cũng phát hiện Pi Roam.app trong ~/Applications hoặc /Applications. Pi CLI và Roam dùng chung `.pi/skills` của dự án và cả hai đều đọc được các kỹ năng ở đó. Kỹ năng toàn cục của Roam vẫn ở `~/.config/pi/skills` khi đặt `PI_CODING_AGENT_DIR`. Quản lý plugin Roam và MCP riêng. Dùng Extras để chia sẻ một tệp Markdown có sẵn làm lời nhắc.
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -297,6 +310,12 @@ Dùng tên chính thức `freebuff` khi khởi tạo toàn cục và thiết l�
 skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
+
+## Hermes
+
+Hermes Agent 0.20.3 trở lên nạp skill của một dự án từ `.hermes/skills` và `.agents/skills` trong thư mục chứa `.git`, và chỉ sau khi bạn tin cậy repo đó: hãy chạy `hermes skills trust` trong repo một lần. Các bản phát hành trước đó không đọc thư mục dự án nào. Chỉ sync tệp thì không bật được việc phát hiện skill, và `hermes skills list` không cho biết gì về những skill mà nó đã bỏ qua. `skillshare doctor -p` cảnh báo khi dự án không phải là gốc Git, hoặc khi thư mục home của Hermes mà nó đọc (`HERMES_HOME`, hoặc `~/.hermes`) không tin cậy dự án hoặc đã tắt việc phát hiện skill của dự án. Xem [tài liệu về skill cục bộ của dự án trong Hermes](https://hermesagent.com/docs/user-guide/features/skills).
+
+Vì Hermes đọc cả hai thư mục, một dự án có target `hermes` và `universal` sẽ đưa mỗi skill cho nó hai lần, và khi đó Hermes 1.1.2 không liệt kê bản nào. `skillshare doctor -p` báo phần chồng lấn này. Hãy chỉ giữ một trong hai target: chạy `skillshare target remove <name> -p` cho target còn lại, rồi xóa các skill mà nó để lại trong thư mục của target đó, vì việc xóa một target vẫn giữ nguyên các tệp của nó. Khi chỉ có target `hermes`, `sync -p` cũng dọn các skill mà skillshare đã để lại trong `.agents/skills`.
 
 ## JCode
 

@@ -36,7 +36,7 @@ func renderDisabled(target string, s Server) (map[string]any, error) {
 		// Codex fails its whole config load with "invalid transport". The project file is
 		// usually committed, so one person's switch would break Codex for a teammate.
 		return nil, fmt.Errorf("codex cannot turn off a global server from a project file: on a machine whose global config lacks the server, Codex stops loading its whole config; set enabled = false in ~/.codex/config.toml instead")
-	case target == "pi":
+	case target == "pi" || target == "pi-roam":
 		// Since Pi 1.0.1 a project entry without command, url or type overrides only enabled,
 		// exposure and toolExposure of the global server with that name, which keeps its args,
 		// env and credentials. Pi's /mcp writes the same entry. Older Pi reports it as invalid.
@@ -80,6 +80,11 @@ func renderEntry(target string, s Server) (map[string]any, error) {
 	}
 	if s.Disabled {
 		return renderDisabled(target, s)
+	}
+	if target == "pi-roam" {
+		if err := validateRoamServer(s); err != nil {
+			return nil, err
+		}
 	}
 	if target == "pi" {
 		return renderPi(s)

@@ -261,7 +261,7 @@ $_skillshareCompleter = {
     $previousIndex = $elements.Count - 1
     if ($wordToComplete -ne '') { $previousIndex-- }
     if ($cmd -eq 'mcp' -and $previousIndex -ge 0 -and $elements[$previousIndex] -in @('--target', '--from')) {
-        @('claude', 'codex', 'cursor', 'vscode', 'opencode', 'kilocode', 'grok', 'antigravity', 'amp', 'claude-desktop', 'cline', 'copilot', 'factory', 'gemini', 'goose', 'hermes', 'junie', 'kiro', 'lmstudio', 'muse', 'openclaw', 'warp', 'windsurf', 'pi', 'omp') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+        @('claude', 'codex', 'cursor', 'vscode', 'opencode', 'kilocode', 'grok', 'antigravity', 'amp', 'claude-desktop', 'cline', 'copilot', 'factory', 'gemini', 'goose', 'hermes', 'junie', 'kiro', 'lmstudio', 'muse', 'openclaw', 'warp', 'windsurf', 'pi', 'pi-roam', 'omp') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
         return
@@ -279,7 +279,7 @@ $_skillshareCompleter = {
         return
     }
     if ($cmd -eq 'plugin' -and $previousIndex -ge 0 -and $elements[$previousIndex] -eq '--target') {
-        @('claude', 'codex', 'cursor', 'antigravity', 'agy', 'antigravity-cli', 'copilot', 'grok', 'muse', 'kimi', 'hermes', 'devin', 'pi', 'opencode', 'omp', 'herdr-app') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+        @('claude', 'codex', 'cursor', 'antigravity', 'agy', 'antigravity-cli', 'copilot', 'grok', 'muse', 'kimi', 'hermes', 'devin', 'pi', 'pi-roam', 'opencode', 'omp', 'herdr-app') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
         return
@@ -302,7 +302,7 @@ $_skillshareCompleter = {
             '--skills-mode' { @('merge', 'symlink', 'copy') }
             '--agents-mode' { @('merge', 'symlink', 'copy') }
             '--skills-naming' { @('flat', 'standard', 'prefixed') }
-            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claw', 'claw-code', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crow', 'crush', 'cuga', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'freebuff', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'jcode', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'muse', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'workbuddy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
+            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claw', 'claw-code', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crow', 'crush', 'cuga', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'freebuff', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'jcode', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'muse', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pi-roam', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'workbuddy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
         }
         if ($values) {
             $values | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {

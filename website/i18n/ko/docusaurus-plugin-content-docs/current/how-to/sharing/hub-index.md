@@ -133,7 +133,7 @@ skillshare search --hub ./skillshare-hub.json
 :::tip 비공개 및 GitHub Enterprise 저장소
 SSH Hub Source는 여러분의 SSH 에이전트/키로 clone되므로, raw HTTPS URL이 로그인 페이지로 리디렉션되는 비공개 저장소나 GitHub Enterprise(GHE) 호스트에서도 동작합니다. 저장소 내부의 index 경로는 `//path` 접미사에서 가져오며, 기본값은 저장소 루트의 `skillshare-hub.json`입니다. scp 스타일(`git@host:org/repo.git`)과 scheme 스타일(`ssh://git@host/org/repo.git`) URL 모두 동작합니다. [`hub add`](/docs/reference/commands/hub#hub-add)로 한 번 저장해 두면 라벨로 검색할 수 있습니다.
 
-GitHub/GHE Hub가 SSH로 로드되면, 동일한 호스트의 도메인 접두사가 붙은 Skill Source는 Hub의 SSH ID를 상속받습니다. 예를 들어 `acme@acme.ghe.com:Org/skills.git//hubs/team.json`이라는 Hub URL을 사용하면 `acme.ghe.com/Org/skills/skills/reviewer`라는 항목 Source가 SSH로 설치될 수 있습니다. Hub가 HTTP, 로컬 파일, 또는 다른 호스트로 로드된 경우 도메인 접두사가 붙은 Source는 HTTPS Source로 남습니다.
+GitHub/GHE Hub가 SSH로 로드되면, 동일한 호스트의 도메인 접두사가 붙은 Skill Source는 Hub의 SSH ID를 상속받습니다. 예를 들어 `acme@acme.ghe.com:Org/skills.git//hubs/team.json`이라는 Hub URL을 사용하면 `acme.ghe.com/Org/skills/skills/reviewer`라는 항목 Source가 SSH로 설치될 수 있습니다. Hub가 HTTP, 로컬 파일, 또는 다른 호스트로 로드된 경우 도메인 접두사가 붙은 Source는 HTTPS Source로 남습니다. `github.com/Org/skills/tree/v1.2.0/skills/reviewer`처럼 브랜치, tag 또는 commit에 고정된 `github.com` 항목은 HTTPS URL을 유지합니다. SSH URL에는 ref를 지정할 수 없기 때문입니다. SSH 접근 권한만 있다면 대신 `--branch`를 사용해 설치하세요: `skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`
 :::
 
 ## 웹 대시보드

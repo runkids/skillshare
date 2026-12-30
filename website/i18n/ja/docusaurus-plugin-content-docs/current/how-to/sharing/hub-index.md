@@ -147,6 +147,10 @@ Source は、その Hub の SSH アイデンティティを継承します。例
 という Hub URL があれば、`acme.ghe.com/Org/skills/skills/reviewer` というエントリの Source は
 SSH 経由でインストールできます。Hub が HTTP、ローカルファイル、または別のホスト経由で読み込まれた
 場合、ドメインプレフィックス付き Source は HTTPS の Source のままです。
+`github.com/Org/skills/tree/v1.2.0/skills/reviewer` のようにブランチ、タグ、またはコミットに固定した
+`github.com` のエントリは、HTTPS URL のままです。SSH URL では ref を指定できないためです。SSH でしか
+アクセスできない場合は、代わりに `--branch` を使ってインストールしてください:
+`skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`
 :::
 
 ## Web ダッシュボード

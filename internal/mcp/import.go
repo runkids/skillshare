@@ -551,6 +551,14 @@ func importNative(target string, data []byte, singleName string, adapter, piProj
 				}
 			}
 		}
+		if target == "pi-roam" {
+			if strings.Contains(name, ".") {
+				c.Problems = append(c.Problems, "Pi Roam server names cannot contain dots")
+			}
+			if err := validateRoamServer(c.Server); err != nil {
+				c.Problems = append(c.Problems, err.Error())
+			}
+		}
 		if err := c.Server.Validate(name); err != nil {
 			c.Problems = append(c.Problems, err.Error())
 		}

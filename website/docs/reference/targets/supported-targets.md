@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: The 87 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
+description: The 88 built-in AI CLI targets skillshare detects during init, with their skill paths, aliases and how to check a target path.
 ---
 
 # Supported Targets
@@ -9,7 +9,7 @@ Complete list of AI CLIs that skillshare supports out of the box.
 
 ## Overview
 
-skillshare provides **87 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
+skillshare provides **88 built-in targets**, including the shared Universal target. When you run `skillshare init`, it automatically detects and configures any installed tools.
 
 ---
 
@@ -81,6 +81,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -180,6 +181,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -212,6 +214,17 @@ The **universal** target (`&#126;/.agents/skills`) is a shared agent directory t
 
 This is the same path used by the [npx skills CLI](https://github.com/vercel-labs/skills). See [FAQ: Using universal alongside npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills) for coexistence details.
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+
+Choose `pi-roam` in Targets or Projects. On macOS, Skillshare also detects Pi Roam.app in ~/Applications or /Applications. Pi CLI and Roam share `.pi/skills` in a project. Both can read skills placed there. Global Roam skills stay in `~/.config/pi/skills` even when `PI_CODING_AGENT_DIR` is set. Manage Roam plugins and MCP separately. To share a prompt with Extras, use an existing Markdown file.
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -299,6 +312,12 @@ Use the canonical name `freebuff` for global initialization and project setup.
 skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
+
+## Hermes
+
+Hermes Agent 0.20.3 and later loads a project's skills from `.hermes/skills` and `.agents/skills` in the folder that holds `.git`, and only after you trust that repository: run `hermes skills trust` in it once. Earlier releases read no project folder. Syncing files alone does not enable discovery, and `hermes skills list` says nothing about skills it skipped. `skillshare doctor -p` warns when the project is not a Git root, or when the Hermes home it reads (`HERMES_HOME`, or `~/.hermes`) does not trust it or has project discovery off. See [Hermes's project-local skills documentation](https://hermesagent.com/docs/user-guide/features/skills).
+
+Because Hermes reads both folders, a project with the `hermes` and `universal` targets hands it every skill twice, and Hermes 1.1.2 then lists neither copy. `skillshare doctor -p` reports the overlap. Keep one of the two: run `skillshare target remove <name> -p` for the other, then delete the skills it left in that target's folder, because removing a target keeps its files. With only the `hermes` target, `sync -p` also clears skills that skillshare left in `.agents/skills`.
 
 ## JCode
 

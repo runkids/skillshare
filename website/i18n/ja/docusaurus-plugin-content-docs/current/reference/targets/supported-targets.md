@@ -8,7 +8,7 @@ skillshare が標準で対応している AI CLI の完全なリストです。
 
 ## 概要
 
-skillshare は、共有の Universal target を含む **87 の組み込み target** を提供しています。`skillshare init` を実行すると、
+skillshare は、共有の Universal target を含む **88 の組み込み target** を提供しています。`skillshare init` を実行すると、
 インストール済みのツールを自動的に検出し設定します。
 
 ---
@@ -81,6 +81,7 @@ skillshare は、共有の Universal target を含む **87 の組み込み targe
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -180,6 +181,7 @@ skillshare は、共有の Universal target を含む **87 の組み込み targe
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -217,6 +219,17 @@ skillshare は、共有の Universal target を含む **87 の組み込み targe
 共存の詳細は [FAQ: npx skills と universal を併用する](/docs/troubleshooting/faq#using-universal-alongside-npx-skills)
 を参照してください。
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+
+ターゲットまたはプロジェクトで `pi-roam` を選択します。macOS では ~/Applications と /Applications の Pi Roam.app も検出します。Pi CLI と Roam はプロジェクトの `.pi/skills` を共有し、両方がそのスキルを読み取れます。`PI_CODING_AGENT_DIR` を設定しても、Roam のグローバルスキルは `~/.config/pi/skills` にあります。Roam のプラグインと MCP は別途管理します。既存の Markdown プロンプトは Extras で共有できます。
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -297,6 +310,12 @@ Freebuff CLI はホームとプロジェクトの `.claude/skills` も検索し�
 skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
+
+## Hermes
+
+Hermes Agent 0.20.3 以降は、project の skills を `.git` があるフォルダの `.hermes/skills` と `.agents/skills` から読み込みます。ただし、そのリポジトリを信頼した後に限られるため、そのリポジトリで `hermes skills trust` を一度実行してください。それより前のバージョンは project のフォルダを読みません。ファイルを同期しただけでは検出は有効にならず、`hermes skills list` はスキップした skill について何も表示しません。`skillshare doctor -p` は、project が Git のルートでない場合や、読み取る Hermes のホーム（`HERMES_HOME` または `~/.hermes`）で project が信頼されていないか project の検出がオフになっている場合に警告します。[Hermes の project-local skills のドキュメント](https://hermesagent.com/docs/user-guide/features/skills)を参照してください。
+
+Hermes は両方のフォルダを読むため、`hermes` と `universal` の target を持つ project では、すべての skill が 2 回渡されます。この場合、Hermes 1.1.2 はどちらのコピーも一覧に表示しません。この重複は `skillshare doctor -p` が報告します。2 つの target のうち一方だけを残してください。もう一方には `skillshare target remove <name> -p` を実行し、そのあと、その target のフォルダに残った skills を削除します。target を削除してもファイルは残るためです。`hermes` target だけがある場合は、`sync -p` が `.agents/skills` に skillshare が残した skills も削除します。
 
 ## JCode
 

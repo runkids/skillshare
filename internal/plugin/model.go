@@ -198,6 +198,7 @@ func (c *Candidate) block(key, message string, args map[string]string) {
 }
 
 type Discovery struct {
+	RoamSource        string             `json:"roamSource,omitempty"`
 	Warnings          []string           `json:"warnings,omitempty"`
 	TargetDefinitions []TargetDefinition `json:"targetDefinitions"`
 	SourceRef         string             `json:"sourceRef,omitempty"`

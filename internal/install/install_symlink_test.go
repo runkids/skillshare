@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/audit"
@@ -335,10 +336,50 @@ func TestInstallFromDiscovery_RefusesOutsideLinkInLinkedFolder(t *testing.T) {
 	assertRefused(t, err, dest)
 }
 
+// Git with core.symlinks=false writes a committed link as a text file that
+// holds the path. Install still has to copy the file the link names, from the
+// checkout it was given, not from a fresh clone that may create real links.
+func TestInstall_CopiesLinkWhenGitWritesThePathAsText(t *testing.T) {
+	repo := linkedRepo(t, "skills/demo/guide.md", filepath.Join("..", "..", "shared", "ref.md"))
+	sourceDir := t.TempDir()
+	clone := filepath.Join(t.TempDir(), "clone")
+	runGit(t, sourceDir, "clone", "--quiet", "--config", "core.symlinks=false", repo, clone)
+	info, err := os.Lstat(filepath.Join(clone, "skills", "demo", "guide.md"))
+	if err != nil || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("the checkout must hold the link as a file, mode %v, err %v", info.Mode(), err)
+	}
+	source, err := ParseSource(clone + "//skills/demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(sourceDir, "demo")
+
+	if _, err := Install(source, dest, InstallOptions{SourceDir: sourceDir, SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := os.ReadFile(filepath.Join(dest, "guide.md")); string(got) != "shared reference" {
+		t.Fatalf("guide.md = %q, want the shared file, not the link path", got)
+	}
+}
+
 // A subdirectory install fetches only the folder; a link to a file elsewhere
 // in the repository must still bring that file.
 func TestInstall_SubdirCopiesLinkInsideRepository(t *testing.T) {
 	repo := linkedRepo(t, "skills/demo/ref.md", filepath.Join("..", "..", "shared", "ref.md"))
+	installLinkedSubdir(t, repo)
+}
+
+func TestInstall_SubdirCopiesGitTextLink(t *testing.T) {
+	repo := linkedRepo(t, "skills/demo/ref.md", filepath.Join("..", "..", "shared", "ref.md"))
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.symlinks")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
+	installLinkedSubdir(t, repo)
+}
+
+func installLinkedSubdir(t *testing.T, repo string) {
+	t.Helper()
 	source, err := ParseSource("file://" + repo + "//skills/demo")
 	if err != nil {
 		t.Fatal(err)
@@ -453,4 +494,52 @@ func TestRelockGitRepo_RefusesLinkOutsideRepository(t *testing.T) {
 	err = relockGitRepo(filepath.Join(root, "_demo"), locked, "", InstallOptions{SourceDir: root, SkipAudit: true})
 
 	assertRefused(t, err, filepath.Join(root, "_demo", "skills", "demo", "notes.md"))
+}
+
+func TestCopyGitTextLinkChain(t *testing.T) {
+	repo := linkedRepo(t, "skills/demo/guide.md", "../../alias/next.md")
+	commitLink(t, repo, "alias", "shared")
+	commitLink(t, repo, "shared/next.md", "ref.md")
+	clone := filepath.Join(t.TempDir(), "clone")
+	runGit(t, repo, "clone", "--quiet", "--config", "core.symlinks=false", repo, clone)
+	src := filepath.Join(clone, "skills", "demo")
+	dst := t.TempDir()
+	if err := copyDir(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dst, "guide.md")); string(got) != "shared reference" {
+		t.Errorf("guide = %q", got)
+	}
+	if err := os.WriteFile(filepath.Join(src, "guide.md"), []byte(outsideFile(t)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyDir(src, t.TempDir()); !errors.Is(err, ErrLinkOutside) {
+		t.Fatalf("outside link: %v", err)
+	}
+}
+
+func TestGitTextLinksInSingleFileInstalls(t *testing.T) {
+	repo := linkedRepo(t, "agents/notes.md", "../shared/ref.md")
+	commitLink(t, repo, "SKILL.md", "skills/demo/SKILL.md")
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.symlinks")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
+	discovery := discoverLinked(t, repo)
+	agentsDir := t.TempDir()
+	if len(discovery.Agents) == 0 {
+		t.Fatal("agent missing")
+	}
+	if _, err := InstallAgentFromDiscovery(discovery, discovery.Agents[0], agentsDir, InstallOptions{SourceDir: agentsDir, SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(agentsDir, "notes.md")); string(got) != "shared reference" {
+		t.Errorf("agent = %q", got)
+	}
+	dest := t.TempDir()
+	if err := copyDiscoveredSkill(discovery, SkillInfo{Path: "."}, dest, dest); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, "SKILL.md")); strings.ReplaceAll(string(got), "\r\n", "\n") != "---\nname: demo\n---\n# Demo\n" {
+		t.Errorf("root skill = %q", got)
+	}
 }

@@ -382,9 +382,13 @@ func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentIn
 			return nil, fmt.Errorf("failed to read agent %s: %w", agent.FileName, err)
 		}
 	}
-	data, err := os.ReadFile(agentPath)
+	agentFile, err := checkoutLinkTexts(filepath.Dir(agentPath)).resolve(agentPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read agent %s: %w", agent.FileName, err)
+	}
+	data, err := os.ReadFile(agentFile)
 	if unrecorded {
-		if have, haveErr := os.ReadFile(destFile); err != nil || haveErr != nil || sameDir(agentPath, destFile) || !spelledOnDisk(opts.SourceDir, destFile) || !bytes.Equal(have, data) {
+		if have, haveErr := os.ReadFile(destFile); err != nil || haveErr != nil || sameDir(agentFile, destFile) || !spelledOnDisk(opts.SourceDir, destFile) || !bytes.Equal(have, data) {
 			return exists()
 		}
 	}
@@ -698,7 +702,7 @@ func installFromLocal(source *Source, destPath string, result *InstallResult, op
 		if err := os.MkdirAll(place.work, 0755); err != nil {
 			return nil, fmt.Errorf("failed to create destination: %w", err)
 		}
-		if err := copyFile(filepath.Join(source.Path, "SKILL.md"), filepath.Join(place.work, "SKILL.md")); err != nil {
+		if err := copyFileWithin(filepath.Join(source.Path, "SKILL.md"), filepath.Join(place.work, "SKILL.md"), ""); err != nil {
 			return nil, fmt.Errorf("failed to copy SKILL.md: %w", err)
 		}
 	} else if err := copyDirWithin(source.Path, place.work, "", nil, destPath); err != nil {

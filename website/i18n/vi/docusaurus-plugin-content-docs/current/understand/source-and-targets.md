@@ -208,7 +208,7 @@ Target là các thư mục skill của AI CLI mà skillshare sync tới.
 - `~/.gemini/config/skills/` — Antigravity (ứng dụng)
 - `~/.gemini/antigravity-cli/skills/` — Antigravity CLI
 - `~/.gemini/skills/` — Gemini CLI
-- Và [87 target tất cả](/docs/reference/targets/supported-targets)
+- Và [88 target tất cả](/docs/reference/targets/supported-targets)
 
 **Tự động phát hiện:** Khi bạn chạy `skillshare init`, nó tự động phát hiện các AI CLI đã cài đặt và thêm chúng làm target.
 

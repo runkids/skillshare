@@ -8,6 +8,17 @@ description: Tài liệu tham chiếu cho skillshare mcp, lệnh quản lý các
 Quản lý các định nghĩa MCP connection di động và sync cài đặt gốc của Agent.
 Hãy bắt đầu với [Thiết lập MCP một lần](/docs/how-to/daily-tasks/sharing-mcp).
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Chỉ chọn một công cụ ghi tệp dự án dùng chung với Pi CLI. Roam hỗ trợ stdio và HTTP. Dự án có thể tắt máy chủ toàn cục nhưng không được định nghĩa lại kết nối. Quản lý thông tin xác thực trong Roam. Không hỗ trợ tiêu đề HTTP, xác thực nội tuyến, tùy chọn gốc hoặc mở rộng biến. Biến môi trường có thể kế thừa biến cùng tên.
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Lệnh {#commands}
 
 ```bash

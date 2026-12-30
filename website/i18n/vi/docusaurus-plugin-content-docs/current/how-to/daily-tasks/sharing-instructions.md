@@ -78,6 +78,7 @@ skillshare biết các file hướng dẫn này:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Có |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | Không |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | Không |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | Không |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | Không |
 | qoder | `~/.qoder/AGENTS.md`, cùng `~/.qoder/rules/` | `AGENTS.md`, cùng `.qoder/rules/` | Có |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Có |
