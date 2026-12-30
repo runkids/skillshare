@@ -97,7 +97,8 @@ func TestSearchInstall_OnlyTheNamedSkill(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(got) != string(want) {
+			// Git for Windows checks out text files with CRLF.
+			if strings.ReplaceAll(string(got), "\r\n", "\n") != string(want) {
 				t.Errorf("installed %q, want %q", got, want)
 			}
 			// Update finds the skill again through its record.
