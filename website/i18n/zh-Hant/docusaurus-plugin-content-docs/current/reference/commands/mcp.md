@@ -263,7 +263,7 @@ Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 se
 - Claude Desktop 的檔案同步僅支援 **stdio**，僅限 macOS 與 Windows。
   其目錄在 macOS 上為 `~/Library/Application Support/Claude`，在 Windows 上為
   `%APPDATA%/Claude`。遠端連接器請在應用程式內設定。
-- Cline 只作用於預設的 VS Code Stable profile，不含 Cline CLI 或其他 IDE。
+- 當 Skillshare 寫入 Cline 的共用設定檔時，同步到 `cline` 的伺服器也能在 Cline CLI 中使用。舊版 VS Code 設定檔的處理方式請見下方的 Cline 說明。其他 IDE 中的獨立 Cline 設定檔不在同步範圍內。
 - Copilot CLI 項目會寫入 `tools`：[工具政策](#tool-policy)允許的完整工具名稱，
   否則為 `["*"]`。匯入時會把 `tools` 讀回政策中。若存在 project 層級的 `.mcp.json`，sync 會停止，因為 Copilot 會優先讀取該
   檔案而非 `.github/mcp.json`；請先整合這些檔案。
@@ -753,6 +753,7 @@ skillshare mcp check --no-dns
 |---|---|
 | `env`、`headers` 或 `bearerToken` 中的 `fromEnv` 變數未設定或為空 | error |
 | 在 `PATH` 上找不到本機 server 的 `command`（開頭的 `~/` 會被展開） | error |
+| 同步會原樣寫入以 `~/` 開頭的 `command`，Claude Code 無法啟動它。請改用絕對路徑或 `PATH` 中的指令 | Claude Code 為 error，其他 Agent 為 warning |
 | 本機 server 以 `npx`、`uvx`、`pipx run`、`docker run` 或 `podman run` 執行的套件沒有確切版本（未指定、`latest`、`next` 之類的 dist-tag、`^1.2` 之類的範圍或 `==1.*` 萬用字元，包含 npx 的每個 `--package` 和 uvx 的 `--with`），或映像沒有標籤或為 `latest` | warning |
 | 本機 server 的映像有 tag 但沒有 `@sha256:` digest，tag 可能被移動 | info |
 | 遠端 server 的主機無法透過 DNS 解析（限時 3 秒；可用 `--no-dns` 略過） | warning |
@@ -805,6 +806,7 @@ skillshare mcp check --no-dns
 
 `check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change` 或 `live` 其中之一。
 `target` 表示 Agent 或帳號；當該項發現是針對 server 本身時則為空。
+以 `~/` 開頭的指令提示不含 `subject`。
 `subject` 在 `env`、`command`、`pin` 與 `dns` 發現中表示變數、指令、套件、映像或主機；在成功的 `live` 探測中表示 server
 回報的名稱；在 `live` 登入 warning 中表示 resource metadata URL；其他情況下省略。
 `project` 是該 server 所屬的 `mcp.projects` 根目錄，以絕對路徑表示（開頭的 `~` 會被展開）；

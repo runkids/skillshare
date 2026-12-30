@@ -223,7 +223,7 @@ skillshare does not fetch git submodules. Installing a path that is a submodule,
 
 ## Install from Config (No Arguments) {#install-from-config-no-arguments}
 
-When run without a source argument, `skillshare install` reads the recorded remote skill metadata (global mode) or the project `skills:` manifest (project mode) and installs all remote skills that don't already exist locally. In global mode it also installs the [recorded agents](#recorded-agents) that are missing:
+When run without a source argument, `skillshare install` reads the recorded remote skill metadata (global mode) or the project `skills:` manifest (project mode) and installs all remote skills that don't already exist locally. It also installs missing agents: the [recorded agents](#recorded-agents) in global mode, and the [`agents:` list](/docs/understand/agents#share-project-agents) in a project:
 
 ```bash
 # Global — reads ~/.config/skillshare/skills/.metadata.json and agents/.metadata.json
@@ -242,7 +242,7 @@ skillshare sync          # Sync to targets
 
 # New team member onboarding
 git clone github.com/team/project && cd project
-skillshare install -p    # Install all remote skills from project config
+skillshare install -p    # Install the remote skills and agents of the project config
 skillshare sync
 ```
 
@@ -256,7 +256,7 @@ A tracked agent repo installed by an earlier version has no record yet. The next
 
 An agent that cannot be installed is listed, and in `failed` with `--json`. The command exits non-zero when none of the recorded agents is in place and no skills are recorded, or when every skill fails.
 
-The record reaches another machine when that file does. `skillshare push` and `pull` carry the skills source by default, so set [`git_root`](/docs/reference/targets/configuration#git-root) to `agents` or `root` for them to carry it. Projects do not restore agents this way. A single agent's source is recorded as you typed it, like a skill's, because updates use it: for a private repository, use SSH or [an environment variable](#private-repositories) instead of a token in the URL.
+The record reaches another machine when that file does. `skillshare push` and `pull` carry the skills source by default, so set [`git_root`](/docs/reference/targets/configuration#git-root) to `agents` or `root` for them to carry it. A project lists its agents in `config.yaml` instead: see [Share project agents with your team](/docs/understand/agents#share-project-agents). A single agent's source is recorded as you typed it, like a skill's, because updates use it: for a private repository, use SSH or [an environment variable](#private-repositories) instead of a token in the URL.
 
 A skill that could not be installed, for example because its source was unreachable, stays in the project config or the global records, so running `skillshare install` again retries it. Installing or moving another skill does not take it off that list. In global mode, a skill you decline at the audit prompt loses its record; leaving the prompt with Esc or Ctrl-C keeps it. To stop installing a skill whose source is gone, run [`skillshare uninstall <name>`](./uninstall.md#skills-without-a-folder).
 
@@ -278,6 +278,8 @@ With `-p`, `--frozen` turns the no-argument install into a check against `.skill
 
 A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such. If one cannot be installed, the command also exits 1 and reports it separately from lock mismatches.
 
+Tracked agent repos are checked the same way against `.skillshare/agents.lock.json`: each has to be at its locked commit without uncommitted changes. An agent file that is there is not checked, because the project's own commit already says which version it is. Agents that are missing are installed at their locked commit.
+
 ```bash
 skillshare install -p --frozen
 skillshare check -p --exit-code
@@ -285,7 +287,7 @@ skillshare check -p --exit-code
 
 The first command fails the job when the lock and the config disagree. The second fails it when upstream has commits the lock does not have yet. `--frozen` cannot be combined with a source argument, `--dry-run` or `--force`, and it fails instead of creating `.skillshare/config.yaml` when the project has none. It works only in project mode (`-p`, or run inside the project, since global mode has no lockfile). It is never turned on automatically.
 
-With `--json`, `failed` also lists skills that mismatch or fail to install, and a `frozen` array lists `{name, status, commit}` per skill. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
+With `--json`, `failed` also lists skills that mismatch or fail to install, and a `frozen` array lists `{name, status, commit}` per skill, and per agent with `"kind": "agent"`. `status` is `match`, `local`, `not_locked`, `source_differs`, `no_commit`, `commit_differs`, `tree_differs`, or `install_failed`.
 
 ## Project Mode
 
@@ -357,7 +359,7 @@ See [Project Setup](/docs/how-to/sharing/project-setup) for the full guide.
 | `--project` | `-p` | Install into project `.skillshare/skills/` |
 | `--global` | `-g` | Install into global `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | Preview only |
-| `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json`, and never write it ([Frozen install for CI](#frozen-install)) |
+| `--frozen` | | With `-p` and no source argument: fail unless every remote skill matches `.skillshare/skills.lock.json` and every tracked agent repo `.skillshare/agents.lock.json`, and never write either ([Frozen install for CI](#frozen-install)) |
 | `--json` | | Output as noninteractive JSON; selects all when no `--skill`/`--agent` filter is given. Existing skills and agents require `--force` to overwrite; audit blocking still applies |
 
 ## JSON Output
@@ -635,6 +637,8 @@ Provider tokens are sent only over HTTPS on the default port (or 443): `github.c
 Platform-specific variables take priority over `SKILLSHARE_GIT_TOKEN`.
 
 The token reaches git through a credential helper scoped to the host, so it never appears in process arguments such as `ps` output. While a token applies to a host, git does not ask your own credential helper or keychain for that host and stores nothing there.
+
+Keep the token out of the URL itself. A project's `config.yaml` and `skills.lock.json`, and the index that [`hub index`](./hub.md) writes, leave out the login of a source URL, so teammates need their own access to the repository. The machine that installed with the login keeps it for updates, in the install record (`.metadata.json`) and in the clone of a tracked repo; `skillshare push` carries the global record. Up to v0.38.10 the project files and the index held the login too. Run `hub index` again for a clean index. Updates and `install -p` leave project entries that already hold a login as they are, since teammates may install with it: [`skillshare doctor -p`](./doctor.md) lists them. Take the login out of the URL in both files, and revoke a token that was committed. A machine that installed with it keeps using it until you install again from the URL without the login, with the same options, such as `--track` or `--into`, and `--force`, which discards local changes.
 
 Official token documentation:
 - GitHub: [Managing your personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)

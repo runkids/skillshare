@@ -230,6 +230,8 @@ skills:
 }
 ```
 
+Skillshare 不會把來源 URL 的登入資料寫進這兩個檔案，因此隊友需要[自己有權限](/docs/reference/commands/install#private-repositories)存取私有 repo。
+
 這個檔案是自動幫你寫入的，你永遠不需要自己編輯它：
 
 | 指令 | 對 lockfile 的影響 |
@@ -246,6 +248,8 @@ Tracked repos 也會被釘選。它們會被重設到釘選的 commit，但仍�
 釘選只會在你移動 skill 時跟著移動，也就是執行 `update` 或強制重新安裝的時候。如果隊友的釘選比你本機的版本新，其他指令不會動它，直到你執行 `skillshare install -p` 把本機更新到該版本。`install -p` 不會移動你編輯過的 skill，也不會移動含有你自己 commit 的 Tracked repo，並會說明原因。`install -p --dry-run` 不會 fetch，所以對含有你自己 commit 的 repo，它只會警告移動可能被拒絕。執行 `skillshare install -p --force` 會用釘選的 commit 取代你的變更。Git checkout（Tracked repo，或資料夾裡有自己的 `.git` 的 skill）若有未 commit 的變更，即使加上 `--force` 也不會移動，請先 commit 或捨棄變更。同名但沒有安裝紀錄的資料夾（例如你自己寫的 skill）也會保留原樣，並回報為失敗。如果它的檔案已 commit 到專案，則會略過而不報錯，`--frozen` 除外；你改過或被 pull 更新過的已 commit 副本也一樣。想兩個都留就把它改名，或執行 `skillshare install -p --force` 取代它。`--force` 也會安裝 audit 原本會擋下的 skill；刪除資料夾後執行 `skillshare install -p` 則不會。
 
 用較舊版本 skillshare 安裝的 skill 沒有記錄 commit，會在下次更新或重新安裝時被釘選。
+
+Agents 有自己的 lockfile `.skillshare/agents.lock.json`：請見[與團隊共享專案 agents](./agents.md#share-project-agents)。
 
 Lockfile 與 `--branch <sha>` 不同：該旗標會把 skill 永久釘選，`update` 只會重新安裝同一個版本。使用 lockfile 時，skill 仍會持續跟隨它的分支，只有明確執行 `update` 才會移動它。
 

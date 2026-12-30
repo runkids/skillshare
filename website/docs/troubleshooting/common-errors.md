@@ -717,7 +717,7 @@ See [Target Filters](/docs/reference/targets/configuration#include--exclude-targ
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** You ran `skillshare sync`, `skillshare sync agents`, or `skillshare project add`, `edit` or `sync`, and one or more targets don't define an agents directory. Only the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets) have built-in agent paths; the others are skipped.
+**Cause:** You ran `skillshare sync --all`, `skillshare sync agents`, or `skillshare project add`, `edit` or `sync`, and one or more targets don't define an agents directory. Only the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets) have built-in agent paths; the others are skipped.
 
 **Solutions:**
 

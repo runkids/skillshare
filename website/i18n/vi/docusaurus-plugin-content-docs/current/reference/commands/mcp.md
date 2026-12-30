@@ -319,7 +319,7 @@ Chi tiết client bổ sung:
 - Sync file Claude Desktop hỗ trợ **chỉ stdio**, trên macOS và Windows.
   Thư mục của nó là `~/Library/Application Support/Claude` trên macOS và
   `%APPDATA%/Claude` trên Windows. Cấu hình các trình kết nối từ xa trong ứng dụng.
-- Cline nhắm đến hồ sơ VS Code Stable mặc định, không phải Cline CLI hoặc các IDE khác.
+- Khi Skillshare ghi vào tệp cài đặt dùng chung của Cline, các máy chủ được đồng bộ tới `cline` cũng có thể dùng trong Cline CLI. Xem ghi chú về Cline bên dưới để biết thêm về tệp cài đặt cũ của VS Code. Các hồ sơ Cline riêng trong IDE khác không thuộc phạm vi đồng bộ.
 - Các mục Copilot CLI nhận `tools`: các tên công cụ chính xác mà
   [chính sách công cụ](#tool-policy) cho phép, nếu không là `["*"]`. Import đọc `tools` lại vào
   chính sách. Nếu một `.mcp.json` của dự án tồn tại, sync dừng vì Copilot đọc file đó
@@ -918,6 +918,7 @@ yêu cầu HTTP, chạy một lệnh hoặc ghi một file, trừ khi bạn thê
 |---|---|
 | Một biến `fromEnv` trong `env`, `headers` hoặc `bearerToken` chưa đặt hoặc trống | error |
 | `command` của một máy chủ cục bộ không được tìm thấy trên `PATH` (`~/` ở đầu được mở rộng) | error |
+| Sync ghi nguyên văn `command` bắt đầu bằng `~/` nên Claude Code không thể chạy lệnh. Hãy dùng đường dẫn tuyệt đối hoặc tên lệnh trong `PATH` | error với Claude Code, warning với các Agent khác |
 | Một máy chủ cục bộ chạy `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` trên một gói không có phiên bản chính xác (không có, `latest`, một dist-tag như `next`, một khoảng như `^1.2`, hoặc một ký tự đại diện `==1.*`), bao gồm mỗi `--package` của npx và `--with` của uvx, hoặc trên một hình ảnh không có thẻ hoặc `latest` | warning |
 | Hình ảnh của một máy chủ cục bộ có một thẻ nhưng không có digest `@sha256:`, vì vậy thẻ có thể di chuyển | info |
 | Máy chủ của một máy chủ từ xa không phân giải qua DNS (giới hạn 3 giây; bỏ qua với `--no-dns`) | warning |
@@ -973,6 +974,7 @@ Với `--json`, báo cáo có hình dạng này:
 `tools`, `tool-change` hoặc `live`.
 `target` đặt tên Agent hoặc tài khoản, và trống khi phát hiện là về
 chính máy chủ.
+Phát hiện về lệnh bắt đầu bằng `~/` không có `subject`.
 `subject` đặt tên biến, lệnh, gói, hình ảnh hoặc máy chủ cho các phát hiện `env`, `command`,
 `pin` và `dns`, tên một máy chủ báo cáo cho một lần thăm dò `live` thành công, và
 URL siêu dữ liệu tài nguyên của một cảnh báo đăng nhập `live`; nó bị bỏ qua nếu không.

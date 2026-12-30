@@ -143,6 +143,7 @@ func TestLines(t *testing.T) {
 		{"glob is removed as typed", false, "draft-*", true, []string{"draft-*"}},
 		{"folder is written as typed", false, "group", false, []string{"group"}},
 		{"enable removes both forms of a folder", false, "group", true, []string{"group", "/group"}},
+		{"enable removes the .md forms of a removed agent", true, "gone", true, []string{"gone", "/gone", "gone.md", "/gone.md"}},
 		{"top-level name another skill nests is anchored", false, "react-ui", false, []string{"/react-ui"}},
 		{"skill flat name writes the relPath", false, "archive__old", false, []string{"archive/old"}},
 		{"enable removes the relPath line of every skill a folder name names", false, "inner", true, []string{"inner", "group/inner", "other/inner", "/group/inner", "/other/inner"}},

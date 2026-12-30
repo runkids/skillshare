@@ -174,6 +174,17 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 	if !checkEditorVersion(w, m.ContentPath, req.ExpectedVersion) {
 		return
 	}
+	var projectAgents *config.ProjectAgents
+	if m.Kind == "agent" {
+		var err error
+		if _, projectAgents, err = s.trackProjectAgents(true); err == nil {
+			m = s.findMetadataEntry(name, "agent", source, agentsSource) // in the store just read
+		}
+		if err != nil || m == nil {
+			writeError(w, http.StatusInternalServerError, fmt.Sprintf("failed to read the project's agents: %v", err))
+			return
+		}
+	}
 	entry := m.Entry
 	if entry == nil {
 		entry = &install.MetadataEntry{}
@@ -223,6 +234,24 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	repoAgent := m.Kind == "agent" && isTracked
+	if repoAgent { // its repo has the record
+		if rel, err := filepath.Rel(m.StoreDir, repoRoot); err == nil {
+			m.RelPath = filepath.ToSlash(rel)
+		}
+		if entry = m.Store.GetExact(m.RelPath); entry == nil {
+			entry = &install.MetadataEntry{Kind: "agent", Tracked: true, Group: install.GroupOf(m.RelPath)}
+			m.Entry = nil
+		} else {
+			m.Entry = entry
+		}
+		// Up to v0.38.10 the edited agent got a record too; it would hide the repo's.
+		for _, key := range m.Store.List() {
+			if strings.HasPrefix(key, m.RelPath+"/") {
+				m.Store.Remove(key)
+			}
+		}
+	}
 	if m.Entry == nil {
 		m.Store.Set(m.RelPath, entry)
 	}
@@ -230,7 +259,11 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 	updatedSources := make(map[string]string)
 
 	// For tracked repos, update ALL skills sharing the same git repo.
-	if oldRepoURL != "" && isTracked {
+	if repoAgent {
+		entry.Source = install.DeclaredSource(req.Source)
+		entry.RepoURL = newRepoURL
+		updated = 1
+	} else if oldRepoURL != "" && isTracked {
 		oldBase := strings.TrimSuffix(oldRepoURL, ".git")
 		newBase := strings.TrimSuffix(newRepoURL, ".git")
 		for _, key := range m.Store.List() {
@@ -280,6 +313,12 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	if projectAgents != nil {
+		if err := projectAgents.For(s.projectCfg).Reconcile(); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
 
 	s.writeOpsLog("skill.source", "ok", start, map[string]any{
 		"name":      name,
@@ -306,7 +345,8 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 			relRepo = filepath.ToSlash(rel)
 		}
 	}
-	oldBase := strings.TrimSuffix(oldRepoURL, ".git")
+	newRepoURL = install.DeclaredSource(newRepoURL)
+	oldBase := strings.TrimSuffix(install.DeclaredSource(oldRepoURL), ".git")
 	newBase := strings.TrimSuffix(newRepoURL, ".git")
 
 	cfgChanged := false
@@ -317,7 +357,7 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 		}
 		fullName := sk.FullName()
 		if newSrc, ok := updatedSources[fullName]; ok && newSrc != "" {
-			if sk.Source != newSrc {
+			if newSrc = install.DeclaredSource(newSrc); sk.Source != newSrc {
 				sk.Source = newSrc
 				cfgChanged = true
 			}
@@ -325,8 +365,8 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 		}
 		if m.Kind == "skill" && relRepo != "" && sk.Tracked && fullName == relRepo {
 			newSrc := newRepoURL
-			if oldBase != "" && oldBase != newBase && strings.Contains(sk.Source, oldBase) {
-				newSrc = strings.Replace(sk.Source, oldBase, newBase, 1)
+			if oldBase != "" && oldBase != newBase && strings.Contains(install.DeclaredSource(sk.Source), oldBase) {
+				newSrc = strings.Replace(install.DeclaredSource(sk.Source), oldBase, newBase, 1)
 			}
 			if newSrc != "" && sk.Source != newSrc {
 				sk.Source = newSrc

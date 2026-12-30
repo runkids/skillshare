@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` 統計的是發現項目達到或超過目前啟用門檻（`--threshold` 或 config 中的 `audit.block_threshold`；預設為 `CRITICAL`）的 skills。
+`Failed` 統計的是發現項目達到或超過目前啟用門檻（`--threshold`、`--profile` 或 config 中的 `audit.block_threshold`；預設為 `CRITICAL`）的 skills。
 
 `Threats` 以簡稱顯示所有發現項目的類別分佈：`inj`（injection）、`exfil`（exfiltration）、`cred`（credential）、`obfusc`（obfuscation）、`priv`（privilege）、`integ`（integrity）、`struct`（structure）、`risk`（risk）。沒有任何發現項目時會省略此行。在終端機輸出中，各類別會以顏色區分威脅類型。
 
@@ -168,7 +168,7 @@ skillshare audit --analyzer static --analyzer dataflow # Multiple analyzers
 | `tier` | Per-skill | 能力層級組合的風險分析 |
 | `integrity` | Per-skill | 內容雜湊驗證（SKILL.md 中的 `file_hashes`） |
 | `metadata` | Per-skill | 供應鏈信任驗證（發布者不符、權威性宣稱） |
-| `structure` | Per-skill | 檢查本機 Markdown 連結/圖片與明確宣告的套件路徑是否缺失，並偵測指向根目錄外的參照; [隨附的 hooks 與設定](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Per-skill | 檢查本機 Markdown 連結/圖片與明確宣告的套件路徑是否缺失，並偵測指向根目錄外的參照; [隨附的 hooks 與設定](/docs/understand/audit-engine#bundled-hooks-and-settings); skill 中的 `node_modules` 資料夾 |
 | `cross-skill` | Bundle | 跨 skill 的資料外洩與權限提升分析 |
 
 你也可以在 config 中設定：
@@ -186,6 +186,8 @@ audit:
 2. Project config（`.skillshare/config.yaml`）
 3. Global config（`~/.config/skillshare/config.yaml`）
 4. Profile 預設值
+
+`--profile` 只會讓設定檔中的門檻更嚴格，不會放寬。即使有 `skillshare init` 寫入的 `block_threshold: CRITICAL`，`--profile strict` 仍會阻擋 HIGH 以上；已經阻擋 MEDIUM 以上的設定則維持不變。寫在設定檔裡的 `profile` 不會改變寫明的 `block_threshold`；若要一律阻擋 HIGH 以上，請設定 `block_threshold: HIGH`。在 dashboard 選擇 **strict** 時，如果目前生效的門檻較寬鬆，會自動設為 `HIGH`；選擇其他設定檔會保留已儲存的門檻。
 
 ## 自動掃描
 
@@ -352,16 +354,15 @@ Audit 頁面一律套用[已接受的發現](#accepted-findings)：以淡化樣�
 
 ## 掃描的檔案
 
-audit 會掃描 skill 目錄中的文字型檔案：
+audit 會讀取 skill 目錄中的所有文字檔，不論副檔名，最深六層。只要前 512 位元組中沒有 NUL 位元組，檔案就視為文字檔。`SKILL.md`、`references/*.md`、`scripts/*.sh`、`.env`、`page.html` 和 `data.dat` 都會被檢查；圖片、字型與其他二進位檔則不會。
 
-- `.md`、`.txt`、`.yaml`、`.yml`、`.json`、`.toml`
-- `.sh`、`.bash`、`.zsh`、`.fish`
-- `.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`
-- 沒有副檔名的檔案（例如 `Makefile`、`Dockerfile`）
+skill 內的隱藏目錄（例如 `.notes/` 或 `.github/`）也會讀取，因為它們會隨 skill 一起進到你的工具。以下三處不做文字掃描：
 
-文字掃描略過隱藏目錄，在其餘 skill 目錄內遞迴進行，因此 `SKILL.md`、巢狀的 `references/*.md` 與 `scripts/*.sh` 只要符合支援的文字檔類型，都會被檢查。掃描整個 repo 時（`install --track` 與 tracked repo 更新時的稽核），隱藏目錄以 repo 中的各個 skill 為基準判斷，因此 `.agents/skills/` 或 `.curated/` 中的 skill 也會進行完整文字掃描，而 `.claude/skills/` 等 target 副本仍只檢查標頭。
+- `.git` 和 `.skillshare`。
+- 掃描整個 repo 時（`install --track` 與 tracked repo 更新時的稽核），不屬於任何 skill 的隱藏目錄。repo 本身的 `.github/` 或 `.claude/skills/` 中的 target 副本不屬於 skill，除非 repo 本身就是 skill（根目錄有 `SKILL.md`）；`.agents/skills/` 或 `.curated/` 中的 skill 則屬於。
+- 檔案超過 200 個或總計超過 2 MB 的隱藏目錄，通常是 `.venv` 之類的本機環境。`skillshare audit` 與儀表板不讀取其內容，而是以 `hidden-folder-not-scanned`（MEDIUM）回報。如果該目錄是隨 skill 一起提供的，安裝與更新時會完整讀取它，因此往目錄裡灌內容也藏不了任何東西。超過 1 MB 的檔案不會讀取，這裡也不計入。
 
-文字篩選前，audit 對每個一般檔案讀取前 512 位元組標頭，分類執行格式、CPython 位元組碼、ZIP/JAR 與偽裝的 shebang 腳本。skill 內的隱藏目錄僅分類標頭，`__pycache__` 也在範圍內。指向非特殊檔案的連結保留既有文字掃描；特殊目標會被略過，直接稽核會回傳錯誤；`.git`、`.skillshare`、內部與作業系統 metadata、連結與特殊檔案不讀取標頭。二進位與超大檔案不進行全文文字分析。摘要回報 `binaryFiles`、`skippedFiles`、`oversizedFiles`，計數可重疊。分類不分析執行行為或封存內容。格式、嚴重性與限制見[執行檔與封存檔標頭](../../understand/audit-engine.md#executable-headers)。 PE 標頭超出範圍時，在指定偏移處額外讀取有限位元組。 structure 分析器也會讀取 skill 內的 `.claude/settings.json` 與 `.claude/settings.local.json`，用於[隨附的 hooks 與設定](../../understand/audit-engine.md#bundled-hooks-and-settings)。
+文字篩選前，audit 對每個一般檔案讀取前 512 位元組標頭，分類執行格式、CPython 位元組碼、ZIP/JAR 與偽裝的 shebang 腳本。隱藏目錄和 `__pycache__` 也在範圍內，包括文字掃描不會進入的位置。指向非特殊檔案的連結不論大小都會做文字掃描；特殊目標會被略過，直接稽核會回傳錯誤；`.git`、`.skillshare`、內部與作業系統 metadata、連結與特殊檔案不讀取標頭。二進位與超大檔案不進行全文文字分析。摘要回報 `binaryFiles`、`skippedFiles`、`oversizedFiles`，計數可重疊。分類不分析執行行為或封存內容。格式、嚴重性與限制見[執行檔與封存檔標頭](../../understand/audit-engine.md#executable-headers)。 PE 標頭超出範圍時，在指定偏移處額外讀取有限位元組。 structure 分析器也會讀取 skill 內的 `.claude/settings.json` 與 `.claude/settings.local.json`，用於[隨附的 hooks 與設定](../../understand/audit-engine.md#bundled-hooks-and-settings)。
 
 ## 選項
 

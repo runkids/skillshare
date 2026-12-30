@@ -151,8 +151,8 @@ ignore:
 インストール済み・Tracked された Skill に関するメタデータを保存します。マルチマシン構成で git 経由の
 Sync ができるよう、Source ディレクトリ内に置かれます。Agents の Source にも同じ形式の `.metadata.json` があります。
 Project モードでは `.skillshare/skills/.metadata.json` と `.skillshare/agents/.metadata.json` が `.gitignore` に
-追加されます。これらはこのマシンのインストール状態を記録するもので、チームでは代わりに `config.yaml` と
-`skills.lock.json` を共有します。`install`、`uninstall`、`update` によって
+追加されます。これらはこのマシンのインストール状態を記録するもので、チームでは代わりに `config.yaml`、
+`skills.lock.json`、`agents.lock.json` を共有します。`install`、`uninstall`、`update` によって
 **自動管理**されます — 手動で編集しないでください。
 
 ### 内容

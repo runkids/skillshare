@@ -10,8 +10,13 @@ import (
 var ErrBlocked = errors.New("blocked by security audit")
 
 const (
-	maxScanFileSize        = 1_000_000 // 1MB
-	maxScanDepth           = 6
+	maxScanFileSize = 1_000_000 // 1MB
+	maxScanDepth    = 6
+	// A hidden folder above either limit is a local environment or package
+	// store: reading a small Python .venv takes ten seconds. The largest one in
+	// 2,657 published skills has 22 files and 0.2 MB.
+	maxHiddenFiles         = 200
+	maxHiddenBytes         = 2_000_000
 	analyzabilityThreshold = 0.70
 )
 
@@ -83,14 +88,14 @@ func categoryForPattern(pattern string) string {
 		return CategoryCredential
 	case strings.Contains(pattern, "obfuscation") || strings.Contains(pattern, "escape-obfuscation") ||
 		strings.Contains(pattern, "invisible-payload") || strings.Contains(pattern, "hidden-unicode") ||
-		strings.Contains(pattern, "data-uri") || pattern == ruleWhitespacePadding:
+		strings.Contains(pattern, "data-uri") || pattern == "packed-code-exec" || pattern == ruleWhitespacePadding:
 		return CategoryObfuscation
 	case strings.Contains(pattern, "destructive") || strings.Contains(pattern, "shell-execution") ||
 		strings.Contains(pattern, "dynamic-code-exec") || strings.Contains(pattern, "shell-chain"):
 		return CategoryPrivilege
 	case strings.Contains(pattern, "content-"):
 		return CategoryIntegrity
-	case strings.Contains(pattern, "dangling-link"):
+	case strings.Contains(pattern, "dangling-link") || pattern == ruleVendoredNodeModules:
 		return CategoryStructure
 	case strings.Contains(pattern, "tier-") || strings.Contains(pattern, "low-analyzability"):
 		return CategoryRisk

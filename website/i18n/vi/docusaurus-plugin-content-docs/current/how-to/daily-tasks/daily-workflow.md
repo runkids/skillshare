@@ -75,7 +75,7 @@ Nếu bạn chỉ thay đổi agent (hoặc chỉ muốn đẩy agent tới các
 skillshare sync agents
 ```
 
-`skillshare sync` chạy cả skill và agent trong một lần. Xem [Agent](/docs/understand/agents) để biết định dạng file agent và targets được hỗ trợ.
+Lệnh `skillshare sync` thông thường chỉ sync skill; dùng `skillshare sync --all` để sync đồng thời skill, agent, extras, MCP và hooks (thêm `--plugins` để bao gồm plugin). Xem [Agent](/docs/understand/agents) để biết định dạng file agent và targets được hỗ trợ.
 
 ---
 

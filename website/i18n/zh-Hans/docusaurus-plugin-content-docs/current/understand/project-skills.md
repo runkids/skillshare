@@ -230,6 +230,8 @@ skills:
 }
 ```
 
+Skillshare 不会把来源 URL 的登录信息写进这两个文件，因此队友需要[自己有权限](/docs/reference/commands/install#private-repositories)访问私有仓库。
+
 该文件由系统自动写入,你无需手动编辑:
 
 | 命令 | 对锁定文件的影响 |
@@ -246,6 +248,8 @@ Tracked 仓库同样会被固定。它们会被重置到固定的 commit,但仍�
 固定只会在你移动 Skill 时跟着移动,也就是执行 `update` 或强制重新安装的时候。如果队友的固定比你本机的版本新,其他命令不会改动它,直到你执行 `skillshare install -p` 把本机更新到该版本。`install -p` 不会移动你编辑过的 Skill,也不会移动含有你自己 commit 的 Tracked 仓库,并会说明原因。`install -p --dry-run` 不会 fetch,因此对含有你自己 commit 的仓库,它只会警告移动可能被拒绝。执行 `skillshare install -p --force` 会用固定的 commit 替换你的变更。Git checkout(Tracked 仓库,或文件夹里有自己的 `.git` 的 Skill)若有未 commit 的变更,即使加上 `--force` 也不会移动,请先 commit 或丢弃变更。同名但没有安装记录的文件夹(例如你自己编写的 Skill)也会保持原样,并报告为失败。如果它的文件已 commit 到 project,则会跳过而不报错,`--frozen` 除外;你改过或被 pull 更新过的已 commit 副本也一样。想两个都保留就给它改名,或执行 `skillshare install -p --force` 替换它。`--force` 也会安装 audit 原本会拦截的 Skill;删除文件夹后执行 `skillshare install -p` 则不会。
 
 用较旧版本 skillshare 安装的 Skill 没有记录 commit,会在下次更新或重新安装时被固定。
+
+Agents 有自己的锁定文件 `.skillshare/agents.lock.json`：参见[与团队共享 project agents](./agents.md#share-project-agents)。
 
 锁定文件不同于 `--branch <sha>`:该 flag 会永久固定一个 Skill,`update` 只会重新安装同一版本。使用锁定文件时,Skill 会继续跟随其分支,只有显式的 `update` 才会移动它。
 

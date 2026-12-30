@@ -137,8 +137,8 @@ Agent の sync は、skill と同じく 3 つのモードすべてに対応し�
 自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`agents_source` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
 
 ```bash
-# Sync everything (skills + agents)
-skillshare sync
+# Sync skills, agents, extras, MCP, and hooks
+skillshare sync --all
 
 # Sync agents only
 skillshare sync agents
@@ -274,7 +274,7 @@ agent に範囲を絞るには、ほとんどのコマンドで `agents` 位置�
 | `install --kind agent` | `skillshare install repo --kind agent` | リポジトリから agent のみをインストール |
 | `install -a` | `skillshare install repo -a tutor` | 名前で特定の agent をインストール |
 
-kind フィルタを指定しない場合、コマンドは skill と agent の **両方** を対象に動作します。
+kind フィルタを指定しない場合、位置引数で種類を取るコマンド（`list`、`check`、`audit`、`sync`、`collect`、`update`）はデフォルトで **skill のみ** を対象にします — skill と agent の両方を対象にするには `list`、`check`、`trash`、`backup` に `--all` を渡し、skill、agent、extras、MCP、hooks をまとめて同期するには `sync --all` を使います（plugin を含めるには `--plugins` も必要です）。一方、`install` は skill と agent の両方を自動検出し、`enable` / `disable` は `--kind` を省略すると両方に一致します。
 
 ---
 
@@ -315,10 +315,43 @@ skillshare install github.com/user/repo --kind agent -p
 skillshare update agents --all -p
 
 # Sync project agents
-skillshare sync -p
+skillshare sync agents -p
 ```
 
 Project の agent Source：`.skillshare/agents/`
-`.skillshare/agents/` の agent ファイルは、インストールしたものも自分で書いたものも、ほかのファイルと同じようにコミットされるため、チームメイトにはプロジェクトと一緒に届きます。tracked な agent リポジトリは違います。`.gitignore` のエントリが作成され、チームメイトに届く記録はプロジェクトに残りません。各自でインストールする必要があり、`skillshare install -p` ではインストールされません。
+
+### プロジェクトの agent をチームで共有する {#share-project-agents}
+
+`.skillshare/` をコミットします。その中の 2 つのファイルがインストールした agent を表し、どちらも skillshare が書き込みます。
+
+- `.skillshare/config.yaml` は、インストールした各 agent とそのソースを `agents:` に一覧します。
+- `.skillshare/agents.lock.json` は、それぞれのバージョンを記録します。skill だけを保持する `skills.lock.json` とは別のファイルです。
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+プロジェクトを clone したチームメイトが受け取るもの:
+
+| Agent | Git に含まれる | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| 自分で書いた `.md` ファイル | はい | 何もしません。一覧には入りません |
+| インストールした agent | はい | ファイルがない場合にだけインストールします。`check agents -p` と `update agents --all -p` が使えます |
+| tracked な agent リポジトリ | いいえ。`.gitignore` に行があります | ロックされたコミットで clone するか、インストール済みの clone をそのコミットに移動します |
+
+`update agents --all -p` はロックされたバージョンを進め、`uninstall agents -p` はエントリとバージョンを削除します。インストールした agent にチームが加えた編集は保持されます。`update` はそのファイルを変更せず、`--merge` を付けると upstream の変更をマージします。ダッシュボードの Force は編集を置き換えます。
+
+このマシンの絶対パスからインストールした agent は、チームメイトの手元にそのフォルダーがないため、一覧に入りません。
+
+チームメイトが agent リポジトリを削除しても、手元のコピーは uninstall するまで残ります。`install -p` はその名前を表示し、一覧に再び追加することはありません。
+
+:::note v0.38.10 以前でも使うプロジェクト
+これらのバージョンは `agents:` を認識せず、`config.yaml` を保存するたびにリストを削除します。リスト全体がなくなっている場合、`skillshare install -p` と `skillshare update agents --all -p` は `agents.lock.json`、`.skillshare/agents/.gitignore`、agent ファイルから書き直し、そのことを表示します。ソースがどこにも記録されていないリポジトリは、代わりに名前が表示されます。ソースからもう一度インストールするか、`skillshare uninstall agents <name> -p` で削除してください。
+:::
 
 Global mode では、`skillshare install -g` が記録済みの agent と tracked な agent リポジトリのうち、足りないものをインストールします。詳しくは [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments) を参照してください。

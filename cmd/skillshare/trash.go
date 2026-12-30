@@ -75,6 +75,18 @@ func cmdTrash(args []string) error {
 
 	switch sub {
 	case "list", "ls":
+		if !kindNamed && len(filteredArgs) > 0 {
+			k, after := parseKindArg(filteredArgs)
+			if len(after) < len(filteredArgs) {
+				if kind != kindAll {
+					kind = k
+				}
+				filteredArgs = after
+			}
+		}
+		if len(filteredArgs) > 0 {
+			return unknownArg(filteredArgs[0])
+		}
 		return trashList(mode, cwd, noTUI, kind)
 	case "restore":
 		return trashRestore(mode, cwd, filteredArgs, kind)
@@ -181,7 +193,8 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 			return err
 		}
 		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) },
+			func() (func() error, error) { return trackRestoredAgents(mode, cwd) })
 	}
 
 	var totalSize int64
@@ -255,7 +268,14 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 	}
 
 	if kind == kindAgents {
-		if err := uninstall.RestoreAgent(entry, destDir, nil); err != nil {
+		agents, err := trackRestoredAgents(mode, cwd)
+		if err == nil {
+			err = uninstall.RestoreAgent(entry, destDir, nil)
+		}
+		if err == nil {
+			err = agents()
+		}
+		if err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
@@ -400,6 +420,23 @@ func reconcileRestoredSkills(mode runMode, cwd string, restored ...string) error
 	return config.ReconcileProjectSkills(cwd, cfg, store, source, restored...)
 }
 
+// trackRestoredAgents returns a function to call after agents were restored: it
+// puts them back in a project's config and lockfile.
+func trackRestoredAgents(mode runMode, cwd string) (func() error, error) {
+	if mode != modeProject {
+		return func() error { return nil }, nil
+	}
+	cfg, err := config.LoadProject(cwd)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load project config: %w", err)
+	}
+	agents, _, err := openProjectAgents(cwd, cfg, false)
+	if err != nil {
+		return nil, err
+	}
+	return func() error { return agents.Reconcile() }, nil
+}
+
 func resolveTrashFollow(mode runMode, cwd string) (*sourcewalk.Follow, error) {
 	if mode == modeProject {
 		cfg, err := config.LoadProject(cwd)
@@ -478,7 +515,7 @@ func trashKindName(entry trash.TrashEntry) string {
 func printTrashHelp() {
 	printHelp("skillshare trash [skills|agents] <command> [options]", "Manage uninstalled skills and agents, and pruned plugin copies, in the trash. Without a kind or --all, only skills and plugin copies.",
 		helpGroup{title: "Commands", rows: []helpRow{
-			{"list, ls", "List trashed items (interactive TUI in TTY)"},
+			{"list, ls", "List trashed items (interactive TUI in TTY); skills or agents can also follow list or ls"},
 			{"restore <name>", "Restore most recent trashed version to where it was"},
 			{"delete, rm <name>", "Permanently delete a single item from trash"},
 			{"empty", "Permanently delete all items from trash"},

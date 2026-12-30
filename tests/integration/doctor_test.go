@@ -1233,17 +1233,22 @@ func TestDoctor_ProjectReportsBrokenLockfile(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	project := sb.SetupProjectDir("claude")
-	sb.WriteFile(filepath.Join(project, ".skillshare", install.LockFileName), "{\n<<<<<<< HEAD\n")
+	for check, file := range map[string]string{"lockfile": install.LockFileName, "project_agents": install.AgentLockFileName} {
+		path := filepath.Join(project, ".skillshare", file)
+		sb.WriteFile(path, "{\n<<<<<<< HEAD\n")
 
-	result := sb.RunCLIInDir(project, "doctor", "-p", "--json")
+		result := sb.RunCLIInDir(project, "doctor", "-p", "--json")
 
-	result.AssertFailure(t)
-	for _, c := range parseDoctorJSON(t, result.Stdout).Checks {
-		if c.Name == "lockfile" && c.Status == "error" && strings.Contains(c.Message, "invalid "+install.LockFileName) {
-			return
+		result.AssertFailure(t)
+		if !slices.ContainsFunc(parseDoctorJSON(t, result.Stdout).Checks, func(c doctorJSONCheck) bool {
+			return c.Name == check && c.Status == "error" && strings.Contains(c.Message, "invalid "+file)
+		}) {
+			t.Errorf("no %s error in:\n%s", check, result.Stdout)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
 		}
 	}
-	t.Fatalf("no lockfile error in:\n%s", result.Stdout)
 }
 
 func TestDoctor_UnknownGlobalKeys(t *testing.T) {

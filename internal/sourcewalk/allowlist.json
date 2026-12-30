@@ -304,6 +304,14 @@
     "note": "Inspect one skill's content integrity; root remapping deferred"
   },
   {
+    "file": "internal/audit/skill_roots.go",
+    "function": "(*skillRoots).hiddenSize",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "skill-dir",
+    "note": "Measure one hidden folder inside a skill"
+  },
+  {
     "file": "internal/backup/backup.go",
     "function": "CheckReadable",
     "callee": "filepath.WalkDir",
@@ -446,14 +454,6 @@
     "root": "targetDir",
     "reason": "backup",
     "note": "List saved skills inside backup version"
-  },
-  {
-    "file": "internal/config/project_reconcile.go",
-    "function": "ReconcileProjectAgents",
-    "callee": "os.ReadDir",
-    "root": "agentsSourcePath",
-    "reason": "agents",
-    "note": "Reconcile project agent metadata"
   },
   {
     "file": "internal/config/crush_scripts.go",

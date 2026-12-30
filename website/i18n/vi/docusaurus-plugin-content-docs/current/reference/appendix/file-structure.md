@@ -148,7 +148,7 @@ Xem [Cấu hình](/docs/reference/targets/configuration) để biết tham chi�
 ~/.config/skillshare/skills/.metadata.json
 ```
 
-Lưu metadata về các skill đã cài đặt và được theo dõi. Nó nằm trong thư mục source để có thể sync qua git cho thiết lập nhiều máy. Source agent giữ `.metadata.json` riêng với cùng định dạng. Ở chế độ dự án, `.skillshare/skills/.metadata.json` và `.skillshare/agents/.metadata.json` được thêm vào `.gitignore`: chúng mô tả các bản cài đặt trên máy này, còn đồng đội dùng chung `config.yaml` và `skills.lock.json` thay vào đó. **Được tự động quản lý** bởi `install`, `uninstall` và `update` — đừng chỉnh sửa thủ công.
+Lưu metadata về các skill đã cài đặt và được theo dõi. Nó nằm trong thư mục source để có thể sync qua git cho thiết lập nhiều máy. Source agent giữ `.metadata.json` riêng với cùng định dạng. Ở chế độ dự án, `.skillshare/skills/.metadata.json` và `.skillshare/agents/.metadata.json` được thêm vào `.gitignore`: chúng mô tả các bản cài đặt trên máy này, còn đồng đội dùng chung `config.yaml`, `skills.lock.json` và `agents.lock.json` thay vào đó. **Được tự động quản lý** bởi `install`, `uninstall` và `update` — đừng chỉnh sửa thủ công.
 
 ### Nội dung {#contents-1}
 

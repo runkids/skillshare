@@ -149,7 +149,7 @@ See [Configuration](/docs/reference/targets/configuration) for full reference.
 ~/.config/skillshare/skills/.metadata.json
 ```
 
-Stores metadata about installed and tracked skills. Lives inside the source directory so it can be synced via git for multi-machine setups. The agents source keeps its own `.metadata.json` with the same format. In project mode, `.skillshare/skills/.metadata.json` and `.skillshare/agents/.metadata.json` are added to `.gitignore`: they describe this machine's installs, and teammates share `config.yaml` and `skills.lock.json` instead. **Auto-managed** by `install`, `uninstall`, and `update` — don't edit manually.
+Stores metadata about installed and tracked skills. Lives inside the source directory so it can be synced via git for multi-machine setups. The agents source keeps its own `.metadata.json` with the same format. In project mode, `.skillshare/skills/.metadata.json` and `.skillshare/agents/.metadata.json` are added to `.gitignore`: they describe this machine's installs, and teammates share `config.yaml`, `skills.lock.json` and `agents.lock.json` instead. **Auto-managed** by `install`, `uninstall`, and `update` — don't edit manually.
 
 ### Contents
 

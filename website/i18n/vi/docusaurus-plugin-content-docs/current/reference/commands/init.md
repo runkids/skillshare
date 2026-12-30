@@ -79,7 +79,7 @@ Khi bất kỳ AI CLI nào được phát hiện, `init` tự động đề xu�
 :::
 
 :::tip Đường dẫn source của agents
-Source của agents mặc định là `<source parent>/agents` (tức `~/.config/skillshare/agents/` với bản cài đặt mặc định). Đặt `agents_source:` trong `config.yaml` để ghi đè vị trí. Chế độ dự án luôn dùng `agents/` bên trong thư mục dự án và không tuân theo `agents_source`. [Các target nhận agent](/docs/understand/agents#supported-targets) tự động lấy agent khi bạn chạy `skillshare sync`.
+Source của agents mặc định là `<source parent>/agents` (tức `~/.config/skillshare/agents/` với bản cài đặt mặc định). Đặt `agents_source:` trong `config.yaml` để ghi đè vị trí. Chế độ dự án luôn dùng `agents/` bên trong thư mục dự án và không tuân theo `agents_source`. [Các target nhận agent](/docs/understand/agents#supported-targets) tự động lấy agent khi bạn chạy `skillshare sync agents` (hoặc `skillshare sync --all`).
 :::
 
 ## Chế độ dự án
@@ -155,7 +155,7 @@ Nếu bạn chạy `skillshare init` trên một thiết lập đã khởi tạo
 | `--remote <url>` | Đặt remote git (hàm ý `--git`). Một repo đã có skill sẽ được kéo về; skill trùng tên dùng phiên bản của repo. Khi thiết lập `root` lần đầu, lệnh vẫn kéo nhánh mặc định khi không có kỹ năng. |
 | `--project, -p` | Khởi tạo skill cấp dự án trong thư mục hiện tại |
 | `--copy-from, -c <name\|path>` | Sao chép skill từ một CLI hoặc đường dẫn cụ thể |
-| `--no-copy` | Bắt đầu với source trống (bỏ qua câu hỏi sao chép) |
+| `--no-copy` | Bỏ qua việc sao chép skill từ các công cụ. Các skill có sẵn trong nguồn vẫn được giữ lại. |
 | `--targets, -t <list>` | Tên target phân tách bằng dấu phẩy |
 | `--all-targets` | Thêm mọi target được phát hiện |
 | `--no-targets` | Bỏ qua việc chọn target |

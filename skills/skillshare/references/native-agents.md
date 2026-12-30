@@ -28,6 +28,20 @@ accept positional `agents`. Do not assume every command has identical selectors.
 agent either matches. A name or group that matches no agent exits 1 and nothing is
 checked or updated.
 
+## Agents of a project
+
+`install ... -p` lists each installed agent under `agents:` in `.skillshare/config.yaml` and
+pins its version in `.skillshare/agents.lock.json`. Commit both and never edit the lock by
+hand. After cloning, `install -p` clones the tracked agent repos at their locked commit and
+installs agent files that are missing. `update agents --all -p` moves a pin; `uninstall agents -p`
+removes the entry and the pin, also when nothing is installed on this machine.
+
+Skillshare v0.38.10 and earlier drop `agents:` whenever they save the config. When the whole
+list is missing, `install -p` or `update agents --all -p` writes it again and says so; commit that
+change. "Not installed: _repo" means nobody recorded its source: install it again from its
+source, or run `uninstall agents _repo -p`. "Installed here but not in config.yaml" means a
+teammate removed or moved it, or that it is only on this machine: ask before uninstalling it.
+
 ## Sources, targets, and filters
 
 Read `sources.agents` and each target's `agents` configuration before choosing paths.
@@ -75,6 +89,5 @@ A tracked agent repo is removed and restored as a whole: `uninstall agents _org`
 
 In global mode, `install -g` without a source also installs the recorded agents and tracked
 agent repos that are missing, and never replaces what is there. To stop one from coming
-back, use `uninstall agents <name> -g`; it also works after the files are gone. In a
-project, agent files are committed, but a tracked agent repo is not: teammates install it
-themselves.
+back, use `uninstall agents <name> -g`; it also works after the files are gone. For
+projects see [Agents of a project](#agents-of-a-project).

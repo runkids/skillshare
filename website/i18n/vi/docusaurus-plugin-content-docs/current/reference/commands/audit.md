@@ -103,7 +103,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` đếm các skill có phát hiện ở ngưỡng đang áp dụng trở lên (`--threshold` hoặc cấu hình `audit.block_threshold`; mặc định `CRITICAL`).
+`Failed` đếm các skill có phát hiện ở ngưỡng đang áp dụng trở lên (`--threshold`, `--profile` hoặc cấu hình `audit.block_threshold`; mặc định `CRITICAL`).
 
 `Threats` hiển thị phân tích theo danh mục của mọi phát hiện bằng tên ngắn: `inj` (chèn), `exfil` (rò rỉ), `cred` (thông tin xác thực), `obfusc` (làm rối), `priv` (đặc quyền), `integ` (tính toàn vẹn), `struct` (cấu trúc), `risk` (rủi ro). Dòng này bị bỏ qua khi không có phát hiện nào. Trong đầu ra terminal, mỗi danh mục được mã hóa màu theo loại mối đe dọa.
 
@@ -169,7 +169,7 @@ skillshare audit --analyzer static --analyzer dataflow # Nhiều bộ phân tíc
 | `tier` | Theo skill | Phân tích rủi ro kết hợp tầng năng lực |
 | `integrity` | Theo skill | Xác minh băm nội dung (`file_hashes` trong SKILL.md) |
 | `metadata` | Theo skill | Xác minh độ tin cậy chuỗi cung ứng (không khớp nhà xuất bản, tuyên bố thẩm quyền) |
-| `structure` | Theo skill | Kiểm tra liên kết/ảnh Markdown bị thiếu và ngoài gốc cùng các đường dẫn đi kèm đã khai báo; [hook/cài đặt đi kèm](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Theo skill | Kiểm tra liên kết/ảnh Markdown bị thiếu và ngoài gốc cùng các đường dẫn đi kèm đã khai báo; [hook/cài đặt đi kèm](/docs/understand/audit-engine#bundled-hooks-and-settings); thư mục `node_modules` bên trong skill |
 | `cross-skill` | Bundle | Phân tích rò rỉ và leo thang đặc quyền giữa các skill |
 
 Bạn cũng có thể đặt điều này trong cấu hình:
@@ -187,6 +187,8 @@ Cài đặt được phân giải theo thứ tự này (giá trị không rỗng
 2. Cấu hình dự án (`.skillshare/config.yaml`)
 3. Cấu hình toàn cục (`~/.config/skillshare/config.yaml`)
 4. Mặc định của hồ sơ
+
+`--profile` chỉ có thể làm ngưỡng trong các tệp cấu hình chặt hơn, không bao giờ nới lỏng. `--profile strict` chặn từ HIGH trở lên ngay cả khi có `block_threshold: CRITICAL` do `skillshare init` ghi, còn cấu hình đã chặn từ MEDIUM trở lên thì giữ nguyên. `profile` đặt trong tệp cấu hình không thay đổi `block_threshold` được ghi rõ; để luôn chặn từ HIGH trở lên, hãy đặt `block_threshold: HIGH`. Khi bạn chọn **strict** trong dashboard và ngưỡng đang áp dụng lỏng hơn, dashboard tự đặt `HIGH`; chọn hồ sơ khác vẫn giữ nguyên ngưỡng đã lưu.
 
 ## Quét tự động
 
@@ -353,16 +355,15 @@ Lỗi quét được ưu tiên hơn phát hiện. Báo cáo có cấu trúc mộ
 
 ## File được quét
 
-Audit quét các file dạng văn bản trong thư mục skill:
+Audit đọc mọi file văn bản trong thư mục skill, bất kể phần mở rộng, xuống tới sáu cấp. Một file là văn bản trừ khi một trong 512 byte đầu tiên của nó là byte NUL. `SKILL.md`, `references/*.md`, `scripts/*.sh`, `.env`, `page.html` và `data.dat` đều được kiểm tra; ảnh, phông chữ và các file nhị phân khác thì không.
 
-- `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
-- `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
-- File không có phần mở rộng (ví dụ: `Makefile`, `Dockerfile`)
+Thư mục ẩn bên trong một skill, như `.notes/` hoặc `.github/`, cũng được đọc, vì chúng đến công cụ của bạn cùng với skill. Ba nơi bị loại khỏi quét văn bản:
 
-Quét văn bản bỏ qua thư mục ẩn và đệ quy trong thư mục skill còn lại, nên `SKILL.md`, `references/*.md` lồng nhau và `scripts/*.sh` đều được kiểm tra khi chúng khớp các loại file văn bản được hỗ trợ. Một lần quét toàn bộ repo, như lần `install --track` và cập nhật tracked chạy, đo các thư mục ẩn bên trong mỗi skill mà nó chứa, nên một skill trong `.agents/skills/` hoặc `.curated/` nhận được quét văn bản đầy đủ trong khi các bản sao target như `.claude/skills/` vẫn chỉ kiểm tra phần đầu file.
+- `.git` và `.skillshare`.
+- Thư mục ẩn nằm ngoài mọi skill, trong một lần quét toàn bộ repo như lần `install --track` và cập nhật tracked chạy. `.github/` của chính repo hoặc bản sao target trong `.claude/skills/` không thuộc skill nào, trừ khi chính repo là skill (`SKILL.md` ở thư mục gốc). Skill trong `.agents/skills/` hoặc `.curated/` thì có.
+- Thư mục ẩn có hơn 200 file hoặc 2 MB, thường là môi trường cục bộ như `.venv`. `skillshare audit` và dashboard báo cáo nó là `hidden-folder-not-scanned` (MEDIUM) thay vì đọc nó. Lệnh cài đặt và cập nhật đọc đầy đủ thư mục như vậy khi nó đi kèm skill, nên việc độn thêm vào thư mục không che giấu được gì. File trên 1 MB không được đọc và không được tính ở đây.
 
-Trước khi lọc văn bản, audit kiểm tra 512 byte đầu tiên của mỗi file thông thường (và đọc một phần đầu PE có giới hạn tại vị trí khai báo của nó khi cần) để phân loại file thực thi, bytecode CPython, kho lưu trữ ZIP/JAR và script shebang trá hình. Thư mục ẩn bên trong một skill chỉ nhận phân loại phần đầu file; `__pycache__` cũng được bao gồm. Symlink tới file không đặc biệt giữ nguyên quét văn bản hiện có của chúng; target đặc biệt bị bỏ qua và audit trực tiếp chúng trả về lỗi; `.git`, `.skillshare`, siêu dữ liệu nội bộ, siêu dữ liệu hệ điều hành, symlink và file đặc biệt bị loại khỏi việc đọc phần đầu file. File nhị phân và quá lớn không nhận phân tích văn bản đầy đủ. Tóm tắt báo cáo `binaryFiles`, `skippedFiles` và `oversizedFiles`; các số đếm này chồng chéo nhau. Phân loại phần đầu file không phân tích hành vi lúc chạy hay nội dung kho lưu trữ. Xem [Phần đầu file thực thi và kho lưu trữ](../../understand/audit-engine.md#executable-headers) để biết định dạng, mức độ nghiêm trọng và giới hạn. Bộ phân tích cấu trúc cũng đọc `.claude/settings.json` và `.claude/settings.local.json` của skill để tìm [hook và cài đặt đi kèm](../../understand/audit-engine.md#bundled-hooks-and-settings).
+Trước khi lọc văn bản, audit kiểm tra 512 byte đầu tiên của mỗi file thông thường (và đọc một phần đầu PE có giới hạn tại vị trí khai báo của nó khi cần) để phân loại file thực thi, bytecode CPython, kho lưu trữ ZIP/JAR và script shebang trá hình. Thư mục ẩn và `__pycache__` được bao gồm, kể cả ở nơi quét văn bản không tới. Symlink tới file không đặc biệt được quét văn bản, bất kể kích thước; target đặc biệt bị bỏ qua và audit trực tiếp chúng trả về lỗi; `.git`, `.skillshare`, siêu dữ liệu nội bộ, siêu dữ liệu hệ điều hành, symlink và file đặc biệt bị loại khỏi việc đọc phần đầu file. File nhị phân và quá lớn không nhận phân tích văn bản đầy đủ. Tóm tắt báo cáo `binaryFiles`, `skippedFiles` và `oversizedFiles`; các số đếm này chồng chéo nhau. Phân loại phần đầu file không phân tích hành vi lúc chạy hay nội dung kho lưu trữ. Xem [Phần đầu file thực thi và kho lưu trữ](../../understand/audit-engine.md#executable-headers) để biết định dạng, mức độ nghiêm trọng và giới hạn. Bộ phân tích cấu trúc cũng đọc `.claude/settings.json` và `.claude/settings.local.json` của skill để tìm [hook và cài đặt đi kèm](../../understand/audit-engine.md#bundled-hooks-and-settings).
 
 ## Tùy chọn
 

@@ -181,6 +181,8 @@ internal/hub/drafts.go	(DraftStore).persist	os.Remove	tmp.Name()	config
 internal/hub/drafts.go	(DraftStore).persist	os.Rename	tmp.Name(), path	config
 internal/hub/index.go	WriteIndex	os.MkdirAll	filepath.Dir(path)	source-unmigrated
 internal/hub/index.go	WriteIndex	os.WriteFile	path	source-unmigrated
+internal/install/agent_lock.go	(*AgentLock).Save	os.Remove	path	project
+internal/install/agent_lock.go	(*AgentLock).Save	os.WriteFile	path	project
 internal/install/archive.go	ArchiveContentHashes	os.RemoveAll	filepath.Dir(file)	tmp
 internal/install/archive.go	DiscoverArchive	os.RemoveAll	filepath.Dir(file)	tmp
 internal/install/archive.go	downloadArchive	os.Create	file	tmp

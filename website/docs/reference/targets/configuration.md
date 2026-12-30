@@ -1174,6 +1174,14 @@ skills:
     source: github.com/team/skills
     tracked: true                  # Cloned with git history
 
+# Installed agents — auto-managed by install/uninstall
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+
 # Audit — same fields as global
 audit:
   block_threshold: HIGH

@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` は、有効な閾値（`--threshold` または config の `audit.block_threshold`、デフォルトは `CRITICAL`）以上の findings を持つ Skill の数を数えます。
+`Failed` は、有効な閾値（`--threshold`、`--profile` または config の `audit.block_threshold`、デフォルトは `CRITICAL`）以上の findings を持つ Skill の数を数えます。
 
 `Threats` は、短縮名を使ってすべての findings をカテゴリ別に内訳表示します: `inj`（injection）、`exfil`（exfiltration）、`cred`（credential）、`obfusc`（obfuscation）、`priv`（privilege）、`integ`（integrity）、`struct`（structure）、`risk`（risk）。findings がない場合、この行は省略されます。ターミナル出力では、各カテゴリは脅威タイプごとに色分けされます。
 
@@ -168,7 +168,7 @@ skillshare audit --analyzer static --analyzer dataflow # 複数の analyzer
 | `tier` | Skill 単位 | Capability tier の組み合わせリスク分析 |
 | `integrity` | Skill 単位 | コンテンツハッシュ検証（SKILL.md の `file_hashes`） |
 | `metadata` | Skill 単位 | サプライチェーンの信頼性検証（publisher の不一致、権威の主張） |
-| `structure` | Skill 単位 | ローカル Markdown リンク/画像と明示されたバンドル内パスの欠落、ルート外参照を検出; [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Skill 単位 | ローカル Markdown リンク/画像と明示されたバンドル内パスの欠落、ルート外参照を検出; [同梱フックと設定](/docs/understand/audit-engine#bundled-hooks-and-settings); skill 内の `node_modules` フォルダー |
 | `cross-skill` | バンドル単位 | Skill 間のデータ流出・権限昇格分析 |
 
 config で設定することもできます。
@@ -186,6 +186,8 @@ audit:
 2. Project config（`.skillshare/config.yaml`）
 3. グローバル config（`~/.config/skillshare/config.yaml`）
 4. プロファイルのデフォルト
+
+`--profile` は config ファイルのしきい値を厳しくするだけで、緩めることはありません。`skillshare init` が書き込む `block_threshold: CRITICAL` があっても、`--profile strict` は HIGH 以上をブロックします。すでに MEDIUM 以上をブロックする設定はそのまま維持されます。config ファイルに書いた `profile` は、明示した `block_threshold` を変更しません。常に HIGH 以上をブロックするには、`block_threshold: HIGH` を設定してください。ダッシュボードで **strict** を選ぶと、現在のしきい値がそれより緩い場合は自動で `HIGH` に設定されます。ほかの profile を選んでも、保存済みのしきい値は変わりません。
 
 ## 自動スキャン
 
@@ -352,16 +354,15 @@ Audit ページの「Custom Rules」ボタンからアクセスできます。
 
 ## スキャン対象ファイル
 
-audit は Skill ディレクトリ内のテキストベースのファイルをスキャンします。
+audit は Skill ディレクトリ内のすべてのテキストファイルを、拡張子に関係なく 6 階層まで読み取ります。先頭 512 バイトに NUL バイトがないファイルはテキストとみなします。`SKILL.md`、`references/*.md`、`scripts/*.sh`、`.env`、`page.html`、`data.dat` はすべて検査され、画像、フォント、その他のバイナリは検査されません。
 
-- `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
-- `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
-- 拡張子のないファイル（例: `Makefile`, `Dockerfile`）
+`.notes/` や `.github/` などの Skill 内の隠しディレクトリも、Skill と一緒にツールに届くため読み取ります。テキストスキャンの対象外は次の 3 か所です。
 
-テキストスキャンは隠しディレクトリを除き、各 Skill ディレクトリ内で再帰的に行われるため、サポート対象のテキストファイルタイプに一致する限り、`SKILL.md`、ネストした `references/*.md`、`scripts/*.sh` もすべて検査されます。リポジトリ全体のスキャン（`install --track` や追跡リポジトリの更新時の監査）では、隠しディレクトリをリポジトリ内の各 Skill を基準に判定するため、`.agents/skills/` や `.curated/` 内の Skill もテキストスキャンの対象になり、`.claude/skills/` などのターゲットのコピーはヘッダーのみの検査のままです。
+- `.git` と `.skillshare`。
+- リポジトリ全体のスキャン（`install --track` や追跡リポジトリの更新時の監査）における、どの Skill にも含まれない隠しディレクトリ。リポジトリ自体の `.github/` や `.claude/skills/` のターゲットのコピーは Skill の一部ではありません（リポジトリのルートに `SKILL.md` があり、リポジトリ自体が Skill の場合を除く）。`.agents/skills/` や `.curated/` 内の Skill は Skill の一部です。
+- ファイルが 200 個または合計 2 MB を超える隠しディレクトリ（通常は `.venv` などのローカル環境）。`skillshare audit` とダッシュボードは中身を読まず、`hidden-folder-not-scanned`（MEDIUM）として報告します。Skill に付属してきたディレクトリは、インストールと更新の際にすべて読み取るため、ディレクトリを水増ししても何も隠せません。1 MB を超えるファイルは読み取らず、ここでも数えません。
 
-テキストの絞り込み前に、audit は通常ファイルごとに先頭 512 バイトを読み、実行形式、CPython バイトコード、ZIP/JAR、偽装した shebang スクリプトを分類します。Skill 内の隠しディレクトリはヘッダー分類のみで、`__pycache__` も対象です。特殊ファイル以外へのリンクは従来のテキスト解析を維持します。特殊ファイルへのリンクはスキップされ、直接監査ではエラーになります。`.git`、`.skillshare`、内部・OS メタデータ、リンクと特殊ファイルはヘッダーを読みません。バイナリとサイズ超過ファイルは全文テキスト解析しません。サマリーは `binaryFiles`、`skippedFiles`、`oversizedFiles` を報告し、これらは重複して数えられます。実行動作とアーカイブ内部は解析しません。形式・重大度・上限は[実行形式とアーカイブのヘッダー](../../understand/audit-engine.md#executable-headers)を参照してください。 PE ヘッダーが範囲外の場合は、その位置から必要なバイト数だけ追加で読み取ります。 structure アナライザーは [同梱フックと設定](../../understand/audit-engine.md#bundled-hooks-and-settings) のために skill 内の `.claude/settings.json` と `.claude/settings.local.json` も読み取ります。
+テキストの絞り込み前に、audit は通常ファイルごとに先頭 512 バイトを読み、実行形式、CPython バイトコード、ZIP/JAR、偽装した shebang スクリプトを分類します。隠しディレクトリと `__pycache__` も対象で、テキストスキャンが及ばない場所も含みます。特殊ファイル以外へのリンクは、サイズに関係なくテキストスキャンします。特殊ファイルへのリンクはスキップされ、直接監査ではエラーになります。`.git`、`.skillshare`、内部・OS メタデータ、リンクと特殊ファイルはヘッダーを読みません。バイナリとサイズ超過ファイルは全文テキスト解析しません。サマリーは `binaryFiles`、`skippedFiles`、`oversizedFiles` を報告し、これらは重複して数えられます。実行動作とアーカイブ内部は解析しません。形式・重大度・上限は[実行形式とアーカイブのヘッダー](../../understand/audit-engine.md#executable-headers)を参照してください。 PE ヘッダーが範囲外の場合は、その位置から必要なバイト数だけ追加で読み取ります。 structure アナライザーは [同梱フックと設定](../../understand/audit-engine.md#bundled-hooks-and-settings) のために skill 内の `.claude/settings.json` と `.claude/settings.local.json` も読み取ります。
 
 ## オプション
 

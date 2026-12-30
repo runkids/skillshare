@@ -137,8 +137,8 @@ Agent sync 支援全部三種模式，與 skills 相同：
 如果你自己的檔案，或指向 agents source 以外的連結，已經用了某個 agent 的名稱，sync 會保留它，並以 `kept local agents` 回報。執行 `skillshare sync agents --force` 可以取代它。在 symlink mode 下，指向另一個 agents 資料夾的連結同樣會保留，並以 `kept the agents folder as it is` 回報。所指檔案已不存在的連結會被取代。如果 agents source 移到新資料夾（例如改了 `agents_source`），而舊資料夾還留著，指向舊資料夾的連結也會視為你自己的，這時請執行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 則不同：轉換 agent 時，它會覆寫與輸出同名的內容。
 
 ```bash
-# Sync everything (skills + agents)
-skillshare sync
+# Sync skills, agents, extras, MCP, and hooks
+skillshare sync --all
 
 # Sync agents only
 skillshare sync agents
@@ -274,7 +274,7 @@ skillshare install github.com/user/repo -s my-skill
 | `install --kind agent` | `skillshare install repo --kind agent` | 只從 repo 安裝 agents |
 | `install -a` | `skillshare install repo -a tutor` | 依名稱安裝特定的 agent |
 
-若不加 kind 篩選，指令會同時作用於 skills 與 agents。
+若不加 kind 篩選，接受位置 kind 參數的指令（`list`、`check`、`audit`、`sync`、`collect`、`update`）預設僅針對 **skills** —— 對 `list`、`check`、`trash` 或 `backup` 傳入 `--all` 可同時涵蓋 skills 與 agents，而 `sync --all` 會同步 skills、agents、extras、MCP 與 hooks（plugins 還需加上 `--plugins`）。相較之下，`install` 會自動偵測 skills 與 agents，而 `enable`/`disable` 在省略 `--kind` 時會同時比對兩者。
 
 ---
 
@@ -315,10 +315,43 @@ skillshare install github.com/user/repo --kind agent -p
 skillshare update agents --all -p
 
 # Sync project agents
-skillshare sync -p
+skillshare sync agents -p
 ```
 
 Project agent source：`.skillshare/agents/`
-`.skillshare/agents/` 裡的 agent 檔案，不論是安裝的還是你自己寫的，都會像其他檔案一樣提交，所以隊友會隨專案一起取得。tracked agent repo 則不會：它會有一個 `.gitignore` 項目，專案也沒有隊友能收到的記錄。隊友需要自行安裝；`skillshare install -p` 不會安裝它。
+
+### 與團隊共享專案 agents {#share-project-agents}
+
+提交 `.skillshare/`。其中有兩個檔案描述已安裝的 agents，兩者都由 skillshare 寫入：
+
+- `.skillshare/config.yaml` 在 `agents:` 下列出每個已安裝的 agent 及其來源。
+- `.skillshare/agents.lock.json` 記錄每個 agent 的版本。它與只存放 skills 的 `skills.lock.json` 分開。
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+隊友 clone 專案之後會取得的內容：
+
+| Agent | 隨 Git 取得 | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| 你自己的 `.md` 檔案 | 是 | 沒有事情要做；它不在清單中 |
+| 已安裝的 agent | 是 | 只有檔案缺少時才安裝。`check agents -p` 與 `update agents --all -p` 可用 |
+| Tracked agent repo | 否，它有一行 `.gitignore` | 依鎖定的 commit clone，或把已安裝的 clone 移到該 commit |
+
+`update agents --all -p` 會移動鎖定的版本，`uninstall agents -p` 會移除項目與版本。團隊對已安裝 agent 所做的編輯會保留：`update` 不會動該檔案，加上 `--merge` 會把 upstream 的變更合併進去。儀表板的 Force 則會覆蓋編輯。
+
+從你機器上的絕對路徑安裝的 agent 不會列出，因為隊友沒有那個資料夾。
+
+隊友移除某個 agent repo 後，你的副本會一直保留到你解除安裝為止。`install -p` 會指出它的名稱，且不會再把它列回去。
+
+:::note 同時與 v0.38.10 或更早版本一起使用的專案
+那些版本不認得 `agents:`，每次儲存 `config.yaml` 時都會丟掉這份清單。當整份清單不見時，`skillshare install -p` 與 `skillshare update agents --all -p` 會根據 `agents.lock.json`、`.skillshare/agents/.gitignore` 與 agent 檔案重新寫入，並告知你。沒有任何地方記錄來源的 repo 則只會指出名稱：請從它的來源重新安裝，或用 `skillshare uninstall agents <name> -p` 移除。
+:::
 
 在 global mode 中，`skillshare install -g` 會安裝已記錄但缺少的 agents 與 tracked agent repo：請見 [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments)。

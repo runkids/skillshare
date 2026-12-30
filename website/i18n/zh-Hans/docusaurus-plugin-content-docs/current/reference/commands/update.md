@@ -566,6 +566,8 @@ skillshare update --all -p --skip-audit  # Skip security audit gate
 
 `update -p` 是让固定的 commit 向前推进的方式。每个移动到新 commit 的 skill 或 tracked repo，其在 `.skillshare/skills.lock.json` 中的条目都会被重写；没有变化的 skills 则保留原有的固定。请提交锁定文件，这样队友下次运行 `skillshare install -p` 时就会得到相同的 commit。参见[锁定文件](/docs/understand/project-skills#lockfile)。
 
+`update agents --all -p` 对 `.skillshare/agents.lock.json` 中的 agents 做同样的事：参见[与团队共享 project agents](/docs/understand/agents#share-project-agents)。
+
 ### 处理冲突
 
 有未提交变更的 tracked repos 默认会被阻止；但与全局模式一样，如果所有文件都已与 upstream 一致，就会更新：

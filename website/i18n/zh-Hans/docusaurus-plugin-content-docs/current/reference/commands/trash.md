@@ -51,6 +51,8 @@ skillshare trash agents empty            # 仅清空 agent trash
 skillshare trash --all empty             # 两者都清空
 ```
 
+只有 `list` 和 `ls` 允许把类型放在子命令后面，例如 `skillshare trash list agents`。类型只能指定一次。
+
 使用 `--all` 时，`restore` 和 `delete` 会同时在 skills 和 agents 中查找名称。如果 trash 中的 skill 和 agent 同名，命令不会做任何更改，并以退出码 1 结束；这时请用 `trash skills` 或 `trash agents` 代替 `--all` 来指定其中一个，例如 `skillshare trash agents restore tutor`。`restore`、`delete` 和 `empty` 也不接受 `--all` 与 `skills` 或 `agents` 同时使用。
 
 ## 子命令

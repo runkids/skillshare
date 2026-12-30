@@ -148,7 +148,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	// As in handleUpdate. It also runs when the client left: what was updated
 	// until then keeps its pin.
 	s.mu.Lock()
-	done := s.trackProjectUpdate()
+	done := s.trackProjectUpdate(kind == "agent")
 	s.mu.Unlock()
 	saveProject := gosync.OnceFunc(func() {
 		s.mu.Lock()

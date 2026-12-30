@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -102,8 +103,13 @@ func TestHeaderReviewHiddenTooling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Findings) != 0 || r.RiskScore != 0 || r.AuditableBytes != int64(len(files["SKILL.md"])) {
-		t.Fatalf("hidden tooling gained text/disguise findings: %+v", r)
+	// The text rules read hidden files; the header check adds nothing to ordinary tooling.
+	var text []string
+	for _, f := range r.Findings {
+		text = append(text, f.RuleID+" "+filepath.ToSlash(f.File))
+	}
+	if want := []string{"prompt-injection-0 .cache/notes.md", "suspicious-fetch-0 .github/workflows/ci.yml", "fetch-with-pipe-0 .github/workflows/ci.yml", "tier-interpreter ."}; !slices.Equal(text, want) {
+		t.Fatalf("hidden tooling: got %v, want %v", text, want)
 	}
 	for _, name := range []string{".husky/guide.png", ".cache/payload", ".runner.json"} {
 		path := filepath.Join(dir, name)
@@ -115,10 +121,11 @@ func TestHeaderReviewHiddenTooling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Findings) != 3 {
+	disguised := slices.DeleteFunc(r.Findings, func(f Finding) bool { return slices.Contains(text, f.RuleID+" "+filepath.ToSlash(f.File)) })
+	if len(disguised) != 3 {
 		t.Fatalf("hidden header coverage lost: %+v", r.Findings)
 	}
-	for _, f := range r.Findings {
+	for _, f := range disguised {
 		if f.Pattern != "disguised-executable" || f.Severity != SeverityHigh {
 			t.Errorf("unexpected hidden finding: %+v", f)
 		}

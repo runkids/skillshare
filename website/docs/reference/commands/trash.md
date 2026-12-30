@@ -52,6 +52,8 @@ skillshare trash agents empty            # Empty agent trash only
 skillshare trash --all empty             # Empty both
 ```
 
+Only `list` and `ls` accept the kind after the command, as in `skillshare trash list agents`. Specify the kind only once.
+
 With `--all`, `restore` and `delete` find the name among skills and agents. When a skill and an agent in the trash share the name, they change nothing and exit 1: pick one with `trash skills` or `trash agents` instead of `--all`, for example `skillshare trash agents restore tutor`. `restore`, `delete` and `empty` also refuse `--all` together with `skills` or `agents`.
 
 ## Subcommands

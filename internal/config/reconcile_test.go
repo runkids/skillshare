@@ -207,6 +207,11 @@ func TestReconcileGlobalSkills_NestedTrackedRepoWithoutEntry(t *testing.T) {
 		testutil.RunGit(t, "", "clone", remote, filepath.Join(sourceDir, filepath.FromSlash(name)))
 		remotes[name] = remote
 	}
+	// A login from this machine's insteadOf rule does not reach the record.
+	remotes["org/_team"] = "https://host.example/team.git"
+	nested := filepath.Join(sourceDir, "org", "_team")
+	testutil.RunGit(t, nested, "remote", "set-url", "origin", remotes["org/_team"])
+	testutil.RunGit(t, nested, "config", "url.https://user:s3cret@host.example/.insteadOf", "https://host.example/")
 
 	top := install.MetadataEntry{Source: remotes["_team"], Tracked: true, Branch: "main", FileHashes: map[string]string{"README.md": "unchanged"}}
 	store := install.NewMetadataStore()
@@ -888,7 +893,7 @@ func TestAdoptMovedGlobalSkills_NestedSameNameLeavesLiveRecord(t *testing.T) {
 
 // Git exports GIT_DIR to hooks; install's reconcile must record the tracked
 // repo's origin, not the caller's (#852).
-func TestGitRemoteOrigin_IgnoresCallerGitDir(t *testing.T) {
+func TestOriginToRecord_IgnoresCallerGitDir(t *testing.T) {
 	root := t.TempDir()
 	repo := filepath.Join(root, "repo")
 	caller := filepath.Join(root, "caller")
@@ -898,8 +903,8 @@ func TestGitRemoteOrigin_IgnoresCallerGitDir(t *testing.T) {
 	testutil.RunGit(t, caller, "remote", "add", "origin", "https://example.com/caller.git")
 
 	t.Setenv("GIT_DIR", filepath.Join(caller, ".git"))
-	if got := gitRemoteOrigin(repo); got != "https://example.com/repo.git" {
-		t.Errorf("gitRemoteOrigin() = %q, want the repo's origin", got)
+	if got := install.OriginToRecord(repo); got != "https://example.com/repo.git" {
+		t.Errorf("OriginToRecord() = %q, want the repo's origin", got)
 	}
 }
 

@@ -78,7 +78,7 @@ stdin 或 stdout 不是终端时（CI、脚本、AI agent），`init` 不会提�
 :::
 
 :::tip Agents source path
-agents source 默认路径为 `<source parent>/agents`（因此默认安装下为 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中设置 `agents_source:` 来覆盖该位置。Project 模式始终使用 project 目录内的 `agents/`，不遵循 `agents_source`。[支持 agent 的 targets](/docs/understand/agents#supported-targets)会在你运行 `skillshare sync` 后自动获取 agents。
+agents source 默认路径为 `<source parent>/agents`（因此默认安装下为 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中设置 `agents_source:` 来覆盖该位置。Project 模式始终使用 project 目录内的 `agents/`，不遵循 `agents_source`。[支持 agent 的 targets](/docs/understand/agents#supported-targets)会在你运行 `skillshare sync agents`（或 `skillshare sync --all`）后自动获取 agents。
 :::
 
 ## Project 模式
@@ -154,7 +154,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--remote <url>` | 设置 git remote（隐含 `--git`）。已有 skills 的 repo 会被 pull 下来；同名 skill 使用 repo 版本。首次设置 `root` 时，默认分支没有技能也会拉取。 |
 | `--project, -p` | 在当前目录初始化 project 级别的 skills |
 | `--copy-from, -c <name\|path>` | 从指定 CLI 或路径复制 skills |
-| `--no-copy` | 从空的 source 开始（跳过复制提示） |
+| `--no-copy` | 跳过从工具复制技能的步骤，保留源目录中已有的技能。 |
 | `--targets, -t <list>` | 以逗号分隔的 target 名称列表 |
 | `--all-targets` | 添加所有检测到的 targets |
 | `--no-targets` | 跳过 target 选择 |

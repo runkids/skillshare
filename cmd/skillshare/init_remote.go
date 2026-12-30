@@ -64,8 +64,9 @@ func inspectRemote(url string) *remoteRepo {
 	ctx, cancel := context.WithTimeout(context.Background(), remoteInspectTimeout)
 	defer cancel()
 	repo := filepath.Join(tmp, "repo")
+	env := remoteFetchEnv(url, parseOptsFromConfig(&config.Config{}))
 	cmd := gitenv.CommandContext(ctx, "clone", "--depth", "1", "--quiet", "--", url, repo)
-	cmd.Env = remoteFetchEnv(url, parseOptsFromConfig(&config.Config{}))
+	cmd.Env = env
 	if out, err := cmd.CombinedOutput(); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			r.reason = "timed out"
@@ -74,11 +75,20 @@ func inspectRemote(url string) *remoteRepo {
 		}
 		return r
 	}
-	r.reachable = true
 	// A short ref can be "heads/main" when there is also a tag named main.
 	if head, err := gitOutput(repo, "rev-parse", "--verify", "--symbolic-full-name", "HEAD"); err == nil {
 		r.branch = strings.TrimPrefix(head, "refs/heads/")
+	} else {
+		r.branch, err = checkoutRemoteFallbackBranch(ctx, repo, env)
+		if err != nil && !errors.Is(err, gitops.ErrNoRemoteBranches) {
+			r.reason = err.Error()
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				r.reason = "timed out"
+			}
+			return r
+		}
 	}
+	r.reachable = true
 	// A remote without skills may still supply rules on the first pull.
 	_, attrErr := os.Lstat(filepath.Join(repo, ".gitattributes"))
 	r.hasAttributes = !os.IsNotExist(attrErr)
@@ -106,6 +116,36 @@ func inspectRemote(url string) *remoteRepo {
 		r.extras = countEntries(filepath.Join(repo, "extras"))
 	}
 	return r
+}
+
+// checkoutRemoteFallbackBranch checks out the branch GetRemoteDefaultBranch
+// selects when the shallow clone left an unborn HEAD (for example a bare repo
+// initialized with HEAD -> main while commits were pushed to master).
+func checkoutRemoteFallbackBranch(ctx context.Context, repo string, env []string) (string, error) {
+	fetch := gitenv.CommandContext(ctx, "fetch", "--depth", "1", "--no-tags", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*")
+	fetch.Dir = repo
+	fetch.Env = env
+	if out, err := fetch.CombinedOutput(); err != nil {
+		// A wildcard fetch can fail silently when there are no heads to fetch.
+		heads := gitenv.CommandContext(ctx, "ls-remote", "--heads", "origin")
+		heads.Dir = repo
+		heads.Env = env
+		if refs, err := heads.Output(); err == nil && len(refs) == 0 {
+			return "", gitops.ErrNoRemoteBranches
+		}
+		return "", fmt.Errorf("fetch failed: %s", remoteFailureReason(string(out)))
+	}
+	branch, err := gitops.GetRemoteDefaultBranch(repo)
+	if err != nil {
+		return "", err
+	}
+	checkout := gitenv.CommandContext(ctx, "checkout", "--quiet", "--detach", "refs/remotes/origin/"+branch)
+	checkout.Dir = repo
+	checkout.Env = env
+	if out, err := checkout.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("checkout failed: %s", remoteFailureReason(string(out)))
+	}
+	return branch, nil
 }
 
 // remoteFailureReason turns git's error output into a short reason.

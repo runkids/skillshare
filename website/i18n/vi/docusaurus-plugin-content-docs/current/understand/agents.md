@@ -138,8 +138,8 @@ Việc sync agent hỗ trợ cả ba chế độ, giống như skill:
 Khi file của riêng bạn, hoặc một liên kết dẫn ra ngoài source agent, đã có tên của một agent, sync giữ lại nó và báo cáo là `kept local agents`. `skillshare sync agents --force` thay thế nó. Ở chế độ symlink, liên kết tới một thư mục agent khác được giữ nguyên theo cách tương tự và báo cáo là `kept the agents folder as it is`. Liên kết mà file của nó đã mất sẽ bị thay thế. Nếu source agent chuyển sang thư mục mới, chẳng hạn qua `agents_source`, và thư mục cũ vẫn còn, các liên kết vào thư mục cũ cũng được tính là của riêng bạn, nên hãy chạy `sync agents --force` một lần. [Extension](#extensions) thì khác: khi nó chuyển đổi một agent, nó ghi đè bất cứ thứ gì có tên đầu ra của nó.
 
 ```bash
-# Sync mọi thứ (skill + agent)
-skillshare sync
+# Sync skill, agent, extras, MCP và hooks
+skillshare sync --all
 
 # Chỉ sync agent
 skillshare sync agents
@@ -275,7 +275,7 @@ skillshare install github.com/user/repo -s my-skill
 | `install --kind agent` | `skillshare install repo --kind agent` | Chỉ cài đặt agent từ một repo |
 | `install -a` | `skillshare install repo -a tutor` | Cài đặt (các) agent cụ thể theo tên |
 
-Không có bộ lọc loại, các lệnh hoạt động trên **cả** skill và agent.
+Khi không có bộ lọc loại, các lệnh nhận loại theo vị trí (`list`, `check`, `audit`, `sync`, `collect`, `update`) mặc định chỉ áp dụng cho **skill** — hãy truyền `--all` cho `list`, `check`, `trash` hoặc `backup` để áp dụng cho cả skill và agent, hoặc dùng `sync --all` để sync skill, agent, extras, MCP và hooks (plugin cần thêm `--plugins`). Ngược lại, `install` tự động phát hiện cả skill lẫn agent, còn `enable`/`disable` khớp cả hai khi bỏ qua `--kind`.
 
 ---
 
@@ -316,10 +316,43 @@ skillshare install github.com/user/repo --kind agent -p
 skillshare update agents --all -p
 
 # Sync agent dự án
-skillshare sync -p
+skillshare sync agents -p
 ```
 
 Source agent dự án: `.skillshare/agents/`
-Các file agent trong `.skillshare/agents/`, dù được cài đặt hay do bạn tự viết, đều được commit như mọi file khác, nên đồng đội nhận được chúng cùng dự án. Tracked agent repo thì không: nó có một mục `.gitignore`, và dự án không giữ bản ghi nào về nó mà đồng đội nhận được. Họ phải tự cài; `skillshare install -p` không cài repo đó.
+
+### Chia sẻ agent của dự án với đội nhóm {#share-project-agents}
+
+Commit `.skillshare/`. Hai file trong đó mô tả các agent đã cài; skillshare ghi cả hai:
+
+- `.skillshare/config.yaml` liệt kê từng agent đã cài dưới `agents:`, kèm source của nó.
+- `.skillshare/agents.lock.json` ghi phiên bản của từng agent. File này tách riêng khỏi `skills.lock.json`, vốn chỉ chứa skill.
+
+```yaml
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
+```
+
+Đồng đội nhận được gì sau khi clone dự án:
+
+| Agent | Đi cùng Git | `skillshare install -p` |
+|-------|----------------|-------------------------|
+| File `.md` của riêng bạn | Có | Không cần làm gì; nó không nằm trong danh sách |
+| Agent đã cài | Có | Chỉ cài khi thiếu file. `check agents -p` và `update agents --all -p` hoạt động |
+| Tracked agent repo | Không, nó có một dòng `.gitignore` | Clone tại commit đã khóa, hoặc chuyển bản clone đã cài đến đó |
+
+`update agents --all -p` di chuyển phiên bản đã khóa, còn `uninstall agents -p` gỡ mục và phiên bản. Chỉnh sửa mà đội bạn thực hiện trên agent đã cài được giữ lại: `update` không đụng đến file, còn `--merge` gộp các thay đổi từ upstream vào đó. Trong dashboard, Force sẽ thay thế chỉnh sửa.
+
+Agent được cài từ đường dẫn tuyệt đối trên máy bạn không được liệt kê, vì đồng đội không có thư mục đó.
+
+Khi đồng đội gỡ một agent repo, bản của bạn vẫn còn cho đến khi bạn gỡ cài đặt. `install -p` nêu tên nó và không liệt kê lại.
+
+:::note Dự án cũng được dùng với v0.38.10 trở về trước
+Các phiên bản đó không biết `agents:` và bỏ danh sách này mỗi khi lưu `config.yaml`. Khi cả danh sách bị mất, `skillshare install -p` và `skillshare update agents --all -p` ghi lại nó từ `agents.lock.json`, `.skillshare/agents/.gitignore` và các file agent, đồng thời thông báo điều đó. Repo không được ghi source ở đâu thì chỉ được nêu tên: hãy cài lại từ source của nó, hoặc gỡ bằng `skillshare uninstall agents <name> -p`.
+:::
 
 Ở chế độ toàn cục, `skillshare install -g` có cài các agent và tracked agent repo đã ghi nhưng đang thiếu: xem [Install from Config](/docs/reference/commands/install#install-from-config-no-arguments).

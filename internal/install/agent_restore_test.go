@@ -125,6 +125,31 @@ func TestAdoptTrackedAgentRepos_FollowsAMovedRepo(t *testing.T) {
 	}
 }
 
+// The clone keeps the login that its record leaves out.
+func TestAdoptTrackedAgentRepos_FollowsAMovedRepoWithLogin(t *testing.T) {
+	const clean, login = "https://example.com/org/r.git", "https://user:s3cret@example.com/org/r.git"
+	dir := t.TempDir()
+	trackAgents(t, dir, agentRemote(t), "", InstallOptions{Name: "up", Into: "team"})
+	mustRunGit(t, filepath.Join(dir, "team", "_up"), "remote", "set-url", "origin", login)
+	store := LoadMetadataOrNew(dir)
+	store.Set("_up", trackedAgentEntry("_up", clean, ""))
+	if err := store.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := AdoptTrackedAgentRepos(dir); err != nil {
+		t.Fatal(err)
+	}
+	if old, moved := agentRecord(t, dir, "_up"), agentRecord(t, dir, "team/_up"); old != nil || moved == nil || moved.Source != clean {
+		t.Errorf("records = %+v, %+v, want the record at team/_up only", old, moved)
+	}
+
+	fresh := NewMetadataStore()
+	declared := []SkillEntryDTO{{Name: "_up", Group: "team", Tracked: true, Source: clean}}
+	if !FollowDeclaredAgents(fresh, dir, declared, &AgentLock{}, nil, ParseOptions{}) || fresh.GetExact("team/_up") == nil {
+		t.Error("the declared repo got no record")
+	}
+}
+
 func TestRestoreAgents(t *testing.T) {
 	remote := agentRemote(t)
 	dir := t.TempDir()
@@ -281,7 +306,7 @@ func TestRecordedAgents(t *testing.T) {
 	trackAgents(t, dir, remote, "", InstallOptions{Name: "up", Into: "a"})
 	store := LoadMetadataOrNew(dir)
 	single := func(name string) {
-		store.Set(name, &MetadataEntry{Kind: MetadataKindAgent, Source: remote + "//agents/one.md", Group: groupOf(name)})
+		store.Set(name, &MetadataEntry{Kind: MetadataKindAgent, Source: remote + "//agents/one.md", Group: GroupOf(name)})
 	}
 	single("upper") // on disk as upper.MD
 	single("moved") // now in x/ and y/, neither recorded

@@ -139,7 +139,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` 只會寫入設定，不會建立 source 檔案，也不會執行 sync。若是單一檔案 extra，它會印出完整的 source 與 target 檔案路徑：
+`extras init` 會儲存設定，並在需要時建立來源目錄。它不會建立來源檔案，也不會執行同步。資料夾模式會顯示解析後的來源目錄，單一檔案模式則會顯示來源與目標檔案的完整路徑：
 
 ```
   Source    ~/dotfiles/prompts/system.md

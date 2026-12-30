@@ -79,7 +79,7 @@ When any AI CLI is detected, `init` automatically recommends the **universal** t
 :::
 
 :::tip Agents source path
-The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Set `agents_source:` in `config.yaml` to override the location. Project mode always uses `agents/` inside the project directory and does not honor `agents_source`. The [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync`.
+The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Set `agents_source:` in `config.yaml` to override the location. Project mode always uses `agents/` inside the project directory and does not honor `agents_source`. The [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync agents` (or `skillshare sync --all`).
 :::
 
 ## Project Mode
@@ -155,7 +155,7 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version. A fresh `root` setup also pulls a default branch with no skills. |
 | `--project, -p` | Initialize project-level skills in current directory |
 | `--copy-from, -c <name\|path>` | Copy skills from a specific CLI or path |
-| `--no-copy` | Start with empty source (skip copy prompt) |
+| `--no-copy` | Skip copying skills from tools. Existing skills stay in the source. |
 | `--targets, -t <list>` | Comma-separated target names |
 | `--all-targets` | Add all detected targets |
 | `--no-targets` | Skip target selection |
