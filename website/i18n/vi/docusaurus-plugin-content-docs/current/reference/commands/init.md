@@ -119,7 +119,7 @@ skillshare init --discover              # Chọn tương tác
 skillshare init --discover --select cursor,opencode  # Không tương tác
 ```
 
-Quét tìm các AI CLI mới cài đặt chưa có trong cấu hình của bạn và hỏi nên thêm những cái nào; tất cả bắt đầu ở trạng thái đã chọn. Không có terminal, mọi công cụ mới đều được thêm. Target `universal` (`~/.agents/skills`) tự động được đề xuất bất cứ khi nào bất kỳ CLI nào được phát hiện.
+Quét tìm các AI CLI mới cài đặt chưa có trong cấu hình của bạn và hỏi nên thêm những cái nào; tất cả bắt đầu ở trạng thái đã chọn. Không có terminal, mọi công cụ mới đều được thêm. Target `universal` (`~/.agents/skills`) tự động được đề xuất bất cứ khi nào bất kỳ CLI nào được phát hiện. Codex đọc thư mục đó, nên `--select codex` sẽ thêm `universal` khi tìm thấy Codex trên máy này.
 
 ### Dự án
 

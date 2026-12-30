@@ -898,6 +898,89 @@ targets:
 	}
 }
 
+// Codex reads the universal skills folder, so it has no target of its own to
+// offer: naming it sets up universal.
+func TestInit_Discover_SelectToolThatReadsUniversalFolder(t *testing.T) {
+	setup := func(t *testing.T, extraTargets string, dirs ...string) *testutil.Sandbox {
+		sb := testutil.NewSandbox(t)
+		t.Cleanup(sb.Cleanup)
+		claudeSkillsPath := filepath.Join(sb.Home, ".claude", "skills")
+		os.MkdirAll(claudeSkillsPath, 0755)
+		for _, dir := range dirs {
+			os.MkdirAll(filepath.Join(sb.Home, dir), 0755)
+		}
+		sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + claudeSkillsPath + extraTargets + `
+`)
+		return sb
+	}
+
+	t.Run("installed", func(t *testing.T) {
+		sb := setup(t, "", ".codex")
+
+		result := sb.RunCLI("init", "--discover", "--select", "codex")
+
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "codex reads the universal skills folder")
+		result.AssertOutputContains(t, "Targets  universal")
+		configContent := sb.ReadFile(sb.ConfigPath)
+		if !strings.Contains(configContent, "universal:") || strings.Contains(configContent, "codex:") {
+			t.Errorf("config should gain universal and no codex entry, got:\n%s", configContent)
+		}
+	})
+
+	t.Run("not installed", func(t *testing.T) {
+		sb := setup(t, "", filepath.Join(".cursor", "skills"))
+		// The sandbox home starts with ~/.codex.
+		if err := os.RemoveAll(filepath.Join(sb.Home, ".codex")); err != nil {
+			t.Fatal(err)
+		}
+
+		result := sb.RunCLI("init", "--discover", "--select", "codex")
+
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "codex was not found on this machine")
+		if strings.Contains(sb.ReadFile(sb.ConfigPath), "universal:") {
+			t.Error("universal should not be added for a tool that is not installed")
+		}
+	})
+
+	// Pi is also found through its install dir, but has a skills folder of its own.
+	t.Run("tool with its own folder", func(t *testing.T) {
+		sb := setup(t, "", filepath.Join(".pi", "agent"))
+
+		result := sb.RunCLI("init", "--discover", "--select", "pi")
+
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "Targets  pi")
+		result.AssertOutputNotContains(t, "universal")
+	})
+
+	t.Run("config already names the tool", func(t *testing.T) {
+		sb := setup(t, "\n  codex:\n    path: ~/.agents/skills", ".codex", filepath.Join(".cursor", "skills"))
+
+		result := sb.RunCLI("init", "--discover", "--select", "codex")
+
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "codex is already set up")
+		if strings.Contains(sb.ReadFile(sb.ConfigPath), "universal:") {
+			t.Error("universal should not be added beside the tool's own entry")
+		}
+	})
+
+	t.Run("universal already set up", func(t *testing.T) {
+		sb := setup(t, "\n  universal:\n    path: ~/.agents/skills", ".codex", filepath.Join(".cursor", "skills"))
+
+		result := sb.RunCLI("init", "--discover", "--select", "codex")
+
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "codex is set up as universal, which is already in your config")
+		result.AssertOutputNotContains(t, "✓ Targets")
+	})
+}
+
 func TestInit_Discover_WithMode_OnlyAppliesToNewTargets(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

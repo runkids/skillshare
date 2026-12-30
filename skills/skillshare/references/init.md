@@ -54,6 +54,8 @@ skillshare status
 skillshare init --discover --select "windsurf,kilocode"
 ```
 
+Codex reads `~/.agents/skills`, so `--select codex` adds `universal` when Codex is found on the machine.
+
 ---
 
 ## Project Init (`-p`)

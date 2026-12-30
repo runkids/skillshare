@@ -118,7 +118,7 @@ skillshare init --discover              # Interactive selection
 skillshare init --discover --select cursor,opencode  # Non-interactive
 ```
 
-config에 아직 없는 새로 설치된 AI CLI를 스캔하고 어떤 것을 추가할지 묻습니다(모두 선택된 상태). 터미널이 없으면 새 도구를 모두 추가합니다. `universal` target(`~/.agents/skills`)은 CLI가 감지될 때마다 자동으로 추천됩니다.
+config에 아직 없는 새로 설치된 AI CLI를 스캔하고 어떤 것을 추가할지 묻습니다(모두 선택된 상태). 터미널이 없으면 새 도구를 모두 추가합니다. `universal` target(`~/.agents/skills`)은 CLI가 감지될 때마다 자동으로 추천됩니다. Codex는 이 폴더를 읽으므로, 이 컴퓨터에서 Codex가 발견되면 `--select codex`는 `universal`을 추가합니다.
 
 ### Project
 

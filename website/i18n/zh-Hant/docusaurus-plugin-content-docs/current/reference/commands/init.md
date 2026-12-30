@@ -118,7 +118,7 @@ skillshare init --discover              # 互動式選擇
 skillshare init --discover --select cursor,opencode  # 非互動式
 ```
 
-掃描尚未加入設定的新安裝 AI CLI，並詢問要新增哪些；預設全部勾選。沒有終端機時會新增所有新工具。只要偵測到任何 CLI，就會自動推薦 `universal` target（`~/.agents/skills`）。
+掃描尚未加入設定的新安裝 AI CLI，並詢問要新增哪些；預設全部勾選。沒有終端機時會新增所有新工具。只要偵測到任何 CLI，就會自動推薦 `universal` target（`~/.agents/skills`）。Codex 讀取該資料夾，因此在這台機器上找到 Codex 時，`--select codex` 會新增 `universal`。
 
 ### Project
 

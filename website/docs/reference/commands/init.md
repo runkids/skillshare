@@ -119,7 +119,7 @@ skillshare init --discover              # Interactive selection
 skillshare init --discover --select cursor,opencode  # Non-interactive
 ```
 
-Scans for newly installed AI CLIs not yet in your config and asks which to add; all start checked. Without a terminal, every new tool is added. The `universal` target (`~/.agents/skills`) is automatically recommended whenever any CLI is detected.
+Scans for newly installed AI CLIs not yet in your config and asks which to add; all start checked. Without a terminal, every new tool is added. The `universal` target (`~/.agents/skills`) is automatically recommended whenever any CLI is detected. Codex reads that folder, so `--select codex` adds `universal` when Codex is found on the machine.
 
 ### Project
 
