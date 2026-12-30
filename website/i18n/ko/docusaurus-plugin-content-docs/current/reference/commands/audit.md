@@ -187,7 +187,7 @@ audit:
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. 프로파일 기본값
 
-`--profile`은 config 파일의 임계값을 더 엄격하게만 만들며 완화하지는 않습니다. `skillshare init`이 기록하는 `block_threshold: CRITICAL`이 있어도 `--profile strict`는 HIGH 이상을 차단합니다. 이미 MEDIUM 이상을 차단하는 설정은 그대로 유지됩니다. config 파일에 설정한 `profile`은 명시한 `block_threshold`를 바꾸지 않습니다. 항상 HIGH 이상을 차단하려면 `block_threshold: HIGH`로 설정하세요.
+`--profile`은 config 파일의 임계값을 더 엄격하게만 만들며 완화하지는 않습니다. `skillshare init`이 기록하는 `block_threshold: CRITICAL`이 있어도 `--profile strict`는 HIGH 이상을 차단합니다. 이미 MEDIUM 이상을 차단하는 설정은 그대로 유지됩니다. config 파일에 설정한 `profile`은 명시한 `block_threshold`를 바꾸지 않습니다. 항상 HIGH 이상을 차단하려면 `block_threshold: HIGH`로 설정하세요. 대시보드에서 **strict**를 선택하면 현재 임계값이 더 느슨할 때 자동으로 `HIGH`로 설정됩니다. 다른 profile을 선택해도 저장된 임계값은 바뀌지 않습니다.
 
 ## 자동 스캔
 
@@ -354,16 +354,15 @@ Audit 페이지의 "Custom Rules" 버튼에서 접근할 수 있습니다.
 
 ## 스캔 대상 파일
 
-audit는 skill 디렉터리 내 텍스트 기반 파일을 스캔합니다:
+audit는 skill 디렉터리의 모든 텍스트 파일을 확장자와 관계없이 6단계 깊이까지 읽습니다. 처음 512바이트에 NUL 바이트가 없는 파일은 텍스트로 봅니다. `SKILL.md`, `references/*.md`, `scripts/*.sh`, `.env`, `page.html`, `data.dat`는 모두 검사하며, 이미지, 글꼴, 기타 바이너리는 검사하지 않습니다.
 
-- `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
-- `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
-- 확장자가 없는 파일 (예: `Makefile`, `Dockerfile`)
+`.notes/`나 `.github/` 같은 skill 내부의 숨김 디렉터리도 skill과 함께 도구에 전달되므로 읽습니다. 다음 세 곳은 텍스트 스캔에서 제외합니다:
 
-텍스트 스캔은 숨김 디렉터리를 제외하고 각 skill 디렉터리 내에서 재귀적으로 수행되므로, `SKILL.md`, 중첩된 `references/*.md`, `scripts/*.sh` 모두 지원되는 텍스트 파일 형식에 해당하면 검사됩니다. 저장소 전체 스캔(`install --track`과 tracked repo 업데이트 시의 감사)에서는 숨김 디렉터리를 저장소 안의 각 skill을 기준으로 판단하므로, `.agents/skills/`나 `.curated/` 안의 skill도 텍스트 스캔을 받고 `.claude/skills/` 같은 타깃 복사본은 계속 헤더만 검사합니다.
+- `.git`과 `.skillshare`.
+- 저장소 전체 스캔(`install --track`과 tracked repo 업데이트 시의 감사)에서 어느 skill에도 속하지 않는 숨김 디렉터리. 저장소 자체의 `.github/`나 `.claude/skills/`의 타깃 복사본은 skill의 일부가 아닙니다(루트에 `SKILL.md`가 있어 저장소 자체가 skill인 경우는 제외). `.agents/skills/`나 `.curated/` 안의 skill은 skill에 해당합니다.
+- 파일이 200개 또는 2 MB를 넘는 숨김 디렉터리(보통 `.venv` 같은 로컬 환경). `skillshare audit`와 대시보드는 내용을 읽는 대신 `hidden-folder-not-scanned`(MEDIUM)로 보고합니다. skill과 함께 온 디렉터리는 설치와 업데이트 때 전부 읽으므로, 디렉터리를 부풀려도 아무것도 숨길 수 없습니다. 1 MB를 넘는 파일은 읽지 않으며 여기에도 세지 않습니다.
 
-텍스트 필터링 전에 audit은 일반 파일마다 처음 512바이트를 읽어 실행 형식, CPython 바이트코드, ZIP/JAR, 위장 shebang 스크립트를 분류합니다. skill 내부의 숨김 디렉터리에서는 헤더만 분류하며 `__pycache__`도 포함합니다. 특수 파일이 아닌 대상을 가리키는 링크는 기존 텍스트 검사를 유지합니다. 특수 파일 대상은 건너뛰며 직접 감사하면 오류가 발생합니다. `.git`, `.skillshare`, 내부·OS 메타데이터, 링크 및 특수 파일은 헤더를 읽지 않습니다. 바이너리와 크기 초과 파일은 전체 텍스트 분석을 하지 않습니다. 요약의 `binaryFiles`, `skippedFiles`, `oversizedFiles`는 중복 집계될 수 있습니다. 실행 동작과 아카이브 내부는 분석하지 않습니다. 형식·심각도·제한은 [실행 파일 및 아카이브 헤더](../../understand/audit-engine.md#executable-headers)를 참고하세요. PE 헤더가 범위 밖에 있으면 해당 위치에서 필요한 바이트만 추가로 읽습니다. structure 분석기는 [번들 훅과 설정](../../understand/audit-engine.md#bundled-hooks-and-settings)을 위해 skill의 `.claude/settings.json`과 `.claude/settings.local.json`도 읽습니다.
+텍스트 필터링 전에 audit은 일반 파일마다 처음 512바이트를 읽어 실행 형식, CPython 바이트코드, ZIP/JAR, 위장 shebang 스크립트를 분류합니다. 숨김 디렉터리와 `__pycache__`도 포함하며, 텍스트 스캔이 가지 않는 곳도 마찬가지입니다. 특수 파일이 아닌 대상을 가리키는 링크는 크기와 관계없이 텍스트 스캔합니다. 특수 파일 대상은 건너뛰며 직접 감사하면 오류가 발생합니다. `.git`, `.skillshare`, 내부·OS 메타데이터, 링크 및 특수 파일은 헤더를 읽지 않습니다. 바이너리와 크기 초과 파일은 전체 텍스트 분석을 하지 않습니다. 요약의 `binaryFiles`, `skippedFiles`, `oversizedFiles`는 중복 집계될 수 있습니다. 실행 동작과 아카이브 내부는 분석하지 않습니다. 형식·심각도·제한은 [실행 파일 및 아카이브 헤더](../../understand/audit-engine.md#executable-headers)를 참고하세요. PE 헤더가 범위 밖에 있으면 해당 위치에서 필요한 바이트만 추가로 읽습니다. structure 분석기는 [번들 훅과 설정](../../understand/audit-engine.md#bundled-hooks-and-settings)을 위해 skill의 `.claude/settings.json`과 `.claude/settings.local.json`도 읽습니다.
 
 ## 옵션
 

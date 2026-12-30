@@ -780,6 +780,7 @@ skillshare mcp check --no-dns
 |---|---|
 | `env`、`headers` 或 `bearerToken` 中的 `fromEnv` 变量未设置或为空 | error |
 | 在 `PATH` 上找不到本地 server 的 `command`（开头的 `~/` 会被展开） | error |
+| 同步会原样写入以 `~/` 开头的 `command`，Claude Code 无法启动它。请改用绝对路径或 `PATH` 中的命令 | Claude Code 为 error，其他 Agent 为 warning |
 | 本地 server 用 `npx`、`uvx`、`pipx run`、`docker run` 或 `podman run` 运行的包没有确切版本（未指定、`latest`、`next` 之类的 dist-tag、`^1.2` 之类的范围或 `==1.*` 通配符，包括 npx 的每个 `--package` 和 uvx 的 `--with`），或镜像没有标签或为 `latest` | warning |
 | 本地 server 的镜像有 tag 但没有 `@sha256:` digest，tag 可能被移动 | info |
 | 远程 server 的主机无法通过 DNS 解析（限时 3 秒；用 `--no-dns` 跳过） | warning |
@@ -832,6 +833,7 @@ skillshare mcp check --no-dns
 
 `check` 是 `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change` 或 `live` 之一。
 `target` 表示 Agent 或账户；当该发现针对的是 server 本身时为空。
+以 `~/` 开头的命令提示不含 `subject`。
 `subject` 在 `env`、`command`、`pin` 和 `dns` 发现中表示变量、命令、包、镜像或主机；在成功的 `live` 探测中表示
 server 报告的名称；在 `live` 登录 warning 中表示资源元数据 URL；其他情况下省略。
 `project` 是该 server 所在的 `mcp.projects` 根目录，以绝对路径表示（开头的 `~` 会被展开）；
@@ -1107,7 +1109,7 @@ mcp:
   `update` 会覆盖这些更改。
 - **`conflict`**：文件在被读取或预览之后发生了变化。请重新读取。
 - **`invalid`**：使用新内容后该 skill 无法通过验证，或文件不是 UTF-8 文本。
-- **`audit_blocked`**：使用新内容后该 skill 存在达到或超过 `audit.block_threshold` 的发现，或审计无法运行。
+- **`audit_blocked`**：使用新内容后该 skill 存在达到或超过 `install` 所用阻止阈值的发现，或审计无法运行。
   与 `install` 一样，通过 `install --force` 接受的发现不会阻止编辑。每个发现都会标记为新增或已有，
   按规则和匹配的行而不是行号来匹配，因此你可以看到这次编辑新增了什么。
 - **`expired`**：预览已超过 `preview_ttl`、已被应用，或 server 已重启。

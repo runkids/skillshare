@@ -230,6 +230,8 @@ skills:
 }
 ```
 
+Skillshare 不会把来源 URL 的登录信息写进这两个文件，因此队友需要[自己有权限](/docs/reference/commands/install#private-repositories)访问私有仓库。
+
 该文件由系统自动写入,你无需手动编辑:
 
 | 命令 | 对锁定文件的影响 |

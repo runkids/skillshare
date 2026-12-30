@@ -81,14 +81,14 @@ func BuildIndex(sourcePath string, full bool, auditSkills bool, walk ...sourcewa
 		source := localSource(d.RelPath)
 		if entry := store.GetByPath(d.RelPath); entry != nil {
 			if entry.Source != "" {
-				recorded := install.RecordedSourceString(entry, install.ParseOptions{})
+				recorded := install.DeclaredSource(install.RecordedSourceString(entry, install.ParseOptions{}))
 				if !isRelativeLocalSource(recorded) {
 					source = recorded
 				}
 			}
 			if full {
 				item.Type = entry.Type
-				item.RepoURL = entry.RepoURL
+				item.RepoURL = install.DeclaredSource(entry.RepoURL)
 				item.Version = entry.Version
 				if !entry.InstalledAt.IsZero() {
 					item.InstalledAt = entry.InstalledAt.UTC().Format(time.RFC3339)

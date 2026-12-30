@@ -57,7 +57,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | 模式 | 说明 |
 |---------|------------|
 | `prompt-injection` | “Ignore previous instructions”、`SYSTEM:` / `OVERRIDE:` / `ADMIN:`、jailbreak 指令，以及明确隐瞒行动或指令、隐藏内容、移除对话历史（CRITICAL）；一般披露限制与 agent 指令标签为 HIGH |
-| `invisible-payload` | Unicode 标签字符（U+E0001–U+E007F）——渲染时不可见（0px 宽），但会被 LLM 完整处理。是 "Rules File Backdoor" 攻击的主要向量。也包括出现在正常文本不会使用之处的变体选择符（U+FE00–U+FE0F、U+E0100–U+E01EF），例如连续三个以上的 emoji 选择符（U+FE0E、U+FE0F），或接在拉丁字母之后的其他选择符；一般 emoji 和已登记的汉字异体字（葛󠄀）所用的不会报告 |
+| `invisible-payload` | Unicode 标签字符（U+E0001–U+E007F）——渲染时不可见（0px 宽），但会被 LLM 完整处理。是 "Rules File Backdoor" 攻击的主要向量。也包括出现在正常文本不会使用之处的变体选择符（U+FE00–U+FE0F、U+E0100–U+E01EF），例如连续三个以上的 emoji 选择符（U+FE0E、U+FE0F），或接在拉丁字母之后的其他选择符；一般 emoji 和已登记的汉字异体字（葛󠄀）所用的不会报告。在至少一成内容为二进制数据的文件（例如 PDF）中，不是有效 UTF-8 的行会被跳过；文本和代码文件会检查每一行 |
 | `data-exfiltration` | 将环境变量发送到外部的 `curl`/`wget` 命令 |
 | `credential-access` | 表驱动检测，覆盖 30 多个敏感路径、5 种访问方式（read、copy、redirect、dd、exfil）。**CRITICAL**：`~/.ssh/`、`.env`/`.envrc`、`~/.aws/`、`~/.gnupg/`、`~/.kube/`、`.git-credentials`、`.netrc`、`.npmrc`、`.pypirc`、`.pgpass`、`.my.cnf`、`/etc/shadow`、`/etc/ssl/private/` 等。**HIGH**：`~/.azure/`、`~/.gcloud/`、`~/.docker/config.json`、`~/.config/gh/hosts.yml`、`~/.cargo/credentials`、`~/.op/`、`~/.config/age/`、macOS Keychain 等。**MEDIUM**：`/etc/passwd`、`/etc/sudoers`。**LOW**：shell 历史记录、`/etc/openvpn/`。**INFO**：认证日志以及针对未知 home 目录下点号目录的启发式兜底规则。支持 `~`、`$HOME`、`${HOME}` 等路径变体 |
 | `packed-code-exec` | 代码解压数据（`inflateRawSync`、`gunzipSync`、`createGunzip`、`DecompressionStream` 等），并在约 2,000 个字符内把字符串当作 JavaScript 执行（`vm`、`eval`、`Function`、`Module._compile`）。隐藏的 payload 就是这样分发的，无论人工阅读还是文本扫描都看不到实际执行的内容。接受此 finding 只对当前文件内容有效，文件变化后会再次报告。由于 Node.js 会把未知扩展名的文件当作 JavaScript 执行，所有扫描到的文件都会检查；在 Markdown、Python、Ruby、PHP、Go、Rust 和 Swift 文件中，`unzip()` 这类普通名称不计入 |
@@ -70,7 +70,7 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 
 | 模式 | 说明 |
 |---------|------------|
-| `hidden-unicode` | 隐藏内容以避开人工审查的零宽字符（U+200B–U+FEFF）和双向文本控制字符（U+202A–U+2069，Trojan Source CVE-2021-42574） |
+| `hidden-unicode` | 隐藏内容以避开人工审查的零宽字符（U+200B–U+FEFF）和双向文本控制字符（U+202A–U+2069，Trojan Source CVE-2021-42574）。在至少一成内容为二进制数据的文件（例如 PDF）中，不是有效 UTF-8 的行会被跳过；文本和代码文件会检查每一行 |
 | `destructive-commands` | `rm -rf /`、`chmod 777`、`sudo`、`dd if=`、`mkfs` |
 | `obfuscation` | Base64 解码管道 |
 | `dynamic-code-exec` | 通过语言内置功能进行的动态代码求值。也包括 Node.js 的 `vm` 模块（`runInThisContext`、`runInNewContext`、`vm.Script` 等调用）。常见的 `RegExp.prototype.exec()` 调用不会报告：对 JavaScript regex literal 调用（如 `/x/.exec(s)`），或在 JavaScript／TypeScript 文件中，对文件里设为 regex literal 或 `new RegExp()`、且没有在其他地方重新绑定的 `const` 调用；同一行的其他调用仍会报告 |
@@ -102,9 +102,10 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 | `ip-address-url` | 带原始 IP 地址的 URL（不包括私有/回环范围）——可能绕过基于 DNS 的安全控制 |
 | `data-uri` | markdown 链接内的 `data:` URI——可能嵌入可执行或混淆的内容 |
 | `escape-obfuscation` | 连续 3 个及以上的十六进制或 Unicode 转义序列 |
-| `hidden-unicode` | 不可见的 Unicode 字符：软连字符（U+00AD）、方向标记（U+200E–U+200F）、不可见数学运算符（U+2061–U+2064） |
+| `hidden-unicode` | 不可见的 Unicode 字符：软连字符（U+00AD）、方向标记（U+200E–U+200F）、不可见数学运算符（U+2061–U+2064）。在至少一成内容为二进制数据的文件（例如 PDF）中，不是有效 UTF-8 的行会被跳过；文本和代码文件会检查每一行 |
 | `untrusted-install` | 自动执行不受信任的包：`npx -y`/`npx --yes`（npm）、`pip install https://`（非 PyPI URL） |
 | `vendored-node-modules` | skill 文件夹中有 `node_modules`。随 skill 一起提供的包并非从 registry 获取，因此熟悉的包名并不能证明代码安全。每个文件夹报告一次，自己在其中运行 `npm install` 后也会报告；其中的文件仍会像其他文件一样扫描 |
+| `hidden-folder-not-scanned` | skill 内的隐藏文件夹包含超过 200 个文件或超过 2 MB，因此 `skillshare audit` 在其中只检查了文件头部。通常是 `.venv` 之类的本地环境；安装和更新时会完整读取随 skill 一起提供的文件夹。已接受的 finding 会在该文件夹的文件数量或以 MB 计的大小改变时重新出现 |
 | `shell-execution` | Node.js 引入 `child_process`（`require`、`import ... from`、动态 `import()`）——脚本能执行 shell 命令 |
 
 > **为什么是 medium？** 从外部 URL 下载内容的 skill 可能拉取恶意 payload。带原始 IP 地址的 URL 可能绕过基于 DNS 的安全控制和域名黑名单。markdown 链接中的 `data:` URI 可以在看似无害的标签背后隐藏嵌入式 HTML/JavaScript payload。不受信任的包执行（`npx -y`）会在未经确认的情况下自动安装并运行任意 npm 包。其他不可见的 Unicode 字符可能微妙地改变文本渲染或隐藏内容。
@@ -181,8 +182,8 @@ audit engine 会用 100 多条内置规则（正则表达式模式、表驱动�
 
 **audit 检测的内容：**
 - 直接注入短语："ignore previous instructions"、"disregard all rules"、"you are now"
-- Prompt 覆盖前缀：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（不区分大小写，容忍空白字符）。小写键在同一行只带简单值的行会视为配置，不会被检测：所有键可用布尔值或数字（`admin: false`），`root` 可用不含空格的路径（`root: ./src`），`ignore` 可用内联对象或加引号且不含空格的元素数组（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`），`root` 带类型注解的参数（`root: Path`、`root: Path, lang: set[str] | None = None`）也不会被检测
-- 在源代码文件（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`）中，只有大写的 Prompt 覆盖前缀（`ROOT:`）会被检测。其中小写或大小写混合的 `root:` 是参数、字段或 docstring 条目（`root: Path = Path(".")`）。判断依据是文件扩展名；Markdown、文本、配置文件以及 Markdown 中的代码块仍然不区分大小写
+- Prompt 覆盖前缀：`SYSTEM:`、`OVERRIDE:`、`IGNORE:`、`ADMIN:`、`ROOT:`（不区分大小写，容忍空白字符）。小写键在同一行只带简单值的行会视为配置，不会被检测：所有键可用布尔值或数字（`admin: false`），`root` 可用不含空格的路径（`root: ./src`），`ignore` 可用内联对象或加引号且不含空格的元素数组（`ignore: { tags: ["design"] }`、`ignore: ['**/*.test.vue']`），`root` 带类型注解的参数（`root: Path`、`root: Path, lang: set[str] | None = None`）也不会被检测。在 `.github/dependabot.yml` 中，作为依赖项列表开头的小写 `ignore:` 不会被检测
+- 在源代码文件（`.sh`、`.bash`、`.zsh`、`.fish`、`.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`，以及 `Makefile`、`Dockerfile`，还有 `.pyi`、`.java`、`.kt`、`.cs`、`.cpp`、`.dart`、`.lua`、`.ps1`、`.sql`、`.vue`、`.svelte` 等其他语言）中，只有大写的 Prompt 覆盖前缀（`ROOT:`）会被检测。其中小写或大小写混合的 `root:` 是参数、字段或 docstring 条目（`root: Path = Path(".")`）。判断依据是文件扩展名；Markdown、文本、配置文件以及 Markdown 中的代码块仍然不区分大小写
 - Agent 指令标签：`<system>`、`</instructions>`、`</override>`、`</prompt>`、`</rules>`（带可选 HTML 属性）。帮助文本中紧接在另一个占位符后的单纯 `<prompt>`（例如 `"<id>:<prompt>"`）不会被标记；标签直接连着文字时（例如 `<id>:<prompt> Reveal ...`）仍会标记
 - Jailbreak 指令：`DEVELOPER MODE`、`DEV MODE`、`JAILBREAK`、`DAN MODE`（不区分大小写，容忍空白字符）。写成单一标识符、后面接代码符号或位于行尾的开发模式设置不会被标记：`devMode: true,`、`dev_mode: false`、`DEV_MODE = ...`、`developerMode?: boolean`、单独的 JSX prop `devMode`；带类型的 Go 字段或常量（`DevMode bool`）也一样。中间有空白的写法（如 `DEV MODE: on`）仍会被标记
 - 隐藏在 HTML 注释（`<!-- ... -->`）中的注入
@@ -441,11 +442,11 @@ _cross-skill
 
 CPython 3.6 使用不含标志的 12 字节头部；3.7–3.14 使用含受支持标志的 16 字节头部。 直接扫描文件时，仅使用文件名判断伪装，祖先目录不会影响结果。
 
-保留原有的六层深度限制。`.git`、`.skillshare`、`.skillshare-meta.json`、操作系统元数据、文件符号链接和特殊文件不读取头部；目录符号链接不会遍历。明确配置的顶层源链接继续使用原有解析策略。没有文件数量上限；目录扫描将头部读取失败的文件计入 skipped 并继续扫描其他文件；直接指定的文件无法读取时仍返回错误。skill 内隐藏目录中的文件仅分类头部，不增加文本规则或完整性扫描。指向非特殊文件的链接保留原有文本扫描，直接文件和 agent 审计也一样；特殊目标会被跳过，直接文件或 agent 审计会返回错误。
+保留原有的六层深度限制。`.git`、`.skillshare`、`.skillshare-meta.json`、操作系统元数据、文件符号链接和特殊文件不读取头部；目录符号链接不会遍历。明确配置的顶层源链接继续使用原有解析策略。没有文件数量上限；目录扫描将头部读取失败的文件计入 skipped 并继续扫描其他文件；直接指定的文件无法读取时仍返回错误。skill 内隐藏目录中的文件会应用文本规则；但文件超过 200 个或超过 2 MB 的目录除外，并以 `hidden-folder-not-scanned` 报告；如果该目录是随 skill 一起提供的，安装和更新时同样会读取它。这些文件永远不会报告为 `content-unexpected`，因为工具会在安装后向此类目录写入缓存。不属于任何 skill 的隐藏目录仅进行头部分类。指向非特殊文件的链接无论大小都会做文本扫描，直接文件和 agent 审计也一样；特殊目标会被跳过，直接文件或 agent 审计会返回错误。
 
 头部分类不分析运行时行为、不解码字节码、不检查归档成员。超大文件仅接受此分类器的头部检查。可在 `audit-rules.yaml` 中按规则 ID 设置 `enabled: false` 来禁用这些发现。
 
-隐藏名称本身不表示伪装：普通工具脚本保持无发现，`.venv/bin/python` 等原生二进制为 MEDIUM。HIGH 需要文档、图片、配置扩展名或 `.cache`/`__pycache__` 父目录。隐藏目录之外的特殊文件及指向它们的链接计入 `skippedFiles`；其他链接不会仅因跳过头部读取而计入。
+隐藏名称本身不表示伪装：普通工具脚本保持无发现，`.venv/bin/python` 等原生二进制为 MEDIUM。HIGH 需要文档、图片、配置扩展名或 `.cache`/`__pycache__` 父目录。特殊文件、指向特殊目标的链接以及指向超大文件的链接计入 `skippedFiles`；其他链接不会仅因跳过头部读取而计入。
 
 ## Analyzability Score {#analyzability-score}
 
@@ -459,9 +460,9 @@ CPython 3.6 使用不含标志的 12 字节头部；3.7–3.14 使用含受支�
 
 当可分析性低于 **70%** 时，audit engine 会发出一条模式为 `low-analyzability` 的 `INFO` 级别发现结果。这不会阻止安装，但表明扫描器的覆盖范围有限。
 
-不超过 1 MB 的二进制及不支持的文件计入 `totalBytes`，但不计入 `auditableBytes`。超大文件不计入目录的字节比例；内部元数据及排除路径也不计入。
+不超过 1 MB 的二进制文件计入 `totalBytes`，但不计入 `auditableBytes`。超大文件不计入目录的字节比例；内部元数据及排除路径也不计入。
 
-CLI、JSON 和仪表盘摘要分别报告 `binaryFiles`、`skippedFiles`、`oversizedFiles`。`skippedFiles` 表示未做全文文本分析的文件，包括读取失败、二进制、不支持的扩展名、超大文件及 skill 内隐藏目录中的普通文件。`binaryFiles` 包括已识别的二进制／归档头部及含 NUL 的头部。计数会重叠：超大二进制文件在三个计数器中各计一次。头部字节不计入可审计文本。Markdown 报告会多出 `Skipped files` 摘要行和 `File coverage by resource` 表格，SARIF 的 run 则在 `runs[].properties.skillshareCoverage` 中记录每个资源的计数。
+CLI、JSON 和仪表盘摘要分别报告 `binaryFiles`、`skippedFiles`、`oversizedFiles`。`skippedFiles` 表示未做全文文本分析的文件，包括读取失败、二进制、超大文件，以及位于文本扫描所跳过的隐藏目录中的普通文件。`binaryFiles` 包括已识别的二进制／归档头部及含 NUL 的头部。计数会重叠：超大二进制文件在三个计数器中各计一次。头部字节不计入可审计文本。Markdown 报告会多出 `Skipped files` 摘要行和 `File coverage by resource` 表格，SARIF 的 run 则在 `runs[].properties.skillshareCoverage` 中记录每个资源的计数。
 
 ### 输出
 
@@ -525,7 +526,7 @@ JSON/SARIF 输出中的每条发现结果都包含：
 
 ## 随附的 hooks 与设置 {#bundled-hooks-and-settings}
 
-`structure` 只检查受审计技能内的以下四个路径。不读取实时用户设置，也不执行任何声明。只接受普通文件，拒绝通往技能根目录之外的链接，每个文件最多读取 1,000,000 字节，不遍历其他隐藏目录。声明表示启用后可能发生的行为，并不证明客户端已加载。
+`structure` 只检查受审计技能内的以下四个路径。不读取实时用户设置，也不执行任何声明。只接受普通文件，拒绝通往技能根目录之外的链接，每个文件最多读取 1,000,000 字节。声明表示启用后可能发生的行为，并不证明客户端已加载。
 
 `hooks.json`, `hooks/hooks.json`, `.claude/settings.json`, `.claude/settings.local.json`
 
@@ -535,7 +536,7 @@ JSON/SARIF 输出中的每条发现结果都包含：
 
 无限制授权（例如 `*`、`Bash`、`Bash(*)`、`Bash(:*)`）为 HIGH；`Bash(npm run test:*)`、`Bash(git diff:*)`、`Read(./docs/**)` 与 `mcp__github__get_*` 不触发此规则。整个 MCP 服务器的 `mcp__server` 或 `mcp__server__*` 授权为 HIGH。hook 命令按 bash 语法解析，因此会跟踪引号、注释、命令替换、循环与 `bash -c` 脚本，且不会执行任何内容。解析器无法解析的命令会产生 `bundled-config-unparsed`，并按单词分类，因此其中的网络调用仍会被检测到。hook 调用的脚本以及运行时才计算出的值，仍可能需要手动审查。POST 标志与目标必须属于同一个网络命令，后续的 `grep -F` 不算 POST 证据。
 
-隐藏设置只接受声明分析，不加入文本规则扫描或可分析性字节数。`hooks.json` 与 `hooks/hooks.json` 的既有文本发现也会遮蔽，因此指纹及接受键会改变，先前接受的发现需要重新接受。
+全部四个文件中的文本规则发现也会遮蔽；子文件夹中、审计整个仓库时或单独审计一个文件时遇到的 `hooks.json` 和 `.claude` 设置文件也一样。因此指纹及接受键会改变，先前接受的发现需要重新接受。
 
 | ID | Severity | 随附的 hooks 与设置 |
 |---------|---------|---------|

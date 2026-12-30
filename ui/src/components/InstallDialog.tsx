@@ -35,6 +35,7 @@ import { parseSkillMarkdown } from '../lib/frontmatter';
 import { parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
 import type { SkillsAddCommand } from '../lib/skillsAddCommand';
 import Switch from './Switch';
+import TrackScene from './TrackScene';
 import CodeView from './CodeView';
 import MarkdownView, { ViewToggle } from './MarkdownView';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -89,8 +90,8 @@ const WIDTH: Record<Tab | View, string> = {
   search: '!max-w-[700px]',
   url: '!max-w-[700px]',
   preview: '!max-w-[640px]',
-  blocked: '!max-w-[600px]',
-  warnings: '!max-w-[600px]',
+  blocked: '!max-w-[860px]',
+  warnings: '!max-w-[860px]',
   kind: '!max-w-[460px]',
   folder: '!max-w-[560px]',
 };
@@ -156,11 +157,14 @@ export default function InstallDialog({
   kind,
   initialTab,
   initialSource,
+  initialSkill,
   onClose,
 }: {
   kind: Kind;
   initialTab: Tab;
   initialSource?: string;
+  /** The one skill of `initialSource` a hub entry stands for. */
+  initialSkill?: string;
   onClose: () => void;
 }) {
   const t = useT();
@@ -206,8 +210,11 @@ export default function InstallDialog({
   const [found, setFound] = useState<{ source: string; items: DiscoveredSkill[] } | null>(null);
   // The source whose discovery came back empty; the notice stays until the source changes.
   const [nothing, setNothing] = useState<string | null>(null);
-  // Skills named by a pasted `npx skills add --skill`; discovery of that source preselects only these.
-  const [wanted, setWanted] = useState<SkillsAddCommand | null>(null);
+  // Skills named by a hub entry or a pasted `npx skills add --skill`; discovery of that source
+  // preselects only these.
+  const [wanted, setWanted] = useState<SkillsAddCommand | null>(
+    initialSource && initialSkill ? { source: initialSource.trim(), skills: [initialSkill] } : null,
+  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
   // The source picked from the installed list, and how many items use it; the hint shows until the source changes.
@@ -486,7 +493,7 @@ export default function InstallDialog({
     for (const w of d.warnings ?? []) toast(w, 'warning');
   };
 
-  const applyDiscovery = (from: string, d: DiscoverResult) => {
+  const applyDiscovery = (from: string, d: DiscoverResult, named = wanted) => {
     toastWarnings(d);
     const skills = d.skills.map((s) => ({ ...s, kind: 'skill' as const }));
     const agents = (d.agents ?? []).map((a) => ({
@@ -498,8 +505,7 @@ export default function InstallDialog({
       setSource(from);
       setFound({ source: from, items });
       const preselected =
-        requestedSkills(wanted, from, items) ??
-        items.filter((i) => !isDiscoveredInstalled(from, i));
+        requestedSkills(named, from, items) ?? items.filter((i) => !isDiscoveredInstalled(from, i));
       setSelected(new Set(preselected.map((i) => i.path)));
       setFilter('');
       setTab('url');
@@ -568,7 +574,9 @@ export default function InstallDialog({
         await runBatch({ source: r.source, skills: d.skills });
       } else {
         setTrack(false);
-        applyDiscovery(r.source, d);
+        const named = r.skill ? { source: r.source, skills: [r.skill] } : null;
+        setWanted(named);
+        applyDiscovery(r.source, d, named);
       }
     });
 
@@ -1182,6 +1190,9 @@ export default function InstallDialog({
                 {t('install.url.track')}
               </span>
               <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
+              <div className="mt-2.5">
+                <TrackScene track={track} agents={isAgent} />
+              </div>
             </div>
           </div>
         )}

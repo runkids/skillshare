@@ -675,6 +675,7 @@ HTTP リクエストの送信、コマンドの実行、ファイルの書き込
 |---|---|
 | `env`、`headers`、`bearerToken` 内の `fromEnv` 変数が未設定または空 | error |
 | ローカルサーバーの `command` が `PATH` 上に見つからない(先頭の `~/` は展開される) | error |
+| 同期では `~/` で始まる `command` がそのまま書き込まれるため、Claude Code は起動できません。絶対パスか `PATH` 上のコマンド名を使ってください | Claude Code は error、他の Agent は warning |
 | ローカルサーバーが `npx`、`uvx`、`pipx run`、`docker run`、`podman run` で実行するパッケージに正確なバージョンがない（未指定、`latest`、`next` などの dist-tag、`^1.2` などの範囲、`==1.*` のワイルドカード。npx の各 `--package` と uvx の `--with` も含む）、またはイメージにタグがない、または `latest` | warning |
 | ローカルサーバーのイメージにタグはあるが `@sha256:` ダイジェストがなく、タグが移動しうる | info |
 | リモートサーバーのホストが DNS で解決できない(制限は 3 秒。`--no-dns` でスキップ) | warning |
@@ -728,6 +729,7 @@ HTTP リクエストの送信、コマンドの実行、ファイルの書き込
 
 `check` は `env`、`command`、`pin`、`url`、`dns`、`client-rule`、`sync`、`targets`、`tools`、`tool-change`、`live` のいずれかです。
 `target` は Agent またはアカウントを示し、指摘がサーバー自体に関するものである場合は空になります。
+`~/` で始まるコマンドに関する指摘には `subject` は含まれません。
 `subject` は `env`、`command`、`pin`、`dns` の指摘では変数、コマンド、パッケージ、イメージ、ホストを、成功した `live` プローブでは
 サーバーが報告した名前を、`live` のサインイン warning ではリソースメタデータ URL を示し、それ以外では省略されます。
 `project` はサーバーの `mcp.projects` ルートを絶対パスで示し(先頭の `~` は展開される)、global サーバーでは
@@ -991,7 +993,7 @@ mcp:
 - **`not_writable`**: Skill が一覧にない、追跡対象のリポジトリ内にある、または upstream からインストールされた場合。`update` がそれらの変更を上書きしてしまうためです。
 - **`conflict`**: 読み取りまたはプレビューの後にファイルが変更された場合。もう一度読み取ってください。
 - **`invalid`**: 新しい内容では Skill が検証に失敗する、またはファイルが UTF-8 テキストではない場合。
-- **`audit_blocked`**: 新しい内容では Skill に `audit.block_threshold` 以上の検出結果がある、または audit を実行できなかった場合。`install` と同様に、`install --force` で受け入れた検出結果はブロックしません。各検出結果は新規か既存かが示され、行番号ではなくルールと一致した行で照合されるため、編集で何が増えるかが分かります。
+- **`audit_blocked`**: 新しい内容では Skill に `install` と同じブロックしきい値以上の検出結果がある、または audit を実行できなかった場合。`install` と同様に、`install --force` で受け入れた検出結果はブロックしません。各検出結果は新規か既存かが示され、行番号ではなくルールと一致した行で照合されるため、編集で何が増えるかが分かります。
 - **`expired`**: プレビューが `preview_ttl` より古い、すでに適用済み、またはサーバーが再起動した場合。
 
 変更できるのは既存のファイルだけです。編集でファイルを作成、削除、名前変更することはできません。書き込みはアトミックで、ファイルのモードを保持し、source への他の書き込みと同じリンクチェックを通ります。保存のたびに、ファイルとその古いリビジョン・新しいリビジョンが、操作ログに `mcp serve` として記録され、各 audit は audit ログ（`skillshare log --audit`）に記録されます。古い内容は[ファイル履歴](/docs/reference/commands/backup#file-history)に残り、`skillshare backup files restore` で戻せます。ソースにレガシーの `registry.yaml` が残っている間は、どの Skill も編集できません。他のコマンドを実行すると移行されます。ターゲットは次の `sync` で変更を受け取ります。`skillshare mcp serve --check` は、提供している Skill のうち編集可能な数を報告します。

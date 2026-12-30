@@ -76,8 +76,13 @@ func parseInstalled(entry *install.MetadataEntry) (*install.Source, error) {
 }
 
 // installedSource returns the entry's source pinned at the ref it was
-// installed from, so the hub entry installs the same version.
+// installed from, so the hub entry installs the same version. It holds no login:
+// a hub is made to be shared.
 func installedSource(entry *install.MetadataEntry) string {
+	declared := *entry
+	// Both, since a legacy source is repaired only when they name one repository.
+	declared.Source, declared.RepoURL = install.DeclaredSource(entry.Source), install.DeclaredSource(entry.RepoURL)
+	entry = &declared
 	source := install.RecordedSourceString(entry, install.ParseOptions{})
 	if entry.Branch == "" {
 		return source

@@ -109,6 +109,16 @@ func renderProjectResult(o projectOptions, r projectResult, err error, start tim
 	if r.Item != nil {
 		renderProjectItem(*r.Item)
 	}
+	// A failed sync does not undo the saved change.
+	if applied || (o.dryRun && !unchanged) {
+		mark, label := ui.MarkOK, "Changed"
+		if o.dryRun {
+			mark, label = ui.MarkNone, "Would change"
+		}
+		for _, change := range r.FilterChanges {
+			ui.Row(mark, label, change, ui.RowWidth(label))
+		}
+	}
 	for _, root := range r.Affected {
 		ui.Row(ui.MarkNone, "Affected", root, ui.RowWidth("Affected"))
 	}

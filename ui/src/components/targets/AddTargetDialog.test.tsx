@@ -250,7 +250,7 @@ describe('Add target dialog', () => {
     expect(screen.getByRole('button', { name: 'Add claude-work' })).toBeDisabled();
     await user.clear(screen.getByLabelText('Executable'));
     await user.type(screen.getByLabelText('Executable'), 'claude-beta');
-    expect(screen.getByText('claude-beta')).toBeInTheDocument();
+    expect(screen.getByLabelText('Executable')).toHaveValue('claude-beta');
     await user.click(screen.getByRole('button', { name: 'Add claude-work' }));
     await waitFor(() =>
       expect(api.addAgentConfigDir).toHaveBeenCalledWith(

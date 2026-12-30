@@ -800,6 +800,7 @@ skillshare mcp check --no-dns
 |---|---|
 | `env`, `headers`, `bearerToken`의 `fromEnv` 변수가 설정되지 않았거나 비어 있음 | error |
 | 로컬 서버의 `command`를 `PATH`에서 찾을 수 없음 (앞의 `~/`는 확장됨) | error |
+| 동기화 시 `~/`로 시작하는 `command`가 그대로 기록되어 Claude Code에서 실행할 수 없습니다. 절대 경로나 `PATH`에 있는 명령 이름을 사용하세요 | Claude Code는 error, 다른 Agent는 warning |
 | 로컬 서버가 `npx`, `uvx`, `pipx run`, `docker run`, `podman run`으로 실행하는 패키지에 정확한 버전이 없음(없음, `latest`, `next` 같은 dist-tag, `^1.2` 같은 범위, `==1.*` 와일드카드. npx의 각 `--package`와 uvx `--with` 포함), 또는 이미지에 태그가 없거나 `latest`임 | warning |
 | 로컬 서버의 이미지에 tag는 있지만 `@sha256:` digest가 없어 tag가 바뀔 수 있음 | info |
 | 원격 서버의 호스트가 DNS로 조회되지 않음 (제한 3초, `--no-dns`로 건너뜀) | warning |
@@ -854,6 +855,7 @@ warning으로는 실패하지 않습니다. 알 수 없는 서버 이름은 erro
 `check`는 `env`, `command`, `pin`, `url`, `dns`, `client-rule`, `sync`, `targets`,
 `tools`, `tool-change`, `live` 중 하나입니다.
 `target`은 Agent 또는 계정을 나타내며, 결과가 서버 자체에 관한 것이면 비어 있습니다.
+`~/`로 시작하는 명령에 대한 진단에는 `subject`가 없습니다.
 `subject`는 `env`, `command`, `pin`, `dns` 결과에서 변수, 명령, 패키지, 이미지, 호스트를 나타내고, 성공한 `live` 프로브에서는
 서버가 보고한 이름을, `live` 로그인 warning에서는 resource metadata URL을 나타내며, 그 외에는 생략됩니다.
 `project`는 서버의 `mcp.projects` root를 절대 경로로 나타내며 (앞의 `~`는 확장됨), global 서버에서는
@@ -1144,7 +1146,7 @@ mcp:
   `update`가 그 변경을 덮어쓰기 때문입니다.
 - **`conflict`**: 파일을 읽거나 미리 본 뒤에 파일이 바뀐 경우. 다시 읽으세요.
 - **`invalid`**: 새 내용으로는 skill이 검증에 실패하거나, 파일이 UTF-8 텍스트가 아닌 경우.
-- **`audit_blocked`**: 새 내용으로 skill에 `audit.block_threshold` 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
+- **`audit_blocked`**: 새 내용으로 skill에 `install`이 쓰는 차단 threshold 이상의 finding이 있거나, audit을 실행할 수 없는 경우.
   `install`과 마찬가지로 `install --force`로 수락한 finding은 차단하지 않습니다. 각 finding에는 새것인지 기존 것인지
   표시되며, 줄 번호가 아니라 규칙과 일치한 줄로 대응시키므로 편집이 무엇을 추가하는지 볼 수 있습니다.
 - **`expired`**: preview가 `preview_ttl`보다 오래되었거나, 이미 적용되었거나, 서버가 재시작된 경우.

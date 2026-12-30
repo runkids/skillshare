@@ -89,14 +89,19 @@ export function parseSkillsAddCommand(value: string): SkillsAddCommand | null {
  * The discovered items a pasted command asks to preselect, or null to keep the default selection:
  * no command, a different source, or no --skill (or '*'). Names match case-insensitively, as
  * upstream does; when none is found the result is empty, so a one-skill command never turns into
- * a batch of everything.
+ * a batch of everything. A hub made from installed skills names a skill by its path in the
+ * repository, so a request that is no item's name can be a path.
  */
-export function requestedSkills<T extends { name: string }>(
+export function requestedSkills<T extends { name: string; path: string }>(
   command: SkillsAddCommand | null,
   source: string,
   items: T[],
 ): T[] | null {
   if (command?.source !== source || command.skills.length === 0) return null;
   const wanted = new Set(command.skills.map((s) => s.toLowerCase()));
-  return items.filter((i) => wanted.has(i.name.toLowerCase()));
+  const names = new Set(items.map((i) => i.name.toLowerCase()));
+  return items.filter((i) => {
+    const path = i.path.toLowerCase();
+    return wanted.has(i.name.toLowerCase()) || (wanted.has(path) && !names.has(path));
+  });
 }

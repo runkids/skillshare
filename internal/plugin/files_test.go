@@ -87,7 +87,7 @@ func TestDiscoverManagedReadsTheSnapshotWithoutGit(t *testing.T) {
 	}
 	b := Binding{ID: "demo@skillshare-abc", Source: source, Plugin: "demo", Digest: digest, Commit: "abc123"}
 	content := filepath.Join(s.snapshotPath(b, "claude"), "content")
-	if err := copyTree(fixture(t), content); err != nil {
+	if err := copyTree(fixture(t), content, nil); err != nil {
 		t.Fatal(err)
 	}
 	writeBytecode(t, content)
@@ -215,7 +215,7 @@ func TestLegacySnapshotReadersRequireLocalProof(t *testing.T) {
 				replacement = []byte(`{"packages":[]}`)
 			case "foreign":
 				service.StateDir = t.TempDir()
-				if err := copyTree(snapshot, service.snapshotPath(b, "pi")); err != nil {
+				if err := copyTree(snapshot, service.snapshotPath(b, "pi"), nil); err != nil {
 					t.Fatal(err)
 				}
 			case "modified":

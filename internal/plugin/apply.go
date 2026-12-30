@@ -70,7 +70,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	if err != nil {
 		return "", err
 	}
-	if d.Digest != b.Digest {
+	if d.digestFor(b.Plugin) != b.Digest {
 		return "", fmt.Errorf("plugin source changed; preview an update before synchronizing")
 	}
 	var candidate *Candidate
@@ -92,7 +92,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 		return "", err
 	}
 	defer os.RemoveAll(temp)
-	if err := copyTree(root, filepath.Join(temp, "content")); err != nil {
+	if err := copyTree(root, filepath.Join(temp, "content"), candidate.ignore); err != nil {
 		return "", err
 	}
 	// Catch local edits during the copy. Hash the copy before adding our catalog.
@@ -100,7 +100,7 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	if err != nil {
 		return "", err
 	}
-	if copied != d.Digest {
+	if copied != b.Digest {
 		return "", fmt.Errorf("source changed while copying; preview again")
 	}
 	agent := s.agentOf(target)
@@ -138,6 +138,11 @@ func (s *Service) materialize(ctx context.Context, b Binding, target string) (st
 	}
 	if err := os.WriteFile(filepath.Join(temp, ".skillshare-digest"), []byte(b.Digest), 0600); err != nil {
 		return "", err
+	}
+	if candidate.ignore != nil {
+		if err := os.WriteFile(filepath.Join(temp, partialMarker), nil, 0600); err != nil {
+			return "", err
+		}
 	}
 	backup := expected + ".previous"
 	if _, err := os.Stat(backup); err == nil {
@@ -232,8 +237,9 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 			}
 		}
 		// Codex reads a local marketplace in place; its marketplace upgrade is for Git ones.
-		// omp installs from the catalog it cached when the marketplace was added.
-		if c.Action == "update" && (agent == "claude" || agent == "omp") || c.Action == "install" && agent == "omp" && registered {
+		// Claude and omp cache catalog metadata when a marketplace is added, so refresh it on
+		// update and when reinstalling from an already-registered marketplace.
+		if (c.Action == "update" || c.Action == "install" && registered) && (agent == "claude" || agent == "omp") {
 			market := marketOf(b.ID)
 			if err := s.checkApplyIntent(); err != nil {
 				return err
@@ -254,25 +260,48 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 			return err
 		}
 	}
-	args, err := s.nativeArgs(c.Target, c.Action, b.ID)
-	upgrade := agent == "codex" && c.Action == "update" && b.Source == ""
-	if upgrade {
-		market := marketOf(b.ID)
-		args, err = []string{"plugin", "marketplace", "upgrade", market}, nil
-	}
-	if err != nil {
-		return err
-	}
-	if agent == "omp" && c.Action == "install" {
-		if err := ompEmptyRuntime(c.ompRuntimePath); err != nil {
-			return agentError{cause: err, key: "plugins.error.ompRuntimeSafety", message: err.Error()}
+	if c.claudeReinstall {
+		uninstallArgs, err := s.nativeArgs(c.Target, "remove-for-reinstall", b.ID)
+		if err != nil {
+			return err
 		}
-	}
-	if err := s.checkApplyIntent(); err != nil {
-		return err
-	}
-	if _, err := s.run(ctx, c.Target, args...); err != nil {
-		return err
+		installArgs, err := s.nativeArgs(c.Target, "install", b.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.checkApplyIntent(); err != nil {
+			return err
+		}
+		if _, err := s.run(ctx, c.Target, uninstallArgs...); err != nil {
+			return err
+		}
+		if err := s.checkApplyIntent(); err != nil {
+			return err
+		}
+		if _, err := s.run(ctx, c.Target, installArgs...); err != nil {
+			return err
+		}
+	} else {
+		args, err := s.nativeArgs(c.Target, c.Action, b.ID)
+		upgrade := agent == "codex" && c.Action == "update" && b.Source == ""
+		if upgrade {
+			market := marketOf(b.ID)
+			args, err = []string{"plugin", "marketplace", "upgrade", market}, nil
+		}
+		if err != nil {
+			return err
+		}
+		if agent == "omp" && c.Action == "install" {
+			if err := ompEmptyRuntime(c.ompRuntimePath); err != nil {
+				return agentError{cause: err, key: "plugins.error.ompRuntimeSafety", message: err.Error()}
+			}
+		}
+		if err := s.checkApplyIntent(); err != nil {
+			return err
+		}
+		if _, err := s.run(ctx, c.Target, args...); err != nil {
+			return err
+		}
 	}
 	h := s.boundHost(ctx, c.Target, b.ID)
 	if h.Error != "" {

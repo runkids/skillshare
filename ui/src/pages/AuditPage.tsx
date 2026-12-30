@@ -8,6 +8,7 @@ import Button from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
+import AuditPicture from '../components/audit/AuditPicture';
 import PageHeader from '../components/PageHeader';
 import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
@@ -136,6 +137,9 @@ export default function AuditPage() {
   const setThreshold = async (value: string) => {
     try {
       await api.setAuditThreshold(value);
+      void invalidate(queryClient, 'auditPolicyChanged');
+      const other = kind === 'skills' ? 'agents' : 'skills'; // scored against the old threshold
+      queryClient.removeQueries({ queryKey: queryKeys.audit.all(other), exact: true });
       toast(t('audit.threshold.saved', { threshold: value }), 'success');
       rescan(); // what counts as blocked moves with the threshold, so the results need re-scoring
     } catch (err) {
@@ -250,7 +254,7 @@ export default function AuditPage() {
     <div className="ss-wrap animate-page-in">
       {header}
 
-      <Tabs slideKey="audit" aria-label={t('audit.header.title')} data-tour="audit-summary">
+      <Tabs slideKey="audit" aria-label={t('audit.header.title')}>
         <TabLink to="/audit" on count={findingCount > 0 ? findingCount : undefined}>
           {t('audit.tab.findings')}
         </TabLink>
@@ -503,19 +507,19 @@ export default function AuditPage() {
         !error &&
         (installed === 0 ? (
           <EmptyState
-            icon={ShieldCheck}
+            picture={<AuditPicture />}
             title={t(kind === 'agents' ? 'audit.empty.none.agents' : 'audit.empty.none.skills')}
-            description={t(
+            pictureText={t(
               kind === 'agents' ? 'audit.empty.none.hintAgents' : 'audit.empty.none.hintSkills',
             )}
           />
         ) : (
           <EmptyState
-            icon={ShieldCheck}
+            picture={<AuditPicture />}
             title={t(
               kind === 'agents' ? 'audit.empty.notScanned.agents' : 'audit.empty.notScanned.skills',
             )}
-            description={t('audit.empty.notScanned.hint')}
+            pictureText={t('audit.empty.notScanned.hint')}
             action={
               <Button variant="primary" onClick={() => scan()}>
                 <ShieldCheck size={15} />

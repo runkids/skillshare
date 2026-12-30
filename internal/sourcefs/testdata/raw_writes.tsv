@@ -2,11 +2,10 @@
 # file	function	callee	path argument	reason
 cmd/skillshare/completion.go	cmdCompletion	os.MkdirAll	dir	shell
 cmd/skillshare/completion.go	cmdCompletion	os.WriteFile	destPath	shell
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.MkdirAll	testTarget	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.Remove	testLink	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.Remove	testLink	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.RemoveAll	testTarget	tmp
-cmd/skillshare/doctor.go	checkSymlinkSupport	os.RemoveAll	testTarget	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.Mkdir	target	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.MkdirAll	os.TempDir()	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.MkdirTemp	""	tmp
+cmd/skillshare/doctor.go	checkSymlinkSupport	os.RemoveAll	dir	tmp
 cmd/skillshare/doctor.go	checkTargetIssues	os.Create	testFile	target
 cmd/skillshare/doctor.go	checkTargetIssues	os.Remove	testFile	target
 cmd/skillshare/extras_init.go	extrasInitGlobal	os.MkdirAll	sourceDir	extras
@@ -317,6 +316,7 @@ internal/plugin/apply.go	(*Service).materialize	os.Rename	expected, backup	plugi
 internal/plugin/apply.go	(*Service).materialize	os.Rename	temp, expected	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, ".skillshare-digest")	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, ".skillshare-owner")	plugin
+internal/plugin/apply.go	(*Service).materialize	os.WriteFile	filepath.Join(temp, partialMarker)	plugin
 internal/plugin/apply.go	(*Service).materialize	os.WriteFile	p	plugin
 internal/plugin/config.go	(*Service).save	os.CreateTemp	filepath.Dir(path)	plugin
 internal/plugin/config.go	(*Service).save	os.MkdirAll	filepath.Dir(path)	plugin
