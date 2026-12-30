@@ -49,7 +49,7 @@ func checkHermesProjectSkills(cfg *config.Config, projectRoot string, result *do
 	}
 	if _, err := os.Lstat(filepath.Join(projectRoot, ".git")); err != nil {
 		warn("Hermes loads project skills only from the folder that holds .git, and this project folder does not",
-			"Sync Hermes skills globally, or move this skillshare project to the repository root.")
+			"Move this skillshare project to the repository root, or sync Hermes skills globally and remove this project's hermes target.")
 		return
 	}
 
