@@ -8,7 +8,7 @@ import CodeEditor from '../CodeEditor';
 import EmptyState from '../EmptyState';
 import { pretty } from './HookCode';
 import type { Paste, usePasted } from './hookPaste';
-import { eventsToRows, hookLabel } from './hooksView';
+import { eventsToRows, hookLabel, hookMessage } from './hooksView';
 
 const tidy = (text: string) => {
   try {
@@ -115,7 +115,7 @@ export default function HookComposerPaste({ paste, setPaste, keys, found, onUse,
                         key={p}
                         className={`text-[12.5px] [overflow-wrap:anywhere] ${c.problems?.includes(p) ? 'text-bad' : 'text-warn'}`}
                       >
-                        {p}
+                        {hookMessage(t, p)}
                       </span>
                     ))}
                   </span>
