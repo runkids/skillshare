@@ -164,7 +164,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | 예 | 예 | 네이티브 업데이트 |
+| Claude Code | `.claude-plugin/plugin.json` | 예 | 예 | 네이티브 업데이트. 관리 대상의 내용이 바뀌고 버전이 같거나 비어 있으면 `--keep-data`로 다시 설치합니다. 비활성화된 플러그인은 건너뛰며 CLI가 이 옵션을 지원하지 않으면 중단합니다. |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins 루트 매니페스트, 또는 Claude 매니페스트 | 예 | 아니요 | 검토된 Source를 갱신한 뒤 다시 add, Codex에서 활성화된 경우에만 |
 | Cursor | `.cursor-plugin/plugin.json` 또는 Agent Plugins 루트 매니페스트 | 예 | 아니요 | 검토된 로컬 사본 교체 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json` 또는 루트의 `plugin.json` (이름 명시 필수) | 예 | 예 | 검토된 로컬 사본 교체 |

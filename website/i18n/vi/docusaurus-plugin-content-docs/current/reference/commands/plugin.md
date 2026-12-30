@@ -200,7 +200,7 @@ Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở
 
 | Target | Định dạng | Toàn cục | Dự án | Cập nhật |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Có | Có | Cập nhật gốc |
+| Claude Code | `.claude-plugin/plugin.json` | Có | Có | Cập nhật gốc. Nếu nội dung plugin được quản lý thay đổi nhưng phiên bản giữ nguyên hoặc để trống, cài lại với `--keep-data`. Bỏ qua plugin đã tắt và chặn nếu CLI không hỗ trợ cờ này. |
 | Codex | `.codex-plugin/plugin.json`, manifest gốc Agent Plugins, hoặc manifest Claude | Có | Không | Làm mới source đã xem lại và thêm lại, chỉ khi được bật trong Codex |
 | Cursor | `.cursor-plugin/plugin.json` hoặc manifest gốc Agent Plugins | Có | Không | Thay thế bản sao cục bộ đã xem lại |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, hoặc `plugin.json` gốc với một tên rõ ràng | Có | Có | Thay thế bản sao cục bộ đã xem lại |

@@ -171,7 +171,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新 |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | 原生更新。受管理的外掛內容有變、版本相同或留空時，以 `--keep-data` 重裝。已停用的外掛會略過，CLI 不支援此旗標時會阻止重裝。 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins 根目錄 manifest 或 Claude manifest | Yes | No | 重新整理已審閱的來源後再次 add，僅限在 Codex 中為啟用狀態 |
 | Cursor | `.cursor-plugin/plugin.json` 或 Agent Plugins 根目錄 manifest | Yes | No | 取代已檢視的本機複本 |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目錄的 `plugin.json`（須明確指定名稱） | Yes | Yes | 取代已檢視的本機複本 |

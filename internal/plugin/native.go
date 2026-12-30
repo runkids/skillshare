@@ -434,6 +434,13 @@ func (s *Service) nativeArgs(target, action, id string) ([]string, error) {
 	if agent != "claude" && agent != "omp" {
 		return nil, fmt.Errorf("unsupported plugin target %q", target)
 	}
+	if agent == "claude" && action == "remove-for-reinstall" {
+		args, err := s.nativeArgs(target, "remove", id)
+		if err != nil {
+			return nil, err
+		}
+		return append(args, "--keep-data"), nil
+	}
 	if action == "install" || action == "update" || action == "remove" {
 		command := action
 		if action == "remove" {

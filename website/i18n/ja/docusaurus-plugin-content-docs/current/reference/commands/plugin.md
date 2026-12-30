@@ -164,7 +164,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 | Target | フォーマット | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | ネイティブ update |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | ネイティブ update。管理対象の内容が変わり、バージョンが同じか空の場合は `--keep-data` で再インストールします。無効なプラグインはスキップし、CLI がこのオプションに未対応なら処理を停止します。 |
 | Codex | `.codex-plugin/plugin.json`、Agent Plugins ルートマニフェスト、または Claude マニフェスト | Yes | No | レビュー済みの Source を更新して再度 add。Codex で有効な場合のみ |
 | Cursor | `.cursor-plugin/plugin.json` または Agent Plugins ルートマニフェスト | Yes | No | reviewed されたローカルコピーを置き換え |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json`、またはルートの `plugin.json`（明示的な名前が必要） | Yes | Yes | reviewed されたローカルコピーを置き換え |
