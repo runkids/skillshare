@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare가 종료되는 중입니다. 다시 시작한 뒤 한 번 더 설치하면 남은 {count}개가 추가됩니다.",
   "install.stop.left.one": "설치 기록을 저장하지 못해 {count}개를 설치하지 않았습니다.",
   "install.stop.left.other": "설치 기록을 저장하지 못해 {count}개를 설치하지 않았습니다.",
-  "install.stop.unsaved": "복사했지만 기록이 없음: {names}. 이 항목만 선택하고 '{force}'를 켠 뒤 다시 설치하세요.",
+  "install.stop.unsaved": "복사했지만 기록이 없음: {names}. 아래 원인을 해결한 뒤 다시 설치하면 기록이 추가됩니다.",
   "install.stop.reason": "이유: {detail}",
   "install.done": "완료",
   "install.title.skills": "skill 설치",

@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare is shutting down. Start it again and repeat the install to add the {count} that are left.",
   "install.stop.left.one": "The install records could not be saved, so {count} was not installed.",
   "install.stop.left.other": "The install records could not be saved, so {count} were not installed.",
-  "install.stop.unsaved": "Copied without a record: {names}. Install only these again with {force} on.",
+  "install.stop.unsaved": "Copied without a record: {names}. Fix the cause below, then install again to add their records.",
   "install.stop.reason": "Reason: {detail}",
   "install.done": "Done",
   "install.title.skills": "Install skills",

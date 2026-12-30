@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare を終了しています。再起動してもう一度インストールすると、残りの {count} 件が追加されます。",
   "install.stop.left.one": "インストール記録を保存できなかったため、{count} 件はインストールされていません。",
   "install.stop.left.other": "インストール記録を保存できなかったため、{count} 件はインストールされていません。",
-  "install.stop.unsaved": "コピー済みですが記録がありません：{names}。これらだけを選び、「{force}」をオンにしてもう一度インストールしてください。",
+  "install.stop.unsaved": "コピー済みですが記録がありません：{names}。下記の原因を解消してもう一度インストールすると、記録が追加されます。",
   "install.stop.reason": "理由：{detail}",
   "install.done": "完了",
   "install.title.skills": "スキルをインストール",

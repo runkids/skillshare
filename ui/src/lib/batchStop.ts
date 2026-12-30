@@ -65,9 +65,7 @@ export function explainInstallStop(
     lines.push(t(plural(key, left), { count: left }));
   }
   if (unsaved.length > 0) {
-    lines.push(
-      t('install.stop.unsaved', { names: shortList(unsaved), force: t('install.url.force') }),
-    );
+    lines.push(t('install.stop.unsaved', { names: shortList(unsaved) }));
   }
   if (detail !== undefined) lines.push(t('install.stop.reason', { detail }));
   return { message: lines.length > 0 ? lines.join('\n') : undefined, others };

@@ -112,26 +112,18 @@ func TestMetadataBatch_PeriodicFlushAndSingleBaseline(t *testing.T) {
 		if err := batch.FlushIfFull(); err != nil {
 			t.Fatalf("FlushIfFull at %d: %v", i, err)
 		}
-		if i == maxPendingRecords-2 {
-			// Before reaching maxPendingRecords, .metadata.json has not been flushed yet.
-			if _, err := os.Stat(filepath.Join(sourceDir, MetadataFileName)); !os.IsNotExist(err) {
-				t.Fatalf("expected no metadata flush before %d skills", maxPendingRecords)
-			}
-		}
-		if i == maxPendingRecords-1 {
-			// Right after reaching maxPendingRecords, all 50 records are persisted on disk.
-			store := LoadMetadataOrNew(sourceDir)
-			if len(store.Entries) != maxPendingRecords {
-				t.Fatalf("entries after first flush = %d, want %d", len(store.Entries), maxPendingRecords)
-			}
+		// The first record is saved at once, the next maxPendingRecords together.
+		want, ok := map[int]int{0: 1, maxPendingRecords - 1: 1, maxPendingRecords: maxPendingRecords + 1}[i]
+		if got := len(LoadMetadataOrNew(sourceDir).Entries); ok && got != want {
+			t.Fatalf("entries after skill %d = %d, want %d", i+1, got, want)
 		}
 	}
 
 	if err := batch.Close(); err != nil {
 		t.Fatalf("batch.Close: %v", err)
 	}
-	if flushes != 2 {
-		t.Fatalf("flushes = %d, want 2 (1 full + 1 remainder)", flushes)
+	if flushes != 3 {
+		t.Fatalf("flushes = %d, want 3 (first + full + remainder)", flushes)
 	}
 
 	store := LoadMetadataOrNew(sourceDir)
@@ -175,7 +167,7 @@ func TestMetadataBatch_FailedSaveDoesNotAdvanceFlushBoundary(t *testing.T) {
 
 func TestUpdateSkillsFromRepo_FailedFinalSaveKeepsEarlierResults(t *testing.T) {
 	setSaveInterval(t, time.Hour)
-	total := maxPendingRecords + 1
+	total := maxPendingRecords + 2 // the first is saved at once
 	repo, root := makeMultiSkillRepo(t, total), t.TempDir()
 	targets := make(map[string]string, total)
 	for i := range total {
@@ -196,7 +188,7 @@ func TestUpdateSkillsFromRepo_FailedFinalSaveKeepsEarlierResults(t *testing.T) {
 		}
 	}
 	res, err := UpdateSkillsFromRepo(fileURL(repo), "", targets, opts)
-	if err == nil || res == nil || len(res.Results) != maxPendingRecords || len(res.Errors) != 1 {
+	if err == nil || res == nil || len(res.Results) != total-1 || len(res.Errors) != 1 {
 		t.Fatalf("expected one failed record after a full saved batch, got %+v, %v", res, err)
 	}
 	for _, err := range res.Errors {

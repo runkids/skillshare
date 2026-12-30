@@ -44,7 +44,7 @@ type MetadataBatch struct {
 	opts             MetadataBatchOptions
 	mu               sync.Mutex // guards changes to writes and their save, which a second signal does too
 	writes           []metadataWrite
-	savedAt          time.Time // or when the batch began
+	savedAt          time.Time // zero until the first save
 	pendingPaths     map[string]bool
 	readStore        *MetadataStore
 	readStoreLoaded  bool
@@ -61,12 +61,19 @@ func NewMetadataBatch(sourceDir string, opts MetadataBatchOptions) *MetadataBatc
 	b := &MetadataBatch{
 		sourceDir: sourceDir,
 		opts:      opts,
-		savedAt:   time.Now(),
 	}
 	if opts.CatchSignals {
 		b.stop.saveNow = b.saveAndKeepLocked
 	}
 	return b
+}
+
+// setDiscovery saves what is pending and goes on with the skills of d.
+func (b *MetadataBatch) setDiscovery(d *DiscoveryResult) {
+	_ = b.Flush()
+	b.mu.Lock()
+	b.opts.Discovery, b.baselineRecorded = d, false
+	b.mu.Unlock()
 }
 
 // saveAndKeepLocked saves the pending records for a process about to exit. It
@@ -212,7 +219,8 @@ func (b *MetadataBatch) saveLocked() error {
 
 // FlushIfFull flushes the batch once at least maxPendingRecords entries are
 // buffered or maxSaveInterval has passed, keeping the loss from a
-// killed process bounded while amortizing disk I/O.
+// killed process bounded while amortizing disk I/O. The first record is saved at
+// once, so records that cannot be saved stop the batch after one skill.
 func (b *MetadataBatch) FlushIfFull() error {
 	if b == nil || len(b.writes) == 0 || len(b.writes) < maxPendingRecords && time.Since(b.savedAt) < maxSaveInterval {
 		return b.Err()

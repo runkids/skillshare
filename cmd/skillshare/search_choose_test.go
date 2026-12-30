@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -342,5 +343,32 @@ func TestSearchInstall_ReconcilesGlobalRecords(t *testing.T) {
 	}
 	if got := install.LoadMetadataOrNew(skills).List(); !slices.Equal(got, []string{"a"}) {
 		t.Errorf("records = %v, want only a", got)
+	}
+}
+
+// A failed save ends the install with its reason and no further advice.
+func TestSearchInstall_FailedSaveGivesItsReason(t *testing.T) {
+	files := map[string]string{}
+	var paths []string
+	for i := range stoppedBatchSize {
+		paths = append(paths, fmt.Sprintf("skills/a-%03d", i))
+		files[paths[i]] = fmt.Sprintf("a-%03d", i)
+	}
+	repo := skillRepo(t, files)
+	writeTestFile(t, filepath.Join(repo, "agents"), "helper.md", skillBody("helper"))
+	commitAll(t, repo)
+	pack := "file://" + filepath.ToSlash(repo)
+	root, skills := searchHome(t, modeGlobal)
+	answerSkills(t, paths)
+	saved := failSecondSave(t, skills)
+	var err error
+	out := captureStdoutStderr(t, func() {
+		err = batchInstallFromSearch([]search.SearchResult{{Name: "pack", Source: pack}}, modeGlobal, root)
+	})
+	if err == nil || !strings.Contains(err.Error(), "failed to save install metadata") || len(saved().Entries) == 0 {
+		t.Errorf("err = %v, want the failed save", err)
+	}
+	if strings.Contains(out, "The source also has") {
+		t.Errorf("offered agents after the stop:\n%s", out)
 	}
 }

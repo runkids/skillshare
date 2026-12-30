@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare 正在关闭。重新启动后再安装一次，就会补上剩下的 {count} 个。",
   "install.stop.left.one": "安装记录无法保存，还有 {count} 个没有安装。",
   "install.stop.left.other": "安装记录无法保存，还有 {count} 个没有安装。",
-  "install.stop.unsaved": "已复制但没有记录：{names}。请只选这些，开启“{force}”后重新安装。",
+  "install.stop.unsaved": "已复制但没有记录：{names}。请先排除下列原因，再安装一次就会补上记录。",
   "install.stop.reason": "原因：{detail}",
   "install.done": "完成",
   "install.title.skills": "安装 skill",

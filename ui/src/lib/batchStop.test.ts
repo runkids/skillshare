@@ -30,7 +30,7 @@ describe('explainInstallStop', () => {
     expect(others).toEqual([{ name: 'x', error: 'no SKILL.md' }]);
     expect(message?.split('\n')).toEqual([
       'install.stop.left.one {"count":1}',
-      'install.stop.unsaved {"names":"a, b, c, d, e +1","force":"install.url.force"}',
+      'install.stop.unsaved {"names":"a, b, c, d, e +1"}',
       'install.stop.reason {"detail":"disk full"}',
     ]);
   });

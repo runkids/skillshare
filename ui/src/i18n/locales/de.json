@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare wird beendet. Starte es neu und wiederhole die Installation, um die fehlenden {count} zu ergänzen.",
   "install.stop.left.one": "Die Installationsdaten konnten nicht gespeichert werden, daher wurde {count} Element nicht installiert.",
   "install.stop.left.other": "Die Installationsdaten konnten nicht gespeichert werden, daher wurden {count} nicht installiert.",
-  "install.stop.unsaved": "Kopiert, aber ohne Eintrag: {names}. Installiere nur diese erneut und aktiviere dabei „{force}“.",
+  "install.stop.unsaved": "Kopiert, aber ohne Eintrag: {names}. Behebe die unten genannte Ursache und installiere erneut, um die Einträge zu ergänzen.",
   "install.stop.reason": "Grund: {detail}",
   "install.done": "Fertig",
   "install.title.skills": "Skills installieren",

@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare se está cerrando. Vuelve a iniciarlo y repite la instalación para añadir los {count} que faltan.",
   "install.stop.left.one": "No se pudieron guardar los registros de instalación, así que {count} no se instaló.",
   "install.stop.left.other": "No se pudieron guardar los registros de instalación, así que {count} no se instalaron.",
-  "install.stop.unsaved": "Copiados sin registro: {names}. Vuelve a instalar solo estos con «{force}» activado.",
+  "install.stop.unsaved": "Copiados sin registro: {names}. Corrige la causa indicada abajo y vuelve a instalar para añadir sus registros.",
   "install.stop.reason": "Motivo: {detail}",
   "install.done": "Listo",
   "install.title.skills": "Instalar skills",

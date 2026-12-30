@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare đang tắt. Hãy khởi động lại và cài đặt lần nữa để thêm {count} mục còn lại.",
   "install.stop.left.one": "Không lưu được bản ghi cài đặt nên {count} mục chưa được cài.",
   "install.stop.left.other": "Không lưu được bản ghi cài đặt nên {count} mục chưa được cài.",
-  "install.stop.unsaved": "Đã sao chép nhưng không có bản ghi: {names}. Chỉ cài lại những mục này với \"{force}\" được bật.",
+  "install.stop.unsaved": "Đã sao chép nhưng không có bản ghi: {names}. Khắc phục nguyên nhân bên dưới rồi cài lại để thêm bản ghi.",
   "install.stop.reason": "Lý do: {detail}",
   "install.done": "Xong",
   "install.title.skills": "Cài đặt skill",

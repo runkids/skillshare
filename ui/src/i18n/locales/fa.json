@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare در حال بسته شدن است. دوباره اجرایش کنید و نصب را تکرار کنید تا {count} مورد باقی‌مانده اضافه شود.",
   "install.stop.left.one": "سوابق نصب ذخیره نشد، بنابراین {count} مورد نصب نشد.",
   "install.stop.left.other": "سوابق نصب ذخیره نشد، بنابراین {count} مورد نصب نشد.",
-  "install.stop.unsaved": "بدون سابقه کپی شد: {names}. فقط همین‌ها را با «{force}» روشن دوباره نصب کنید.",
+  "install.stop.unsaved": "بدون سابقه کپی شد: {names}. علت زیر را برطرف کنید و دوباره نصب کنید تا سوابق آن‌ها اضافه شود.",
   "install.stop.reason": "دلیل: {detail}",
   "install.done": "پایان",
   "install.title.skills": "نصب اسکیل‌ها",

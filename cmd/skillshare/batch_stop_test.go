@@ -271,3 +271,26 @@ func TestPrintNotAttempted_NamesTheFirstTen(t *testing.T) {
 		t.Errorf("output = %q", output)
 	}
 }
+
+// Skills chosen from a list are recorded in the summary when the batch stops.
+func TestAskAndInstallSkills_StopKeepsTheSummary(t *testing.T) {
+	src, root := t.TempDir(), t.TempDir()
+	discovery := &install.DiscoveryResult{RepoPath: src, Source: &install.Source{Type: install.SourceTypeLocalPath, Path: src, Raw: src}}
+	for i := range stoppedBatchSize {
+		name := fmt.Sprintf("a-%d", i)
+		writeTestFile(t, filepath.Join(src, name), "SKILL.md", skillBody(name))
+		discovery.Skills = append(discovery.Skills, install.SkillInfo{Name: name, Path: name})
+	}
+	old := askWhichSkills
+	defer func() { askWhichSkills = old }()
+	askWhichSkills = func(skills []install.SkillInfo) ([]install.SkillInfo, error) { return skills, nil }
+	saved := failSecondSave(t, root)
+	var summary installLogSummary
+	var err error
+	captureStdoutStderr(t, func() {
+		_, err = askAndInstallSkills(discovery.Skills, discovery, &config.Config{Source: root}, install.InstallOptions{SourceDir: root}, &summary)
+	})
+	if err == nil || len(summary.InstalledSkills) != len(saved().Entries) || len(summary.FailedSkills) != stoppedBatchSize-len(summary.InstalledSkills) {
+		t.Errorf("installed %d, failed %d of %d, err %v", len(summary.InstalledSkills), len(summary.FailedSkills), stoppedBatchSize, err)
+	}
+}

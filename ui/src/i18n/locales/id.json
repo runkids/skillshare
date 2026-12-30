@@ -1547,7 +1547,7 @@
   "install.stop.closing.other": "Skillshare sedang ditutup. Jalankan lagi lalu ulangi pemasangan untuk menambahkan {count} yang tersisa.",
   "install.stop.left.one": "Catatan pemasangan tidak dapat disimpan, jadi {count} belum dipasang.",
   "install.stop.left.other": "Catatan pemasangan tidak dapat disimpan, jadi {count} belum dipasang.",
-  "install.stop.unsaved": "Sudah disalin tanpa catatan: {names}. Pasang lagi hanya yang ini dengan \"{force}\" aktif.",
+  "install.stop.unsaved": "Sudah disalin tanpa catatan: {names}. Atasi penyebab di bawah, lalu pasang lagi untuk menambahkan catatannya.",
   "install.stop.reason": "Alasan: {detail}",
   "install.done": "Selesai",
   "install.title.skills": "Instal skill",
