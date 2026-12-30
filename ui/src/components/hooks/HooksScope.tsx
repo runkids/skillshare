@@ -87,6 +87,11 @@ interface Pick {
 }
 
 /** The hooks of one scope with everything you do to them, on the Hooks page and in a project's tab. */
+/** Runs a write per item, each after the one before. */
+const each = async <T,>(list: T[], run: (item: T) => Promise<unknown>) => {
+  for (const item of list) await run(item);
+};
+
 export default function HooksScope({ data, project, header, tools = [], onRemoved }: Props) {
   const t = useT();
   const { toast } = useToast();
@@ -250,7 +255,8 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     onUnblock: (owner) => unblock(owner.blocked!, owner.name),
     onHide: (owner) => {
       void act(
-        () => hooksApi.addExternal(owner.rule!),
+        // One at a time: each save rewrites the config file.
+        () => each(owner.rules!, hooksApi.addExternal),
         t('hooks.board.toast.hidden', { name: owner.name }),
       );
       if (selHook === owner.id) select(null);
@@ -264,10 +270,10 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     onAdopt: (owner) => setImporting({ from: owner.hooks.find((h) => h.native?.importable)?.key }),
   };
   // Unblocking brings nothing back, so the message leads to the backups that still hold the hooks.
-  const unblock = async (rule: NonNullable<HookOwner['blocked']>, name: string) => {
+  const unblock = async (rules: NonNullable<HookOwner['blocked']>, name: string) => {
     setBusy(true);
     try {
-      await hooksApi.save({ unblock: rule });
+      await hooksApi.save({ unblock: rules });
       const text = t('hooks.board.toast.unblocked', { name });
       if (scopeHooksBackups.length) setUndo({ text, button: t('hooks.backupsButton') });
       else toast(text, 'success');
@@ -282,7 +288,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     ...on,
     onShow: (owner: HookOwner) =>
       void act(
-        () => hooksApi.removeExternal(owner.hidden!),
+        () => each(owner.hidden!, hooksApi.removeExternal),
         t('hooks.board.toast.shown', { name: owner.name }),
       ),
   };
@@ -391,7 +397,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     </div>
   );
   const empty = !hooks.length && !shown.some((o) => o.mine);
-  const board = desk && !project && !empty;
+  const board = desk && !empty;
   const emptyState = project ? (
     <EmptyState title={t('hooks.empty')} action={addButtons} />
   ) : (
@@ -431,6 +437,12 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           {t('hooks.import')}
         </Button>
       )}
+      {stops && board && (
+        <Button variant="ghost" onClick={() => setStopping(true)}>
+          <Trash2 size={15} />
+          {t('projects.hooks.stop')}
+        </Button>
+      )}
       {/* The wide board carries it over its column of Agents. */}
       {!empty && !board && (
         <Button variant="ghost" onClick={() => setPanel('agents')}>
@@ -457,6 +469,17 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
       )}
     </div>
   );
+
+  // The page's own header, or a row under the project's title and tabs.
+  const top = (actions: ReactNode, subtitle: string) =>
+    header ? (
+      header(actions, subtitle)
+    ) : (
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-3">
+        <p className="min-w-0 flex-1 text-[13px] text-ink-2">{subtitle}</p>
+        {actions}
+      </div>
+    );
 
   let view: ReactNode;
   if (board) {
@@ -512,7 +535,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     // No wrapper: the map takes the panel's height only as a child of the page's .ss-map-host.
     view = (
       <>
-        {header?.(
+        {top(
           <span className="flex flex-wrap items-center gap-2.5">
             {more}
             {trust && (
@@ -525,10 +548,12 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
               {t('hooks.add')}
             </Button>
           </span>,
-          t(plural('hooks.board.sub.auto', shown.length), { count: shown.length }),
+          project
+            ? t('hooks.board.sub.project')
+            : t(plural('hooks.board.sub.auto', shown.length), { count: shown.length }),
         )}
         {/* The map pulls up under what is above it, so the notes keep their own room below. */}
-        <div className="flex flex-col gap-3 pb-5 empty:hidden">
+        <div className={`flex flex-col gap-3 pb-5 ${project ? 'pt-5 empty:pb-0' : 'empty:hidden'}`}>
           {newsRow}
           {notes}
         </div>
@@ -536,6 +561,8 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           hooks={hooks}
           owners={shown}
           data={data}
+          project={project}
+          tools={tools.filter((x) => paths[x] && data.targets.some((tg) => tg.name === x))}
           accounts={accounts}
           fresh={fresh}
           pick={open ? pick : null}
@@ -611,7 +638,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
             command={(text) => <HookCommand text={text} />}
           />
         )}
-        header={(actions, subtitle) => header?.(actions, subtitle)}
+        header={top}
         more={more}
         news={newsRow}
         notes={notes}
@@ -756,10 +783,10 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
         />
       )}
       {trusting && <CodexTrustDialog onClose={() => setTrusting(false)} />}
-      {blockOwner?.rule && (
+      {blockOwner?.rules && (
         <HooksBlockDialog
           name={blockOwner.name}
-          rule={blockOwner.rule}
+          rules={blockOwner.rules}
           onClose={() => setBlocking('')}
           onBlocked={(synced) => {
             setBlocking('');
@@ -810,7 +837,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           accounts={accounts}
           recorded={Boolean(nativeData?.recorded)}
           on={writersOn}
-          onUnblockRule={unblock}
+          onUnblockRules={unblock}
           onOpen={(owner) => {
             setPanel(null);
             select({ owner: owner.id });
@@ -889,6 +916,8 @@ interface BoardProps extends Omit<
   'agents' | 'quiet' | 'leaving' | 'wire' | 'onWire'
 > {
   data: HookInventory;
+  /** The Agents a project uses; the page of all hooks shows the set-up ones. */
+  tools: string[];
   catalog: Parameters<typeof wireBinding>[0];
   picked?: HookOwner;
   busy: boolean;
@@ -899,11 +928,11 @@ interface BoardProps extends Omit<
 // A hook's id follows its content, so a file edited under an open preview is found again by place.
 const placeOf = (h: ModelHook) => JSON.stringify([h.path, h.event, h.matcher]);
 
-function BoardHooks({ data, catalog, picked, busy, onSave, ...props }: BoardProps) {
+function BoardHooks({ data, tools, catalog, picked, busy, onSave, ...props }: BoardProps) {
   const t = useT();
   const targets = useQuery({ queryKey: queryKeys.targets.all, queryFn: () => api.listTargets() });
-  const { accounts } = props;
-  const agents = [
+  const { accounts, project } = props;
+  const setUp = [
     ...new Set(
       (targets.data?.targets ?? []).flatMap((c) => {
         if (data.targets.some((tg) => tg.name === c.name)) return [c.name];
@@ -912,8 +941,11 @@ function BoardHooks({ data, catalog, picked, busy, onSave, ...props }: BoardProp
       }),
     ),
   ];
+  const agents = project ? tools : setUp;
   const entry =
-    picked?.mine && !picked.project && !picked.problem && !picked.off ? picked.entry : undefined;
+    picked?.mine && picked.project === project && !picked.problem && !picked.off
+      ? picked.entry
+      : undefined;
   const wire = { add: [] as string[], remove: [] as string[] };
   if (entry && !busy) {
     const dests = new Set([...agents, ...props.hooks.map((h) => h.key)]);
@@ -929,7 +961,12 @@ function BoardHooks({ data, catalog, picked, busy, onSave, ...props }: BoardProp
     if (add) bindings[key] = wireBinding(catalog, entry, accounts, key)!;
     else delete bindings[key];
     void onSave(
-      () => hooksApi.save({ name: picked.name, entry: { ...entry, bindings } }),
+      () =>
+        hooksApi.save({
+          ...(project && { project }),
+          name: picked.name,
+          entry: { ...entry, bindings },
+        }),
       t(add ? 'hooks.board.toast.wired' : 'hooks.board.toast.unwired', {
         agent: keyLabel(accounts, key),
         name: picked.note || picked.name,

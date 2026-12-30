@@ -75,10 +75,12 @@ export interface HookOwner {
   conflicts: HookChange[];
   /** What a file holds in place of a conflicting hook; shown with it instead of as somebody else's. */
   conflicting: ModelHook[];
-  /** The rule that names every hook of this program. */
-  rule?: HookExternalRule;
-  hidden?: HookExternalRule;
-  blocked?: HookExternalRule;
+  /** The rules that together name every hook of this program. */
+  rules?: HookExternalRule[];
+  /** The hooks.external rules that keep all of them off the page. */
+  hidden?: HookExternalRule[];
+  /** The hooks.blocked rules, once they name all of them. */
+  blocked?: HookExternalRule[];
   hooks: ModelHook[];
   runs?: HookRunStats;
 }
@@ -118,6 +120,10 @@ function sourceHooks(
     })),
   );
 }
+
+const distinct = (rules: HookExternalRule[]) => [
+  ...new Map(rules.map((r) => [JSON.stringify(r), r])).values(),
+];
 
 const bySlot = (a: ModelHook, b: ModelHook) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot);
 
@@ -229,7 +235,6 @@ export function hooksModel(
     if (owners.has(id)) continue;
     const first = list[0];
     const mine = Boolean(first.entry) && !first.other;
-    const blocked = list.find((r) => r.blocked)?.blocked;
     // A blocked hook in a linked file or a folder: sync will not touch it, and the plan says why.
     const stays = (r: NativeHook) =>
       r.blocked &&
@@ -246,9 +251,9 @@ export function hooksModel(
       off: false,
       conflicts: [],
       conflicting: [],
-      rule: first.rule,
-      hidden: list.every((r) => r.hidden) ? first.hidden : undefined,
-      blocked,
+      rules: distinct(list.flatMap((r) => r.rule ?? [])),
+      hidden: list.every((r) => r.hidden) ? distinct(list.map((r) => r.hidden!)) : undefined,
+      blocked: list.every((r) => r.blocked) ? distinct(list.map((r) => r.blocked!)) : undefined,
       // One of ours that is not in the source any more goes with the next sync.
       hooks: list
         .map((r) => {
@@ -267,6 +272,7 @@ export function hooksModel(
     for (const name of u.names) {
       const project = u.project ?? ownerRoot(data, u.path);
       const id = `git:${project ?? ''}:${u.path}:${name}`;
+      const { command = '', events } = u.git?.[name] ?? {};
       owners.set(id, {
         id,
         name,
@@ -277,22 +283,20 @@ export function hooksModel(
         off: false,
         conflicts: [],
         conflicting: [],
-        hooks: [
-          {
-            id,
-            owner: id,
-            key: 'git',
-            agent: 'git',
-            slot: 'git',
-            event: '',
-            matcher: '',
-            command: '',
-            state: 'live',
-            path: u.path,
-            files: [],
-            fresh: false,
-          },
-        ],
+        hooks: (events?.length ? events : ['']).map((event) => ({
+          id: `${id}:${event}`,
+          owner: id,
+          key: 'git',
+          agent: 'git',
+          slot: 'git',
+          event,
+          matcher: '',
+          command,
+          state: 'live',
+          path: u.path,
+          files: [],
+          fresh: false,
+        })),
       });
     }
 

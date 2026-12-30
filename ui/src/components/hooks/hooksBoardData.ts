@@ -96,10 +96,10 @@ export function whenAll(t: TFunction, hooks: ModelHook[]) {
 export function matchWords(t: TFunction, agent: string, matcher: string) {
   if (!matcher) return '';
   const given = matcher.split('|');
-  const tools = TOOLS.filter((tool) =>
-    MATCH[agent]?.[tool]?.split('|').some((x) => given.includes(x)),
-  );
-  return tools.length
+  const names = (tool: (typeof TOOLS)[number]) => MATCH[agent]?.[tool]?.split('|') ?? [];
+  const tools = TOOLS.filter((tool) => names(tool).some((x) => given.includes(x)));
+  // One name with no word of its own would be left out without a trace.
+  return given.every((x) => TOOLS.some((tool) => names(tool).includes(x)))
     ? tools.map((tool) => t(`hooks.board.tool.${tool}`)).join(t('hooks.board.listSep'))
     : matcher;
 }

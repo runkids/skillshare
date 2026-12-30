@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "ブロックしたため、今回の同期で削除します",
   "hooks.message.blockedLink": "ブロックしましたが、ファイルはリンクです。同期はリンク経由で書き込まないため、リンク先のファイルからご自身で削除してください",
   "hooks.message.blockedFolder": "ブロックしましたが、これはフォルダーです。同期はフォルダーを削除しないため、ご自身で削除してください",
+  "hooks.message.blockedReadOnly": "ブロック済みですが、Skillshare はこのファイルを編集しないため、ファイルから自分で削除してください",
   "hooks.message.changedOutside": "Skillshare の書き込み後に、この hook はファイル内で変更または削除されました。引き継ぐと、あなたの版を書き直します",
   "hooks.message.fileExists": "Skillshare が書いていないファイルがすでにあります。インポートするか、引き継いで置き換えてください",
   "hooks.message.addedBack": "ファイルにこの hook がないため、もう一度追加します",

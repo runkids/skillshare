@@ -235,7 +235,7 @@ export function OwnerButtons({
         </Button>
       )}
       <span className="flex-1" />
-      {owner.rule && !owner.blocked && (
+      {Boolean(owner.rules?.length) && !owner.blocked && (
         <>
           <Button size="sm" variant="ghost" onClick={() => on.onHide(owner)}>
             <EyeOff size={14} />

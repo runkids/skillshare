@@ -124,7 +124,7 @@ func checkHooksEntries(service *hooks.Service, result *doctorResult) {
 		addResourceCheck(result, "hooks", "Hooks", "", []string{err.Error()}, nil)
 		return
 	}
-	if len(source.Entries) == 0 && len(source.Projects) == 0 {
+	if len(source.Entries) == 0 && len(source.Projects) == 0 && len(source.Blocked) == 0 {
 		ui.Row(ui.MarkNone, "Hooks", "none configured", doctorWidth)
 		result.addInfo("hooks", "No hooks configured")
 		return

@@ -119,7 +119,7 @@ describe('a removal that stopped part way', () => {
 describe('blocking a program', () => {
   const rule = { command: '/x.sh' };
   const open = () =>
-    wrap(<HooksBlockDialog name="x" rule={rule} onClose={vi.fn()} onBlocked={vi.fn()} />);
+    wrap(<HooksBlockDialog name="x" rules={[rule]} onClose={vi.fn()} onBlocked={vi.fn()} />);
 
   it('writes only after the confirmation, with the previewed revision', async () => {
     const user = userEvent.setup();
@@ -130,7 +130,7 @@ describe('blocking a program', () => {
     await waitFor(() => expect(confirm).toBeEnabled());
     expect(hooksApi.configure).not.toHaveBeenCalled();
     await user.click(confirm);
-    expect(hooksApi.configure).toHaveBeenCalledWith({ block: rule }, 'rev-1', true);
+    expect(hooksApi.configure).toHaveBeenCalledWith({ block: [rule] }, 'rev-1', true);
   });
 
   it('saves the rule without a sync while the plan is blocked', async () => {
@@ -139,6 +139,6 @@ describe('blocking a program', () => {
     vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
     open();
     await user.click(await screen.findByRole('button', { name: 'Save the rule only' }));
-    expect(hooksApi.configure).toHaveBeenCalledWith({ block: rule }, 'rev-1', false);
+    expect(hooksApi.configure).toHaveBeenCalledWith({ block: [rule] }, 'rev-1', false);
   });
 });

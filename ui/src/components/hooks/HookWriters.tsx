@@ -34,7 +34,7 @@ export default function HookWriters({
   accounts,
   recorded,
   on,
-  onUnblockRule,
+  onUnblockRules,
   onOpen,
   onRead,
   onImport,
@@ -46,7 +46,7 @@ export default function HookWriters({
   /** False until the hooks were marked seen once, when a first sighting says nothing. */
   recorded: boolean;
   on: OwnerHandlers & { onShow: (owner: HookOwner) => void };
-  onUnblockRule: (rule: HookExternalRule, name: string) => void;
+  onUnblockRules: (rules: HookExternalRule[], name: string) => void;
   onOpen: (owner: HookOwner) => void;
   onRead: (hooks: ModelHook[]) => void;
   onImport: () => void;
@@ -95,7 +95,7 @@ export default function HookWriters({
           </span>
           <Stack hooks={w.hooks} accounts={accounts} />
         </div>
-        {w.rule && (
+        {Boolean(w.rules?.length) && (
           <div className="flex flex-wrap items-center gap-3">
             {w.owner && w.hooks.length > 0 && !w.blocked && (
               <label className="flex items-center gap-2 text-xs text-ink-2">
@@ -121,7 +121,7 @@ export default function HookWriters({
                 if (v === 'block') {
                   if (w.owner) on.onBlock(w.owner);
                 } else if (w.owner) on.onUnblock(w.owner);
-                else onUnblockRule(w.blocked!, w.name);
+                else onUnblockRules(w.blocked!, w.name);
               }}
               options={[
                 { value: 'allow', label: t('hooks.board.writers.allow') },

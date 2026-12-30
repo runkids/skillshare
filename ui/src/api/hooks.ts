@@ -56,10 +56,10 @@ export interface HookMutation {
   adopt?: boolean;
   /** Unmanaged filename being adopted so sync writes Skillshare's file and deletes the original after taking a backup. */
   adoptSource?: string;
-  /** A hooks.blocked rule to add: sync removes the native hooks it matches. */
-  block?: HookExternalRule;
-  /** A hooks.blocked rule to drop. The hooks it removed stay removed; a backup brings them back. */
-  unblock?: HookExternalRule;
+  /** hooks.blocked rules to add: sync removes the native hooks they match. */
+  block?: HookExternalRule[];
+  /** hooks.blocked rules to drop. The hooks they removed stay removed; a backup brings them back. */
+  unblock?: HookExternalRule[];
 }
 /** `root`: the hooks.projects root a native file belongs to; left out for the global files. */
 /** Events a change adds to, updates in, or removes from a shared hooks file. */
@@ -132,6 +132,8 @@ export interface HookUnmanaged {
   names: string[];
   /** Per event of an ignored hooks list, the commands a hooks.external rule matched there. */
   commands?: Record<string, string[]>;
+  /** What each named hook of a Git config file runs, and at which events. */
+  git?: Record<string, { command: string; events: string[] | null }>;
   project?: string;
   /** False for sources Skillshare only lists, such as Codex inline TOML or Git config: import cannot take them over. */
   importable: boolean;

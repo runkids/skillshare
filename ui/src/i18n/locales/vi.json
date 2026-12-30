@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "Bạn đã chặn nó, nên lần sync này sẽ gỡ nó",
   "hooks.message.blockedLink": "Bạn đã chặn nó, nhưng file của nó là liên kết. Sync không ghi qua liên kết, hãy tự gỡ trong file được liên kết",
   "hooks.message.blockedFolder": "Bạn đã chặn nó, nhưng đây là thư mục. Sync không xóa thư mục, hãy tự gỡ",
+  "hooks.message.blockedReadOnly": "Bạn đã chặn nó, nhưng Skillshare không sửa tệp này, nên hãy tự xóa nó trong tệp",
   "hooks.message.changedOutside": "Hook này đã bị sửa hoặc gỡ trong file sau khi Skillshare ghi. Tiếp quản để ghi lại phiên bản của bạn",
   "hooks.message.fileExists": "Ở đây đã có một file không do Skillshare ghi. Hãy nhập nó, hoặc tiếp quản để thay thế",
   "hooks.message.addedBack": "File không còn hook này nữa, nên nó được thêm lại",

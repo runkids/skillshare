@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "Vous l’avez bloqué, cette synchro le supprime donc",
   "hooks.message.blockedLink": "Vous l’avez bloqué, mais son fichier est un lien. La synchro n’écrit pas à travers les liens, supprimez-le vous-même du fichier lié",
   "hooks.message.blockedFolder": "Vous l’avez bloqué, mais c’est un dossier. La synchro ne supprime pas les dossiers, supprimez-le vous-même",
+  "hooks.message.blockedReadOnly": "Vous l’avez bloqué, mais Skillshare ne modifie pas ce fichier, supprimez-le vous-même dedans",
   "hooks.message.changedOutside": "Ce hook a été modifié ou supprimé dans le fichier après son écriture par Skillshare. Reprenez-le pour réécrire votre version",
   "hooks.message.fileExists": "Un fichier que Skillshare n’a pas écrit est déjà là. Importez-le, ou reprenez-le pour le remplacer",
   "hooks.message.addedBack": "Le fichier ne contient plus ce hook, il est donc ajouté à nouveau",

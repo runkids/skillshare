@@ -172,6 +172,8 @@ interface Edge {
 interface Props {
   hooks: ModelHook[];
   owners: HookOwner[];
+  /** Set on a project's tab, where the cards on the right are its Agents and not the project. */
+  project?: string;
   /** Agent cards that stand there without a hook yet. */
   agents: string[];
   accounts: Record<string, string>;
@@ -208,6 +210,7 @@ interface Props {
 export default function HooksBoard({
   hooks,
   owners,
+  project,
   agents,
   accounts,
   fresh,
@@ -240,7 +243,7 @@ export default function HooksBoard({
   const [sent, setSent] = useState<string[]>([]);
   const away = useRef(0);
   const byId = useMemo(() => new Map(owners.map((o) => [o.id, o])), [owners]);
-  const dest = (h: ModelHook) => destOf(byId.get(h.owner), h);
+  const dest = (h: ModelHook) => destOf(byId.get(h.owner), h, project);
   const gone = (h: ModelHook) => brokenHooks([h]).length > 0;
   const twins = (o: HookOwner) =>
     owners.some((x) => x !== o && x.mine === o.mine && ownerTitle(x) === ownerTitle(o));

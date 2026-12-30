@@ -9,8 +9,8 @@ export interface Writer {
   name: string;
   owner?: HookOwner;
   hooks: ModelHook[];
-  rule?: HookExternalRule;
-  blocked?: HookExternalRule;
+  rules?: HookExternalRule[];
+  blocked?: HookExternalRule[];
 }
 
 export function writers(owners: HookOwner[], blocked: HookExternalRule[]): Writer[] {
@@ -21,18 +21,22 @@ export function writers(owners: HookOwner[], blocked: HookExternalRule[]): Write
       name: o.name,
       owner: o,
       hooks: o.hooks,
-      rule: o.rule,
+      rules: o.rules,
       blocked: o.blocked,
     }));
-  const named = new Set(list.flatMap((w) => (w.blocked ? [rulePattern(w.blocked)] : [])));
+  const named = new Set(
+    list.flatMap((w) =>
+      w.hooks.flatMap((h) => (h.native?.blocked ? [rulePattern(h.native.blocked)] : [])),
+    ),
+  );
   for (const rule of blocked)
     if (!named.has(rulePattern(rule)))
       list.push({
         id: `rule:${rulePattern(rule)}`,
         name: ruleName(rule),
         hooks: [],
-        rule,
-        blocked: rule,
+        rules: [rule],
+        blocked: [rule],
       });
   return list;
 }

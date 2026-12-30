@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "Você o bloqueou, então este sync o remove",
   "hooks.message.blockedLink": "Você o bloqueou, mas o arquivo dele é um link. O sync não grava através de links, então remova-o você mesmo do arquivo apontado",
   "hooks.message.blockedFolder": "Você o bloqueou, mas é uma pasta. O sync não exclui pastas, então remova-a você mesmo",
+  "hooks.message.blockedReadOnly": "Você o bloqueou, mas o Skillshare não edita este arquivo, então remova-o você mesmo dele",
   "hooks.message.changedOutside": "Este hook foi alterado ou removido do arquivo depois que o Skillshare o gravou. Assuma-o para gravar sua versão de novo",
   "hooks.message.fileExists": "Já existe aqui um arquivo que o Skillshare não gravou. Importe-o, ou assuma-o para substituí-lo",
   "hooks.message.addedBack": "O arquivo não tem mais este hook, então ele é adicionado de novo",

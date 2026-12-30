@@ -91,7 +91,7 @@ func (s *Service) gitUnmanaged(state ledger) []Unmanaged {
 	if err != nil {
 		return nil
 	}
-	names := map[string]map[string]bool{}
+	names := map[string]map[string]GitCommand{}
 	for _, row := range snapshot.hooks {
 		key := strings.TrimPrefix(row.Key, "hook.")
 		name, field, ok := strings.Cut(key, ".")
@@ -112,13 +112,19 @@ func (s *Service) gitUnmanaged(state ledger) []Unmanaged {
 			continue
 		}
 		if names[row.Origin] == nil {
-			names[row.Origin] = map[string]bool{}
+			names[row.Origin] = map[string]GitCommand{}
 		}
-		names[row.Origin][name] = true
+		hook := names[row.Origin][name]
+		if field == "command" {
+			hook.Command = row.Value // Git runs the last one
+		} else {
+			hook.Events = append(hook.Events, row.Value)
+		}
+		names[row.Origin][name] = hook
 	}
 	var out []Unmanaged
 	for _, origin := range sortedKeys(names) {
-		out = append(out, Unmanaged{Target: "git", Path: origin, Names: sortedKeys(names[origin])})
+		out = append(out, Unmanaged{Target: "git", Path: origin, Names: sortedKeys(names[origin]), Git: names[origin]})
 	}
 	return out
 }

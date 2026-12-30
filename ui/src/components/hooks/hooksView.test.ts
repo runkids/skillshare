@@ -382,6 +382,11 @@ describe('hookMessage', () => {
       undefined,
     ],
     [
+      'blocked by hooks.blocked, but Skillshare does not edit this file; remove it there yourself',
+      'blockedReadOnly',
+      undefined,
+    ],
+    [
       'OpenCode server exports must be a string (. or ./server); conditional and fallback exports cannot be verified offline',
       'opencodeExports',
       undefined,

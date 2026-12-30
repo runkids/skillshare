@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "차단한 hook이라 이번 동기화에서 제거합니다",
   "hooks.message.blockedLink": "차단했지만 파일이 링크입니다. 동기화는 링크를 통해 쓰지 않으니 링크된 파일에서 직접 제거하세요",
   "hooks.message.blockedFolder": "차단했지만 폴더입니다. 동기화는 폴더를 삭제하지 않으니 직접 제거하세요",
+  "hooks.message.blockedReadOnly": "차단했지만 Skillshare는 이 파일을 수정하지 않으므로 파일에서 직접 제거하세요",
   "hooks.message.changedOutside": "Skillshare가 쓴 뒤 파일에서 이 hook이 변경되었거나 제거되었습니다. 인수하면 내 버전을 다시 씁니다",
   "hooks.message.fileExists": "Skillshare가 쓰지 않은 파일이 이미 있습니다. 가져오거나 인수해 교체하세요",
   "hooks.message.addedBack": "파일에 이 hook이 없어 다시 추가합니다",

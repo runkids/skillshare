@@ -157,9 +157,13 @@ func (s *Server) handleHooksConfigure(w http.ResponseWriter, r *http.Request) {
 	if body.Mutation.Name != "" {
 		args["name"] = body.Mutation.Name
 	}
-	for key, rule := range map[string]*hooks.External{"block": body.Mutation.Block, "unblock": body.Mutation.Unblock} {
-		if rule != nil {
-			args[key] = rule.Command + rule.File
+	for key, rules := range map[string][]hooks.External{"block": body.Mutation.Block, "unblock": body.Mutation.Unblock} {
+		var names []string
+		for _, rule := range rules {
+			names = append(names, rule.Command+rule.File)
+		}
+		if len(names) > 0 {
+			args[key] = strings.Join(names, ", ")
 		}
 	}
 	s.writeOpsLog("hooks configure", opStatus(err), start, args, "")

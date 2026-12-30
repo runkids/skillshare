@@ -16,12 +16,12 @@ import { writes } from './hooksView';
 /** Blocking writes every pending change, so all of them are shown, the blocked removals first. */
 export default function HooksBlockDialog({
   name,
-  rule,
+  rules,
   onClose,
   onBlocked,
 }: {
   name: string;
-  rule: HookExternalRule;
+  rules: HookExternalRule[];
   onClose: () => void;
   onBlocked: (synced: boolean) => void;
 }) {
@@ -35,8 +35,8 @@ export default function HooksBlockDialog({
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: queryKeys.hooksBlockPreview(rulePattern(rule)),
-    queryFn: () => hooksApi.preview({ block: rule }),
+    queryKey: queryKeys.hooksBlockPreview(rules.map(rulePattern).join('\n')),
+    queryFn: () => hooksApi.preview({ block: rules }),
     gcTime: 0,
   });
   const changes = plan?.changes ?? [];
@@ -50,11 +50,13 @@ export default function HooksBlockDialog({
     setRunning(true);
     setError('');
     try {
-      await hooksApi.configure({ block: rule }, plan.revision, sync);
-      void invalidate(cache, sync ? 'hooksSynced' : 'hooksChanged');
+      await hooksApi.configure({ block: rules }, plan.revision, sync);
+      void invalidate(cache, 'hooksChanged');
+      if (sync) void invalidate(cache, 'hooksSynced');
       onBlocked(sync);
     } catch (e) {
       setError((e as Error).message);
+      void invalidate(cache, 'hooksChanged');
       void invalidate(cache, 'hooksSynced');
       void refetch();
     } finally {

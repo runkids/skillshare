@@ -62,8 +62,8 @@ type Mutation struct {
 	// hook wrote, so sync leaves them in place as the user's own hooks.
 	Unmanage bool `json:"unmanage,omitempty"`
 	// Block adds a hooks.blocked rule and Unblock takes one out. Each stands alone.
-	Block   *External `json:"block,omitempty"`
-	Unblock *External `json:"unblock,omitempty"`
+	Block   []External `json:"block,omitempty"`
+	Unblock []External `json:"unblock,omitempty"`
 }
 
 // Change carries the commands a shared hooks file runs, but no code, scripts or file contents.
@@ -209,6 +209,8 @@ type Unmanaged struct {
 	// Commands lists, per event of an ignored hooks list, the commands a hooks.external
 	// rule matched there.
 	Commands map[string][]string `json:"commands,omitempty"`
+	// Git is what each named hook of a Git config file runs, and at which events.
+	Git map[string]GitCommand `json:"git,omitempty"`
 	// Importable is false for sources Skillshare only lists: Codex inline TOML, OMP
 	// factories, Droid's legacy file, Claude's local project settings and Git config.
 	Importable bool `json:"importable"`

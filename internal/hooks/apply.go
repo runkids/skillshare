@@ -185,7 +185,7 @@ func (s *Service) draftSource(m Mutation) (*Source, map[string]bool, map[string]
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if m.Block != nil || m.Unblock != nil {
+	if len(m.Block)+len(m.Unblock) > 0 {
 		return source, nil, nil, source.draftRule(m)
 	}
 	if m.Adopt && (m.Entry == nil || m.Name == "") {

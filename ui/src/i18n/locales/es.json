@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "Lo bloqueaste, así que esta sincronización lo quita",
   "hooks.message.blockedLink": "Lo bloqueaste, pero su archivo es un enlace. La sincronización no escribe a través de enlaces, así que quítalo tú del archivo enlazado",
   "hooks.message.blockedFolder": "Lo bloqueaste, pero es una carpeta. La sincronización no elimina carpetas, así que quítala tú",
+  "hooks.message.blockedReadOnly": "Lo bloqueaste, pero Skillshare no edita este archivo, así que quítalo tú de ahí",
   "hooks.message.changedOutside": "Este hook se cambió o se quitó del archivo después de que Skillshare lo escribiera. Asúmelo para volver a escribir tu versión",
   "hooks.message.fileExists": "Aquí ya hay un archivo que Skillshare no escribió. Impórtalo, o asúmelo para reemplazarlo",
   "hooks.message.addedBack": "El archivo ya no tiene este hook, así que se vuelve a añadir",

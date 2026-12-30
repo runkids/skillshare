@@ -190,14 +190,16 @@ export function MomentPanel({
             count,
           });
         })
-        .join(t('hooks.board.listSep')) || t('hooks.board.moment.nothing');
+        .join(t('hooks.board.listSep')) ||
+      // One still to be synced says so in its own row.
+      (hooks.some((h) => h.state === 'wait') ? '' : t('hooks.board.moment.nothing'));
   return (
     <>
       <div className="flex items-center gap-3 px-4 py-3.5">
         <Mark slot={slot} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <h3 className="text-[15px] font-semibold">{slotName(t, slot)}</h3>
-          <span className="text-[13px] text-ink-2">{summary}</span>
+          {summary && <span className="text-[13px] text-ink-2">{summary}</span>}
         </span>
       </div>
       {uniq(byTime.map((h) => `${h.owner}\t${h.key}`)).map((k) => {

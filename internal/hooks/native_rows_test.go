@@ -36,9 +36,11 @@ func TestProgramOf_NamesWhatRunsAndMatchesIt(t *testing.T) {
 		{`bash "/Users/x/.claude/hooks/a b.sh" go`, "a b.sh", `*/a b.sh" *`},
 		{"npx --yes prettier --write .", "prettier", "* prettier *"},
 		{"node /opt/tool/hook.js", "hook.js", "*/hook.js"},
-		{`if [ -x ~/.orca/agent-hooks/c.sh ]; then /bin/sh ~/.orca/agent-hooks/c.sh; else printf '{}'; fi`, "orca", "*/.orca/*"},
+		{`if [ -x ~/.fleet/agent-hooks/c.sh ]; then /bin/sh ~/.fleet/agent-hooks/c.sh; else printf '{}'; fi`, "fleet", "*/.fleet/*"},
 		{`'/Applications/My Tool.app/Contents/hook' run`, "My Tool", "*My Tool.app*"},
 		{"FOO=1 notify-me now", "notify-me", "* notify-me *"},
+		{"npx foo-hook || true", "foo-hook", "npx foo-hook || true"},
+		{"command -v x >/dev/null && x hook", "x", "command -v x >/dev/null && x hook"},
 		{"osascript -e 'display notification \"x\"'", "osascript", "osascript *"},
 	} {
 		name, rule := programOf(tc.command)
@@ -60,7 +62,7 @@ func TestNativeHooks_TellsWhoWroteEach(t *testing.T) {
 	write(t, script, "#!/bin/sh\n")
 	write(t, settings, `{"hooks":{"Stop":[
 		{"hooks":[{"type":"command","command":"sh `+script+`"},{"type":"command","command":"~/bin/gone.sh"}]}]}}`)
-	write(t, filepath.Join(e.home, ".omp", "agent", "extensions", "moshi-hooks.ts"), ompCode)
+	write(t, filepath.Join(e.home, ".omp", "agent", "extensions", "pane-hooks.ts"), ompCode)
 	save(t, e.service, Mutation{Name: "guard", Entry: entry(t, claudeEntry)})
 	rows := rowsOf(t, e.service)
 	mine := row(t, rows, func(r NativeHook) bool { return r.Entry == "guard" })
@@ -76,7 +78,7 @@ func TestNativeHooks_TellsWhoWroteEach(t *testing.T) {
 		t.Errorf("gone row = %+v", gone)
 	}
 	file := row(t, rows, func(r NativeHook) bool { return r.Target == "omp" })
-	if file.Source != "moshi-hooks.ts" || file.Event != "" || len(file.Files) != 1 {
+	if file.Source != "pane-hooks.ts" || file.Event != "" || len(file.Files) != 1 {
 		t.Errorf("file row = %+v", file)
 	}
 	text, err := e.service.HookFileText(check.ID, script)
@@ -180,7 +182,7 @@ func TestBlocked_SyncTakesOutOnlyWhatTheRuleNames(t *testing.T) {
 func TestBlocked_KeepsHooksAConfigOwns(t *testing.T) {
 	e := newEnv(t)
 	save(t, e.service, Mutation{Name: "guard", Entry: entry(t, claudeEntry)})
-	save(t, e.service, Mutation{Block: &External{Command: "echo *"}})
+	save(t, e.service, Mutation{Block: []External{{Command: "echo *"}}})
 	if got := events(t, filepath.Join(e.home, ".claude", "settings.json"), true)["PreToolUse"]; len(got) != 1 {
 		t.Fatalf("own hook = %+v", got)
 	}
@@ -272,7 +274,7 @@ func TestBlocked_LeavesFoldersAndFilesSyncNeverWrites(t *testing.T) {
 	if !exists(folder) || !exists(factory) || len(r.Applied) != 0 {
 		t.Fatalf("applied = %v, want both to stay", r.Applied)
 	}
-	if actions(r.Plan) != "opencode:tool-pkg:inactive" {
+	if actions(r.Plan) != "omp:tool-x.ts:inactive,opencode:tool-pkg:inactive" {
 		t.Errorf("plan = %s", actions(r.Plan))
 	}
 	if pkg := row(t, rowsOf(t, e.service), func(r NativeHook) bool { return r.Target == "opencode" }); pkg.Removable {
@@ -280,6 +282,57 @@ func TestBlocked_LeavesFoldersAndFilesSyncNeverWrites(t *testing.T) {
 	}
 	if _, err := e.service.PreviewNativeEdits([]NativeEdit{{Target: "opencode", Source: "tool-pkg"}}); err == nil || !strings.Contains(err.Error(), "remove it yourself") {
 		t.Errorf("deleting a folder = %v", err)
+	}
+}
+
+func TestBlocked_AGroupKeepsItsOtherCommands(t *testing.T) {
+	theirs, mine := `{"type":"command","command":"/opt/tool-hook stop"}`, `{"type":"command","command":"mine"}`
+	for name, file := range map[string]struct{ path, body string }{
+		"group": {".claude/settings.json", `{"model":"x","hooks":{"Stop":[{"matcher":"","hooks":[` + theirs + `,` + mine + `]}]}}`},
+		"block": {".gemini/config/hooks.json", `{"team":{"enabled":false,"Stop":[` + theirs + `,` + mine + `]}}`},
+		"file":  {".copilot/hooks/team.json", `{"version":1,"hooks":{"stop":[{"type":"command","bash":"/opt/tool-hook stop"},{"type":"command","bash":"mine"}]}}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			path := filepath.Join(e.home, filepath.FromSlash(file.path))
+			write(t, path, file.body)
+			write(t, e.config, blockedRules)
+			r := sync(t, e.service)
+			got := read(t, path)
+			if strings.Contains(got, "tool-hook") || !strings.Contains(got, "mine") || strings.Contains(file.body, "enabled") != strings.Contains(got, "enabled") {
+				t.Fatalf("file = %s", got)
+			}
+			if len(r.Plan.Changes) != 1 || len(r.BackupIDs) != 1 {
+				t.Fatalf("plan = %+v", r.Plan.Changes)
+			}
+			for _, commands := range r.Plan.Changes[0].Commands {
+				if len(commands) != 1 || !strings.Contains(commands[0], "tool-hook") {
+					t.Errorf("commands = %v, want only what goes", commands)
+				}
+			}
+			p, err := e.service.PreviewRestore(r.BackupIDs[0])
+			must(t, err)
+			_, err = e.service.Restore(r.BackupIDs[0], p.Revision)
+			must(t, err)
+			if rows := rowsOf(t, e.service); len(rows) != 2 {
+				t.Errorf("after a restore = %+v, want both hooks", rows)
+			}
+		})
+	}
+}
+
+func TestBlocked_SaysWhatSyncDoesNotEdit(t *testing.T) {
+	e := newEnv(t)
+	hook := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/tool-hook stop"}]}]}}`
+	write(t, filepath.Join(e.home, ".factory", "settings.json"), hook)
+	write(t, filepath.Join(e.home, ".codex", "config.toml"), "[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype = \"command\"\ncommand = \"/opt/tool-hook stop\"\n")
+	write(t, e.config, blockedRules)
+	r := sync(t, e.service)
+	if actions(r.Plan) != "codex:*/tool-hook *:inactive,droid:*/tool-hook *:inactive" || len(r.Applied) != 0 {
+		t.Fatalf("plan = %s, applied = %v", actions(r.Plan), r.Applied)
+	}
+	if r.Plan.Changes[0].Message != blockedReadOnlyMessage {
+		t.Errorf("message = %q", r.Plan.Changes[0].Message)
 	}
 }
 
@@ -333,18 +386,18 @@ func TestMutation_BlockAndUnblockKeepTheConfig(t *testing.T) {
 	e := newEnv(t)
 	write(t, e.config, "targets: {} # keep\nhooks:\n  external:\n    - file: a.ts\n")
 	rule := External{Command: "*/x *"}
-	save(t, e.service, Mutation{Block: &rule})
+	save(t, e.service, Mutation{Block: []External{rule}})
 	if got := read(t, e.config); !strings.Contains(got, "# keep") || !strings.Contains(got, "blocked:") || !strings.Contains(got, "file: a.ts") {
 		t.Fatalf("config = %s", got)
 	}
-	save(t, e.service, Mutation{Unblock: &rule})
+	save(t, e.service, Mutation{Unblock: []External{rule}})
 	if got := read(t, e.config); strings.Contains(got, "blocked") || !strings.Contains(got, "file: a.ts") {
 		t.Fatalf("config = %s", got)
 	}
-	if _, err := e.service.PreviewMutation(Mutation{Block: &rule, Name: "x"}); err == nil {
+	if _, err := e.service.PreviewMutation(Mutation{Block: []External{rule}, Name: "x"}); err == nil {
 		t.Fatal("a rule is changed on its own")
 	}
-	if _, err := e.service.PreviewMutation(Mutation{Block: &External{Command: "*"}}); err == nil {
+	if _, err := e.service.PreviewMutation(Mutation{Block: []External{{Command: "*"}}}); err == nil {
 		t.Fatal("a rule for every hook must be refused")
 	}
 }

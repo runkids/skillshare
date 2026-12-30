@@ -128,6 +128,8 @@ const messageKeys: Record<string, string> = {
   'blocked by hooks.blocked, but reached through a link; remove it from the linked file yourself':
     'hooks.message.blockedLink',
   'blocked by hooks.blocked, but it is a folder; remove it yourself': 'hooks.message.blockedFolder',
+  'blocked by hooks.blocked, but Skillshare does not edit this file; remove it there yourself':
+    'hooks.message.blockedReadOnly',
 };
 const UNKNOWN_EVENT = /^hook (.+): (\S+) does not document the event "(.+)"; check its spelling$/;
 export const hookMessage = (

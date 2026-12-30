@@ -162,36 +162,40 @@ export default function HooksReadDialog({
           );
         })}
       </div>
-      <div className="df !justify-start">
-        {canRemove && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              onClose();
-              if (owner.mine) on.onRemove(owner);
-              else on.onDrop(owner, removable);
-            }}
-          >
-            <Trash2 size={14} />
-            {owner.mine || removable.length < 2
-              ? t('mcp.remove')
-              : t(plural('hooks.board.removeThese', removable.length), { count: removable.length })}
-          </Button>
-        )}
-        <span className="flex-1" />
-        {owner.mine && owner.entry && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              onClose();
-              on.onEdit(owner);
-            }}
-          >
-            <Pencil size={14} />
-            {t('mcp.edit')}
-          </Button>
-        )}
-      </div>
+      {(canRemove || (owner.mine && owner.entry)) && (
+        <div className="df !justify-start">
+          {canRemove && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                onClose();
+                if (owner.mine) on.onRemove(owner);
+                else on.onDrop(owner, removable);
+              }}
+            >
+              <Trash2 size={14} />
+              {owner.mine || removable.length < 2
+                ? t('mcp.remove')
+                : t(plural('hooks.board.removeThese', removable.length), {
+                    count: removable.length,
+                  })}
+            </Button>
+          )}
+          <span className="flex-1" />
+          {owner.mine && owner.entry && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onClose();
+                on.onEdit(owner);
+              }}
+            >
+              <Pencil size={14} />
+              {t('mcp.edit')}
+            </Button>
+          )}
+        </div>
+      )}
     </DialogShell>
   );
 }

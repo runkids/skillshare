@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "Anda memblokirnya, jadi sinkronisasi ini menghapusnya",
   "hooks.message.blockedLink": "Anda memblokirnya, tetapi filenya berupa tautan. Sinkronisasi tidak menulis lewat tautan, jadi hapus sendiri dari file yang ditautkan",
   "hooks.message.blockedFolder": "Anda memblokirnya, tetapi ini folder. Sinkronisasi tidak menghapus folder, jadi hapus sendiri",
+  "hooks.message.blockedReadOnly": "Anda memblokirnya, tetapi Skillshare tidak mengubah file ini, jadi hapus sendiri dari file itu",
   "hooks.message.changedOutside": "Hook ini diubah atau dihapus di file setelah ditulis Skillshare. Ambil alih untuk menulis versi Anda lagi",
   "hooks.message.fileExists": "Sudah ada file di sini yang tidak ditulis Skillshare. Impor, atau ambil alih untuk menggantinya",
   "hooks.message.addedBack": "File tidak lagi berisi hook ini, jadi ditambahkan lagi",

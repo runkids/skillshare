@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "Du hast ihn blockiert, daher entfernt ihn dieser Sync",
   "hooks.message.blockedLink": "Du hast ihn blockiert, aber seine Datei ist ein Link. Sync schreibt nicht durch Links, entferne ihn also selbst aus der verlinkten Datei",
   "hooks.message.blockedFolder": "Du hast ihn blockiert, aber es ist ein Ordner. Sync löscht keine Ordner, entferne ihn also selbst",
+  "hooks.message.blockedReadOnly": "Du hast ihn blockiert, aber Skillshare ändert diese Datei nicht, entferne ihn also selbst dort",
   "hooks.message.changedOutside": "Dieser Hook wurde in der Datei geändert oder entfernt, nachdem Skillshare ihn geschrieben hat. Übernimm ihn, um deine Version neu zu schreiben",
   "hooks.message.fileExists": "Hier liegt schon eine Datei, die nicht von Skillshare stammt. Importiere sie oder übernimm sie, um sie zu ersetzen",
   "hooks.message.addedBack": "Die Datei enthält diesen Hook nicht mehr, daher wird er wieder hinzugefügt",

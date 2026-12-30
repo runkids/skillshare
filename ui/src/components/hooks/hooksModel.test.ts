@@ -197,8 +197,21 @@ describe('hooksModel', () => {
       native([row({ group: 'program::watcher', program: 'watcher', blocked })]),
       catalog,
     );
-    expect(m.owners[0].blocked).toEqual(blocked);
+    expect(m.owners[0].blocked).toEqual([blocked]);
     expect(m.hooks[0].state).toBe('leaving');
+  });
+
+  it('names a program by every rule its hooks need, and calls it blocked once all are', () => {
+    const rules = [{ command: '*/guard' }, { command: '*/guard *' }];
+    const rows = rules.map((rule, i) =>
+      row({ id: `h${i}`, group: 'program::guard', program: 'guard', rule }),
+    );
+    const owner = hooksModel(inventory({}), native(rows), catalog).owners[0];
+    expect(owner.rules).toEqual(rules);
+    const one = rows.map((r, i) => (i ? r : { ...r, blocked: rules[0], hidden: rules[0] }));
+    const partly = hooksModel(inventory({}), native(one), catalog);
+    expect([partly.owners[0].blocked, partly.owners[0].hidden]).toEqual([undefined, undefined]);
+    expect(partly.hooks.map((h) => h.state).sort()).toEqual(['leaving', 'live']);
   });
 
   it('holds a blocked hook that sync cannot take out of a linked file', () => {
@@ -225,12 +238,23 @@ describe('hooksModel', () => {
   it("lists the user's own Git hooks", () => {
     const m = hooksModel(
       inventory({
-        unmanaged: [{ target: 'git', path: '/h/.gitconfig', names: ['lint'], importable: false }],
+        unmanaged: [
+          {
+            target: 'git',
+            path: '/h/.gitconfig',
+            names: ['lint'],
+            git: { lint: { command: 'make lint', events: ['pre-push', 'pre-commit'] } },
+            importable: false,
+          },
+        ],
       }),
       native([]),
       catalog,
     );
-    expect(m.hooks[0]).toMatchObject({ slot: 'git', path: '/h/.gitconfig' });
+    expect(m.hooks.map((h) => [h.slot, h.path, h.event, h.command])).toEqual([
+      ['git', '/h/.gitconfig', 'pre-push', 'make lint'],
+      ['git', '/h/.gitconfig', 'pre-commit', 'make lint'],
+    ]);
   });
 
   it('puts a project apart from a global hook of the same name', () => {

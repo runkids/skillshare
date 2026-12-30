@@ -119,7 +119,7 @@ func programOf(command string) (string, External) {
 			continue
 		}
 		if !simple {
-			break
+			return name, exact
 		}
 		start := w.end - len(w.text)
 		if start < 0 || command[start:w.end] != w.text {

@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -41,5 +42,31 @@ func TestGitInventoryConditionalAncestryAndMissingOutput(t *testing.T) {
 	info = e.service.gitInventory("", ledger{})
 	if !info.Include.Present || !info.Include.Conditional || info.Include.Active != nil {
 		t.Fatalf("conditional ancestry lost: %+v", info.Include)
+	}
+}
+
+func TestGitUnmanaged_SaysWhatRunsAndBelongsToTheMachineOnce(t *testing.T) {
+	requireGitVersion(t, 55)
+	e := gitEnv(t)
+	root := filepath.Join(filepath.Dir(e.home), "repo")
+	e.project(root)
+	if out, err := exec.Command("git", "init", "-q", root).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %s", out)
+	}
+	write(t, e.config, "targets: {}\nhooks:\n  projects:\n    "+filepath.ToSlash(root)+": {}\n")
+	write(t, filepath.Join(e.home, ".gitconfig"), "[hook \"lint\"]\n command = old\n command = make lint\n event = pre-push\n event = pre-commit\n")
+	inv, err := e.service.List()
+	must(t, err)
+	var found []Unmanaged
+	for _, u := range inv.Unmanaged {
+		if u.Target == "git" {
+			found = append(found, u)
+		}
+	}
+	if len(found) != 1 || found[0].Project != "" {
+		t.Fatalf("git hooks = %+v, want the user's own once", found)
+	}
+	if lint := found[0].Git["lint"]; lint.Command != "make lint" || strings.Join(lint.Events, ",") != "pre-push,pre-commit" {
+		t.Errorf("lint = %+v", lint)
 	}
 }

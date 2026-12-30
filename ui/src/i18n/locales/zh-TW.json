@@ -5104,6 +5104,7 @@
   "hooks.message.blocked": "你已封鎖它，這次同步會移除",
   "hooks.message.blockedLink": "你已封鎖它，但它的檔案是連結。同步不會透過連結寫入，請自行到原本的檔案移除",
   "hooks.message.blockedFolder": "你已封鎖它，但它是資料夾。同步不會刪除資料夾，請自行移除",
+  "hooks.message.blockedReadOnly": "你已封鎖它，但 Skillshare 不會改這個檔案，請自行到檔案裡移除",
   "hooks.message.changedOutside": "Skillshare 寫入後，這個 hook 又在檔案裡被改過或刪掉。接管後會寫回你的版本",
   "hooks.message.fileExists": "這裡已經有一個不是 Skillshare 寫的檔案。可以匯入它，或接管後取代它",
   "hooks.message.addedBack": "檔案裡已經沒有這個 hook，會重新加回去",

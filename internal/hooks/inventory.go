@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -67,6 +68,12 @@ func (s *Service) sortNative(source *Source, state ledger, ext externalRules) (u
 			continue
 		}
 		plain, theirs := s.scoped(root).unmanaged(state, ext)
+		// Git reads the user's own config in every repository; its hooks are not this project's.
+		plain = slices.DeleteFunc(plain, func(u Unmanaged) bool {
+			return u.Target == "git" && slices.ContainsFunc(unmanaged, func(g Unmanaged) bool {
+				return g.Target == "git" && g.Project == "" && g.Path == u.Path
+			})
+		})
 		for i := range plain {
 			plain[i].Project = root
 		}

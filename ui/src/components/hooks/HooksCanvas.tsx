@@ -564,14 +564,7 @@ export default function HooksCanvas({
   );
   return (
     <div key="all" className={`${project ? 'flex flex-col gap-5' : 'ss-wrap'} ${enter}`}>
-      {project ? (
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="flex-1 text-[13px] text-ink-2">{sub}</span>
-          {headActions}
-        </div>
-      ) : (
-        header(headActions, sub)
-      )}
+      {header(headActions, sub)}
       {news}
       {notes}
       {held && (
