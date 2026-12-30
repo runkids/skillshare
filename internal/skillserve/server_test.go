@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -307,5 +308,52 @@ func TestServer_ListSkillsRanksUserSkillsAndExactNames(t *testing.T) {
 	descIdx := strings.Index(hits, "skill://adesc/SKILL.md")
 	if exactIdx < 0 || prefixIdx < 0 || descIdx < 0 || exactIdx > prefixIdx || prefixIdx > descIdx {
 		t.Errorf("query should rank exact name, then prefix, then description:\n%s", hits)
+	}
+}
+
+func TestServer_ListSkillsPublishedGroupURI(t *testing.T) {
+	src := t.TempDir()
+	writeFile(t, filepath.Join(src, "_repo/.git/HEAD"), "ref: refs/heads/main\n")
+	writeFile(t, filepath.Join(src, "_repo/SKILL.md"), skillMD("pr"))
+	writeFile(t, filepath.Join(src, "_repo/project/SKILL.md"), skillMD("project"))
+	writeFile(t, filepath.Join(src, "Team A/test/SKILL.md"), skillMD("test"))
+	cs := connect(t, src)
+	for group, want := range map[string]string{
+		"skill://_repo/pr/*": "skill://_repo/pr/SKILL.md",
+		"skill://Team%20A/":  "skill://Team%20A/test/SKILL.md",
+		"Team A":             "skill://Team%20A/test/SKILL.md",
+	} {
+		got, failed := callTool(t, cs, "list_skills", map[string]any{"group": group})
+		if failed || !strings.Contains(got, want) || !strings.Contains(got, "of 1 total") {
+			t.Errorf("group %q: %s", group, got)
+		}
+	}
+	if got, failed := callTool(t, cs, "list_skills", map[string]any{"group": "skill://bad%zz/*"}); !failed {
+		t.Errorf("invalid URI prefix returned %s", got)
+	}
+}
+
+func TestListSkillsPageBounds(t *testing.T) {
+	src := t.TempDir()
+	for _, name := range []string{"one", "two"} {
+		writeFile(t, filepath.Join(src, name, "SKILL.md"), skillMD(name))
+	}
+	s := &service{b: &Builder{Source: src}}
+	for _, in := range []listToolInput{{Limit: -1}, {Offset: -1}} {
+		if _, _, err := s.listTool(context.Background(), nil, in); err == nil {
+			t.Errorf("accepted negative pagination: %+v", in)
+		}
+	}
+	for in, want := range map[listToolInput]string{
+		{Offset: 2}:                     "No skills at offset 2 (total 2)",
+		{Offset: 1, Limit: math.MaxInt}: "Showing 2-2 of 2 total skills",
+	} {
+		res, _, err := s.listTool(context.Background(), nil, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := res.Content[0].(*mcp.TextContent).Text; !strings.Contains(got, want) {
+			t.Errorf("%+v: %s", in, got)
+		}
 	}
 }

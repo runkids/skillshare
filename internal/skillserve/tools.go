@@ -83,13 +83,26 @@ func (s *service) listTool(_ context.Context, _ *mcp.CallToolRequest, in listToo
 	}
 	query := strings.ToLower(strings.TrimSpace(in.Query))
 	group := normalizeGroup(in.Group)
+	uriGroup := strings.HasPrefix(group, "skill://")
+	if uriGroup {
+		var ok bool
+		group, ok = canonical(group)
+		if !ok {
+			return nil, nil, fmt.Errorf("invalid skill URI prefix")
+		}
+	}
 	type match struct {
 		skill *Skill
 		rank  int
 	}
 	var matches []match
 	for _, skill := range c.Skills {
-		if group != "" && !inGroup(skill.src.RelPath, group) {
+		path := skill.src.RelPath
+		if uriGroup {
+			// A tracked root's published URI includes its skill name.
+			path = skill.URI
+		}
+		if group != "" && !inGroup(path, group) {
 			continue
 		}
 		name, _ := skill.Frontmatter["name"].(string)
@@ -126,10 +139,7 @@ func (s *service) listTool(_ context.Context, _ *mcp.CallToolRequest, in listToo
 	if limit == 0 {
 		limit = listLimit
 	}
-	end := in.Offset + limit
-	if end > total {
-		end = total
-	}
+	end := in.Offset + min(limit, total-in.Offset)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Showing %d-%d of %d total skills.\n", in.Offset+1, end, total)
 	for _, m := range matches[in.Offset:end] {
@@ -145,12 +155,11 @@ func (s *service) listTool(_ context.Context, _ *mcp.CallToolRequest, in listToo
 
 func normalizeGroup(group string) string {
 	group = strings.TrimSpace(group)
-	group = strings.TrimPrefix(group, "skill://")
-	group = strings.TrimSuffix(group, "/*")
-	group = strings.TrimSuffix(group, "/")
-	if group == "*" {
+	if group == "*" || group == "skill://" || group == "skill://*" {
 		return ""
 	}
+	group = strings.TrimSuffix(group, "/*")
+	group = strings.TrimSuffix(group, "/")
 	return group
 }
 

@@ -1041,7 +1041,7 @@ MIME 타입이 `inode/directory`인 빈 디렉터리도 포함합니다. 디렉�
 100개를 반환합니다. `nextCursor`를 `cursor`로 전달하여 계속하며, skill과 같은 선택 및 갱신 규칙을 따릅니다.
 
 대부분의 Agent는 아직 Skills extension을 지원하지 않으므로(아래 참고), 서버는 도구 두 개도 제공합니다.
-`list_skills`는 이름, 설명, URI를 나열하며(`query`로 좁힐 수 있고, 한 번의 응답에 최대 200개),
+`list_skills`는 이름, 설명, URI를 나열하며(`query`로 범위를 좁히고 `group`으로 그룹 또는 `skill://` URI 접두사를 지정할 수 있습니다. `limit`과 `offset`으로 페이지를 지정하며 일치하는 총 개수도 표시합니다. 기본값은 페이지당 최대 200개입니다),
 `read_skill`은 skill의 `SKILL.md`나 다른 파일을 읽고, `SKILL.md`를 읽을 때는 그 skill의 다른 파일 목록도 보여 줍니다.
 MCP 도구를 사용하는 Agent라면 도구를 그대로 전달하는 게이트웨이를 거쳐도 이 방식으로 skill을 읽을 수 있습니다.
 Skills extension을 선언한 client는 skill을 네이티브로 로드하며 이 두 도구를 제공받지 않으므로 각 skill이 두 번 보이지 않습니다.

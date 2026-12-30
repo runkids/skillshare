@@ -1178,8 +1178,8 @@ Cả hai danh sách dùng thứ tự URI và tối đa 100 tài nguyên mỗi tr
 dưới dạng `cursor` để tiếp tục. Chúng dùng cùng các rules lựa chọn và làm mới như skill.
 
 Hầu hết các Agent chưa hỗ trợ tiện ích mở rộng Skills (xem bên dưới), vì vậy máy chủ cũng đưa ra
-hai công cụ: `list_skills` liệt kê tên, mô tả và URI (`query` thu hẹp chúng; một
-câu trả lời liệt kê tối đa 200), và `read_skill` đọc một `SKILL.md` hoặc một file khác của một skill,
+hai công cụ: `list_skills` liệt kê tên, mô tả và URI (`query` thu hẹp kết quả, `group` lọc theo nhóm hoặc tiền tố URI `skill://`,
+`limit` và `offset` phân trang kèm tổng số kết quả khớp, mặc định tối đa 200 mục mỗi trang), và `read_skill` đọc một `SKILL.md` hoặc một file khác của một skill,
 và đối với một `SKILL.md` liệt kê các file khác của skill. Bất kỳ Agent nào dùng công cụ MCP đều có thể đọc
 skill theo cách này, bao gồm thông qua một gateway truyền các công cụ đi. Một client khai báo
 tiện ích mở rộng Skills tải skill gốc và không được đưa ra hai công cụ này, vì vậy nó không
