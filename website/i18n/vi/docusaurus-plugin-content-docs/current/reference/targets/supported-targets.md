@@ -311,6 +311,12 @@ skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
 
+## Hermes
+
+Hermes Agent 0.20.3 trở lên nạp skill của một dự án từ `.hermes/skills` và `.agents/skills` trong thư mục chứa `.git`, và chỉ sau khi bạn tin cậy repo đó: hãy chạy `hermes skills trust` trong repo một lần. Các bản phát hành trước đó không đọc thư mục dự án nào. Chỉ sync tệp thì không bật được việc phát hiện skill, và `hermes skills list` không cho biết gì về những skill mà nó đã bỏ qua. `skillshare doctor -p` cảnh báo khi dự án không phải là gốc Git, hoặc khi thư mục home của Hermes mà nó đọc (`HERMES_HOME`, hoặc `~/.hermes`) không tin cậy dự án hoặc đã tắt việc phát hiện skill của dự án. Xem [tài liệu về skill cục bộ của dự án trong Hermes](https://hermesagent.com/docs/user-guide/features/skills).
+
+Vì Hermes đọc cả hai thư mục, một dự án có target `hermes` và `universal` sẽ đưa mỗi skill cho nó hai lần, và khi đó Hermes 1.1.2 không liệt kê bản nào. `skillshare doctor -p` báo phần chồng lấn này. Hãy chỉ giữ một trong hai target: chạy `skillshare target remove <name> -p` cho target còn lại, rồi xóa các skill mà nó để lại trong thư mục của target đó, vì việc xóa một target vẫn giữ nguyên các tệp của nó. Khi chỉ có target `hermes`, `sync -p` cũng dọn các skill mà skillshare đã để lại trong `.agents/skills`.
+
 ## JCode
 
 JCode cũng đọc `~/.agents/skills` ở phạm vi toàn cục, và `.agents/skills` cùng `.claude/skills` trong một dự án, nên việc kiểm tra chồng lấn xử lý theo cách đó. Khi các thư mục này chứa skill trùng tên, JCode chỉ nạp một trong số đó. skillshare không tuân theo `JCODE_HOME`, biến JCode dùng cho các lần chạy trong sandbox. Nó chuyển thư mục riêng của JCode tới `$JCODE_HOME/skills` và thư mục toàn cục ở trên tới `$JCODE_HOME/external/.agents/skills`; nếu bạn đặt biến này, hãy cấp cho target `jcode` một đường dẫn skill tường minh, và hãy dự liệu việc kiểm tra chồng lấn cho JCode sẽ sai.
