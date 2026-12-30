@@ -109,8 +109,7 @@ skill-validation:
   image: ghcr.io/runkids/skillshare-ci:latest
   stage: test
   script:
-    - skillshare init
-    - skillshare install . --into ci-check
+    - skillshare init --no-copy --all-targets --no-git --no-skill --source "$CI_PROJECT_DIR/skills"
     - skillshare audit --threshold high --format json
     - skillshare sync --dry-run
   rules:
@@ -131,7 +130,7 @@ jobs:
       image: ghcr.io/runkids/skillshare-ci:latest
     steps:
       - uses: actions/checkout@v4
-      - run: skillshare init && skillshare audit --format json
+      - run: skillshare init --no-copy --all-targets --no-git --no-skill --source "$PWD/skills" && skillshare audit --format json
 ```
 
 ## Output Formats
@@ -190,13 +189,13 @@ The report includes:
 
 ```bash
 # List all skills with CRITICAL findings
-skillshare audit --json | jq '[.skills[] | select(.findings[] | .severity == "CRITICAL")]'
+skillshare audit --json | jq '[.results[] | select(.findings[] | .severity == "CRITICAL")]'
 
 # Extract risk scores for all skills
-skillshare audit --json | jq '.skills[] | {name: .skillName, score: .riskScore, label: .riskLabel}'
+skillshare audit --json | jq '.results[] | {name: .skillName, score: .riskScore, label: .riskLabel}'
 
 # Count findings by severity
-skillshare audit --json | jq '[.skills[].findings[].severity] | group_by(.) | map({(.[0]): length}) | add'
+skillshare audit --json | jq '[.results[].findings[].severity] | group_by(.) | map({(.[0]): length}) | add'
 ```
 
 ## Verification
