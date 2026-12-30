@@ -147,6 +147,7 @@ func TestInstructionsMemoryTools(t *testing.T) {
 				"Read `INDEX.md` at the start", "skillshare extras memory recall \"keywords\" " + flag,
 				"Read a project's handoff with `-p` from that project's folder.", "`-g`",
 				"Never invent a date or source.", "only after the write succeeded.",
+				"Skip notes starting with `> Archived:`", "session reference", "private paths",
 				"Superseded by", "unavailable", "Never record secrets", "save, claim, complete or delete only with the user's approval",
 			} {
 				if !strings.Contains(got, want) {

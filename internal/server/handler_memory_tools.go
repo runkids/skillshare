@@ -22,7 +22,10 @@ func (s *Server) handleMemoryRecall(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, errors.New("invalid limit"))
 		return
 	}
-	history, err := memoryBool(r, "include_superseded")
+	var history memory.History
+	if history.Superseded, err = memoryBool(r, "include_superseded"); err == nil {
+		history.Archived, err = memoryBool(r, "include_archived")
+	}
 	if err != nil {
 		writeMemoryError(w, err)
 		return

@@ -56,7 +56,7 @@ const (
 	passiveRule = "Update these notes only when the user requests it. When you notice something worth keeping, such as %s, say so in one line so the user can ask you to save it."
 	activeRule  = "Save facts that later sessions will need here, not in this tool's own memory: %s. Keep tool-specific memory for things only this tool needs. Skip one-off task details, guesses, and anything the repository already records. If you are unsure, propose the note to the user and save it only if they agree."
 	// saveRule applies to both modes: a passive agent follows it once asked to save.
-	saveRule        = "Before saving, look for an existing note to update instead of adding a duplicate. A fact of one or two sentences is a bullet under `## Notes` in `INDEX.md`. A longer one gets its own kebab-case `.md` file, starting with `# Title` and linked from `INDEX.md`. A lesson from a failure goes under a new heading in `LEARNED.md`. Include the date, the reason and the source (a user request, file, command result or link), and mark assumptions as such. Never invent a date or source. Never record secrets. Report in one line what you saved, its scope and the file path, and only after the write succeeded."
+	saveRule        = "Before saving, look for an existing note to update instead of adding a duplicate. A fact of one or two sentences is a bullet under `## Notes` in `INDEX.md`. A longer one gets its own kebab-case `.md` file, starting with `# Title` and linked from `INDEX.md`. A lesson from a failure goes under a new heading in `LEARNED.md`. Give the date, reason and source. Distinguish explicit requests, observed results and assumptions. Cite a safe link, command result or session reference when useful. Omit private paths and transcripts. Never invent a date or source. Never record secrets. Report in one line what you saved, its scope and the file path, and only after the write succeeded."
 	reviewRule      = "If corrections repeat or notes conflict, suggest a memory review once. Start one only when asked, and get approval before changing the reviewed notes."
 	globalExamples  = "a stated user preference, a decision that applies across your projects with its reason, or a pitfall you confirmed in a tool you use"
 	projectExamples = "a decision about this project with its reason, a convention it follows, or a pitfall you confirmed in it"
@@ -67,7 +67,7 @@ func toolGuidance(scope string) string {
 	if scope == ScopeProject {
 		flag = "-p"
 	}
-	return fmt.Sprintf("To find relevant passages, run `skillshare extras memory recall \"keywords\" %s`. If the CLI is unavailable, disallowed, fails or reads another folder, search the Markdown here directly. When a note starts with `> Superseded by [...]`, follow the link and use that note instead.", flag)
+	return fmt.Sprintf("To find relevant passages, run `skillshare extras memory recall \"keywords\" %s`. If the CLI is unavailable, disallowed, fails or reads another folder, search the Markdown here directly. Skip notes starting with `> Archived:` even if linked. When a note starts with `> Superseded by [...]`, follow the link and use that note instead.", flag)
 }
 
 // handoffRule is the same in both scopes: the flag depends on the work, not on

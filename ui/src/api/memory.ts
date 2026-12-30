@@ -10,6 +10,9 @@ export interface MemoryNote {
   starter?: boolean;
   /** The note that replaced this one, when its link resolves. */
   superseded_by?: string;
+  /** The day the note was archived, as YYYY-MM-DD. Searches and briefs leave such a note out. */
+  archived?: string;
+  archive_reason?: string;
 }
 
 export interface MemoryIndex {
@@ -97,6 +100,10 @@ export interface MemoryRecallHit {
   /** The older note that matched; this section belongs to its replacement. */
   replaces?: string;
   warning?: MemoryReplacementProblem;
+  /** The query's terms found only in the section's `> Keywords:` line. */
+  keywords?: string[];
+  /** The note is archived; shown only when asked for. */
+  archived?: boolean;
 }
 
 export type MemoryReplacementProblem =
@@ -109,12 +116,15 @@ export interface MemoryFinding {
   code:
     | 'index_error'
     | 'broken_link'
+    | 'review_due'
+    | 'archived_link'
     | 'unindexed'
     | 'unreadable'
     | 'large_index'
     | 'duplicate'
     | 'replacement';
   path: string;
+  review?: { verified: string; due: string; today: string; version: string };
   /** Every note involved; a duplicate names both. */
   paths: string[];
   /** English advice from the CLI. */
@@ -128,6 +138,22 @@ export interface MemoryFinding {
   reason?: string;
   chars?: number;
   limit?: number;
+}
+
+/** Which notes changed in a period. It holds paths, kinds and counts, never a note's text. */
+export interface MemoryRecap {
+  /** `git` compares with a commit; `file_times` only lists what the file system calls modified. */
+  mode: 'git' | 'file_times';
+  days: number;
+  since: string;
+  /** The commit compared with. Left out when the history starts inside the period. */
+  baseline?: string;
+  baseline_date?: string;
+  counts: Record<string, number>;
+  changes: { path: string; kind: string; modified_at?: string }[];
+  limitations: { code: string; paths?: string[] }[];
+  /** What the memory check finds now. */
+  suggestions: MemoryFinding[];
 }
 
 /** One entry a brief could hold, in the order it is packed. */
@@ -192,14 +218,17 @@ export const memoryApi = {
   listMemoryNotes: () => http.get<MemoryNotesResponse>('/extras/memory/notes'),
   recallMemory: (
     query: string,
-    opts: { limit?: number; includeSuperseded?: boolean } = {},
+    opts: { limit?: number; includeSuperseded?: boolean; includeArchived?: boolean } = {},
     signal?: AbortSignal,
   ) => {
     const params = new URLSearchParams({ query });
     if (opts.limit) params.set('limit', String(opts.limit));
     if (opts.includeSuperseded) params.set('include_superseded', 'true');
+    if (opts.includeArchived) params.set('include_archived', 'true');
     return http.get<{ hits: MemoryRecallHit[] }>(`/extras/memory/recall?${params}`, signal);
   },
+  recapMemory: (days: number, signal?: AbortSignal) =>
+    http.get<MemoryRecap>(`/extras/memory/recap?days=${days}`, signal),
   checkMemory: (signal?: AbortSignal) =>
     http.get<{ findings: MemoryFinding[] }>('/extras/memory/doctor', signal),
   briefMemory: (
@@ -257,6 +286,11 @@ export const memoryApi = {
     http.put<MemoryNote>('/extras/memory/notes/content', { path, content, version }),
   moveMemoryNote: (path: string, newPath: string, version: string) =>
     http.post<MemoryNote>('/extras/memory/move', { path, new_path: newPath, version }),
+  /** Marks a note as no longer applying. Its text stays, and `restoreMemoryNote` takes the mark off. */
+  archiveMemoryNote: (path: string, reason: string, version: string) =>
+    http.post<MemoryNote>('/extras/memory/archive', { path, reason, version }),
+  restoreMemoryNote: (path: string, version: string) =>
+    http.post<MemoryNote>('/extras/memory/restore', { path, version }),
   deleteMemoryNote: (path: string, version: string) =>
     http.delete<{ success: boolean; path: string }>('/extras/memory/notes/content', {
       path,

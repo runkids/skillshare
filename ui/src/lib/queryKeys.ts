@@ -97,8 +97,9 @@ export const queryKeys = {
     list: ['memory', 'notes'] as const,
     content: (path: string) => ['memory', 'content', path] as const,
     guidance: ['memory', 'guidance'] as const,
-    recall: (query: string, includeSuperseded: boolean) =>
-      ['memory', 'recall', query, includeSuperseded] as const,
+    recall: (query: string, includeSuperseded: boolean, includeArchived: boolean) =>
+      ['memory', 'recall', query, includeSuperseded, includeArchived] as const,
+    recap: (days: number) => ['memory', 'recap', days] as const,
     doctor: ['memory', 'doctor'] as const,
     briefs: ['memory', 'brief'] as const,
     brief: (query: string, budget: number, handoffs: boolean, exclude: string[]) =>

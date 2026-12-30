@@ -36,14 +36,19 @@ type noteCatalog struct {
 	readable map[string]string
 	targets  map[string]string
 	issues   map[string]string
+	archived map[string]bool
 }
 
 func scanCatalog(root string, visit func(Note)) (noteCatalog, error) {
 	next := map[string]string{}
 	issues := map[string]string{}
+	archived := map[string]bool{}
 	err := visitNotes(root, func(note Note) {
 		if visit != nil {
 			visit(note)
+		}
+		if note.Archived != "" {
+			archived[note.Path] = true
 		}
 		if note.Invalid != "" || strings.TrimSpace(note.Content) == "" {
 			return
@@ -98,17 +103,20 @@ func scanCatalog(root string, visit func(Note)) (noteCatalog, error) {
 			}
 		}
 	}
-	return noteCatalog{readable: next, targets: valid, issues: issues}, nil
+	return noteCatalog{readable: next, targets: valid, issues: issues, archived: archived}, nil
 }
 
 // Only explicit top-level quote lines near the start can redirect a note.
 // Parsing the document keeps examples in code blocks inert.
 func replacementMarker(note Note) (string, string) {
 	const prefix = "Superseded by "
-	if !strings.Contains(note.Content, prefix) {
+	// The archive marker is not part of the note: it must not join the quote
+	// below it or use up the lines a redirect may stand in.
+	content := note.body()
+	if !strings.Contains(content, prefix) {
 		return "", ""
 	}
-	source := []byte(note.Content)
+	source := []byte(content)
 	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
 	target := ""
 	for block := doc.FirstChild(); block != nil; block = block.NextSibling() {
@@ -121,7 +129,7 @@ func replacementMarker(note Note) (string, string) {
 			}
 			for i := 0; i < p.Lines().Len(); i++ {
 				line := p.Lines().At(i)
-				if strings.Count(note.Content[:line.Start], "\n") >= 20 {
+				if strings.Count(content[:line.Start], "\n") >= 20 {
 					return target, ""
 				}
 				value := strings.TrimSpace(string(line.Value(source)))

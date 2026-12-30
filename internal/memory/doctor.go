@@ -4,10 +4,12 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
 type Finding struct {
+	Review    *ReviewDue        `json:"review,omitempty"`
 	Locations []PassageLocation `json:"locations,omitempty"`
 	Code      string            `json:"code"`
 	Path      string            `json:"path"`
@@ -38,6 +40,8 @@ func Doctor(root string) ([]Finding, error) {
 	seen := map[[32]byte]PassageLocation{}
 	groups := map[[32]byte]int{}
 	var notes []Note
+	today := time.Now().Format(time.DateOnly)
+	var reviews []Finding
 	catalog, err := scanCatalog(root, func(n Note) {
 		if n.Invalid != "" && n.Path != "INDEX.md" {
 			add("unreadable", n.Path, n.Invalid)
@@ -48,7 +52,12 @@ func Doctor(root string) ([]Finding, error) {
 				f.Chars, f.Limit = chars, indexLimit
 			}
 		}
-		for _, sec := range paragraphs(n.Content) {
+		// An archived note is history: its text is not compared with current notes.
+		var live []passage
+		if n.Archived == "" {
+			live = paragraphs(n.Content)
+		}
+		for _, sec := range live {
 			body := strings.Join(strings.Fields(sec.Body), " ")
 			if utf8.RuneCountInString(body) < 80 {
 				continue
@@ -73,6 +82,9 @@ func Doctor(root string) ([]Finding, error) {
 			}
 			f.Locations = append(f.Locations, PassageLocation{n.Path, sec.Start, sec.End})
 		}
+		if f := dueReview(n, today); f != nil {
+			reviews = append(reviews, *f)
+		}
 		n.Content = ""
 		notes = append(notes, n)
 	})
@@ -96,6 +108,10 @@ func Doctor(root string) ([]Finding, error) {
 		f := add("broken_link", "INDEX.md", "Restore "+path+" or update its link in INDEX.md.")
 		f.Target = path
 	}
+	for _, path := range index.ArchivedLinks {
+		f := add("archived_link", "INDEX.md", "INDEX.md links to archived note "+path+". Remove the link or restore the note.")
+		f.Target = path
+	}
 	for _, path := range index.Unindexed {
 		if catalog.targets[path] != "" {
 			continue
@@ -105,6 +121,11 @@ func Doctor(root string) ([]Finding, error) {
 	for _, n := range notes {
 		if issue := catalog.issues[n.Path]; issue != "" {
 			add("replacement", n.Path, issue+": check the Superseded by link.").Reason = issue
+		}
+	}
+	for _, f := range reviews {
+		if catalog.targets[f.Path] == "" {
+			findings = append(findings, f)
 		}
 	}
 	return findings, nil

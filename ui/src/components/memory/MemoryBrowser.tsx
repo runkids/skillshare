@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Archive,
+  ArchiveRestore,
   FileText,
   Folder,
   ChevronRight,
@@ -29,11 +31,16 @@ import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
 import NoteEditor from './NoteEditor';
 import { findingNotice } from './findingText';
-import { FEW_NOTES, groupFindings, noteList } from './memoryView';
+import { FEW_NOTES, archiveKept, groupFindings, noteList, withoutArchiveMark } from './memoryView';
 import { linkPath } from './noteFixes';
 
-// The fold of replaced notes. No folder is called this: a note's path has no empty part.
+const titleOf = (note: MemoryNote) =>
+  note.path === 'INDEX.md' ? note.path : note.title || note.path;
+
+// The folds of replaced and of archived notes. No folder is called either: a note's path has no
+// empty part.
 const OLD = '';
+const ARCHIVED = '/';
 
 /** The notes on the left, the latest first, and the picked one on the right, to read or to edit. A search shows its results on the right instead. */
 export default function MemoryBrowser({
@@ -47,6 +54,8 @@ export default function MemoryBrowser({
   onSaved,
   onMove,
   onDelete,
+  onArchive,
+  onRestore,
   onFix,
   search,
   results,
@@ -65,6 +74,8 @@ export default function MemoryBrowser({
   onSaved: (note: MemoryNote) => void;
   onMove: (note: MemoryNote) => void;
   onDelete: (note: MemoryNote) => void;
+  onArchive: (note: MemoryNote) => void;
+  onRestore: (note: MemoryNote) => void;
   onFix: (finding: MemoryFinding | { superseded: MemoryNote }) => void;
   search: ReactNode;
   /** Search results, shown in place of the note. */
@@ -82,15 +93,16 @@ export default function MemoryBrowser({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const list = noteList(notes);
+  const list = useMemo(() => noteList(notes), [notes]);
   const editing = params.has('edit');
   const listedNote = notes.find((note) => note.path === picked);
   const selected =
     listedNote ??
     held ??
     list.index ??
-    list.rows.flatMap((row) => ('note' in row ? [row.note] : []))[0] ??
-    list.old[0];
+    list.rows.find((row) => 'note' in row)?.note ??
+    list.old[0] ??
+    list.archived[0];
   const path = selected?.path ?? '';
   const invalid = selected?.invalid;
   const file = useQuery({
@@ -106,7 +118,8 @@ export default function MemoryBrowser({
     setFolds((prev) =>
       Object.fromEntries(
         Object.entries(prev).filter(
-          ([folder, open]) => open || (folder !== OLD && !path.startsWith(`${folder}/`)),
+          ([folder, open]) =>
+            open || (folder !== OLD && folder !== ARCHIVED && !path.startsWith(`${folder}/`)),
         ),
       ),
     );
@@ -121,40 +134,46 @@ export default function MemoryBrowser({
     if (top < frame.top) box.scrollTop -= frame.top - top + 6;
     else if (bottom > frame.bottom) box.scrollTop += bottom - frame.bottom + 6;
   }, [path]);
-  const paths = notes.map((note) => note.path);
-  const titles = notes.map((note) => note.title);
-  // The rest of the page calls this one by its file name, whatever its heading says.
-  const titleOf = (note: MemoryNote) =>
-    note.path === 'INDEX.md' ? note.path : note.title || note.path;
-  const noteLink = (to: string) => {
-    const next = new URLSearchParams(params);
-    next.set('note', to);
-    return `?${next}`;
-  };
-  const markdown: Components = {
-    a: ({ href, id, children }) => {
-      if (href && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(href)) {
-        const to = linkPath([...path.split('/').slice(0, -1), href].join('/'));
-        if (paths.includes(to)) return <Link to={noteLink(to)}>{children}</Link>;
-        if (/\.md$/i.test(to))
-          return (
-            <span className="text-warn">
-              {children}
-              {t('memory.deadLink', { path: to })}
-            </span>
-          );
-      }
-      return href?.startsWith('#') ? (
-        <a href={href} id={id}>
-          {children}
-        </a>
-      ) : (
-        <a href={href} target="_blank" rel="noopener noreferrer">
-          {children}
-        </a>
-      );
-    },
-  };
+  const paths = useMemo(() => new Set(notes.map((note) => note.path)), [notes]);
+  // Searching keeps the editor mounted. Reuse the rendered note too, especially
+  // a long INDEX.md with hundreds of links behind the results.
+  const preview = useMemo(() => {
+    if (!selected || !file.data || source || (editing && path === picked)) return null;
+    const noteLink = (to: string) => {
+      const next = new URLSearchParams(params);
+      next.set('note', to);
+      return `?${next}`;
+    };
+    const markdown: Components = {
+      a: ({ href, id, children }) => {
+        if (href && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(href)) {
+          const to = linkPath([...path.split('/').slice(0, -1), href].join('/'));
+          if (paths.has(to)) return <Link to={noteLink(to)}>{children}</Link>;
+          if (/\.md$/i.test(to))
+            return (
+              <span className="text-warn">
+                {children}
+                {t('memory.deadLink', { path: to })}
+              </span>
+            );
+        }
+        return href?.startsWith('#') ? (
+          <a href={href} id={id}>
+            {children}
+          </a>
+        ) : (
+          <a href={href} target="_blank" rel="noopener noreferrer">
+            {children}
+          </a>
+        );
+      },
+    };
+    return (
+      <MarkdownView size="lg" components={markdown}>
+        {withoutTitle(withoutArchiveMark(file.data.content ?? ''), titleOf(selected))}
+      </MarkdownView>
+    );
+  }, [selected, file.data, source, editing, picked, params, path, paths, t]);
   const unavailable = busy || !!invalid || !file.data || file.isFetching;
   const notePath = `${root}/${path}`;
   const copyPath = async () => {
@@ -167,104 +186,127 @@ export default function MemoryBrowser({
   };
   const newer = notes.find((note) => note.path === selected?.superseded_by);
   const unlisted = findings.some((f) => f.code === 'unindexed' && f.path === path);
-  const when = newer
-    ? 'memory.when.old'
-    : path === 'INDEX.md'
-      ? 'memory.when.always'
-      : unlisted
-        ? 'memory.when.unlisted'
-        : 'memory.when.related';
+  const archived = selected?.archived;
+  const when = archived
+    ? 'memory.when.archived'
+    : newer
+      ? 'memory.when.old'
+      : path === 'INDEX.md'
+        ? 'memory.when.always'
+        : unlisted
+          ? 'memory.when.unlisted'
+          : 'memory.when.related';
   const mine = groupFindings(findings.filter((f) => f.paths.includes(path))).flatMap(
     (group) => group.findings,
   );
   // One at a time: the next one shows once this one is dealt with.
   const problem = mine[0];
-  const notice = newer
-    ? t('memory.fix.superseded.notice', { name: titleOf(newer) })
-    : problem &&
-      findingNotice(problem, mine.filter((f) => f.code === problem.code).length, path, notes, t);
+  const notice = archived
+    ? t('memory.archive.notice', { date: archived, reason: selected.archive_reason ?? '' })
+    : newer
+      ? t('memory.fix.superseded.notice', { name: titleOf(newer) })
+      : problem &&
+        findingNotice(problem, mine.filter((f) => f.code === problem.code).length, path, notes, t);
   // Only the note asked for: another one may stand in while the list still loads.
   const edits = editing && path === picked && !!file.data;
 
-  // Folders opened or closed by hand; the others go by how many notes there are.
-  const isOpen = (folder: string) =>
-    folds[folder] ?? (notes.length <= FEW_NOTES || path.startsWith(`${folder}/`));
-  const shown = list.rows.filter((row) => {
-    const parts = ('note' in row ? row.note.path : row.folder).split('/').slice(0, -1);
-    return parts.every((_, i) => isOpen(parts.slice(0, i + 1).join('/')));
-  });
-  const row = (note: MemoryNote, depth = 0) => {
-    const on = !results && note.path === path;
-    // Two notes of one name are told apart by their files.
-    const twin = titles.indexOf(note.title) !== titles.lastIndexOf(note.title);
-    return (
-      <button
-        key={note.path}
-        type="button"
-        className={`ss-tn w-full shrink-0 text-start ${on ? 'sel' : ''}`}
-        style={{ '--d': depth } as CSSProperties}
-        disabled={busy}
-        aria-current={on ? 'true' : undefined}
-        title={note.path}
-        onClick={() => onOpen(note.path)}
-      >
-        <FileText size={14} aria-hidden className="ms-1 shrink-0 text-ink-3" />
-        <span className="min-w-0 flex-1 truncate">
-          {titleOf(note)}
-          {twin && <span className="font-mono text-[11.5px] text-ink-3"> {note.path}</span>}
-        </span>
-        {note.invalid ? (
-          <span className="ss-tag warn">{t('memory.invalid')}</span>
-        ) : (
-          <span className="shrink-0 text-[11.5px] text-ink-3">
-            {note === list.index
-              ? t('memory.group.always')
-              : note.modified_at && formatRelativeTime(note.modified_at, locale)}
+  const searching = !!results;
+  const navigation = useMemo(() => {
+    const titles = new Map<string, number>();
+    for (const note of notes) titles.set(note.title, (titles.get(note.title) ?? 0) + 1);
+    // Folders opened or closed by hand; the others go by how many notes there are.
+    const isOpen = (folder: string) =>
+      folds[folder] ?? (notes.length <= FEW_NOTES || path.startsWith(`${folder}/`));
+    const shown = list.rows.filter((row) => {
+      const parts = ('note' in row ? row.note.path : row.folder).split('/').slice(0, -1);
+      return parts.every((_, i) => isOpen(parts.slice(0, i + 1).join('/')));
+    });
+    const row = (note: MemoryNote, depth = 0) => {
+      const on = !searching && note.path === path;
+      // Two notes of one name are told apart by their files.
+      const twin = (titles.get(note.title) ?? 0) > 1;
+      return (
+        <button
+          key={note.path}
+          type="button"
+          className={`ss-tn w-full shrink-0 text-start ${on ? 'sel' : ''}`}
+          style={{ '--d': depth } as CSSProperties}
+          disabled={busy}
+          aria-current={on ? 'true' : undefined}
+          title={note.path}
+          onClick={() => onOpen(note.path)}
+        >
+          <FileText size={14} aria-hidden className="ms-1 shrink-0 text-ink-3" />
+          <span className="min-w-0 flex-1 truncate">
+            {titleOf(note)}
+            {twin && <span className="font-mono text-[11.5px] text-ink-3"> {note.path}</span>}
           </span>
+          {note.invalid ? (
+            <span className="ss-tag warn">{t('memory.invalid')}</span>
+          ) : (
+            <span className="shrink-0 text-[11.5px] text-ink-3">
+              {note === list.index
+                ? t('memory.group.always')
+                : note.modified_at && formatRelativeTime(note.modified_at, locale)}
+            </span>
+          )}
+        </button>
+      );
+    };
+    const fold = (key: string, label: string, count: number, depth: number, open: boolean) => (
+      <button
+        key={`${key}/`}
+        type="button"
+        className="ss-tn w-full shrink-0 text-start"
+        style={{ '--d': depth } as CSSProperties}
+        aria-expanded={open}
+        onClick={() => setFolds((prev) => ({ ...prev, [key]: !open }))}
+      >
+        <ChevronRight
+          size={14}
+          aria-hidden
+          className={`ms-1 shrink-0 text-ink-3 ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
+        />
+        {key !== OLD && key !== ARCHIVED && (
+          <Folder size={14} aria-hidden className="shrink-0 text-ink-3" />
         )}
+        <span
+          className={`min-w-0 flex-1 truncate ${key === OLD || key === ARCHIVED ? 'text-ink-3' : ''}`}
+        >
+          {label}
+        </span>
+        <span className="shrink-0 text-[11.5px] text-ink-3">{count}</span>
       </button>
     );
-  };
-  const fold = (key: string, label: string, count: number, depth: number, open: boolean) => (
-    <button
-      key={`${key}/`}
-      type="button"
-      className="ss-tn w-full shrink-0 text-start"
-      style={{ '--d': depth } as CSSProperties}
-      aria-expanded={open}
-      onClick={() => setFolds((prev) => ({ ...prev, [key]: !open }))}
-    >
-      <ChevronRight
-        size={14}
-        aria-hidden
-        className={`ms-1 shrink-0 text-ink-3 ${open ? 'rotate-90' : 'rtl:rotate-180'}`}
-      />
-      {key !== OLD && <Folder size={14} aria-hidden className="shrink-0 text-ink-3" />}
-      <span className={`min-w-0 flex-1 truncate ${key === OLD ? 'text-ink-3' : ''}`}>{label}</span>
-      <span className="shrink-0 text-[11.5px] text-ink-3">{count}</span>
-    </button>
-  );
-  const oldOpen = folds[OLD] ?? list.old.some((note) => note.path === path);
+    const oldOpen = folds[OLD] ?? list.old.some((note) => note.path === path);
+    const archivedOpen = folds[ARCHIVED] ?? list.archived.some((note) => note.path === path);
+    return (
+      <nav
+        ref={nav}
+        className={`ss-list min-h-0 !overflow-y-auto flex-col p-1.5 ${searching ? 'hidden @min-[700px]:flex' : 'flex flex-1'}`}
+        aria-label={t('memory.title')}
+      >
+        {list.index && row(list.index)}
+        {shown.map((item) =>
+          'note' in item
+            ? row(item.note, item.depth)
+            : fold(item.folder, item.label, item.count, item.depth, isOpen(item.folder)),
+        )}
+        {list.old.length > 0 && fold(OLD, t('memory.superseded'), list.old.length, 0, oldOpen)}
+        {oldOpen && list.old.map((note) => row(note, 1))}
+        {list.archived.length > 0 &&
+          fold(ARCHIVED, t('memory.archived'), list.archived.length, 0, archivedOpen)}
+        {archivedOpen && list.archived.map((note) => row(note, 1))}
+      </nav>
+    );
+  }, [busy, folds, list, locale, notes, onOpen, path, searching, t]);
   return (
-    // Side by side, both halves have one height and scroll on their own, however many notes there are
-    // and however long one is. In a single column the page scrolls.
-    <div className="grid grid-cols-1 @min-[700px]:h-[clamp(400px,calc(100dvh-180px),600px)] @min-[700px]:grid-cols-[272px_minmax(0,1fr)] @min-[700px]:grid-rows-[minmax(0,1fr)] gap-6">
+    <div
+      className={`grid grid-cols-1 @min-[700px]:grid-cols-[272px_minmax(0,1fr)] @min-[700px]:grid-rows-[minmax(0,1fr)] gap-6 ${searching ? '@min-[700px]:max-h-[clamp(400px,calc(100dvh-180px),600px)]' : '@min-[700px]:h-[clamp(400px,calc(100dvh-180px),600px)]'}`}
+    >
       <div className="flex max-h-[280px] @min-[700px]:max-h-none min-h-0 min-w-0 flex-col gap-2.5">
         {search}
-        <nav
-          ref={nav}
-          className={`ss-list min-h-0 flex-1 !overflow-y-auto flex-col p-1.5 ${results ? 'hidden @min-[700px]:flex' : 'flex'}`}
-          aria-label={t('memory.title')}
-        >
-          {list.index && row(list.index)}
-          {shown.map((item) =>
-            'note' in item
-              ? row(item.note, item.depth)
-              : fold(item.folder, item.label, item.count, item.depth, isOpen(item.folder)),
-          )}
-          {list.old.length > 0 && fold(OLD, t('memory.superseded'), list.old.length, 0, oldOpen)}
-          {oldOpen && list.old.map((note) => row(note, 1))}
-        </nav>
+        {navigation}
       </div>
       <div className="flex min-h-0 min-w-0 flex-col">
         {results}
@@ -322,23 +364,35 @@ export default function MemoryBrowser({
               </button>
             </div>
             {notice && !edits && (
-              <div className={`ss-note items-center ${newer ? 'inf' : 'warn'}`}>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{notice}</span>
+              <div className={`ss-note items-center ${archived || newer ? 'inf' : 'warn'}`}>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <bdi>{notice}</bdi>
+                </span>
                 <Button
                   variant="secondary"
                   size="sm"
                   className="shrink-0"
-                  disabled={busy}
-                  onClick={() => onFix(newer ? { superseded: selected } : problem)}
+                  disabled={archived ? unavailable : busy}
+                  onClick={() =>
+                    archived
+                      ? file.data && onRestore(file.data)
+                      : onFix(newer ? { superseded: selected } : problem)
+                  }
                 >
-                  {t(newer ? 'memory.fix.superseded.action' : `memory.fix.button.${problem.code}`)}
+                  {t(
+                    archived
+                      ? 'memory.archive.restore'
+                      : newer
+                        ? 'memory.fix.superseded.action'
+                        : `memory.fix.button.${problem.code}`,
+                  )}
                 </Button>
               </div>
             )}
             {edits ? (
               <NoteEditor
                 key={path}
-                note={file.data!}
+                note={{ ...file.data!, superseded_by: selected.superseded_by }}
                 hint={notice}
                 onSaved={onSaved}
                 onClose={onEditEnd}
@@ -364,9 +418,7 @@ export default function MemoryBrowser({
                   ) : source ? (
                     <CodeView content={file.data.content ?? ''} lang={path} />
                   ) : (
-                    <MarkdownView size="lg" components={markdown}>
-                      {withoutTitle(file.data.content ?? '', titleOf(selected))}
-                    </MarkdownView>
+                    preview
                   )}
                 </div>
               </div>
@@ -406,6 +458,25 @@ export default function MemoryBrowser({
                         icon: <FolderInput size={14} />,
                         onSelect: () => file.data && onMove(file.data),
                       },
+                      ...(archived
+                        ? [
+                            {
+                              key: 'restore',
+                              label: t('memory.archive.restore'),
+                              icon: <ArchiveRestore size={14} />,
+                              onSelect: () => file.data && onRestore(file.data),
+                            },
+                          ]
+                        : archiveKept(path)
+                          ? []
+                          : [
+                              {
+                                key: 'archive',
+                                label: t('memory.archive'),
+                                icon: <Archive size={14} />,
+                                onSelect: () => file.data && onArchive(file.data),
+                              },
+                            ]),
                       {
                         key: 'delete',
                         label: t('memory.delete'),

@@ -39,6 +39,8 @@ vi.mock('../../api/client', async (load) => {
       readMemoryNote: vi.fn(),
       writeMemoryNote: vi.fn(),
       deleteMemoryNote: vi.fn(),
+      archiveMemoryNote: vi.fn(),
+      restoreMemoryNote: vi.fn(),
       moveMemoryNote: vi.fn(),
       getMemoryGuidance: vi.fn(),
       planMemoryGuidance: vi.fn(),
@@ -307,6 +309,26 @@ it('requires confirmation and deletes the version shown in the preview', async (
   expect(api.deleteMemoryNote).toHaveBeenCalledWith('build.md', 'old');
 });
 
+it('archives only with a reason, sending the version that was read, and keeps the reason when refused', async () => {
+  vi.mocked(api.archiveMemoryNote).mockRejectedValue(
+    new ApiError(409, 'changed', { code: 'memory_conflict' }),
+  );
+  const user = userEvent.setup();
+  renderNotes();
+  await user.click(await screen.findByRole('button', { name: 'More actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Archive note' }));
+  const dialog = screen.getByRole('dialog');
+  const confirm = within(dialog).getByRole('button', { name: 'Archive' });
+  expect(confirm).toBeDisabled();
+  const field = within(dialog).getByLabelText('Why it no longer applies');
+  await user.type(field, '  Fixed upstream ');
+  await user.click(confirm);
+  expect(api.archiveMemoryNote).toHaveBeenCalledWith('build.md', 'Fixed upstream', 'old');
+  expect(await screen.findByText(/This note changed elsewhere/)).toBeInTheDocument();
+  expect(field).toHaveValue('  Fixed upstream ');
+  expect(api.deleteMemoryNote).not.toHaveBeenCalled();
+});
+
 it('keeps the destination draft open when the source version is stale', async () => {
   vi.mocked(api.moveMemoryNote).mockRejectedValue(
     new ApiError(409, 'changed', { code: 'memory_conflict' }),
@@ -429,7 +451,11 @@ it('fixes two links in a row, each against the file the last fix wrote', async (
   vi.mocked(api.listMemoryNotes).mockResolvedValue({
     root: '/shared/extras/memory',
     initialized: true,
-    notes: [{ path: 'INDEX.md', title: 'Index', version: 'v' }],
+    notes: [
+      { path: 'INDEX.md', title: 'Index', version: 'v' },
+      // A close name must not cause the repair to link to archived advice.
+      { path: 'one-old.md', title: 'Old one', version: 'v', archived: '2026-12-01' },
+    ],
     instructions: noGuidance,
   });
   vi.mocked(api.checkMemory).mockImplementation(async () => ({
@@ -554,4 +580,52 @@ it('takes back the first cut of a duplicate when the next note refuses its own',
   await user.click(dialog.getByRole('button', { name: 'Keep one copy' }));
   expect(await screen.findByText(/changed elsewhere and was read again/)).toBeInTheDocument();
   expect(api.writeMemoryNote).toHaveBeenLastCalledWith('b.md', text('b.md'), 'v2');
+});
+
+it('adds a review schedule to the draft only after an interval is selected', async () => {
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await edit(user, '!');
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  await user.click(screen.getByRole('combobox', { name: 'Review after' }));
+  await user.click(await screen.findByRole('option', { name: '90 days' }));
+  expect(screen.getByRole('textbox', { name: 'Build notes' })).toHaveValue(
+    `# Build!\n\n> Verified: ${new Date().toLocaleDateString('sv-SE')}\n> Review after: 90d\n`,
+  );
+  expect(api.writeMemoryNote).not.toHaveBeenCalled();
+});
+
+it('reconfirms only the checked date and preserves CRLF and the review interval', async () => {
+  const content = '# Build\r\n\r\n> Verified: 2024-01-01\r\n> Review after: 30d\r\n';
+  vi.mocked(api.readMemoryNote).mockResolvedValue({
+    path: 'build.md',
+    title: 'Build notes',
+    version: 'old',
+    content,
+  });
+  vi.mocked(api.checkMemory).mockResolvedValue({
+    findings: [
+      {
+        code: 'review_due',
+        path: 'build.md',
+        paths: ['build.md'],
+        detail: '',
+        start: 3,
+        review: { verified: '2024-01-01', due: '2024-01-31', today: '2026-03-02', version: 'old' },
+      },
+    ],
+  });
+  const user = userEvent.setup();
+  renderNotes();
+  await screen.findByRole('heading', { name: 'Build notes' });
+  await user.click(screen.getByRole('button', { name: 'Checks' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Archive' })).toBeEnabled());
+  await user.click(dialog.getByRole('button', { name: 'Still valid' }));
+  expect(api.writeMemoryNote).toHaveBeenCalledWith(
+    'build.md',
+    content.replace('2024-01-01', '2026-03-02'),
+    'old',
+  );
 });

@@ -83,7 +83,7 @@ func TestBriefNestedPins(t *testing.T) {
 
 func TestRecallBlankReplacement(t *testing.T) {
 	root := recallCorpus(t, map[string]string{"old.md": "# Legacy\n> Superseded by [new](new.md)", "new.md": " \n"})
-	hits, err := Recall(root, "legacy", 5, false)
+	hits, err := Recall(root, "legacy", 5, History{})
 	if err != nil || len(hits) != 1 || hits[0].Path != "old.md" || hits[0].Warning == "" || hits[0].Start != 1 {
 		t.Fatalf("%+v %v", hits, err)
 	}

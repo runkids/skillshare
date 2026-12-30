@@ -43,6 +43,9 @@ skillshare extras memory instructions --update-mode active -g
 | `init` | Đăng ký một extra thư mục không có target và tạo các mẫu `INDEX.md` và `LEARNED.md` còn thiếu; giữ nguyên các file và cấu hình hiện có |
 | `list` | Liệt kê ghi chú; `--search <text>` tìm kiếm trong tên file và nội dung, không phân biệt chữ hoa/thường |
 | `recall <query>` | Trả về các đoạn văn đã xếp hạng kèm đường dẫn, khoảng dòng và trích đoạn. `--limit <n>` chấp nhận 1–50 (mặc định 5). Dùng `--include-superseded` để tìm kiếm trực tiếp trong văn bản lịch sử. |
+| `archive <note.md>` | Lưu trữ tại chỗ với `--reason <text>` trên một dòng và `--version <hash>`. Không dùng cho INDEX.md hoặc LEARNED.md. |
+| `restore <note.md>` | Xóa dấu lưu trữ với `--version <hash>` hiện tại và giữ nguyên nội dung. |
+| `recap` | Xem thay đổi trong `--days <n>` ngày (1–365, mặc định 7) và kết quả kiểm tra hiện tại. Không tải lịch sử từ xa. |
 | `doctor` | Kiểm tra các ghi chú không đọc được, liên kết chỉ mục bị hỏng, ghi chú chưa được liệt kê và các thay thế không hợp lệ mà không chỉnh sửa. Đánh dấu `INDEX.md` vượt quá 4.000 điểm mã Unicode và các đoạn văn trùng lặp ít nhất 80 điểm mã sau khi chuẩn hóa khoảng trắng. |
 | `brief` | Đóng gói `## Pinned` từ `INDEX.md` trước, rồi đến ID và trạng thái tác vụ đang hoạt động tùy chọn (`--handoffs`), các kết quả khớp cho `--query <text>` và các đường dẫn được liên kết còn lại. `--budget <n>` đếm điểm mã Unicode (1–20.000, mặc định 2.000). Nếu chỉ riêng các mục đã ghim đã vượt quá, lệnh sẽ thất bại. JSON bao gồm `omitted` và `truncated`. |
 | `handoff` | Liệt kê các tác vụ đang hoạt động. Thêm `<id> --from <file>` hoặc `<id> --from -` để xem trước một ảnh chụp cục bộ mới. Thêm `--apply` để lưu nó. |
@@ -69,6 +72,12 @@ Recall quét các phần Markdown cục bộ mà không cần cơ sở dữ li�
 ```
 
 Phân giải liên kết tương đối với ghi chú cũ trong cùng thư mục bộ nhớ. Các liên kết recall và briefing đi theo các chuỗi hợp lệ. Target thiếu, chu trình và dấu hiệu xung đột giữ nguyên bản gốc hiển thị kèm cảnh báo. `show` luôn đọc file được yêu cầu.
+
+Dòng trích dẫn `> Keywords: phát hành, CI` gợi ý từ khóa cho phần hiện tại. Recall trả về `keywords` và `archived`. Thêm `--include-archived` để tìm ghi chú đã lưu trữ và `--include-superseded` để xem phiên bản đã thay thế. Brief bỏ qua ghi chú đã lưu trữ. Ghi chú có thể có `archived` và `archive_reason`. Kiểm tra liên kết trong `archived_links` khi doctor báo `archived_link`.
+
+`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). Ghi chú đến hạn vẫn có trong tìm kiếm và tóm tắt. Ghi chú không có lịch không hết hạn.
+
+`recap --json` trả về `mode`, `days`, `since`, `counts`, `changes`, `limitations` và `suggestions`. Với lịch sử Git cục bộ, so sánh mỗi ghi chú một lần với commit trước kỳ (`baseline`, `baseline_date`). Ghi chú chưa commit không tính là mới. Khi không có lịch sử phù hợp, chế độ `file_times` chỉ báo thời gian sửa file, có thể thay đổi khi đồng bộ hoặc checkout.
 
 ID tác vụ bắt đầu bằng một chữ cái hoặc chữ số ASCII và có thể chứa chữ cái, chữ số, `_` và `-` (tổng cộng 64 ký tự). Handoff ở lại trên máy này. Tác vụ toàn cục không có nhánh hoặc commit. Nếu một checkout biến mất, bạn vẫn có thể đóng các tác vụ của nó trong dashboard toàn cục. File đã hoàn thành vẫn đọc được theo ID. Dưới mục **Đã đóng**, hãy xóa một handoff đã hoàn thành để giải phóng ID của nó. **Xóa tất cả** trong chế độ xem toàn cục bao gồm các handoff đã đóng từ mọi dự án. Việc xóa loại bỏ mục khỏi danh sách và giữ một backup cục bộ trong `extras/backups/`. Nó không thu hồi dung lượng lưu trữ mà ảnh chụp sử dụng. Hãy restore nó từ **Backup → Files**. Hãy rà soát nội dung để tìm dữ liệu nhạy cảm trước khi xuất nó.
 

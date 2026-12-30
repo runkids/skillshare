@@ -72,7 +72,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		}
 	}
 	start := time.Now()
-	if opts.command == "init" || opts.command == "write" || opts.command == "delete" || opts.apply || opts.complete || opts.claim != "" {
+	if slices.Contains([]string{"init", "write", "delete", "archive", "restore"}, opts.command) || opts.apply || opts.complete || opts.claim != "" {
 		defer func() {
 			entry := oplog.NewEntry("memory-"+opts.command, statusFromErr(err), time.Since(start))
 			entry.Args = map[string]any{"path": opts.path, "scope": modeString(mode)}
@@ -89,7 +89,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		result = map[string]any{"root": root}
 	case "recall":
 		var hits []memory.Hit
-		hits, err = memory.Recall(root, opts.path, opts.limit, opts.includeSuperseded)
+		hits, err = memory.Recall(root, opts.path, opts.limit, memory.History{Superseded: opts.includeSuperseded, Archived: opts.includeArchived})
 		result = map[string]any{"hits": hits}
 		if err == nil && !opts.json {
 			if len(hits) == 0 {
@@ -102,6 +102,12 @@ func runMemory(mode runMode, opts memoryOptions) error {
 					label = "Partial match"
 				}
 				fmt.Printf("%s: %s\n", label, strings.Join(hit.Matched, ", "))
+				if len(hit.Keywords) > 0 {
+					fmt.Println("Keywords:", strings.Join(hit.Keywords, ", "))
+				}
+				if hit.Archived {
+					fmt.Println("Archived")
+				}
 				if hit.Replaces != "" {
 					fmt.Println("Replaces:", hit.Replaces)
 				}
@@ -137,6 +143,10 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		result = map[string]any{"root": root, "notes": notes}
 		if err == nil && !opts.json {
 			for _, note := range notes {
+				if note.Archived != "" {
+					fmt.Printf("%s\t%s\tarchived %s: %s\n", note.Path, note.Title, note.Archived, note.ArchiveReason)
+					continue
+				}
 				fmt.Printf("%s\t%s\n", note.Path, note.Title)
 			}
 			return nil
@@ -159,6 +169,18 @@ func runMemory(mode runMode, opts memoryOptions) error {
 	case "delete":
 		err = memory.Delete(root, opts.path, opts.version)
 		result = map[string]any{"success": err == nil, "path": opts.path}
+	case "archive":
+		result, err = memory.Archive(root, opts.path, opts.reason, opts.version, time.Now())
+	case "restore":
+		result, err = memory.Restore(root, opts.path, opts.version)
+	case "recap":
+		var report memory.RecapReport
+		report, err = memory.Recap(root, opts.days, time.Now())
+		result = report
+		if err == nil && !opts.json {
+			printMemoryRecap(report)
+			return nil
+		}
 	case "instructions":
 		text := memory.Instructions(root, projectRoot, opts.mode)
 		if !opts.json {
@@ -178,6 +200,10 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		ui.Done(ui.MarkOK, "Memory ready at "+shortenPath(root), 0)
 	case "write":
 		ui.Done(ui.MarkOK, "Saved "+opts.path, 0)
+	case "archive":
+		ui.Done(ui.MarkOK, "Archived "+opts.path, 0)
+	case "restore":
+		ui.Done(ui.MarkOK, "Restored "+opts.path, 0)
 	case "delete":
 		ui.Done(ui.MarkOK, "Deleted "+opts.path, 0)
 		extra, _, _ := memory.Extra(extras)
@@ -208,4 +234,40 @@ func readMemoryInput(from string) (string, error) {
 	}
 	data, err := io.ReadAll(io.LimitReader(input, memory.MaxNoteBytes+1))
 	return string(data), err
+}
+
+// printMemoryRecap prints paths, kinds and counts; a recap holds no note text.
+func printMemoryRecap(report memory.RecapReport) {
+	since := report.Since
+	if len(since) >= 10 {
+		since = since[:10]
+	}
+	switch {
+	case report.Mode == memory.RecapFileTimes:
+		fmt.Printf("Last %d days (since %s), by file modification time\n", report.Days, since)
+	case report.Baseline == "":
+		fmt.Printf("Last %d days (since %s), compared with the start of the Git history\n", report.Days, since)
+	default:
+		fmt.Printf("Last %d days (since %s), compared with commit %.12s of %s\n", report.Days, since, report.Baseline, report.BaselineDate)
+	}
+	if len(report.Changes) == 0 {
+		ui.Note("No note changed in this period.")
+	}
+	for _, kind := range []string{"added", "edited", "superseded", "archived", "restored", "removed", "uncommitted", "modified"} {
+		if count := report.Counts[kind]; count > 0 {
+			fmt.Printf("%s\t%d\n", kind, count)
+		}
+	}
+	for _, change := range report.Changes {
+		fmt.Printf("%s\t%s\n", change.Kind, change.Path)
+	}
+	for _, limit := range report.Limitations {
+		ui.Note(limit.Text())
+	}
+	if len(report.Suggestions) > 0 {
+		fmt.Println("To review:")
+		for _, finding := range report.Suggestions {
+			fmt.Printf("%s\t%s\t%s\n", finding.Code, finding.Path, finding.Detail)
+		}
+	}
 }

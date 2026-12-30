@@ -30,13 +30,16 @@ Extras 是 skillshare 管理的額外資源類型——可以把它想成「給�
 |---|---|
 | `init` | 建立沒有 targets 的 memory extra，補上缺少的 `INDEX.md`、`LEARNED.md`，保留既有檔案與設定 |
 | `list` | 列出筆記；`--search <text>` 不分大小寫搜尋路徑與內容，包含子資料夾 |
-| `recall <query>` | 依相關性列出段落、路徑、行號範圍和摘要。`--limit <n>` 可設 1–50（預設 5）。加上 `--include-superseded` 可直接搜尋舊版內容。 |
+| `recall <query>` | 依相關性列出段落、路徑、行號範圍和摘要。`--limit <n>` 可設 1–50（預設 5）。加上 `--include-superseded` 可直接搜尋舊版內容，加上 `--include-archived` 可搜尋已封存的筆記。 |
 | `doctor` | 唯讀檢查無法讀取的筆記、失效的索引連結、未列入索引的筆記及無效的取代關係。另標出超過 4,000 個 Unicode 碼位的 `INDEX.md`，以及統一空白後達 80 個碼位的重複段落內文。 |
+| `recap` | 整理最近 `--days <n>` 天（1–365，預設 7）哪些筆記有變動，並列出目前 `doctor` 的檢查結果。唯讀；不會印出筆記內容，也不會 fetch。 |
 | `brief` | 依序放入 `INDEX.md` 的 `## Pinned`、選用的進行中任務 ID 與狀態（`--handoffs`）、`--query <text>` 的命中段落和其餘連結路徑。`--budget <n>` 以 Unicode 碼位計算（1–20,000，預設 2,000）。置頂內容超量時會報錯。JSON 包含 `omitted` 和 `truncated`。 |
 | `handoff` | 列出進行中的任務。加上 `<id> --from <file>` 或 `<id> --from -` 預覽新的本機交接紀錄，再加 `--apply` 儲存。 |
 | `resume <id>` | 單純讀取不會接手。用 `--claim <owner>` 接手待處理任務，或用 `--complete` 完成任何進行中的任務。兩者都要使用最近一次 `resume <id> --json` 取得的 `--version <hash>`。 |
 | `show <note.md>` | 讀取筆記；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 從檔案或 stdin 讀取內容；新增時不指定 `--version`，更新須使用最近讀取的 version |
+| `archive <note.md> --reason <text> --version <hash>` | 把筆記標為不再適用。原因只能一行。檔案留在原位 |
+| `restore <note.md> --version <hash>` | 只移除封存標記，其他不變 |
 | `delete <note.md> --version <hash>` | 備份後刪除指定版本，拒絕過期或缺少的 version |
 | `instructions` | 輸出指向實際 source 資料夾的讀取指引；兩種模式都會在每個 task 開始時讀 `INDEX.md`；`--update-mode passive`（預設）讓 Agent 提出值得記的事實、只在使用者要求時更新筆記，`--update-mode active` 讓 Agent 把這類事實存在這裡而不是工具自己的記憶、拿不準時先提議 |
 
@@ -55,6 +58,38 @@ Recall 直接掃描本機 Markdown 段落，不需要資料庫。查詢依空白
 ```
 
 連結以舊筆記所在目錄為基準，須留在同一記憶資料夾內。Recall 和 brief 的索引連結會沿有效的取代關係找到最新筆記。目標缺失、循環或標記衝突時會保留舊筆記並警告。`show` 一律讀取指定檔案。
+
+筆記不再適用、也沒有新筆記取代時，用剛讀到的 version 封存它。
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+封存會在檔案最前面加上這兩行和一個空行。筆記其餘內容逐位元組不變，舊版本和其他寫入一樣會先備份。
+
+```md
+> Archived: 2026-12-30
+> Reason: Runner retired
+```
+
+`recall` 和 `brief` 會略過已封存的筆記，`list` 會標出封存日期和原因。`show` 仍會印出檔案。`restore` 只移除這段標記，所以筆記會和封存前完全相同。手動輸入的標記必須是相同格式，並且從檔案第一個位元組開始才算數。`INDEX.md` 和 `LEARNED.md` 不能封存。`INDEX.md` 裡指向已封存筆記的連結不會自動移除：`doctor` 會以 `archived_link` 列出。JSON 會在筆記加上 `archived`（日期）和 `archive_reason`，在 recall 結果加上 `archived`。
+
+`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). 待確認的筆記仍可用於搜尋和任務摘要。沒有設定週期的筆記不會過期。
+
+想讓段落能用它沒寫到的字找到，請在該段落裡加一行提示。
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+查詢字詞只符合提示時仍會找到該段落，JSON 結果會把它列在 `keywords`。符合的字詞數和標題符合數相同時，由提示找到的段落排在由內文找到的段落前面。同樣的文字放在程式碼區塊裡只算一般內容。
+
+記憶資料夾有 commit 到 Git 時，`recap` 會拿筆記和期間開始前最後一個本機 commit 比較。每份筆記只算一次：新增、編輯、被取代、封存、還原或移除；從未 commit 的筆記列為未 commit。沒有可用的歷史時只列出檔案修改時間，而 checkout、複製或同步都可能改變這些時間。JSON 會回傳 `mode`（`git` 或 `file_times`）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations` 和 `suggestions`。每項限制都有 `code`：`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted` 或 `unreadable`。shallow 或 partial clone 不會被加深或下載。
+
+在儀表板中，請用 **更多操作 → 封存筆記** 和 **還原**、搜尋的 **包含已封存的筆記** 開關，以及 **Memory → 近期變更**。
 
 任務 ID 以 ASCII 英文字母或數字開頭，僅可使用英文字母、數字、`_` 和 `-`，最長 64 字元。交接只存於本機。全域交接不記錄分支或 commit。專案資料夾消失後，仍可在全域儀表板結案。結案後檔案會保留，仍可依 ID 讀取。從「已結案」刪除交接後即可重用 ID。全域頁的「全部刪除」包含所有專案的已結案交接。刪除會移除清單項目，備份仍留在本機的 `extras/backups/`，不會釋放交接內容占用的磁碟空間。可從「備份 → 檔案」還原。匯出前請檢查敏感內容。
 

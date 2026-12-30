@@ -30,13 +30,16 @@ Extras 是 skillshare 管理的额外资源类型 —— 可以把它们理解�
 |---|---|
 | `init` | 创建没有 targets 的 memory extra，补上缺少的 `INDEX.md`、`LEARNED.md`，保留现有文件和设置 |
 | `list` | 列出笔记；`--search <text>` 忽略大小写搜索路径和内容，包含子目录 |
-| `recall <query>` | 按相关性列出段落、路径、行号范围和摘要。`--limit <n>` 可设为 1–50（默认 5）。加上 `--include-superseded` 可直接搜索旧版内容。 |
+| `recall <query>` | 按相关性列出段落、路径、行号范围和摘要。`--limit <n>` 可设为 1–50（默认 5）。加上 `--include-superseded` 可直接搜索旧版内容，加上 `--include-archived` 可搜索已归档的笔记。 |
 | `doctor` | 只读检查无法读取的笔记、失效的索引链接、未列入索引的笔记及无效的替代关系。另标出超过 4,000 个 Unicode 码点的 `INDEX.md`，以及统一空白后达到 80 个码点的重复段落正文。 |
+| `recap` | 汇总最近 `--days <n>` 天（1–365，默认 7）哪些笔记有变动，并列出当前 `doctor` 的检查结果。只读；不会输出笔记内容，也不会 fetch。 |
 | `brief` | 依次放入 `INDEX.md` 的 `## Pinned`、可选的进行中任务 ID 与状态（`--handoffs`）、`--query <text>` 的匹配段落和其余链接路径。`--budget <n>` 按 Unicode 码点计算（1–20,000，默认 2,000）。置顶内容超限时报错。JSON 包含 `omitted` 和 `truncated`。 |
 | `handoff` | 列出进行中的任务。加上 `<id> --from <file>` 或 `<id> --from -` 预览新的本地交接记录，再加 `--apply` 保存。 |
 | `resume <id>` | 单纯读取不会接手。用 `--claim <owner>` 接手待处理任务，或用 `--complete` 完成任何进行中的任务。两者都要使用最近一次 `resume <id> --json` 获取的 `--version <hash>`。 |
 | `show <note.md>` | 读取笔记；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 从文件或 stdin 读取内容；创建时不指定 `--version`，更新须使用最近读取的 version |
+| `archive <note.md> --reason <text> --version <hash>` | 把笔记标为不再适用。原因只能一行。文件留在原位 |
+| `restore <note.md> --version <hash>` | 只移除归档标记，其他不变 |
 | `delete <note.md> --version <hash>` | 备份后删除指定版本，拒绝过期或缺少的 version |
 | `instructions` | 输出指向实际 source 目录的读取指引；两种模式都会在每个 task 开始时读 `INDEX.md`；`--update-mode passive`（默认）让 Agent 提出值得记的事实、只在用户要求时更新笔记，`--update-mode active` 让 Agent 把这类事实保存在这里而不是工具自己的记忆、拿不准时先提议 |
 
@@ -55,6 +58,38 @@ Recall 直接扫描本地 Markdown 段落，无需数据库。查询按空白分
 ```
 
 链接相对于旧笔记所在目录，须留在同一记忆文件夹内。Recall 和 brief 的索引链接会沿有效的替代关系找到最新笔记。目标缺失、循环或标记冲突时会保留旧笔记并警告。`show` 始终读取指定文件。
+
+笔记不再适用、也没有新笔记替代时，用刚读到的 version 归档它。
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+归档会在文件最前面加上这两行和一个空行。笔记其余内容逐字节不变，旧版本和其他写入一样会先备份。
+
+```md
+> Archived: 2026-12-30
+> Reason: Runner retired
+```
+
+`recall` 和 `brief` 会跳过已归档的笔记，`list` 会标出归档日期和原因。`show` 仍会输出文件。`restore` 只移除这段标记，所以笔记会和归档前完全相同。手动输入的标记必须是相同格式，并且从文件第一个字节开始才算数。`INDEX.md` 和 `LEARNED.md` 不能归档。`INDEX.md` 里指向已归档笔记的链接不会自动移除：`doctor` 会以 `archived_link` 列出。JSON 会在笔记上加 `archived`（日期）和 `archive_reason`，在 recall 结果上加 `archived`。
+
+`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). 待复核的笔记仍可用于搜索和任务摘要。没有设置周期的笔记不会过期。
+
+想让段落能用它没写到的词找到，请在该段落里加一行提示。
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+查询词只匹配提示时仍会找到该段落，JSON 结果会把它列在 `keywords`。匹配的词数和标题匹配数相同时，由提示找到的段落排在由正文找到的段落前面。同样的文字放在代码块里只算普通内容。
+
+记忆文件夹已 commit 到 Git 时，`recap` 会拿笔记和时间段开始前最后一个本地 commit 比较。每份笔记只算一次：新增、编辑、被替代、归档、恢复或移除；从未 commit 的笔记列为未 commit。没有可用的历史时只列出文件修改时间，而 checkout、复制或同步都可能改变这些时间。JSON 会返回 `mode`（`git` 或 `file_times`）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations` 和 `suggestions`。每项限制都有 `code`：`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted` 或 `unreadable`。shallow 或 partial clone 不会被加深或下载。
+
+在仪表板中，请用 **更多操作 → 归档笔记** 和 **恢复**、搜索的 **包含已归档的笔记** 开关，以及 **Memory → 近期更改**。
 
 任务 ID 以 ASCII 英文字母或数字开头，仅可使用英文字母、数字、`_` 和 `-`，最长 64 个字符。交接仅保存在本机。全局交接不记录分支或 commit。项目文件夹消失后，仍可在全局仪表板标记完成。完成后文件保留，仍可按 ID 读取。删除已完成的交接后即可重用 ID。全局页面的“全部删除”包含所有项目中已完成的交接。删除会移除列表项，备份仍保存在本机的 `extras/backups/`，不会释放交接内容所占的磁盘空间。可以从“备份 → 文件”恢复。导出前请检查敏感内容。
 

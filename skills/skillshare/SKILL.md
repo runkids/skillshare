@@ -45,7 +45,7 @@ Check `skillshare <command> --help` if the installed version differs from these 
   in the same scope. Explain the next step before acting.
   Preview deletion of completed handoffs with `--delete --version <hash>`. Apply only with approval.
   Read [extras.md](references/extras.md) for scope, version checks, and agent setup.
-  For a session retrospective or Dreaming across saved notes, read
+  For retrospectives, Dreaming or reviews with optional session evidence, read
   [memory-review.md](references/memory-review.md). The host agent performs the review;
   Skillshare never launches or schedules an agent.
 - MCP uses its own receiving targets and source definitions. Read [mcp.md](references/mcp.md)

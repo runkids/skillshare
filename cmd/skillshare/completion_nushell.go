@@ -836,7 +836,7 @@ export extern "skillshare extras" [
 ]
 
 export extern "skillshare extras memory" [
-    command?: string@[init list show write delete instructions recall doctor brief handoff resume]
+    command?: string@[init list show write delete instructions recall doctor brief handoff resume archive restore recap]
     argument?: string        # Relative Markdown path, search query or handoff ID
     --from: string           # Input file or - for stdin
     --version: string        # Last read hash for updates
@@ -844,6 +844,9 @@ export extern "skillshare extras memory" [
     --update-mode: string    # instructions: passive or active
     --limit: int             # recall: maximum hits
     --include-superseded     # recall: include old decisions
+    --include-archived       # recall: include archived notes
+    --reason: string         # archive: why the note no longer applies
+    --days: int              # recap: days to look back
     --query: string          # brief: search terms
     --budget: int            # brief: character budget
     --handoffs               # brief: include local handoffs

@@ -76,9 +76,21 @@ export function nearestNote(missing: string, paths: string[]): string | undefine
     .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))[0]?.path;
 }
 
+export function hasReviewSchedule(draft: string) {
+  if (!draft.includes('> Verified:') && !draft.includes('> Review after:')) return false;
+  const lines = draft.split('\n');
+  const inFence = fenced(lines);
+  return lines.some((line, i) => !inFence[i] && /^> (?:Verified|Review after):/.test(line));
+}
+
 /** Ways to mend a link in INDEX.md: lead it to the note it most likely meant, or drop its line.
  *  None when the link is not written on the page as a plain one, so only its author can tell. */
-export function brokenLinkFixes(index: ReadNote, missing: string, paths: string[]): NoteFix[] {
+export function brokenLinkFixes(
+  index: ReadNote,
+  missing: string,
+  paths: string[],
+  kind: 'broken' | 'archived' = 'broken',
+): NoteFix[] {
   const before = index.content ?? '';
   const lines = before.split('\n');
   const inFence = fenced(lines);
@@ -89,6 +101,23 @@ export function brokenLinkFixes(index: ReadNote, missing: string, paths: string[
   const change = (after: string): NoteChange[] => [
     { path: index.path, before, after, version: index.version },
   ];
+  // Retiring a note does not retire independent advice beside its link.
+  if (kind === 'archived') {
+    const remove = new Set(at);
+    const after = lines
+      .flatMap((line, i) => {
+        if (!remove.has(i)) return [line];
+        const item = line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '');
+        if (item !== line && item.trim() === links(line)[0][0]) return [];
+        return [
+          line.replace(LINK, (whole, label: string, to: string) =>
+            linkPath(to) === missing ? label : whole,
+          ),
+        ];
+      })
+      .join('\n');
+    return [{ id: 'drop', changes: change(after) }];
+  }
   const fixes: NoteFix[] = [];
   const linked = new Set(
     lines.flatMap((line, i) => (inFence[i] ? [] : links(line).map((link) => linkPath(link[2])))),

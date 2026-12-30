@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, FileText, FlaskConical, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarClock, FileText, FlaskConical, Plus, Sparkles } from 'lucide-react';
 import { api } from '../../api/client';
 import { useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
@@ -13,6 +13,7 @@ const TOOLS = [
   { kind: 'trial', icon: FlaskConical, label: 'memory.trial', hint: 'memory.tool.trial' },
   { kind: 'brief', icon: FileText, label: 'memory.brief.title', hint: 'memory.tool.brief' },
   { kind: 'organize', icon: Sparkles, label: 'memory.tidy', hint: 'memory.tool.tidy' },
+  { kind: 'recap', icon: CalendarClock, label: 'memory.recap', hint: 'memory.tool.recap' },
 ] as const;
 
 /** What the notes can be used for, in plain sight at the top of the Memory tab. */
@@ -31,7 +32,7 @@ export default function MemoryTools({ onOpen }: { onOpen: (dialog: MemoryDialog)
   return (
     <section className="@container" aria-label={t('memory.tools')}>
       {/* Every cell draws its top and left rule; the clipped frame hides the outer ones. */}
-      <div className="ss-list grid grid-cols-1 @min-[700px]:grid-cols-3">
+      <div className="ss-list grid grid-cols-1 @min-[500px]:grid-cols-2 @min-[960px]:grid-cols-4">
         {TOOLS.map(({ kind, icon: Icon, label, hint }, i) => (
           <button
             key={kind}

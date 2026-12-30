@@ -12,10 +12,10 @@ import (
 type memoryOptions struct {
 	command, path, from, version, search, mode   string
 	json                                         bool
-	query, claim                                 string
-	limit, budget                                int
+	query, claim, reason                         string
+	limit, budget, days                          int
 	includeSuperseded, handoffs, apply, complete bool
-	completed, deleteHandoff                     bool
+	completed, deleteHandoff, includeArchived    bool
 }
 
 func memoryTextOutput(args []string) bool {
@@ -34,7 +34,7 @@ func memoryTextOutput(args []string) bool {
 }
 
 func cmdExtrasMemory(args []string) error {
-	mode, rest, err := parseModeArgs(args, "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim")
+	mode, rest, err := parseModeArgs(args, "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim", "--reason", "--days")
 	if err != nil {
 		return err
 	}
@@ -46,10 +46,11 @@ func cmdExtrasMemory(args []string) error {
 		printMemoryHelp()
 		return nil
 	}
-	opts := memoryOptions{command: rest[0], limit: memory.DefaultRecallLimit, budget: memory.DefaultBriefBudget}
+	opts := memoryOptions{command: rest[0], limit: memory.DefaultRecallLimit, budget: memory.DefaultBriefBudget, days: memory.DefaultRecapDays}
 	allowed := map[string]string{
 		"--search": "list", "--update-mode": "instructions",
-		"--limit": "recall", "--include-superseded": "recall",
+		"--limit": "recall", "--include-superseded": "recall", "--include-archived": "recall",
+		"--reason": "archive", "--days": "recap",
 		"--query": "brief", "--budget": "brief", "--handoffs": "brief",
 		"--apply": "handoff", "--completed": "handoff", "--delete": "handoff", "--claim": "resume", "--complete": "resume",
 	}
@@ -68,6 +69,8 @@ func cmdExtrasMemory(args []string) error {
 			opts.json = true
 		case "--include-superseded":
 			opts.includeSuperseded = true
+		case "--include-archived":
+			opts.includeArchived = true
 		case "--handoffs":
 			opts.handoffs = true
 		case "--delete":
@@ -78,7 +81,7 @@ func cmdExtrasMemory(args []string) error {
 			opts.apply = true
 		case "--complete":
 			opts.complete = true
-		case "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim":
+		case "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim", "--reason", "--days":
 			flag := rest[i]
 			if i+1 == len(rest) {
 				return fmt.Errorf("%s requires a value", flag)
@@ -95,6 +98,13 @@ func cmdExtrasMemory(args []string) error {
 				opts.mode = rest[i]
 			case "--query":
 				opts.query = rest[i]
+			case "--reason":
+				opts.reason = rest[i]
+			case "--days":
+				opts.days, err = strconv.Atoi(rest[i])
+				if err != nil {
+					return fmt.Errorf("--days must be between 1 and %d", memory.MaxRecapDays)
+				}
 			case "--limit":
 				opts.limit, err = strconv.Atoi(rest[i])
 				if err != nil {
@@ -119,7 +129,7 @@ func cmdExtrasMemory(args []string) error {
 		}
 	}
 	switch opts.command {
-	case "init", "list", "instructions", "doctor", "brief":
+	case "init", "list", "instructions", "doctor", "brief", "recap":
 		if opts.path != "" || opts.from != "" || opts.version != "" {
 			return fmt.Errorf("%s does not accept a note or write options", opts.command)
 		}
@@ -159,6 +169,14 @@ func cmdExtrasMemory(args []string) error {
 		if opts.path == "" || opts.version == "" || opts.from != "" {
 			return fmt.Errorf("delete requires a note path and --version <hash>")
 		}
+	case "archive":
+		if opts.path == "" || opts.version == "" || opts.from != "" || strings.TrimSpace(opts.reason) == "" {
+			return fmt.Errorf("archive requires a note path, --reason <text> and --version <hash>")
+		}
+	case "restore":
+		if opts.path == "" || opts.version == "" || opts.from != "" {
+			return fmt.Errorf("restore requires a note path and --version <hash>")
+		}
 	default:
 		return fmt.Errorf("unknown memory command: %s", opts.command)
 	}
@@ -173,8 +191,10 @@ func printMemoryHelp() {
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"init", "Create the memory extra with INDEX.md and LEARNED.md"},
 			{"list [--search <text>]", "List notes, searching names and content"},
-			{"recall <query> [--limit <n>] [--include-superseded]", ""},
+			{"recall <query> [--limit <n>] [--include-superseded] [--include-archived]", ""},
 			{"", "Rank passages (1–50, default 5). Use -- before a query starting with a dash."},
+			{"", "Archived and superseded notes are left out unless their flag is given."},
+			{"recap [--days <n>]", "Summarize which notes changed (1–365 days, default 7). Read-only."},
 			{"doctor", "Check the index and notes without changing them"},
 			{"brief [--query <text>] [--budget <n>] [--handoffs]", ""},
 			{"", "Prepare context (1–20000 characters, default 2000). Include active handoffs from this scope."},
@@ -192,6 +212,10 @@ func printMemoryHelp() {
 			{"", "Print guidance to add to your agent instructions"},
 			{"delete <note.md> --version <hash>", ""},
 			{"", "Back up and delete the last read version"},
+			{"archive <note.md> --reason <text> --version <hash>", ""},
+			{"", "Mark advice that no longer applies. The note stays, out of recall and brief."},
+			{"restore <note.md> --version <hash>", ""},
+			{"", "Make an archived note current again"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--json", "Emit JSON"},
@@ -201,6 +225,8 @@ func printMemoryHelp() {
 		helpNotes("Notes",
 			"An empty --version creates a new note. To update, use the version from show --json.",
 			"Changes are backed up; a stale version is rejected. Native automatic memory is separate.",
+			"A section can start with `> Keywords: 發版, publishing` to be found by words it does not use.",
+			"recap compares with local Git history when the notes are committed; otherwise it lists file modification times only. It never fetches.",
 			"Both modes read INDEX.md at the start of each task. --update-mode passive (default) points out facts worth keeping and saves them only when asked; active saves them here instead of the tool's own memory and proposes ones it is unsure of.",
 		),
 	)

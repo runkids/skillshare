@@ -265,3 +265,115 @@ func TestExtrasMemory_DeleteHandoff(t *testing.T) {
 		run("resume", "task", "--json").AssertOutputContains(t, `"status":"completed"`)
 	}
 }
+
+func TestExtrasMemory_ArchiveRestoreAndRecap(t *testing.T) {
+	for _, projectMode := range []bool{false, true} {
+		t.Run(map[bool]string{false: "global", true: "project"}[projectMode], func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir, scope := sb.Home, "-g"
+			if projectMode {
+				dir, scope = filepath.Join(sb.Home, "project"), "-p"
+				sb.WriteProjectConfig(dir, "targets: []\n")
+			} else {
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			}
+			run := func(args ...string) *testutil.Result {
+				t.Helper()
+				return sb.RunCLIInDir(dir, append([]string{"extras", "memory", scope}, args...)...)
+			}
+			show := func(path string) memory.Note {
+				t.Helper()
+				shown := run("show", path, "--json")
+				shown.AssertSuccess(t)
+				var note memory.Note
+				if err := json.Unmarshal([]byte(shown.Stdout), &note); err != nil {
+					t.Fatal(err)
+				}
+				return note
+			}
+			run("init").AssertSuccess(t)
+			body := "# CI\n\n> Verified: 2020-01-01\n> Review after: 90d\n\n## Release checklist\n\n> Keywords: 發版, publishing\n\nRetry the upload job.\n"
+			sb.RunCLIInDirWithInput(dir, body, "extras", "memory", scope, "write", "ci.md", "--from", "-").AssertSuccess(t)
+			run("doctor", "--json").AssertOutputContains(t, `"code":"review_due"`)
+			hinted := run("recall", "發版", "--json")
+			hinted.AssertSuccess(t)
+			hinted.AssertOutputContains(t, `"keywords":["發版"]`)
+			hinted.AssertOutputContains(t, `"excerpt":"Retry the upload job."`)
+
+			note := show("ci.md")
+			for _, args := range [][]string{
+				{"archive", "ci.md", "--version", note.Version},
+				{"archive", "ci.md", "--reason", "  ", "--version", note.Version},
+				{"archive", "ci.md", "--reason", "Fixed upstream"},
+				{"archive", "ci.md", "--reason", "Fixed upstream", "--version", "stale"},
+				{"archive", "../ci.md", "--reason", "Fixed upstream", "--version", note.Version},
+				{"archive", "INDEX.md", "--reason", "Fixed upstream", "--version", show("INDEX.md").Version},
+				{"restore", "ci.md", "--version", note.Version},
+				{"restore", "ci.md", "--reason", "x", "--version", note.Version},
+				{"recall", "upload", "--days", "3"},
+				{"recap", "--days", "0"}, {"recap", "--days", "366"}, {"recap", "--days", "week"}, {"recap", "ci.md"},
+			} {
+				run(args...).AssertFailure(t)
+			}
+			if got := show("ci.md"); got.Version != note.Version {
+				t.Fatal("a refused command changed the note")
+			}
+			archived := run("archive", "ci.md", "--reason", "Fixed upstream", "--version", note.Version, "--json")
+			archived.AssertSuccess(t)
+			archived.AssertOutputContains(t, `"archive_reason":"Fixed upstream"`)
+			if got := show("ci.md"); got.Archived == "" || !strings.HasSuffix(got.Content, body) {
+				t.Fatalf("archived note: %+v", got)
+			}
+			run("list").AssertOutputContains(t, "archived "+show("ci.md").Archived+": Fixed upstream")
+			run("list", "--json").AssertOutputContains(t, `"archived":"`)
+			if hits := run("recall", "upload", "--json"); strings.Contains(hits.Stdout, "ci.md") {
+				t.Fatalf("archived note recalled: %s", hits.Stdout)
+			}
+			if hits := run("recall", "upload", "--include-superseded", "--json"); strings.Contains(hits.Stdout, "ci.md") {
+				t.Fatalf("superseded history shows archived notes: %s", hits.Stdout)
+			}
+			run("recall", "upload", "--include-archived", "--json").AssertOutputContains(t, `"archived":true`)
+			run("recall", "upload", "--include-archived").AssertOutputContains(t, "Archived")
+			if brief := run("brief", "--query", "upload"); strings.Contains(brief.Stdout, "ci.md") {
+				t.Fatalf("archived note in brief: %s", brief.Stdout)
+			}
+			restored := run("restore", "ci.md", "--version", show("ci.md").Version)
+			restored.AssertSuccess(t)
+			if got := show("ci.md"); got.Content != body || got.Version != note.Version {
+				t.Fatalf("restore changed the note: %q", got.Content)
+			}
+			run("recall", "upload", "--json").AssertOutputContains(t, "ci.md")
+
+			recap := run("recap", "--json")
+			recap.AssertSuccess(t)
+			var report memory.RecapReport
+			if err := json.Unmarshal([]byte(recap.Stdout), &report); err != nil {
+				t.Fatal(err)
+			}
+			if report.Mode != memory.RecapFileTimes || report.Days != memory.DefaultRecapDays || report.Counts["modified"] != 3 || strings.Contains(recap.Stdout, "Retry the upload job") {
+				t.Fatalf("recap: %s", recap.Stdout)
+			}
+			text := run("recap", "--days", "30")
+			text.AssertSuccess(t)
+			text.AssertOutputContains(t, "Last 30 days")
+			text.AssertOutputContains(t, "by file modification time")
+			text.AssertOutputContains(t, "modified\tci.md")
+
+			if projectMode {
+				entries, err := oplog.Read(config.ProjectConfigPath(dir), oplog.OpsFile, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				counts := map[string]int{}
+				for _, e := range entries {
+					counts[e.Command+":"+e.Status]++
+				}
+				// Refused changes are logged too; the read-only recap never is.
+				if counts["memory-archive:ok"] != 1 || counts["memory-restore:ok"] != 1 || counts["memory-archive:error"] == 0 || counts["memory-recap:ok"] != 0 {
+					t.Fatalf("operation log: %v", counts)
+				}
+			}
+		})
+	}
+}

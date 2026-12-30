@@ -20,7 +20,7 @@ export default function OrganizeDialog({ root, onClose }: { root: string; onClos
         root,
         scope: t(overview.isProjectMode ? 'app.project' : 'app.global'),
         projectRoot: overview.projectRoot ?? '—',
-      })}\n\n${t(`memory.${mode}Prompt`, { root })}`
+      })}\n\n${t(`memory.${mode}Prompt`, { root })}\n\n${t('memory.evidenceRules')}`
     : '';
   return (
     <PasteDialog title={t('memory.tidy')} onClose={onClose}>

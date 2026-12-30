@@ -10,7 +10,13 @@ import Spinner from '../Spinner';
 import SplitDialog from '../SplitDialog';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { findingText } from './findingText';
-import { findingKey, bundleUnlisted, groupFindings, mergeFindings } from './memoryView';
+import {
+  archiveKept,
+  findingKey,
+  bundleUnlisted,
+  groupFindings,
+  mergeFindings,
+} from './memoryView';
 import type { NoteChange } from './noteFixes';
 import { useMemoryChecks } from './useMemoryChecks';
 import { useNoteFix } from './useNoteFix';
@@ -21,12 +27,16 @@ const NONE: MemoryFinding[] = [];
 /** Everything the check found, one at a time: why it matters on the left, the fix on the right. */
 export default function ChecksDialog({
   notes,
+  initial,
+  onArchive,
   onOpen,
   onEdit,
   onOrganize,
   onClose,
 }: {
   notes: MemoryNote[];
+  initial?: string;
+  onArchive: (note: MemoryNote) => void;
   onOpen: (path: string) => void;
   onEdit: (path: string) => void;
   onOrganize: () => void;
@@ -44,7 +54,7 @@ export default function ChecksDialog({
   }
   const live = new Set(findings.map(findingKey));
   const list = groupFindings(rows).flatMap((group) => group.findings);
-  const [picked, setPicked] = useState('');
+  const [picked, setPicked] = useState(initial ?? '');
   const current =
     list.find((f) => findingKey(f) === picked) ??
     list.find((f) => live.has(findingKey(f))) ??
@@ -60,7 +70,7 @@ export default function ChecksDialog({
   const text = current && findingText(current, notes, t);
   const left = list.filter((f) => live.has(findingKey(f))).length;
   // INDEX.md is also reported when it is missing.
-  const there = !!current && notes.some((note) => note.path === current.path && !note.invalid);
+  const there = current && notes.find((note) => note.path === current.path && !note.invalid);
 
   const apply = async () => {
     const back = await work.apply();
@@ -97,6 +107,7 @@ export default function ChecksDialog({
       title={t('memory.check.title')}
       busy={work.busy}
       onClose={onClose}
+      bodyClassName="md:h-[min(45vw,32rem)]"
       pane={current ? pane : undefined}
       footer={
         <>
@@ -127,6 +138,15 @@ export default function ChecksDialog({
             </>
           ) : current ? (
             <>
+              {current.code === 'review_due' && there && !archiveKept(there.path) && (
+                <Button
+                  variant="ghost"
+                  disabled={work.busy || !work.ready || there.version !== current.review?.version}
+                  onClick={() => onArchive(there)}
+                >
+                  {t('memory.archive.confirm')}
+                </Button>
+              )}
               {there && (
                 <Button
                   variant={fix ? 'ghost' : 'primary'}
@@ -157,7 +177,7 @@ export default function ChecksDialog({
                   disabled={!work.ready}
                   onClick={() => confirm(() => void apply())}
                 >
-                  {t('memory.check.apply')}
+                  {current.code === 'review_due' ? text?.action(fix) : t('memory.check.apply')}
                 </Button>
               )}
             </>
@@ -198,7 +218,7 @@ export default function ChecksDialog({
                   <span className="text-[13.5px] font-semibold [overflow-wrap:anywhere]">
                     {findingText(f, notes, t).title}
                   </span>
-                  <span className="text-[12px] text-ink-3 [overflow-wrap:anywhere]">
+                  <span className="line-clamp-2 text-[12px] text-ink-3 [overflow-wrap:anywhere]">
                     {fixed
                       ? t('memory.check.fixed')
                       : f.path === 'INDEX.md'

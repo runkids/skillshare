@@ -251,6 +251,20 @@ Dùng `handoff --completed` để liệt kê các tác vụ đã đóng. Đọc 
 skillshare backup files restore "$path" "$backup_id" -g
 ```
 
+## Tìm và lưu trữ ghi chú cũ
+
+Thêm một dòng riêng như `> Keywords: phát hành, CI` dưới tiêu đề để tìm phần đó bằng từ khóa. Khi hướng dẫn hết hiệu lực, chọn **Lưu trữ ghi chú** trong menu của ghi chú và ghi lý do. Nội dung vẫn còn trong thư mục với ngày và lý do ở đầu file. Chọn **Khôi phục** để dùng lại. Để tìm trong lịch sử, bật **Bao gồm ghi chú đã lưu trữ**. Kiểm tra cả liên kết cũ trong INDEX.md.
+
+Chọn **Bộ nhớ → Thay đổi gần đây** để xem 7, 30 hoặc 90 ngày. Git cho biết thay đổi so với đầu kỳ. Nếu không có lịch sử phù hợp, bạn chỉ thấy thời gian sửa file.
+
+```bash
+version=$(skillshare extras memory show ci.md --json -g | jq -r '.version')
+skillshare extras memory archive ci.md --reason "Runner cũ" --version "$version" -g
+skillshare extras memory recap --days 30 -g
+```
+
+Khi rà soát, đoạn trích chỉ cho phép đọc chính đoạn đó. Muốn tra cứu thêm, hãy chỉ rõ nguồn, dự án và khoảng thời gian. Agent chỉ đọc phần cần thiết, không lưu phiên gốc và không tính nhiều bản tóm tắt của một sự kiện thành nhiều bằng chứng độc lập.
+
 ## Lựa chọn thay thế bằng CLI {#cli-alternative}
 
 ```bash
@@ -285,6 +299,17 @@ cũ và để ghi chú đã di chuyển ở nguyên vị trí.
 Các liên kết Markdown không được cập nhật tự động, bao gồm các liên kết bên trong ghi chú đã di chuyển. Kiểm tra các sửa chữa được gợi ý trong **Kiểm tra bộ nhớ** và tự chỉnh sửa bất kỳ liên kết còn lại nào.
 Giữ `INDEX.md` ở thư mục gốc của source vì
 hướng dẫn đọc của agent trỏ tới nó.
+
+## Hẹn ngày xem lại
+
+Trong trình chỉnh sửa, chọn **Xem lại sau** rồi chọn 30, 60, 90 hoặc 180 ngày và lưu. Bạn cũng có thể thêm hai dòng sau một lần với số ngày nguyên dương.
+
+```markdown
+> Verified: 2026-12-01
+> Review after: 90d
+```
+
+Từ ngày đã hẹn, kiểm tra bộ nhớ và `doctor` sẽ nhắc bạn. **Vẫn còn hiệu lực** chỉ cập nhật ngày. Bạn có thể sửa hoặc lưu trữ ghi chú. Xóa hai dòng để ngừng nhắc. Ghi chú đến hạn vẫn có trong tìm kiếm và tóm tắt. Ghi chú không có lịch không hết hạn.
 
 ## Xóa một ghi chú {#delete-a-note}
 

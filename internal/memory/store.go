@@ -26,13 +26,18 @@ var ErrConflict = errors.New("note changed on disk; reload it before saving")
 
 type Note struct {
 	SupersededBy string `json:"superseded_by,omitempty"`
-	Path         string `json:"path"`
-	Title        string `json:"title"`
-	Content      string `json:"content,omitempty"`
-	Version      string `json:"version"`
-	Invalid      string `json:"invalid,omitempty"`
-	ModifiedAt   string `json:"modified_at,omitempty"`
-	Starter      bool   `json:"starter,omitempty"`
+	// Archived is the date of the archive marker; empty for a current note.
+	Archived      string `json:"archived,omitempty"`
+	ArchiveReason string `json:"archive_reason,omitempty"`
+	// marker is the length of the archive marker in Content.
+	marker     int
+	Path       string `json:"path"`
+	Title      string `json:"title"`
+	Content    string `json:"content,omitempty"`
+	Version    string `json:"version"`
+	Invalid    string `json:"invalid,omitempty"`
+	ModifiedAt string `json:"modified_at,omitempty"`
+	Starter    bool   `json:"starter,omitempty"`
 }
 
 var starterNotes = []struct{ path, content string }{
@@ -136,8 +141,10 @@ func Read(root, rel string) (Note, error) {
 			break
 		}
 	}
-	frontmatter := strings.HasPrefix(note.Content, "---\n") || strings.HasPrefix(note.Content, "---\r\n")
-	for i, line := range strings.Split(note.Content, "\n") {
+	note.Archived, note.ArchiveReason, note.marker = archiveMarker(note.Content)
+	body := note.body()
+	frontmatter := strings.HasPrefix(body, "---\n") || strings.HasPrefix(body, "---\r\n")
+	for i, line := range strings.Split(body, "\n") {
 		line = strings.TrimSpace(line)
 		if frontmatter {
 			if i > 0 && line == "---" {
@@ -152,6 +159,9 @@ func Read(root, rel string) (Note, error) {
 	}
 	return note, nil
 }
+
+// body is the note without its archive marker.
+func (n Note) body() string { return n.Content[min(n.marker, len(n.Content)):] }
 
 func walkNotes(root string, visit func(string, fs.DirEntry) error) error {
 	walkRoot, err := filepath.EvalSymlinks(root)

@@ -654,17 +654,17 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	for shell, commands := range map[string]string{
-		"bash":       "init list show write delete instructions recall doctor brief handoff resume",
-		"zsh":        "(init list show write delete instructions recall doctor brief handoff resume)",
-		"fish":       "-a 'init list show write delete instructions recall doctor brief handoff resume'",
+		"bash":       "init list show write delete instructions recall doctor brief handoff resume archive restore recap",
+		"zsh":        "(init list show write delete instructions recall doctor brief handoff resume archive restore recap)",
+		"fish":       "-a 'init list show write delete instructions recall doctor brief handoff resume archive restore recap'",
 		"powershell": "'extras memory' = @(",
-		"nushell":    "[init list show write delete instructions recall doctor brief handoff resume]",
+		"nushell":    "[init list show write delete instructions recall doctor brief handoff resume archive restore recap]",
 	} {
 		t.Run(shell, func(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, commands)
-			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete"} {
+			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete", "include-archived", "reason", "days"} {
 				result.AssertOutputContains(t, flag)
 			}
 		})

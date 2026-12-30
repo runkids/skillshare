@@ -60,6 +60,7 @@ The router runs on the host and needs only Python 3.8+. On Windows, use `py` or 
 | `frontend` | Changing React, CSS, layout, or visual behavior in `ui/` or `website/` |
 | `motion` | Designing or building an animation that explains what a dashboard feature does |
 | `feature-guide` | Adding a user-facing feature, a new dashboard page or a more complex screen: it may need a film in the feature guide |
+| `memory` | Changing shared memory notes, `extras memory`, memory guidance, or the dashboard Memory tab |
 | `herdr` | Changing the native Herdr panel, gallery packages, or layout integration |
 | `documentation` | Updating README files, website docs, command flags, translations, or the built-in skill |
 | `release` | Writing changelogs or release notes, bumping versions, tagging, or releasing |

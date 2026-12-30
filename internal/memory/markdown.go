@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -17,6 +18,15 @@ type passage struct {
 // markdownSections returns top-level sections with inclusive, one-based lines.
 // Heading-like text inside fenced examples belongs to the surrounding section.
 func markdownSections(content string, maxLevel int) []passage {
+	sections, _ := splitSections(content, maxLevel, false)
+	return sections
+}
+
+// Search reads keyword quotes from the same tree as headings. Brief's pinned
+// section instead keeps the original Markdown, including any quote lines.
+func splitSections(content string, maxLevel int, search bool) ([]passage, map[int][]string) {
+	hints := map[int][]string{}
+	var omit []int
 	source := []byte(content)
 	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
 	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
@@ -27,14 +37,54 @@ func markdownSections(content string, maxLevel int) []passage {
 		for end > body && strings.TrimSpace(lines[end-1]) == "" {
 			end--
 		}
-		section.Body = strings.TrimSpace(strings.Join(lines[body:end], "\n"))
+		kept := lines[body:end]
+		if len(omit) > 0 {
+			kept = nil
+			from := body
+			for _, at := range omit {
+				kept = append(kept, lines[from:at]...)
+				from = at + 1
+			}
+			kept = append(kept, lines[from:end]...)
+			omit = nil
+		}
+		section.Body = strings.TrimSpace(strings.Join(kept, "\n"))
 		section.End = end
-		if section.Heading != "" || section.Body != "" {
+		if section.Heading != "" || section.Body != "" || len(hints[section.Start]) > 0 {
 			sections = append(sections, section)
 		}
 	}
 	offset, line := 0, 0
 	for node := doc.FirstChild(); node != nil; node = node.NextSibling() {
+		if search && node.Kind() == ast.KindBlockquote {
+			for p := node.FirstChild(); p != nil; p = p.NextSibling() {
+				if p.Kind() != ast.KindParagraph {
+					continue
+				}
+				for i := 0; i < p.Lines().Len(); i++ {
+					seg := p.Lines().At(i)
+					value, ok := strings.CutPrefix(strings.TrimSpace(string(seg.Value(source))), "Keywords:")
+					review := i+1 < p.Lines().Len() && reviewAt(content, seg.Start-2) != nil
+					if !ok && !review {
+						continue
+					}
+					line += strings.Count(content[offset:seg.Start], "\n")
+					offset = seg.Start
+					omit = append(omit, line)
+					if review {
+						omit = append(omit, line+1)
+						i++
+						continue
+					}
+					for _, hint := range strings.Split(strings.ToLower(value), ",") {
+						if hint = strings.TrimSpace(hint); hint != "" && !slices.Contains(hints[section.Start], hint) {
+							hints[section.Start] = append(hints[section.Start], hint)
+						}
+					}
+				}
+			}
+			continue
+		}
 		h, ok := node.(*ast.Heading)
 		if !ok || h.Level > maxLevel || h.Lines().Len() == 0 {
 			continue
@@ -50,7 +100,7 @@ func markdownSections(content string, maxLevel int) []passage {
 		}
 	}
 	finish(len(lines))
-	return sections
+	return sections, hints
 }
 
 // Parse actual Markdown paragraphs so unrelated lists and fenced examples

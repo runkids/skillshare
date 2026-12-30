@@ -16,7 +16,9 @@ type IndexStatus struct {
 	Version     string   `json:"version"`
 	Unindexed   []string `json:"unindexed"`
 	BrokenLinks []string `json:"broken_links"`
-	Error       string   `json:"error,omitempty"`
+	// ArchivedLinks are index links to archived notes, for the user to review.
+	ArchivedLinks []string `json:"archived_links"`
+	Error         string   `json:"error,omitempty"`
 }
 
 // indexLinks resolves ordinary Markdown links, excluding examples in code blocks.
@@ -41,7 +43,7 @@ func indexLinks(content string) map[string]bool {
 }
 
 func InspectIndex(root string, notes []Note) IndexStatus {
-	status := IndexStatus{Unindexed: []string{}, BrokenLinks: []string{}}
+	status := IndexStatus{Unindexed: []string{}, BrokenLinks: []string{}, ArchivedLinks: []string{}}
 	index, err := Read(root, "INDEX.md")
 	if err != nil {
 		status.Error = err.Error()
@@ -52,7 +54,13 @@ func InspectIndex(root string, notes []Note) IndexStatus {
 	present := map[string]bool{}
 	for _, note := range notes {
 		present[note.Path] = true
-		if note.Path != "INDEX.md" && note.Invalid == "" && !links[note.Path] {
+		switch {
+		case note.Archived != "":
+			// Never suggested for the index; an existing link is the user's to review.
+			if links[note.Path] {
+				status.ArchivedLinks = append(status.ArchivedLinks, note.Path)
+			}
+		case note.Path != "INDEX.md" && note.Invalid == "" && !links[note.Path]:
 			status.Unindexed = append(status.Unindexed, note.Path)
 		}
 	}
@@ -63,6 +71,7 @@ func InspectIndex(root string, notes []Note) IndexStatus {
 	}
 	sort.Strings(status.Unindexed)
 	sort.Strings(status.BrokenLinks)
+	sort.Strings(status.ArchivedLinks)
 	return status
 }
 

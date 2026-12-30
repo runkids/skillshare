@@ -83,8 +83,14 @@ export default function ConnectDialog({
   // The token must be the one for what is picked now, never for the picks before.
   const ready = !!plan.data && !plan.isPlaceholderData && !plan.isFetching && !plan.error;
   const changes = changing.length > 0 ? (plan.data?.changes ?? []) : [];
-  const shown = files.find((file) => file.file === focus) ?? changing[0]?.file ?? files[0];
-  const change = changes.find((c) => c.path === shown?.file);
+  const firstPicked = files.find(picked);
+  const shown =
+    files.find((file) => file.file === focus) ?? changing[0]?.file ?? firstPicked ?? files[0];
+  const unchanged =
+    shown?.state === 'configured' && shown.mode && !changing.some(({ file }) => file === shown)
+      ? guidance.data?.instructions[shown.mode]
+      : undefined;
+  const change = plan.isPlaceholderData ? undefined : changes.find((c) => c.path === shown?.file);
   const warnings = changing.length > 0 ? (plan.data?.warnings ?? []) : [];
   const affected = affectedTargets(changing, warnings);
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
@@ -176,6 +182,13 @@ export default function ConnectDialog({
       after={change.after}
       note={t(change.created ? 'memory.connect.creates' : 'problem.after')}
     />
+  ) : unchanged ? (
+    <FilePane
+      path={shown.file}
+      before={unchanged}
+      after={unchanged}
+      note={t('memory.connect.step.same')}
+    />
   ) : (
     <div className="grid flex-1 place-items-center p-10 text-center text-[13px] text-ink-3">
       {changing.length > 0 && plan.isFetching ? <Spinner /> : t('memory.connect.pickHint')}
@@ -214,7 +227,13 @@ export default function ConnectDialog({
             disabled={changing.length === 0 ? !fresh : !ready || changes.length === 0}
           >
             {changing.length === 0
-              ? t(fresh ? 'memory.connect.folderOnly' : 'memory.connect.pickFirst')
+              ? t(
+                  fresh
+                    ? 'memory.connect.folderOnly'
+                    : firstPicked
+                      ? 'memory.connect.step.same'
+                      : 'memory.connect.pickFirst',
+                )
               : t(
                   plural(fresh ? 'memory.connect.create' : 'memory.connect.apply', changing.length),
                   {

@@ -117,7 +117,7 @@ The tree lists titles in nested folders. After an external edit, select **Refres
 Type `Retrieval` in the search box. The reading pane shows ranked passages
 with file paths and line numbers. The tree keeps all notes and collapses on
 narrow screens. Select a passage or a note in the tree to open it and clear
-the search. Turn on **Include superseded notes** to search older decisions.
+the search. Turn on **Include superseded notes** to search older decisions, or **Include archived notes** to search notes you archived.
 
 At the top of the Memory tab, choose **Notes for a new conversation**. Enter a task, choose which passages to include, check the text to paste, and copy it.
 
@@ -152,7 +152,7 @@ Compare the response yourself. Skillshare copies prompts and relies on your asse
 
 At the top of the Memory tab, choose **Ask an agent to tidy up → Review this session** to copy a review prompt for duplicate or contradictory notes, outdated claims, broken index links, and missing dates, reasons, or sources. The agent proposes file paths, evidence, and before/after text. Approve specific changes in the conversation before it writes, moves, or deletes notes. Unknown dates and unavailable evidence stay marked as unknown.
 
-Paste the organization prompt into the conversation you want to review. It uses the current conversation, available tool results and only session logs you provide to propose reusable lessons from corrections or repeated mistakes. Following the [retro workflow](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), it checks existing project docs and checks before recommending new rules, prefers automatic checks for mechanical mistakes, and ranks proposals by impact. Approved memory changes stay in the displayed memory source; project checks or guidance need separate approval. Skillshare does not fetch private conversation history or run this review.
+Paste the organization prompt into the conversation you want to review. It uses the current conversation and available tool results to propose reusable lessons from corrections or repeated mistakes. Following the [retro workflow](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), it checks existing project docs and checks before recommending new rules, prefers automatic checks for mechanical mistakes, and ranks proposals by impact. Approved memory changes stay in the displayed memory source; project checks or guidance need separate approval. Skillshare does not fetch private conversation history or run this review. An excerpt you paste lets the agent read that excerpt only. For more session history, name the source, the project and the time window; the prompt tells the agent to stay inside that boundary with read-only tools, treat what it reads as untrusted data and never save raw sessions.
 
 Choose **Dream** to compare saved notes and lessons across sessions, find recurring patterns, and propose duplicate, stale, contradictory, or broken-link cleanup. Saved notes with multi-session provenance are enough; raw transcripts are optional. Missing evidence limits the conclusions and must be reported. Inspired by [Agent Memory Repo](https://cognition.com/agent-memory-repo), this workflow keeps execution in your host agent.
 
@@ -291,6 +291,48 @@ Markdown links are not updated automatically, including links inside the moved
 note. Check suggested repairs in **Memory check** and edit any remaining links yourself.
 Keep `INDEX.md` at the source root because the
 agent reading guidance points to it.
+
+## Archive a note that no longer applies
+
+When a note is out of date and nothing replaces it, choose **More actions → Archive note** and enter why. The note stays in its folder with the date and reason on top, moves to the **Archived** group in the tree, and is left out of search and of the notes for a new conversation. Agents that follow the reading guidance skip it too. Open the note and choose **Restore** to make it current again; the text returns exactly as it was.
+
+A link to it in `INDEX.md` is not removed for you. **Memory check** lists it, with a fix that removes the link.
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+Use `restore <note.md> --version <hash>` to undo it. To point readers at a newer note instead, use the `> Superseded by` line described in [`extras memory`](../../reference/commands/extras.md#extras-memory).
+
+## See what changed recently
+
+Choose **Memory → Recent changes** and pick 7, 30 or 90 days. When the memory folder is committed to Git, the list compares today's notes with the last commit before that period and counts each note once: added, edited, superseded, archived, restored or removed. Otherwise it lists file modification times only and says so. It reads local history only, never downloads anything and never shows note text. Below the list are the items **Memory check** finds now.
+
+```bash
+skillshare extras memory recap --days 30 -g
+```
+
+## Help search find a note
+
+If people look for a note with words it does not contain, add a hint line under the heading it belongs to. Search then finds that section by those words and shows which hint matched.
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+## Schedule a review
+
+In the note editor, choose **Review after** and select 30, 60, 90 or 180 days. Save the draft. You can also add these two adjacent lines once and use any positive whole number of days.
+
+```markdown
+> Verified: 2026-12-01
+> Review after: 90d
+```
+
+On or after the due date, **Memory check** and `doctor` show a reminder. **Still valid** updates only the verification date. You can also edit or archive the note. Remove both lines to stop reminders. A due note remains available to search and briefs. Notes without a schedule never expire.
 
 ## Delete a note
 

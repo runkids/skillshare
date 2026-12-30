@@ -27,6 +27,10 @@ func writeMemoryError(w http.ResponseWriter, err error) {
 		status, code = http.StatusServiceUnavailable, "memory_busy"
 	case errors.Is(err, memory.ErrConflict):
 		status, code = http.StatusConflict, "memory_conflict"
+	case errors.Is(err, memory.ErrAlreadyArchived), errors.Is(err, memory.ErrNotArchived):
+		status, code = http.StatusConflict, "memory_archive_state"
+	case errors.Is(err, memory.ErrArchiveKept):
+		code = "memory_archive_kept"
 	case errors.Is(err, os.ErrExist):
 		status, code = http.StatusConflict, "memory_destination_exists"
 	case os.IsNotExist(err):

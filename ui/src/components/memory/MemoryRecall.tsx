@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronRight, Search } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import type { MemoryNote, MemoryRecallHit } from '../../api/memory';
 import { useSettled } from '../../hooks/useSettled';
@@ -10,7 +10,7 @@ import EmptyState from '../EmptyState';
 import Spinner from '../Spinner';
 import Switch from '../Switch';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
-import { markTerms, searchTerms } from './memoryView';
+import { recallExcerpt, markTerms, searchTerms } from './memoryView';
 
 const LIMIT = 20;
 
@@ -39,16 +39,22 @@ export default function MemoryRecall({
 }) {
   const t = useT();
   const switchId = useId();
+  const archivedId = useId();
   const [superseded, setSuperseded] = useState(false);
+  const [archived, setArchived] = useState(false);
   // Each request reads every note, so it waits for a pause in the typing, the first one too.
   const settled = useSettled(query, '');
   const { data, error } = useQuery({
-    queryKey: queryKeys.memory.recall(settled, superseded),
+    queryKey: queryKeys.memory.recall(settled, superseded, archived),
     // The query travels with its hits: while the next one loads, the old hits keep their own terms.
     queryFn: async ({ signal }) => ({
       query: settled,
       hits: (
-        await api.recallMemory(settled, { limit: LIMIT, includeSuperseded: superseded }, signal)
+        await api.recallMemory(
+          settled,
+          { limit: LIMIT, includeSuperseded: superseded, includeArchived: archived },
+          signal,
+        )
       ).hits,
     }),
     enabled: settled !== '',
@@ -57,11 +63,15 @@ export default function MemoryRecall({
   });
   const terms = searchTerms(data?.query ?? '');
   const hits = data?.hits ?? [];
-  const old = new Set(notes.filter((note) => note.superseded_by).map((note) => note.path));
+  const old = useMemo(
+    () => new Set(notes.filter((note) => note.superseded_by).map((note) => note.path)),
+    [notes],
+  );
   const note = (hit: MemoryRecallHit) => {
     const missing = terms.filter((term) => !hit.matched.includes(term));
     return [
       hit.replaces && t('memory.recall.replaces', { path: hit.replaces }),
+      hit.keywords?.length && t('memory.recall.keywords', { terms: hit.keywords.join(', ') }),
       missing.length > 0 && t('memory.recall.missing', { terms: missing.join(', ') }),
       hit.warning && t(`memory.check.reason.${hit.warning}`, undefined, hit.warning),
     ].filter((text): text is string => !!text);
@@ -72,10 +82,10 @@ export default function MemoryRecall({
   ].filter((group) => group.hits.length > 0);
   return (
     <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-4"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5"
       aria-label={t('memory.recall.title')}
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-h-[34px] shrink-0 flex-wrap items-center gap-3">
         <h2 className="text-[17px] font-bold" aria-live="polite">
           {hits.length === LIMIT
             ? t('memory.recall.first', { count: LIMIT })
@@ -86,6 +96,10 @@ export default function MemoryRecall({
         <span className="flex items-center gap-2 text-[13px] text-ink-2">
           <Switch checked={superseded} onChange={setSuperseded} aria-labelledby={switchId} />
           <span id={switchId}>{t('memory.recall.includeSuperseded')}</span>
+        </span>
+        <span className="flex items-center gap-2 text-[13px] text-ink-2">
+          <Switch checked={archived} onChange={setArchived} aria-labelledby={archivedId} />
+          <span id={archivedId}>{t('memory.recall.includeArchived')}</span>
         </span>
       </div>
       {error ? (
@@ -119,7 +133,7 @@ export default function MemoryRecall({
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     {hit.heading && (
-                      <span className="nm">
+                      <span className="nm min-w-0 [overflow-wrap:anywhere]">
                         <bdi>
                           <Marked text={hit.heading} terms={terms} />
                         </bdi>
@@ -130,6 +144,11 @@ export default function MemoryRecall({
                         <Marked text={hit.path} terms={terms} />:{hit.start}-{hit.end}
                       </bdi>
                     </span>
+                    {hit.archived && (
+                      <span className="ss-tag" title={t('memory.archived')}>
+                        {t('memory.archivedTag')}
+                      </span>
+                    )}
                     {old.has(hit.path) && (
                       <span className="ss-tag" title={t('memory.superseded')}>
                         {t('memory.supersededTag')}
@@ -137,14 +156,14 @@ export default function MemoryRecall({
                     )}
                   </span>
                   {hit.excerpt && (
-                    <span className="text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+                    <span className="whitespace-pre-line text-[13px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
                       <bdi>
-                        <Marked text={hit.excerpt} terms={terms} />
+                        <Marked text={recallExcerpt(hit.excerpt, terms)} terms={terms} />
                       </bdi>
                     </span>
                   )}
                   {note(hit).map((text) => (
-                    <span key={text} className="text-[12.5px] text-ink-3">
+                    <span key={text} className="text-[12.5px] text-ink-3 [overflow-wrap:anywhere]">
                       {text}
                     </span>
                   ))}

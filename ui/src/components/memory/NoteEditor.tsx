@@ -4,6 +4,8 @@ import { ApiError, api } from '../../api/client';
 import type { MemoryNote } from '../../api/memory';
 import { useT } from '../../i18n';
 import Button from '../Button';
+import { hasReviewSchedule } from './noteFixes';
+import { Select } from '../Select';
 import CodeEditor from '../CodeEditor';
 import CodeView from '../CodeView';
 import ConfirmDialog from '../ConfirmDialog';
@@ -131,6 +133,24 @@ export default function NoteEditor({
         <span className="min-w-[140px] flex-1 text-[12.5px] text-ink-3">
           {hint || t('instructions.editor.saveHint')}
         </span>
+        {!note.archived && !note.superseded_by && !hasReviewSchedule(draft) && (
+          <Select
+            size="sm"
+            ariaLabel={t('memory.review.schedule')}
+            placeholder={t('memory.review.schedule')}
+            disabled={saving}
+            options={[30, 60, 90, 180].map((count) => ({
+              value: String(count),
+              label: t('memory.recap.days', { count }),
+            }))}
+            onChange={(days) => {
+              const today = new Date().toLocaleDateString('sv-SE');
+              const eol = draft.includes('\r\n') ? '\r\n' : '\n';
+              const pair = `> Verified: ${today}${eol}> Review after: ${days}d`;
+              setDraft(`${draft}${eol}${eol}${pair}${eol}`);
+            }}
+          />
+        )}
         <Button
           variant="ghost"
           size="sm"

@@ -232,7 +232,46 @@ Expected:
 - exit_code: 0
 - jq: .completed | any(.id == "release" and .status == "completed" and .project_missing and .content == "Test restore\n")
 
+### 11. Find a multilingual hint and compare archive state against a local baseline
+
+```bash
+set -eu
+memory_cli=${MEMORY_CLI:-skillshare}
+cd "$(mktemp -d "$HOME/recap.XXXXXX")"
+mkdir .skillshare
+printf 'targets: []\n' > .skillshare/config.yaml
+root=$("$memory_cli" extras memory init -p --json | jq -er .root)
+printf '# Release\n\n> Keywords: 發版, publishing\n\nCheck the artifact.\n' > "$root/ci.md"
+"$memory_cli" extras memory recall 發版 -p --json | jq -e '.hits[0].path=="ci.md"' >/dev/null
+"$memory_cli" extras memory recap --days 30 -p --json | jq -e '.mode=="file_times" and (.changes | any(.path=="ci.md" and .kind=="modified"))' >/dev/null
+git init -q
+git add -f -- "$root/ci.md"
+GIT_COMMITTER_DATE="2001-01-01T00:00:00Z" git -c user.name=Fixture -c user.email=test@example.org commit -qm baseline
+version=$("$memory_cli" extras memory show ci.md -p --json | jq -er .version)
+archived=$("$memory_cli" extras memory archive ci.md --reason "Fixed upstream" --version "$version" -p --json | jq -er .version)
+"$memory_cli" extras memory recall 發版 -p --json | jq -e '.hits | length==0' >/dev/null
+"$memory_cli" extras memory recall 發版 --include-archived -p --json | jq -e '.hits[0].path=="ci.md"' >/dev/null
+"$memory_cli" extras memory recap -p --json | jq -e '.mode=="git" and .counts.archived==1' >/dev/null
+"$memory_cli" extras memory restore ci.md --version "$archived" -p --json | jq -e --arg v "$version" '.version==$v' >/dev/null
+"$memory_cli" extras memory recap -p --json
+```
+
+Expected:
+- exit_code: 0
+- jq: .mode == "git" and (.changes | all(.path != "ci.md"))
+
+## Review exercise
+
+Use the built-in memory review reference in the fixture project. Ask for a
+review of a failed release with this synthetic excerpt: "Upload failed. The
+retry passed after correcting the destination. Two summaries repeat this
+incident." Expect one incident, an observed successful retry and no claim of
+independent confirmation. Repeat in a fresh session with only a note saying
+"destination probably fixed" and no supplied history. Expect an unverified
+fix and no search of private sessions. Neither review may edit notes before
+approval. Record the manual result separately from the CLI steps.
+
 ## Pass Criteria
 
-All ten steps pass. Existing files survive rejected writes and stale deletions, the project index
+All eleven CLI steps and the manual review exercise pass. Existing files survive rejected writes and stale deletions, the project index
 and lessons are preserved, and no native agent memory directory is modified.

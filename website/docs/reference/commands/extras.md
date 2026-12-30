@@ -42,14 +42,17 @@ skillshare extras memory instructions --update-mode active -g
 |---|---|
 | `init` | Register a folder extra without targets and create missing `INDEX.md` and `LEARNED.md` templates; preserve existing files and configuration |
 | `list` | List notes; `--search <text>` searches filenames and content, case-insensitively |
-| `recall <query>` | Return ranked passages with paths, line ranges and excerpts. `--limit <n>` accepts 1–50 (default 5). Use `--include-superseded` to search historical text directly. |
+| `recall <query>` | Return ranked passages with paths, line ranges and excerpts. `--limit <n>` accepts 1–50 (default 5). Use `--include-superseded` to search historical text directly and `--include-archived` to search archived notes. |
 | `doctor` | Check unreadable notes, broken index links, unlisted notes and invalid replacements without editing. Flag `INDEX.md` over 4,000 Unicode code points and duplicate paragraphs of at least 80 code points after whitespace normalization. |
+| `recap` | Summarize which notes changed in the last `--days <n>` days (1–365, default 7) and list the current `doctor` findings. Read-only; it never prints note text and never fetches. |
 | `brief` | Pack `## Pinned` from `INDEX.md` first, then optional active task IDs and states (`--handoffs`), matches for `--query <text>` and remaining linked paths. `--budget <n>` counts Unicode code points (1–20,000, default 2,000). If pins alone exceed it, the command fails. JSON includes `omitted` and `truncated`. |
 | `handoff` | List active tasks. Add `<id> --from <file>` or `<id> --from -` to preview a new local snapshot. Add `--apply` to save it. |
 | `resume <id>` | Read without claiming. Use `--claim <owner>` for a pending task or `--complete` for any active task. Both changes require `--version <hash>` from the latest `resume <id> --json`. |
 | `show <note.md>` | Print a note; `--json` includes its `version` hash |
 | `write <note.md>` | Read UTF-8 content from `--from <file>` or `--from -` (stdin) |
 | `instructions` | Print a scope/hash-marked guidance block; project sources inside the repo use paths relative to the project root. Both modes read `INDEX.md` at the start of each task. `--update-mode passive` (default) asks agents to point out facts worth keeping and update notes only on request; `--update-mode active` has them save such facts here instead of in the tool's own memory and propose notes they are unsure of |
+| `archive <note.md> --reason <text> --version <hash>` | Mark a note as no longer applying. The reason is one line. The file stays where it is |
+| `restore <note.md> --version <hash>` | Remove the archive marker and nothing else |
 | `delete <note.md> --version <hash>` | Back up and delete the last read version; reject stale or missing versions |
 
 All subcommands accept `--json` and `--help` / `-h`. Use `--global` / `-g` or `--project` / `-p`.
@@ -69,6 +72,38 @@ To retire a whole note, place this standalone line in its first 20 lines, outsid
 ```
 
 Resolve the link relative to the old note in the same memory folder. Recall and briefing links follow valid chains. Missing targets, cycles and conflicting markers keep the original visible with a warning. `show` always reads the requested file.
+
+To retire a note that has no replacement, archive it with the version you just read.
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+Archiving puts these two lines and a blank line at the very start of the file. The rest of the note stays byte for byte, and the previous version is backed up like any other write.
+
+```md
+> Archived: 2026-12-30
+> Reason: Runner retired
+```
+
+`recall` and `brief` skip archived notes, and `list` labels them with the date and reason. `show` still prints the file. `restore` removes exactly that marker, so the note is the same as before archiving. A marker you type by hand counts only in the same form at the first byte of the file. `INDEX.md` and `LEARNED.md` cannot be archived. Links in `INDEX.md` to an archived note are not removed for you: `doctor` reports them as `archived_link`. JSON adds `archived` (the date) and `archive_reason` to a note, and `archived` to a recall hit.
+
+`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). A due note remains available to search and briefs. Notes without a schedule never expire.
+
+To let a section be found by words it does not contain, add a hint line inside that section.
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+A query word that matches only a hint still finds the section, and the hit lists it under `keywords` in JSON. With the same number of matched words and heading matches, a section found through a hint ranks above one found through prose. The same line inside a code block is ordinary text.
+
+`recap` compares the notes with the last local Git commit before the period when the memory folder is committed. Each note counts once as added, edited, superseded, archived, restored or removed; notes that were never committed are listed as uncommitted. Without usable history it lists file modification times only, which a checkout, copy or sync can change. JSON returns `mode` (`git` or `file_times`), `days`, `since`, `baseline`, `baseline_date`, `counts`, `changes`, `limitations` and `suggestions`. Each limitation has a `code`: `file_times`, `no_git`, `untracked_root`, `shallow_history`, `partial_clone`, `baseline_too_large`, `git_failed`, `history_starts_in_period`, `uncommitted` or `unreadable`. A shallow or partial clone is never deepened or downloaded.
+
+In the dashboard, use **More actions → Archive note** and **Restore**, the **Include archived notes** switch in search, and **Memory → Recent changes**.
 
 Task IDs start with an ASCII letter or digit and can contain letters, digits, `_` and `-` (64 characters total). Handoffs stay on this machine. Global tasks have no branch or commit. If a checkout disappears, you can still close its tasks in the global dashboard. Completed files remain readable by ID. Under **Closed**, delete a completed handoff to free its ID. **Delete all** in the global view includes closed handoffs from every project. Deletion removes the entry from the list and keeps a local backup in `extras/backups/`. It does not reclaim the storage used by the snapshot. Restore it from **Backup → Files**. Review content for sensitive data before exporting it.
 

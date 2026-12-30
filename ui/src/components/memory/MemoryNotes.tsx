@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Search } from 'lucide-react';
@@ -25,12 +25,14 @@ import MemoryRecall from './MemoryRecall';
 import { FirstMemory } from './MemoryTools';
 import NoteFixDialog from './NoteFixDialog';
 import OrganizeDialog from './OrganizeDialog';
+import RecapDialog from './RecapDialog';
 import TaskBriefDialog from './TaskBriefDialog';
 import TrialDialog from './TrialDialog';
 import type { MemoryDialog } from './memoryDialog';
 import { useMemoryChecks } from './useMemoryChecks';
 import { Checkbox } from '../Checkbox';
 import { invalidate } from '../../lib/queryEvents';
+import { findingKey } from './memoryView';
 import { needsFileSync } from './guidanceFiles';
 import { useHandoffDraft } from './useHandoffDraft';
 
@@ -54,6 +56,8 @@ export default function MemoryNotes({
   const [deleting, setDeleting] = useState<MemoryNote | null>(null);
   const [moving, setMoving] = useState<MemoryNote | null>(null);
   const [newPath, setNewPath] = useState('');
+  const [archiving, setArchiving] = useState<MemoryNote | null>(null);
+  const [reason, setReason] = useState('');
   const [params, setParams] = useSearchParams();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,7 +91,11 @@ export default function MemoryNotes({
       ? t('memory.conflict')
       : error instanceof ApiError && error.code === 'memory_destination_exists'
         ? t('memory.destinationExists')
-        : instructionsErrorMessage(error, t);
+        : error instanceof ApiError && error.code === 'memory_archive_state'
+          ? t('memory.archive.state')
+          : error instanceof ApiError && error.code === 'memory_archive_kept'
+            ? t('memory.archive.kept')
+            : instructionsErrorMessage(error, t);
   const refresh = () => invalidate(queryClient, 'memoryNotesChanged');
   const remove = async () => {
     if (!deleting || busy) return;
@@ -105,16 +113,19 @@ export default function MemoryNotes({
     }
   };
   /** Moves to a note. An editor with a draft asks before it lets go. */
-  const openNote = (path: string, edit = false) => {
-    setSearch('');
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set('note', path);
-      if (edit) next.set('edit', '1');
-      else next.delete('edit');
-      return next;
-    });
-  };
+  const openNote = useCallback(
+    (path: string, edit = false) => {
+      setSearch('');
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('note', path);
+        if (edit) next.set('edit', '1');
+        else next.delete('edit');
+        return next;
+      });
+    },
+    [setParams],
+  );
   const endEdit = () =>
     setParams(
       (prev) => {
@@ -146,6 +157,27 @@ export default function MemoryNotes({
       openNote(note.path);
       toast(t('memory.moved'), 'success');
     } catch (err) {
+      toast(errorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Archives the note with the typed reason, or takes the mark off again. Both keep its text. */
+  const setArchived = async (note: MemoryNote, why?: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const saved =
+        why === undefined
+          ? await api.restoreMemoryNote(note.path, note.version)
+          : await api.archiveMemoryNote(note.path, why, note.version);
+      keepContent(saved);
+      setArchiving(null);
+      void refresh();
+      toast(t(why === undefined ? 'memory.archive.restored' : 'memory.archive.done'), 'success');
+    } catch (err) {
+      // The note on screen may be the stale one that was refused.
+      void refresh();
       toast(errorMessage(err), 'error');
     } finally {
       setBusy(false);
@@ -246,11 +278,20 @@ export default function MemoryNotes({
             void refresh();
           }}
           onDelete={setDeleting}
+          onArchive={(note) => {
+            setArchiving(note);
+            setReason('');
+          }}
+          onRestore={(note) => void setArchived(note)}
           onMove={(note) => {
             setMoving(note);
             setNewPath(note.path);
           }}
-          onFix={setFixing}
+          onFix={(item) => {
+            if ('code' in item && item.code === 'review_due')
+              setDialog({ kind: 'checks', initial: findingKey(item) });
+            else setFixing(item);
+          }}
           search={
             <div className="flex shrink-0 items-center gap-1.5">
               <label className="ss-inp h-[34px] min-w-0 flex-1">
@@ -299,6 +340,12 @@ export default function MemoryNotes({
       )}
       {dialog?.kind === 'checks' && (
         <ChecksDialog
+          initial={dialog.initial}
+          onArchive={(note) => {
+            closeDialog();
+            setArchiving(note);
+            setReason('');
+          }}
           notes={data.notes}
           onOpen={openNote}
           onEdit={(path) => void editNote(path)}
@@ -319,6 +366,17 @@ export default function MemoryNotes({
         />
       )}
       {dialog?.kind === 'organize' && <OrganizeDialog root={data.root} onClose={closeDialog} />}
+      {dialog?.kind === 'recap' && (
+        <RecapDialog
+          notes={data.notes}
+          onOpen={(path) => {
+            closeDialog();
+            openNote(path);
+          }}
+          onChecks={() => setDialog({ kind: 'checks' })}
+          onClose={closeDialog}
+        />
+      )}
       {fixing && 'superseded' in fixing && (
         <ProblemDialog
           title={t('memory.fix.superseded.title')}
@@ -353,6 +411,46 @@ export default function MemoryNotes({
         onCancel={() => setDeleting(null)}
         onConfirm={() => void remove()}
       />
+      <DialogShell
+        open={!!archiving}
+        onClose={() => setArchiving(null)}
+        preventClose={busy}
+        ariaLabel={t('memory.archive')}
+        padding="none"
+      >
+        <DialogHeader
+          title={t('memory.archive.title', { path: archiving?.path ?? '' })}
+          onClose={() => setArchiving(null)}
+          closeDisabled={busy}
+        />
+        <div className="db flex flex-col gap-3">
+          <Input
+            autoFocus
+            label={t('memory.archive.reason')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            disabled={busy}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && archiving && reason.trim())
+                void setArchived(archiving, reason.trim());
+            }}
+          />
+          <p className="text-[12px] text-ink-3">{t('memory.archive.hint')}</p>
+        </div>
+        <div className="df">
+          <Button variant="ghost" onClick={() => setArchiving(null)} disabled={busy}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => archiving && void setArchived(archiving, reason.trim())}
+            loading={busy}
+            disabled={!reason.trim()}
+          >
+            {t('memory.archive.confirm')}
+          </Button>
+        </div>
+      </DialogShell>
       <DialogShell
         open={!!moving}
         onClose={() => setMoving(null)}

@@ -371,6 +371,9 @@ skillshare extras memory doctor --json -p
 
 - `recall` ranks sections by distinct matched terms. Check `partial`, the source
   lines and any `warning`. The limit defaults to 5 and accepts 1–50.
+  Add an optional standalone `> Keywords: 發版, publishing, CI` quote to the
+  relevant section for aliases in any language. A hint can match even if the
+  query term is absent from the prose. Read the passage to verify the claim.
   A standalone `> Superseded by [Current](workflow.md)` line in the first
   20 lines redirects a whole note to a relative target in the same memory root.
   Check `replaces` and use `--include-superseded` to investigate history.
@@ -379,6 +382,32 @@ skillshare extras memory doctor --json -p
   `omitted`. If pins exceed the budget, read the index or raise the budget.
   Include active task IDs and states only when requested with `--handoffs` in the selected scope.
 - `doctor` reports structural findings without changing notes or starting Dreaming.
+
+### Retire and review notes
+
+When advice expires without a successor, offer to archive the note. Confirm
+the path and reason with the user. Read the note and use its current version.
+For shared notes replace `-p` throughout with `-g`.
+
+```bash
+skillshare extras memory show ci.md --json -p
+skillshare extras memory archive ci.md --reason "Fixed upstream" --version <hash> -p
+skillshare extras memory recall "CI" --include-archived -p
+skillshare extras memory recap --days 7 --json -p
+```
+
+Archive keeps the body in place under a dated `> Archived:` marker and a
+`> Reason:` line. Skip archived advice even when an index links to it. Check
+the index for stale prose. Normal Recall and Brief omit archived notes.
+Combine both history flags to investigate retired and superseded versions.
+To undo an archive with approval, read the archived version and run
+`skillshare extras memory restore ci.md --version <hash> -p`. Review individual
+entries in INDEX.md and LEARNED.md instead of archiving these files.
+
+Recap reports net changes over 1–365 days (default 7). Check the baseline
+and limitations before interpreting counts. Without usable local Git history,
+report file modification times only. Syncing files can change those times.
+Recap suggestions describe current issues. They do not authorize edits.
 
 ### Hand off work
 

@@ -30,10 +30,12 @@ const FINDING_GROUPS: { code: MemoryFinding['code']; tone: 'warn' | 'off' }[] = 
   { code: 'index_error', tone: 'warn' },
   { code: 'unreadable', tone: 'warn' },
   { code: 'broken_link', tone: 'warn' },
+  { code: 'archived_link', tone: 'warn' },
   { code: 'replacement', tone: 'warn' },
   { code: 'unindexed', tone: 'off' },
   { code: 'duplicate', tone: 'off' },
   { code: 'large_index', tone: 'off' },
+  { code: 'review_due', tone: 'off' },
 ];
 
 /** Findings by kind, what breaks reading first. A kind this version does not know goes last. */
@@ -81,14 +83,15 @@ export const FEW_NOTES = 25;
 
 /** The list of notes: folders first by name, then notes with the latest change on top, because an
  *  agent writes them and what it wrote last is what gets looked for. The index is always first and
- *  replaced notes are kept apart. */
+ *  replaced and archived notes are kept apart. */
 export function noteList(notes: MemoryNote[]) {
   const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const latest = [...notes].sort(
     (a, b) =>
       (b.modified_at ?? '').localeCompare(a.modified_at ?? '') || byName.compare(a.path, b.path),
   );
-  const live = latest.filter((note) => note.path !== 'INDEX.md' && !note.superseded_by);
+  const past = latest.filter((note) => note.path !== 'INDEX.md');
+  const live = past.filter((note) => !note.superseded_by && !note.archived);
   const rows = (prefix: string, depth: number): NoteRow[] => {
     const inside = live.filter((note) => note.path.startsWith(prefix));
     const names = inside.map((note) => note.path.slice(prefix.length).split('/'));
@@ -105,9 +108,20 @@ export function noteList(notes: MemoryNote[]) {
   return {
     index: notes.find((note) => note.path === 'INDEX.md'),
     rows: rows('', 0),
-    old: latest.filter((note) => note.path !== 'INDEX.md' && note.superseded_by),
+    old: past.filter((note) => note.superseded_by && !note.archived),
+    archived: past.filter((note) => note.archived),
   };
 }
+
+/** A note's text without the two lines that archive it, as the server cuts them. */
+export const withoutArchiveMark = (content: string) =>
+  content.replace(
+    /^> Archived: \d{4}-\d{2}-\d{2}\r?\n> Reason: [^\r\n]+(?:\r?\n\r?\n|\r?\n?$)/,
+    '',
+  );
+
+/** Notes that cannot be archived, as the server refuses them. */
+export const archiveKept = (path: string) => /^(?:index|learned)\.md$/i.test(path);
 
 /**
  * The notes in a brief without the list of other files it ends with: a tool that needs the
@@ -144,4 +158,45 @@ export function handoffErrorMessage(error: unknown, t: ReturnType<typeof useT>):
   if (code === 'memory_conflict') return t('memory.handoff.changed');
   if (code === 'memory_not_found') return t('memory.handoff.gone');
   return instructionsErrorMessage(error, t);
+}
+
+const RECAP_KINDS = [
+  'added',
+  'edited',
+  'superseded',
+  'archived',
+  'restored',
+  'removed',
+  'uncommitted',
+  'modified',
+];
+
+/** A recap's counts in a fixed order, a kind this version does not know last. */
+export const recapKinds = (counts: Record<string, number>) =>
+  Object.entries(counts).sort(
+    ([a], [b]) =>
+      (RECAP_KINDS.indexOf(a) + 1 || RECAP_KINDS.length + 1) -
+        (RECAP_KINDS.indexOf(b) + 1 || RECAP_KINDS.length + 1) || a.localeCompare(b),
+  );
+
+export function recapGroups(findings: MemoryFinding[]) {
+  const groups = groupFindings(bundleUnlisted(findings));
+  const hidden = groups.slice(3).reduce((sum, group) => sum + group.findings.length, 0);
+  return { groups: groups.slice(0, 3), hidden };
+}
+
+// Keep the matching line in view even when a long index excerpt starts
+// with unrelated links. A result is already a button, so links stay text.
+export function recallExcerpt(text: string, terms: string[]) {
+  const lines = text.trim().split(/\r?\n/);
+  const match = lines.findIndex((line) => {
+    const lower = line.toLowerCase();
+    return terms.some((term) => lower.includes(term));
+  });
+  const start = Math.max(0, Math.min(match - 1, lines.length - 3));
+  const visible = lines.slice(start, start + 3).join('\n');
+  return (
+    visible.replace(/^[-*+] \[([^\]\n]+)\]\(([^)\n]+\.md)\)/gm, '• $1 · $2') +
+    (start + 3 < lines.length ? ' …' : '')
+  );
 }

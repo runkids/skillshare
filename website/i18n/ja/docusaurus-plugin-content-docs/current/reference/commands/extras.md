@@ -30,13 +30,16 @@ Extras は skillshare が管理する追加のリソースタイプです — �
 |---|---|
 | `init` | Target のない memory extra を登録し、不足する `INDEX.md` と `LEARNED.md` を作成。既存のファイルと設定は保持 |
 | `list` | ノート一覧。`--search <text>` でサブフォルダーを含むパスと内容を大文字小文字を区別せず検索 |
-| `recall <query>` | 関連度順にセクションのパス、行範囲、抜粋を返します。`--limit <n>` は 1～50（既定 5）。過去の内容も直接検索するには `--include-superseded` を付けます。 |
+| `recall <query>` | 関連度順にセクションのパス、行範囲、抜粋を返します。`--limit <n>` は 1～50（既定 5）。過去の内容も直接検索するには `--include-superseded` を、アーカイブ済みのノートを検索するには `--include-archived` を付けます。 |
 | `doctor` | 読めないノート、索引のリンク切れ、未掲載ノート、無効な置き換えを読み取り専用で調べます。`INDEX.md` が Unicode コードポイントで 4,000 を超えた場合や、空白を正規化した後で 80 文字以上の段落が重複する場合も報告します。 |
+| `recap` | 直近 `--days <n>` 日（1～365、既定 7）に変わったノートをまとめ、現在の `doctor` の検出項目を一覧します。読み取り専用で、ノート本文は出力せず、fetch もしません。 |
 | `brief` | `INDEX.md` の `## Pinned`、任意の進行中タスク ID と状態（`--handoffs`）、`--query <text>` の検索結果、残りのリンク先パスの順に収録します。`--budget <n>` は Unicode コードポイント数（1～20,000、既定 2,000）です。固定項目だけで上限を超えるとエラーになります。JSON には `omitted` と `truncated` が含まれます。 |
 | `handoff` | 進行中のタスクを一覧表示します。`<id> --from <file>` または `<id> --from -` で新規のローカル引き継ぎをプレビューし、`--apply` を追加して保存します。 |
 | `resume <id>` | 読むだけでは担当になりません。`--claim <owner>` で未担当タスクを引き受け、`--complete` で進行中のタスクを完了します。どちらも直近の `resume <id> --json` から取得した `--version <hash>` が必要です。 |
 | `show <note.md>` | ノートを読む。`--json` は `version` hash を含む |
 | `write <note.md> --from <file\|->` | ファイルまたは stdin から書き込む。新規作成では `--version` を省略し、更新には最後に読んだ version が必要 |
+| `archive <note.md> --reason <text> --version <hash>` | ノートを「もう当てはまらない」と記録します。理由は 1 行。ファイルは元の場所に残ります |
+| `restore <note.md> --version <hash>` | アーカイブの目印だけを取り除きます |
 | `delete <note.md> --version <hash>` | バックアップ後に指定 version を削除。古い version や未指定の version は拒否 |
 | `instructions` | 実際の source フォルダーを指す読み込み指示を出力。どちらのモードも各タスクの開始時に `INDEX.md` を読みます。`--update-mode passive`（既定）は残す価値のある事実を指摘させ、更新は依頼時だけ行わせます。`--update-mode active` はそうした事実をツール自身のメモリではなくここに保存させ、迷うときは提案させます |
 
@@ -55,6 +58,38 @@ Recall はデータベースを使わずローカルの Markdown をセクショ
 ```
 
 リンクは元のノートからの相対パスで、同じメモリーフォルダー内を指定します。Recall と brief の索引リンクは有効な置き換えをたどります。リンク切れ、循環、指定の競合があると元のノートと警告が表示されます。`show` は常に指定ファイルを読みます。
+
+置き換え先のないノートを引退させるには、直前に読んだ version を指定してアーカイブします。
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+アーカイブはファイルの先頭に次の 2 行と空行を加えます。ノートの残りは 1 バイトも変わらず、以前の版は他の書き込みと同じくバックアップされます。
+
+```md
+> Archived: 2026-12-30
+> Reason: Runner retired
+```
+
+`recall` と `brief` はアーカイブ済みのノートを除外し、`list` は日付と理由を付けて表示します。`show` はそのままファイルを出力します。`restore` はこの目印だけを取り除くので、ノートはアーカイブ前と同じ内容に戻ります。手で書いた目印は、同じ形式でファイルの先頭バイトから始まる場合にだけ有効です。`INDEX.md` と `LEARNED.md` はアーカイブできません。`INDEX.md` にあるアーカイブ済みノートへのリンクは自動では削除されず、`doctor` が `archived_link` として報告します。JSON ではノートに `archived`（日付）と `archive_reason`、recall の結果に `archived` が加わります。
+
+`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). 確認待ちでも検索と要約に含まれます。間隔を指定しないメモに期限はありません。
+
+セクションに書かれていない言葉でも見つかるようにするには、そのセクション内にヒント行を追加します。
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+検索語がヒントだけに一致した場合もそのセクションが見つかり、JSON では `keywords` に一覧されます。一致した語数と見出しの一致数が同じなら、ヒントで見つかったセクションが本文で見つかったものより上位になります。同じ行がコードブロック内にある場合は通常のテキストです。
+
+メモリーフォルダーが Git にコミットされていれば、`recap` はノートを期間開始前の最後のローカルコミットと比較します。各ノートは追加、編集、置き換え、アーカイブ、復元、削除のいずれかとして 1 回だけ数えられ、一度もコミットされていないノートは未コミットとして一覧されます。使える履歴がない場合はファイルの更新時刻だけを一覧します。この時刻は checkout、コピー、同期で変わることがあります。JSON は `mode`（`git` または `file_times`）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations`、`suggestions` を返します。各制限には `code` があります：`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted`、`unreadable`。shallow clone や partial clone を深くしたりダウンロードしたりすることはありません。
+
+ダッシュボードでは **その他の操作 → ノートをアーカイブ** と **元に戻す**、検索の **アーカイブ済みのノートを含める** スイッチ、**Memory → 最近の変更** を使います。
 
 タスク ID は ASCII 英数字で始まり、英数字、`_`、`-` のみで最大 64 文字です。引き継ぎは端末内に保存されます。グローバルではブランチやコミットを記録しません。プロジェクトのフォルダーがなくなってもグローバル画面で完了にできます。完了後もファイルは残り、ID で読めます。完了した引き継ぎを削除すると ID を再利用できます。グローバル画面の一括削除には全プロジェクトの完了分が含まれます。一覧から消えても端末の `extras/backups/` にバックアップが残るため、ディスク容量は解放されません。「バックアップ → ファイル」から復元できます。書き出す前に機密情報を確認してください。
 

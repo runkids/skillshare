@@ -118,7 +118,7 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 		if target := catalog.targets[path]; target != "" {
 			path = target
 		}
-		if !included[path] {
+		if !included[path] && !catalog.archived[path] {
 			paths = append(paths, path)
 			included[path] = true
 		}

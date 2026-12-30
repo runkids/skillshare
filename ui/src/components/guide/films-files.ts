@@ -353,6 +353,80 @@ export const memoryTidy: Story = {
   look: { 0: '' },
 };
 
+/** A keyword still brings up the retired runner. Keep the note without recommending it. */
+export const memoryArchive: Story = {
+  beats: [950, 1300, 1250, 650, 750, 1600, 650, 2300, 1000, 750, 2900, 2100, 2600],
+  says: [0, 3, 7, 9, 11],
+  cols: [
+    [
+      sheet(
+        'search',
+        'memory.searchShort',
+        [
+          row('CI', { typed: true }),
+          file('release.md', { from: 1, tone: 'new' }),
+          file('runner.md', { from: 1, until: 7, control: { kind: 'row', press: 2 } }),
+        ],
+        { icon: Brain, until: 10 },
+      ),
+      button('recent', 'memory.recap', 9, { from: 8, until: 10 }),
+    ],
+    [
+      sheet(
+        'note',
+        'runner.md',
+        [
+          row('> Keywords: CI'),
+          swap(
+            { text: 'guide.demo.retired', words: true, typed: true, from: 5, until: 7 },
+            { text: 'memory.archived', words: true, tone: 'new', from: 7 },
+          ),
+        ],
+        { from: 3, until: 10, icon: FileText },
+      ),
+      button('actions', 'instructions.shared.more', 3, {
+        from: 3,
+        until: 10,
+        next: [
+          { from: 4, name: 'memory.archive', press: 4 },
+          { from: 5, name: 'memory.archive.confirm', press: 6 },
+          { from: 7, name: 'memory.archive.restore' },
+        ],
+      }),
+    ],
+    [
+      sheet(
+        'changes',
+        'memory.recap',
+        [file('runner.md', { end: 'memory.recap.kind.archived', tone: 'new' })],
+        { from: 10, until: 11, w: 310 },
+      ),
+      sheet(
+        'review',
+        'release.md',
+        [
+          swap(
+            { text: 'memory.review.schedule', words: true, until: 12 },
+            { text: 'memory.fix.review_due.notice', words: true, from: 12, tone: 'warn' },
+          ),
+          swap(
+            { text: '> Review after: 90d', until: 12 },
+            { text: 'memory.fix.review_due.action', words: true, from: 12, icon: Check },
+          ),
+        ],
+        { from: 11, w: 350 },
+      ),
+    ],
+  ],
+  look: {
+    0: 'search',
+    2: 'search note actions',
+    8: 'search recent note actions',
+    10: 'changes',
+    11: 'review',
+  },
+};
+
 /** Half-done work becomes a note, and another conversation goes on from it. */
 export const handoff: Story = {
   beats: [900, 1700, 2600, 1300, 500, 2400, 1700],

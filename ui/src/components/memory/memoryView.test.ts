@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MemoryBrief, MemoryFinding } from '../../api/memory';
 import {
+  archiveKept,
   briefNotes,
   briefParts,
   bundleUnlisted,
@@ -9,8 +10,12 @@ import {
   markTerms,
   mergeFindings,
   noteList,
+  recapKinds,
+  recapGroups,
+  recallExcerpt,
   searchTerms,
   validHandoffId,
+  withoutArchiveMark,
 } from './memoryView';
 
 it('splits a query like the server: lower case, each word once', () => {
@@ -107,6 +112,33 @@ it('lists folders first, then the latest notes, and keeps replaced notes apart',
   expect(list.old.map(({ path }) => path)).toEqual(['old.md']);
 });
 
+it('keeps archived notes apart, replaced ones too, and cuts only the generated mark', () => {
+  const note = (path: string, more = {}) => ({ path, title: path, version: 'v', ...more });
+  const list = noteList([
+    note('a.md'),
+    note('gone.md', { archived: '2026-12-30', archive_reason: 'Fixed' }),
+    note('both.md', { archived: '2026-12-30', superseded_by: 'a.md' }),
+    note('old.md', { superseded_by: 'a.md' }),
+  ]);
+  expect(list.rows.map((row) => 'note' in row && row.note.path)).toEqual(['a.md']);
+  expect(list.old.map(({ path }) => path)).toEqual(['old.md']);
+  expect(list.archived.map(({ path }) => path)).toEqual(['both.md', 'gone.md']);
+
+  const mark = '> Archived: 2026-12-30\n> Reason: Fixed upstream\n\n';
+  expect(withoutArchiveMark(`${mark}# Note\n`)).toBe('# Note\n');
+  expect(withoutArchiveMark(mark.replace(/\n/g, '\r\n') + 'Body')).toBe('Body');
+  for (const kept of [`# Note\n\n${mark}`, '> Archived: soon\n> Reason: x\n\nBody', `\n${mark}`])
+    expect(withoutArchiveMark(kept)).toBe(kept);
+  expect(['INDEX.md', 'learned.md'].every(archiveKept)).toBe(true);
+  expect(['notes/INDEX.md', 'index.mdx', 'a.md'].some(archiveKept)).toBe(false);
+});
+
+it('orders recap counts by kind, unknown kinds last', () => {
+  expect(
+    recapKinds({ later: 1, modified: 2, archived: 3, added: 4 }).map(([kind]) => kind),
+  ).toEqual(['added', 'archived', 'modified', 'later']);
+});
+
 it('leaves out the list of other files a brief ends with, and nothing a note says', () => {
   const brief = (text: string, paths: string[], truncated = false) =>
     briefNotes({
@@ -156,4 +188,25 @@ it('keeps a brief whole when its notes do not add up to the text', () => {
     sections: [part('a', 'a note')],
   };
   expect(briefParts(brief, briefNotes(brief))).toEqual([{ key: 'all', text: 'something else' }]);
+});
+
+it('summarizes repeated findings and counts those outside the first three groups', () => {
+  const result = recapGroups(
+    ['large_index', 'archived_link', 'archived_link', 'broken_link', 'unreadable'].map((code) =>
+      finding(code, 'INDEX.md'),
+    ),
+  );
+  expect(result.groups.map((g) => [g.code, g.findings.length])).toEqual([
+    ['unreadable', 1],
+    ['broken_link', 1],
+    ['archived_link', 2],
+  ]);
+  expect(result.hidden).toBe(1);
+});
+
+it('keeps matching index entries on separate lines as plain text', () => {
+  expect(recallExcerpt('- [Ship](release.md)\n- [Tests](ci.md)', ['ship'])).toBe(
+    '• Ship · release.md\n• Tests · ci.md',
+  );
+  expect(recallExcerpt('a\nb\nc\nd\ne', ['d'])).toBe('c\nd\ne');
 });

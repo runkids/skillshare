@@ -30,13 +30,16 @@ Extras는 skillshare가 관리하는 추가 리소스 유형입니다 — "skill
 |---|---|
 | `init` | Target이 없는 memory extra를 등록하고 누락된 `INDEX.md`, `LEARNED.md`를 생성. 기존 파일과 설정 유지 |
 | `list` | 노트 목록. `--search <text>`로 하위 폴더를 포함한 경로와 내용을 대소문자 구분 없이 검색 |
-| `recall <query>` | 관련도 순으로 섹션의 경로, 줄 범위와 발췌문을 반환합니다. `--limit <n>` 범위는 1~50(기본 5)입니다. `--include-superseded`를 추가하면 이전 내용을 직접 검색합니다. |
+| `recall <query>` | 관련도 순으로 섹션의 경로, 줄 범위와 발췌문을 반환합니다. `--limit <n>` 범위는 1~50(기본 5)입니다. `--include-superseded`를 추가하면 이전 내용을, `--include-archived`를 추가하면 보관된 노트를 검색합니다. |
 | `doctor` | 읽을 수 없는 노트, 끊어진 색인 링크, 색인에 없는 노트, 잘못된 대체 관계를 읽기 전용으로 검사합니다. `INDEX.md`가 유니코드 코드 포인트 4,000개를 초과하거나 공백 정규화 후 80개 이상인 문단이 중복될 때도 알립니다. |
+| `recap` | 최근 `--days <n>`일(1~365, 기본 7) 동안 바뀐 노트를 요약하고 현재 `doctor` 검사 결과를 나열합니다. 읽기 전용이며 노트 본문을 출력하지 않고 fetch도 하지 않습니다. |
 | `brief` | `INDEX.md`의 `## Pinned`, 선택한 활성 작업 ID와 상태(`--handoffs`), `--query <text>` 검색 결과, 남은 링크 경로 순으로 담습니다. `--budget <n>`은 유니코드 코드 포인트 수(1~20,000, 기본 2,000)입니다. 고정 항목만으로 한도를 초과하면 오류가 발생합니다. JSON에는 `omitted`와 `truncated`가 포함됩니다. |
 | `handoff` | 활성 작업을 나열합니다. `<id> --from <file>` 또는 `<id> --from -`로 새 로컬 인계 기록을 미리 보고 `--apply`를 추가해 저장합니다. |
 | `resume <id>` | 읽기만 하면 담당자가 바뀌지 않습니다. `--claim <owner>`로 대기 중인 작업을 맡거나 `--complete`로 활성 작업을 완료합니다. 두 변경 모두 최신 `resume <id> --json`의 `--version <hash>`가 필요합니다. |
 | `show <note.md>` | 노트 읽기. `--json`에는 `version` hash 포함 |
 | `write <note.md> --from <file\|->` | 파일 또는 stdin에서 내용 읽기. 새 노트는 `--version`을 생략하고 업데이트는 마지막으로 읽은 version 필요 |
+| `archive <note.md> --reason <text> --version <hash>` | 노트를 더 이상 해당하지 않는 것으로 표시합니다. 이유는 한 줄입니다. 파일은 제자리에 남습니다 |
+| `restore <note.md> --version <hash>` | 보관 표시만 제거합니다 |
 | `delete <note.md> --version <hash>` | 백업 후 지정 version 삭제. 오래되거나 누락된 version은 거부 |
 | `instructions` | 실제 source 폴더를 가리키는 읽기 지침 출력. 두 모드 모두 각 작업 시작 시 `INDEX.md`를 읽습니다. `--update-mode passive`(기본값)는 남길 만한 사실을 알려 주되 요청할 때만 노트를 업데이트하게 하고, `--update-mode active`는 그런 사실을 도구 자체 메모리 대신 여기에 저장하고 확실하지 않으면 제안하게 합니다 |
 
@@ -55,6 +58,38 @@ Recall은 데이터베이스 없이 로컬 Markdown 섹션을 검색합니다. �
 ```
 
 링크는 기존 노트에 상대적인 경로로 같은 메모리 폴더 안을 가리켜야 합니다. Recall과 brief의 색인 링크는 유효한 대체 관계를 따라갑니다. 대상 누락, 순환 또는 표시 충돌 시 기존 노트와 경고가 나타납니다. `show`는 항상 지정한 파일을 읽습니다.
+
+대체할 노트가 없는 노트를 물러나게 하려면 방금 읽은 version으로 보관합니다.
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+보관하면 파일 맨 앞에 다음 두 줄과 빈 줄이 추가됩니다. 노트의 나머지는 바이트 단위로 그대로이며, 이전 버전은 다른 쓰기와 마찬가지로 백업됩니다.
+
+```md
+> Archived: 2026-12-30
+> Reason: Runner retired
+```
+
+`recall`과 `brief`는 보관된 노트를 건너뛰고, `list`는 날짜와 이유를 붙여 표시합니다. `show`는 그대로 파일을 출력합니다. `restore`는 이 표시만 제거하므로 노트는 보관 전과 같아집니다. 직접 입력한 표시는 같은 형식으로 파일의 첫 바이트에서 시작할 때만 인정됩니다. `INDEX.md`와 `LEARNED.md`는 보관할 수 없습니다. `INDEX.md`에 있는 보관된 노트 링크는 자동으로 제거되지 않으며 `doctor`가 `archived_link`로 보고합니다. JSON에서는 노트에 `archived`(날짜)와 `archive_reason`이, recall 결과에 `archived`가 추가됩니다.
+
+`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). 확인 대기 중에도 검색과 요약에 포함됩니다. 주기가 없는 메모는 만료되지 않습니다.
+
+섹션에 없는 단어로도 찾을 수 있게 하려면 그 섹션 안에 힌트 줄을 추가하세요.
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+검색어가 힌트에만 일치해도 해당 섹션을 찾으며, JSON 결과의 `keywords`에 나열됩니다. 일치한 단어 수와 제목 일치 수가 같으면 힌트로 찾은 섹션이 본문으로 찾은 섹션보다 앞에 옵니다. 같은 줄이 코드 블록 안에 있으면 일반 텍스트입니다.
+
+메모리 폴더가 Git에 커밋되어 있으면 `recap`은 노트를 기간 시작 전 마지막 로컬 커밋과 비교합니다. 각 노트는 추가, 편집, 대체, 보관, 복원, 제거 중 하나로 한 번만 세며, 한 번도 커밋되지 않은 노트는 미커밋으로 나열됩니다. 쓸 수 있는 기록이 없으면 파일 수정 시간만 나열합니다. 이 시간은 checkout, 복사, 동기화로 바뀔 수 있습니다. JSON은 `mode`(`git` 또는 `file_times`), `days`, `since`, `baseline`, `baseline_date`, `counts`, `changes`, `limitations`, `suggestions`를 반환합니다. 각 제한에는 `code`가 있습니다: `file_times`, `no_git`, `untracked_root`, `shallow_history`, `partial_clone`, `baseline_too_large`, `git_failed`, `history_starts_in_period`, `uncommitted`, `unreadable`. shallow clone이나 partial clone을 더 깊게 가져오거나 다운로드하지 않습니다.
+
+대시보드에서는 **더 보기 → 노트 보관**과 **복원**, 검색의 **보관된 노트 포함** 스위치, **Memory → 최근 변경**을 사용하세요.
 
 작업 ID는 ASCII 영숫자로 시작하고 영숫자, `_`, `-`만 사용하며 최대 64자입니다. 인계는 이 컴퓨터에만 저장됩니다. 전역 인계는 브랜치와 커밋을 기록하지 않습니다. 프로젝트 폴더가 사라져도 전역 대시보드에서 완료할 수 있습니다. 완료 후에도 파일이 남아 ID로 읽을 수 있습니다. 완료한 인계를 삭제하면 ID를 다시 쓸 수 있습니다. 전역 화면의 전체 삭제에는 모든 프로젝트의 완료된 인계가 포함됩니다. 목록에서 사라져도 로컬 `extras/backups/`에 백업이 남아 디스크 공간은 확보되지 않습니다. 백업 → 파일에서 복원할 수 있습니다. 내보내기 전에 민감한 정보를 확인하세요.
 

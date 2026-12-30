@@ -2,6 +2,7 @@ package memory
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -10,13 +11,16 @@ import (
 const DefaultRecallLimit = 5
 
 type Hit struct {
-	Path     string   `json:"path"`
-	Heading  string   `json:"heading"`
-	Start    int      `json:"start"`
-	End      int      `json:"end"`
-	Excerpt  string   `json:"excerpt"`
-	Matched  []string `json:"matched"`
-	Partial  bool     `json:"partial"`
+	Path    string   `json:"path"`
+	Heading string   `json:"heading"`
+	Start   int      `json:"start"`
+	End     int      `json:"end"`
+	Excerpt string   `json:"excerpt"`
+	Matched []string `json:"matched"`
+	Partial bool     `json:"partial"`
+	// Keywords are the matched terms found only in the section's `> Keywords:` hints.
+	Keywords []string `json:"keywords,omitempty"`
+	Archived bool     `json:"archived,omitempty"`
 	Replaces string   `json:"replaces,omitempty"`
 	Warning  string   `json:"warning,omitempty"`
 }
@@ -26,12 +30,20 @@ type rankedHit struct {
 	headingMatches, pathMatches int
 }
 
+// History selects retired notes. The two kinds are independent: either can
+// be searched without the other.
+type History struct{ Superseded, Archived bool }
+
 func (a rankedHit) before(b rankedHit) bool {
 	if len(a.Matched) != len(b.Matched) {
 		return len(a.Matched) > len(b.Matched)
 	}
 	if a.headingMatches != b.headingMatches {
 		return a.headingMatches > b.headingMatches
+	}
+	// A hint outranks prose. Sections without hints compare as before.
+	if len(a.Keywords) != len(b.Keywords) {
+		return len(a.Keywords) > len(b.Keywords)
 	}
 	if a.pathMatches != b.pathMatches {
 		return a.pathMatches > b.pathMatches
@@ -43,20 +55,21 @@ func (a rankedHit) before(b rankedHit) bool {
 }
 
 // Recall searches the selected directory directly, including edits made outside skillshare.
-func Recall(root, query string, limit int, includeSuperseded bool) ([]Hit, error) {
+func Recall(root, query string, limit int, history History) ([]Hit, error) {
 	if limit < 1 || limit > 50 {
 		return nil, errors.New("limit must be between 1 and 50")
 	}
 	if strings.TrimSpace(query) == "" {
 		return nil, errors.New("recall requires a search query")
 	}
-	hits, _, err := searchCatalog(root, query, searchOptions{limit: limit, history: includeSuperseded})
+	hits, _, err := searchCatalog(root, query, searchOptions{limit: limit, history: history.Superseded, archived: history.Archived})
 	return hits, err
 }
 
 type searchOptions struct {
-	limit              int
-	history, skipIndex bool
+	limit int
+	// history shows superseded notes themselves; archived includes archived ones.
+	history, archived, skipIndex bool
 }
 
 // Briefing can request the link graph alone by omitting the query.
@@ -72,12 +85,20 @@ func searchCatalog(root, query string, opts searchOptions) ([]Hit, noteCatalog, 
 	var candidates []rankedHit
 	leads := map[string]Hit{}
 	catalog, err := scanCatalog(root, func(note Note) {
-		if len(terms) == 0 || note.Invalid != "" || (opts.skipIndex && note.Path == "INDEX.md") {
+		if len(terms) == 0 || note.Invalid != "" || (opts.skipIndex && note.Path == "INDEX.md") || (note.Archived != "" && !opts.archived) {
 			return
 		}
 		path := strings.ToLower(note.Path)
-		for i, section := range markdownSections(note.Content, 6) {
-			hit := rankSection(note.Path, path, section, terms, i == 0)
+		// Sections come from the body, so the marker is never an excerpt; their
+		// lines still count from the top of the file.
+		offset := strings.Count(note.Content[:note.marker], "\n")
+		sections, hints := splitSections(note.body(), 6, true)
+		for i, section := range sections {
+			keywords := hints[section.Start]
+			section.Start += offset
+			section.End += offset
+			hit := rankSection(note.Path, path, section, keywords, terms, i == 0)
+			hit.Archived = note.Archived != ""
 			if i == 0 {
 				leads[note.Path] = hit.Hit
 			}
@@ -92,9 +113,10 @@ func searchCatalog(root, query string, opts searchOptions) ([]Hit, noteCatalog, 
 	return rankedResults(candidates, leads, catalog, opts), catalog, nil
 }
 
-func rankSection(rel, path string, section passage, terms []string, first bool) rankedHit {
+func rankSection(rel, path string, section passage, hints, terms []string, first bool) rankedHit {
 	hit := rankedHit{Hit: Hit{Path: rel, Heading: section.Heading, Start: section.Start, End: section.End}}
-	heading, body := strings.ToLower(section.Heading), strings.ToLower(section.Body)
+	prose := section.Body
+	heading, body := strings.ToLower(section.Heading), strings.ToLower(prose)
 	pos := -1
 	for _, term := range terms {
 		inHeading, inPath := strings.Contains(heading, term), strings.Contains(path, term)
@@ -105,7 +127,12 @@ func rankSection(rel, path string, section passage, terms []string, first bool) 
 			hit.pathMatches++
 		}
 		index := strings.Index(body, term)
-		if inHeading || inPath || index >= 0 {
+		// A term counts once, in the best place that holds it.
+		inHint := !inHeading && slices.ContainsFunc(hints, func(hint string) bool { return strings.Contains(hint, term) })
+		if inHint {
+			hit.Keywords = append(hit.Keywords, term)
+		}
+		if inHeading || inPath || inHint || index >= 0 {
 			hit.Matched = append(hit.Matched, term)
 		}
 		if index >= 0 && (pos < 0 || index < pos) {
@@ -113,7 +140,7 @@ func rankSection(rel, path string, section passage, terms []string, first bool) 
 		}
 	}
 	if first || len(hit.Matched) > 0 {
-		hit.Excerpt = recallExcerpt(section.Body, utf8.RuneCountInString(body[:max(0, pos)]))
+		hit.Excerpt = recallExcerpt(prose, utf8.RuneCountInString(body[:max(0, pos)]))
 	}
 
 	hit.Partial = len(hit.Matched) < len(terms)
@@ -143,7 +170,7 @@ func rankedResults(candidates []rankedHit, leads map[string]Hit, catalog noteCat
 			if !ok {
 				continue
 			}
-			current.Matched, current.Partial = hit.Matched, hit.Partial
+			current.Matched, current.Partial, current.Keywords = hit.Matched, hit.Partial, hit.Keywords
 			hit = current
 		}
 		if source, ok := replaces[hit.Path]; ok && hit.Start == leads[hit.Path].Start {

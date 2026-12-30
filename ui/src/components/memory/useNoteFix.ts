@@ -14,11 +14,29 @@ import type { NoteChange, NoteFix } from './noteFixes';
 /** Reads the notes again before a fix is offered, so it starts from what is on disk. */
 async function readFixes(finding: MemoryFinding, notes: MemoryNote[]): Promise<NoteFix[]> {
   switch (finding.code) {
+    case 'review_due': {
+      const { review, start } = finding;
+      if (!review || !start) return [];
+      const { path, version, content: before = '' } = await api.readMemoryNote(finding.path);
+      const lines = before.split('\n');
+      const line = lines[start - 1];
+      if (version !== review.version || line?.trimEnd() !== `> Verified: ${review.verified}`)
+        throw new ApiError(409, 'changed', { code: 'memory_conflict' });
+      lines[start - 1] = line.replace(review.verified, review.today);
+      return [{ id: 'verify', changes: [{ path, version, before, after: lines.join('\n') }] }];
+    }
     case 'broken_link':
       return brokenLinkFixes(
         await api.readMemoryNote('INDEX.md'),
         finding.target ?? '',
-        notes.map((note) => note.path),
+        notes.filter((note) => !note.archived).map((note) => note.path),
+      );
+    case 'archived_link':
+      return brokenLinkFixes(
+        await api.readMemoryNote('INDEX.md'),
+        finding.target ?? '',
+        [],
+        'archived',
       );
     case 'unindexed': {
       const index = await api.readMemoryNote('INDEX.md');
@@ -113,7 +131,10 @@ export function useNoteFix(finding: MemoryFinding | undefined, notes: MemoryNote
     loading: !!finding && query.isPending,
     /** Nothing may be written from a reading that is being replaced. */
     ready: !!fix && !query.isFetching && !query.error,
-    error: query.error,
+    error:
+      query.error instanceof ApiError && query.error.code === 'memory_conflict'
+        ? new Error(t('memory.fix.changed'))
+        : query.error,
     busy,
     /** Resolves to the way back, or nothing when it failed. */
     apply: () => run(() => (finding && fix ? writeFix(finding, fix) : Promise.reject())),

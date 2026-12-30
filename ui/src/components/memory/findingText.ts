@@ -11,6 +11,8 @@ export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate)
   const others = f.paths.filter((path) => path !== f.path);
   const known = [
     'broken_link',
+    'archived_link',
+    'review_due',
     'unindexed',
     'duplicate',
     'large_index',
@@ -19,6 +21,8 @@ export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate)
   ];
   const reason = f.reason ? t(`memory.check.reason.${f.reason}`, undefined, f.detail) : f.detail;
   const values = {
+    verified: f.review?.verified ?? '',
+    due: f.review?.due ?? '',
     name: name(f.path),
     path: f.path,
     target: f.target ?? '',

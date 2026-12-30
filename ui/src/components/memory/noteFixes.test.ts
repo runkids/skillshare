@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import type { MemoryFinding } from '../../api/memory';
-import { brokenLinkFixes, duplicateFixes, listAllFix, linkPath, nearestNote } from './noteFixes';
+import {
+  hasReviewSchedule,
+  brokenLinkFixes,
+  duplicateFixes,
+  listAllFix,
+  linkPath,
+  nearestNote,
+} from './noteFixes';
 
 const note = (path: string, content: string) => ({ path, content, version: `${path}-v1` });
 
@@ -114,4 +121,25 @@ it('lists every note INDEX.md leaves out, written as the server writes one', () 
       after: '# Notes\n\n- [Use \\[x\\] \\\\ y](<a%20b/%E6%B8%AC%E8%A9%A6.md>)\n- [C](<c.md>)\n',
     },
   ]);
+});
+
+it('keeps surrounding advice when removing an archived link', () => {
+  const index = note('INDEX.md', '- [CI](ci.md) — Keep the deploy lock.\n');
+  const [fix] = brokenLinkFixes(index, 'ci.md', [], 'archived');
+  expect(fix.changes[0].after).toBe('- CI — Keep the deploy lock.\n');
+});
+
+it('removes only the standalone archived link, preserving other links and examples', () => {
+  const index = note(
+    'INDEX.md',
+    '- [Old](ci.md)\n- [New](new.md) or [Old](ci.md)\n~~~\n- [Old](ci.md)\n~~~',
+  );
+  const [fix] = brokenLinkFixes(index, 'ci.md', [], 'archived');
+  expect(fix.changes[0].after).toBe('- [New](new.md) or Old\n~~~\n- [Old](ci.md)\n~~~');
+});
+
+it('ignores review dates shown in fenced examples', () => {
+  const pair = '> Verified: 2025-12-01\n> Review after: 90d';
+  expect(hasReviewSchedule('~~~md\n' + pair + '\n~~~')).toBe(false);
+  expect(hasReviewSchedule(pair)).toBe(true);
 });

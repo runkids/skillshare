@@ -54,11 +54,11 @@ func TestRecallEvaluation(t *testing.T) {
 	}
 	top1, size := 0, 0
 	for _, tc := range cases {
-		hits, err := Recall(root, tc.query, 5, false)
+		hits, err := Recall(root, tc.query, 5, History{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		rerun, err := Recall(root, tc.query, 5, false)
+		rerun, err := Recall(root, tc.query, 5, History{})
 		if err != nil || !reflect.DeepEqual(hits, rerun) {
 			t.Fatalf("%q: nondeterministic results %v %v", tc.query, rerun, err)
 		}
@@ -85,7 +85,7 @@ func TestRecallEvaluation(t *testing.T) {
 	if top1 != len(cases) || size > 240 {
 		t.Fail()
 	}
-	if hits, err := Recall(root, "unknown", 5, false); err != nil || len(hits) != 0 {
+	if hits, err := Recall(root, "unknown", 5, History{}); err != nil || len(hits) != 0 {
 		t.Fatalf("no results expected: %+v %v", hits, err)
 	}
 }
@@ -96,16 +96,16 @@ func TestRecallOrderingAndLimits(t *testing.T) {
 		"b.md":   "# Xyz\n",
 		"xyz.md": "# Filename\n",
 	})
-	hits, err := Recall(root, "Xyz xyz absent", 3, false)
+	hits, err := Recall(root, "Xyz xyz absent", 3, History{})
 	if err != nil || len(hits) != 3 || hits[0].Path != "b.md" || hits[1].Path != "xyz.md" || hits[2].Start != 1 || !hits[0].Partial || !slices.Equal(hits[0].Matched, []string{"xyz"}) {
 		t.Fatalf("ranking: %+v, %v", hits, err)
 	}
 	for _, limit := range []int{0, 51} {
-		if _, err := Recall(root, "xyz", limit, false); err == nil {
+		if _, err := Recall(root, "xyz", limit, History{}); err == nil {
 			t.Errorf("accepted limit %d", limit)
 		}
 	}
-	if _, err := Recall(root, "   ", 5, false); err == nil {
+	if _, err := Recall(root, "   ", 5, History{}); err == nil {
 		t.Error("accepted blank query")
 	}
 }
@@ -144,15 +144,15 @@ func TestRecallReplacementChains(t *testing.T) {
 			t.Errorf("issue for %s = %s, want %s", rel, issues[rel], code)
 		}
 	}
-	hits, err := Recall(root, "Obsolete", 5, false)
+	hits, err := Recall(root, "Obsolete", 5, History{})
 	if err != nil || len(hits) != 1 || hits[0].Replaces != "past/old.md" || hits[0].Excerpt != "Use this" {
 		t.Fatalf("redirect: %+v %v", hits, err)
 	}
-	hits, err = Recall(root, "Obsolete", 5, true)
+	hits, err = Recall(root, "Obsolete", 5, History{Superseded: true})
 	if err != nil || len(hits) != 1 || hits[0].Path != "past/old.md" {
 		t.Fatalf("history: %+v %v", hits, err)
 	}
-	hits, err = Recall(root, "Missing", 5, false)
+	hits, err = Recall(root, "Missing", 5, History{})
 	if err != nil || len(hits) != 1 || hits[0].Warning == "" {
 		t.Fatalf("missing warning: %+v %v", hits, err)
 	}
@@ -164,7 +164,7 @@ func TestRecallReplacementDeduplicatesCurrentPassage(t *testing.T) {
 			old:      "# Setup\n> Superseded by [New](new.md)\n",
 			"new.md": "# Current\n## Setup\nUse this\n",
 		})
-		hits, err := Recall(root, "setup", 5, false)
+		hits, err := Recall(root, "setup", 5, History{})
 		if err != nil || len(hits) != 1 || hits[0].Replaces != old || hits[0].Start != 2 || hits[0].Path != "new.md" {
 			t.Fatalf("duplicate or lost replacement: %+v %v", hits, err)
 		}

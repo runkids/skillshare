@@ -8,6 +8,7 @@ export default function SplitDialog({
   busy = false,
   onClose,
   pane,
+  bodyClassName = '',
   footer,
   children,
 }: {
@@ -16,6 +17,7 @@ export default function SplitDialog({
   onClose: () => void;
   /** The right side. Without it the choices take the whole dialog. */
   pane?: ReactNode;
+  bodyClassName?: string;
   footer: ReactNode;
   children: ReactNode;
 }) {
@@ -31,7 +33,7 @@ export default function SplitDialog({
       className="transition-[max-width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
     >
       <DialogHeader title={title} onClose={onClose} closeDisabled={busy} />
-      <div className={`ss-pair ${pane ? '' : 'one'}`}>
+      <div className={`ss-pair ${pane ? bodyClassName : 'one'}`}>
         <div className="l">{children}</div>
         {pane && <div className="r">{pane}</div>}
       </div>
