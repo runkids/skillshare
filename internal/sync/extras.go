@@ -881,6 +881,16 @@ func contentEqual(a, b string) bool {
 
 // CompareContent reports whether the files have identical contents or could not be read.
 func CompareContent(a, b string) (bool, error) {
+	// Opening a named pipe would wait for a writer.
+	for _, path := range []string{a, b} {
+		info, err := os.Stat(path)
+		if err != nil {
+			return false, err
+		}
+		if !info.Mode().IsRegular() {
+			return false, fmt.Errorf("%s is not a regular file", path)
+		}
+	}
 	fa, err := os.Open(a)
 	if err != nil {
 		return false, err

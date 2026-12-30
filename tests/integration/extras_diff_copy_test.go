@@ -25,33 +25,31 @@ func TestExtras_DiffExtrasCopy(t *testing.T) {
         mode: copy
 `))
 	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
-	var diff struct {
-		Extras []struct {
-			Name   string
-			Synced bool
-			Items  []struct{ Action, File, Reason string }
+	type extra struct {
+		Name   string
+		Synced bool
+		Items  []struct{ Action, File, Reason string }
+	}
+	readRules := func(t *testing.T) extra {
+		t.Helper()
+		result := sb.RunCLI("diff", "--json", "-g")
+		result.AssertSuccess(t)
+		var diff struct{ Extras []extra }
+		if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
+			t.Fatal(err)
 		}
+		if len(diff.Extras) != 1 || diff.Extras[0].Name != "rules" {
+			t.Fatalf("unexpected extras: %+v", diff.Extras)
+		}
+		return diff.Extras[0]
 	}
-	result := sb.RunCLI("diff", "--json", "-g")
-	result.AssertSuccess(t)
-	if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
-		t.Fatal(err)
-	}
-	if len(diff.Extras) != 1 || !diff.Extras[0].Synced || len(diff.Extras[0].Items) != 0 {
-		t.Fatalf("expected identical copy: %+v", diff.Extras)
+	if rules := readRules(t); !rules.Synced || len(rules.Items) != 0 {
+		t.Fatalf("expected identical copy: %+v", rules)
 	}
 
 	sb.WriteFile(rule, "other")
-	result = sb.RunCLI("diff", "--json", "-g")
-	result.AssertSuccess(t)
-	if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
-		t.Fatal(err)
-	}
-	if len(diff.Extras) != 1 {
-		t.Fatalf("unexpected extras: %+v", diff.Extras)
-	}
-	rules := diff.Extras[0]
-	if rules.Name != "rules" || rules.Synced || len(rules.Items) != 1 ||
+	rules := readRules(t)
+	if rules.Synced || len(rules.Items) != 1 ||
 		rules.Items[0].Action != "modify" || rules.Items[0].File != "a.md" ||
 		rules.Items[0].Reason != "content differs" {
 		t.Errorf("expected modified copy: %+v", rules)
@@ -60,6 +58,7 @@ func TestExtras_DiffExtrasCopy(t *testing.T) {
 	plain := sb.RunCLI("diff", "--no-tui", "-g")
 	plain.AssertSuccess(t)
 	plain.AssertAnyOutputContains(t, "a.md  content differs")
+	sb.RunCLI("doctor", "--json", "-g").AssertAnyOutputContains(t, "a.md content differs")
 
 	sb.WriteFile(rule, "first")
 	for name, path := range map[string]string{
@@ -79,15 +78,7 @@ func TestExtras_DiffExtrasCopy(t *testing.T) {
 				}
 			})
 
-			result := sb.RunCLI("diff", "--json", "-g")
-			result.AssertSuccess(t)
-			if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
-				t.Fatal(err)
-			}
-			if len(diff.Extras) != 1 {
-				t.Fatalf("unexpected extras: %+v", diff.Extras)
-			}
-			rules := diff.Extras[0]
+			rules := readRules(t)
 			if rules.Synced || len(rules.Items) != 1 || rules.Items[0].Reason != "cannot compare contents" {
 				t.Errorf("expected unreadable copy: %+v", rules)
 			}
