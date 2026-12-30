@@ -5396,7 +5396,7 @@
   "guide.say.disable.3": "skill은 그대로 남아 있어 다시 켤 수 있습니다",
   "guide.say.uninstall.1": "다 쓴 skill은 ‘제거’하고 확인하세요",
   "guide.say.uninstall.2": "동기화하면 도구에서 사라지고, 휴지통에 7일간 보관됩니다",
-  "guide.say.uninstall.3": "되살리려면 ‘복원’을 누르고 동기화하세요",
+  "guide.say.uninstall.3": "되살리고 싶나요? ‘복원’하고 동기화하면 도구에서 다시 쓸 수 있습니다",
   "guide.say.installAgent.1": "리뷰만 맡길 도우미가 필요한가요? 그게 agent이고, 파일 하나에 씁니다",
   "guide.say.installAgent.2": "한 번 설치한 뒤 동기화하세요",
   "guide.say.installAgent.3": "Claude는 그대로 쓸 수 있습니다",

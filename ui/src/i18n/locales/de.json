@@ -5396,7 +5396,7 @@
   "guide.say.disable.3": "Der Skill ist noch da und lässt sich wieder aktivieren",
   "guide.say.uninstall.1": "Skill nicht mehr nötig? Deinstallieren und bestätigen",
   "guide.say.uninstall.2": "Nach einem Sync haben deine Tools ihn nicht mehr. Er bleibt 7 Tage im Papierkorb",
-  "guide.say.uninstall.3": "Zurückholen? Drück „Wiederherstellen“ und synce",
+  "guide.say.uninstall.3": "Doch wieder nötig? Wiederherstellen und syncen, und deine Tools haben ihn wieder",
   "guide.say.installAgent.1": "Du willst einen Helfer nur für Reviews? Das ist ein Agent, beschrieben in einer Datei",
   "guide.say.installAgent.2": "Einmal installieren, dann syncen",
   "guide.say.installAgent.3": "Claude kann ihn direkt nutzen",

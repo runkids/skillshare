@@ -5396,7 +5396,7 @@
   "guide.say.disable.3": "スキル本体は残り、また有効化できます",
   "guide.say.uninstall.1": "使い終えたら「アンインストール」して確認します",
   "guide.say.uninstall.2": "同期すると、ツールからなくなります。ゴミ箱には 7 日間残ります",
-  "guide.say.uninstall.3": "戻したいときは「復元」を押して、同期します",
+  "guide.say.uninstall.3": "戻したいときは「復元」して同期すれば、またツールで使えます",
   "guide.say.installAgent.1": "レビュー専門の助手が欲しい？それがエージェント。1 ファイルに書きます",
   "guide.say.installAgent.2": "1 回インストールして、同期します",
   "guide.say.installAgent.3": "Claude では、そのまま使えます",

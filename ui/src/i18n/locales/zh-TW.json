@@ -5396,7 +5396,7 @@
   "guide.say.disable.3": "檔案還在，隨時能再啟用",
   "guide.say.uninstall.1": "不要的 skill，按解除安裝再確認",
   "guide.say.uninstall.2": "同步後，工具裡就沒有了。它會在垃圾桶保留 7 天",
-  "guide.say.uninstall.3": "想要回來，按還原再同步",
+  "guide.say.uninstall.3": "想要回來？還原再同步，工具又能用了",
   "guide.say.installAgent.1": "想要專門做 review 的幫手？這就是 agent，寫在一個檔案裡",
   "guide.say.installAgent.2": "裝一次，再按同步",
   "guide.say.installAgent.3": "Claude 可以直接用",

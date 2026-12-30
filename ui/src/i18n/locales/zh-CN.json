@@ -5396,7 +5396,7 @@
   "guide.say.disable.3": "skill 还在这里，随时能重新启用",
   "guide.say.uninstall.1": "某个 skill 用不着了？卸载并确认",
   "guide.say.uninstall.2": "同步后，工具里就没有它了。它会在回收站保留 7 天",
-  "guide.say.uninstall.3": "想要回来？点“恢复”，再同步",
+  "guide.say.uninstall.3": "想要回来？恢复再同步，工具又能用了",
   "guide.say.installAgent.1": "想要专做代码审查的帮手？这就是 agent，写在一个文件里",
   "guide.say.installAgent.2": "安装一次，然后同步",
   "guide.say.installAgent.3": "Claude 可以直接用",
