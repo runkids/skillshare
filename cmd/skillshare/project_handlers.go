@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -144,6 +145,10 @@ func runProject(o projectOptions) error {
 		if err != nil {
 			return err
 		}
+		changes, filterWarnings, err := patchProjectFilters(entry, o, cfg.Mode)
+		if err != nil {
+			return err
+		}
 		create := o.action == "add"
 		storage := ""
 		if o.machineLocal {
@@ -177,6 +182,8 @@ func runProject(o projectOptions) error {
 		} else {
 			result.Result, opErr = service.Put(root, entry, projects.PutOptions{Create: create, DryRun: o.dryRun, Detach: true, Force: o.force, Storage: storage})
 		}
+		result.FilterChanges = changes
+		result.Warnings = append(result.Warnings, filterWarnings...)
 		if release != nil {
 			release()
 		}
@@ -360,6 +367,37 @@ func patchProject(entry config.ManagedProject, o projectOptions) (config.Managed
 		return entry, fmt.Errorf("agent include/exclude filters are ignored in symlink mode; use --agents-mode merge or copy")
 	}
 	return entry, nil
+}
+
+// patchProjectFilters applies the add/remove filter flags to entry, which
+// patchProject returned with its own copy of the lists. Unlike the flags that
+// replace a list, these never turn a resource on: one command run over many
+// projects must not start a sync where it was off.
+func patchProjectFilters(entry config.ManagedProject, o projectOptions, defaultMode string) (changes, warnings []string, err error) {
+	for _, kind := range []string{"skills", "agents"} {
+		updates := o.filterUpdates(kind)
+		if !updates.hasUpdates() {
+			continue
+		}
+		// Only skills inherit the global mode.
+		rc, inherited := entry.Skills, defaultMode
+		if kind == "agents" {
+			rc, inherited = entry.Agents, ""
+		}
+		if rc == nil || !rc.IsEnabled() {
+			return nil, nil, fmt.Errorf("%s are off for this project, so a filter change would do nothing; add --%s to turn them on", kind, kind)
+		}
+		if cmp.Or(rc.Mode, inherited) == "symlink" {
+			return nil, nil, fmt.Errorf("%s include/exclude filters are ignored in symlink mode; use --%s-mode merge or copy", kind, kind)
+		}
+		warnings = append(warnings, missingFilterRemovals(kind, rc.Include, rc.Exclude, updates)...)
+		applied, err := applyTargetFilterUpdates(kind, &rc.Include, &rc.Exclude, updates)
+		if err != nil {
+			return nil, nil, err
+		}
+		changes = append(changes, scopeFilterChanges(kind, applied)...)
+	}
+	return changes, warnings, nil
 }
 
 func projectSyncError(synced *projectSyncRun, err error, preview bool) error {

@@ -1314,7 +1314,7 @@ An edit is refused, and nothing is written, when:
 - **`invalid`**: the skill would fail validation with the new content, or the file is
   not UTF-8 text.
 - **`audit_blocked`**: with the new content the skill has a finding at or above
-  `audit.block_threshold`, or the audit could not run. As with `install`, a finding
+  the block threshold `install` uses, or the audit could not run. As with `install`, a finding
   accepted with `install --force` does not block. Each finding is marked new or existing,
   matched by rule and matched line rather than line number, so you can see what the
   edit adds.

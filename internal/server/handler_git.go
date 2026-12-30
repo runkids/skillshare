@@ -188,12 +188,20 @@ func (s *Server) handleSetGitRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeOpsLog("git-root", "ok", start, map[string]any{"scope": body.Scope}, "")
+	// Otherwise the files skillshare itself wrote would block the first pull.
+	// The CLI's init commits them too.
+	commitError := ""
+	if err := git.CommitScaffold(dir, body.Scope); err != nil {
+		commitError = err.Error()
+	}
+
+	s.writeOpsLog("git-root", "ok", start, map[string]any{"scope": body.Scope}, commitError)
 
 	writeJSON(w, map[string]any{
-		"success": true,
-		"scope":   body.Scope,
-		"gitRoot": dir,
+		"success":     true,
+		"scope":       body.Scope,
+		"gitRoot":     dir,
+		"commitError": commitError,
 	})
 }
 

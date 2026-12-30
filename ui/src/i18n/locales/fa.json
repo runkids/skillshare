@@ -707,6 +707,7 @@
   "gitSync.scope.confirmTitle": "محدوده git تغییر کند؟",
   "gitSync.scope.confirmMessage": "تغییر به \"{scope}\" در صورت نبود مخزن، یک مخزن git در آن پوشه ایجاد می‌کند و از این پس آن محدوده را نسخه‌بندی می‌کند. تاریخچه مخزن فعلی شما را جابه‌جا نمی‌کند. محدوده \"root\" مجموعه skills، agents و extras را با هم نسخه‌بندی می‌کند.",
   "gitSync.scope.switched": "محدوده git به {scope} تغییر یافت",
+  "gitSync.scope.commitFailed": "اولین commit ناموفق بود، بنابراین تا زمانی که commit نکنید pull انجام نمی‌شود. {error}",
   "gitSync.scope.remoteLabel": "نشانی ریموت (اختیاری)",
   "gitSync.scope.remoteHint": "برای تنظیم ریموت بعداً خالی بگذارید. اگر ریموتی از قبل وجود داشته باشد، نشانی آن جایگزین می‌شود.",
   "gitSync.scope.initTitle": "مخزن git مقداردهی اولیه شود؟",

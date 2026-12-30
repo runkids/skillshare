@@ -91,13 +91,13 @@ _skillshare() {
     # Project command
     if [[ "${cmd}" == project ]]; then
         local project_subcmds="list show add edit sync remove localize share"
-        local project_flags="--target --name --skills --no-skills --agents --no-agents --git-exclude --no-git-exclude --skills-mode --agents-mode --skills-naming --skills-include --skills-exclude --agents-include --agents-exclude --scan --machine-local --shared --force -f --sync --dry-run -n --yes --json --help -h --global -g"
+        local project_flags="--target --name --skills --no-skills --agents --no-agents --git-exclude --no-git-exclude --skills-mode --agents-mode --skills-naming --skills-include --skills-exclude --agents-include --agents-exclude --add-include --add-exclude --remove-include --remove-exclude --add-agent-include --add-agent-exclude --remove-agent-include --remove-agent-exclude --scan --machine-local --shared --force -f --sync --dry-run -n --yes --json --help -h --global -g"
         case "${prev}" in
             --skills-mode|--agents-mode) COMPREPLY=($(compgen -W "merge symlink copy" -- "${cur}")); return ;;
             --skills-naming) COMPREPLY=($(compgen -W "flat standard prefixed" -- "${cur}")); return ;;
             --target) COMPREPLY=($(compgen -W "adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder" -- "${cur}")); return ;;
             --scan) COMPREPLY=($(compgen -d -- "${cur}")); return ;;
-            --name|--skills-include|--skills-exclude|--agents-include|--agents-exclude) return ;;
+            --name|--skills-include|--skills-exclude|--agents-include|--agents-exclude|--add-include|--add-exclude|--remove-include|--remove-exclude|--add-agent-include|--add-agent-exclude|--remove-agent-include|--remove-agent-exclude) return ;;
         esac
         if [[ ${cword} -eq 2 ]]; then
             COMPREPLY=($(compgen -W "${project_subcmds} ${project_flags}" -- "${cur}"))

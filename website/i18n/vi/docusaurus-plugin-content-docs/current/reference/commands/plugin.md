@@ -178,7 +178,7 @@ Một plugin đã giải nén sở hữu các skill và server nó đã ghi. Ski
 
 ### Audit {#unpack-audit}
 
-Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở hoặc trên ngưỡng chặn sẽ dừng toàn bộ việc giải nén (hoặc cập nhật) trước khi bất cứ thứ gì được ghi. Ngưỡng là `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, hoặc `c|h|m|l|i`), nếu không là `audit.block_threshold` từ cấu hình, nếu không là mặc định. `--accept-audit` tiếp tục và ghi các phát hiện là đã chấp nhận cho commit đã xem lại, nên các lần cập nhật sau không dừng vì chúng nữa. `--skip-audit` bỏ qua việc quét. Chúng là các cờ riêng: chấp nhận giữ một bản ghi, bỏ qua thì không.
+Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở hoặc trên ngưỡng chặn sẽ dừng toàn bộ việc giải nén (hoặc cập nhật) trước khi bất cứ thứ gì được ghi. Ngưỡng là `--audit-threshold` (`critical`, `high`, `medium`, `low`, `info`, hoặc `c|h|m|l|i`), nếu không là ngưỡng mà `install` dùng: `audit.block_threshold`, nếu không là mức của `audit.profile`, nếu không là mặc định. Dự án lấy những gì nó không đặt từ cấu hình toàn cục. `--accept-audit` tiếp tục và ghi các phát hiện là đã chấp nhận cho commit đã xem lại, nên các lần cập nhật sau không dừng vì chúng nữa. `--skip-audit` bỏ qua việc quét. Chúng là các cờ riêng: chấp nhận giữ một bản ghi, bỏ qua thì không.
 
 ### Phạm vi và bản ghi `bundles` {#unpack-bundles}
 
@@ -200,7 +200,7 @@ Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở
 
 | Target | Định dạng | Toàn cục | Dự án | Cập nhật |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Có | Có | Cập nhật gốc |
+| Claude Code | `.claude-plugin/plugin.json` | Có | Có | Cập nhật gốc. Nếu nội dung plugin được quản lý thay đổi nhưng phiên bản giữ nguyên hoặc để trống, cài lại với `--keep-data`. Bỏ qua plugin đã tắt và chặn nếu CLI không hỗ trợ cờ này. |
 | Codex | `.codex-plugin/plugin.json`, manifest gốc Agent Plugins, hoặc manifest Claude | Có | Không | Làm mới source đã xem lại và thêm lại, chỉ khi được bật trong Codex |
 | Cursor | `.cursor-plugin/plugin.json` hoặc manifest gốc Agent Plugins | Có | Không | Thay thế bản sao cục bộ đã xem lại |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`, `.gemini-plugin/plugin.json`, hoặc `plugin.json` gốc với một tên rõ ràng | Có | Có | Thay thế bản sao cục bộ đã xem lại |
@@ -850,7 +850,7 @@ kho plugin của chính bạn.
   cài đặt gốc và nhập. Các source dựa trên lệnh không được tự động phê duyệt.
 - Các ảnh chụp source hoàn chỉnh giữ các script, tài sản plugin, và các symlink
   tương đối an toàn (bao gồm `AGENTS.md → CLAUDE.md`). Các symlink tuyệt đối, thoát ra ngoài, treo,
-  vòng lặp và tham chiếu `.git` cùng các tệp đặc biệt bị từ chối; các source bị giới hạn ở 20.000 tệp và 100 MiB.
+  vòng lặp và tham chiếu `.git` cùng các tệp đặc biệt bị từ chối; các source bị giới hạn ở 20.000 tệp và 100 MiB. Với marketplace lớn hơn, chỉ sao chép danh mục, thư mục plugin đã chọn và các tệp cần cho liên kết. Giới hạn áp dụng cho từng gói và cả tập hợp đã chọn.
 - Việc cài đặt gốc không phải bằng chứng kích hoạt runtime. Hãy khởi động lại/tải lại
   Agent và hoàn tất xác thực hoặc tin cậy hook trong Agent đó.
 - Codex chạy `codex` từ `PATH`. Khi nó không ở đó, Skillshare thử `/opt/homebrew/bin` và `/usr/local/bin` của Homebrew,

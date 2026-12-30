@@ -707,6 +707,7 @@
   "gitSync.scope.confirmTitle": "Changer la portée git ?",
   "gitSync.scope.confirmMessage": "Passer à \"{scope}\" initialisera un dépôt git dans ce répertoire s'il n'en existe pas, et versionnera cette portée à partir de maintenant. Cela ne déplacera PAS l'historique actuel de votre dépôt. La portée \"root\" versionne skills, agents et extras ensemble.",
   "gitSync.scope.switched": "Portée git changée en {scope}",
+  "gitSync.scope.commitFailed": "Le premier commit a échoué : le pull est refusé tant que vous n’avez pas fait de commit. {error}",
   "gitSync.scope.remoteLabel": "URL distante (facultatif)",
   "gitSync.scope.remoteHint": "Laissez vide pour définir la distante plus tard. Si une distante existe déjà, son URL est remplacée.",
   "gitSync.scope.initTitle": "Initialiser le dépôt git ?",

@@ -37,6 +37,8 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 | `--skills-naming NAMING` | add, edit | `flat`、`standard` 或 `prefixed`；空值代表沿用繼承值 |
 | `--skills-include P`, `--skills-exclude P` | add, edit | 重複指定以提供多個 glob pattern；會取代對應的清單；空值會清空清單 |
 | `--agents-include P`, `--agents-exclude P` | add, edit | Agents 套用相同的取代規則；filters 需要 merge 或 copy 模式 |
+| `--add-include P`, `--add-exclude P`, `--remove-include P`, `--remove-exclude P` | edit | 新增或移除一個 skills pattern，其餘保持不變；可重複指定。新增已存在的 pattern 不會有任何變更，移除不存在的 pattern 只會顯示警告。移除最後一個 include pattern 後，會重新同步所有 skills。Skills 必須已啟用，且為 merge 或 copy 模式 |
+| `--add-agent-include P`, `--add-agent-exclude P`, `--remove-agent-include P`, `--remove-agent-exclude P` | edit | Agents 套用相同的規則 |
 | `--git-exclude`, `--no-git-exclude` | add, edit | 把 sync 放進資料夾的內容列入 Git 的 `info/exclude`，或停止列入；兩者都不指定時，由 [`projects_git_exclude`](/docs/reference/targets/configuration#projects-git-exclude) 決定。請參閱[讓同步的檔案不出現在 git status 中](#git-exclude) |
 | `--scan DIR` | add | 一併新增根路徑中此資料夾底下的每個 Git checkout，設定相同；可重複指定多個資料夾。請參閱[工作區裡的 checkout](#scan) |
 | `--machine-local` | add | 只儲存在本機，不寫入 `config.yaml` |
@@ -51,7 +53,7 @@ skillshare project remove <project> [--shared] [--force] [--yes] [--dry-run] [--
 
 如果改名會改變專案收到的技能或代理，CLI 和 API 會列出差異並停止儲存。例如，要把 `app` 改名為 `shop`，並保留只提供給 `app@claude` 的技能，請先在該技能的 `targets` 加入 `shop@claude`，改名後再移除舊名稱。
 
-指定資源設定會啟用該資源，包括清除既有的 `enabled: false`。省略設定時會保留其停用狀態。Edit 只會變更你提供的設定；啟用既有資源時會保留它的設定。互相衝突的開關，以及停用與設定的組合（例如 `--no-skills --skills-mode copy`）都會被拒絕。沒有 agents 命名方式的旗標。和 [`target`](/docs/reference/commands/target) 不同，這些 include/exclude 旗標會取代整個清單，而不是逐一新增或移除 pattern。
+指定資源設定會啟用該資源，包括清除既有的 `enabled: false`。省略設定時會保留其停用狀態。Edit 只會變更你提供的設定；啟用既有資源時會保留它的設定。互相衝突的開關，以及停用與設定的組合（例如 `--no-skills --skills-mode copy`）都會被拒絕。沒有 agents 命名方式的旗標。`--skills-include`、`--skills-exclude` 和對應的 agents 旗標會取代整個清單。要變更個別 pattern，請使用新增與移除旗標，名稱與 [`target`](/docs/reference/commands/target) 相同；同一個清單不能同時使用這兩類旗標。新增與移除旗標不會啟用資源，因此對許多專案執行同一個指令時，不會讓已關閉 skills 或 agents 的專案開始同步。
 
 ## 範例 {#examples}
 
@@ -98,6 +100,15 @@ skillshare project edit shop-web --skills-include 'frontend-*' --skills-include 
 skillshare project edit shop-web --skills-exclude= --skills-mode= --name=
 skillshare project sync shop-web --dry-run --json
 skillshare project sync shop-web --json
+```
+
+讓一個 skill 不進入多個專案，且不動到它們的其他 filters：
+
+```bash
+for project in shop-web shop-api; do
+  skillshare project edit "$project" --add-exclude legacy-review
+done
+skillshare project edit shop-web --remove-exclude legacy-review
 ```
 
 Add 與 edit 會在寫入前驗證完整的有效設定。任何會寫入 `config.yaml` 的專案變更，還會驗證該檔案不含僅限本機專案時的內容，因為其他機器讀到的就是這樣。驗證失敗時不會儲存任何內容。請修改正要儲存的專案，或直接在 `config.yaml` 裡修改另一個專案：對儲存在本機的專案，`project edit` 只會改到本機副本。編輯會儲存在專案所在的位置：`config.yaml`，或僅限本機專案所在的本機。在 `config.yaml` 中，編輯透過 YAML anchor 宣告的專案，也會改變該 anchor 的別名。變更結果會列出受影響的根路徑。沒有任何變化的 add 或 edit 會回傳 `applied: false` 與 `unchanged: true`，但仍會執行 `--sync`。以不同設定重複執行 add 會失敗，並提示改用 `project edit`；加上 `--scan` 時則會略過該資料夾。自訂名稱不能看起來像根路徑（例如 `~name`、`./name` 或 `C:name`）。

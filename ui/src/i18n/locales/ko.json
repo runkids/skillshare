@@ -707,6 +707,7 @@
   "gitSync.scope.confirmTitle": "git 범위를 변경하시겠습니까?",
   "gitSync.scope.confirmMessage": "\"{scope}\"(으)로 전환하면 해당 디렉토리에 git 저장소가 없을 경우 초기화하고, 이제부터 해당 범위를 버전 관리합니다. 현재 저장소 기록은 이동되지 않습니다. \"root\" 범위는 skills, agents, extras를 함께 버전 관리합니다.",
   "gitSync.scope.switched": "git 범위가 {scope}(으)로 변경되었습니다",
+  "gitSync.scope.commitFailed": "첫 커밋에 실패하여 커밋할 때까지 pull할 수 없습니다. {error}",
   "gitSync.scope.remoteLabel": "원격 URL(선택 사항)",
   "gitSync.scope.remoteHint": "비워 두면 나중에 원격을 설정할 수 있습니다. 원격이 이미 있으면 URL을 교체합니다.",
   "gitSync.scope.initTitle": "git 저장소를 초기화할까요?",

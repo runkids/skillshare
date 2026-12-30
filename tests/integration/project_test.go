@@ -618,6 +618,52 @@ func TestProject_TextDefaultsAndRelativeKey(t *testing.T) {
 	}
 }
 
+func TestProject_EditAddsAndRemovesFilterPatterns(t *testing.T) {
+	sb, root := projectFixture(t)
+	for _, name := range []string{"alpha", "beta", "gamma"} {
+		sb.CreateSkill(name, map[string]string{"SKILL.md": "---\nname: " + name + "\n---\n# " + name + "\n"})
+	}
+	sb.RunCLI("project", "add", root, "--target", "claude", "--skills-exclude", "alpha", "--sync").AssertSuccess(t)
+	delivered := func(name string) bool {
+		_, err := os.Stat(filepath.Join(root, ".claude", "skills", name))
+		return err == nil
+	}
+	before := projectTree(t, sb.Home)
+	r := sb.RunCLI("project", "edit", "app", "--add-exclude", "beta", "--dry-run")
+	r.AssertSuccess(t)
+	r.AssertRowContains(t, "Would change", "added exclude: beta")
+	if !reflect.DeepEqual(before, projectTree(t, sb.Home)) {
+		t.Fatal("dry run wrote")
+	}
+	r = sb.RunCLI("project", "edit", "app", "--add-exclude", "beta", "--sync")
+	r.AssertSuccess(t)
+	r.AssertRowContains(t, "Changed", "added exclude: beta")
+	if delivered("alpha") || delivered("beta") || !delivered("gamma") {
+		t.Fatal("alpha and beta must stay out, gamma must stay")
+	}
+	r = sb.RunCLI("project", "edit", "app", "--remove-exclude", "alpha", "--remove-exclude", "typo", "--json")
+	r.AssertSuccess(t)
+	v := projectJSON(t, r)
+	if got := v["project"].(map[string]any)["skills"].(map[string]any)["exclude"]; !reflect.DeepEqual(got, []any{"beta"}) {
+		t.Fatalf("exclude = %v", got)
+	}
+	if got := v["warnings"]; !reflect.DeepEqual(got, []any{`no exclude filter "typo" (current: alpha, beta)`}) {
+		t.Fatalf("warnings = %v", got)
+	}
+
+	// The change stays saved when the sync after it fails, so it is still shown.
+	skills := filepath.Join(root, ".claude", "skills")
+	if err := os.RemoveAll(skills); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skills, []byte("a file\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r = sb.RunCLI("project", "edit", "app", "--add-exclude", "gamma", "--sync")
+	r.AssertFailure(t)
+	r.AssertRowContains(t, "Changed", "added exclude: gamma")
+}
+
 func TestProject_TextUnmatchedSync(t *testing.T) {
 	sb, root := projectFixture(t)
 	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha\n"})
