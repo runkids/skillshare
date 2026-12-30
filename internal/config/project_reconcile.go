@@ -61,8 +61,15 @@ func IgnoreProjectSourceLink(projectRoot, sourcePath, linkName string) (string, 
 	if err := install.UpdateGitIgnoreLink(dir, rel); err != nil {
 		return "", err
 	}
-	if gitenv.IsTracked(dir, ":(literal)"+rel) {
-		return "", fmt.Errorf("%q is already tracked by Git; untrack the link with git rm --cached before committing", rel)
+	// A more specific .gitignore can override the managed rule. Exit 1
+	// means Git sees the link. Projects outside Git only need the rule.
+	check := gitenv.Command("check-ignore", "-q", "--", rel)
+	check.Dir = dir
+	if err := check.Run(); err != nil && check.ProcessState != nil && check.ProcessState.ExitCode() == 1 {
+		if gitenv.IsTracked(dir, ":(literal)"+rel) {
+			return "", fmt.Errorf("%q is already tracked by Git; untrack the link with git rm --cached before committing", rel)
+		}
+		return "", fmt.Errorf("Git does not ignore %q; check for conflicting .gitignore rules before committing", rel)
 	}
 	return filepath.Join(dir, ".gitignore"), nil
 }

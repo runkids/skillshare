@@ -737,3 +737,19 @@ func TestLink_ProjectAlreadyTracked(t *testing.T) {
 		t.Fatalf("index changed: %q -> %q", before, after)
 	}
 }
+
+func TestLink_ProjectIgnoreOverridden(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	testutil.RunGit(t, root, "init", "-q")
+	path := filepath.Join(root, ".skillshare", "skills", ".gitignore")
+	sb.WriteFile(path, "!_team\n")
+	res := sb.RunCLIInDir(root, "link", checkout, "--name", "_team", "-p")
+	res.AssertSuccess(t)
+	res.AssertAnyOutputContains(t, "Git does not ignore")
+	res.AssertOutputNotContains(t, "Ignored _team in")
+	if got := sb.ReadFile(path); got != "!_team\n" {
+		t.Fatalf("user rule changed: %q", got)
+	}
+}
