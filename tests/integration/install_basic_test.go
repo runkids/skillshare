@@ -360,6 +360,50 @@ func TestInstall_Help_ShowsUsage(t *testing.T) {
 	result.AssertOutputContains(t, "--name")
 }
 
+func TestInstallProject_RebuildsAMissingSkillsListFromMetadata(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source := filepath.Join(sb.Root, "team-skill")
+	sb.WriteFile(filepath.Join(source, "SKILL.md"), "---\nname: sub\n---\n# sub")
+
+	project := sb.SetupProjectDir("claude")
+	skills := filepath.Join(project, ".skillshare", "skills")
+	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
+		Source: source,
+		Type:   "local",
+	})
+	// An absolute path is this machine's folder, not a remote skill.
+	plainLocal := sb.RunCLIInDir(project, "install", "-p")
+	plainLocal.AssertSuccess(t)
+	plainLocal.AssertAnyOutputContains(t, "No remote skills defined")
+
+	project = sb.SetupProjectDir("claude")
+	skills = filepath.Join(project, ".skillshare", "skills")
+	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
+		Source: "owner/repo/sub",
+		Type:   "github",
+	})
+	plain := sb.RunCLIInDir(project, "install", "-p")
+	plain.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
+	cfg := sb.ReadFile(filepath.Join(project, ".skillshare", "config.yaml"))
+	if !strings.Contains(cfg, "owner/repo/sub") {
+		t.Fatalf("config.yaml was not rebuilt:\n%s", cfg)
+	}
+
+	project = sb.SetupProjectDir("claude")
+	skills = filepath.Join(project, ".skillshare", "skills")
+	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
+		Source: "owner/repo/sub",
+		Type:   "github",
+	})
+	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	frozen.AssertFailure(t)
+	frozen.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
+	if strings.Contains(sb.ReadFile(filepath.Join(project, ".skillshare", "config.yaml")), "owner/repo/sub") {
+		t.Fatal("--frozen wrote the skills list into config.yaml")
+	}
+}
+
 func TestInstall_NoArgs_InstallsFromConfig(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

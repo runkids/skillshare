@@ -83,6 +83,9 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 		agentReasons[f.Name] = f.Err.Error()
 	}
 	if len(checks) == 0 {
+		if n := remoteSkillsInMetadata(runtime); n > 0 {
+			return summary, fmt.Errorf("config.yaml has no skills list, but .metadata.json names %d remote skill(s): run skillshare install -p to write the list, then commit it", n)
+		}
 		if agents.Any() {
 			ui.Done(ui.MarkOK, "Nothing to verify: the project's agent files are here, and Git has their version", 0)
 		} else {
