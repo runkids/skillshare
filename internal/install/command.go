@@ -285,7 +285,7 @@ func collectCommandSkills(home, dest string) (int, error) {
 		}
 		for _, entry := range entries {
 			from, to := filepath.Join(skills, entry.Name()), filepath.Join(dest, entry.Name())
-			if _, err := os.Stat(filepath.Join(from, "SKILL.md")); err != nil {
+			if !skillFileExists(from) {
 				continue
 			}
 			if _, err := os.Stat(to); err == nil {
