@@ -62,9 +62,9 @@ lần sync hoặc thay đổi tiếp theo.
 
 ## Pi Roam {#pi-roam}
 
-Trong chế độ toàn cục, nhập kho Git hoặc thư mục cục bộ vào **Plugin → Thêm plugin**. Skillshare nhận diện schema của manifest Pi Roam hoặc phụ thuộc ngang hàng `@earendil-works/pi-roam` và tự động hiển thị lệnh terminal nếu nguồn chỉ hỗ trợ Pi Roam. Với `npm:`, chọn Pi Roam trong danh sách đích hoặc dán `pi-roam plugin install npm:@scope/package`.
+Trong chế độ toàn cục, nhập kho Git hoặc thư mục cục bộ vào **Plugin → Thêm plugin**. Skillshare nhận diện schema của manifest Pi Roam hoặc phụ thuộc ngang hàng `@earendil-works/pi-roam` và tự động hiển thị bản xem trước cài đặt nếu nguồn chỉ hỗ trợ Pi Roam. Với `npm:`, chọn Pi Roam trong danh sách đích hoặc dán `pi-roam plugin install npm:@scope/package`.
 
-Chỉ chủ sở hữu phiên bản default của Pi Roam 1.12.x đang chạy cục bộ mới quản lý được nguồn. Mở Plugin → Pi Roam, xem trạng thái và sao chép lệnh vào terminal. Xác nhận cài đặt trong Roam rồi nhập đúng khóa nguồn trong danh sách. Nếu tài khoản Pi cũ có tên `pi-roam`, hãy đổi tên và cập nhật các tham chiếu trước.
+Chỉ chủ sở hữu phiên bản default của Pi Roam 1.12.x đang chạy cục bộ mới quản lý được nguồn. Trên macOS và Linux, xem danh sách plugin và cảnh báo rồi chọn cài đặt. Trong Plugin → Pi Roam, mở nguồn và nhập để quản lý cục bộ. Trang cũng kiểm tra cập nhật cho nguồn từ xa. Trước khi cập nhật, xem phiên bản hoặc commit và mọi plugin bị ảnh hưởng. Trên Windows, dùng CLI để cài đặt. Nếu tài khoản Pi cũ có tên `pi-roam`, hãy đổi tên và cập nhật các tham chiếu trước.
 
 ```bash
 skillshare plugin list --target pi-roam -g --json

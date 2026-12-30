@@ -450,7 +450,25 @@ const hostOf = (h: PluginHost): PluginHost => ({
 });
 const inventoryOf = (inv: PluginInventory) => ({ ...inv, hosts: inv.hosts.map(hostOf) });
 
+export interface RoamReview {
+  version: string;
+  previewID: string;
+  preview: {
+    source: string;
+    artifact: { version?: string; commit?: string };
+    warnings: string[];
+    plugins: {
+      name: string;
+      title: string;
+      description: string;
+      version: string;
+      requires: { name: string; state: string }[];
+    }[];
+  };
+}
+
 export interface RoamInventory {
+  revision?: string;
   instance: string;
   version: string;
   sources: {
@@ -461,7 +479,8 @@ export interface RoamInventory {
     plugins: string[];
     running?: { version?: string; commit?: string };
     listing: { layer: string; shadows?: boolean[] };
-    update?: { result: { kind: string } };
+    pinned?: boolean;
+    update?: { result: { kind: string; to?: { version?: string; commit?: string } } };
   }[];
   plugins: {
     name: string;
@@ -473,6 +492,13 @@ export interface RoamInventory {
 }
 
 export const pluginsApi = {
+  roamCheck: () => http.post<RoamInventory>('/plugins/pi-roam', { action: 'check' }),
+  roamPreview: (source: string) =>
+    http.post<RoamReview>('/plugins/pi-roam', { action: 'preview', source }),
+  roamConfirm: (action: 'install' | 'cancel', previewID: string) =>
+    http.post('/plugins/pi-roam', { action, previewID }),
+  roamChange: (action: 'import' | 'update', source: string, revision: string) =>
+    http.post('/plugins/pi-roam', { action, source, revision }),
   roam: () => http.get<RoamInventory>('/plugins/pi-roam'),
   /** `hosts: false` answers from config alone, without waiting on any Agent's CLI; `hosts` comes back empty. */
   list: (hosts = true) =>

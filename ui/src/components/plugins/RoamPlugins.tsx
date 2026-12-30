@@ -1,5 +1,7 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { roamKey } from './useRoamChecks';
+import { pluginErrorMessage } from './pluginError';
 import { quoteArg } from './roamCommand';
 import { pluginsApi } from '../../api/plugins';
 import { useT } from '../../i18n';
@@ -15,7 +17,7 @@ import AgentTile from '../AgentTile';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 
-function RoamDisclosure({
+export function RoamDisclosure({
   summary,
   children,
   defaultOpen = false,
@@ -51,11 +53,16 @@ function RoamDisclosure({
   );
 }
 
-export default function RoamPlugins() {
+export default function RoamPlugins({
+  dialog,
+}: { dialog?: { open: boolean; failed?: boolean; setOpen: (v: boolean) => void } } = {}) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const { open, setOpen } = dialog ?? { open: localOpen, setOpen: setLocalOpen };
+  const [changing, setChanging] = useState(false);
+  const [failure, setFailure] = useState('');
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ['plugins', 'pi-roam', 'default'],
+    queryKey: roamKey,
     queryFn: () => pluginsApi.roam(),
     enabled: open,
     retry: false,
@@ -64,7 +71,22 @@ export default function RoamPlugins() {
   const [search, setSearch] = useState('');
   const [commandsOpen, setCommandsOpen] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const change = async (action: 'update' | 'import', source: string) => {
+    if (!data?.revision || changing) return;
+    setChanging(true);
+    setFailure('');
+    try {
+      await pluginsApi.roamChange(action, source, data.revision);
+    } catch (e) {
+      setFailure(pluginErrorMessage(e, t));
+    } finally {
+      await refetch();
+      setChanging(false);
+    }
+  };
   const close = () => {
+    if (changing) return;
+    setFailure('');
     setCommandsOpen(false);
     setOpen(false);
     setSearch('');
@@ -203,6 +225,16 @@ export default function RoamPlugins() {
             icon={<RefreshCw size={15} className={isFetching ? 'animate-spin' : ''} />}
           />
         </DialogHeader>
+        {dialog?.failed && (
+          <p role="alert" className="mx-[22px] mt-3 text-sm text-danger">
+            {t('plugins.unverified')}
+          </p>
+        )}
+        {failure && (
+          <p role="alert" className="mx-[22px] mt-3 text-sm text-danger">
+            {failure}
+          </p>
+        )}
         {data && (
           <div className="mx-[22px] mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-2">
             <span>
@@ -278,12 +310,17 @@ export default function RoamPlugins() {
                 </p>
               )}
               {sources.map((s) => {
-                const plans = data.plans.filter((plan) => plan.source === s.source);
+                const available = s.update?.result.kind === 'available';
+                const plans = data.plans.filter(
+                  (plan) => plan.source === s.source && (plan.action !== 'update' || available),
+                );
+                const to = s.update?.result.to;
                 return (
                   <RoamDisclosure
                     key={s.source}
                     defaultOpen={Boolean(
                       query ||
+                      available ||
                       s.changes?.length ||
                       s.state.kind !== 'ready' ||
                       s.plugins.some((n) => !data.plugins.some((p) => p.name === n)),
@@ -295,6 +332,9 @@ export default function RoamPlugins() {
                         <span title={s.source} className="min-w-0 flex-1 truncate font-medium">
                           {s.source}
                         </span>
+                        {available && (
+                          <Badge variant="warning">{t('resourceDetail.actions.update')}</Badge>
+                        )}
                         <Badge variant={s.managed ? 'success' : 'default'}>
                           {s.managed ? t('plugins.roamManaged') : t('plugins.roamUnmanaged')}
                         </Badge>
@@ -312,7 +352,18 @@ export default function RoamPlugins() {
                         {!!s.listing.shadows?.length && <Badge>{t('mcp.override.tag')}</Badge>}
                         <span>{s.running?.version}</span>
                         <code title={s.running?.commit}>{s.running?.commit?.slice(0, 7)}</code>
-                        {s.update && <Badge>{s.update.result.kind}</Badge>}
+                        {to && <span>→ {to.version ?? to.commit?.slice(0, 7)}</span>}
+                        {s.update &&
+                          !available &&
+                          (!dialog?.failed || s.update.result.kind !== 'current') && (
+                            <Badge>
+                              {s.update.result.kind === 'current'
+                                ? t('plugins.allCurrent')
+                                : s.update.result.kind === 'failed'
+                                  ? t('plugins.unverified')
+                                  : s.update.result.kind}
+                            </Badge>
+                          )}
                       </div>
                       {!!s.changes?.length && (
                         <ul className="list-inside list-disc break-words text-xs">
@@ -324,41 +375,63 @@ export default function RoamPlugins() {
                       <ul className="divide-y divide-line">
                         {s.plugins.filter((n) => matches(s.source) || matches(n)).map(row)}
                       </ul>
-                      {plans.map((plan) => (
-                        <RoamDisclosure
-                          key={plan.action + plan.argument}
-                          className="border-t border-line pt-2"
-                          buttonClass="text-[13px]"
-                          summary={
-                            <>
-                              <span
-                                className={plan.action === 'remove' ? 'text-danger' : 'text-ink'}
-                              >
-                                {plan.action === 'remove'
-                                  ? t('mcp.remove')
-                                  : plan.action === 'update'
-                                    ? t('resourceDetail.actions.update')
+                      {plans.map((plan) =>
+                        plan.action === 'import' || plan.action === 'update' ? (
+                          <div
+                            key={plan.action}
+                            className="flex flex-wrap items-center gap-2 border-t border-line pt-3"
+                          >
+                            <span className="min-w-0 flex-1 text-xs text-ink-2 [overflow-wrap:anywhere]">
+                              {plan.affected.join(', ')}
+                            </span>
+                            <Button
+                              disabled={changing || isFetching || !data.revision}
+                              onClick={() =>
+                                void change(
+                                  plan.action === 'import' ? 'import' : 'update',
+                                  s.source,
+                                )
+                              }
+                            >
+                              {plan.action === 'import'
+                                ? t('plugins.import')
+                                : t('resourceDetail.actions.update')}
+                            </Button>
+                          </div>
+                        ) : (
+                          <RoamDisclosure
+                            key={plan.action + plan.argument}
+                            className="border-t border-line pt-2"
+                            buttonClass="text-[13px]"
+                            summary={
+                              <>
+                                <span
+                                  className={plan.action === 'remove' ? 'text-danger' : 'text-ink'}
+                                >
+                                  {plan.action === 'remove'
+                                    ? t('mcp.remove')
                                     : plan.action === 'enable'
                                       ? t('resourceDetail.actions.enable')
                                       : plan.action === 'disable'
                                         ? t('resourceDetail.actions.disable')
                                         : plan.action}
-                              </span>
-                              <Badge>{plan.affected.length}</Badge>
-                            </>
-                          }
-                        >
-                          <div className="mt-2 space-y-2 text-xs">
-                            <p className="break-words">{plan.affected.join(', ')}</p>
-                            {plan.action === 'remove' && (
-                              <p className="text-ink-2">{t('plugins.roamHint')}</p>
-                            )}
-                            {command(
-                              `skillshare plugin ${plan.action} ${quoteArg(plan.argument)} --target pi-roam -g`,
-                            )}
-                          </div>
-                        </RoamDisclosure>
-                      ))}
+                                </span>
+                                <Badge>{plan.affected.length}</Badge>
+                              </>
+                            }
+                          >
+                            <div className="mt-2 space-y-2 text-xs">
+                              <p className="break-words">{plan.affected.join(', ')}</p>
+                              {plan.action === 'remove' && (
+                                <p className="text-ink-2">{t('plugins.roamHint')}</p>
+                              )}
+                              {command(
+                                `skillshare plugin ${plan.action} ${quoteArg(plan.argument)} --target pi-roam -g`,
+                              )}
+                            </div>
+                          </RoamDisclosure>
+                        ),
+                      )}
                     </div>
                   </RoamDisclosure>
                 );

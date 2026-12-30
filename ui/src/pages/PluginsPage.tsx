@@ -76,6 +76,7 @@ import PluginList, { VersionChange } from '../components/plugins/PluginList';
 import { PluginRunLine, UnchangedRuns } from '../components/plugins/PluginRuns';
 import { useT, plural } from '../i18n';
 import { useSlow } from '../hooks/useSlow';
+import { roamKey, useRoamChecks } from '../components/plugins/useRoamChecks';
 import { queryKeys } from '../lib/queryKeys';
 import { invalidate } from '../lib/queryEvents';
 import { bulkGhost } from '../lib/exitGhost';
@@ -116,6 +117,8 @@ export default function PluginsPage() {
 
   const t = useT();
   const cache = useQueryClient();
+  const roam = useRoamChecks(showRoam);
+  const [roamOpen, setRoamOpen] = useState(false);
   // Config answers at once; asking every Agent's CLI takes seconds. The plugin list is drawn
   // from the quick answer until full inventory supplies verified packages and Agents.
   const quick = useQuery({
@@ -281,6 +284,8 @@ export default function PluginsPage() {
   // "All current" counts the unpacked plugins too, whose check runs beside the native one.
   const showCurrent =
     allCurrent &&
+    !roam.failed &&
+    !roam.updates &&
     updatable === 0 &&
     !bundles.some((b) => bundleUpdateAvailable(bundleChecks.get(b.bundle.name)));
   const actionTone = (action: string) =>
@@ -664,6 +669,7 @@ export default function PluginsPage() {
         </SyncBox>
       )}
       <PluginAgents
+        roamDialog={{ open: roamOpen, setOpen: setRoamOpen, failed: roam.failed }}
         showRoam={showRoam}
         inventory={data}
         answered={answered}
@@ -699,9 +705,28 @@ export default function PluginsPage() {
                 {t('plugins.share')}
               </Button>
             )}
-            {(packages.length > 0 || bundles.length > 0) &&
-              (checking ? (
-                <CheckProgress progress={checkProgress} label={agentLabel} />
+            {showRoam && !roam.checking && (roam.updates > 0 || roam.failed) && (
+              <Button variant="ghost" onClick={() => setRoamOpen(true)}>
+                Pi Roam ·{' '}
+                {roam.updates > 0
+                  ? t(plural('plugins.updateCount', roam.updates), { count: roam.updates })
+                  : t('plugins.unverified')}
+              </Button>
+            )}
+            {(packages.length > 0 || bundles.length > 0 || roam.count > 0) &&
+              (checking || roam.checking ? (
+                <CheckProgress
+                  progress={
+                    roam.count
+                      ? {
+                          done: checkProgress.done + (roam.checking ? 0 : roam.count),
+                          total: checkProgress.total + roam.count,
+                          agents: { ...checkProgress.agents, 'pi-roam': !roam.checking },
+                        }
+                      : checkProgress
+                  }
+                  label={(target) => (target === 'pi-roam' ? 'Pi Roam' : agentLabel(target))}
+                />
               ) : (
                 <Button
                   variant="ghost"
@@ -715,14 +740,17 @@ export default function PluginsPage() {
                   }
                   onClick={() => {
                     setAllCurrent(false);
+
                     void recheckBundles();
                     if (updatable > 0) setUpdating(true);
                     else
-                      void check().then((found) => {
-                        if (found === 'review') return setUpdating(true);
-                        setImportsLeft(found === 'imported');
-                        setAllCurrent(found === 'current' || found === 'imported');
-                      });
+                      void Promise.all([check(), roam.count ? roam.recheck() : undefined]).then(
+                        ([found]) => {
+                          if (found === 'review') return setUpdating(true);
+                          setImportsLeft(found === 'imported');
+                          setAllCurrent(found === 'current' || found === 'imported');
+                        },
+                      );
                   }}
                 >
                   {showCurrent ? (
@@ -956,6 +984,10 @@ export default function PluginsPage() {
       )}
       {adding && (
         <PluginAddDialog
+          onRoamInstalled={() => {
+            void cache.invalidateQueries({ queryKey: roamKey });
+            setRoamOpen(true);
+          }}
           showRoam={showRoam}
           initialName={adding.name}
           initialSource={adding.source}

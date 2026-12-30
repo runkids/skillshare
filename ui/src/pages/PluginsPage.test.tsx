@@ -11,6 +11,9 @@ vi.mock('../api/plugins', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/plugins')>()),
   pluginsApi: {
     list: vi.fn(),
+    roam: vi.fn(),
+    roamCheck: vi.fn(),
+    roamChange: vi.fn(),
     hosts: vi.fn(),
     files: vi.fn(),
     file: vi.fn(),
@@ -99,6 +102,37 @@ describe('PluginsPage', () => {
     vi.mocked(pluginsApi.update).mockImplementation(async (_items, on) => {
       on({ event: 'done', failure: '' });
     });
+  });
+  it('checks Roam with the other tools and applies only the reviewed source and revision', async () => {
+    synced.targets = [{ name: 'pi-roam' }];
+    const source = 'npm:demo';
+    const inv = {
+      version: '1.12.0',
+      instance: 'default',
+      revision: 'checked',
+      sources: [
+        {
+          source,
+          managed: true,
+          state: { kind: 'ready' },
+          listing: { layer: 'app' },
+          plugins: ['one', 'two'],
+          update: { result: { kind: 'available', to: { version: '2' } } },
+        },
+      ],
+      plugins: [],
+      plans: [{ action: 'update', source, argument: source, affected: ['one', 'two'] }],
+    };
+    vi.mocked(pluginsApi.roam).mockResolvedValue(inv);
+    vi.mocked(pluginsApi.roamCheck).mockResolvedValue(inv);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /Pi Roam · plugins.updateCount/ }));
+    expect(pluginsApi.roamChange).not.toHaveBeenCalled();
+    const update = await screen.findByRole('button', { name: 'resourceDetail.actions.update' });
+    await waitFor(() => expect(update.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(update);
+    expect(pluginsApi.roamChange).toHaveBeenCalledWith('update', source, 'checked');
+    expect(pluginsApi.roamCheck).toHaveBeenCalledTimes(1);
   });
   it('shows full-inventory ref work in the row and Sync rail, then refreshes after Sync', async () => {
     let resolveFull!: (value: PluginInventory) => void;

@@ -14,6 +14,7 @@ import { useSyncedTargetsQuery } from '../../hooks/useSharedQueries';
 
 interface Props {
   showRoam?: boolean;
+  roamDialog?: { open: boolean; failed?: boolean; setOpen: (v: boolean) => void };
   inventory: PluginInventory;
   /** The Agents that answered so far, by target, shown while the others are still being asked. */
   answered: Record<string, PluginInventory['hosts'][number]>;
@@ -27,6 +28,7 @@ interface Props {
 /** Agents grouped by what you would do about them: use it, open it, leave it, or install its CLI. */
 export default function PluginAgents({
   showRoam,
+  roamDialog,
   inventory,
   answered,
   ready,
@@ -93,6 +95,7 @@ export default function PluginAgents({
           label={t('plugins.hostsAsking')}
           foot={slow ? t('plugins.hostsSlow') : undefined}
         >
+          {showRoam && <RoamPlugins dialog={roamDialog} />}
           {definitions.map((d) => {
             const h = answered[d.target];
             return (
@@ -139,7 +142,7 @@ export default function PluginAgents({
                   }
                 />
               ))}
-              {showRoam && <RoamPlugins />}
+              {showRoam && <RoamPlugins dialog={roamDialog} />}
             </RailGroup>
           )}
           {byStatus('blocked').length > 0 && (

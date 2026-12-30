@@ -3196,7 +3196,7 @@
   "hubs.browse.removeHint": "Hapus {name} dari hub Anda? Skills yang sudah dipasang tetap ada.",
   "hubs.browse.tag": "Tag",
   "hubs.browse.allTags": "Semua",
-  "plugins.roamAddHelp": "Pratinjau perintah untuk instans default. Jalankan di terminal lokal dan konfirmasi pemasangan di Pi Roam.",
+  "plugins.roamAddHelp": "Tinjau semua plugin dari sumber ini. Kode server berjalan di komputer ini dan dapat mengakses semua data instans Pi default.",
   "plugins.roamInvalid": "Masukkan owner/repo, URL HTTPS atau git: tanpa kredensial, paket npm:, atau jalur folder absolut.",
   "plugins.roamHint": "Jalankan perintah di terminal lokal untuk meninjau dan mengonfirmasi perubahan. Menghapus sumber memengaruhi semua pluginnya.",
   "plugins.roamManaged": "Dikelola",

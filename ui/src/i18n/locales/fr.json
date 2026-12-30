@@ -3196,7 +3196,7 @@
   "hubs.browse.removeHint": "Retirer {name} de vos Hubs ? Les skills déjà installées restent.",
   "hubs.browse.tag": "Étiquette",
   "hubs.browse.allTags": "Toutes",
-  "plugins.roamAddHelp": "Vérifiez la commande pour l’instance par défaut. Exécutez-la dans un terminal local et confirmez l’installation dans Pi Roam.",
+  "plugins.roamAddHelp": "Vérifiez tous les plugins de cette source. Le code serveur s’exécute sur cet ordinateur et peut accéder à toutes les données de l’instance Pi par défaut.",
   "plugins.roamInvalid": "Saisissez owner/repo, une URL HTTPS ou git: sans identifiants, un paquet npm: ou le chemin absolu d’un dossier.",
   "plugins.roamHint": "Exécutez les commandes dans le terminal local pour vérifier et confirmer les modifications. Supprimer une source affecte tous ses plugins.",
   "plugins.roamManaged": "Géré",

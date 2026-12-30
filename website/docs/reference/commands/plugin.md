@@ -62,9 +62,9 @@ next sync or other change.
 
 ## Pi Roam {#pi-roam}
 
-In global mode, paste a Git repository or local folder into **Plugins → Add plugin**. Skillshare recognizes the Pi Roam manifest schema or the `@earendil-works/pi-roam` peer dependency. For a Roam-only source it previews the terminal command automatically. For `npm:` packages, choose Pi Roam in the target list or paste `pi-roam plugin install npm:@scope/package` directly.
+In global mode, paste a Git repository or local folder into **Plugins → Add plugin**. Skillshare recognizes the Pi Roam manifest schema or the `@earendil-works/pi-roam` peer dependency. For a Roam-only source it shows the native installation preview automatically. For `npm:` packages, choose Pi Roam in the target list or paste `pi-roam plugin install npm:@scope/package` directly.
 
-Only the owner of a running local default instance of Pi Roam 1.12.x can manage sources. Open Plugins → Pi Roam to inspect state and copy a command. Run it in a terminal. Installation asks for native confirmation. Import the exact key from the list to track it locally. If an older Pi account is named `pi-roam`, rename that account and its references first.
+Only the owner of a running local default instance of Pi Roam 1.12.x can manage sources. On macOS and Linux, review the staged plugins and warnings, then choose **Install**. In **Plugins → Pi Roam**, expand the source and choose **Import installed** to manage it locally. The page checks remote sources alongside other plugins. Review the version or commit and all affected plugins before updating a source. On Windows use the CLI for installation. If an older Pi account is named `pi-roam`, rename that account and its references first.
 
 ```bash
 skillshare plugin list --target pi-roam -g --json

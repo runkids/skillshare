@@ -1,20 +1,21 @@
 package server
 
 import (
+	"context"
+	"crypto/rand"
 	"net/http"
+	"time"
 
 	"skillshare/internal/plugin"
 )
 
-// The dashboard only offers operations the CLI can preview. The owner
-// reviews the plan again in a terminal before the native prompt.
 func (s *Server) handleRoamInventory(w http.ResponseWriter, r *http.Request) {
 	service := s.pluginServiceSnapshot()
 	if service.ProjectRoot != "" {
 		writeError(w, http.StatusBadRequest, "Roam plugins require global mode")
 		return
 	}
-	inv, err := service.RoamList(r.Context(), false)
+	inv, err := service.RoamList(r.Context(), r.Method == http.MethodPost)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
@@ -45,6 +46,93 @@ func (s *Server) handleRoamInventory(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, struct {
 		plugin.RoamInventory
-		Plans []plugin.RoamPlan `json:"plans"`
-	}{inv, plans})
+		Revision string            `json:"revision"`
+		Plans    []plugin.RoamPlan `json:"plans"`
+	}{inv, inv.Revision(), plans})
+}
+
+func (s *Server) handleRoamAction(w http.ResponseWriter, r *http.Request) {
+	service := s.pluginServiceSnapshot()
+	if service.ProjectRoot != "" {
+		writeError(w, 400, "Pi Roam plugins require global mode")
+		return
+	}
+	var req struct{ Action, Source, Revision, PreviewID string }
+	if !decodePluginRequest(w, r, &req) {
+		return
+	}
+	ctx := r.Context()
+	status := "error"
+	if req.Action == "install" || req.Action == "update" || req.Action == "import" {
+		start := time.Now()
+		defer func() {
+			s.writeOpsLog("plugin "+req.Action, status, start, map[string]any{"scope": "ui", "target": "pi-roam"}, "")
+		}()
+
+	}
+	switch req.Action {
+	case "check":
+		s.handleRoamInventory(w, r)
+		return
+	case "install", "cancel":
+		value, ok := s.roamTickets.LoadAndDelete(req.PreviewID)
+		if !ok {
+			writeError(w, 409, "preview expired. Review Pi Roam again")
+			return
+		}
+		preview := value.(*plugin.RoamPreview)
+		if req.Action == "cancel" {
+			cancelRoamPreview(preview)
+		} else if err := service.InstallRoam(ctx, preview); err != nil {
+			cancelRoamPreview(preview)
+			writeError(w, 409, err.Error())
+			return
+		}
+	case "preview", "import", "update":
+		inv, err := service.RoamList(ctx, false)
+		if err != nil {
+			writeError(w, 502, err.Error())
+			return
+		}
+		if req.Action == "preview" {
+			p, err := inv.Lookup(ctx, req.Source)
+			if err == plugin.ErrRoamOwnerUnavailable {
+				writeError(w, 501, err.Error())
+				return
+			}
+			if err != nil {
+				writeError(w, 400, err.Error())
+				return
+			}
+			id := rand.Text()
+			s.roamTickets.Store(id, p)
+			time.AfterFunc(10*time.Minute, func() {
+				if _, ok := s.roamTickets.LoadAndDelete(id); ok {
+					cancelRoamPreview(p)
+				}
+			})
+			writeJSON(w, map[string]any{"preview": p, "previewID": id, "version": inv.Version})
+			return
+		}
+		plan, err := inv.DashboardPlan(req.Action, req.Source, req.Revision)
+		if err != nil {
+			writeError(w, 409, err.Error())
+			return
+		}
+		if _, err = service.ApplyRoam(ctx, inv, plan); err != nil {
+			writeError(w, 409, err.Error())
+			return
+		}
+	default:
+		writeError(w, 400, "unsupported Pi Roam action")
+		return
+	}
+	status = "ok"
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+func cancelRoamPreview(p *plugin.RoamPreview) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = p.Cancel(ctx)
 }

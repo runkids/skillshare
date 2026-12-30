@@ -217,7 +217,7 @@ catalogue or assume all plugins from other sources default to off.
 |---|---|---|
 | Discover | `pi-roam paths --json` | Resolve the requested Pi and show its scope |
 | Inventory | `pi-roam plugin list --json` and `pi-roam plugin sources --json` | Join effective plugin state to its source, version and locks |
-| Check for updates | `pi-roam plugin check-updates --json` | Explicit network action, separate from local inventory |
+| Check for updates | `pi-roam plugin check-updates --json` | Join the dashboard update check for eligible remote sources. Keep inventory reads local. |
 | Install | `pi-roam plugin install <source>` | Review origin and affected instance, preserve native confirmation |
 | Enable or disable | `pi-roam plugin on` or `off` with selected names | Show dependency locks, respect native refusals, refresh state |
 | Update or remove | `pi-roam plugin update <source>` or `remove <source>` | Preview all affected plugins, always identify the exact source |

@@ -42,9 +42,9 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 ## Pi Roam {#pi-roam}
 
-グローバルモードの **プラグイン → プラグインを追加** に Git リポジトリまたはローカルフォルダーを入力します。Pi Roam のマニフェストスキーマまたは `@earendil-works/pi-roam` のピア依存関係を検出し、Pi Roam 専用なら端末コマンドを自動表示します。`npm:` は対象一覧から Pi Roam を選ぶか、`pi-roam plugin install npm:@scope/package` を貼り付けてください。
+グローバルモードの **プラグイン → プラグインを追加** に Git リポジトリまたはローカルフォルダーを入力します。Pi Roam のマニフェストスキーマまたは `@earendil-works/pi-roam` のピア依存関係を検出し、Pi Roam 専用ならインストールのプレビューを自動表示します。`npm:` は対象一覧から Pi Roam を選ぶか、`pi-roam plugin install npm:@scope/package` を貼り付けてください。
 
-ローカルで稼働中の Pi Roam 1.12.x の default インスタンスの所有者が対象です。「プラグイン → Pi Roam」で状態を確認し、コマンドを端末で実行します。Roam でインストールを承認し、一覧の正確なソースキーをインポートします。以前の Pi アカウントが `pi-roam` なら先に名前と参照を変更してください。
+ローカルで稼働中の Pi Roam 1.12.x の default インスタンスの所有者が対象です。macOS と Linux ではプラグインと警告を確認してインストールします。「プラグイン → Pi Roam」でソースを展開し、インポートするとローカルで管理できます。リモートソースも更新チェックに含まれます。更新前にバージョンまたはコミットと対象の全プラグインを確認してください。Windows では CLI でインストールします。以前の Pi アカウントが `pi-roam` なら先に名前と参照を変更してください。
 
 ```bash
 skillshare plugin list --target pi-roam -g --json

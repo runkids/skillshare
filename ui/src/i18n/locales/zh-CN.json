@@ -3196,7 +3196,7 @@
   "hubs.browse.removeHint": "从你的 Hub 中移除 {name}？已安装的 skills 会保留。",
   "hubs.browse.tag": "标签",
   "hubs.browse.allTags": "全部",
-  "plugins.roamAddHelp": "预览 default 实例的安装命令。请在本机终端中执行，并按 Pi Roam 的提示确认安装。",
+  "plugins.roamAddHelp": "请确认此来源的所有插件。安装后，服务器代码会在本机运行，并可访问 Pi 默认实例中的所有数据。",
   "plugins.roamInvalid": "请输入 owner/repo、不含凭据的 HTTPS 或 git: 地址、npm: 包或文件夹绝对路径。",
   "plugins.roamHint": "在本机终端中运行命令，预览并确认更改。移除来源会影响其中的所有插件。",
   "plugins.roamManaged": "已管理",

@@ -3196,7 +3196,7 @@
   "hubs.browse.removeHint": "¿Quitar {name} de tus Hubs? Las skills ya instaladas se mantienen.",
   "hubs.browse.tag": "Etiqueta",
   "hubs.browse.allTags": "Todas",
-  "plugins.roamAddHelp": "Revisa el comando para la instancia predeterminada. Ejecútalo en una terminal local y confirma la instalación en Pi Roam.",
+  "plugins.roamAddHelp": "Revisa todos los plugins de esta fuente. El código del servidor se ejecuta en este equipo con acceso a todos los datos de la instancia predeterminada de Pi.",
   "plugins.roamInvalid": "Introduce owner/repo, una URL HTTPS o git: sin credenciales, un paquete npm: o la ruta absoluta de una carpeta.",
   "plugins.roamHint": "Ejecuta los comandos en la terminal local para revisar y confirmar los cambios. Eliminar una fuente afecta a todos sus plugins.",
   "plugins.roamManaged": "Gestionado",

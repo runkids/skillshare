@@ -3196,7 +3196,7 @@
   "hubs.browse.removeHint": "Gỡ {name} khỏi các hub của bạn? Skill bạn đã cài vẫn giữ nguyên.",
   "hubs.browse.tag": "Thẻ",
   "hubs.browse.allTags": "Tất cả",
-  "plugins.roamAddHelp": "Xem trước lệnh cho phiên bản mặc định. Chạy lệnh trong terminal cục bộ và xác nhận cài đặt trong Pi Roam.",
+  "plugins.roamAddHelp": "Kiểm tra mọi plugin từ nguồn này. Mã máy chủ chạy trên máy này và có thể truy cập mọi dữ liệu của phiên bản Pi mặc định.",
   "plugins.roamInvalid": "Nhập owner/repo, URL HTTPS hoặc git: không chứa thông tin xác thực, gói npm: hoặc đường dẫn thư mục tuyệt đối.",
   "plugins.roamHint": "Chạy lệnh trong terminal cục bộ để xem và xác nhận thay đổi. Gỡ nguồn sẽ ảnh hưởng tới mọi plugin của nguồn đó.",
   "plugins.roamManaged": "Được quản lý",

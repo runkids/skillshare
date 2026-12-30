@@ -22,8 +22,10 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react';
-import { quoteArg, roamAddSource } from './roamCommand';
+import { RoamDisclosure } from './RoamPlugins';
 import CopyButton from '../CopyButton';
+import { quoteArg, roamAddSource } from './roamCommand';
+import type { RoamReview } from '../../api/plugins';
 import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import { agentReasons } from './agentReasons';
@@ -46,6 +48,7 @@ import { shortenPath } from '../../lib/paths';
 
 interface Props {
   showRoam?: boolean;
+  onRoamInstalled?: () => void;
   onClose: () => void;
   onPreview: (r: PluginRequest) => Promise<void>;
   initialSource?: string;
@@ -102,6 +105,7 @@ function candidateTag(candidate: PluginCandidate) {
 
 export default function PluginAddDialog({
   showRoam = false,
+  onRoamInstalled,
   onClose,
   onPreview,
   initialSource = '',
@@ -138,25 +142,35 @@ export default function PluginAddDialog({
   const launcherHelpId = `${id}-launcher-help`;
   const chooseId = `${id}-choose`;
   const [npmRoam, setNpmRoam] = useState(false);
-  const [roamPreview, setRoamPreview] = useState<{ command: string; version: string } | null>(null);
+  const [fallback, setFallback] = useState('');
+  const [roamPreview, setRoamPreview] = useState<RoamReview | null>(null);
   const detectRoam = showRoam && !isProjectMode && !extending && !initialTargets.length;
   const showLauncher = !isProjectMode && !source.trim().startsWith('npm:');
   const launcherMode = showLauncher && !!launcherEntry.trim();
   // An npm: source is downloaded when it is added, by Pi itself or by Skillshare for Oh My Pi:
   // there is nothing to discover first.
   const [npmSource, setNpmSource] = useState('');
-  const { requestClose, confirmation } = useDraftClose(onClose, {
-    source,
-    sourceRef,
-    entry,
-    launcherEntry,
-    packageName,
-    bundleMode,
-    selectedMods: [...selectedMods],
-    attachPanel,
-    targets: extending && !discovery ? initialTargets : targets,
-    name: extending && !discovery ? (recorded?.plugin ?? '') : name,
-  });
+  const cancelRoam = () => {
+    if (roamPreview) void pluginsApi.roamConfirm('cancel', roamPreview.previewID).catch(() => {});
+  };
+  const { requestClose, confirmation } = useDraftClose(
+    () => {
+      cancelRoam();
+      onClose();
+    },
+    {
+      source,
+      sourceRef,
+      entry,
+      launcherEntry,
+      packageName,
+      bundleMode,
+      selectedMods: [...selectedMods],
+      attachPanel,
+      targets: extending && !discovery ? initialTargets : targets,
+      name: extending && !discovery ? (recorded?.plugin ?? '') : name,
+    },
+  );
   const npmTargets = definitions.filter(
     (d) => d.npm && d.operations.includes('add') && (!isProjectMode || d.project),
   );
@@ -213,18 +227,18 @@ export default function PluginAddDialog({
     setBusy(true);
     setError('');
     try {
-      const { version } = await pluginsApi.roam();
-      setRoamPreview({
-        command: `skillshare plugin add ${quoteArg(ref)} --target pi-roam -g`,
-        version,
-      });
+      setFallback('');
+      setRoamPreview(await pluginsApi.roamPreview(ref));
     } catch (e) {
+      if (e instanceof ApiError && e.status === 501)
+        setFallback(`skillshare plugin add ${quoteArg(ref)} --target pi-roam -g`);
       setError(pluginErrorMessage(e, t));
     } finally {
       setBusy(false);
     }
   };
   const submitSource = () => {
+    setFallback('');
     const value = source.trim();
     const native =
       detectRoam &&
@@ -327,7 +341,23 @@ export default function PluginAddDialog({
       setBusy(false);
     }
   };
+  const installRoam = async () => {
+    if (!roamPreview || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await pluginsApi.roamConfirm('install', roamPreview.previewID);
+      onRoamInstalled?.();
+      onClose();
+    } catch (e) {
+      setRoamPreview(null);
+      setError(pluginErrorMessage(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
   const reset = () => {
+    cancelRoam();
     setRoamPreview(null);
     if (roamPreview && (discovery || npmSource)) return;
     setNpmRoam(false);
@@ -420,13 +450,68 @@ export default function PluginAddDialog({
               <AgentIcon target="pi-roam" size={20} />
               <strong>Pi Roam</strong>
               <span className="text-ink-2">default · v{roamPreview.version}</span>
+              <span className="ml-auto text-[13px] text-ink-2">
+                {t('plugins.title')}{' '}
+                <strong className="text-ink">{roamPreview.preview.plugins.length}</strong>
+              </span>
             </div>
-            <div className="flex items-center gap-2 rounded-[var(--r-ctl)] bg-sunken px-3 py-2">
-              <code className="min-w-0 flex-1 text-[13px] [overflow-wrap:anywhere]">
-                {roamPreview.command}
-              </code>
-              <CopyButton title={t('common.copy')} value={roamPreview.command} size={15} />
+            <div className="break-all text-[13px] text-ink-2">
+              {[
+                roamPreview.preview.source,
+                roamPreview.preview.artifact.version ??
+                  roamPreview.preview.artifact.commit?.slice(0, 7),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </div>
+            {roamPreview.preview.warnings.map((warning, i) => (
+              <p key={i} role="alert" className="text-sm text-danger">
+                {warning}
+              </p>
+            ))}
+            <ul className="divide-y divide-line">
+              {roamPreview.preview.plugins.map((p) => (
+                <li key={p.name} className="text-[13px] [overflow-wrap:anywhere]">
+                  <RoamDisclosure
+                    buttonClass="py-2.5"
+                    defaultOpen={
+                      roamPreview.preview.plugins.length === 1 ||
+                      p.requires.some((dep) => dep.state !== 'on')
+                    }
+                    summary={
+                      <>
+                        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                          <strong>{p.title || p.name}</strong>
+                          {p.title && p.title !== p.name && (
+                            <span className="font-mono text-xs text-ink-3">{p.name}</span>
+                          )}
+                        </span>
+                        <span className="text-xs text-ink-2">{p.version}</span>
+                      </>
+                    }
+                  >
+                    <div className="space-y-1 pb-3 pl-[22px] text-ink-2">
+                      {p.description && <p>{p.description}</p>}
+                      {p.requires.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {p.requires.map((dep) => (
+                            <span
+                              key={dep.name}
+                              className={
+                                dep.state === 'on' ? 'text-xs text-ink-3' : 'text-xs text-danger'
+                              }
+                            >
+                              {dep.name}
+                              {dep.state !== 'on' && ' (' + dep.state + ')'}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </RoamDisclosure>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : !discovery && extending && busy ? (
           <div className="flex flex-col gap-1.5">
@@ -450,9 +535,7 @@ export default function PluginAddDialog({
                 <span className="flex-1">{t('plugins.npmOmpNotice')}</span>
               </div>
             )}
-            {npmRoam ? (
-              <p className="text-[13px] text-ink-2">{t('plugins.roamAddHelp')}</p>
-            ) : (
+            {!npmRoam && (
               <Input
                 label={t('resources.col.name')}
                 value={packageName}
@@ -969,6 +1052,12 @@ export default function PluginAddDialog({
             )}
           </>
         )}
+        {error && fallback && (
+          <div className="flex gap-2 rounded-[var(--r-ctl)] bg-sunken p-3">
+            <code className="min-w-0 flex-1 break-all text-xs">{fallback}</code>
+            <CopyButton title={t('common.copy')} value={fallback} size={15} />
+          </div>
+        )}
         {error && (
           <div role="alert" className="ss-note bad">
             <AlertCircle size={16} aria-hidden="true" />
@@ -992,7 +1081,10 @@ export default function PluginAddDialog({
             <span className="text-xs text-ink-3">{t('plugins.targetsOptional')}</span>
           )}
         {roamPreview ? (
-          <Button onClick={onClose}>{t('common.close')}</Button>
+          <Button disabled={busy} onClick={() => void installRoam()}>
+            {busy && <Spinner size="sm" />}
+            {t('resources.install')}
+          </Button>
         ) : (
           <>
             <Button variant="ghost" disabled={busy} onClick={requestClose}>

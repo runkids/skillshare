@@ -14,7 +14,7 @@ vi.mock('../../i18n', async (importOriginal) => ({
 }));
 vi.mock('../../api/plugins', async (original) => ({
   ...(await original<typeof import('../../api/plugins')>()),
-  pluginsApi: { discover: vi.fn(), roam: vi.fn() },
+  pluginsApi: { discover: vi.fn(), roamPreview: vi.fn(), roamConfirm: vi.fn() },
 }));
 
 describe('PluginAddDialog targets', () => {
@@ -22,13 +22,16 @@ describe('PluginAddDialog targets', () => {
     ['example/suite', 'https://github.com/example/suite.git'],
     ['npm:@acme/polls', 'npm:@acme/polls'],
     ['pi-roam plugin install npm:@acme/polls', 'npm:@acme/polls'],
-  ])('routes %s to the native preview without applying it', async (source, arg) => {
-    vi.mocked(pluginsApi.roam).mockResolvedValue({
-      instance: 'default',
+  ])('installs %s only after confirming its native preview', async (source, arg) => {
+    vi.mocked(pluginsApi.roamPreview).mockResolvedValue({
       version: '1.12.0',
-      plugins: [],
-      sources: [],
-      plans: [],
+      previewID: 'review',
+      preview: {
+        source: arg,
+        artifact: { version: '1' },
+        warnings: ['review warning'],
+        plugins: [{ name: 'demo.one', title: 'Demo', version: '1', description: '', requires: [] }],
+      },
     });
     vi.mocked(pluginsApi.discover).mockResolvedValue({
       roamSource: arg,
@@ -49,9 +52,12 @@ describe('PluginAddDialog targets', () => {
       fireEvent.click(await screen.findByRole('checkbox', { name: 'Pi Roam' }));
       fireEvent.click(screen.getByText('plugins.preview'));
     }
-    expect(
-      await screen.findByText(`skillshare plugin add ${arg} --target pi-roam -g`),
-    ).toBeTruthy();
+    expect(await screen.findByText('demo.one')).toBeTruthy();
+    expect(screen.getByText('review warning')).toBeTruthy();
+    expect(pluginsApi.roamPreview).toHaveBeenCalledWith(arg);
+    expect(pluginsApi.roamConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('resources.install'));
+    await waitFor(() => expect(pluginsApi.roamConfirm).toHaveBeenCalledWith('install', 'review'));
     if (source.includes('npm:')) expect(pluginsApi.discover).not.toHaveBeenCalled();
     else
       expect(pluginsApi.discover).toHaveBeenCalledWith(

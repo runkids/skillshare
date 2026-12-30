@@ -3196,7 +3196,7 @@
   "hubs.browse.removeHint": "{name}을(를) Hub에서 제거할까요? 이미 설치한 skills는 그대로 남습니다.",
   "hubs.browse.tag": "태그",
   "hubs.browse.allTags": "전체",
-  "plugins.roamAddHelp": "기본 인스턴스의 명령을 미리 확인하세요. 로컬 터미널에서 실행한 뒤 Pi Roam에서 설치를 승인하세요.",
+  "plugins.roamAddHelp": "이 소스의 모든 플러그인을 확인하세요. 설치하면 서버 코드가 이 컴퓨터에서 실행되며 기본 Pi 인스턴스의 모든 데이터에 접근할 수 있습니다.",
   "plugins.roamInvalid": "owner/repo, 인증 정보가 없는 HTTPS 또는 git: URL, npm: 패키지 또는 절대 폴더 경로를 입력하세요.",
   "plugins.roamHint": "로컬 터미널에서 명령을 실행하고 변경을 확인하세요. 소스를 제거하면 모든 해당 플러그인에 영향을 줍니다.",
   "plugins.roamManaged": "관리 중",

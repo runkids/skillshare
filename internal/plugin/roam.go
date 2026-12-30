@@ -49,7 +49,8 @@ type RoamSource struct {
 	} `json:"running,omitempty"`
 	Update *struct {
 		Result struct {
-			Kind string `json:"kind"`
+			Kind string        `json:"kind"`
+			To   *RoamArtifact `json:"to,omitempty"`
 		} `json:"result"`
 	} `json:"update,omitempty"`
 	Pinned  bool            `json:"pinned"`
@@ -63,6 +64,7 @@ type RoamInventory struct {
 	Sources  []RoamSource `json:"sources"`
 	Plugins  []RoamPlugin `json:"plugins"`
 	identity string
+	dataDir  string
 }
 type RoamPlan struct {
 	Action   string   `json:"action"`
@@ -302,6 +304,7 @@ func (s *Service) RoamList(ctx context.Context, check bool) (RoamInventory, erro
 		return inv, fmt.Errorf("cannot identify default Roam instance")
 	}
 	inv.identity = hash(data)
+	inv.dataDir = paths.Data
 	registry, _, err := s.roamRegistry()
 	if err != nil {
 		return inv, err
