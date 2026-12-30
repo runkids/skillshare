@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestMetadataBatch_InterruptFinishesCurrentSkillAndSavesCompletedRecords(t *testing.T) {
@@ -81,4 +82,66 @@ func interruptBatchCopy(t *testing.T, interruptIdx int) {
 	if _, err := os.Stat(filepath.Join(sourceDir, skills[total-1].Name)); !os.IsNotExist(err) {
 		t.Fatalf("expected trailing skill not to be installed, stat err=%v", err)
 	}
+}
+
+// The second signal ends the process at once, but keeps the finished skills.
+func TestMetadataBatch_SecondSignalSavesFinishedSkills(t *testing.T) {
+	setSaveInterval(t, time.Hour)
+	srcRoot, sourceDir := t.TempDir(), t.TempDir()
+	skills := []SkillInfo{{Name: "one", Path: "one"}, {Name: "two", Path: "two"}}
+	for _, skill := range skills {
+		writeSkillAt(t, srcRoot, skill.Path, skill.Name)
+	}
+	pipe := filepath.Join(srcRoot, "two", "asset")
+	if err := syscall.Mkfifo(pipe, 0600); err != nil {
+		t.Fatal(err)
+	}
+	discovery := &DiscoveryResult{RepoPath: srcRoot, Skills: skills, Source: &Source{Type: SourceTypeLocalPath, Path: srcRoot}}
+	exited := make(chan int, 1)
+	exitProcess = func(code int) { exited <- code }
+	defer func() { exitProcess = os.Exit }()
+
+	batch := NewMetadataBatch(sourceDir, MetadataBatchOptions{CatchSignals: true})
+	done := make(chan error, 1)
+	go func() {
+		opts := batch.InstallOptions(InstallOptions{SourceDir: sourceDir, SkipAudit: true})
+		for _, skill := range skills {
+			if _, err := InstallFromDiscovery(discovery, skill, filepath.Join(sourceDir, skill.Name), opts); err != nil {
+				_ = batch.Close()
+				done <- err
+				return
+			}
+		}
+		done <- batch.Close()
+	}()
+
+	// Opening the pipe succeeds once the second copy reads it.
+	var writer *os.File
+	for deadline := time.Now().Add(10 * time.Second); writer == nil; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the second copy never started")
+		}
+		writer, _ = os.OpenFile(pipe, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+	}
+	for range 2 {
+		if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	select {
+	case code := <-exited:
+		if code != 130 {
+			t.Errorf("exit code = %d, want 130", code)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the second signal did not end the process")
+	}
+	if store := LoadMetadataOrNew(sourceDir); !store.Has("one") || store.Has("two") {
+		t.Errorf("records = %v, want only the finished skill", store.List())
+	}
+	// A real exit ends here; let the copy finish so the goroutine does.
+	batch.mu.Unlock()
+	writer.Close()
+	<-done
 }

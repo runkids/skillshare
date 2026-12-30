@@ -585,6 +585,10 @@ func (s *Server) updateAll(force, skipAudit, merge bool) []updateResultItem {
 	repos, err := install.GetTrackedRepos(s.cfg.EffectiveSkillsSource(), walk)
 	if err == nil {
 		for _, repo := range repos {
+			if s.stopping.Load() {
+				results = append(results, notAttempted(repo))
+				continue
+			}
 			repoPath := filepath.Join(s.cfg.EffectiveSkillsSource(), repo)
 			results = append(results, s.updateTrackedRepo(repo, repoPath, s.cfg.EffectiveSkillsSource(), force, skipAudit, walk.Follow))
 		}
@@ -602,6 +606,11 @@ func (s *Server) updateAll(force, skipAudit, merge bool) []updateResultItem {
 	}
 
 	return results
+}
+
+// notAttempted reports an item left out because the server is stopping.
+func notAttempted(name string) updateResultItem {
+	return updateResultItem{Name: name, Action: "error", Message: install.NotAttempted(install.ErrStopping).Error()}
 }
 
 // skillUpdateOpts returns the install options every regular-skill update uses.
@@ -643,6 +652,9 @@ func (s *Server) newSkillBatch(names []string, force, skipAudit, merge bool, fol
 
 // alone updates one skill without the fetch its repository's other skills share.
 func (b *skillBatch) alone(name, skillPath string) updateResultItem {
+	if b.s.stopping.Load() {
+		return notAttempted(name)
+	}
 	opts := b.s.skillUpdateOpts(b.force, b.skipAudit)
 	opts.SourceFollow = b.follow
 	opts.UpdateAll = b.all
@@ -663,6 +675,9 @@ func (b *skillBatch) update(name string) updateResultItem {
 	if entry == nil || entry.RepoURL == "" {
 		skillPath := filepath.Join(b.s.cfg.EffectiveSkillsSource(), name)
 		return b.alone(name, skillPath)
+	}
+	if b.s.stopping.Load() {
+		return notAttempted(name) // without the fetch
 	}
 	b.updateRepo(entry.RepoURL, entry.Branch)
 	return b.done[name]
@@ -723,6 +738,7 @@ func (b *skillBatch) updateRepo(repoURL, branch string) {
 
 	opts := s.skillUpdateOpts(b.force, b.skipAudit)
 	opts.SourceFollow = b.follow
+	opts.StopBatch = s.stopping.Load
 	res, err := install.UpdateSkillsFromRepo(repoURL, branch, targets, opts)
 	for subdir, name := range owners {
 		item := updateResultItem{Name: name}

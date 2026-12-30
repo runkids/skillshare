@@ -312,7 +312,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	saved := 0
-	batchOpts := install.MetadataBatchOptions{OnFlush: func() { saved = len(results) }}
+	batchOpts := install.MetadataBatchOptions{Stop: s.stopping.Load, OnFlush: func() { saved = len(results) }}
 	if !isAgent {
 		batchOpts.Discovery = discovery
 	}
@@ -403,7 +403,7 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		for _, item := range body.Skills[len(results):] {
 			results = append(results, batchResultItem{
 				Name:  item.Name,
-				Error: "not attempted after an earlier metadata save failed",
+				Error: install.NotAttempted(batchErr).Error(),
 			})
 		}
 	}

@@ -618,6 +618,10 @@ func installSelectedSkills(selected []install.SkillInfo, discovery *install.Disc
 				results[i].err = batchErr
 			}
 		}
+		err := install.NotAttempted(batchErr)
+		for _, skill := range selected[len(results):] {
+			results = append(results, skillInstallResult{skill: skill, message: err.Error(), err: err})
+		}
 	}
 
 	if progressBar != nil {
@@ -672,6 +676,20 @@ func repoLabelFromSource(source *install.Source) string {
 	return norm
 }
 
+// printNotAttempted lists the items a stopped batch never started. There can be
+// hundreds, so only the first ones are named; --json names them all.
+func printNotAttempted(names []string, kind string) {
+	const limit = 10
+	if len(names) == 0 {
+		return
+	}
+	list := strings.Join(names[:min(limit, len(names))], ", ")
+	if len(names) > limit {
+		list += fmt.Sprintf(", +%d more", len(names)-limit)
+	}
+	ui.Warning("%s not attempted: %s", plural(len(names), kind), list)
+}
+
 // displayInstallResults shows the final install results.
 // repoLabel is used in the Skipped section header (e.g. "owner/repo").
 func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, auditVerbose bool, repoLabel string) {
@@ -702,7 +720,12 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 	// Show failures first with details
 	if failed > 0 {
 		var blockedFailures, otherFailures []skillInstallResult
+		var notAttempted []string
 		for _, r := range failures {
+			if errors.Is(r.err, install.ErrNotAttempted) {
+				notAttempted = append(notAttempted, r.skill.Name)
+				continue
+			}
 			if r.err != nil && errors.Is(r.err, audit.ErrBlocked) {
 				blockedFailures = append(blockedFailures, r)
 				continue
@@ -752,6 +775,7 @@ func displayInstallResults(results []skillInstallResult, spinner *ui.Spinner, au
 			}
 			ui.StepFail(r.skill.Name, msg)
 		}
+		printNotAttempted(notAttempted, "skill")
 	}
 
 	// Show skipped (same-repo) — grouped by directory with repo label
@@ -1381,10 +1405,12 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 	agentOpts = batch.InstallOptions(agentOpts)
 	ui.Section("Agents")
 	var failures []install.SkillFailure
+	attempted := 0
 	for _, agent := range selected {
 		if batch.Halted() {
 			break
 		}
+		attempted++
 		spinner := ui.StartSpinner(fmt.Sprintf("Installing agent %s...", agent.Name))
 		result, err := install.InstallAgentFromDiscovery(discovery, agent, agentsDir, agentOpts)
 		spinner.Stop()
@@ -1409,6 +1435,12 @@ func installDiscoveredAgents(discovery *install.DiscoveryResult, cfg *config.Con
 			ui.StepFail(name, err.Error())
 			summary.FailedSkills = append(summary.FailedSkills, name)
 		}
+		var left []string
+		for _, agent := range selected[attempted:] {
+			left = append(left, agent.Name)
+		}
+		printNotAttempted(left, "agent")
+		summary.FailedSkills = append(summary.FailedSkills, left...)
 		return errors.Join(agentsFailedError(failures), err)
 	}
 	saved()
@@ -1487,6 +1519,10 @@ func installSelectedAgents(selected []install.AgentInfo, discovery *install.Disc
 				results[i].err = batchErr
 			}
 		}
+		err := install.NotAttempted(batchErr)
+		for _, agent := range selected[len(results):] {
+			results = append(results, agentInstallResult{agent: agent, message: err.Error(), err: err})
+		}
 	}
 
 	if progressBar != nil {
@@ -1531,11 +1567,16 @@ func displayAgentInstallResults(results []agentInstallResult, spinner *ui.Spinne
 
 	if failed > 0 {
 		ui.SectionLabel("Failed")
+		var notAttempted []string
 		for _, r := range results {
-			if !r.success && !r.skipped {
+			switch {
+			case errors.Is(r.err, install.ErrNotAttempted):
+				notAttempted = append(notAttempted, r.agent.Name)
+			case !r.success && !r.skipped:
 				ui.StepFail(r.agent.Name, r.message)
 			}
 		}
+		printNotAttempted(notAttempted, "agent")
 	}
 	if skippedCount > 0 {
 		ui.SectionLabel("Skipped")

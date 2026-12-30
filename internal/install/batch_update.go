@@ -112,6 +112,7 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 	var pending []string
 	batch := NewMetadataBatch(opts.SourceDir, MetadataBatchOptions{
 		CatchSignals: opts.CatchBatchSignals,
+		Stop:         opts.StopBatch,
 		OnFlush:      func() { pending = pending[:0] },
 	})
 	defer func() { _ = batch.Close() }()
@@ -173,10 +174,11 @@ func UpdateSkillsFromRepo(repoURL, branch string, skillTargets map[string]string
 		// after a successful flush keeps all completed results.
 		for _, subdir := range pending {
 			delete(result.Results, subdir)
+			result.Errors[subdir] = err
 		}
 		for subdir := range skillTargets {
 			if !result.Current[subdir] && result.Results[subdir] == nil && result.Errors[subdir] == nil {
-				result.Errors[subdir] = err
+				result.Errors[subdir] = NotAttempted(err)
 			}
 		}
 		return result, err

@@ -108,6 +108,9 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 	return opts
 }
 
+// updateSkillsFromRepo is replaced in tests.
+var updateSkillsFromRepo = install.UpdateSkillsFromRepo
+
 // executeBatchUpdate runs the 3-phase batch update loop shared by global and
 // project modes. Returns combined updateResult and any security error.
 func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...updateJSONItem) (updateResult, error) {
@@ -154,6 +157,12 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		item := updateJSONItem{Name: name, Type: kind, Status: "failed", Error: err.Error()}
 		result.record(item)
 		failedEntries = append(failedEntries, batchBlockedEntry{name: item.Name, errMsg: item.Error})
+	}
+
+	var notAttempted []string
+	recordNotAttempted := func(name string, err error) {
+		result.record(updateJSONItem{Name: name, Type: "skill", Status: "failed", Error: err.Error()})
+		notAttempted = append(notAttempted, name)
 	}
 
 	// Group skills by RepoURL to optimize updates
@@ -280,6 +289,13 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	}
 	var batchErr error
 	for group, groupTargets := range repoGroups {
+		if batchErr != nil {
+			for _, t := range groupTargets {
+				recordNotAttempted(t.name, install.NotAttempted(batchErr))
+				progressBar.Increment()
+			}
+			continue
+		}
 		repoURL, branch := splitURLBranch(group.key)
 		if uc.opts.dryRun {
 			for _, t := range groupTargets {
@@ -375,7 +391,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 			}
 		}
 
-		batchResult, err := install.UpdateSkillsFromRepo(repoURL, branch, skillTargetMap, batchOpts)
+		batchResult, err := updateSkillsFromRepo(repoURL, branch, skillTargetMap, batchOpts)
 		if batchResult != nil {
 			uc.noteNewUpstream(batchResult.NewUpstream)
 		}
@@ -400,6 +416,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				var nested *install.NestedSkillError
 				if errors.As(err, &nested) {
 					recordRefusal(t, err)
+				} else if errors.Is(err, install.ErrNotAttempted) {
+					recordNotAttempted(t.name, err)
 				} else if isStaleError(err) {
 					if uc.opts.prune {
 						if pruneErr := pruneSkill(t.path, t.name, uc); pruneErr == nil {
@@ -436,10 +454,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				progressBar.Increment()
 			}
 		}
-		if err != nil {
-			batchErr = err
-			break
-		}
+		batchErr = err
 	}
 
 	// Phase 3: standalone skills
@@ -451,7 +466,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 	}
 	for _, t := range standaloneSkills {
 		if batchErr != nil {
-			break
+			recordNotAttempted(t.name, install.NotAttempted(batchErr))
+			progressBar.Increment()
+			continue
 		}
 		progressBar.UpdateTitle(fmt.Sprintf("Updating %s", t.name))
 		if !uc.opts.force && t.meta.LocallyModified(t.path, uc.follow) {
@@ -523,6 +540,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries, refused) {
 			ui.Error("%s: %s", e.name, e.errMsg)
 		}
+		slices.Sort(notAttempted)
+		printNotAttempted(notAttempted, "skill")
 		for _, e := range offBranchEntries {
 			ui.Error("%s: %s; switch back to update it", e.name, e.errMsg)
 		}
@@ -540,7 +559,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		} else {
 			uc.newLeft = uc.newUpstream
 			result.newSkills = uc.newSkillsJSON()
-			upstreamErr = batchErr
+			upstreamErr = uc.discoverStopError(batchErr, true)
 		}
 		ui.UpdateSummary(ui.UpdateStats{
 			Updated:        result.updated,

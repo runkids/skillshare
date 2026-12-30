@@ -86,6 +86,8 @@ type InstallOptions struct {
 	// CatchBatchSignals lets CLI updates finish saving a batch on interrupt.
 	// A server must leave process signals alone.
 	CatchBatchSignals bool
+	// StopBatch is MetadataBatchOptions.Stop for UpdateSkillsFromRepo.
+	StopBatch func() bool
 	// unlessAt stops an install whose fetch is what this entry records, before
 	// anything is copied or audited; its action is then "up-to-date".
 	unlessAt *MetadataEntry
@@ -122,9 +124,10 @@ func (o InstallOptions) writeMeta(destPath string, meta *SkillMeta) error {
 		if len(*o.metadataQueue) == 0 && o.beforeMetadataBatch != nil {
 			o.beforeMetadataBatch()
 		}
-		*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
 		if o.metadataBatch != nil {
-			o.metadataBatch.notePending(destPath)
+			o.metadataBatch.queue(destPath, meta)
+		} else {
+			*o.metadataQueue = append(*o.metadataQueue, metadataWrite{destPath, meta})
 		}
 		return nil
 	}

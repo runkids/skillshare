@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func makeMultiSkillRepo(t *testing.T, count int) string {
@@ -28,7 +29,56 @@ func makeMultiSkillRepo(t *testing.T, count int) string {
 	return repo
 }
 
+// setSaveInterval replaces the time after which a batch saves.
+func setSaveInterval(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := maxSaveInterval
+	maxSaveInterval = d
+	t.Cleanup(func() { maxSaveInterval = old })
+}
+
+// A process that is killed must not lose the records of slow installs.
+func TestMetadataBatch_SavesAfterTheInterval(t *testing.T) {
+	setSaveInterval(t, 0)
+	dir := t.TempDir()
+	batch := NewMetadataBatch(dir, MetadataBatchOptions{})
+	if err := batch.InstallOptions(InstallOptions{SourceDir: dir}).writeMeta(filepath.Join(dir, "one"), &SkillMeta{Source: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := batch.FlushIfFull(); err != nil {
+		t.Fatal(err)
+	}
+	if !LoadMetadataOrNew(dir).Has("one") {
+		t.Error("the record was not saved once the interval had passed")
+	}
+}
+
+func TestUpdateSkillsFromRepo_StopSavesAndLeavesTheRest(t *testing.T) {
+	setSaveInterval(t, time.Hour)
+	repo, root := makeMultiSkillRepo(t, 5), t.TempDir()
+	targets := map[string]string{}
+	for i := range 5 {
+		name := fmt.Sprintf("skill-%03d", i)
+		targets["skills/"+name] = filepath.Join(root, name)
+	}
+	asked := 0
+	stop := func() bool { asked++; return asked > 2 }
+	res, err := UpdateSkillsFromRepo(fileURL(repo), "", targets, InstallOptions{SourceDir: root, Update: true, Force: true, SkipAudit: true, StopBatch: stop})
+	if !errors.Is(err, ErrStopping) || res == nil || len(res.Results) != 2 || len(res.Errors) != 3 {
+		t.Fatalf("result = %+v, err = %v; want 2 updated and 3 left", res, err)
+	}
+	for subdir, err := range res.Errors {
+		if !errors.Is(err, ErrNotAttempted) {
+			t.Errorf("%s: %v, want not attempted", subdir, err)
+		}
+	}
+	if got := len(LoadMetadataOrNew(root).Entries); got != 2 {
+		t.Errorf("records = %d, want 2", got)
+	}
+}
+
 func TestMetadataBatch_PeriodicFlushAndSingleBaseline(t *testing.T) {
+	setSaveInterval(t, time.Hour)
 	total := maxPendingRecords + 5
 	repo := makeMultiSkillRepo(t, total)
 	source, err := ParseSource("file://" + repo)
@@ -124,6 +174,7 @@ func TestMetadataBatch_FailedSaveDoesNotAdvanceFlushBoundary(t *testing.T) {
 }
 
 func TestUpdateSkillsFromRepo_FailedFinalSaveKeepsEarlierResults(t *testing.T) {
+	setSaveInterval(t, time.Hour)
 	total := maxPendingRecords + 1
 	repo, root := makeMultiSkillRepo(t, total), t.TempDir()
 	targets := make(map[string]string, total)
@@ -147,6 +198,11 @@ func TestUpdateSkillsFromRepo_FailedFinalSaveKeepsEarlierResults(t *testing.T) {
 	res, err := UpdateSkillsFromRepo(fileURL(repo), "", targets, opts)
 	if err == nil || res == nil || len(res.Results) != maxPendingRecords || len(res.Errors) != 1 {
 		t.Fatalf("expected one failed record after a full saved batch, got %+v, %v", res, err)
+	}
+	for _, err := range res.Errors {
+		if errors.Is(err, ErrNotAttempted) {
+			t.Errorf("a copied skill was reported as %v", err)
+		}
 	}
 }
 

@@ -1,8 +1,17 @@
 package install
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
+	"sync"
+	"time"
 )
+
+// maxSaveInterval bounds the work a killed process can lose: a batch saves after
+// a skill once this long has passed since its last save. Small skills install in
+// under a millisecond and still share a save.
+var maxSaveInterval = 100 * time.Millisecond
 
 // MetadataBatchOptions configures a MetadataBatch.
 type MetadataBatchOptions struct {
@@ -10,6 +19,9 @@ type MetadataBatchOptions struct {
 	// buffered so an interrupted install finishes the current skill and saves
 	// completed records before exiting. Leave false in long-lived servers.
 	CatchSignals bool
+	// Stop, when set, reports that the process is shutting down: the batch then
+	// saves its records after the current skill and ends with ErrStopping.
+	Stop func() bool
 	// Discovery, when set, records the repository's upstream skill baseline
 	// once alongside the flushed skill metadata instead of per skill.
 	Discovery *DiscoveryResult
@@ -18,13 +30,21 @@ type MetadataBatchOptions struct {
 }
 
 // MetadataBatch buffers metadata writes across a multi-skill install and
-// flushes them to .metadata.json every maxPendingRecords items and on Close.
+// flushes them to .metadata.json every maxPendingRecords items, after
+// maxSaveInterval, and on Close.
 // It also caches a read-only metadata snapshot for existing-skill checks so
 // large batch installs avoid re-reading and re-writing .metadata.json per skill.
+//
+// No way of ending the process may leave more copied skills without a record
+// than one save per skill would. A long-lived server therefore sets Stop, and a
+// command CatchSignals. Call Halted before each item, and report the items a
+// stopped batch left out with NotAttempted.
 type MetadataBatch struct {
 	sourceDir        string
 	opts             MetadataBatchOptions
+	mu               sync.Mutex // guards changes to writes and their save, which a second signal does too
 	writes           []metadataWrite
+	savedAt          time.Time // or when the batch began
 	pendingPaths     map[string]bool
 	readStore        *MetadataStore
 	readStoreLoaded  bool
@@ -38,9 +58,23 @@ func NewMetadataBatch(sourceDir string, opts MetadataBatchOptions) *MetadataBatc
 	if sourceDir != "" {
 		sourceDir = filepath.Clean(sourceDir)
 	}
-	return &MetadataBatch{
+	b := &MetadataBatch{
 		sourceDir: sourceDir,
 		opts:      opts,
+		savedAt:   time.Now(),
+	}
+	if opts.CatchSignals {
+		b.stop.saveNow = b.saveAndKeepLocked
+	}
+	return b
+}
+
+// saveAndKeepLocked saves the pending records for a process about to exit. It
+// keeps the lock, so the interrupted install cannot start another save.
+func (b *MetadataBatch) saveAndKeepLocked() {
+	b.mu.Lock()
+	if err := b.saveLocked(); err != nil {
+		fmt.Fprintf(os.Stderr, "failed to save install metadata: %v\n", err)
 	}
 }
 
@@ -102,11 +136,15 @@ func (b *MetadataBatch) beginCopy() error {
 	return nil
 }
 
-// Halted reports whether the batch must stop because a flush failed or an
-// interrupt signal was caught.
+// Halted reports whether the batch must stop because a flush failed, an
+// interrupt signal was caught, or the process is shutting down. Call it only
+// when an item remains: the batch then ends with an error.
 func (b *MetadataBatch) Halted() bool {
 	if b == nil {
 		return false
+	}
+	if b.opts.Stop != nil && b.opts.Stop() {
+		b.stop.stopped = true
 	}
 	return b.stop.halt()
 }
@@ -130,6 +168,24 @@ func (b *MetadataBatch) Flush() error {
 		return b.stop.err()
 	}
 
+	b.mu.Lock()
+	if err := b.saveLocked(); err != nil {
+		b.stop.saveErr = err
+	}
+	b.writes = nil
+	b.mu.Unlock()
+	b.savedAt = time.Now()
+	clear(b.pendingPaths)
+	b.readStore = nil
+	b.readStoreLoaded = false
+
+	if b.stop.saveErr == nil && b.opts.OnFlush != nil {
+		b.opts.OnFlush()
+	}
+	return b.stop.err()
+}
+
+func (b *MetadataBatch) saveLocked() error {
 	var baseline *upstreamBaseline
 	if !b.baselineRecorded && b.opts.Discovery != nil && b.opts.Discovery.Source != nil {
 		if paths, ok := b.opts.Discovery.upstreamPaths(); ok {
@@ -142,26 +198,19 @@ func (b *MetadataBatch) Flush() error {
 	}
 
 	if err := writeMetadataBatchWithBaseline(b.sourceDir, b.writes, baseline); err != nil {
-		b.stop.saveErr = err
-	} else if baseline != nil {
+		return err
+	}
+	if baseline != nil {
 		b.baselineRecorded = true
 	}
-
-	b.writes = nil
-	clear(b.pendingPaths)
-	b.readStore = nil
-	b.readStoreLoaded = false
-
-	if b.stop.saveErr == nil && b.opts.OnFlush != nil {
-		b.opts.OnFlush()
-	}
-	return b.stop.err()
+	return nil
 }
 
 // FlushIfFull flushes the batch once at least maxPendingRecords entries are
-// buffered, keeping interrupt losses bounded while amortizing disk I/O.
+// buffered or maxSaveInterval has passed, keeping the loss from a
+// killed process bounded while amortizing disk I/O.
 func (b *MetadataBatch) FlushIfFull() error {
-	if b == nil || len(b.writes) < maxPendingRecords {
+	if b == nil || len(b.writes) == 0 || len(b.writes) < maxPendingRecords && time.Since(b.savedAt) < maxSaveInterval {
 		return b.Err()
 	}
 	err := b.Flush()
@@ -181,7 +230,10 @@ func (b *MetadataBatch) Close() error {
 	return b.Flush()
 }
 
-func (b *MetadataBatch) notePending(destPath string) {
+func (b *MetadataBatch) queue(destPath string, meta *SkillMeta) {
+	b.mu.Lock()
+	b.writes = append(b.writes, metadataWrite{destPath, meta})
+	b.mu.Unlock()
 	if b.pendingPaths == nil {
 		b.pendingPaths = make(map[string]bool)
 	}

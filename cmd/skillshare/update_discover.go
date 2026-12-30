@@ -89,6 +89,7 @@ func (uc *updateContext) reportUpstream(r *updateResult) (int, error) {
 		}
 		r.items = append(r.items, res.item)
 	}
+	batchErr = uc.discoverStopError(batchErr, false)
 	r.newSkills = uc.newSkillsJSON()
 	// Findings below the threshold, under the rows they belong to, as a batch
 	// install shows them.
@@ -163,6 +164,22 @@ func (uc *updateContext) upstreamNext() []string {
 	return next
 }
 
+// installLeftHint says how to get the new skills an interrupted --discover left:
+// their baseline has moved, so another run does not find them.
+const installLeftHint = "install the remaining new skills by name, since another run does not offer them again"
+
+// discoverStopError words an interrupt for a --discover that left new skills.
+// updates says whether updates were left too, which another run does finish.
+func (uc *updateContext) discoverStopError(err error, updates bool) error {
+	if !errors.Is(err, install.ErrInterrupted) || !uc.opts.discover || len(uc.newLeft) == 0 {
+		return err
+	}
+	if updates {
+		return errors.New("install interrupted; run it again to finish the updates, and " + installLeftHint)
+	}
+	return errors.New("install interrupted; " + installLeftHint)
+}
+
 // upstreamResult is one row of the New upstream section.
 type upstreamResult struct {
 	mark, name, detail string
@@ -200,7 +217,7 @@ func (uc *updateContext) installNewUpstream() ([]upstreamResult, error) {
 		paths := byRepo[k]
 		if batchErr == nil {
 			var rows []upstreamResult
-			rows, batchErr = uc.installFromRepo(k.url, k.branch, paths)
+			rows, batchErr = installUpstreamFromRepo(uc, k.url, k.branch, paths)
 			results = append(results, rows...)
 			paths = paths[len(rows):]
 		}
@@ -211,6 +228,9 @@ func (uc *updateContext) installNewUpstream() ([]upstreamResult, error) {
 	}
 	return results, batchErr
 }
+
+// installUpstreamFromRepo is replaced in tests.
+var installUpstreamFromRepo = (*updateContext).installFromRepo
 
 func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string) ([]upstreamResult, error) {
 	label := check.RepoLabel(repoURL)
