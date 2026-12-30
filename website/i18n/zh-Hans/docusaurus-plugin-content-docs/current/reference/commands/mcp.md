@@ -496,8 +496,7 @@ OpenCode 2 会用同名的 project 条目整个取代 global 服务器，并丢�
 Claude Code 会从某个作用域整体取用一个 server 条目，绝不会合并字段，因此
 在 `.mcp.json` 中的开关会替换该 server，而不是将其关闭。它把
 自己按项目区分的关闭列表保存在 `~/.claude.json` 中，也就是 `/mcp` 面板所编辑的那个列表。
-Skillshare 会在该项目的绝对路径下把名称添加到那里，而不会向
-`.mcp.json` 写入任何内容。
+Skillshare 解析符号链接后，使用主仓库根目录作为键来添加名称，不会写入 `.mcp.json`。即使在子目录或关联的 worktree 中执行，也会为整个仓库和所有 worktree 禁用该服务器。
 
 ```bash
 skillshare mcp add company-docs --disabled --target claude

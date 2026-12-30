@@ -50,9 +50,9 @@ func SameDir(a, b string) bool {
 	return PathsEqual(resolve(a), resolve(b))
 }
 
-// resolveExisting resolves symlinks in the longest existing prefix of path and
+// ResolveExisting resolves symlinks in the longest existing prefix of path and
 // appends the part that does not exist yet.
-func resolveExisting(path string) string {
+func ResolveExisting(path string) string {
 	path = filepath.Clean(path)
 	rest := ""
 	for {
@@ -97,18 +97,18 @@ func ProjectWritePath(path, root string) (string, error) {
 				return "", fmt.Errorf("%s: too many levels of symbolic links", path)
 			}
 			if !filepath.IsAbs(target) {
-				target = filepath.Join(resolveExisting(filepath.Dir(dest)), target)
+				target = filepath.Join(ResolveExisting(filepath.Dir(dest)), target)
 			}
 			dest = target
 		}
 		// Resolve every directory that exists, so a missing one cannot hide a link
 		// above it that leaves the project.
-		dest = resolveExisting(dest)
+		dest = ResolveExisting(dest)
 	}
 	if root == "" {
 		return dest, nil
 	}
-	root = resolveExisting(root)
+	root = ResolveExisting(root)
 	// A project at a volume root (/ or C:\) already ends with the separator.
 	sep := string(filepath.Separator)
 	if !PathHasPrefix(dest, strings.TrimSuffix(root, sep)+sep) {

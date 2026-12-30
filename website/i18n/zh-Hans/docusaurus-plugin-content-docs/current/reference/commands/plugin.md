@@ -555,6 +555,7 @@ Muse Code 用 `muse plugins install` 安装经审核的快照，用 `muse plugin
   plugin 会用 `codex plugin marketplace upgrade NAME` 更新，这会重新安装 Codex
   从该 marketplace 安装的所有 plugin，Codex 启动时也会这样做。
 - 更新会报告失败的 target 及其原因，同时继续处理正常的 target；有意跳过的目标仍待后续 sync 处理。预演会输出完整计划，失败时以非零状态退出；隔离的失败在 JSON 中包含 `failed: true`。
+- 更新已导入的 Claude plugin 时，Skillshare 会先刷新 marketplace。如果已安装的版本没有变化，结果为 `unchanged`。
 - 已导入的 plugins 保留其原始的 marketplace 身份。`check` 无法为没有 source 的
   已导入 plugin 推断发布可用性，但 Pi 的 npm 包会向 npm 检查。若已导入的 Claude 或 Codex plugin 的原生
   marketplace 已经不在，sync 和 update 会跳过该 target 并说明原因。新机器即使有同名 marketplace，仍需要明确在本机导入，除非 binding 声明了 [native ID](#native-ids)。请在 Agent

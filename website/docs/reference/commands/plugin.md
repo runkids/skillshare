@@ -871,6 +871,7 @@ your own plugin store.
 - An update reports a failed target and its reason while continuing healthy targets;
   intentional skips remain pending for a later sync. A dry run prints the complete
   plan and exits nonzero on failure; isolated failures include `failed: true` in JSON.
+- When updating an imported Claude plugin, Skillshare refreshes its marketplace first. If the installed version stays the same, the result is `unchanged`.
 - Imported plugins retain their original marketplace identity. `check` cannot
   infer release availability for an imported plugin without a source, except an npm
   package in Pi, which it checks against npm. If an

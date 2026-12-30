@@ -945,6 +945,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 					c.MessageKey = "plugins.note.selection"
 				case "check", "update":
 					c, err = s.checkOrUpdate(ctx, r, c, action, decl, declared, exists, host(target))
+					if agent == "claude" && exists && c.Action == "update" && c.Binding.Source == "" {
+						c.nativeBefore = item.Version
+					}
 					if err != nil {
 						return nil, err
 					}

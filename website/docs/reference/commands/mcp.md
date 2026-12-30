@@ -592,8 +592,8 @@ them keeps them if the server later leaves the global config.
 Claude Code takes a whole server entry from one scope and never merges fields, so a
 switch in `.mcp.json` would replace the server instead of turning it off. It keeps
 its own per-project off list in `~/.claude.json`, the one the `/mcp` panel edits.
-Skillshare adds the name there, under this project's absolute path, and writes
-nothing to `.mcp.json`.
+Skillshare adds the name there under the folder Claude Code uses—the main repository
+folder with symlinks resolved—and writes nothing to `.mcp.json`.
 
 ```bash
 skillshare mcp add company-docs --disabled --target claude
@@ -602,6 +602,9 @@ skillshare sync mcp
 
 - The list lives on your machine, not in the repository. Each teammate runs
   `skillshare sync mcp` once in their own checkout.
+- Running this in a subfolder or a linked Git worktree writes the switch under the
+  main repository folder, turning the server off for the whole repository and all its
+  worktrees.
 - A name you turned off yourself in `/mcp` is never claimed or removed.
 - If you turn the server back on in `/mcp`, the next sync reports a conflict.
   Remove the entry from `.skillshare/config.yaml`, or replace to turn it off again.
