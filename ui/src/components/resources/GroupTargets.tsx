@@ -71,6 +71,11 @@ function SwitchRow({
   const LockIcon = locked && LOCK_ICONS[locked];
   const lockRef = useRef<HTMLSpanElement>(null);
   const { handlers, tip } = useTooltip({ content: locked && title });
+  // The tip stands at the icon, also when the row itself is pressed or tabbed to.
+  const atIcon =
+    <E extends React.SyntheticEvent>(show: ((e: E) => void) | undefined) =>
+    (e: E) =>
+      lockRef.current && show?.({ ...e, currentTarget: lockRef.current });
   return (
     <button
       type="button"
@@ -81,12 +86,10 @@ function SwitchRow({
       // Not `disabled`, so its icon still answers the pointer and the row can take the focus.
       aria-disabled={locked ? true : undefined}
       title={locked ? undefined : title}
-      onClick={locked ? undefined : onClick}
-      // Tabbing to the row shows the icon's tip too, at the icon.
-      onFocus={(e) =>
-        lockRef.current && handlers.onFocus?.({ ...e, currentTarget: lockRef.current })
-      }
+      onClick={locked ? atIcon(handlers.onMouseEnter) : onClick}
+      onFocus={atIcon(handlers.onFocus)}
       onBlur={handlers.onBlur}
+      onMouseLeave={handlers.onMouseLeave}
     >
       {icon}
       <span className={`flex-1 truncate ${icon ? '' : 'font-medium'}`}>{label}</span>
@@ -95,7 +98,7 @@ function SwitchRow({
           ref={lockRef}
           role="img"
           aria-label={title}
-          className="flex p-1 text-ink-3"
+          className="lock flex p-1 text-ink-3"
           onMouseEnter={handlers.onMouseEnter}
           onMouseLeave={handlers.onMouseLeave}
           onMouseDown={handlers.onMouseDown}

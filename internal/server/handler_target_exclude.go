@@ -14,9 +14,9 @@ import (
 // handleTargetExclude adds skills to, or takes them off, the exclude list of
 // one or more targets in one write: the Skills page's per-group target switch
 // (#1201). It writes each flat name as a literal pattern and removes only the
-// entries that are exactly a name, so any other pattern the user wrote stays. Turning on also adds the names an
-// include list misses; `kept` counts the named skills a pattern the user wrote
-// still keeps out of each target.
+// entries it would write for them, so any other pattern the user wrote stays.
+// Turning on also adds the names an include list misses; `kept` counts the
+// named skills a pattern the user wrote still keeps out of each target.
 func (s *Server) handleTargetExclude(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	var body struct {

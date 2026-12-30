@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projects"
 )
 
 // excludeProjectServer declares projects next to the source, each with the
@@ -132,6 +134,59 @@ func TestHandleProjectExclude_RefusesProjectMode(t *testing.T) {
 	}
 }
 
+// A request that names nothing is an error, not an empty success.
+func TestHandleProjectExclude_NeedsProjectsAndNames(t *testing.T) {
+	s, _, root := excludeProjectServer(t, map[string]string{"web": `{}`})
+
+	if code, _, body := excludeInProjects(t, s, true, nil, root("web")); code != http.StatusBadRequest {
+		t.Errorf("no names: got %d %s, want 400", code, body)
+	}
+	if code, _, body := excludeInProjects(t, s, true, []string{"tdd"}); code != http.StatusBadRequest {
+		t.Errorf("no projects: got %d %s, want 400", code, body)
+	}
+}
+
+// It waits for a command that is changing the projects, and keeps what that wrote.
+func TestHandleProjectExclude_WaitsForAnotherWriter(t *testing.T) {
+	s, _, root := excludeProjectServer(t, map[string]string{"web": `{}`})
+	release, err := projects.LockConfig(t.Context(), config.ConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	done := make(chan int, 1)
+	go func() {
+		code, _, _ := excludeInProjects(t, s, true, []string{"tdd"}, root("api"))
+		done <- code
+	}()
+
+	select {
+	case code := <-done:
+		t.Fatalf("answered %d while the config was locked", code)
+	case <-time.After(150 * time.Millisecond):
+	}
+	// The other command adds the project this request is about.
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(root("api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Projects[root("api")] = cfg.Projects[root("web")]
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	release()
+
+	if code := <-done; code != http.StatusOK {
+		t.Fatalf("got %d", code)
+	}
+	if got := projectSkills(t, s, root("api")); !slices.Equal(got.Exclude, []string{"tdd"}) {
+		t.Errorf("api exclude = %v", got.Exclude)
+	}
+}
+
 // Nothing is written when one of the projects cannot take the change.
 func TestHandleProjectExclude_RefusesTheWholeRequest(t *testing.T) {
 	s, _, root := excludeProjectServer(t, map[string]string{"web": `{}`, "off": `null`, "linked": `{"mode":"symlink"}`})
@@ -167,7 +222,7 @@ func TestHandleProjectExclude_RefusesInheritedSymlinkMode(t *testing.T) {
 // many tools the project has, and a skill's own targets field does not hide it.
 func TestHandleProjectExclude_CountsWhatAPatternKeepsOut(t *testing.T) {
 	s, src, root := excludeProjectServer(t, map[string]string{"web": `{"exclude":["x-*"]}`, "api": `{}`})
-	addSkills(t, src, "x-both", "plain")
+	addSkills(t, src, "x-both", "plain", "x-not-asked")
 	for name, targets := range map[string]string{"x-claude": "claude", "x-codex": "codex"} {
 		if err := os.MkdirAll(filepath.Join(src, name), 0o755); err != nil {
 			t.Fatal(err)
