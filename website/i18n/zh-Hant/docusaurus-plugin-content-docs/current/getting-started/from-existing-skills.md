@@ -101,7 +101,7 @@ Warning: skill-b exists in source
   Skipped: ~/.cursor/skills/skill-b/
 ```
 
-請手動處理：比對兩份副本的差異，把你要的那份保留在 source，接著要嘛不動 target 版本（下次 `sync` 時會被 symlink 取代），要嘛在你比較想保留 target 版本時重新執行 `collect --force`。
+請手動處理：比對兩份副本的差異，把你要的那份保留在 source，接著要嘛不動 target 版本（下次 `sync` 時會被 symlink 取代），要嘛在你比較想保留 target 版本時重新執行 `collect --force`。不過，內含其他 skills 的 source 資料夾即使使用 `--force` 也不會被取代，請參閱[處理衝突](/docs/reference/commands/collect#handling-conflicts)。
 
 ---
 

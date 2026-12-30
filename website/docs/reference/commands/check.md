@@ -40,7 +40,7 @@ result=$(skillshare check --json)
 
 ## Exit Status
 
-`check` exits with code `1` if any checked item has status `error` (for example, an unreachable remote or a missing local source). Available updates, stale items, and local modifications alone do not cause failure. With `--json`, stdout still contains the complete results; inspect each item's `status` and `message` for details. When the names or groups you pass match nothing to check, `check` exits with code `1`; with `--json` it prints `{"error": "..."}` in place of the results. With `--json`, a name that is skipped while others are checked is listed in a `warnings` array in the result. Any other failure with `--json`, such as an invalid flag combination or a missing config, is reported as the same `error` object.
+`check` exits with code `1` if any checked item has status `error` (for example, an unreachable remote or a missing local source). Available updates, stale items, and local modifications alone do not cause failure. With `--json`, stdout still contains the complete results; inspect each item's `status` and `message` for details. When the names or groups you pass match nothing to check, `check` exits with code `1`; with `--json` it prints `{"error": "..."}` in place of the results. With `--json`, a name that is skipped while others are checked is listed in a `warnings` array in the result. Any other failure with `--json`, such as an invalid flag combination or a missing config, is reported as the same `error` object. In project mode, checking skills also exits with code `1`, before checking anything, when `.skillshare/skills.lock.json` cannot be read.
 
 Pass `--exit-code` to also exit with code `1` when every item could be checked but something is not up to date: an available update, a stale or locally modified skill, or a tracked repository that is behind, has uncommitted changes, or is missing. Only items whose status is `local` (nothing to compare) are left out; a skill installed from a local path whose source has changed is an available update and does count. The same applies to `check agents` and `check --all`, where an agent whose file changed since install also counts. It works with `--json` and cannot be combined with `--diff`.
 
@@ -48,9 +48,9 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 
 `check` inspects your source directory and reports update status for:
 
-1. **Tracked repositories** — Fetches from origin, shows how many commits you're behind. A repository checked out on another branch than the one it records reports `"status": "error"` with a message such as `checked out feature, tracking main`, because [`update`](./update.md#handling-conflicts) skips it
+1. **Tracked repositories** — Fetches from origin, shows how many commits you're behind. A repository checked out on another branch than the one it records reports `"status": "error"` with a message such as `checked out feature, tracking main`, because [`update`](./update.md#handling-conflicts) skips it. A [linked checkout](./link.md) instead reports `"status": "local"` when it is off its recorded branch, or when it is clean and origin has no branch with the same name. Its message then says why, such as `not checked: checked out feature, tracking main`, and this is not a failure
 2. **Installed skills (with metadata)** — Compares installed version against the remote HEAD. When they differ, a skill installed from a repository subfolder is still up to date if that subfolder did not change
-3. **Stale skills** — Detects skills whose subdirectory was deleted from the upstream repository
+3. **Stale skills** — Detects skills whose subdirectory, or the `SKILL.md` in it, was deleted from the upstream repository
 4. **Locally modified skills** — Compares the files of a skill installed from a repository with the files recorded at install time, and reports `"status": "modified"` when you edited, added, or deleted any of them
 5. **Local-path installs** — Compares the files at the path you installed from with the files recorded at install time (see [Local-Path Installs](#local-path-installs))
 6. **Local skills** — Marks skills without install metadata as "local source" (nothing to compare)
@@ -61,6 +61,8 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 Unlike `update`, `check` never modifies any files.
 
 ## Local-Path Installs {#local-path-installs}
+
+For an individual skill installed from a local path (including `-s`), `check` reports **modified** if the installed copy differs from its recorded hashes. Use `check <name> --diff` to list changed files. Updates skip it even with `--merge` because there is no recorded commit. Save your edits elsewhere before using `update <name> --force` to replace the copy.
 
 A skill installed from a directory on disk (`skillshare install /path/to/skill`) records that path and the hash of every file it copied. `check` re-hashes the files at that path and reports:
 
@@ -81,7 +83,9 @@ skillshare sync
 
 Skills installed before file hashes were recorded keep the "local source" status until they are updated or reinstalled. In project mode, a relative path (such as `./vendor/my-skill`) is resolved against the project root.
 
-When the dashboard installs the root of a directory that also contains child skills, it copies only that root's `SKILL.md`. `check` then compares only `SKILL.md`, and `update` re-copies only `SKILL.md`.
+When the dashboard or `install -s` picks the root of a directory that also contains child skills, it copies only that root's `SKILL.md`. `check` then compares only `SKILL.md`, and `update` re-copies only `SKILL.md`.
+
+Skills and agents picked from a local folder (`skillshare install ./pack -s pdf -a tutor`, or picked in the dashboard) are compared with their own files in that folder. Skills nested inside a picked skill are not part of it: `check` ignores them and `update` leaves them out.
 
 ## New Skills Upstream {#new-skills-upstream}
 
@@ -110,7 +114,7 @@ New upstream
   pptx  anthropics/skills · skills/pptx
   xlsx  anthropics/skills · skills/xlsx
 
-! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 2 new upstream · 3.4s
+! Updates available for 1 repo, 1 skill, 2 up to date, 1 local skipped, 1 stale, 1 repo with uncommitted changes, 2 new upstream · 3.4s
 
 Next
   skillshare update --all            pull the updates
@@ -203,15 +207,15 @@ Skills with `"status": "error"` include a `message` field when the reason is kno
 |------|---------|
 | `✓` | Up to date |
 | `⬇` | Update available (tracked repo: commits behind; skill: newer version) |
-| `⚠` | Stale — subdirectory deleted or renamed upstream |
+| `⚠` | Stale — subdirectory or its `SKILL.md` deleted or renamed upstream |
 | `!` | Has uncommitted changes (tracked repo) or local changes since install (skill) |
 | `•` | Local source (no install metadata to compare) |
 
 :::info Stale skills
-When a skill's subdirectory was renamed or deleted upstream, `check` reports it as **stale**. Use `update --prune` to clean up stale skills.
+When a skill's subdirectory was renamed or deleted upstream, or no longer has a `SKILL.md` because the skill was split into smaller ones, `check` reports it as **stale**. Use `update --prune` to clean up stale skills.
 :::
 
-:::info Locally modified skills
+:::info Locally modified Git skills
 A skill you edited after installing it is reported as **modified**, even when upstream has a newer version; its `message` then ends with `update available upstream` and `--json` sets `"upstream_changed": true`. `update` leaves it alone until you run `skillshare update <name> --merge`, which keeps your changes and merges upstream's into them, or `skillshare update <name> --force`, which discards your changes and reinstalls it. OS metadata files (`.DS_Store`, `Thumbs.db`, `desktop.ini`) do not count as local changes.
 
 To see the changes first, run `skillshare check <name> --diff`. It fetches the commit the skill was installed at, so the diff shows only your edits even when upstream has moved on:
@@ -246,12 +250,15 @@ skillshare check -p --json             # JSON output for project
 
 ```bash
 skillshare check agents              # Check all agents
+skillshare check agents reviewer -G team  # Check one agent plus all agents in team/
 skillshare check agents --json       # JSON output for agents
 skillshare check agents -p           # Check project agents
 skillshare check --all               # Check skills and agents together
 ```
 
-Each agent is compared with the branch it was installed from. When that branch has moved on but the agent's file did not change, the agent is still up to date. An agent you edited since install is reported as drifted; when upstream also has a newer version, its `message` ends with `update available upstream`, `--json` sets `"upstreamChanged": true`, and `skillshare update agents <name> --merge` merges it. An agent whose recorded source was lost by an earlier `update agents` reports `error` and asks you to reinstall it; see [Troubleshooting](/docs/troubleshooting/common-errors#agent-source-lost).
+Names and `--group` select agents as in [`update agents`](/docs/reference/commands/update): every agent matched by either is checked once, and a name or group that matches no agent makes the command exit with code `1` before anything is checked.
+
+Each agent is compared with the branch or local folder it was installed from. When that branch has moved on but the agent's file did not change, the agent is still up to date. An agent you edited since install is reported as drifted; when upstream also has a newer version, its `message` ends with `update available upstream`, `--json` sets `"upstreamChanged": true`, and `skillshare update agents <name> --merge` merges it. An agent whose recorded source was lost by an earlier `update agents` reports `error` and asks you to reinstall it; see [Troubleshooting](/docs/troubleshooting/common-errors#agent-source-lost).
 
 Without the `agents` argument or `--all`, `check` operates on skills only (default behavior). See [Agents](/docs/understand/agents) for background.
 

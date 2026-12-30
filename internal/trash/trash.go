@@ -1,15 +1,19 @@
 package trash
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	"golang.org/x/text/unicode/norm"
 
 	"skillshare/internal/config"
 	"skillshare/internal/projectdir"
@@ -20,12 +24,29 @@ import (
 
 const defaultMaxAge = 7 * 24 * time.Hour // 7 days
 
+const trashTimeLayout = "2006-01-02_15-04-05"
+
 const reservedAgentTrashDir = "agents"
 
 // ReplacedByInitDir is the skills trash subfolder, one folder per tool, for
 // target folders that init replaced with links. They came from a tool, not the
 // source, so restore refuses them: the trash copy is for copying back by hand.
 const ReplacedByInitDir = "replaced-by-init"
+
+// pluginCopy matches the skills trash name of a plugin copy that `plugin prune` moved out of
+// the state folder: plugin-copies/<configuration>/<copy>. Restore puts it back there.
+var pluginCopy = regexp.MustCompile(`^plugin-copies/([0-9a-f]{16}/skillshare-[a-zA-Z0-9_-]+)$`)
+
+// PluginCopyName is the trash name of a configuration's plugin copy.
+func PluginCopyName(configuration, copy string) string {
+	return path.Join("plugin-copies", configuration, copy)
+}
+
+// IsPluginCopy tells a trashed plugin copy from a skill: it does not come from the source.
+func IsPluginCopy(name string) bool { return pluginCopy.MatchString(name) }
+
+// PluginCopiesDir is where plugin copies live, one folder per configuration.
+func PluginCopiesDir() string { return filepath.Join(config.StateDir(), "plugins") }
 
 // validateTrashName rejects names that could cause path traversal when joined
 // with a base directory.  Allowed: plain names ("skill"), nested names
@@ -185,20 +206,52 @@ func ProjectAgentTrashDir(root string) string {
 	return filepath.Join(projectdir.Resolve(root), "trash", "agents")
 }
 
-// MoveAgentToTrash moves an agent file (and its metadata) to the trash directory.
-func MoveAgentToTrash(agentFile, metaFile, name, trashBase string) (string, error) {
+// latestTimestamp returns the newest timestamp among name's trash entries, or ""
+// if it has none. It reads only the folder that holds them: FindByName sizes
+// everything in the trash, too slow to repeat for each item of a bulk removal.
+func latestTimestamp(trashBase, name string) string {
+	entries, _ := os.ReadDir(filepath.Dir(entryPath(trashBase, name, "")))
+	latest := ""
+	for _, entry := range entries {
+		if base, ts := parseTrashName(entry.Name()); base == path.Base(name) && ts > latest {
+			latest = ts
+		}
+	}
+	return latest
+}
+
+func nextTrashPath(name, trashBase string) (string, error) {
 	if err := validateTrashName(name); err != nil {
 		return "", fmt.Errorf("invalid trash name: %w", err)
 	}
 
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	trashDir := entryPath(trashBase, name, timestamp)
-
-	if err := ensureUnderBase(trashBase, trashDir); err != nil {
+	// Compare the names' wall-clock seconds without a zone. Adding a second to a
+	// local time can repeat an earlier name when daylight saving time ends.
+	timestamp := time.Now().Format(trashTimeLayout)
+	if latest := latestTimestamp(trashBase, name); latest >= timestamp {
+		last, err := time.Parse(trashTimeLayout, latest)
+		if err != nil {
+			return "", fmt.Errorf("invalid trash timestamp: %w", err)
+		}
+		timestamp = last.Add(time.Second).Format(trashTimeLayout)
+	}
+	trashPath := entryPath(trashBase, name, timestamp)
+	if err := ensureUnderBase(trashBase, trashPath); err != nil {
 		return "", fmt.Errorf("trash path unsafe: %w", err)
 	}
+	if err := os.MkdirAll(filepath.Dir(trashPath), 0755); err != nil {
+		return "", fmt.Errorf("failed to create trash directory: %w", err)
+	}
+	return trashPath, nil
+}
 
-	if err := os.MkdirAll(trashDir, 0755); err != nil {
+// MoveAgentToTrash moves an agent file (and its metadata) to the trash directory.
+func MoveAgentToTrash(agentFile, metaFile, name, trashBase string) (string, error) {
+	trashDir, err := nextTrashPath(name, trashBase)
+	if err != nil {
+		return "", err
+	}
+	if err := os.Mkdir(trashDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create agent trash dir: %w", err)
 	}
 
@@ -250,19 +303,9 @@ func MoveToTrash(srcPath, name, trashBase string) (string, error) {
 }
 
 func moveToTrash(srcPath, name, trashBase string, rename func(string, string) error) (string, error) {
-	if err := validateTrashName(name); err != nil {
-		return "", fmt.Errorf("invalid trash name: %w", err)
-	}
-
-	timestamp := time.Now().Format("2006-01-02_15-04-05")
-	trashPath := entryPath(trashBase, name, timestamp)
-
-	if err := ensureUnderBase(trashBase, trashPath); err != nil {
-		return "", fmt.Errorf("trash path unsafe: %w", err)
-	}
-
-	if err := os.MkdirAll(filepath.Dir(trashPath), 0755); err != nil {
-		return "", fmt.Errorf("failed to create trash directory: %w", err)
+	trashPath, err := nextTrashPath(name, trashBase)
+	if err != nil {
+		return "", err
 	}
 
 	if utils.IsSymlinkOrJunction(srcPath) {
@@ -286,6 +329,19 @@ func moveToTrash(srcPath, name, trashBase string, rename func(string, string) er
 		return trashPath, fmt.Errorf("copied to trash but failed to remove original: %w", err)
 	}
 
+	return trashPath, nil
+}
+
+// CopyToTrash is MoveToTrash for a directory that stays where it is, because
+// the caller is about to overwrite files in it.
+func CopyToTrash(srcPath, name, trashBase string) (string, error) {
+	trashPath, err := nextTrashPath(name, trashBase)
+	if err != nil {
+		return "", err
+	}
+	if err := copyDir(srcPath, trashPath); err != nil {
+		return "", fmt.Errorf("failed to copy to trash: %w", err)
+	}
 	return trashPath, nil
 }
 
@@ -316,7 +372,7 @@ func List(trashBase string) []TrashEntry {
 		parentRel, _ := filepath.Rel(trashBase, filepath.Dir(path))
 		fullName := trashLogicalName(parentRel, name)
 
-		date, parseErr := time.Parse("2006-01-02_15-04-05", ts)
+		date, parseErr := time.ParseInLocation(trashTimeLayout, ts, time.Local) // names hold local time
 		if parseErr != nil {
 			if info, serr := d.Info(); serr == nil {
 				date = info.ModTime()
@@ -432,11 +488,23 @@ func TotalSize(trashBase string) int64 {
 
 // FindByName returns the most recent trashed item matching the given skill name.
 // Returns nil if not found.
+// A name in another Unicode form matches when no entry has the exact one: unlink
+// takes either form and trashes the link under the form on disk.
 func FindByName(trashBase, name string) *TrashEntry {
+	return FindVersion(trashBase, name, "")
+}
+
+// FindVersion selects a listed version. An omitted timestamp selects the latest.
+func FindVersion(trashBase, name, timestamp string) *TrashEntry {
 	items := List(trashBase)
 	for i := range items {
-		if items[i].Name == name {
+		if items[i].Name == name && (timestamp == "" || items[i].Timestamp == timestamp) {
 			return &items[i] // List is sorted newest-first
+		}
+	}
+	for i := range items {
+		if timestamp == "" && norm.NFC.String(items[i].Name) == norm.NFC.String(name) {
+			return &items[i]
 		}
 	}
 	return nil
@@ -444,6 +512,7 @@ func FindByName(trashBase, name string) *TrashEntry {
 
 // Restore moves a trashed skill or link entry back to the destination directory.
 // Returns an error if the destination already exists, including a broken link.
+// A plugin copy goes back to the state folder instead of destDir.
 func Restore(entry *TrashEntry, destDir string, follow ...*sourcewalk.Follow) error {
 	return restore(entry, destDir, os.Rename, follow...)
 }
@@ -456,7 +525,16 @@ func restore(entry *TrashEntry, destDir string, rename func(string, string) erro
 		return fmt.Errorf("%s is a tool's folder that init replaced with a link, and the source already holds the same skill; copy it back by hand from %s if you need it", entry.Name, entry.Path)
 	}
 
-	destPath := filepath.Join(destDir, entry.Name)
+	entryName, perm := entry.Name, os.FileMode(0755)
+	copied := pluginCopy.FindStringSubmatch(entry.Name)
+	if copied != nil {
+		// The state folder is private, unlike the source.
+		entryName, perm, destDir, follow = copied[1], 0700, PluginCopiesDir(), nil
+		if err := os.MkdirAll(destDir, perm); err != nil {
+			return fmt.Errorf("failed to create destination directory: %w", err)
+		}
+	}
+	destPath := filepath.Join(destDir, entryName)
 
 	if err := ensureUnderBase(destDir, destPath); err != nil {
 		return fmt.Errorf("restore path unsafe: %w", err)
@@ -467,17 +545,20 @@ func restore(entry *TrashEntry, destDir string, rename func(string, string) erro
 		return fmt.Errorf("failed to open destination directory: %w", err)
 	}
 	defer src.Close()
-	name := filepath.FromSlash(entry.Name)
+	name := filepath.FromSlash(entryName)
 	if err := src.CheckParent(name); err != nil {
 		return fmt.Errorf("restore path unsafe: %w", err)
 	}
 	// Check before creating parents so a refused restore keeps its trash copy.
-	if err := src.MkdirAll(filepath.Dir(name), 0755); err != nil {
+	if err := src.MkdirAll(filepath.Dir(name), perm); err != nil {
 		return fmt.Errorf("failed to create destination directory: %w", err)
 	}
 
 	if _, err := src.Lstat(name); err == nil {
-		return fmt.Errorf("'%s' already exists in %s (use --force on uninstall to replace)", entry.Name, destDir)
+		if copied != nil {
+			return fmt.Errorf("the plugin copy is already in place: %s", destPath)
+		}
+		return fmt.Errorf("'%s' already exists in %s; move it out of the folder first, then restore", entry.Name, destDir)
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("cannot access destination: %w", err)
 	}
@@ -496,8 +577,23 @@ func restore(entry *TrashEntry, destDir string, rename func(string, string) erro
 		return fmt.Errorf("failed to restore: %w", err)
 	}
 
-	// Fallback: copy then delete
-	if err := src.CopyIn(entry.Path, name); err != nil {
+	// Fallback: copy then delete. A plugin copy keeps its links, since files in their place
+	// would read as edits of it.
+	copyTo := func() error { return src.CopyIn(entry.Path, name) }
+	if copied != nil {
+		copyTo = func() error {
+			err := copyDir(entry.Path, destPath)
+			if err != nil && !os.IsExist(err) {
+				// Half a copy would stop the next try. The whole one is still in the trash.
+				return errors.Join(err, os.RemoveAll(destPath))
+			}
+			if err == nil {
+				err = os.Chmod(destPath, perm)
+			}
+			return err
+		}
+	}
+	if err := copyTo(); err != nil {
 		return fmt.Errorf("failed to restore: %w", err)
 	}
 
@@ -574,20 +670,24 @@ func RestoreAgent(entry *TrashEntry, destDir string) error {
 		return fmt.Errorf("restore path unsafe: %w", err)
 	}
 
-	if err := os.MkdirAll(targetDir, 0755); err != nil {
-		return fmt.Errorf("failed to create agent destination: %w", err)
-	}
-
 	// Read files from the trashed directory
 	entries, err := os.ReadDir(entry.Path)
 	if err != nil {
 		return fmt.Errorf("failed to read trashed agent: %w", err)
 	}
+	// A skill from a source folder named "agents" lands among the trashed agents.
+	// Only files are restored below, so its subfolders would be lost.
+	for _, e := range entries {
+		if e.IsDir() || e.Name() == "SKILL.md" {
+			return fmt.Errorf("'%s' is a skill, not an agent; copy it back by hand from %s", entry.Name, entry.Path)
+		}
+	}
+
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		return fmt.Errorf("failed to create agent destination: %w", err)
+	}
 
 	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
 		srcPath := filepath.Join(entry.Path, e.Name())
 		destPath := filepath.Join(targetDir, e.Name())
 
@@ -634,7 +734,7 @@ func parseTrashName(dirName string) (string, string) {
 	ts := dirName[sep+1:]
 
 	// Validate timestamp format
-	if _, err := time.Parse("2006-01-02_15-04-05", ts); err != nil {
+	if _, err := time.Parse(trashTimeLayout, ts); err != nil {
 		return "", ""
 	}
 
@@ -658,12 +758,12 @@ func dirSize(path string) int64 {
 
 // copyDir copies a directory recursively.
 func copyDir(src, dst string) error {
-	if err := os.MkdirAll(dst, 0755); err != nil {
+	entries, err := os.ReadDir(src)
+	if err != nil {
 		return err
 	}
 
-	entries, err := os.ReadDir(src)
-	if err != nil {
+	if err := os.Mkdir(dst, 0755); err != nil {
 		return err
 	}
 

@@ -3,8 +3,11 @@ package mcp
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 	"skillshare/internal/utils"
@@ -136,10 +139,11 @@ func (s *Source) draftProject(m Mutation) error {
 }
 
 func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
-	source, err := LoadSource(s.ConfigPath)
+	source, err := LoadSourceForEdit(s.ConfigPath)
 	if err != nil {
 		return nil, err
 	}
+	repairing := false
 	seen := map[string]bool{}
 	for _, m := range mutations {
 		key := m.Project + "\x00" + m.Name
@@ -173,6 +177,9 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 				return nil, err
 			}
 			source.Targets, source.settingsChanged = m.Settings.Targets, true
+		}
+		if len(mutations) == 1 && m.Settings == nil && (m.Remove || m.Replace && m.Server != nil) && len(m.Resolutions) == 0 {
+			repairing = slices.ContainsFunc(source.Servers[m.Name].Targets, source.missingAccount)
 		}
 		source.serversChanged = source.serversChanged || m.Remove || m.Server != nil
 		if m.Remove {
@@ -221,7 +228,36 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 			source.dropGlobalOverrides(m.Name)
 		}
 	}
+	if repairing && source.checkTargets() != nil {
+		// Validate the repaired server normally. Ignore only missing accounts on
+		// untouched servers in this temporary view, never in the saved source.
+		view := *source
+		view.Servers = maps.Clone(source.Servers)
+		for name, server := range view.Servers {
+			if name != mutations[0].Name && slices.ContainsFunc(server.Targets, source.missingAccount) {
+				server.Targets = slices.DeleteFunc(slices.Clone(server.Targets), source.missingAccount)
+				view.Servers[name] = server
+			}
+		}
+		if _, err := s.render(&view); err != nil {
+			return nil, err
+		}
+		proposal, err := yaml.Marshal(source.Servers)
+		if err != nil {
+			return nil, err
+		}
+		source.repair = &Plan{
+			SourcePath: source.Path, Blocked: true, SaveOnly: true, Changes: []Change{},
+			Notices:  []string{"Other MCP servers still name missing accounts. Save only, then repair those servers before syncing."},
+			Revision: digest([]byte(digest(source.configBytes) + digest(source.bytes) + digest(proposal))),
+		}
+	}
 	return source, nil
+}
+
+func (s *Source) missingAccount(target string) bool {
+	_, ok := s.Accounts[target]
+	return !ok && !validTarget(target)
 }
 
 // dropGlobalOverrides takes name's overrides out of the roots that do not use it once it is
@@ -266,6 +302,9 @@ func (s *Service) PreviewMutations(mutations []Mutation) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	if source.repair != nil {
+		return source.repair, nil
+	}
 	return s.previewResolved(source, batchResolutions(mutations))
 }
 
@@ -293,9 +332,10 @@ func (s *Source) save(projectRoot string) error {
 	}
 	external := s.Path != s.ConfigPath
 	if external && s.serversChanged {
-		if err := put(&s.doc, "servers", s.Servers); err != nil {
+		if err := putServers(&s.doc, s.Servers); err != nil {
 			return err
 		}
+		inlineOrphanAliases(&s.doc)
 		if err := writeYAML(s.Path, projectRoot, &s.doc, mapping(&s.doc)); err != nil {
 			return err
 		}
@@ -312,7 +352,7 @@ func (s *Source) save(projectRoot string) error {
 		mcp = field(doc, "mcp")
 	}
 	if !external && s.serversChanged {
-		if err := put(mcp, "servers", s.Servers); err != nil {
+		if err := putServers(mcp, s.Servers); err != nil {
 			return err
 		}
 	}
@@ -401,6 +441,33 @@ func putOrDrop(node *yaml.Node, key string, value any, keep bool) error {
 	return nil
 }
 
+// putServers writes the servers that changed; the rest, with their order and
+// comments, stay as the user wrote them.
+func putServers(node *yaml.Node, servers map[string]Server) error {
+	written := field(node, "servers")
+	if written == nil || written.Kind != yaml.MappingNode || len(written.Content) == 0 {
+		return put(node, "servers", servers)
+	}
+	old, err := ParseServers(written)
+	if err != nil {
+		return put(node, "servers", servers)
+	}
+	for name := range old {
+		if _, kept := servers[name]; !kept {
+			drop(written, name)
+		}
+	}
+	for _, name := range sortedKeys(servers) {
+		if before, ok := old[name]; ok && reflect.DeepEqual(before, servers[name]) {
+			continue
+		}
+		if err := put(written, name, servers[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func drop(node *yaml.Node, key string) {
 	node = mapping(node)
 	for i := 0; i+1 < len(node.Content); i += 2 {
@@ -431,8 +498,8 @@ func writeYAML(path, projectRoot string, doc, section *yaml.Node) error {
 	return atomicWrite(path, data, mode)
 }
 
-// inlineOrphanAliases writes out in full every alias whose anchor put just dropped by
-// re-encoding mcp.servers, such as a project reusing a global server. Left alone, the
+// inlineOrphanAliases writes out in full every alias whose anchor putServers just dropped
+// with a server it changed or removed, such as a project reusing a global server. Left alone, the
 // saved file would not parse.
 func inlineOrphanAliases(doc *yaml.Node) {
 	kept := map[*yaml.Node]bool{}
@@ -458,6 +525,13 @@ func blockCollections(node *yaml.Node) {
 		return
 	}
 	if node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode {
+		// yaml.v3 writes the line comment of a block collection after its last
+		// entry, where it is read as the next key's.
+		if len(node.Content) > 0 && node.LineComment != "" {
+			first := node.Content[0]
+			first.HeadComment = strings.TrimSuffix(node.LineComment+"\n"+first.HeadComment, "\n")
+			node.LineComment = ""
+		}
 		node.Style &^= yaml.FlowStyle
 	}
 	for _, child := range node.Content {
@@ -493,7 +567,14 @@ func (s *Service) MutateBatch(mutations []Mutation, revision string, sync bool) 
 	}
 	var preview *Plan
 	resolutions := batchResolutions(mutations)
-	if !sync && revision == "" && len(resolutions) == 0 {
+	if source.repair != nil {
+		if sync {
+			return nil, source.checkTargets()
+		}
+		if revision != "" && revision != source.repair.Revision {
+			return nil, fmt.Errorf("MCP configuration changed since preview; preview again")
+		}
+	} else if !sync && revision == "" && len(resolutions) == 0 {
 		// Save only still refuses definitions that could never synchronize.
 		if _, err := s.render(source); err != nil {
 			return nil, err

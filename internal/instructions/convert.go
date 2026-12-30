@@ -85,10 +85,10 @@ func PlanConvert(src string, opts ConvertOptions) ([]Change, error) {
 	switch opts.Method {
 	case MethodImport:
 		after := kept
+		line := syncpkg.FormatImportLine(dest)
 		if opts.Managed {
-			after, _ = syncpkg.AddManagedImport(kept, "@"+dest)
+			after, _ = syncpkg.AddManagedImport(kept, line)
 		} else {
-			line := "@" + dest
 			if filepath.Dir(dest) == filepath.Dir(src) {
 				line = "@" + filepath.Base(dest)
 			}

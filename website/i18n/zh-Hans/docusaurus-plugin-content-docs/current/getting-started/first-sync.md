@@ -138,7 +138,7 @@ Targets                     skills       agents
 
 仪表板（`skillshare ui`）也能一眼看到同样的状态：
 
-![首次同步后的 Dashboard：一个 source 连接到每个 target，全部已同步](/img/web-dashboard-demo.png)
+![首次同步后的 Dashboard“关系图”标签页：7 个 target 全部已同步，并标出 claude 从 source 获取的所有项目](/img/web-dashboard-demo.png)
 
 ---
 

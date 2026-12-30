@@ -125,9 +125,10 @@ Even when your AI CLI handles symlinks correctly, copy mode provides value:
 
 On each `skillshare sync`, the checksum of each source skill is compared to the value stored in the manifest:
 
-- **Same checksum** → skill is skipped (fast)
-- **Different checksum** → skill is overwritten with the new version
+- **Same checksum** → skill is skipped (fast). If a file in it became executable or stopped being so, sync copies the skill again, unless the skill holds symlinks or the target's manifest is tracked in Git. Run `sync --force` for those
+- **Different checksum** → sync updates an unchanged copy. If the target copy was edited or cannot be verified, sync keeps it and names it in a warning. Use `skillshare diff` to check for edits even when the source has not changed. Save any edits you need before using `--force`. An unedited `prefixed` copy from v0.38.10 or older also updates, unless the skill writes `name:` in a form sync cannot restore, such as with a comment or a YAML tag. Check that copy, then run `sync --force` once.
 - **`--force`** → all managed skills are overwritten regardless of checksum
+- **Broken link in a source skill** → sync leaves that skill out with a warning that names the link, keeps any copy the target already has, and copies the other skills. A link that cannot be followed for another reason, such as missing permission, is handled the same way. While a skill is left out, sync also prunes no copies in that target and names the ones it kept, because one of them may be the old copy of a skill you moved. `--force` does not change this; fix or remove the link.
 
 ### Manifest lifecycle
 
@@ -190,9 +191,13 @@ skillshare target claude --mode merge
 skillshare sync
 ```
 
-Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited, or put a `.git` folder in, after copy mode made it. A copy whose `name:` copy mode rewrote for `prefixed` naming also counts as edited. If the same sync also changes `target_naming`, a copy gets a new entry name and is removed as an orphan, edited or not; the backup of a plain `sync` holds it.
+Unedited copies that copy mode made are replaced with links on that sync, without `--force`. Everything else is kept until you run `sync --force`: a folder you made yourself (the manifest does not record it) and a copy you edited, or put a `.git` folder in, after copy mode made it. If the same sync also changes `target_naming`, the entry names change: an unedited copy under its old name is removed as an orphan, and one that was edited or cannot be verified is kept.
 
 Switching to symlink mode replaces the whole target folder with a link. Links and unedited copies that skillshare made are dropped, and your own files move into the source. If a file in the target differs from the source's version, belongs to an edited copy of a skill you have since moved or uninstalled, or is a link to a folder outside the source, the sync stops before changing anything and names it. Copy your edits into the source and sync again, or run `sync --force` to keep the source's version. A link the source has nothing for must be removed by hand. A `name:` that copy mode rewrote for `prefixed` naming is not an edit, unless the source skill has changed since that copy was made. A `.git` folder in a copy is your own file: it moves into the source, and the sync stops if the source has one at that place.
+
+An agents folder is simpler: nothing in it moves into the source. The next sync replaces it with the link when it is empty or holds only links into the source and unedited copies of agents that are still in it. A folder with anything else in it stays as it is until you run `sync agents --force`, which removes what is in it. A link to another folder also stays until then; `--force` replaces only the link.
+
+Switching away from symlink mode replaces the link to the whole source folder with a real folder on the next sync, for skills, agents and extras, without `--force`. The folder then holds only the entries your filters include, and the source stays as it is. A link that leads somewhere other than the source is kept.
 
 ### By-target overrides (recommended)
 
@@ -265,7 +270,7 @@ skillshare target claude --target-naming standard
 skillshare sync
 ```
 
-**Standard mode** follows the [Agent Skills specification](https://agentskills.io/specification), which requires the SKILL.md `name` field to match the parent directory name. A valid name has at most 64 lowercase letters (in any script), digits and single hyphens, and does not start or end with `-`; underscores are not allowed. Skills with invalid names are warned and skipped. Skills that share a name sync under their full path name, as under `flat` (`_team-a__ui`, `_team-b__ui`), so none of them is dropped; a skill at the top of the source keeps its name, since that is its full path. In the rare case that a full path name is itself another skill's name, sync warns and skips that skill. A tool that loads skills by their `name:` still sees two `ui` skills, so rename one (its folder and the name in its `SKILL.md`) or adjust filters to give each its own name.
+**Standard mode** follows the [Agent Skills specification](https://agentskills.io/specification), which requires the SKILL.md `name` field to match the parent directory name. At a tracked repo root, sync uses the skill name for the target folder even when the checkout has a different name. For example, `_tools/SKILL.md` with `name: review` links as `review`. A valid name has at most 64 lowercase letters (in any script), digits and single hyphens, and does not start or end with `-`; underscores are not allowed. Skills with invalid names are warned and skipped. Skills that share a name sync under their full path name, as under `flat` (`_team-a__ui`, `_team-b__ui`), so none of them is dropped. In the rare case that a full path name is itself another skill's name, sync warns and skips that skill. A tool that loads skills by their `name:` still sees two `ui` skills, so rename one (its folder and the name in its `SKILL.md`) or adjust filters to give each its own name.
 
 **Prefixed mode** is for tracked repos that ship skills with the same name. Under `standard` two `prototype` skills from different repos share a name, so both keep their full path name; under `prefixed` each skill inside a tracked repo becomes `<repo>-<name>`, so both reach the tool. `<repo>` is the tracked repo folder without its leading `_`, lowercased, with every character other than a letter or digit (in any script) turned into `-`. The prefixed name is used for the folder and written to `name:` in the copied `SKILL.md`; the source is never changed.
 
@@ -286,7 +291,7 @@ targets:
       target_naming: prefixed
 ```
 
-**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. When you switch away from `prefixed`, a skill whose `name:` differs from its folder is copied again under its new name and its old copy is removed.
+**Migration**: Switching between `flat`, `standard` and `prefixed` renames existing managed entries in place. In copy mode the manifest records which naming made each copy, so a renamed copy is copied again and its `name:` matches the new naming, even when the source did not change. If a local skill already occupies the new name, the old managed entry is preserved. Switching from `prefixed` to `flat` also renames a skill whose `name:` differs from its folder; `standard` skips that skill and removes its copy unless it is a tracked repo root.
 
 **Symlink mode**: `flat` and `standard` are ignored — the entire directory is linked as-is. `prefixed` fails validation, as above.
 
@@ -310,10 +315,11 @@ targets:
 
 In both merge and copy modes, `sync` automatically prunes orphans:
 
-- **Symlinks** pointing to deleted source skills are always removed
-- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare)
+- **Symlinks** pointing to deleted source skills are removed, unless their [source folder is empty](/docs/reference/targets/configuration#empty-source-folders)
+- **Real directories** are removed if they appear in `.skillshare-manifest.json` (previously managed by skillshare), unless copy mode left a skill out because of [a link that cannot be followed](#how-updates-work)
 - **Unknown directories** not in the manifest are preserved with a warning (assumed to be user-created). This includes folders whose names only look like skillshare's (`_repo`, `group__skill`); `sync --force` removes those
-- **Broken links pointing outside the source** are removed only when the manifest records them (for example, after the source moved); a broken link that another tool or you made is kept with a warning
+- **Working links pointing outside the source** are kept, also when you replaced a skillshare entry with one. In merge and copy modes, `sync --force` only replaces a working external link when a selected skill needs that name.
+- **Broken links pointing outside the source** are removed if recorded in the manifest. For unrecorded broken links, merge mode warns and keeps them unless you use `--force`. Copy mode leaves them alone.
 
 This means that after `uninstall` + `sync`, even non-symlink residue (e.g., directories left from a previous `copy` mode) is safely cleaned up.
 

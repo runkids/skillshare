@@ -6,8 +6,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
@@ -28,6 +31,11 @@ type scanTarget struct {
 	Skills     []localSkillItem `json:"skills"`
 }
 
+type scanFailure struct {
+	TargetName string `json:"targetName"`
+	Error      string `json:"error"`
+}
+
 // --- Collect types ---
 
 type collectSkillRef struct {
@@ -36,14 +44,24 @@ type collectSkillRef struct {
 	Kind       string `json:"kind,omitempty"`
 }
 
+func scanCollectSkills(target config.TargetConfig, source, globalMode string, ignorePatterns []string) ([]ssync.LocalSkillInfo, error) {
+	sc := target.SkillsConfig()
+	if sc.Mode == "" {
+		sc.Mode = globalMode
+	}
+	return ssync.FindLocalSkills(sc.Path, source, ssync.EffectiveMode(sc.Mode), ignorePatterns...)
+}
+
 // handleCollectScan scans targets for local (non-symlinked) skills and/or agents.
 // GET /api/collect/scan?target=<name>&kind=skill|agent  (both optional)
-// When kind is omitted, scans for both skills and agents.
+// When kind is omitted, scans for both skills and agents. A scan of every target
+// lists the ones it could not read in "failed" and still returns the rest.
 func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
 	s.mu.RLock()
 	source := s.cfg.EffectiveSkillsSource()
 	globalMode := s.cfg.Mode
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
 	targets := s.cfg.OwnTargets() // a project's own skills stay in the project
 	agentsSource := s.agentsSource()
 	s.mu.RUnlock()
@@ -58,6 +76,7 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 	// Collect items per target, merging skills and agents.
 	targetItems := make(map[string][]localSkillItem)
 	totalCount := 0
+	var failed []scanFailure
 
 	// --- Skill scan ---
 	if kind != kindAgent {
@@ -66,15 +85,14 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 
-			sc := target.SkillsConfig()
-			mode := ssync.EffectiveMode(sc.Mode)
-			if sc.Mode == "" && globalMode != "" {
-				mode = globalMode
-			}
-			locals, err := ssync.FindLocalSkills(sc.Path, source, mode)
+			locals, err := scanCollectSkills(target, source, globalMode, ignorePatterns)
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "scan failed for "+name+": "+err.Error())
-				return
+				if filterTarget != "" {
+					writeError(w, http.StatusInternalServerError, "scan failed for "+name+": "+err.Error())
+					return
+				}
+				failed = append(failed, scanFailure{TargetName: name, Error: err.Error()})
+				continue
 			}
 
 			for _, sk := range locals {
@@ -104,8 +122,12 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 			}
 			localAgents, err := ssync.FindLocalAgents(agentPath, agentsSource)
 			if err != nil {
-				writeError(w, http.StatusInternalServerError, "agent scan failed for "+name+": "+err.Error())
-				return
+				if filterTarget != "" {
+					writeError(w, http.StatusInternalServerError, "agent scan failed for "+name+": "+err.Error())
+					return
+				}
+				failed = append(failed, scanFailure{TargetName: name, Error: err.Error()})
+				continue
 			}
 			for _, ag := range localAgents {
 				var size int64
@@ -128,7 +150,7 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 
 	// Build response from merged map.
 	var scanTargets []scanTarget
-	for name := range targets {
+	for _, name := range slices.Sorted(maps.Keys(targets)) {
 		items := targetItems[name]
 		if len(items) == 0 && kind != "" {
 			// When filtering by kind, skip targets with no items of that kind.
@@ -148,10 +170,15 @@ func (s *Server) handleCollectScan(w http.ResponseWriter, r *http.Request) {
 		scanTargets = []scanTarget{}
 	}
 
-	writeJSON(w, map[string]any{
+	resp := map[string]any{
 		"targets":    scanTargets,
 		"totalCount": totalCount,
-	})
+	}
+	if len(failed) > 0 {
+		slices.SortStableFunc(failed, func(a, b scanFailure) int { return strings.Compare(a.TargetName, b.TargetName) })
+		resp["failed"] = failed
+	}
+	writeJSON(w, resp)
 }
 
 // handleCollect pulls selected local skills and/or agents from targets to source.
@@ -199,37 +226,36 @@ func (s *Server) handleCollect(w http.ResponseWriter, r *http.Request) {
 	// --- Pull skills ---
 	if len(skillRefs) > 0 {
 		var resolved []ssync.LocalSkillInfo
+		// A flat name cannot distinguish a literal "__" from a folder
+		// boundary. Resolve it from a fresh scan once per selected target.
+		targets := s.cfg.OwnTargets()
+		scanned := make(map[string]map[string]ssync.LocalSkillInfo)
 		for _, ref := range skillRefs {
-			target, ok := s.cfg.Targets[ref.TargetName]
+			target, ok := targets[ref.TargetName]
 			if !ok {
 				writeError(w, http.StatusBadRequest, "unknown target: "+ref.TargetName)
 				return
 			}
-
-			skillPath := filepath.Join(target.SkillsConfig().Path, ref.Name)
-			info, err := os.Lstat(skillPath)
-			if err != nil {
+			locals := scanned[ref.TargetName]
+			if locals == nil {
+				items, err := scanCollectSkills(target, s.cfg.EffectiveSkillsSource(), s.cfg.Mode, ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore))
+				if err != nil {
+					writeError(w, http.StatusBadRequest, "cannot collect from "+ref.TargetName+": "+err.Error())
+					return
+				}
+				locals = make(map[string]ssync.LocalSkillInfo, len(items))
+				for _, item := range items {
+					locals[item.Name] = item
+				}
+				scanned[ref.TargetName] = locals
+			}
+			item, ok := locals[ref.Name]
+			if !ok {
 				writeError(w, http.StatusBadRequest, "skill not found: "+ref.Name+" in "+ref.TargetName)
 				return
 			}
-			if utils.IsLinkMode(skillPath, info.Mode()) {
-				writeError(w, http.StatusBadRequest, "skill is a symlink (not local): "+ref.Name)
-				return
-			}
-			if !info.IsDir() {
-				writeError(w, http.StatusBadRequest, "skill is not a directory: "+ref.Name)
-				return
-			}
-			if !ssync.HasSkillFile(skillPath) {
-				writeError(w, http.StatusBadRequest, "not a skill (no SKILL.md): "+ref.Name)
-				return
-			}
-
-			resolved = append(resolved, ssync.LocalSkillInfo{
-				Name:       ref.Name,
-				Path:       skillPath,
-				TargetName: ref.TargetName,
-			})
+			item.TargetName = ref.TargetName
+			resolved = append(resolved, item)
 		}
 
 		opts.Walk = s.skillsWalk()

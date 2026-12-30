@@ -146,9 +146,9 @@ func TestTogglePattern_DisableExistingUpdates(t *testing.T) {
 	path := filepath.Join(dir, "audit-rules.yaml")
 	// Pre-populate with a pattern-level entry (already disabled)
 	boolFalse := false
-	writeRulesFile(path, []yamlRule{
+	writeRulesFile(path, &rulesFile{Rules: []yamlRule{
 		{Pattern: "credential-access", Enabled: &boolFalse},
-	})
+	}})
 
 	// Disabling again should be idempotent
 	if err := TogglePattern(path, "credential-access", false); err != nil {
@@ -164,7 +164,7 @@ func TestTogglePattern_DisableExistingUpdates(t *testing.T) {
 func TestWriteRulesFile_EmptyRules(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "audit-rules.yaml")
-	if err := writeRulesFile(path, nil); err != nil {
+	if err := writeRulesFile(path, &rulesFile{}); err != nil {
 		t.Fatalf("writeRulesFile: %v", err)
 	}
 	data, _ := os.ReadFile(path)
@@ -180,7 +180,7 @@ func TestWriteRulesFile_EmptyRules(t *testing.T) {
 func TestWriteRulesFile_Header(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "audit-rules.yaml")
-	if err := writeRulesFile(path, []yamlRule{{ID: "test", Enabled: boolPtr(false)}}); err != nil {
+	if err := writeRulesFile(path, &rulesFile{Rules: []yamlRule{{ID: "test", Enabled: boolPtr(false)}}}); err != nil {
 		t.Fatalf("writeRulesFile: %v", err)
 	}
 	data, _ := os.ReadFile(path)
@@ -566,7 +566,7 @@ func TestTogglePattern_EnableClearsCustomRuleDisables(t *testing.T) {
 
 	// Write a custom rule in the same pattern as a builtin, then disable it.
 	disabled := false
-	writeRulesFile(path, []yamlRule{
+	writeRulesFile(path, &rulesFile{Rules: []yamlRule{
 		{
 			ID:       "my-custom-cred-rule",
 			Severity: "HIGH",
@@ -575,7 +575,7 @@ func TestTogglePattern_EnableClearsCustomRuleDisables(t *testing.T) {
 			Regex:    "SUPER_SECRET",
 			Enabled:  &disabled,
 		},
-	})
+	}})
 
 	// Enable the whole pattern — custom rule should also be re-enabled.
 	if err := TogglePattern(path, "credential-access", true); err != nil {
@@ -605,7 +605,7 @@ func boolPtr(b bool) *bool { return &b }
 
 func TestWriteRulesFile_TwoSpaceIndent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "audit-rules.yaml")
-	if err := writeRulesFile(path, []yamlRule{{ID: "rule-1"}}); err != nil {
+	if err := writeRulesFile(path, &rulesFile{Rules: []yamlRule{{ID: "rule-1"}}}); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
@@ -672,5 +672,70 @@ func TestEnablingPreservesConfidenceAtEachScope(t *testing.T) {
 				t.Fatalf("override lost: %+v", rules)
 			}
 		})
+	}
+}
+
+// Regression for #1842: disabling one rule removed every comment of the file.
+func TestRulesFileKeepsComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit-rules.yaml")
+	read := func() string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	check := func(err error, want string) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := read(); got != want {
+			t.Errorf("got:\n%s\nwant:\n%s", got, want)
+		}
+	}
+
+	if err := InitRulesFile(path); err != nil {
+		t.Fatal(err)
+	}
+	template := read()
+	check(ToggleRule(path, "insecure-http-0", false), strings.Replace(template, "\nrules:\n", "\nrules:\n  - id: insecure-http-0\n    enabled: false\n", 1))
+	check(ToggleRule(path, "insecure-http-0", true), template)
+
+	const text = `# Reviewed by the security team
+rules:
+    # Relaxed for the docs folder
+    - id: insecure-http-0 # see the ticket
+      severity: "LOW" # was HIGH
+
+    # Our own rule
+    - id: flag-todo
+      severity: MEDIUM
+      pattern: todo-comment
+      message: "TODO found"
+      regex: '(?i)\bTODO\b'
+    # end of the list
+`
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	relaxed := strings.Replace(text, `"LOW"`, "MEDIUM", 1)
+	check(SetSeverity(path, "insecure-http-0", "medium"), relaxed)
+	off := strings.Replace(relaxed, "# was HIGH\n", "# was HIGH\n      enabled: false\n", 1)
+	check(ToggleRule(path, "insecure-http-0", false), off)
+	check(TogglePattern(path, "todo-comment", false), strings.Replace(off, "TODO\\b'\n", "TODO\\b'\n    - pattern: todo-comment\n      enabled: false\n", 1))
+	check(TogglePattern(path, "todo-comment", true), off)
+	check(ToggleRule(path, "insecure-http-0", true), relaxed)
+
+	// A layout that is not edited in place still gets the change.
+	if err := os.WriteFile(path, []byte("rules: [{id: a, enabled: false}]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ToggleRule(path, "b", false); err != nil {
+		t.Fatal(err)
+	}
+	if rules, err := loadUserRules(path); err != nil || len(rules) != 2 || rules[1].ID != "b" {
+		t.Errorf("rules = %+v, %v", rules, err)
 	}
 }

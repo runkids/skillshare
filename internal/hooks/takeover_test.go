@@ -1,6 +1,8 @@
 package hooks
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -121,7 +123,7 @@ func TestReplace_OwnedRegistrationEditedOutsideIsReplacedInPlace(t *testing.T) {
 		write(t, path, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`)
 		c := importOne(t, e.service, "claude", "claude-stop")
 		save(t, e.service, Mutation{Name: c.Name, Entry: &c.Entry, Adopt: true})
-		write(t, path, strings.Replace(read(t, path), "say done", "say finished", 1))
+		write(t, path, strings.Replace(read(t, path), `"say done"`, `"say done", "timeout": 9`, 1))
 		if p, _ := e.service.Preview(); !p.Blocked {
 			t.Fatalf("an outside edit is a conflict: %s", actions(p))
 		}
@@ -134,7 +136,7 @@ func TestReplace_OwnedRegistrationEditedOutsideIsReplacedInPlace(t *testing.T) {
 		files := p.Files()
 		save(t, e.service, m)
 		got := events(t, path, true)["Stop"]
-		if len(got) != 1 || !strings.Contains(read(t, path), "say done") {
+		if len(got) != 1 || strings.Contains(read(t, path), "timeout") {
 			t.Fatalf("replace must take the edited group over in place (sync=%t):\n%s", viaSync, read(t, path))
 		}
 		if len(files) != 1 || files[0].After != read(t, path) {
@@ -143,6 +145,89 @@ func TestReplace_OwnedRegistrationEditedOutsideIsReplacedInPlace(t *testing.T) {
 		if p, _ := e.service.Preview(); actions(p) != "claude:claude-stop:unchanged" {
 			t.Fatalf("after replace: %s", actions(p))
 		}
+	}
+}
+
+// Regressions for #1954 and #1972: replace took whatever stood where Skillshare
+// last wrote its hook, or the whole group, and deleted hooks the user wrote.
+func TestReplace_KeepsTheUsersOwnHooks(t *testing.T) {
+	const own = `{"matcher":"Bash","hooks":[{"type":"command","command":"my-own"}]}`
+	const managed = `{"matcher":"Edit","hooks":[{"type":"command","command":"fmt"}]}`
+	edited := strings.Replace(managed, `"fmt"`, `"fmt","timeout":9`, 1)
+	for name, tt := range map[string]struct {
+		groups  string
+		blocked bool
+		want    int
+	}{
+		"managed hook removed":             {own, false, 2},
+		"own hook above":                   {own + "," + edited, false, 2},
+		"own hook below":                   {edited + "," + own, false, 2},
+		"own command in the managed group": {strings.Replace(managed, `[{`, `[{"type":"command","command":"my-own"},{`, 1), true, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			path := filepath.Join(e.home, ".claude", "settings.json")
+			write(t, path, `{"hooks":{"PostToolUse":[`+managed+`]}}`)
+			c := importOne(t, e.service, "claude", "claude-posttooluse")
+			save(t, e.service, Mutation{Name: c.Name, Entry: &c.Entry, Adopt: true})
+			write(t, path, `{"hooks":{"PostToolUse":[`+tt.groups+`]}}`)
+
+			p, err := e.service.PreviewMutation(Mutation{Name: c.Name, Replace: true})
+			must(t, err)
+			if p.Blocked != tt.blocked {
+				t.Fatalf("blocked = %t, want %t: %s", p.Blocked, tt.blocked, actions(p))
+			}
+			if !tt.blocked {
+				save(t, e.service, Mutation{Name: c.Name, Replace: true})
+			}
+			text := read(t, path)
+			if got := events(t, path, true)["PostToolUse"]; len(got) != tt.want || !strings.Contains(text, "my-own") || strings.Count(text, `"fmt"`) != 1 {
+				t.Errorf("want the user's hook and one managed hook:\n%s", text)
+			}
+		})
+	}
+}
+
+// The recorded position alone does not make a hook Skillshare's: after its own
+// was deleted by hand, the user's hook below moves there, with the same matcher.
+// A hook whose command was edited looks the same, so it stays as well. Of two
+// hooks with one command, the one with Skillshare's matcher is replaced.
+func TestReplace_ChoosesTheManagedHook(t *testing.T) {
+	const own = `{"hooks":[{"type":"command","command":"my-own"}]}`
+	const managed = `{"hooks":[{"type":"command","command":"fmt"}]}`
+	const bash, edit = `{"matcher":"Bash","hooks":[{"type":"command","command":"fmt"}]}`, `{"matcher":"Edit","hooks":[{"type":"command","command":"fmt"}]}`
+	timeout := func(s string) string { return strings.Replace(s, `"fmt"`, `"fmt","timeout":9`, 1) }
+	edited := strings.Replace(managed, "fmt", "fmt2", 1)
+	for name, tt := range map[string]struct {
+		event, managed, after string
+		want                  []string
+	}{
+		"no matcher, managed hook deleted":   {"Stop", managed, own, []string{own, managed}},
+		"command edited":                     {"Stop", managed, edited, []string{edited, managed}},
+		"same command above, timeout edited": {"PostToolUse", edit, bash + "," + timeout(edit), []string{bash, edit}},
+		"same command below, timeout edited": {"PostToolUse", edit, timeout(edit) + "," + bash, []string{edit, bash}},
+		"matcher edited in place":            {"PostToolUse", edit, strings.Replace(edit, "Edit", "Write", 1), []string{edit}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			path := filepath.Join(e.home, ".claude", "settings.json")
+			hooks := func(groups string) string { return `{"hooks":{"` + tt.event + `":[` + groups + `]}}` }
+			write(t, path, hooks(tt.managed))
+			c := importOne(t, e.service, "claude", "claude-"+strings.ToLower(tt.event))
+			save(t, e.service, Mutation{Name: c.Name, Entry: &c.Entry, Adopt: true})
+			write(t, path, hooks(tt.after))
+			p, err := e.service.PreviewMutation(Mutation{Name: c.Name, Replace: true})
+			must(t, err)
+			if stays := strings.Contains(p.Changes[0].Message, "stays"); stays != (tt.event == "Stop") {
+				t.Errorf("preview message = %q", p.Changes[0].Message)
+			}
+			save(t, e.service, Mutation{Name: c.Name, Replace: true})
+			var want []any
+			must(t, json.Unmarshal([]byte("["+strings.Join(tt.want, ",")+"]"), &want))
+			if got := mustJSON(events(t, path, true)[tt.event]); got != mustJSON(want) {
+				t.Errorf("hooks = %s\nwant    %s", got, mustJSON(want))
+			}
+		})
 	}
 }
 
@@ -424,4 +509,260 @@ func TestReplace_MultipleConflictingHooksAdoptedInOneSync(t *testing.T) {
 	}
 	_, err = e.service.Mutate(pm, pp.Revision, true)
 	must(t, err)
+}
+
+// Regression for #2014: after importing an outside-edited managed hook with
+// --replace (without --sync), the next plain hooks sync must adopt it in place
+// instead of reporting the same conflict again.
+func TestImportReplace_ReAdoptsEditedManagedHookWithoutNextSyncConflict(t *testing.T) {
+	t.Run("shared file (claude)", func(t *testing.T) {
+		e := newEnv(t)
+		path := filepath.Join(e.home, ".claude", "settings.json")
+		initial := entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo v1"}]}]}}}}`)
+		save(t, e.service, Mutation{Name: "fmt", Entry: initial})
+
+		// User edits the managed hook outside Skillshare.
+		editedJSON := strings.Replace(read(t, path), `"echo v1"`, `"echo v2"`, 1)
+		write(t, path, editedJSON)
+		if p, err := e.service.Preview(); err != nil || !p.Blocked {
+			t.Fatalf("expected conflict after outside edit: %+v, err=%v", p, err)
+		}
+
+		// Re-import with --replace, saving without --sync.
+		c := importOne(t, e.service, "claude", "fmt")
+		m := Mutation{Name: c.Name, Entry: &c.Entry, Replace: true, Adopt: true}
+		p, err := e.service.PreviewMutation(m)
+		must(t, err)
+		if p.Blocked || actions(p) != "claude:fmt:adopt" {
+			t.Fatalf("import --replace preview = blocked:%t %s", p.Blocked, actions(p))
+		}
+		if _, err := e.service.Mutate(m, p.Revision, false); err != nil {
+			t.Fatal(err)
+		}
+
+		// Plain sync (no --replace) must adopt in place without rewriting settings.json.
+		p, err = e.service.Preview()
+		must(t, err)
+		if p.Blocked || actions(p) != "claude:fmt:adopt" {
+			t.Fatalf("sync preview after import --replace = blocked:%t %s", p.Blocked, actions(p))
+		}
+		res := sync(t, e.service)
+		if len(res.Applied) != 0 || read(t, path) != editedJSON {
+			t.Fatalf("adopting sync must not rewrite file: applied=%v\n%s", res.Applied, read(t, path))
+		}
+		if p, _ := e.service.Preview(); p.Blocked || actions(p) != "claude:fmt:unchanged" {
+			t.Fatalf("after adopting sync: blocked:%t %s", p.Blocked, actions(p))
+		}
+
+		// A subsequent outside edit must still be caught as a conflict.
+		write(t, path, strings.Replace(editedJSON, `"echo v2"`, `"echo v3"`, 1))
+		if p, _ := e.service.Preview(); !p.Blocked {
+			t.Fatalf("later outside edit must still conflict: %s", actions(p))
+		}
+	})
+
+	t.Run("shared file releases deleted secondary event", func(t *testing.T) {
+		e := newEnv(t)
+		path := filepath.Join(e.home, ".claude", "settings.json")
+		initial := entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo stop"}]}],"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"echo guard"}]}]}}}}`)
+		save(t, e.service, Mutation{Name: "fmt", Entry: initial})
+
+		// User edits Stop and deletes PreToolUse outside Skillshare.
+		editedJSON := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo stop-v2"}]}]}}`
+		write(t, path, editedJSON)
+		if p, _ := e.service.Preview(); !p.Blocked {
+			t.Fatalf("expected conflict before import: %s", actions(p))
+		}
+
+		c := importOne(t, e.service, "claude", "fmt")
+		m := Mutation{Name: c.Name, Entry: &c.Entry, Replace: true, Adopt: true}
+		p, err := e.service.PreviewMutation(m)
+		must(t, err)
+		if p.Blocked {
+			t.Fatalf("import --replace preview blocked: %s", actions(p))
+		}
+		if _, err := e.service.Mutate(m, p.Revision, false); err != nil {
+			t.Fatal(err)
+		}
+
+		p, err = e.service.Preview()
+		must(t, err)
+		if p.Blocked || actions(p) != "claude:fmt:adopt" {
+			t.Fatalf("next plain sync must not block on deleted PreToolUse: blocked:%t %s", p.Blocked, actions(p))
+		}
+		sync(t, e.service)
+		if p, _ := e.service.Preview(); p.Blocked || actions(p) != "claude:fmt:unchanged" {
+			t.Fatalf("after sync: blocked:%t %s", p.Blocked, actions(p))
+		}
+	})
+
+	t.Run("antigravity block", func(t *testing.T) {
+		e := newEnv(t)
+		path := filepath.Join(e.home, ".gemini", "config", "hooks.json")
+		initial := entry(t, `{"bindings":{"antigravity":{"events":{"pre_write_code":[{"command":"echo v1"}]}}}}`)
+		save(t, e.service, Mutation{Name: "fmt", Entry: initial})
+
+		editedJSON := strings.Replace(read(t, path), `"echo v1"`, `"echo v2"`, 1)
+		write(t, path, editedJSON)
+		if p, _ := e.service.Preview(); !p.Blocked {
+			t.Fatalf("expected conflict after outside edit: %s", actions(p))
+		}
+
+		c := importOne(t, e.service, "antigravity", "fmt")
+		m := Mutation{Name: c.Name, Entry: &c.Entry, Replace: true, Adopt: true, AdoptSource: c.Source}
+		p, err := e.service.PreviewMutation(m)
+		must(t, err)
+		if p.Blocked || actions(p) != "antigravity:fmt:adopt" {
+			t.Fatalf("antigravity import --replace preview = blocked:%t %s", p.Blocked, actions(p))
+		}
+		if _, err := e.service.Mutate(m, p.Revision, false); err != nil {
+			t.Fatal(err)
+		}
+		p, err = e.service.Preview()
+		must(t, err)
+		if p.Blocked || actions(p) != "antigravity:fmt:adopt" {
+			t.Fatalf("antigravity next sync preview = blocked:%t %s", p.Blocked, actions(p))
+		}
+		res := sync(t, e.service)
+		if len(res.Applied) != 0 || read(t, path) != editedJSON {
+			t.Fatalf("antigravity adopt must not rewrite file: applied=%v\n%s", res.Applied, read(t, path))
+		}
+	})
+
+	t.Run("file-based code hook via --file content", func(t *testing.T) {
+		e := newEnv(t)
+		path := filepath.Join(e.home, ".pi", "agent", "extensions", "skillshare-fmt.ts")
+		initial := entry(t, `{"bindings":{"pi":{"code":"export default function() { return 1; }\n"}}}`)
+		save(t, e.service, Mutation{Name: "fmt", Entry: initial})
+
+		edited := "export default function() { return 2; }\n"
+		write(t, path, edited)
+		if p, _ := e.service.Preview(); !p.Blocked {
+			t.Fatalf("expected conflict after outside file edit: %s", actions(p))
+		}
+
+		cands, err := e.service.Import(ImportRequest{From: "pi", Name: "fmt", Content: edited})
+		must(t, err)
+		if len(cands) != 1 {
+			t.Fatalf("expected 1 candidate, got %+v", cands)
+		}
+		m := Mutation{Name: cands[0].Name, Entry: &cands[0].Entry, Replace: true, Adopt: true}
+		p, err := e.service.PreviewMutation(m)
+		must(t, err)
+		if p.Blocked || actions(p) != "pi:fmt:adopt" {
+			t.Fatalf("pi import --replace preview = blocked:%t %s", p.Blocked, actions(p))
+		}
+		if _, err := e.service.Mutate(m, p.Revision, false); err != nil {
+			t.Fatal(err)
+		}
+		p, err = e.service.Preview()
+		must(t, err)
+		if p.Blocked || actions(p) != "pi:fmt:adopt" {
+			t.Fatalf("pi next sync preview = blocked:%t %s", p.Blocked, actions(p))
+		}
+		res := sync(t, e.service)
+		if len(res.Applied) != 0 || read(t, path) != edited {
+			t.Fatalf("pi adopt must not rewrite file: applied=%v\n%s", res.Applied, read(t, path))
+		}
+	})
+
+	t.Run("never steals another config's identical hook", func(t *testing.T) {
+		e1 := newEnv(t)
+		// Second Skillshare config sharing the same native home and state dir.
+		cfg2 := filepath.Join(t.TempDir(), "config.yaml")
+		write(t, cfg2, "source: /tmp\ntargets: {}\n")
+		s2 := &Service{ConfigPath: cfg2, Home: e1.home, StateDir: e1.service.StateDir, Platform: "linux"}
+
+		e1Entry := entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo owned-by-1"}]}]}}}}`)
+		save(t, e1.service, Mutation{Name: "fmt", Entry: e1Entry})
+		e2Entry := entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo owned-by-2"}]}]}}}}`)
+		save(t, s2, Mutation{Name: "other", Entry: e2Entry})
+
+		// Remove e1's registration from settings.json so e1 has a missing record,
+		// while e2's registration remains owned by s2.
+		path := filepath.Join(e1.home, ".claude", "settings.json")
+		write(t, path, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo owned-by-2"}]}]}}`)
+
+		// Attempting to import/adopt e2's command into e1's existing entry must NOT claim s2's element.
+		m := Mutation{Name: "fmt", Entry: e2Entry, Replace: true, Adopt: true}
+		p, err := e1.service.PreviewMutation(m)
+		must(t, err)
+		if actions(p) == "claude:fmt:adopt" {
+			t.Fatalf("must not adopt another config's owned hook: %s", actions(p))
+		}
+	})
+
+	t.Run("records on-disk peers when another hook has a pending same-command update", func(t *testing.T) {
+		e := newEnv(t)
+		path := filepath.Join(e.home, ".claude", "settings.json")
+		save(t, e.service, Mutation{Name: "other", Entry: entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo other"}]}]}}}}`)})
+		save(t, e.service, Mutation{Name: "fmt", Entry: entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo v1"}]}]}}}}`)})
+
+		// Save a pending unsynced update on "other" to the same command "echo v2".
+		pendingOther := entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo v2"}]}]}}}}`)
+		if _, err := e.service.Mutate(Mutation{Name: "other", Entry: pendingOther}, "", false); err != nil {
+			t.Fatal(err)
+		}
+
+		// User edits "fmt" outside Skillshare to "echo v2" (on disk there is still only 1 "echo v2").
+		write(t, path, strings.Replace(read(t, path), `"echo v1"`, `"echo v2"`, 1))
+
+		// Re-import "fmt" with --replace without syncing; ledger must record on-disk Peers=1, not post-edit Peers=2.
+		c := importOne(t, e.service, "claude", "fmt")
+		m := Mutation{Name: c.Name, Entry: &c.Entry, Replace: true, Adopt: true}
+		p, err := e.service.PreviewMutation(m)
+		must(t, err)
+		if p.Blocked {
+			t.Fatalf("import --replace preview blocked: %s", actions(p))
+		}
+		if _, err := e.service.Mutate(m, p.Revision, false); err != nil {
+			t.Fatal(err)
+		}
+
+		// Next plain sync must locate "fmt" cleanly (adopt) and update "other" without conflict.
+		p, err = e.service.Preview()
+		must(t, err)
+		if p.Blocked || actions(p) != "claude:fmt:adopt,claude:other:update" {
+			t.Fatalf("next sync after import --replace = blocked:%t %s", p.Blocked, actions(p))
+		}
+		sync(t, e.service)
+		if p, _ := e.service.Preview(); p.Blocked || actions(p) != "claude:fmt:unchanged,claude:other:unchanged" {
+			t.Fatalf("after sync: blocked:%t %s", p.Blocked, actions(p))
+		}
+	})
+
+	t.Run("applyScoped persists released records before a later write error", func(t *testing.T) {
+		e := accountEnv(t)
+		path := filepath.Join(e.home, ".claude", "settings.json")
+		missingDir := filepath.Join(e.home, ".codex-2")
+		initial := entry(t, `{"bindings":{"claude":{"events":{"Stop":[{"hooks":[{"type":"command","command":"echo stop"}]}],"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"echo guard"}]}]}}}}`)
+		save(t, e.service, Mutation{Name: "fmt", Entry: initial})
+
+		// Add another unsynced hook targeting codex-2.
+		other := entry(t, `{"bindings":{"codex-2":{"events":{"SessionStart":[{"hooks":[{"type":"command","command":"echo codex"}]}]}}}}`)
+		if _, err := e.service.Mutate(Mutation{Name: "other", Entry: other}, "", false); err != nil {
+			t.Fatal(err)
+		}
+
+		// Edit Stop and delete PreToolUse outside Skillshare, preview import --replace,
+		// save the source as Mutate does, then remove codex-2's dir so applyScoped fails pre-write.
+		write(t, path, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo stop-v2"}]}]}}`)
+		c := importOne(t, e.service, "claude", "fmt")
+		m := Mutation{Name: c.Name, Entry: &c.Entry, Replace: true, Adopt: true}
+		p, err := e.service.PreviewMutation(m)
+		must(t, err)
+		must(t, p.source.save(false))
+		must(t, os.RemoveAll(missingDir))
+		if _, err := e.service.applyScoped(p, nil); err == nil {
+			t.Fatal("expected applyScoped error for missing codex-2 config_dir")
+		}
+
+		// After the missing account dir is restored, plain sync must not conflict on the released PreToolUse record.
+		must(t, os.MkdirAll(missingDir, 0755))
+		p, err = e.service.Preview()
+		must(t, err)
+		if p.Blocked || actions(p) != "claude:fmt:adopt,codex-2:other:add" {
+			t.Fatalf("sync after failed import --replace --sync = blocked:%t %s", p.Blocked, actions(p))
+		}
+	})
 }

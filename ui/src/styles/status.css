@@ -9,6 +9,7 @@
   }
   .ss-st::before {
     content: '';
+    flex: none;
     width: 7px;
     height: 7px;
     border-radius: 99px;
@@ -116,8 +117,8 @@
     --cb: var(--c-mcp-bg);
   }
   .ss-cat.hooks {
-    --c: var(--c-extra);
-    --cb: var(--c-extra-bg);
+    --c: var(--c-hooks);
+    --cb: var(--c-hooks-bg);
   }
   .ss-cat.target {
     --c: var(--c-target);

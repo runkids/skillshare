@@ -23,7 +23,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | すべてのツールに向けて MCP サーバーを一度だけ設定する | [`mcp`](./mcp.md) |
 | サポート対象のツール全体で完全な plugin を管理する | [`plugin`](./plugin.md) |
 | Skill 以外のリソース（rule、command）を管理する | [`extras`](./extras.md) |
-| 単一ファイルの `.md` agent を管理する | ほとんどのコマンドは `agents` または `--kind agent` を受け付けます — [Agents](/docs/understand/agents) を参照 |
+| 単一ファイルの `.md` agent を管理する | ほとんどのコマンドは `agents` を受け付け、`install`、`enable`、`disable` は `--kind agent` を使います — [Agents](/docs/understand/agents) を参照 |
 | どの Skill が最もコンテキストトークンを使っているか確認する | [`analyze`](./analyze.md) |
 | 壊れたものを直す | [`doctor`](./doctor.md) |
 | シェルでタブ補完を有効にする | [`completion`](./completion.md) |

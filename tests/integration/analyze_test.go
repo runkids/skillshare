@@ -198,6 +198,26 @@ func TestAnalyze_NoSkillReachesTarget_DoesNotSuggestTargetAdd(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "No skills reach any target")
 	result.AssertOutputNotContains(t, "target add")
+
+	result = sb.RunCLI("analyze", "claude")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "claude")
+
+	result = sb.RunCLI("analyze", "claude", "--json")
+	result.AssertSuccess(t)
+	output := parseJSON(t, result.Stdout)
+	targets, ok := output["targets"].([]any)
+	if !ok || len(targets) != 1 {
+		t.Fatalf("expected one target, got %v", output["targets"])
+	}
+	entry, ok := targets[0].(map[string]any)
+	if !ok || entry["name"] != "claude" {
+		t.Fatalf("expected claude entry, got %v", targets[0])
+	}
+	assertJSONFloat(t, entry, "skill_count", 0)
+	if skills, ok := entry["skills"].([]any); !ok || len(skills) != 0 {
+		t.Errorf("expected empty skills array, got %v", entry["skills"])
+	}
 }
 
 func TestAnalyze_UnknownTarget(t *testing.T) {
@@ -229,6 +249,29 @@ func TestAnalyze_ProjectMode(t *testing.T) {
 
 	result := sb.RunCLIInDir(projectDir, "analyze", "-p")
 	result.AssertSuccess(t)
+}
+
+func TestAnalyze_ProjectTargetSections(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("codex", "claude")
+	sb.CreateProjectSkill(root, "east", map[string]string{
+		"SKILL.md": "---\nname: east\ndescription: 這是用來記錄筆記的好工具\n---\nNotes.",
+	})
+	sb.CreateProjectSkill(root, "west", map[string]string{
+		"SKILL.md": "---\nname: west\ndescription: abcdefghijkl\n---\nNotes.",
+	})
+	sb.RunCLIInDir(root, "target", "claude", "-p", "--add-include", "east").AssertSuccess(t)
+	sb.RunCLIInDir(root, "target", "codex", "-p", "--add-include", "west").AssertSuccess(t)
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "analyze", "-p", "-v", "--no-tui")
+	result.AssertSuccess(t)
+	claude, codex, found := strings.Cut(result.Stdout, "codex · 1 skill")
+	if !found || !strings.Contains(claude, "claude · 1 skill") || !strings.Contains(claude, "east") || !strings.Contains(codex, "west") {
+		t.Fatalf("expected claude with east followed by codex with west, got:\n%s", result.Stdout)
+	}
 }
 
 func TestAnalyze_HelpShowsNoTUI(t *testing.T) {
@@ -311,41 +354,45 @@ targets:
 }
 
 func TestAnalyze_JSONFilterNoMatch(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
+	check := func(t *testing.T, stdout, total string) {
+		t.Helper()
+		var out map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(stdout), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out) != 5 || string(out["filter"]) != `"missing"` || string(out["matched_count"]) != "0" ||
+			string(out["total_count"]) != total || out["filtered_summary"] == nil || string(out["skills"]) != "[]" {
+			t.Errorf("unexpected empty result: %s", stdout)
+		}
+	}
 
-	sb.CreateSkill("skill1", map[string]string{
-		"SKILL.md": "---\nname: skill1\ndescription: A test skill\n---\n# Skill 1\nBody",
+	t.Run("empty project", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		root := sb.SetupProjectDir("claude", "codex")
+		result := sb.RunCLIInDir(root, "analyze", "-p", "--json", "--filter", "missing")
+		result.AssertSuccess(t)
+		check(t, result.Stdout, "0")
 	})
-	target := sb.CreateTarget("claude")
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
+
+	t.Run("one unrelated skill", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+
+		sb.CreateSkill("skill1", map[string]string{
+			"SKILL.md": "---\nname: skill1\ndescription: A test skill\n---\n# Skill 1\nBody",
+		})
+		target := sb.CreateTarget("claude")
+		sb.WriteConfig(`source: ` + sb.SourcePath + `
 targets:
   claude:
     path: ` + target + `
 `)
 
-	result := sb.RunCLI("analyze", "claude", "--json", "--filter", "nonexistent")
-	result.AssertSuccess(t)
-
-	var output struct {
-		MatchedCount int `json:"matched_count"`
-		TotalCount   int `json:"total_count"`
-		Skills       []struct {
-			Name string `json:"name"`
-		} `json:"skills"`
-	}
-	if err := json.Unmarshal([]byte(result.Stdout), &output); err != nil {
-		t.Fatalf("failed to parse JSON: %v\noutput: %s", err, result.Stdout)
-	}
-	if output.MatchedCount != 0 {
-		t.Errorf("expected 0 matched skills, got %d", output.MatchedCount)
-	}
-	if output.TotalCount != 1 {
-		t.Errorf("expected 1 total skill, got %d", output.TotalCount)
-	}
-	if len(output.Skills) != 0 {
-		t.Fatalf("expected 0 skills in array, got %d", len(output.Skills))
-	}
+		result := sb.RunCLI("analyze", "claude", "--json", "--filter", "missing")
+		result.AssertSuccess(t)
+		check(t, result.Stdout, "1")
+	})
 }
 
 func TestAnalyze_JSONLintIssues(t *testing.T) {
@@ -581,6 +628,7 @@ targets:
     path: ` + claude + `
   cursor:
     path: ` + cursor + `
+    exclude: [idle]
 `)
 	sb.RunCLI("sync").AssertSuccess(t)
 	// Claude Code names the skill by its place in the target, a link into the source.
@@ -657,6 +705,11 @@ targets:
 	filtered := sb.RunCLI("analyze", "claude", "--no-tui", "--filter", "used")
 	filtered.AssertSuccess(t)
 	filtered.AssertOutputNotContains(t, "Not used in 30 days")
+
+	combined := sb.RunCLI("analyze", "--json", "--filter", "used")
+	combined.AssertSuccess(t)
+	combined.AssertOutputContains(t, `"matched_count": 1`)
+	combined.AssertOutputNotContains(t, `"usage"`)
 
 	// The filtered JSON counts the matched skills only.
 	idle := sb.RunCLI("analyze", "claude", "--json", "--filter", "idle")
@@ -905,4 +958,81 @@ targets:
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, `"unused_skills": 0`)
 	result.AssertOutputContains(t, `"count": 1`)
+}
+
+func TestAnalyze_KeptCopyWithConfiguredIgnore(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "---\nname: notes\ndescription: Write notes\n---\n"})
+	target := sb.CreateTarget("claude")
+	for _, mode := range []string{"copy", "merge"} {
+		sb.WriteConfig(fmt.Sprintf("source: %s\nignore: ['!.DS_Store']\ntargets:\n  claude:\n    path: %s\n    mode: %s\n", sb.SourcePath, target, mode))
+		sb.RunCLI("sync").AssertSuccess(t)
+		if mode == "copy" {
+			if err := os.WriteFile(filepath.Join(target, "notes", ".DS_Store"), []byte("local"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	result := sb.RunCLI("analyze", "claude", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, `"local": true`)
+}
+
+// Sync keeps a copy holding a file that ignore: asks for, so the reported cost
+// is the copy's and not that of the longer source.
+func TestSync_ContextCostOfKeptCopyWithConfiguredIgnore(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			var dir, source, target string
+			var configure func(mode string)
+			if scope == "-g" {
+				dir, source, target = sb.Home, sb.SourcePath, sb.CreateTarget("claude")
+				configure = func(mode string) {
+					sb.WriteConfig(fmt.Sprintf("source: %s\nignore: ['!.DS_Store']\ntargets:\n  claude:\n    path: %s\n    mode: %s\n", source, target, mode))
+				}
+			} else {
+				dir = sb.SetupProjectDir("claude")
+				source, target = filepath.Join(dir, ".skillshare", "skills"), filepath.Join(dir, ".claude", "skills")
+				configure = func(mode string) {
+					sb.WriteProjectConfig(dir, fmt.Sprintf("ignore: ['!.DS_Store']\ntargets:\n  - name: claude\n    skills:\n      mode: %s\n", mode))
+				}
+			}
+			write := func(path, content string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			skill := filepath.Join(source, "notes", "SKILL.md")
+			write(skill, "---\nname: notes\ndescription: Notes\n---\n")
+			configure("copy")
+			sb.RunCLIInDir(dir, "sync", scope).AssertSuccess(t)
+			write(filepath.Join(target, "notes", ".DS_Store"), "local")
+			write(skill, "---\nname: notes\ndescription: "+strings.Repeat("long ", 100)+"\n---\n")
+			configure("merge")
+
+			result := sb.RunCLIInDir(dir, "sync", scope, "--json")
+			result.AssertSuccess(t)
+			var out struct {
+				ContextCost struct {
+					Groups []struct {
+						Tokens int `json:"always_loaded_tokens"`
+					} `json:"groups"`
+				} `json:"context_cost"`
+			}
+			if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+				t.Fatalf("%v: %s", err, result.Stdout)
+			}
+			if g := out.ContextCost.Groups; len(g) != 1 || g[0].Tokens > 10 {
+				t.Errorf("want the short copy's cost, got %+v", g)
+			}
+			sb.RunCLIInDir(dir, "analyze", "claude", scope, "--json").AssertOutputContains(t, `"local": true`)
+		})
+	}
 }

@@ -32,9 +32,9 @@ import {
 import { clearAuditCache } from '../lib/auditCache';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
 import { parseSkillMarkdown } from '../lib/frontmatter';
-import { parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
-import type { SkillsAddCommand } from '../lib/skillsAddCommand';
+import { hubEntryRequest, parseSkillsAddCommand, requestedSkills } from '../lib/skillsAddCommand';
 import Switch from './Switch';
+import TrackScene from './TrackScene';
 import CodeView from './CodeView';
 import MarkdownView, { ViewToggle } from './MarkdownView';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -44,12 +44,13 @@ import { useI18n, useT } from '../i18n';
 import Button from './Button';
 import ConfigInstallPanel from './ConfigInstallPanel';
 import { Checkbox } from './Checkbox';
+import { useDraftClose } from '../hooks/useDraftClose';
 import DialogShell from './DialogShell';
 import EmptyState from './EmptyState';
 import { useInstallAuditViews, type BlockedInstall } from './useInstallAuditViews';
 import FolderPicker from './FolderPicker';
 import SourceSuggestInput from './SourceSuggestInput';
-import { sourceSuggestions } from '../lib/sourceSuggestions';
+import { sourceKey, sourceSuggestions } from '../lib/sourceSuggestions';
 import { useNewFolderStep } from './useNewFolderStep';
 import { Select } from './Select';
 import Spinner from './Spinner';
@@ -88,8 +89,8 @@ const WIDTH: Record<Tab | View, string> = {
   search: '!max-w-[700px]',
   url: '!max-w-[700px]',
   preview: '!max-w-[640px]',
-  blocked: '!max-w-[600px]',
-  warnings: '!max-w-[600px]',
+  blocked: '!max-w-[860px]',
+  warnings: '!max-w-[860px]',
   kind: '!max-w-[460px]',
   folder: '!max-w-[560px]',
 };
@@ -103,14 +104,6 @@ function isGitSource(s: string) {
 
 const sameURL = (a: string, b: string) =>
   a.trim().replace(/\/+$/, '') === b.trim().replace(/\/+$/, '');
-
-function sourceKey(source: string): string {
-  const value = source.trim().replace(/\/+$/, '');
-  const github =
-    value.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)(.+)$/i)?.[1] ??
-    (/^[^/:.]+\/[^/]+/.test(value) ? value : null);
-  return github ? `github:${github.replace(/\.git(?=\/|$)/i, '').toLowerCase()}` : value;
-}
 
 // The sources a skill found in `source` may be recorded under: the server joins
 // with "/", "//" (SSH, file://) or ".git/" (GitLab, Bitbucket), and joined
@@ -155,11 +148,14 @@ export default function InstallDialog({
   kind,
   initialTab,
   initialSource,
+  initialSkill,
   onClose,
 }: {
   kind: Kind;
   initialTab: Tab;
   initialSource?: string;
+  /** The one skill of `initialSource` a hub entry stands for. */
+  initialSkill?: string;
   onClose: () => void;
 }) {
   const t = useT();
@@ -205,8 +201,9 @@ export default function InstallDialog({
   const [found, setFound] = useState<{ source: string; items: DiscoveredSkill[] } | null>(null);
   // The source whose discovery came back empty; the notice stays until the source changes.
   const [nothing, setNothing] = useState<string | null>(null);
-  // Skills named by a pasted `npx skills add --skill`; discovery of that source preselects only these.
-  const [wanted, setWanted] = useState<SkillsAddCommand | null>(null);
+  // Skills named by a hub entry or a pasted `npx skills add --skill`; discovery of that source
+  // preselects only these.
+  const [wanted, setWanted] = useState(hubEntryRequest(initialSource ?? '', initialSkill));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
   // The source picked from the installed list, and how many items use it; the hint shows until the source changes.
@@ -239,6 +236,8 @@ export default function InstallDialog({
     discoveredSources(from, item.path).some((s) => isInstalled(item.kind ?? 'skill', s));
   const isInstalledResult = (result: SearchResult) => {
     if (!result.skill) return isInstalled(kind, result.source);
+    const byPath = discoveredSources(result.source, result.skill);
+    if (byPath.some((s) => isInstalled(kind, s))) return true;
     const source = sourceKey(result.source);
     // "/" also covers the "//" join; see discoveredSources.
     return (skillsData?.resources ?? []).some(
@@ -304,6 +303,20 @@ export default function InstallDialog({
     },
     onBack: () => setView(null),
   });
+  const { requestClose, confirmation } = useDraftClose(onClose, {
+    folderName: view === 'folder' ? newFolder.name : '',
+    query,
+    source,
+    track,
+    into,
+    branch,
+    name,
+    force,
+    skipAudit,
+    selected: [...selected],
+    filter,
+  });
+  const folderExit = useDraftClose(newFolder.back, { name: newFolder.name });
   const canTrack = !src || isGitSource(src);
   const tracking = track && canTrack;
 
@@ -360,6 +373,7 @@ export default function InstallDialog({
         t('install.toast.installed', { label: res.skillName ?? res.repoName ?? opts.source }),
         'success',
       );
+      for (const note of res.notes ?? []) toast(note, 'warning');
       finish(res.warnings ?? []);
     } catch (e) {
       if (installLost(e)) return;
@@ -417,13 +431,13 @@ export default function InstallDialog({
     const warningLines: string[] = [];
     let threshold = '';
     let ok = 0;
-    for (const item of res.results) {
+    for (const [i, item] of res.results.entries()) {
       if (item.error && isAuditBlock(item.error)) {
         threshold = threshold || thresholdOf(item.error);
         findings.push(
           ...parseFindings(item.error.split('\n'), false).map((f) => ({ ...f, name: item.name })),
         );
-        const skill = opts.skills.find((s) => s.name === item.name);
+        const skill = opts.skills[i]; // one result per skill, in order; names can repeat
         if (skill) blockedItems.push(skill);
       } else if (item.action === 'skipped' || item.error?.startsWith('already exists')) {
         // Kept as installed. The server's hint is a CLI command; the dialog's own Force overwrite option does the same
@@ -443,6 +457,7 @@ export default function InstallDialog({
     if (errors.length > 0)
       toast(t('common.nFailed', { count: errors.length, details: errors.join('; ') }), 'error');
     if (ok > 0) toast(res.summary, blockedItems.length > 0 ? 'warning' : 'success');
+    for (const note of res.notes ?? []) toast(note, 'warning');
     if (blockedItems.length > 0) {
       if (ok > 0) refresh();
       setBlocked({
@@ -469,7 +484,7 @@ export default function InstallDialog({
     for (const w of d.warnings ?? []) toast(w, 'warning');
   };
 
-  const applyDiscovery = (from: string, d: DiscoverResult) => {
+  const applyDiscovery = (from: string, d: DiscoverResult, named = wanted) => {
     toastWarnings(d);
     const skills = d.skills.map((s) => ({ ...s, kind: 'skill' as const }));
     const agents = (d.agents ?? []).map((a) => ({
@@ -481,7 +496,7 @@ export default function InstallDialog({
       setSource(from);
       setFound({ source: from, items });
       const preselected =
-        requestedSkills(wanted, from, items) ??
+        requestedSkills(named, from, items)?.picked ??
         items.filter((i) => !isDiscoveredInstalled(from, i));
       setSelected(new Set(preselected.map((i) => i.path)));
       setFilter('');
@@ -542,16 +557,16 @@ export default function InstallDialog({
   const installResult = (r: SearchResult) =>
     withBusy(`row:${r.source}`, async () => {
       const d = await api.discover(r.source);
-      const matched = r.skill ? d.skills.filter((s) => s.name === r.skill) : [];
-      if (matched.length > 0) {
+      const named = hubEntryRequest(r.source, r.skill);
+      const only = d.skills.length === 1 && !d.agents?.length ? d.skills : [];
+      const skills = requestedSkills(named, r.source.trim(), d.skills)?.picked ?? only;
+      if (skills.length > 0) {
         toastWarnings(d);
-        await runBatch({ source: r.source, skills: matched });
-      } else if (d.skills.length === 1 && !d.agents?.length) {
-        toastWarnings(d);
-        await runBatch({ source: r.source, skills: d.skills });
+        await runBatch({ source: r.source, skills });
       } else {
         setTrack(false);
-        applyDiscovery(r.source, d);
+        setWanted(named);
+        applyDiscovery(r.source.trim(), d, named);
       }
     });
 
@@ -786,7 +801,7 @@ export default function InstallDialog({
     }));
   } else if (view === 'folder') {
     ({ title, sub, body, foot } = newFolder);
-    onBack = newFolder.back;
+    onBack = folderExit.requestClose;
   } else if (view === 'warnings') {
     ({ title, body, foot } = auditViews.warnings(warnings, () =>
       tab === 'url' ? onClose() : setView(null),
@@ -957,7 +972,7 @@ export default function InstallDialog({
     }
     body = (
       <>
-        {!isAgent && <ConfigInstallPanel />}
+        <ConfigInstallPanel kind={kind} />
         {tabs}
         <div className="flex items-center gap-2">
           <label className="ss-inp flex-1">
@@ -1012,6 +1027,15 @@ export default function InstallDialog({
     const filtered = (found?.items ?? []).filter(
       (i) => !f || i.name.toLowerCase().includes(f) || i.description?.toLowerCase().includes(f),
     );
+    // Skills in different folders can share a name; their paths tell them apart.
+    const seen = new Set<string>();
+    const sharedNames = new Set<string>();
+    for (const i of found?.items ?? []) {
+      const n = i.name.toLowerCase();
+      (seen.has(n) ? sharedNames : seen).add(n);
+    }
+    const sharesName = (i: DiscoveredSkill) => sharedNames.has(i.name.toLowerCase());
+    const asked = found && !agents ? requestedSkills(wanted, found.source, found.items) : null;
     const allSelected = found !== null && selected.size === found.items.length;
     const toggle = (path: string) => {
       const next = new Set(selected);
@@ -1027,7 +1051,7 @@ export default function InstallDialog({
         : t(isAgent ? 'install.url.findAgents' : 'install.url.findSkills');
     body = (
       <>
-        {!isAgent && <ConfigInstallPanel />}
+        <ConfigInstallPanel kind={kind} />
         {tabs}
         <div className="ss-fld">
           <label htmlFor={`${ids}src`}>{t('install.url.sourceLabel')}</label>
@@ -1121,6 +1145,22 @@ export default function InstallDialog({
                 </div>
               </div>
             )}
+            {asked && asked.shared.length > 0 && (
+              <div className="ss-note inf mb-2.5">
+                <Info size={16} />
+                <div className="flex-1">
+                  {t('install.url.sharedName', { names: asked.shared.join(', ') })}
+                </div>
+              </div>
+            )}
+            {asked && asked.missing.length > 0 && (
+              <div className="ss-note inf mb-2.5">
+                <Info size={16} />
+                <div className="flex-1">
+                  {t('install.url.notInSource', { names: asked.missing.join(', ') })}
+                </div>
+              </div>
+            )}
             {/* Rows scroll inside the list frame, so the dialog keeps its height */}
             <div className="ss-list !shadow-none flex flex-col">
               <div className="max-h-[264px] overflow-y-auto">
@@ -1133,14 +1173,17 @@ export default function InstallDialog({
                     }}
                   >
                     <Checkbox
-                      label={item.name}
+                      label={sharesName(item) ? `${item.name} (${item.path})` : item.name}
                       hideLabel
                       checked={selected.has(item.path)}
                       onChange={() => toggle(item.path)}
                     />
                     <span className="nm m w-[170px] shrink-0 truncate">{item.name}</span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2">
-                      {item.description}
+                    <span className="flex min-w-0 flex-1 flex-col text-[13px] text-ink-2">
+                      {sharesName(item) && (
+                        <span className="font-mono [overflow-wrap:anywhere]">{item.path}</span>
+                      )}
+                      <span className="truncate">{item.description}</span>
                     </span>
                     {isDiscoveredInstalled(found.source, item) && (
                       <span className="ss-st ok shrink-0 text-ok">Installed</span>
@@ -1153,19 +1196,22 @@ export default function InstallDialog({
         )}
 
         {canTrack && (
-          <div className="flex items-start gap-3.5">
-            <Switch
-              checked={track}
-              aria-labelledby={`${ids}track`}
-              className="mt-0.5"
-              onChange={setTrack}
-            />
-            <div className="flex flex-1 flex-col gap-0.5">
-              <span id={`${ids}track`} className="font-semibold">
-                {t('install.url.track')}
-              </span>
-              <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start gap-3.5">
+              <Switch
+                checked={track}
+                aria-labelledby={`${ids}track`}
+                className="mt-0.5"
+                onChange={setTrack}
+              />
+              <div className="flex flex-1 flex-col gap-0.5">
+                <span id={`${ids}track`} className="font-semibold">
+                  {t('install.url.track')}
+                </span>
+                <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
+              </div>
             </div>
+            <TrackScene track={track} agents={isAgent} />
           </div>
         )}
 
@@ -1232,7 +1278,7 @@ export default function InstallDialog({
     );
     foot = (
       <>
-        <Button variant="ghost" onClick={onClose} disabled={locked}>
+        <Button variant="ghost" onClick={requestClose} disabled={locked}>
           {t('common.cancel')}
         </Button>
         <Button
@@ -1252,10 +1298,12 @@ export default function InstallDialog({
   // Only the new-folder step slides; the dialog's other views swap as they did.
   const step = view === 'folder' ? 'folder' : 'main';
   const stepMotion = newFolder.motion;
+  // Warnings are shown only after installation succeeded.
+  const close = view === 'warnings' ? onClose : requestClose;
   return (
     <DialogShell
       open
-      onClose={onBack ?? onClose}
+      onClose={onBack ?? close}
       padding="none"
       preventClose={locked}
       ariaLabel={title}
@@ -1284,7 +1332,7 @@ export default function InstallDialog({
           type="button"
           className="ss-ib"
           aria-label={t('common.close')}
-          onClick={onClose}
+          onClick={close}
           disabled={locked}
         >
           <X size={18} />
@@ -1304,6 +1352,8 @@ export default function InstallDialog({
       >
         {foot}
       </div>
+      {folderExit.confirmation}
+      {confirmation}
     </DialogShell>
   );
 }

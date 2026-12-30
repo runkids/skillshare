@@ -1,8 +1,9 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import type { SyncMatrixEntry } from '../../api/client';
 import AgentStack from '../AgentStack';
+import Reveal from '../Reveal';
 import Spinner from '../Spinner';
 import { useT, plural } from '../../i18n';
 import PatternInput from './PatternInput';
@@ -81,17 +82,20 @@ export default function FilterSection({
         aria-expanded={help}
         onClick={() => setHelp(!help)}
       >
-        {help ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+        <ChevronRight
+          size={15}
+          className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${help ? 'rotate-90' : ''}`}
+        />
         {t('targetDetail.patternHelp')}
       </button>
-      {help && (
-        <ul className="ml-[22px] -mt-2 flex list-disc flex-col gap-1 pl-4 text-[13px] text-ink-2">
+      <Reveal open={help} className="-mt-4">
+        <ul className="ml-[22px] mt-2 flex list-disc flex-col gap-1 pl-4 text-[13px] text-ink-2">
           <li>{t('targetDetail.help.wildcards')}</li>
           <li>{t('targetDetail.help.anyDepth')}</li>
           <li>{t('targetDetail.help.folders')}</li>
           <li>{t('targetDetail.help.orderFiles')}</li>
         </ul>
-      )}
+      </Reveal>
 
       {loading ? (
         <div className="flex items-center gap-2 text-[13px] text-ink-2">

@@ -93,7 +93,7 @@ skillshare install github.com/your-org/org-skills --track && skillshare sync
 只需要部分 skills 的團隊成員可以使用 `--exclude`：
 
 ```bash
-skillshare install github.com/your-org/org-skills --all --exclude devops-deploy
+skillshare install github.com/your-org/org-skills --all --exclude deploy
 ```
 
 ---
@@ -310,7 +310,7 @@ your-org/org-shared/
     └── auditor.md
 ```
 
-當隊友執行 `skillshare install github.com/your-org/org-shared --track` 時，兩個目錄都會自動被偵測到。`skillshare update --all` 會讓兩者保持 Sync，而 `skillshare sync`（或 `skillshare sync agents`）會將 agents 傳播到[支援 agent 的 targets](/docs/understand/agents#supported-targets)。
+當隊友執行 `skillshare install github.com/your-org/org-shared --track` 時，兩個目錄都會自動被偵測到。`skillshare update --all` 會更新 skills、`skillshare update agents --all` 會更新 agents，接著 `skillshare sync agents`（或 `skillshare sync --all`）會將 agents 傳播到[支援 agent 的 targets](/docs/understand/agents#supported-targets)。
 
 org repo 內的 `.agentignore` 檔案在磁碟上會被遵循，但通常應該放在消費端的 source 根目錄（或 `.agentignore.local`），這樣個別機器就能在不修改上游 repo 的情況下退出。完整的偵測規則請參閱 [Agents](/docs/understand/agents)。
 

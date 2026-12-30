@@ -1,3 +1,4 @@
+import { copyText } from '../lib/copyText';
 import { upgradeAndReconnect } from '../lib/upgradeWorkflow';
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -85,7 +86,7 @@ export default function UpdateDialog({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText('skillshare upgrade');
+      await copyText('skillshare upgrade');
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

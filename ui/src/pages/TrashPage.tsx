@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, CircleX, Puzzle, Trash2, Undo2 } from 'lucide-react';
+import { Bot, CircleX, Package, Puzzle, Trash2, Undo2 } from 'lucide-react';
 import { api } from '../api/client';
 import type { Skill, TrashedSkill } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -41,13 +41,17 @@ export default function TrashPage({ kind }: { kind: Skill['kind'] }) {
   const [emptyOpen, setEmptyOpen] = useState(false);
   const [emptying, setEmptying] = useState(false);
 
+  /** A plugin copy's own name is a hash, so it goes by its plugin. */
+  const label = (item: TrashedSkill) =>
+    item.plugin ? `${item.plugin} (${t('trash.pluginCopy')})` : item.name;
+
   const refresh = () => void invalidate(queryClient, 'trashChanged');
 
   const restore = async (item: TrashedSkill) => {
     setRestoring(itemKey(item));
     try {
-      await api.restoreTrash(item.name, kind);
-      toast(t('trash.toast.restored', { name: item.name }), 'success');
+      await api.restoreTrash(item.name, kind, item.timestamp);
+      toast(t('trash.toast.restored', { name: label(item) }), 'success');
       refresh();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -60,8 +64,8 @@ export default function TrashPage({ kind }: { kind: Skill['kind'] }) {
     if (!deleteItem) return;
     setDeleting(true);
     try {
-      await api.deleteTrash(deleteItem.name, kind);
-      toast(t('trash.toast.deleted', { name: deleteItem.name }), 'success');
+      await api.deleteTrash(deleteItem.name, kind, deleteItem.timestamp);
+      toast(t('trash.toast.deleted', { name: label(deleteItem) }), 'success');
       refresh();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -136,10 +140,21 @@ export default function TrashPage({ kind }: { kind: Skill['kind'] }) {
               const left = timeLeft(item.date, locale);
               return (
                 <div key={itemKey(item)} className="ss-r">
-                  <span className={`ss-cat sm ${kind}`}>
-                    {kind === 'agent' ? <Bot size={14} /> : <Puzzle size={14} />}
+                  <span className={`ss-cat sm ${item.plugin ? 'plugin' : kind}`}>
+                    {kind === 'agent' ? (
+                      <Bot size={14} />
+                    ) : item.plugin ? (
+                      <Package size={14} />
+                    ) : (
+                      <Puzzle size={14} />
+                    )}
                   </span>
-                  <span className="nm m flex-1 truncate">{item.name}</span>
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="nm m truncate" title={item.path}>
+                      {item.plugin ?? item.name}
+                    </span>
+                    {item.plugin && <span className="ss-tag">{t('trash.pluginCopy')}</span>}
+                  </span>
                   <span className="w-[130px] text-[13px] text-ink-2">
                     {formatRelativeTime(item.date, locale)}
                   </span>
@@ -179,7 +194,7 @@ export default function TrashPage({ kind }: { kind: Skill['kind'] }) {
       <ConfirmDialog
         open={deleteItem !== null}
         title={t('trash.confirm.delete.title')}
-        message={t('trash.confirm.delete.message', { name: deleteItem?.name ?? '' })}
+        message={t('trash.confirm.delete.message', { name: deleteItem ? label(deleteItem) : '' })}
         confirmText={t('trash.confirm.delete.confirmText')}
         variant="danger"
         loading={deleting}

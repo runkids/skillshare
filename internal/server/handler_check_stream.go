@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"skillshare/internal/check"
+	"skillshare/internal/install"
 )
 
 // handleCheckStream serves an SSE endpoint that streams check progress in real time.
@@ -30,18 +31,28 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Snapshot config under RLock, then release before slow I/O.
+	// Snapshot config under RLock, then release before the check.
 	s.mu.RLock()
 	sourceDir := s.skillsSource()
 	agentsDir := s.agentsSource()
 	projectRoot := s.projectRoot
 	walk := s.skillsWalk()
 	parseOpts := s.parseOpts()
+	// An update writes these files under the lock.
+	recordsErr := checkInstallRecords(sourceDir, projectRoot)
+	var agentsStore *install.MetadataStore // nil: read from agentsDir
+	if s.IsProjectMode() && recordsErr == nil {
+		_, agentsStore, recordsErr = s.projectAgentsStore()
+	}
 	s.mu.RUnlock()
 
 	// Immediate feedback before the potentially slow discovery walk.
 	safeSend("discovering", map[string]string{"phase": "scanning source directory"})
 
+	if recordsErr != nil {
+		safeSend("error", map[string]string{"error": recordsErr.Error()})
+		return
+	}
 	only := checkNames(r)
 	repos, linked := dashboardRepos(sourceDir, walk)
 	if only != nil {
@@ -52,7 +63,8 @@ func (s *Server) handleCheckStream(w http.ResponseWriter, r *http.Request) {
 	// Names are tracked repos and skills, so only a full check covers agents.
 	var agents []check.AgentCheckResult
 	if only == nil {
-		agents = check.CheckAgents(agentsDir)
+		agents = check.CheckAgents(agentsDir, agentsStore)
+		check.CompareLocalAgentSources(agents, projectRoot)
 	}
 
 	// Total = repos + URL groups (the actual network-bound work units).

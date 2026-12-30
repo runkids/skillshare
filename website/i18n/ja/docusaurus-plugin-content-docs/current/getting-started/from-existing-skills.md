@@ -101,7 +101,7 @@ Warning: skill-b exists in source
   Skipped: ~/.cursor/skills/skill-b/
 ```
 
-解消は手作業です。2 つのコピーを diff し、Source に残したい方を決めます。そのうえで Target 側はそのままにしておく（次回の `sync` で symlink に置き換わります）か、Target 側を採用したい場合は `collect --force` を再実行します。
+解消は手作業です。2 つのコピーを diff し、Source に残したい方を決めます。そのうえで Target 側はそのままにしておく（次回の `sync` で symlink に置き換わります）か、Target 側を採用したい場合は `collect --force` を再実行します。ただし、他の Skill を含む Source フォルダは `--force` でも置き換えられません。[競合の処理](/docs/reference/commands/collect#handling-conflicts)を参照してください。
 
 ---
 

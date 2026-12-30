@@ -71,7 +71,9 @@ describe('BackupPage', () => {
           timestamp: TS,
           path: `/home/me/.local/share/skillshare/backups/${TS}`,
           targets: ['claude-agents'],
-          entries: [{ name: 'claude-agents', sizeBytes: 10, files: 2 }],
+          entries: [
+            { name: 'claude-agents', target: 'claude', kind: 'agents', sizeBytes: 10, files: 2 },
+          ],
           date: new Date().toISOString(),
           sizeBytes: 10,
         },
@@ -123,6 +125,9 @@ describe('BackupPage', () => {
       conflicts: [],
       backupSizeBytes: 10,
       currentIsSymlink: false,
+      path: '/home/me/.claude/agents',
+      madeFrom: '',
+      mayHold: null,
     });
     vi.mocked(api.restore).mockResolvedValue({
       success: true,
@@ -145,8 +150,64 @@ describe('BackupPage', () => {
         timestamp: TS,
         target: 'claude-agents',
         force: false,
+        otherFolder: false,
       }),
     );
+  });
+
+  it('names both folders before it restores a backup of another folder', async () => {
+    vi.mocked(api.validateRestore).mockResolvedValue({
+      valid: true,
+      error: '',
+      conflicts: [],
+      backupSizeBytes: 10,
+      currentIsSymlink: false,
+      path: '/work/two/.claude/agents',
+      madeFrom: '/work/one/.claude/agents',
+      mayHold: null,
+    });
+    vi.mocked(api.restore).mockResolvedValue({ success: true, target: '', timestamp: TS });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /claude agents/, expanded: false }));
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(
+      await dialog.findByText(/made from \/work\/one\/.*into \/work\/two\//),
+    ).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() =>
+      expect(api.restore).toHaveBeenCalledWith({
+        timestamp: TS,
+        target: 'claude-agents',
+        force: false,
+        otherFolder: true,
+      }),
+    );
+  });
+
+  it('does not offer to restore a backup the server refuses', async () => {
+    vi.mocked(api.validateRestore).mockResolvedValue({
+      valid: false,
+      error: 'this backup does not say which of them it holds',
+      conflicts: ['writer.md'],
+      backupSizeBytes: 10,
+      currentIsSymlink: false,
+      path: '/home/me/.claude/agents',
+      madeFrom: '',
+      mayHold: { target: 'claude-agents', kind: 'skills' },
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /claude agents/, expanded: false }));
+    await user.click(screen.getByRole('button', { name: 'Restore' }));
+    const dialog = within(screen.getByRole('dialog'));
+
+    expect(await dialog.findByText(/may hold the skills of claude-agents/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: /^Restore/ })).toBeDisabled();
   });
 
   it('deletes a backup only after confirmation', async () => {

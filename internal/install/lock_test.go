@@ -22,6 +22,10 @@ func TestLockCommitFor(t *testing.T) {
 			t.Errorf("CommitFor(%q) = %q, want %q", name, got, commit)
 		}
 	}
+	lock.Skills["login"] = LockEntry{Source: "https://user:s3cret@example.com/o/r.git", Commit: sha}
+	if got := lock.CommitFor("login", "https://example.com/o/r.git"); got != sha {
+		t.Errorf("a pin that holds a login = %q, want it to match the source without one", got)
+	}
 	if got := (*Lock)(nil).CommitFor("ok", "src"); got != "" {
 		t.Errorf("nil lock returned %q", got)
 	}

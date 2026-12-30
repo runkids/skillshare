@@ -23,7 +23,8 @@ type targetFile struct {
 
 type targetFileContent struct {
 	targetFile
-	Content string `json:"content"`
+	Content        string `json:"content"`
+	ContentVersion string `json:"contentVersion"`
 }
 
 type targetFilesResponse struct {
@@ -163,6 +164,10 @@ func (s *Server) targetFileContentResponse(f config.TargetFile, abs string) (tar
 		}
 		resp.Content = string(data)
 	}
+	resp.ContentVersion = missingVersion
+	if resp.Exists {
+		resp.ContentVersion = contentVersion([]byte(resp.Content))
+	}
 	return resp, nil
 }
 
@@ -192,9 +197,7 @@ func (s *Server) handleGetTargetFileContent(w http.ResponseWriter, r *http.Reque
 func (s *Server) handlePutTargetFileContent(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	name, rel := r.PathValue("name"), r.URL.Query().Get("path")
-	var body struct {
-		Content string `json:"content"`
-	}
+	var body editorContentRequest
 	if err := decodeJSON(w, r, &body, maxInstructionsBytes+4096); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeCodedError(w, http.StatusBadRequest, "target_file_invalid_json", "invalid JSON body", map[string]string{})
@@ -213,6 +216,9 @@ func (s *Server) handlePutTargetFileContent(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	args := map[string]any{"target": name, "path": f.Path, "scope": "ui"}
+	if !checkEditorVersion(w, abs, body.ExpectedVersion) {
+		return
+	}
 	if err := writeInstructionsFile(abs, body.Content); err != nil {
 		s.writeOpsLog("target-file-edit", "error", start, args, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "target_file_write_failed", err.Error(), map[string]string{"detail": err.Error()})

@@ -38,7 +38,7 @@ func missingTrackedRepoMessage(source, name string, isProject bool) string {
 // zero value and false. Shared by the global and project single-target
 // update paths so both report missing repos consistently (issue #212).
 func missingTrackedRepoResult(t updateTarget) (updateResult, bool) {
-	if !install.IsTrackedCheckout(t.path) {
+	if !install.IsGitRepo(t.path) {
 		return updateResult{
 			skipped:             1,
 			items:               []updateJSONItem{{Name: t.name, Type: "repo", Status: "skipped", Error: missingTrackedRepoReason(t.path)}},

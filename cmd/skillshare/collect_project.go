@@ -28,7 +28,7 @@ func cmdCollectProject(opts collectOptions, root string, start time.Time) (colle
 	return runCollectPlan(collectPlan{
 		kind: kindSkills, source: runtime.sourcePath, walk: runtime.skillsWalk(),
 		scan: func() collectResources {
-			skills, scanErrs := collectLocalSkills(targets, runtime.sourcePath, "")
+			skills, scanErrs := collectLocalSkills(targets, runtime.sourcePath, "", sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
 			return toCollectResources(skills, scanErrs, runtime.sourcePath, skillDisplayItem, sync.PullSkills)
 		},
 	}, opts, start, "project")

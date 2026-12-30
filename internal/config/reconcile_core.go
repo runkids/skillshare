@@ -70,15 +70,7 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		var source string
 		tracked := install.IsTrackedCheckout(path)
 
-		// A basename key is this skill's record only when its group matches. A
-		// top-level record found under another folder is a move candidate, and
-		// MovedEntryKey below decides on gone path, hashes and uniqueness.
-		existing := store.Get(fullPath)
-		if existing == nil {
-			if e := store.GetByPath(fullPath); e != nil && e.Group == group {
-				existing = e
-			}
-		}
+		existing := store.GetByPath(fullPath)
 		if existing != nil && existing.Tracked && install.CanRestoreGit(path) {
 			if _, followed := walk.Follow.Resolve(path); !followed {
 				result.live[fullPath] = true
@@ -100,9 +92,18 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		if existing != nil && existing.Source != "" {
 			source = existing.Source
 		} else if tracked {
-			source = gitRemoteOrigin(path)
+			source = install.OriginToRecord(path)
 		}
 		if source == "" {
+			// A skill released from a local plugin has neither source nor type; its
+			// record still marks the folder as a separate skill. An install that could
+			// not record its source has a type, and its record goes.
+			if existing != nil && existing.Type == "" {
+				if store.MigrateLegacyKey(fullPath, existing) {
+					result.changed = true
+				}
+				result.live[fullPath] = true
+			}
 			return nil
 		}
 
@@ -177,6 +178,7 @@ func reconcileSkillsWalk(sourcePath string, walk sourcewalk.Options, store *inst
 		}
 		result.moved[filepath.ToSlash(install.KeyToRelPath(key, entry))] = dests[0]
 		store.MoveEntry(key, dests[0])
+		entry.NotInstalled = false
 		entry.Group = ""
 		if idx := strings.LastIndex(dests[0], "/"); idx >= 0 {
 			entry.Group = dests[0][:idx]
@@ -248,6 +250,30 @@ func keepTrackedDeclarations(store *install.MetadataStore, live map[string]bool)
 	}
 }
 
+// keepNotInstalled retains the declared records an install from the config could
+// not install.
+func keepNotInstalled(store *install.MetadataStore, live map[string]bool, declared func(rel string) bool) {
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		if entry.NotInstalled && declared(filepath.ToSlash(install.KeyToRelPath(key, entry))) {
+			live[key] = true
+		}
+	}
+}
+
+// keepBelowUnavailableFolders retains the records of skills whose nearest folder
+// that still exists is empty, since the drive mounted there may not be connected,
+// or cannot be read. Uninstall removes both the record and the folders it empties.
+func keepBelowUnavailableFolders(walkRoot string, store *install.MetadataStore, live map[string]bool) {
+	for _, key := range store.List() {
+		entry := store.Get(key)
+		dir := filepath.Join(walkRoot, filepath.FromSlash(install.KeyToRelPath(key, entry)))
+		if !entry.NotInstalled && (utils.EmptyFolderAt(dir) != "" || utils.UnreadableFolderAt(dir) != "") {
+			live[key] = true
+		}
+	}
+}
+
 // pruneStaleEntries removes store entries not present in the live set.
 func pruneStaleEntries(store *install.MetadataStore, live map[string]bool) bool {
 	changed := false
@@ -273,14 +299,4 @@ func gitCurrentBranch(repoPath string) string {
 		return ""
 	}
 	return strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/")
-}
-
-// gitRemoteOrigin returns the "origin" remote URL for a git repo, or "" on failure.
-func gitRemoteOrigin(repoPath string) string {
-	cmd := gitenv.Command("-C", repoPath, "remote", "get-url", "origin")
-	out, err := cmd.Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
 }

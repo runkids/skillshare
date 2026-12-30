@@ -4,7 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
+	"skillshare/internal/backup"
 	"skillshare/internal/config"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/utils"
@@ -23,7 +26,14 @@ type SkillTarget struct {
 	Name   string
 	Target config.TargetConfig
 	Mode   string // resolved skills mode: merge, copy, or anything else for symlink
+	// BackupErr is why the folder has no snapshot from before this sync. A
+	// forced sync then changes nothing in it.
+	BackupErr error
 }
+
+// CopyPreviews holds successful previews for compatible targets that share
+// a folder. Use one per sequential run, never across concurrent workers.
+type CopyPreviews map[string]SkillTargetResult
 
 // SkillRunOptions holds what differs between skill sync callers.
 type SkillRunOptions struct {
@@ -32,6 +42,9 @@ type SkillRunOptions struct {
 	IgnorePatterns []string
 	DryRun         bool
 	Force          bool
+	CopyPreviews   CopyPreviews
+	// CheckBackup mirrors whether the caller backs up skills on apply.
+	CheckBackup bool
 	// SourceIncomplete means a followed source link could not be read, so
 	// skills are missing from the list without being removed. Nothing is
 	// pruned; linking and copying still run.
@@ -56,11 +69,23 @@ type SkillTargetResult struct {
 	DirCreated string
 	// SymlinkStatus is the target path's status before a symlink-mode sync.
 	SymlinkStatus TargetStatus
-	Warnings      []string // an exclude that removes every included skill, prune failure, the prune's own warnings, then the kept user folders
+	Warnings      []string // skills left out for a link that cannot be followed, an exclude that removes every included skill, prune failure, the prune's own warnings, then the kept user folders
 	// UnmatchedIncludes are the include patterns that select no skill;
 	// UnmatchedWarnings renders them for the CLI.
 	UnmatchedIncludes []UnmatchedInclude
 	Err               error // the target failed to sync; nothing else is set
+	// linkWarnings are the warnings about skills left out for a link, without
+	// the target name, so a preview reused for a shared folder can repeat them.
+	linkWarnings []string
+}
+
+// addLinkWarnings reports the skills a copy left out for a link, and what the
+// prune kept because of them.
+func (res *SkillTargetResult) addLinkWarnings(warnings ...string) {
+	res.linkWarnings = append(res.linkWarnings, warnings...)
+	for _, w := range warnings {
+		res.Warnings = append(res.Warnings, res.Name+": "+w)
+	}
 }
 
 // SyncSkillTarget links, copies, or symlinks skills into one target, then
@@ -68,10 +93,99 @@ type SkillTargetResult struct {
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
 	res := SkillTargetResult{Name: t.Name, Mode: t.Mode}
 	sc := t.Target.SkillsConfig()
+	if opts.DryRun && opts.Force && opts.CheckBackup && sc.IsEnabled() && t.BackupErr == nil {
+		t.BackupErr = backup.CheckReadable(ResolveTargetRoot(sc.Path, opts.Source))
+	}
+	if opts.Force && t.BackupErr != nil {
+		res.Err = errNoBackup(t.BackupErr)
+		return res
+	}
 	if sc.IsEnabled() {
 		if res.Err = checkSourceApart(sc.Path, opts.Source, t.Mode != "merge" && t.Mode != "copy"); res.Err != nil {
 			return res
 		}
+	}
+
+	for _, skill := range skills {
+		if skill.Disabled {
+			continue
+		}
+		if warning := targetRestrictionWarning(skill.Targets); warning != "" {
+			res.Warnings = append(res.Warnings, skill.RelPath+"/SKILL.md: "+warning)
+		}
+	}
+
+	// A second copy sees the first writer's manifest. Force deliberately
+	// rewrites even up-to-date copies, so it still runs for every target.
+	if opts.DryRun && !opts.Force && sc.IsEnabled() && t.Mode == "copy" && len(sc.SharedTargets) > 1 && opts.CopyPreviews != nil {
+		folder := sourcewalk.Canonical(sc.Path)
+		if ClassifyTargetRoot(sc.Path, opts.Source) == TargetRootSourceLink {
+			// Each source link is replaced by its own real directory.
+			path := filepath.Clean(sc.Path)
+			folder = filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
+		}
+		if first, ok := opts.CopyPreviews[folder]; ok {
+			res.Skipped = append(res.Skipped, first.Skipped...)
+			res.Skipped = append(res.Skipped, first.Linked...)
+			res.Skipped = append(res.Skipped, first.Updated...)
+			res.KeptLocal = first.KeptLocal
+			res.UnmatchedIncludes = first.UnmatchedIncludes
+			res.addLinkWarnings(first.linkWarnings...)
+			if !opts.SourceIncomplete {
+				res.warnExcludedAll(sc, skills)
+			}
+			if len(res.KeptLocal) > 0 {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("%s: %s", t.Name, keptLocalWarning(res.KeptLocal)))
+			}
+			return res
+		}
+		defer func() {
+			if res.Err == nil {
+				opts.CopyPreviews[folder] = res
+			}
+		}()
+	}
+
+	// Conversion replaces the source link with an empty directory. Looking
+	// through it during preview would classify and prune the source itself.
+	if opts.DryRun && (t.Mode == "copy" || t.Mode == "merge") &&
+		ClassifyTargetRoot(sc.Path, opts.Source) == TargetRootSourceLink {
+		fmt.Fprintf(DiagOutput, "[dry-run] Would convert from symlink mode to %s mode: %s\n", t.Mode, sc.Path)
+		resolution, err := ResolveTargetSkillsForTarget(t.Name, sc, skills)
+		if err != nil {
+			res.Err = err
+			return res
+		}
+		printResolutionSummary(resolution)
+		var links []string
+		for i, resolved := range resolution.Skills {
+			dest := filepath.Join(sc.Path, resolved.TargetName)
+			if t.Mode == "copy" {
+				if opts.OnProgress != nil {
+					opts.OnProgress(i+1, len(resolution.Skills), resolved.TargetName)
+				}
+				// Copying reads the source, so a skill it cannot read fails here too.
+				_, err := DirChecksumWithIgnore(resolved.Skill.SourcePath, opts.IgnorePatterns)
+				if isLinkError(err) {
+					links = append(links, linkWarning(resolved.TargetName, err))
+					continue
+				}
+				if err != nil {
+					res.Err = fmt.Errorf("failed to checksum source skill %s: %w", resolved.TargetName, err)
+					return res
+				}
+				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", resolved.Skill.SourcePath, dest)
+			} else {
+				fmt.Fprintf(DiagOutput, "[dry-run] Would create link: %s -> %s\n", dest, resolved.Skill.SourcePath)
+			}
+			res.Linked = append(res.Linked, resolved.TargetName)
+		}
+		res.addLinkWarnings(links...)
+		if !opts.SourceIncomplete {
+			res.UnmatchedIncludes = resolution.UnmatchedIncludes
+			res.warnExcludedAll(sc, skills)
+		}
+		return res
 	}
 
 	switch t.Mode {
@@ -92,6 +206,7 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		prune, err := PruneOrphanLinksWithSkills(PruneOptions{
 			SharedTargets: sc.SharedTargets,
 			Agent:         sc.Agent,
+			ProjectScope:  sc.ProjectScope,
 			TargetPath:    sc.Path, SourcePath: opts.Source, Skills: skills,
 			Include: sc.Include, Exclude: sc.Exclude, TargetNaming: sc.TargetNaming, TargetName: t.Name,
 			DryRun: opts.DryRun, Force: opts.Force,
@@ -109,19 +224,30 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		}
 		res.Linked, res.Updated, res.Skipped, res.DirCreated = result.Copied, result.Updated, result.Skipped, result.DirCreated
 		res.KeptLocal = result.KeptLocal
+		res.addLinkWarnings(result.Warnings...)
 		// A partial source may hold what the filter names, so only a full one reports unmatched patterns.
 		if opts.SourceIncomplete {
 			break
 		}
 		res.UnmatchedIncludes = result.UnmatchedIncludes
 		res.warnExcludedAll(sc, skills)
-		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.DryRun)
+		// A skill left out may have been moved or renamed, so an orphan may be its
+		// only copy, even when an entry it replaced already has its new name.
+		hold := len(result.Warnings) > 0
+		prune, err := pruneOrphanCopiesWithConfig(t.Name, sc, skills, opts.Source, true, hold, opts.Force, opts.DryRun)
 		res.addPrune(prune, err)
+		if prune != nil && len(prune.Held) > 0 {
+			res.addLinkWarnings("not pruned, may be the old copy of a skill left out for its link: " + strings.Join(prune.Held, ", "))
+		}
 
 	default:
 		res.SymlinkStatus = CheckStatus(sc.Path, opts.Source)
 		// A symlink pointing elsewhere is replaced only with force.
 		if res.SymlinkStatus == StatusConflict {
+			if goesThrough(opts.Source, sc.Path) {
+				res.Err = sameFolderError(sc.Path, opts.Source)
+				return res
+			}
 			if !opts.Force {
 				link, err := utils.ResolveLinkTarget(sc.Path)
 				if err != nil {
