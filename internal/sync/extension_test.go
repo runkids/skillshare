@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pelletier/go-toml/v2"
+
 	"skillshare/internal/config"
 )
 
@@ -691,6 +693,70 @@ func TestBundledExtensions_InModuleProject(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The text must reach the tool unchanged, so parse the TOML instead of matching it.
+func TestBundledTOMLExtensions_KeepBodyText(t *testing.T) {
+	for _, ext := range []struct{ name, key string }{
+		{"codex-agents", "developer_instructions"},
+		{"gemini-commands", "prompt"},
+	} {
+		for _, tc := range []struct{ name, body string }{
+			{"regular expression", `Match \d+`},
+			{"windows path", `C:\temp\notes`},
+			{"trailing backslash", "make \\\n  build \\"},
+			{"double quotes", `Print """ and C:\temp`},
+			{"single quotes", `Print ''' and C:\temp`},
+			{"both quotes", `Print """", ''' and C:\temp`},
+		} {
+			t.Run(ext.name+"/"+tc.name, func(t *testing.T) {
+				got := convertBundledTOML(t, ext.name, "---\ndescription: d\n---\n"+tc.body+"\n")
+				if want := tc.body + "\n"; got[ext.key] != want {
+					t.Errorf("%s = %q, want %q", ext.key, got[ext.key], want)
+				}
+			})
+		}
+	}
+}
+
+func TestBundledTOMLExtensions_ReadBlockDescriptions(t *testing.T) {
+	for _, ext := range []string{"codex-agents", "gemini-commands"} {
+		for _, tc := range []struct{ name, frontmatter, want string }{
+			{"folded", "description: >\n  Reviews code.\n  Use when: a PR opens.\n\n  Second paragraph.", "Reviews code. Use when: a PR opens.\nSecond paragraph."},
+			{"folded keeps indented lines", "description: >-\n  Examples:\n    - one\n    - two\n  Done.", "Examples:\n  - one\n  - two\nDone."},
+			{"literal", "description: |\n  Reviews code.\n    Indented.\n\n  Last.\n", "Reviews code.\n  Indented.\n\nLast."},
+			{"indentation indicator", "description: |2-\n    Example:\n  Reviews code.", "  Example:\nReviews code."},
+			{"header comment", "description: > # note\n  Reviews\n  code.", "Reviews code."},
+			{"windows line endings", "description: >\r\n  Reviews\r\n  code.\r", "Reviews code."},
+		} {
+			t.Run(ext+"/"+tc.name, func(t *testing.T) {
+				got := convertBundledTOML(t, ext, "---\n"+tc.frontmatter+"\nname: after\n---\nbody\n")
+				want := tc.want
+				if ext == "codex-agents" {
+					want = strings.TrimSpace(want) // its convert.js trims the description
+					if got["name"] != "after" {
+						t.Errorf("name = %q, want the key after the block", got["name"])
+					}
+				}
+				if got["description"] != want {
+					t.Errorf("description = %q, want %q", got["description"], want)
+				}
+			})
+		}
+	}
+}
+
+func convertBundledTOML(t *testing.T, name, input string) map[string]string {
+	t.Helper()
+	out, err := runBundledExtension(t, name, input)
+	if err != nil {
+		t.Fatalf("%s convert failed: %v\n%s", name, err, out)
+	}
+	var doc map[string]string
+	if err := toml.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("invalid TOML: %v\n%s", err, out)
+	}
+	return doc
 }
 
 func runBundledCodexAgentExtension(t *testing.T, input string) (string, error) {

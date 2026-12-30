@@ -75,7 +75,7 @@ convert(({ body, frontmatter }) => ({
 `md-toml.js` is a helper for the repetitive parts that are easy to get wrong:
 
 - reading `stdin`
-- parsing simple Markdown frontmatter
+- parsing simple Markdown frontmatter, including `>` and `|` blocks
 - deriving `stem` from `SS_REL_PATH`
 - escaping TOML strings
 - writing TOML output
