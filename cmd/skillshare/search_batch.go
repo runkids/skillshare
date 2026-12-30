@@ -357,9 +357,11 @@ func installSearchPick(source *install.Source, destPath, skill string, opts inst
 	if err != nil {
 		return nil, err
 	}
-	if picked.Path == "." && len(discovery.Skills) > 1 {
-		// The skill is the whole source; a pick would leave out the files beside
-		// the skills below it.
+	folder := source.Type == install.SourceTypeLocalPath || source.IsGit() && source.HasSubdir()
+	if picked.Path == "." && len(discovery.Skills) > 1 && folder {
+		// The skill is the whole folder; a pick would leave out the skills below it.
+		// Not for a whole repository or ZIP: update keeps only SKILL.md of that one,
+		// so installing more would lose files later.
 		return install.Install(source, destPath, opts)
 	}
 	result, err := install.InstallFromDiscovery(discovery, picked, destPath, opts)
