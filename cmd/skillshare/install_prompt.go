@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -154,6 +155,9 @@ func promptMultiSelect(skills []install.SkillInfo) ([]install.SkillInfo, error) 
 func selectSkills(skills []install.SkillInfo, opts install.InstallOptions) ([]install.SkillInfo, error) {
 	switch {
 	case opts.HasSkillFilter():
+		if err := checkSharedNames(skills, opts.Skills); err != nil {
+			return nil, err
+		}
 		matched, notFound := filterSkillsByName(skills, opts.Skills)
 		if len(notFound) > 0 {
 			return nil, fmt.Errorf("skills not found: %s\nAvailable: %s",
@@ -217,17 +221,27 @@ func (summary *installLogSummary) applyExclude(selected, available []install.Ski
 // filterSkillsByName matches requested names against discovered skills.
 // It tries exact match first, then glob pattern matching (if the name
 // contains wildcards) or case-insensitive substring matching, and last the
-// path in the source, which a hub made from installed skills names.
+// path in the source, which a hub made from installed skills names. "." is the
+// skill at the root of the source.
 func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []install.SkillInfo, notFound []string) {
 	skillByName := make(map[string]install.SkillInfo, len(skills))
 	for _, s := range skills {
-		skillByName[s.Name] = s
+		if _, taken := skillByName[s.Name]; !taken || s.Path == s.Name {
+			skillByName[s.Name] = s
+		}
+		if s.Path == "." {
+			skillByName["."] = s
+		}
 	}
 
 	for _, name := range names {
 		// Try exact match first
 		if s, ok := skillByName[name]; ok {
 			matched = append(matched, s)
+			continue
+		}
+		if name == "." { // no skill at the root, so not a part of a name either
+			notFound = append(notFound, name)
 			continue
 		}
 
@@ -266,6 +280,9 @@ func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []i
 			suggestions := make([]string, len(candidates))
 			for i, c := range candidates {
 				suggestions[i] = c.Name
+				if len(pathsCalled(candidates, c.Name)) > 1 {
+					suggestions[i] = c.Path
+				}
 			}
 			notFound = append(notFound, fmt.Sprintf("%s (did you mean: %s?)", name, strings.Join(suggestions, ", ")))
 		} else {
@@ -282,6 +299,41 @@ func filterSkillsByName(skills []install.SkillInfo, names []string) (matched []i
 		}
 	}
 	return unique, notFound
+}
+
+// checkSharedNames refuses a name that several skills have, unless one of them
+// is at exactly that path. They can be different skills, so -s does not choose.
+func checkSharedNames(skills []install.SkillInfo, names []string) error {
+	var shared []string
+	for _, name := range names {
+		if paths := pathsCalled(skills, name); len(paths) > 1 && !slices.Contains(paths, name) {
+			shared = append(shared, fmt.Sprintf("%d skills are called %s: %s\nPick one by its path, such as -s %s",
+				len(paths), name, strings.Join(paths, ", "), shellArg(examplePath(paths))))
+		}
+	}
+	if len(shared) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(shared, "\n"))
+}
+
+// pathsCalled returns the paths of the skills called name.
+func pathsCalled(skills []install.SkillInfo, name string) (paths []string) {
+	for _, s := range skills {
+		if s.Name == name {
+			paths = append(paths, s.Path)
+		}
+	}
+	return paths
+}
+
+// examplePath picks the path to suggest for -s: the root skill, or else one with
+// "/", since a path without it can also be a name, which -s tries first.
+func examplePath(paths []string) string {
+	if slices.Contains(paths, ".") {
+		return "."
+	}
+	return paths[max(0, slices.IndexFunc(paths, func(p string) bool { return strings.Contains(p, "/") }))]
 }
 
 // skillAtPath returns the skill at path in the source.

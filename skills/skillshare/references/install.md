@@ -155,7 +155,7 @@ folder. `--track --kind agent` on a repository without agents is refused.
 | `--force, -f` | Overwrite existing and explicitly override audit blocking from findings (not a failed scan); if the new version fails to install or is blocked, the installed skill is kept. A skill whose folder contains another separately installed skill is refused |
 | `--update, -u` | In a project, equivalent local paths with the same `--into` keep the installed alias. Individual Git and local-path skills with recorded hashes refuse local changes without `--force`, including in previews. A skill is refreshed only from the source it was installed from; a skill of the same name from elsewhere, or made by hand, is refused without `--force` |
 | `--track, -t` | Track for updates (preserves .git); a local path works if it is a git repository. Rejects `--all`, `--yes`, `--skill`, and `--agent` |
-| `--skill, -s <names>` | Select specific skills from multi-skill repo by name, glob, or path relative to the source such as `skills/pdf` (comma-separated). Rejects `--track`, `--all`, and `--yes` |
+| `--skill, -s <names>` | Select specific skills from multi-skill repo by name, glob, or path relative to the source such as `skills/pdf` (comma-separated). A name that several skills share is refused with their paths, unless it is also one of those paths; `.` is the skill at the source's root. Rejects `--track`, `--all`, and `--yes` |
 | `--into <dir>` | Install into subdirectory (e.g., `--into frontend`) |
 | `--all` | Install all discovered skills without the selection prompt |
 | `--yes, -y` | Auto-accept all prompts (CI/CD friendly). Audit findings are still asked about on a terminal |

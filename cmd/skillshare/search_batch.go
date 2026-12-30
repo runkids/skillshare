@@ -357,9 +357,11 @@ func installSearchPick(source *install.Source, destPath, skill string, opts inst
 	if err != nil {
 		return nil, err
 	}
-	if picked.Path == "." && len(discovery.Skills) > 1 {
-		// The skill is the whole source; a pick would leave out the files beside
-		// the skills below it.
+	folder := source.Type == install.SourceTypeLocalPath || source.IsGit() && source.HasSubdir()
+	if picked.Path == "." && len(discovery.Skills) > 1 && folder {
+		// The skill is the whole folder; a pick would leave out the skills below it.
+		// Not for a whole repository or ZIP: update keeps only SKILL.md of that one,
+		// so installing more would lose files later.
 		return install.Install(source, destPath, opts)
 	}
 	result, err := install.InstallFromDiscovery(discovery, picked, destPath, opts)
@@ -386,10 +388,8 @@ func namedSkill(skills []install.SkillInfo, name, source string) (install.SkillI
 		return s, nil
 	}
 	if len(named) > 1 {
-		// A path without "/" can also be a name, which -s tries first.
-		example := paths[max(0, slices.IndexFunc(paths, func(p string) bool { return strings.Contains(p, "/") }))]
 		return install.SkillInfo{}, fmt.Errorf("%d skills are called %s: %s\nInstall one by its path: skillshare install %s -s %s",
-			len(named), name, strings.Join(paths, ", "), source, example)
+			len(named), name, strings.Join(paths, ", "), source, shellArg(examplePath(paths)))
 	}
 	return install.SkillInfo{}, fmt.Errorf("skill not found: %s\nAvailable: %s", name, skillNames(skills))
 }

@@ -179,6 +179,8 @@ skillshare install anthropics/skills --all -p
 
 Glob 매칭은 대소문자를 구분하지 않습니다: `"Core-*"`는 `core-auth`, `CORE-DB` 등에 일치합니다.
 
+소스에 이름이 같은 skill이 여러 개 있으면 `-s`는 각 경로를 표시하고 아무것도 설치하지 않습니다. 원하는 skill의 경로를 지정하세요(소스 루트에 있는 skill은 `.`). 이름이 그 경로 중 하나와도 같으면(예: 최상위 `pdf/` 폴더에 대한 `pdf`) 해당 skill이 설치됩니다. Git 소스에서는 `--all`과 glob 패턴이 그중 하나를 설치하고 다른 skill을 추가하는 명령을 표시합니다. `--update`를 함께 쓰거나 ZIP에서 설치할 때는 설치하지 않고 중단합니다.
+
 :::tip Shell glob 보호
 `*`가 현재 디렉터리의 파일 이름으로 확장되지 않도록 glob 패턴은 항상 따옴표로 감싸세요(`"core-*"`).
 :::

@@ -242,6 +242,42 @@ func TestFilterSkillsByName_ExactTakesPriorityOverGlob(t *testing.T) {
 	}
 }
 
+// Folders can hold different skills with the same name, so -s does not choose
+// between them (#1575). The path rule is the one search uses.
+func TestSelectSkills_SharedName(t *testing.T) {
+	two := []install.SkillInfo{{Name: "lint", Path: "frontend/lint"}, {Name: "lint", Path: "backend/lint"}, {Name: "pdf", Path: "pdf"}}
+	flat := []install.SkillInfo{{Name: "lint", Path: "backend/lint"}, {Name: "lint", Path: "lint"}, {Name: "lint", Path: "web/lint"}}
+	const advice = "2 skills are called lint: frontend/lint, backend/lint\nPick one by its path, such as -s frontend/lint"
+	for _, tc := range []struct {
+		label  string
+		skills []install.SkillInfo
+		names  []string
+		want   string // path of the pick
+		err    string
+	}{
+		{"shared", two, []string{"lint"}, "", advice},
+		{"shared, beside one that is found", two, []string{"pdf", "lint"}, "", advice},
+		{"by path", two, []string{"backend/lint"}, "backend/lint", ""},
+		{"one at exactly that path", flat, []string{"lint"}, "lint", ""},
+		{"part of a shared name", two, []string{"lin"}, "", "lin (did you mean: frontend/lint, backend/lint?)"},
+		{"root and a folder", []install.SkillInfo{{Name: "lint", Path: "."}, {Name: "lint", Path: "a b/lint"}}, []string{"lint"}, "", "such as -s ."},
+		{"path with a space", []install.SkillInfo{{Name: "lint", Path: "a b/lint"}, {Name: "lint", Path: "c/lint"}}, []string{"lint"}, "", "-s " + shellArg("a b/lint")},
+		{"path that can be a name", []install.SkillInfo{{Name: "lint", Path: "tools"}, {Name: "lint", Path: "x/lint"}}, []string{"lint"}, "", "such as -s x/lint"},
+		{"no root skill", []install.SkillInfo{{Name: "next.js", Path: "a/next.js"}}, []string{"."}, "", "not found: ."},
+	} {
+		got, err := selectSkills(tc.skills, install.InstallOptions{Skills: tc.names})
+		if tc.err != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("%s: err = %v, want %q", tc.label, err, tc.err)
+			}
+			continue
+		}
+		if err != nil || len(got) != 1 || got[0].Path != tc.want {
+			t.Errorf("%s: got %v, err %v, want %s", tc.label, got, err, tc.want)
+		}
+	}
+}
+
 // --- applyExclude glob tests ---
 
 func TestRepeatedInstallAndInitFlags(t *testing.T) {
@@ -544,8 +580,10 @@ func TestFilterSkillsByName_Path(t *testing.T) {
 		{Name: "docx", Path: "a/docx"}, {Name: "docx", Path: "b/docx"},
 		{Name: "review", Path: "skill"}, {Name: "my-skill", Path: "a/my-skill"},
 		{Name: "b2", Path: "a/b2"}, {Name: "b[2]", Path: "a/b[2]"},
+		{Name: "root", Path: "."}, {Name: "vue.js", Path: "a/vue.js"},
 	}
 	for _, tc := range []struct{ name, want string }{
+		{".", "."},
 		{"a/docx", "a/docx"},
 		{"b/docx", "b/docx"},
 		{"a/b[2]", "a/b[2]"},
