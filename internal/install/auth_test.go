@@ -394,6 +394,12 @@ func TestAuthEnv(t *testing.T) {
 			want:    wantAuthEnv(0, "bitbucket.org", "demouser", "tok123"),
 		},
 		{
+			name:    "url with port keeps it",
+			url:     "https://git.example.com:8443/org/repo.git",
+			envVars: map[string]string{"SKILLSHARE_GIT_TOKEN": "tok123"},
+			want:    wantAuthEnv(0, "git.example.com:8443", "x-access-token", "tok123"),
+		},
+		{
 			name:    "appends to existing GIT_CONFIG_COUNT",
 			url:     "https://github.com/org/repo.git",
 			envVars: map[string]string{"GITHUB_TOKEN": "ghp_abc", "GIT_CONFIG_COUNT": "2"},
@@ -477,6 +483,38 @@ func TestAuthEnv_GitAsksOnlySkillshareHelper(t *testing.T) {
 	}
 	if _, err := os.Stat(userLog); err == nil {
 		t.Errorf("user's credential helper was called")
+	}
+}
+
+// Real git must send the token to the port in the URL and to no other.
+func TestAuthEnv_GitMatchesPort(t *testing.T) {
+	for _, tt := range []struct {
+		name, url, host, otherHost string
+	}{
+		{"default port", "https://git.example.com/org/repo.git", "git.example.com", "git.example.com:8443"},
+		{"explicit default port", "https://git.example.com:443/org/repo.git", "git.example.com:443", "git.example.com:8443"},
+		{"other port", "https://git.example.com:8443/org/repo.git", "git.example.com:8443", "git.example.com"},
+		{"ipv6", "https://[::1]/org/repo.git", "[::1]", "[::1]:8443"},
+		{"ipv6 with port", "https://[::1]:8443/org/repo.git", "[::1]:8443", "[::1]"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			resetAuthTestEnv(t)
+			t.Setenv("SKILLSHARE_GIT_TOKEN", "tok_from_env")
+			fill := func(host string) string {
+				cmd := exec.Command("git", "credential", "fill")
+				cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS=")
+				cmd.Env = append(cmd.Env, authEnv(tt.url)...)
+				cmd.Stdin = strings.NewReader("protocol=https\nhost=" + host + "\n\n")
+				out, _ := cmd.CombinedOutput() // fails when no helper answers
+				return string(out)
+			}
+			if out := fill(tt.host); !strings.Contains(out, "password=tok_from_env\n") {
+				t.Errorf("credential fill for %s = %q, want skillshare's token", tt.host, out)
+			}
+			if out := fill(tt.otherHost); strings.Contains(out, "tok_from_env") {
+				t.Errorf("credential fill for %s = %q, want no token", tt.otherHost, out)
+			}
+		})
 	}
 }
 
