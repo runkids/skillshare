@@ -850,7 +850,7 @@ kho plugin của chính bạn.
   cài đặt gốc và nhập. Các source dựa trên lệnh không được tự động phê duyệt.
 - Các ảnh chụp source hoàn chỉnh giữ các script, tài sản plugin, và các symlink
   tương đối an toàn (bao gồm `AGENTS.md → CLAUDE.md`). Các symlink tuyệt đối, thoát ra ngoài, treo,
-  vòng lặp và tham chiếu `.git` cùng các tệp đặc biệt bị từ chối; các source bị giới hạn ở 20.000 tệp và 100 MiB.
+  vòng lặp và tham chiếu `.git` cùng các tệp đặc biệt bị từ chối; các source bị giới hạn ở 20.000 tệp và 100 MiB. Với marketplace lớn hơn, chỉ sao chép danh mục, thư mục plugin đã chọn và các tệp cần cho liên kết. Giới hạn áp dụng cho từng gói và cả tập hợp đã chọn.
 - Việc cài đặt gốc không phải bằng chứng kích hoạt runtime. Hãy khởi động lại/tải lại
   Agent và hoàn tất xác thực hoặc tin cậy hook trong Agent đó.
 - Codex chạy `codex` từ `PATH`. Khi nó không ở đó, Skillshare thử `/opt/homebrew/bin` và `/usr/local/bin` của Homebrew,

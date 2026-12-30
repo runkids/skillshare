@@ -525,7 +525,7 @@ Muse Code は、レビュー済みのスナップショットを `muse plugins i
 - Claude はネイティブな `.claude-plugin/plugin.json` package を必要とします。
 - Codex は `.codex-plugin/plugin.json` と、認識可能なポータブルなルート `plugin.json` package を受け付けます。両方を含む package では Codex がポータブルなルート `plugin.json` からインストールするため、Skillshare はその manifest のバージョンを、ない場合は `1.0.0` を想定します。どちらもなく `.claude-plugin/plugin.json` を持つ package も Codex に提供されます。Codex がその manifest を自身で読み、skills や MCP サーバーなど対応する部分だけを使うため、Claude の agent は Codex に提供されません。agent だけの package など、対応する部分を持たない package は Codex に提供されません。Skillshare は package を変換も書き換えもしません。Codex と同様に、不正な JSON または無関係なルート `plugin.json` は無視されます。明示的な `.codex-plugin/plugin.json` または認識可能な Agent Plugins ルート manifest は、無効、非対応、またはリンクであっても Claude の manifest で置き換えられることはありません。
 - source にはローカル plugin エントリを含むマーケットプレイスが含まれる場合があります。ネイティブカタログは plugin 名でマージされ、target ごとの package パスを保持します。外部エントリはそのリポジトリを直接追加するか、ネイティブにインストールしてインポートするよう指示とともに報告されます。コマンドベースの source は自動承認されません。
-- 完全な source スナップショットは、plugin のスクリプト、アセット、および安全な相対 symlink（`AGENTS.md → CLAUDE.md` を含む）を保持します。絶対パス、脱出、dangling、循環、`.git` を参照する symlink や特殊ファイルは拒否されます。source は 20,000 ファイルおよび 100 MiB に制限されます。
+- 完全な source スナップショットは、plugin のスクリプト、アセット、および安全な相対 symlink（`AGENTS.md → CLAUDE.md` を含む）を保持します。絶対パス、脱出、dangling、循環、`.git` を参照する symlink や特殊ファイルは拒否されます。source は 20,000 ファイルおよび 100 MiB に制限されます。 これを超えるマーケットプレイスでは、カタログ、選択したプラグインのフォルダー、リンク先の必要なファイルだけをコピーします。上限は各パッケージと選択全体の両方に適用されます。
 - ネイティブインストールは、ランタイムでの有効化を証明するものではありません。Agent を再起動/再読み込みし、その Agent 内で認証または hook trust を完了してください。
 - Codex は `PATH` の `codex` を実行します。`PATH` にない場合、Skillshare は Homebrew の
   `/opt/homebrew/bin` と `/usr/local/bin`、次に Codex デスクトップ app に同梱の CLI

@@ -817,6 +817,14 @@
   },
   {
     "file": "internal/plugin/source.go",
+    "function": "hashPayload",
+    "callee": "filepath.WalkDir",
+    "root": "root",
+    "reason": "plugin",
+    "note": "Resolve marketplace package links and count selected plugin entries before copying"
+  },
+  {
+    "file": "internal/plugin/source.go",
     "function": "hashTree",
     "callee": "filepath.WalkDir",
     "root": "root",

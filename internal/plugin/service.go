@@ -440,6 +440,9 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 			}
 			selectors = nil
 		}
+		if err := discovered.selectionWithinLimits(selectors); err != nil {
+			return nil, err
+		}
 		for _, selector := range selectors {
 			idx := slices.IndexFunc(discovered.Candidates, func(c Candidate) bool {
 				return c.Name == selector || (selector == "" && len(discovered.Candidates) == 1)
@@ -520,7 +523,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 				}
 				digest := hash([]byte(digestInput))[:16]
 				market := "skillshare-" + marketUnsafe.ReplaceAllString(c.Name, "-") + "-" + digest
-				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.Digest, Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
+				b := Binding{ID: c.Name + "@" + market, Source: discovered.Source, SourceRef: discovered.SourceRef, Commit: discovered.Commit, Plugin: c.Name, Digest: discovered.digestFor(c.Name), Version: c.TargetInfo[agent].Version, Components: c.TargetInfo[agent].Components}
 				switch agent {
 				case "cursor", "antigravity", "antigravity-cli", "copilot", "grok", "muse", "kimi", "hermes", "devin":
 					b.ID = c.Name
@@ -1460,7 +1463,8 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		}
 	}
 	c.Components, c.sourceVersion = candidate.TargetInfo[agent].Components, &candidate.Version
-	if disc.Digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
+	digest := disc.digestFor(plugin)
+	if digest == b.Digest && b.Pending == "" && source == b.Source && ref == b.SourceRef && plugin == b.Plugin && entry == b.Entry {
 		c.Action = "noop"
 	} else if r.Action == "check" {
 		c.Action = "update-available"
@@ -1470,9 +1474,9 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 		c.Binding.Source, c.Binding.SourceRef, c.Binding.Plugin, c.Binding.Entry = source, ref, plugin, entry
 		c.Binding.Version = candidate.TargetInfo[agent].Version
 		c.Binding.Commit = disc.Commit
-		c.Binding.Digest = disc.Digest
+		c.Binding.Digest = digest
 	} else {
-		c.Binding.Digest = disc.Digest
+		c.Binding.Digest = digest
 		c.Binding.Commit = disc.Commit
 		c.Binding.SourceRef = disc.SourceRef
 		c.Binding.Version = candidate.TargetInfo[agent].Version
