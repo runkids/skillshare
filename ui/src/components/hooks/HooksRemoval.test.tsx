@@ -4,17 +4,23 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hooksApi, type HookPreview } from '../../api/hooks';
+import { hooksApi, type HookInventory, type HookPreview } from '../../api/hooks';
 import { ApiError } from '../../api/http';
 import { I18nProvider } from '../../i18n';
 import { ToastProvider } from '../Toast';
 import HooksBlockDialog from './HooksBlockDialog';
 import HooksDropDialog from './HooksDropDialog';
+import HooksScope from './HooksScope';
 import type { ModelHook } from './hooksModel';
 
 vi.mock('../../api/hooks', async (load) => ({
   ...(await load<typeof import('../../api/hooks')>()),
   hooksApi: {
+    catalog: vi.fn(),
+    native: vi.fn(),
+    runs: vi.fn(),
+    previewRestore: vi.fn(),
+    restore: vi.fn(),
     preview: vi.fn(),
     configure: vi.fn(),
     previewDrop: vi.fn(),
@@ -140,5 +146,62 @@ describe('blocking a program', () => {
     open();
     await user.click(await screen.findByRole('button', { name: 'Save the rule only' }));
     expect(hooksApi.configure).toHaveBeenCalledWith({ block: [rule] }, 'rev-1', false);
+  });
+});
+
+describe('undoing a removal from several files', () => {
+  it('keeps asking until every file is back', async () => {
+    const user = userEvent.setup();
+    const paths = ['/a.json', '/b.json'];
+    vi.mocked(hooksApi.catalog).mockResolvedValue({});
+    vi.mocked(hooksApi.runs).mockResolvedValue({ dates: [], hooks: {}, groups: {} });
+    vi.mocked(hooksApi.native).mockResolvedValue({
+      recorded: true,
+      modified: {},
+      hooks: paths.map((path, i) => ({
+        id: path,
+        path,
+        target: ['claude', 'codex'][i],
+        event: 'Stop',
+        commands: ['tool-hook stop'],
+        program: 'tool-hook',
+        rule: { command: 'tool-hook *' },
+        group: 'program::tool-hook',
+        removable: true,
+      })),
+    });
+    vi.mocked(hooksApi.previewDrop).mockResolvedValue(preview(false) as never);
+    vi.mocked(hooksApi.applyDrop).mockResolvedValue({ applied: paths, backupIds: ['b1', 'b2'] });
+    vi.mocked(hooksApi.previewRestore).mockResolvedValue(preview(false) as never);
+    vi.mocked(hooksApi.restore).mockResolvedValue({ applied: [], backupIds: [] } as never);
+    const data = {
+      source: { path: '/s.yaml', configPath: '/s.yaml', entries: {} },
+      targets: [],
+      paths: {},
+      plan: { revision: 'r', fingerprint: 'f', sourcePath: '', blocked: false, changes: [] },
+      previewError: '',
+      backups: paths.map((path, i) => ({
+        id: `b${i + 1}`,
+        path,
+        target: 'claude',
+        time: '2026-12-31T00:00:00Z',
+      })),
+      unmanaged: [],
+    } as unknown as HookInventory;
+    wrap(<HooksScope data={data} />);
+    await user.click((await screen.findAllByRole('button', { name: /^tool-hook/ }))[0]);
+    await user.click((await screen.findAllByRole('button', { name: /^Remove/ })).at(-1)!);
+    const confirm = await screen.findByRole('button', { name: 'Remove 2 hooks' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    for (const left of [2, 1]) {
+      await waitFor(() => expect(screen.getAllByRole('radio')).toHaveLength(left));
+      const restore = screen.getByRole('button', { name: 'Restore this file' });
+      await waitFor(() => expect(restore).toBeEnabled());
+      await user.click(restore);
+    }
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(vi.mocked(hooksApi.restore).mock.calls.map(([id]) => id)).toEqual(['b1', 'b2']);
   });
 });

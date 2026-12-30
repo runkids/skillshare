@@ -50,7 +50,7 @@ export default function HooksCompareDialog({
     ...(owner.conflicting.length > 0 && { replaceRows: owner.conflicting.map((h) => h.id) }),
   };
   const preview = useQuery({
-    queryKey: queryKeys.hooksSyncPreview(project ?? '', [name, 'compare']),
+    queryKey: queryKeys.hooksSyncPreview(project ?? '', [name, 'compare'], takeover.replaceRows),
     queryFn: () => hooksApi.preview(takeover),
     gcTime: 0,
   });

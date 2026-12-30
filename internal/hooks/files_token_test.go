@@ -2,7 +2,9 @@ package hooks
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -103,6 +105,8 @@ func TestExpandFiles_QuotesPerShell(t *testing.T) {
 	home := scriptRef{dir: "/home/a b/.x/files"}
 	project := scriptRef{dir: ".claude/hooks/skillshare/n", project: projectScripts["claude"]}
 	windows := scriptRef{dir: `C:/Users/a b/files`, windows: true}
+	gemini := scriptRef{dir: ".gemini/n", project: projectScripts["gemini"]}
+	dollar := scriptRef{dir: "/a$b"}
 	for _, tc := range []struct {
 		ref             scriptRef
 		key, text, want string
@@ -114,13 +118,18 @@ func TestExpandFiles_QuotesPerShell(t *testing.T) {
 		{project, "command", `{files}/a.sh`, `"$CLAUDE_PROJECT_DIR/.claude/hooks/skillshare/n/a.sh"`},
 		{windows, "command", `sh {files}/a.sh`, `sh "C:/Users/a b/files/a.sh"`},
 		{home, "commandWindows", `sh {files}/a.sh`, `sh "/home/a b/.x/files/a.sh"`},
-		{home, "command", `bash "{files}/a.sh --x"`, `bash ""'/home/a b/.x/files/a.sh'" --x"`},
+		{home, "command", `bash "{files}/a.sh --x"`, `bash "/home/a b/.x/files/a.sh --x"`},
 		{home, "command", `sh -c 'cd {files} && ./a.sh'`, `sh -c 'cd '\''/home/a b/.x/files'\'' && ./a.sh'`},
-		{home, "command", `sh -c 'cd "{files}" && ./a.sh'`, `sh -c 'cd ""'\''/home/a b/.x/files'\''"" && ./a.sh'`},
+		{home, "command", `sh -c 'cd "{files}" && ./a.sh'`, `sh -c 'cd "/home/a b/.x/files" && ./a.sh'`},
 		{home, "command", `sh -lc "{files}/a.sh"`, `sh -lc "'/home/a b/.x/files/a.sh'"`},
 		{project, "command", `sh -c "{files}/a.sh x"`, `sh -c "\"\$CLAUDE_PROJECT_DIR/.claude/hooks/skillshare/n/a.sh\" x"`},
 		{windows, "command", `sh "{files}/a.sh --x"`, `sh "C:/Users/a b/files/a.sh --x"`},
 		{project, "commandWindows", `sh {files}/a.sh`, `sh "./.claude/hooks/skillshare/n/a.sh"`},
+		{gemini, "command", `sh "{files}/a.sh --x"`, `sh ""$GEMINI_PROJECT_DIR/.gemini/n/a.sh" --x"`},
+		{home, "command", `su me -c "sh {files}/a.sh"`, `su me -c "sh '/home/a b/.x/files/a.sh'"`},
+		// bash alone reads these two, so they are not run below.
+		{home, "command", `echo $'it\'s'; sh {files}/a.sh`, `echo $'it\'s'; sh '/home/a b/.x/files/a.sh'`},
+		{dollar, "command", "cat <<<end\nsh {files}/a.sh", "cat <<<end\nsh '/a$b/a.sh'"},
 		{home, "prompt", `read {files}`, `read {files}`},
 	} {
 		got := expandFiles(map[string]any{tc.key: tc.text}, tc.ref).(map[string]any)[tc.key]
@@ -131,5 +140,43 @@ func TestExpandFiles_QuotesPerShell(t *testing.T) {
 	args := expandFiles(map[string]any{"args": []any{"{files}/a.sh", "-x"}}, home).(map[string]any)["args"].([]any)
 	if args[0] != "/home/a b/.x/files/a.sh" || args[1] != "-x" {
 		t.Errorf("args = %v", args)
+	}
+}
+
+// Every way of writing a path that sh accepts has to reach the script, whatever the
+// folder is called.
+func TestExpandFiles_RunsInSh(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the folder names need a POSIX file system")
+	}
+	commands := []string{
+		`sh {files}/a.sh`, `sh "{files}/a.sh"`, `sh '{files}/a.sh'`, `cat "{files}"/data`,
+		`x="$(cat {files}/data)"; echo "$x"`, `x="$(cat "{files}/data")"; echo "$x"`, `echo "$(sh "{files}/a.sh")"`,
+		`d="$(dirname "{files}/a.sh")"; cat "$d/data"`, "echo \"`cat {files}/data`\"", "echo `cat {files}/data`",
+		`echo "$(echo "$(cat "{files}/data")")"`, `echo $(cat {files}/data) # don't`,
+		`n=$(wc -c "{files}/data") && echo OK`, `wc -c "{files}/data" >/dev/null && echo OK`, `sort -c '{files}/data' && echo OK`,
+		"# don't remove\nsh \"{files}/a.sh\"", "cat >/dev/null <<EOF\nit's\nEOF\nsh \"{files}/a.sh\"", "cat >/dev/null <<-'END'\n\tisn't\n\tEND\nsh {files}/a.sh",
+		"sh <<EOF\nsh '{files}/a.sh'\nEOF",
+		`sh -c "sh {files}/a.sh"`, `sh -c 'sh "{files}/a.sh"'`, `sh -c "sh '{files}/a.sh'"`, `sh -c 'sh -c "sh {files}/a.sh"'`,
+		`sh -c 'x="$(cat "{files}/data")"; echo "$x"'`, `sh -ec "cat \"{files}/data\""`, `eval "sh {files}/a.sh"`,
+		`cat "${NONE:-{files}/data}"`, `(cd {files} && sh ./a.sh)`, `case x in x) sh {files}/a.sh;; esac`, `echo $((1+1)) >/dev/null; sh {files}/a.sh`,
+	}
+	for _, name := range []string{"plain", "a b", "it's", `d"q`, "$HOME x", `back\slash`, "tick`s"} {
+		root := filepath.Join(t.TempDir(), name)
+		write(t, filepath.Join(root, "f", "a.sh"), "echo OK\n")
+		write(t, filepath.Join(root, "f", "data"), "OK\n")
+		for scope, ref := range map[string]scriptRef{
+			"global":  {dir: filepath.Join(root, "f")},
+			"project": {dir: "f", project: projectScripts["claude"]},
+		} {
+			for _, text := range commands {
+				command := expandFiles(map[string]any{"command": text}, ref).(map[string]any)["command"].(string)
+				cmd := exec.Command("sh", "-c", command)
+				cmd.Env = append(os.Environ(), "CLAUDE_PROJECT_DIR="+root, "HOME="+root)
+				if out, err := cmd.CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "OK" {
+					t.Errorf("%s, folder %q: %q\n  became %q\n  gave %q, %v", scope, name, text, command, out, err)
+				}
+			}
+		}
 	}
 }

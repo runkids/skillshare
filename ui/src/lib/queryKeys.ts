@@ -162,8 +162,8 @@ export const queryKeys = {
   hooksRender: (mutation: string) => ['hooks', 'render', mutation] as const,
   hooksExternalMatch: (rules: string) => ['hooks', 'external', rules] as const,
   hooksCodexTrustPreview: () => ['hooks-codex-trust-preview'] as const,
-  hooksSyncPreview: (project: string, replacing: readonly string[]) =>
-    ['hooks-sync-preview', project, replacing] as const,
+  hooksSyncPreview: (project: string, replacing: readonly string[], rows: readonly string[] = []) =>
+    ['hooks-sync-preview', project, replacing, rows] as const,
   hooksRemovePreview: (project: string | undefined, name: string) =>
     ['hooks-remove-preview', project, name] as const,
   hooksRestorePreview: (id: string) => ['hooks-restore-preview', id] as const,

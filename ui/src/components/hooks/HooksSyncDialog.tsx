@@ -54,7 +54,7 @@ export default function HooksSyncDialog({
     error: previewError,
     isPending,
   } = useQuery({
-    queryKey: queryKeys.hooksSyncPreview(project ?? '', replacing),
+    queryKey: queryKeys.hooksSyncPreview(project ?? '', replacing, rows),
     queryFn: () => hooksApi.preview(mutation),
     gcTime: 0,
     retry: false,

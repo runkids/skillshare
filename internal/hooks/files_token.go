@@ -5,6 +5,7 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,8 +13,12 @@ import (
 // under it.
 var filesToken = regexp.MustCompile(`\{files\}(/[A-Za-z0-9_][A-Za-z0-9_.-]*)?`)
 
-// scriptFlag ends the text before a quoted string that another shell reads as code.
-var scriptFlag = regexp.MustCompile(`(?:^|\s)-[A-Za-z]*c\s+$`)
+// shellCode ends the text before a quoted string that a shell reads as code. Other
+// programs have a -c too, such as "wc -c", and take the string as it is.
+var shellCode = regexp.MustCompile(`(?:^|[\s;&|(/` + "`" + `])(?:(?:ba|da|z|k)?sh(?:\.exe)?(?:\s+(?:-o\s+\w+|-\S+))*\s+-[A-Za-z]*c|(?:su|script|flock)\s[^;&|]*-[A-Za-z]*c|eval)\s+$`)
+
+// heredoc is the word after "<<" that ends the lines below it.
+var heredoc = regexp.MustCompile(`^<<-?\s*(?:'([A-Za-z_]\w*)'|"([A-Za-z_]\w*)"|\\?([A-Za-z_]\w*))`)
 
 // scriptRef writes a path inside an entry's script folder the way one Agent's hook
 // commands can use it.
@@ -81,43 +86,121 @@ func (r scriptRef) shell(file string) string {
 	return shellQuote(r.dir + file)
 }
 
-// shellIn is shell for a path that follows before in its command. Inside quotes it ends
-// them around the path, or, in code for another shell, quotes the path for that shell.
+// shellIn is shell for a path that follows before in its command. Inside quotes it needs
+// none of its own, except in code for another shell, which reads the path again.
 func (r scriptRef) shellIn(before, file string) string {
-	quote, start := openQuote(before)
-	switch {
-	case quote == 0:
+	open := openShell(before)
+	if len(open) == 0 {
 		return r.shell(file)
-	case scriptFlag.MatchString(before[:start]):
-		inner := before[start+1:]
-		if quote == '\'' {
-			return strings.ReplaceAll(r.shellIn(inner, file), "'", `'\''`)
-		}
-		return doubleQuoted.Replace(r.shellIn(unescaped.Replace(inner), file))
-	case quote == '"' && r.windows && r.project == "":
-		return filepath.ToSlash(r.dir) + file // cmd has no way to join quoted parts
 	}
-	return string(quote) + r.shell(file) + string(quote)
+	quoted := ""
+	switch in := open[len(open)-1]; in.kind {
+	case '\'', '"':
+		inner := before[in.start+1:]
+		switch {
+		case !shellCode.MatchString(before[:in.start]):
+			switch {
+			case in.kind == '\'' || strings.HasPrefix(r.project, "$"): // Gemini's root holds its own escapes
+				quoted = string(in.kind) + r.shell(file) + string(in.kind)
+			case r.project != "":
+				quoted = strings.ReplaceAll(r.shell(file), `"`, "")
+			case r.windows:
+				return filepath.ToSlash(r.dir) + file
+			default:
+				quoted = doubleQuoted.Replace(r.dir + file)
+			}
+		case in.kind == '\'':
+			return strings.ReplaceAll(r.shellIn(inner, file), "'", `'\''`)
+		default:
+			quoted = doubleQuoted.Replace(r.shellIn(unescaped.Replace(inner), file))
+		}
+	default:
+		quoted = r.shell(file)
+	}
+	// Between backticks and in a plain heredoc the shell takes one level of backslashes off first.
+	if slices.ContainsFunc(open, func(in shellPart) bool { return in.kind == '`' || in.kind == '<' && !in.literal }) {
+		return backquoted.Replace(quoted)
+	}
+	return quoted
 }
 
 var (
 	doubleQuoted = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
 	unescaped    = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\$`, `$`, "\\`", "`")
+	backquoted   = strings.NewReplacer(`\`, `\\`, `$`, `\$`, "`", "\\`")
 )
 
-// openQuote is the quote text leaves open and where it starts, 0 for none.
-func openQuote(text string) (quote byte, start int) {
+// shellPart is a part of a command that is still open: a quote, "$(" or another
+// parenthesis, a backtick, or the lines of a heredoc.
+type shellPart struct {
+	kind  byte // one of ' " ( ` <
+	start int
+	end   string // the line that ends a heredoc
+	// literal is a heredoc whose word is quoted, so the shell changes nothing in it.
+	literal bool
+}
+
+// openShell lists the parts text leaves open, the innermost last. A quote inside "$(…)"
+// is one of its own, whatever stands around it.
+func openShell(text string) []shellPart {
+	var open []shellPart
+	last := func(kind byte) int {
+		return slices.IndexFunc(open, func(in shellPart) bool { return in.kind == kind })
+	}
+	var pending shellPart // a heredoc that starts on the next line
 	for i := 0; i < len(text); i++ {
-		switch c := text[i]; {
-		case c == '\\' && quote != '\'':
+		if at := last('<'); at >= 0 && text[i-1] == '\n' {
+			line, _, _ := strings.Cut(text[i:], "\n")
+			if strings.TrimLeft(line, "\t") == open[at].end {
+				open = open[:at]
+				i += len(line)
+				continue
+			}
+		}
+		var in byte
+		if len(open) > 0 {
+			in = open[len(open)-1].kind
+		}
+		c := text[i]
+		switch {
+		case in == '\'':
+			if c == '\'' {
+				open = open[:len(open)-1]
+			}
+		case c == '\\':
 			i++
-		case quote == 0 && (c == '\'' || c == '"'):
-			quote, start = c, i
-		case c == quote:
-			quote = 0
+		case c == '"' && in == '"', c == ')' && in == '(':
+			open = open[:len(open)-1]
+		case c == '`' && last('`') >= 0:
+			open = open[:last('`')]
+		case c == '$' && strings.HasPrefix(text[i:], "$("):
+			i++
+			open = append(open, shellPart{kind: '(', start: i})
+		case c == '"' || c == '`':
+			open = append(open, shellPart{kind: c, start: i})
+		case in == '"':
+		case c == '\'' || c == '(':
+			open = append(open, shellPart{kind: c, start: i})
+		case c == '#' && (i == 0 || strings.ContainsRune(" \t\n;&|(", rune(text[i-1]))):
+			if end := strings.IndexByte(text[i:], '\n'); end >= 0 {
+				i += end - 1
+			} else {
+				i = len(text)
+			}
+		case strings.HasPrefix(text[i:], "<<<"):
+			i += 2
+		case c == '<' && pending.end == "":
+			if m := heredoc.FindStringSubmatch(text[i:]); m != nil {
+				pending = shellPart{kind: '<', end: m[1] + m[2] + m[3], literal: m[3] == "" || strings.Contains(m[0], `\`)}
+				i += len(m[0]) - 1
+			}
+		case c == '\n' && pending.end != "":
+			pending.start = i
+			open = append(open, pending)
+			pending = shellPart{}
 		}
 	}
-	return quote, start
+	return open
 }
 
 func (r scriptRef) plain(file string) string {
@@ -134,15 +217,25 @@ func (r scriptRef) powershell(file string) string {
 // replaceFilesToken puts each path in text for {files}. Quotes the user put around the
 // whole path are replaced by the ones the path needs.
 func replaceFilesToken(text string, path func(before, file string) string) string {
+	// A quote that never closes was read wrongly, so nothing about the quotes is certain.
+	known := !slices.ContainsFunc(openShell(text), func(in shellPart) bool { return in.kind == '"' || in.kind == '\'' })
 	var out strings.Builder
 	last := 0
 	for _, m := range filesToken.FindAllStringIndex(text, -1) {
 		from, to := m[0], m[1]
 		file := strings.TrimPrefix(text[from:to], "{files}")
-		if quote, start := openQuote(text[:from]); quote != 0 && start == from-1 && to < len(text) && text[to] == quote && !scriptFlag.MatchString(text[:start]) {
-			from, to = from-1, to+1
+		before := ""
+		if known {
+			before = text[:from]
+			if open := openShell(before); len(open) > 0 && to < len(text) {
+				in := open[len(open)-1]
+				if in.start == from-1 && in.kind == text[to] && in.kind != '`' && !shellCode.MatchString(text[:in.start]) {
+					from, to = from-1, to+1
+					before = text[:from]
+				}
+			}
 		}
-		out.WriteString(text[last:from] + path(text[:from], file))
+		out.WriteString(text[last:from] + path(before, file))
 		last = to
 	}
 	return out.String() + text[last:]

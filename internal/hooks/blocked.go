@@ -209,8 +209,11 @@ func (pl *planner) blockedFiles(d *desired, state ledger) ([]*filePlan, error) {
 				rule := pl.blocksFile(src.agent, path)
 				var before, left map[string]any
 				if rule == nil && src.agent == "copilot" {
-					if data, _, _, err := safeRead(path); err == nil {
-						before, _ = copilotHooks(name, data)
+					// A linked file runs like any other; it is reported below and never written.
+					if real, err := filepath.EvalSymlinks(path); err == nil {
+						if data, _, _, err := safeRead(real); err == nil {
+							before, _ = copilotHooks(name, data)
+						}
 					}
 					left, rule = unblockedEvents(pl.source.Blocked, before)
 				}
@@ -221,7 +224,7 @@ func (pl *planner) blockedFiles(d *desired, state ledger) ([]*filePlan, error) {
 					continue
 				}
 				if checkPath(base, path) != nil {
-					pl.noteBlocked(src.target, path, root, name, rule, "inactive", blockedLinkMessage)
+					pl.noteCommands(pl.noteBlocked(src.target, path, root, name, rule, "inactive", blockedLinkMessage), before)
 					continue
 				}
 				if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
@@ -299,7 +302,8 @@ func (s *Service) MatchBlocked(rules []External) ([][]Unmanaged, error) {
 		if err := rule.check(fmt.Sprintf("rules[%d]", i)); err != nil {
 			return nil, err
 		}
-		source, err := s.loadSource()
+		// Entries sync refuses stay out of the plan; they say nothing about what the rule names.
+		source, err := s.readSource()
 		if err != nil {
 			return nil, err
 		}

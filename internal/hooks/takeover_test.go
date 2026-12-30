@@ -199,6 +199,28 @@ func TestReplace_PickedCopyThatRunsSomethingElse(t *testing.T) {
 	}
 }
 
+func TestReplace_EveryPickedCopyGoes(t *testing.T) {
+	e := newEnv(t)
+	path := filepath.Join(e.home, ".claude", "settings.json")
+	const two = `{"matcher":"Bash","hooks":[{"type":"command","command":"guard"}]},{"matcher":"Edit","hooks":[{"type":"command","command":"lint"}]}`
+	save(t, e.service, Mutation{Name: "both", Entry: entry(t, `{"bindings":{"claude":{"events":{"PreToolUse":[`+two+`]}}}}`)})
+	write(t, path, `{"hooks":{"PreToolUse":[`+strings.NewReplacer(`"guard"`, `"guard --soft"`, `"lint"`, `"lint --soft"`).Replace(two)+`]}}`)
+	list, err := e.service.NativeHooks()
+	must(t, err)
+	m := Mutation{Name: "both", Replace: true}
+	for _, row := range list.Hooks {
+		m.ReplaceRows = append(m.ReplaceRows, row.ID)
+	}
+	save(t, e.service, m)
+	var got []string
+	for _, item := range events(t, path, true)["PreToolUse"] {
+		got = append(got, handlerNames(item)...)
+	}
+	if want := []string{"guard", "lint"}; !slices.Equal(got, want) {
+		t.Errorf("file runs %q, want %q", got, want)
+	}
+}
+
 // Regressions for #1954 and #1972: replace took whatever stood where Skillshare
 // last wrote its hook, or the whole group, and deleted hooks the user wrote.
 func TestReplace_KeepsTheUsersOwnHooks(t *testing.T) {

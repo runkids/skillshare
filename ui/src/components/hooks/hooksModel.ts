@@ -308,9 +308,27 @@ export function hooksModel(
   return { owners: list, hooks: list.flatMap((o) => o.hooks) };
 }
 
-/** A command's program or script name, which an edit of its arguments leaves as it was. */
-const stem = (command: string) =>
-  commandScriptStem(command) || (command.trim().split(/\s+/)[0] ?? '');
+/** Programs that run many unrelated hooks, so sharing one says nothing. */
+const COMMON =
+  /^(sh|bash|zsh|dash|ksh|fish|env|sudo|node|deno|bun|tsx|python3?|ruby|perl|php|npx|bunx|uvx?|pnpm|yarn|npm|go|cargo|make|just|task|docker|git|gh|curl|wget|jq|cat|echo|printf|touch|cp|mv|rm|test|\[|date|grep|sed|awk|osascript|notify-send|say|afplay|pwsh|powershell|cmd)(\.exe)?$/;
+
+/**
+ * Whether a hook in the file is likely ours after an edit, since taking ours back removes it. A
+ * script's or a program's own name says so. A common program such as `make` also runs hooks of
+ * the user's own, so its next word has to agree too, and inline code never does.
+ */
+const edited = (ours: ModelHook, theirs: ModelHook) => {
+  if (ours.slot !== theirs.slot) return false;
+  const script = commandScriptStem(ours.command);
+  if (script) return script === commandScriptStem(theirs.command);
+  const [program = '', next = ''] = ours.command.trim().split(/\s+/);
+  const [other, otherNext = ''] = theirs.command.trim().split(/\s+/);
+  return (
+    ours.matcher === theirs.matcher &&
+    program === other &&
+    (!COMMON.test(program.replace(/^.*[\\/]/, '')) || (/^\w/.test(next) && next === otherNext))
+  );
+};
 
 /**
  * An element changed by hand in an Agent's file is read back as somebody else's hook. When it sits
@@ -320,9 +338,7 @@ function attachConflicting(owners: Map<string, HookOwner>) {
   for (const owner of owners.values()) {
     for (const change of owner.conflicts) {
       const ours = owner.hooks.filter((h) => h.key === change.target && h.command);
-      const theirs = (h: ModelHook) =>
-        h.key === change.target &&
-        ours.some((o) => o.slot === h.slot && stem(o.command) === stem(h.command));
+      const theirs = (h: ModelHook) => h.key === change.target && ours.some((o) => edited(o, h));
       for (const other of owners.values()) {
         if (other.mine || other.other || other.project !== owner.project) continue;
         const taken = other.hooks.filter(theirs);
@@ -330,7 +346,7 @@ function attachConflicting(owners: Map<string, HookOwner>) {
         owner.conflicting.push(...taken);
         // The file runs its own version already, so the hook is not waiting and its runs are that one's.
         for (const o of ours) {
-          const there = taken.find((h) => h.slot === o.slot && stem(h.command) === stem(o.command));
+          const there = taken.find((h) => edited(o, h));
           if (there) Object.assign(o, { id: there.id, state: 'live' });
         }
         other.hooks = other.hooks.filter((h) => !taken.includes(h));

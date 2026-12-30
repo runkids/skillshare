@@ -1032,9 +1032,11 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 			}
 			if agent != "antigravity" && i < 0 {
 				// The user picked this element as the edited copy, so nobody guesses.
-				i = slices.IndexFunc(items, func(item any) bool { return pl.source.replaceItems[itemKey(path, w.event, item)] })
-				if i >= 0 && taken[w.event][i] != "" {
-					i = -1
+				for at, item := range items {
+					if taken[w.event][at] == "" && pl.source.replaceItems[itemKey(path, w.event, item)] {
+						i = at
+						break
+					}
 				}
 			}
 			op := elementOp{Key: key, Event: w.event, Index: -1, Value: w.value}

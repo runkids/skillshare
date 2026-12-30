@@ -335,6 +335,7 @@ describe('a conflicting hook changed by hand', () => {
       id: 'theirs',
       group: 'program::guard-push',
       event: 'PreToolUse',
+      matcher: 'Bash',
       commands: ['guard-push --allow-lease'],
       ...over,
     });
@@ -348,6 +349,24 @@ describe('a conflicting hook changed by hand', () => {
   it('counts as running, with the runs of what the file holds', () => {
     const m = hooksModel(inventory({ entries: { guard }, changes }), native([theirs({})]), catalog);
     expect(m.owners[0].hooks.map((h) => [h.id, h.state])).toEqual([['theirs', 'live']]);
+  });
+
+  it.each([
+    ['bash -c "guard-push"', 'bash -c "my-own-audit"', 'Bash'],
+    ['python3 -m guard', 'python3 -m mine', 'Bash'],
+    ['make guard', 'make mine', 'Bash'],
+    ['npx guard', 'npx mine', 'Bash'],
+    ['guard-push', 'guard-push --mine', 'Edit'],
+  ])('does not take a hook of the user: %s is not %s', (ours, own, matcher) => {
+    const m = hooksModel(
+      inventory({
+        entries: { guard: { bindings: { claude: on('PreToolUse', ours, 'Bash') } } },
+        changes,
+      }),
+      native([theirs({ commands: [own], matcher })]),
+      catalog,
+    );
+    expect(m.owners[0].conflicting).toEqual([]);
   });
 
   it('leaves the same program at another moment alone', () => {

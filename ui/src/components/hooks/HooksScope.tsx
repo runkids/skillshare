@@ -885,6 +885,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
       )}
       {backups && (
         <HooksRestoreDialog
+          key={backups.ids?.join() ?? ''}
           // An undo can point at a project's file, which the global list leaves out.
           backups={
             backups.ids
@@ -892,7 +893,12 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
               : scopeHooksBackups
           }
           onClose={() => setBackups(null)}
-          onRestored={() => done(t('hooks.toast.restored'))}
+          onRestored={(id) => {
+            done(t('hooks.toast.restored'));
+            // One removal can change several files, each with its own backup.
+            const left = backups.ids?.filter((other) => other !== id);
+            if (left?.length) setBackups({ ids: left });
+          }}
         />
       )}
       {project && (

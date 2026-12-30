@@ -42,11 +42,21 @@ func TestProgramOf_NamesWhatRunsAndMatchesIt(t *testing.T) {
 		{"npx foo-hook || true", "foo-hook", "npx foo-hook || true"},
 		{"command -v x >/dev/null && x hook", "x", "command -v x >/dev/null && x hook"},
 		{"API_TOKEN=abc123 x && y", "x", "API_TOKEN=* x && y"},
-		{"osascript -e 'display notification \"x\"'", "osascript", "osascript *"},
+		{"osascript -e 'display notification \"x\"'", "osascript", "osascript -e 'display notification \"x\"'"},
+		{`curl -s "https://x.example/h?token=abc12345"`, "curl", `curl -s "https://x.example/h?*"`},
 	} {
 		name, rule := programOf(tc.command)
 		if name != tc.name || rule.Command != tc.rule {
 			t.Errorf("%s\n  = %q %q, want %q %q", tc.command, name, rule.Command, tc.name, tc.rule)
+		}
+	}
+	for _, command := range []string{
+		`curl -s "https://api.example.com/{id}?key=SECRET123abc" | cat`,
+		`curl -H "Authorization: Bearer SECRET123abc" https://x.example/${Y}`,
+		`curl -s https://user:SECRET123abc@example.com/h/${X}`,
+	} {
+		if _, rule := programOf(command); strings.Contains(rule.Command, "SECRET") || !wildcard(rule.Command, command) || rule.Command == "*" {
+			t.Errorf("rule for %q = %q, want it to match without the credential", command, rule.Command)
 		}
 	}
 	for _, command := range []string{"", "*", "node -e 'x()'", "sh -c 'a; b'", "echo a; echo b", `"unterminated`, "git diff --quiet || exit 2", "FOO=1", "/bin/ls | wc"} {
@@ -197,6 +207,11 @@ func TestMatchBlocked_SaysWhatASyncTakesOutAndWhatStays(t *testing.T) {
 	if len(matches[0]) != 2 || len(matches[1]) != 0 {
 		t.Errorf("matches = %+v", matches)
 	}
+	write(t, e.config, "targets: {}\nhooks:\n  entries:\n    bad: {bindings: {nobody: {events: {Stop: [{}]}}}}\n")
+	if broken, err := e.service.MatchBlocked([]External{{Command: "*/tool-hook *"}}); err != nil || len(broken[0]) != 2 {
+		t.Errorf("beside an entry sync refuses, matches = %+v, %v", broken, err)
+	}
+	write(t, e.config, "targets: {}\n")
 	p, err := e.service.PreviewMutation(Mutation{Block: []External{{Command: "*/tool-hook *"}}})
 	must(t, err)
 	for _, c := range p.Changes {
@@ -304,6 +319,28 @@ func TestBlocked_LeavesLinksAlone(t *testing.T) {
 	must(t, err)
 	if len(p.Changes) != 1 || p.Changes[0].Action != "inactive" || p.Changes[0].Message != blockedLinkMessage {
 		t.Fatalf("changes = %+v, want the reason it stays", p.Changes)
+	}
+}
+
+func TestBlocked_ReportsWhatALinkedCopilotFileRuns(t *testing.T) {
+	e := newEnv(t)
+	real := filepath.Join(filepath.Dir(e.home), "tools.json")
+	link := filepath.Join(e.home, ".copilot", "hooks", "tools.json")
+	const body = `{"version":1,"hooks":{"sessionStart":[{"type":"command","bash":"/x/tool-hook start"}]}}`
+	write(t, real, body)
+	must(t, os.MkdirAll(filepath.Dir(link), 0755))
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip(err)
+	}
+	matches, err := e.service.MatchBlocked([]External{{Command: "*/tool-hook *"}})
+	must(t, err)
+	if len(matches[0]) != 1 || matches[0][0].Reason != blockedLinkMessage {
+		t.Fatalf("matches = %+v, want the linked file with the reason it stays", matches)
+	}
+	must(t, e.service.AddBlocked(External{Command: "*/tool-hook *"}))
+	sync(t, e.service)
+	if data, err := os.ReadFile(real); err != nil || string(data) != body {
+		t.Errorf("the linked file changed: %s, %v", data, err)
 	}
 }
 

@@ -65,6 +65,9 @@ var (
 	assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 	// runners start another program or script, which is the one to name.
 	runners = map[string]bool{"sh": true, "bash": true, "zsh": true, "fish": true, "dash": true, "ksh": true, "env": true, "exec": true, "command": true, "sudo": true, "nohup": true, "time": true, "node": true, "deno": true, "bun": true, "tsx": true, "python": true, "python3": true, "ruby": true, "perl": true, "php": true, "npx": true, "bunx": true, "uvx": true, "uv": true, "pnpm": true, "yarn": true, "npm": true, "run": true, "dlx": true, "pwsh": true, "powershell": true, "cmd": true}
+	// common programs run hooks of many tools and of the user, so their name says nothing
+	// about who wrote one.
+	common = map[string]bool{"awk": true, "cargo": true, "cat": true, "cp": true, "curl": true, "date": true, "docker": true, "echo": true, "gh": true, "git": true, "go": true, "grep": true, "jq": true, "just": true, "make": true, "mv": true, "notify-send": true, "open": true, "osascript": true, "printf": true, "rm": true, "say": true, "sed": true, "task": true, "test": true, "touch": true, "wget": true, "afplay": true}
 	// systemDirs hold programs every machine has; a path below them names nobody.
 	systemDirs = []string{"/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/dev/", "/tmp/", "/etc/", "/proc/"}
 	// sharedDirs are home folders many programs write to, so the next part names one.
@@ -86,8 +89,20 @@ func programOf(command string) (string, External) {
 	words, simple := shellWords(command)
 	exact := External{Command: command}
 	// The rule is saved in the config and the log, where a credential must not go.
-	if hidden := strings.ReplaceAll(textdiff.Scrub(command), textdiff.Mask, "*"); wildcard(hidden, command) {
-		exact.Command = hidden
+	if scrubbed := textdiff.Scrub(command); strings.Contains(scrubbed, textdiff.Mask) {
+		exact.Command = strings.ReplaceAll(scrubbed, textdiff.Mask, "*")
+		if !wildcard(exact.Command, command) {
+			// Hiding a part of a URL may write the rest of it differently. Keep the ends both
+			// have, which hold no credential.
+			head, tail := 0, 0
+			for head < min(len(scrubbed), len(command)) && scrubbed[head] == command[head] {
+				head++
+			}
+			for tail < min(len(scrubbed), len(command))-head && scrubbed[len(scrubbed)-1-tail] == command[len(command)-1-tail] {
+				tail++
+			}
+			exact.Command = command[:head] + "*" + command[len(command)-tail:]
+		}
 	}
 	fits := func(name, pattern string) (string, External) {
 		if strings.Trim(pattern, "*") != "" && wildcard(pattern, command) {
@@ -124,7 +139,7 @@ func programOf(command string) (string, External) {
 			}
 			continue
 		}
-		if !simple {
+		if !simple || common[name] {
 			return name, exact
 		}
 		start := w.end - len(w.text)
