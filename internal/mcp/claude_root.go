@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"skillshare/internal/utils"
 )
 
 // claudeProjectRoot returns the directory key Claude Code uses in ~/.claude.json
@@ -13,7 +15,7 @@ func claudeProjectRoot(projectRoot string) string {
 	if projectRoot == "" {
 		return ""
 	}
-	resolved := evalExistingSymlinks(projectRoot)
+	resolved := utils.ResolveExisting(projectRoot)
 	for cur := resolved; ; {
 		dotGit := filepath.Join(cur, ".git")
 		if info, err := os.Stat(dotGit); err == nil {
@@ -53,7 +55,7 @@ func mainWorktreeRoot(checkout, dotGitFile string) string {
 	if !filepath.IsAbs(gitDir) {
 		gitDir = filepath.Join(checkout, gitDir)
 	}
-	gitDir = evalExistingSymlinks(gitDir)
+	gitDir = utils.ResolveExisting(gitDir)
 
 	commonRaw, err := os.ReadFile(filepath.Join(gitDir, "commondir"))
 	if err != nil {
@@ -67,35 +69,14 @@ func mainWorktreeRoot(checkout, dotGitFile string) string {
 	if !filepath.IsAbs(commonDir) {
 		commonDir = filepath.Join(gitDir, commonDir)
 	}
-	commonDir = evalExistingSymlinks(commonDir)
+	commonDir = utils.ResolveExisting(commonDir)
 	if filepath.Base(commonDir) != ".git" {
 		return ""
 	}
-	return evalExistingSymlinks(filepath.Dir(commonDir))
+	return utils.ResolveExisting(filepath.Dir(commonDir))
 }
 
-// evalExistingSymlinks resolves symlinks along the deepest existing prefix of path
-// so paths whose leaf folder has not been created yet still canonicalize symlinked ancestors.
-func evalExistingSymlinks(path string) string {
-	cleaned := filepath.Clean(path)
-	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil {
-		return filepath.Clean(resolved)
-	}
-	var tail []string
-	cur := cleaned
-	for {
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return cleaned
-		}
-		tail = append(tail, filepath.Base(cur))
-		cur = parent
-		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
-			out := resolved
-			for i := len(tail) - 1; i >= 0; i-- {
-				out = filepath.Join(out, tail[i])
-			}
-			return filepath.Clean(out)
-		}
-	}
+func isClaudeRepo(root string) bool {
+	_, err := os.Stat(filepath.Join(root, ".git"))
+	return err == nil
 }

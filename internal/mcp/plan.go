@@ -69,6 +69,18 @@ func changeRoot(target, path, current string, roots []string) string {
 	return ""
 }
 
+// Several mcp.projects folders can share a single Claude off list. Only
+// legacy ownership without a recorded scope needs path-based inference.
+func (o ownership) changeRoot(current string, roots []string) string {
+	if strings.HasPrefix(o.Target, claudeOffPrefix) && o.Root != nil {
+		if current != "" {
+			return ""
+		}
+		return *o.Root
+	}
+	return changeRoot(o.Target, o.Path, current, roots)
+}
+
 // Plan is a redacted, optimistic-concurrency-protected preview.
 type Plan struct {
 	SaveOnly   bool   `json:"saveOnly,omitempty"`
@@ -156,6 +168,7 @@ type filePlan struct {
 	mode          os.FileMode
 	section       string
 	changes       map[string]map[string]any
+	switchRoots   map[string]string // Claude off-list server to declaring project
 	// museDrop names Skillshare's own copies under Muse's mcp_servers that go, a write of
 	// its own.
 	museDrop map[string]bool
@@ -230,7 +243,7 @@ func (s *Service) loadLedger() (ledger, []byte, error) {
 func (s *Source) forget(state ledger, current string) {
 	roots := sortedKeys(s.Projects)
 	for key, owned := range state.Entries {
-		if owned.Owner == s.ConfigPath && s.unmanaged[changeRoot(owned.Target, owned.Path, current, roots)+"\x00"+owned.Name] {
+		if owned.Owner == s.ConfigPath && s.unmanaged[owned.changeRoot(current, roots)+"\x00"+owned.Name] {
 			delete(state.Entries, key)
 		}
 	}
@@ -824,7 +837,21 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 					changed = nil
 				}
 			}
-			change := Change{Target: shown, Path: path, Name: name, Root: changeRoot(target, path, s.ProjectRoot, projectRoots)}
+			change := Change{Target: shown, Path: path, Name: name}
+			if strings.HasPrefix(target, claudeOffPrefix) {
+				if want == nil {
+					root = owned.changeRoot(s.ProjectRoot, projectRoots)
+				}
+				if s.ProjectRoot == "" {
+					change.Root = root
+				}
+				if f.switchRoots == nil {
+					f.switchRoots = make(map[string]string)
+				}
+				f.switchRoots[name] = root
+			} else {
+				change.Root = changeRoot(target, path, s.ProjectRoot, projectRoots)
+			}
 			if change.Switch = switchOnly(target, want); want == nil {
 				change.Switch = switchOnly(target, current)
 			}
@@ -933,7 +960,7 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				p.Blocked = true
 			} else if target == "claude" && want != nil && local[path][name] != nil {
 				change.Message = "a local scope server of the same name in ~/.claude.json overrides this one in this project; remove it with: claude mcp remove " + name + " -s local"
-			} else if claudeRoot, ok := strings.CutPrefix(target, claudeOffPrefix); ok && want != nil && root != "" && evalExistingSymlinks(root) != claudeRoot {
+			} else if claudeRoot, ok := strings.CutPrefix(target, claudeOffPrefix); ok && want != nil && root != "" && isClaudeRepo(claudeRoot) {
 				change.Message = "turns off the server for the whole repository (" + claudeRoot + "), including its worktrees"
 			}
 			p.Changes = append(p.Changes, change)

@@ -631,6 +631,7 @@ func TestClaudeDisabledResolvesWorktreeSubfolderAndSymlink(t *testing.T) {
 		wantKey     string
 		wantMessage bool
 	}{
+		{name: "main repo", projectRoot: mainRepo, wantKey: mainRepo, wantMessage: true},
 		{name: "linked worktree", projectRoot: worktree, wantKey: mainRepo, wantMessage: true},
 		{name: "repository subfolder", projectRoot: subfolder, wantKey: mainRepo, wantMessage: true},
 		{name: "symlinked project", projectRoot: symlinkedProj, wantKey: realStandalone, wantMessage: false},
@@ -739,4 +740,59 @@ func TestClaudeDisabledResolvesWorktreeSubfolderAndSymlink(t *testing.T) {
 			t.Fatalf("expected legacy worktree entry migrated to main repo, got %v", got)
 		}
 	})
+}
+
+func TestClaudeDisabledSiblingProjects(t *testing.T) {
+	s, tmp := projectsService(t, `mcp:
+  targets: [claude]
+  servers:
+    docs:
+      url: https://example.com/docs
+    tools:
+      url: https://example.com/tools
+  projects:
+    $TMP/p1:
+      targets: [claude]
+      servers:
+        tools:
+          disabled: true
+    $TMP/p2:
+      targets: [claude]
+      servers:
+        docs:
+          disabled: true
+`)
+	if err := os.Mkdir(filepath.Join(tmp, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Preview()
+	if err != nil || p.Blocked {
+		t.Fatalf("preview: %+v %v", p, err)
+	}
+	second := filepath.Join(tmp, "p2")
+	file := filepath.Join(tmp, ".claude.json")
+	for _, c := range p.Changes {
+		if c.Switch && c.Name == "docs" && c.Root != second {
+			t.Errorf("wrong scope: %+v", c)
+		}
+	}
+	if got := p.EntryChanges(file, second); len(got) != 1 || got[0].Path != "docs" {
+		t.Errorf("wrong changes: %+v", got)
+	}
+	if _, err := s.ApplyProject(p.Revision, second); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil || !strings.Contains(string(data), `"docs"`) || strings.Contains(string(data), `"tools"`) {
+		t.Fatalf("wrong switches: %s, %v", data, err)
+	}
+	state, _, err := s.loadLedger()
+	if err != nil || len(state.Entries) != 1 {
+		t.Fatalf("ownership: %+v, %v", state, err)
+	}
+	p.source.unmanaged = map[string]bool{second + "\x00docs": true}
+	p.source.forget(state, "")
+	if len(state.Entries) != 0 {
+		t.Fatalf("still owned: %+v", state)
+	}
 }

@@ -27,6 +27,9 @@ func (p *Plan) EntryChanges(path, project string) []install.FileChange {
 			continue
 		}
 		for _, name := range sortedKeys(f.changes) {
+			if scope := f.switchRoots[name]; scope != "" && scope != project {
+				continue
+			}
 			old, next := before.Entries[name], after.Entries[name]
 			status := "modified"
 			switch {
