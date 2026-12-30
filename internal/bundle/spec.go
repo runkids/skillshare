@@ -520,6 +520,13 @@ func inspectPluginDir(dir, relPath string) (PluginInfo, error) {
 	if rootEntries, err := os.ReadDir(dir); err == nil {
 		for _, e := range rootEntries {
 			name := e.Name()
+			if name == ".mcp.json" && !e.IsDir() {
+				info.Skipped = append(info.Skipped, SkippedItem{
+					Kind:   "file",
+					Name:   name,
+					Reason: "vendor MCP configuration (only root mcp.json is unpacked)",
+				})
+			}
 			if !e.IsDir() {
 				continue
 			}

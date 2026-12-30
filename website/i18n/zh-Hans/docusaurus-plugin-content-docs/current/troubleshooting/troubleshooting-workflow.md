@@ -73,11 +73,15 @@ skillshare sync
 
 ```bash
 # 查看当前配置
-cat ~/.config/skillshare/config.yaml
+cat "${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
 
-# 重置配置
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 目标备份不包含 config.yaml。保留原文件，同步前恢复 MCP、钩子、extras 和过滤器设置。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ### Git 问题
@@ -147,14 +151,13 @@ skillshare sync
 # 备份当前状态
 skillshare backup
 
-# 移除配置（保留 Skill）
-rm ~/.config/skillshare/config.yaml
-
-# 重新初始化
-skillshare init
-
-# Sync
-skillshare sync
+# 目标备份不包含 config.yaml。保留原文件，同步前恢复 MCP、钩子、extras 和过滤器设置。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

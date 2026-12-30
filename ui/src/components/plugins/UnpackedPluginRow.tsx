@@ -9,6 +9,7 @@ import BundleVersion from '../bundles/BundleVersion';
 import { bundleChange } from '../bundles/bundleView';
 import { useBundles } from '../bundles/useBundles';
 import { targetLabel } from '../mcp/mcpView';
+import Reveal from '../Reveal';
 import { resourceHref } from '../../lib/resourceNames';
 
 /**
@@ -62,7 +63,7 @@ export default function UnpackedPluginRow({ item }: { item: BundleListItem }) {
         >
           <ChevronRight
             size={14}
-            className={`transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+            className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
           />
         </button>
         <span className="ss-cat plugin sm">
@@ -116,42 +117,40 @@ export default function UnpackedPluginRow({ item }: { item: BundleListItem }) {
           )}
         </BundleMenu>
       </div>
-      {open && (
-        <>
-          {installedSkills.map((skill) => (
-            <div key={`skill:${skill}`} className="ss-r !min-h-11" style={indent}>
-              <Puzzle size={14} className="flex-none text-ink-3" />
-              <Link
-                // The path (vendor/foo with --into) as the flat name the detail page looks up.
-                to={resourceHref({ flatName: skill.replaceAll('/', '__'), kind: 'skill' })}
-                className="font-mono text-[13px] font-semibold hover:underline"
-              >
-                {skill}
+      <Reveal open={open} className="ss-rv">
+        {installedSkills.map((skill) => (
+          <div key={`skill:${skill}`} className="ss-r !min-h-11" style={indent}>
+            <Puzzle size={14} className="flex-none text-ink-3" />
+            <Link
+              // The path (vendor/foo with --into) as the flat name the detail page looks up.
+              to={resourceHref({ flatName: skill.replaceAll('/', '__'), kind: 'skill' })}
+              className="font-mono text-[13px] font-semibold hover:underline"
+            >
+              {skill}
+            </Link>
+            <span className="text-xs text-ink-3">{t('bundle.plugins.skill')}</span>
+          </div>
+        ))}
+        {installedMcps.map((server) => (
+          <div key={`mcp:${server}`} className="ss-r !min-h-11" style={indent}>
+            <Plug size={14} className="flex-none text-ink-3" />
+            <span className="font-mono text-[13px] font-semibold">{server}</span>
+            <span className="text-xs text-ink-3">
+              {t('bundle.plugins.server', { targets: serverTargets || t('mcp.usesDefaults') })}
+            </span>
+          </div>
+        ))}
+        {notAdded > 0 && (
+          <div className="ss-r !min-h-10" style={indent}>
+            <span className="text-xs text-ink-3">
+              {t(plural('bundle.plugins.notAdded', notAdded), { count: notAdded })}{' '}
+              <Link to={`/plugins?bundle=${encodeURIComponent(name)}`} className="ss-more">
+                {t('bundle.plugins.choose')}
               </Link>
-              <span className="text-xs text-ink-3">{t('bundle.plugins.skill')}</span>
-            </div>
-          ))}
-          {installedMcps.map((server) => (
-            <div key={`mcp:${server}`} className="ss-r !min-h-11" style={indent}>
-              <Plug size={14} className="flex-none text-ink-3" />
-              <span className="font-mono text-[13px] font-semibold">{server}</span>
-              <span className="text-xs text-ink-3">
-                {t('bundle.plugins.server', { targets: serverTargets || t('mcp.usesDefaults') })}
-              </span>
-            </div>
-          ))}
-          {notAdded > 0 && (
-            <div className="ss-r !min-h-10" style={indent}>
-              <span className="text-xs text-ink-3">
-                {t(plural('bundle.plugins.notAdded', notAdded), { count: notAdded })}{' '}
-                <Link to={`/plugins?bundle=${encodeURIComponent(name)}`} className="ss-more">
-                  {t('bundle.plugins.choose')}
-                </Link>
-              </span>
-            </div>
-          )}
-        </>
-      )}
+            </span>
+          </div>
+        )}
+      </Reveal>
     </>
   );
 }

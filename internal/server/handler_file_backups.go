@@ -13,6 +13,7 @@ import (
 )
 
 type fileBackupJSON struct {
+	Project  string `json:"project,omitempty"`
 	Path     string `json:"path"`
 	Versions int    `json:"versions"`
 	Latest   string `json:"latest"`
@@ -45,6 +46,9 @@ type fileBackupVersionJSON struct {
 func (s *Server) fileBackupInScope(path string) bool {
 	if !s.IsProjectMode() {
 		return true
+	}
+	if syncpkg.IsHandoffPath(path) {
+		return memory.OwnsHandoffPath(s.projectRoot, path)
 	}
 	for _, dir := range []string{s.projectRoot, s.skillsSource(), s.agentsSource()} {
 		if syncpkg.PathInside(dir, path) {
@@ -109,6 +113,7 @@ func (s *Server) handleListFileBackups(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		items = append(items, fileBackupJSON{
+			Project:  memory.HandoffBackupProject(f),
 			Path:     f.Path,
 			Versions: f.Versions,
 			Latest:   f.Latest.Format(time.RFC3339),

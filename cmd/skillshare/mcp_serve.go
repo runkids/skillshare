@@ -86,7 +86,7 @@ func cmdMCPServe(args []string) error {
 			return err
 		}
 		b.Source, b.Walk, targets = rt.sourcePath, rt.skillsWalk(), rt.targets
-		if edit, err = mcpServeEdit(rt.config.MCP, rt.config.Audit.BlockThreshold, config.ProjectConfigPath(cwd)); err != nil {
+		if edit, err = mcpServeEdit(rt.config.MCP, resolveAuditPolicy(projectAuditConfig(rt.config), auditOptions{}).Threshold, config.ProjectConfigPath(cwd)); err != nil {
 			return err
 		}
 		if edit != nil {
@@ -98,7 +98,7 @@ func cmdMCPServe(args []string) error {
 			return err
 		}
 		b.Source, b.Walk, targets = cfg.EffectiveSkillsSource(), cfg.SkillsWalk(), cfg.Targets
-		if edit, err = mcpServeEdit(cfg.MCP, cfg.Audit.BlockThreshold, config.ConfigPath()); err != nil {
+		if edit, err = mcpServeEdit(cfg.MCP, resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold, config.ConfigPath()); err != nil {
 			return err
 		}
 	}

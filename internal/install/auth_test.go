@@ -598,6 +598,7 @@ func TestRedactRepoURL(t *testing.T) {
 		{"question mark in password", "https://someone:s3cret?token@git.example.com/owner/skills.git", "https://git.example.com/owner/skills.git", []string{"s3cret?token", "someone"}},
 		{"git+https scheme", "git+https://someone:s3cret-token@git.example.com/owner/skills.git", "git+https://git.example.com/owner/skills.git", []string{"s3cret-token", "someone"}},
 		{"ssh password", "ssh://someone:s3cret-token@git.example.com/owner/skills.git", "ssh://git.example.com/owner/skills.git", []string{"s3cret-token", "someone"}},
+		{"ssh login", "ssh://git@git.example.com/owner/skills.git", "ssh://git@git.example.com/owner/skills.git", nil},
 		{"no scheme, cloned over https", "someone:s3cret-token@git.example.com/owner/skills", "git.example.com/owner/skills", []string{"s3cret-token", "someone"}},
 		{"at sign in https path", "https://git.example.com/team@archive/skills.git", "https://git.example.com/team@archive/skills.git", nil},
 		{"at sign in file path", "file:///tmp/team@archive.git", "file:///tmp/team@archive.git", nil},
@@ -621,5 +622,46 @@ func TestRedactRepoURL(t *testing.T) {
 				t.Errorf("replacer lost the error text: %q", echoed)
 			}
 		})
+	}
+}
+
+func TestDeclaredSource(t *testing.T) {
+	for source, want := range map[string]string{
+		"https://user:s3cret@example.com/o/r.git/skills/x": "https://example.com/o/r.git/skills/x",
+		"https://ghp_token@github.com/o/r/tree/main/x":     "https://github.com/o/r/tree/main/x",
+		"github.com/o/r/x":                                   "github.com/o/r/x",
+		"git@github.com:o/r.git//x":                          "git@github.com:o/r.git//x",
+		"ssh://git@example.com/o/r.git//x":                   "ssh://git@example.com/o/r.git//x",
+		"https://example.com/skills.tar.gz#skill=x":          "https://example.com/skills.tar.gz#skill=x",
+		"https://user:s3cret@example.com/skills.zip#skill=x": "https://example.com/skills.zip#skill=x",
+		"https://example.com/o/r.git/skills/c#/lint":         "https://example.com/o/r.git/skills/c#/lint",
+		"https://u:p@ss@example.com/o/r.git":                 "https://example.com/o/r.git",
+		"https://u:p#1@example.com/o/r.git/what?/x":          "https://example.com/o/r.git/what?/x",
+		"user:s3cret@example.com/o/r/c#/x":                   "example.com/o/r/c#/x",
+		"file:///home/me/C#/repo//x":                         "file:///home/me/C#/repo//x",
+		"~/notes#1/x":                                        "~/notes#1/x",
+	} {
+		if got := DeclaredSource(source); got != want {
+			t.Errorf("DeclaredSource(%q) = %q, want %q", source, got, want)
+		}
+	}
+}
+
+func TestWithRecordedLogin(t *testing.T) {
+	const clean, login = "https://example.com/o/r.git", "https://user:s3cret@example.com/o/r.git"
+	entry := &MetadataEntry{Source: login}
+	for name, tt := range map[string]struct {
+		declared string
+		entry    *MetadataEntry
+		want     string
+	}{
+		"left out by the config": {clean, entry, login},
+		"another source":         {"https://example.com/o/other.git", entry, "https://example.com/o/other.git"},
+		"the config has its own": {"https://ci:token@example.com/o/r.git", entry, "https://ci:token@example.com/o/r.git"},
+		"no record":              {clean, nil, clean},
+	} {
+		if got := withRecordedLogin(tt.declared, tt.entry); got != tt.want {
+			t.Errorf("%s: got %q, want %q", name, got, tt.want)
+		}
 	}
 }

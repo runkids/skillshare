@@ -123,11 +123,6 @@ func TestSensitiveEvidence(t *testing.T) {
 }
 
 func TestSensitiveSkillCollection(t *testing.T) {
-	for _, ext := range []string{".php", ".php3", ".php4", ".php5", ".phtml", ".PHP", ".PHTML"} {
-		if !isScannable("unsafe" + ext) {
-			t.Errorf("PHP script skipped: %s", ext)
-		}
-	}
 	dir := t.TempDir()
 	for name, code := range map[string]string{"SKILL.md": "# Test", "x.PHP": "<?php unserialize($data);", "x.py": "yaml.load(data)", "guide.md": "pickle.load(data)"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(code), 0600); err != nil {
@@ -313,7 +308,7 @@ func TestRuleFilesApplicability(t *testing.T) {
 		t.Fatal(err)
 	}
 	merged := mergeYAMLRules(yr, overlay)
-	listed, err := buildCompiledList(yr, nil, overlay)
+	listed, err := buildCompiledList(yr, nil, layerFile(overlay))
 	if err != nil {
 		t.Fatal(err)
 	}

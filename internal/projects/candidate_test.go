@@ -84,6 +84,83 @@ func TestPrepareProjects_EffectiveAffected(t *testing.T) {
 	}
 }
 
+func TestPrepareProjects_RejectsSharedDuplicateHiddenByLocalRename(t *testing.T) {
+	checkHiddenSharedDuplicate(t, "local-app")
+}
+
+func TestPrepareProjects_RejectsSharedDuplicateWithMissingLocalizedProject(t *testing.T) {
+	checkHiddenSharedDuplicate(t, "shared-app")
+}
+
+// renameLocally names root on this machine only and returns the reloaded config.
+func renameLocally(t *testing.T, path string, cfg *config.Config, root, name string) *config.Config {
+	t.Helper()
+	c, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
+		p := cfg.Projects[root]
+		p.Name = name
+		l.SetLocal(root, p)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Write(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = config.LoadReadOnly()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+// A conflict already in config.yaml must not stop edits that leave that file alone.
+func TestPrepareProjectLayers_LocalEditIgnoresHiddenSharedDuplicate(t *testing.T) {
+	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a:\n    name: shared-app\n    targets: [claude]\n    skills: {}\n")
+	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
+	renameLocally(t, path, cfg, a, "local-app")
+	broken := string(original) + "  " + b + ":\n    name: shared-app\n    targets: [claude]\n    skills: {}\n"
+	if err := os.WriteFile(path, []byte(broken), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadReadOnly()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := renameLocally(t, path, cfg, a, "other").Projects[a].Name; got != "other" {
+		t.Fatalf("local name = %q, want other", got)
+	}
+}
+
+func checkHiddenSharedDuplicate(t *testing.T, localName string) {
+	t.Helper()
+	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a:\n    name: shared-app\n    targets: [claude]\n    skills: {}\n")
+	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
+	if err := os.Mkdir(b, 0755); err != nil {
+		t.Fatal(err)
+	}
+	shared := cfg.Projects[a]
+	cfg = renameLocally(t, path, cfg, a, localName)
+	layers, err := config.PrepareProjectLayers(path, cfg, func(l *config.ProjectLayers) error {
+		l.SetShared(b, shared)
+		return nil
+	})
+	const prefix = "config.yaml without this machine's local projects: "
+	if err == nil || !strings.HasPrefix(err.Error(), prefix) || !strings.Contains(err.Error(), "both named") || !strings.Contains(err.Error(), "change them there or in the project being saved") || layers.Write() == nil {
+		t.Errorf("layer edit did not reject shared duplicate: %v", err)
+	}
+	c, err := PrepareProjects(path, cfg, func(p map[string]config.ManagedProject) error {
+		p[b] = shared
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "both named") || c.Save.Write() == nil {
+		t.Errorf("project edit did not reject shared duplicate: %v", err)
+	}
+	if got, _ := os.ReadFile(path); !bytes.Equal(got, original) {
+		t.Fatal("invalid candidate changed disk")
+	}
+}
+
 func TestPrepareProjects_RejectsEffectiveDuplicate(t *testing.T) {
 	path, cfg, root, original := projectCandidateFixture(t, "  $ROOT/a: &shared\n    targets: [claude]\n    skills: {}\n  $ROOT/z: *shared\n")
 	c, err := PrepareProjects(path, cfg, func(p map[string]config.ManagedProject) error {
@@ -168,6 +245,8 @@ func TestPrepareProjects_DeepCopyOnSuccessAndMutationError(t *testing.T) {
 					rc.Exclude[0] = "changed"
 					*rc.Enabled = true
 				}
+				// Exercise the pointer copy, then remove the unsupported field before saving.
+				v.Agents.Enabled = nil
 				projects[filepath.Join(root, "a")] = v
 				if fail {
 					return mutationErr

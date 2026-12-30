@@ -33,6 +33,12 @@ func cmdTUIToggle(args []string) error {
 		return nil
 	}
 
+	for _, arg := range args[1:] {
+		if arg != "--global" && arg != "-g" { // the only scope there is
+			return unknownArg(arg)
+		}
+	}
+
 	start := time.Now()
 	var setErr error
 

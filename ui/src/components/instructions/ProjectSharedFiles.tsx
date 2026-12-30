@@ -14,6 +14,7 @@ import AddLocationDialog from './AddLocationDialog';
 import InstructionsEditorDialog from './InstructionsEditorDialog';
 import LocationRows from './LocationRows';
 import NewSharedDialog from './NewSharedDialog';
+import SyncCopiesDialog from './SyncCopiesDialog';
 import {
   instructionsErrorMessage,
   instructionsWarningMessage,
@@ -56,13 +57,15 @@ export default function ProjectSharedFiles({
         <h2>{t('instructions.projectShared.title')}</h2>
         <span className="text-[13px] text-ink-3">{t('instructions.projectShared.hint')}</span>
       </div>
-      {isPending ? (
-        <PageSkeleton />
-      ) : error ? (
+      {/* A failed reload keeps the files, and with them an edit that is not saved yet. */}
+      {error && (
         <div className="ss-note bad">
           <span className="flex-1">{instructionsErrorMessage(error, t)}</span>
         </div>
-      ) : data.files.length === 0 ? (
+      )}
+      {isPending ? (
+        <PageSkeleton />
+      ) : !data ? null : data.files.length === 0 ? (
         <EmptyState
           compact
           title={t('instructions.projectShared.empty.title')}
@@ -104,10 +107,12 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
   const queryClient = useQueryClient();
   const name = file.name;
   const locations = file.locations ?? [];
-  const stale = staleLocations(locations);
+  // A folder in the way has to be dealt with first; its row says so.
+  const stale = staleLocations(locations).filter((l) => !l.reason);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [syncing, setSyncing] = useState<typeof locations>([]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   // Fetched only for the editor, so the page does not load every file's text.
@@ -122,7 +127,6 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
     setEditing(false);
   }, [editing, content.error, toast, t]);
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
-  const labels = (ls: typeof locations) => list(ls.map((l) => locationLabel(l, true)));
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -155,20 +159,6 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
       },
     });
   };
-
-  const sync = () =>
-    act(async () => {
-      const res = await api.syncExtras({ name });
-      const failed = res.extras.flatMap((e) => e.targets).find((r) => r.error);
-      if (failed) throw new Error(failed.error);
-      toast(
-        t('instructions.shared.synced', {
-          name,
-          targets: labels(stale.length ? stale : locations),
-        }),
-        'success',
-      );
-    });
 
   const remove = () =>
     setPending({
@@ -213,7 +203,7 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
                 count: stale.length,
               })}
             </span>
-            <Button variant="primary" size="sm" onClick={() => void sync()} loading={busy}>
+            <Button variant="primary" size="sm" disabled={busy} onClick={() => setSyncing(stale)}>
               {t('extras.sync')}
             </Button>
           </>
@@ -249,6 +239,7 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
           act={act}
           warn={warn}
           onResolve={resolve}
+          onSync={(l) => setSyncing([l])}
         />
       ) : (
         <div className="ss-r text-[13px] text-ink-3">
@@ -276,21 +267,31 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
           title={`${name} · ${file.file}`}
           path={file.path}
           content={content.data.content}
-          onSave={async (next) => {
-            const res = await api.putSharedInstructionsContent(name, next);
+          contentVersion={content.data.contentVersion}
+          onSave={async (next, version) => {
+            const res = await api.putSharedInstructionsContent(name, next, version);
             void invalidate(queryClient, 'instructionsChanged');
             // Copies were rewritten; say which, and any problem, like the sync button.
             const copies = saveCopiesSummary(res.copies ?? []);
             copies.warnings.forEach((w) => toast(w, 'warning'));
             if (copies.errors.length) toast(copies.errors.join('; '), 'error');
-            return copies.updated.length
+            const message = copies.updated.length
               ? t('instructions.savedCopies', {
                   path: projectSourcePath(file.path),
                   targets: list(copies.updated),
                 })
               : undefined;
+            return { message, contentVersion: res.contentVersion };
           }}
           onClose={() => setEditing(false)}
+        />
+      )}
+      {syncing.length > 0 && (
+        <SyncCopiesDialog
+          name={name}
+          targets={syncing.map((l) => l.path)}
+          labels={syncing.map((l) => locationLabel(l, true))}
+          onClose={() => setSyncing([])}
         />
       )}
       <SkillContextMenu
@@ -298,12 +299,17 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
         anchorPoint={menu ?? undefined}
         onClose={() => setMenu(null)}
         items={[
-          {
-            key: 'sync',
-            label: t('extras.sync'),
-            icon: <RefreshCw size={14} />,
-            onSelect: () => void sync(),
-          },
+          // Only what is behind: a sync of nothing named would take in edited locations too.
+          ...(stale.length
+            ? [
+                {
+                  key: 'sync',
+                  label: t('extras.sync'),
+                  icon: <RefreshCw size={14} />,
+                  onSelect: () => setSyncing(stale),
+                },
+              ]
+            : []),
           {
             key: 'delete',
             label: t('instructions.shared.delete', { name }),

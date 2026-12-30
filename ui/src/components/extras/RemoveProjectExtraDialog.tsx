@@ -47,7 +47,7 @@ export default function RemoveProjectExtraDialog({
         onClick={() => setPrune(!prune)}
         disabled={loading}
       >
-        <span className={`ss-chk mt-0.5 shrink-0 ${prune ? 'on' : ''}`}>
+        <span className={`ss-chk ${prune ? 'on' : ''}`}>
           {prune && <Check size={12} strokeWidth={3} />}
         </span>
         <span className="flex flex-col gap-0.5">

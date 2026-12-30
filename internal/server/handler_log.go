@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"sort"
 	"strconv"
@@ -187,7 +188,11 @@ func (s *Server) handleClearLog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := oplog.Clear(s.configPath(), filename); err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to clear log: "+err.Error())
+		status := http.StatusInternalServerError
+		if errors.Is(err, oplog.ErrBusy) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, "failed to clear log: "+err.Error())
 		return
 	}
 

@@ -4,6 +4,7 @@ import { ArrowRight, Check, LayoutDashboard, Palette, Puzzle, Target } from 'luc
 import { useTheme, type ResolvedMode } from '../context/ThemeContext';
 import { useI18n, useT } from '../i18n';
 import { useToast } from './Toast';
+import { copyText } from '../lib/copyText';
 import { segSlide } from '../lib/segSlide';
 import { BASE_PATH } from '../lib/basePath';
 import { downloadJson } from '../lib/downloadJson';
@@ -489,7 +490,7 @@ export default function CustomThemeSettings() {
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(themeLink(theme));
+      await copyText(themeLink(theme));
       toast(t('settings.custom.linkCopied'), 'success');
     } catch {
       toast(t('settings.custom.copyFailed'), 'error');

@@ -16,12 +16,14 @@ export default function MoreMenu({ label, items }: { label: string; items: Item[
   const [open, setOpen] = useState(false);
   const menu = useMenuPresence(open);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useDismiss(ref, open, () => setOpen(false));
 
   return (
     <div ref={ref} className="relative shrink-0">
       <button
+        ref={trigger}
         type="button"
         className="ss-btn !w-[34px] !px-0"
         aria-label={label}
@@ -46,6 +48,8 @@ export default function MoreMenu({ label, items }: { label: string; items: Item[
               role="menuitem"
               className={danger ? 'dng' : ''}
               onClick={() => {
+                // A dialog the item opens gives the focus back here: the item is gone by then.
+                trigger.current?.focus();
                 setOpen(false);
                 onClick();
               }}
