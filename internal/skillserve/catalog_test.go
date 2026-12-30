@@ -83,6 +83,93 @@ func TestBuild_PublishesFrontmatterAndCompleteManifest(t *testing.T) {
 	}
 }
 
+func TestBuild_ServesTrackedRootUnderItsSkillName(t *testing.T) {
+	src := t.TempDir()
+	root := filepath.Join(src, "_rodboev-pr")
+	writeFile(t, filepath.Join(root, "SKILL.md"), skillMD("pr"))
+	writeFile(t, filepath.Join(root, "references/notes.md"), "notes")
+	writeFile(t, filepath.Join(root, "skills/one/SKILL.md"), skillMD("one"))
+	writeFile(t, filepath.Join(root, ".git/HEAD"), "ref: refs/heads/main\n")
+
+	c, err := (&Builder{Source: src}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := find(c, "skill://_rodboev-pr/pr/SKILL.md")
+	if s == nil || find(c, "skill://_rodboev-pr/skills/one/SKILL.md") == nil {
+		t.Fatalf("skills=%v skipped=%v, want the root at skill://_rodboev-pr/pr and the nested skill unchanged", uris(c), c.Skipped)
+	}
+	got := map[string]bool{}
+	for _, f := range s.Resources {
+		got[f.URI] = true
+	}
+	for _, uri := range []string{
+		"skill://_rodboev-pr/pr/SKILL.md",
+		"skill://_rodboev-pr/pr/references/notes.md",
+		"skill://_rodboev-pr/pr/skills/one/SKILL.md",
+	} {
+		if !got[uri] {
+			t.Errorf("root skill missing %s in %+v", uri, s.Resources)
+		}
+	}
+	if find(c, "skill://_rodboev-pr/skills/one/SKILL.md") == nil {
+		t.Fatal("nested skill lost its source-path address")
+	}
+
+	writeFile(t, filepath.Join(root, "pr/SKILL.md"), skillMD("pr"))
+	c, err = (&Builder{Source: src}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if find(c, "skill://_rodboev-pr/pr/SKILL.md") == nil || !hasWarning(c, "a nested skill in _rodboev-pr/pr/") {
+		t.Fatalf("skills=%v skipped=%v, want the nested pr served and the root skipped", uris(c), c.Skipped)
+	}
+	if find(c, "skill://_rodboev-pr/SKILL.md") != nil {
+		t.Fatal("the skipped root was still served at its folder address")
+	}
+}
+
+func TestBuild_TrackedRootResources(t *testing.T) {
+	for _, resource := range []string{"pr", "pr/notes.md", "notes.md"} {
+		t.Run(resource, func(t *testing.T) {
+			src := t.TempDir()
+			root := filepath.Join(src, "_repo")
+			writeFile(t, filepath.Join(root, "SKILL.md"), skillMD("pr"))
+			writeFile(t, filepath.Join(root, ".git"), "gitdir: /private/checkout")
+			writeFile(t, filepath.Join(root, resource), "notes")
+
+			c, err := (&Builder{Source: src}).Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			const base = "skill://_repo/pr/"
+			s := find(c, base+"SKILL.md")
+			if s == nil {
+				t.Fatalf("ordinary resource blocked root: %v", c.Skipped)
+			}
+			if data, err := c.Read(base + resource); err != nil || string(data) != "notes" {
+				t.Fatalf("read resource: %q, %v", data, err)
+			}
+			for _, f := range s.Resources {
+				if f.URI == base+".git" {
+					t.Error("gitdir file in manifest")
+				}
+			}
+			if _, err := c.Read(base + ".git"); err == nil {
+				t.Error("gitdir file readable")
+			}
+		})
+	}
+}
+
+func uris(c *Catalog) []string {
+	out := make([]string, len(c.Skills))
+	for i, s := range c.Skills {
+		out[i] = s.URI
+	}
+	return out
+}
+
 func TestBuild_SkipsSkillWhoseNameDiffersFromDirectory(t *testing.T) {
 	src := t.TempDir()
 	writeFile(t, filepath.Join(src, "renamed/SKILL.md"), skillMD("original"))
