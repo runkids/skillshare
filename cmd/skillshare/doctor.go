@@ -359,6 +359,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 		checkProjectLockfile(projectRoot, result)
 		checkSourceLogins(projectRoot, result)
 		checkProjectAgents(projectRoot, result)
+		checkHermesProjectSkills(cfg, projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
