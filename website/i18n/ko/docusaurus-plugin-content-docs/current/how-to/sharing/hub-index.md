@@ -202,7 +202,7 @@ Index는 Schema v1을 따릅니다:
 | `name` | 예 | Skill 표시 이름 |
 | `source` | 예 | 설치 Source (GitHub 축약형, URL, 또는 로컬 경로) |
 | `description` | 권장 | 검색 매칭을 위한 짧은 설명 |
-| `skill` | 아니오 | 여러 Skill을 포함하는 저장소 내의 특정 Skill 이름 (`install -s`와 함께 사용) |
+| `skill` | 아니오 | 여러 Skill을 포함하는 저장소의 Skill 하나. 이름 또는 `skills/pdf`와 같은 `source` 기준 상대 경로로 지정합니다. 그 Skill만 설치됩니다 |
 | `tags` | 아니오 | 필터링과 그룹화를 위한 분류 태그 |
 
 ### 문서 수준 필드

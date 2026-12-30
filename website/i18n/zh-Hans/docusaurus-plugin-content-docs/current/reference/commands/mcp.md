@@ -998,6 +998,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `sha256` 摘要和大小。你自己机器上的 Agent 已经通过 `sync` 获得 skill；
 再把它们连接到 `mcp serve`，每个 skill 就会出现两次。
 
+受跟踪仓库的顶层技能是例外。仓库文件夹名称开头的 `_` 不能用在技能名称中，因此 URI 会多一层技能名称，例如 `skill://_rodboev-pr/pr/SKILL.md`。嵌套技能沿用原始路径。如果 `pr/` 也有技能，该技能会保留这个地址，顶层技能则会跳过。
+
 `resources/list` 列出所提供 `SKILL.md` 的 frontmatter 名称和描述。
 `directoryRead: true` 让 client 通过 `resources/directory/read`（`uri`、可选 `cursor`）
 浏览 skill 根目录（例如 `skill://_team/tools/pdf`）及其子目录；响应的 `resources` 只含直接子项，包括 MIME 类型为
@@ -1018,7 +1020,7 @@ gateway 调用它们时不会请求确认。通过工具读取的内容对 Agent
   skill 始终来自 source。关闭了 skills 的 target 会报错。
 - **跳过的 skill。** 以下情况的 skill 会被跳过，并在 stderr 上给出 warning：其 `SKILL.md`
   是链接或不以 frontmatter 开头；其 `name` 违反 Agent Skills 命名规则或与目录名不同
-  （例如在 `install --name` 之后）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
+  （例如在 `install --name` 之后，上述受跟踪仓库的顶层技能除外）；其描述缺失或超过 1,024 个字符，或其 `compatibility` 为空或
   超过 500 个字符；文件超过 512 个或总大小超过 16 MiB；或者它包含一个不会被提供的嵌套 skill。
   `skillshare mcp serve --check` 会使用相同的选择标志列出这些 skill 及原因，然后退出，不提供服务。
 - **变更。** source 最多每 5 秒重新读取一次，因此 `install`、`update`、`enable` 和

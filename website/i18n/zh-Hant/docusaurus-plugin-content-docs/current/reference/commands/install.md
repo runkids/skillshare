@@ -154,7 +154,7 @@ skillshare install anthropics/skills --dry-run
 
 ## Selective Install（非互動）
 
-從多 skill 的 repo 中挑選特定 skills，不需要提示。`--skill` 旗標支援**模糊比對**與 **glob patterns** — 如果找不到完全相符的名稱，會先嘗試 glob 比對（`*`、`?`、`[...]`），再退回最接近的子字串比對：
+從多 skill 的 repo 中挑選特定 skills，不需要提示。`--skill` 旗標支援**模糊比對**與 **glob patterns** — 如果找不到完全相符的名稱，會先嘗試 glob 比對（`*`、`?`、`[...]`），再退回最接近的子字串比對，最後才比對 skill 相對於來源的路徑：
 
 ```bash
 # 依名稱安裝特定 skills（精確或模糊比對）
@@ -162,6 +162,9 @@ skillshare install anthropics/skills -s pdf,commit
 
 # 安裝符合 glob pattern 的 skills
 skillshare install anthropics/skills -s "core-*"
+
+# 用相對於來源的路徑安裝，例如有兩個同名的 skill 時
+skillshare install anthropics/skills -s skills/pdf
 
 # 安裝所有發現的 skills
 skillshare install anthropics/skills --all
@@ -342,7 +345,7 @@ skillshare sync
 | `--track` | `-t` | 保留 tracked repos 的 `.git`。不能與 `--all`、`--yes`、`--skill` 或 `--agent` 同時使用。 |
 | `--kind <skill\|agent>` | | 限制只安裝一種資源類型 |
 | `--agent <names>` | `-a` | 從 repo 或本機資料夾中選擇特定 agents（以逗號分隔） |
-| `--skill` | `-s` | 從多 skill repo 或本機資料夾中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`）。不能與 `--all` 或 `--yes` 同時使用。 |
+| `--skill` | `-s` | 從多 skill repo 或本機資料夾中選擇特定 skills（以逗號分隔；支援 glob patterns，如 `core-*`，以及相對於來源的路徑，如 `skills/pdf`）。不能與 `--all` 或 `--yes` 同時使用。 |
 | `--exclude` | | 安裝時跳過特定 skills（以逗號分隔；支援 glob patterns，如 `test-*`） |
 | `--all` | | 安裝所有發現的 skills，不顯示選擇提示 |
 | `--yes` | `-y` | 自動接受所有提示（適合 CI/CD）。在終端機上仍會詢問 audit findings |
@@ -794,7 +797,7 @@ skillshare install org/skills -s pdf,commit,docs --exclude docs
 
 排除 skills 時，會顯示訊息說明跳過了哪些：`Excluded 2 skills: cli-sentry, delayed-command`。
 
-如果有名為 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只會跳過 `b[2]`：完全相同的名稱優先於模式。
+`--exclude` 只接受名稱，不接受路徑。如果有名為 `b[2]` 和 `b2` 的 skill，`--exclude "b[2]"` 只會跳過 `b[2]`：完全相同的名稱優先於模式。
 
 :::note 需要多 skill discovery
 `--exclude` 只在從包含多個 skills 的 **git repo**，或加了 `--skill` 的本機資料夾安裝時才有效。它可以搭配 `--all`、`--yes`、`--skill` 以及互動式選擇模式使用。對於直接安裝（整個安裝的本機資料夾，或單一 skill 的 git URL），`--exclude` 不適用 — 若指定了會顯示警告。

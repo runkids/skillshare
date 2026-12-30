@@ -968,6 +968,8 @@ SKILLSHARE_MCP_TOKEN=change-me skillshare mcp serve --http 0.0.0.0:8765 \
 `sha256` 摘要與大小。你自己機器上的 Agents 已經透過 `sync` 取得 skills；
 若也把它們連到 `mcp serve`，每個 skill 會出現兩次。
 
+受追蹤儲存庫的頂層技能是例外。儲存庫資料夾名稱開頭的 `_` 不能用在技能名稱中，因此 URI 會多一層技能名稱，例如 `skill://_rodboev-pr/pr/SKILL.md`。巢狀技能沿用原始路徑。如果 `pr/` 也有技能，該技能會保留這個位址，頂層技能則會略過。
+
 `resources/list` 列出所提供 `SKILL.md` 的 frontmatter 名稱與描述。
 `directoryRead: true` 讓 client 透過 `resources/directory/read`（`uri`、選填 `cursor`）
 瀏覽 skill 根目錄（例如 `skill://_team/tools/pdf`）及其子目錄；回應的 `resources` 只含直接子項目，包括 MIME 類型為
@@ -989,7 +991,7 @@ skill 核准機制不適用。
   sync mode；skills 一律來自 source。若該 target 關閉了 skills，會是錯誤。
 - **跳過的 skills。** 以下情況的 skill 會被跳過，並在 stderr 顯示警告：它的 `SKILL.md`
   是連結或不是以 frontmatter 開頭；它的 `name` 違反 Agent Skills 命名規則，或與目錄名稱
-  不同（例如使用 `install --name` 之後）；它的描述缺少或超過 1,024 個字元，或
+  不同（例如使用 `install --name` 之後，上述受追蹤儲存庫的頂層技能除外）；它的描述缺少或超過 1,024 個字元，或
   `compatibility` 為空或超過 500 個字元；它有超過 512 個檔案或超過 16 MiB；或它包含一個
   不會被提供的巢狀 skill。
   `skillshare mcp serve --check` 會列出這些 skills 及原因，使用相同的選取 flags，
