@@ -131,6 +131,7 @@ export const CHAPTERS: Chapter[] = [
       addProject: projects.addProject,
       scanProjects: projects.scanProjects,
       projectPick: projects.projectPick,
+      projectSwitch: projects.projectSwitch,
       projectMcp: projects.projectMcp,
       projectLocal: projects.projectLocal,
       gitExclude: projects.gitExclude,

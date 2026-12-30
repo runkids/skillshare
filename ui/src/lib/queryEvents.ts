@@ -85,7 +85,10 @@ const events = {
       k.skillignore,
       k.agentignore,
     ),
-  skillTargetFilterChanged: () => keys(k.targets.all, k.syncMatrixAll, k.diffAll, k.analyze),
+  skillTargetFilterChanged: () =>
+    keys(k.targets.all, k.config, k.syncMatrixAll, k.diffAll, k.analyze),
+  skillProjectFilterChanged: () =>
+    keys(k.projects, k.targets.all, k.config, k.syncMatrixAll, k.diffAll, k.analyze),
   sourceLinked: () => keys(...sourceLinks),
   sourceUnlinked: () => keys(...sourceLinks, k.trash, k.missingConfigEntries),
   collected: (target?: string) =>

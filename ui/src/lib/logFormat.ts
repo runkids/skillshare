@@ -138,6 +138,9 @@ function formatProjectDetail(args: Record<string, any>): string {
   const parts: string[] = [];
   const head = [asString(args.action), asString(args.root)].filter(Boolean).join(' ');
   if (head) parts.push(head);
+  const roots = asStringArray(args.roots);
+  if (roots.length > 0) parts.push(`projects=${summarizeNames(roots)}`);
+  if (typeof args.skills === 'number') parts.push(`skills=${args.skills}`);
   const targets = asStringArray(args.targets);
   if (targets.length > 0) parts.push(`targets=${summarizeNames(targets)}`);
   const scope = asString(args.scope);

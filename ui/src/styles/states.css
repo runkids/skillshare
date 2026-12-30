@@ -163,6 +163,9 @@
     background: var(--pa);
     color: var(--on-pa);
   }
+  :root[data-theme='playful'] .ss-menu > button:not(.dng):hover > :is(.k, .lock) {
+    color: inherit;
+  }
   .ss-menu > :is(a, button).dng:hover {
     background: var(--bad-bg);
   }
