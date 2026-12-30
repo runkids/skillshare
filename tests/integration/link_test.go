@@ -301,6 +301,72 @@ func TestUnlink_SidecarFailureLogsPartialAndKeepsMetadata(t *testing.T) {
 // Cross-package flow: reconcile each link kind, unlink, undo, then ensure bare
 // install does not recreate the removed declaration. Metadata matching is
 // owned by install; persistence and exact undo are owned by uninstall.
+func TestUnlink_TrashDashName(t *testing.T) {
+	quoted := "'-my notes'"
+	if runtime.GOOS == "windows" {
+		quoted = `"-my notes"`
+	}
+	for _, tc := range []struct{ mode, name, flag, printed string }{
+		{"-g", "-local", "--global", "-local"},
+		{"-p", "-my notes", "--project", quoted},
+		{"-g", "-my notes", "--global", quoted},
+		{"-p", "-g", "--project", "-g"},
+	} {
+		t.Run(tc.mode+"/"+tc.name, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			cwd, source := sb.Root, sb.SourcePath
+			if tc.mode == "-p" {
+				cwd = sb.SetupProjectDir("claude")
+				source = filepath.Join(cwd, ".skillshare", "skills")
+			}
+			sb.RunCLIInDir(cwd, "link", checkout, "--name", tc.name, "--enable", tc.mode).AssertSuccess(t)
+			result := sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name)
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "skillshare trash restore "+tc.flag+" -- "+tc.printed+"  undo")
+			invalid := sb.RunCLIInDir(cwd, "trash", tc.mode, "--", "restore", tc.name)
+			invalid.AssertFailure(t)
+			invalid.AssertAnyOutputContains(t, "unknown subcommand: --")
+			sb.RunCLIInDir(cwd, "trash", "restore", tc.flag, "--", tc.name).AssertSuccess(t)
+			if !utils.IsSymlinkOrJunction(filepath.Join(source, tc.name)) {
+				t.Fatal("link was not restored")
+			}
+			sb.RunCLIInDir(cwd, "unlink", tc.mode, "--", tc.name).AssertSuccess(t)
+			sb.RunCLIInDir(cwd, "trash", "delete", tc.mode, "--", tc.name).AssertSuccess(t)
+		})
+	}
+}
+
+func TestEmptyFirstNameRejectsSecond(t *testing.T) {
+	for _, args := range [][]string{{"unlink"}, {"trash", "restore"}, {"trash", "delete"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			sb.RunCLI("link", checkout, "--name", "-local", "--enable", "-g").AssertSuccess(t)
+			if args[0] == "trash" {
+				sb.RunCLI("unlink", "-g", "--", "-local").AssertSuccess(t)
+			}
+			result := sb.RunCLI(append(args, "-g", "--", "", "-local")...)
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "unexpected argument: -local")
+		})
+	}
+}
+
+func TestUnlink_GlobalUndoInProject(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	cwd := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(cwd, "link", checkout, "--name", "plain", "--enable", "-g").AssertSuccess(t)
+	result := sb.RunCLIInDir(cwd, "unlink", "-g", "plain")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "skillshare trash restore plain --global")
+	sb.RunCLIInDir(cwd, "trash", "restore", "plain", "--global").AssertSuccess(t)
+}
+
 func TestUnlink_ReconciledRecordsRoundTrip(t *testing.T) {
 	for _, kind := range []string{"normalized", "checkout", "nested"} {
 		t.Run(kind, func(t *testing.T) {

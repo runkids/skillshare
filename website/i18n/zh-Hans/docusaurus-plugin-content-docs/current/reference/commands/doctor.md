@@ -120,11 +120,13 @@ Version
 |-------|-----------------|
 | Config | Config file exists and is valid |
 | Source | Source directory exists and is readable |
-| Agents | Agents source directory exists (if configured) |
+| Agents | Agents source directory exists (if configured) and is readable |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |
 | Source link | skills source 第一层的每个 symlink 或 Windows junction 各一行。[`follow_source_links`](../targets/configuration.md#follow_source_links) 关闭时（默认）：info，`not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`。开启时：info `followed as a directory (follow_source_links)`，或警告 `not followed: <reason>`（目标缺失、指向 source 根目录或其上级目录、与 sync target 重叠） |
+| Agents link | agents source 第一层中，指向文件夹或不存在位置的每个 symlink 或 Windows junction 各一行：info，`not followed by agent discovery; its contents are invisible to skillshare`。[`follow_source_links`](../targets/configuration.md#follow_source_links) 不适用于 agents。名称为 `*.md` 的链接会计为 agent，不会显示这一行。在 `--json` 中，检查名称为 `agents_source_links` |
 | Leftovers | 只在有残留时显示：安装、更新或 `collect` 中断后，留在 skills source 的隐藏 `.skillshare-*` 文件夹。它们不会被列为 skill，`commit`、`push` 和 `pull` 也会略过。Doctor 不会删除它们，而是建议运行 `skillshare uninstall <folder>` 移到回收站；如果那是该 skill 仅存的一份，则建议把文件夹改回原名。在 `--json` 中，这项检查是 `leftover_folders` |
 | Lockfile | 仅 project 模式：只在无法读取 `.skillshare/skills.lock.json` 时显示，例如合并冲突之后，并视为错误。在 `--json` 中，这项检查是 `lockfile` |
+| Agents | 仅 project 模式，只在有问题时显示：无法读取 `.skillshare/agents.lock.json` 时为错误；`.skillshare/agents/.gitignore` 中列出但 `config.yaml` 中没有的 tracked agent repo，如果本机未安装则为警告。在 `--json` 中，这项检查是 `project_agents` |
 | Links | System can create symlinks |
 | Git | [`git_root`](./commit.md#git-root-scope) 所选文件夹的仓库状态与 remote 配置。遇到 `commit` 和 `push` 会拒绝的情况时会警告：`git_root` 的值无效、仓库在其他文件夹，或有自己的 `.git` 的子文件夹既未被 ignore 也不是 submodule |
 
@@ -356,7 +358,7 @@ skillshare sync  # Will prune orphaned symlinks
 
 被跟随的 source link 不可用时，`sync` 不会清理任何内容，所以原本会被清理的损坏链接会显示为 `broken symlink kept while a source link is unavailable`，报告为警告而不是错误。链接恢复后，`sync` 就会移除它。
 
-如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。如果是 Agent 或 extras 文件，则改为运行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。
+如果该行显示的是 `kept N skills from <folder>, which is empty`，说明这些 skill 的 source 文件夹里什么都没有。请连接它所在的硬盘并运行 `skillshare sync`。如果你是有意删除这些 skill 的，请把空文件夹也删除，或运行 `skillshare sync --force`。如果是 Agent 或 extras 文件，则改为运行 `skillshare sync agents --force` 或 `skillshare sync extras --force`。如果显示的是 `which cannot be read`，请检查该文件夹的权限和所在硬盘，然后运行 `skillshare sync`；加上 `--force` 也会保留这些链接。
 
 如果该行显示的是 `broken link skillshare did not create, kept`，说明这个链接指向 source 之外，且 manifest 没有记录，是其他工具或你自己建立的。`sync` 会保留它，`doctor --json` 中的 `broken_symlinks` 检查为 `warning` 而不是 `error`。如果这个链接已经没用，请自行删除。如果损坏的链接所用的名称在 manifest 中有记录，而 source 中已没有 skill 使用这个名称，`sync` 会清理它，所以会报告为 broken symlink。
 
@@ -419,7 +421,16 @@ Next
 
 通过 uv、pipx 或 pip 安装时，Next 行显示对应安装工具的命令，例如 `uv tool upgrade skillshare-cli`。
 
+## 退出代码
+
+| Condition | Exit Code |
+|-----------|-----------|
+| All checks pass (or warnings only) | `0` |
+| Any check has `error` status | `1` |
+
 ## JSON 输出
+
+全局模式会警告 `config.yaml` 中无法识别的键。例如，请将 `targets.claude.skills.excludes` 改为 `targets.claude.skills.exclude`。拼错的键不会生效，同步时仍可能复制或链接原本要排除的技能。JSON 检查项为 `config_unknown_keys`。
 
 在 CI 流水线和自动化中使用 `--json` 获取机器可读的输出：
 
@@ -448,13 +459,6 @@ skillshare doctor --json
 `suggestions` 数组，给出可执行的修复步骤。当没有可建议的内容时，该字段会被省略。
 
 `cross_target_discovery` 还会在可选的 `overlaps` 数组中列出重叠，每个目标额外读取的文件夹一项：`scanner`、写入方 `targets`、`path`、从那里加载的 `skills`、无法判断时的 `unknown`、关闭 scanner 的 Skills 同步也不会少 skill 时的 `turn_off_skills`，以及能用环境变量让工具跳过该文件夹时的 `skip_var`。`details` 的最后几行逐项描述同样的重叠。
-
-### 退出代码
-
-| Condition | Exit Code |
-|-----------|-----------|
-| All checks pass (or warnings only) | `0` |
-| Any check has `error` status | `1` |
 
 ### CI 示例
 

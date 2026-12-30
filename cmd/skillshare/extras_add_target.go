@@ -7,6 +7,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
 
@@ -125,9 +126,9 @@ func cmdExtrasAddTarget(args []string) error {
 	if err != nil {
 		return fmt.Errorf("resolve target path: %w", err)
 	}
-	et := config.ExtraTargetConfig{Path: storedPath, Flatten: flatten, As: as}
-	if syncMode != "" {
-		et.Mode = syncMode
+	et := config.ExtraTargetConfig{Path: storedPath, Flatten: flatten, As: as, Mode: syncMode}
+	if extras[idx].File != "" && et.Mode == "" && sync.NeedsCopy(singleFileTargetPath(extras[idx], et)) {
+		et.Mode = "copy"
 	}
 	if err := config.ValidateExtraConfig(config.ExtraConfig{Name: name, File: extras[idx].File, Targets: []config.ExtraTargetConfig{et}}); err != nil {
 		return err
@@ -159,7 +160,7 @@ func printExtrasAddTargetHelp() {
 	printHelp("skillshare extras <name> --add-target <path> [options]", "Add a new target directory to an existing extra. Config-only — run\n'skillshare sync extras' afterwards to sync files into the new target.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--add-target <path>", "Target directory to add (required; relative to the project folder for a project extra)"},
-			{"--mode <mode>", "Sync mode: merge (default), copy, symlink; import, prepend or append for single-file extras"},
+			{"--mode <mode>", "Sync mode: merge (default; copy for a .goosehints target file), copy, symlink;\nimport, prepend or append for single-file extras"},
 			{"--as <filename>", "Target filename (single-file extras only)"},
 			{"--flatten", "Flatten subdirectory files into the target root"},
 			{"-p, --project", "Use project mode (.skillshare/)"},

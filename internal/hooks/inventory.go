@@ -347,8 +347,8 @@ func candidateName(parts ...string) string {
 
 // Import reads native hooks without executing them. Without Content it reads the
 // Agent's files in scope and offers only hooks no Skillshare config owns. A Name that
-// matches a candidate picks that one; any other Name merges everything found into one
-// candidate.
+// matches a candidate picks that one. Other names group the events unless a
+// native import requires an exact candidate.
 func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 	s = s.memoProbe()
 	target := canonicalTarget(req.From)
@@ -422,7 +422,7 @@ func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 			picked = append(picked, c)
 		}
 	}
-	if req.Name != "" && (len(picked) > 0 || req.Content == "" && !shared) {
+	if req.Name != "" && (len(picked) > 0 || req.Content == "" && (!shared || req.RequireCandidate)) {
 		// Candidates are per event or per file; a name picks one of them.
 		found = picked
 	} else if req.Name != "" && len(found) > 1 {

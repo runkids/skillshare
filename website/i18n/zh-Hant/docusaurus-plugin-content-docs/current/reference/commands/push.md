@@ -37,6 +37,10 @@ flowchart TD
 
 未追蹤的 `.skillignore.local` 和 `.agentignore.local` 只保留在本機。Git 已追蹤的檔案仍會提交變更。即使是預演，也請先解決合併衝突。
 
+Skillshare 會略過 Python 快取（`__pycache__/` 和 `*.pyc`），不會顯示忽略警告。下次提交會停止追蹤符合這些規則的一般檔案，並保留本機副本。其他機器拉取時可能會刪除這些副本。
+
+如果 Git 忽略了技能資料夾內未追蹤的檔案，警告會列出最多五個路徑，預演時也會顯示。這些檔案只留在本機。若其他機器需要這些檔案，請檢查技能的 `.gitignore` 和 Git 全域忽略規則。
+
 ## 選項
 
 | Flag | Description |
@@ -92,6 +96,8 @@ skillshare push --dry-run
 ```
 
 ## 衝突處理
+
+Git 回報 `fetch first` 或 `non-fast-forward` 時，請先拉取遠端的新提交。若看到 `[remote rejected]`，請查看錯誤訊息上方的伺服器說明。拉取無法解除分支保護或檔案大小限制。
 
 如果 remote 有較新的 commits：
 

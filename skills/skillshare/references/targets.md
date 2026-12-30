@@ -7,13 +7,14 @@ and MCP client support are identical.
 
 The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
 
-Only a global OMP config entry with its skills path omitted follows
-`PI_CODING_AGENT_DIR`, after trimming whitespace. Empty or relative values use
-`~/.omp/agent/skills`. When the override matches a declared OMP account's
-`config_dir` (including a symlink), plain `omp` keeps the canonical default and
-the account's filters stay independent. Automatic OMP detection requires `~/.omp`. `init` and `target add` save the chosen destination;
-saved paths remain pinned. Explicit skills paths and account `config_dir` take
-precedence; project skills stay `.omp/skills`.
+Global `pi` and `omp` skills, `AGENTS.md` and `APPEND_SYSTEM.md` follow
+`PI_CODING_AGENT_DIR`, after trimming whitespace; empty or relative values are ignored.
+With both targets on they share that folder: if their filters, mode or naming differ, each
+sync undoes the other, so run `skillshare target pi --skills=false` (or `omp`). When the
+variable matches an OMP or Pi account's `config_dir` (including a symlink), plain `pi` and
+`omp` keep their own folders. `init` offers them only when `~/.pi/agent` or `~/.omp` exists.
+A saved OMP skills path stays pinned, its default included. Explicit skills paths and
+account `config_dir` take precedence; project skills stay `.pi/skills` and `.omp/skills`.
 
 ```bash
 skillshare target list                        # List all targets
@@ -34,7 +35,8 @@ commands with a compatible CLI, such as `omo` for Pi: a name on PATH or an absol
 arguments, shell aliases not seen. It affects plugins only. A Muse account gets plugins only
 with `--data-dir <dir>` (`data_dir:`): the folder its Muse reads as `$XDG_DATA_HOME/muse`,
 named `muse`, never `~/.local/share/muse`. OMP accounts support
-skills, instructions, files, MCP and native code hooks; plugin sync is not supported.
+skills, instructions, files, MCP and native code hooks, and are plugin targets when
+`config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`.
 
 Instruction file of a custom target (`instructions` in config.yaml; `target add` has no
 flag for it, the dashboard sets it in the Custom target dialog or the target's file tab):
@@ -49,7 +51,7 @@ targets:
 ```
 
 Other files a tool reads (`files` in config.yaml, dashboard only): each entry is relative
-to the tool's folder (`~/.pi/agent` for pi; `.pi` in a project) and gets its own tab.
+to the tool's folder (`~/.pi/agent` or `PI_CODING_AGENT_DIR` for pi; `.pi` in a project) and gets its own tab.
 Pi and oh-my-pi already get `APPEND_SYSTEM.md`. Removing an entry never deletes the file.
 
 ```yaml
@@ -76,7 +78,7 @@ Both tools also read the default shared `~/.agents/skills` directory.
 
 With an absolute `XDG_CONFIG_HOME`, skillshare moves the `~/.config` folders of `crush` (`crush`, `agents`), `kilocode` (`kilo`), `muse` and `opencode` under it on every platform, `goose` on Linux and macOS, and `zed` on Linux. Run skillshare with the tool's value. A skills or agents path in `config.yaml` that is the `~/.config` default moves too; any other path stays as written. `init`, `target add` and the dashboard save the default, not the folder a variable gives.
 
-Each tool's own absolute folder variable wins over `XDG_CONFIG_HOME`: `OPENCODE_CONFIG_DIR` moves OpenCode's skills, agents and `AGENTS.md`; `KILO_CONFIG_DIR` moves only Kilo's `AGENTS.md`; `GOOSE_PATH_ROOT` moves `.goosehints` and the scanned `~/.config/goose/skills` to `<root>/config`; `CRUSH_SKILLS_DIR` moves Crush's skills. Give absolute values: Goose ignores relative ones and the others resolve them from where the tool starts. Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` (`~` and leading `$VAR` expanded) in its system, global or data `crush.json` (`CRUSH_GLOBAL_CONFIG`, `CRUSH_GLOBAL_DATA` honored), or in plain top-level `option global-skill-path` lines of its global `crushrc` and plugins (read, never run; reading stops at a line that may `exit` or `return`), does the same: skills go to Crush's own skills folder if listed, else the first entry. Other lines (conditions, loops, functions, commands, script-set variables) are skipped; pin an explicit skills path then. A project's own Crush config does not move the target; if it sets the list, the target's folder must be in it. An `OPENCODE_CONFIG_DIR` equal to an OpenCode account's `config_dir` leaves the plain target in OpenCode's own folder.
+Each tool's own absolute folder variable moves its files, and wins over `XDG_CONFIG_HOME`: `CLAUDE_CONFIG_DIR`, `COPILOT_HOME`, `GROK_HOME`, `HERMES_HOME`, `KIMI_CODE_HOME`, `CONTINUE_GLOBAL_DIR`, `LETTA_CONFIG_DIR` and `VIBE_HOME` move everything skillshare keeps in that tool's folder (skills, and agents and instructions where the target has them); `CODEX_HOME` moves `AGENTS.md` and the scanned `~/.codex/skills`, while skills stay in `~/.agents/skills`; `OPENCODE_CONFIG_DIR` moves OpenCode's skills, agents and `AGENTS.md`; `PI_CODING_AGENT_DIR` moves Pi's and OMP's files (see Global Targets); `KILO_CONFIG_DIR` moves only Kilo's `AGENTS.md`; `GOOSE_PATH_ROOT` moves `.goosehints` and the scanned `~/.config/goose/skills` to `<root>/config`; `CRUSH_SKILLS_DIR` moves Crush's skills. Give absolute values: Goose ignores relative ones, Letta Code refuses them and the others resolve them from where the tool starts. Without `CRUSH_SKILLS_DIR`, Crush's `options.global_skills_paths` (`~` and leading `$VAR` expanded) in its system, global or data `crush.json` (`CRUSH_GLOBAL_CONFIG`, `CRUSH_GLOBAL_DATA` honored), or in plain top-level `option global-skill-path` lines of its global `crushrc` and plugins (read, never run; reading stops at a line that may `exit` or `return`), does the same: skills go to Crush's own skills folder if listed, else the first entry. Other lines (conditions, loops, functions, commands, script-set variables) are skipped; pin an explicit skills path then. A project's own Crush config does not move the target; if it sets the list, the target's folder must be in it. A `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `OPENCODE_CONFIG_DIR` equal to an account's `config_dir` leaves the plain target in the tool's own folder.
 
 ## Crow
 
@@ -210,6 +212,8 @@ skillshare project share scratch --dry-run --json
 skillshare project add ~/work/suite --scan . --scan .worktrees --target codex --dry-run --json
 ```
 
+If a rename would change which skills or agents reach the project, the CLI and API list the changes and stop before saving. To keep a skill limited to `app@claude` when renaming `app` to `shop`, add `shop@claude` to its `targets` first. Remove the old name after the rename.
+
 Always global (explicit `-g` accepted, `-p` rejected), even inside a project. Add requires
 an existing root and `--target` (repeat or comma list); skills default on, agents off.
 Show/edit/sync/remove accept an effective name or root; use `./path` to select a relative
@@ -342,7 +346,7 @@ Global and project modes use the **same short names** (e.g., `claude`, `cursor`,
 
 ## Safety
 
-Use `target remove` to detach a target. When another target uses the same skills folder, only the configuration entry is removed. A user-owned link to a dotfiles folder stays in place and cleanup happens in its destination.
+Use `target remove <name>` to detach one target or `target remove --all` to detach every target. Combining a name with `--all` or `-a` fails without changes, even with `--force` or `--dry-run`. When another target uses the same skills folder, only the configuration entry is removed. A user-owned link to a dotfiles folder stays in place and cleanup happens in its destination.
 If a skill can't be copied back, its target keeps its links and config entry, and the command exits
 with an error; `--all` still removes the targets without a failure. A target
 whose links lead into a source folder that is not available or is empty (such as an unmounted drive, also when it is mounted on a folder inside the source) is also kept: ask
@@ -366,6 +370,6 @@ lock and reload after acquisition; other config writers remain outside it.
 
 ## Where projects are saved
 
-A project is saved in `config.yaml` (`origin: shared`, default) or in this machine's registry (`origin: local`). `project add --machine-local` saves on this machine only; `projects_storage: machine-local` in `config.yaml` makes that the default, and `add --shared` overrides it. Edits and removals stay where the project is saved; removing a `config.yaml` project removes it for every machine using that file. A local entry replaces the whole `config.yaml` entry at a normalized root (`sharedCopy: true` in JSON); removing it deletes only the local copy, the `config.yaml` version applies again (`remaining` in JSON), and `remove --shared` deletes both. Removal keeps the folder's `mcp.projects` and `hooks.projects` entries and warns for each; delete them on the dashboard's Projects page or in `config.yaml`. `localize` copies a `config.yaml` project to this machine without detach, sync, or `config.yaml` changes. `share` moves a local project into `config.yaml` and deletes the local copy; when `config.yaml` has different settings it asks, and needs `--yes` with `--json`. Both repeat as noops. Exclusions saved by v0.29.0 stay until the project is added again. JSON adds `origin` and `originPath`. All project commands skip startup maintenance. Storage: `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`, otherwise `~/.local/state/skillshare/projects` on Unix or `%LOCALAPPDATA%\skillshare\state\projects` on Windows. Identity follows the resolved config destination, so config symlink aliases share state. Moving the destination starts fresh. Reads create nothing; invalid state fails closed. Duplicate names at distinct roots and duplicate normalized roots in one layer fail.
+A project is saved in `config.yaml` (`origin: shared`, default) or in this machine's registry (`origin: local`). `project add --machine-local` saves on this machine only; `projects_storage: machine-local` in `config.yaml` makes that the default, and `add --shared` overrides it. A project change that writes `config.yaml` is refused when that file fails without this machine's registry, such as a duplicate name a local rename hides; change the project being saved, or the other one in `config.yaml` (`edit` changes only the local copy of a local project). Edits and removals stay where the project is saved; removing a `config.yaml` project removes it for every machine using that file. A local entry replaces the whole `config.yaml` entry at a normalized root (`sharedCopy: true` in JSON); removing it deletes only the local copy, the `config.yaml` version applies again (`remaining` in JSON), and `remove --shared` deletes both. Removal keeps the folder's `mcp.projects` and `hooks.projects` entries and warns for each; delete them on the dashboard's Projects page or in `config.yaml`. `localize` copies a `config.yaml` project to this machine without detach, sync, or `config.yaml` changes. `share` moves a local project into `config.yaml` and deletes the local copy; when `config.yaml` has different settings it asks, and needs `--yes` with `--json`. Both repeat as noops. Exclusions saved by v0.29.0 stay until the project is added again. JSON adds `origin` and `originPath`. All project commands skip startup maintenance. Storage: `$XDG_STATE_HOME/skillshare/projects/<identity>.yaml`, otherwise `~/.local/state/skillshare/projects` on Unix or `%LOCALAPPDATA%\skillshare\state\projects` on Windows. Identity follows the resolved config destination, so config symlink aliases share state. Moving the destination starts fresh. Reads create nothing; invalid state fails closed. Duplicate names at distinct roots and duplicate normalized roots in one layer fail.
 
 The dashboard Convert action writes `config.yaml` and refuses locally hidden or overridden roots. Raw editor submissions are validated with the local overlay. Project mutations lock and reload; candidates reject changed shared/local snapshots before detach or write. General shared writers do not use this concurrency guard.

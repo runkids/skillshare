@@ -230,7 +230,7 @@ func parseInventory(target string, data []byte, project string) ([]Installed, er
 			if project == "" && item.Scope != "user" {
 				continue
 			}
-			if project != "" && (item.Scope != "project" || filepath.Clean(item.ProjectPath) != filepath.Clean(project)) {
+			if project != "" && (item.Scope != "project" || !sameProjectDir(item.ProjectPath, project)) {
 				continue
 			}
 		}
@@ -240,6 +240,21 @@ func parseInventory(target string, data []byte, project string) ([]Installed, er
 		filtered = append(filtered, item)
 	}
 	return filtered, nil
+}
+
+// sameProjectDir reports whether two project paths name the same directory. Claude
+// lists a project-scoped plugin under the project's real path, which differs from the
+// path skillshare was started with when that path goes through a symlink.
+func sameProjectDir(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil || bErr == nil {
+		return aErr == nil && bErr == nil && os.SameFile(aInfo, bInfo)
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
 }
 
 func validID(id string) bool {
@@ -274,11 +289,15 @@ func (s *Service) hostListing(ctx context.Context, target string, list func(mark
 		h.block("plugins.error.userScoped", "Codex native plugin installation is user-scoped; use global mode. Project operations never fall back to global.")
 		return h
 	}
+	var ompCacheRoot string
 	if agent == "omp" {
-		if key, message := s.ompHostProblem(); key != "" {
+		roots, key, message, args := s.ompHostProblem(target)
+		if key != "" {
 			h.block(key, message)
+			h.ErrorArgs = args
 			return h
 		}
+		ompCacheRoot = roots.cacheRoot
 		h.NoteKey, h.Note = "plugins.note.omp", "Marketplace plugins only; npm, Git and linked plugins are installed by bun and stay managed in omp. OMP loads plugin extension modules in-process when it starts."
 	}
 	version, err := s.run(ctx, target, "--version")
@@ -294,7 +313,7 @@ func (s *Service) hostListing(ctx context.Context, target string, list func(mark
 		return h
 	}
 	if agent == "omp" {
-		h.ompCacheRoot = ompDefaultCacheRoot()
+		h.ompCacheRoot = ompCacheRoot
 	}
 	// Marketplaces stays nil when the list cannot be read: planning then keeps a removal
 	// pending instead of guessing that nothing is left to clean up.
@@ -414,6 +433,13 @@ func (s *Service) nativeArgs(target, action, id string) ([]string, error) {
 	}
 	if agent != "claude" && agent != "omp" {
 		return nil, fmt.Errorf("unsupported plugin target %q", target)
+	}
+	if agent == "claude" && action == "remove-for-reinstall" {
+		args, err := s.nativeArgs(target, "remove", id)
+		if err != nil {
+			return nil, err
+		}
+		return append(args, "--keep-data"), nil
 	}
 	if action == "install" || action == "update" || action == "remove" {
 		command := action

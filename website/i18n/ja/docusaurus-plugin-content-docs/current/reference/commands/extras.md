@@ -102,7 +102,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--target <path>` | Target ディレクトリのパス（複数指定可） |
 | `--file <filename>` | Source ディレクトリ内のこのファイルだけを sync し、[単一ファイルの Extras](#single-file-extras) にする。`/` や `\` を含まない単純なファイル名 |
 | `--as <filename>` | すべての Target で書き出すファイル名（デフォルト: `--file` の名前）。`--file` が必要 |
-| `--mode <mode>` | sync モード: `merge`（デフォルト）、`copy`、または `symlink`。`import` は `--file` 指定時のみ |
+| `--mode <mode>` | sync モード: `merge`（デフォルト。Target のファイル名が `.goosehints` なら `copy`）、`copy`、または `symlink`。`import` は `--file` 指定時のみ |
 | `--flatten` | サブディレクトリ内のファイルを Target のルート直下に sync する（`symlink` モードや `--file` とは併用不可） |
 | `--include <pattern>` | 一致するファイルだけを sync する（[ファイルフィルター](#choosing-files)）。複数指定可。`symlink` モードや `--file` とは併用不可 |
 | `--exclude <pattern>` | 一致するファイルをスキップする（[ファイルフィルター](#choosing-files)）。複数指定可。`symlink` モードや `--file` とは併用不可 |
@@ -113,7 +113,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--global, -g` | グローバル設定内に作成 |
 
 :::note
-`--source` はグローバルモードでのみサポートされています。Project mode では常に `.skillshare/extras/<name>/` が Source ディレクトリとして使われます。
+グローバルモードでは、`extras init` は `--source` の相対パスを実行時のディレクトリを基準に解決します。古いグローバル extra の `source` が `config.yaml` で相対パスのままの場合は、同期前に絶対パスか `~/` で始まるパスに変更してください。プロジェクトモードでは、プロジェクトルート内の相対パスを使います。
 :::
 
 **例:**
@@ -139,7 +139,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` は設定を書き込むだけです。Source ファイルの作成や sync は行いません。単一ファイルの Extras では、Source と Target のファイルのフルパスを表示します。
+`extras init` は設定を保存し、必要に応じてソースディレクトリを作成します。ソースファイルの作成や同期は行いません。フォルダの場合は解決後のソースディレクトリを、単一ファイルの場合はソースとターゲットのファイルのフルパスを表示します。
 
 ```
   Source    ~/dotfiles/prompts/system.md
@@ -369,6 +369,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | ディレクトリ全体のシンボリックリンク |
 | `import` | [単一ファイルの Extras](#single-file-extras) のみ: Target のファイル内の `@<source file>` 行 |
 
+別のディレクトリ型 extra のソースフォルダー、`symlink` のリンク先として設定したフォルダー、およびそれぞれの配下はターゲットに指定できません。リンク作成前でも `--force` を使っても同じです。個人用ファイルが別の extra の同期先に届かないように、別のターゲットを選んでください。
+
 Developer Mode がオフの Windows では、`merge` は各ファイルをリンクする代わりにコピーし、`sync` は `file links need Windows Developer Mode; copying instead` と表示します。その場合、`extras list` と `status` では Target が `copy` と表示されます。コピーは追跡されるため、後の sync で更新・削除され、自分のファイルは残り、ファイルのリンクが使えるようになるとリンクに置き換えられます。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。
 
 内容が同じローカルファイルは `local preserved` と表示され、`sync extras` はそれらに `--force` を提案しません。管理対象のリンクにはならず、ローカルファイルのままです。
@@ -399,7 +401,8 @@ extras:
 
 **制約:**
 - `merge` モードと `copy` モードでのみ動作します — `symlink` モードとは併用できません
-- `collect` は新しく collect したファイルを Source のルートに配置します（新規ファイルにはサブディレクトリへのマッピングはありません）
+- `collect` では、Target 直下のファイルは元の Source ファイルに戻され、新しい名前のファイルは Source のルートに配置されます。同名の Source ファイルが複数あり、`sync` がサブディレクトリ内のものを使う場合、編集されたコピーは `--force` を付けても警告付きでスキップされます。Target のサブディレクトリにあるファイルも、同名の Source ファイルがすでにあれば同様です
+- Source を完全に走査できない場合、`collect` は停止します。Source 内のシンボリックリンクは `--force` を付けてもスキップされます。
 
 ---
 
@@ -470,7 +473,7 @@ output_ext: toml                  # .md → .toml。省略すると Source の�
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-マニフェストのない単一ファイルの実行ファイルは直接 exec され（Unix 上ではシェバンに依存）、Source の拡張子を維持します。拡張子を変更する変換にはディレクトリ形式を使う必要があります。
+マニフェストのない単一ファイルの実行ファイルは直接 exec され（Unix 上ではシェバンに依存）、Source の拡張子を維持します。拡張子を変更する変換にはディレクトリ形式を使う必要があります。`output_ext` によって 2 つの Source ファイルの出力パスが同じになる場合（例: `intro.md` と `intro.rst` がどちらも `intro.txt` になる）、パス順で最初のファイルが優先され、残りは警告付きでスキップされます。
 
 ### 実行契約
 
@@ -559,7 +562,7 @@ Target はディレクトリであるため、各 Target はそれぞれの Sour
 
 `file` を持つ Extras は、ディレクトリ全体ではなく Source ディレクトリ内の 1 つのファイルだけを sync します。
 各 Target は `<path>/<as>` を受け取ります。`as` のデフォルトは `file` の名前です。固定のパスにある
-1 つのファイルを読み込むツールならどれにでも使えます。たとえば Pi は `~/.pi/agent/APPEND_SYSTEM.md` を
+1 つのファイルを読み込むツールならどれにでも使えます。たとえば Pi は `~/.pi/agent/APPEND_SYSTEM.md`（または `PI_CODING_AGENT_DIR` が指すフォルダー内のもの）を
 システムプロンプトに追加します。その内容を dotfiles に `system.md` として置き、リンクで取り込みます。
 
 ```yaml
@@ -605,8 +608,8 @@ extras:
 
 | モード | Target のファイル |
 |------|-------------|
-| `merge`（デフォルト）または `symlink` | Source ファイルへのシンボリックリンク（Developer Mode がオフの Windows ではコピー） |
-| `copy` | Source ファイルのコピー |
+| `merge`（デフォルト）または `symlink` | Source ファイルへのシンボリックリンク（Developer Mode がオフの Windows ではコピー）。Goose は自身のフォルダー外へのリンクを無視するため、`.goosehints` がリンクの場合は sync が警告する（プロジェクト内に収まるリンクを除く） |
+| `copy` | Source ファイルのコピー。`--mode` を省略すると、`extras init` と `--add-target` は `.goosehints` にこのモードを保存する |
 | `import` | あなたのファイル。先頭の管理ブロック内に `@<source file>` 行が入る |
 
 `import` は `@` 行を `<!-- skillshare:instructions:begin -->` と
@@ -627,6 +630,7 @@ Claude Code のように `@` import に従うツールでのみ使ってくだ�
 - Target を `merge`、`symlink`、`copy` から `import` に切り替えると、前回の `import` モードの
   自分の内容（空の内容も含む）が戻ります。未使用なら接続前の内容を使います。import ブロックが追加され、
   編集されたコピーは先に drift バックアップとして保存されます。
+- 復元記録には絶対パスを使います。プロジェクトフォルダーの名前を変更する前に、ファイルを置き換える単一ファイルの extra を削除してください。同じ親ディレクトリで名前を変更済みで、未編集のコピーまたは管理対象リンクに対応する古い復元記録の候補がある場合、同期と削除は停止します。表示されたバックアップを確認してください。元のパスが正しく空いていれば、フォルダー名を元に戻して削除を再試行します。Skillshare は別のパスのバックアップを自動復元しません。
 - `extras remove` と `--remove-target --prune` は各 Target のファイルを元に戻します。リンク、
   コピー、または import 行が取り除かれ、最初の sync の前にあったファイルやシンボリックリンクが戻ります
   （元々なかった場合はファイルなし）。`modified` の Target は、先に drift バックアップとして保存されます。

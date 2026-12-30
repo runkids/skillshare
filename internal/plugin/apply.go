@@ -256,7 +256,7 @@ func (s *Service) applyChange(ctx context.Context, c Change, b *Binding) (result
 		}
 	}
 	if c.claudeReinstall {
-		uninstallArgs, err := s.nativeArgs(c.Target, "remove", b.ID)
+		uninstallArgs, err := s.nativeArgs(c.Target, "remove-for-reinstall", b.ID)
 		if err != nil {
 			return err
 		}

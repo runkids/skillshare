@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/install"
 	"skillshare/internal/sync"
 	"skillshare/internal/ui"
 )
@@ -21,6 +22,10 @@ func cmdListProject(root string, opts listOptions, kind resourceKindFilter) erro
 	skillsSource := projCfg.EffectiveSkillsSource(root)
 	skillsWalk := projectSkillsWalk(root, projCfg)
 	agentsSource := projCfg.EffectiveAgentsSource(root)
+	agentsStore := func() *install.MetadataStore {
+		_, store, _ := openProjectAgents(root, projCfg, true) // nil: read what is on disk
+		return store
+	}
 
 	resourceLabel := "skills"
 	if kind == kindAgents {
@@ -48,7 +53,7 @@ func cmdListProject(root string, opts listOptions, kind resourceKindFilter) erro
 				return listLoadResult{err: fmt.Errorf("cannot discover project skills: %w", err)}
 			}
 			allEntries = append(allEntries, buildSkillEntries(discovered)...)
-			allEntries = append(allEntries, discoverAndBuildAgentEntries(agentsSource)...)
+			allEntries = append(allEntries, discoverAndBuildAgentEntries(agentsSource, agentsStore())...)
 			total := len(allEntries)
 			// Status is NOT filtered here — the TUI needs both enabled and
 			// disabled entries loaded so the `s` key can restore them.
@@ -79,7 +84,7 @@ func cmdListProject(root string, opts listOptions, kind resourceKindFilter) erro
 		case "uninstall":
 			if skillKind == "agent" {
 				uOpts := &uninstallOptions{skillNames: []string{skillName}, force: true}
-				return uninstallProjectAgents(root, agentsSource, uOpts, time.Now())
+				return uninstallProjectAgents(root, uOpts, time.Now())
 			}
 			return cmdUninstallProject([]string{"--force", skillName}, root)
 		}
@@ -113,7 +118,7 @@ func cmdListProject(root string, opts listOptions, kind resourceKindFilter) erro
 	}
 
 	if kind.IncludesAgents() {
-		allEntries = append(allEntries, discoverAndBuildAgentEntries(agentsSource)...)
+		allEntries = append(allEntries, discoverAndBuildAgentEntries(agentsSource, agentsStore())...)
 	}
 
 	if sp != nil {

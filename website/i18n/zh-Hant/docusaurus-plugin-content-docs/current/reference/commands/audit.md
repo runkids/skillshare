@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` 統計的是發現項目達到或超過目前啟用門檻（`--threshold` 或 config 中的 `audit.block_threshold`；預設為 `CRITICAL`）的 skills。
+`Failed` 統計的是發現項目達到或超過目前啟用門檻（`--threshold`、`--profile` 或 config 中的 `audit.block_threshold`；預設為 `CRITICAL`）的 skills。
 
 `Threats` 以簡稱顯示所有發現項目的類別分佈：`inj`（injection）、`exfil`（exfiltration）、`cred`（credential）、`obfusc`（obfuscation）、`priv`（privilege）、`integ`（integrity）、`struct`（structure）、`risk`（risk）。沒有任何發現項目時會省略此行。在終端機輸出中，各類別會以顏色區分威脅類型。
 
@@ -168,7 +168,7 @@ skillshare audit --analyzer static --analyzer dataflow # Multiple analyzers
 | `tier` | Per-skill | 能力層級組合的風險分析 |
 | `integrity` | Per-skill | 內容雜湊驗證（SKILL.md 中的 `file_hashes`） |
 | `metadata` | Per-skill | 供應鏈信任驗證（發布者不符、權威性宣稱） |
-| `structure` | Per-skill | 檢查本機 Markdown 連結/圖片與明確宣告的套件路徑是否缺失，並偵測指向根目錄外的參照; [隨附的 hooks 與設定](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Per-skill | 檢查本機 Markdown 連結/圖片與明確宣告的套件路徑是否缺失，並偵測指向根目錄外的參照; [隨附的 hooks 與設定](/docs/understand/audit-engine#bundled-hooks-and-settings); skill 中的 `node_modules` 資料夾 |
 | `cross-skill` | Bundle | 跨 skill 的資料外洩與權限提升分析 |
 
 你也可以在 config 中設定：
@@ -186,6 +186,8 @@ audit:
 2. Project config（`.skillshare/config.yaml`）
 3. Global config（`~/.config/skillshare/config.yaml`）
 4. Profile 預設值
+
+`--profile` 只會讓設定檔中的門檻更嚴格，不會放寬。即使有 `skillshare init` 寫入的 `block_threshold: CRITICAL`，`--profile strict` 仍會阻擋 HIGH 以上；已經阻擋 MEDIUM 以上的設定則維持不變。寫在設定檔裡的 `profile` 不會改變寫明的 `block_threshold`；若要一律阻擋 HIGH 以上，請設定 `block_threshold: HIGH`。在 dashboard 選擇 **strict** 時，如果目前生效的門檻較寬鬆，會自動設為 `HIGH`；選擇其他設定檔會保留已儲存的門檻。
 
 ## 自動掃描
 

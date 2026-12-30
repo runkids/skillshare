@@ -408,6 +408,11 @@ func TestTrash_All_ProjectMode(t *testing.T) {
 	sb.WriteFile(agent, "# Agent")
 	sb.RunCLIInDir(project, "uninstall", "-p", "agents", "tutor", "--force").AssertSuccess(t)
 
+	list := sb.RunCLIInDir(project, "trash", "list", "agents", "-p", "--no-tui")
+	list.AssertSuccess(t)
+	list.AssertAnyOutputContains(t, "tutor")
+	list.AssertOutputNotContains(t, "global-tutor")
+
 	sb.RunCLIInDir(project, "trash", "-p", "--all", "restore", "tutor").AssertSuccess(t)
 	if !sb.FileExists(agent) {
 		t.Error("the agent should be back in the project")
@@ -440,5 +445,50 @@ func TestTrash_FindsANameInAnotherUnicodeForm(t *testing.T) {
 		if !sb.FileExists(filepath.Join(sb.SourcePath, "cafe\u0301", "SKILL.md")) {
 			t.Errorf("%v: the skill should be back", args)
 		}
+	}
+}
+
+func TestTrash_List_KindAfterSubcommand(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	for _, args := range [][]string{
+		{"trash", "list", "agents", "--no-tui"},
+		{"trash", "ls", "agents", "--no-tui"},
+		{"trash", "list", "--no-tui", "agents"},
+	} {
+		result := sb.RunCLI(args...)
+		result.AssertSuccess(t)
+		result.AssertAnyOutputContains(t, "tutor")
+		result.AssertOutputNotContains(t, "notes")
+		result.AssertOutputNotContains(t, "Trash is empty")
+	}
+
+	result := sb.RunCLI("trash", "list", "skills", "--no-tui")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "notes")
+	result.AssertOutputNotContains(t, "tutor")
+
+	result = sb.RunCLI("trash", "list", "agents", "--all", "--no-tui")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "2 items")
+}
+
+func TestTrash_List_RejectsUnexpectedArgs(t *testing.T) {
+	sb := trashedSkillAndAgent(t, "notes", "tutor")
+
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"trash", "list", "nonsense"}, "unexpected argument: nonsense"},
+		{[]string{"trash", "list", "agents", "extra"}, "unexpected argument: extra"},
+		{[]string{"trash", "agents", "list", "skills"}, "unexpected argument: skills"},
+		{[]string{"trash", "list", "--bogus"}, "unknown option: --bogus"},
+		{[]string{"trash", "list", "--", "agents"}, "unknown option: --"},
+	}
+	for _, tc := range cases {
+		result := sb.RunCLI(tc.args...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, tc.want)
 	}
 }

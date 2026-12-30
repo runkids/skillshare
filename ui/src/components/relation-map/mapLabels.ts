@@ -19,8 +19,7 @@ export const KIND_ICON: Record<Kind, LucideIcon> = {
   hooks: Webhook,
   plugin: Package,
 };
-/** Hooks have no colour of their own; their tile uses the extras one. */
-export const kindColor = (kind: Kind) => `var(--c-${kind === 'hooks' ? 'extra' : kind})`;
+export const kindColor = (kind: Kind) => `var(--c-${kind})`;
 
 const PAGE = { extra: '/extras', mcp: '/mcp', hooks: '/hooks', plugin: '/plugins' } as const;
 const PROJECT_TAB = { agent: 'agents', extra: 'extras', mcp: 'mcp', hooks: 'hooks' } as const;

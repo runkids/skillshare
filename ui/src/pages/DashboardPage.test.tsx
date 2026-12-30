@@ -225,6 +225,18 @@ describe('DashboardPage', () => {
     });
   });
 
+  it('lists a skill deleted upstream instead of reporting all up to date', async () => {
+    vi.mocked(api.check).mockResolvedValue({
+      tracked_repos: [],
+      linked_repos: [],
+      skills: [{ name: 'split', source: 's', version: 'v', status: 'stale' }],
+    } as unknown as Awaited<ReturnType<typeof api.check>>);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Check for updates' }));
+    expect(await screen.findByText('Deleted upstream · 1')).toBeInTheDocument();
+    expect(screen.queryByText('All up to date')).not.toBeInTheDocument();
+  });
+
   describe('removing a tracked declaration without a checkout', () => {
     beforeEach(() => {
       vi.mocked(api.getOverview).mockResolvedValue({

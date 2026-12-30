@@ -69,6 +69,8 @@ stdin 或 stdout 不是终端时（CI、脚本、AI agent），`init` 不会提�
 
 使用 `--remote` 时，已有 skills 的 repo 会被 pull 下来，同名 skill 使用 repo 版本，并列出名称。已在 source 文件夹中的 skill 会在被 repo 版本替换之前复制到 trash，其他被替换的文件（例如 agent）会保存到[文件历史](./backup.md#file-history)。没有终端时的输出不含颜色或控制码。
 
+首次设置 `root` 时，即使默认分支只有 agents、extras 或 README，也会拉取。两边的 `.gitignore` 规则都会保留，本地规则放在最后。`config.yaml` 只保留在本机，如果远程仓库已跟踪此文件，请先在远程仓库取消跟踪再拉取。已有的本地 root 仓库会保留历史，请先运行 `skillshare pull` 再推送。
+
 `init` 只创建 skills source 目录。与之并列的 `agents/` 目录由第一个添加 agent 的命令（例如 `skillshare install`）创建；如需手动编写 agent，请先创建该文件夹。使用 `--git-root agents` 时，init 会创建它以便 git 管理。agent 文件格式参见 [Agents](/docs/understand/agents)。
 
 :::info Universal target
@@ -76,7 +78,7 @@ stdin 或 stdout 不是终端时（CI、脚本、AI agent），`init` 不会提�
 :::
 
 :::tip Agents source path
-agents source 默认路径为 `<source parent>/agents`（因此默认安装下为 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中设置 `agents_source:` 来覆盖该位置。Project 模式始终使用 project 目录内的 `agents/`，不遵循 `agents_source`。[支持 agent 的 targets](/docs/understand/agents#supported-targets)会在你运行 `skillshare sync` 后自动获取 agents。
+agents source 默认路径为 `<source parent>/agents`（因此默认安装下为 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中设置 `agents_source:` 来覆盖该位置。Project 模式始终使用 project 目录内的 `agents/`，不遵循 `agents_source`。[支持 agent 的 targets](/docs/understand/agents#supported-targets)会在你运行 `skillshare sync agents`（或 `skillshare sync --all`）后自动获取 agents。
 :::
 
 ## Project 模式
@@ -149,10 +151,10 @@ skillshare init -p --discover --select cursor --mode copy
 | 标志 | 说明 |
 |------|-------------|
 | `--source, -s <path>` | 自定义 source 目录（也可在摘要的 **Change settings** 中修改） |
-| `--remote <url>` | 设置 git remote（隐含 `--git`）。已有 skills 的 repo 会被 pull 下来；同名 skill 使用 repo 版本 |
+| `--remote <url>` | 设置 git remote（隐含 `--git`）。已有 skills 的 repo 会被 pull 下来；同名 skill 使用 repo 版本。首次设置 `root` 时，默认分支没有技能也会拉取。 |
 | `--project, -p` | 在当前目录初始化 project 级别的 skills |
 | `--copy-from, -c <name\|path>` | 从指定 CLI 或路径复制 skills |
-| `--no-copy` | 从空的 source 开始（跳过复制提示） |
+| `--no-copy` | 跳过从工具复制技能的步骤，保留源目录中已有的技能。 |
 | `--targets, -t <list>` | 以逗号分隔的 target 名称列表 |
 | `--all-targets` | 添加所有检测到的 targets |
 | `--no-targets` | 跳过 target 选择 |
@@ -163,7 +165,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--no-skill` | 跳过内置 skill 安装 |
 | `--discover, -d` | 检测并将新的 AI CLI targets 添加到现有配置中 |
 | `--select <list>` | 以逗号分隔的待添加 target 列表（需配合 `--discover` 使用） |
-| `--config local` | 将 `config.yaml` 加入 gitignore，让每位开发者自行管理各自的 targets（仅限 project 模式）。参见 [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe。 |
+| `--config local` | 将 `config.yaml` 加入 gitignore，让每位开发者自行管理各自的 targets（仅限 project 模式）。参见 [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe。 请 commit 所安装 Skill 的文件。 |
 | `--visible` | 创建可见的 `skillshare/` project 目录而非 `.skillshare/`（仅限 project 模式）。参见 [Project Skills](/docs/understand/project-skills#visible-project-directory)。 |
 | `--git-root <scope>` | `commit`/`push`/`pull` 操作所使用的目录（默认 `skills`，另有 `agents`、`extras`、`root`）。`root` 会将 skills + agents + extras 一并纳入同一个仓库进行版本控制，并自动忽略 `config.yaml`。绑定 remote 时默认为 `root`，否则为 `skills`；也可在摘要的 **Change settings** 中修改。之后可重新运行 `skillshare init --git-root <scope>` 无提示地切换作用域——它会保存该设置，并在新作用域下创建一个仓库（除非该目录已位于某个仓库之内），但不会迁移已有历史记录。参见 [init 之后更改 scope](/docs/reference/targets/configuration#git-root)。 |
 | `--subdir <name>` | 使用某个子目录作为 source 路径（例如 `skills`）；连接 repo 时会自动检测 |

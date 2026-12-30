@@ -286,6 +286,8 @@ export interface CollectScanTarget {
 export interface CollectScanResult {
   targets: CollectScanTarget[];
   totalCount: number;
+  /** Targets a scan of every target could not read. */
+  failed?: { targetName: string; error: string }[];
 }
 
 export interface CollectResult {

@@ -11,6 +11,7 @@ skillshare trash list                    # 交互式 TUI（TTY 下）
 skillshare trash list --no-tui           # 纯文本输出
 skillshare trash restore my-skill        # 从 trash 中恢复
 skillshare trash restore my-skill -p     # 以 project 模式恢复
+skillshare trash restore -p -- -local    # 结束选项解析，允许名称以 - 开头
 skillshare trash delete my-skill         # 从 trash 中永久删除
 skillshare trash empty                   # 清空 trash
 skillshare trash agents list             # 列出已放入 trash 的 agents
@@ -49,6 +50,8 @@ skillshare trash agents restore tutor    # 恢复某个已放入 trash 的 agent
 skillshare trash agents empty            # 仅清空 agent trash
 skillshare trash --all empty             # 两者都清空
 ```
+
+只有 `list` 和 `ls` 允许把类型放在子命令后面，例如 `skillshare trash list agents`。类型只能指定一次。
 
 使用 `--all` 时，`restore` 和 `delete` 会同时在 skills 和 agents 中查找名称。如果 trash 中的 skill 和 agent 同名，命令不会做任何更改，并以退出码 1 结束；这时请用 `trash skills` 或 `trash agents` 代替 `--all` 来指定其中一个，例如 `skillshare trash agents restore tutor`。`restore`、`delete` 和 `empty` 也不接受 `--all` 与 `skills` 或 `agents` 同时使用。
 
@@ -94,6 +97,8 @@ Next
 ```
 
 对于 agents，恢复提示会改为建议运行 `skillshare sync agents`。
+
+从已解包的插件取消勾选某个技能后，如果从回收站还原该技能，它会成为独立技能。下次更新插件时会保留它。
 
 `plugin-copies/` 之下的条目是 [`plugin prune`](./plugin.md#prune-copies) 移过来的 plugin 旧副本。它们与 skills 列在一起，`restore` 会把副本放回 Skillshare 的 state 文件夹，而不是 source，因此不需要 sync。
 
@@ -151,6 +156,7 @@ skillshare trash agents empty
 
 | 标志 | 说明 |
 |------|------------|
+| `--` | 结束选项；允许 `restore` 或 `delete` 的名称以 `-` 开头 |
 | `agents` | 位置关键字 —— 作用于 agents 而非 skills |
 | `--all` | 同时包含 skills 和 agents |
 | `--force, -f` | `empty`：跳过确认 |

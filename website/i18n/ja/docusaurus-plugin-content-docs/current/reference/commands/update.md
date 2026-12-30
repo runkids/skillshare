@@ -201,6 +201,7 @@ skill または tracked repo の更新に失敗した場合、コマンドは理
 skill 名は、バッチ操作のために glob パターン（`*`、`?`、`[...]`）をサポートします。
 
 ```bash
+skillshare update "core-*" -p           # プロジェクト内の一致する skill を更新
 skillshare update "core-*"              # core-* に一致するすべての skill を更新
 skillshare update "_team-?"             # 1 文字ワイルドカード
 skillshare update "core-*" "util-*"     # 複数のパターン
@@ -209,6 +210,8 @@ skillshare update "core-*" "util-*"     # 複数のパターン
 Glob パターンは、各 skill または tracked repo の**basename**（パスの最後の要素）に対してマッチします。例えば、`"react-*"` は basename が `react-hooks` であるため `frontend/react-hooks` にマッチします。
 
 Glob マッチングは大文字・小文字を区別しません: `"Core-*"` は `core-auth`、`CORE-DB` などに一致します。
+
+完全に一致する名前はパターンより優先されます。`b[2]` と `b2` という名前の skill がある場合、`update "b[2]"` は `b[2]` だけを更新します。
 
 :::tip シェルの Glob 保護
 シェルがカレントディレクトリのファイル名に `*` を展開してしまうのを防ぐため、glob パターンは常に引用符で囲んでください（`"core-*"`）。
@@ -305,7 +308,9 @@ global mode では、checkout のない不要な宣言を `skillshare uninstall 
 - 非常に古いインストールなどで、インストール記録にファイルの一覧がない
 - skill のないままインストールされている（以前のバージョンでは警告だけで可能でした）。`skillshare uninstall <name>` で削除できます
 
-個別にインストールした別の skill を含む skill フォルダもスキップされます。先に、追加したものを別の場所に移してください。skill は `skillshare move` で移せます。フォルダ全体をソースと同じ状態にするには、名前を指定します: `skillshare update team/pack`。この場合、取り除いた skill は元に戻り、ソースからなくなった skill は削除されます。リポジトリから入れたフォルダを変更している場合は `--force` も必要です。skill を取り除くことも変更に含まれます。上の最初の項目に当たるものや、個別にインストールした skill がフォルダに含まれる場合、またはソースに skill が 1 つもない場合は、`--force` を付けても更新は拒否されます。`--group` も同じです。非常に古いインストール記録にはファイルの一覧がないため、ソースからなくなった skill も追加したものとして扱われます。これも別の場所に移してください。手動で追加した skill や Git リポジトリごとフォルダを置き換える（追加したものは削除されます）には、同じ `--into` を指定して `skillshare install <source> --force` でもう一度インストールしてください。ローカルからインストールしたものを更新すると、毎回、ファイルへの編集は上書きされ、追加したその他のファイルは削除されます。
+個別にインストールした別の skill を含む skill フォルダもスキップされます。先に、追加したものを別の場所に移してください。skill は `skillshare move` で移せます。フォルダ全体をソースと同じ状態にするには、名前を指定します: `skillshare update team/pack`。この場合、取り除いた skill は元に戻り、ソースからなくなった skill は削除されます。リポジトリから入れたフォルダを変更している場合は `--force` も必要です。skill を取り除くことも変更に含まれます。上の最初の項目に当たるものや、個別にインストールした skill がフォルダに含まれる場合、またはソースに skill が 1 つもない場合は、`--force` を付けても更新は拒否されます。`--group` も同じです。非常に古いインストール記録にはファイルの一覧がないため、ソースからなくなった skill も追加したものとして扱われます。これも別の場所に移してください。手動で追加した skill や Git リポジトリごとフォルダを置き換える（追加したものは削除されます）には、同じ `--into` を指定して `skillshare install <source> --force` でもう一度インストールしてください。ルートに `SKILL.md` がないローカルのコレクション全体を更新すると、編集は上書きされ、追加したファイルは削除されます。
+
+ローカルパスから個別にインストールしたスキル（`-s` で選んだものを含む）のコピーが記録済みのハッシュと異なると、`check` は **modified** と表示します。`check <name> --diff` で変更ファイルを確認できます。コミットの記録がないため、`--merge` でも更新をスキップします。編集内容を別の場所に保存してから `update <name> --force` で置き換えてください。
 
 ダッシュボードの **すべて更新** と **選択した項目を更新** も同じルールに従います。フォルダの行のメニューにある **更新** は、名前を指定した場合と同じくフォルダを置き換えます。
 
@@ -494,6 +499,8 @@ skillshare update _team-skills
 skillshare update my-skill --force
 ```
 
+`-g` または `-p` を明示すると、`update` と `check` が提案するコマンドにも引き継がれます。プロジェクト内でグローバルの変更だけを破棄するには `skillshare update my-skill --force -g` を使います。`-g` を省くとプロジェクト側の変更が破棄されます。
+
 編集を残したまま upstream の変更も取り込みたい場合は、代わりに `--merge` を使います。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。
 
 ダッシュボードの **Updates** タブでは、その skill に **Modified locally** と、変更を表示して **Merge** または **Force overwrite local edits** を選べる **View changes** ボタンが表示されます。更新する前に **Force overwrite local edits** にチェックを入れることも、スキップされた行の **Merge** または **Force Retry** を使います。skill 自身のページから更新する場合は、変更を表示したうえで、破棄する選択肢の隣に **Merge** も表示します。`update --dry-run` は、名前を指定した場合も `--all` の場合も、その skill をスキップ対象として報告します。upstream は確認しないため、ほかの skill が upstream で変更または削除されたかどうかはプレビューではわかりません。upstream で削除された modified の skill も、`--prune` を付けても `--force` を付けるまで保持されます。
@@ -558,6 +565,8 @@ skillshare update --all -p --skip-audit  # security audit gate をスキップ
 ### ロックファイル
 
 固定されたコミットを先へ進めるのが `update -p` です。新しいコミットに移動した skill や tracked repo は、`.skillshare/skills.lock.json` 内のエントリが書き換えられます。変更のなかった skill は固定をそのまま保持します。ロックファイルをコミットしておけば、チームメンバーは次回の `skillshare install -p` で同じコミットを取得できます。[ロックファイル](/docs/understand/project-skills#lockfile)を参照してください。
+
+`update agents --all -p` は、`.skillshare/agents.lock.json` の agent に対して同じことを行います。[プロジェクトの agent をチームで共有する](/docs/understand/agents#share-project-agents)を参照してください。
 
 ### コンフリクトの処理
 

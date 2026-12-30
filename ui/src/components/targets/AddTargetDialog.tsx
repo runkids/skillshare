@@ -515,12 +515,15 @@ export default function AddTargetDialog({
               value={account.dir}
               onChange={setDir}
               placeholder={
-                // Muse reads only a folder named muse, under $XDG_CONFIG_HOME.
+                // Muse reads only a folder named muse, under $XDG_CONFIG_HOME. OMP keeps plugins
+                // per named profile, so only a profile's agent folder gets them.
                 accountAgent?.name === 'muse'
                   ? '~/.muse-work/muse'
-                  : accountAgent
-                    ? `${shortenHome(accountAgent.configDir!)}-work`
-                    : ''
+                  : accountAgent?.name === 'omp'
+                    ? '~/.omp/profiles/work/agent'
+                    : accountAgent
+                      ? `${shortenHome(accountAgent.configDir!)}-work`
+                      : ''
               }
               hint={t('targets.add.accountFolderHint', { name: account.agent })}
               disabled={busy}

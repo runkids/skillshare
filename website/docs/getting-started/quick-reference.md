@@ -88,7 +88,7 @@ Command cheat sheet for skillshare.
 | `plugin disable [name] --target codex` | Deselect a target for the next sync |
 | `plugin remove [name]` | Uninstall managed bindings and remove definitions |
 | `plugin prune` | Move plugin copies that updates and removals left behind to the trash |
-| `plugin prune --target omp` | Remove OMP marketplaces and cache that earlier updates left behind and nothing uses |
+| `plugin prune --target omp` | Remove OMP marketplaces and cache that earlier updates left behind and nothing uses; name an OMP account for its store |
 | `sync plugins [name]` | Apply plugin sync selection; alias for `plugin sync` |
 
 Targets: Claude Code, Codex, Cursor, Antigravity (`agy`), Pi, and OpenCode.

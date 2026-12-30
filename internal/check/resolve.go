@@ -128,6 +128,7 @@ func Plan(skills []Skill, projectRoot string) *Resolution {
 			result := baseResult(s)
 			result.Local = true
 			result.Status, result.Message = LocalSourceStatus(s.Entry, projectRoot)
+			result.markModified(s)
 			r.local = append(r.local, result)
 			continue
 		}
@@ -190,7 +191,9 @@ func (r *Resolution) Run(ctx context.Context, opts Options) ([]SkillResult, erro
 	resolve := func(i int) {
 		g := r.groups[i]
 		resolved[i], r.newSkills[i] = g.resolve(remote, r.store)
-		g.markModified(resolved[i])
+		for j, skill := range g.skills {
+			resolved[i][j].markModified(skill)
+		}
 		if opts.OnRemoteDone != nil {
 			opts.OnRemoteDone(len(g.skills))
 		}
@@ -269,7 +272,7 @@ func (g remoteGroup) resolve(remote Remote, store *install.MetadataStore) ([]Ski
 	}
 
 	for i, s := range g.skills {
-		results[i].Status = remoteStatus(s.Entry, remoteHash, trees)
+		results[i].Status = remoteStatus(s, remoteHash, trees)
 	}
 	return results, g.newSkills(store, trees)
 }
@@ -343,35 +346,41 @@ func RepoLabel(url string) string {
 // has also moved on: update --merge has changes to merge into it.
 const UpstreamChangedNote = "; update available upstream"
 
-// markModified reports skills whose files changed since install as
-// "modified": update skips them unless forced, so they are not counted as
-// updatable. A failed remote check keeps its error.
-func (g remoteGroup) markModified(results []SkillResult) {
-	for i, s := range g.skills {
-		if results[i].Status == "error" || !s.Entry.LocallyModified(s.Dir, s.Follow) {
-			continue
-		}
-		results[i].Message = "local changes since install"
-		if results[i].Status == "update_available" {
-			results[i].Message += UpstreamChangedNote
-			results[i].UpstreamChanged = true
-		}
-		results[i].Status = "modified"
+// Keep check errors visible. Only a remote commit can be used for --merge.
+func (r *SkillResult) markModified(s Skill) {
+	if r.Status == "error" || !s.Entry.LocallyModified(s.Dir, s.Follow) {
+		return
 	}
+	r.Message = "local changes since install"
+	if r.Status == "update_available" {
+		r.Message += UpstreamChangedNote
+		r.UpstreamChanged = !r.Local
+	}
+	r.Status = "modified"
 }
 
 // remoteStatus compares one skill with its remote. A moved commit alone does
 // not mean the skill changed: when the skill's subdir tree hash is known on
-// both sides, that decides. trees is nil when it was not fetched.
-func remoteStatus(entry *install.MetadataEntry, remoteHash string, trees *RemoteTrees) string {
+// both sides, that decides. A skill whose folder lost its SKILL.md is stale
+// even if the folder remains, as when it was split into smaller skills; a
+// folder of skills never had one. trees is nil when it was not fetched.
+func remoteStatus(s Skill, remoteHash string, trees *RemoteTrees) string {
+	entry := s.Entry
 	if entry.Version == remoteHash {
 		return "up_to_date"
 	}
-	if entry.TreeHash == "" || entry.Subdir == "" || trees == nil {
+	if trees == nil {
 		return "update_available"
 	}
 	// ls-tree paths never have a leading "/", but Subdir may.
-	tree, ok := trees.Hash(strings.TrimPrefix(entry.Subdir, "/"))
+	subdir := strings.TrimPrefix(entry.Subdir, "/")
+	if !install.IsFolderInstall(s.Dir, entry) && !trees.HasSkillFile(subdir) {
+		return "stale"
+	}
+	if entry.TreeHash == "" || subdir == "" {
+		return "update_available"
+	}
+	tree, ok := trees.Hash(subdir)
 	switch {
 	case !ok:
 		return "stale" // removed upstream

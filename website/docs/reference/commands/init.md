@@ -70,6 +70,8 @@ When stdin or stdout is not a terminal (CI, scripts, an AI agent), `init` asks n
 
 With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. A skill already in the source folder is copied to the trash before the repo version replaces it, and any other replaced file, such as an agent, is saved to the [file history](./backup.md#file-history). Output without a terminal has no colors or escape codes.
 
+A fresh `root` setup pulls the default branch even if it contains only agents, extras or a README. It keeps both sets of `.gitignore` rules, with local rules last, and keeps `config.yaml` local. If the remote tracks `config.yaml`, remove it from tracking there before pulling. An existing local root repository keeps its history. Run `skillshare pull` before pushing.
+
 `init` creates the skills source directory only. The `agents/` directory beside it is created by the first command that adds an agent, such as `skillshare install`; to write an agent by hand, create the folder first. With `--git-root agents`, init creates it so git can version it. See [Agents](/docs/understand/agents) for the agent file format.
 
 :::info Universal target
@@ -77,7 +79,7 @@ When any AI CLI is detected, `init` automatically recommends the **universal** t
 :::
 
 :::tip Agents source path
-The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Set `agents_source:` in `config.yaml` to override the location. Project mode always uses `agents/` inside the project directory and does not honor `agents_source`. The [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync`.
+The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Set `agents_source:` in `config.yaml` to override the location. Project mode always uses `agents/` inside the project directory and does not honor `agents_source`. The [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync agents` (or `skillshare sync --all`).
 :::
 
 ## Project Mode
@@ -150,10 +152,10 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | Flag | Description |
 |------|-------------|
 | `--source, -s <path>` | Custom source directory (also under **Change settings** in the summary) |
-| `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version |
+| `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version. A fresh `root` setup also pulls a default branch with no skills. |
 | `--project, -p` | Initialize project-level skills in current directory |
 | `--copy-from, -c <name\|path>` | Copy skills from a specific CLI or path |
-| `--no-copy` | Start with empty source (skip copy prompt) |
+| `--no-copy` | Skip copying skills from tools. Existing skills stay in the source. |
 | `--targets, -t <list>` | Comma-separated target names |
 | `--all-targets` | Add all detected targets |
 | `--no-targets` | Skip target selection |
@@ -164,7 +166,7 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--no-skill` | Skip built-in skill installation |
 | `--discover, -d` | Detect and add new AI CLI targets to existing config |
 | `--select <list>` | Comma-separated targets to add (requires `--discover`) |
-| `--config local` | Gitignore `config.yaml` so each developer manages own targets (project mode only). See [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe. |
+| `--config local` | Gitignore `config.yaml` so each developer manages own targets (project mode only). See [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe. Commit the files of the skills you install. |
 | `--visible` | Create a visible `skillshare/` project directory instead of `.skillshare/` (project mode only). See [Project Skills](/docs/understand/project-skills#visible-project-directory). |
 | `--git-root <scope>` | Directory for `commit`/`push`/`pull` operations (`skills` default, `agents`, `extras`, `root`). `root` versions skills + agents + extras together in one repo with `config.yaml` auto-ignored. Defaults to `root` when a remote is linked, otherwise `skills`; also under **Change settings** in the summary. Re-run `skillshare init --git-root <scope>` later to switch scope headlessly — it persists the setting and creates a repo at the new scope unless that directory is already in one, but does not move existing history. See [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init). |
 | `--subdir <name>` | Use a subdirectory as the source path (e.g. `skills`); detected automatically when connecting a repo |

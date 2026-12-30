@@ -42,6 +42,7 @@ func cmdTarget(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -112,7 +113,7 @@ func printTargetHelp() {
 			{"add <name> ... --no-skills", ""},
 			{"", "Add a target without syncing skills to it"},
 			{"remove <name>", "Remove a target"},
-			{"remove --all", "Remove all targets"},
+			{"remove --all", "Remove all targets (omit the target name)"},
 			{"remove <name> --force", "Remove it even when the source folder is not available or empty"},
 			{"list", "List configured targets"},
 			{"<name>", "Show target info or modify settings"},
@@ -232,6 +233,11 @@ func targetAdd(args []string) error {
 		return err
 	}
 
+	// The tool's folder variable may move the default path: name the folder sync uses.
+	if saved, err := config.LoadWithoutProjects(); err == nil {
+		added := saved.Targets[name]
+		path = added.SkillsConfig().Path
+	}
 	reportTargetAdded(name, path, noSkills, skills.Mode != "")
 	return nil
 }
@@ -244,11 +250,11 @@ func reportTargetAdded(name, path string, noSkills, copyForced bool) {
 	}
 	if noSkills {
 		ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s (skills off)", name, shortenPath(path)), 0)
-		ui.Next(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
+		scopedNext(fmt.Sprintf("skillshare target %s --skills=true", name), "sync skills to this target too")
 		return
 	}
 	ui.Done(ui.MarkOK, fmt.Sprintf("Added target %s -> %s", name, shortenPath(path)), 0)
-	ui.Next("skillshare sync", "sync skills to this target")
+	scopedNext("skillshare sync", "sync skills to this target")
 }
 
 // targetAddAgentConfigDir adds another config directory of a built-in Agent, such as a
@@ -303,6 +309,7 @@ type targetRemoveOptions struct {
 // parseTargetRemoveArgs parses target remove arguments
 func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 	opts := &targetRemoveOptions{}
+	hasName := false // An empty shell argument still counts with --all.
 
 	for _, arg := range args {
 		switch arg {
@@ -313,13 +320,17 @@ func parseTargetRemoveArgs(args []string) (*targetRemoveOptions, error) {
 		case "--force", "-f":
 			opts.force = true
 		default:
-			if opts.name != "" || strings.HasPrefix(arg, "-") {
+			if hasName || strings.HasPrefix(arg, "-") {
 				return nil, unknownArg(arg)
 			}
+			hasName = true
 			opts.name = arg
 		}
 	}
 
+	if opts.removeAll && hasName {
+		return nil, fmt.Errorf("--all cannot be used with a target name")
+	}
 	if !opts.removeAll && opts.name == "" {
 		return nil, fmt.Errorf("usage: skillshare target remove <name> or --all")
 	}
@@ -345,12 +356,13 @@ func resolveTargetsToRemove(cfg *config.Config, opts *targetRemoveOptions) ([]st
 
 // backupTargets creates backups for targets before removal
 func backupTargets(cfg *config.Config, toRemove []string, width int) {
+	run := backup.NewRun(backup.BackupDir(), time.Now(), true)
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
 		if !target.SkillsConfig().IsEnabled() {
 			continue
 		}
-		backupPath, err := backup.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
+		backupPath, err := run.Create(backup.SkillsEntry(targetName), sync.ResolveTargetRoot(target.SkillsConfig().Path, cfg.EffectiveSkillsSource()), cfg.EffectiveSkillsSource())
 		if err != nil {
 			ui.Row(ui.MarkWarn, targetName, "backup failed: "+err.Error(), width)
 		} else if backupPath != "" {
@@ -359,7 +371,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 	}
 
 	// Also backup agent directories for targets being removed.
-	backupDir, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
+	_, agentTargets, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil || len(agentTargets) == 0 {
 		return
 	}
@@ -371,7 +383,7 @@ func backupTargets(cfg *config.Config, toRemove []string, width int) {
 		if _, ok := removeSet[at.name]; !ok {
 			continue
 		}
-		bp, bErr := backup.CreateInDir(backupDir, backup.AgentsEntry(at.name), at.agentPath, at.source)
+		bp, bErr := run.Create(backup.AgentsEntry(at.name), at.agentPath, at.source)
 		if bErr != nil {
 			ui.Row(ui.MarkWarn, at.name, "agents backup failed: "+bErr.Error(), width)
 		} else if bp != "" {
@@ -724,7 +736,7 @@ func targetInfo(name string, args []string) error {
 
 	target, exists := cfg.Targets[name]
 	if !exists {
-		return fmt.Errorf("target '%s' not found. Use 'skillshare target list' to see available targets", name)
+		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)
 	}
 
 	// Apply filter updates if any
@@ -909,7 +921,7 @@ func (u targetSettingsUpdate) apply(settings parsedTargetSettingFlags) error {
 		ui.Warning("Agent include/exclude filters are ignored in symlink mode")
 	}
 	if changed {
-		ui.Next("skillshare sync", "apply the new settings")
+		scopedNext("skillshare sync", "apply the new settings")
 	}
 	return nil
 }

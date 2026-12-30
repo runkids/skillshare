@@ -17,6 +17,62 @@ import (
 	"skillshare/internal/trash"
 )
 
+func TestUninstall_JSONBatchFailureReasons(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	for _, name := range []string{"_a", "_b", "_broken"} {
+		makeDirtyRepo(t, filepath.Join(sb.SourcePath, name))
+	}
+	sb.WriteFile(filepath.Join(sb.SourcePath, "_broken", ".git", "index"), "corrupt")
+	for _, name := range []string{"_repo/x", "_repo/y"} {
+		sb.CreateSkill(name, map[string]string{"SKILL.md": "# Child"})
+	}
+	initGitRepo(t, filepath.Join(sb.SourcePath, "_repo"))
+
+	check := func(t *testing.T, args []string, reasons ...string) {
+		t.Helper()
+		result := sb.RunCLIEnv(sb.MachineEnv(), append([]string{"uninstall", "-g", "--json", "gone"}, args...)...)
+		result.AssertFailure(t)
+		msg, _ := parseJSON(t, result.Stdout)["error"].(string)
+		for _, reason := range append(reasons, "gone: skill 'gone' not found") {
+			if !strings.Contains(msg, reason) {
+				t.Errorf("missing %q in error %q", reason, msg)
+			}
+		}
+	}
+
+	t.Run("dirty", func(t *testing.T) {
+		check(t, []string{"_a", "_b"}, "_a: uncommitted changes", "_b: uncommitted changes")
+	})
+	t.Run("nested dry run", func(t *testing.T) {
+		check(t, []string{"_repo/x", "_repo/y", "--dry-run"},
+			"_repo/x: inside a tracked repo", "_repo/y: inside a tracked repo")
+	})
+	t.Run("dry run ignores nested git state", func(t *testing.T) {
+		makeDirtyRepo(t, filepath.Join(sb.SourcePath, "group", "_dirty"))
+		result := sb.RunCLIEnv(sb.MachineEnv(), "uninstall", "-g", "--json", "--dry-run", "group", "_repo/x")
+		result.AssertFailure(t)
+		msg, _ := parseJSON(t, result.Stdout)["error"].(string)
+		if !strings.Contains(msg, "_repo/x: inside a tracked repo") || strings.Contains(msg, "group") {
+			t.Fatalf("unexpected dry-run error: %q", msg)
+		}
+	})
+	t.Run("mixed preflight", func(t *testing.T) {
+		check(t, []string{"_repo/x", "_a", "_broken"},
+			"_repo/x: inside a tracked repo", "_a: uncommitted changes", "_broken: failed to check git status")
+	})
+	t.Run("move failure", func(t *testing.T) {
+		sb.CreateSkill("plain", map[string]string{"SKILL.md": "# Plain"})
+		trashDir := filepath.Join(sb.Home, ".local/share/skillshare/trash")
+		if err := os.Remove(trashDir); err != nil {
+			t.Fatal(err)
+		}
+		sb.WriteFile(trashDir, "blocked")
+		check(t, []string{"_a", "plain"}, "_a: uncommitted changes", "plain: failed to move to trash")
+	})
+}
+
 func TestUninstall_ExistingSkill_Removes(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -515,22 +571,34 @@ skills:
     source: github.com/org/gamma
 `)
 
-	result := sb.RunCLI("uninstall", "--all", "--force")
+	for _, name := range []string{"red/one", "blue/one", "blue/two", "blue/pkg", "blue/pkg/sub", "green/three"} {
+		sb.CreateSkill(name, map[string]string{"SKILL.md": "# Skill"})
+	}
+	sb.RunCLI("disable", "one", "-g").AssertSuccess(t)
+	sb.RunCLI("disable", "gamma", "-g").AssertSuccess(t)
+	sb.CreateSkill("blue/local", map[string]string{"SKILL.md": "# Local"})
+	sb.WriteFile(filepath.Join(sb.SourcePath, ".skillignore.local"), "blue/local/\n")
+	result := sb.RunCLI("uninstall", "--all", "--force", "--json")
 	result.AssertSuccess(t)
+	result.AssertOutputNotContains(t, "blue/pkg/sub")
 
-	for _, name := range []string{"alpha", "beta", "gamma"} {
+	for _, name := range []string{"alpha", "beta", "blue/two", "blue/pkg", "green"} {
 		if sb.FileExists(filepath.Join(sb.SourcePath, name)) {
 			t.Errorf("skill %s should be removed after --all", name)
 		}
 	}
 
-	// Metadata should be cleared of all skills
+	for _, name := range []string{"gamma", "red/one", "blue/one", "blue/local"} {
+		if !sb.FileExists(filepath.Join(sb.SourcePath, name, "SKILL.md")) {
+			t.Errorf("disabled %s was removed", name)
+		}
+	}
 	store, err := install.LoadMetadata(sb.SourcePath)
 	if err != nil {
 		t.Fatalf("load metadata: %v", err)
 	}
-	if store.Has("alpha") || store.Has("beta") || store.Has("gamma") {
-		t.Error("metadata should not contain any skills after --all uninstall")
+	if store.Has("alpha") || store.Has("beta") || !store.Has("gamma") {
+		t.Error("only gamma should remain in metadata")
 	}
 }
 
@@ -552,13 +620,75 @@ func TestUninstall_AllProject(t *testing.T) {
 targets: []
 `)
 
+	sb.CreateProjectSkill(projectRoot, "red/one", map[string]string{"SKILL.md": "# One"})
+	sb.CreateProjectSkill(projectRoot, "red/two", map[string]string{"SKILL.md": "# Two"})
+	sb.CreateProjectSkill(projectRoot, "blue/one", map[string]string{"SKILL.md": "# One"})
+	sb.RunCLIInDir(projectRoot, "disable", "one", "-p").AssertSuccess(t)
+
 	result := sb.RunCLIInDir(projectRoot, "uninstall", "--all", "--force", "-p")
 	result.AssertSuccess(t)
 
-	for _, name := range []string{"skill-a", "skill-b"} {
+	for _, name := range []string{"skill-a", "skill-b", "red/two"} {
 		if sb.FileExists(filepath.Join(projectSource, name)) {
 			t.Errorf("skill %s should be removed after --all in project mode", name)
 		}
+	}
+	for _, name := range []string{"red/one", "blue/one"} {
+		if !sb.FileExists(filepath.Join(projectSource, name, "SKILL.md")) {
+			t.Errorf("disabled %s was removed", name)
+		}
+	}
+	repeat := sb.RunCLIInDir(projectRoot, "uninstall", "--all", "--json", "-p")
+	repeat.AssertFailure(t)
+	repeat.AssertAnyOutputContains(t, "no skills to uninstall (--all keeps disabled skills)")
+}
+
+func TestUninstall_AllSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name, ignore, repoIgnore   string
+		links, repos, keep, remove []string
+	}{
+		{name: "disabled parent", ignore: "pkg/\n!pkg/child/\n", keep: []string{"pkg", "pkg/disabled"}, remove: []string{"pkg/child"}},
+		{name: "linked roots", ignore: "dev/\ngroup/one/\n", links: []string{"dev", "group"}, repos: []string{"group/_team"}, keep: []string{"dev", "group/one", "group/two", "group/_team/tool"}},
+		{name: "tracked repos", ignore: "_mixed/one/\n_parked/one/\n", repos: []string{"_mixed", "_parked"}, keep: []string{"_mixed/one", "_mixed/two", "_parked/one"}},
+		{name: "nested checkout", ignore: "_drafts/_team/one/\n", repos: []string{"_drafts/_team"}, keep: []string{"_drafts/_team/one", "_drafts/_team/two"}},
+		{name: "repo ignore", repoIgnore: "fixture/\n", repos: []string{"_team"}, remove: []string{"_team/fixture", "_team/two"}},
+		{name: "plain underscore folder", ignore: "_drafts/one/\n", keep: []string{"_drafts/one"}, remove: []string{"_drafts/two"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\nfollow_source_links: true\ntargets: {}\n")
+			for _, link := range tc.links {
+				target := filepath.Join(sb.Root, "code", link)
+				if err := os.MkdirAll(target, 0755); err != nil {
+					t.Fatal(err)
+				}
+				sb.CreateSymlink(target, filepath.Join(sb.SourcePath, link))
+			}
+			for _, repo := range tc.repos {
+				gitInit(t, filepath.Join(sb.SourcePath, repo), false)
+				if tc.repoIgnore != "" {
+					sb.WriteFile(filepath.Join(sb.SourcePath, repo, ".skillignore"), tc.repoIgnore)
+				}
+			}
+			remove := append(tc.remove, "active")
+			for _, name := range append(tc.keep, remove...) {
+				sb.CreateSkill(name, map[string]string{"SKILL.md": "# " + name})
+			}
+			sb.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), tc.ignore)
+			sb.RunCLI("uninstall", "--all", "--force", "--json", "-g").AssertSuccess(t)
+			for _, name := range tc.keep {
+				if !sb.FileExists(filepath.Join(sb.SourcePath, name, "SKILL.md")) {
+					t.Errorf("lost %s", name)
+				}
+			}
+			for _, name := range remove {
+				if sb.FileExists(filepath.Join(sb.SourcePath, name)) {
+					t.Errorf("%s remains", name)
+				}
+			}
+		})
 	}
 }
 

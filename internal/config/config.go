@@ -314,6 +314,31 @@ type AuditConfig struct {
 	EnabledAnalyzers []string `yaml:"enabled_analyzers,omitempty"` // allowlist; empty = all
 }
 
+// GlobalAuditDefaults reads optional defaults without migrating the global config.
+func GlobalAuditDefaults() AuditConfig {
+	if cfg, err := LoadReadOnly(); err == nil {
+		return cfg.Audit
+	}
+	return AuditConfig{}
+}
+
+// WithFallback fills unset fields before applying profile defaults.
+func (ac AuditConfig) WithFallback(global AuditConfig) AuditConfig {
+	if ac.BlockThreshold == "" {
+		ac.BlockThreshold = global.BlockThreshold
+	}
+	if ac.Profile == "" {
+		ac.Profile = global.Profile
+	}
+	if ac.DedupeMode == "" {
+		ac.DedupeMode = global.DedupeMode
+	}
+	if len(ac.EnabledAnalyzers) == 0 {
+		ac.EnabledAnalyzers = global.EnabledAnalyzers
+	}
+	return ac
+}
+
 // LogConfig holds log retention settings.
 type LogConfig struct {
 	MaxEntries *int `yaml:"max_entries,omitempty"` // nil = use default (1000), 0 = unlimited, >0 = limit
@@ -470,6 +495,18 @@ type Config struct {
 	// RegistryDir is the resolved directory for registry.yaml (cached SourceRoot result).
 	// Set during Load(), not serialized to YAML.
 	RegistryDir string `yaml:"-"`
+
+	// Keep only unrecognized key paths, not the original configuration values.
+	unknownKeys []string
+
+	// savedImports are the files that import extras fill in the config on disk.
+	savedImports map[string]bool
+}
+
+// ReplaceFor marks c as an edited version of the config on disk, so that only the import
+// extras in current count as saved.
+func (c *Config) ReplaceFor(current *Config) {
+	c.savedImports = current.savedImports
 }
 
 // SkillsWalk returns a fresh traversal policy for one operation on the skills
@@ -810,6 +847,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
+	cfg.unknownKeys = unknownKeyPaths(data)
 	slashProjectKeys(cfg.Projects)
 
 	// Retain legacy metadata until an ordinary Load migrates it to the registry.
@@ -943,6 +981,7 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		}
 	}
 
+	cfg.savedImports = importFiles(cfg.Extras)
 	return &cfg, nil
 }
 

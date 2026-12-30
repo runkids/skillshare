@@ -328,9 +328,9 @@ func (s *Server) storedExtraSource(dir string) (string, error) {
 
 // validateExtra runs the ownership and import checks for one extra against the
 // whole config. Callers must hold s.mu.
-func (s *Server) validateExtra(name string) error {
+func (s *Server) validateExtra(names ...string) error {
 	if s.IsProjectMode() {
-		return s.projectCfg.ValidateExtras(s.projectRoot, name)
+		return s.projectCfg.ValidateExtras(s.projectRoot, names...)
 	}
-	return s.cfg.ValidateExtras(name)
+	return s.cfg.ValidateExtras(names...)
 }

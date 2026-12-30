@@ -11,6 +11,7 @@ skillshare trash list                    # interactive TUI(TTY에서)
 skillshare trash list --no-tui           # plain text 출력
 skillshare trash restore my-skill        # trash에서 복원
 skillshare trash restore my-skill -p     # project mode로 복원
+skillshare trash restore -p -- -local    # -로 시작하는 이름 앞에서 옵션 해석 종료
 skillshare trash delete my-skill         # trash에서 영구 삭제
 skillshare trash empty                   # trash 비우기
 skillshare trash agents list             # trash된 agent 나열
@@ -49,6 +50,8 @@ skillshare trash agents restore tutor    # trash된 agent 복원
 skillshare trash agents empty            # agent trash만 비우기
 skillshare trash --all empty             # 둘 다 비우기
 ```
+
+`list`와 `ls`에서만 `skillshare trash list agents`처럼 명령 뒤에 종류를 지정할 수 있습니다. 종류는 한 번만 지정하세요.
 
 `--all`을 사용하면 `restore`와 `delete`는 skill과 agent 모두에서 이름을 찾습니다. trash에 있는 skill과 agent의 이름이 같으면 아무것도 변경하지 않고 종료 코드 1로 끝납니다. 이때는 `--all` 대신 `trash skills` 또는 `trash agents`로 하나를 지정하세요(예: `skillshare trash agents restore tutor`). `restore`, `delete`, `empty`에서는 `--all`을 `skills` 또는 `agents`와 함께 사용할 수 없습니다.
 
@@ -94,6 +97,8 @@ Next
 ```
 
 agent의 경우, restore 힌트는 대신 `skillshare sync agents`를 제안합니다.
+
+압축을 푼 플러그인에서 선택을 해제한 스킬을 휴지통에서 복원하면 독립적인 스킬이 됩니다. 다음에 플러그인을 업데이트해도 해당 스킬은 유지됩니다.
 
 `plugin-copies/` 아래의 항목은 [`plugin prune`](./plugin.md#prune-copies)이 옮긴 plugin 이전 사본입니다. skills와 함께 나열되며, `restore`는 source가 아니라 Skillshare의 state 폴더로 되돌리므로 sync가 필요 없습니다.
 
@@ -151,6 +156,7 @@ skillshare trash agents empty
 
 | Flag | 설명 |
 |------|-------------|
+| `--` | 옵션 끝. `restore`와 `delete`에서 `-`로 시작하는 이름 허용 |
 | `agents` | Positional 키워드 — skill 대신 agent에 대해 동작 |
 | `--all` | skill과 agent 모두 포함 |
 | `--force, -f` | `empty`: 확인을 건너뜁니다 |

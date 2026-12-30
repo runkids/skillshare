@@ -3,12 +3,11 @@ package main
 import (
 	"fmt"
 	"io"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 
-	"skillshare/internal/textdiff"
+	ssync "skillshare/internal/sync"
 	"skillshare/internal/theme"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -131,8 +130,11 @@ func (i diffTargetItem) row() (string, string) {
 	if n := r.foreignCount(); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d from another tool", n))
 	}
-	if r.keepsEmptySources() {
+	if r.keepsSourceRow(ssync.EmptySourceRow) {
 		parts = append(parts, "empty source folder")
+	}
+	if r.keepsSourceRow(ssync.UnreadableSourceRow) {
+		parts = append(parts, "unreadable source folder")
 	}
 	desc := "differs"
 	if len(parts) > 0 {
@@ -885,9 +887,7 @@ func expandDiffCmd(entry *copyDiffEntry) tea.Cmd {
 			wg.Add(1)
 			go func(idx int, fe fileDiffEntry) {
 				defer wg.Done()
-				src := filepath.Join(entry.srcDir, fe.RelPath)
-				dst := filepath.Join(entry.dstDir, fe.RelPath)
-				results[idx] = textdiff.Files(dst, src)
+				results[idx] = fe.Patch(entry.srcDir, entry.dstDir)
 			}(i, f)
 		}
 		wg.Wait()

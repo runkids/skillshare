@@ -73,6 +73,19 @@
         ]
       ]
     },
+    "agents": {
+      "type": "array",
+      "description": "Agents and tracked agent repositories this project installed from a source. Committed with the project: 'skillshare install -p' installs the ones that are missing, and teammates can update them.",
+      "items": {
+        "$ref": "#/$defs/agentEntry"
+      },
+      "examples": [
+        [
+          { "name": "reviewer", "source": "acme/agents/agents/reviewer.md" },
+          { "name": "_team", "source": "acme/team-agents", "tracked": true }
+        ]
+      ]
+    },
     "ignore": {
       "type": "array",
       "description": "Glob patterns for artifact files to skip during copy-mode sync.",
@@ -295,6 +308,38 @@
         "branch": {
           "type": "string",
           "description": "Git branch to clone from. Omit for remote default branch."
+        }
+      }
+    },
+    "agentEntry": {
+      "type": "object",
+      "description": "An agent, or a tracked repository of agents, and where it comes from.",
+      "required": ["name", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Agent name (its file name under .skillshare/agents/, without .md), or the folder name of a tracked repository, which starts with _.",
+          "examples": ["reviewer", "_team"]
+        },
+        "source": {
+          "type": "string",
+          "description": "Source path for installation (GitHub path, git URL, or local path). For a single agent it ends in the agent's file.",
+          "examples": ["acme/agents/agents/reviewer.md", "acme/team-agents"]
+        },
+        "tracked": {
+          "type": "boolean",
+          "description": "True for a repository installed with --track (preserves git history).",
+          "default": false
+        },
+        "group": {
+          "type": "string",
+          "description": "Subdirectory the agent belongs to.",
+          "examples": ["frontend"]
+        },
+        "branch": {
+          "type": "string",
+          "description": "Git branch to install from. Omit for the remote default branch."
         }
       }
     },

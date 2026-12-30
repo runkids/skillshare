@@ -50,12 +50,12 @@ export function UninstallDialog({
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<BatchUninstallItemResult[] | null>(null);
 
-  // Followed folders and agents are removed one skill at a time.
+  // Followed folders are removed one skill at a time.
   const repos = new Map<string, number>();
   const singles: Skill[] = [];
   for (const s of selection) {
-    const repo = kind === 'skill' && !sourceLinkOf(s) ? repoOf(s) : undefined;
-    if (repo) repos.set(repo, all.filter((x) => repoOf(x) === repo).length);
+    const repo = sourceLinkOf(s) ? undefined : repoOf(s);
+    if (repo) repos.set(repo, all.filter((x) => x.kind === kind && repoOf(x) === repo).length);
     else singles.push(s);
   }
   // A skill's folder holds its nested skills, so they go to the trash with it. Callers may pass agents in `all` too.
@@ -187,7 +187,7 @@ export function UninstallDialog({
               <GitBranch size={15} className="shrink-0 text-ink-2" />
               <span className="nm m flex-1 truncate">{formatTrackedRepoName(repo)}</span>
               <span className="text-xs text-ink-3">
-                {t('resources.uninstall.wholeRepo', { what: countLabel(t, 'skill', n) })}
+                {t('resources.uninstall.wholeRepo', { what: countLabel(t, kind, n) })}
               </span>
             </div>
           ))}
@@ -211,7 +211,13 @@ export function UninstallDialog({
         {repos.size > 0 && (
           <div className="ss-note warn">
             <TriangleAlert size={16} />
-            <div className="flex-1">{t('resources.uninstall.repoNote')}</div>
+            <div className="flex-1">
+              {t(
+                kind === 'agent'
+                  ? 'resources.uninstall.agentRepoNote'
+                  : 'resources.uninstall.repoNote',
+              )}
+            </div>
           </div>
         )}
         {nestedCount > 0 && (

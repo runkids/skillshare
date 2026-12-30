@@ -591,7 +591,7 @@ func checkTargets(planned []Planned, discovered []sync.DiscoveredSkill, o Option
 					}
 					msg := fmt.Sprintf("target %s would get two skills named %q (%s)", t.Name, name, strings.Join(paths, ", "))
 					if o.Force {
-						outcome := "; all but a top-level one sync under their full path names until one is renamed"
+						outcome := "; they sync under their full path names until one is renamed"
 						if config.EffectiveTargetNaming(t.Config.TargetNaming) == "flat" {
 							outcome = "; sync keeps only one of them until one is renamed"
 						}
@@ -851,14 +851,13 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 		note("save install records", o.Store.Save(o.SourceDir))
 	}
 	// The gitignore line of an installed skill sits at its old path; reconcile
-	// adds the new one but never removes the old.
+	// never removes it.
 	if o.GitignoreDir != "" {
-		var stale []string
-		for from := range pins {
-			stale = append(stale, o.GitignorePrefix+"/"+from)
+		ignored := map[string]string{}
+		for from, to := range pins {
+			ignored[o.GitignorePrefix+"/"+from] = o.GitignorePrefix + "/" + to
 		}
-		_, err := install.RemoveFromGitIgnoreBatch(o.GitignoreDir, stale)
-		note("update .gitignore", err)
+		note("update .gitignore", install.MoveGitIgnoreEntries(o.GitignoreDir, ignored))
 	}
 	if o.ProjectRoot != "" {
 		note("move the "+install.LockFileName+" pin", install.MoveLockPins(projectdir.Resolve(o.ProjectRoot), pins))

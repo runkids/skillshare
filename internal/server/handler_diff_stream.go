@@ -144,7 +144,11 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 		}
 		return dt
 	}
-	manifest, _ := ssync.ReadManifest(sc.Path)
+	manifest, err := ssync.ReadManifest(sc.Path)
+	if err != nil {
+		dt.Items = append(dt.Items, diffItem{Skill: "(sync manifest)", Action: "skip", Reason: "failed to read manifest: " + err.Error(), Kind: kindSkill})
+		return dt
+	}
 	validNames := resolution.NamesToKeep(mode, sc.Path, manifest)
 	legacyNames := resolution.LegacyNames(mode, sc.Path, manifest)
 	renamedFrom := ssync.RenamedFrom(legacyNames)
@@ -200,6 +204,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "cannot compute checksum", Kind: kindSkill})
 					} else if srcChecksum != oldChecksum {
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: contentChangedReason, Kind: kindSkill})
+					} else if stampErr == nil && ssync.ExecutableChanged(skill.SourcePath, sc.Path, resolved.TargetName, ignorePatterns) {
+						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.ExecutableChangedReason, Kind: kindSkill})
 					}
 				}
 			}
@@ -312,11 +318,11 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 }
 
 // emptySourceItems says which orphans sync keeps because their source folder is
-// empty.
+// empty or cannot be read.
 func emptySourceItems(empty *ssync.EmptySources, kind string) []diffItem {
 	var items []diffItem
-	for _, warning := range empty.Warnings() {
-		items = append(items, diffItem{Skill: "(empty source folder)", Action: "skip", Reason: warning, Kind: kind})
+	for _, kept := range empty.KeptSources() {
+		items = append(items, diffItem{Skill: kept.Row, Action: "skip", Reason: kept.Warning, Kind: kind})
 	}
 	return items
 }

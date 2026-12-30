@@ -7,12 +7,14 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
+	"skillshare/internal/utils"
 )
 
 // ExtraRunOptions holds what differs between the callers of RunExtraTargets.
 type ExtraRunOptions struct {
-	DryRun bool
-	Force  bool
+	CheckDir config.ExtraDirectoryCheck
+	DryRun   bool
+	Force    bool
 	// ProjectRoot is passed to the sync; empty in global mode.
 	ProjectRoot string
 	// ResolvePath turns a configured target path into the path to sync.
@@ -107,7 +109,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 		}
 	}
 
-	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, ResolvePath: opts.ResolvePath})
+	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{CheckDir: opts.CheckDir, DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, ResolvePath: opts.ResolvePath})
 	tr.Mode = ExtraTargetMode(tr.Mode, extra.File != "")
 	return tr
 }
@@ -115,6 +117,13 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 // SyncExtraTarget syncs one target of an extra. Single-file extras (file:)
 // sync just that file to <target>/<as or file>; others sync the directory.
 func SyncExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath, mode string, spec *ExtensionSpec, opts ExtraSyncOptions) (*ExtraResult, error) {
+	if opts.CheckDir != nil {
+		replaceDir := extra.File == "" && mode == "symlink" && opts.Force && !utils.IsSymlinkOrJunction(targetPath)
+		if err := opts.CheckDir(extra.Name, targetPath, replaceDir); err != nil {
+			return nil, err
+		}
+		opts.extraName = extra.Name
+	}
 	if extra.File == "" {
 		return syncExtraDir(sourceDir, targetPath, mode, target, spec, opts)
 	}

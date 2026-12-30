@@ -158,7 +158,7 @@ export default function ConvertDialog({
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className={`text-[13px] ${on ? 'font-semibold' : ''}`}>
                         {t(`instructions.convert.method.${m}`, { file })}
-                        {m === 'import' && (
+                        {m === 'import' && !blocked && (
                           <span className="text-[12px] font-normal text-ok">
                             {' '}
                             · {t('instructions.convert.recommended')}
@@ -174,7 +174,10 @@ export default function ConvertDialog({
                         <span className="text-[12px] text-ink-3">
                           {t(`instructions.convert.blocked.${blocked}`, {
                             file,
-                            name: data.target,
+                            name:
+                              blocked === 'no_import'
+                                ? (data.no_import ?? data.target)
+                                : data.target,
                           })}
                         </span>
                       )}

@@ -4,7 +4,7 @@ sidebar_position: 4
 
 # hooks
 
-名前付き hooks を管理し、各 Agent のネイティブ設定に同期します。Dashboard の **Hooks** で追加、編集、インポート、有効／無効、プレビュー、同期を行えます。**Targets**、**Projects**、**Sync**、**Settings → Backups** にも表示されます。**Hooks** ページは、ブラウザが `localhost`、IP アドレス、または trusted origin でダッシュボードを開いている場合にのみ動作します。[リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
+名前付き hooks を管理し、各 Agent のネイティブ設定に同期します。Dashboard の **Hooks** で追加、編集、インポート、有効／無効、プレビュー、同期を行えます。**タイムライン** タブは 1 回の会話を左から右へ描き、hooks を持つ Agent ごとに 1 本の線を表示します。各点には、その時点の Agent 独自の名前（Claude Code の `PreToolUse` は Gemini CLI では `BeforeTool`）と、そこで実行される hooks が表示されます。コード Agent と Git の hooks には決まった時点がないため、線の横に一覧で表示されます。幅の狭いウィンドウでは、代わりに hooks を時点ごとのリストで表示し、hook を選ぶと編集できます。図では、点を選ぶと各 hook の matcher、タイムアウト、コマンドを確認して編集でき、時点を選ぶと各 Agent での呼び名を比較できます。**会話を 1 回再生** を選ぶと、時点を順にたどりながら、どの hooks が毎回実行され、どれが matcher の一致を待つのかを確認できます。hooks は **Targets**、**Projects**、**Sync**、**Settings → Backups** にも表示されます。**Hooks** ページは、ブラウザが `localhost`、IP アドレス、または trusted origin でダッシュボードを開いている場合にのみ動作します。[リバースプロキシ](/docs/reference/commands/ui#reverse-proxy) を参照してください。
 
 hook ダイアログは左側にセクションを並べ、それぞれに現在の内容を表示します。**名前と説明**、**ターゲット**、そしてチェックを入れたターゲットごとに、そのターゲットが実行する内容のセクションが 1 つずつ表示されます。コマンド型のターゲットが空で、チェックを入れた別のターゲットにコマンドがあるときは、それをコピーできます。`matcher` の絞り込み条件をコピー先に引き継げない場合は、対象のイベントが表示され、その条件を除いてコピーできます。Claude Code の `Interrupt` はツール名ではなく中断の発生元（`user`、`session`、`system`）で絞り込みます。Codex の `Interrupt` では絞り込み条件は使われません。
 
@@ -297,6 +297,8 @@ system／include 先の競合と別 config の有効な所有権は置換でき�
 削除・無効化の同期は所有する出力／include を削除し、手動 include と無関係な設定を残します。
 restore は後からの無関係な変更を保ち、source は変更しません。
 Git binding の `--keep-files` は共有ファイルのため拒否します。
+
+Git hook を設定した linked worktree を削除しても、その hook はリポジトリの他の checkout で実行され続けることがあるため、そこで `hooks list -p` または `hooks sync -p` を実行すると、生成ファイルと存在しない config を警告で示します。そのファイルを確認してから、削除して hook を止めるか、使い続ける場合は残したい hook をすべて entry ファイルに宣言して `skillshare hooks add <name> -p --file <entry.yaml> --sync --replace` を実行してください。config は存在するのに今いる環境から見えない場合（コンテナにマウントされていない worktree など）も、同じ警告が出ます。その場合はファイルを残してください。削除すると、すべての checkout で hook が止まります。worktree やリポジトリを移動した場合は、代わりに移動先で `skillshare hooks sync <name> -p --replace` を実行してください。
 
 config hook と hookdir の script は両方実行され得ます。移行前に重複を手動確認してください。
 Git import、hookdir 認識、script mode、構造化 editor、doctor は後続 phase です。

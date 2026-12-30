@@ -75,7 +75,8 @@ type checkOptions struct {
 	// allKinds (--all) checks agents as well as skills.
 	allKinds bool
 
-	parseOpts install.ParseOptions // source parsing and remote credential authorization
+	parseOpts   install.ParseOptions   // source parsing and remote credential authorization
+	agentsStore *install.MetadataStore // a project's agent records, nil to read them from disk
 }
 
 // collectCheckItems reads metadata and partitions items for parallel checking.
@@ -226,6 +227,7 @@ func runCheckCommand(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -265,7 +267,12 @@ func runCheckCommand(args []string) error {
 				logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, err)
 				return err
 			}
-			cmdErr := renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), cwd, opts, parseOptsFromProjectConfig(projectCfg))
+			_, store, cmdErr := openProjectAgents(cwd, projectCfg, true)
+			if cmdErr != nil {
+				cmdErr = checkFailure(opts, cmdErr)
+			} else {
+				cmdErr = renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), store, cwd, opts, parseOptsFromProjectConfig(projectCfg))
+			}
 			logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 			return cmdErr
 		}
@@ -282,7 +289,7 @@ func runCheckCommand(args []string) error {
 	// Agent-only check: scan agents source directory and skip repo checks.
 	if kind == kindAgents {
 		agentsDir := cfg.EffectiveAgentsSource()
-		cmdErr := renderAgentCheck(agentsDir, "", opts, parseOptsFromConfig(cfg))
+		cmdErr := renderAgentCheck(agentsDir, nil, "", opts, parseOptsFromConfig(cfg))
 		logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 		return cmdErr
 	}
@@ -371,7 +378,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		}
 		if !jsonOutput {
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
-			ui.Next("skillshare install <repo> --track", "add a tracked repository")
+			scopedNext("skillshare install <repo> --track", "add a tracked repository")
 		}
 		return finishCheck(nil, nil, nil, agentsDir, projectRoot, opts)
 	}
@@ -444,7 +451,7 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 		if !opts.json {
 			ui.Section("Agents")
 		}
-		agents, err := collectAgentCheck(agentsDir, projectRoot, nil, nil, opts.json, opts.parseOpts)
+		agents, err := collectAgentCheck(agentsDir, opts.agentsStore, projectRoot, nil, nil, opts.json, opts.parseOpts)
 		if err != nil {
 			return err
 		}
@@ -475,6 +482,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	type checkRow struct{ mark, name, value string }
 	var rows []checkRow
 	uncheckedRepos := 0
+	dirtyRepos := 0
 	upToDateRepos, upToDateSkills, updatableRepos, updatableSkills, local, stale, modified, failed := 0, 0, 0, 0, 0, 0, 0, 0
 	mergeable := 0 // modified skills whose upstream also changed
 
@@ -489,6 +497,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 			uncheckedRepos++
 			rows = append(rows, checkRow{ui.MarkNone, r.Name, r.Message})
 		case "dirty":
+			dirtyRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
 			failed++
@@ -550,8 +559,12 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		}
 	case upToDate > 0:
 		mark, text = ui.MarkOK, repoSkillCounts(upToDateRepos, upToDateSkills)+" up to date"
+	case stale > 0:
+		mark, text = ui.MarkWarn, plural(stale, "skill")+" stale"
 	case modified > 0:
 		mark, text = ui.MarkWarn, plural(modified, "skill")+" modified locally"
+	case dirtyRepos > 0:
+		mark, text = ui.MarkWarn, plural(dirtyRepos, "repo")+" with uncommitted changes"
 	case uncheckedRepos > 0:
 		mark, text = ui.MarkNone, plural(uncheckedRepos, "repo")+" not checked"
 		uncheckedRepos = 0
@@ -567,11 +580,14 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 	if local > 0 {
 		text += fmt.Sprintf(", %d local skipped", local)
 	}
-	if stale > 0 {
+	if stale > 0 && updatableRepos+updatableSkills+upToDate > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d stale", text, stale)
 	}
-	if modified > 0 && updatableRepos+updatableSkills+upToDate > 0 {
+	if modified > 0 && updatableRepos+updatableSkills+upToDate+stale > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d modified locally", text, modified)
+	}
+	if dirtyRepos > 0 && updatableRepos+updatableSkills+upToDate+stale+modified > 0 {
+		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %s with uncommitted changes", text, plural(dirtyRepos, "repo"))
 	}
 	if failed > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d failed to check", text, failed)
@@ -601,7 +617,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		}
 	}
 	if len(next) > 0 {
-		ui.Next(next...)
+		scopedNext(next...)
 	}
 }
 
@@ -845,7 +861,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		r := singleCheckStatus(repoResults, skillResults)
 		ui.Row(r.mark, targets[0].name, r.text+ui.Took(time.Since(start)), ui.RowWidth(targets[0].name))
 		if r.next != "" {
-			ui.Next(r.next, r.why)
+			scopedNext(r.next, r.why)
 		}
 		return checkResultsError(repoResults, skillResults, opts.exitCode)
 	}
@@ -1003,8 +1019,8 @@ func formatSourceShort(source string) string {
 
 // renderAgentCheck checks the agents in agentsDir and displays the results
 // (text or JSON).
-func renderAgentCheck(agentsDir, projectRoot string, opts *checkOptions, parseOpts install.ParseOptions) error {
-	agentResults, err := collectAgentCheck(agentsDir, projectRoot, opts.names, opts.groups, opts.json, parseOpts)
+func renderAgentCheck(agentsDir string, store *install.MetadataStore, projectRoot string, opts *checkOptions, parseOpts install.ParseOptions) error {
+	agentResults, err := collectAgentCheck(agentsDir, store, projectRoot, opts.names, opts.groups, opts.json, parseOpts)
 	if err != nil {
 		if opts.json {
 			return writeJSONError(err)
@@ -1025,8 +1041,8 @@ func renderAgentCheck(agentsDir, projectRoot string, opts *checkOptions, parseOp
 
 // collectAgentCheck checks the agents in agentsDir against their recorded
 // sources.
-func collectAgentCheck(agentsDir, projectRoot string, names, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
-	agentResults, err := selectAgentCheckResults(agentsDir, names, groups)
+func collectAgentCheck(agentsDir string, store *install.MetadataStore, projectRoot string, names, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
+	agentResults, err := selectAgentCheckResults(agentsDir, store, names, groups)
 	if err != nil {
 		return nil, err
 	}
@@ -1084,7 +1100,11 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 			attention++
 			ui.Row(ui.MarkWarn, r.Name, r.Message, width)
 		case "local":
-			ui.Row(ui.MarkNone, r.Name, "local agent", width)
+			text := "local agent"
+			if r.Message != "" {
+				text = r.Message
+			}
+			ui.Row(ui.MarkNone, r.Name, text, width)
 		case "error":
 			attention++
 			ui.Row(ui.MarkFail, r.Name, r.Message, width)
@@ -1095,7 +1115,7 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 	case updates > 0:
 		ui.Done(ui.MarkWarn, "Updates available for "+plural(updates, "agent"), 0)
 	case attention > 0:
-		ui.Done(ui.MarkWarn, plural(attention, "agent")+" need attention", 0)
+		ui.Done(ui.MarkWarn, needVerb(attention, "agent")+" attention", 0)
 	case upToDate > 0:
 		ui.Done(ui.MarkOK, plural(upToDate, "agent")+" up to date", 0)
 	default:
@@ -1108,7 +1128,7 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 	if mergeable > 0 {
 		next = append(next, "skillshare update agents <name> --merge", "keep local changes and merge upstream changes")
 	}
-	ui.Next(next...)
+	scopedNext(next...)
 }
 
 func printCheckHelp() {

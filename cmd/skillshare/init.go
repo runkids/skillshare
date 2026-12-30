@@ -63,7 +63,7 @@ func printInitUsage() {
 			{"--remote <url>", "Set git remote for cross-machine sync (implies --git)"},
 			{"-p, --project", "Initialize project-level config in current directory"},
 			{"-c, --copy-from <name>", "Copy existing skills from a detected CLI directory"},
-			{"--no-copy", "Start with empty source (skip copy prompt)"},
+			{"--no-copy", "Skip copying skills from tools (keep existing skills)"},
 			{"-t, --targets <list>", "Comma-separated target names to add"},
 			{"--all-targets", "Add all detected targets"},
 			{"--no-targets", "Skip target setup"},
@@ -459,7 +459,7 @@ func performFreshInit(opts *initOptions, home string) (*initResult, error) {
 			}
 		}
 	}
-	printInitNext(p, synced, interactive)
+	printInitNext(p, res, synced, interactive)
 	return res, nil
 }
 
@@ -621,14 +621,8 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 		return err
 	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
-	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
-	addCmd.Dir = sourcePath
-	if out, err := addCmd.CombinedOutput(); err != nil {
-		trimmed := strings.TrimSpace(string(out))
-		if trimmed == "" {
-			return fmt.Errorf("git add failed")
-		}
-		return fmt.Errorf("git add failed: %s", trimmed)
+	if err := gitops.StageSource(sourcePath, skills); err != nil {
+		return err
 	}
 
 	// Determine commit message based on content
@@ -791,8 +785,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 	}
 	if !hasRemoteSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkNone, "Pull", "remote has no skills", gitRowWidth)
-		return false
+		ui.Row(ui.MarkNone, "Pull", "remote has commits but no top-level folders", gitRowWidth)
+		ui.Next("skillshare pull", "merge the remote history before pushing")
+		return true
 	}
 
 	hasLocalSkills, err := gitops.HasLocalContent(sourcePath)
@@ -804,10 +799,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 
 	if hasLocalSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have skills", gitRowWidth)
+		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have files", gitRowWidth)
 		ui.Next(
 			"skillshare pull", "merge both",
-			"skillshare push", "keep this machine's skills",
 			"skillshare pull --force", "replace them with the remote's",
 		)
 		return true

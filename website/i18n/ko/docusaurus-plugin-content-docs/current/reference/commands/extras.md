@@ -102,7 +102,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--target <path>` | target 디렉터리 경로 (반복 가능) |
 | `--file <filename>` | source 디렉터리에서 이 파일만 동기화하여 [single-file extra](#single-file-extras)를 만듭니다. `/`나 `\` 없는 단순한 파일 이름 |
 | `--as <filename>` | 모든 target에 쓸 파일 이름 (기본값: `--file` 이름). `--file` 필요 |
-| `--mode <mode>` | 동기화 mode: `merge` (기본값), `copy`, 또는 `symlink`. `import`는 `--file`과 함께만 사용 가능 |
+| `--mode <mode>` | 동기화 mode: `merge` (기본값, target 파일 이름이 `.goosehints`이면 `copy`), `copy`, 또는 `symlink`. `import`는 `--file`과 함께만 사용 가능 |
 | `--flatten` | 하위 디렉터리의 파일을 target 루트에 바로 동기화 (`symlink` mode 또는 `--file`과 함께 사용 불가) |
 | `--include <pattern>` | 일치하는 파일만 동기화 ([파일 필터](#choosing-files)), 반복 가능. `symlink` mode 또는 `--file`과 함께 사용 불가 |
 | `--exclude <pattern>` | 일치하는 파일 건너뛰기 ([파일 필터](#choosing-files)), 반복 가능. `symlink` mode 또는 `--file`과 함께 사용 불가 |
@@ -113,7 +113,7 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 | `--global, -g` | 전역 config에 생성 |
 
 :::note
-`--source`는 전역 모드에서만 지원됩니다. 프로젝트 모드는 항상 `.skillshare/extras/<name>/`를 source 디렉터리로 사용합니다.
+전역 모드에서 `extras init`은 실행 시점의 작업 디렉터리를 기준으로 `--source`의 상대 경로를 해석합니다. 기존 전역 extra의 `source`가 `config.yaml`에 상대 경로로 남아 있다면 동기화 전에 절대 경로나 `~/`로 시작하는 경로로 변경하세요. 프로젝트 모드에서는 프로젝트 루트 안의 상대 경로를 사용하세요.
 :::
 
 **Examples:**
@@ -139,7 +139,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init`는 config만 작성합니다. source 파일을 만들지 않으며 동기화하지도 않습니다. single-file extra의 경우 source와 target 파일의 전체 경로를 출력합니다:
+`extras init`는 설정을 저장하고 필요한 경우 소스 디렉터리를 만듭니다. 소스 파일을 만들거나 동기화하지는 않습니다. 폴더의 경우 실제 소스 디렉터리를 표시하고, 단일 파일의 경우 소스 및 대상 파일의 전체 경로를 표시합니다.
 
 ```
   Source    ~/dotfiles/prompts/system.md
@@ -369,6 +369,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | 디렉터리 전체 symlink |
 | `import` | [single-file extra](#single-file-extras) 전용: target 파일 안의 `@<source file>` 한 줄 |
 
+다른 디렉터리형 extra의 소스 폴더, `symlink` 대상 폴더 또는 두 폴더의 하위 폴더를 대상으로 지정할 수 없습니다. 링크를 만들기 전이나 `--force`를 사용할 때도 마찬가지입니다. 개인 파일이 다른 extra의 동기화 대상에 전달되지 않도록 별도의 대상을 선택하세요.
+
 Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 대신 복사하며, `sync`는 `file links need Windows Developer Mode; copying instead`를 출력합니다. 이때 `extras list`와 `status`는 target을 `copy`로 표시합니다. 복사본은 추적되므로 이후 sync가 업데이트하고 정리하며, 사용자 파일은 유지하고, 파일 링크를 쓸 수 있게 되면 링크로 교체합니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요.
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
@@ -399,7 +401,8 @@ extras:
 
 **Constraints:**
 - `merge`와 `copy` mode에서만 작동합니다 — `symlink` mode와는 함께 사용할 수 없습니다
-- `collect`는 새로 수집된 파일을 source 루트에 배치합니다 (신규 파일에 대한 하위 디렉터리 매핑 없음)
+- `collect`에서 target 최상위에 있는 파일은 원래의 source 파일로 되돌아가고, 새 이름의 파일은 source 루트에 배치됩니다. 이름이 같은 source 파일이 여러 개이고 `sync`가 하위 디렉터리의 파일을 사용하면, 편집된 복사본은 `--force`를 사용해도 경고와 함께 건너뜁니다. target의 하위 디렉터리에 있는 파일도 이름이 같은 source 파일이 이미 있으면 마찬가지입니다
+- source를 모두 검사할 수 없으면 `collect`가 중단됩니다. `--force`를 사용해도 source의 심볼릭 링크는 건너뜁니다.
 
 ---
 
@@ -470,7 +473,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다.
+manifest가 없는 단순 단일 파일 실행 파일은 직접 exec됩니다 (Unix에서는 shebang에 의존) 그리고 source 확장자를 유지합니다. 확장자 이름을 변경하는 transform은 디렉터리 형식을 사용해야 합니다. `output_ext` 때문에 두 source 파일의 출력 경로가 같아지면 (예: `intro.md`와 `intro.rst`가 모두 `intro.txt`가 되는 경우), 경로 순서상 첫 번째 파일이 우선하며 나머지는 경고와 함께 건너뜁니다.
 
 ### Execution contract
 
@@ -578,7 +581,7 @@ source 디렉터리는 모든 곳에 배포하고 싶은 파일로만 유지하�
 
 `file`이 있는 extra는 source 디렉터리 전체가 아니라 그 안의 파일 하나만 동기화합니다.
 각 target은 `<path>/<as>`를 받으며, `as`의 기본값은 `file` 이름입니다. 고정된 경로의 파일
-하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`를
+하나를 읽는 도구라면 어디에나 사용할 수 있습니다. 예를 들어 Pi는 `~/.pi/agent/APPEND_SYSTEM.md`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더의 파일)를
 system prompt에 덧붙입니다. 그 내용을 dotfiles에 `system.md`로 두고 링크하세요:
 
 ```yaml
@@ -624,8 +627,8 @@ extras:
 
 | Mode | Target 파일 |
 |------|-------------|
-| `merge` (기본값) 또는 `symlink` | source 파일에 대한 symlink (Developer Mode가 없는 Windows에서는 복사본) |
-| `copy` | source 파일의 복사본 |
+| `merge` (기본값) 또는 `symlink` | source 파일에 대한 symlink (Developer Mode가 없는 Windows에서는 복사본). Goose는 자체 폴더 밖을 가리키는 링크를 무시하므로, `.goosehints`가 링크이면 sync가 경고함(프로젝트 안에 머무는 링크는 제외) |
+| `copy` | source 파일의 복사본. `--mode`를 생략하면 `extras init`과 `--add-target`은 `.goosehints`에 이 mode를 저장함 |
 | `import` | 사용자의 파일 그대로, 맨 위 관리 블록에 `@<source file>` 한 줄 추가 |
 
 `import`는 `@` 줄을 `<!-- skillshare:instructions:begin -->`과
@@ -646,6 +649,7 @@ extras:
 - target을 `merge`, `symlink`, `copy`에서 `import`로 바꾸면 마지막 `import` mode의 자체 내용
   (빈 내용 포함)을 복원합니다. 사용한 적이 없다면 연결 전 내용을 사용합니다. import 블록을 추가하며
   편집된 복사본은 먼저 drift 백업으로 보관합니다.
+- 복원 기록은 절대 경로를 사용합니다. 프로젝트 폴더 이름을 바꾸기 전에 파일을 대체하는 단일 파일 extra를 제거하세요. 같은 상위 디렉터리에서 이미 이름을 바꾼 경우, 수정하지 않은 복사본이나 관리 중인 링크에 해당하는 이전 복원 기록 후보가 있으면 동기화와 제거가 중단됩니다. 표시된 백업을 확인하세요. 원래 경로가 맞고 사용 중이 아니면 폴더 이름을 원래대로 바꾸고 제거를 다시 시도하세요. Skillshare는 다른 경로의 백업을 자동으로 복원하지 않습니다.
 - `extras remove`와 `--remove-target --prune`은 각 target 파일을 복원합니다. 링크,
   복사본 또는 import 줄이 사라지고, 첫 sync 전에 있던 파일이나 symlink가 돌아옵니다
   (원래 없었다면 파일도 없습니다). `modified` target은 먼저 drift 백업으로 보관됩니다.

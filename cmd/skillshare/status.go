@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 	gosync "sync"
 
 	"skillshare/internal/audit"
@@ -102,6 +101,7 @@ func cmdStatus(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -219,20 +219,17 @@ func dirExists(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-// countSourceAgents counts the agent files at the top of agentsSource, or
-// returns -1 when the folder does not exist.
+// countSourceAgents counts the agents discovery finds in agentsSource, as
+// status --json does, or returns -1 when the folder cannot be read.
 func countSourceAgents(agentsSource string) int {
-	entries, err := os.ReadDir(agentsSource)
+	if _, err := os.ReadDir(agentsSource); err != nil {
+		return -1
+	}
+	agents, err := resource.AgentKind{}.Discover(agentsSource)
 	if err != nil {
 		return -1
 	}
-	count := 0
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
-			count++
-		}
-	}
-	return count
+	return len(agents)
 }
 
 func buildSkillignoreJSON(stats *skillignore.IgnoreStats) *statusJSONSourceIgnore {
@@ -527,7 +524,7 @@ func checkSkillVersion(cfg *config.Config) {
 		fmt.Println(statusLine("Version", skill))
 	case versioncheck.SkillOutdated(localVersion, remoteVersion):
 		fmt.Println(statusLine("Version", skill))
-		ui.Warning("Skill %s is available %s %s", remoteVersion, theme.Dim().Render("— run"), theme.Accent().Render("skillshare upgrade --skill && skillshare sync"))
+		ui.Warning("Skill %s is available %s %s", remoteVersion, theme.Dim().Render("— run"), theme.Accent().Render("skillshare upgrade --skill && skillshare sync"+hintFlag))
 	default:
 		fmt.Println(statusLine("Version", skill+" "+theme.Dim().Render("(up to date)")))
 	}

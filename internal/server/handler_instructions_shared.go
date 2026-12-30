@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -68,6 +69,7 @@ type sharedInstructionsTarget struct {
 	Name         string                    `json:"name"`
 	Path         string                    `json:"path"`
 	Import       bool                      `json:"import"`
+	NoImport     string                    `json:"no_import,omitempty"` // another tool that reads the file but not @import lines
 	Exists       bool                      `json:"exists"`
 	SameAs       string                    `json:"same_as,omitempty"`  // locked to this target: both read the same file
 	RiderOf      string                    `json:"rider_of,omitempty"` // not configured; reads this configured target's skills
@@ -94,7 +96,8 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		if !ok {
 			continue
 		}
-		t := sharedInstructionsTarget{Name: name, Path: it.Path, Import: it.Import, MaxChars: it.MaxChars}
+		it = s.withInstructionReaders(name, it, true)
+		t := sharedInstructionsTarget{Name: name, Path: it.Path, Import: it.Import, NoImport: it.NoImport, MaxChars: it.MaxChars}
 		if _, found := s.cfg.Targets[it.SameAs]; found {
 			t.SameAs = it.SameAs
 		}
@@ -105,7 +108,8 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 		out = append(out, t)
 	}
 	for _, r := range s.instructionRiders() {
-		t := sharedInstructionsTarget{Name: r.Name, Path: r.Path, Import: r.Import, MaxChars: r.MaxChars, RiderOf: r.Via}
+		r.InstructionsTarget = s.withInstructionReaders(r.Name, r.InstructionsTarget, true)
+		t := sharedInstructionsTarget{Name: r.Name, Path: r.Path, Import: r.Import, NoImport: r.NoImport, MaxChars: r.MaxChars, RiderOf: r.Via}
 		_, err := os.Stat(r.Path)
 		t.Exists = err == nil
 		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.Extras), r.Path, res)
@@ -367,7 +371,7 @@ func (s *Server) syncSharedCopies(extra config.ExtraConfig) []sharedCopyResult {
 // assignTarget attaches exactly want to the named target. Callers must hold
 // s.mu and save the config afterwards.
 func (s *Server) assignTarget(name string, want []string, mode string, warnings ...*[]syncpkg.FileWarning) error {
-	it, found, ok := s.targetInstructions(name)
+	it, found, ok := s.resolveTargetInstructions(name, true)
 	if !found {
 		return fmt.Errorf("target not found: %s", name)
 	}
@@ -417,7 +421,7 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 	planned := s.cfg.Extras
 	changes := []instructionChange{}
 	for _, name := range body.Targets {
-		it, found, ok := s.targetInstructions(name)
+		it, found, ok := s.resolveTargetInstructions(name, true)
 		if !found || !ok {
 			writeCodedError(w, http.StatusBadRequest, "instructions_no_file", "target has no instruction file: "+name, map[string]string{"target": name})
 			return
@@ -432,8 +436,9 @@ func (s *Server) handleAssignSharedInstructions(w http.ResponseWriter, r *http.R
 				return
 			}
 		}
-		if err := config.ValidateImportMode(body.Mode, name, it.Import); err != nil {
-			writeCodedError(w, 400, "instructions_import_unavailable", err.Error(), map[string]string{"target": name})
+		reader := cmp.Or(it.NoImport, name)
+		if err := config.ValidateImportMode(body.Mode, reader, it.Import); err != nil {
+			writeCodedError(w, 400, "instructions_import_unavailable", err.Error(), map[string]string{"target": reader})
 			return
 		}
 		target := instructions.Target{Name: name, File: it.Path, Import: it.Import, Mode: body.Mode}

@@ -70,6 +70,72 @@ func TestClaudeInventoryIgnoresOtherScopesBeforeValidating(t *testing.T) {
 	}
 }
 
+func TestClaudeInventoryFindsProjectBehindSymlink(t *testing.T) {
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "linked")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	// Claude lists a project-scoped plugin under the project's real path, while
+	// skillshare was started from the linked one.
+	data := []byte(`[{"id":"demo@market","scope":"project","projectPath":"` + filepath.ToSlash(real) + `"}]`)
+	items, err := parseInventory("claude", data, link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].ID != "demo@market" {
+		t.Fatalf("project plugin at %s not found from %s: %+v", real, link, items)
+	}
+	other := t.TempDir()
+	if items, err := parseInventory("claude", data, other); err != nil || len(items) != 0 {
+		t.Fatalf("project plugin matched another project %s: %+v %v", other, items, err)
+	}
+}
+
+func TestSameProjectDirUsesFilesystemCaseSensitivity(t *testing.T) {
+	root := t.TempDir()
+	a := filepath.Join(root, "Project")
+	b := filepath.Join(root, "project")
+	if err := os.Mkdir(a, 0755); err != nil {
+		t.Fatal(err)
+	}
+	err := os.Mkdir(b, 0755)
+	if err != nil && !os.IsExist(err) {
+		t.Fatal(err)
+	}
+	if got, want := sameProjectDir(a, b), os.IsExist(err); got != want {
+		t.Fatalf("matched case variants: got %v, want %v", got, want)
+	}
+}
+
+func TestSameProjectDirPrefersFilesystemIdentityOverCleanedPath(t *testing.T) {
+	root := t.TempDir()
+	other := t.TempDir()
+	nested := filepath.Join(other, "nested")
+	if err := os.Mkdir(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(nested, link); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	parent := link + string(filepath.Separator) + ".."
+	parentInfo, err := os.Stat(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(parentInfo, rootInfo) {
+		t.Skip("filesystem resolves .. before following the symlink")
+	}
+	if sameProjectDir(parent, root) {
+		t.Fatal("matched distinct directories whose cleaned paths were identical")
+	}
+}
+
 func TestPreviewCancelStaleAndPartialRetry(t *testing.T) {
 	root := fixture(t)
 	home := t.TempDir()
@@ -691,6 +757,15 @@ func codexListOf(installed []Installed, market string) ([]byte, error) {
 	return json.Marshal(map[string]any{"installed": items, "available": []any{}})
 }
 
+// fakeOMPCacheRoot is where omp caches the plugins of the profile the environment selects.
+func fakeOMPCacheRoot() string {
+	root := filepath.Join(os.Getenv("HOME"), ".omp")
+	if profile := os.Getenv("OMP_PROFILE"); profile != "" {
+		root = filepath.Join(root, "profiles", profile)
+	}
+	return filepath.Join(root, "plugins", "cache", "plugins")
+}
+
 func (f *fakeAgents) market(bin string) map[string]string {
 	if f.markets[bin] == nil {
 		f.markets[bin] = map[string]string{}
@@ -720,7 +795,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 			}
 			return []byte("test"), nil
 		case strings.Contains(command, "--help"):
-			return []byte("--json --scope upgrade"), nil
+			return []byte("--json --scope --keep-data upgrade"), nil
 		case command == "plugin list --json" && bin == "codex":
 			f.catalogReads++
 			return json.Marshal(map[string]any{"installed": append([]Installed{}, f.installed[bin]...), "available": []any{}})
@@ -741,7 +816,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 				if scope == "" {
 					scope = "user"
 				}
-				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
+				market = append(market, map[string]any{"id": i.ID, "scope": scope, "entries": []map[string]any{{"scope": scope, "installPath": ompCachePath(fakeOMPCacheRoot(), i.ID, i.Version), "version": i.Version, "enabled": i.Enabled}}})
 			}
 			return json.Marshal(map[string]any{"npm": npm, "marketplace": market})
 		case command == "plugin marketplace list" && bin == "omp":
@@ -801,7 +876,7 @@ func (f *fakeAgents) service(t *testing.T) *Service {
 			f.installed[bin] = []Installed{{ID: args[2], PluginID: args[2], Installed: true, Enabled: enabled, Version: f.version, Scope: scope, ProjectPath: dir}}
 			// Like omp, leave the cache folder its plugin list names.
 			if bin == "omp" {
-				if err := os.MkdirAll(ompCachePath(filepath.Join(os.Getenv("HOME"), ".omp/plugins/cache/plugins"), args[2], f.version), 0755); err != nil {
+				if err := os.MkdirAll(ompCachePath(fakeOMPCacheRoot(), args[2], f.version), 0755); err != nil {
 					return nil, err
 				}
 			}
@@ -1638,7 +1713,7 @@ func TestClaudeUpdateSameVersionReinstalls(t *testing.T) {
 
 	want := []string{
 		"claude plugin marketplace update " + market,
-		"claude plugin uninstall " + id + " --scope user",
+		"claude plugin uninstall " + id + " --scope user --keep-data",
 		"claude plugin install " + id + " --scope user --json",
 	}
 	if !slices.Equal(agents.commands, want) {
@@ -1650,6 +1725,29 @@ func TestClaudeUpdateSameVersionReinstalls(t *testing.T) {
 	}
 	if len(checkPlan.Changes) != 1 || checkPlan.Changes[0].Action != "noop" {
 		t.Fatalf("post-update check = %+v, want noop", checkPlan.Changes)
+	}
+}
+
+func TestClaudeUpdateSameVersionRequiresKeepData(t *testing.T) {
+	agents := &fakeAgents{version: "1.0.0"}
+	s := agents.service(t)
+	source := fixture(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Targets: []string{"claude"}})
+	writeFile(t, source, "skills/demo/SKILL.md", "Updated content")
+	agents.commands = nil
+	baseRun := s.Run
+	s.Run = func(ctx context.Context, dir string, env []string, bin string, args ...string) ([]byte, error) {
+		if bin == "claude" && strings.Join(args, " ") == "plugin uninstall --help" {
+			return []byte("--scope"), nil
+		}
+		return baseRun(ctx, dir, env, bin, args...)
+	}
+	plan, err := s.Preview(context.Background(), Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 1 || plan.Changes[0].Action != "blocked" || len(agents.commands) != 0 {
+		t.Fatalf("expected blocked reinstall, got %+v, commands %v", plan.Changes, agents.commands)
 	}
 }
 
@@ -1750,5 +1848,147 @@ func TestClaudeUpdateSameVersionInstallFailureRecoversOnRetry(t *testing.T) {
 	}
 	if len(agents.installed["claude"]) != 1 || agents.installed["claude"][0].ID != id {
 		t.Fatalf("expected plugin reinstalled after retry, got %+v", agents.installed["claude"])
+	}
+}
+
+func TestAddSelectionErrorNamesMissingPluginAndAvailable(t *testing.T) {
+	root := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":              `{"name":"market","plugins":[{"name":"alpha","source":"./plugins/alpha"},{"name":"deep-wiki","source":"./plugins/deep-wiki"}]}`,
+		"plugins/alpha/.claude-plugin/plugin.json":     `{"name":"alpha","version":"1.0.0"}`,
+		"plugins/deep-wiki/.claude-plugin/plugin.json": `{"name":"deep-wiki","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, root, path, content)
+	}
+	single := fixture(t) // single plugin named "demo"
+	agents := &fakeAgents{}
+	s := agents.service(t)
+
+	// Wrong --plugin on a multi-plugin marketplace names the requested plugin and available ones.
+	_, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deepwiki", Targets: []string{"claude"}})
+	if want := `plugin "deepwiki" not found in source (available: alpha, deep-wiki)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Omitted --plugin on a multi-plugin marketplace still asks for --plugin and lists available names.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: root, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: alpha, deep-wiki)"; err == nil || err.Error() != want {
+		t.Fatalf("missing --plugin on marketplace: got %v, want %q", err, want)
+	}
+
+	// Wrong --plugin on a single-plugin source also reports the plugin was not found with the available name.
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: single, Plugin: "wrong", Targets: []string{"claude"}})
+	if want := `plugin "wrong" not found in source (available: demo)`; err == nil || err.Error() != want {
+		t.Fatalf("wrong --plugin on single source: got %v, want %q", err, want)
+	}
+
+	// Matching --plugin still succeeds.
+	p, err := s.Preview(context.Background(), Request{Action: "add", Source: root, Plugin: "deep-wiki", Targets: []string{"claude"}})
+	if err != nil || len(p.Changes) != 1 || p.Changes[0].Name != "deep-wiki" {
+		t.Fatalf("valid --plugin failed: plan=%+v err=%v", p, err)
+	}
+
+	// A marketplace with one local plugin and one external (blocked) entry omits the blocked entry from available.
+	mixed := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":             `{"name":"mixed","plugins":[{"name":"local-ok","source":"./plugins/local-ok"},{"name":"ext-only","source":{"source":"github","repo":"other/ext-only"}}]}`,
+		"plugins/local-ok/.claude-plugin/plugin.json": `{"name":"local-ok","version":"1.0.0"}`,
+	} {
+		writePluginFile(t, mixed, path, content)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Plugin: "localok", Targets: []string{"claude"}})
+	if want := `plugin "localok" not found in source (available: local-ok)`; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: mixed, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin (available: local-ok)"; err == nil || err.Error() != want {
+		t.Fatalf("mixed marketplace missing --plugin: got %v, want %q", err, want)
+	}
+
+	// A marketplace with only blocked entries omits the available list altogether.
+	allBlocked := t.TempDir()
+	writePluginFile(t, allBlocked, ".claude-plugin/marketplace.json", `{"name":"blocked","plugins":[{"name":"ext-a","source":{"source":"github","repo":"other/a"}},{"name":"ext-b","source":{"source":"github","repo":"other/b"}}]}`)
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Plugin: "nope", Targets: []string{"claude"}})
+	if want := `plugin "nope" not found in source`; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace wrong --plugin: got %v, want %q", err, want)
+	}
+	_, err = s.Preview(context.Background(), Request{Action: "add", Source: allBlocked, Targets: []string{"claude"}})
+	if want := "choose a plugin from this source using --plugin"; err == nil || err.Error() != want {
+		t.Fatalf("all-blocked marketplace missing --plugin: got %v, want %q", err, want)
+	}
+}
+
+func TestAddableNeedsEveryRequestedTarget(t *testing.T) {
+	s := &Service{Accounts: map[string]Account{"claude-work": {Agent: "claude", Dir: "/work"}}}
+	candidates := []Candidate{
+		{Name: "both", Targets: []string{"claude", "codex", "grok"}},
+		{Name: "codex-only", Targets: []string{"codex"}},
+		{Name: "problem", Targets: []string{"claude", "codex"}, Problem: "blocked"},
+		{Name: "no-targets"},
+	}
+	for _, tc := range []struct {
+		targets []string
+		want    string
+	}{
+		{nil, "both,codex-only"},
+		{[]string{"codex"}, "both,codex-only"},
+		{[]string{"claude"}, "both"},
+		{[]string{"claude-work"}, "both"},
+		{[]string{"claude", "codex"}, "both"},
+		{[]string{"cursor"}, ""},
+		{[]string{"grok"}, ""}, // Skillshare imports from Grok but never adds to it.
+	} {
+		var names []string
+		for _, c := range s.Addable(candidates, tc.targets) {
+			names = append(names, c.Name)
+		}
+		if got := strings.Join(names, ","); got != tc.want {
+			t.Errorf("targets %v: got %q, want %q", tc.targets, got, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorFitsRequestedTargets(t *testing.T) {
+	market := t.TempDir()
+	for path, content := range map[string]string{
+		".claude-plugin/marketplace.json":      `{"name":"market","plugins":[{"name":"for-claude","source":"./plugins/c"}]}`,
+		".agents/plugins/marketplace.json":     `{"name":"market","plugins":[{"name":"for-codex","source":{"source":"local","path":"./plugins/x"}}]}`,
+		"plugins/c/.claude-plugin/plugin.json": `{"name":"for-claude","version":"1.0.0"}`,
+		"plugins/x/.codex-plugin/plugin.json":  `{"name":"for-codex","version":"1.0.0"}`,
+		"plugins/x/skills/for-codex/SKILL.md":  "---\nname: for-codex\n---\n",
+		"plugins/c/skills/for-claude/SKILL.md": "---\nname: for-claude\n---\n",
+	} {
+		writePluginFile(t, market, path, content)
+	}
+	s := (&fakeAgents{}).service(t)
+	for _, tc := range []struct {
+		plugin  string
+		targets []string
+		want    string
+	}{
+		{"nope", []string{"claude"}, `plugin "nope" not found in source (available: for-claude)`},
+		{"", []string{"claude"}, "choose a plugin from this source using --plugin (available: for-claude)"},
+		{"nope", nil, `plugin "nope" not found in source (available: for-codex, for-claude)`},
+		{"nope", []string{"cursor"}, `plugin "nope" not found in source; no plugin in this source supports cursor`},
+		{"", []string{"claude", "cursor"}, "no plugin in this source supports all of claude, cursor"},
+		{"nope", []string{"grok"}, `plugin "nope" not found in source; Skillshare cannot add plugins to grok`},
+	} {
+		_, err := s.Preview(context.Background(), Request{Action: "add", Source: market, Plugin: tc.plugin, Targets: tc.targets})
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("--plugin %q --target %v: got %v, want %q", tc.plugin, tc.targets, err, tc.want)
+		}
+	}
+}
+
+func TestAddSelectionErrorSkipsGlobalOnlyTargetsInProject(t *testing.T) {
+	s := &Service{ProjectRoot: t.TempDir()}
+	candidates := []Candidate{{Name: "demo", Targets: []string{"claude", "codex"}}}
+	for target, want := range map[string]string{
+		"claude": `plugin "nope" not found in source (available: demo)`,
+		"codex":  `plugin "nope" not found in source; Skillshare cannot add plugins to codex in project mode`,
+	} {
+		if err := s.pluginSelectionError("nope", candidates, []string{target}); err.Error() != want {
+			t.Errorf("%s: got %q, want %q", target, err, want)
+		}
 	}
 }

@@ -41,6 +41,31 @@ func TestSharedInstructionsMode_SwitchKeepsRestorePoint(t *testing.T) {
 	}
 }
 
+func TestSharedInstructionsMode_IndependentLinksAllowImport(t *testing.T) {
+	if !ssync.CanCreateFileLink() {
+		t.Skip("file links unavailable")
+	}
+	s, home := newInstructionsServer(t, "claude", "codex")
+	attachShared(t, s, "claude")
+	rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["codex"],"extras":["team"],"mode":"symlink"}`)
+	if res := decodeBody[map[string]any](t, rr); res["success"] != true {
+		t.Fatalf("assign: %v", res)
+	}
+	const endpoint = "/api/instructions/team/targets/claude/mode"
+	if rr := instructionsRequest(t, s, http.MethodPut, endpoint, `{"mode":"symlink"}`); rr.Code != http.StatusOK {
+		t.Fatalf("symlink: %d %s", rr.Code, rr.Body.String())
+	}
+	if got := s.instructionTargets(); !got[0].Import {
+		t.Errorf("import blocked by %q", got[0].NoImport)
+	}
+	if rr := instructionsRequest(t, s, http.MethodPut, endpoint, `{"mode":"import"}`); rr.Code != http.StatusOK {
+		t.Fatalf("import: %d %s", rr.Code, rr.Body.String())
+	}
+	if got := readFile(t, filepath.Join(home, ".codex", "AGENTS.md")); got != "team\n" {
+		t.Errorf("Codex reads %q", got)
+	}
+}
+
 func TestSharedInstructionsMode_ImportNeedsImportTarget(t *testing.T) {
 	s, _ := newInstructionsServer(t, "codex")
 	attachShared(t, s, "codex")

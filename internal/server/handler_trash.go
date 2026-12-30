@@ -177,7 +177,13 @@ func (s *Server) handleRestoreTrash(w http.ResponseWriter, r *http.Request) {
 
 	switch resolved.kind {
 	case trashKindAgent:
-		err = uninstall.RestoreAgent(resolved.entry, resolved.dest, s.agentsStore)
+		done, _, openErr := s.trackProjectAgents(true)
+		if err = openErr; err == nil {
+			err = uninstall.RestoreAgent(resolved.entry, resolved.dest, s.agentsStore)
+		}
+		if err == nil {
+			done()
+		}
 	default:
 		if err = uninstall.Restore(resolved.entry, resolved.dest, s.skillsWalk().Follow, s.skillsStore); err == nil && !s.IsProjectMode() {
 			err = uninstall.IgnoreRestoredRepos(resolved.dest, resolved.entry.Name)

@@ -453,3 +453,142 @@ func TestCreateInDir_WaitsToPublish(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func mustSnapshotTime(t *testing.T, dir string, at time.Time, batch bool) time.Time {
+	t.Helper()
+	stamp, err := snapshotTime(dir, at, batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stamp
+}
+
+func TestSameSecondRestoreLatest(t *testing.T) {
+	for _, scenario := range []string{"another target", "reverted content"} {
+		t.Run(scenario, func(t *testing.T) {
+			root, at := t.TempDir(), time.Now().Truncate(time.Second)
+			dir, target := filepath.Join(root, "backups"), filepath.Join(root, "skills")
+			entry := SkillsEntry("claude")
+			file := filepath.Join(target, "notes", "SKILL.md")
+			save := func(text string) string {
+				t.Helper()
+				writeFileAt(t, file, text)
+				saved, err := NewRun(dir, at, false).Create(entry, target, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				return saved
+			}
+			first, second := save("first"), save("second")
+			latest, want := second, "second"
+			if scenario == "reverted content" {
+				latest, want = save("first"), "first"
+				if latest <= second || save("first") != latest {
+					t.Fatalf("expected a new, reusable snapshot after %s, got %s", second, latest)
+				}
+			} else {
+				other := filepath.Join(root, "other")
+				writeFileAt(t, filepath.Join(other, "SKILL.md"), "other")
+				cursor, err := NewRun(dir, at, false).Create(SkillsEntry("cursor"), other, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if filepath.Dir(cursor) != filepath.Dir(second) {
+					t.Fatal("another target joined an older snapshot")
+				}
+			}
+			// Coarse filesystems can assign every snapshot the same mtime.
+			for _, saved := range []string{first, second, latest} {
+				if err := os.Chtimes(filepath.Dir(saved), at, at); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeFileAt(t, file, "changed")
+			stamp, err := RestoreLatestInDir(dir, entry, target, RestoreOptions{Force: true})
+			if err != nil || stamp != filepath.Base(filepath.Dir(latest)) {
+				t.Fatalf("restored %q, %v; want %s", stamp, err, latest)
+			}
+			for path, text := range map[string]string{target: want, first: "first", second: "second"} {
+				if got, err := os.ReadFile(filepath.Join(path, "notes", "SKILL.md")); err != nil || string(got) != text {
+					t.Errorf("%s: got %q, %v; want %q", path, got, err, text)
+				}
+			}
+		})
+	}
+}
+
+func TestSameSecondManualBatchSurvivesCleanup(t *testing.T) {
+	dir, target := t.TempDir(), t.TempDir()
+	at := time.Now()
+	file := filepath.Join(target, "SKILL.md")
+	writeFileAt(t, file, "before")
+	mustCreate(t, dir, SkillsEntry("cursor"), target, at)
+	writeFileAt(t, file, "after")
+	batch := mustSnapshotTime(t, dir, at, true)
+	first := mustCreate(t, dir, SkillsEntry("claude"), target, batch)
+	second := mustCreate(t, dir, SkillsEntry("cursor"), target, batch)
+	if _, err := CleanupInDir(dir, CleanupConfig{MaxCount: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, saved := range []string{first, second} {
+		assertFileContent(t, filepath.Join(saved, "SKILL.md"), "after")
+	}
+}
+
+func TestSameSecondSnapshotClockChange(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip(err)
+	}
+	for _, day := range []string{"2026-03-08", "2026-11-01"} {
+		t.Run(day, func(t *testing.T) {
+			at, err := time.ParseInLocation(snapshotLayout, day+"_01-59-59", loc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			if err := os.Mkdir(snapshotDir(dir, at), 0755); err != nil {
+				t.Fatal(err)
+			}
+			next := mustSnapshotTime(t, dir, at, true).Format(snapshotLayout)
+			parsed, err := time.ParseInLocation(snapshotLayout, next, loc)
+			if err != nil || parsed.Format(snapshotLayout) != next || next <= at.Format(snapshotLayout) {
+				t.Fatalf("invalid next snapshot %s after %s", next, at)
+			}
+		})
+	}
+}
+
+func TestBackupRunObstructedDirectory(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "backups")
+	writeFileAt(t, dir, "obstruction")
+	run := NewRun(dir, time.Now(), true)
+	target := t.TempDir()
+	if path, err := run.Create(SkillsEntry("empty"), target, ""); err != nil || path != "" {
+		t.Fatalf("empty target should be skipped, got %q, %v", path, err)
+	}
+	writeFileAt(t, filepath.Join(target, "SKILL.md"), "local")
+	if _, err := run.Create(SkillsEntry("local"), target, ""); err == nil {
+		t.Error("expected backup failure for local files")
+	}
+}
+
+func TestSameSecondOverlappingBackupRuns(t *testing.T) {
+	dir, target, at := t.TempDir(), t.TempDir(), time.Now()
+	first, second := NewRun(dir, at, true), NewRun(dir, at, true)
+	save := func(run *Run, name, content string) string {
+		t.Helper()
+		writeFileAt(t, filepath.Join(target, "SKILL.md"), content)
+		path, err := run.Create(SkillsEntry(name), target, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return filepath.Dir(path)
+	}
+	a := save(first, "claude", "first")
+	b := save(second, "claude", "second")
+	if a == b || save(first, "cursor", "same") != a || save(second, "cursor", "same") != b {
+		t.Error("overlapping batches must keep separate snapshots")
+	}
+}

@@ -99,11 +99,37 @@ func handoffBackupsRoot() string { return filepath.Join(config.ProjectStateDir()
 // ListFileBackups returns every file with at least one restorable version,
 // most recently backed up first.
 func ListFileBackups() ([]FileBackup, error) {
+	paths, err := fileBackupPaths()
+	if err != nil {
+		return nil, err
+	}
+	var out []FileBackup
+	for _, path := range paths {
+		dir := extraBackupDir(path)
+		versions := fileBackupVersions(path, dir, false)
+		if len(versions) == 0 {
+			continue
+		}
+		fb := FileBackup{Path: path, Versions: len(versions)}
+		for _, v := range versions {
+			if v.Time.After(fb.Latest) {
+				fb.Latest = v.Time
+				fb.LatestID = v.ID
+			}
+		}
+		out = append(out, fb)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Latest.After(out[j].Latest) })
+	return out, nil
+}
+
+// fileBackupPaths checks the recorded paths without loading version histories.
+func fileBackupPaths() ([]string, error) {
 	roots := []string{fileBackupsRoot()}
 	if local := handoffBackupsRoot(); local != roots[0] {
 		roots = append(roots, local)
 	}
-	var out []FileBackup
+	var out []string
 	for _, root := range roots {
 		entries, err := sourcewalk.ReadDir(root, sourcewalk.Options{})
 		if os.IsNotExist(err) {
@@ -125,21 +151,9 @@ func ListFileBackups() ([]FileBackup, error) {
 			if dir != filepath.Join(root, e.Name()) {
 				continue // a path file that does not match its folder is not trusted
 			}
-			versions := fileBackupVersions(path, dir, false)
-			if len(versions) == 0 {
-				continue
-			}
-			fb := FileBackup{Path: path, Versions: len(versions)}
-			for _, v := range versions {
-				if v.Time.After(fb.Latest) {
-					fb.Latest = v.Time
-					fb.LatestID = v.ID
-				}
-			}
-			out = append(out, fb)
+			out = append(out, path)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Latest.After(out[j].Latest) })
 	return out, nil
 }
 

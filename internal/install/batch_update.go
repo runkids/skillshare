@@ -292,6 +292,15 @@ func skillFileExists(dir string) bool {
 	return err == nil && !info.IsDir()
 }
 
+// holdsRenamedSkillFile reports whether dir has a SKILL.md spelled in another
+// case. Upstream still has that skill, so it must not count as deleted.
+func holdsRenamedSkillFile(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	return err != nil || slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		return strings.EqualFold(e.Name(), "SKILL.md")
+	})
+}
+
 // holdsSkill reports whether dir or a folder in it is a skill.
 func holdsSkill(dir string, follow ...*sourcewalk.Follow) bool {
 	files, err := ComputeFileHashes(dir, follow...)

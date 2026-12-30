@@ -686,8 +686,8 @@ func TestInstallProject_AgentDoesNotDeclareASkillAgain(t *testing.T) {
 
 	sb.RunCLIInDir(project, "install", "file://"+agents, "--kind", "agent", "-a", "helper", "-p").AssertSuccess(t)
 
-	if got := sb.ReadFile(config); strings.Contains(got, "source:") {
-		t.Errorf("the removed skill was declared again:\n%s", got)
+	if got := sb.ReadFile(config); strings.Contains(got, "skills:") || !strings.Contains(got, "agents:\n  - name: helper") {
+		t.Errorf("want only the agent declared:\n%s", got)
 	}
 
 	// Nor does an agent that comes with other skills, also when it is there already.
@@ -695,8 +695,9 @@ func TestInstallProject_AgentDoesNotDeclareASkillAgain(t *testing.T) {
 	run(t, agents, "git", "add", "-A")
 	run(t, agents, "git", "commit", "-m", "a skill")
 	sb.RunCLIInDir(project, "install", "file://"+agents, "--all", "-p").AssertSuccess(t)
-	if got := sb.ReadFile(config); strings.Contains(got, "name: helper") || !strings.Contains(got, "name: other") {
-		t.Errorf("want only other declared:\n%s", got)
+	got := sb.ReadFile(config)
+	if skills, _, _ := strings.Cut(got, "agents:"); strings.Contains(skills, "name: helper") || !strings.Contains(skills, "name: other") {
+		t.Errorf("want only other declared as a skill:\n%s", got)
 	}
 }
 

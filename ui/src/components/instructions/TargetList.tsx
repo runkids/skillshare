@@ -40,7 +40,15 @@ const GROUPS: { id: Group; tone: string }[] = [
   { id: 'own', tone: 'off' },
 ];
 // Hints that say something is wrong, or stands in the way, whether the target is on or off.
-const PROBLEMS = ['sameAs', 'folderLink', 'directory', 'noSource', 'notSynced', 'tooLong'];
+const PROBLEMS = [
+  'sameAs',
+  'folderLink',
+  'directory',
+  'noSource',
+  'notSynced',
+  'gooseLink',
+  'tooLong',
+];
 
 /** The targets of a shared file, one row each, and after them whatever else it is put in. */
 export default function TargetList({
@@ -100,6 +108,8 @@ export default function TargetList({
         );
       case 'noSource':
         return t('instructions.hint.noSource', { name });
+      case 'gooseLink':
+        return t('instructions.warning.goose_link');
       case 'tooLong':
         return t('instructions.shared.tooLong', {
           name,
@@ -133,7 +143,7 @@ export default function TargetList({
 
   const modeText = (o: ModeOption, tg: SharedInstructionsTarget) =>
     o.blocked
-      ? t(`instructions.mode.blocked.${o.blocked}`, { target: tg.name })
+      ? t(`instructions.mode.blocked.${o.blocked}`, { target: tg.no_import ?? tg.name })
       : t(`instructions.mode.${o.mode}`, { name, file: fileName(tg.path) });
 
   const row = (tg: SharedInstructionsTarget) => {

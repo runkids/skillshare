@@ -125,14 +125,14 @@ func printTargetFilterChanges(name string, changes []string, warnings ...string)
 		ui.Row(ui.MarkWarn, name, warning, width)
 	}
 	if len(changes) > 0 {
-		ui.Next("skillshare sync", "apply the filter changes")
+		scopedNext("skillshare sync", "apply the filter changes")
 	}
 }
 
 func printTargetListPlain(items []targetTUIItem) {
 	if len(items) == 0 {
 		ui.Done(ui.MarkNone, "No targets configured", 0)
-		ui.Next("skillshare target add <name> <path>", "add one")
+		scopedNext("skillshare target add <name> <path>", "add one")
 		return
 	}
 	width := ui.RowWidth("Skills", "Agents")

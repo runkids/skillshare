@@ -377,7 +377,7 @@ export extern "skillshare init" [
     --source(-s): path       # Set source directory
     --remote: string         # Set git remote
     --copy-from(-c): string  # Copy skills from CLI directory
-    --no-copy                # Start with empty source
+    --no-copy                # Skip copying skills from tools
     --targets(-t): string    # Comma-separated target names
     --all-targets            # Add all detected targets
     --no-targets             # Skip target setup
@@ -429,7 +429,7 @@ export extern "skillshare install" [
 export extern "skillshare uninstall" [
     scope?: string@"nu-complete skillshare kind" # agents or a skill name
     ...names: string         # Skill names to remove
-    --all                    # Remove all skills
+    --all                    # Remove all enabled skills
     --force(-f)              # Skip confirmation
     --dry-run(-n)            # Preview changes
     --json                   # JSON output

@@ -201,6 +201,7 @@ skillshare update skill-a skill-b skill-c
 Skill 名稱支援 glob 模式（`*`、`?`、`[...]`）用於批次操作：
 
 ```bash
+skillshare update "core-*" -p           # 更新專案中符合的 skill
 skillshare update "core-*"              # 更新所有符合 core-* 的 skills
 skillshare update "_team-?"             # 單字元萬用字元
 skillshare update "core-*" "util-*"     # 多個模式
@@ -209,6 +210,8 @@ skillshare update "core-*" "util-*"     # 多個模式
 Glob 模式比對的是每個 skill 或 tracked 儲存庫的**基底名稱**（路徑最後一段）。例如，`"react-*"` 會比對到 `frontend/react-hooks`，因為其基底名稱是 `react-hooks`。
 
 Glob 比對不分大小寫：`"Core-*"` 會比對到 `core-auth`、`CORE-DB` 等。
+
+完全相同的名稱優先於模式。如果有名為 `b[2]` 和 `b2` 的 skill，`update "b[2]"` 只會更新 `b[2]`。
 
 :::tip Shell Glob 保護
 務必以引號包住 glob 模式（`"core-*"`），以避免你的 shell 將 `*` 展開成目前目錄中的檔案名稱。
@@ -305,7 +308,9 @@ Next
 - 安裝紀錄沒有列出檔案，例如很舊的安裝
 - 安裝時就沒有 skill（舊版本只會警告，仍會安裝）；可以用 `skillshare uninstall <name>` 移除
 
-如果 skill 資料夾中含有另一個個別安裝的 skill，也會被略過。請先把後來加入的內容移到別處；skill 可以用 `skillshare move` 移動。若要讓整個資料夾與來源一致，請指定名稱：`skillshare update team/pack`。這會還原你移除的 skill，並刪除來源已經沒有的 skill。來自儲存庫的資料夾如果被你改過，還需要加上 `--force`；取出其中的 skill 也算修改。如果資料夾中含有上面第一項所列的內容或個別安裝的 skill，或來源完全沒有 skill，則會拒絕更新，加上 `--force` 也一樣；`--group` 也是如此。很舊的安裝記錄沒有列出檔案，因此來源已經沒有的 skill 也會被視為後來加入的內容，同樣請先移走。若要連同手動加入的 skill 和 Git 儲存庫一起取代整個資料夾（加入的內容會被刪除），請用相同的 `--into` 重新安裝：`skillshare install <source> --force`。每次更新本機安裝時，都會覆寫你對其檔案所做的修改，並刪除你加入的其他檔案。
+如果 skill 資料夾中含有另一個個別安裝的 skill，也會被略過。請先把後來加入的內容移到別處；skill 可以用 `skillshare move` 移動。若要讓整個資料夾與來源一致，請指定名稱：`skillshare update team/pack`。這會還原你移除的 skill，並刪除來源已經沒有的 skill。來自儲存庫的資料夾如果被你改過，還需要加上 `--force`；取出其中的 skill 也算修改。如果資料夾中含有上面第一項所列的內容或個別安裝的 skill，或來源完全沒有 skill，則會拒絕更新，加上 `--force` 也一樣；`--group` 也是如此。很舊的安裝記錄沒有列出檔案，因此來源已經沒有的 skill 也會被視為後來加入的內容，同樣請先移走。若要連同手動加入的 skill 和 Git 儲存庫一起取代整個資料夾（加入的內容會被刪除），請用相同的 `--into` 重新安裝：`skillshare install <source> --force`。若本機集合的根目錄沒有 `SKILL.md`，更新整個集合仍會覆寫修改並刪除新增的檔案。
+
+從本機路徑單獨安裝的技能（含用 `-s` 選取的技能），若已安裝副本與記錄的檔案雜湊不同，`check` 會顯示 **modified**。用 `check <name> --diff` 可列出變動的檔案。由於沒有記錄來源的 commit，即使加上 `--merge` 也會跳過更新。請先另存修改，再用 `update <name> --force` 覆寫副本。
 
 dashboard 的 **全部更新** 與 **更新已選取** 依照同樣的規則。資料夾那一列選單中的 **更新** 會取代整個資料夾，和指定名稱一樣。
 
@@ -494,6 +499,8 @@ skillshare update _team-skills
 skillshare update my-skill --force
 ```
 
+明確指定 `-g` 或 `-p` 時，`update` 和 `check` 建議的指令會保留該範圍。在專案中若只想捨棄全域修改，請使用 `skillshare update my-skill --force -g`。省略 `-g` 會改為捨棄專案中的修改。
+
 若想保留你的編輯並同時採用 upstream 的變更，請改用 `--merge`；見[合併 upstream 變更](#merging-upstream-changes)。
 
 在 dashboard 的 **Updates** 分頁中，該 skill 顯示為 **Modified locally**，並有 **View changes** 按鈕，可查看這些變更，並可選擇 **Merge** 或 **Force overwrite local edits**；也可在更新前勾選 **Force overwrite local edits**，或對被略過的列使用 **Merge** 或 **Force Retry**。從該 skill 自己的頁面更新時，會顯示這些變更，並在捨棄選項旁提供 **Merge**。無論指定名稱還是使用 `--all`，`update --dry-run` 都會將該 skill 回報為將被略過。它不會檢查 upstream，因此預覽無法得知其他 skill 是否已在 upstream 變更或刪除。若一個 modified 的 skill 同時已在 upstream 被刪除，即使使用 `--prune`，在你加上 `--force` 之前也會保留它。
@@ -558,6 +565,8 @@ skillshare update --all -p --skip-audit  # 跳過安全性 audit 關卡
 ### Lockfile
 
 `update -p` 是讓釘選的 commit 往前推進的方式。每個移動到新 commit 的 skill 或 tracked 儲存庫，它在 `.skillshare/skills.lock.json` 中的項目都會被重寫；沒有變更的 skills 則保留原本的釘選。把 lockfile commit 進 git，隊友下次執行 `skillshare install -p` 時就會得到相同的 commit。詳見 [Lockfile](/docs/understand/project-skills#lockfile)。
+
+`update agents --all -p` 對 `.skillshare/agents.lock.json` 中的 agents 做同樣的事：請見[與團隊共享專案 agents](/docs/understand/agents#share-project-agents)。
 
 ### 處理衝突
 

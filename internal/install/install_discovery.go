@@ -343,6 +343,12 @@ func discoverSkillsByDirectory(repoPath string, includeRoot bool) []SkillInfo {
 // linkRoot, listing their skills under the link's path. A skill reachable both
 // directly and through a link is listed once, under its direct path.
 func discoverSkillsIn(repoPath, linkRoot string, includeRoot bool) []SkillInfo {
+	return scanSkillFiles(repoPath, linkRoot, includeRoot, false)
+}
+
+// Updating an older install needs the original file boundaries, including
+// dependency skills that used to be installed separately.
+func scanSkillFiles(repoPath, linkRoot string, includeRoot, includeDependencies bool) []SkillInfo {
 	var found []discoveredSkill
 	canonicalRepo := sourcewalk.Canonical(repoPath)
 
@@ -357,7 +363,8 @@ func discoverSkillsIn(repoPath, linkRoot string, includeRoot bool) []SkillInfo {
 		// so filtering it would discover nothing at all.
 		if info.IsDir() {
 			name := info.Name()
-			if name == ".git" || (path != repoPath && TargetDotDirs[name]) {
+			if name == ".git" || (path != repoPath && TargetDotDirs[name]) ||
+				(!includeDependencies && sourcewalk.SkipSkillDependencies(repoPath, path, info)) {
 				return filepath.SkipDir
 			}
 		}
@@ -478,7 +485,7 @@ func walkFollowingLinksWithin(root, dir string, fn filepath.WalkFunc) {
 				// Canonical, not EvalSymlinks: on Windows EvalSymlinks leaves a
 				// junction unresolved.
 				target := sourcewalk.Canonical(path)
-				if !inWalk[target] && !followedLinks[path] && inside(target) && !skillAbove(filepath.Dir(path), real) {
+				if !inWalk[target] && !followedLinks[path] && inside(target) && !sourcewalk.SkillAbove(filepath.Dir(path), real) {
 					if targetInfo, statErr := os.Stat(target); statErr == nil && targetInfo.IsDir() {
 						if r := fn(logicalPath, sourcewalk.NamedInfo(targetInfo, info.Name()), nil); r != nil {
 							if r == filepath.SkipDir {
@@ -502,20 +509,6 @@ func walkFollowingLinksWithin(root, dir string, fn filepath.WalkFunc) {
 	}
 	if real := sourcewalk.Canonical(dir); inside(real) {
 		walk(dir, real)
-	}
-}
-
-// skillAbove reports whether dir, or a folder above it up to top, holds
-// SKILL.md.
-func skillAbove(dir, top string) bool {
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err == nil {
-			return true
-		}
-		if dir == top || filepath.Dir(dir) == dir {
-			return false
-		}
-		dir = filepath.Dir(dir)
 	}
 }
 

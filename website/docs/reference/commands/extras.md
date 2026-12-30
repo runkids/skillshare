@@ -161,7 +161,7 @@ The wizard asks **What do you want to sync?** after the name: **Folder** or **Si
 | `--target <path>` | Target directory path (repeatable) |
 | `--file <filename>` | Sync only this file from the source directory, making a [single-file extra](#single-file-extras). A plain file name, without `/` or `\` |
 | `--as <filename>` | File name to write at every target (default: the `--file` name). Requires `--file` |
-| `--mode <mode>` | Sync mode: `merge` (default), `copy`, or `symlink`; `import`, `prepend` and `append` only with `--file` |
+| `--mode <mode>` | Sync mode: `merge` (default; `copy` when the target file is a `.goosehints`), `copy`, or `symlink`; `import`, `prepend` and `append` only with `--file` |
 | `--flatten` | Sync files from subdirectories directly into the target root (cannot be used with `symlink` mode or `--file`) |
 | `--include <pattern>` | Sync only files that match ([file filters](#choosing-files)); repeatable. Not with `symlink` mode or `--file` |
 | `--exclude <pattern>` | Skip files that match ([file filters](#choosing-files)); repeatable. Not with `symlink` mode or `--file` |
@@ -172,7 +172,7 @@ The wizard asks **What do you want to sync?** after the name: **Folder** or **Si
 | `--global, -g` | Create in global config |
 
 :::note
-`--source` accepts a custom source in global mode. In project mode it must be a relative path inside the project root.
+In global mode, `extras init` resolves a relative `--source` from the current directory when you run it. If an older global extra still has a relative `source` in `config.yaml`, replace it with an absolute path or a path starting with `~/` before syncing. In project mode, use a relative path inside the project root.
 :::
 
 **Examples:**
@@ -198,7 +198,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` only writes the config. It does not create the source file and does not sync. For a single-file extra it prints the full source and target file paths:
+`extras init` saves the configuration and creates the source directory if needed. It does not create the source file or run sync. For a folder extra, it shows the resolved source directory. For a single-file extra, it prints the full source and target file paths:
 
 ```
   Source    ~/dotfiles/prompts/system.md
@@ -436,6 +436,8 @@ skillshare extras remove app@rules --prune
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
 
+An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
+
 On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
@@ -466,7 +468,8 @@ extras:
 
 **Constraints:**
 - Only works with `merge` and `copy` modes — cannot be used with `symlink` mode
-- `collect` places newly collected files in the source root (no subdirectory mapping for new files)
+- With `collect`, a file at the top of the target goes back to the source file it came from, and a file with a new name goes to the source root. If several source files share a name and `sync` uses one from a subfolder, an edited copy is skipped with a warning, even with `--force`. So is a file in a subfolder of the target if a source file already has its name
+- If the source scan fails, `collect` stops. It skips symbolic links in the source even with `--force`.
 
 ---
 
@@ -541,7 +544,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form.
+A bare single-file executable (no manifest) is execed directly (relies on the shebang on Unix) and keeps the source extension. Transforms that rename the extension must use the directory form. If `output_ext` gives two source files the same output path (e.g., `intro.md` and `intro.rst` both become `intro.txt`), the first in path order wins and the rest are skipped with a warning.
 
 ### Execution contract
 
@@ -649,7 +652,8 @@ those are not portable by copying files between targets.
 An extra with `file` syncs one file from its source directory instead of the whole
 directory. Each target receives `<path>/<as>`, where `as` defaults to the `file`
 name. Use it for any tool that reads one file at a fixed path. For example, Pi
-appends `~/.pi/agent/APPEND_SYSTEM.md` to its system prompt; keep that text as
+appends `~/.pi/agent/APPEND_SYSTEM.md` (or the one in the folder `PI_CODING_AGENT_DIR`
+names) to its system prompt; keep that text as
 `system.md` in your dotfiles and link it in:
 
 ```yaml
@@ -695,8 +699,8 @@ extras:
 
 | Mode | Target file |
 |------|-------------|
-| `merge` (default) or `symlink` | A symlink to the source file (a copy on Windows without Developer Mode) |
-| `copy` | A copy of the source file |
+| `merge` (default) or `symlink` | A symlink to the source file (a copy on Windows without Developer Mode). Sync warns about a linked `.goosehints` unless the link stays inside a project, because Goose ignores a link that leaves its folder |
+| `copy` | A copy of the source file. `extras init` and `--add-target` save this mode for a `.goosehints` when `--mode` is omitted |
 | `import` | Your file, with an `@<source file>` line in a managed block at the top |
 | `prepend` / `append` | Your file, with the source's content in a managed block at the top or end |
 
@@ -749,6 +753,7 @@ Rules:
   own content from `import` mode, including empty content. If it has not used `import`,
   the pre-attach content is used. The import block is added, and an edited copy is
   kept as a drift backup first.
+- Restore points use absolute paths. Before renaming a project folder, remove single-file extras that replace files. If you already renamed it in the same parent directory, sync and removal stop when an unchanged copy or managed link matches a possible old restore point. Check the listed backups. If you recognize the old path and it is free, rename the folder back and retry removal. Skillshare never restores a different path’s backup automatically.
 - `extras remove` and `--remove-target --prune` restore each target file: the link,
   copy, import line or block goes, and the file or symlink that was there before the first
   sync comes back (or no file, if there was none). A `modified` target is kept as a

@@ -3,6 +3,7 @@ package server
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -166,6 +167,36 @@ func TestComputeTargetDiff_EditedCopy(t *testing.T) {
 	}
 }
 
+func TestComputeTargetDiff_ExecutableBit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows files have no executable bit")
+	}
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(source, "alpha"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"SKILL.md", "run.sh"} {
+		if err := os.WriteFile(filepath.Join(source, "alpha", name), []byte("# Alpha"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy"}}
+	if _, err := ssync.SyncTargetCopy("claude", cfg, source, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(source, "alpha", "run.sh"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dt := (&Server{}).computeTargetDiff("claude", cfg, discovered, "copy", source, nil)
+	if len(dt.Items) != 1 || dt.Items[0].Action != "update" || dt.Items[0].Reason != ssync.ExecutableChangedReason {
+		t.Fatalf("unexpected diff: %+v", dt.Items)
+	}
+}
+
 func TestComputeTargetDiff_MergeModeCopyModeCopyIsReplacedWithLink(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(target, "alpha")} {
@@ -286,6 +317,37 @@ func TestComputeTargetDiff_EmptySourceFolder(t *testing.T) {
 	}
 }
 
+func TestComputeTargetDiff_UnreadableSourceFolder(t *testing.T) {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root, and Windows, read directories regardless of mode")
+	}
+	source, target := t.TempDir(), t.TempDir()
+	skill := filepath.Join(source, "alpha")
+	if err := os.MkdirAll(skill, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("---\nname: alpha\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "merge"}}
+	if res := ssync.SyncSkillTarget(ssync.SkillTarget{Name: "claude", Target: cfg, Mode: "merge"}, discovered, ssync.SkillRunOptions{Source: source}); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	if err := os.Chmod(source, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(source, 0755) })
+
+	dt := (&Server{}).computeTargetDiff("claude", cfg, nil, "merge", source, nil)
+	if len(dt.Items) != 1 || dt.Items[0].Action != "skip" || dt.Items[0].Skill != "(unreadable source folder)" {
+		t.Fatalf("items = %+v, want one row for the unreadable folder", dt.Items)
+	}
+}
+
 func TestWithoutPrunesKeepsOnlyEditsWithLiveSources(t *testing.T) {
 	items := []diffItem{
 		{Action: "skip", Reason: ssync.EditedRemovalReason},
@@ -294,5 +356,28 @@ func TestWithoutPrunesKeepsOnlyEditsWithLiveSources(t *testing.T) {
 	}
 	if got := withoutPrunes(items); len(got) != 1 || got[0].Reason != ssync.EditedCopyReason {
 		t.Fatalf("unexpected preview with an unavailable source: %+v", got)
+	}
+}
+
+func TestComputeTargetDiff_UnreadableManifest(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(target, "alpha"), filepath.Join(target, ssync.ManifestFile)} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(source, "alpha", "SKILL.md"), []byte("---\nname: alpha\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	discovered, err := ssync.DiscoverSourceSkills(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: mode}}
+		dt := (&Server{}).computeTargetDiff("claude", cfg, discovered, mode, source, nil)
+		if len(dt.Items) != 1 || dt.Items[0].Skill != "(sync manifest)" || !strings.Contains(dt.Items[0].Reason, "failed to read manifest") {
+			t.Errorf("%s: want only the manifest problem, got %+v", mode, dt.Items)
+		}
 	}
 }

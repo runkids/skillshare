@@ -125,6 +125,11 @@ func (f ExtraFile) isOurLink() bool {
 	return err == nil && filepath.Clean(resolveReadlink(dest, f.Target)) == filepath.Clean(f.Source)
 }
 
+// NeedsCopy reports whether the tool ignores links outside the target folder.
+func NeedsCopy(path string) bool {
+	return filepath.Base(path) == ".goosehints"
+}
+
 // SyncExtraFile writes one single-file extra target. A real target file that
 // differs from the source is backed up and replaced without --force: on first
 // attach it becomes the restore point, afterwards it is an edit and goes to
@@ -147,9 +152,16 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 	case "prepend", "append":
 		return syncExtraBlock(f, dryRun)
 	case "merge", "symlink", "copy":
+		if err := f.checkRenamedExtra(); err != nil {
+			return nil, err
+		}
 		result, err := syncExtraFileReplace(f, dryRun, projectRoot)
 		if err == nil && f.linkFallback {
 			result.addFileWarning("file_link_fallback", FileLinkFallbackWarning, map[string]string{})
+		}
+		// The folder decides: the file itself is a link by now and resolves to its source.
+		if err == nil && result.Skipped == 0 && f.Mode != "copy" && NeedsCopy(f.Target) && !shouldUseRelative(projectRoot, f.Source, filepath.Dir(f.Target)) {
+			result.addFileWarning("goose_link", fmt.Sprintf("Goose ignores a link to a file outside its folder, so it may not read %s; use copy mode", f.Target), map[string]string{"path": f.Target})
 		}
 		return result, err
 	default:
@@ -736,18 +748,23 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	if HoldsSource(f.Target, f.Source) {
 		return false, nil // the source itself; there is nothing of sync's to take back
 	}
+	if err := f.checkRenamedExtra(); err != nil {
+		return false, err
+	}
 	defer func() {
 		if err == nil {
 			ForgetMovedImport(f)
 			f.forgetBlockMode()
 		}
 	}()
-	if block, err := f.detachingBlock(); err != nil {
+	mode, err := f.detachMode()
+	if err != nil {
 		return false, err
-	} else if block {
+	}
+	if isContentBlockMode(mode) {
 		return restoreExtraBlock(f)
 	}
-	if f.Mode == "import" {
+	if mode == "import" {
 		return restoreExtraImport(f)
 	}
 
@@ -777,33 +794,39 @@ func RestoreExtraTarget(f ExtraFile) (changed bool, err error) {
 	return true, putBackExtraRestorePoint(f.Target)
 }
 
-// detachingBlock also detects a block left by a refused switch to import.
-// Only the sibling still managing a shared block may remove it.
-func (f ExtraFile) detachingBlock() (bool, error) {
-	blockMode := isContentBlockMode(f.Mode)
+// detachMode recognizes content left by a mode change before sync. Preserve
+// block mode when nothing matches: a sibling may own the file's restore point.
+func (f ExtraFile) detachMode() (string, error) {
 	linked := utils.IsSymlinkOrJunction(f.Target)
-	if !linked && f.Mode != "import" || linked && f.isOurLink() {
-		return blockMode, nil
+	if linked && f.isOurLink() {
+		return f.Mode, nil
 	}
 	info, err := os.Stat(f.Target)
 	if os.IsNotExist(err) || err == nil && !info.Mode().IsRegular() {
-		return blockMode, nil
+		return f.Mode, nil
 	}
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	data, err := os.ReadFile(f.Target)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	block, err := f.findContentBlock(strings.Split(string(data), "\n"))
-	if err != nil || block == nil || !blockMode && f.siblingKeepsBlock(*block) {
-		return blockMode, err
+	content := string(data)
+	block, err := f.findContentBlock(strings.Split(content, "\n"))
+	if err != nil {
+		return "", err
 	}
-	if linked && block.edited() {
-		return false, f.editedBlockError()
+	if block != nil && (isContentBlockMode(f.Mode) || !f.siblingKeepsBlock(*block)) {
+		if linked && block.edited() {
+			return "", f.editedBlockError()
+		}
+		return "append", nil
 	}
-	return true, nil
+	if _, found := f.removeUnsharedImports(content); found {
+		return "import", nil
+	}
+	return f.Mode, nil
 }
 
 // extraRestoreOwnership shares restore's removal and drift decisions with preview.
@@ -947,10 +970,24 @@ func RestoreExtraFileTargets(extra config.ExtraConfig, sourceDir string, resolve
 	if extra.File == "" {
 		return 0, nil
 	}
+	// A renamed project may also have absolute targets that did not move.
+	// Check the entire set before detaching any of them.
+	files := make([]ExtraFile, 0, len(extra.Targets))
+	for _, t := range extra.Targets {
+		f := NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode).WithSiblings(extra, resolve)
+		files = append(files, f)
+	}
+	if len(files) > 1 {
+		for _, f := range files {
+			if err := f.checkRenamedExtra(); err != nil {
+				return 0, err
+			}
+		}
+	}
 	restored := 0
 	var errs []string
-	for _, t := range extra.Targets {
-		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode).WithSiblings(extra, resolve))
+	for _, f := range files {
+		changed, err := RestoreExtraTarget(f)
 		if err != nil {
 			errs = append(errs, err.Error())
 		}

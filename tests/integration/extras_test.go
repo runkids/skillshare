@@ -818,7 +818,7 @@ extras:
 
 	result := sb.RunCLI("doctor", "-g")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	// Doctor should report the missing extras source.
 	result.AssertAnyOutputContains(t, "rules")
 	result.AssertAnyOutputContains(t, "missing")
@@ -1239,6 +1239,8 @@ func TestExtrasInit_WithExtrasSource(t *testing.T) {
 	result := sb.RunCLI("extras", "init", "rules", "--target", rulesTarget, "-g")
 
 	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created ~/custom-extras/rules/")
+	result.AssertAnyOutputContains(t, "after adding files to ~/custom-extras/rules/")
 
 	// Source directory should be created under extras_source, not the default location.
 	rulesDir := filepath.Join(customExtras, "rules")
@@ -1273,11 +1275,76 @@ func TestExtrasInit_WithPerExtraSource(t *testing.T) {
 		"-g")
 
 	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created ~/my-rules/")
+	result.AssertAnyOutputContains(t, "after adding files to ~/my-rules/")
 
 	// Config should contain the per-extra source path.
 	configContent := sb.ReadFile(sb.ConfigPath)
 	if !strings.Contains(configContent, customSource) {
 		t.Errorf("expected config to contain source %s, got:\n%s", customSource, configContent)
+	}
+}
+
+// The init message must name the folder it created, not the default one:
+// with --source in project mode, files added to the named folder are the
+// files sync reads.
+func TestExtrasInit_ProjectSourceNamesRealFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude")
+
+	result := sb.RunCLIInDir(projectRoot, "extras", "init", "rules",
+		"--target", ".claude/rules",
+		"--source", "./team-rules",
+		"-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created team-rules/")
+	result.AssertAnyOutputContains(t, "after adding files to team-rules/")
+	result.AssertOutputNotContains(t, "Created .skillshare/extras/rules/")
+
+	if _, err := os.Stat(filepath.Join(projectRoot, "team-rules")); err != nil {
+		t.Errorf("expected source dir team-rules to exist: %v", err)
+	}
+}
+
+// A visible project keeps its files under skillshare/, so the default
+// folder named by extras init is skillshare/extras/<name>/.
+func TestExtrasInit_VisibleProjectNamesRealFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := filepath.Join(sb.Root, "project-visible")
+	sb.WriteFile(filepath.Join(projectRoot, "skillshare", "config.yaml"), "targets:\n  - claude\n")
+	os.MkdirAll(filepath.Join(projectRoot, "skillshare", "skills"), 0o755)
+
+	result := sb.RunCLIInDir(projectRoot, "extras", "init", "rules", "--target", ".claude/rules", "-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created skillshare/extras/rules/")
+	result.AssertAnyOutputContains(t, "after adding files to skillshare/extras/rules/")
+	result.AssertOutputNotContains(t, "Created .skillshare/extras/rules/")
+}
+
+// sources.extras moves the project extras parent, and init names the
+// folder under that parent.
+func TestExtrasInit_ProjectSourcesExtrasNamesRealFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	projectRoot := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(projectRoot, "sources:\n  extras: docs/extras\ntargets:\n  - claude\n")
+
+	result := sb.RunCLIInDir(projectRoot, "extras", "init", "rules", "--target", ".claude/rules", "-p")
+
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "Created docs/extras/rules/")
+	result.AssertAnyOutputContains(t, "after adding files to docs/extras/rules/")
+	result.AssertOutputNotContains(t, "Created .skillshare/extras/rules/")
+
+	if _, err := os.Stat(filepath.Join(projectRoot, "docs", "extras", "rules")); err != nil {
+		t.Errorf("expected source dir docs/extras/rules to exist: %v", err)
 	}
 }
 
@@ -1512,7 +1579,7 @@ func TestExtrasDoctor_WithCustomSource(t *testing.T) {
 
 	result := sb.RunCLI("doctor", "-g")
 
-	result.AssertSuccess(t)
+	result.AssertExitCode(t, 1)
 	// Doctor should mention the custom path in its extras check.
 	result.AssertAnyOutputContains(t, "rules")
 	result.AssertAnyOutputContains(t, "missing")
@@ -1926,4 +1993,69 @@ func TestGlobalExtraRejectsEmptyTarget(t *testing.T) {
 	defer sb.Cleanup()
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 	sb.RunCLIInDir(sb.Home, "extras", "init", "prompts", "--file", "GUIDE.md", "--target", "", "-g").AssertFailure(t)
+}
+
+func TestExtrasRefuseAnotherExtrasDirectoryLink(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.RunCLI("init", "-g", "--no-copy", "--targets", "claude", "--no-skill", "--no-git").AssertSuccess(t)
+	target := filepath.Join(sb.Home, ".claude", "rules")
+	sb.RunCLI("extras", "init", "team", "--target", target, "--mode", "symlink", "--no-tui", "-g").AssertSuccess(t)
+	root := filepath.Join(filepath.Dir(sb.ConfigPath), "extras")
+	team := filepath.Join(root, "team", "rule.md")
+	sb.WriteFile(team, "Team rule")
+	sb.RunCLI("sync", "extras", "-g").AssertSuccess(t)
+	before := sb.ReadFile(sb.ConfigPath)
+	r := sb.RunCLI("extras", "init", "mine", "--target", target, "--no-tui", "-g")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "team")
+	if sb.ReadFile(sb.ConfigPath) != before {
+		t.Error("conflicting init changed the configuration")
+	}
+
+	// A configuration saved by an older version must also fail before writing.
+	sb.WriteFile(filepath.Join(root, "mine", "rule.md"), "Private text")
+	sb.WriteConfig(fmt.Sprintf("source: %s\nextras:\n  - name: team\n    targets:\n      - path: %s\n        mode: symlink\n  - name: mine\n    targets:\n      - path: %s\n        mode: copy\n", sb.SourcePath, target, target))
+	r = sb.RunCLI("sync", "extras", "--force", "-g")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "team")
+	if got := sb.ReadFile(team); got != "Team rule" {
+		t.Fatalf("team source overwritten: %q", got)
+	}
+}
+
+func TestExtrasProjectSourceProtectedDuringSync(t *testing.T) {
+	for _, tc := range []struct {
+		name, target, file string
+		args               []string
+	}{
+		{"json", ".claude/rules", "rule.md", []string{"sync", "--all", "--json", "-p", "--force"}},
+		{"nested", ".claude", "rules/rule.md", []string{"sync", "extras", "-p", "--force"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			extras := filepath.Join(root, ".skillshare", "extras")
+			team := filepath.Join(extras, "team", "rule.md")
+			sb.WriteFile(team, "Team rule")
+			sb.WriteFile(filepath.Join(extras, "mine", tc.file), "Private text")
+			sb.WriteProjectConfig(root, `targets: [claude]
+extras:
+  - name: team
+    targets: [{path: .claude/rules, mode: symlink}]
+  - name: mine
+    targets: [{path: `+tc.target+`, mode: copy}]
+`)
+			r := sb.RunCLIInDir(root, tc.args...)
+			r.AssertFailure(t)
+			r.AssertAnyOutputContains(t, "team")
+			if tc.name == "json" && sb.FileExists(filepath.Join(root, ".claude", "rules")) {
+				t.Fatal("sync created the team target despite invalid configuration")
+			}
+			if got := sb.ReadFile(team); got != "Team rule" {
+				t.Fatalf("team source overwritten: %q", got)
+			}
+		})
+	}
 }

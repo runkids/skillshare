@@ -11,9 +11,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"skillshare/internal/config"
+	"skillshare/internal/gitenv"
 	"skillshare/internal/skillignore"
 	"skillshare/internal/utils"
 )
@@ -27,6 +29,29 @@ type CopyResult struct {
 	DirCreated string   // Non-empty if target directory was auto-created (or would be in dry-run)
 	// UnmatchedIncludes are the include patterns that select no skill.
 	UnmatchedIncludes []UnmatchedInclude
+	Warnings          []string // one per skill left out because a link in it cannot be followed
+}
+
+// linkError marks a skill that cannot be copied because a link in it cannot be
+// followed. Sync leaves that skill out and copies the others.
+type linkError struct{ err error }
+
+func (e *linkError) Error() string {
+	if errors.Is(e.err, os.ErrNotExist) {
+		return "broken link: " + e.err.Error()
+	}
+	return "cannot follow link: " + e.err.Error()
+}
+
+func (e *linkError) Unwrap() error { return e.err }
+
+func isLinkError(err error) bool {
+	var link *linkError
+	return errors.As(err, &link)
+}
+
+func linkWarning(name string, err error) string {
+	return fmt.Sprintf("%s: not copied: %v", name, err)
 }
 
 // CopyOptions controls copy-mode sync behavior.
@@ -106,18 +131,19 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			err = errors.Join(err, fmt.Errorf("failed to write manifest: %w", saveErr))
 		}
 	}()
+	// A clone gets new source mtimes. Keep tracked stamps for unchanged
+	// content, even on --force. Local manifests still refresh their cache.
+	tracked := sync.OnceValue(func() bool { return gitenv.IsTracked(sc.Path, ManifestFile) })
 	taken := resolution.ValidTargetNames()
 	for i, resolved := range resolution.Skills {
 		skill := resolved.Skill
-		activeName, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, dryRun)
+		activeName, targetSkillPath, err := selectActiveTargetNameForSync("copy", sc.Path, resolved, taken, manifest, ignorePatterns, dryRun)
 		if err != nil {
 			return nil, err
 		}
 		if onProgress != nil {
 			onProgress(i+1, len(resolution.Skills), activeName)
 		}
-
-		targetSkillPath := filepath.Join(sc.Path, activeName)
 
 		// Compute the source stamp for the fast-path skip
 		currentStamp, stampErr := DirStampWithIgnore(skill.SourcePath, ignorePatterns)
@@ -161,10 +187,19 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 
 		// Stamp changed or no record — compute full checksum
 		srcChecksum, err := DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
+		if isLinkError(err) {
+			result.Warnings = append(result.Warnings, linkWarning(activeName, err))
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("failed to checksum source skill %s: %w", activeName, err)
 		}
 
+		recordStamp := func() {
+			if stampErr == nil && currentStamp != oldStamp && (oldChecksum != srcChecksum || !tracked()) {
+				manifest.Mtimes[activeName] = currentStamp
+			}
+		}
 		deliver := func() error {
 			if err := copySkillToTarget(skill.SourcePath, targetSkillPath, rewriteName, ignorePatterns); err != nil {
 				return err
@@ -182,9 +217,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 			}
 			manifest.Managed[activeName] = srcChecksum
 			recordNaming()
-			if stampErr == nil {
-				manifest.Mtimes[activeName] = currentStamp
-			}
+			recordStamp()
 			return nil
 		}
 
@@ -233,10 +266,10 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 					continue
 				}
 
-				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum {
-					// Unchanged — skip (but update the stamp if it changed)
-					if stampErr == nil && currentStamp != oldStamp && !dryRun {
-						manifest.Mtimes[activeName] = currentStamp
+				if !force && isManaged && !namingChanged && oldChecksum == srcChecksum &&
+					(stampErr != nil || !ExecutableChanged(skill.SourcePath, sc.Path, activeName, ignorePatterns)) {
+					if !dryRun {
+						recordStamp()
 					}
 					recordNaming()
 					result.Skipped = append(result.Skipped, activeName)
@@ -276,15 +309,7 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		// Copy skill to target
 		if dryRun {
 			if !quietDryRun {
-				dest := targetSkillPath
-				// A dry run leaves an entry it would rename at its old name.
-				if !onDesiredName {
-					newPath := filepath.Join(sc.Path, resolved.TargetName)
-					if _, err := os.Lstat(newPath); os.IsNotExist(err) {
-						dest = newPath
-					}
-				}
-				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, dest)
+				fmt.Fprintf(DiagOutput, "[dry-run] Would copy: %s -> %s\n", skill.SourcePath, filepath.Join(sc.Path, activeName))
 			}
 		} else {
 			if err := deliver(); err != nil {
@@ -360,18 +385,20 @@ func PruneOrphanCopies(targetPath, sourcePath string, include, exclude []string,
 		return nil, fmt.Errorf("failed to discover skills for pruning: %w", err)
 	}
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, true, false, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, true, false, false, dryRun)
 }
 
 // PruneOrphanCopiesWithSkills is like PruneOrphanCopies but accepts pre-discovered skills.
 func PruneOrphanCopiesWithSkills(targetPath, sourcePath string, allSourceSkills []DiscoveredSkill, include, exclude []string, targetName, targetNaming string, dryRun bool) (*PruneResult, error) {
 	sc := config.ResourceTargetConfig{Path: targetPath, TargetNaming: targetNaming, Include: include, Exclude: exclude}
-	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, dryRun)
+	return pruneOrphanCopiesWithConfig(targetName, sc, allSourceSkills, sourcePath, false, false, false, dryRun)
 }
 
 // pruneOrphanCopiesWithConfig keeps live external links that replaced copies.
-// With keepEmpty it also preserves copies of empty source folders.
-func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, force, dryRun bool) (*PruneResult, error) {
+// With keepEmpty it also preserves copies of empty or unreadable source folders;
+// force then removes those of empty ones. With hold it removes no copy, also
+// under force, and lists those it would have in Held.
+func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConfig, allSourceSkills []DiscoveredSkill, sourcePath string, keepEmpty, hold, force, dryRun bool) (*PruneResult, error) {
 	targetPath := sc.Path
 	result := &PruneResult{}
 
@@ -390,6 +417,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 	var empty *EmptySources
 	if keepEmpty {
 		empty = NewEmptySources(targetPath, sourcePath, manifest)
+		empty.force = force
 	}
 	var sources *targetSourceIndex
 	managedBefore := len(manifest.Managed)
@@ -411,7 +439,17 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		if sources.holds(entryPath) {
 			continue // a source kept inside the target
 		}
-		if empty.Keeps(entryName) || (!force && result.keepEditedCopy(manifest, entryName, entryPath)) {
+		if empty.Keeps(entryName) {
+			continue
+		}
+		// Before the edited-copy check, whose advice to use force would not remove it.
+		if hold {
+			if info, err := os.Lstat(entryPath); err == nil && info.IsDir() {
+				result.Held = append(result.Held, entryName)
+				continue
+			}
+		}
+		if !force && result.keepEditedCopy(manifest, entryName, entryPath) {
 			continue
 		}
 		if dryRun {
@@ -427,6 +465,7 @@ func pruneOrphanCopiesWithConfig(targetName string, sc config.ResourceTargetConf
 		result.Removed = append(result.Removed, entryName)
 	}
 
+	sort.Strings(result.Held)
 	for _, w := range empty.Warnings() {
 		result.Warnings = append(result.Warnings, targetName+": "+w)
 	}
@@ -486,9 +525,9 @@ func CheckStatusCopy(targetPath, sourcePath string) (TargetStatus, int, int) {
 }
 
 // DirStampWithIgnore returns a number that changes when a non-ignored file in
-// dir is added, removed, renamed or written: a hash of every path, size and
-// ModTime. It never reads file content and skips .git directories. An empty
-// dir has stamp 0.
+// dir is added, removed, renamed or written, or becomes executable or stops
+// being so: a hash of every path, size, ModTime and executable bit. It never
+// reads file content and skips .git directories. An empty dir has stamp 0.
 func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 	h := sha256.New()
 	hasFile, hasSymlink := false, false
@@ -521,7 +560,8 @@ func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 			return nil
 		}
 		hasFile = true
-		fmt.Fprintf(h, "%s\x00%d\x00%d\x00", relPath, info.Size(), info.ModTime().UnixNano())
+		// Include both states so a legacy stamp cannot hide a removed executable bit.
+		fmt.Fprintf(h, "%s\x00%d\x00%d\x00%t\x00", relPath, info.Size(), info.ModTime().UnixNano(), isExecutable(info))
 		return nil
 	})
 	if err != nil {
@@ -536,6 +576,32 @@ func DirStampWithIgnore(dir string, ignorePatterns []string) (int64, error) {
 	return int64(binary.BigEndian.Uint64(h.Sum(nil))>>1) | 1, nil // positive: 0 means no record
 }
 
+// ExecutableChangedReason is the diff reason for a copy whose contents match
+// the source but where a file became executable or stopped being so.
+const ExecutableChangedReason = "executable bit changed"
+
+// ExecutableChanged reports whether sync copies the skill at src again to its
+// copy name in targetPath because a file is executable in only one of them.
+// Ask only when a valid source stamp has changed and the checksum, which leaves the
+// bit out, has not. A target filesystem may not keep the bit, so it is false
+// where sync records no new stamp to end the comparison: for a skill that holds
+// links, which has none, and for a manifest tracked in Git.
+func ExecutableChanged(src, targetPath, name string, ignorePatterns []string) bool {
+	files, err := CopiedFiles(src, ignorePatterns)
+	if err != nil {
+		return false
+	}
+	for rel, info := range files {
+		copied, err := os.Stat(filepath.Join(targetPath, name, filepath.FromSlash(rel)))
+		if err == nil && isExecutable(info) != isExecutable(copied) {
+			return !gitenv.IsTracked(targetPath, ManifestFile)
+		}
+	}
+	return false
+}
+
+func isExecutable(info os.FileInfo) bool { return info.Mode()&0o111 != 0 }
+
 // DirChecksum computes a deterministic SHA256 checksum of a directory.
 // It hashes sorted relative paths and file contents.
 func DirChecksum(dir string) (string, error) {
@@ -544,6 +610,12 @@ func DirChecksum(dir string) (string, error) {
 
 // DirChecksumWithIgnore computes a deterministic checksum of non-ignored files in dir.
 func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) {
+	return dirChecksum(dir, nil, ignorePatterns)
+}
+
+// dirChecksum is DirChecksumWithIgnore with skillFile, unless nil, hashed in
+// place of the SKILL.md in dir.
+func dirChecksum(dir string, skillFile []byte, ignorePatterns []string) (string, error) {
 	var entries []checksumEntry
 	err := collectChecksumEntries(dir, "", &entries, map[string]bool{}, compileFileIgnore(ignorePatterns))
 	if err != nil {
@@ -555,16 +627,22 @@ func DirChecksumWithIgnore(dir string, ignorePatterns []string) (string, error) 
 		return entries[i].relPath < entries[j].relPath
 	})
 
-	return hashSortedChecksumEntries(entries)
+	return hashSortedChecksumEntries(entries, skillFile)
 }
 
-func hashSortedChecksumEntries(entries []checksumEntry) (string, error) {
+func hashSortedChecksumEntries(entries []checksumEntry, skillFile []byte) (string, error) {
 	h := sha256.New()
 	separator := []byte{0}
 	var buf [32 << 10]byte
 	for _, e := range entries {
 		io.WriteString(h, e.relPath)
 		h.Write(separator)
+
+		if skillFile != nil && e.relPath == "SKILL.md" {
+			h.Write(skillFile)
+			h.Write(separator)
+			continue
+		}
 
 		f, err := os.Open(e.path)
 		if err != nil {
@@ -675,7 +753,7 @@ func walkCopiedFiles(root, relPrefix string, active map[string]bool, ignore *ski
 		if utils.IsLinkMode(path, info.Mode()) {
 			targetInfo, statErr := os.Stat(path)
 			if statErr != nil {
-				return fmt.Errorf("failed to stat symlink target %s: %w", path, statErr)
+				return &linkError{statErr}
 			}
 			if targetInfo.IsDir() {
 				resolvedDir, resolveErr := filepath.EvalSymlinks(path)

@@ -15,7 +15,7 @@ import (
 // all also holds .agentignore'd agents, including those in ignored folders as
 // the skills ignore stats do, so NewIgnoreReport needs no second scan.
 func DiscoverTargetAgents(source string) (active, all []resource.DiscoveredResource, available bool) {
-	if info, err := os.Stat(source); err == nil && info.IsDir() {
+	if _, err := os.Stat(source); err == nil {
 		all, _ = (resource.AgentKind{}).DiscoverAll(source)
 		if all == nil {
 			// NewIgnoreReport treats nil as a rescan request; preserve an empty snapshot.
@@ -65,8 +65,9 @@ func backupTargetsAt(at time.Time, targets map[string]config.TargetConfig, skill
 	if opts.ProjectMode {
 		skills = false
 	}
+	batch := backup.NewRun(dir, at, true)
 	snapshot := func(failures map[string]error, entry backup.Entry, path, source string) {
-		if _, err := backup.CreateInDirAt(dir, entry, path, source, at); err != nil {
+		if _, err := batch.Create(entry, path, source); err != nil {
 			failures[entry.Target] = err
 			warnings = append(warnings, "backup failed for "+entry.Name()+": "+err.Error())
 		}

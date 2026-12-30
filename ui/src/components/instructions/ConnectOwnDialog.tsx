@@ -15,6 +15,7 @@ import {
   instructionsErrorMessage,
   instructionsWarningMessage,
   lineCount,
+  wholeFileMode,
 } from './instructionsView';
 
 type How = 'keep' | 'replace';
@@ -40,7 +41,8 @@ export default function ConnectOwnDialog({
   const [how, setHow] = useState<How>('keep');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const mode = how === 'keep' ? 'prepend' : fileLinks ? 'symlink' : 'copy';
+  const replaceMode = wholeFileMode(path, fileLinks);
+  const mode = how === 'keep' ? 'prepend' : replaceMode;
   const plan = useQuery({
     queryKey: queryKeys.instructions.assignPreview(target, [name], mode),
     queryFn: () => api.previewSharedAssign([target], [name], mode),
@@ -142,8 +144,8 @@ export default function ConnectOwnDialog({
           {
             value: 'replace',
             label: t('instructions.own.replace'),
-            tag: fileLinks ? 'symlink' : 'copy',
-            description: hint(fileLinks ? 'replaceLink' : 'replaceCopy'),
+            tag: replaceMode,
+            description: hint(replaceMode === 'symlink' ? 'replaceLink' : 'replaceCopy'),
           },
         ]}
       />

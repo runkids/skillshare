@@ -63,6 +63,8 @@ export type DoctorCategory = (typeof DOCTOR_CATEGORIES)[number];
 const CATEGORY: Record<string, DoctorCategory> = {
   source: 'setup',
   agents_source: 'setup',
+  agents_source_links: 'setup',
+  project_agents: 'setup',
   symlink_support: 'setup',
   git_status: 'setup',
   skillignore: 'setup',

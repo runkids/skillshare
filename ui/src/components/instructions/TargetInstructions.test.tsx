@@ -30,6 +30,7 @@ vi.mock('../../api/client', async (load) => {
       ...actual.api,
       getTargetInstructions: vi.fn(),
       putTargetInstructions: vi.fn().mockResolvedValue({ success: true }),
+      listExtras: vi.fn().mockResolvedValue({ extras: [] }),
       listSharedInstructions: vi
         .fn()
         .mockResolvedValue({ files: [], targets: [], file_links: true }),
@@ -106,6 +107,23 @@ describe('Target instructions tab', () => {
   beforeEach(() => {
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.mocked(api.putTargetInstructions).mockClear();
+  });
+
+  it('names the linked reader that blocks imports', async () => {
+    vi.mocked(api.getTargetInstructions).mockResolvedValue(
+      file('claude', '~/.claude/CLAUDE.md', {
+        read_by: ['codex'],
+        no_import: 'codex',
+        convert: ['copy'],
+        convert_blocked: { import: 'no_import', rename: 'global' },
+      }),
+    );
+    renderTarget('claude');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Convert…' }));
+    const option = await screen.findByRole('radio', { name: /codex doesn't follow @imports/ });
+    expect(option).toBeDisabled();
+    expect(option).not.toHaveTextContent(/recommended/i);
   });
 
   it('asks before switching away from an unsaved edit and keeps it on cancel', async () => {

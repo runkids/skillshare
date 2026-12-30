@@ -64,13 +64,13 @@ internal/audit/rules_mutate.go	writeRulesFile	os.WriteFile	path	config
 internal/backup/backup.go	copyDir	os.MkdirAll	dst	backup
 internal/backup/backup.go	copyFile	os.OpenFile	dst	backup
 internal/backup/backup.go	copyLink	os.Symlink	text, dst	backup
-internal/backup/backup.go	createInDir	os.Chmod	stagingPath	backup
-internal/backup/backup.go	createInDir	os.MkdirAll	backupDir	backup
-internal/backup/backup.go	createInDir	os.MkdirTemp	backupDir	backup
-internal/backup/backup.go	createInDir	os.RemoveAll	stagingPath	backup
-internal/backup/backup.go	publish	os.Chmod	lockPath	backup
-internal/backup/backup.go	publish	os.MkdirAll	timestampDir	backup
-internal/backup/backup.go	publish	os.Rename	stagingPath, backupPath	backup
+internal/backup/backup.go	(*Run).createInDir	os.Chmod	stagingPath	backup
+internal/backup/backup.go	(*Run).createInDir	os.MkdirAll	backupDir	backup
+internal/backup/backup.go	(*Run).createInDir	os.MkdirTemp	backupDir	backup
+internal/backup/backup.go	(*Run).createInDir	os.RemoveAll	stagingPath	backup
+internal/backup/backup.go	(*Run).publish	os.Chmod	lockPath	backup
+internal/backup/backup.go	(*Run).publish	os.MkdirAll	timestampDir	backup
+internal/backup/backup.go	(*Run).publish	os.Rename	stagingPath, backupPath	backup
 internal/backup/backup.go	removeDirIfEmpty	os.Remove	path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	backup.Path	backup
 internal/backup/cleanup.go	cleanupInDir	os.RemoveAll	path	backup
@@ -135,12 +135,11 @@ internal/config/save_candidate.go	WriteFile	os.WriteFile	path	config
 internal/config/save_candidate.go	replaceFile	os.OpenFile	tmpPath	config
 internal/config/save_candidate.go	replaceFile	os.Remove	tmpPath	config
 internal/config/save_candidate.go	replaceFile	os.Rename	tmpPath, dest	config
-internal/git/info.go	resolveMetadataConflicts	os.WriteFile	filepath.Join(dir, path)	source-unmigrated
 internal/git/scope.go	DisableNestedRepo	os.Rename	gitDir, disabled	source-unmigrated
 internal/git/scope.go	InitScopeRepo	os.MkdirAll	dir	source-unmigrated
-internal/git/scope.go	PreviewStatus	os.MkdirTemp	""	tmp
-internal/git/scope.go	PreviewStatus	os.RemoveAll	tmp	tmp
-internal/git/scope.go	PreviewStatus	os.WriteFile	copied	tmp
+internal/git/scope.go	previewIndex	os.MkdirTemp	""	tmp
+internal/git/scope.go	previewIndex	os.RemoveAll	tmp	tmp
+internal/git/scope.go	previewIndex	os.WriteFile	copied	tmp
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	WriteScopeGitignore	os.WriteFile	gitignore	source-unmigrated
 internal/git/scope.go	appendGitignoreLine	os.WriteFile	gitignore	source-unmigrated
@@ -182,6 +181,8 @@ internal/hub/drafts.go	(DraftStore).persist	os.Remove	tmp.Name()	config
 internal/hub/drafts.go	(DraftStore).persist	os.Rename	tmp.Name(), path	config
 internal/hub/index.go	WriteIndex	os.MkdirAll	filepath.Dir(path)	source-unmigrated
 internal/hub/index.go	WriteIndex	os.WriteFile	path	source-unmigrated
+internal/install/agent_lock.go	(*AgentLock).Save	os.Remove	path	project
+internal/install/agent_lock.go	(*AgentLock).Save	os.WriteFile	path	project
 internal/install/archive.go	ArchiveContentHashes	os.RemoveAll	filepath.Dir(file)	tmp
 internal/install/archive.go	DiscoverArchive	os.RemoveAll	filepath.Dir(file)	tmp
 internal/install/archive.go	downloadArchive	os.Create	file	tmp
@@ -293,8 +294,9 @@ internal/memory/store.go	Write	os.CreateTemp	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.MkdirAll	filepath.Dir(abs)	extras
 internal/memory/store.go	Write	os.Remove	tmp.Name()	extras
 internal/oplog/oplog.go	Clear	os.Truncate	path	config
-internal/oplog/oplog.go	Write	os.MkdirAll	dir	config
-internal/oplog/oplog.go	Write	os.OpenFile	filepath.Join(dir, filename)	config
+internal/oplog/oplog.go	WriteWithLimit	os.MkdirAll	dir	config
+internal/oplog/oplog.go	appendEntry	os.OpenFile	path	config
+internal/oplog/oplog.go	lockPath	os.MkdirAll	locks	config
 internal/oplog/oplog.go	rewriteEntries	os.Create	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config
 internal/oplog/oplog.go	rewriteEntries	os.Remove	tmp	config

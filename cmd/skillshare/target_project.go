@@ -210,7 +210,7 @@ func targetRemoveProject(args []string, root string) error {
 
 	if len(removed) > 0 {
 		ui.Done(ui.MarkOK, "Removed "+plural(len(removed), "target"), 0)
-		ui.Next("skillshare sync", "update target links")
+		scopedNext("skillshare sync", "update target links")
 	}
 	if failed > 0 {
 		return fmt.Errorf("failed to remove %s", plural(failed, "target"))
@@ -381,7 +381,7 @@ func targetInfoProject(name string, args []string, root string) error {
 	}
 
 	if targetIdx < 0 {
-		return fmt.Errorf("target '%s' not found. Use 'skillshare target list' to see available targets", name)
+		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)
 	}
 
 	// Apply filter updates if any

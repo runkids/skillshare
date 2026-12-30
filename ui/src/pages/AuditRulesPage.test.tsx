@@ -58,6 +58,7 @@ function renderPage(builtin: BuiltinRulesState) {
     ],
     patterns: [],
     profile: 'default',
+    threshold: 'CRITICAL',
     builtin,
   };
   vi.spyOn(api, 'getCompiledRules').mockResolvedValue(response);

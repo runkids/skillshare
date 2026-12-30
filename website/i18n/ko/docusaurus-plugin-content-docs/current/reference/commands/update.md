@@ -201,6 +201,7 @@ skill 또는 tracked 저장소의 업데이트가 실패하면 명령은 이유�
 skill 이름은 batch 작업을 위해 glob 패턴(`*`, `?`, `[...]`)을 지원합니다:
 
 ```bash
+skillshare update "core-*" -p           # 프로젝트에서 일치하는 skill 업데이트
 skillshare update "core-*"              # core-*와 일치하는 모든 skill 업데이트
 skillshare update "_team-?"             # 단일 문자 와일드카드
 skillshare update "core-*" "util-*"     # 여러 패턴
@@ -209,6 +210,8 @@ skillshare update "core-*" "util-*"     # 여러 패턴
 glob 패턴은 각 skill 또는 tracked 저장소의 **basename**(경로의 마지막 구성 요소)과 일치합니다. 예를 들어 `"react-*"`는 basename이 `react-hooks`이기 때문에 `frontend/react-hooks`와 일치합니다.
 
 glob 매칭은 대소문자를 구분하지 않습니다: `"Core-*"`는 `core-auth`, `CORE-DB` 등과 일치합니다.
+
+정확히 일치하는 이름이 패턴보다 우선합니다. `b[2]`와 `b2`라는 skill이 있으면 `update "b[2]"`는 `b[2]`만 업데이트합니다.
 
 :::tip Shell glob 보호
 셸이 현재 디렉터리의 파일 이름으로 `*`를 확장하지 않도록 glob 패턴(`"core-*"`)은 항상 따옴표로 감싸세요.
@@ -305,7 +308,9 @@ global mode에서는 checkout이 없는 불필요한 선언을 `skillshare unins
 - 아주 오래된 설치처럼 설치 기록에 파일 목록이 없는 경우
 - skill 없이 설치된 경우(이전 버전에서는 경고만 표시하고 설치했습니다). `skillshare uninstall <name>`으로 제거할 수 있습니다
 
-별도로 설치한 다른 skill이 들어 있는 skill 폴더도 건너뜁니다. 먼저 추가한 내용을 다른 곳으로 옮기세요. skill은 `skillshare move`로 옮길 수 있습니다. 폴더 전체를 소스와 같게 하려면 이름을 지정하세요: `skillshare update team/pack`. 이렇게 하면 제거했던 skill은 다시 생기고 소스에서 없어진 skill은 삭제됩니다. 저장소에서 온 폴더를 변경했다면 `--force`도 필요하며, skill을 빼낸 것도 변경으로 봅니다. 위 첫 번째 항목에 해당하는 내용이나 별도로 설치한 skill이 폴더에 있거나 소스에 skill이 하나도 없으면 `--force`를 사용해도 업데이트를 거부합니다. `--group`도 마찬가지입니다. 아주 오래된 설치 기록에는 파일 목록이 없으므로 소스에서 없어진 skill도 추가한 것으로 취급합니다. 이 skill도 다른 곳으로 옮기세요. 직접 추가한 skill과 Git 저장소까지 포함해 폴더를 교체하려면(추가한 내용은 삭제됩니다) 같은 `--into`를 지정해 `skillshare install <source> --force`로 다시 설치하세요. 로컬 설치를 업데이트할 때마다 파일을 수정한 내용은 덮어쓰고, 추가한 다른 파일은 삭제합니다.
+별도로 설치한 다른 skill이 들어 있는 skill 폴더도 건너뜁니다. 먼저 추가한 내용을 다른 곳으로 옮기세요. skill은 `skillshare move`로 옮길 수 있습니다. 폴더 전체를 소스와 같게 하려면 이름을 지정하세요: `skillshare update team/pack`. 이렇게 하면 제거했던 skill은 다시 생기고 소스에서 없어진 skill은 삭제됩니다. 저장소에서 온 폴더를 변경했다면 `--force`도 필요하며, skill을 빼낸 것도 변경으로 봅니다. 위 첫 번째 항목에 해당하는 내용이나 별도로 설치한 skill이 폴더에 있거나 소스에 skill이 하나도 없으면 `--force`를 사용해도 업데이트를 거부합니다. `--group`도 마찬가지입니다. 아주 오래된 설치 기록에는 파일 목록이 없으므로 소스에서 없어진 skill도 추가한 것으로 취급합니다. 이 skill도 다른 곳으로 옮기세요. 직접 추가한 skill과 Git 저장소까지 포함해 폴더를 교체하려면(추가한 내용은 삭제됩니다) 같은 `--into`를 지정해 `skillshare install <source> --force`로 다시 설치하세요. 루트에 `SKILL.md`가 없는 로컬 모음 전체를 업데이트하면 수정한 파일을 덮어쓰고 추가한 파일을 삭제합니다.
+
+로컬 경로에서 개별적으로 설치한 스킬(`-s`로 선택한 스킬 포함)의 사본이 기록된 해시와 다르면 `check`가 **modified**로 표시합니다. `check <name> --diff`로 변경된 파일을 확인하세요. 기록된 커밋이 없어 `--merge`로도 업데이트를 건너뜁니다. 수정 내용을 다른 곳에 저장한 뒤 `update <name> --force`로 교체하세요.
 
 대시보드의 **모두 업데이트**와 **선택 항목 업데이트**도 같은 규칙을 따릅니다. 폴더 행 메뉴의 **업데이트**는 이름을 지정했을 때처럼 폴더를 교체합니다.
 
@@ -494,6 +499,8 @@ skillshare update _team-skills
 skillshare update my-skill --force
 ```
 
+`-g` 또는 `-p`를 명시하면 `update`와 `check`가 제안하는 명령에도 해당 범위가 유지됩니다. 프로젝트에서 전역 변경 사항만 버리려면 `skillshare update my-skill --force -g`를 사용하세요. `-g`를 생략하면 프로젝트의 변경 사항이 삭제됩니다.
+
 편집 내용을 유지하면서 upstream 변경 사항도 가져오려면 대신 `--merge`를 사용하세요. [upstream 변경 사항 병합](#merging-upstream-changes)을 참고하세요.
 
 대시보드의 **Updates** 탭에서는 해당 skill이 **Modified locally**로 표시되고, 변경 사항을 보여 주고 **Merge** 또는 **Force overwrite local edits**를 선택할 수 있는 **View changes** 버튼이 나타납니다. 업데이트하기 전에 **Force overwrite local edits**를 선택하거나, 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하세요. skill 자체 페이지에서 업데이트하면 변경 사항을 보여 주고, 버리기 옵션 옆에 **Merge**도 제공합니다. `update --dry-run`은 이름을 지정하든 `--all`을 쓰든 이 skill을 건너뛸 대상으로 보고합니다. upstream은 확인하지 않으므로, 다른 skill이 upstream에서 변경되거나 삭제되었는지는 미리보기로 알 수 없습니다. upstream에서도 삭제된 modified skill은 `--prune`을 사용해도 `--force`를 추가하기 전까지 유지됩니다.
@@ -558,6 +565,8 @@ skillshare update --all -p --skip-audit  # 보안 audit gate 건너뛰기
 ### Lockfile
 
 `update -p`는 고정된 커밋을 앞으로 이동시키는 방법입니다. 새 커밋으로 이동한 각 skill 또는 tracked repo는 `.skillshare/skills.lock.json`의 항목이 다시 쓰이며, 변경되지 않은 skill은 고정을 그대로 유지합니다. 팀원이 다음 `skillshare install -p`에서 동일한 커밋을 받을 수 있도록 lockfile을 커밋하세요. [Lockfile](/docs/understand/project-skills#lockfile)을 참고하세요.
+
+`update agents --all -p`는 `.skillshare/agents.lock.json`의 agent에 대해 같은 일을 합니다. [project agent를 팀과 공유하기](/docs/understand/agents#share-project-agents)를 참고하세요.
 
 ### 충돌 처리
 

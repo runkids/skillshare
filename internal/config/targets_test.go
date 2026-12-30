@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -695,7 +696,7 @@ func TestTargetInstructions_CustomProjectStaysRelative(t *testing.T) {
 func TestTargetInstructions_CustomOverridesBuiltin(t *testing.T) {
 	tc := TargetConfig{Instructions: &TargetInstructionsConfig{Path: "/elsewhere/NOTES.md"}}
 	got, ok := TargetInstructions("claude", tc, false)
-	if !ok || got != (InstructionsTarget{Path: filepath.Clean("/elsewhere/NOTES.md")}) {
+	if !ok || !reflect.DeepEqual(got, InstructionsTarget{Path: filepath.Clean("/elsewhere/NOTES.md")}) {
 		t.Errorf("override = %+v, %v", got, ok)
 	}
 }

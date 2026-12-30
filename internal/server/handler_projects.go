@@ -278,7 +278,11 @@ func (s *Server) handleRemoveProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.writeProjectFailure(w, http.StatusInternalServerError, result, err, start, "remove", root)
+		status := http.StatusInternalServerError
+		if result.Detach == nil {
+			status = http.StatusBadRequest // refused before anything was removed
+		}
+		s.writeProjectFailure(w, status, result, err, start, "remove", root)
 		return
 	}
 	s.installGlobalConfig(result.Expanded)

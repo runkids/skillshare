@@ -79,9 +79,9 @@ func updateAllLogOutcome(results []updateResultItem) (status, msg string, failed
 // the dashboard offers Force Retry on its "(try force update)" hint.
 const locallyModifiedMessage = "has local changes since install (try force update)"
 
-// locallyModifiedLocalAgent is the reason for an agent from a local folder. It
+// locallyModifiedLocalSource is the reason for a skill or agent from a local folder. It
 // has no recorded commit to merge from, so the dashboard must not offer Merge.
-const locallyModifiedLocalAgent = "was edited since install, and its source is a local folder, so the edits cannot be merged (try force update)"
+const locallyModifiedLocalSource = "was edited since install, and its source is a local folder, so the edits cannot be merged (try force update)"
 
 // updateFailure reports a failed skill or agent update, or a folder of skills
 // that Update all left as it is. A merge conflict keeps
@@ -108,26 +108,17 @@ func updatedMessage(result *install.InstallResult) string {
 }
 
 func (s *Server) updateAuditThreshold() string {
-	if s.IsProjectMode() && s.projectCfg != nil {
-		if threshold, err := audit.NormalizeThreshold(s.projectCfg.Audit.BlockThreshold); err == nil {
-			return threshold
-		}
+	threshold, err := audit.NormalizeThreshold(s.auditThreshold())
+	if err != nil {
 		return audit.DefaultThreshold()
 	}
-	if s.cfg != nil {
-		if threshold, err := audit.NormalizeThreshold(s.cfg.Audit.BlockThreshold); err == nil {
-			return threshold
-		}
-	}
-	return audit.DefaultThreshold()
+	return threshold
 }
 
 func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defer s.trackProjectUpdate()()
-
 	var body updateRequest
 	if err := decodeJSON(w, r, &body, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -148,6 +139,8 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "branch applies to a single skill only")
 		return
 	}
+
+	defer s.trackProjectUpdate(body.Kind == "agent")()
 
 	if body.All {
 		results := s.updateAll(body.Force, body.SkipAudit, body.Merge)
@@ -329,12 +322,17 @@ func (s *Server) updateAgent(name string, force, skipAudit, merge bool) updateRe
 		}
 	}
 
+	// The record comes from a project config that has no pin.
+	if !force && entry.Version == "" && len(entry.FileHashes) == 0 {
+		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: "installed version unknown, so it may hold edits (try force update)"}
+	}
+
 	// Checked only once there is a new version to write over the local edits.
 	modified := !force && entry.AgentLocallyModified(localAgent.SourcePath)
 	if modified && !merge {
 		message := locallyModifiedMessage
 		if entry.IsLocalSource() {
-			message = locallyModifiedLocalAgent
+			message = locallyModifiedLocalSource
 		}
 		return updateResultItem{Name: metaKey, Kind: "agent", Action: "skipped", Message: message}
 	}
@@ -532,6 +530,9 @@ func (s *Server) reinstallRegularSkill(name, skillPath, branch string, merge boo
 		return updateResultItem{Name: name, Action: "error", Message: bErr.Error()}
 	}
 	modified := !opts.Reinstall && entry.LocallyModified(skillPath, opts.SourceFollow)
+	if modified && entry.IsLocalSource() {
+		return updateResultItem{Name: name, Action: "skipped", Message: locallyModifiedLocalSource}
+	}
 	if modified && !merge {
 		return updateResultItem{Name: name, Action: "skipped", Message: locallyModifiedMessage}
 	}
@@ -811,7 +812,7 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 			if !ok {
 				reason = "cannot resolve local source"
 			} else {
-				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow)
+				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow, "")
 			}
 		}
 		if reason != "" {
@@ -827,14 +828,20 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 // trackProjectUpdate returns a function to call after the update, holding s.mu:
 // the project config follows the records the update rewrote because their source
 // did not parse (config.FollowRepairedSources), then the lockfile pins of the
-// skills it changed move. Global mode has neither.
-func (s *Server) trackProjectUpdate() func() {
+// skills it changed move. With agents the same goes for its agents. Global mode
+// has neither.
+func (s *Server) trackProjectUpdate(agents bool) func() {
 	if !s.IsProjectMode() {
 		return func() {}
 	}
 	sourceDir := s.cfg.EffectiveSkillsSource()
 	before := install.LoadMetadataOrNew(sourceDir)
 	trackLock := s.trackProjectLock()
+	agentsDone, _, err := s.trackProjectAgents(agents)
+	if err != nil {
+		log.Printf("warning: failed to read the project's agents: %v", err)
+		agentsDone = func(...string) []string { return nil }
+	}
 	return func() {
 		// Another request or a CLI command can have changed the config meanwhile.
 		if err := s.reloadConfig(); err != nil {
@@ -844,6 +851,7 @@ func (s *Server) trackProjectUpdate() func() {
 			log.Printf("warning: failed to update project config: %v", err)
 		}
 		trackLock()
+		agentsDone()
 	}
 }
 

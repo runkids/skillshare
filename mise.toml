@@ -22,6 +22,7 @@ echo "  mise run devc:down      # stop devcontainer"
 echo "  mise run devc:restart   # restart devcontainer"
 echo "  mise run devc:reset     # full reset (remove volumes)"
 echo "  mise run devc:status    # show devcontainer status"
+echo "  mise run devc:disk      # report disk usage"
 echo "  mise run verify         # host verify env: real AI CLIs, throwaway config"
 echo "  mise run verify:shell   # enter the verify env shell"
 echo "  mise run verify:down    # stop the verify dashboard"
@@ -125,6 +126,10 @@ run = "./scripts/devc.sh reset"
 [tasks."devc:status"]
 description = "Show devcontainer status"
 run = "./scripts/devc.sh status"
+
+[tasks."devc:disk"]
+description = "Report host, worktree and Docker disk usage"
+run = "./scripts/devc.sh disk"
 
 [tasks.verify]
 description = "Host verify env: real AI CLIs, throwaway config"

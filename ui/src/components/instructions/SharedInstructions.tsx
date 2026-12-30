@@ -396,8 +396,8 @@ function FilePanel({
       ? t('instructions.plan.held', { other: s.other ?? '' })
       : s.note === 'tooLong'
         ? t('instructions.plan.tooLong', { max: (s.max ?? 0).toLocaleString() })
-        : s.note === 'link'
-          ? t(`instructions.new.how.${fileLinks ? 'link' : 'copy'}`)
+        : s.note === 'link' || s.note === 'copy'
+          ? t(`instructions.new.how.${fileLinks && s.note === 'link' ? 'link' : 'copy'}`)
           : t(`instructions.plan.${s.note}`);
   const planList = (rows: { target: string; note: string; warn: boolean }[], footer: string) => (
     <div className="flex flex-col gap-3">
@@ -430,7 +430,7 @@ function FilePanel({
         steps.map((s) => ({
           target: s.target,
           note: connectNote(s),
-          warn: s.note !== 'import' && s.note !== 'block' && s.note !== 'link',
+          warn: s.note === 'held' || s.note === 'tooLong',
         })),
         t('instructions.connectAll.message'),
       ),

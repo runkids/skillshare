@@ -69,6 +69,8 @@ stdin 또는 stdout이 터미널이 아니면(CI, 스크립트, AI agent) `init`
 
 `--remote`를 지정하면 skill이 있는 저장소를 pull하고, 같은 이름의 skill은 저장소 버전을 사용하며 그 이름을 보여 줍니다. source 폴더에 이미 있는 skill은 저장소 버전으로 바뀌기 전에 trash로 복사되고, agent 등 교체되는 다른 파일은 [파일 기록](./backup.md#file-history)에 저장됩니다. 터미널이 없을 때의 출력에는 색이나 escape 코드가 없습니다.
 
+`root`를 처음 설정할 때 기본 브랜치에 agents, extras 또는 README만 있어도 가져옵니다. 두 `.gitignore`의 규칙을 모두 유지하며 로컬 규칙을 마지막에 둡니다. `config.yaml`은 로컬에만 남습니다. 원격에서 추적 중이라면 먼저 추적을 해제하세요. 기존 로컬 root 저장소의 기록은 유지됩니다. 푸시하기 전에 `skillshare pull`을 실행하세요.
+
 `init`은 skill source 디렉터리만 생성합니다. 그 옆의 `agents/` 디렉터리는 `skillshare install`처럼 agent를 추가하는 첫 명령이 생성합니다. agent를 직접 작성하려면 먼저 폴더를 만드세요. `--git-root agents`를 지정하면 git으로 관리하기 위해 init이 만듭니다. agent 파일 형식은 [Agents](/docs/understand/agents)를 참고하세요.
 
 :::info Universal target
@@ -76,7 +78,7 @@ AI CLI가 감지되면, `init`은 자동으로 **universal** target(`~/.agents/s
 :::
 
 :::tip Agents source path
-agents source의 기본값은 `<source parent>/agents`입니다 (기본 설치의 경우 `~/.config/skillshare/agents/`). 위치를 변경하려면 `config.yaml`에서 `agents_source:`를 설정하세요. 프로젝트 모드는 항상 프로젝트 디렉터리 안의 `agents/`를 사용하며 `agents_source`를 따르지 않습니다. [Agent를 지원하는 target](/docs/understand/agents#supported-targets)은 `skillshare sync`를 실행하면 agent를 자동으로 인식합니다.
+agents source의 기본값은 `<source parent>/agents`입니다 (기본 설치의 경우 `~/.config/skillshare/agents/`). 위치를 변경하려면 `config.yaml`에서 `agents_source:`를 설정하세요. 프로젝트 모드는 항상 프로젝트 디렉터리 안의 `agents/`를 사용하며 `agents_source`를 따르지 않습니다. [Agent를 지원하는 target](/docs/understand/agents#supported-targets)은 `skillshare sync agents`(또는 `skillshare sync --all`)를 실행하면 agent를 자동으로 인식합니다.
 :::
 
 ## Project Mode
@@ -149,10 +151,10 @@ skillshare init -p --discover --select cursor --mode copy
 | Flag | 설명 |
 |------|-------------|
 | `--source, -s <path>` | 사용자 지정 source 디렉터리 (요약의 **Change settings**에서도 변경 가능) |
-| `--remote <url>` | git remote 설정 (`--git`을 암시). skill이 있는 저장소는 pull하며, 같은 이름의 skill은 저장소 버전 사용 |
+| `--remote <url>` | git remote 설정 (`--git`을 암시). skill이 있는 저장소는 pull하며, 같은 이름의 skill은 저장소 버전 사용. `root`를 처음 설정할 때 기본 브랜치에 스킬이 없어도 가져옵니다. |
 | `--project, -p` | 현재 디렉터리에 프로젝트 레벨 skill 초기화 |
 | `--copy-from, -c <name\|path>` | 특정 CLI 또는 경로에서 skill 복사 |
-| `--no-copy` | 빈 source로 시작 (copy 프롬프트 생략) |
+| `--no-copy` | 도구에서 스킬을 복사하지 않습니다. 소스에 있는 기존 스킬은 유지됩니다. |
 | `--targets, -t <list>` | 쉼표로 구분된 target 이름 |
 | `--all-targets` | 감지된 모든 target 추가 |
 | `--no-targets` | target 선택 생략 |
@@ -163,7 +165,7 @@ skillshare init -p --discover --select cursor --mode copy
 | `--no-skill` | built-in skill 설치 생략 |
 | `--discover, -d` | 기존 config에 새 AI CLI target 감지 및 추가 |
 | `--select <list>` | 추가할 target의 쉼표 구분 목록 (`--discover` 필요) |
-| `--config local` | 각 개발자가 자신의 target을 관리하도록 `config.yaml`을 gitignore 처리 (프로젝트 모드 전용). [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) 레시피 참고 |
+| `--config local` | 각 개발자가 자신의 target을 관리하도록 `config.yaml`을 gitignore 처리 (프로젝트 모드 전용). [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) 레시피 참고. 설치한 Skill의 파일은 커밋하세요. |
 | `--visible` | `.skillshare/` 대신 눈에 보이는 `skillshare/` 프로젝트 디렉터리 생성 (프로젝트 모드 전용). [Project Skills](/docs/understand/project-skills#visible-project-directory) 참고 |
 | `--git-root <scope>` | `commit`/`push`/`pull` 작업을 위한 디렉터리 (기본값 `skills`, `agents`, `extras`, `root`). `root`는 skill + agent + extras를 하나의 저장소로 함께 버전 관리하며 `config.yaml`이 자동으로 무시됨. remote를 연결하면 기본값은 `root`, 아니면 `skills`. 요약의 **Change settings**에서도 변경 가능. `skillshare init --git-root <scope>`를 나중에 다시 실행하면 headless로 scope를 전환할 수 있음 — 설정을 유지하고, 새 scope의 디렉터리가 이미 저장소 안에 있지 않다면 그곳에 저장소를 만들지만, 기존 히스토리는 이동하지 않음. [Changing the scope after init](/docs/reference/targets/configuration#git-root) 참고 |
 | `--subdir <name>` | source 경로로 하위 디렉터리 사용 (예: `skills`); 저장소 연결 시 자동 감지 |

@@ -1605,7 +1605,7 @@ func TestUpdateAll_LocalFolderChangedSinceInstall(t *testing.T) {
 	}{
 		"skill uninstalled": {func(t *testing.T, _ *testutil.Sandbox, _ string, run func(...string) *testutil.Result) {
 			run("uninstall", "team/pack/alpha", "-f").AssertSuccess(t)
-		}, "team/pack/alpha was taken out of it; 'skillshare update team/pack' replaces it with a fresh copy, that skill included", ""},
+		}, "team/pack/alpha was taken out of it; 'skillshare update team/pack %s' replaces it with a fresh copy, that skill included", ""},
 		"skill moved out": {func(t *testing.T, _ *testutil.Sandbox, _ string, run func(...string) *testutil.Result) {
 			run("move", "team/pack/alpha", "other").AssertSuccess(t)
 		}, "team/pack/alpha was taken out of it", ""},
@@ -1671,7 +1671,7 @@ func TestUpdateAll_LocalFolderChangedSinceInstall(t *testing.T) {
 					result := run(append([]string{"update", "--all"}, flags...)...)
 					result.AssertSuccess(t)
 					result.AssertAnyOutputContains(t, "team/pack was not updated: ")
-					result.AssertAnyOutputContains(t, tc.warning)
+					result.AssertAnyOutputContains(t, strings.Replace(tc.warning, "%s", mode, 1))
 					result.AssertAnyOutputContains(t, "Updated 1, 1 skipped")
 				}
 				if preview := run("update", "--all", "--dry-run"); strings.Contains(preview.Stdout, "Nothing updated") {
@@ -2011,7 +2011,7 @@ func TestUpdateAll_SkipsFolderInstalledWithoutSkill(t *testing.T) {
 
 	result := sb.RunCLI("update", "--all", "-g")
 	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "notes was not updated: it was installed without a skill; 'skillshare uninstall notes' removes it")
+	result.AssertAnyOutputContains(t, "notes was not updated: it was installed without a skill; 'skillshare uninstall notes -g' removes it")
 	if sb.FileExists(filepath.Join(installed, "new.md")) || !sb.FileExists(filepath.Join(installed, "diary.md")) {
 		t.Error("--all changed the folder")
 	}
@@ -2051,7 +2051,7 @@ func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
 			remove("alpha")
 			result := run("update", "--all", "--force")
 			result.AssertSuccess(t)
-			result.AssertAnyOutputContains(t, "pack was not updated: its source no longer has pack/alpha; 'skillshare update pack' replaces it")
+			result.AssertAnyOutputContains(t, "pack was not updated: its source no longer has pack/alpha; 'skillshare update pack "+mode+"' replaces it")
 			if !has("alpha") {
 				t.Error("--all deleted a skill its source lost")
 			}
@@ -2060,7 +2060,7 @@ func TestUpdateAll_LocalFolderSourceLostSkills(t *testing.T) {
 			}
 			result = run("update", "--all")
 			result.AssertSuccess(t)
-			result.AssertAnyOutputContains(t, "its source no longer has pack/alpha; pack/gamma was taken out of it; 'skillshare update pack' replaces it with a fresh copy, without the skills the source no longer has and with what was taken out of it")
+			result.AssertAnyOutputContains(t, "its source no longer has pack/alpha; pack/gamma was taken out of it; 'skillshare update pack "+mode+"' replaces it with a fresh copy, without the skills the source no longer has and with what was taken out of it")
 			if !has("alpha") || has("gamma") {
 				t.Error("--all replaced a folder with a skill taken out")
 			}
@@ -2274,7 +2274,7 @@ func TestUpdateAll_MergeKeepsTheSkillsOfARepositoryFolder(t *testing.T) {
 		sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
 		pack := filepath.Join(root, ".skillshare", "skills", "pack")
 		sb.WriteFile(filepath.Join(pack, "beta", "notes.md"), "mine")
-		gone, want := []string{"alpha"}, "its source no longer has pack/alpha; 'skillshare update pack --force' replaces it"
+		gone, want := []string{"alpha"}, "its source no longer has pack/alpha; 'skillshare update pack --force -p' replaces it"
 		if emptied {
 			gone, want = []string{"alpha", "beta"}, "its source has no skills"
 			sb.WriteFile(filepath.Join(repo, "deep", "pack", "README.md"), "# Empty")
@@ -2369,7 +2369,7 @@ func TestUpdateAll_KeepsARepositoryOfSkillsThatBecameOne(t *testing.T) {
 
 	result := sb.RunCLIInDir(root, "update", "--all", "--force", "-p")
 	result.AssertSuccess(t)
-	result.AssertAnyOutputContains(t, "its source is now one skill, which leaves out pack/alpha, pack/beta; 'skillshare update pack' replaces it")
+	result.AssertAnyOutputContains(t, "its source is now one skill, which leaves out pack/alpha, pack/beta; 'skillshare update pack -p' replaces it")
 	if !sb.FileExists(filepath.Join(root, ".skillshare", "skills", "pack", "alpha", "SKILL.md")) {
 		t.Error("the update deleted alpha")
 	}

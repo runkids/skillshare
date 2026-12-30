@@ -248,10 +248,16 @@ func AgentRepoSource(entry *MetadataEntry, opts ParseOptions) (*Source, error) {
 // installed from. A relative folder resolves against projectRoot. The caller
 // cleans the result up with CleanupDiscovery.
 func DiscoverAgentSource(entry *MetadataEntry, projectRoot string, opts ParseOptions) (*DiscoveryResult, error) {
+	return discoverAgentSourceAt(entry, projectRoot, "", opts)
+}
+
+// discoverAgentSourceAt is DiscoverAgentSource at a commit, "" for the newest.
+func discoverAgentSourceAt(entry *MetadataEntry, projectRoot, commit string, opts ParseOptions) (*DiscoveryResult, error) {
 	source, err := AgentRepoSource(entry, opts)
 	if err != nil {
 		return nil, fmt.Errorf("invalid source: %w", err)
 	}
+	source.Commit = commit
 	switch {
 	case source.Type == SourceTypeLocalPath:
 		dir, ok := RecordedLocalPath(source.Raw, projectRoot)
@@ -499,12 +505,12 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 	}
 	if opts.Update && !opts.Force && !opts.Reinstall && opts.MergeBase == nil {
 		entry := store.GetExact(rel)
-		if entry == nil || entry.IsArchive() || entry.Tracked || entry.RepoURL == "" {
+		if entry == nil || entry.IsArchive() || entry.Tracked || (entry.RepoURL == "" && !entry.IsLocalSource()) {
 			return nil
 		}
 		// Legacy full clones may record only the root skill. Check the
 		// checkout itself before replacing it with a plain copy.
-		if IsGitRepo(destPath) {
+		if !entry.IsLocalSource() && IsGitRepo(destPath) {
 			// Swapping out the directory also removes ignored files.
 			status, err := gitOutput(destPath, "status", "--porcelain", "--untracked-files=normal", "--ignored")
 			if err != nil {
@@ -740,6 +746,7 @@ func installFromGit(source *Source, destPath string, result *InstallResult, opts
 	// Write metadata with file hashes once the clone is kept, so a failed
 	// --force reinstall does not leave it on the restored skill.
 	meta := NewMetaFromSource(source)
+	meta.Layout = LayoutDirectory
 	if hash, err := getGitCommit(destPath); err == nil {
 		meta.Version = hash
 	}
@@ -991,7 +998,7 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 		Locked:   discovery.Source.Locked,
 	}
 	meta := NewMetaFromSource(source)
-	meta.Layout = discoveredLocalLayout(discovery, skill)
+	meta.Layout = discoveredLayout(discovery, skill)
 	sourceRoot := discoverySourceRoot(discovery)
 	// The recorded URL can narrow discovery to a subtree. Resolve the root
 	// name among only its descendants, before --name changes the destination.
@@ -1171,6 +1178,7 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 
 	// Write metadata with file hashes
 	meta := NewMetaFromSource(source)
+	meta.Layout = LayoutDirectory
 	if commitHash != "" {
 		meta.Version = commitHash
 	}

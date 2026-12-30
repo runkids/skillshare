@@ -231,7 +231,7 @@ func copyReasonText(e plugin.CopyEntry) string {
 	case plugin.CopyReferenced:
 		return "still named in " + shortenPath(e.Detail)
 	case plugin.CopyOMP:
-		return "Oh My Pi still keeps it in " + shortenPath(e.Detail) + "; skillshare plugin prune --target omp may remove it"
+		return "Oh My Pi still keeps it in " + shortenPath(e.Detail) + "; skillshare plugin prune --target " + e.Target + " may remove it"
 	case plugin.CopyInstalled:
 		return "installed in " + e.Detail
 	case plugin.CopyUnreadable:

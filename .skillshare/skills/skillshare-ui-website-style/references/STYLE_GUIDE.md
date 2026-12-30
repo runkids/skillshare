@@ -8,7 +8,7 @@ Reference pages: `ui/src/pages/TargetsPage.tsx`, `ui/src/pages/ResourcesPage.tsx
 
 ## 1. Philosophy
 
-- **One layout, two skins.** Clean and Playful share the same markup, spacing and information hierarchy. A style changes how things are drawn, never what is on the page or where. The Dashboard pin board is the single exception, and it is marked with `.ss-only-playful`.
+- **One layout, two skins.** Clean and Playful share the same markup, spacing and information hierarchy. A style changes how things are drawn, never what is on the page or where.
 - **Flat.** One framed container per group of things (`.ss-list`, `.ss-box`). No card inside a card, no page made of stacked cards.
 - **Typography before colour.** Hierarchy comes from size, weight and the three ink levels. Colour is for status and for resource kind, nothing else.
 - **It should look made by a person.** Real tool logos (`AgentIcon`), one deliberate icon per concept, no gradient fills, no decorative icon above every heading, no emoji, no rows of identical stat cards.
@@ -49,7 +49,7 @@ A third style, Custom, recolours either one from a few user options (accent, bac
 | Attention | `warn` | Behind, partial, dirty |
 | Problem | `bad` | Failed, blocked, critical |
 | Link, focus | `link` (`--accent`) | Links, focus rings, info notes |
-| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-target` | Resource kind, through `.ss-cat`, and the lines and main box of a relation picture (`.ss-rel`) |
+| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-hooks` `--c-target` | Resource kind, through `.ss-cat`, and the lines and main box of a relation picture (`.ss-rel`) |
 
 - One status signal per element: a `.ss-st` dot or a toned `.ss-tag`, not both.
 - A kind colour means the same kind on every page. Do not borrow one for decoration.

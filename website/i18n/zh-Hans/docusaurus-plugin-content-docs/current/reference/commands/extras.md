@@ -102,7 +102,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--target <path>` | Target 目录路径（可重复） |
 | `--file <filename>` | 只同步 source 目录中的这个文件，创建一个[单文件 extra](#single-file-extras)。必须是单纯的文件名，不能包含 `/` 或 `\` |
 | `--as <filename>` | 写入每个 target 的文件名（默认为 `--file` 的名称）。需要搭配 `--file` |
-| `--mode <mode>` | Sync mode：`merge`（默认）、`copy` 或 `symlink`；`import` 仅可搭配 `--file` |
+| `--mode <mode>` | Sync mode：`merge`（默认；target 文件名为 `.goosehints` 时为 `copy`）、`copy` 或 `symlink`；`import` 仅可搭配 `--file` |
 | `--flatten` | 将子目录中的文件直接同步到 target 根目录（不能与 `symlink` mode 或 `--file` 一起使用） |
 | `--include <pattern>` | 只同步匹配的文件（[文件筛选](#choosing-files)），可重复。不能与 `symlink` mode 或 `--file` 一起使用 |
 | `--exclude <pattern>` | 跳过匹配的文件（[文件筛选](#choosing-files)），可重复。不能与 `symlink` mode 或 `--file` 一起使用 |
@@ -113,7 +113,7 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 | `--global, -g` | 在 global 配置中创建 |
 
 :::note
-`--source` 仅在 global mode 下支持。Project mode 始终使用 `.skillshare/extras/<name>/` 作为 source 目录。
+全局模式下，`extras init` 会以运行时的目录解析相对的 `--source` 路径。如果旧版全局 extra 在 `config.yaml` 中的 `source` 仍是相对路径，请先改为绝对路径或以 `~/` 开头的路径，再执行同步。项目模式请使用项目根目录内的相对路径。
 :::
 
 **Examples:**
@@ -139,7 +139,7 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-`extras init` 只写入配置，不会创建 source 文件，也不会执行同步。对于单文件 extra，它会打印完整的 source 与 target 文件路径：
+`extras init` 保存配置，并在需要时创建源目录。它不会创建源文件，也不会执行同步。对于文件夹，它会显示解析后的源目录。对于单个文件，它会显示源文件和目标文件的完整路径：
 
 ```
   Source    ~/dotfiles/prompts/system.md
@@ -369,6 +369,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
 
+extra 不能将另一个目录型 extra 的源文件夹、`symlink` 目标或两者下的子文件夹设为目标。即使链接尚未创建或使用 `--force`，此限制仍然适用。请选择其他目标，避免私人文件被同步到另一个 extra 的目的地。
+
 在未开启 Developer Mode 的 Windows 上，`merge` 会复制每个文件而不是链接它，`sync` 会打印 `file links need Windows Developer Mode; copying instead`。之后 `extras list` 和 `status` 会把该 target 显示为 `copy`。这些副本会被追踪，因此之后的 sync 会更新和清理它们、保留你自己的文件，并在文件链接可用后把它们替换为链接。参见 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
@@ -399,7 +401,8 @@ extras:
 
 **Constraints:**
 - 仅适用于 `merge` 和 `copy` mode —— 不能与 `symlink` mode 一起使用
-- `collect` 会将新收集的文件放在 source 根目录（新文件不做子目录映射）
+- 使用 `collect` 时，target 顶层的文件会回到它所来自的 source 文件，使用新名称的文件会放在 source 根目录。如果有多个同名的 source 文件，且 `sync` 使用的是子目录中的那个，则编辑过的副本会被跳过并给出警告，使用 `--force` 也一样。target 子目录中的文件，如果 source 中已有同名文件，也是如此
+- 如果无法完整扫描 source，`collect` 会停止。即使使用 `--force`，也会跳过 source 中的符号链接。
 
 ---
 
@@ -470,7 +473,7 @@ output_ext: toml                  # .md → .toml; omit to keep the source exten
 description: "Markdown command → Gemini CLI TOML"
 ```
 
-没有 manifest 的裸单文件可执行程序会被直接执行（在 Unix 上依赖 shebang），并保留 source 的扩展名。需要改变扩展名的 transform 必须使用目录形式。
+没有 manifest 的裸单文件可执行程序会被直接执行（在 Unix 上依赖 shebang），并保留 source 的扩展名。需要改变扩展名的 transform 必须使用目录形式。如果 `output_ext` 使两个 source 文件得到相同的输出路径（例如 `intro.md` 和 `intro.rst` 都变成 `intro.txt`），按路径排序的第一个文件生效，其余的会被跳过并给出警告。
 
 ### 执行约定
 
@@ -562,7 +565,7 @@ Claude Code 读取的是 `CLAUDE.md` 而不是 `AGENTS.md`，而 import 正是�
 
 设置了 `file` 的 extra 只同步其 source 目录中的一个文件，而不是整个目录。每个
 target 会得到 `<path>/<as>`，其中 `as` 默认为 `file` 的名称。任何从固定路径读取单个文件的工具都可以使用它。例如，Pi
-会把 `~/.pi/agent/APPEND_SYSTEM.md` 附加到它的 system prompt；你可以把这段文字以
+会把 `~/.pi/agent/APPEND_SYSTEM.md`（或 `PI_CODING_AGENT_DIR` 所指文件夹中的同名文件）附加到它的 system prompt；你可以把这段文字以
 `system.md` 保存在 dotfiles 中，再链接过去：
 
 ```yaml
@@ -608,8 +611,8 @@ extras:
 
 | Mode | Target 文件 |
 |------|-------------|
-| `merge`（默认）或 `symlink` | 指向 source 文件的 symlink（在未开启 Developer Mode 的 Windows 上为副本） |
-| `copy` | source 文件的副本 |
+| `merge`（默认）或 `symlink` | 指向 source 文件的 symlink（在未开启 Developer Mode 的 Windows 上为副本）。Goose 会忽略指向自身文件夹之外的链接，所以 `.goosehints` 是链接时 sync 会显示警告，留在项目内的链接除外 |
+| `copy` | source 文件的副本。省略 `--mode` 时，`extras init` 和 `--add-target` 会为 `.goosehints` 保存此 mode |
 | `import` | 你自己的文件，顶部的受管区块中有一行 `@<source file>` |
 
 `import` 把 `@` 行放在 `<!-- skillshare:instructions:begin -->` 与
@@ -628,6 +631,7 @@ extras:
 - 当链接被替换为内容不同的普通文件，或受管理的副本被修改时，`extras list` 会显示 `modified`。
 - 把 target 从 `merge`、`symlink` 或 `copy` 切换为 `import` 时，会放回上次在 `import` mode
   的自有内容（包括空内容）；若未用过则使用连接前的内容，再加上 import 区块。编辑过的副本会先作为 drift 备份保留。
+- 还原记录使用绝对路径。重命名项目文件夹前，请先移除会替换文件的单文件 extra。若已在同一父目录中改名，且未修改的副本或受管理的链接匹配可能的旧还原记录，同步和移除都会停止。请检查列出的备份。确认旧路径正确且未被占用后，将文件夹改回原名，再重新执行移除。Skillshare 不会自动还原其他路径的备份。
 - `extras remove` 和 `--remove-target --prune` 会还原每个 target 文件：移除链接、副本或
   import 行，并放回第一次 sync 之前的文件或 symlink（原本没有文件则不留文件）。
   `modified` 的 target 会先作为 drift 备份保留。不带 `--prune` 的 `--remove-target` 会保留单文件 target，停止管理并忘记还原点。之后的 sync 不会清理它；重新连接才会记录新的还原点。

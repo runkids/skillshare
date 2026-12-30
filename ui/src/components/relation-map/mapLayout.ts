@@ -1,22 +1,23 @@
-import { KINDS, fits, type Group, type Kind, type RelationMap } from './mapModel';
+import {
+  KINDS,
+  SOURCES,
+  feedsOf,
+  fits,
+  type Group,
+  type Kind,
+  type RelationMap,
+  type Source,
+} from './mapModel';
 
 /** The map in its own pixels; zooming scales the whole of it. */
 export const MAP = {
   w: 1200,
   top: 36,
-  source: { x: 0, w: 172, h: 46 },
-  kind: { x: 252, w: 236, h: 56, step: 91 },
+  source: { x: 0, w: 172, h: 52, gap: 14 },
+  /** `low` and `near` are the height of a kind with nothing in it, and the gap after it. */
+  kind: { x: 252, w: 236, h: 56, gap: 35, low: 36, near: 16 },
   dest: { x: 936, w: 264 },
 } as const;
-
-export const SOURCES = ['skills', 'agents', 'extras', 'config'] as const;
-export type Source = (typeof SOURCES)[number];
-export const FEEDS: Record<Source, Kind[]> = {
-  skills: ['skill'],
-  agents: ['agent'],
-  extras: ['extra'],
-  config: ['mcp', 'hooks', 'plugin'],
-};
 
 export interface Edge {
   id: string;
@@ -30,15 +31,22 @@ export interface Edge {
   /** Where its label sits: near the library, or near the destination. */
   near: [number, number];
   far: [number, number];
+  /** Places for its count at rest, the first choice first. */
+  spots: [number, number][];
 }
 
 export interface MapLayout {
   /** Of the map at rest. A library moved beside a card may reach below it. */
   h: number;
   cardH: number;
+  /** A kind with nothing in it takes a short row. */
+  kindH: Record<Kind, number>;
   /** How far down the sources and the library have moved. */
   lift: number;
   kindY: Record<Kind, number>;
+  /** The sources that bring something, and the kinds each brings. */
+  sources: Source[];
+  feeds: Record<Source, Kind[]>;
   sourceY: Record<Source, number>;
   /** By the id of the group on the card. */
   destY: Map<string, number>;
@@ -59,6 +67,7 @@ function curve(x0: number, y0: number, x1: number, y1: number, bend: number) {
     d: `M ${x0} ${y0} C ${x0 + bend} ${y0} ${x1 - bend} ${y1} ${x1} ${y1}`,
     near: at(0.27),
     far: at(0.73),
+    spots: [0.73, 0.82, 0.64, 0.9, 0.55].map(at),
   };
 }
 
@@ -68,38 +77,59 @@ const port = (i: number, count: number, y: number, h: number) =>
 
 export function mapLayout(map: RelationMap, groups: Group[], shared: boolean, lift = 0): MapLayout {
   const { top, source, kind, dest } = MAP;
-  const kindY = Object.fromEntries(KINDS.map((k, i) => [k, top + lift + i * kind.step])) as Record<
+  const empty = (k: Kind) => map.items[k].length === 0;
+  const kindH = Object.fromEntries(KINDS.map((k) => [k, empty(k) ? kind.low : kind.h])) as Record<
     Kind,
     number
   >;
-  const least = top + (KINDS.length - 1) * kind.step + kind.h + 4;
-  const cardH = shared ? 60 : 66;
+  const kindY = {} as Record<Kind, number>;
+  let next = top + lift;
+  for (const k of KINDS) {
+    kindY[k] = next;
+    next += kindH[k] + (empty(k) ? kind.near : kind.gap);
+  }
+  const last = KINDS[KINDS.length - 1];
+  const least = kindY[last] - lift + kindH[last] + 4;
+  const cardH = 58;
   const count = groups.length;
   const step =
     count > 1
-      ? Math.max(cardH + 8, Math.min(shared ? 76 : 98, (least - top - 4 - cardH) / (count - 1)))
+      ? Math.max(cardH + 8, Math.min(shared ? 70 : 86, (least - top - 4 - cardH) / (count - 1)))
       : 0;
   const tall = (count - 1) * step + cardH;
   const first = Math.max(top, Math.round(top + (least - top - 4 - tall) / 2));
   const destY = new Map(groups.map((g, i) => [g.id, Math.round(first + i * step)]));
-  const sourceY = Object.fromEntries(
-    SOURCES.map((s) => {
-      const ys = FEEDS[s].map((k) => kindY[k]);
-      return [s, (ys[0] + ys[ys.length - 1] + kind.h) / 2 - source.h / 2];
-    }),
-  ) as Record<Source, number>;
+  const feeds = feedsOf(map);
+  const sources = SOURCES.filter((s) => feeds[s].length > 0);
+  // Each stands beside the kinds it brings, and below the one before it.
+  const sourceY = {} as Record<Source, number>;
+  let free = -Infinity;
+  for (const s of sources) {
+    const fed = feeds[s];
+    const end = fed[fed.length - 1];
+    const beside = (kindY[fed[0]] + kindY[end] + kindH[end]) / 2 - source.h / 2;
+    sourceY[s] = Math.round(Math.max(beside, free));
+    free = sourceY[s] + source.h + source.gap;
+  }
 
   const edges: Edge[] = [];
-  for (const s of SOURCES)
-    FEEDS[s].forEach((k, i) => {
-      const y0 = port(i, FEEDS[s].length, sourceY[s], source.h);
+  for (const s of sources)
+    feeds[s].forEach((k, i) => {
+      const y0 = port(i, feeds[s].length, sourceY[s], source.h);
+      const into = sources.filter((other) => feeds[other].includes(k));
       edges.push({
         id: `s:${s}>k:${k}`,
         from: `s:${s}`,
         to: `k:${k}`,
         kind: k,
         out: false,
-        ...curve(source.x + source.w, y0, kind.x, kindY[k] + kind.h / 2, 38),
+        ...curve(
+          source.x + source.w,
+          y0,
+          kind.x,
+          port(into.indexOf(s), into.length, kindY[k], kindH[k]),
+          38,
+        ),
       });
     });
   const meets = (k: Kind, g: Group) => g.dests.some((d) => fits(map, k, d));
@@ -115,7 +145,7 @@ export function mapLayout(map: RelationMap, groups: Group[], shared: boolean, li
         out: true,
         ...curve(
           kind.x + kind.w,
-          port(i, outs.length, kindY[k], kind.h),
+          port(i, outs.length, kindY[k], kindH[k]),
           dest.x,
           port(ins.indexOf(k), ins.length, destY.get(g.id)!, cardH),
           170,
@@ -123,7 +153,18 @@ export function mapLayout(map: RelationMap, groups: Group[], shared: boolean, li
       });
     });
   }
-  return { h: Math.max(least, first + tall + 4), cardH, lift, kindY, sourceY, destY, edges };
+  return {
+    h: Math.max(least, first + tall + 4),
+    cardH,
+    kindH,
+    lift,
+    kindY,
+    sources,
+    feeds,
+    sourceY,
+    destY,
+    edges,
+  };
 }
 
 /** One card and what reaches it, brought together so both can be read at once. */
@@ -149,11 +190,11 @@ export function besideCard(layout: MapLayout, id: string, kinds: Kind[]): Focus 
   if (kinds.length === 0) return { id, lift: 0, ...ends([card]), middle };
   const rows = kinds.map((k): [number, number] => {
     const from = layout.kindY[k] - layout.lift;
-    return [from, from + MAP.kind.h];
+    return [from, from + layout.kindH[k]];
   });
   const library = ends(rows);
   const lift = Math.max(0, Math.round(middle - (library.top + library.bottom) / 2));
-  const sources = SOURCES.filter((s) => FEEDS[s].some((k) => kinds.includes(k)));
+  const sources = layout.sources.filter((s) => layout.feeds[s].some((k) => kinds.includes(k)));
   const moved = [
     ...rows,
     ...sources.map((s): [number, number] => {
@@ -162,4 +203,47 @@ export function besideCard(layout: MapLayout, id: string, kinds: Kind[]): Focus 
     }),
   ].map(([from, to]): [number, number] => [from + lift, to + lift]);
   return { id, lift, ...ends([card, ...moved]), middle };
+}
+
+/** Where each line's count goes: moved along the line when it would cover one already placed. */
+export function chipSpots(edges: Edge[], w = 36, h = 22): Map<string, [number, number]> {
+  const placed: [number, number][] = [];
+  const clear = ([x, y]: [number, number]) =>
+    !placed.some(([px, py]) => Math.abs(px - x) < w && Math.abs(py - y) < h);
+  return new Map(
+    edges.map((edge) => {
+      const spot = edge.spots.find(clear) ?? edge.spots[0];
+      placed.push(spot);
+      return [edge.id, spot];
+    }),
+  );
+}
+
+/** Where a menu opens in the map's box: below its card or label, or above it in the lower half. */
+export interface Anchor {
+  x: number;
+  top?: number;
+  bottom?: number;
+  room: number;
+}
+
+/** Room a menu needs below what opened it before it opens above it instead. */
+const MENU_ROOM = 340;
+
+/** Where a menu of `width` opens for something that spans `y0` to `y1` at `x` on the map. */
+export function anchorIn(
+  toBox: (x: number, y: number) => { x: number; y: number; w: number; h: number },
+  x: number,
+  y0: number,
+  y1: number,
+  width: number,
+): Anchor {
+  const below = toBox(x, y1);
+  const above = toBox(x, y0);
+  const half = width / 2 + 12;
+  const at = Math.max(half, Math.min(below.w - half, below.x));
+  const room = below.h - Math.max(0, below.y) - 20;
+  return room >= MENU_ROOM || room >= above.y
+    ? { x: at, top: Math.max(8, below.y + 8), room: Math.max(160, room) }
+    : { x: at, bottom: Math.max(8, below.h - above.y + 8), room: Math.max(160, above.y - 20) };
 }

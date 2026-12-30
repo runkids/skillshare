@@ -256,6 +256,7 @@ skillshare sync
 - `sync --force` 只处理 Skill。Agent 请使用 `sync agents --force`，extras 请使用 `sync extras --force`，全部处理请使用 `sync --all --force`。它们也都会替换在 Target 中修改过的文件，以及在 Target 中添加、与 Source 中项目同名的文件。
 - symlink 模式链接整个 Source 文件夹，因此只要 Source 下第一层有任何空文件夹，`target remove` 就会拒绝执行。请删除不再使用的文件夹，或加上 `--force`，它会把其余 Skill 复制回去。
 - 只要文件夹里有任何文件，即使是隐藏文件，就不算空。
+- 无法读取的文件夹（例如因为权限）同样会保留其 Target 链接、副本和安装元数据。对于 Skill 和以副本同步的 Agent，警告中会显示 `which cannot be read`。由于无法得知文件夹里有什么，加上 `--force` 也不会移除它们。请让该文件夹可以读取后再次同步；如果不再使用，请删除该文件夹。
 - `copy` 模式的 extra 本来就不会被清理，因此没有变化。因无法使用文件链接而改为复制的 flatten extra，只有在整个 Source 文件夹为空时才会保留文件。
 
 #### 经由链接的写入 {#writes-through-the-link}
@@ -378,7 +379,7 @@ targets:
 
 `cli` 只改变由哪个程序安装和移除 plugin。Skills、agents 和 MCP server 仍照常写入 `config_dir`。
 
-`mode`、`include`、`exclude` 以及其他 Target 设置的用法与任何 Target 相同。你自己写的 `skills.path` 或 `agents.path` 优先于推导出的路径。Target 名称也可以用作 [MCP target](/docs/reference/commands/mcp#accounts)。对于支持这些资源的 Agent，它也可以作为 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 账号支持 skills、指示文件、files、MCP 和原生 code hooks，但不支持 plugin sync。它的 Extensions 标签页会盘点原生模块，只有在原生版本、文件身份和设置作用域都经过验证时才提供[选择编辑](/docs/reference/commands/plugin#omp)；它不是运行时状态监视器。
+`mode`、`include`、`exclude` 以及其他 Target 设置的用法与任何 Target 相同。你自己写的 `skills.path` 或 `agents.path` 优先于推导出的路径。Target 名称也可以用作 [MCP target](/docs/reference/commands/mcp#accounts)。对于支持这些资源的 Agent，它也可以作为 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 账号支持 skills、指示文件、files、MCP 和原生 code hooks，并且当 `config_dir` 是命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 时也是 plugin target。它的 Extensions 标签页会盘点原生模块，只有在原生版本、文件身份和设置作用域都经过验证时才提供[选择编辑](/docs/reference/commands/plugin#omp)；它不是运行时状态监视器。
 
 #### 指示文件 {#target-instructions}
 
@@ -416,7 +417,7 @@ targets:
       - prompts/review.md
 ```
 
-每个条目都相对于该工具的文件夹：在全局配置中，pi 是 `~/.pi/agent`；在项目中是 `.pi`。条目可以指定子文件夹，
+每个条目都相对于该工具的文件夹：在全局配置中，pi 是 `~/.pi/agent`（或 `PI_CODING_AGENT_DIR` 指向的文件夹）；在项目中是 `.pi`。条目可以指定子文件夹，
 但不能离开该文件夹：绝对路径、`..` 以及链接到外部的文件夹都会被拒绝。这个文件夹是该工具自己的配置文件夹，
 例如 codex 的 `~/.codex`，或某个账号的 [`config_dir`](#agent-config-dir)；当 skillshare 不知道时，
 则是 skills 文件夹的上一层。如果 target 的文件夹会是你的主目录或项目根目录，就不会有 **+** 按钮。
@@ -851,6 +852,8 @@ bundles:
 
 ### `ignore`
 
+发现技能时，即使未设置 `ignore`，也会跳过技能内的 `node_modules`，避免将依赖包的 `SKILL.md` 当作独立技能。如需避免复制依赖文件，请在 `ignore` 中保留 `**/node_modules/**`。通过链接仍可读取原始文件，因此 `audit` 会继续检查它们。
+
 Sync 时要跳过的文件 glob pattern。`diff` 比较 copy 模式的 target 时也会排除相同的文件。
 
 ```yaml
@@ -1159,6 +1162,14 @@ skills:
   - name: _team-skills
     source: github.com/team/skills
     tracked: true                  # 带 git 历史克隆
+
+# 已安装的 agents —— 由 install/uninstall 自动管理
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
 
 # Audit —— 字段与全局配置相同
 audit:

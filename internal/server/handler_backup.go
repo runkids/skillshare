@@ -203,10 +203,11 @@ func (s *Server) handleCreateBackup(w http.ResponseWriter, r *http.Request) {
 		entries = append(entries, entry)
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+	run := backup.NewRun(s.backupDir(), start, len(entries) > 1)
 	var created []string
 	for _, entry := range entries {
 		name := entry.Name()
-		bp, err := backup.CreateInDirAt(s.backupDir(), entry, targets[entry], source, start)
+		bp, err := run.Create(entry, targets[entry], source)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "backup failed for "+name+": "+err.Error())
 			return

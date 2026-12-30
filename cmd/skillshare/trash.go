@@ -21,7 +21,8 @@ import (
 )
 
 func cmdTrash(args []string) error {
-	mode, rest, err := parseModeArgs(args)
+	options := optionArgs(args)
+	mode, rest, err := parseModeArgs(options)
 	if err != nil {
 		return err
 	}
@@ -40,6 +41,10 @@ func cmdTrash(args []string) error {
 	kindNamed := len(afterKind) < len(rest)
 	kind, rest := parseKindArgWithAll(rest)
 
+	if len(rest) == 0 && len(options) < len(args) {
+		printTrashHelp()
+		return fmt.Errorf("unknown subcommand: --")
+	}
 	if len(rest) == 0 || wantsHelp(rest) {
 		printTrashHelp()
 		return nil
@@ -59,6 +64,7 @@ func cmdTrash(args []string) error {
 		}
 	}
 
+	filteredArgs = append(filteredArgs, args[len(options):]...)
 	switch sub {
 	case "restore", "delete", "rm", "empty":
 		// "agents empty --all" can mean every agent, so do not empty the skills too.
@@ -69,6 +75,18 @@ func cmdTrash(args []string) error {
 
 	switch sub {
 	case "list", "ls":
+		if !kindNamed && len(filteredArgs) > 0 {
+			k, after := parseKindArg(filteredArgs)
+			if len(after) < len(filteredArgs) {
+				if kind != kindAll {
+					kind = k
+				}
+				filteredArgs = after
+			}
+		}
+		if len(filteredArgs) > 0 {
+			return unknownArg(filteredArgs[0])
+		}
 		return trashList(mode, cwd, noTUI, kind)
 	case "restore":
 		return trashRestore(mode, cwd, filteredArgs, kind)
@@ -175,7 +193,8 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 			return err
 		}
 		return runTrashTUI(items, kind, skillTrashBase, agentTrashBase, destDir, agentDestDir, cfgPath, modeLabel, follow,
-			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) })
+			func(restored []string) error { return reconcileRestoredSkills(mode, cwd, restored...) },
+			func() (func() error, error) { return trackRestoredAgents(mode, cwd) })
 	}
 
 	var totalSize int64
@@ -207,28 +226,23 @@ func trashList(mode runMode, cwd string, noTUI bool, kind resourceKindFilter) er
 	return nil
 }
 
+// Keep the undo command in the original scope even when run inside a project.
+func trashRestoreCommand(name, flags string) string {
+	if flags == "" {
+		flags = " --global"
+	}
+	if strings.HasPrefix(name, "-") {
+		return "skillshare trash restore" + flags + " -- " + shellArg(name)
+	}
+	return "skillshare trash restore " + shellArg(name) + flags
+}
+
 func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
 	start := time.Now()
 
-	var name string
-	for _, arg := range args {
-		switch {
-		case arg == "--help" || arg == "-h":
-			printTrashHelp()
-			return nil
-		case strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		default:
-			if name != "" {
-				return fmt.Errorf("unexpected argument: %s", arg)
-			}
-			name = arg
-		}
-	}
-
-	if name == "" {
-		printTrashHelp()
-		return fmt.Errorf("skill name is required")
+	name, err := parseSingleName(args, "skill", printTrashHelp)
+	if err != nil {
+		return err
 	}
 
 	cfgPath := resolveTrashCfgPath(mode, cwd)
@@ -254,7 +268,14 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 	}
 
 	if kind == kindAgents {
-		if err := uninstall.RestoreAgent(entry, destDir, nil); err != nil {
+		agents, err := trackRestoredAgents(mode, cwd)
+		if err == nil {
+			err = uninstall.RestoreAgent(entry, destDir, nil)
+		}
+		if err == nil {
+			err = agents()
+		}
+		if err != nil {
 			logTrashOp(cfgPath, "restore", 0, name, start, err)
 			return err
 		}
@@ -297,25 +318,9 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 }
 
 func trashDelete(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
-	var name string
-	for _, arg := range args {
-		switch {
-		case arg == "--help" || arg == "-h":
-			printTrashHelp()
-			return nil
-		case strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		default:
-			if name != "" {
-				return fmt.Errorf("unexpected argument: %s", arg)
-			}
-			name = arg
-		}
-	}
-
-	if name == "" {
-		printTrashHelp()
-		return fmt.Errorf("skill name is required")
+	name, err := parseSingleName(args, "skill", printTrashHelp)
+	if err != nil {
+		return err
 	}
 
 	entry, _, err := findTrashItem(mode, cwd, name, kind)
@@ -415,6 +420,23 @@ func reconcileRestoredSkills(mode runMode, cwd string, restored ...string) error
 	return config.ReconcileProjectSkills(cwd, cfg, store, source, restored...)
 }
 
+// trackRestoredAgents returns a function to call after agents were restored: it
+// puts them back in a project's config and lockfile.
+func trackRestoredAgents(mode runMode, cwd string) (func() error, error) {
+	if mode != modeProject {
+		return func() error { return nil }, nil
+	}
+	cfg, err := config.LoadProject(cwd)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load project config: %w", err)
+	}
+	agents, _, err := openProjectAgents(cwd, cfg, false)
+	if err != nil {
+		return nil, err
+	}
+	return func() error { return agents.Reconcile() }, nil
+}
+
 func resolveTrashFollow(mode runMode, cwd string) (*sourcewalk.Follow, error) {
 	if mode == modeProject {
 		cfg, err := config.LoadProject(cwd)
@@ -493,12 +515,13 @@ func trashKindName(entry trash.TrashEntry) string {
 func printTrashHelp() {
 	printHelp("skillshare trash [skills|agents] <command> [options]", "Manage uninstalled skills and agents, and pruned plugin copies, in the trash. Without a kind or --all, only skills and plugin copies.",
 		helpGroup{title: "Commands", rows: []helpRow{
-			{"list, ls", "List trashed items (interactive TUI in TTY)"},
+			{"list, ls", "List trashed items (interactive TUI in TTY); skills or agents can also follow list or ls"},
 			{"restore <name>", "Restore most recent trashed version to where it was"},
 			{"delete, rm <name>", "Permanently delete a single item from trash"},
 			{"empty", "Permanently delete all items from trash"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
+			{"--", "End options before a restore or delete name starting with -"},
 			{"-f, --force", "empty: skip the confirmation"},
 			{"--all", "Include both skills and agents"},
 			{"--no-tui", "Disable interactive TUI, use plain text output"},

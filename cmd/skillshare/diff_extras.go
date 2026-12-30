@@ -94,20 +94,19 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				results = append(results, r)
 				continue
 			}
+			outputExt := ""
 			var converted func(string, string) bool
 			if spec != nil {
+				outputExt = spec.OutputExt
 				converted = sync.ConvertedFileMatches(t.Path)
 			}
 			_, dirErr := os.Stat(t.Path)
-			seen := make(map[string]bool)
+			seen := make(map[string]string)
 			allSynced := true
 			for _, rel := range files {
-				tgtRel, ok := sync.FlattenRel(rel, t.Flatten, seen)
-				if !ok {
+				tgtRel, prev := sync.ExtraOutputRel(rel, t.Flatten, outputExt, seen)
+				if prev != "" {
 					continue
-				}
-				if spec != nil {
-					tgtRel = sync.ApplyOutputExt(tgtRel, spec.OutputExt)
 				}
 				if os.IsNotExist(dirErr) {
 					r.items = append(r.items, extraDiffItem{action: "add", file: tgtRel, reason: "target directory missing"})

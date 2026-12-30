@@ -10,7 +10,6 @@ import {
   Download,
   Ellipsis,
   ExternalLink,
-  FolderX,
   Folders,
   GitBranch,
   Link,
@@ -80,6 +79,7 @@ import { countChanges, resourceGroups } from '../components/sync/syncView';
 import { invalidate } from '../lib/queryEvents';
 import { updateCheckTitle } from '../lib/updateCheckSummary';
 import { groupBySharedFetch, sharedFetchKey, sharesOneFetch } from '../lib/sharedFetch';
+import { MissingEntries } from '../components/ConfigInstallPanel';
 import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
 import { useStuck } from '../hooks/useStuck';
 
@@ -314,8 +314,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
   const { data: skillsData } = useSkillsQuery();
   // Entries recorded in config but missing on disk (issue #212)
-  const missing = useInstallFromConfig();
-  const showMissing = kind === 'skill' && missing.entries.length > 0;
+  const missing = useInstallFromConfig(kind);
+  const showMissing = missing.entries.length > 0;
 
   // A bundle's skills update with their bundle, from its own menu; skill check skips them.
   const resources = useMemo(
@@ -473,7 +473,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     ? offBranch(agent.message)
                       ? 'off-branch'
                       : 'error'
-                    : 'up-to-date',
+                    : agent.status === 'local' && agent.message
+                      ? 'unchecked' // no recorded version to compare
+                      : 'up-to-date',
             // As for a modified skill, the translated label says it.
             message: edited ? undefined : agent.message,
             checkedAt,
@@ -714,6 +716,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             ...(force && { force: true }),
           });
           const blocked: NewUpstreamSkill[] = [];
+          for (const note of res.notes ?? []) toast(note, 'warning');
           // The batch install answers in request order; names can repeat across folders.
           for (const [i, s] of g.skills.entries()) {
             const item = res.results[i];
@@ -754,7 +757,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         setNewAudit(null);
       }
     },
-    [invalidateSkillData],
+    [invalidateSkillData, toast],
   );
 
   const installNew = (list: NewUpstreamSkill[]) => {
@@ -998,7 +1001,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           </span>
         );
       default:
-        return <span className="ss-st off">{t('update.check.unchecked')}</span>;
+        return (
+          <span className="ss-st off" title={c.message}>
+            {t('update.check.unchecked')}
+          </span>
+        );
     }
   };
 
@@ -1450,78 +1457,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         </section>
       )}
 
-      {showMissing &&
-        (() => {
-          const { done, summary, contents } = missing;
-          const failed = missing.failed.size;
-          return (
-            <div className={`ss-collapse ${missing.phase === 'closing' ? 'shut' : ''}`}>
-              <div
-                className={`ss-note live items-center ${done && !failed ? 'ok' : 'warn'}`}
-                aria-live="polite"
-              >
-                {missing.phase === 'running' ? (
-                  <Download size={16} />
-                ) : done ? (
-                  failed ? (
-                    <CircleAlert size={16} className="ss-pop" />
-                  ) : (
-                    <Check size={16} strokeWidth={2.6} className="ss-pop" />
-                  )
-                ) : (
-                  <FolderX size={16} />
-                )}
-                <div key={missing.phase} className="flex-1 min-w-0 animate-fade-in">
-                  {missing.phase === 'running' ? (
-                    <>
-                      <b className="ss-shimmer">
-                        {t('install.fromConfig.installing', { file: missing.file })}
-                      </b>{' '}
-                      {t('install.audited')}
-                    </>
-                  ) : done ? (
-                    <>
-                      <b>{summary}.</b>{' '}
-                      {failed ? (
-                        <span className="block whitespace-pre-line break-words">
-                          {missing.reasons}
-                        </span>
-                      ) : (
-                        t('install.fromConfig.syncHint', { file: missing.file })
-                      )}
-                      {missing.warnings && (
-                        <span className="block whitespace-pre-line break-words">
-                          {missing.warnings}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <b>
-                        {t(plural('update.missingEntries.title', missing.entries.length), {
-                          count: missing.entries.length,
-                          file: missing.file,
-                        })}
-                      </b>{' '}
-                      ({contents}):{' '}
-                      <span className="font-mono">
-                        {missing.entries.map((e) => e.name).join(', ')}
-                      </span>
-                      . {t('update.missingEntries.description')}
-                      {missing.error && <span className="block text-bad">{missing.error}</span>}
-                    </>
-                  )}
-                </div>
-                {(missing.phase === 'idle' || (done && failed > 0)) && (
-                  <Button variant="secondary" size="sm" onClick={missing.run}>
-                    <Download size={14} />
-                    {t(done ? 'install.preview.retry' : 'update.missingEntries.install')}
-                  </Button>
-                )}
-              </div>
-            </div>
-          );
-        })()}
+      <MissingEntries kind={kind} state={missing} />
 
       {(staleUnits.length > 0 || pruned > 0) && (
         <div className={`ss-collapse ${staleUnits.length === 0 ? 'shut' : ''}`}>

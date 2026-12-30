@@ -202,6 +202,7 @@ If a skill or tracked repo fails to update, the command reports the reason, cont
 Skill names support glob patterns (`*`, `?`, `[...]`) for batch operations:
 
 ```bash
+skillshare update "core-*" -p           # Update matching skills in a project
 skillshare update "core-*"              # Update all skills matching core-*
 skillshare update "_team-?"             # Single-character wildcard
 skillshare update "core-*" "util-*"     # Multiple patterns
@@ -210,6 +211,8 @@ skillshare update "core-*" "util-*"     # Multiple patterns
 Glob patterns match against the **basename** (last path component) of each skill or tracked repo. For example, `"react-*"` matches `frontend/react-hooks` because the basename is `react-hooks`.
 
 Glob matching is case-insensitive: `"Core-*"` matches `core-auth`, `CORE-DB`, etc.
+
+An exact name wins over a pattern. With skills named `b[2]` and `b2`, `update "b[2]"` updates only `b[2]`.
 
 :::tip Shell glob protection
 Always quote glob patterns (`"core-*"`) to prevent your shell from expanding `*` into file names in the current directory.
@@ -306,7 +309,9 @@ Updating a folder that holds several skills replaces all of it, whether it came 
 - its install record does not list its files, as in very old installs
 - it was installed without a skill, which older versions allowed with a warning; `skillshare uninstall <name>` removes it
 
-A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That brings back the skills you removed and deletes the ones its source no longer has. A folder from a repository also needs `--force` when you changed it, and taking a skill out counts as a change. It is refused, with `--force` too, while the folder contains anything it was not installed with from the first item above or a separately installed skill, or when its source has no skills at all. The same goes for `--group`. A very old install record does not list its files, so a skill that its source no longer has counts as added there: move it out too. To replace the folder together with the skills and Git repositories you added by hand, which deletes them, install it again with `skillshare install <source> --force` and the same `--into`. Every update of a local install overwrites your edits to its files and deletes other files you added to it.
+A skill folder that contains another separately installed skill is skipped as well. Move what was added out first, with `skillshare move` for a skill. To get the whole folder as it is in its source, name it: `skillshare update team/pack`. That brings back the skills you removed and deletes the ones its source no longer has. A folder from a repository also needs `--force` when you changed it, and taking a skill out counts as a change. It is refused, with `--force` too, while the folder contains anything it was not installed with from the first item above or a separately installed skill, or when its source has no skills at all. The same goes for `--group`. A very old install record does not list its files, so a skill that its source no longer has counts as added there: move it out too. To replace the folder together with the skills and Git repositories you added by hand, which deletes them, install it again with `skillshare install <source> --force` and the same `--into`. Updating an entire local collection without a root `SKILL.md` still replaces edited files and removes additions.
+
+For an individual skill installed from a local path (including `-s`), `check` reports **modified** if the installed copy differs from its recorded hashes. Use `check <name> --diff` to list changed files. Updates skip it even with `--merge` because there is no recorded commit. Save your edits elsewhere before using `update <name> --force` to replace the copy.
 
 The dashboard follows the same rules for **Update all** and **Update N selected**. **Update** in the menu of the folder's row replaces the folder, as naming it does.
 
@@ -495,6 +500,8 @@ A skill installed from a repository is protected the same way. When its files no
 skillshare update my-skill --force
 ```
 
+When you specify `-g` or `-p`, the commands suggested by `update` and `check` keep that scope. Inside a project, use `skillshare update my-skill --force -g` to discard only the global edits. Omitting `-g` would discard the project edits instead.
+
 To keep your edits and take the upstream changes as well, use `--merge` instead; see [Merging upstream changes](#merging-upstream-changes).
 
 On the dashboard's **Updates** tab, the skill shows **Modified locally** and a **View changes** button that shows its changes and offers **Merge** or **Force overwrite local edits**; you can also tick **Force overwrite local edits** before updating it, or use **Merge** or **Force Retry** on the skipped row. Updating it from the skill's own page shows the changes and offers **Merge** beside discarding them. `update --dry-run` reports the skill as one it would skip, whether you name it or use `--all`. It does not check upstream, so the preview cannot tell which of the other skills changed or were deleted there. A modified skill that was also deleted upstream is kept until you add `--force`, even with `--prune`.
@@ -559,6 +566,8 @@ The `_` prefix is optional, on the last path segment too — `skillshare update 
 ### Lockfile
 
 `update -p` is how a pinned commit moves forward. Each skill or tracked repo that lands on a new commit gets its entry in `.skillshare/skills.lock.json` rewritten; skills that did not change keep their pin. Commit the lockfile so teammates get the same commit on their next `skillshare install -p`. See [Lockfile](/docs/understand/project-skills#lockfile).
+
+`update agents --all -p` does the same for agents in `.skillshare/agents.lock.json`: see [Share project agents with your team](/docs/understand/agents#share-project-agents).
 
 ### Handling Conflicts
 

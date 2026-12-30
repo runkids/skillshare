@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -156,6 +157,11 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 	taken := map[string]bool{}
 	for key, p := range cfg.Projects {
 		taken[p.ProjectName(key)] = true
+	}
+	if cmp.Or(storage, cfg.NewProjectOrigin()) == OriginShared {
+		for _, name := range cfg.SharedProjectNames() {
+			taken[name] = true
+		}
 	}
 	adds := map[string]config.ManagedProject{}
 	rootRow, err := registeredRow(cfg, root, entry, false, storage, cwd, home)

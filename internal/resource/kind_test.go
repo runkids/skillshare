@@ -37,9 +37,9 @@ func TestSkillKind_Discover_SkipsTargetDotDirs(t *testing.T) {
 	}
 }
 
-func TestSkillKind_Discover_SkipsStagingDirs(t *testing.T) {
+func TestSkillKind_Discover_SkipsStagingDirsAndDependencies(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"notes", ".skillshare-notes.old.dnrfdebdvb94"} {
+	for _, name := range []string{"notes", "notes/node_modules/pkg", ".skillshare-notes.old.dnrfdebdvb94"} {
 		os.MkdirAll(filepath.Join(dir, name), 0o755)
 		os.WriteFile(filepath.Join(dir, name, "SKILL.md"), []byte("---\nname: notes\n---\n"), 0o644)
 	}

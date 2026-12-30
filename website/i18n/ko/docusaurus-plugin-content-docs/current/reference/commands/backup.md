@@ -33,6 +33,8 @@ skillshare backup files        # Versions of single files skillshare rewrote
 
 위치: `~/.local/share/skillshare/backups/<timestamp>/` (global), `.skillshare/backups/` (project mode, agent 전용)
 
+같은 초에 여러 번 백업하면 내용이 바뀐 버전에는 더 늦은 타임스탬프가 지정됩니다. 단일 target의 내용이 그대로라면 최신 스냅샷을 재사용할 수 있습니다. 한 번에 백업한 target은 같은 타임스탬프를 공유하므로 정리할 때 함께 보관됩니다.
+
 각 자동 백업 이후 `--cleanup`과 동일한 정책으로 보존 정책이 자동 적용됩니다. 스냅샷을 직접 정리할 필요는 없습니다.
 
 ## 명령

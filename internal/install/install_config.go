@@ -239,6 +239,19 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 	}
 
 	store := LoadMetadataOrNew(sourcePath)
+	// A copy that came with the project from Git is the team's: it has no record
+	// here, or one from before the last pull.
+	skipCommitted := func(name string) bool {
+		if opts.Committed == nil || !opts.Committed(name) {
+			return false
+		}
+		result.Skipped++
+		result.SkippedSkills = append(result.SkippedSkills, name)
+		if !opts.Quiet {
+			ui.StepDone(name, "skipped (its files are committed)")
+		}
+		return true
+	}
 	sources := map[string]string{}
 	declined := false // the answer to the last audit question
 	refused := false  // the user declined some skill
@@ -303,11 +316,17 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 			fresh = IsUnrecordedFolder(destPath, entry, skill.Tracked)
 			if fresh && !opts.Force {
+				if skipCommitted(at) {
+					continue
+				}
 				fail(displayName, ErrUnrecordedFolder)
 				continue
 			}
 			// relockGitRepo checks a Git checkout, and tells edits from commits.
 			if !fresh && !opts.Force && !IsGitRepo(destPath) && entry.LocallyModified(destPath, opts.SourceFollow) {
+				if skipCommitted(at) {
+					continue
+				}
 				fail(displayName, errLocalChanges)
 				continue
 			}
@@ -498,7 +517,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			}
 
 			if groupDir != "" {
-				if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
+				if err := sourcefs.EnsureDirIn(sourcePath, groupDir, opts.DryRun, opts.SourceFollow); err != nil {
 					fail(displayName, fmt.Errorf("failed to create group directory: %w", err))
 					continue
 				}
@@ -694,7 +713,7 @@ func installPlainFromConfig(
 
 	// Ensure group directory exists.
 	if groupDir != "" {
-		if err := sourcefs.MkdirAllIn(sourcePath, filepath.FromSlash(groupDir), opts.SourceFollow); err != nil {
+		if err := sourcefs.EnsureDirIn(sourcePath, groupDir, opts.DryRun, opts.SourceFollow); err != nil {
 			return fmt.Errorf("failed to create group directory: %w", err)
 		}
 	}

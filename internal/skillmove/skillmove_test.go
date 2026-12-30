@@ -818,7 +818,8 @@ func TestRun_ProjectModeCarriesPinGroupAndGitignore(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitignore := filepath.Join(dir, ".gitignore")
-	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\nskills/demo/\n# END SKILLSHARE MANAGED\n"), 0o644); err != nil {
+	// With a config.yaml that is not shared, reconcile would not ignore the new path.
+	if err := os.WriteFile(gitignore, []byte("# BEGIN SKILLSHARE MANAGED - DO NOT EDIT\n/config.yaml\nskills/demo/\n# END SKILLSHARE MANAGED\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &config.ProjectConfig{

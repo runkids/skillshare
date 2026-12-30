@@ -216,26 +216,9 @@ func cmdUnlink(args []string) error {
 		return err
 	}
 
-	var name string
-	options := true
-	for _, arg := range rest {
-		switch {
-		case options && arg == "--":
-			options = false
-		case options && (arg == "--help" || arg == "-h"):
-			printUnlinkHelp()
-			return nil
-		case options && strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		case name != "":
-			return fmt.Errorf("unexpected argument: %s", arg)
-		default:
-			name = arg
-		}
-	}
-	if name == "" {
-		printUnlinkHelp()
-		return fmt.Errorf("link name is required")
+	name, err := parseSingleName(rest, "link", printUnlinkHelp)
+	if err != nil {
+		return err
 	}
 	scope, err := loadLinkScope(mode)
 	if err != nil {
@@ -264,7 +247,7 @@ func cmdUnlink(args []string) error {
 	fmt.Printf("%s Unlinked %s %s\n", ui.StyledMark(ui.MarkOK), name, ui.DimText("→ trash, kept 7 days; its target is untouched"))
 	ui.Next(
 		"skillshare sync"+scope.flags, "remove its skills from your targets",
-		"skillshare trash restore "+name+scope.flags, "undo",
+		trashRestoreCommand(name, scope.flags), "undo",
 	)
 	return nil
 }

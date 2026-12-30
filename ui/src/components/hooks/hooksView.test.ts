@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  unsyncedCount,
   hookAccounts,
   keyLabel,
   agentOfKey,
@@ -630,5 +631,19 @@ describe('hook problems', () => {
   it('lists every fixed event of the binding', () => {
     const fix = { binding: 'antigravity', events: { SessionStart: [], Stop: [] } };
     expect(fixText(fix)).toBe('"SessionStart": [],\n"Stop": []');
+  });
+});
+
+describe('unsyncedCount', () => {
+  it("counts the global changes a sync still writes, not a project's and not a takeover", () => {
+    expect(
+      unsyncedCount([
+        { action: 'add' },
+        { action: 'conflict' },
+        { action: 'add', root: '/work/app' },
+        { action: 'adopt' },
+        { action: 'unchanged' },
+      ]),
+    ).toBe(2);
   });
 });

@@ -74,23 +74,7 @@ func goesThrough(path, link string) bool {
 	if err != nil {
 		return false
 	}
-	for range 40 { // links can form a loop
-		path = filepath.Clean(path) // Lstat follows a link that ends in a slash
-		info, err := os.Lstat(path)
-		if err != nil {
-			return false
-		}
-		if os.SameFile(info, linkInfo) {
-			return true
-		}
-		if !utils.IsLinkMode(path, info.Mode()) {
-			return false
-		}
-		if path, err = utils.ResolveLinkTarget(path); err != nil {
-			return false
-		}
-	}
-	return false
+	return utils.GoesThrough(path, linkInfo)
 }
 
 // HoldsSource reports whether the target entry is the source entry itself or a

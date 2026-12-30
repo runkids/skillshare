@@ -136,6 +136,22 @@ func newResolver(sourceDir string) Resolver {
 	}
 }
 
+func TestAssign_GooseDefaultsToCopy(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src := t.TempDir()
+	write(t, filepath.Join(src, "personal", "AGENTS.md"), "p\n")
+	extras := []config.ExtraConfig{{Name: "personal", File: "AGENTS.md"}}
+	target := Target{Name: "goose", File: filepath.Join(t.TempDir(), ".goosehints")}
+
+	extras, err := Assign(extras, target, []string{"personal"}, newResolver(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := extras[0].Targets[0].Mode; mode != "copy" {
+		t.Errorf("saved mode = %q, want copy", mode)
+	}
+}
+
 func TestAssign_ImportTargetTakesSeveralAndRestores(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	src, home := t.TempDir(), t.TempDir()

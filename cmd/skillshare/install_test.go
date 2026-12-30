@@ -272,6 +272,33 @@ func TestOverlappingSkillSelectors(t *testing.T) {
 	}
 }
 
+// A skill named like a pattern is excluded alone.
+func TestApplyExclude_ExactNameWins(t *testing.T) {
+	skills := []install.SkillInfo{{Name: "b[2]"}, {Name: "b2"}, {Name: "c3"}}
+	for _, tc := range []struct {
+		selected      []install.SkillInfo
+		exclude, left string
+		unmatched     string
+	}{
+		{skills, "b[2]", "b2, c3", ""},
+		{skills, "b[2],c?", "b2", ""},
+		{skills, "B?,c?", "b[2]", ""},
+		{skills, "B2,B2", "b[2], b2, c3", "B2"},      // a plain name is matched as written
+		{skills, "./b[2]", "b[2], b2, c3", "./b[2]"}, // like ./b2, a path is not a name
+		{skills[1:], "b[2]", "b2, c3", "b[2]"},       // --skill left b[2] out
+	} {
+		var summary installLogSummary
+		filtered := summary.applyExclude(tc.selected, skills, strings.Split(tc.exclude, ","))
+		if got := skillNames(filtered); got != tc.left {
+			t.Errorf("--exclude %s left %s, want %s", tc.exclude, got, tc.left)
+		}
+		want := "--exclude matched no selected skills: " + tc.unmatched
+		if got := strings.Join(summary.Warnings, ""); got != want && (got != "" || tc.unmatched != "") {
+			t.Errorf("--exclude %s: warnings = %q", tc.exclude, summary.Warnings)
+		}
+	}
+}
+
 func TestApplyExclude_GlobPattern(t *testing.T) {
 	skills := []install.SkillInfo{
 		{Name: "keep-a", Path: "keep-a"},
@@ -279,7 +306,7 @@ func TestApplyExclude_GlobPattern(t *testing.T) {
 		{Name: "test-two", Path: "test-two"},
 	}
 
-	filtered := new(installLogSummary).applyExclude(skills, []string{"test-*"})
+	filtered := new(installLogSummary).applyExclude(skills, skills, []string{"test-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}
@@ -296,7 +323,7 @@ func TestApplyExclude_MixedExactAndGlob(t *testing.T) {
 		{Name: "extra", Path: "extra"},
 	}
 
-	filtered := new(installLogSummary).applyExclude(skills, []string{"extra", "drop-*"})
+	filtered := new(installLogSummary).applyExclude(skills, skills, []string{"extra", "drop-*"})
 	if len(filtered) != 1 {
 		t.Fatalf("expected 1 remaining skill, got %d: %v", len(filtered), filtered)
 	}

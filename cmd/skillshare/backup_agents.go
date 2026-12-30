@@ -21,10 +21,11 @@ func createAgentBackup(mode runMode, cwd, targetName string, dryRun bool) error 
 	if err != nil {
 		return err
 	}
-	return createAgentBackups(backupDir, targets, targetName, dryRun, time.Now())
+	run := backup.NewRun(backupDir, time.Now(), targetName == "" && len(targets) > 1)
+	return createAgentBackups(backupDir, targets, targetName, dryRun, run)
 }
 
-func createAgentBackups(backupDir string, targets []agentTarget, targetName string, dryRun bool, snapshotTime time.Time) error {
+func createAgentBackups(backupDir string, targets []agentTarget, targetName string, dryRun bool, run *backup.Run) error {
 	start := time.Now()
 	var names []string
 	for _, at := range targets {
@@ -51,7 +52,7 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 			continue
 		}
 
-		backupPath, backupErr := backup.CreateInDirAt(backupDir, entry, at.agentPath, at.source, snapshotTime)
+		backupPath, backupErr := run.Create(entry, at.agentPath, at.source)
 		if backupErr != nil {
 			ui.Row(ui.MarkFail, entryName, backupErr.Error(), width)
 			errs = append(errs, fmt.Errorf("%s: %w", entryName, backupErr))

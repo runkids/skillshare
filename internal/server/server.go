@@ -159,6 +159,7 @@ func NewProject(cfg *config.Config, projectCfg *config.ProjectConfig, projectRoo
 		projectCfg:  projectCfg,
 		uiDistDir:   uiDistDir,
 	}
+	s.reloadAgentsStore()
 	_, s.unresolvedTargets = config.ResolveValidProjectTargets(projectRoot, projectCfg)
 	s.snapshotFollow()
 	s.registerRoutes()
@@ -392,18 +393,16 @@ func (s *Server) reloadConfig() error {
 			return err
 		}
 		s.projectCfg = pcfg
+		s.cfg.Audit = config.GlobalAuditDefaults()
 		s.cfg.Targets, s.unresolvedTargets = config.ResolveValidProjectTargets(s.projectRoot, pcfg)
 		skillsDir := pcfg.EffectiveSkillsSource(s.projectRoot)
-		agentsDir := pcfg.EffectiveAgentsSource(s.projectRoot)
 		s.cfg.Source = skillsDir
-		s.cfg.AgentsSource = agentsDir
+		s.cfg.AgentsSource = pcfg.EffectiveAgentsSource(s.projectRoot)
 		s.cfg.Ignore = pcfg.Ignore
 		if st, err := install.LoadMetadata(skillsDir); err == nil {
 			s.skillsStore = st
 		}
-		if st, err := install.LoadMetadata(agentsDir); err == nil {
-			s.agentsStore = st
-		}
+		s.reloadAgentsStore()
 		s.snapshotFollow()
 		return nil
 	}
@@ -825,12 +824,16 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/agentignore", s.handleGetAgentignore)
 	s.mux.HandleFunc("PUT /api/agentignore", s.handlePutAgentignore)
 
-	// SPA fallback — must be last
+	// SPA fallback — must be last. Unmatched /api/ paths get a JSON 404 rather
+	// than the SPA shell so API clients and scripts can detect a missing
+	// endpoint by status code instead of parsing a 200 HTML page.
+	var fallback http.Handler
 	if s.uiDistDir != "" {
-		s.mux.Handle("/", spaHandlerFromDisk(s.uiDistDir, s.basePath))
+		fallback = spaHandlerFromDisk(s.uiDistDir, s.basePath)
 	} else {
-		s.mux.Handle("/", uiPlaceholderHandler())
+		fallback = uiPlaceholderHandler()
 	}
+	s.mux.Handle("/", apiJSONFallback(fallback))
 }
 
 const DashboardScopeHeader = "X-Skillshare-Scope"

@@ -256,6 +256,7 @@ skillshare sync
 - `sync --force`는 skill만 다룹니다. agent에는 `sync agents --force`, extras에는 `sync extras --force`, 전체에는 `sync --all --force`를 사용하세요. 각 명령은 target에서 수정한 파일이나 source의 것과 같은 이름으로 target에 추가한 파일도 교체합니다.
 - source 폴더 전체를 링크하는 symlink mode에서는 source 바로 아래에 빈 폴더가 하나라도 있으면 `target remove`가 실행을 거부합니다. 더 이상 쓰지 않는 폴더를 삭제하거나, 나머지 skill을 다시 복사하는 `--force`를 추가하세요.
 - 숨김 파일이라도 파일이 하나라도 있는 폴더는 비어 있는 것이 아닙니다.
+- 권한 등의 이유로 읽을 수 없는 폴더도 target 링크와 복사본, install 메타데이터를 유지합니다. skill과 복사된 agent의 경우 경고에 `which cannot be read`라고 표시됩니다. 폴더에 무엇이 있는지 알 수 없으므로 `--force`를 사용해도 제거하지 않습니다. 읽을 수 있게 한 뒤 다시 sync하거나, 더 이상 쓰지 않는 폴더라면 삭제하세요.
 - `copy` mode의 extra는 원래 prune되지 않으므로 달라지지 않습니다. 파일 링크를 사용할 수 없어 복사되는 flatten extra는 source 폴더 전체가 비어 있을 때만 파일을 유지합니다.
 
 #### 링크를 통한 쓰기 {#writes-through-the-link}
@@ -378,7 +379,7 @@ targets:
 
 `cli`는 plugin을 설치하고 제거하는 프로그램만 바꿉니다. Skill, agent, MCP 서버는 이전처럼 `config_dir`에 기록됩니다.
 
-`mode`, `include`, `exclude` 및 그 밖의 target 설정은 다른 target과 동일하게 동작합니다. 직접 작성한 `skills.path`나 `agents.path`는 파생된 경로보다 우선합니다. target 이름은 [MCP target](/docs/reference/commands/mcp#accounts)으로도 사용할 수 있습니다. 해당 리소스를 지원하는 Agent라면 [plugin target](/docs/reference/commands/plugin#accounts)이나 [hooks target](/docs/reference/commands/hooks#accounts)으로도 사용할 수 있습니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하지만 plugin sync는 지원하지 않습니다. Extensions 탭은 네이티브 모듈 목록을 보여 주며, 네이티브 버전, 파일 식별 정보, 설정 scope가 검증된 경우에만 [선택 편집](/docs/reference/commands/plugin#omp)을 제공합니다. 런타임 상태 모니터는 아닙니다.
+`mode`, `include`, `exclude` 및 그 밖의 target 설정은 다른 target과 동일하게 동작합니다. 직접 작성한 `skills.path`나 `agents.path`는 파생된 경로보다 우선합니다. target 이름은 [MCP target](/docs/reference/commands/mcp#accounts)으로도 사용할 수 있습니다. 해당 리소스를 지원하는 Agent라면 [plugin target](/docs/reference/commands/plugin#accounts)이나 [hooks target](/docs/reference/commands/hooks#accounts)으로도 사용할 수 있습니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하며, `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 plugin target이기도 합니다. Extensions 탭은 네이티브 모듈 목록을 보여 주며, 네이티브 버전, 파일 식별 정보, 설정 scope가 검증된 경우에만 [선택 편집](/docs/reference/commands/plugin#omp)을 제공합니다. 런타임 상태 모니터는 아닙니다.
 
 #### 지침 파일 {#target-instructions}
 
@@ -418,7 +419,7 @@ targets:
       - prompts/review.md
 ```
 
-각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`,
+각 항목은 도구 폴더 기준 상대 경로입니다. pi의 경우 global config에서는 `~/.pi/agent`(또는 `PI_CODING_AGENT_DIR`이 가리키는 폴더),
 프로젝트에서는 `.pi`입니다. 항목에 하위 폴더를 쓸 수 있지만 그 폴더를 벗어날 수는 없습니다.
 절대 경로, `..`, 폴더 밖을 가리키는 링크 폴더는 거부됩니다. 이 폴더는 codex의 `~/.codex`나
 계정의 [`config_dir`](#agent-config-dir)처럼 도구 자체의 config 폴더이며, skillshare가 알지
@@ -856,6 +857,8 @@ bundles:
 
 ### `ignore`
 
+스킬을 검색할 때는 `ignore` 설정이 없어도 스킬 내부의 `node_modules`를 건너뜁니다. 따라서 의존 패키지의 `SKILL.md`가 별도 스킬로 등록되지 않습니다. 의존 파일을 복사하지 않으려면 `ignore`에 `**/node_modules/**`를 유지하세요. 링크를 통해 원본 파일을 읽을 수 있으므로 `audit`는 계속 검사합니다.
+
 Sync 중 건너뛸 파일에 대한 glob 패턴. `diff`도 copy 모드 target을 비교할 때 같은 파일을 제외합니다.
 
 ```yaml
@@ -1164,6 +1167,14 @@ skills:
   - name: _team-skills
     source: github.com/team/skills
     tracked: true                  # git 히스토리와 함께 클론됨
+
+# 설치한 agent — install/uninstall에 의해 자동 관리됨
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
 
 # Audit — global과 동일한 필드
 audit:

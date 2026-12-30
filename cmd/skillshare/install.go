@@ -58,6 +58,7 @@ type installLogSummary struct {
 	Warnings        []string
 	PlannedSkills   []installPlannedSkill
 	TrackedRepo     string   // name of the repo a --track install added or found
+	TrackedAgents   bool     // TrackedRepo is an agent repo
 	SkillsOnly      []string // the skills in the two lists above, once WithAgents
 	WithAgents      bool     // the lists above may also name agents
 	DryRun          bool
@@ -362,7 +363,7 @@ func agentsDirWithInto(agentsDir string, opts install.InstallOptions) string {
 	return agentsDir
 }
 
-// ensureIntoDirExists creates the Into subdirectory if opts.Into is set. It
+// ensureIntoDirExists validates --into and creates it only on apply. It
 // first refuses a folder an install must not land in: inside a skill or inside
 // a tracked checkout. Links are sourcefs's to follow or refuse.
 func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
@@ -371,6 +372,18 @@ func ensureIntoDirExists(sourceDir string, opts install.InstallOptions) error {
 	}
 	if err := checkIntoFolder(sourceDir, opts); err != nil {
 		return err
+	}
+	if opts.DryRun {
+		root, err := sourcefs.Open(sourceDir, opts.SourceFollow)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		// Check the group as a parent so a followed top-level link stays valid.
+		return root.CheckParent(filepath.Join(opts.Into, "SKILL.md"))
 	}
 	return sourcefs.MkdirAllIn(sourceDir, filepath.FromSlash(opts.Into), opts.SourceFollow)
 }
@@ -683,7 +696,7 @@ func cmdInstall(args []string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 	if parsed.opts.AuditThreshold == "" {
-		parsed.opts.AuditThreshold = cfg.Audit.BlockThreshold
+		parsed.opts.AuditThreshold = resolveAuditPolicy(cfg.Audit, auditOptions{}).Threshold
 	}
 
 	parsed.opts.SourceFollow = cfg.SkillsWalk().Follow
@@ -770,6 +783,11 @@ func cmdInstall(args []string) error {
 			ui.Warning("Failed to load metadata: %v", storeErr)
 		} else if rErr := config.ReconcileGlobalSkills(cfg, store); rErr != nil {
 			ui.Warning("Failed to reconcile global skills config: %v", rErr)
+		}
+		if summary.TrackedAgents || parsed.opts.IsAgentMode() {
+			if rErr := recordGlobalAgentRepos(cfg.EffectiveAgentsSource(), source, summary); rErr != nil {
+				ui.Warning("Failed to record tracked agent repos: %v", rErr)
+			}
 		}
 	}
 	logInstallOp(config.ConfigPath(), parsed.sourceArg, start, err, summary)
@@ -874,7 +892,7 @@ func logInstallOp(cfgPath, sourceArg string, start time.Time, cmdErr error, summ
 }
 
 func printInstallHelp() {
-	printHelp("skillshare install [source|skill-name] [options]", "Install skills from a local path, git repository, or global config.\nWhen run with no arguments, installs all skills listed in config.yaml.\nWhen using --update or --force with a skill name, skillshare uses stored metadata to resolve the source.",
+	printHelp("skillshare install [source|skill-name] [options]", "Install skills from a local path, git repository, or global config.\nWhen run with no arguments, installs the recorded skills and agents that are missing.\nWhen using --update or --force with a skill name, skillshare uses stored metadata to resolve the source.",
 		helpGroup{title: "Sources", rows: []helpRow{
 			{"user/repo", "GitHub shorthand (expands to github.com/user/repo)"},
 			{"user/repo/path/to/skill", "GitHub shorthand with subdirectory"},
@@ -902,7 +920,7 @@ func printInstallHelp() {
 			{"--audit-verbose", "Show full audit finding lines (default: compact summary)"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
 			{"", "Block install by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i)"},
-			{"--frozen", "With -p and no source: fail unless every remote skill matches\n.skillshare/skills.lock.json, and never write it"},
+			{"--frozen", "With -p and no source: fail unless every remote skill and tracked agent repo\nmatches its lock in .skillshare, and never write one"},
 			{"--json", "Noninteractive JSON; selects all unless --skill/--agent is given.\nExisting items require --force to overwrite; audit blocking still applies"},
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},
@@ -950,9 +968,9 @@ func printInstallHelp() {
 			"Complete native plugins use plugin discover/add/check/update, not install --track.",
 		),
 		helpGroup{title: "Install from config (no arguments)", examples: true, rows: []helpRow{
-			{"skillshare install", "Install all skills from config.yaml"},
+			{"skillshare install", "Install the skills and agents of config.yaml that are missing"},
 			{"skillshare install --dry-run", "Preview config-based install"},
-			{"skillshare install -p --frozen", "CI: fail if a skill does not match the lockfile"},
+			{"skillshare install -p --frozen", "CI: fail if something does not match its lockfile"},
 		}},
 		helpGroup{title: "Update existing skills", examples: true, rows: []helpRow{
 			{"skillshare install my-skill --update", "Update using stored source"},

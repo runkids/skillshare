@@ -4,6 +4,7 @@ import {
   NO_DRAFT,
   fate,
   groupDests,
+  reposOf,
   needsPreview,
   relationMap,
   spread,
@@ -28,7 +29,11 @@ import {
   withSharers,
 } from './mapDraft';
 import { doorOf } from './mapLabels';
-import { MAP, besideCard, mapLayout } from './mapLayout';
+import { MAP, besideCard, chipSpots, mapLayout } from './mapLayout';
+import { destsOf, lateTargets } from './useMapSync';
+import { syncMark, targetStatus } from '../sync/targetSync';
+import { reachItems } from '../sync/useSyncPlan';
+import type { SyncItem } from '../sync/syncView';
 
 const target = (name: string, more: Partial<Target> = {}): Target => ({
   name,
@@ -154,6 +159,11 @@ describe('groupDests', () => {
       matrix: [],
     });
     expect(groupDests(map).map((g) => g.dests.length)).toEqual([6, 1, 1]);
+  });
+
+  it('puts a target that also takes extras below those that take only skills', () => {
+    const map = build({ extras: [extra('rules', ['/h/.claude/rules'])] });
+    expect(groupDests(map).map((g) => g.id)).toEqual(['cursor', 'claude']);
   });
 });
 
@@ -346,8 +356,8 @@ describe('besideCard', () => {
 
   it('puts what reaches the last card right beside it', () => {
     const { lift, middle } = besideCard(rest, 't12', ['skill'])!;
-    const { kindY } = mapLayout(map, groups, true, lift);
-    expect(Math.abs(kindY.skill + MAP.kind.h / 2 - middle)).toBeLessThanOrEqual(1);
+    const { kindY, kindH } = mapLayout(map, groups, true, lift);
+    expect(Math.abs(kindY.skill + kindH.skill / 2 - middle)).toBeLessThanOrEqual(1);
   });
 
   it('leaves the library where it is for a card at the top', () => {
@@ -356,5 +366,127 @@ describe('besideCard', () => {
 
   it('does not change how tall the whole map is', () => {
     expect(mapLayout(map, groups, true, 800).h).toBe(rest.h);
+  });
+});
+
+describe('mapLayout', () => {
+  const names = ['a', 'b', 'c', 'd'];
+  const map = build({ targets: names.map((n) => target(n)), matrix: [] });
+  const groups = map.dests.map((d) => ({ id: d.id, dests: [d] }));
+  const layout = mapLayout(map, groups, false);
+
+  it('gives a kind with nothing in it a short row', () => {
+    expect(layout.kindH.agent).toBe(MAP.kind.low);
+    expect(layout.kindY.extra - layout.kindY.agent).toBe(MAP.kind.low + MAP.kind.near);
+  });
+
+  it('moves a count along its line when another is already there', () => {
+    const [first, second] = layout.edges.filter((e) => e.out);
+    const spots = chipSpots([first, { ...second, spots: [first.spots[0], [900, 20]] }]);
+    expect(spots.get(second.id)).toEqual([900, 20]);
+  });
+});
+
+describe('sync state', () => {
+  const change = (part: 'target' | 'mcp', name: string, to: string, counts = true) =>
+    ({
+      key: name,
+      row: { key: name, part: part === 'mcp' ? 'mcp' : 'skill', name, counts },
+      group: { key: to, part, name: to, rows: [] },
+      targets: [to],
+    }) as unknown as SyncItem;
+
+  it('names the targets the map marks, so a list of targets and the map agree', () => {
+    const map = build();
+    const targets = [target('claude'), target('cursor')];
+    const items = [
+      change('target', 'pdf', 'cursor'),
+      change('mcp', 'github', 'claude'),
+      change('target', 'kept', 'cursor', false),
+    ];
+    const late = (list: SyncItem[]) => [...lateTargets(list, targets, known)].sort();
+    const marked = (list: SyncItem[]) =>
+      [...new Set(list.filter((i) => i.row.counts).flatMap((i) => destsOf(map, i)))].sort();
+    expect([late(items), late(items.slice(2))]).toEqual([['claude', 'cursor'], []]);
+    // A row sync would not write, a conflict, still says where a part that is held back goes.
+    expect([...lateTargets(items.slice(2), targets, known, {}, true)]).toEqual(['cursor']);
+    expect(marked(items)).toEqual(late(items));
+  });
+
+  it('marks a target that shares the hooks file of another by that name', () => {
+    const cli = [target('antigravity-cli'), target('cursor')];
+    const map = build({ targets: cli, matrix: [] });
+    const item = reachItems('hooks', ['antigravity'])[0];
+    expect([[...lateTargets([item], cli, known, {}, true)], destsOf(map, item)]).toEqual([
+      ['antigravity-cli'],
+      ['antigravity-cli'],
+    ]);
+  });
+
+  it('counts the project of a part that failed', () => {
+    const app = [target('claude', { project: '/w/app' })];
+    const [item] = reachItems('hooks', ['/w/app'], true);
+    expect([...lateTargets([item], app, known, {}, true)]).toEqual(['claude']);
+  });
+
+  it('leaves alone the targets a part that failed does not write to', () => {
+    const map = build();
+    const targets = [target('claude'), target('cursor')];
+    const failed = reachItems('hooks', ['claude']);
+    expect([
+      [...lateTargets(failed, targets, known, {}, true)],
+      failed.flatMap((i) => destsOf(map, i)),
+    ]).toEqual([['claude'], ['claude']]);
+  });
+
+  it('shows the count of skills to link when a target waits or the plan is not known yet', () => {
+    expect([
+      targetStatus('late', 2, true),
+      targetStatus('unknown', 2, false),
+      targetStatus('late', 0, true),
+    ]).toEqual(['pending', 'pending', 'late']);
+  });
+
+  it('says so when a sync changes nothing and skills of the source are still not there', () => {
+    expect([targetStatus('ok', 2, true), targetStatus('ok', 0, true)]).toEqual(['left', 'ok']);
+  });
+
+  it('says it cannot tell once the plan is known, and nothing before that', () => {
+    expect([
+      targetStatus('unknown', 0, true),
+      targetStatus('unknown', 2, true),
+      targetStatus('unknown', 0, false),
+    ]).toEqual(['unsure', 'unsure', 'none']);
+  });
+
+  it('says a target waits whatever else is unknown, and in step only when all is known', () => {
+    expect([
+      syncMark(true, true, false),
+      syncMark(false, true, true),
+      syncMark(false, false, false),
+      syncMark(false, false, true),
+    ]).toEqual(['late', 'unknown', 'unknown', 'ok']);
+  });
+});
+
+describe('reposOf', () => {
+  it('names a repository as people do, a tracked folder and a URL alike', () => {
+    const from = (flatName: string, more: Partial<Skill>): Skill => ({
+      ...skill(flatName),
+      ...more,
+    });
+    const map = build({
+      skills: [
+        from('a', { isInRepo: true, relPath: '_Team__kit/a', repoPath: '_Team__kit' }),
+        from('b', {
+          source: 'https://github.com/Team/kit',
+          repoKey: 'github.com/team/kit',
+          type: 'github',
+        }),
+        from('c', { source: 'https://github.com/Team/kit', type: 'github' }),
+      ],
+      matrix: [],
+    });
+    expect(reposOf(map)).toEqual([{ name: 'Team/kit', count: 3 }]);
   });
 });

@@ -257,6 +257,7 @@ A drive can also be mounted on the source folder itself or on a folder inside it
 - `sync --force` covers skills only. Use `sync agents --force` for agents, `sync extras --force` for extras, or `sync --all --force` for everything. Each also replaces files in a target that were edited or added there under the name of a source one.
 - In symlink mode, where the whole source folder is linked, `target remove` refuses while any folder directly inside the source is empty. Delete a folder you no longer use, or add `--force`, which copies the other skills back.
 - A folder that holds any file, even a hidden one, is not empty.
+- A folder that cannot be read, for example because of its permissions, keeps its target links, copies and install metadata too. For skills and copied agents, the warning says `which cannot be read`. `--force` does not remove them, because what the folder holds is unknown. Make it readable first, then sync again, or delete it if you no longer use it.
 - An extra in `copy` mode is never pruned, so nothing changes for it. A flattened extra that is copied because file links are unavailable keeps its files only when its whole source folder is empty.
 
 #### Writes through the link
@@ -379,7 +380,7 @@ targets:
 
 `cli` changes only which program installs and removes plugins. Skills, agents and MCP servers are written to `config_dir` as before.
 
-`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin sync. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
+`mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, and are plugin targets when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
 
 #### Instruction file {#target-instructions}
 
@@ -423,7 +424,7 @@ targets:
 ```
 
 Each entry is relative to the tool's folder: `~/.pi/agent` for pi in the global
-config, `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
+config (or the folder `PI_CODING_AGENT_DIR` names), `.pi` in a project. Entries may name a subfolder, but can't leave that folder:
 absolute paths, `..`, and folders that link outside it are refused. The folder is the
 tool's own config folder, such as `~/.codex` for codex or an account's
 [`config_dir`](#agent-config-dir); when skillshare knows none, it is the folder above
@@ -862,6 +863,8 @@ What each bundle wrote (ownership, commit, hashes) is kept in machine-local stat
 
 ### `ignore`
 
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
+
 Glob patterns for files to skip during sync. `diff` leaves the same files out when it compares a copy-mode target.
 
 ```yaml
@@ -1170,6 +1173,14 @@ skills:
   - name: _team-skills
     source: github.com/team/skills
     tracked: true                  # Cloned with git history
+
+# Installed agents — auto-managed by install/uninstall
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
 
 # Audit — same fields as global
 audit:

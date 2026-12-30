@@ -6,6 +6,7 @@ import AgentIcon from '../AgentIcon';
 import { joinList, previewReason } from '../targets/targetView';
 import { canToggle, setMode, setSkills, toggle, withSharers } from './mapDraft';
 import { KIND_LABEL, doorOf } from './mapLabels';
+import type { Anchor } from './mapLayout';
 import {
   NO_DRAFT,
   entryOf,
@@ -23,15 +24,8 @@ import {
   type RelationMap,
 } from './mapModel';
 
-/** Where a menu opens in the map's box: below its card or label, or above it in the lower half. */
-export interface Anchor {
-  x: number;
-  top?: number;
-  bottom?: number;
-  room: number;
-}
-
-function Panel({
+/** The floating panel a card or label opens, anchored in the map's box. */
+export function Panel({
   at,
   label,
   width,
@@ -118,6 +112,26 @@ export function FindMenu({
         {found.length > FOUND && (
           <p>{t('relationMap.find.more', { count: found.length - FOUND })}</p>
         )}
+      </div>
+    </Panel>
+  );
+}
+
+/** The repositories things came from. */
+export function RepoMenu({ at, repos }: { at: Anchor; repos: { name: string; count: number }[] }) {
+  const t = useT();
+  return (
+    <Panel at={at} label={t('relationMap.from.list')} width={272}>
+      <p>{t('relationMap.from.text')}</p>
+      <div className="scroll">
+        {repos.map((repo) => (
+          <div key={repo.name} className="row">
+            <span className="grow truncate" title={repo.name}>
+              {repo.name}
+            </span>
+            <small>{t(plural('relationMap.items', repo.count), { count: repo.count })}</small>
+          </div>
+        ))}
       </div>
     </Panel>
   );

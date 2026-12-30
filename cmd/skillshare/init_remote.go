@@ -26,6 +26,7 @@ type remoteRepo struct {
 	url           string
 	reachable     bool
 	hasAttributes bool
+	branch        string   // checked-out default branch, empty for an unborn HEAD
 	reason        string   // why it could not be reached
 	names         []string // top-level skill folder names
 	skills        int      // logical skills found (agent variants count once)
@@ -38,7 +39,12 @@ type remoteRepo struct {
 	subdir string
 }
 
-func (r *remoteRepo) hasSkills() bool { return r != nil && r.reachable && r.skills > 0 }
+// A root repository can start with agents, extras, or just a README.
+// Git does not record the empty skills folder on the first machine.
+func (p *initPlan) canPullRemote() bool {
+	r := p.remote
+	return r != nil && r.reachable && (r.skills > 0 || (r.branch != "" && p.gitScope == "root"))
+}
 
 // inspectRemote shallow-clones the repo into a temporary folder to see what
 // it holds. Nothing outside the temporary folder is touched.
@@ -58,8 +64,9 @@ func inspectRemote(url string) *remoteRepo {
 	ctx, cancel := context.WithTimeout(context.Background(), remoteInspectTimeout)
 	defer cancel()
 	repo := filepath.Join(tmp, "repo")
+	env := remoteFetchEnv(url, parseOptsFromConfig(&config.Config{}))
 	cmd := gitenv.CommandContext(ctx, "clone", "--depth", "1", "--quiet", "--", url, repo)
-	cmd.Env = remoteFetchEnv(url, parseOptsFromConfig(&config.Config{}))
+	cmd.Env = env
 	if out, err := cmd.CombinedOutput(); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			r.reason = "timed out"
@@ -67,6 +74,19 @@ func inspectRemote(url string) *remoteRepo {
 			r.reason = remoteFailureReason(string(out))
 		}
 		return r
+	}
+	// A short ref can be "heads/main" when there is also a tag named main.
+	if head, err := gitOutput(repo, "rev-parse", "--verify", "--symbolic-full-name", "HEAD"); err == nil {
+		r.branch = strings.TrimPrefix(head, "refs/heads/")
+	} else {
+		r.branch, err = checkoutRemoteFallbackBranch(ctx, repo, env)
+		if err != nil && !errors.Is(err, gitops.ErrNoRemoteBranches) {
+			r.reason = err.Error()
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				r.reason = "timed out"
+			}
+			return r
+		}
 	}
 	r.reachable = true
 	// A remote without skills may still supply rules on the first pull.
@@ -78,8 +98,6 @@ func inspectRemote(url string) *remoteRepo {
 	case gitops.HasConfigIgnoreRule(repo) && isDir(filepath.Join(repo, "skills")):
 		r.rootScope = true
 		skillsDir = filepath.Join(repo, "skills")
-		r.agents = countEntries(filepath.Join(repo, "agents"))
-		r.extras = countEntries(filepath.Join(repo, "extras"))
 	case isDir(filepath.Join(repo, "skills")) && !hasSkillDirsBesides(repo, "skills"):
 		r.subdir = "skills"
 		skillsDir = filepath.Join(repo, "skills")
@@ -93,7 +111,41 @@ func inspectRemote(url string) *remoteRepo {
 	if discovered, err := ssync.DiscoverSourceSkills(skillsDir); err == nil {
 		r.skills = ssync.CountSkills(discovered).Skills
 	}
+	if r.rootScope || (r.skills == 0 && r.branch != "") {
+		r.agents = countEntries(filepath.Join(repo, "agents"))
+		r.extras = countEntries(filepath.Join(repo, "extras"))
+	}
 	return r
+}
+
+// checkoutRemoteFallbackBranch checks out the branch GetRemoteDefaultBranch
+// selects when the shallow clone left an unborn HEAD (for example a bare repo
+// initialized with HEAD -> main while commits were pushed to master).
+func checkoutRemoteFallbackBranch(ctx context.Context, repo string, env []string) (string, error) {
+	fetch := gitenv.CommandContext(ctx, "fetch", "--depth", "1", "--no-tags", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*")
+	fetch.Dir = repo
+	fetch.Env = env
+	if out, err := fetch.CombinedOutput(); err != nil {
+		// A wildcard fetch can fail silently when there are no heads to fetch.
+		heads := gitenv.CommandContext(ctx, "ls-remote", "--heads", "origin")
+		heads.Dir = repo
+		heads.Env = env
+		if refs, err := heads.Output(); err == nil && len(refs) == 0 {
+			return "", gitops.ErrNoRemoteBranches
+		}
+		return "", fmt.Errorf("fetch failed: %s", remoteFailureReason(string(out)))
+	}
+	branch, err := gitops.GetRemoteDefaultBranch(repo)
+	if err != nil {
+		return "", err
+	}
+	checkout := gitenv.CommandContext(ctx, "checkout", "--quiet", "--detach", "refs/remotes/origin/"+branch)
+	checkout.Dir = repo
+	checkout.Env = env
+	if out, err := checkout.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("checkout failed: %s", remoteFailureReason(string(out)))
+	}
+	return branch, nil
 }
 
 // remoteFailureReason turns git's error output into a short reason.
@@ -120,24 +172,35 @@ type replacedLocal struct {
 
 // pullRemote fetches origin and moves the new repo at gitRoot onto the remote's
 // default branch. The remote's files win; keepReplaced saves what they replace.
-func pullRemote(gitRoot, skillsDir, url string, parseOpts install.ParseOptions) (replacedLocal, error) {
+func pullRemote(gitRoot, skillsDir string, remote *remoteRepo, parseOpts install.ParseOptions, rootScope bool) (replacedLocal, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), remoteFetchTimeout*4)
 	defer cancel()
 	fetch := gitenv.CommandContext(ctx, "fetch", "origin")
 	fetch.Dir = gitRoot
-	fetch.Env = remoteFetchEnv(url, parseOpts)
+	fetch.Env = remoteFetchEnv(remote.url, parseOpts)
 	if out, err := fetch.CombinedOutput(); err != nil {
 		return replacedLocal{}, fmt.Errorf("fetch failed: %s", remoteFailureReason(string(out)))
 	}
-	branch, err := gitops.GetRemoteDefaultBranch(gitRoot)
-	if err != nil {
-		return replacedLocal{}, err
+	// A fresh fetch may not set origin/HEAD. Use the branch we showed
+	// during inspection instead of guessing from common branch names.
+	if remote.branch == "" {
+		return replacedLocal{}, gitops.ErrNoRemoteBranches
 	}
-	replaced, err := keepReplaced(gitRoot, skillsDir, "origin/"+branch)
+	ref := "refs/remotes/origin/" + remote.branch
+	if rootScope {
+		if gitops.RemoteTracksConfig(gitRoot, ref) {
+			return replacedLocal{}, errors.New("remote tracks machine-specific config.yaml; untrack it on the remote first")
+		}
+		entry, err := gitOutput(gitRoot, "ls-tree", ref, "--", ".gitignore")
+		if err != nil || (entry != "" && !strings.HasPrefix(entry, "100")) {
+			return replacedLocal{}, errors.New("cannot safely combine the remote .gitignore with local rules")
+		}
+	}
+	replaced, err := keepReplaced(gitRoot, skillsDir, ref)
 	if err != nil {
 		return replacedLocal{}, fmt.Errorf("nothing was replaced, because a local file could not be saved first: %w", err)
 	}
-	if err := resetToRemoteBranch(gitRoot, branch); err != nil {
+	if err := resetToRemoteBranch(gitRoot, ref); err != nil {
 		if len(replaced.skills) > 0 {
 			err = fmt.Errorf("%w; the trash holds a copy of %s", err, strings.Join(replaced.skills, ", "))
 		}
@@ -286,8 +349,8 @@ func gitBytes(dir string, stdin []byte, args ...string) ([]byte, error) {
 
 // resetToRemoteBranch checks out origin/<branch> and tracks it so push and
 // pull work without naming the remote.
-func resetToRemoteBranch(gitRoot, branch string) error {
-	reset := gitenv.Command("reset", "--hard", "origin/"+branch)
+func resetToRemoteBranch(gitRoot, ref string) error {
+	reset := gitenv.Command("reset", "--hard", ref)
 	reset.Dir = gitRoot
 	if out, err := reset.CombinedOutput(); err != nil {
 		return fmt.Errorf("git reset failed: %s", strings.TrimSpace(string(out)))
@@ -300,7 +363,7 @@ func resetToRemoteBranch(gitRoot, branch string) error {
 			local = b
 		}
 	}
-	track := gitenv.Command("branch", "--set-upstream-to=origin/"+branch, local)
+	track := gitenv.Command("branch", "--set-upstream-to="+ref, local)
 	track.Dir = gitRoot
 	track.Run() // best-effort
 	return nil

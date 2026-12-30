@@ -38,6 +38,7 @@ import { BoxHeader, InstructionsPreview } from './ViewTabs';
 import { useSaveShortcut } from './useSaveShortcut';
 import {
   connectedTo,
+  dropsLinks,
   instructionsErrorMessage,
   importDecor,
   setupPathOf,
@@ -187,7 +188,10 @@ function useSetupForm(data: Data, onDone?: () => void) {
     data.setup?.path ??
       (data.supported && data.path ? setupPathOf(data.path, data.project, projectRoot) : ''),
   );
-  const [imports, setImports] = useState(data.setup?.import ?? (data.supported && data.import));
+  const [imports, setImports] = useState(
+    // What this tool reads itself, even while another one that shares the file does not.
+    data.setup?.import ?? (data.supported && (data.import || Boolean(data.no_import))),
+  );
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   // What the server said about the last save or reset, shown in the form as it came.
@@ -563,6 +567,7 @@ function SourceCard({
             count: Math.max(users.length, 1),
           })
         : t('instructions.card.ownNote', { name: data.target }),
+    linked && !data.project && dropsLinks(data.path ?? '') && t('instructions.warning.goose_link'),
     !data.exists && t('instructions.card.notCreated'),
     readBy && t('instructions.target.readBy', { names: readBy }),
     unread && t('instructions.target.unreadShort'),

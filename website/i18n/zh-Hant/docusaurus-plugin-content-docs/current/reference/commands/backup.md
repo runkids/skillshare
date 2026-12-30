@@ -33,6 +33,8 @@ skillshare backup files        # Versions of single files skillshare rewrote
 
 位置：`~/.local/share/skillshare/backups/<timestamp>/`（global），`.skillshare/backups/`（project mode，僅 agents）
 
+同一秒內多次備份時，內容變更的版本會使用較晚的時間戳記。單一目標的內容未變時，可以沿用最新快照。同一批目標共用一個時間戳記，清理時會一起保留或移除。
+
 每次自動備份後會自動套用保留策略，使用與 `--cleanup` 相同的規則。你不需要手動清理快照。
 
 ## 指令

@@ -256,6 +256,7 @@ skillshare sync
 - `sync --force` 只處理 Skill。agents 請用 `sync agents --force`，extras 請用 `sync extras --force`，全部一起處理則用 `sync --all --force`。它們也都會取代在 target 中修改過的檔案，以及在 target 中新增、與 source 中項目同名的檔案。
 - symlink 模式連結整個 source 資料夾，因此只要 source 第一層有任何空資料夾，`target remove` 就會拒絕執行。請刪除不再使用的資料夾，或加上 `--force`，它會把其餘 Skill 複製回去。
 - 只要資料夾裡有任何檔案，即使是隱藏檔，就不算空的。
+- 無法讀取的資料夾（例如因為權限）同樣會保留它的 target 連結、複本和安裝中繼資料。對於 Skill 和以複本同步的 agent，警告中會顯示 `which cannot be read`。因為無法得知資料夾裡有什麼，加上 `--force` 也不會移除它們。請讓該資料夾可以讀取後再同步一次；如果不再使用，請刪除該資料夾。
 - `copy` 模式的 extra 本來就不會被 prune，所以沒有變化。因為無法使用檔案連結而改為複製的 flatten extra，只有在整個 source 資料夾是空的時才會保留檔案。
 
 #### 透過連結寫入 {#writes-through-the-link}
@@ -378,7 +379,7 @@ targets:
 
 `cli` 只改變由哪個程式安裝與移除 plugin。Skills、agents 與 MCP servers 仍照舊寫入 `config_dir`。
 
-`mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，但不支援 plugin 同步。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
+`mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，並且當 `config_dir` 是命名 profile 的 agent 目錄 `~/.omp/profiles/<name>/agent` 時也是 plugin target。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
 
 #### 指示檔案 {#target-instructions}
 
@@ -416,7 +417,7 @@ targets:
       - prompts/review.md
 ```
 
-每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`；在專案中是 `.pi`。項目可以指向子資料夾，
+每個項目都是相對於工具資料夾的路徑：在 global config 中，pi 是 `~/.pi/agent`（或 `PI_CODING_AGENT_DIR` 指向的資料夾）；在專案中是 `.pi`。項目可以指向子資料夾，
 但不能離開該資料夾：絕對路徑、`..`，以及連結到資料夾外的資料夾都會被拒絕。這個資料夾是工具自己的設定資料夾，
 例如 codex 的 `~/.codex`，或某個帳號的 [`config_dir`](#agent-config-dir)；skillshare 不知道時，則是 skills 資料夾的上一層。
 如果 Target 的資料夾會是你的家目錄或專案根目錄，就不會有 **+** 按鈕。
@@ -851,6 +852,8 @@ bundles:
 
 ### `ignore`
 
+探索技能時，即使未設定 `ignore`，也會跳過技能內的 `node_modules`，避免將相依套件的 `SKILL.md` 當成獨立技能。若要避免複製套件檔案，請在 `ignore` 保留 `**/node_modules/**`。透過連結仍可讀取原始檔案，因此 `audit` 會繼續檢查它們。
+
 同步期間要跳過的檔案 glob 樣式。`diff` 比對 copy 模式的 target 時，也會排除相同的檔案。
 
 ```yaml
@@ -1159,6 +1162,14 @@ skills:
   - name: _team-skills
     source: github.com/team/skills
     tracked: true                  # 連同 git 歷史紀錄一起 clone
+
+# 已安裝的 agents — 由 install/uninstall 自動管理
+agents:
+  - name: reviewer
+    source: github.com/user/repo/agents/reviewer.md
+  - name: _team-agents
+    source: github.com/team/agents
+    tracked: true
 
 # Audit — 欄位與 Global 相同
 audit:
