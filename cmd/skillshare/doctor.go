@@ -600,6 +600,7 @@ func checkAgentsSource(cfg *config.Config, result *doctorResult) {
 func checkSymlinkSupport(result *doctorResult) {
 	// A folder of its own: another doctor, or files another user left in a
 	// shared temporary folder, must not look like missing link support.
+	os.MkdirAll(os.TempDir(), 0755) // TMPDIR can name a folder nobody made yet; MkdirTemp reports a failure
 	dir, err := os.MkdirTemp("", "skillshare-doctor-")
 	if err == nil {
 		defer os.RemoveAll(dir)
