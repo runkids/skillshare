@@ -426,7 +426,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. When an install from a source is interrupted or cannot save its records, `failed` also lists the skills it did not reach, and the command exits non-zero. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {
@@ -497,6 +497,10 @@ skillshare install owner/repo-b --name my-skill
 Run your own command again with `--force` added, and keep its other options, such as `--name` and `--into`. `--force` applies to everything the command selects, and accepts their audit findings, so to replace only some skills, use `--skill` in place of `--all` or `--yes`. `--json` also selects everything unless you name them. With `--track`, it always replaces the whole repo.
 
 If the name belongs to a folder that groups other skills, `--force` deletes that folder with every skill in it, so install under another name (`--name`) or into another folder (`--into`) instead.
+
+### Folder without an install record
+
+A folder can lack its install record, for example when the disk was full while the record was saved. Run the same install again: if the folder holds exactly the skill you are installing, only the record is added and the folder stays as it is. If anything differs, apart from files your system adds such as `.DS_Store`, the folder is kept and the install reports that it already exists.
 
 ## Common Scenarios
 

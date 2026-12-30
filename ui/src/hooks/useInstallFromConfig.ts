@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, isConnectionLost } from '../api/client';
 import type { ConfigEntry, InstallFromConfigResult } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
+import { stoppedItemMessage } from '../lib/batchStop';
 import { invalidate } from '../lib/queryEvents';
 import { plural, useT } from '../i18n';
 
@@ -83,7 +84,7 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
         setError(t('common.connectionLost'));
         void invalidate(queryClient, 'configInstalled');
       } else {
-        setError((err as Error).message);
+        setError(stoppedItemMessage((err as Error).message, t) ?? null);
       }
       setPhase(done ? 'done' : 'idle'); // idle hides the panel when nothing is missing
     }

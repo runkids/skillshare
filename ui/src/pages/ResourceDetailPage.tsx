@@ -1,4 +1,5 @@
 import { copyText } from '../lib/copyText';
+import { stoppedItemMessage } from '../lib/batchStop';
 import { scalarText } from '../lib/scalarText';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -290,7 +291,10 @@ export default function ResourceDetailPage() {
       } else if (item?.action === 'blocked') {
         setBlocked(item.message ?? '');
       } else if (item?.action === 'error') {
-        toast(item.message ?? t('resourceDetail.toast.updateFailed'), 'error');
+        toast(
+          stoppedItemMessage(item.message, t) ?? t('resourceDetail.toast.updateFailed'),
+          'error',
+        );
       } else if (item?.action === 'skipped' && isForceRetryable(item.message)) {
         setCanMerge(isMergeable(item.message));
         setModified(true);

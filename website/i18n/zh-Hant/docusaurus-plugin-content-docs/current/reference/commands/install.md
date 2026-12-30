@@ -419,7 +419,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。只要有任何所選 agent 安裝失敗，指令就會以非零狀態結束，`error` 欄位列出每個失敗的 agent，即使 skill 已安裝成功。若要在有稽核發現時仍然安裝，請加上 `--force`。 使用 `--frozen` 時，只要有一個不一致或安裝失敗就以結束碼 1 結束，且即使其他 skill 一致，該 skill 也會列在 `failed` 中。
+整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。從來源安裝時若執行被中斷或無法儲存紀錄，`failed` 也會列出還沒處理到的 skill，指令以非零狀態結束。只要有任何所選 agent 安裝失敗，指令就會以非零狀態結束，`error` 欄位列出每個失敗的 agent，即使 skill 已安裝成功。若要在有稽核發現時仍然安裝，請加上 `--force`。 使用 `--frozen` 時，只要有一個不一致或安裝失敗就以結束碼 1 結束，且即使其他 skill 一致，該 skill 也會列在 `failed` 中。
 
 ```json
 {
@@ -490,6 +490,10 @@ skillshare install owner/repo-b --name my-skill
 保留 `--name`、`--into` 等其他選項，加上 `--force` 重新執行同一個指令。`--force` 會套用到該指令選取的所有項目，並接受它們的 audit 發現項目。如果只想取代部分 skill，請用 `--skill` 代替 `--all` 或 `--yes`。`--json` 在未指定名稱時也會選取全部項目。使用 `--track` 時，一律取代整個儲存庫。
 
 如果該名稱是一個存放其他 skill 的資料夾，`--force` 會刪除整個資料夾和其中所有 skill。請改用其他名稱（`--name`）或其他資料夾（`--into`）安裝。
+
+### 沒有安裝紀錄的資料夾 {#folder-without-an-install-record}
+
+資料夾可能缺少安裝紀錄，例如儲存紀錄時磁碟已滿。再執行一次同樣的安裝即可：如果資料夾的內容和要安裝的 skill 完全相同，就只補上紀錄，資料夾保持原樣。只要有任何不同（系統自動加入的檔案除外，例如 `.DS_Store`），資料夾會保留，安裝則回報它已存在。
 
 ## 常見情境
 
