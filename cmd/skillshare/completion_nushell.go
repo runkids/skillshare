@@ -79,6 +79,14 @@ export extern "skillshare project" [
     --skills-exclude: string
     --agents-include: string
     --agents-exclude: string
+    --add-include: string
+    --add-exclude: string
+    --remove-include: string
+    --remove-exclude: string
+    --add-agent-include: string
+    --add-agent-exclude: string
+    --remove-agent-include: string
+    --remove-agent-exclude: string
     --scan: path
     --machine-local
     --shared
