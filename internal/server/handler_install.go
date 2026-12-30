@@ -117,8 +117,8 @@ func (s *Server) checkInstallInto(w http.ResponseWriter, into, kind string) bool
 }
 
 func discoverInstallSource(source *install.Source) (*install.DiscoveryResult, error) {
-	if source.Type == install.SourceTypeArchive {
-		return install.DiscoverArchive(source, nil)
+	if source.Type.IsPackage() {
+		return install.DiscoverPackage(source, nil, nil) // runs no command; see handler_cli_skills.go
 	}
 	if source.IsGit() {
 		if source.HasSubdir() {

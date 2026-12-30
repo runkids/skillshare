@@ -170,6 +170,7 @@ export function sourceName(s: Skill): string {
   if (link) return formatTrackedRepoName(link.name);
   const repo = repoOf(s);
   if (repo) return formatTrackedRepoName(repo);
+  if (s.cli) return s.cli.label;
   if (s.source) return parseRemoteURL(s.source)?.ownerRepo ?? s.source;
   return SOURCE_LABEL.local;
 }
@@ -186,6 +187,8 @@ export interface Group {
   link?: SourceLink;
   /** The unpacked plugin these skills come from; each one is its own group. */
   bundle?: string;
+  /** The CLI these skills come with. */
+  cli?: Skill['cli'];
   items: Skill[];
 }
 
@@ -196,16 +199,18 @@ export function groupBySource(items: Skill[], links: SourceLink[] = []): Group[]
     const bundle = s.bundle;
     const link = bundle ? undefined : sourceLinkOf(s);
     const repo = bundle ? undefined : repoOf(s);
+    const cli = bundle || link || repo ? undefined : s.cli;
     const upstream =
-      !bundle && !link && !repo && (source === 'github' || source === 'remote')
+      !cli && !bundle && !link && !repo && (source === 'github' || source === 'remote')
         ? s.repoKey
         : undefined;
     const key = bundle
       ? `bundle:${bundle}`
       : link
         ? `link:${link.name}`
-        : (repo ?? (upstream ? `up:${upstream}` : source));
-    if (!groups.has(key)) groups.set(key, { key, source, repo, upstream, link, bundle, items: [] });
+        : (repo ?? (cli ? `cli:${cli.id || cli.label}` : upstream ? `up:${upstream}` : source));
+    if (!groups.has(key))
+      groups.set(key, { key, source, repo, upstream, link, bundle, cli, items: [] });
     groups.get(key)!.items.push(s);
   }
   for (const link of links) {

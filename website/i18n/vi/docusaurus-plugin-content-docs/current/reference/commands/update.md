@@ -69,6 +69,22 @@ flowchart TD
 
 `update` tải URL đã ghi và cài đặt lại thành viên đã chọn chỉ khi các file của nó khác với các file nó được cài đặt cùng. Một lần tải xuống, giải nén hoặc audit thất bại để nguyên bản sao đã cài đặt. Các chỉnh sửa cục bộ được bảo vệ như thường lệ; `--merge` không thể hợp nhất chúng vào một skill lưu trữ, và `--force` restore bản sao upstream. Một skill được cài đặt từ một URL có truy vấn không có URL đã ghi, vì vậy `update` bỏ qua nó; thay vào đó hãy cài đặt URL lại với `--force` và cùng `--name` và `--into`.
 
+### Với skill đi kèm một CLI {#cli-skills}
+
+Skill được cài đặt bằng [`install --from-command`](./install.md#cli-skills) được cập nhật bằng cách chạy lại lệnh đó. Nếu thiếu CLI, lệnh thất bại hoặc audit chặn kết quả, bản đã cài đặt được giữ nguyên và thông báo của chính CLI được hiển thị. Lệnh chưa được chấp thuận trên máy này sẽ được hiển thị trước; khi không có terminal hoặc dùng `--json`, skill đó bị bỏ qua.
+
+Skillshare cũng nhận biết một số CLI có skill mà bạn có thể đã sao chép vào source bằng tay hoặc bằng [`collect`](./collect.md):
+
+| CLI | Cập nhật từ |
+|-----|-------------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+Khi một skill như vậy không có bản ghi cài đặt và CLI của nó có trên máy này, `update <name>` và `update --all` hiển thị nơi cập nhật và hỏi một lần. Nếu bạn đồng ý, bản sao của bạn được chuyển vào thùng rác, phiên bản của CLI thay thế nó và các lần cập nhật sau sẽ bao gồm skill này. `--dry-run`, `--json` và khi chạy không có terminal chỉ nêu tên skill. Skill lấy từ GitHub có thể mới hơn một chút so với phiên bản CLI bạn đã cài đặt.
+
 ## Tùy chọn {#options}
 
 | Flag | Mô tả |

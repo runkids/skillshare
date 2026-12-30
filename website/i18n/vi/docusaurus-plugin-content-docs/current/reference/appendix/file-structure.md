@@ -54,6 +54,7 @@ Bố cục thư mục và vị trí file của skillshare.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # Các lệnh đã chấp thuận trên máy này
 ├── handoffs/                # Bàn giao cục bộ theo phạm vi
 │   ├── global/<id>.md
 │   └── <checkout-hash>/<id>.md
@@ -187,7 +188,7 @@ Mỗi khóa dưới `entries` là đường dẫn của skill tương đối v�
 | `kind`, `tracked`, `group` | `kind` là `agent` cho các mục agent và được bỏ qua với skill; `tracked` đánh dấu tracked repo (có tiền tố `_`); `group` là thư mục mà một mục được cài đặt vào |
 | `version`, `commit`, `tree_hash` | Bản sửa đổi đã cài đặt; `commit` là SHA đầy đủ, thứ mà chế độ dự án ghim trong `skills.lock.json` |
 | `file_hashes` | Mã băm theo từng file mà `audit` dùng để phát hiện file đã thay đổi |
-| `content_hash` | Skill từ kho lưu trữ HTTPS: mã băm của các file đã cài đặt từ kho lưu trữ, mà `check` và `update` so sánh với các file hiện tại của kho lưu trữ |
+| `content_hash` | Skill từ kho lưu trữ HTTPS và skill do [lệnh của một CLI](/docs/reference/commands/install#cli-skills) ghi ra: mã băm của các file đã cài đặt, mà `update` (và `check`, với kho lưu trữ) so sánh với các file hiện tại |
 | `not_installed` | Được đặt khi `skillshare install` không thể cài đặt skill, để mục của nó vẫn còn mà không có thư mục cho tới khi một lần cài đặt thành công hoặc bạn gỡ cài đặt hay từ chối nó |
 | `installed_at`, `layout` | Thời điểm cài đặt và nội dung đã sao chép khi cài từ máy cục bộ hoặc Git (chỉ `SKILL.md`, toàn bộ thư mục hoặc thư mục không gồm các kỹ năng lồng nhau) |
 | `audit_accepted` | Các phát hiện audit mà bạn đã chấp nhận bằng `--force` hoặc trên trang Audit của dashboard, được giữ lại khi một mục được ghi lại |

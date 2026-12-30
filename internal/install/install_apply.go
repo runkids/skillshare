@@ -21,7 +21,7 @@ import (
 // config, so ParseSource must split it back into the same repository and
 // subdirectory (#859).
 func buildDiscoverySkillSource(source *Source, skillPath string) string {
-	if source.Type == SourceTypeArchive {
+	if source.Type.IsPackage() {
 		member := source.Subdir
 		if skillPath != "." {
 			member = path.Join(member, skillPath)
@@ -525,7 +525,7 @@ func (opts InstallOptions) checkReplacement(destPath string) error {
 	}
 	if opts.Update && !opts.Force && !opts.Reinstall && opts.MergeBase == nil {
 		entry := store.GetExact(rel)
-		if entry == nil || entry.IsArchive() || entry.Tracked || (entry.RepoURL == "" && !entry.IsLocalSource()) {
+		if entry == nil || entry.IsPackage() || entry.Tracked || (entry.RepoURL == "" && !entry.IsLocalSource()) {
 			return nil
 		}
 		// Legacy full clones may record only the root skill. Check the
@@ -581,8 +581,8 @@ func installedBelow(src *sourcefs.Root, parent os.FileInfo, child string) (bool,
 func installImpl(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
 	opts.ParseOptions.CNBHosts, opts.ParseOptions.GiteaHosts = source.CNBHosts, source.GiteaHosts
 	opts.SourceDir = skillsRootFor(destPath, opts)
-	if source.Type == SourceTypeArchive {
-		return installArchive(source, destPath, opts)
+	if source.Type.IsPackage() {
+		return installPackage(source, destPath, opts)
 	}
 
 	result := &InstallResult{
@@ -828,7 +828,7 @@ func discoveredSkillSourceParts(discovery *DiscoveryResult, skill SkillInfo) (st
 	if skill.Path == "." {
 		// Root skill of a subdir discovery.
 		subdir := discovery.Source.Subdir
-		if discovery.Source.Type == SourceTypeArchive && subdir == "" {
+		if discovery.Source.Type.IsPackage() && subdir == "" {
 			subdir = "."
 		}
 		return buildDiscoverySkillSource(discovery.Source, skill.Path), subdir
@@ -853,9 +853,9 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 
 	// Validate archive-only options at the shared application boundary too.
-	if discovery.Source.Type == SourceTypeArchive {
+	if discovery.Source.Type.IsPackage() {
 		if opts.Track || opts.Branch != "" || discovery.Source.Branch != "" || opts.IsAgentMode() || opts.HasAgentFilter() {
-			return nil, fmt.Errorf("archive sources support skills only, without Git tracking or refs")
+			return nil, fmt.Errorf("archive and command sources support skills only, without Git tracking or refs")
 		}
 		if writeMeta && !ArchiveURLRecordable(fullSource) {
 			shown, _ := RedactRepoURL(archiveURL(fullSource))
@@ -866,9 +866,10 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 			return result, nil
 		}
 		if opts.MergeBase != nil {
-			return nil, fmt.Errorf("archive skills cannot merge local changes; use --force to replace them")
+			return nil, fmt.Errorf("skills from an archive or a command cannot merge local changes; use --force to replace them")
 		}
 	}
+	keepCopy := false
 	// Check if destination exists
 	if _, err := os.Stat(destPath); err == nil && (opts.Force || opts.Update || !opts.DryRun) {
 		checkConflict := !opts.Force && !opts.DryRun
@@ -883,10 +884,15 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 				fullSource, result.Source = meta.Source, meta.Source
 			}
 			if checkConflict {
-				if knownUpdate && discovery.Source.Type == SourceTypeArchive && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
-					return nil, fmt.Errorf("local changes in archive skill %q; use --force to replace them", skill.Name)
+				if knownUpdate && discovery.Source.Type.IsPackage() && !opts.Reinstall && meta.LocallyModified(destPath, opts.SourceFollow) {
+					return nil, fmt.Errorf("local changes in skill %q; use --force to replace them", skill.Name)
 				}
-				if !knownUpdate {
+				if key := filepath.ToSlash(key); !knownUpdate && opts.KeepCopy != nil && repointsCommandSkill(discovery.Source, store.GetExact(key), destPath) {
+					if meta.LocallyModified(destPath, opts.SourceFollow) {
+						return nil, fmt.Errorf("local changes in skill %q; use --force to replace them", skill.Name)
+					}
+					keepCopy = true
+				} else if !knownUpdate {
 					if err := checkExistingConflict(destPath, store.GetExact(key), discovery.Source.CloneURL, fullSubdir); err != nil {
 						from := filepath.Join(discoverySourceRoot(discovery), filepath.FromSlash(skill.Path))
 						if opts.unrecorded = opts.unrecordedConflict(destPath, from, err); opts.unrecorded == nil {
@@ -928,6 +934,11 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 	}
 	if err := place.audit(discovery.Source, result); err != nil {
 		return nil, err
+	}
+	if keepCopy {
+		if err := opts.KeepCopy(destPath, filepath.ToSlash(filepath.Join(opts.Into, filepath.Base(destPath)))); err != nil {
+			return nil, fmt.Errorf("cannot keep a copy of the installed skill: %w", err)
+		}
 	}
 	if err := place.publish(); err != nil {
 		return nil, err
@@ -975,7 +986,7 @@ func copyDiscoveredSkill(discovery *DiscoveryResult, skill SkillInfo, dest, fina
 	// is the boundary, so sibling files in that subdir are legitimate skill
 	// content and must still be copied.
 	excludes := descendantSkillPaths(discovery, skill)
-	rootIsRepoRoot := skill.Path == "." && discovery.Source != nil && (!discovery.Source.HasSubdir() || discovery.Source.Type == SourceTypeArchive && discovery.Source.Subdir == ".")
+	rootIsRepoRoot := skill.Path == "." && discovery.Source != nil && (!discovery.Source.HasSubdir() || discovery.Source.Type.IsPackage() && discovery.Source.Subdir == ".")
 
 	boundary := ""
 	if discovery.Source != nil && discovery.Source.IsGit() {
@@ -1055,10 +1066,10 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	if hash := discovery.commitHash(); hash != "" {
 		meta.Version = hash
 	}
-	if fullSubdir != "" && discovery.Source.Type != SourceTypeArchive {
+	if fullSubdir != "" && !discovery.Source.Type.IsPackage() {
 		meta.TreeHash = discovery.subdirTreeHash(fullSubdir)
 	}
-	if discovery.Source.Type == SourceTypeArchive && !ArchiveURLRecordable(fullSource) {
+	if discovery.Source.Type.IsPackage() && !ArchiveURLRecordable(fullSource) {
 		// A record without a source is not live, so reconcile drops it and any
 		// declaration for this path: the copy is left unmanaged.
 		meta.Source, meta.Type, meta.Subdir = "", "local", ""
@@ -1066,7 +1077,7 @@ func writeDiscoveredSkillMetadata(discovery *DiscoveryResult, skill SkillInfo, d
 	if hashes, hashErr := ComputeFileHashes(destPath, opts.SourceFollow); hashErr == nil {
 		meta.FileHashes = hashes
 	}
-	if meta.Type != "local" && discovery.Source.Type == SourceTypeArchive {
+	if meta.Type != "local" && discovery.Source.Type.IsPackage() {
 		meta.ContentHash, _ = memberContentHash(fullSource, sourceRoot)
 	}
 	return opts.writeMeta(destPath, meta)

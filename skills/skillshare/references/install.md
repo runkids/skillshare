@@ -12,6 +12,14 @@ without Git tracking or refs. A URL with a query is never recorded: the skill
 installs with a warning as an unmanaged copy, `check` and `update` skip it, and
 installing the URL again with `--force` and the same `--name`/`--into` updates it.
 
+`install --from-command "<command>"` installs the skills a CLI ships, such as `"yaak agent install"`: the command
+runs without a shell in a temporary home folder and `update` runs it again. Typing it approves it on this computer
+only; ask the user before running a command they did not give you, and never put a token in it (it is saved as plain
+text). `check` does not run it. When a CLI renames its command, run `install --from-command "<new command>"`; no
+`--force` is needed and the old copy goes to the trash. `update` also offers a source for unrecorded skills of Orca,
+Rex, Yaak, msgvault and roborev when that CLI is installed, but asks in a terminal: with `--json` or without a
+terminal it only names them.
+
 Skills normally keep their directory name. For generic `skill` or `skills` directories,
 a valid `SKILL.md` frontmatter `name` is used, lowercased with spaces normalized to hyphens
 (e.g. `MinerU Document Extractor` → `mineru-document-extractor`). Missing, invalid,

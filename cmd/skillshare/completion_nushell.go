@@ -414,6 +414,7 @@ export extern "skillshare install" [
     --update(-u)             # Update if exists
     --dry-run(-n)            # Preview changes
     --frozen                 # Fail unless skills match the lockfile
+    --from-command: string   # Install the skills a CLI ships by running its command
     --skip-audit             # Skip security audit
     --audit-verbose          # Verbose audit output
     --audit-threshold: string@"nu-complete skillshare audit-threshold"

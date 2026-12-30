@@ -40,20 +40,6 @@ func dashboardRepos(source string, walk sourcewalk.Options) ([]string, []linkedR
 	return managed, linked
 }
 
-// followedCheckout also protects skills inside a followed Git checkout.
-func followedCheckout(path string, follow *sourcewalk.Follow) string {
-	for {
-		target, ok := follow.Resolve(path)
-		if !ok {
-			return ""
-		}
-		if install.IsGitRepo(path) {
-			return target
-		}
-		path = filepath.Dir(path)
-	}
-}
-
 func (s *Server) refuseFollowedCheckout(name, path string, follow []*sourcewalk.Follow) *updateResultItem {
 	var policy *sourcewalk.Follow
 	if len(follow) > 0 {
@@ -61,7 +47,7 @@ func (s *Server) refuseFollowedCheckout(name, path string, follow []*sourcewalk.
 	} else {
 		policy = s.skillsWalk().Follow
 	}
-	if target := followedCheckout(path, policy); target != "" {
+	if target := install.FollowedCheckout(path, policy); target != "" {
 		return &updateResultItem{Name: name, Action: "skipped", IsRepo: true,
 			Message: fmt.Sprintf("followed checkout %s is managed by you and is not updated by the dashboard", target)}
 	}

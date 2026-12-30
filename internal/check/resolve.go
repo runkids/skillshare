@@ -132,6 +132,11 @@ func Plan(skills []Skill, projectRoot string) *Resolution {
 			result := baseResult(s)
 			result.Local = true
 			result.Status, result.Message = LocalSourceStatus(s.Entry, projectRoot)
+			if s.Entry.IsCommand() {
+				// Only an update runs the command.
+				command, _ := install.SourceCommand(s.Entry.Source)
+				result.Message = "not checked: update runs " + command
+			}
 			result.markModified(s)
 			r.local = append(r.local, result)
 			continue

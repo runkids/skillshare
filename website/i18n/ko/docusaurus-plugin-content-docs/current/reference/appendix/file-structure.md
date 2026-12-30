@@ -54,6 +54,7 @@ skillshare의 디렉터리 레이아웃과 파일 위치입니다.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # 이 컴퓨터에서 승인한 명령
 ├── handoffs/                # 범위별 로컬 인계
 │   ├── global/<id>.md
 │   └── <checkout-hash>/<id>.md
@@ -187,7 +188,7 @@ ignore:
 | `kind`, `tracked`, `group` | `kind`는 Agent 항목이면 `agent`이고 Skill에서는 생략됩니다. `tracked`는 Tracked 저장소(`_` 접두사)를 표시하고, `group`은 항목이 설치된 폴더입니다 |
 | `version`, `commit`, `tree_hash` | 설치된 리비전. `commit`은 전체 SHA이며, Project 모드에서는 `skills.lock.json`에 고정됩니다 |
 | `file_hashes` | 파일별 hash. `audit`가 변경된 파일을 감지하는 데 사용합니다 |
-| `content_hash` | HTTPS 아카이브 skill: 아카이브에서 설치한 파일 전체의 hash. `check`와 `update`가 아카이브의 현재 파일과 비교합니다 |
+| `content_hash` | HTTPS 아카이브 skill과 [CLI 명령](/docs/reference/commands/install#cli-skills)이 만든 skill: 설치한 파일 전체의 hash. `update`(아카이브는 `check`도)가 현재 파일과 비교합니다 |
 | `not_installed` | `skillshare install`이 skill을 설치하지 못했을 때 설정되며, 설치에 성공하거나, 제거하거나 거부할 때까지 폴더가 없는 항목을 유지합니다 |
 | `installed_at`, `layout` | 설치 시각과 로컬 또는 Git 설치 시 복사한 범위(`SKILL.md`만, 전체 디렉터리 또는 중첩 스킬을 제외한 디렉터리) |
 | `audit_accepted` | `--force`로 또는 대시보드의 Audit 페이지에서 수락한 audit 결과. 항목이 다시 작성되어도 유지됩니다 |
