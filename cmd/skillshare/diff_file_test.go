@@ -282,7 +282,7 @@ func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 // A folder without SKILL.md and a plain file are not skills.
 func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
-	for _, dir := range []string{filepath.Join(target, "mine"), filepath.Join(other, "ext")} {
+	for _, dir := range []string{filepath.Join(target, "mine"), filepath.Join(target, "mlops", "axolotl"), filepath.Join(other, "ext")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -314,8 +314,9 @@ func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 		for _, cat := range categorizeItems(r.items) {
 			got[cat.kind] = cat.names
 		}
-		if r.syncCount != 0 || len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
-			t.Errorf("%s: categories %v, local count %d; want local [mine], foreign [ext], count 1", mode, got, r.localCount)
+		slices.Sort(got["local"])
+		if r.syncCount != 0 || len(got) != 2 || !slices.Equal(got["local"], []string{"mine", "mlops__axolotl"}) || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 2 {
+			t.Errorf("%s: categories %v, local count %d; want local [mine mlops__axolotl], foreign [ext], count 2", mode, got, r.localCount)
 		}
 	}
 }

@@ -28,6 +28,8 @@ skillshare collect agents claude    # Skill の代わりに agent を収集
 
 スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。ターゲットを copy mode から merge mode に切り替えた後は、次の `sync` の前でも、元の Skill が Source に残っていなくても、skillshare が作った未編集のコピーは collect されません。`target_naming: prefixed` のために `name:` が書き換えられたコピーは編集済みとして扱われます。先に `sync` すれば編集ごと削除されますが、同名の Skill があるか Source のリンクが切れていれば残ります。フォルダ名が Source ルートの `.skillignore` または `.skillignore.local` で[無効化](/docs/reference/commands/enable)されている Skill は、`--force` を付けても collect されません。[Target の命名規則](/docs/understand/sync-modes#target-naming)が `standard` または `prefixed` の場合、`frontend/foo` のようにパスで無効化されたネストした Skill はターゲットのフォルダ名からは認識されないため、ローカルの `foo` は別の Skill として collect されます。Agent の Source の `.agentignore` または `.agentignore.local` で無効化されている agent も、同様に collect されません。
 
+Collect はスキルが見つかるまでサブフォルダーを再帰的に検索します。`mlops/axolotl` は `mlops__axolotl` としてソースにコピーされます。同じターゲット内の 2 つのパスから同じ名前が生成されると、そのターゲットのスキャンは失敗します。片方のフォルダー名を変更して再試行してください。
+
 ## 何が起きるか
 
 ```mermaid

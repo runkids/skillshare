@@ -1192,6 +1192,14 @@
     "note": "Discover local skills in target"
   },
   {
+    "file": "internal/sync/pull.go",
+    "function": "(*localClassifier).localSkillsInEntry",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "target",
+    "note": "Scan real grouping directories inside a collect target, stopping at links and skills"
+  },
+  {
     "file": "internal/sync/source_folder.go",
     "function": "checkSourceApart",
     "callee": "filepath.WalkDir",

@@ -118,6 +118,7 @@ func TestClassifyLocal(t *testing.T) {
 // The local count a target page shows is the number of skills collect lists.
 func TestLocalCountMatchesCollect(t *testing.T) {
 	target, source := localKindFixture(t)
+	writeAnalyzeSkill(t, target, "mlops/axolotl", "nested")
 	for mode, check := range map[string]func(string, string) (TargetStatus, int, int){
 		"merge": func(target, source string) (TargetStatus, int, int) {
 			return CheckStatusMerge(target, source)

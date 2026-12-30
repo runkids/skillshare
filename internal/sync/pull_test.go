@@ -13,6 +13,31 @@ import (
 	"skillshare/internal/sourcewalk"
 )
 
+func TestFindLocalSkills_NestedFolders(t *testing.T) {
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "source")
+	tgt := filepath.Join(tmp, "target")
+	for _, path := range []string{"mlops/axolotl", "devops/k8s", "top", "top/child", ".hidden/notes", "devops/draft", "managed/child"} {
+		writeAnalyzeSkill(t, tgt, path, path)
+	}
+	writeFile(t, filepath.Join(src, ".skillignore"), "devops__draft\n")
+	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{"axolotl": "abc", "managed": "def"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	skills, err := FindLocalSkills(tgt, src, "copy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, skill := range skills {
+		names = append(names, skill.Name)
+	}
+	if !slices.Equal(names, []string{"devops__k8s", "mlops__axolotl", "top"}) {
+		t.Fatalf("unexpected local skills: %v", names)
+	}
+}
+
 func TestFindLocalSkills_EmptyTarget(t *testing.T) {
 	tmp := t.TempDir()
 	src := filepath.Join(tmp, "source")
