@@ -12,6 +12,7 @@ import (
 var ErrInterrupted = errors.New("install interrupted; run it again to finish")
 
 // ErrStopping ends a batch whose process is shutting down.
+// The dashboard translates this text and ErrNotAttempted's (ui/src/lib/batchStop.ts).
 var ErrStopping = errors.New("skillshare is shutting down")
 
 // ErrNotAttempted marks an item a stopped batch never started, as opposed to
