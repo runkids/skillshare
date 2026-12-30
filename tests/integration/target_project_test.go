@@ -376,3 +376,72 @@ func TestTargetProject_RemoveSharedSkills(t *testing.T) {
 		})
 	}
 }
+
+func TestTargetProject_RemoveDetachesAgents(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	source := filepath.Join(root, ".skillshare", "agents", "reviewer.md")
+	link := filepath.Join(root, ".claude", "agents", "reviewer.md")
+	const original = "---\nname: reviewer\ndescription: Review notes\n---\nOriginal\n"
+	// Project sync writes relative links to the physical source.
+	if err := os.Symlink(t.TempDir(), filepath.Dir(source)); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(source, original)
+	sb.RunCLIInDir(root, "sync", "agents", "-p").AssertSuccess(t)
+	preview := sb.RunCLIInDir(root, "target", "remove", "claude", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "would detach agents")
+	if !sb.IsSymlink(link) {
+		t.Fatal("expected agent link after preview")
+	}
+	sb.RunCLIInDir(root, "target", "remove", "claude", "-p").AssertSuccess(t)
+	sb.WriteFile(source, original+"revision\n")
+	if sb.IsSymlink(link) || sb.ReadFile(link) != original {
+		t.Fatal("removed target still follows agent source")
+	}
+}
+
+func TestTargetProject_RemoveFailedSaveKeepsAgentLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "agents", "reviewer.md"), "---\nname: reviewer\ndescription: Review notes\n---\n")
+	sb.RunCLIInDir(root, "sync", "agents", "-p").AssertSuccess(t)
+	link := filepath.Join(root, ".claude", "agents", "reviewer.md")
+	want := sb.SymlinkTarget(link)
+	// A project config that leads out of the project is read, never written.
+	config := filepath.Join(root, ".skillshare", "config.yaml")
+	outside := filepath.Join(t.TempDir(), "config.yaml")
+	sb.WriteFile(outside, sb.ReadFile(config))
+	if err := os.Remove(config); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, config); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "target", "remove", "claude", "-p").AssertFailure(t)
+
+	if !sb.IsSymlink(link) || sb.SymlinkTarget(link) != want {
+		t.Fatal("failed save left the agent detached")
+	}
+}
+
+func TestTargetProject_RemoveAgentFailure(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude", "codex")
+	sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	brokenAgentFolder(t, filepath.Join(root, ".skillshare", "agents"), filepath.Join(root, ".claude", "agents"))
+	sb.RunCLIInDir(root, "target", "remove", "--all", "-p").AssertFailure(t)
+	if !sb.IsSymlink(filepath.Join(root, ".claude", "skills", "alpha")) {
+		t.Error("failed removal detached Claude skills")
+	}
+	cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+	if !strings.Contains(cfg, "claude") || strings.Contains(cfg, "codex") {
+		t.Errorf("expected only Claude to remain configured, got %s", cfg)
+	}
+}
