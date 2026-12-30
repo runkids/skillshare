@@ -43,7 +43,7 @@ func TestProgramOf_NamesWhatRunsAndMatchesIt(t *testing.T) {
 		{"command -v x >/dev/null && x hook", "x", "command -v x >/dev/null && x hook"},
 		{"API_TOKEN=abc123 x && y", "x", "API_TOKEN=* x && y"},
 		{"osascript -e 'display notification \"x\"'", "osascript", "osascript -e 'display notification \"x\"'"},
-		{`curl -s "https://x.example/h?token=abc12345"`, "curl", `curl -s "https://x.example/h?*"`},
+		{`curl -s "https://x.example/h?token=abc12345"`, "curl", `curl -s "https://x.example/*"`},
 	} {
 		name, rule := programOf(tc.command)
 		if name != tc.name || rule.Command != tc.rule {
@@ -54,6 +54,10 @@ func TestProgramOf_NamesWhatRunsAndMatchesIt(t *testing.T) {
 		`curl -s "https://api.example.com/{id}?key=SECRET123abc" | cat`,
 		`curl -H "Authorization: Bearer SECRET123abc" https://x.example/${Y}`,
 		`curl -s https://user:SECRET123abc@example.com/h/${X}`,
+		`curl -uuser:SECRETabc https://x.example/h`,
+		`curl https://ntfy.sh/SECRETabc -d done`,
+		`docker login -u me -p SECRETabc reg.example`,
+		`echo SECRET123abc | tool login`,
 	} {
 		if _, rule := programOf(command); strings.Contains(rule.Command, "SECRET") || !wildcard(rule.Command, command) || rule.Command == "*" {
 			t.Errorf("rule for %q = %q, want it to match without the credential", command, rule.Command)
@@ -341,6 +345,27 @@ func TestBlocked_ReportsWhatALinkedCopilotFileRuns(t *testing.T) {
 	sync(t, e.service)
 	if data, err := os.ReadFile(real); err != nil || string(data) != body {
 		t.Errorf("the linked file changed: %s, %v", data, err)
+	}
+}
+
+func TestNativeHooks_ListsALinkedDroidSettingsFile(t *testing.T) {
+	e := newEnv(t)
+	real := filepath.Join(filepath.Dir(e.home), "droid.json")
+	link := filepath.Join(e.home, ".factory", "settings.json")
+	write(t, real, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/x/tool-hook stop"}]}]}}`)
+	must(t, os.MkdirAll(filepath.Dir(link), 0755))
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip(err)
+	}
+	list, err := e.service.NativeHooks()
+	must(t, err)
+	if len(list.Hooks) != 1 || list.Hooks[0].Target != "droid" || list.Hooks[0].Removable {
+		t.Errorf("hooks = %+v, want Droid's hook, which nothing here can edit", list.Hooks)
+	}
+	matches, err := e.service.MatchBlocked([]External{{Command: "*/tool-hook *"}})
+	must(t, err)
+	if len(matches[0]) != 1 || matches[0][0].Reason != blockedReadOnlyMessage {
+		t.Errorf("matches = %+v, want the reason it stays", matches)
 	}
 }
 

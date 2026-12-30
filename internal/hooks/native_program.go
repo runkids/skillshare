@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"skillshare/internal/textdiff"
 )
@@ -65,6 +66,14 @@ var (
 	assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 	// runners start another program or script, which is the one to name.
 	runners = map[string]bool{"sh": true, "bash": true, "zsh": true, "fish": true, "dash": true, "ksh": true, "env": true, "exec": true, "command": true, "sudo": true, "nohup": true, "time": true, "node": true, "deno": true, "bun": true, "tsx": true, "python": true, "python3": true, "ruby": true, "perl": true, "php": true, "npx": true, "bunx": true, "uvx": true, "uv": true, "pnpm": true, "yarn": true, "npm": true, "run": true, "dlx": true, "pwsh": true, "powershell": true, "cmd": true}
+	// bareSecrets hold a credential no name announces: the path of a webhook URL, a login
+	// joined to curl's -u, and the password of a login command. codeWord may be a token.
+	bareSecrets = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)(https?://[^/\s"'*]*/)[^\s"';|&)]+`),
+		regexp.MustCompile(`(\s-u)[^\s"':]*:[^\s"']+`),
+		regexp.MustCompile(`(\slogin\s(?:.*\s)?-p\s*)[^\s-]\S*`),
+	}
+	codeWord = regexp.MustCompile(`[A-Za-z0-9_-]{8,}`)
 	// common programs run hooks of many tools and of the user, so their name says nothing
 	// about who wrote one.
 	common = map[string]bool{"awk": true, "cargo": true, "cat": true, "cp": true, "curl": true, "date": true, "docker": true, "echo": true, "gh": true, "git": true, "go": true, "grep": true, "jq": true, "just": true, "make": true, "mv": true, "notify-send": true, "open": true, "osascript": true, "printf": true, "rm": true, "say": true, "sed": true, "task": true, "test": true, "touch": true, "wget": true, "afplay": true}
@@ -104,6 +113,15 @@ func programOf(command string) (string, External) {
 			exact.Command = command[:head] + "*" + command[len(command)-tail:]
 		}
 	}
+	for _, re := range bareSecrets {
+		exact.Command = re.ReplaceAllString(exact.Command, "$1*")
+	}
+	exact.Command = codeWord.ReplaceAllStringFunc(exact.Command, func(text string) string {
+		if strings.ContainsAny(text, "0123456789") && strings.ContainsFunc(text, unicode.IsLetter) {
+			return "*"
+		}
+		return text
+	})
 	fits := func(name, pattern string) (string, External) {
 		if strings.Trim(pattern, "*") != "" && wildcard(pattern, command) {
 			return name, External{Command: pattern}

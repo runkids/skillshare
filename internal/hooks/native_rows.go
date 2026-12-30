@@ -163,6 +163,8 @@ func (s *Service) nativeSources(state ledger) []nativeSource {
 		settings := filepath.Join(dir("droid"), "settings.json")
 		if doc, _, err := s.readDoc("claude", settings); err == nil && doc != nil {
 			out = append(out, nativeSource{target: "droid", agent: "droid", path: settings, doc: doc, importable: true})
+		} else if doc := linkedDoc("claude", settings); doc != nil {
+			out = append(out, nativeSource{target: "droid", agent: "droid", path: settings, doc: doc})
 		}
 	}
 	legacy := filepath.Join(dir("droid"), "hooks", "hooks.json")

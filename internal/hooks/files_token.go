@@ -114,6 +114,12 @@ func (r scriptRef) shellIn(before, file string) string {
 		default:
 			quoted = doubleQuoted.Replace(r.shellIn(unescaped.Replace(inner), file))
 		}
+	case '$':
+		if shellCode.MatchString(before[:in.start]) {
+			quoted = ansiQuoted.Replace(r.shell(file))
+		} else {
+			quoted = "'" + r.shell(file) + "$'"
+		}
 	default:
 		quoted = r.shell(file)
 	}
@@ -127,13 +133,14 @@ func (r scriptRef) shellIn(before, file string) string {
 var (
 	doubleQuoted = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
 	unescaped    = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\$`, `$`, "\\`", "`")
+	ansiQuoted   = strings.NewReplacer(`\`, `\\`, `'`, `\'`)
 	backquoted   = strings.NewReplacer(`\`, `\\`, `$`, `\$`, "`", "\\`")
 )
 
 // shellPart is a part of a command that is still open: a quote, "$(" or another
 // parenthesis, a backtick, or the lines of a heredoc.
 type shellPart struct {
-	kind  byte // one of ' " ( ` <
+	kind  byte // one of ' " ( ` < or $ for bash's $'…'
 	start int
 	end   string // the line that ends a heredoc
 	// literal is a heredoc whose word is quoted, so the shell changes nothing in it.
@@ -169,6 +176,10 @@ func openShell(text string) []shellPart {
 			}
 		case c == '\\':
 			i++
+		case in == '$':
+			if c == '\'' {
+				open = open[:len(open)-1]
+			}
 		case c == '"' && in == '"', c == ')' && in == '(':
 			open = open[:len(open)-1]
 		case c == '`' && last('`') >= 0:
@@ -179,6 +190,9 @@ func openShell(text string) []shellPart {
 		case c == '"' || c == '`':
 			open = append(open, shellPart{kind: c, start: i})
 		case in == '"':
+		case strings.HasPrefix(text[i:], "$'"):
+			open = append(open, shellPart{kind: '$', start: i})
+			i++
 		case c == '\'' || c == '(':
 			open = append(open, shellPart{kind: c, start: i})
 		case c == '#' && (i == 0 || strings.ContainsRune(" \t\n;&|(", rune(text[i-1]))):
@@ -218,7 +232,7 @@ func (r scriptRef) powershell(file string) string {
 // whole path are replaced by the ones the path needs.
 func replaceFilesToken(text string, path func(before, file string) string) string {
 	// A quote that never closes was read wrongly, so nothing about the quotes is certain.
-	known := !slices.ContainsFunc(openShell(text), func(in shellPart) bool { return in.kind == '"' || in.kind == '\'' })
+	known := !slices.ContainsFunc(openShell(text), func(in shellPart) bool { return strings.IndexByte(`"'$`, in.kind) >= 0 })
 	var out strings.Builder
 	last := 0
 	for _, m := range filesToken.FindAllStringIndex(text, -1) {

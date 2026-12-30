@@ -357,6 +357,7 @@ describe('a conflicting hook changed by hand', () => {
     ['make guard', 'make mine', 'Bash'],
     ['npx guard', 'npx mine', 'Bash'],
     ['guard-push', 'guard-push --mine', 'Edit'],
+    ['guard-push', 'my-own-audit', 'Bash'],
   ])('does not take a hook of the user: %s is not %s', (ours, own, matcher) => {
     const m = hooksModel(
       inventory({
@@ -367,6 +368,21 @@ describe('a conflicting hook changed by hand', () => {
       catalog,
     );
     expect(m.owners[0].conflicting).toEqual([]);
+  });
+
+  it.each([
+    ['npx guard', 'npx guard --soft', 'Bash'],
+    ['sh {files}/guard.sh', 'bash /h/guard.sh --soft', 'Edit'],
+  ])('finds its own hook after an edit: %s became %s', (ours, own, matcher) => {
+    const m = hooksModel(
+      inventory({
+        entries: { guard: { bindings: { claude: on('PreToolUse', ours, 'Bash') } } },
+        changes,
+      }),
+      native([theirs({ commands: [own], matcher })]),
+      catalog,
+    );
+    expect(m.owners[0].conflicting).toHaveLength(1);
   });
 
   it('leaves the same program at another moment alone', () => {

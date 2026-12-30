@@ -54,7 +54,7 @@ func TestGitUnmanaged_SaysWhatRunsAndBelongsToTheMachineOnce(t *testing.T) {
 		t.Fatalf("git init: %s", out)
 	}
 	write(t, e.config, "targets: {}\nhooks:\n  projects:\n    "+filepath.ToSlash(root)+": {}\n")
-	write(t, filepath.Join(e.home, ".gitconfig"), "[hook \"lint\"]\n command = old\n command = make lint\n event = post-merge\n event =\n event = pre-push\n event = pre-commit\n[hook \"off\"]\n command = make off\n event = pre-commit\n enabled = false\n")
+	write(t, filepath.Join(e.home, ".gitconfig"), "[hook \"lint\"]\n command = old\n command = make lint\n event = post-merge\n event =\n event = pre-push\n event = pre-commit\n[hook \"off\"]\n command = make off\n event = pre-commit\n enabled = false\n[hook \"cleared\"]\n command = make cleared\n event = pre-commit\n event =\n")
 	inv, err := e.service.List()
 	must(t, err)
 	var found []Unmanaged
@@ -66,8 +66,10 @@ func TestGitUnmanaged_SaysWhatRunsAndBelongsToTheMachineOnce(t *testing.T) {
 	if len(found) != 1 || found[0].Project != "" {
 		t.Fatalf("git hooks = %+v, want the user's own once", found)
 	}
-	if _, listed := found[0].Git["off"]; listed {
-		t.Error("a hook turned off in Git must not be listed as running")
+	for _, name := range []string{"off", "cleared"} {
+		if _, listed := found[0].Git[name]; listed {
+			t.Errorf("Git does not run hook %s, so it must not be listed", name)
+		}
 	}
 	if lint := found[0].Git["lint"]; lint.Command != "make lint" || strings.Join(lint.Events, ",") != "pre-push,pre-commit" {
 		t.Errorf("lint = %+v", lint)

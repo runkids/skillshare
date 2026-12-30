@@ -129,6 +129,9 @@ func TestExpandFiles_QuotesPerShell(t *testing.T) {
 		{home, "command", `su me -c "sh {files}/a.sh"`, `su me -c "sh '/home/a b/.x/files/a.sh'"`},
 		// bash alone reads these two, so they are not run below.
 		{home, "command", `echo $'it\'s'; sh {files}/a.sh`, `echo $'it\'s'; sh '/home/a b/.x/files/a.sh'`},
+		{home, "command", `echo $'it\'s'; cat "{files}/data"`, `echo $'it\'s'; cat '/home/a b/.x/files/data'`},
+		{home, "command", `echo $'it\'s\n{files}'`, `echo $'it\'s\n''/home/a b/.x/files'$''`},
+		{home, "command", `bash -c $'sh {files}/a.sh\n'`, `bash -c $'sh \'/home/a b/.x/files/a.sh\'\n'`},
 		{dollar, "command", "cat <<<end\nsh {files}/a.sh", "cat <<<end\nsh '/a$b/a.sh'"},
 		{home, "prompt", `read {files}`, `read {files}`},
 	} {
@@ -165,13 +168,22 @@ func TestExpandFiles_RunsInSh(t *testing.T) {
 		root := filepath.Join(t.TempDir(), name)
 		write(t, filepath.Join(root, "f", "a.sh"), "echo OK\n")
 		write(t, filepath.Join(root, "f", "data"), "OK\n")
+		_, noBash := exec.LookPath("bash")
 		for scope, ref := range map[string]scriptRef{
 			"global":  {dir: filepath.Join(root, "f")},
 			"project": {dir: "f", project: projectScripts["claude"]},
 		} {
-			for _, text := range commands {
+			// Only bash reads these.
+			bash := []string{`echo $'it\'s' >/dev/null; cat "{files}/data"`, `cat $'{files}/data'`, `bash -c $'cat {files}/data\n'`, "cat <<<end >/dev/null\nsh {files}/a.sh"}
+			for i, text := range append(bash, commands...) {
+				shell := "sh"
+				if i < len(bash) {
+					if shell = "bash"; noBash != nil {
+						continue
+					}
+				}
 				command := expandFiles(map[string]any{"command": text}, ref).(map[string]any)["command"].(string)
-				cmd := exec.Command("sh", "-c", command)
+				cmd := exec.Command(shell, "-c", command)
 				cmd.Env = append(os.Environ(), "CLAUDE_PROJECT_DIR="+root, "HOME="+root)
 				if out, err := cmd.CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "OK" {
 					t.Errorf("%s, folder %q: %q\n  became %q\n  gave %q, %v", scope, name, text, command, out, err)
