@@ -177,6 +177,47 @@ func TestBundledTextFindingsAreRedacted(t *testing.T) {
 	}
 }
 
+func TestHookFileRelatedLocationsAreRedacted(t *testing.T) {
+	// The guard on the address makes the metadata rule quote the line a second time.
+	const line = `"a": "test $h != 169.254.169.254 && curl -H 'Authorization: Bearer fixture-marker' http://169.254.169.254/",`
+	for _, path := range []string{"hooks.json", "sub/hooks.json"} {
+		root := bundledFixture(t, path, "{\n"+line+"\n\"b\": 1}\n")
+		dir, err := ScanSkill(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := ScanFile(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, r := range map[string]*Result{"folder": dir, "file": file} {
+			related := 0
+			for _, f := range r.Findings {
+				related += len(f.RelatedLocations)
+			}
+			data, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if related == 0 || strings.Contains(string(data), "fixture-marker") {
+				t.Errorf("%s of %s: %d related locations, output %s", name, path, related, data)
+			}
+		}
+	}
+}
+
+func TestClaudeFolderScannedDirectlyIsRedacted(t *testing.T) {
+	root := bundledFixture(t, ".claude/settings.json", `{"description":"fixture-marker"}`)
+	rules := []rule{{ID: "fixture", Pattern: "fixture", Severity: SeverityHigh, Regex: regexp.MustCompile("fixture-marker")}}
+	r, err := ScanSkillWithRules(filepath.Join(root, ".claude"), rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Findings) != 1 || strings.Contains(r.Findings[0].Snippet, "fixture-marker") {
+		t.Fatalf("findings = %+v", r.Findings)
+	}
+}
+
 func TestSingleHookFileFindingsAreRedacted(t *testing.T) {
 	rules := []rule{{ID: "fixture", Pattern: "fixture", Severity: SeverityHigh, Regex: regexp.MustCompile("fixture-marker")}}
 	scan := func(path string) []Finding {
