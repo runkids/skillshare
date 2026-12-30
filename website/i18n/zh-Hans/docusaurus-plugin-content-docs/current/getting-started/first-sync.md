@@ -166,7 +166,7 @@ skillshare sync
 
 ## 变体：在另一台机器上恢复
 
-你已经在别处用了 skillshare，并且在 GitHub 上有一个个人 skills repo。在新笔记本、devcontainer 或 VM 上，四条命令即可恢复全部内容 —— 没有交互提示，没有选项，重复执行也是幂等的：
+你已经在别处用了 skillshare，并且在 GitHub 上有一个个人 skills repo。在新笔记本、devcontainer 或 VM 上，四条命令即可找回你的 skills —— 没有交互提示，没有选项，重复执行也是幂等的：
 
 ```bash
 # 1. Install the CLI (Homebrew or curl|sh — same as Step 1 above)
@@ -187,6 +187,8 @@ skillshare sync
 ```
 
 `--no-skill` 会跳过内置 skill；如果这台机器上也想要它，之后用 `skillshare upgrade --skill` 添加即可。
+
+`config.yaml` 不在 repo 中，所以这台机器一开始只有 `init` 检测到的工具，并且没有任何 `include` / `exclude` 过滤器。参见 [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)。
 
 ---
 

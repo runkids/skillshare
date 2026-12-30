@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
 	"skillshare/internal/theme"
@@ -40,6 +41,10 @@ var removedMCPFlags = map[string]string{
 	"--direct-tools":     "--direct-tools was removed in 0.23.0: use --pi-options '{\"exposure\":\"direct\"}' for every tool, or --pi-options '{\"toolExposure\":{\"TOOL\":\"direct\"}}' for single tools in Pi",
 }
 
+func mcpClientName(name string) string {
+	return config.SupportedTargetName(mcp.CanonicalTarget(name), mcp.Targets)
+}
+
 func parseMCPOptions(args []string) (mcpOptions, error) {
 	var o mcpOptions
 	for i := 0; i < len(args); i++ {
@@ -65,7 +70,7 @@ func parseMCPOptions(args []string) (mcpOptions, error) {
 					return o, fmt.Errorf("--replace-entry requires <target>:<server>, such as antigravity:aws-mcp")
 				}
 				o.replaceEntries = append(o.replaceEntries, mcp.Resolution{
-					Target: mcp.CanonicalTarget(target),
+					Target: mcpClientName(target),
 					Name:   name,
 					Action: "replace",
 				})
@@ -80,9 +85,9 @@ func parseMCPOptions(args []string) (mcpOptions, error) {
 			case "--url":
 				o.url = value
 			case "--target":
-				o.targets = append(o.targets, mcp.CanonicalTarget(value))
+				o.targets = append(o.targets, mcpClientName(value))
 			case "--from":
-				o.from = mcp.CanonicalTarget(value)
+				o.from = mcpClientName(value)
 			case "--file":
 				o.file = value
 			case "--revision":

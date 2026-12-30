@@ -19,6 +19,7 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 		return err
 	}
 
+	targetName = runtime.config.ResolveTargetKey(targetName)
 	var spinner *ui.Spinner
 	if !opts.jsonOutput {
 		spinner = ui.StartSpinner("Discovering skills")

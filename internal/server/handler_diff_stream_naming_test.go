@@ -381,3 +381,80 @@ func TestComputeTargetDiff_UnreadableManifest(t *testing.T) {
 		}
 	}
 }
+
+func TestComputeTargetDiff_BrokenCopyLink(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	for _, name := range []string{"alpha", "beta"} {
+		dir := filepath.Join(src, name)
+		if err := os.Mkdir(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# skill"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: dst, Mode: "copy"}}
+	if _, err := ssync.SyncTargetCopy("claude", cfg, src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(src, "alpha"), filepath.Join(t.TempDir(), "removed")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing", filepath.Join(src, "beta", "link")); err != nil {
+		t.Skip(err)
+	}
+	skills, err := ssync.DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dt := (&Server{}).computeTargetDiff("claude", cfg, skills, "copy", src, nil)
+	if len(dt.Items) != 2 {
+		t.Fatalf("want two skips: %+v", dt.Items)
+	}
+	for _, item := range dt.Items {
+		if item.Action != "skip" {
+			t.Errorf("unexpected action: %+v", item)
+		}
+	}
+	link := filepath.Join(src, "beta", "link")
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".", link); err != nil {
+		t.Fatal(err)
+	}
+	dt = (&Server{}).computeTargetDiff("claude", cfg, skills, "copy", src, nil)
+	if len(dt.Items) != 1 || dt.Items[0].Action != "skip" {
+		t.Fatalf("want only target error for cycle: %+v", dt.Items)
+	}
+}
+
+func TestComputeTargetDiff_CopyModeBeforeNaming(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no executable bits")
+	}
+	src, dst := t.TempDir(), t.TempDir()
+	dir := filepath.Join(src, "alpha")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: alpha\n---\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: dst, Mode: "copy", TargetNaming: "standard"}}
+	if _, err := ssync.SyncTargetCopy("claude", cfg, src, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(dst, "alpha", "SKILL.md"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Skills.TargetNaming = "flat"
+	skills, err := ssync.DiscoverSourceSkills(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dt := (&Server{}).computeTargetDiff("claude", cfg, skills, "copy", src, nil)
+	if len(dt.Items) != 1 || dt.Items[0].Reason != ssync.EditedCopyReason {
+		t.Fatalf("want local edit: %+v", dt.Items)
+	}
+}

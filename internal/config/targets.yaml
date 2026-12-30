@@ -356,6 +356,19 @@ targets:
       global: "~/.forge/AGENTS.md"
       project: "AGENTS.md"
     aliases: [forge-code]
+  - name: freebuff
+    detect: "~/.config/manicode"
+    skills:
+      global: "~/.agents/skills"
+      project: ".agents/skills"
+    also_scans:
+      - {global: "~/.claude/skills", project: ".claude/skills"}
+    one_skill_per_name: true
+    instructions:
+      global: "~/.AGENTS.md"
+      global_fallback: "~/.CLAUDE.md"
+      project: "AGENTS.md"
+    aliases: [codebuff]
   - name: fx
     skills:
       global: "~/.fx/skills"
@@ -642,6 +655,16 @@ targets:
       global: "~/.pi/agent/AGENTS.md"
       project: "AGENTS.md"
     files: [APPEND_SYSTEM.md]
+  - name: pi-roam
+    detect: "~/.config/pi/server"
+    skills:
+      global: "~/.config/pi/skills"
+      project: ".pi/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+    instructions:
+      global: "~/.config/pi/AGENTS.md"
+      project: "AGENTS.md"
   - name: pochi
     skills:
       global: "~/.pochi/skills"

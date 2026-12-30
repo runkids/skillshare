@@ -351,7 +351,7 @@ func installSearchPick(source *install.Source, destPath, skill string, opts inst
 	if skill == "" && !asksWhichSkills(source, skill) {
 		return install.Install(source, destPath, opts)
 	}
-	discovery, err := discoverSource(source, opts.OnProgress)
+	discovery, err := discoverSource(source, opts.Commands, opts.OnProgress)
 	if err != nil {
 		return nil, err
 	}
@@ -635,6 +635,9 @@ func batchInstallFromSearchWithProgress(selected []search.SearchResult, mode run
 		err := installChosenSkills(r.discovery, installCfg, projectRT, installOpts, &summary)
 		logInstallOp(cfgPath, r.source, start, err, summary)
 		errs = append(errs, err)
+		if errors.Is(err, install.ErrInterrupted) {
+			break // do not ask about the next source
+		}
 	}
 
 	// Return error if any failed

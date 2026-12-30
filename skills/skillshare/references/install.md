@@ -12,6 +12,14 @@ without Git tracking or refs. A URL with a query is never recorded: the skill
 installs with a warning as an unmanaged copy, `check` and `update` skip it, and
 installing the URL again with `--force` and the same `--name`/`--into` updates it.
 
+`install --from-command "<command>"` installs the skills a CLI ships, such as `"yaak agent install"`: the command
+runs without a shell in a temporary home folder and `update` runs it again. Typing it approves it on this computer
+only; ask the user before running a command they did not give you, and never put a token in it (it is saved as plain
+text). `check` does not run it. When a CLI renames its command, run `install --from-command "<new command>"`; no
+`--force` is needed and the old copy goes to the trash. `update` also offers a source for unrecorded skills of Orca,
+Herdr, Herdr Core, Rex, Yaak, msgvault and roborev when that CLI is installed, but asks in a terminal: with
+`--json` or without a terminal it only names them.
+
 Skills normally keep their directory name. For generic `skill` or `skills` directories,
 a valid `SKILL.md` frontmatter `name` is used, lowercased with spaces normalized to hyphens
 (e.g. `MinerU Document Extractor` → `mineru-document-extractor`). Missing, invalid,
@@ -267,7 +275,7 @@ skillshare update _repo --force -p  # Discard uncommitted changes, keep commits
 | `--diff` | Show file-level change summary after update |
 | `--discover` | Also install skills added to a source repo since the last install or update from it, through the same audit as `install`; not with `--dry-run`, skills only |
 
-`--discover` installs each new skill beside the skills already installed from its source (their shared group, else the top level); a name already in use is skipped. A blocked skill's row names its first finding, and Next names a `skillshare install` for each blocked or failed one, since the update records it as seen. Without it, an update that finds new skills prints how many were left, and the next `check` no longer lists them. With `--json`, the new skills an update left uninstalled are in `new_skills`. Problems found while selecting skills, such as a missing name or a broken source link, are in the optional `warnings` array; they do not increase `skipped` or fail an otherwise successful update. If every requested name or group is rejected, the output is only `error`, with the reasons.
+`--discover` installs each new skill beside the skills already installed from its source (their shared group, else the top level); a name already in use is skipped. A blocked skill's row names its first finding, and Next names a `skillshare install` for each blocked, failed or not attempted one, since the update records it as seen. Without it, an update that finds new skills prints how many were left, and the next `check` no longer lists them. With `--json`, the new skills an update left uninstalled are in `new_skills`. Problems found while selecting skills, such as a missing name or a broken source link, are in the optional `warnings` array; they do not increase `skipped` or fail an otherwise successful update. If every requested name or group is rejected, the output is only `error`, with the reasons.
 
 `--all` updates a folder installed with several skills, from a local path or a repository, as one item. It leaves the folder alone, with `--force` too, when a skill, a Git repository or a link to a folder was added to it, one of its skills was taken out or is gone from its source, its source has no skills, or its install record lists no files, and says why in a warning (`warnings` with `--json`); the folder then counts in `skipped`. A skill folder that contains a separately installed skill is skipped too. Move an addition out first: `skillshare update <folder>` and `--group` refuse the folder too while it holds one, `--force` included, and exit non-zero. For the other reasons, `skillshare update <folder>` replaces the folder with a fresh copy, which brings back removed skills and deletes those its source no longer has (a repository's folder you changed, or took a skill out of, also needs `--force`); it refuses a source with no skills at all and, when the record lists no files, a folder with a skill its source lacks.
 
@@ -275,6 +283,8 @@ With `follow_source_links: true`, `update --all` skips followed Git checkouts,
 even with `--force`; update them by name instead.
 
 **Safety:** Tracked repos with uncommitted changes are skipped, unless every file already is the upstream file (a file sync copied them without `.git`); then the new commit is audited and the branch moves without writing files. The refusal marks such paths `(already matches upstream)`; `--dry-run` does not compare. Repos whose git status cannot be read fail. A remote skill whose files changed since install is skipped too; `check` reports it as `modified`. Use `--force` to override all three, or `--merge` to keep a modified skill's edits and merge upstream's changes into them. After a clean merge the skill stays `modified`, so later updates need `--merge` again. A tracked repo checked out on another branch than the one it records is skipped with an error (`checked out feature, tracking main`), and `--force` does not change that; `git switch` back first.
+
+**Tracked repo without `.git`:** When a file sync copied the files but not `.git`, `update` skips the repo with `files are here, Git data (.git) is missing`. Run `skillshare install -g` (or `-p`): if every file matches upstream, apart from ignored files, untracked OS files such as `.DS_Store` and an untracked root `.skillignore.local`, and passes the audit, it adds `.git` without rewriting them; otherwise it changes nothing and lists what differs. In a pinned project, the comparison uses the locked commit even without `.metadata.json`. `--force` does not override that comparison. If the files are from an older commit, run `update` on the machine that has `.git`, let the sync finish, then run `install` again.
 
 Only one skillshare process updates a Git checkout at a time; another waits up to a minute, then fails with `another skillshare process is still updating <path>`.
 
@@ -331,7 +341,9 @@ skillshare uninstall my-skill --json
 
 **Skills without a folder:** A skill that `skillshare install` could not install keeps its record (`not_installed` in `.metadata.json`), so the next bare `install` retries it, also after `install <source>` or `move`. In global mode, one declined at the audit prompt loses its record (Esc or Ctrl-C keeps it). `skillshare uninstall <full recorded path>` removes such a record and its acceptances, and in project mode its `config.yaml` entry, lockfile pin and ignore rule, also for a skill or tracked repo never installed here; nothing goes to trash. A plain folder at a project repo's declared path does go to trash.
 
-**After reconcile:** If `install` or another reconcile walks a plain folder or followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. An absent path or an unfollowed or unavailable link is not normalized this way.
+**Folders without a record:** When saving the record failed (a full disk, for example), run the same install again without `--force`: a folder that holds exactly the skill being installed only gets its record. A folder that differs in any way, apart from files the system adds such as `.DS_Store`, is kept and reported as `already exists`.
+
+**After reconcile:** If `install` or another reconcile walks a followed link to a non-checkout at the declared path, the entry becomes an ordinary record (`Tracked=false`). Ordinary uninstall then moves the occupant to trash. A plain folder, an absent path or an unfollowed or unavailable link is not normalized this way.
 
 **Linked roots:** Use `unlink` for a linked root containing `SKILL.md`. Even with `--force`, `uninstall` refuses that root and a batch reports it as failed while processing other items. Uninstalling a child can move it out of the actual checkout. A real folder and its child named together move to trash only once.
 

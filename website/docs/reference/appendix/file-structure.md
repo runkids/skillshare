@@ -55,6 +55,7 @@ Directory layout and file locations for skillshare.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # Commands approved on this computer
 ├── handoffs/                # Local handoffs by scope
 │   ├── global/<id>.md
 │   └── <checkout-hash>/<id>.md
@@ -122,8 +123,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # Optional; defaults to <source parent>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -188,7 +190,7 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `kind`, `tracked`, `group` | `kind` is `agent` for agent entries and omitted for skills; `tracked` marks a tracked repo (prefixed with `_`); `group` is the folder an entry was installed into |
 | `version`, `commit`, `tree_hash` | The installed revision; `commit` is the full SHA, which project mode pins in `skills.lock.json` |
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
-| `content_hash` | HTTPS archive skills: a hash of the files installed from the archive, which `check` and `update` compare with the archive's current files |
+| `content_hash` | HTTPS archive skills, and skills [a CLI's command](/docs/reference/commands/install#cli-skills) wrote: a hash of the installed files, which `update` (and `check`, for an archive) compares with the current ones |
 | `not_installed` | Set when `skillshare install` could not install the skill, so its entry stays without a folder until an install succeeds or you uninstall or decline it |
 | `installed_at`, `layout` | Install time and what a local or Git install copied (only `SKILL.md`, the full directory, or the directory without nested skills) |
 | `audit_accepted` | Audit findings you accepted with `--force` or on the dashboard's Audit page, kept when an entry is rewritten |
@@ -308,7 +310,7 @@ Agents are a separate resource kind from skills. They live in a sibling source d
 .skillshare/agents/               # Project mode
 ```
 
-The agents source is created by the first command that adds an agent, not by `skillshare init`. You can override the global location with the `agents_source` config field; project mode always uses `.skillshare/agents/`.
+The first command that adds an agent creates the directory. Global setup writes `sources.agents` in `config.yaml`. Change that value to move the source from its usual location, `~/.config/skillshare/agents/`. It takes precedence over `agents_source`. Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it.
 
 ### Agent file format
 

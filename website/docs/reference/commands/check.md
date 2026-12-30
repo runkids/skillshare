@@ -57,6 +57,7 @@ Pass `--exit-code` to also exit with code `1` when every item could be checked b
 7. **Skill-level `targets` validation** — Warns about unknown target names in SKILL.md `targets` frontmatter fields
 8. **New skills upstream** — Lists skills added to a source repository since you last installed or updated from it (see [New Skills Upstream](#new-skills-upstream))
 9. **HTTPS archive skills** — Downloads each recorded URL once and compares the files each skill was installed with to its member's files now, so a repacked archive or a change to another member is not reported; a member missing from the archive is an error; `check <name> --diff` lists the changed files without line diffs. A skill installed from a URL with a query has no recorded URL and is not checked
+10. **Skills that come with a CLI** — Not checked, because only [`update`](./update.md#cli-skills) runs the command; the row shows which command that is
 
 Unlike `update`, `check` never modifies any files.
 

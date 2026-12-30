@@ -188,9 +188,11 @@ func performProjectInit(root string, opts projectInitOptions) error {
 	} else if len(opts.targets) > 0 {
 		// --targets provided, skip interactive prompt
 		selected = make([]config.ProjectTargetEntry, 0, len(opts.targets))
+		seen := make(map[string]bool)
 		for _, name := range opts.targets {
-			name = strings.TrimSpace(name)
-			if name != "" {
+			name = config.TargetKey(strings.TrimSpace(name))
+			if name != "" && !seen[name] {
+				seen[name] = true
 				selected = append(selected, config.ProjectTargetEntry{Name: name})
 			}
 		}
@@ -468,10 +470,11 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 
 	// Non-interactive: --select (accepts canonical or member names)
 	if opts.selectArg != "" {
+		newTargets = projectToolChoices(newTargets)
 		names := strings.Split(opts.selectArg, ",")
 		seen := make(map[string]bool)
 		for _, name := range names {
-			name = strings.TrimSpace(name)
+			name = config.TargetKey(strings.TrimSpace(name))
 			if name == "" {
 				continue
 			}

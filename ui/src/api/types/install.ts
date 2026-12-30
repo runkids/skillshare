@@ -99,6 +99,9 @@ export interface SkillCheckResult {
 }
 
 export interface ConfigEntry {
+  /** The CLI command that provides it, when it is not approved on this computer. */
+  command?: string;
+  missingGit?: boolean;
   kind: 'skill' | 'agent';
   name: string;
   source: string;
@@ -107,6 +110,7 @@ export interface ConfigEntry {
 }
 
 export interface InstallFromConfigResult {
+  restoredRepos?: number;
   installed: number;
   installedRepos: number;
   /** The skills in those repos, or the agents when agents were installed. */
@@ -118,7 +122,7 @@ export interface InstallFromConfigResult {
   warnings: string[] | null;
   failed: string[];
   /** Why each entry in `failed` was not installed. */
-  failures: { name: string; error: string }[];
+  failures: { name: string; error: string; code?: string }[];
 }
 
 /** A skill added to its source repo after the last install or update from it, and not installed. */

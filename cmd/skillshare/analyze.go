@@ -334,7 +334,7 @@ func runAnalyze(opts *analyzeOptions) error {
 	}
 	if opts.targetName == "" && !opts.json && shouldLaunchTUI(opts.noTUI, cfg) {
 		loadFn := func() analyzeLoadResult {
-			discovered, err := ssync.DiscoverSourceSkillsForAnalyze(cfg.EffectiveSkillsSource(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.SkillsWalk())
+			discovered, err := ssync.DiscoverSkillsForTargetAnalysis(cfg.EffectiveSkillsSource(), ssync.EffectiveFileIgnorePatterns(cfg.Ignore), cfg.Targets, cfg.Mode, cfg.SkillsWalk())
 			if err != nil {
 				return analyzeLoadResult{err: err}
 			}
@@ -353,12 +353,13 @@ func runAnalyze(opts *analyzeOptions) error {
 // runAnalyzeCore reports the skill targets and, for a whole-source run, the MCP targets of
 // the config mcpScope ("-g" or "-p") selects.
 func runAnalyzeCore(sourcePath, projectRoot string, walk sourcewalk.Options, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, budget config.ContextBudgetConfig, mcpScope string, opts *analyzeOptions) error {
+	opts.targetName = config.ResolveTargetKey(targets, opts.targetName)
 	var sp *ui.Spinner
 	if !opts.json {
 		sp = ui.StartSpinner("Analyzing skills...")
 	}
 
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(sourcePath, ignorePatterns, walk)
+	discovered, err := ssync.DiscoverSkillsForTargetAnalysis(sourcePath, ignorePatterns, targets, defaultMode, walk)
 	if err != nil {
 		if sp != nil {
 			sp.Fail("Analysis failed")

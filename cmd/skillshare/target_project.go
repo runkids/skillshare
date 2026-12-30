@@ -39,6 +39,7 @@ func targetAddProject(args []string, root string) error {
 		return err
 	}
 
+	name = config.TargetKey(name)
 	knownPath := ""
 	if known, ok := config.LookupProjectTarget(name); ok {
 		knownPath = filepath.ToSlash(known.Path)
@@ -88,7 +89,7 @@ func targetAddProject(args []string, root string) error {
 	}
 
 	for _, entry := range cfg.Targets {
-		if entry.Name == name {
+		if config.TargetKey(entry.Name) == name {
 			return fmt.Errorf("target '%s' already exists", name)
 		}
 	}
@@ -286,6 +287,7 @@ func resolveProjectTargetsToRemove(cfg *config.ProjectConfig, opts *targetRemove
 		return toRemove, nil
 	}
 
+	opts.name = cfg.ResolveTargetKey(opts.name)
 	for _, entry := range cfg.Targets {
 		if entry.Name == opts.name {
 			return []string{opts.name}, nil
@@ -372,6 +374,7 @@ func targetInfoProject(name string, args []string, root string) error {
 		return err
 	}
 
+	name = cfg.ResolveTargetKey(name)
 	var targetIdx int = -1
 	for i := range cfg.Targets {
 		if cfg.Targets[i].Name == name {
