@@ -9,7 +9,7 @@ import {
   Pencil,
   Target,
 } from 'lucide-react';
-import { file, leave, project, saveThenSync, syncButton } from './kit';
+import { file, leave, saveThenSync, syncButton } from './kit';
 import { button, holder, row, sheet, swap, type Says, type Story } from './story';
 
 const [ONE, TWO] = ['extras.demo.shared1', 'extras.demo.shared2'];
@@ -40,7 +40,7 @@ export const extraPick: Story = {
   gap: 200,
   cols: [
     [
-      holder('src', 'rules', [file('style.md'), file('tests.md'), file('legacy.md')], {
+      holder('src', 'commands', [file('review.md'), file('ship.md'), file('legacy.md')], {
         icon: FolderPlus,
       }),
     ],
@@ -48,19 +48,19 @@ export const extraPick: Story = {
       sheet(
         'claude',
         'Claude',
-        [file('style.md'), file('tests.md'), leave('legacy.md', FileText, 4, 9, 'row')],
+        [file('review.md'), file('ship.md'), leave('legacy.md', FileText, 4, 9, 'row')],
         { tool: 'claude', w: 290 },
       ),
       button('go', 'extras.editTarget', 2, saveThenSync(3, 6)),
-      sheet('cursor', 'Cursor', [file('style.md'), file('tests.md'), file('legacy.md')], {
-        tool: 'cursor',
+      sheet('opencode', 'OpenCode', [file('review.md'), file('ship.md'), file('legacy.md')], {
+        tool: 'opencode',
         w: 290,
       }),
     ],
   ],
   links: [
     { from: 'src', to: 'claude', on: 0 },
-    { from: 'src', to: 'cursor', on: 0 },
+    { from: 'src', to: 'opencode', on: 0 },
   ],
   look: { 0: '' },
 };
@@ -107,21 +107,6 @@ export const extraConvert: Story = {
     { at: 10, from: 'src', to: 'ext', text: 'commands', icon: FileText },
     { at: 10, from: 'ext', to: 'gemini.1', text: '.toml', icon: FileText, wait: 0.8 },
   ],
-  look: { 0: '' },
-};
-
-/** Each tool looks for a file of its own name. */
-export const instructionsRead: Story = {
-  beats: [1600, 1700, 1700, 1900, 1500],
-  says: [0, 1, 2, 3, 4],
-  gap: 230,
-  cols: [
-    [project('app', 'my-app', [file('CLAUDE.md'), file('AGENTS.md'), file('GEMINI.md')])],
-    ['Claude', 'Codex', 'Gemini'].map((name, i) =>
-      sheet(name.toLowerCase(), name, [], { tool: name.toLowerCase(), w: 230, from: i + 1 }),
-    ),
-  ],
-  links: ['claude', 'codex', 'gemini'].map((to, i) => ({ from: `app.${i}`, to, on: i + 1 })),
   look: { 0: '' },
 };
 
@@ -201,15 +186,9 @@ export const instructionsConvert: Story = {
         { icon: FileText, w: 250, from: 3 },
       ),
     ],
-    [
-      sheet('codex', 'Codex', [], { tool: 'codex', w: 210, from: 4 }),
-      sheet('cursor', 'Cursor', [], { tool: 'cursor', w: 210, from: 4 }),
-    ],
+    [sheet('codex', 'Codex', [], { tool: 'codex', w: 210, from: 4 })],
   ],
-  links: [
-    { from: 'all', to: 'codex', on: 4 },
-    { from: 'all', to: 'cursor', on: 4, wait: 0.15 },
-  ],
+  links: [{ from: 'all', to: 'codex', on: 4 }],
   flies: [{ at: 3, from: 'claude', to: 'all', text: 'CLAUDE.md', icon: FileText }],
   look: { 0: '' },
 };

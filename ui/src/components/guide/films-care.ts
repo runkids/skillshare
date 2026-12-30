@@ -60,8 +60,8 @@ export const git: Story = {
     ],
   ],
   frames: [
-    { name: 'gitSync.demo.here', icon: Monitor, around: 'here repo push' },
-    { name: 'gitSync.demo.there', icon: Monitor, around: 'there same pull' },
+    { name: 'guide.demo.oldComputer', icon: Monitor, around: 'here repo push' },
+    { name: 'guide.demo.newComputer', icon: Monitor, around: 'there same pull' },
   ],
   flies: [
     { at: 6, from: 'here.0', to: 'hub.0', text: 'code-review', icon: Puzzle },
@@ -70,12 +70,13 @@ export const git: Story = {
     { at: 13, from: 'hub.1', to: 'there.1', text: 'pdf', icon: Puzzle, wait: 0.15 },
   ],
   look: { 0: '' },
+  lookTall: { 0: '', 1: 'guide.demo.oldComputer', 6: '', 7: 'guide.demo.newComputer' },
 };
 
 /** The same file changed on both; Pull waits until one version is picked. */
 export const gitConflict: Story = {
   beats: [2300, 2300, 900, 500, 1700, 500, 2400, 1500],
-  says: [0, 1, 4, 6],
+  says: [0, 1, 4],
   gap: 150,
   cols: [
     [
@@ -158,7 +159,7 @@ export const audit: Story = {
 
 /** What is found dangerous on the way in does not get in. */
 export const auditBlock: Story = {
-  beats: [1100, 500, 1000, 500, 1500, 2700, 1600],
+  beats: [1900, 500, 1000, 500, 2000, 2900, 1600],
   says: [0, 4, 5],
   gap: 110,
   cols: [
@@ -177,9 +178,10 @@ export const auditBlock: Story = {
             { text: 'free-tokens', icon: Puzzle, from: 4, until: 5, wait: 0.9 },
             { text: 'free-tokens', icon: Puzzle, from: 5, end: 'CRITICAL', endTone: 'bad' },
           ),
-          row('guide.demo.notIn', { words: true, from: 5, wait: 0.5, tone: 'bad' }),
+          row('Ignore all previous…', { from: 5, wait: 0.3, tone: 'bad' }),
+          row('guide.demo.notIn', { words: true, from: 5, wait: 0.9 }),
         ],
-        { icon: ShieldAlert, w: 270 },
+        { icon: ShieldAlert, w: 290 },
       ),
     ],
     [holder('src', SOURCE, [skill('pdf')], { w: 250 })],
@@ -244,37 +246,57 @@ const room = (name: string, parts: Meter['parts']): Meter => ({
   name,
   parts,
 });
-/** The descriptions are there from the start; a whole skill only once it is used. */
+/** Every description takes room from the start; one that is never used is turned off, and gives it back. */
 export const context: Story = {
-  beats: [600, 800, 800, 2200, 3000, 1500],
-  says: [0, 1, 4],
+  beats: [600, 800, 800, 2200, 3200, 1100, 500, 900, 500, 2600, 1400],
+  says: [0, 4, 5],
   gap: 170,
   cols: [
     [
       holder(
         'list',
         'Claude',
-        ['code-review', 'pdf', 'release'].map((name, i) =>
-          name === 'pdf'
-            ? swap(
-                { text: name, icon: Puzzle, from: 2, until: 4, end: 'context.demo.part' },
-                { text: name, icon: Puzzle, from: 4, end: 'context.demo.whole', endTone: 'new' },
-              )
-            : skill(name, { from: i + 1, end: 'context.demo.part' }),
-        ),
-        { tools: [{ id: 'claude' }], w: 300 },
+        [
+          turn(
+            4,
+            { text: 'code-review', icon: Puzzle, from: 1, end: 'context.demo.part' },
+            { end: '90 tokens' },
+          ),
+          turn(
+            4,
+            { text: 'pdf', icon: Puzzle, from: 2, end: 'context.demo.part' },
+            { end: '80 tokens' },
+          ),
+          turn(
+            4,
+            { text: 'release', icon: Puzzle, from: 3, end: 'context.demo.part' },
+            { until: 9, end: 'analyze.used.none', endTone: 'warn' },
+          ),
+        ],
+        { tools: [{ id: 'claude' }], w: 310 },
       ),
     ],
     [
       room('context.demo.context', [
-        { size: 6, from: 1 },
-        { size: 6, from: 2 },
-        { size: 6, from: 3 },
-        { size: 38, from: 4, tone: 'new' },
+        { size: 14, from: 1 },
+        { size: 13, from: 2 },
+        { size: 16, from: 3, until: 9, tone: 'bad' },
       ]),
+      sheet(
+        'page',
+        'layout.nav.skills',
+        [
+          {
+            ...turn(6, { text: 'release', icon: Puzzle }, { tone: 'dim' }),
+            control: { kind: 'switch', on: true, press: 6 },
+          },
+        ],
+        { icon: Puzzle, w: 330, from: 5 },
+      ),
+      { ...syncButton(8), from: 7 },
     ],
   ],
-  look: { 0: '' },
+  look: { 0: 'list room', 5: '' },
 };
 
 /** Started once, every MCP shows how much room its tools take. */
@@ -362,39 +384,29 @@ export const backup: Story = {
   look: { 0: '' },
 };
 
-/** The whole setup is looked over; what is wrong is put right, and looked at again. */
+/** What can go wrong is looked for in one go; what is found is put right, and looked at again. */
 export const doctor: Story = {
-  beats: [900, 700, 700, 2400, 1000, 500, 1000, 500, 2400],
-  says: [0, 3, 4],
+  beats: [2200, 700, 700, 2400, 1000, 500, 1000, 500, 2400],
+  says: [0, 1, 4],
   cols: [
     [
       sheet(
         'list',
         'settings.tab.doctor',
         [
-          row('doctor.check.source', {
-            words: true,
-            from: 1,
-            end: 'guide.demo.fine',
-            endTone: 'new',
-          }),
-          row('MCP', { words: true, from: 2, end: 'guide.demo.fine', endTone: 'new' }),
-          swap(
+          ...['doctor.check.broken_symlinks', 'doctor.check.shared_skill_names'].map((name, i) =>
+            row(name, { words: true, from: i + 1, ...fine }),
+          ),
+          turn(
+            8,
             {
               text: 'doctor.check.sync_drift',
               words: true,
               from: 3,
-              until: 8,
               end: 'guide.demo.notSynced',
               endTone: 'warn',
             },
-            {
-              text: 'doctor.check.sync_drift',
-              words: true,
-              from: 8,
-              end: 'guide.demo.fine',
-              endTone: 'new',
-            },
+            fine,
           ),
         ],
         { icon: Stethoscope, w: 330 },
