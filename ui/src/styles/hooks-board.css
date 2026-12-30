@@ -53,6 +53,31 @@
   .hb .ss-map-bar {
     box-shadow: var(--sh-box);
   }
+  /* Each moment keeps one colour wherever it is drawn; two kinds of hook never share a list, so Git's reuse them. */
+  svg[data-mo] {
+    color: var(--ink-3);
+  }
+  svg:is([data-mo='start'], [data-mo='pre-commit']) {
+    color: var(--c-target);
+  }
+  svg:is([data-mo='send'], [data-mo='commit-msg']) {
+    color: var(--c-skill);
+  }
+  svg:is([data-mo='pre'], [data-mo='pre-push']) {
+    color: var(--warn);
+  }
+  svg:is([data-mo='post'], [data-mo='post-merge']) {
+    color: var(--c-mcp);
+  }
+  svg:is([data-mo='stop'], [data-mo='post-checkout']) {
+    color: var(--c-plugin);
+  }
+  svg[data-mo='compact'] {
+    color: var(--c-extra);
+  }
+  svg[data-mo='end'] {
+    color: var(--c-agent);
+  }
   .hb-hid {
     position: absolute;
     top: -4px;
@@ -66,6 +91,10 @@
     color: var(--ink-2);
     cursor: pointer;
     transition: opacity 0.2s ease;
+  }
+  .hb-hid:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   @starting-style {
     .hb-hid {

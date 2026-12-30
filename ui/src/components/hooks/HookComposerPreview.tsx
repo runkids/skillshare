@@ -219,7 +219,7 @@ export default function HookComposerPreview({ d, accounts, taken, hint, runsAt, 
           setRan(true);
         }
       },
-      firing ? 2200 : 900,
+      firing ? 1200 : 500,
     );
     return () => clearTimeout(id);
   }, [step, steps.length, firing, key]);

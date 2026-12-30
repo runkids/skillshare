@@ -101,7 +101,7 @@ export function When({ d, set, taken, onToggle, offered, missing, bad, setHint }
               onFocus={(e) => e.target.matches(':focus-visible') && show()}
               onBlur={hide}
             >
-              <Icon size={18} />
+              <Icon size={18} data-mo={none ? undefined : slot} />
               <span>{slotName(t, slot)}</span>
             </button>
           );

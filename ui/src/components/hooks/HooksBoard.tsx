@@ -774,7 +774,7 @@ export default function HooksBoard({
                   onClick={() => toggle(id, { col: s })}
                   {...hovers(id)}
                 >
-                  <Icon size={16} className="shrink-0 text-ink-3" />
+                  <Icon size={16} data-mo={s} className="shrink-0" />
                   <span className="two pe-6">
                     <b className="truncate">{slotName(t, s)}</b>
                     <small className="truncate">{slotWhat(t, s)}</small>

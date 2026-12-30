@@ -32,7 +32,7 @@ export function Mark({ owner, slot, agent }: { owner?: HookOwner; slot?: Slot; a
   const Icon = agent ? Folder : slot ? ICON[slot] : owner?.mine ? Webhook : SquareTerminal;
   return (
     <span className={`ss-cat ${owner?.mine ? 'hooks' : 'plain'}`} aria-hidden="true">
-      <Icon size={16} />
+      <Icon size={16} data-mo={agent ? undefined : slot} />
     </span>
   );
 }

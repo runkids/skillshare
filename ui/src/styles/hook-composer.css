@@ -121,7 +121,6 @@
     background: var(--accent-bg);
     color: var(--ink);
   }
-  .hc-mo[aria-pressed='true'] > svg,
   .hc-pick.tool[aria-pressed='true'] > svg {
     color: var(--ink);
   }
@@ -382,7 +381,7 @@
     flex: none;
   }
   .hc-card.fire {
-    animation: hc-fire 1.3s var(--spring);
+    animation: hc-fire 0.8s var(--spring);
   }
   .hc-card.fire::after {
     content: '';
@@ -391,7 +390,7 @@
     border-radius: inherit;
     box-shadow: 0 0 0 2px var(--ink);
     opacity: 0;
-    animation: hc-ring 1.3s ease-out;
+    animation: hc-ring 0.8s ease-out;
   }
   @keyframes hc-fire {
     0% {
