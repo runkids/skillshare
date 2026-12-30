@@ -32,9 +32,9 @@ func read(t *testing.T, path string) string {
 }
 
 func TestImportLines_SkipsFencesAndProse(t *testing.T) {
-	content := "# Title\n@rules/a.md\nsee @b.md here\n```\n@not-an-import\n```\n  @~/c.md\n"
-	if got := ImportLines(content); !slices.Equal(got, []int{2, 7}) {
-		t.Errorf("ImportLines = %v, want [2 7]", got)
+	content := "# Title\n@rules/a.md\nsee @b.md here\n```\n@not-an-import\n```\n  @~/c.md\n@~/my\\ rules/d.md\n"
+	if got := ImportLines(content); !slices.Equal(got, []int{2, 7, 8}) {
+		t.Errorf("ImportLines = %v, want [2 7 8]", got)
 	}
 }
 
@@ -105,6 +105,21 @@ func TestPlanConvert_AppendIntoExistingShared(t *testing.T) {
 	want := Change{Path: shared, Status: ChangeModified, Before: "# Team\n\n", After: "# Team\n\nBe brief.\n"}
 	if changes[0] != want {
 		t.Errorf("shared change = %+v, want %+v", changes[0], want)
+	}
+}
+
+func TestPlanConvert_ManagedImportEscapesSpaces(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "CLAUDE.md")
+	shared := filepath.Join(dir, "Mobile Documents", "AGENTS.md")
+	write(t, src, "Be brief.\n")
+
+	changes, err := PlanConvert(src, ConvertOptions{Method: MethodImport, KeepToolLines: true, Dest: shared, Managed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := changes[1].After; !strings.Contains(got, `/Mobile\ Documents/AGENTS.md`) {
+		t.Errorf("CLAUDE.md = %q, want the space escaped", got)
 	}
 }
 
@@ -342,6 +357,18 @@ func TestProjectReach(t *testing.T) {
 	}
 	if r := ProjectReach(root, "codex", config.InstructionsTarget{Path: "AGENTS.md"}); r.How != ReachDirect {
 		t.Errorf("codex = %+v", r)
+	}
+}
+
+func TestProjectReach_ImportWithEscapedSpace(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "my project")
+	agents := filepath.Join(root, "AGENTS.md")
+	write(t, agents, "a\n")
+	write(t, filepath.Join(root, "CLAUDE.md"), "@"+strings.ReplaceAll(filepath.ToSlash(agents), " ", `\ `)+"\n")
+	claude := config.InstructionsTarget{Path: "CLAUDE.md", Fallback: "AGENTS.md", Import: true}
+
+	if r := ProjectReach(root, "claude", claude); r.How != ReachImport {
+		t.Errorf("claude = %+v, want import", r)
 	}
 }
 

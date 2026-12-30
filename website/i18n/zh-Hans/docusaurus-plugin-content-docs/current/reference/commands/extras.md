@@ -617,7 +617,8 @@ extras:
 
 `import` 把 `@` 行放在 `<!-- skillshare:instructions:begin -->` 与
 `<!-- skillshare:instructions:end -->` 之间，从不改动文件的其余部分。只对会展开
-`@` import 的工具使用它，例如 Claude Code。
+`@` import 的工具使用它，例如 Claude Code。路径中的空格会写成 `\ `，因为 Claude Code 遇到普通空格
+就会结束 import；旧版本写入的不带反斜杠的行，会在下次 sync 时改写。
 
 规则：
 

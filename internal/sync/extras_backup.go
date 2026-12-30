@@ -215,7 +215,7 @@ func recordExtraAttach(path, name string, data []byte, perm os.FileMode) error {
 }
 
 // recordExtraRestorePoint backs up the file at path when a target is attached
-// over it and records that content as what restore puts back. importLine, left
+// over it and records that content as what restore puts back. An import line, left
 // in the file by an earlier import mode, is not part of the user's file and is
 // dropped from the record.
 func recordExtraRestorePoint(f ExtraFile) error {
@@ -228,7 +228,7 @@ func recordExtraRestorePoint(f ExtraFile) error {
 		// What this extra put there before the mode switch (an import line or
 		// a content block) is not the user's file; restoring must not bring it back.
 		managed := false
-		if stripped, changed := removeImportLine(string(data), f.importLine()); changed {
+		if stripped, changed := f.removeImport(string(data)); changed {
 			managed = true
 			data = []byte(stripped)
 		}

@@ -184,13 +184,13 @@ func fenceRun(line string) (byte, int) {
 // blockSrc is the source name written into the block: the same path the
 // import line would use, so the two modes name a source alike.
 func (f ExtraFile) blockSrc() string {
-	return filepath.ToSlash(strings.TrimPrefix(f.importLine(), "@"))
+	return filepath.ToSlash(f.importPath())
 }
 
 // ownsContentBlock matches a block written for this source by either of the
-// names importLine can produce.
+// names importPath can produce.
 func (f ExtraFile) ownsContentBlock(b contentBlock) bool {
-	return b.src == filepath.ToSlash(f.Source) || b.src == filepath.ToSlash(strings.TrimPrefix(f.relativeImportLine(), "@"))
+	return b.src == filepath.ToSlash(f.Source) || b.src == f.relativeImportPath()
 }
 
 // blockBody is the source content as it is written between the markers,
