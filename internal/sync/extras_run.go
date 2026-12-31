@@ -141,5 +141,10 @@ func SyncExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, 
 		return nil, fmt.Errorf("extensions are not supported for single-file extras")
 	}
 	f := NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode)
-	return SyncExtraFile(f.WithSiblings(extra, opts.ResolvePath), opts.DryRun, opts.ProjectRoot)
+	f = f.WithSiblings(extra, opts.ResolvePath)
+	result, err := SyncExtraFile(f, opts.DryRun, opts.ProjectRoot)
+	if err == nil && opts.DryRun {
+		claimPreviewedFile(f, result, opts.previewed)
+	}
+	return result, err
 }

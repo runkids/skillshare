@@ -296,7 +296,7 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 			sourceDir = config.ResolveExtrasSourceDir(extra, extrasSource, source)
 		}
 		if extra.File != "" {
-			out = append(out, extraFileDiffEntries(extra, sourceDir, projectRoot)...)
+			out = append(out, extraFileDiffEntries(extra, sourceDir, projectRoot, preview.Previewed)...)
 			continue
 		}
 		for _, t := range extra.Targets {
@@ -363,10 +363,12 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 }
 
 // extraFileDiffEntries reports each target of a single-file extra as one item.
-func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot string) []extrasDiffEntry {
+func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot string, previewed map[string]bool) []extrasDiffEntry {
 	var out []extrasDiffEntry
 	for _, t := range extra.Targets {
-		f := syncpkg.NewExtraFile(sourceDir, extra.File, resolveExtrasTargetPath(projectRoot, t.Path), t.As, t.Mode)
+		resolve := func(path string) string { return resolveExtrasTargetPath(projectRoot, path) }
+		f := syncpkg.NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode)
+		syncpkg.ClaimExtraFile(f.WithSiblings(extra, resolve), previewed)
 		entry := extrasDiffEntry{Name: extra.Name, Target: t.Path, Mode: f.Mode, Items: []extrasDiffItem{}}
 		switch status := syncpkg.ExtraFileStatus(f); status {
 		case "synced":

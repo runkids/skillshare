@@ -99,7 +99,7 @@ func previewExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 		sourceDir := sourceResolver(extra)
 
 		if extra.File != "" {
-			results = append(results, collectExtraFileDiff(extra, sourceDir, resolveTarget)...)
+			results = append(results, collectExtraFileDiff(extra, sourceDir, resolveTarget, previewed)...)
 			continue
 		}
 
@@ -301,10 +301,11 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 }
 
 // collectExtraFileDiff reports each target of a single-file extra as one item.
-func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string, resolveTarget func(string) string) []extraDiffResult {
+func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string, resolveTarget func(string) string, previewed map[string]bool) []extraDiffResult {
 	var results []extraDiffResult
 	for _, t := range extra.Targets {
 		f := sync.NewExtraFile(sourceDir, extra.File, resolveTarget(t.Path), t.As, t.Mode)
+		sync.ClaimExtraFile(f.WithSiblings(extra, resolveTarget), previewed)
 		r := extraDiffResult{extraName: extra.Name, targetPath: t.Path, mode: f.Mode}
 		switch status := sync.ExtraFileStatus(f); status {
 		case "synced":

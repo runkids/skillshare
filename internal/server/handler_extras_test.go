@@ -1036,6 +1036,30 @@ func TestHandleExtrasDiff_ListsWhatSyncRemoves(t *testing.T) {
 	}
 }
 
+// A single-file extra before it takes the leftover link over.
+func TestHandleExtrasDiff_SingleFileExtraTakesALinkOver(t *testing.T) {
+	targetDir := t.TempDir()
+	extras := []config.ExtraConfig{
+		{Name: "one", File: "x.md", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+		{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+	}
+	s, sourceDir := newTestServerWithExtras(t, extras, "")
+	oneDir, rulesDir := config.ResolveExtrasSourceDir(extras[0], "", sourceDir), config.ResolveExtrasSourceDir(extras[1], "", sourceDir)
+	for _, path := range []string{filepath.Join(oneDir, "x.md"), filepath.Join(rulesDir, "keep.md")} {
+		if err := os.WriteFile(path, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(rulesDir, "x.md"), filepath.Join(targetDir, "x.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff", nil))
+	if rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), `"prune"`) {
+		t.Errorf("want no removal, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandleExtrasDiff_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
 	targetDir := filepath.Join(t.TempDir(), "rules")
 	extras := []config.ExtraConfig{{
@@ -1213,7 +1237,7 @@ func TestExtrasDiff_SourceThatLinksToTheTargetFile(t *testing.T) {
 		t.Errorf("sync leaves the file as it is, but the diff lists %+v", got)
 	}
 	extra := config.ExtraConfig{Name: "rules", File: "a.md", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "symlink"}}}
-	got := extraFileDiffEntries(extra, src, "")
+	got := extraFileDiffEntries(extra, src, "", nil)
 	if len(got) != 1 || len(got[0].Items) != 1 || got[0].Items[0].Reason != syncpkg.OwnSourceReason {
 		t.Errorf("single-file extra: got %+v", got)
 	}

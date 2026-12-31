@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -706,6 +707,7 @@ func pruneExtraMerge(sourcePath, targetPath string, files []string, flatten, lin
 				}
 				return false
 			})
+			removed = append(removed, replacedParents(targetPath, sourcePath, expected, copies)...)
 		}
 	}
 	// Outputs another extra's extension converted share this manifest,
@@ -729,7 +731,25 @@ func pruneExtraMerge(sourcePath, targetPath string, files []string, flatten, lin
 	}
 	removed = append(removed, pruned...)
 	slices.Sort(removed)
-	return removed, errs
+	return slices.Compact(removed), errs
+}
+
+// replacedParents names the links that sync removes to make a folder for the
+// files in expected: their source was a file and is a folder now. The prune may
+// not see them, since Windows cannot read a file link that leads to a folder.
+func replacedParents(targetPath, sourcePath string, expected map[string]bool, copies *copyTracker) (parents []string) {
+	checked := map[string]bool{".": true}
+	for name := range expected {
+		if dir := filepath.Dir(name); !checked[dir] {
+			checked[dir] = true
+			if parent, err := extraManagedParent(targetPath, sourcePath, name, copies); err == nil && parent != "" {
+				if rel, err := filepath.Rel(targetPath, parent); err == nil {
+					parents = append(parents, rel)
+				}
+			}
+		}
+	}
+	return parents
 }
 
 // ExtraRemovals names what a sync without --force removes from target of the
@@ -758,12 +778,16 @@ func ExtraRemovals(name, sourcePath string, target config.ExtraTargetConfig, fil
 	return firstPreviewed(opts.Previewed, target.Path, removed), empty.KeptSources()
 }
 
-// claimPreviewed adds to seen the links that this extra replaces: an extra after
-// it that shares the folder no longer removes them. outputExt is what its extension, if any, names the files.
+// claimPreviewed adds to seen what this extra replaces, links and the copies that
+// stood in for them: an extra after it that shares the folder no longer removes
+// them. outputExt is what its extension, if any, names the files. An output that
+// a conversion would find unchanged is not known without running the extension.
 func claimPreviewed(seen map[string]bool, sourcePath string, target config.ExtraTargetConfig, mode, outputExt string, force bool, files []string) {
 	if seen == nil || mode != "copy" && (mode != "merge" || !canCreateFileLink()) {
 		return
 	}
+	converted := target.Extension != ""
+	copies := loadCopyTracker(target.Path)
 	outputs := map[string]string{}
 	for _, rel := range files {
 		out, taken := ExtraOutputRel(rel, target.Flatten, outputExt, outputs)
@@ -771,26 +795,67 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 			continue
 		}
 		path, src := filepath.Join(target.Path, out), filepath.Join(sourcePath, rel)
-		if info, err := os.Lstat(path); err != nil || !utils.IsLinkMode(path, info.Mode()) {
+		info, err := os.Lstat(path)
+		if err != nil {
 			continue
 		}
-		if replacesLink(src, mode, target.Extension != "") && (force || !KeepsLink(path, sourcePath, src)) {
+		replaced := force
+		switch {
+		case utils.IsLinkMode(path, info.Mode()):
+			replaced = force || !KeepsLink(path, sourcePath, src)
+		case info.IsDir():
+			replaced = false
+		case mode == "merge":
+			replaced = copies.owns(out)
+		case !converted:
+			replaced = force && !contentEqual(src, path)
+		}
+		if replaced && replacesForGood(src, mode, converted) {
 			seen[previewedKey(path)] = true
 		}
 	}
 }
 
-// replacesLink reports whether nothing is left for a later extra to remove once
-// sync has put src where a link was.
-func replacesLink(src, mode string, converted bool) bool {
+// replacesForGood reports whether nothing is left for a later extra to remove
+// once sync has put src where a link or copy was.
+func replacesForGood(src, mode string, converted bool) bool {
 	info, err := os.Stat(src)
 	switch {
-	case converted: // a failed conversion leaves the link
+	case converted: // a failed conversion leaves what was there
 		return err == nil && !info.IsDir()
-	case mode == "copy": // skips a folder, and removes the link before a copy that fails
+	case mode == "copy": // skips a folder, and removes the old file before a copy that fails
 		return err != nil || !info.IsDir()
 	}
-	return err == nil // a link to a missing file is broken again
+	// A link to a missing file is broken again. Windows refuses to make one after
+	// the old link is gone.
+	return err == nil || runtime.GOOS == "windows"
+}
+
+// ClaimExtraFile is claimPreviewed for a single-file extra, for previews that do
+// not run SyncExtraFile.
+func ClaimExtraFile(f ExtraFile, seen map[string]bool) {
+	if result, err := SyncExtraFile(f, true, ""); err == nil {
+		claimPreviewedFile(f, result, seen)
+	}
+}
+
+// claimPreviewedFile adds f's target to seen when the sync that result previews
+// replaces what is there.
+func claimPreviewedFile(f ExtraFile, result *ExtraResult, seen map[string]bool) {
+	info, err := os.Lstat(f.Target)
+	if seen == nil || err != nil || result.Skipped > 0 {
+		return
+	}
+	link := utils.IsLinkMode(f.Target, info.Mode())
+	replaced := link || f.Mode != "copy" || !contentEqual(f.Source, f.Target)
+	if f.Mode == "import" || isContentBlockMode(f.Mode) {
+		// These write through a link, so one that works is still there after.
+		_, statErr := os.Stat(f.Target)
+		replaced = result.planned != nil && (!link || statErr != nil)
+	}
+	if replaced {
+		seen[previewedKey(f.Target)] = true
+	}
 }
 
 // previewedKey names path the same however its folder is spelled.

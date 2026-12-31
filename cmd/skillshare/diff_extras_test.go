@@ -482,3 +482,21 @@ func TestCollectExtrasDiff_ListsWhatSyncRemoves(t *testing.T) {
 		t.Errorf("doctor: errors %q, warnings %q", errs, warnings)
 	}
 }
+
+// A single-file extra before it takes the leftover link over.
+func TestCollectExtrasDiff_SingleFileExtraTakesALinkOver(t *testing.T) {
+	src, target := map[string]string{"one": t.TempDir(), "rules": t.TempDir()}, t.TempDir()
+	writeTestFile(t, src["one"], "x.md", "")
+	writeTestFile(t, src["rules"], "keep.md", "")
+	if err := os.Symlink(filepath.Join(src["rules"], "x.md"), filepath.Join(target, "x.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	targets := []config.ExtraTargetConfig{{Path: target}}
+	extras := []config.ExtraConfig{{Name: "one", File: "x.md", Targets: targets}, {Name: "rules", Targets: targets}}
+	got := collectExtrasDiff(extras, "", func(e config.ExtraConfig) string { return src[e.Name] }, config.ExpandPath, nil)
+	for _, item := range got[1].items {
+		if item.action == "remove" {
+			t.Errorf("listed a removal that sync does not make: %+v", item)
+		}
+	}
+}

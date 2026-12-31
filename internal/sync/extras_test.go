@@ -2,6 +2,7 @@ package sync
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -2041,64 +2042,90 @@ func TestExtraRemovals_FileMovedToAnotherExtra(t *testing.T) {
 	}
 }
 
-// Whether a link is left for the later extra to remove depends on what the
-// earlier one can put in its place.
+// Whether anything is left for the later extra to remove depends on what the
+// earlier one replaces and what it can put there.
 func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 	if !CanCreateFileLink() {
 		t.Skip("file links unavailable")
 	}
-	merge, copied, converted := config.ExtraTargetConfig{}, config.ExtraTargetConfig{Mode: "copy"}, config.ExtraTargetConfig{Extension: "same"}
+	mode := func(m string) config.ExtraTargetConfig { return config.ExtraTargetConfig{Mode: m} }
+	extension := config.ExtraTargetConfig{Extension: "same"}
+	broken := 1 // Linux and macOS link to a missing file; Windows only removes the old link
+	if runtime.GOOS == "windows" {
+		broken = 0
+	}
+	const deadLink, liveLink, tracked = "a dead link", "a live link", "a copy in place of a link"
 	for _, tt := range []struct {
-		name   string
-		target config.ExtraTargetConfig
-		source string // what x.md is in the earlier extra
-		force  bool   // x.md is still in the later extra, whose filter leaves it out
+		target config.ExtraTargetConfig // of the earlier extra
+		file   bool                     // the earlier extra is a single-file one
+		source string                   // what x.md is in the earlier extra
+		there  string                   // what x.md is in the target
+		force  bool
 		want   int
 	}{
-		{"merge, dead link", merge, "dead", false, 1},
-		{"merge, folder link", merge, "folder", false, 0},
-		{"merge, file, force", merge, "file", true, 0},
-		{"copy, dead link", copied, "dead", false, 0},
-		{"copy, folder link", copied, "folder", false, 1},
-		{"extension, dead link", converted, "dead", false, 1},
-		{"extension, folder link", converted, "folder", false, 1},
+		{mode("merge"), false, "dead", deadLink, false, broken},
+		{mode("merge"), false, "folder", deadLink, false, 0},
+		{mode("merge"), false, "file", liveLink, false, 1},
+		{mode("merge"), false, "file", liveLink, true, 0},
+		{mode("merge"), false, "file", tracked, false, 0},
+		{mode("copy"), false, "dead", deadLink, false, 0},
+		{mode("copy"), false, "folder", deadLink, false, 1},
+		{mode("copy"), false, "file", tracked, false, 1},
+		{mode("copy"), false, "file", tracked, true, 0},
+		{mode("copy"), false, "same", tracked, true, 1},
+		{extension, false, "dead", deadLink, false, 1},
+		{extension, false, "folder", deadLink, false, 1},
+		{mode("merge"), true, "file", deadLink, false, 0},
+		{mode("merge"), true, "file", tracked, false, 0},
+		{mode("copy"), true, "file", deadLink, false, 0},
+		{mode("copy"), true, "file", tracked, false, 0},
+		{mode("copy"), true, "same", tracked, false, 1},
+		{mode("import"), true, "file", tracked, false, 0},
+		{mode("append"), true, "file", tracked, false, 0},
+		{mode("import"), true, "file", liveLink, false, 1},
+		{mode("append"), true, "file", liveLink, false, 1},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s%s, file %v, %s over %s, force %v", tt.target.Mode, tt.target.Extension, tt.file, tt.source, tt.there, tt.force), func(t *testing.T) {
 			later, tgt := setupExtrasTest(t, map[string]string{"stay.md": "", "x.md": "later"})
-			first, folder := t.TempDir(), t.TempDir()
-			tt.target.Path = tgt
-			run := func(dryRun bool) int {
-				opts := ExtraRunOptions{
-					DryRun: dryRun, Force: tt.force, ResolvePath: config.ExpandPath, Previewed: map[string]bool{},
-					ResolveExtension: func(ext string) (*ExtensionSpec, error) {
-						if ext == "" {
-							return nil, nil
-						}
-						return &ExtensionSpec{Run: []string{"cat"}}, nil
-					},
-				}
-				RunExtraTargets(config.ExtraConfig{Name: "first", Targets: []config.ExtraTargetConfig{tt.target}}, first, opts)
-				extra := config.ExtraConfig{Name: "later", Targets: []config.ExtraTargetConfig{{Path: tgt, Exclude: []string{"x.md"}}}}
-				return RunExtraTargets(extra, later, opts).Targets[0].Result.Pruned
+			first, elsewhere := t.TempDir(), t.TempDir()
+			opts := ExtraRunOptions{
+				Force: tt.force, ResolvePath: config.ExpandPath,
+				ResolveExtension: func(string) (*ExtensionSpec, error) { return &ExtensionSpec{Run: []string{"cat"}}, nil },
 			}
-			if err := os.Symlink(filepath.Join(later, "x.md"), filepath.Join(tgt, "x.md")); err != nil {
+			laterExtra := config.ExtraConfig{Name: "later", Targets: []config.ExtraTargetConfig{{Path: tgt}}}
+			restore := SetFileLinksForTest(tt.there != tracked)
+			RunExtraTargets(laterExtra, later, opts)
+			restore()
+			if tt.there == liveLink {
+				laterExtra.Targets[0].Exclude = []string{"x.md"}
+			} else if err := os.Remove(filepath.Join(later, "x.md")); err != nil {
 				t.Fatal(err)
 			}
-			if !tt.force {
-				os.Remove(filepath.Join(later, "x.md"))
-			}
+
 			x := filepath.Join(first, "x.md")
 			var err error
 			switch tt.source {
 			case "file":
 				err = os.WriteFile(x, []byte("first"), 0644)
+			case "same":
+				err = os.WriteFile(x, []byte("later"), 0644)
 			case "folder":
-				err = os.Symlink(folder, x)
+				err = os.Symlink(elsewhere, x)
 			case "dead":
-				err = os.Symlink(filepath.Join(folder, "nowhere"), x)
+				err = os.Symlink(filepath.Join(elsewhere, "nowhere"), x)
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			tt.target.Path = tgt
+			firstExtra := config.ExtraConfig{Name: "first", Targets: []config.ExtraTargetConfig{tt.target}}
+			if tt.file {
+				firstExtra.File = "x.md"
+			}
+			run := func(dryRun bool) int {
+				opts.DryRun, opts.Previewed = dryRun, map[string]bool{}
+				RunExtraTargets(firstExtra, first, opts)
+				return RunExtraTargets(laterExtra, later, opts).Targets[0].Result.Pruned
 			}
 			if preview, pruned := run(true), run(false); preview != tt.want || pruned != tt.want {
 				t.Errorf("dry run counted %d, sync removed %d, want %d", preview, pruned, tt.want)
