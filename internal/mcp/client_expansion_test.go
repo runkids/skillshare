@@ -118,7 +118,7 @@ func TestGeminiImportHTTP(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(geminiPath), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(geminiPath, []byte(`{"mcpServers":{"docs":{"url":"https://docs.example.com/mcp","type":"http"}}}`), 0600); err != nil {
+	if err := os.WriteFile(geminiPath, []byte(`{"mcpServers":{"gemini-docs":{"url":"https://docs.example.com/mcp","type":"http"}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	candidates, err := s.ImportClient("gemini")
@@ -127,6 +127,33 @@ func TestGeminiImportHTTP(t *testing.T) {
 	}
 	if len(candidates) != 1 || len(candidates[0].Problems) != 0 || candidates[0].Server.URL != "https://docs.example.com/mcp" || candidates[0].Server.Transport != "streamable-http" {
 		t.Fatalf("ImportClient gemini type=http: %+v", candidates)
+	}
+	c := candidates[0]
+	c.Server.Targets = []string{"gemini"}
+	m := Mutation{Name: c.Name, Server: &c.Server, Resolutions: []Resolution{{Target: "gemini", Name: c.Name, Action: "adopt"}}}
+	if _, err := s.Mutate(m, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if plan, err := s.Preview(); err != nil || plan.Blocked {
+		t.Fatalf("sync blocked after adoption: %+v, %v", plan, err)
+	}
+	if _, err := s.Apply(""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGeminiOwnershipRequiresExplicitHTTP(t *testing.T) {
+	url := "https://example.org/mcp"
+	want := entryHash(managedEntry("gemini", map[string]any{"httpUrl": url}))
+	for _, entry := range []map[string]any{
+		{"url": url},
+		{"url": url, "type": "sse"},
+		{"url": url, "type": "http", "httpUrl": url},
+		{"url": url, "type": "http", "command": "other"},
+	} {
+		if entryHash(managedEntry("gemini", entry)) == want {
+			t.Fatalf("ambiguous or SSE entry matches HTTP: %v", entry)
+		}
 	}
 }
 
