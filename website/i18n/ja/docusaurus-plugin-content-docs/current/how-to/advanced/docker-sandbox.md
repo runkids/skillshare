@@ -246,6 +246,8 @@ spec:
           emptyDir: {}
 ```
 
+`home` ボリュームは `emptyDir` なので、Pod が置き換えられると設定とインストール済みの Skill は失われます。保持するには、代わりに UID 10001 が書き込める PersistentVolumeClaim を使用してください。
+
 ---
 
 ## Dev プロファイル {#dev-profile}
