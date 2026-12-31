@@ -13,7 +13,7 @@ import CodeView from '../CodeView';
 import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import { hookLabel, hookMessage } from './hooksView';
 
 /** The list item for the Skillshare source; every native file is numbered after it. */
@@ -174,7 +174,7 @@ export function HooksConfigView({
             </span>
             {content !== undefined && <CopyButton value={content} />}
           </div>
-          {view.isPending && <Spinner size="sm" />}
+          {view.isPending && <CodeSkeleton />}
           {file?.error && (
             <div className="ss-note warn">
               <span className="flex-1">{hookMessage(t, file.error)}</span>

@@ -17,7 +17,7 @@ Skillshare does not translate events between Agents. Each Agent gets its own nat
 
 The script in this example is `scripts/status.mjs` in the project. It must exit 0 and print to stdout only what the model should read. It runs with the project root as its working directory.
 
-Declare the Entry under `hooks.projects` in the global config. The key is the project's absolute root, and it must be the Git repository root: the Codex and OpenCode bindings resolve paths from the repository root, and with a subfolder key such as a monorepo package, neither added the status in a test run. Command bindings do not expand `{files}` (only Git bindings do), so each command changes to the project root itself:
+Declare the Entry under `hooks.projects` in the global config. The key is the project's absolute root, and it must be the Git repository root: the Codex and OpenCode bindings resolve paths from the repository root, and with a subfolder key such as a monorepo package, neither added the status in a test run. The script belongs to the project rather than to the hook, so `{files}` does not reach it, and each command changes to the project root itself:
 
 ```yaml
 hooks:

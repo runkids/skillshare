@@ -9,7 +9,7 @@ import { ToastProvider } from '../Toast';
 import HooksScope from './HooksScope';
 import HookDialog from './HookDialog';
 import HooksRemoveDialog from './HooksRemoveDialog';
-import HooksSyncBox, { HooksSyncDialog } from './HooksSyncBox';
+import HooksSyncDialog from './HooksSyncDialog';
 
 vi.mock('../CodeEditor', () => ({
   default: ({
@@ -310,7 +310,11 @@ describe('project row preview', () => {
     vi.mocked(hooksApi.preview).mockResolvedValue(plan([mine('update')]));
     vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
     wrap(<HooksScope data={conflictData()} project={APP} header={() => null} />);
-    await user.click(screen.getByRole('button', { name: 'Take over native hooks · lint' }));
+    await user.click(screen.getByRole('button', { name: /^lint/ }));
+    await user.click(screen.getByRole('button', { name: 'Compare' }));
+    const compare = await screen.findByRole('dialog', { name: /lint/ });
+    await user.click(within(compare).getByRole('radio', { name: "Skillshare's" }));
+    await user.click(within(compare).getByRole('button', { name: "Use Skillshare's" }));
     const dialog = await screen.findByRole('dialog', { name: 'Take over lint?' });
     expect(hooksApi.preview).toHaveBeenCalledWith(takeover);
     expect(hooksApi.configure).not.toHaveBeenCalled();
@@ -344,43 +348,6 @@ describe('project row preview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Stop managing hooks here' }));
     expect(await screen.findByText('refused')).toBeInTheDocument();
     expect(onRemoved).not.toHaveBeenCalled();
-  });
-
-  it('lists pending changes a line per hook, under the project they are written to', () => {
-    wrap(
-      <HooksSyncBox
-        plan={{
-          ...plan([]),
-          blocked: false,
-          changes: [
-            change({ target: 'claude', name: 'fmt', root: APP, action: 'add' }),
-            change({ target: 'claude', name: 'fmt', action: 'add' }),
-            change({ target: 'codex', name: 'fmt', action: 'add' }),
-          ],
-        }}
-      />,
-    );
-    const lines = screen.getAllByText('fmt');
-    expect(lines).toHaveLength(2);
-    expect(lines[0].parentElement).toHaveTextContent('2 targets');
-    const project = screen.getByTitle(APP);
-    expect(lines[0].compareDocumentPosition(project)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(project.compareDocumentPosition(lines[1])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it('offers no Codex trust in a project, even with a Codex hook', () => {
-    wrap(
-      <HooksSyncBox
-        project={APP}
-        plan={{
-          ...plan([]),
-          blocked: false,
-          changes: [change({ target: 'codex', name: 'lint', root: APP, action: 'add' })],
-        }}
-      />,
-    );
-    expect(screen.getByRole('button', { name: 'Sync hooks' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Trust Codex hooks' })).not.toBeInTheDocument();
   });
 
   it('allows taking over all conflicting native hooks when multiple hooks conflict', async () => {
