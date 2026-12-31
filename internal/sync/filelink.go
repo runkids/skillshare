@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/resource"
@@ -63,6 +64,8 @@ type copyTracker struct {
 	dir     string
 	m       *Manifest
 	changed bool
+
+	sourceFiles map[string][]string // files of other extras' source folders, for heldByOther
 }
 
 func loadCopyTracker(dir string) *copyTracker {
@@ -305,8 +308,8 @@ func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir 
 	}
 }
 
-// heldByOther reports whether rel is an agent's copy, or was made from the
-// source folder of another extra that still has the file. Such a copy stays with
+// heldByOther reports whether rel is an agent's copy, was converted by another
+// extra, or was copied from another extra's source that still has it. Such a copy stays with
 // its maker, as a link would, when this extra has the same content for it.
 func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 	key := filepath.ToSlash(rel)
@@ -317,8 +320,30 @@ func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 	if dir == "" || dir == sourceDir {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(dir, rel))
-	return err == nil && !utils.SameDir(dir, sourceDir)
+	if utils.SameDir(dir, sourceDir) {
+		return false
+	}
+	if _, converted := t.m.Sources[key]; converted {
+		return true
+	}
+	if _, err := os.Stat(filepath.Join(dir, rel)); err == nil {
+		return true
+	}
+	if filepath.Base(rel) != rel {
+		return false
+	}
+	// With flatten, the file is in a subfolder of its source.
+	files, known := t.sourceFiles[dir]
+	if !known {
+		files, _ = DiscoverExtraFiles(dir)
+		if t.sourceFiles == nil {
+			t.sourceFiles = make(map[string][]string)
+		}
+		t.sourceFiles[dir] = files
+	}
+	return slices.ContainsFunc(files, func(file string) bool {
+		return filepath.Base(file) == rel && contentEqual(filepath.Join(dir, file), filepath.Join(t.dir, rel))
+	})
 }
 
 // linkCopiesFrom returns the copies made in place of links into sourceDir. One
