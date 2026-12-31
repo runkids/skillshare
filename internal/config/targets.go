@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -589,6 +590,26 @@ func envTrue(v string) bool {
 		return true
 	}
 	return false
+}
+
+// GeminiCLIInstalled checks for the command or Gemini CLI's runtime marker.
+// Antigravity CLI also reads ~/.gemini/skills, and Skillshare can create
+// settings.json itself. Neither proves that Gemini CLI is installed.
+func GeminiCLIInstalled() bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	// Discovery offers the built-in ~/.gemini/skills path. A CLI using
+	// a different home is not evidence for that default destination.
+	if custom := os.Getenv("GEMINI_CLI_HOME"); custom != "" && !utils.PathsEqual(filepath.Clean(custom), filepath.Clean(home)) {
+		return false
+	}
+	if _, err := exec.LookPath("gemini"); err == nil {
+		return true
+	}
+	info, err := os.Stat(filepath.Join(home, ".gemini", "installation_id"))
+	return err == nil && info.Mode().IsRegular()
 }
 
 // DetectDir returns the install directory that identifies a target's tool,
