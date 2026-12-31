@@ -974,18 +974,7 @@ func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, d
 func copyDiscoveredSkill(discovery *DiscoveryResult, skill SkillInfo, dest, finalDest string) error {
 	// Determine source path in temp repo
 	sourceRoot := discoverySourceRoot(discovery)
-	var srcPath string
-	if discovery.Source.HasSubdir() {
-		// Subdir discovery: paths are relative to the subdir
-		if skill.Path == "." {
-			srcPath = filepath.Join(sourceRoot, discovery.Source.Subdir)
-		} else {
-			srcPath = filepath.Join(sourceRoot, discovery.Source.Subdir, skill.Path)
-		}
-	} else {
-		// Whole-repo discovery: paths are relative to repo root
-		srcPath = filepath.Join(sourceRoot, skill.Path)
-	}
+	srcPath := discovery.SkillDir(skill)
 
 	// In a repo-root orchestrator (root SKILL.md + children), the root skill
 	// has no directory boundary — the entire repo root is its "directory",

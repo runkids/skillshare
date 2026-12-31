@@ -515,3 +515,183 @@ func TestParseUpdateArgs_Discover(t *testing.T) {
 		t.Error("--discover with --dry-run must be refused: a dry run installs nothing")
 	}
 }
+
+// A name taken by a skill in another folder is skipped too: installing at the
+// top level would leave two skills with one name, and a tool that loads skills
+// by name could pick the other one.
+func TestUpdateDiscover_SkipsANameUsedInAnotherFolder(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		t.Run(fmt.Sprintf("project=%t", project), func(t *testing.T) {
+			f := newDiscoverFixture(t, project, []string{"a"}, "")
+			f.publish(t, "taken", "---\nname: taken\n---\n# upstream taken\n")
+			mine := filepath.Join(f.source, "team", "taken")
+			if err := os.MkdirAll(mine, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mineSkill := "---\nname: taken\n---\n# mine\n"
+			if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte(mineSkill), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			output, err := f.update(t, "--all", "--discover")
+			if err != nil {
+				t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+			}
+			if !strings.Contains(output, "name already in use") {
+				t.Errorf("output does not say why taken was skipped:\n%s", output)
+			}
+			if _, err := os.Stat(filepath.Join(f.source, "taken")); err == nil {
+				t.Errorf("a second taken was installed at the top level:\n%s", output)
+			}
+			if body, _ := os.ReadFile(filepath.Join(mine, "SKILL.md")); string(body) != mineSkill {
+				t.Errorf("the existing skill was changed: %q", body)
+			}
+		})
+	}
+}
+
+// The name a skill already uses in its SKILL.md counts as taken as well, even
+// when its folder is called something else.
+func TestUpdateDiscover_SkipsANameASkillUsesInItsFrontmatter(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	f.publish(t, "taken", "---\nname: taken\n---\n# upstream taken\n")
+	mine := filepath.Join(f.source, "team", "mine")
+	if err := os.MkdirAll(mine, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("---\nname: taken\n---\n# mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := f.update(t, "--all", "--discover")
+	if err != nil {
+		t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "name already in use") {
+		t.Errorf("output does not say why taken was skipped:\n%s", output)
+	}
+	if _, err := os.Stat(filepath.Join(f.source, "taken")); err == nil {
+		t.Errorf("a second taken was installed at the top level:\n%s", output)
+	}
+}
+
+// A new skill whose folder name differs from the name in its SKILL.md is
+// caught by that name too: the tool that loads skills by name would see two
+// skills called taken.
+func TestUpdateDiscover_SkipsANewSkillsFrontmatterNameInUse(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	f.publish(t, "tools", "---\nname: taken\n---\n# upstream taken\n")
+	mine := filepath.Join(f.source, "team", "taken")
+	if err := os.MkdirAll(mine, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("---\nname: taken\n---\n# mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := f.update(t, "--all", "--discover")
+	if err != nil {
+		t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "name already in use") {
+		t.Errorf("output does not say why tools was skipped:\n%s", output)
+	}
+	if _, err := os.Stat(filepath.Join(f.source, "tools")); err == nil {
+		t.Errorf("the conflicting skill was installed under a free folder name:\n%s", output)
+	}
+}
+
+// Two new skills of one repository whose frontmatter names match: the first
+// keeps the name, the second is skipped instead of installing beside it.
+func TestUpdateDiscover_SkipsASecondNewSkillWithTheSameName(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	f.publish(t, "one/tools", "---\nname: twin\n---\n# one\n")
+	f.publish(t, "two/other", "---\nname: twin\n---\n# two\n")
+
+	output, err := f.update(t, "--all", "--discover")
+	if err != nil {
+		t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "name already in use") {
+		t.Errorf("output does not say why the second twin was skipped:\n%s", output)
+	}
+	installed := 0
+	for _, rel := range []string{"tools", "other"} {
+		if _, err := os.Stat(filepath.Join(f.source, rel, "SKILL.md")); err == nil {
+			installed++
+		}
+	}
+	if installed != 1 {
+		t.Errorf("%d of the two twin skills were installed, want 1:\n%s", installed, output)
+	}
+}
+
+func TestUpdateDiscover_FlatNameUsesInstallGroup(t *testing.T) {
+	for _, tc := range []struct {
+		into, existing, incoming string
+		collides                 bool
+	}{
+		{"", "team/taken", "team__taken", true},
+		{"team", "team__taken", "taken", true},
+		{"other", "team/taken", "team__taken", false},
+	} {
+		t.Run(tc.into+"/"+tc.incoming, func(t *testing.T) {
+			f := newDiscoverFixture(t, false, []string{"a"}, tc.into)
+			f.publish(t, tc.incoming, "# new\n")
+			mine := filepath.Join(f.source, tc.existing)
+			if err := os.MkdirAll(mine, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("# mine\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			out := f.updateJSON(t, "--all", "--discover")
+			if f.installed(filepath.Join(tc.into, tc.incoming)) == tc.collides || len(out.NewSkills) != 0 {
+				t.Fatalf("unexpected install or retry: %+v", out)
+			}
+			if tc.collides && !slices.ContainsFunc(out.Items, func(item updateJSONItem) bool {
+				return item.Name == tc.incoming && item.Status == "skipped" && item.Error == "name already in use"
+			}) {
+				t.Fatalf("missing collision: %+v", out.Items)
+			}
+		})
+	}
+}
+
+func TestUpdateDiscover_IncompleteNameScan(t *testing.T) {
+	for _, unreadable := range []string{"team", "team/mine/SKILL.md"} {
+		t.Run(unreadable, func(t *testing.T) {
+			f := newDiscoverFixture(t, false, []string{"a"}, "")
+			f.publish(t, "taken", "# upstream\n")
+			mine := filepath.Join(f.source, "team", "mine")
+			if err := os.MkdirAll(mine, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("---\nname: taken\n---\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			blocked := filepath.Join(f.source, unreadable)
+			info, err := os.Stat(blocked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(blocked, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod(blocked, info.Mode()) })
+			if file, err := os.Open(blocked); err == nil {
+				file.Close()
+				t.Skip("permissions are not enforced here")
+			}
+			out := f.updateJSON(t, "--all", "--discover")
+			if f.installed("taken") || !slices.Equal(newSkillPaths(out), []string{"skills/taken"}) {
+				t.Fatalf("expected a manual retry without an install: %+v", out)
+			}
+			if !slices.ContainsFunc(out.Items, func(item updateJSONItem) bool {
+				return item.Name == "taken" && item.Status == "failed" && strings.Contains(item.Error, "skill names")
+			}) {
+				t.Fatalf("missing scan failure: %+v", out.Items)
+			}
+		})
+	}
+}
