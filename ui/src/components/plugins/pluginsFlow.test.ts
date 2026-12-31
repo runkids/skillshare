@@ -23,6 +23,7 @@ import {
   herdrPackageTest,
   reviewChanges,
   syncTodo,
+  checkedPlan,
   updatesFound,
   updatedTargets,
   updatesLeft,
@@ -225,7 +226,11 @@ describe('plugins flow', () => {
       digest: 'reviewed-digest',
     };
     const found = { name: 'driver', target: 'pi', binding: observed };
-    checks({ name: 'driver', plan: plan('r', { ...found, action: 'update-available' }) });
+    const addedComponents = ['hooks'];
+    checks({
+      name: 'driver',
+      plan: plan('r', { ...found, action: 'update-available', addedComponents }),
+    });
     streams({
       name: 'driver',
       plan: plan('r2', { ...found, action: 'update' }),
@@ -235,13 +240,16 @@ describe('plugins flow', () => {
     });
     const { now, onPreviewed } = flow();
     await act(() => now().check());
-    await waitFor(() => expect(now().updates).toEqual({ driver: { pi: observed } }));
+    await waitFor(() =>
+      expect(now().updates).toEqual({ driver: { pi: { ...observed, addedComponents } } }),
+    );
     expect(now().review).toBeNull();
     expect(onPreviewed).not.toHaveBeenCalled();
     await act(() => now().updateMany([{ name: 'driver', targets: ['pi'] }]));
-    expect(vi.mocked(pluginsApi.update).mock.calls[0][0]).toEqual([
-      { name: 'driver', targets: ['pi'], seen: { pi: observed } },
-    ]);
+    // As sent: the server refuses a field it does not know, such as addedComponents.
+    expect(JSON.parse(JSON.stringify(vi.mocked(pluginsApi.update).mock.calls[0][0]))).toStrictEqual(
+      [{ name: 'driver', targets: ['pi'], seen: { pi: observed } }],
+    );
     expect(now().updates).toEqual({ driver: {} });
     expect(now().batch).toEqual([
       {
@@ -1206,6 +1214,15 @@ describe('plugins flow rules', () => {
     expect(
       updatesFound(plan('r', { action: 'update-available' }, { name: 'other', action: 'noop' })),
     ).toEqual({ demo: { codex: { version: '', commit: undefined } } });
+  });
+
+  it('still names what an update adds when a later check cannot reach the Agent', () => {
+    const found = updatesFound(
+      plan('r', { action: 'update-available', addedComponents: ['hooks'] }),
+    );
+    expect(checkedPlan({ demo: plan('r2', { action: 'blocked' }) }, found)?.changes).toMatchObject([
+      { action: 'update-available', addedComponents: ['hooks'] },
+    ]);
   });
 
   const pending = { demo: { codex: { version: '1.1.0' }, claude: { version: '1.1.0' } } };

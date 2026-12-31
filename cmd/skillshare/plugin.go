@@ -708,6 +708,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				if r.Message != "" {
 					ui.Note(r.Message)
 				}
+				for _, c := range p.Changes {
+					if r.Status == "installed" && c.Name == r.Name && c.Target == r.Target {
+						noteAddedComponents(c)
+					}
+				}
 			}
 			printPluginSkippedTargets(result.SkippedTargets)
 			if len(bundleUpdateAll) > 0 {
@@ -772,6 +777,12 @@ func logPluginOperation(s *plugin.Service, action string, err error, start time.
 	}
 }
 
+func noteAddedComponents(c plugin.Change) {
+	if len(c.AddedComponents) > 0 {
+		ui.Note("new since the installed version: " + strings.Join(c.AddedComponents, ", "))
+	}
+}
+
 // printPluginPlan prints one row per change, marking blocked ones as
 // failures, with what each includes and why beneath.
 func printPluginPlan(p *plugin.Plan) {
@@ -802,6 +813,7 @@ func printPluginPlan(p *plugin.Plan) {
 		if len(c.Components) > 0 {
 			ui.Note("includes " + strings.Join(c.Components, ", "))
 		}
+		noteAddedComponents(c)
 		if c.Message != "" {
 			ui.Note(c.Message)
 		}

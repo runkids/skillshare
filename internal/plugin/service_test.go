@@ -437,6 +437,79 @@ func TestCheckCarriesTheSourceDigestTheUpdateWouldInstall(t *testing.T) {
 	}
 }
 
+// A new version that brings hooks can run commands the reviewed one could not, so both the
+// check and the update preview must name what is new beside what the plugin includes.
+func TestCheckAndUpdateNameTheComponentsAVersionAdds(t *testing.T) {
+	root := fixture(t)
+	s, _, _ := fakeClaude(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude"}})
+	added := func(action string) []string {
+		t.Helper()
+		p, err := s.Preview(context.Background(), Request{Action: action, Name: "demo", Targets: []string{"claude"}})
+		if err != nil || len(p.Changes) != 1 {
+			t.Fatalf("%s: %+v %v", action, p, err)
+		}
+		return p.Changes[0].AddedComponents
+	}
+	writePluginFile(t, root, "skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo\n---\nEdited")
+	if got := added("check"); len(got) != 0 {
+		t.Fatalf("an edited skill adds %v, want nothing", got)
+	}
+	writePluginFile(t, root, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
+	for _, action := range []string{"check", "update"} {
+		if got := added(action); !slices.Equal(got, []string{"hooks"}) {
+			t.Errorf("%s adds %v, want [hooks]", action, got)
+		}
+	}
+}
+
+func TestUpdateNamesTheComponentsAChangedSourceAdds(t *testing.T) {
+	root, other := fixture(t), fixture(t)
+	writePluginFile(t, other, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
+	s, _, _ := fakeClaude(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude"}})
+	data, err := os.ReadFile(s.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.ReplaceAll(string(data), root, other)
+	if err := os.WriteFile(s.ConfigPath, []byte(changed), 0644); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "update", Name: "demo", Targets: []string{"claude"}})
+	if err != nil || len(p.Changes) != 2 {
+		t.Fatalf("update = %+v %v, want the old copy removed and the new one installed", p, err)
+	}
+	if got := p.Changes[1].AddedComponents; !slices.Equal(got, []string{"hooks"}) {
+		t.Fatalf("the new source adds %v, want [hooks]", got)
+	}
+}
+
+// An older Skillshare did not detect every component it installed.
+func TestCheckDoesNotCallAnUnrecordedComponentNew(t *testing.T) {
+	root := fixture(t)
+	writePluginFile(t, root, "hooks/hooks.json", `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
+	s, _, _ := fakeClaude(t)
+	applyPluginRequest(t, s, Request{Action: "add", Source: root, Plugin: "demo", Targets: []string{"claude"}})
+	d := readState(t, s)
+	b := d.packages["demo"].Bindings["claude"]
+	b.Components = []string{"skills"}
+	d.packages["demo"].Bindings["claude"] = b
+	if err := s.saveState(d); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"noop", "update-available"} {
+		p, err := s.Preview(context.Background(), Request{Action: "check", Name: "demo", Targets: []string{"claude"}})
+		if err != nil || len(p.Changes) != 1 || p.Changes[0].Action != want {
+			t.Fatalf("check = %+v %v, want %s", p, err, want)
+		}
+		if got := p.Changes[0].AddedComponents; len(got) != 0 {
+			t.Errorf("%s: the installed copy has %v, want nothing new", want, got)
+		}
+		writePluginFile(t, root, "skills/demo/SKILL.md", "---\nname: demo\ndescription: Demo\n---\nEdited")
+	}
+}
+
 func TestManagedMarketplaceNameShowsThePlugin(t *testing.T) {
 	root := fixture(t)
 	for _, manifest := range []string{".claude-plugin/plugin.json", ".codex-plugin/plugin.json"} {

@@ -337,6 +337,8 @@ export interface PluginPlan {
     messageKey?: string;
     messageArgs?: Record<string, string>;
     components?: string[];
+    /** Those of `components` the installed version did not have. */
+    addedComponents?: string[];
     preservedKeys?: string[];
     logo?: string;
     binding?: PluginBinding;
@@ -383,12 +385,14 @@ export interface PluginUpdate {
   sourceRef?: string;
   plugin?: string;
   entry?: string;
+  /** What the version includes and the installed one did not. Shown only; the server does not take it back. */
+  addedComponents?: string[];
 }
 /** One plugin of a batch update, with what the check showed per Agent so a source that moved since is not installed. */
 export interface PluginUpdateItem {
   name: string;
   targets: PluginTarget[];
-  seen?: Record<PluginTarget, PluginUpdate>;
+  seen?: Record<PluginTarget, Omit<PluginUpdate, 'addedComponents'>>;
 }
 export type PluginUpdateEvent =
   | { event: 'start'; name: string }

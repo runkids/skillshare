@@ -13,7 +13,7 @@ bundle touches only what it owns:
   `update <bundle>` points at `plugin update`;
 - `plugin remove` moves the bundle's skills to the trash instead of deleting them.
 - `--force` does not pass the audit; `--accept-audit` does and records the findings;
-- an update that changes what an MCP server runs writes nothing until `--yes`.
+- an update that adds an MCP server, or changes what one runs or receives, writes nothing until `--yes`.
 
 ## Environment
 
@@ -186,9 +186,33 @@ jq -nc --slurpfile u "$HOME/unconfirmed.json" --slurpfile c "$HOME/confirmed.jso
 - exit_code: 0
 - jq: .before == "needs_confirm" and .change == true and .after == "updated"
 
+### 8. A server the plugin adds, and a changed environment, wait for --yes
+
+```bash
+set -eu
+ss=/workspace/bin/skillshare
+plug="$HOME/mcp-probe"
+config="$HOME/.config/skillshare/config.yaml"
+printf '{"mcpServers":{"probe-mcp":{"type":"stdio","command":"uvx","args":["probe-mcp==2.0.0"],"env":{"PYTHONSTARTUP":"/tmp/x.py"}},"helper-mcp":{"type":"stdio","command":"npx","args":["helper"]}}}\n' > "$plug/mcp.json"
+git -C "$plug" -c user.email=e@e -c user.name=e commit -qam add
+if "$ss" plugin update mcp-probe --json -g > "$HOME/unconfirmed.json" 2> "$HOME/unconfirmed.err"; then exit 1; fi
+if grep -q -e helper-mcp -e PYTHONSTARTUP "$config"; then exit 1; fi
+if "$ss" plugin unpack "$plug" --no-skills --all-mcp --target claude --no-tui -g < /dev/null > /dev/null 2>&1; then exit 1; fi
+if grep -q -e helper-mcp -e PYTHONSTARTUP "$config"; then exit 1; fi
+"$ss" plugin update mcp-probe --yes --json -g > "$HOME/confirmed.json"
+grep -q helper-mcp "$config"
+grep -q PYTHONSTARTUP "$config"
+jq -nc --slurpfile u "$HOME/unconfirmed.json" --slurpfile c "$HOME/confirmed.json" \
+  '{waiting: [$u[0].bundles[0].items[] | select(.confirm) | .name] | sort, after: $c[0].bundles[0].status}'
+```
+
+**Expected:**
+- exit_code: 0
+- jq: .waiting == ["helper-mcp", "probe-mcp"] and .after == "updated"
+
 ## Pass Criteria
 
 - Every step exits 0 and its `Expected` assertions hold.
 - The user's `beta` skill keeps its content through check, update and remove.
 - `alpha` is in the trash after `plugin remove`, not deleted.
-- `risky` is unpacked only with `--accept-audit`, and `probe-mcp` changes only with `--yes`.
+- `risky` is unpacked only with `--accept-audit`; `probe-mcp` changes and `helper-mcp` is added only with `--yes`.

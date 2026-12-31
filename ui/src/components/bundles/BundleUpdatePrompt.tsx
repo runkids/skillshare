@@ -7,7 +7,7 @@ import McpRunDiff from './McpRunDiff';
 import type { useBundleActions } from './useBundles';
 
 /**
- * An update that stopped before writing anything: either its MCP servers would run something else,
+ * An update that stopped before writing anything: either MCP servers would be added or changed,
  * which the user confirms, or the audit stopped a skill, which "Update anyway" accepts. Both hold
  * for the commit shown.
  */
@@ -22,9 +22,7 @@ export default function BundleUpdatePrompt({
   const confirm = result.status === 'needs_confirm';
   const busy = actions.busy === result.name;
   const title = t(confirm ? 'bundle.manage.confirm.title' : 'install.blocked.title');
-  const shown = (result.items ?? []).filter((i) =>
-    confirm ? i.kind === 'mcp' && i.action === 'update' : i.action === 'blocked',
-  );
+  const shown = (result.items ?? []).filter((i) => (confirm ? i.confirm : i.action === 'blocked'));
   return (
     <DialogShell
       open
@@ -67,6 +65,8 @@ export default function BundleUpdatePrompt({
                   <span className="truncate font-mono font-semibold">{item.name}</span>
                   <McpRunDiff details={item.details ?? []} />
                 </span>
+                {/* Status labels stay English, as in the review dialog. */}
+                {item.action === 'install' && <span className="ss-tag inf">Add</span>}
               </div>
             ))}
           </div>

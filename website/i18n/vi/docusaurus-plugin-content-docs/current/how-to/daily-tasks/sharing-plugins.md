@@ -166,7 +166,8 @@ hỏi riêng, để lần kiểm tra không chờ danh mục plugin của nó. M
 một plugin mà CLI của Agent của nó không trả lời trong 3 phút; di chuột lên nó để xem lý do. Một hàng mà source của nó có phiên bản mới hơn hiển thị `old → new`, và
 nút tiêu đề ghi **Cập nhật N**. Nó mở một hộp thoại liệt kê mọi plugin
 có bản cập nhật, được đánh dấu theo mặc định, cùng các Agent nó được cài trên đó; bỏ đánh dấu một
-plugin hoặc một Agent để loại nó ra. **Cập nhật N plugin** chạy các lựa chọn lần lượt
+plugin hoặc một Agent để loại nó ra. **Mới trong phiên bản này** nêu những gì bản cập nhật thêm
+vào plugin, chẳng hạn hooks. **Cập nhật N plugin** chạy các lựa chọn lần lượt
 và hiển thị mỗi hàng là đang chờ, đang cập nhật, đã cập nhật, thất bại hoặc đã bỏ qua.
 **Dừng sau plugin này** hoàn tất plugin đang chạy và để lại phần còn lại. Một hàng thất bại
 nêu các Agent đã cập nhật và các Agent thất bại, cùng lỗi, và
