@@ -28,14 +28,21 @@ Open **Extras → Memory → Create memory**. To start with notes alone, choose 
 ![English Memory tab before initialization](/img/memory-empty-demo.png)
 
 This registers a source-only extra named `memory` and creates missing starter
-notes: `INDEX.md` is the short entry point; `LEARNED.md` records a lesson's date,
+notes: `index.md` is the short entry point; `learned.md` records a lesson's date,
 context, conclusion, and evidence. Existing notes and configuration are preserved.
+A folder that already has `INDEX.md` or `LEARNED.md` keeps using those files.
+If it has both `index.md` and `INDEX.md`, **Memory check** asks you to merge them,
+and Skillshare edits neither until then.
 
-![Memory with INDEX.md and LEARNED.md](/img/memory-starters-demo.png)
+![Memory with its index and lessons notes](/img/memory-starters-demo.png)
 
 The default global folder is `~/.config/skillshare/extras/memory/`. It also appears
 in **Extras → Folders & files**, initially without targets. Agents on this machine
 read this source directly; you do not need to sync copies of the notes to them.
+
+### Keep sensitive information out
+
+Notes can end up in a public repository. Do not save passwords, tokens, personal data or private links in notes or in instruction files such as `AGENTS.md`, and do not paste raw command output. The guidance and the copied prompts tell agents the same. Skillshare also refuses to save what looks like a credential, but it cannot check files an agent edits directly. See [Sensitive information](../../reference/commands/extras.md#sensitive-information).
 
 ## 2. Connect your tools
 
@@ -63,7 +70,7 @@ the review warns you about these tools and any known character limits.
 
 ![English Memory tab showing configured tools](/img/memory-connected-demo.png)
 
-Follow **Reading path** from the target’s instruction file through any shared file to `INDEX.md`. The agent opens linked notes as needed.
+Follow **Reading path** from the target’s instruction file through any shared file to the index. The agent opens linked notes as needed.
 
 The connection status describes the guidance files. To verify a read, run the check below. Sync stale shared instructions first. Skillshare skips unreadable files and preserves modified or malformed blocks for manual repair. If a file changes after preview, review it again.
 
@@ -72,13 +79,13 @@ If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and 
 ## 3. Add and index a note
 
 Click **New note** and enter `wiki/architecture.md` in **File name**. Leave **Link
-from INDEX.md** checked, then click **Create**. This checkbox is shown when
-`INDEX.md` is readable and is checked by default.
+from index.md** checked, then click **Create**. This checkbox is shown when
+the index is readable and is checked by default. It shows the name your index has.
 
 ![English New note dialog with a nested filename and index-link checkbox](/img/memory-folder-demo.png)
 
 Skillshare creates missing subfolders and appends a relative Markdown link at the
-end of `INDEX.md`. The index update checks its version and backs up changes. If
+end of the index. The index update checks its version and backs up changes. If
 linking fails, the note remains created and a warning explains the partial
 result.
 
@@ -98,15 +105,15 @@ Keep durable decisions here and verify facts that may have changed.
 
 ## Retrieval
 
-Read INDEX.md first, then only the notes relevant to the current task.
+Read index.md first, then only the notes relevant to the current task.
 Update notes when the user asks you to remember a decision.
 ```
 
 ![English saved note in Markdown preview](/img/memory-note-demo.png)
 
-If the note is still unindexed after saving, choose **Add it**, check the proposed link, then confirm with **Add to INDEX.md**. Keep the index short.
+If the note is still unindexed after saving, choose **Add it**, check the proposed link, then confirm with **Add to index.md**. Keep the index short.
 
-Choose **N items to check** to open **Memory check**. For a broken link, review any suggested replacement or removal and choose **Fix this**. Edit the Markdown yourself if no suggestion fits.
+Choose **N items to check** to open **Memory check**. For a broken link, review any suggested replacement or removal and choose **Fix this**. Text beside a removed link stays. Edit the Markdown yourself if no suggestion fits.
 
 The tree lists titles in nested folders. After an external edit, select **Refresh** beside the search box. Open **More actions** beside **Edit** to switch between **View source** and **View preview**, copy the file path, open **History**, move or rename the note, or delete it. Relative links open other notes in the viewer.
 
@@ -116,8 +123,10 @@ The tree lists titles in nested folders. After an external edit, select **Refres
 
 Type `Retrieval` in the search box. The reading pane shows ranked passages
 with file paths and line numbers. The tree keeps all notes and collapses on
-narrow screens. Select a passage or a note in the tree to open it and clear
-the search. Turn on **Include superseded notes** to search older decisions, or **Include archived notes** to search notes you archived.
+narrow screens. Select a passage to open its note at that place, with the passage marked. If the note
+changed after the search, it opens without the mark and says so. Selecting a note in the tree also clears
+the search. A folder's own `index.md` comes first in that folder, and the folder names above a
+note's text open that index or show the folder in the tree. The button beside the number of passages shows what the search covers, **Current notes** at first. Open it and choose **Include superseded notes** to search older decisions, or **Include archived notes** to search notes you archived. When the root `index.md` declares `okf_version`, as in a folder this version creates, search leaves out the index, `log.md`, drafts and notes that are only marked deprecated. The same menu says how many, and offers **Include indexes, logs and inactive notes**. If nothing is found but a note that is left out holds every word, the empty result says so and has a button to include it. Files that cannot be read are named above the results.
 
 At the top of the Memory tab, choose **Notes for a new conversation**. Enter a task, choose which passages to include, check the text to paste, and copy it.
 
@@ -146,7 +155,7 @@ a deleted note.
 
 Connect at least one target, then choose **Check that they can read** at the top of the Memory tab.
 
-1. Copy the first prompt into the current conversation. It asks the agent to add a temporary `memory-check` line to this source's `INDEX.md`, preserving other content.
+1. Copy the first prompt into the current conversation. It asks the agent to add a temporary `memory-check` line to this source's index, preserving other content.
 2. Open a fresh conversation, in the same or another connected tool, and copy the second prompt. It contains the source path but not the verification value. Check the actual file read event, full path, and returned value against step 1.
 3. Copy the cleanup prompt to remove only that test line. The dialog keeps the test value across reopening and page reloads in this browser tab. If browser storage is unavailable, keep the page open until cleanup is done.
 
@@ -164,18 +173,18 @@ Copying these prompts stays disabled until the source scope is confirmed; projec
 
 Updated reading guidance suggests a useful retrospective or Dreaming opportunity once when repeated corrections or conflicting notes appear. It does not start a review. Skillshare never launches or schedules agents.
 
-Both update modes now request the date, reason, and available source or evidence for decisions and lessons, plus a one-line report of the saved content, project/shared scope, and file path after a successful write. For example: “Saved: run this project's tests in the devcontainer. Project memory: testing.md.” Use ordinary Markdown; no metadata schema is required. The editor shows the same provenance hint.
+Both update modes now request the date, reason, and available source or evidence for decisions and lessons, plus a one-line report of the saved content, project/shared scope, and file path after a successful write. For example: “Saved: run this project's tests in the devcontainer. Project memory: testing.md.” Use ordinary Markdown; metadata is optional. The editor shows the same provenance hint.
 
 Choose **Update** for one outdated group or **Update all** for all outdated guidance. Review the changes before confirming. Skillshare preserves manually edited blocks and existing notes.
 
-Read `INDEX.md` first. The guidance suggests `recall` for relevant passages and a direct Markdown search if the CLI is unavailable or fails. Use `brief` for a bounded summary and `doctor` for checks when needed. Neither runs automatically.
+The guidance names your index file and tells the agent to read it first. In a folder without an index it tells the agent to search. It suggests `recall` for relevant passages and a direct Markdown search if the CLI is unavailable or fails. Use `brief` for a bounded summary and `doctor` for checks when needed. Neither runs automatically.
 
-To save a lesson, ask the agent to update `LEARNED.md` with its context,
-conclusion, and evidence. Both modes read `INDEX.md` at the start of each task. Notes are user-owned:
+To save a lesson, ask the agent to update `learned.md` with its context,
+conclusion, and evidence. Both modes read the index at the start of each task. Notes are user-owned:
 `passive` guidance has agents point out facts worth keeping and update notes only
 at your request, and `active` guidance has them save such facts here instead of
 in the tool's own memory, as described above: a fact that fits in a sentence or two goes
-as one bullet under `## Notes` in `INDEX.md`, and only a longer note gets its own file. This feature does not enable native automatic memory,
+as one bullet under `## Notes` in the index, and only a longer note gets its own file. This feature does not enable native automatic memory,
 automatic learning, or an Obsidian integration.
 
 During Dreaming, recurring lessons can become proposals for task guides, project-wide instructions or automated tests. Approve project edits separately and keep the evidence.
@@ -217,7 +226,7 @@ body marks it as modified; a later connection review will preserve it.
 
 ## Find a lesson and pass on unfinished work
 
-From a project with memory initialized, put must-read guidance under `## Pinned` in `INDEX.md`. Search for two clues even when they appear on different lines.
+From a project with memory initialized, put must-read guidance under `## Pinned` in the index. Search for two clues even when they appear on different lines.
 
 ```bash
 skillshare extras memory recall "pnpm Docker" --limit 5 -p
@@ -293,25 +302,58 @@ note and leaves the moved note in place.
 
 Markdown links are not updated automatically, including links inside the moved
 note. Check suggested repairs in **Memory check** and edit any remaining links yourself.
-Keep `INDEX.md` at the source root because the
+Keep the index at the source root because the
 agent reading guidance points to it.
 
 ## Archive a note that no longer applies
 
-When a note is out of date and nothing replaces it, choose **More actions → Archive note** and enter why. The note stays in its folder with the date and reason on top, moves to the **Archived** group in the tree, and is left out of search and of the notes for a new conversation. Agents that follow the reading guidance skip it too. Open the note and choose **Restore** to make it current again; the text returns exactly as it was.
+When a note is out of date and nothing replaces it, choose **More actions → Archive note** and enter why. The note stays in its folder with the date and reason in its frontmatter, moves to the **Archived** group in the tree, and is left out of search and of the notes for a new conversation. Agents that follow the reading guidance skip it too. Open the note and choose **Restore** to make it current again; the text returns exactly as it was.
 
-A link to it in `INDEX.md` is not removed for you. **Memory check** lists it, with a fix that removes the link.
+A link to it in the index is not removed for you. **Memory check** lists it, with a fix that removes the link.
 
 ```bash
 version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
 skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
 ```
 
-Use `restore <note.md> --version <hash>` to undo it. To point readers at a newer note instead, use the `> Superseded by` line described in [`extras memory`](../../reference/commands/extras.md#extras-memory).
+Use `restore <note.md> --version <hash>` to undo it.
+
+## Point an old note at its replacement
+
+When a newer note replaces an old one, add two keys to the frontmatter of the old note. The path is relative to the old note.
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
+```
+
+Search then answers with the new note and names the one it replaces. The old note stays readable.
+
+:::caution Notes from v0.38.10
+v0.38.10 used a `> Superseded by [Current workflow](workflow.md)` line. That line is ordinary text now, so such a note appears in search and briefs again. Skillshare does not change your notes. Move the link yourself:
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+If the note already has frontmatter, add the two keys to it.
+
+Connected instruction files still teach the old line. Select **Update** next to them in the Memory tab.
+
+If several people share the folder, update Skillshare for everyone first. v0.38.10 does not read this frontmatter, so it shows replaced and archived notes as current. On a disk that tells upper and lower case apart, such as on Linux, it also does not find `index.md` and `learned.md`: running `extras memory init` there adds `INDEX.md` and `LEARNED.md`, which you then have to merge by hand.
+:::
 
 ## See what changed recently
 
-Choose **Memory → Recent changes** and pick 7, 30 or 90 days. When the memory folder is committed to Git, the list compares today's notes with the last commit before that period and counts each note once: added, edited, superseded, archived, restored or removed. Otherwise it lists file modification times only and says so. It reads local history only, never downloads anything and never shows note text. Below the list are the items **Memory check** finds now.
+Choose **Memory → Recent changes** and pick 7, 30 or 90 days. When the memory folder is committed to Git, the list compares today's notes with the last commit before that period and counts each note once: added, edited, superseded, archived, restored or removed. Without usable Git history it lists what Skillshare recorded in [`log.md`](/docs/reference/commands/extras#change-log): each note once, with the events of the period. New memory folders keep this log. To start one in a folder you already use, choose **Turn on the change log** in this dialog, or run `skillshare extras memory init --log`. Both add one key to the index and leave your notes as they are. Without a log it lists file modification times only. A label at the top says which of the three it used. It reads local history only, never downloads anything and never shows note text. Below the list are the items **Memory check** finds now.
 
 ```bash
 skillshare extras memory recap --days 30 -g
@@ -327,18 +369,32 @@ If people look for a note with words it does not contain, add a hint line under 
 > Keywords: publishing, ship, 發版
 ```
 
+## Frontmatter Skillshare reads
+
+Frontmatter is optional. Skillshare reads the keys of the [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) and keeps every other key as it is. See the [list of keys](../../reference/commands/extras.md#memory-frontmatter).
+
+### Edit it in fields
+
+Choose **More actions → Properties** on a note, or **Properties** in its editor. The form covers the type, description, tags, status, the note that replaces this one, the review interval and date, and sources. Only the fields you change are written. The text, your other keys, comments and line endings stay as they are. From the note, **Save** checks that nobody changed it meanwhile. From the editor, **Put in the draft** changes the draft only.
+
+![The Properties form of a note, with type, status, tags, review date and sources](/img/memory-properties-demo.png)
+
+An archived or replaced note keeps its status until you restore it or take the replacement out. `log.md` and the index of a subfolder have no properties. A verification is shown but never written: Skillshare does not know who checked a note.
+
 ## Schedule a review
 
-In the note editor, choose **Review after** and select 30, 60, 90 or 180 days. Save the draft. You can also add these two adjacent lines once and use any positive whole number of days.
+Open **Properties**, choose 30, 60, 90 or 180 days under **Review every**, and save. A note without a date gets its first one. Changing the interval never moves a date that is already there. To pick the day yourself, set **Next review**. You can also write the keys in the note's frontmatter and use any positive whole number of days.
 
-```markdown
-> Verified: 2026-12-01
-> Review after: 90d
+```yaml
+---
+stale_after: 2027-03-01
+x-skillshare-review-interval: 90d
+---
 ```
 
-On or after the due date, **Memory check** and `doctor` show a reminder. **Still valid** updates only the verification date. You can also edit or archive the note. Remove both lines to stop reminders. A due note remains available to search and briefs. Notes without a schedule never expire.
+`stale_after` is the date that counts. From that day on, **Memory check** and `doctor` show a reminder. The interval is optional: with it, **Still valid** sets the next date for you; without it, you choose the next date. Skillshare never records that a note was verified. You can also edit or archive the note. Remove both keys to stop reminders. A due note remains available to search and briefs. Notes without a date never expire.
 
-In project memory only, add a standalone quote such as `> Watch: ui/package.json` or `> Watch: README.md#Build`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. The note stays active.
+In project memory only, list the project files a note depends on in its frontmatter, such as `x-skillshare-watch: README.md#Build`, or a list with `ui/package.json`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. Neither result hides or changes the note.
 
 ## Delete a note
 

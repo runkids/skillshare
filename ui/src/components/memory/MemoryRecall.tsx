@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronRight, Search } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import type { MemoryNote, MemoryRecallHit } from '../../api/memory';
 import { useSettled } from '../../hooks/useSettled';
@@ -8,7 +8,7 @@ import { plural, useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import EmptyState from '../EmptyState';
 import Spinner from '../Spinner';
-import Switch from '../Switch';
+import { SkillContextMenu } from '../TargetMenu';
 import {
   leftOut,
   recallExcerpt,
@@ -45,11 +45,8 @@ export default function MemoryRecall({
   onOpen: (hit: MemoryRecallHit) => void;
 }) {
   const t = useT();
-  const switchId = useId();
-  const archivedId = useId();
   const [superseded, setSuperseded] = useState(false);
   const [archived, setArchived] = useState(false);
-  const skippedId = useId();
   const [inactive, setInactive] = useState(false);
   // Each request reads every note, so it waits for a pause in the typing, the first one too.
   const settled = useSettled(query, '');
@@ -75,7 +72,9 @@ export default function MemoryRecall({
   });
   const hits = data?.hits ?? [];
   const skipped = Object.values(data?.skipped ?? {}).reduce((sum, count) => sum + count, 0);
-  // Stays once offered: taking it away while the next results load would drop the focus on it.
+  // Stays once offered, so the choice does not come and go with each search.
+  const scope = useRef<HTMLButtonElement>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number }>();
   const [offered, setOffered] = useState(false);
   if (skipped > 0 && !offered) setOffered(true);
   const old = useMemo(
@@ -97,28 +96,31 @@ export default function MemoryRecall({
   };
   const unreadable = data?.unreadable ?? [];
   const left = leftOut(data?.left_out);
-  // The button goes away with the answer, so the focus moves to the switch it turned on.
-  const include = (id: string, turnOn: (on: boolean) => void) => () => {
-    turnOn(true);
-    document.querySelector<HTMLElement>(`[aria-labelledby="${id}"]`)?.focus();
-  };
-  const more = [
+  const kinds = [
     {
-      count: left.archived,
-      label: t('memory.recall.includeArchived'),
-      add: include(archivedId, setArchived),
-    },
-    {
-      count: left.superseded,
+      key: 'superseded',
       label: t('memory.recall.includeSuperseded'),
-      add: include(switchId, setSuperseded),
+      on: superseded,
+      set: setSuperseded,
+      left: left.superseded,
     },
     {
-      count: left.inactive,
-      label: t('memory.recall.includeSkipped'),
-      add: include(skippedId, setInactive),
+      key: 'archived',
+      label: t('memory.recall.includeArchived'),
+      on: archived,
+      set: setArchived,
+      left: left.archived,
     },
-  ].filter((choice) => choice.count > 0);
+    {
+      key: 'inactive',
+      label: t('memory.recall.includeSkipped'),
+      on: inactive,
+      set: setInactive,
+      left: left.inactive,
+    },
+  ];
+  const added = kinds.filter((kind) => kind.on).length;
+  const more = kinds.filter((kind) => kind.left > 0);
   const nothing = {
     missing: t('memory.noFolder'),
     empty: t('memory.empty'),
@@ -133,33 +135,49 @@ export default function MemoryRecall({
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5"
       aria-label={t('memory.recall.title')}
     >
-      <div className="flex min-h-[34px] shrink-0 flex-wrap items-center gap-3">
+      <div className="flex min-h-[34px] shrink-0 items-center gap-3">
         <h2 className="min-w-0 flex-1 text-[17px] font-bold" aria-live="polite">
           {hits.length === LIMIT
             ? t('memory.recall.first', { count: LIMIT })
             : hits.length > 0 &&
               t(plural('memory.recall.count', hits.length), { count: hits.length })}
         </h2>
-        {/* One group, so switches that do not fit beside the count go to a line of their own. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="flex items-center gap-2 text-[13px] text-ink-2">
-            <Switch checked={superseded} onChange={setSuperseded} aria-labelledby={switchId} />
-            <span id={switchId}>{t('memory.recall.includeSuperseded')}</span>
-          </span>
-          <span className="flex items-center gap-2 text-[13px] text-ink-2">
-            <Switch checked={archived} onChange={setArchived} aria-labelledby={archivedId} />
-            <span id={archivedId}>{t('memory.recall.includeArchived')}</span>
-          </span>
-          {offered && (
-            <span className="flex items-center gap-2 text-[13px] text-ink-2">
-              <Switch checked={inactive} onChange={setInactive} aria-labelledby={skippedId} />
-              <span id={skippedId}>
-                {t('memory.recall.includeSkipped')}
-                {!inactive && skipped > 0 && <span className="ss-cnt ms-1.5">{skipped}</span>}
-              </span>
-            </span>
-          )}
-        </div>
+        <button
+          ref={scope}
+          type="button"
+          className="ss-btn sm secondary shrink-0"
+          title={t('memory.recall.scopeTitle')}
+          aria-haspopup="menu"
+          aria-expanded={!!anchor}
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            const rtl = document.documentElement.dir === 'rtl';
+            setAnchor({ x: rtl ? box.left : box.right, y: box.bottom + 4 });
+          }}
+        >
+          {added > 0 ? t('memory.recall.scopeMore', { count: added }) : t('memory.recall.scope')}
+          <ChevronDown size={14} aria-hidden />
+        </button>
+        <SkillContextMenu
+          open={!!anchor}
+          onClose={() => setAnchor(undefined)}
+          anchorPoint={anchor}
+          align={document.documentElement.dir === 'rtl' ? 'start' : 'end'}
+          items={kinds
+            .filter((kind) => kind.key !== 'inactive' || offered)
+            .map((kind) => ({
+              key: kind.key,
+              label: kind.label,
+              checked: kind.on,
+              // Always there, so the labels line up whether ticked or not.
+              icon: <Check size={14} className={kind.on ? '' : 'invisible'} />,
+              description:
+                kind.key === 'inactive' && !kind.on && skipped > 0
+                  ? t('memory.recall.skippedNow', { count: skipped })
+                  : undefined,
+              onSelect: () => kind.set(!kind.on),
+            }))}
+        />
       </div>
       {!error && unreadable.length > 0 && (
         <div className="ss-note warn shrink-0 [overflow-wrap:anywhere]">
@@ -188,15 +206,19 @@ export default function MemoryRecall({
             action={
               more.length > 0 && (
                 <span className="flex flex-wrap justify-center gap-2">
-                  {more.map((choice) => (
+                  {more.map((kind) => (
                     <button
-                      key={choice.label}
+                      key={kind.key}
                       type="button"
                       className="ss-btn sm"
-                      onClick={choice.add}
+                      onClick={() => {
+                        // The button goes away with the answer, so the focus moves to the choice it made.
+                        kind.set(true);
+                        scope.current?.focus();
+                      }}
                     >
-                      {choice.label}
-                      <span className="ss-cnt">{choice.count}</span>
+                      {kind.label}
+                      <span className="ss-cnt">{kind.left}</span>
                     </button>
                   ))}
                 </span>

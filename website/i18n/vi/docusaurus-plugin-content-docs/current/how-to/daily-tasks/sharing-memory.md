@@ -27,13 +27,17 @@ Mở **Extras → Bộ nhớ → Tạo bộ nhớ**. Để bắt đầu chỉ v�
 
 ![Tab Bộ nhớ tiếng Anh trước khi khởi tạo](/img/memory-empty-demo.png)
 
-Điều này đăng ký một extra chỉ có source mang tên `memory` và tạo các ghi chú khởi đầu bị thiếu: `INDEX.md` là điểm vào ngắn; `LEARNED.md` ghi lại ngày, ngữ cảnh, kết luận và bằng chứng của một bài học. Các ghi chú và cấu hình hiện có được giữ nguyên.
+Điều này đăng ký một extra chỉ có source mang tên `memory` và tạo các ghi chú khởi đầu bị thiếu: `index.md` là điểm vào ngắn; `learned.md` ghi lại ngày, ngữ cảnh, kết luận và bằng chứng của một bài học. Các ghi chú và cấu hình hiện có được giữ nguyên. Thư mục đã có `INDEX.md` hoặc `LEARNED.md` tiếp tục dùng các file đó. Nếu thư mục có cả `index.md` và `INDEX.md`, **Kiểm tra bộ nhớ** yêu cầu bạn gộp chúng, và cho đến lúc đó Skillshare không chỉnh sửa file nào trong hai file này.
 
-![Bộ nhớ với INDEX.md và LEARNED.md](/img/memory-starters-demo.png)
+![Bộ nhớ với các ghi chú chỉ mục và bài học](/img/memory-starters-demo.png)
 
 Thư mục toàn cục mặc định là `~/.config/skillshare/extras/memory/`. Nó cũng xuất hiện
 trong **Extras → Thư mục & file**, ban đầu không có target. Các agent trên máy này
 đọc trực tiếp source này; bạn không cần sync các bản sao của ghi chú tới chúng.
+
+### Không đưa thông tin nhạy cảm vào {#keep-sensitive-information-out}
+
+Ghi chú có thể nằm trong một repository công khai. Đừng lưu mật khẩu, token, dữ liệu cá nhân hoặc liên kết riêng tư vào ghi chú hay file chỉ dẫn như `AGENTS.md`, và đừng dán nguyên kết quả lệnh. Phần hướng dẫn và các prompt được sao chép cũng dặn agent như vậy. Skillshare cũng từ chối lưu nội dung trông giống thông tin xác thực, nhưng không thể kiểm tra những file mà agent sửa trực tiếp. Xem [Thông tin nhạy cảm](../../reference/commands/extras.md#sensitive-information).
 
 ## 2. Kết nối các công cụ của bạn {#2-connect-your-tools}
 
@@ -60,7 +64,7 @@ bản xem lại cảnh báo bạn về các công cụ này và mọi giới h�
 
 ![Tab Bộ nhớ tiếng Anh hiển thị các công cụ đã cấu hình](/img/memory-connected-demo.png)
 
-Làm theo **Đường dẫn đọc** từ file hướng dẫn của target qua bất kỳ file dùng chung nào tới `INDEX.md`. Agent mở các ghi chú được liên kết khi cần.
+Làm theo **Đường dẫn đọc** từ file hướng dẫn của target qua bất kỳ file dùng chung nào tới chỉ mục. Agent mở các ghi chú được liên kết khi cần.
 
 Trạng thái kết nối mô tả các file hướng dẫn. Để xác minh một lần đọc, chạy kiểm tra bên dưới. Sync các hướng dẫn dùng chung đã cũ trước. Skillshare bỏ qua các file không thể đọc và giữ nguyên các khối đã sửa đổi hoặc không đúng định dạng để sửa thủ công. Nếu một file thay đổi sau khi xem trước, hãy xem lại nó.
 
@@ -69,13 +73,13 @@ Nếu một target đọc cả hai chế độ (`mixed_modes`), mở **Extras �
 ## 3. Thêm và lập chỉ mục một ghi chú {#3-add-and-index-a-note}
 
 Nhấp **Ghi chú mới** và nhập `wiki/architecture.md` vào **Tên file**. Để **Liên kết
-từ INDEX.md** được đánh dấu, rồi nhấp **Tạo**. Hộp kiểm này được hiển thị khi
-`INDEX.md` có thể đọc được và được đánh dấu theo mặc định.
+từ index.md** được đánh dấu, rồi nhấp **Tạo**. Hộp kiểm này được hiển thị khi
+chỉ mục có thể đọc được và được đánh dấu theo mặc định. Nó hiển thị đúng tên chỉ mục của bạn.
 
 ![Hộp thoại Ghi chú mới tiếng Anh với một tên file lồng nhau và hộp kiểm liên kết chỉ mục](/img/memory-folder-demo.png)
 
 Skillshare tạo các thư mục con bị thiếu và thêm một liên kết Markdown tương đối vào
-cuối `INDEX.md`. Việc cập nhật chỉ mục kiểm tra phiên bản của nó và backup các thay đổi. Nếu
+cuối chỉ mục. Việc cập nhật chỉ mục kiểm tra phiên bản của nó và backup các thay đổi. Nếu
 việc liên kết thất bại, ghi chú vẫn được tạo và một cảnh báo giải thích kết quả một phần.
 
 Ghi chú phải là các file `.md` UTF-8 không lớn hơn 1 MiB. Các ghi chú không được hỗ trợ vẫn được liệt kê
@@ -94,15 +98,15 @@ Keep durable decisions here and verify facts that may have changed.
 
 ## Retrieval
 
-Read INDEX.md first, then only the notes relevant to the current task.
+Read index.md first, then only the notes relevant to the current task.
 Update notes when the user asks you to remember a decision.
 ```
 
 ![Ghi chú đã lưu tiếng Anh trong bản xem trước Markdown](/img/memory-note-demo.png)
 
-Nếu ghi chú vẫn chưa được lập chỉ mục sau khi lưu, chọn **Thêm nó**, kiểm tra liên kết được đề xuất, rồi xác nhận bằng **Thêm vào INDEX.md**. Giữ chỉ mục ngắn gọn.
+Nếu ghi chú vẫn chưa được lập chỉ mục sau khi lưu, chọn **Thêm nó**, kiểm tra liên kết được đề xuất, rồi xác nhận bằng **Thêm vào index.md**. Giữ chỉ mục ngắn gọn.
 
-Chọn **N mục cần kiểm tra** để mở **Kiểm tra bộ nhớ**. Với một liên kết hỏng, xem lại bất kỳ đề xuất thay thế hoặc loại bỏ nào và chọn **Sửa mục này**. Tự chỉnh sửa Markdown nếu không đề xuất nào phù hợp.
+Chọn **N mục cần kiểm tra** để mở **Kiểm tra bộ nhớ**. Với một liên kết hỏng, xem lại bất kỳ đề xuất thay thế hoặc loại bỏ nào và chọn **Sửa mục này**. Văn bản bên cạnh liên kết bị loại bỏ được giữ lại. Tự chỉnh sửa Markdown nếu không đề xuất nào phù hợp.
 
 Cây liệt kê các tiêu đề trong các thư mục lồng nhau. Sau một lần chỉnh sửa bên ngoài, chọn **Làm mới** bên cạnh hộp tìm kiếm. Mở **Hành động khác** bên cạnh **Chỉnh sửa** để chuyển đổi giữa **Xem nguồn** và **Xem bản xem trước**, sao chép đường dẫn file, mở **Lịch sử**, di chuyển hoặc đổi tên ghi chú, hoặc xóa nó. Các liên kết tương đối mở các ghi chú khác trong trình xem.
 
@@ -112,8 +116,10 @@ Cây liệt kê các tiêu đề trong các thư mục lồng nhau. Sau một l�
 
 Gõ `Retrieval` vào hộp tìm kiếm. Ngăn đọc hiển thị các đoạn văn đã xếp hạng
 kèm đường dẫn file và số dòng. Cây giữ mọi ghi chú và thu gọn trên
-màn hình hẹp. Chọn một đoạn văn hoặc một ghi chú trong cây để mở nó và xóa
-tìm kiếm. Bật **Bao gồm các ghi chú đã bị thay thế** để tìm kiếm các quyết định cũ hơn.
+màn hình hẹp. Chọn một đoạn văn để mở ghi chú chứa nó đúng vị trí đó, đoạn văn được đánh dấu. Nếu ghi chú
+đã thay đổi sau lần tìm kiếm, nó mở ra không có đánh dấu và thông báo điều đó. Chọn một ghi chú trong cây cũng xóa
+tìm kiếm. File `index.md` riêng của một thư mục đứng đầu trong thư mục đó, và các tên thư mục phía trên
+nội dung ghi chú mở chỉ mục đó hoặc hiển thị thư mục trong cây. Nút bên cạnh số đoạn cho biết phạm vi tìm kiếm, ban đầu là **Ghi chú hiện hành**. Mở nút này rồi chọn **Gồm cả ghi chú đã bị thay thế** để tìm các quyết định cũ hơn, hoặc **Bao gồm ghi chú đã lưu trữ** để tìm các ghi chú bạn đã lưu trữ. Khi `index.md` ở thư mục gốc khai báo `okf_version`, như trong thư mục do phiên bản này tạo, tìm kiếm bỏ qua chỉ mục, `log.md`, các bản nháp và các ghi chú chỉ được đánh dấu deprecated. Cùng menu đó cho biết số lượng bị bỏ qua và có mục **Gồm cả chỉ mục, nhật ký và ghi chú không hoạt động**.
 
 Ở đầu tab Bộ nhớ, chọn **Ghi chú cho một cuộc trò chuyện mới**. Nhập một tác vụ, chọn những đoạn văn nào để bao gồm, kiểm tra văn bản để dán, và sao chép nó.
 
@@ -141,7 +147,7 @@ một ghi chú đã xóa.
 
 Kết nối ít nhất một target, rồi chọn **Kiểm tra rằng chúng có thể đọc** ở đầu tab Bộ nhớ.
 
-1. Sao chép lời nhắc đầu tiên vào cuộc trò chuyện hiện tại. Nó yêu cầu agent thêm một dòng `memory-check` tạm thời vào `INDEX.md` của source này, giữ nguyên nội dung khác.
+1. Sao chép lời nhắc đầu tiên vào cuộc trò chuyện hiện tại. Nó yêu cầu agent thêm một dòng `memory-check` tạm thời vào chỉ mục của source này, giữ nguyên nội dung khác.
 2. Mở một cuộc trò chuyện mới, trong cùng công cụ hoặc một công cụ đã kết nối khác, và sao chép lời nhắc thứ hai. Nó chứa đường dẫn source nhưng không chứa giá trị xác minh. Kiểm tra sự kiện đọc file thực tế, đường dẫn đầy đủ và giá trị trả về so với bước 1.
 3. Sao chép lời nhắc dọn dẹp để chỉ loại bỏ dòng kiểm tra đó. Hộp thoại giữ giá trị kiểm tra qua việc mở lại và nạp lại trang trong tab trình duyệt này. Nếu bộ nhớ trình duyệt không khả dụng, hãy giữ trang mở cho tới khi việc dọn dẹp hoàn thành.
 
@@ -159,18 +165,18 @@ Việc sao chép các lời nhắc này vẫn bị vô hiệu hóa cho tới khi
 
 Hướng dẫn đọc đã cập nhật gợi ý một cơ hội hồi tưởng hoặc Dreaming hữu ích một lần khi các sửa chữa lặp lại hoặc ghi chú xung đột xuất hiện. Nó không bắt đầu một bản xem lại. Skillshare không bao giờ khởi chạy hay lên lịch agent.
 
-Cả hai chế độ cập nhật giờ yêu cầu ngày, lý do và nguồn hoặc bằng chứng khả dụng cho các quyết định và bài học, cùng một báo cáo một dòng về nội dung đã lưu, phạm vi dự án/dùng chung và đường dẫn file sau một lần ghi thành công. Ví dụ: “Đã lưu: chạy các kiểm tra của dự án này trong devcontainer. Bộ nhớ dự án: testing.md.” Dùng Markdown thông thường; không yêu cầu lược đồ siêu dữ liệu. Trình chỉnh sửa hiển thị cùng gợi ý nguồn gốc.
+Cả hai chế độ cập nhật giờ yêu cầu ngày, lý do và nguồn hoặc bằng chứng khả dụng cho các quyết định và bài học, cùng một báo cáo một dòng về nội dung đã lưu, phạm vi dự án/dùng chung và đường dẫn file sau một lần ghi thành công. Ví dụ: “Đã lưu: chạy các kiểm tra của dự án này trong devcontainer. Bộ nhớ dự án: testing.md.” Dùng Markdown thông thường; siêu dữ liệu là tùy chọn. Trình chỉnh sửa hiển thị cùng gợi ý nguồn gốc.
 
 Chọn **Cập nhật** cho một nhóm lỗi thời hoặc **Cập nhật tất cả** cho mọi hướng dẫn lỗi thời. Xem lại các thay đổi trước khi xác nhận. Skillshare giữ nguyên các khối được chỉnh sửa thủ công và các ghi chú hiện có.
 
-Đọc `INDEX.md` trước. Hướng dẫn gợi ý `recall` cho các đoạn văn liên quan và một tìm kiếm Markdown trực tiếp nếu CLI không khả dụng hoặc thất bại. Dùng `brief` cho một bản tóm tắt có giới hạn và `doctor` cho các kiểm tra khi cần. Cả hai đều không chạy tự động.
+Hướng dẫn nêu tên file chỉ mục của bạn và yêu cầu agent đọc nó trước. Trong thư mục không có chỉ mục, hướng dẫn yêu cầu agent tìm kiếm. Hướng dẫn gợi ý `recall` cho các đoạn văn liên quan và một tìm kiếm Markdown trực tiếp nếu CLI không khả dụng hoặc thất bại. Dùng `brief` cho một bản tóm tắt có giới hạn và `doctor` cho các kiểm tra khi cần. Cả hai đều không chạy tự động.
 
-Để lưu một bài học, yêu cầu agent cập nhật `LEARNED.md` với ngữ cảnh,
-kết luận và bằng chứng của nó. Cả hai chế độ đọc `INDEX.md` vào đầu mỗi tác vụ. Ghi chú thuộc sở hữu của người dùng:
+Để lưu một bài học, yêu cầu agent cập nhật `learned.md` với ngữ cảnh,
+kết luận và bằng chứng của nó. Cả hai chế độ đọc chỉ mục vào đầu mỗi tác vụ. Ghi chú thuộc sở hữu của người dùng:
 hướng dẫn `passive` yêu cầu các agent chỉ ra các sự thật đáng giữ và chỉ cập nhật ghi chú
 theo yêu cầu của bạn, và hướng dẫn `active` yêu cầu chúng lưu các sự thật như vậy ở đây thay vì
 trong bộ nhớ riêng của công cụ, như đã mô tả ở trên: một sự thật vừa trong một hoặc hai câu đi
-dưới dạng một gạch đầu dòng dưới `## Notes` trong `INDEX.md`, và chỉ một ghi chú dài hơn mới có file riêng của nó. Tính năng này không bật bộ nhớ tự động gốc,
+dưới dạng một gạch đầu dòng dưới `## Notes` trong chỉ mục, và chỉ một ghi chú dài hơn mới có file riêng của nó. Tính năng này không bật bộ nhớ tự động gốc,
 học tự động, hay một tích hợp Obsidian.
 
 Dreaming có thể đề xuất đưa bài học lặp lại vào hướng dẫn tác vụ, chỉ dẫn chung của dự án hoặc kiểm thử tự động. Phê duyệt riêng thay đổi dự án và giữ bằng chứng.
@@ -212,7 +218,7 @@ Giữ nguyên các dấu mốc phạm vi và hash. Thay đổi thủ công phầ
 
 ## Tìm một bài học và chuyển giao công việc chưa hoàn thành {#find-a-lesson-and-pass-on-unfinished-work}
 
-Từ một dự án đã khởi tạo bộ nhớ, đặt hướng dẫn phải đọc dưới `## Pinned` trong `INDEX.md`. Tìm kiếm hai manh mối ngay cả khi chúng xuất hiện trên các dòng khác nhau.
+Từ một dự án đã khởi tạo bộ nhớ, đặt hướng dẫn phải đọc dưới `## Pinned` trong chỉ mục. Tìm kiếm hai manh mối ngay cả khi chúng xuất hiện trên các dòng khác nhau.
 
 ```bash
 skillshare extras memory recall "pnpm Docker" --limit 5 -p
@@ -257,9 +263,9 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 ## Tìm và lưu trữ ghi chú cũ
 
-Thêm một dòng riêng như `> Keywords: phát hành, CI` dưới tiêu đề để tìm phần đó bằng từ khóa. Khi hướng dẫn hết hiệu lực, chọn **Lưu trữ ghi chú** trong menu của ghi chú và ghi lý do. Nội dung vẫn còn trong thư mục với ngày và lý do ở đầu file. Chọn **Khôi phục** để dùng lại. Để tìm trong lịch sử, bật **Bao gồm ghi chú đã lưu trữ**. Kiểm tra cả liên kết cũ trong INDEX.md.
+Thêm một dòng riêng như `> Keywords: phát hành, CI` dưới tiêu đề để tìm phần đó bằng từ khóa. Khi hướng dẫn hết hiệu lực, chọn **Lưu trữ ghi chú** trong menu của ghi chú và ghi lý do. Nội dung vẫn còn trong thư mục với ngày và lý do trong frontmatter của nó. Chọn **Khôi phục** để dùng lại. Để tìm trong lịch sử, bật **Bao gồm ghi chú đã lưu trữ**. Kiểm tra cả liên kết cũ trong chỉ mục.
 
-Chọn **Bộ nhớ → Thay đổi gần đây** để xem 7, 30 hoặc 90 ngày. Git cho biết thay đổi so với đầu kỳ. Nếu không có lịch sử phù hợp, bạn chỉ thấy thời gian sửa file.
+Chọn **Bộ nhớ → Thay đổi gần đây** để xem 7, 30 hoặc 90 ngày. Git cho biết thay đổi so với đầu kỳ. Khi không có lịch sử Git phù hợp, danh sách hiển thị những gì Skillshare đã ghi trong [`log.md`](/docs/reference/commands/extras#change-log): mỗi ghi chú một lần, kèm các sự kiện trong kỳ. Thư mục bộ nhớ mới có giữ nhật ký này. Để bắt đầu trong một thư mục bạn đang dùng, chọn **Bật nhật ký thay đổi** trong hộp thoại này, hoặc chạy `skillshare extras memory init --log`. Cả hai cách đều chỉ thêm một khóa vào chỉ mục và giữ nguyên các ghi chú. Khi không có nhật ký, bạn chỉ thấy thời gian sửa file. Một nhãn ở trên cùng cho biết đã dùng cách nào trong ba cách. Nó chỉ đọc lịch sử cục bộ, không tải gì về và không bao giờ hiển thị nội dung ghi chú. Bên dưới danh sách là các mục mà **Kiểm tra bộ nhớ** tìm thấy lúc này.
 
 ```bash
 version=$(skillshare extras memory show ci.md --json -g | jq -r '.version')
@@ -268,6 +274,39 @@ skillshare extras memory recap --days 30 -g
 ```
 
 Khi rà soát, đoạn trích chỉ cho phép đọc chính đoạn đó. Muốn tra cứu thêm, hãy chỉ rõ nguồn, dự án và khoảng thời gian. Agent chỉ đọc phần cần thiết, không lưu phiên gốc và không tính nhiều bản tóm tắt của một sự kiện thành nhiều bằng chứng độc lập.
+
+## Trỏ ghi chú cũ tới ghi chú thay thế {#point-an-old-note-at-its-replacement}
+
+Khi một ghi chú mới hơn thay thế một ghi chú cũ, thêm hai khóa vào frontmatter của ghi chú cũ. Đường dẫn là tương đối so với ghi chú cũ.
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
+```
+
+Sau đó tìm kiếm trả về ghi chú mới và nêu tên ghi chú mà nó thay thế. Ghi chú cũ vẫn đọc được.
+
+:::caution Ghi chú từ v0.38.10
+v0.38.10 dùng một dòng `> Superseded by [Current workflow](workflow.md)`. Giờ dòng đó là văn bản thông thường, nên ghi chú như vậy lại xuất hiện trong tìm kiếm và bản tóm tắt. Skillshare không thay đổi ghi chú của bạn. Hãy tự chuyển liên kết:
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+Nếu ghi chú đã có frontmatter, hãy thêm hai khóa vào đó.
+
+Các file hướng dẫn đã kết nối vẫn chỉ dẫn dòng cũ. Chọn **Cập nhật** bên cạnh chúng trong tab Memory.
+
+Nếu nhiều người dùng chung thư mục, hãy cập nhật Skillshare cho mọi người trước. v0.38.10 không đọc frontmatter này, nên nó hiển thị các ghi chú đã bị thay thế và đã lưu trữ như nội dung hiện hành. Trên ổ đĩa phân biệt chữ hoa và chữ thường, như trên Linux, nó cũng không tìm thấy `index.md` và `learned.md`: chạy `extras memory init` ở đó sẽ thêm `INDEX.md` và `LEARNED.md`, và bạn phải tự gộp lại.
+:::
 
 ## Lựa chọn thay thế bằng CLI {#cli-alternative}
 
@@ -301,21 +340,35 @@ Backup Files** để xem lịch sử tại đường dẫn cũ. Restore ở đó
 cũ và để ghi chú đã di chuyển ở nguyên vị trí.
 
 Các liên kết Markdown không được cập nhật tự động, bao gồm các liên kết bên trong ghi chú đã di chuyển. Kiểm tra các sửa chữa được gợi ý trong **Kiểm tra bộ nhớ** và tự chỉnh sửa bất kỳ liên kết còn lại nào.
-Giữ `INDEX.md` ở thư mục gốc của source vì
+Giữ chỉ mục ở thư mục gốc của source vì
 hướng dẫn đọc của agent trỏ tới nó.
+
+## Frontmatter mà Skillshare đọc {#frontmatter-skillshare-reads}
+
+Frontmatter là tùy chọn. Skillshare đọc các khóa của [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) và giữ nguyên mọi khóa khác. Xem [danh sách các khóa](../../reference/commands/extras.md#memory-frontmatter).
+
+### Chỉnh sửa theo từng trường {#edit-it-in-fields}
+
+Chọn **Thêm thao tác → Thuộc tính** trên một ghi chú, hoặc **Thuộc tính** trong trình chỉnh sửa của nó. Biểu mẫu gồm loại, mô tả, thẻ, trạng thái, ghi chú thay thế ghi chú này, chu kỳ và ngày xem lại, và nguồn. Chỉ những trường bạn thay đổi mới được ghi. Nội dung, các khóa khác của bạn, chú thích và kiểu xuống dòng giữ nguyên. Khi mở từ ghi chú, **Lưu** kiểm tra rằng trong lúc đó không ai thay đổi nó. Khi mở từ trình chỉnh sửa, **Đưa vào bản nháp** chỉ thay đổi bản nháp.
+
+![Biểu mẫu thuộc tính của ghi chú (tiếng Anh) với loại, trạng thái, thẻ, ngày xem lại và nguồn](/img/memory-properties-demo.png)
+
+Ghi chú đã lưu trữ hoặc đã bị thay thế giữ nguyên trạng thái cho đến khi bạn khôi phục nó hoặc bỏ ghi chú thay thế. `log.md` và chỉ mục của thư mục con không có thuộc tính. Thông tin xác minh được hiển thị nhưng không bao giờ được ghi: Skillshare không biết ai đã kiểm tra một ghi chú.
 
 ## Hẹn ngày xem lại
 
-Trong trình chỉnh sửa, chọn **Xem lại sau** rồi chọn 30, 60, 90 hoặc 180 ngày và lưu. Bạn cũng có thể thêm hai dòng sau một lần với số ngày nguyên dương.
+Mở **Thuộc tính**, chọn 30, 60, 90 hoặc 180 ngày ở **Xem lại mỗi**, rồi lưu. Ghi chú chưa có ngày sẽ được đặt ngày đầu tiên. Đổi chu kỳ không bao giờ dời một ngày đã có. Để tự chọn ngày, hãy đặt **Ngày xem lại tới**. Bạn cũng có thể tự viết các khóa trong frontmatter của ghi chú và dùng số ngày nguyên dương bất kỳ.
 
-```markdown
-> Verified: 2026-12-01
-> Review after: 90d
+```yaml
+---
+stale_after: 2027-03-01
+x-skillshare-review-interval: 90d
+---
 ```
 
-Từ ngày đã hẹn, kiểm tra bộ nhớ và `doctor` sẽ nhắc bạn. **Vẫn còn hiệu lực** chỉ cập nhật ngày. Bạn có thể sửa hoặc lưu trữ ghi chú. Xóa hai dòng để ngừng nhắc. Ghi chú đến hạn vẫn có trong tìm kiếm và tóm tắt. Ghi chú không có lịch không hết hạn.
+`stale_after` là ngày được tính. Từ ngày đó, **Kiểm tra bộ nhớ** và `doctor` sẽ nhắc bạn. Chu kỳ là tùy chọn: nếu có, **Vẫn còn hiệu lực** đặt ngày tiếp theo cho bạn; nếu không, bạn tự chọn ngày tiếp theo. Skillshare không bao giờ ghi lại rằng một ghi chú đã được xác minh. Bạn cũng có thể sửa hoặc lưu trữ ghi chú. Xóa cả hai khóa để ngừng nhắc. Ghi chú đến hạn vẫn có trong tìm kiếm và tóm tắt. Ghi chú không có ngày không hết hạn.
 
-Chỉ trong bộ nhớ dự án, thêm một dòng riêng như `> Watch: ui/package.json` hoặc `> Watch: README.md#Build` với đường dẫn tương đối từ gốc dự án và tiêu đề chính xác. `doctor` và `recap` báo `source_changed` khi tệp mới hơn ghi chú và `source_missing` nếu không xác minh được tệp hoặc tiêu đề. Kiểm tra tiêu đề chỉ đọc Markdown UTF-8 tối đa 1 MiB, bỏ qua liên kết tượng trưng và đường dẫn ẩn. Checkout có thể đổi thời gian tệp và việc lưu ghi chú đặt lại mốc so sánh. Ghi chú vẫn có hiệu lực.
+Chỉ trong bộ nhớ dự án, liệt kê các file dự án mà ghi chú phụ thuộc vào trong frontmatter của nó, chẳng hạn `x-skillshare-watch: README.md#Build`, hoặc một danh sách gồm cả `ui/package.json`. Dùng đường dẫn tương đối từ gốc dự án và tiêu đề chính xác. `doctor` và `recap` báo `source_changed` khi tệp mới hơn ghi chú và `source_missing` nếu không xác minh được tệp hoặc tiêu đề. Kiểm tra tiêu đề chỉ đọc Markdown UTF-8 tối đa 1 MiB, bỏ qua liên kết tượng trưng và đường dẫn ẩn. Checkout có thể đổi thời gian tệp và việc lưu ghi chú đặt lại mốc so sánh. Cả hai kết quả đều không ẩn hay thay đổi ghi chú.
 
 ## Xóa một ghi chú {#delete-a-note}
 
