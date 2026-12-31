@@ -64,17 +64,15 @@ export default function CodexTrustDialog({ onClose }: { onClose: () => void }) {
       preventClose={running}
       ariaLabel={t('hooks.codexTrust.title')}
     >
-      <DialogHeader
-        title={t('hooks.codexTrust.title')}
-        subtitle={
-          !done
-            ? plan?.project
-              ? t('hooks.codexTrust.project', { project: plan.project })
-              : t('hooks.codexTrust.subtitle')
-            : null
-        }
-      />
+      <DialogHeader title={t('hooks.codexTrust.title')} />
       <div className="db">
+        {!done && (
+          <p className="text-[13px] text-ink-2">
+            {plan?.project
+              ? t('hooks.codexTrust.project', { project: plan.project })
+              : t('hooks.codexTrust.subtitle')}
+          </p>
+        )}
         {done && result?.failed?.length ? (
           <div className="ss-note warn" role="status">
             <AlertCircle size={16} />

@@ -121,11 +121,17 @@ Version
 |-------|-----------------|
 | Config | Config file exists and is valid |
 | Source | Source directory exists and is readable |
-| Agents | Agents source directory exists (if configured) |
+| Agents | Agents source directory exists (if configured) and is readable |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |
 | Source link | One line per first-level symlink or Windows junction in the skills source. With [`follow_source_links`](../targets/configuration.md#follow_source_links) off (the default): info, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. With it on: info `followed as a directory (follow_source_links)`, or a warning `not followed: <reason>` (target missing, the source root or a parent, or a sync target overlap) |
+| Agents link | One line per first-level symlink or Windows junction in the agents source that points to a folder or a missing place: info, `not followed by agent discovery; its contents are invisible to skillshare`. [`follow_source_links`](../targets/configuration.md#follow_source_links) does not apply to agents. A link named `*.md` counts as an agent and gets no line. In `--json` the check is `agents_source_links` |
+| Leftovers | Shown only when there are any: hidden `.skillshare-*` folders that an interrupted install, update or `collect` left in the skills source. They are not listed as skills, and `commit`, `push` and `pull` leave them out. Doctor never deletes them. It suggests `skillshare uninstall <folder>`, which moves them to trash, or renaming the folder back when it is the only copy of the skill. In `--json` the check is `leftover_folders` |
+| Lockfile | Project mode, shown only when `.skillshare/skills.lock.json` cannot be read, such as after a merge conflict. This is an error. In `--json` the check is `lockfile` |
+| Source logins | Project mode, shown only when a source URL in `config.yaml` or `.skillshare/skills.lock.json` holds a login, as releases up to v0.38.10 wrote it. A warning that names the entries: take the login out of the URL in each file, and revoke a password or token that was committed. In `--json` the check is `source_logins` |
+| Agents | Project mode, shown only on a problem: an error when `.skillshare/agents.lock.json` cannot be read, and a warning for a tracked agent repo that `.skillshare/agents/.gitignore` names but `config.yaml` does not, when it is not installed here. In `--json` the check is `project_agents` |
+| Hermes | Project mode with a `hermes` target at `.hermes/skills`, shown only on a problem: a warning when the project folder does not hold `.git`, when Hermes has `skills.project_discovery` off, or when the project is not in Hermes's `skills.trusted_project_dirs`. In each case Hermes does not load the project's skills from that folder. In `--json` the check is `hermes_project_skills` |
 | Links | System can create symlinks |
-| Git | Repository status and remote configuration |
+| Git | Repository status and remote configuration of the folder [`git_root`](./commit.md#git-root-scope) selects. Warns about what `commit` and `push` refuse: a `git_root` that is not a valid scope, a repository in another folder, and a subfolder with its own `.git` that is neither ignored nor a submodule |
 
 Source-link checks apply in both global and project mode. The source root is resolved as in discovery; only its first-level entries are checked. No source-link output is added when there are none. Each link also appears as an `undeclared_source_links` check in `doctor --json`, with status `info`, or `warning` for a link the policy skipped.
 
@@ -136,6 +142,7 @@ Each target shows sub-items for **skills** and **agents** (when agents are confi
   - "N skills not synced" counts only skills `sync` would place; ones it skips on purpose (an invalid name under `standard` or `prefixed` naming) are left out
 - Agents: sync mode, linked count, drift detection. On Windows without Developer Mode, `merge` shows as `copy`; up-to-date managed copies count as linked. Identical local files that skillshare does not own are preserved. In copy fallback, agent counts show them separately as `local preserved`, for example `0/1 linked, 1 local preserved`.
 - No broken symlinks
+- Broken target links: a skills, agents or extras folder that is, or sits under, a link to a place that does not exist is an error that names the link and that place, because `sync` cannot use it. In symlink mode only a link above the folder counts
 - Duplicate-skill checks for unintended local collisions:
   - `merge` mode: skipped (local skills are expected)
   - `copy` mode: manifest-managed copies are ignored; only local colliding copies are warned
@@ -155,7 +162,7 @@ Doctor flags three classes of duplicate-skill risk before they reach the runtime
 ! Shared path ~/.agents/skills ← universal, warp
 ```
 
-Resolution: disable one of the overlapping targets, or set a distinct path with `skillshare target <name> --path <dir>`.
+Resolution: turn skills off for one of the overlapping targets with `skillshare target <name> --skills=false`, or give it a folder of its own by setting `skills.path` under that target in `config.yaml`.
 
 When the targets sharing a path have different `include` or `exclude` filters, `mode`, or `target_naming` (filters and naming don't matter when both targets use `symlink` mode, which links the whole folder), each sync redoes the folder the way one target wants and undoes the other's work, so the folder never settles and `sync` keeps showing the same pending changes. Doctor marks these and suggests turning skills off for all but one target (`universal` when it is one of them) instead of removing a target:
 
@@ -200,7 +207,7 @@ OMP (`omp`) also keeps one skill per name, across `~/.agents/skills`, a project'
 
 JCode (`jcode`) keeps one skill per name too, across `~/.agents/skills`, a project's `.agents/skills` and `.claude/skills`, and its own folder, so the same check applies: it warns only about skills JCode loads from `universal`'s or, in a project, `claude`'s folder that are missing from its own.
 
-`shared_target_paths` reads configured paths only. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode`, `omp`, `claw` and `jcode` the skills each target receives.
+`shared_target_paths` compares the configured paths. It also follows links, and reports targets with different settings that meet in one folder that way. `cross_target_discovery` also reads the built-in `also_scans` table, and for `opencode`, `omp`, `claw` and `jcode` the skills each target receives.
 
 In global mode, `cross_target_discovery` also checks each [registered project](./project.md)'s targets against the folders their tools read in that project: `app@goose` reads the `.claude/skills` that `app@claude` writes. Global `sync` and the dashboard count these overlaps too. Tools that share a folder are one target; it reads what each of them reads, and counts as keeping one skill per name only when all of them do. Its suggestion drops the tool from the project, as described above, since a project's target cannot be removed on its own.
 
@@ -219,6 +226,13 @@ Resolution: rename one of each pair (its folder and the `name:` in its SKILL.md)
 ```
 
 Resolution: stop tracking the file (`git rm --cached`) if it should not be committed, or keep it and accept that its changes show in `git status`.
+
+**`hermes_project_skills`** — runs in project mode when the project has a `hermes` target with skills on. [Hermes](../targets/supported-targets.md#hermes) loads a project's skills only from the folder that holds `.git`, and only once that folder is trusted, so a sync that reports `linked` can leave Hermes with nothing. The check reads `config.yaml` in Hermes's home folder (`HERMES_HOME`, or `~/.hermes`). A project folder without `.git` always warns. The other two warnings say nothing where skillshare cannot tell what Hermes reads: when that folder is missing or the file cannot be read, when a Hermes profile other than `default` is active or `HERMES_DATA_DIR_SUFFIX` is set, on Windows without `HERMES_HOME`, and when the trusted list holds a relative path. The whole check is skipped when the target has its own skills path and when the project is your home folder.
+
+```text
+! hermes: this project is not in skills.trusted_project_dirs of ~/.hermes/config.yaml, so Hermes does not load its skills
+  suggestion: Run `hermes skills trust` in this project (Hermes 0.20.3 or later; earlier releases read no project skills).
+```
 
 ### Version
 
@@ -262,11 +276,11 @@ When extras are configured, verifies:
 - Source directory exists for each extra
 - Target directories are reachable
 - Broken symlinks in each directory target (error)
-- Files that differ from the source, as `skillshare diff` reports them. Targets with `flatten` or `extension` are not compared.
+- Files that differ from the source, as `skillshare diff` reports them. For a target with `flatten` or `extension`, doctor shows only the overall status, as `skillshare extras list` does.
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md
-!           → ~/.claude/rules: 1 file out of sync (a.md missing in target)
+!           → ~/.claude/rules: 1 file out of sync: a.md missing in target
 ```
 
 ### MCP
@@ -295,6 +309,8 @@ installation or cleanup are warnings. Legacy reads save local migration hints
 without changing shared YAML. Checking an unchanged source for new releases stays
 in `skillshare plugin check`. Shows `info` when no package is configured.
 
+If a plugin source cannot be fetched, doctor reports an error for that plugin and still lists the other results.
+
 ### Other
 
 - Skills without `SKILL.md` files
@@ -302,7 +318,7 @@ in `skillshare plugin check`. Shows `info` when no package is configured.
 - Last backup timestamp (global mode)
 - Trash status (item count, total size, oldest item age)
 - Skill listing limits (global mode): an error when the `listing/pending.json` journal or the `listing/state.json` record under the state directory cannot be read, which stops every global `sync` from writing the Agents' [listing keys](./sync.md#skill-listing-limits) until it is repaired; otherwise how many keys skillshare wrote, when it wrote any
-- Broken symlinks in targets. Target links behind a source link whose target is unavailable (an unmounted drive) are reported separately as a warning, `N links behind an unavailable source link, kept until it is back`, with no prune suggestion: `sync` keeps them on purpose, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`.
+- Broken symlinks in targets. Target links behind a source link whose target is unavailable (an unmounted drive) are reported separately as a warning, `N links behind an unavailable source link, kept until it is back`, with no prune suggestion: `sync` keeps them on purpose, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Links into an [empty source folder](../targets/configuration.md#empty-source-folders) are a warning too, because `sync` keeps them.
 
 :::note Project Mode
 When a project has `.skillshare/config.yaml`, `skillshare doctor` auto-runs in project mode.
@@ -325,7 +341,7 @@ skillshare sync
 
 ### "Not synced"
 
-Target has fewer linked skills than source (e.g. after installing new skills):
+A skill the target should have is not in place yet (e.g. after installing new skills):
 
 ```bash
 skillshare sync
@@ -352,6 +368,8 @@ skillshare sync  # Will prune orphaned symlinks
 If the line says `behind an unavailable source link, kept until it is back` instead, the skill lives behind a [followed source link](../targets/configuration.md#follow_source_links) whose target is away. Nothing to prune: mount the drive or restore the checkout and run `skillshare sync`.
 
 While a followed source link is unavailable, `sync` prunes nothing, so a broken link it would otherwise prune is reported as `broken symlink kept while a source link is unavailable` with a warning instead of an error. `sync` removes it once the link is back.
+
+If the line says `kept N skills from <folder>, which is empty` instead, the skills' source folder has nothing in it. Connect its drive and run `skillshare sync`. If you deleted the skills on purpose, delete the empty folder too, or run `skillshare sync --force`. For agents or extras files, run `skillshare sync agents --force` or `skillshare sync extras --force` instead. If it says `which cannot be read`, check the folder's permissions and its drive, then run `skillshare sync`; `--force` keeps those links too.
 
 If the line says `broken link skillshare did not create, kept` instead, the link points outside the source and the manifest does not record it, so another tool or you made it. `sync` keeps it, and the `broken_symlinks` check is `warning` instead of `error` in `doctor --json`. Delete the link yourself if it is stale. A broken link under a name the manifest does record is reported as a broken symlink once no skill in the source uses that name, because `sync` prunes it.
 
@@ -414,7 +432,18 @@ A `nix profile` install gets `nix profile upgrade skillshare` as its Next line. 
 
 A uv, pipx or pip install gets its installer's command as its Next line, such as `uv tool upgrade skillshare-cli`.
 
+## Exit Codes
+
+| Condition | Exit Code |
+|-----------|-----------|
+| All checks pass (or warnings only) | `0` |
+| Any check has `error` status | `1` |
+
 ## JSON Output
+
+In global mode, unknown keys in `config.yaml` produce a warning. For example, change `targets.claude.skills.excludes` to `targets.claude.skills.exclude`. The misspelled key has no effect, so sync can still copy or link skills you meant to exclude. The JSON check is `config_unknown_keys`.
+
+In global mode, `skillshare doctor` warns when a setting in `sources` overrides a legacy key. Update the nested value and remove the redundant key. `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`. (`--json` → `shadowed_source_settings`)
 
 Use `--json` for machine-readable output in CI pipelines and automation:
 
@@ -441,13 +470,6 @@ Check statuses: `pass`, `warning`, `error`, `info`. The `info` status is used fo
 Some warning checks (e.g. `shared_target_paths`, `cross_target_discovery`) also include an optional `suggestions` array with actionable remediation steps. The field is omitted when there is nothing to suggest.
 
 `cross_target_discovery` also lists its overlaps in an optional `overlaps` array, one entry per folder a target also reads: `scanner`, the writers in `targets`, `path`, the `skills` it loads from there, `unknown` when those cannot be told, `turn_off_skills` when turning the scanner's skill sync off loses none of its skills, and `skip_var` when an environment variable makes its tool skip the folder. Its last `details` lines describe the same overlaps, one each.
-
-### Exit Codes
-
-| Condition | Exit Code |
-|-----------|-----------|
-| All checks pass (or warnings only) | `0` |
-| Any check has `error` status | `1` |
 
 ### CI Example
 

@@ -78,7 +78,7 @@ func TestFileBackups_MixedOldAndReasonNamesKeepTimeOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pruneExtraBackups(dir)
+	pruneExtraBackups(path)
 	names := extraBackupNames(dir)
 	if len(names) != keepExtraBackups || names[0] != stamp(5)+".edit.bak" {
 		t.Fatalf("prune kept %v", names)

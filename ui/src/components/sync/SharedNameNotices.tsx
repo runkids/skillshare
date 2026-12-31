@@ -3,7 +3,7 @@ import type { SharedName } from '../../api/client';
 import { useI18n, useT } from '../../i18n';
 import { joinList } from '../targets/targetView';
 
-/** Skills that share a name on a target, so all but a top-level one sync under their full path names. */
+/** Skills that share a name on a target, so they sync under their full path names. */
 export default function SharedNameNotices({ items }: { items?: SharedName[] | null }) {
   const t = useT();
   const { locale } = useI18n();

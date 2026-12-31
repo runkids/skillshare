@@ -22,6 +22,15 @@ type extraDiffResult struct {
 	items      []extraDiffItem
 }
 
+// Diff reasons for a file in the place of a link or a copy. The Kept ones are
+// for files that a plain sync leaves alone.
+const (
+	localExtraFileReason     = "not a symlink (local file)"
+	localExtraFileKeptReason = "not a symlink (local file; sync extras --force to replace)"
+	extraCopyDiffersReason   = "content differs"
+	extraCopyKeptReason      = "content differs (sync extras --force to replace)"
+)
+
 type extraDiffItem struct {
 	action string // "add", "remove", "modify"
 	file   string // relative path
@@ -44,7 +53,7 @@ type extraDiffJSONItem struct {
 }
 
 // collectExtrasDiff computes diff for all configured extras.
-func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
+func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
 	var results []extraDiffResult
 
 	for _, extra := range extras {
@@ -56,7 +65,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 		}
 
 		for _, t := range extra.Targets {
-			mode := sync.ExtraTargetMode(t.Mode, extra.File != "")
+			mode := sync.ExtraTargetMode(t.EffectiveMode(), false)
 			files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", t)
 			if err != nil {
 				// Source doesn't exist
@@ -82,30 +91,46 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				continue
 			}
 
-			if _, statErr := os.Stat(t.Path); os.IsNotExist(statErr) {
-				// Target doesn't exist — all files need to be added
-				for _, f := range files {
-					r.items = append(r.items, extraDiffItem{
-						action: "add",
-						file:   f,
-						reason: "target directory missing",
-					})
-				}
+			if sync.LeftSymlinkMode(mode, t.Path, sourceDir) {
+				r.items = []extraDiffItem{{action: "modify", file: filepath.Base(t.Path), reason: sync.FolderLinkReason}}
 				results = append(results, r)
 				continue
 			}
 
-			// Compare source files with target
+			spec, err := resolveExtension(t.Extension, extensionsDir)
+			if err != nil {
+				r.errMsg = err.Error()
+				results = append(results, r)
+				continue
+			}
+			outputExt := ""
+			var converted func(string, string) bool
+			if spec != nil {
+				outputExt = spec.OutputExt
+				converted = sync.ConvertedFileMatches(t.Path)
+			}
+			replaces := sync.ReplacesExtraCopy(t.Path, t.EffectiveMode())
+			_, dirErr := os.Stat(t.Path)
+			seen := make(map[string]string)
 			allSynced := true
 			for _, rel := range files {
+				tgtRel, prev := sync.ExtraOutputRel(rel, t.Flatten, outputExt, seen)
+				if prev != "" {
+					continue
+				}
+				if os.IsNotExist(dirErr) {
+					r.items = append(r.items, extraDiffItem{action: "add", file: tgtRel, reason: "target directory missing"})
+					allSynced = false
+					continue
+				}
 				sourceFile := filepath.Join(sourceDir, rel)
-				targetFile := filepath.Join(t.Path, rel)
+				targetFile := filepath.Join(t.Path, tgtRel)
 
 				tInfo, statErr := os.Lstat(targetFile)
 				if statErr != nil {
 					r.items = append(r.items, extraDiffItem{
 						action: "add",
-						file:   rel,
+						file:   tgtRel,
 						reason: "missing in target",
 					})
 					allSynced = false
@@ -115,31 +140,57 @@ func collectExtrasDiff(extras []config.ExtraConfig, sourceResolver func(config.E
 				switch mode {
 				case "merge":
 					if utils.IsLinkMode(targetFile, tInfo.Mode()) {
-						link, err := utils.ResolveLinkTarget(targetFile)
-						if err != nil || link != filepath.Clean(sourceFile) {
+						if !sync.ExtraLinkCurrent(targetFile, sourceDir, sourceFile) {
+							link, _ := utils.ResolveLinkTarget(targetFile)
+							reason := fmt.Sprintf("symlink points to %s", link)
+							if sync.KeepsLink(targetFile, sourceDir, sourceFile) {
+								reason = sync.ForeignExtraLinkReason
+							}
 							r.items = append(r.items, extraDiffItem{
 								action: "modify",
-								file:   rel,
-								reason: fmt.Sprintf("symlink points to %s", link),
+								file:   tgtRel,
+								reason: reason,
 							})
 							allSynced = false
 						}
 					} else {
+						reason := localExtraFileReason
+						if !replaces(tgtRel) {
+							reason = localExtraFileKeptReason
+						}
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
-							file:   rel,
-							reason: "not a symlink (local file)",
+							file:   tgtRel,
+							reason: reason,
 						})
 						allSynced = false
 					}
 				case "copy":
 					if !tInfo.Mode().IsRegular() {
+						reason := "not a regular file"
+						if utils.IsLinkMode(targetFile, tInfo.Mode()) && sync.KeepsLink(targetFile, sourceDir, sourceFile) {
+							reason = sync.ForeignExtraLinkReason
+						}
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
-							file:   rel,
-							reason: "not a regular file",
+							file:   tgtRel,
+							reason: reason,
 						})
 						allSynced = false
+					} else if converted != nil && !converted(tgtRel, sourceFile) {
+						r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: extraCopyDiffersReason})
+						allSynced = false
+					} else if converted == nil {
+						if equal, err := sync.CompareContent(sourceFile, targetFile); !equal {
+							reason := extraCopyDiffersReason
+							if err != nil {
+								reason = sync.UnreadableExtraReason
+							} else if !replaces(tgtRel) {
+								reason = extraCopyKeptReason
+							}
+							r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: reason})
+							allSynced = false
+						}
 					}
 				}
 			}
@@ -159,7 +210,11 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 	case sync.ExtraLinkMissing:
 		return []extraDiffItem{{action: "add", file: name, reason: "missing in target"}}
 	case sync.ExtraLinkElsewhere:
-		return []extraDiffItem{{action: "modify", file: name, reason: "linked elsewhere (use --force)"}}
+		reason := "linked elsewhere (use --force)"
+		if sync.CanRepairExtraDirLink(sourceDir, targetPath) {
+			reason = "linked to previous project folder"
+		}
+		return []extraDiffItem{{action: "modify", file: name, reason: reason}}
 	case sync.ExtraLinkNotLink:
 		if own, _ := sync.OwnExtraFiles(targetPath, sourceDir, 1); len(own) > 0 {
 			return []extraDiffItem{{action: "modify", file: name, reason: sync.ExtraFolderHoldsOwnFiles + " (move them out first)"}}
@@ -192,7 +247,7 @@ func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string) []extraDif
 
 // renderExtrasDiffPlain prints one row per extra and target, with the
 // differing files below it, and returns how many are out of sync.
-func renderExtrasDiffPlain(results []extraDiffResult) int {
+func renderExtrasDiffPlain(results []extraDiffResult, scopeFlag string) int {
 	labels := make([]string, len(results))
 	for i, r := range results {
 		labels[i] = r.extraName
@@ -212,15 +267,33 @@ func renderExtrasDiffPlain(results []extraDiffResult) int {
 			ui.Row(ui.MarkWarn, r.extraName, dest+ui.DimText(" · "+plural(len(r.items), "difference")+" · "+r.mode), width)
 			for _, item := range r.items {
 				sign := map[string]string{"add": "+", "remove": "-", "modify": "~"}[item.action]
-				ui.Note(strings.Repeat(" ", width+2) + sign + " " + item.file + "  " + item.reason)
+				ui.Note(strings.Repeat(" ", width+2) + sign + " " + item.file + "  " + scopedDiffReason(item.reason, scopeFlag))
 			}
 		}
 	}
 	return need
 }
 
+// extrasDiffNext reports whether a plain sync has something to do for results,
+// and whether something waits for --force, which its reason then names. Neither
+// helps with files that cannot be compared.
+func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
+	for _, r := range results {
+		plain = plain || r.errMsg != ""
+		for _, item := range r.items {
+			switch {
+			case strings.Contains(item.reason, "--force"):
+				force = true
+			case item.reason != sync.UnreadableExtraReason:
+				plain = true
+			}
+		}
+	}
+	return plain, force
+}
+
 // extrasDiffToJSON converts internal results to JSON-friendly structs.
-func extrasDiffToJSON(results []extraDiffResult) []extraDiffJSONEntry {
+func extrasDiffToJSON(results []extraDiffResult, scopeFlag string) []extraDiffJSONEntry {
 	var entries []extraDiffJSONEntry
 	for _, r := range results {
 		entry := extraDiffJSONEntry{
@@ -234,7 +307,7 @@ func extrasDiffToJSON(results []extraDiffResult) []extraDiffJSONEntry {
 			entry.Items = append(entry.Items, extraDiffJSONItem{
 				Action: item.action,
 				File:   item.file,
-				Reason: item.reason,
+				Reason: scopedDiffReason(item.reason, scopeFlag),
 			})
 		}
 		entries = append(entries, entry)

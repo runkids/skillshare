@@ -8,6 +8,10 @@
     place-items: center;
     animation: ss-fade-in 0.2s ease-out;
   }
+  /* On a page that is already near black, the light mode's scrim hardly shows. */
+  :root.dark .ss-scrim {
+    background: rgba(0, 0, 0, 0.56);
+  }
   /* The backdrop darkens first; closing, it lightens as the dialog shrinks back (dialogGhost in lib/exitGhost.ts). */
   @keyframes ss-fade-in {
     from {
@@ -43,10 +47,18 @@
     gap: 16px;
     padding: 20px 22px 0;
   }
+  /* One line only: the title and the buttons beside it share one centre. */
+  .ss-dlg .dh:has(> h2) {
+    align-items: center;
+    padding-top: 12px;
+  }
   /* A long scrolling body slides under the title, so mark the edge the way the footer does */
   .ss-dlg .dh.sep {
     padding-bottom: 14px;
     border-bottom: var(--sep);
+  }
+  .ss-dlg .dh.sep:has(> h2) {
+    padding-block: 8px;
   }
   /* A body ruled off under the title (a section list with no tab strip above): the title centres in the header's usual height */
   .ss-dlg .ruled {
@@ -68,6 +80,52 @@
   /* Children keep their height so a long body scrolls instead of squashing (and clipping) its lists */
   .ss-dlg .db > * {
     flex-shrink: 0;
+  }
+  /* Choices on the left, the file they change on the right. Each side scrolls by itself. The file takes
+     what the choices leave; in a narrow window both sides shrink together. */
+  .ss-pair {
+    display: grid;
+    grid-template-columns: min(500px, 48.8%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    margin-top: 14px;
+    min-height: 0;
+    border-top: var(--sep);
+  }
+  .ss-pair > .l {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    padding: 20px 22px;
+    overflow-y: auto;
+  }
+  .ss-pair > .r {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--sunken);
+    border-left: var(--sep);
+    overflow-y: auto;
+  }
+  .ss-pair > :is(.l, .r) > * {
+    flex-shrink: 0;
+  }
+  .ss-pair.one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (max-width: 767px) {
+    .ss-pair {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+      overflow-y: auto;
+    }
+    .ss-pair > :is(.l, .r) {
+      overflow-y: visible;
+    }
+    .ss-pair > .r {
+      border-left: 0;
+      border-top: var(--sep);
+    }
   }
   /* A dialog's section list: each entry names a section and says what it holds now, like the sidebar's .ss-nv. */
   .ss-secnav {
@@ -259,6 +317,9 @@
     font: 500 11px/1 var(--fm);
     color: var(--ink-3);
   }
+  .ss-menu .lock {
+    color: var(--ink-3);
+  }
   .ss-tip {
     display: inline-block;
     padding: 6px 9px;
@@ -272,6 +333,16 @@
   :root.dark .ss-tip {
     background: var(--line-2);
     color: var(--ink);
+    box-shadow: var(--sh-float);
+  }
+  /* A tip that lists things is a small card, like the box it is about. */
+  .ss-tip.card,
+  :root.dark .ss-tip.card {
+    padding: 9px 12px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-inner);
     box-shadow: var(--sh-float);
   }
   .ss-top {
@@ -328,5 +399,106 @@
   }
   :root[data-theme='playful'] .ss-prog i.warn {
     background: repeating-linear-gradient(-45deg, var(--warn) 0 5px, transparent 5px 8px);
+  }
+}
+
+/* The Memory tab's task, recap and check dialogs: a short header ruled off from the body, its title
+   centred beside the close button, and a footer of the same weight. Only dialogs that ask for it. */
+@layer components {
+  .ss-dlg.ss-mem > .dh {
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 10px 8px 20px;
+    border-bottom: var(--sep);
+  }
+  .ss-dlg.ss-mem > .ss-pair {
+    margin-top: 0;
+    border-top: 0;
+  }
+  .ss-dlg.ss-mem > .ss-pair > .l {
+    padding: 18px 20px;
+  }
+  /* The task brief: the field, the size and the count stay in place. Beside the text, only the notes
+     under them scroll; in one column the notes and the text scroll together under them, so the
+     text's copy bar stops below the field and not over it. In a very short window the top part
+     gives way and scrolls by itself, so the rest keeps a strip to read in. */
+  .ss-pair.ss-brief {
+    grid-template-rows: minmax(0, auto) minmax(100px, 1fr);
+    overflow: hidden;
+  }
+  .ss-brief > .top,
+  .ss-brief .res,
+  .ss-brief .r {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ss-brief > .top > *,
+  .ss-brief .res > *,
+  .ss-brief .r > * {
+    flex-shrink: 0;
+  }
+  .ss-brief > .top {
+    gap: 20px;
+    padding: 18px 20px;
+    overflow-y: auto;
+  }
+  /* Each block brings the space around it, so with nothing found the part is empty */
+  .ss-brief .res {
+    padding-inline: 20px;
+  }
+  .ss-brief .r {
+    background: var(--sunken);
+  }
+  @media (min-width: 768px) {
+    .ss-brief > .rest {
+      display: contents;
+    }
+    .ss-brief .res {
+      grid-area: 2 / 1;
+      overflow-y: auto;
+    }
+    .ss-brief .r {
+      grid-area: 1 / 2 / -1;
+      border-left: var(--sep);
+      overflow-y: auto;
+    }
+  }
+  @media (max-width: 767px) {
+    .ss-brief > .rest {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .ss-brief .res {
+      flex-shrink: 0;
+    }
+    /* The text takes what the notes leave, so an empty one fills the dialog */
+    .ss-brief .r {
+      flex: 1 0 auto;
+      border-top: var(--sep);
+    }
+  }
+  /* A note that joins the list while it is on screen: short, and only that row */
+  .ss-brief .ss-r.new {
+    animation: ss-brief-new 0.2s ease-out;
+  }
+  @keyframes ss-brief-new {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-brief .ss-r.new {
+      animation: none;
+    }
+  }
+  .ss-dlg.ss-mem > .db {
+    padding: 16px 20px 18px;
+  }
+  .ss-dlg.ss-mem > .df {
+    padding: 10px 14px 10px 20px;
   }
 }

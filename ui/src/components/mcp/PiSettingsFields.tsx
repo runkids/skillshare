@@ -7,7 +7,7 @@ import CodeEditor from '../CodeEditor';
 import { Input, Select } from '../Input';
 import Tooltip from '../Tooltip';
 import { useT } from '../../i18n';
-import { piExposures, type parsePiOptions } from './mcpView';
+import { piExposureOptions, type parsePiOptions } from './mcpView';
 
 interface Props {
   optionsText: string;
@@ -138,12 +138,12 @@ export default function PiSettingsFields({
           disabled={locked}
           onChange={(value) => setOption('exposure', value || undefined)}
           options={[
-            { value: '', label: t('mcp.piExposureNone'), note: `· ${t('mcp.piExposureUnset')}` },
-            ...piExposures.map((value) => ({
-              value,
-              label: value,
-              note: `· ${t(`mcp.piExposure.${value}`)}`,
-            })),
+            {
+              value: '',
+              label: t('mcp.piExposureNone'),
+              description: t('mcp.piExposureUnset'),
+            },
+            ...piExposureOptions(t, scalarText(options.value?.exposure)),
           ]}
         />
       </div>

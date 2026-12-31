@@ -56,6 +56,8 @@ export function useSyncMatrix(enabled = true) {
 
   return {
     matrix,
+    /** Whether `matrix` came from the server, so that no rows means nothing syncs. */
+    loaded: data !== undefined,
     isLoading,
     error,
     ...helpers,

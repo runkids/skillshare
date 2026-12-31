@@ -57,3 +57,21 @@ func TestGitSchemaAvailableInBothScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestBlockedSchemaAvailableInBothScopes(t *testing.T) {
+	data, err := os.ReadFile("../../schemas/hooks.schema.json")
+	must(t, err)
+	var schema struct {
+		Defs map[string]struct {
+			Properties map[string]struct {
+				Ref string `json:"$ref"`
+			} `json:"properties"`
+		} `json:"$defs"`
+	}
+	must(t, json.Unmarshal(data, &schema))
+	for _, scope := range []string{"configuration", "globalConfiguration"} {
+		if ref := schema.Defs[scope].Properties["blocked"].Ref; ref != "#/$defs/blocked" {
+			t.Errorf("%s cannot validate blocked rules: %q", scope, ref)
+		}
+	}
+}

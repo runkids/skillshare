@@ -139,7 +139,7 @@ The output shows the source path and every target. A synced target shows `✓` a
 
 The dashboard (`skillshare ui`) shows the same state at a glance:
 
-![Dashboard after the first sync: one source connected to every target, all in sync](/img/web-dashboard-demo.png)
+![Dashboard after the first sync, on the Relation map tab: 7 of 7 targets synced, with everything claude gets from the source lit up](/img/web-dashboard-demo.png)
 
 ---
 
@@ -167,7 +167,7 @@ See [Sync Modes](/docs/understand/sync-modes) for the full decision matrix.
 
 ## Variation: restoring on another machine
 
-You already use skillshare elsewhere and have a personal skills repo on GitHub. On a new laptop, devcontainer, or VM, four commands restore everything — no prompts, no choices, idempotent on re-run:
+You already use skillshare elsewhere and have a personal skills repo on GitHub. On a new laptop, devcontainer, or VM, four commands bring your skills back — no prompts, no choices, idempotent on re-run:
 
 ```bash
 # 1. Install the CLI (Homebrew or curl|sh — same as Step 1 above)
@@ -188,6 +188,8 @@ skillshare sync
 ```
 
 `--no-skill` leaves out the built-in skill; add it later with `skillshare upgrade --skill` if you want it on this machine.
+
+`config.yaml` is not in the repo, so this machine starts with the tools `init` detects and no `include` / `exclude` filters. See [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
 
 ---
 

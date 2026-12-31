@@ -97,6 +97,7 @@ describe('UpdatePage', () => {
           include: [],
           exclude: [],
           expectedSkillCount: 1,
+          missingSkillCount: 0,
           skillsEnabled: true,
         },
       ],
@@ -135,7 +136,7 @@ describe('UpdatePage', () => {
       expect.any(Function),
       expect.any(Function),
       expect.any(Function),
-      { names: ['tools/agent-browser'], kind: 'skill', force: false },
+      { names: ['tools/agent-browser'], kind: 'skill', force: false, all: true },
     );
   });
 
@@ -163,6 +164,7 @@ describe('UpdatePage', () => {
       names: ['_team'],
       kind: 'skill',
       force: false,
+      all: true,
     });
   });
 
@@ -218,6 +220,7 @@ describe('UpdatePage', () => {
       names: ['tools/agent-browser'],
       kind: 'skill',
       force: false,
+      all: true,
     });
   });
 
@@ -245,6 +248,42 @@ describe('UpdatePage', () => {
       '_drafts1',
       'drafts1',
       'team1',
+    ]);
+  });
+
+  it('marks Update all as such, so a folder of skills is not replaced unasked', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: ['alpha', 'beta'].map((name) => ({
+        ...nestedSkill,
+        name,
+        flatName: `pack__${name}`,
+        relPath: `pack/${name}`,
+        source: undefined,
+        folderInstall: { path: 'pack', source: 'github.com/o/r/pack' },
+      })),
+    });
+    vi.mocked(api.updateAllStream).mockImplementation((_onStart, onResult, onDone) => {
+      onResult({
+        name: 'pack',
+        action: 'skipped',
+        message: 'its source no longer has pack/alpha',
+        isRepo: false,
+      });
+      onDone(noResults);
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    const row = await findRow('pack');
+    await user.click(screen.getByRole('button', { name: /^update all$/i }));
+    await user.click(row.getByRole('button', { name: /more|actions/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^update$/i }));
+
+    const sent = vi.mocked(api.updateAllStream).mock.calls.map((call) => call[4]);
+    expect(sent).toEqual([
+      { names: ['pack'], kind: 'skill', force: false, all: true },
+      { names: ['pack'], kind: 'skill', force: false },
     ]);
   });
 
@@ -276,6 +315,7 @@ describe('UpdatePage', () => {
       names: ['team/_team'],
       kind: 'agent',
       force: false,
+      all: true,
     });
   });
 
@@ -342,6 +382,7 @@ describe('UpdatePage', () => {
       names: ['tools/agent-browser'],
       kind: 'skill',
       merge: true,
+      all: true,
     });
   });
 
@@ -373,6 +414,28 @@ describe('UpdatePage', () => {
     expect(localStorage.getItem('skillshare.updateCheckCache.global')).not.toContain(
       '"tools/agent-browser":{"status":"up-to-date"',
     );
+  });
+
+  it('does not offer Merge for edits to a local-path skill', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [{ ...nestedSkill, type: 'local-subdir', source: '/pack/agent-browser' }],
+    });
+    vi.mocked(api.getLocalChanges).mockResolvedValue({ files: [] });
+    cacheStatus('tools/agent-browser', 'dirty');
+
+    const user = userEvent.setup();
+    renderUpdatePage('skill');
+    await user.click(await screen.findByRole('button', { name: 'View changes' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.queryByRole('button', { name: 'Merge' })).not.toBeInTheDocument();
+    expect(api.updateAllStream).not.toHaveBeenCalled();
+    streamResult({ name: nestedSkill.relPath, action: 'updated', isRepo: false });
+    await user.click(dialog.getByRole('button', { name: 'Force overwrite local edits' }));
+    expect(vi.mocked(api.updateAllStream).mock.calls[0][4]).toEqual({
+      names: [nestedSkill.relPath],
+      kind: 'skill',
+      force: true,
+    });
   });
 
   it('merges from View changes without marking the skill up to date', async () => {
@@ -516,6 +579,7 @@ describe('UpdatePage', () => {
     vi.mocked(api.missingConfigEntries).mockResolvedValue({
       entries: [
         {
+          kind: 'skill',
           name: '_team-skills',
           source: 'https://github.com/example/team-skills',
           tracked: true,
@@ -529,7 +593,10 @@ describe('UpdatePage', () => {
       installedRepos: 1,
       installedRepoSkills: 3,
       skipped: 0,
+      moved: 0,
+      warnings: null,
       failed: [],
+      failures: [],
     });
 
     const user = userEvent.setup();
@@ -539,6 +606,276 @@ describe('UpdatePage', () => {
     await user.click(screen.getByRole('button', { name: /install missing/i }));
 
     expect(await screen.findByText(/^Installed 1 tracked repo/)).toBeInTheDocument();
+    expect(screen.getByText(/run sync to link them/i)).toBeInTheDocument();
+  });
+
+  it('shows the command of a missing skill and runs it only once agreed', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: 'use-yaak',
+          source: 'command:yaak agent install#skill=use-yaak',
+          tracked: false,
+          command: 'yaak agent install',
+        },
+      ],
+      file: '.skillshare/config.yaml',
+    });
+    vi.mocked(api.installFromConfig).mockClear();
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('yaak agent install')).toBeInTheDocument();
+    expect(api.installFromConfig).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Agree and install' }));
+    expect(api.installFromConfig).toHaveBeenCalledWith('skill', ['yaak agent install']);
+  });
+
+  it('can install the other missing skills without running the command', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: 'use-yaak',
+          source: 'command:yaak agent install#skill=use-yaak',
+          tracked: false,
+          command: 'yaak agent install',
+        },
+        { kind: 'skill', name: 'pdf', source: 'anthropics/skills/skills/pdf', tracked: false },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockClear();
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: ['use-yaak'],
+      failures: [
+        { name: 'use-yaak', error: 'not approved on this machine', code: 'command.not_approved' },
+      ],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(api.installFromConfig).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /install missing/i }));
+    await user.click(await screen.findByRole('button', { name: 'Install the others only' }));
+    expect(api.installFromConfig).toHaveBeenCalledWith('skill');
+    expect(await screen.findByText('Installed 1 skill, 1 skipped')).toBeInTheDocument();
+    // What was left out can still be installed.
+    expect(screen.getByRole('button', { name: /install missing/i })).toBeInTheDocument();
+  });
+
+  it('distinguishes Git recovery from installing a missing checkout', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: '_team',
+          source: 'github.com/org/team',
+          tracked: true,
+          missingGit: true,
+        },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 1,
+      restoredRepos: 1,
+      installedRepoSkills: 3,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+    const user = userEvent.setup();
+    renderUpdatePage();
+    expect(await screen.findByText('Missing .git')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Restore Git data' }));
+    expect(await screen.findByText(/Restored Git data for 1 tracked repo/)).toBeInTheDocument();
+    expect(screen.queryByText('Missing .git')).not.toBeInTheDocument();
+  });
+
+  it('explains project changes and keeps restored repos out of the retry', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        {
+          kind: 'skill',
+          name: '_team',
+          source: 'github.com/org/team',
+          tracked: true,
+          missingGit: true,
+        },
+        { kind: 'skill', name: 'notes', source: 'github.com/org/notes', tracked: false },
+      ],
+      file: '.skillshare/config.yaml',
+    });
+    vi.mocked(api.installFromConfig)
+      .mockResolvedValueOnce({
+        installed: 1,
+        installedRepos: 1,
+        restoredRepos: 1,
+        installedRepoSkills: 3,
+        skipped: 0,
+        moved: 0,
+        warnings: null,
+        failed: ['notes'],
+        failures: [{ name: 'notes', error: 'unavailable' }],
+      })
+      .mockReturnValueOnce(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderUpdatePage();
+    expect(await screen.findByText(/also applies project moves/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Install and restore' }));
+    expect(await screen.findByText('Restored Git data for 1 tracked repo, 1 failed')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.queryByText('Missing .git')).not.toBeInTheDocument();
+  });
+
+  // Each page shows and installs its own kind only (#1743).
+  it('installs only the missing agents on the Agents page', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
+    vi.mocked(api.missingConfigEntries).mockResolvedValue({
+      entries: [
+        { kind: 'skill', name: 'pdf', source: 'https://github.com/example/pdf', tracked: false },
+        { kind: 'agent', name: '_org', source: 'https://github.com/example/org', tracked: true },
+        { kind: 'agent', name: 'tutor', source: 'https://github.com/example/a', tracked: false },
+      ],
+      file: '.metadata.json',
+    });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 2,
+      installedRepos: 1,
+      installedRepoSkills: 3,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: [],
+      failures: [],
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('agent');
+
+    expect(await screen.findByText('Not installed: 1 tracked repo, 1 agent')).toBeInTheDocument();
+    expect(screen.queryByText('pdf')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /install missing/i }));
+
+    expect(api.installFromConfig).toHaveBeenCalledWith('agent');
+    expect(await screen.findByText('Installed 1 tracked repo (3 agents), 1 agent')).toBeVisible();
+  });
+
+  // An entry whose folder exists is not listed as missing, so the result names it (#1586).
+  it('says why a config entry was not installed', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.missingConfigEntries)
+      .mockResolvedValueOnce({
+        entries: [
+          {
+            kind: 'skill',
+            name: 'extra',
+            source: 'https://github.com/example/extra',
+            tracked: false,
+          },
+        ],
+        file: '.skillshare/config.yaml',
+      })
+      .mockResolvedValue({ entries: [], file: '.skillshare/config.yaml' });
+    vi.mocked(api.installFromConfig).mockResolvedValue({
+      installed: 1,
+      installedRepos: 0,
+      installedRepoSkills: 0,
+      skipped: 0,
+      moved: 0,
+      warnings: null,
+      failed: ['notes'],
+      failures: [{ name: 'notes', error: 'no install record for this folder' }],
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /install missing/i }));
+
+    expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
+
+    // Nothing is missing any more, but a retry still reports its result.
+    await waitFor(() => expect(api.missingConfigEntries).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    await waitFor(() => expect(api.installFromConfig).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('notes: no install record for this folder')).toBeInTheDocument();
+
+    vi.mocked(api.installFromConfig).mockRejectedValueOnce(new Error('server failed'));
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('server failed')).toBeInTheDocument();
+  });
+
+  it('keeps the reason of a failed check on each row', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedSkill] });
+    vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, _onDone, onError) => {
+      queueMicrotask(() => onError(new Error('invalid skills.lock.json')));
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage();
+    await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+
+    const row = await findRow('agent-browser');
+    expect(await row.findByText('invalid skills.lock.json')).toBeInTheDocument();
+  });
+
+  it('does not call an agent of unknown version up to date', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({ resources: [nestedAgent] });
+    vi.mocked(api.checkStream).mockImplementation((_a, _b, _c, onDone) => {
+      queueMicrotask(() =>
+        onDone({
+          tracked_repos: [],
+          skills: [],
+          agents: [
+            {
+              name: 'sub/helper',
+              source: nestedAgent.source,
+              version: '',
+              status: 'local',
+              message: 'installed version unknown',
+            },
+          ],
+        }),
+      );
+      return { close: vi.fn() } as unknown as EventSource;
+    });
+
+    const user = userEvent.setup();
+    renderUpdatePage('agent');
+    await user.click(await screen.findByRole('button', { name: /check for updates/i }));
+
+    const row = await findRow('code-helper');
+    expect(await row.findByTitle('installed version unknown')).toHaveTextContent('Not checked');
   });
 
   it('lists skills deleted upstream and prunes them', async () => {
@@ -599,6 +936,7 @@ describe('UpdatePage', () => {
       vi.mocked(api.installBatch).mockResolvedValue({
         results: [{ name: 'fresh', action: 'installed' }],
         summary: '1 installed',
+        notes: ['commit .skillshare/skills/fresh'],
       });
       const user = await checkWith([fresh]);
 
@@ -616,6 +954,7 @@ describe('UpdatePage', () => {
         }),
       );
       expect(await row.findByText('Installed')).toBeInTheDocument();
+      expect(screen.getByText('commit .skillshare/skills/fresh')).toBeInTheDocument();
     });
 
     it('installs every listed skill of one source in a single request', async () => {

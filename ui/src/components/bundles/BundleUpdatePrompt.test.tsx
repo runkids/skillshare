@@ -82,6 +82,14 @@ describe('BundleUpdatePrompt', () => {
               name: 'aws-mcp',
               action: 'update',
               details: ['changed: args', 'args: a==1 → a==2'],
+              confirm: true,
+            },
+            {
+              kind: 'mcp',
+              name: 'helper',
+              action: 'install',
+              details: ['npx helper'],
+              confirm: true,
             },
           ],
         },
@@ -109,6 +117,8 @@ describe('BundleUpdatePrompt', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByText('go'));
+    // A server the plugin adds is listed too, with what it would run.
+    expect(await screen.findByText('npx helper')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Apply the update' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Update anyway' }));
     await waitFor(() =>

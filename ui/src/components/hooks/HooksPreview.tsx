@@ -6,7 +6,7 @@ import { useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import AgentIcon from '../AgentIcon';
 import { Checkbox } from '../Checkbox';
-import Tooltip from '../Tooltip';
+import Reveal from '../Reveal';
 import {
   actionLabel,
   blockedHint,
@@ -28,7 +28,7 @@ const signTone = { ' ': '', '+': 'text-diff-add', '-': 'text-diff-del' };
  * A real line diff of one file; unchanged runs fold, long lines wrap, and a user's own hooks are marked as untouched on a line of their own.
  * It has no height of its own: the dialog body around it is the one thing that scrolls.
  */
-function FileDiff({
+export function FileDiff({
   file,
   untouched,
   index,
@@ -116,12 +116,16 @@ export default function HooksPreview({
   // Name the hook on a file card only when the plan covers more than one.
   const named = new Set(plan.changes.map((c) => c.name)).size > 1;
   // Adopting claims registrations already in the file, so its card has no diff and says so.
+  // A blocked hook sync may not remove: the file is a link or a folder.
+  const stays = (c: HookChange) => Boolean(c.blocked) && c.action === 'inactive';
   const action = (c: HookChange) =>
-    needsTakeover(c)
-      ? t('hooks.status.unmanaged')
-      : c.action === 'adopt'
-        ? t('hooks.preview.adoptUnchanged')
-        : actionLabel(t, c.action);
+    stays(c)
+      ? t('hooks.board.stays')
+      : needsTakeover(c)
+        ? t('hooks.status.unmanaged')
+        : c.action === 'adopt'
+          ? t('hooks.preview.adoptUnchanged')
+          : actionLabel(t, c.action);
   return (
     <div className="flex flex-col gap-3">
       {plan.blocked && (
@@ -215,7 +219,7 @@ export default function HooksPreview({
                     {t(open ? 'hooks.preview.hideDiff' : 'hooks.preview.showDiff')}
                     <ChevronDown
                       size={14}
-                      className={`transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                      className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
                     />
                   </button>
                 )}
@@ -259,20 +263,14 @@ export default function HooksPreview({
                       </Link>
                     )}
                     {c.message && (
-                      <span className={c.action === 'conflict' ? 'w-full' : 'min-w-0 max-w-[55%]'}>
-                        <Tooltip block content={hookMessage(t, c.message)}>
-                          <span
-                            className={`block text-xs text-ink-2 ${c.action === 'conflict' ? 'w-full break-words leading-normal' : 'truncate'}`}
-                          >
-                            {hookMessage(t, c.message)}
-                          </span>
-                        </Tooltip>
+                      <span className="w-full break-words text-xs leading-normal text-ink-2">
+                        {hookMessage(t, c.message)}
                       </span>
                     )}
                   </div>
                 ))}
-              {open &&
-                diffs.map((diff, i) => (
+              <Reveal open={open && diffs.length > 0} still>
+                {diffs.map((diff, i) => (
                   <FileDiff
                     key={i}
                     file={diff}
@@ -281,6 +279,7 @@ export default function HooksPreview({
                     total={diffs.length}
                   />
                 ))}
+              </Reveal>
             </section>
           );
         })}

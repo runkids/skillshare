@@ -1,5 +1,7 @@
+import { EXTRA_STATUS } from '../extras/extraStatus';
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
+import { plural } from '../../i18n';
 import type { useT } from '../../i18n';
 import type {
   InstructionLocation,
@@ -86,8 +88,11 @@ export function saveCopiesSummary(copies: SharedCopyResult[]): {
 export const readChain = (entries: InstructionsEntry[]) =>
   entries.filter((e) => e.kind !== 'unread' && !(e.kind === 'rules' && !e.count));
 
-/** An @path line: tool-specific import syntax, as the server's ImportLines sees it. */
-export const isImportLine = (text: string) => /^\s*@\S+\s*$/.test(text);
+/** An @path line: tool-specific import syntax, as the server's ImportLines sees it. A space in the path is written as "\ ". */
+export const isImportLine = (text: string) => /^\s*@(?:\\ |\S)+\s*$/.test(text);
+
+/** The path an import line points at, with its escaped spaces restored. */
+const importPath = (line: string) => line.trim().slice(1).replaceAll('\\ ', ' ');
 
 /** 1-based first and last lines of the managed import block (markers included), as the server's ManagedImportLines sees it. */
 export function managedBlock(lines: string[]): [number, number] | null {
@@ -101,7 +106,7 @@ export function managedBlock(lines: string[]): [number, number] | null {
 
 /** The shared file an import line of the managed block points at: its folder under extras. */
 export function sharedOfImport(line: string, names: string[]): string | undefined {
-  const parts = line.trim().slice(1).split(/[\\/]/);
+  const parts = importPath(line).split(/[\\/]/);
   return names.find((n) => n === parts[parts.length - 2]);
 }
 
@@ -121,7 +126,7 @@ export function previewParts(
   const imports = lines
     .slice(blk[0], blk[1] - 1)
     .filter(isImportLine)
-    .map((l) => sharedOfImport(l, names) ?? l.trim().slice(1));
+    .map((l) => sharedOfImport(l, names) ?? importPath(l));
   return {
     before: strip(lines.slice(0, blk[0] - 1).join('\n')),
     imports,
@@ -198,12 +203,38 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   return out;
 }
 
+/** lineDiff in Git's order: within each run of changed lines, removals come before additions. */
+export function gitDiff(before: string, after: string): DiffLine[] {
+  const lines: DiffLine[] = [];
+  let run: DiffLine[] = [];
+  for (const l of [...lineDiff(before, after), null]) {
+    if (l && l.kind !== 'same') {
+      run.push(l);
+      continue;
+    }
+    lines.push(...run.filter((r) => r.kind === 'del'), ...run.filter((r) => r.kind === 'add'));
+    run = [];
+    if (l) lines.push(l);
+  }
+  return lines;
+}
+
 /** Tone of an assignment's status for .ss-st. */
 export function statusTone(status: string): string {
   if (status === 'synced') return 'ok';
   if (status === 'no source') return 'bad';
   return 'warn';
 }
+
+/** A file's sync status in words, the same ones the Folders tab uses. */
+/** Up to three targets by name, more as a count, so a long list stays one line. */
+export const targetNames = (names: string[], t: ReturnType<typeof useT>) =>
+  names.length > 3
+    ? t(plural('instructions.shared.count', names.length), { count: names.length })
+    : names.join(t('instructions.shared.listSep'));
+
+export const statusLabel = (status: string, t: ReturnType<typeof useT>) =>
+  EXTRA_STATUS[status] ? t(EXTRA_STATUS[status].labelKey) : status;
 
 /** The status that most needs attention among a target's shared files. */
 export function worstStatus(assigned: InstructionsAssignment[]): string | null {
@@ -256,10 +287,22 @@ export const needsSync = (targets: SharedInstructionsTarget[], name: string) =>
     ['not synced', 'drift'].includes(tg.assigned.find((a) => a.name === name)!.status),
   );
 
+/** Whether a file holds more than the blocks skillshare writes for shared files. */
+export const hasOwnContent = (content: string) =>
+  content
+    .replace(/<!-- skillshare:extra [\s\S]*?<!-- \/skillshare:extra -->/g, '')
+    .replace(
+      /<!-- skillshare:instructions:begin -->[\s\S]*?<!-- skillshare:instructions:end -->/g,
+      '',
+    )
+    .trim() !== '';
+
 export type ConnectStep = {
   target: string;
   extras: string[];
-  note: 'import' | 'block' | 'link' | 'tooLong' | 'held';
+  note: 'import' | 'block' | 'link' | 'copy' | 'tooLong' | 'held';
+  /** Left out when the server's default is right. */
+  mode?: 'prepend';
   other?: string;
   max?: number;
 };
@@ -269,47 +312,33 @@ export type ConnectStep = {
  * A target another shared file holds (its file links to or copies that file,
  * or it is assigned in link or copy mode) is skipped (held): connecting it
  * would change that file or silently take the target away from it.
+ * keepOwn: a file a target already has gets a block at its start instead of
+ * being replaced, for a run that does not ask about each one.
  */
 export function connectPlan(
   targets: SharedInstructionsTarget[],
   file: SharedInstructionsFile,
+  keepOwn = false,
 ): ConnectStep[] {
   return targets
     .filter((tg) => !tg.same_as && !usesOf(tg).includes(file.name))
     .map((tg) => {
-      const step = { target: tg.name, extras: connectExtras(tg, file.name) };
+      const step: Omit<ConnectStep, 'note'> = {
+        target: tg.name,
+        extras: connectExtras(tg, file.name),
+      };
       if (tg.linked_shared && tg.linked_shared !== file.name)
         return { ...step, note: 'held', other: tg.linked_shared };
       const holder = tg.assigned.find((a) => !managedMode(a.mode));
       if (holder) return { ...step, note: 'held', other: holder.name };
+      const keeps =
+        keepOwn && tg.exists && !tg.import && tg.assigned.length === 0 && !tg.linked_shared;
+      if (keeps) step.mode = 'prepend';
       if (tg.max_chars && file.chars > tg.max_chars)
         return { ...step, note: 'tooLong', max: tg.max_chars };
-      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) ? 'block' : 'link' };
+      const own = dropsLinks(tg.path) ? 'copy' : 'link';
+      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) || keeps ? 'block' : own };
     });
-}
-
-export type RestoreStep = {
-  target: string;
-  note: 'import' | 'importKeep' | 'block' | 'blockKeep' | 'link' | 'modified';
-  others?: string[];
-};
-
-/** One step per target that would stop using name, with what happens to its file. */
-export function restorePlan(targets: SharedInstructionsTarget[], name: string): RestoreStep[] {
-  return connectedTo(targets, name).map((tg) => {
-    const a = tg.assigned.find((x) => x.name === name)!;
-    const others = usesOf(tg).filter((n) => n !== name);
-    if (a.status === 'modified') return { target: tg.name, note: 'modified' };
-    if (a.mode === 'import')
-      return others.length
-        ? { target: tg.name, note: 'importKeep', others }
-        : { target: tg.name, note: 'import' };
-    if (managedMode(a.mode))
-      return others.length
-        ? { target: tg.name, note: 'blockKeep', others }
-        : { target: tg.name, note: 'block' };
-    return { target: tg.name, note: 'link' };
-  });
 }
 
 export type SharedMode = 'import' | 'prepend' | 'append' | 'symlink' | 'copy';
@@ -319,9 +348,20 @@ export type ModeOption = {
   blocked?: 'fileLinks' | 'several' | 'noImport';
 };
 
-/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when file links are unavailable (Windows without Developer Mode). */
+/** Whether the tool reading this file ignores a link that leads outside the file's folder: Goose and its .goosehints. */
+export const dropsLinks = (path: string) => fileName(path) === '.goosehints';
+
+/** How a file gets the whole shared file: a link, or a copy when its tool ignores links or file links are unavailable. */
+export const wholeFileMode = (path: string, fileLinks: boolean): 'symlink' | 'copy' =>
+  fileLinks && !dropsLinks(path) ? 'symlink' : 'copy';
+
+/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when the tool ignores links or file links are unavailable (Windows without Developer Mode). */
 export const defaultMode = (target: SharedInstructionsTarget, fileLinks: boolean): SharedMode =>
-  target.import ? 'import' : holdsManaged(target) ? 'prepend' : fileLinks ? 'symlink' : 'copy';
+  target.import
+    ? 'import'
+    : holdsManaged(target)
+      ? 'prepend'
+      : wholeFileMode(target.path, fileLinks);
 
 /** The picker's value for an assignment's mode: a single file written with merge is linked, as symlink does. */
 export const pickedMode = (mode: string) => (mode === 'merge' ? 'symlink' : mode);
@@ -349,6 +389,7 @@ export type RowHint =
   | { kind: 'directory' }
   | { kind: 'notSynced' | 'drift'; mode: string }
   | { kind: 'noSource' }
+  | { kind: 'gooseLink' }
   | { kind: 'tooLong'; max: number }
   | { kind: 'usesOther'; name: string }
   | { kind: 'alsoUses'; names: string[] };
@@ -365,6 +406,8 @@ export function rowHint(
   if (a?.status === 'not synced' || a?.status === 'drift')
     return { kind: a.status === 'drift' ? 'drift' : 'notSynced', mode: a.mode };
   if (a?.status === 'no source') return { kind: 'noSource' };
+  if (a && pickedMode(a.mode) === 'symlink' && dropsLinks(target.path))
+    return { kind: 'gooseLink' };
   if (target.max_chars && file.chars > target.max_chars)
     return { kind: 'tooLong', max: target.max_chars };
   const others = usesOf(target).filter((n) => n !== file.name);
@@ -409,9 +452,9 @@ export const blockOwner = (block: ManagedBlock, names: string[]) =>
 export const staleLocations = (locations: InstructionLocation[]) =>
   locations.filter((l) => ['not synced', 'drift'].includes(l.status));
 
-/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work. */
-export function locationModeOptions(fileLinks: boolean): ModeOption[] {
-  const def: SharedMode = fileLinks ? 'symlink' : 'copy';
+/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work and the tool reading path follows them. */
+export function locationModeOptions(fileLinks: boolean, path = ''): ModeOption[] {
+  const def = wholeFileMode(path, fileLinks);
   return (['symlink', 'copy', 'import', 'prepend', 'append'] as const).map((mode) =>
     mode === 'symlink' && !fileLinks
       ? { mode, isDefault: false, blocked: 'fileLinks' as const }
@@ -456,10 +499,11 @@ export type LocationHint =
   | 'notSynced'
   | 'drift'
   | 'driftImport'
+  | 'gooseLink'
   | 'import';
 
-/** The one line under a location row: a problem first, else what import leaves in the file. */
-export function locationHint(l: InstructionLocation): LocationHint | null {
+/** The one line under a location row: a problem first, else what import leaves in the file. In a project, Goose follows a link that stays inside it, and sync warns about one that does not. */
+export function locationHint(l: InstructionLocation, project = false): LocationHint | null {
   if (l.reason === 'folder_link') return 'folderLink';
   if (l.reason === 'directory') return 'directory';
   if (l.status === 'no source') return 'noSource';
@@ -467,7 +511,26 @@ export function locationHint(l: InstructionLocation): LocationHint | null {
   if (l.status === 'modified') return null;
   if (l.status === 'not synced') return 'notSynced';
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
+  if (!project && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
   return l.mode === 'import' ? 'import' : null;
+}
+
+const MEMORY_BLOCK =
+  /^<!-- skillshare:memory scope=(?:global|project)(?: mode=(passive|active))? sha256=[0-9a-f]{16} -->\r?\n[\s\S]*?^<!-- \/skillshare:memory -->[^\n]*\n?/m;
+
+/** Content around its memory guidance block, and how that block says to save notes (null without one). */
+export function splitMemoryBlock(content: string): {
+  before: string;
+  after: string;
+  mode: 'passive' | 'active' | null;
+} {
+  const found = MEMORY_BLOCK.exec(content);
+  if (!found) return { before: content, after: '', mode: null };
+  return {
+    before: content.slice(0, found.index),
+    after: content.slice(found.index + found[0].length),
+    mode: found[1] === 'active' ? 'active' : 'passive',
+  };
 }
 
 /** Line count of a file as an editor shows it: a trailing newline does not start a new line. */

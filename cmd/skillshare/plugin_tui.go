@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"skillshare/internal/plugin"
+	"skillshare/internal/ui"
 )
 
 func pluginChoose(title string, items []checklistItemData, multiple bool, kinds ...string) ([]int, error) {
@@ -77,6 +79,16 @@ func pluginNpmTargets(s *plugin.Service, r *plugin.Request) error {
 	return nil
 }
 
+// pluginNotAddable says why the picker opens although --plugin was given.
+func pluginNotAddable(name string, candidates []plugin.Candidate) string {
+	for _, c := range candidates {
+		if c.Name == name {
+			return fmt.Sprintf("plugin %q cannot be added: %s", name, c.Problem)
+		}
+	}
+	return fmt.Sprintf("plugin %q not found in source", name)
+}
+
 func pluginWizard(s *plugin.Service, o pluginOptions) error {
 	return s.WithDiscoveryCache(func() error { return pluginWizardAction(s, o) })
 }
@@ -99,20 +111,17 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 			}
 			break
 		}
+		if err := s.ValidateTargets(r); err != nil {
+			return err
+		}
 		d, err := s.Discover(ctx, r.Source, r.SourceRef, r.Entry)
 		if err != nil {
 			return err
 		}
 		candidates := []plugin.Candidate{}
-		items := []checklistItemData{}
 		for _, c := range d.Candidates {
 			if c.Problem == "" {
 				candidates = append(candidates, c)
-				desc := c.Description + " · " + strings.Join(c.Components, ", ")
-				if folder := c.TargetInfo["claude"].GitSubdir; folder != nil {
-					desc = folder.String()
-				}
-				items = append(items, checklistItemData{label: c.Name, desc: desc})
 			}
 		}
 		if len(candidates) == 0 {
@@ -126,15 +135,34 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 			}
 		}
 		if chosen == nil {
+			if r.Plugin != "" {
+				ui.Warning("%s", pluginNotAddable(r.Plugin, d.Candidates))
+			}
+			choices := candidates
+			if len(r.Targets) > 0 {
+				if choices = s.Addable(candidates, r.Targets); len(choices) == 0 {
+					// The preview says why the chosen one is blocked.
+					ui.Warning("%s", s.NoneAddable(r.Targets))
+					choices = candidates
+				}
+			}
+			items := []checklistItemData{}
+			for _, c := range choices {
+				desc := c.Description + " · " + strings.Join(c.Components, ", ")
+				if folder := c.TargetInfo["claude"].GitSubdir; folder != nil {
+					desc = folder.String()
+				}
+				items = append(items, checklistItemData{label: c.Name, desc: desc})
+			}
 			idx, err := pluginChoose("Choose a plugin", items, false)
 			if err != nil {
 				return err
 			}
-			chosen = &candidates[idx[0]]
+			chosen = &choices[idx[0]]
 		}
 		r.Plugin = chosen.Name
 		if len(r.Targets) == 0 {
-			items = nil
+			items := []checklistItemData{}
 			targets := []string{}
 			for _, definition := range s.TargetDefinitions() {
 				target := definition.Target
@@ -221,12 +249,12 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 		r.Name = choices[idx[0]].name
 	default:
 		if r.Name == "" && !r.All && r.Action != "sync" && r.Action != "check" {
-			inventory, err := s.Inventory(ctx)
+			packages, err := s.BoundPackagesFor(ctx, r)
 			if err != nil {
 				return err
 			}
 			names := []string{}
-			for name := range inventory.Packages {
+			for name := range packages {
 				names = append(names, name)
 			}
 			slices.Sort(names)
@@ -254,13 +282,21 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 				return err
 			}
 		}
-		inventory, err := s.Inventory(ctx)
+		packages, err := s.BoundPackagesFor(ctx, r)
 		if err != nil {
 			return err
 		}
 		targets := []string{}
 		items := []checklistItemData{}
-		for _, definition := range inventory.TargetDefinitions {
+		definitions := s.TargetDefinitions()
+		if r.Action == "remove" {
+			for _, target := range slices.Sorted(maps.Keys(packages[r.Name].Bindings)) {
+				if !slices.ContainsFunc(definitions, func(d plugin.TargetDefinition) bool { return d.Target == target }) {
+					definitions = append(definitions, plugin.TargetDefinition{Target: target, Label: target + " (account removed)", Operations: []string{"remove"}})
+				}
+			}
+		}
+		for _, definition := range definitions {
 			target := definition.Target
 			action := r.Action
 			if action == "unimport" {
@@ -269,7 +305,7 @@ func pluginWizardAction(s *plugin.Service, o pluginOptions) error {
 			if !slices.Contains(definition.Operations, action) {
 				continue
 			}
-			if b, ok := inventory.Packages[r.Name].Bindings[target]; ok {
+			if b, ok := packages[r.Name].Bindings[target]; ok {
 				if r.Action == "unimport" && !slices.Contains(importedTargets, target) {
 					continue
 				}

@@ -108,7 +108,7 @@ skillshare sync
 ### 在你的 AI CLI 中测试
 
 尝试使用这个 Skill：
-- 显式调用：`/skill:my-skill`
+- 显式调用：在 Claude Code 中使用 `/my-skill`，在 Pi 中使用 `/skill:my-skill`
 - 或直接描述任务，看 AI 是否会自动选用
 
 ### 迭代

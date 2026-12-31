@@ -31,10 +31,12 @@ TUI をスキップしてプレーンなバックアップ一覧を表示する�
 flowchart TD
     CMD["skillshare restore claude"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
+
+入れ替えに失敗した場合、元に戻そうとします。戻せなければエラーに元のデータの場所が表示されます。
 
 ## オプション
 
@@ -45,6 +47,7 @@ flowchart TD
 | `--global, -g` | global mode を使用（skills のデフォルト） |
 | `--from, -f <timestamp>` | 特定のバックアップから復元 |
 | `--force` | 確認なしで上書き |
+| `--yes, -y` | 別のフォルダから作成されたバックアップを確認なしで復元（[別のフォルダのバックアップ](#other-folder)を参照） |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 | `--no-tui` | 対話式 TUI をスキップし、バックアップ一覧を表示 |
 
@@ -88,14 +91,25 @@ skillshare restore claude --force
 
 ## 復元後
 
-`restore` は target ディレクトリをスナップショットの内容で置き換えます。バックアップはローカルのコンテンツのみをキャプチャするため — シンボリックリンクされた Skill は除外されます。詳細は [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) を参照してください — sync された Skill を戻すには、その後に `sync` を実行してください。
+`restore` は target ディレクトリをスナップショットの内容で置き換えます。バックアップには sync された Skill へのリンクが含まれないため（[What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) を参照）、それらを戻すには、その後に `sync` を実行してください。
 
 ```bash
 skillshare restore claude    # バックアップからローカルコンテンツを復元
 skillshare sync              # sync された Skill のシンボリックリンクを再作成
 ```
 
-復元されたコンテンツは通常のファイルであり、シンボリックリンクではありません。target がローカルの Skill しか保持していなかった場合は、restore だけで十分です。
+復元されたローカルファイルは通常のファイルになり、自分で作成したリンクはリンクとして戻ります。target がローカルの Skill しか保持していなかった場合は、restore だけで十分です。
+
+## 別のフォルダのバックアップ {#other-folder}
+
+各バックアップには、作成元のフォルダが記録されます。target のパスが変わった、または同じ名前が別のプロジェクトに使われたなどの理由で、target が今は別のフォルダを指している場合、`restore` は両方のフォルダを表示し、置き換える前に確認します。`--force` はこの確認の回答にはなりません。`--yes` で回答でき、ターミナルのないスクリプトでは `--yes` が必要です。
+
+```bash
+skillshare restore claude --force --dry-run # 確認せずに両方のフォルダを表示
+skillshare restore claude --force --yes     # 新しいフォルダに復元
+```
+
+`.skillshare/` フォルダごと移動または名前変更したプロジェクトは、同じフォルダとして扱われます。この記録が導入される前のバックアップは、確認なしで復元されます。
 
 ## ユースケース
 
@@ -132,17 +146,22 @@ Agent の restore は skill の restore と同様に動作しますが、`backup
 ```bash
 skillshare restore agents claude                       # claude の最新 agent バックアップ
 skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents -p                           # Project agents（許可されている唯一の project mode）
+skillshare restore agents claude -p                    # Project agents
+skillshare restore --all claude -p                     # Project agents のみ
 skillshare restore --all claude                        # skills + agents を一度に
 ```
 
-project mode では、restore は backup と同様に agents のみを操作します。`agents` 引数がない場合はエラーになります。
+`--all -g` では、skills と agents のどちらかにバックアップがない場合、その側は復元対象なしと表示され、もう一方の復元はそのまま実行されます。たとえば、同期された skills へのリンクだけを持つ target には skills のバックアップがありません。どちらのバックアップもない場合にのみ、コマンドは失敗します。
+
+`claude` の agents と、`claude-agents` という名前の target の skills は、同じ名前で保存されます。各バックアップにはどちらの内容かが記録され、`restore` が一方をもう一方として使うことはありません。この記録が導入される前のバックアップは、両方の target が設定されている間は拒否され、ファイルのコピー元となるフォルダがエラーに表示されます。
+
+project mode では、restore は backup と同様に agents のみを操作します。`agents` または `--all` を使用してください。両方とも省略すると次のエラーになります。
 
 ```
 restore is not supported in project mode (except for agents)
 ```
 
-`skillshare backup --list` でバックアップを一覧表示する際、agent バックアップは `-agents` サフィックス（例: `claude-agents`）付きの別エントリとして表示されます。
+`skillshare backup --list` でバックアップを一覧表示する際、agent バックアップは `-agents` サフィックス（例: `claude-agents`）付きの別エントリとして表示されます。そのような名前の target の skills は `claude-agents (skills)` と表示されます。
 
 ## 関連項目
 

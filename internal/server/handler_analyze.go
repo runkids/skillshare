@@ -66,11 +66,12 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	source := s.cfg.EffectiveSkillsSource()
 	targets = s.cfg.Targets
 	defaultMode := s.cfg.Mode
-	ignorePatterns := ssync.EffectiveFileIgnorePatterns(s.cfg.Ignore)
+	ignore := s.cfg.Ignore
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(ignore)
 	mcpService := s.mcpService()
 	s.mu.RUnlock()
 
-	discovered, err := ssync.DiscoverSourceSkillsForAnalyze(source, ignorePatterns, s.skillsWalk())
+	discovered, err := ssync.DiscoverSkillsForTargetAnalysis(source, ignorePatterns, targets, defaultMode, s.skillsWalk())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -79,7 +80,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	entries := make([]analyzeTargetResponse, 0)
 	var used []*usage.Target // by entry
 	for name, target := range targets {
-		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered)
+		filtered, ferr := ssync.TargetSkills(name, target, defaultMode, source, discovered, ignore...)
 		if ferr != nil || len(filtered) == 0 {
 			continue
 		}

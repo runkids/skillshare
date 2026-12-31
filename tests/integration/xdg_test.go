@@ -107,3 +107,43 @@ func TestXDG_StatusWorksWithXDGPath(t *testing.T) {
 		t.Fatalf("status failed (exit %d): %s", result.ExitCode, result.Output())
 	}
 }
+
+// Exercise the XDG migration recipe from a checkout with its own project
+// config. Only a global sync should repair the original target.
+func TestXDG_MoveConfigAndRefreshGlobalLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	target := sb.CreateTarget("claude")
+	sb.CreateSkill("review", map[string]string{"SKILL.md": "# Review"})
+	sb.WriteConfig("sources:\n  skills: " + sb.SourcePath + "\nmode: merge\ntargets:\n  claude:\n    path: " + target + "\n")
+	sb.RunCLI("sync", "-g").AssertSuccess(t)
+	link := filepath.Join(target, "review")
+	if !sb.IsSymlink(link) {
+		t.Fatal("expected a managed link before migration")
+	}
+	xdg := filepath.Join(sb.Root, "new config")
+	if err := os.MkdirAll(xdg, 0755); err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(xdg, "skillshare")
+	if err := os.Rename(filepath.Dir(sb.ConfigPath), moved); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(moved, "config.yaml")
+	source := filepath.Join(moved, "skills")
+	sb.WriteFile(cfg, strings.ReplaceAll(sb.ReadFile(cfg), sb.SourcePath, source))
+	t.Chdir(root)
+	runWithXDG(sb, xdg, "sync", "-g").AssertSuccess(t)
+	got, err := os.Stat(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.Stat(filepath.Join(source, "review"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(got, want) {
+		t.Fatal("global link does not point to the moved skill")
+	}
+}

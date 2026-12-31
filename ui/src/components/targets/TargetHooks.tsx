@@ -6,9 +6,9 @@ import type { HookInventory } from '../../api/hooks';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import { useToast } from '../Toast';
-import HookDialog from '../hooks/HookDialog';
+import HookComposer from '../hooks/HookComposer';
 import HookFixDialog, { HooksPausedNote } from '../hooks/HookFixDialog';
-import { HooksSyncDialog } from '../hooks/HooksSyncBox';
+import HooksSyncDialog from '../hooks/HooksSyncDialog';
 import {
   agentOfKey,
   blockedHint,
@@ -225,7 +225,7 @@ export default function TargetHooks({
         />
       )}
       {editing && (
-        <HookDialog
+        <HookComposer
           accounts={accounts}
           initial={{ name: editing, entry: entries[editing] }}
           existingNames={Object.keys(entries)}

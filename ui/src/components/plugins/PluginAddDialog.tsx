@@ -22,6 +22,10 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react';
+import { RoamDisclosure } from './RoamPlugins';
+import CopyButton from '../CopyButton';
+import { quoteArg, roamAddSource } from './roamCommand';
+import type { RoamReview } from '../../api/plugins';
 import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import { agentReasons } from './agentReasons';
@@ -33,7 +37,9 @@ import Button from '../Button';
 import BundleAddDialog from './BundleAddDialog';
 import SegmentedControl from '../SegmentedControl';
 import DialogHeader from '../DialogHeader';
+import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
+import Reveal from '../Reveal';
 import Spinner from '../Spinner';
 import { Checkbox, Input } from '../Input';
 import { useT, plural } from '../../i18n';
@@ -41,6 +47,8 @@ import { useAppContext } from '../../context/AppContext';
 import { shortenPath } from '../../lib/paths';
 
 interface Props {
+  showRoam?: boolean;
+  onRoamSettled?: () => void;
   onClose: () => void;
   onPreview: (r: PluginRequest) => Promise<void>;
   initialSource?: string;
@@ -96,6 +104,8 @@ function candidateTag(candidate: PluginCandidate) {
 }
 
 export default function PluginAddDialog({
+  showRoam = false,
+  onRoamSettled,
   onClose,
   onPreview,
   initialSource = '',
@@ -131,11 +141,44 @@ export default function PluginAddDialog({
   const sourceHelpId = `${id}-source-help`;
   const launcherHelpId = `${id}-launcher-help`;
   const chooseId = `${id}-choose`;
+  const [npmRoam, setNpmRoam] = useState(false);
+  const [fallback, setFallback] = useState('');
+  const [roamSelected, setRoamSelected] = useState<string[]>([]);
+  const [roamPreview, setRoamPreview] = useState<RoamReview | null>(null);
+  const roamPlugins = roamPreview?.preview.plugins ?? [];
+  const allRoam = roamPlugins.length === roamSelected.length;
+  const roamNames = new Set(roamPlugins.map((p) => p.name));
+  const selectedNames = new Set(roamSelected);
+  const missing = (dep: { name: string; state: string }) =>
+    roamNames.has(dep.name) ? !selectedNames.has(dep.name) : dep.state !== 'on';
+  const unmet = roamPlugins.some((p) => selectedNames.has(p.name) && p.requires.some(missing));
+  const detectRoam = showRoam && !isProjectMode && !extending && !initialTargets.length;
   const showLauncher = !isProjectMode && !source.trim().startsWith('npm:');
   const launcherMode = showLauncher && !!launcherEntry.trim();
   // An npm: source is downloaded when it is added, by Pi itself or by Skillshare for Oh My Pi:
   // there is nothing to discover first.
   const [npmSource, setNpmSource] = useState('');
+  const cancelRoam = () => {
+    if (roamPreview) void pluginsApi.roamConfirm('cancel', roamPreview.previewID).catch(() => {});
+  };
+  const { requestClose, confirmation } = useDraftClose(
+    () => {
+      cancelRoam();
+      onClose();
+    },
+    {
+      source,
+      sourceRef,
+      entry,
+      launcherEntry,
+      packageName,
+      bundleMode,
+      selectedMods: [...selectedMods],
+      attachPanel,
+      targets: extending && !discovery ? initialTargets : targets,
+      name: extending && !discovery ? (recorded?.plugin ?? '') : name,
+    },
+  );
   const npmTargets = definitions.filter(
     (d) => d.npm && d.operations.includes('add') && (!isProjectMode || d.project),
   );
@@ -183,8 +226,39 @@ export default function PluginAddDialog({
     !extending &&
     (canBatchMods || (chosen.length === 1 && chosen[0] === 'herdr-app')) &&
     !!(placementCandidate?.herdrPanel || placementCandidate?.targetInfo?.['herdr-app']?.herdrDock);
+  const reviewRoam = async (value: string) => {
+    const ref = roamAddSource(value);
+    if (!ref) {
+      setError(t('plugins.roamInvalid'));
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      setFallback('');
+      const review = await pluginsApi.roamPreview(ref);
+      setRoamSelected([]);
+      setRoamPreview(review);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 501)
+        setFallback(`skillshare plugin add ${quoteArg(ref)} --target pi-roam -g`);
+      setError(pluginErrorMessage(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
   const submitSource = () => {
+    setFallback('');
     const value = source.trim();
+    const native =
+      detectRoam &&
+      !launcherMode &&
+      !sourceRef.trim() &&
+      value.match(/^pi-roam\s+plugin\s+install\s+(.+)$/);
+    if (native) {
+      void reviewRoam(native[1]);
+      return;
+    }
     if (!value.startsWith('npm:')) {
       void discover();
       return;
@@ -198,11 +272,17 @@ export default function PluginAddDialog({
     setBusy(true);
     setError('');
     try {
-      const d = await pluginsApi.discover(
-        source.trim(),
-        sourceRef.trim() || undefined,
-        (launcherMode ? launcherEntry : keep || extending ? entry : '').trim() || undefined,
-      );
+      const ref = sourceRef.trim() || undefined;
+      const explicitEntry =
+        (launcherMode ? launcherEntry : keep || extending ? entry : '').trim() || undefined;
+      const d =
+        detectRoam && !explicitEntry && !keep
+          ? await pluginsApi.discover(source.trim(), ref, undefined, undefined, true)
+          : await pluginsApi.discover(source.trim(), ref, explicitEntry);
+      if (detectRoam && d.roamSource && !d.candidates.some((c) => !c.problem && c.targets.length)) {
+        await reviewRoam(d.roamSource);
+        return;
+      }
       if (launcherMode && !d.candidates.some((c) => c.targetInfo?.['herdr-app']?.entry)) {
         setError(t('plugins.error.herdrLauncherEntry'));
         return;
@@ -271,7 +351,26 @@ export default function PluginAddDialog({
       setBusy(false);
     }
   };
+  const installRoam = async () => {
+    if (!roamPreview || busy || !roamSelected.length || unmet) return;
+    setBusy(true);
+    setError('');
+    try {
+      await pluginsApi.roamConfirm('install', roamPreview.previewID, roamSelected);
+      onClose();
+    } catch (e) {
+      setRoamPreview(null);
+      setError(pluginErrorMessage(e, t));
+    } finally {
+      onRoamSettled?.();
+      setBusy(false);
+    }
+  };
   const reset = () => {
+    cancelRoam();
+    setRoamPreview(null);
+    if (roamPreview && (discovery || npmSource)) return;
+    setNpmRoam(false);
     setDiscovery(null);
     setNpmSource('');
     setError('');
@@ -282,16 +381,20 @@ export default function PluginAddDialog({
   };
   if (bundleMode && discovery)
     return (
-      <BundleAddDialog
-        source={source.trim()}
-        sourceRef={sourceRef.trim()}
-        plugin={name}
-        packages={packages}
-        definitions={definitions}
-        onPlugin={() => setBundleMode(false)}
-        onBack={reset}
-        onClose={onClose}
-      />
+      <>
+        <BundleAddDialog
+          source={source.trim()}
+          sourceRef={sourceRef.trim()}
+          plugin={name}
+          packages={packages}
+          definitions={definitions}
+          onPlugin={() => setBundleMode(false)}
+          onBack={reset}
+          onClose={requestClose}
+          onApplied={onClose}
+        />
+        {confirmation}
+      </>
     );
   // Only a source Skillshare can read as an Agent Plugin offers the second way.
   const canBundle =
@@ -304,7 +407,7 @@ export default function PluginAddDialog({
   return (
     <DialogShell
       open
-      onClose={onClose}
+      onClose={requestClose}
       preventClose={busy}
       ariaLabel={t(extending ? 'plugins.addAgents' : 'plugins.add')}
       maxWidth="2xl"
@@ -313,30 +416,32 @@ export default function PluginAddDialog({
       <DialogHeader
         title={t(extending ? 'plugins.addAgents' : 'plugins.add')}
         subtitle={
-          npmSource ||
-          (discovery ? (
-            <>
-              {shortenPath(discovery.source)}
-              {discovery.commit && ` · ${discovery.commit.slice(0, 7)}`}
-            </>
-          ) : extending && busy ? (
-            initialName
-          ) : (
-            t('plugins.sourceHelp')
-          ))
+          roamPreview
+            ? t('plugins.roamAddHelp')
+            : npmSource ||
+              (discovery ? (
+                <>
+                  {shortenPath(discovery.source)}
+                  {discovery.commit && ` · ${discovery.commit.slice(0, 7)}`}
+                </>
+              ) : extending && busy ? (
+                initialName
+              ) : (
+                t('plugins.sourceHelp')
+              ))
         }
         subtitleProps={
-          npmSource || discovery
+          !roamPreview && (npmSource || discovery)
             ? {
                 className: 'truncate font-mono text-xs text-ink-3',
                 title: npmSource || discovery?.source,
               }
             : { id: sourceHelpId }
         }
-        onClose={onClose}
+        onClose={requestClose}
         closeDisabled={busy}
       />
-      {canBundle && (
+      {canBundle && !roamPreview && (
         <div className="shrink-0 border-b border-line px-[22px] pt-1 pb-3.5">
           <SegmentedControl<'plugin' | 'bundle'>
             value="plugin"
@@ -349,7 +454,113 @@ export default function PluginAddDialog({
         </div>
       )}
       <div className={`db overflow-y-auto ${discovery || npmSource ? 'gap-[22px]' : 'gap-3.5'}`}>
-        {!discovery && extending && busy ? (
+        {roamPreview ? (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2 text-sm">
+              <AgentIcon target="pi-roam" size={20} />
+              <strong>Pi Roam</strong>
+              <span className="text-ink-2">default · v{roamPreview.version}</span>
+              <span className="ml-auto text-[13px] text-ink-2">
+                {t('plugins.title')}{' '}
+                <strong className="text-ink">{roamPreview.preview.plugins.length}</strong>
+              </span>
+            </div>
+            <div className="break-all text-[13px] text-ink-2">
+              {[
+                roamPreview.preview.source,
+                roamPreview.preview.artifact.version ??
+                  roamPreview.preview.artifact.commit?.slice(0, 7),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+            {roamPreview.preview.warnings.map((warning, i) => (
+              <p key={i} role="alert" className="text-sm text-danger">
+                {warning}
+              </p>
+            ))}
+            <div className="flex items-center gap-2">
+              <strong className="text-[13px]">{t('plugins.roamChoose')}</strong>
+              <span aria-live="polite" className="text-xs text-ink-3">
+                {t('plugins.updateDialog.selected', {
+                  count: roamSelected.length,
+                  total: roamPlugins.length,
+                })}
+              </span>
+              <button
+                type="button"
+                className="ss-more ml-auto"
+                disabled={busy}
+                onClick={() => setRoamSelected(allRoam ? [] : roamPlugins.map((p) => p.name))}
+              >
+                {t(allRoam ? 'resources.select.clear' : 'resources.select.selectAll')}
+              </button>
+            </div>
+            {unmet && (
+              <p role="alert" className="text-xs text-danger">
+                {t('plugins.roamRequires')}
+              </p>
+            )}
+            <ul className="ss-list !shadow-none">
+              {roamPlugins.map((p) => (
+                <li
+                  key={p.name}
+                  className={`ss-choice text-[13px] leading-5 [overflow-wrap:anywhere] ${roamSelected.includes(p.name) ? 'on' : ''}`}
+                >
+                  <Checkbox
+                    hideLabel
+                    label={p.name}
+                    checked={roamSelected.includes(p.name)}
+                    disabled={busy}
+                    onChange={(on) =>
+                      setRoamSelected((prev) =>
+                        on ? [...prev, p.name] : prev.filter((name) => name !== p.name),
+                      )
+                    }
+                  />
+                  <RoamDisclosure
+                    className="min-w-0 flex-1"
+                    buttonClass="min-h-5"
+                    defaultOpen={
+                      roamPreview.preview.plugins.length === 1 ||
+                      p.requires.some((dep) => dep.state !== 'on')
+                    }
+                    summary={
+                      <>
+                        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                          <strong>{p.title || p.name}</strong>
+                          {p.title && p.title !== p.name && (
+                            <span className="font-mono text-xs text-ink-3">{p.name}</span>
+                          )}
+                        </span>
+                        <span className="text-xs text-ink-2">{p.version}</span>
+                      </>
+                    }
+                  >
+                    <div className="space-y-1 pt-1 pl-[22px] text-ink-2">
+                      {p.description && <p>{p.description}</p>}
+                      {p.requires.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {p.requires.map((dep) => (
+                            <span
+                              key={dep.name}
+                              className={
+                                missing(dep) ? 'text-xs text-danger' : 'text-xs text-ink-3'
+                              }
+                            >
+                              {dep.name}
+                              {missing(dep) && !roamNames.has(dep.name) && ' (' + dep.state + ')'}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </RoamDisclosure>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : !discovery && extending && busy ? (
           <div className="flex flex-col gap-1.5">
             <p className="flex items-center gap-2 text-[13px] text-ink-2">
               <Spinner size="sm" />
@@ -371,19 +582,40 @@ export default function PluginAddDialog({
                 <span className="flex-1">{t('plugins.npmOmpNotice')}</span>
               </div>
             )}
-            <Input
-              label={t('resources.col.name')}
-              value={packageName}
-              placeholder={npmDefaultName(npmSource)}
-              disabled={busy}
-              onChange={(e) => setPackageName(e.target.value)}
-            />
+            {!npmRoam && (
+              <Input
+                label={t('resources.col.name')}
+                value={packageName}
+                placeholder={npmDefaultName(npmSource)}
+                disabled={busy}
+                onChange={(e) => setPackageName(e.target.value)}
+              />
+            )}
             <div className="flex flex-col gap-2">
               <span className="text-[13px] font-semibold">{t('plugins.targets')}</span>
-              {npmTargets.length === 0 ? (
+              {!detectRoam && npmTargets.length === 0 ? (
                 <p className="text-[13px] text-ink-3">{t('plugins.npmNoTargets')}</p>
               ) : (
                 <div className="ss-checks">
+                  {detectRoam && (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={npmRoam}
+                      disabled={busy}
+                      onClick={() => {
+                        setNpmRoam(!npmRoam);
+                        setTargets([]);
+                        setError('');
+                      }}
+                    >
+                      <span className={`ss-chk ${npmRoam ? 'on' : ''}`}>
+                        {npmRoam && <Check size={11} strokeWidth={3.5} />}
+                      </span>
+                      <AgentIcon target="pi-roam" size={18} />
+                      <span className="nm">Pi Roam</span>
+                    </button>
+                  )}
                   {npmTargets.map((definition) => {
                     const on = targets.includes(definition.target);
                     return (
@@ -394,7 +626,11 @@ export default function PluginAddDialog({
                         aria-checked={on}
                         aria-label={definition.label}
                         disabled={busy}
-                        onClick={() => toggle(definition.target)}
+                        onClick={() => {
+                          setNpmRoam(false);
+                          setError('');
+                          toggle(definition.target);
+                        }}
                       >
                         <span className={`ss-chk ${on ? 'on' : ''}`}>
                           {on && <Check size={11} strokeWidth={3.5} />}
@@ -484,6 +720,20 @@ export default function PluginAddDialog({
           </form>
         ) : (
           <>
+            {detectRoam && discovery.roamSource && (
+              <div className="flex flex-wrap items-center gap-2">
+                <AgentIcon target="pi-roam" size={18} />
+                <strong>Pi Roam</strong>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void reviewRoam(discovery.roamSource!)}
+                >
+                  {t('plugins.preview')}
+                </Button>
+              </div>
+            )}
             {discovery.warnings?.map((warning) => (
               <div key={warning} role="note" className="ss-note warn">
                 <TriangleAlert size={16} aria-hidden="true" />
@@ -525,7 +775,7 @@ export default function PluginAddDialog({
                         className={`ss-choice relative flex-col !gap-0 !p-0 ${on ? 'on' : ''}`}
                       >
                         <Checkbox
-                          className="min-h-11 w-full pl-3.5 pr-8 font-mono font-semibold"
+                          className="w-full py-3 pl-3.5 pr-8 font-mono font-semibold"
                           size="sm"
                           label={c.name}
                           checked={on}
@@ -619,7 +869,7 @@ export default function PluginAddDialog({
                           setTargets(defaultTargets(c));
                         }}
                       >
-                        <span className={`ss-chk rad mt-px ${on ? 'on' : ''}`} />
+                        <span className={`ss-chk rad ${on ? 'on' : ''}`} />
                         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                           <span className="flex items-center gap-2">
                             <span className="font-mono text-[13px] font-semibold tracking-[-0.015em]">
@@ -765,7 +1015,7 @@ export default function PluginAddDialog({
                   >
                     <ChevronRight
                       size={15}
-                      className={`transition-transform duration-150 ease-out motion-reduce:transition-none ${blockedOpen ? 'rotate-90' : ''}`}
+                      className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${blockedOpen ? 'rotate-90' : ''}`}
                     />
                     <span className="text-[13px] font-semibold">{t('plugins.targetsBlocked')}</span>
                     <span className="rounded-full bg-sunken px-[7px] py-0.5 text-[11px] font-medium">
@@ -780,8 +1030,12 @@ export default function PluginAddDialog({
                     )}
                   </button>
                 )}
-                {blocked.length > 0 && (usable.length === 0 || blockedOpen) && (
-                  <div className="ss-list !shadow-none">
+                <Reveal
+                  open={blocked.length > 0 && (usable.length === 0 || blockedOpen)}
+                  still
+                  className="-mt-2"
+                >
+                  <div className="ss-list mt-2 !shadow-none">
                     {blocked.map(({ target, definition, reason }) => (
                       <Fragment key={target}>
                         <div className="ss-r !min-h-0 !items-start !gap-2.5 !py-2.5 !pl-4 !pr-3">
@@ -807,7 +1061,7 @@ export default function PluginAddDialog({
                           <PluginDocsLink target={target} label={definition.label} iconOnly />
                         </div>
                         {/* Only OpenCode needs an entry, and only when it could not work one out, so it is asked here and not of every source. */}
-                        {target === 'opencode' && entryOpen && (
+                        <Reveal open={target === 'opencode' && entryOpen} still className="ss-rv">
                           <form
                             className="ss-r fold !min-h-0 flex-col !items-stretch gap-1.5 !py-3 !pl-[42px] !pr-4"
                             onSubmit={(e) => {
@@ -836,14 +1090,20 @@ export default function PluginAddDialog({
                               {t('plugins.entryHelp')}
                             </p>
                           </form>
-                        )}
+                        </Reveal>
                       </Fragment>
                     ))}
                   </div>
-                )}
+                </Reveal>
               </div>
             )}
           </>
+        )}
+        {error && fallback && (
+          <div className="flex gap-2 rounded-[var(--r-ctl)] bg-sunken p-3">
+            <code className="min-w-0 flex-1 break-all text-xs">{fallback}</code>
+            <CopyButton title={t('common.copy')} value={fallback} size={15} />
+          </div>
         )}
         {error && (
           <div role="alert" className="ss-note bad">
@@ -853,41 +1113,63 @@ export default function PluginAddDialog({
         )}
       </div>
       <div className="df !bg-transparent">
-        {(discovery || npmSource) && !extending && (
+        {(discovery || npmSource || roamPreview) && !extending && (
           <Button variant="ghost" className="mr-auto" disabled={busy} onClick={reset}>
             {t('common.back')}
           </Button>
         )}
         {/* Beside the button it explains, and only while it applies: nothing ticked adds the plugin without installing it. */}
-        {!canBatchMods && selected && !selected.problem && !extending && !chosen.length && (
-          <span className="text-xs text-ink-3">{t('plugins.targetsOptional')}</span>
-        )}
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-        {npmSource ? (
-          <Button loading={busy} disabled={!chosen.length} onClick={() => void preview()}>
-            {t('plugins.preview')}
-          </Button>
-        ) : discovery ? (
+        {!roamPreview &&
+          !canBatchMods &&
+          selected &&
+          !selected.problem &&
+          !extending &&
+          !chosen.length && (
+            <span className="text-xs text-ink-3">{t('plugins.targetsOptional')}</span>
+          )}
+        {roamPreview ? (
           <Button
-            loading={busy}
-            disabled={
-              canBatchMods
-                ? !chosenMods.length
-                : !selected || !!selected.problem || (extending && !chosen.length)
-            }
-            onClick={() => void preview()}
+            disabled={busy || !roamSelected.length || unmet}
+            onClick={() => void installRoam()}
           >
-            {t('plugins.preview')}
+            {busy && <Spinner size="sm" />}
+            {t('plugins.roamInstallManage')}
           </Button>
         ) : (
-          <Button type="submit" form="plugin-source" loading={busy} disabled={!source.trim()}>
-            <Search size={15} />
-            {t(source.trim().startsWith('npm:') ? 'plugins.npmContinue' : 'plugins.discover')}
-          </Button>
+          <>
+            <Button variant="ghost" disabled={busy} onClick={requestClose}>
+              {t('common.cancel')}
+            </Button>
+            {npmSource ? (
+              <Button
+                loading={busy}
+                disabled={!npmRoam && !chosen.length}
+                onClick={() => void (npmRoam ? reviewRoam(npmSource) : preview())}
+              >
+                {t('plugins.preview')}
+              </Button>
+            ) : discovery ? (
+              <Button
+                loading={busy}
+                disabled={
+                  canBatchMods
+                    ? !chosenMods.length
+                    : !selected || !!selected.problem || (extending && !chosen.length)
+                }
+                onClick={() => void preview()}
+              >
+                {t('plugins.preview')}
+              </Button>
+            ) : (
+              <Button type="submit" form="plugin-source" loading={busy} disabled={!source.trim()}>
+                <Search size={15} />
+                {t(source.trim().startsWith('npm:') ? 'plugins.npmContinue' : 'plugins.discover')}
+              </Button>
+            )}
+          </>
         )}
       </div>
+      {confirmation}
     </DialogShell>
   );
 }

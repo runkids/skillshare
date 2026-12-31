@@ -109,13 +109,9 @@ export default function HooksExternalDialog({
       ariaLabel={title}
       className="!max-w-[720px]"
     >
-      <DialogHeader
-        title={title}
-        subtitle={t('hooks.external.formHint')}
-        onClose={onCancel}
-        closeDisabled={saving}
-      />
+      <DialogHeader title={title} onClose={onCancel} closeDisabled={saving} />
       <div className="db">
+        <p className="text-[13px] text-ink-2">{t('hooks.external.formHint')}</p>
         {row && (
           <ThisHook
             row={row}

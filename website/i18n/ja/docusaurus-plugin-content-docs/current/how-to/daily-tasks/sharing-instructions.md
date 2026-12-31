@@ -47,19 +47,20 @@ skillshare が把握しているファイルは次のとおりです。
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | いいえ |
 | antigravity | `~/.gemini/GEMINI.md`（gemini と同じファイル） | `AGENTS.md` | いいえ |
 | antigravity-cli | `~/.gemini/GEMINI.md`（gemini と同じファイル） | `AGENTS.md` | いいえ |
-| claude | `~/.claude/CLAUDE.md` と `~/.claude/rules/` | `CLAUDE.md`（`CLAUDE.md` がなければ `AGENTS.md`）と `.claude/rules/` | はい |
+| claude | `~/.claude/CLAUDE.md` と `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`がすべてない場合のみ `AGENTS.md` (常に `.claude/rules/`) | はい |
 | cline | `~/.agents/AGENTS.md`（universal と同じファイル）と `~/Documents/Cline/Rules/` | `AGENTS.md` と `.clinerules/` | いいえ |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md` と `~/.codebuddy/rules/` | `CODEBUDDY.md`（`CODEBUDDY.md` がなければ `AGENTS.md`）と `.codebuddy/rules/` | はい |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | いいえ |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md`を優先し、なければ `AGENTS.md` | いいえ |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | はい |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | いいえ |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` と `AGENTS.md` | いいえ |
 | crow | `~/.agents/AGENTS.md`（universal と同じファイル） | `AGENTS.md` | いいえ |
 | cursor | なし: ユーザールールは Cursor の設定内に保存される | `AGENTS.md` | いいえ |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | いいえ |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | いいえ |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | いいえ |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | いいえ |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | いいえ |
+| forgecode | `~/.forge/AGENTS.md`（`~/forge` がある場合は `~/forge/AGENTS.md`） | `AGENTS.md` | いいえ |
+| freebuff | `~/.AGENTS.md` (存在しない場合は `~/.CLAUDE.md`) | `AGENTS.md` | いいえ |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | いいえ |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | いいえ |
 | grok | `~/.grok/AGENTS.md` と `~/.grok/rules/` | `AGENTS.md` と `.grok/rules/` | いいえ |
@@ -70,9 +71,10 @@ skillshare が把握しているファイルは次のとおりです。
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | はい |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | いいえ |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | いいえ |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | いいえ |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | いいえ |
 | qoder | `~/.qoder/AGENTS.md` と `~/.qoder/rules/` | `AGENTS.md` と `.qoder/rules/` | はい |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | はい |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` と `AGENTS.md` | はい |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | いいえ |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | いいえ |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | いいえ |
@@ -82,7 +84,7 @@ skillshare が把握しているファイルは次のとおりです。
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（先頭 6,000 文字） | `AGENTS.md` | いいえ |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | いいえ |
 
-`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode など上記の一部の `~/.config` パスは移動します。[`~/.config` 配下の Target](../../reference/targets/supported-targets.md#targets-under-config) を参照してください。
+`XDG_CONFIG_HOME`、または `OPENCODE_CONFIG_DIR` などツール独自のフォルダ変数を設定すると、OpenCode の `~/.config/opencode/AGENTS.md` や、`CLAUDE_CONFIG_DIR` を設定した場合の `~/.claude/CLAUDE.md` など、上記の一部のパスは移動します。[`~/.config` 配下の Target](../../reference/targets/supported-targets.md#targets-under-config) と[各ツール独自のフォルダ変数](../../reference/targets/supported-targets.md#tool-folder-variables)を参照してください。
 
 Claude、Codex、Pi の[別のアカウント](../../reference/targets/configuration.md#agent-config-dir)は、
 自身の Config ディレクトリ内の同じファイル（例: `~/.claude-work/CLAUDE.md`）を読みます。その他の
@@ -109,6 +111,8 @@ Gemini CLI、Pi は自身のファイルを読みます。
 
 ## CLAUDE.md を AGENTS.md に変換する {#convert-claudemd-to-agentsmd}
 
+`~/.codex/AGENTS.md` が `~/.claude/CLAUDE.md` へのリンクの場合、Codex が未設定でもダッシュボードにはこのファイルを読むツールとして表示されます。Codex にはインポート行しか見えないため、このグローバルファイルではインポートを選べません。
+
 Target のタブで **変換…** をクリックすると、その内容を他のツールでも読めるようにできます。このボタンは、
 ファイルに移動する内容があり、まだ `AGENTS.md` ではない場合に表示されます。ダイアログは何かを書き込む前に
 すべての変更をプレビューし、変更または削除するファイルはそれぞれ先にバックアップされます。
@@ -116,7 +120,7 @@ Target のタブで **変換…** をクリックすると、その内容を他�
 | 方法 | 結果 | 使える場面 |
 |--------|--------|-----------|
 | **AGENTS.md に移動し、CLAUDE.md からインポート**（推奨） | 内容は `AGENTS.md` に移動します。`CLAUDE.md` には `@AGENTS.md` の行と、claude だけが解釈できる行だけが残ります | `@` import に従うツール（claude） |
-| **CLAUDE.md を AGENTS.md に名前変更** | `CLAUDE.md` は削除され、claude は代わりに `AGENTS.md` を読みます | プロジェクトのみ。自身のファイルがないときに `AGENTS.md` を読むツールが対象です。`CLAUDE.local.md` がある間や、`CLAUDE.md` が共有 `AGENTS.md` を使っている間は拒否されます（次の sync で `CLAUDE.md` が再作成されるため） |
+| **CLAUDE.md を AGENTS.md に名前変更** | `CLAUDE.md` は削除され、claude は代わりに `AGENTS.md` を読みます | プロジェクトのみ。自身のファイルがないときに `AGENTS.md` を読むツールが対象です。`.claude/CLAUDE.md` または `CLAUDE.local.md` がある間や、`CLAUDE.md` が共有 `AGENTS.md` を使っている間は拒否されます（次の sync で `CLAUDE.md` が再作成されるため） |
 | **AGENTS.md にコピー** | 両方のファイルが残り別々に編集されるため、内容がずれていきます | 常に |
 
 ファイル名は Target に合わせて変わります。gemini の場合、ダイアログは **AGENTS.md にコピー** だけを
@@ -139,10 +143,8 @@ Target のタブで **変換…** をクリックすると、その内容を他�
 **Extras** に移動し、**AGENTS.md** タブを開きます。**新しい共有 AGENTS.md** では、名前（英字、数字、
 `-` と `_`）と開始元を指定します。
 
-- **空のファイル**: ダイアログ内で最初の内容を書きます。
-- **claude のファイルを移動**（または、ファイルがあり、まだ共有ファイルを使っていない他の Target）:
-  Target の現在のファイルが共有ファイルに移動し、以後その Target は共有ファイルを使います。元のファイルは
-  先にバックアップされます。
+- **空白** で最初から書きます。
+- **claude の現在のファイルを使う** で、未接続のターゲットのファイルから始めます。元のファイルをバックアップしてから共有ファイルに接続します。
 
 各共有ファイルは `<extras source>/<name>/AGENTS.md`（デフォルトでは
 `~/.config/skillshare/extras/<name>/AGENTS.md`）に保存されます。
@@ -162,9 +164,7 @@ Target が共有ファイルをどう使うかは、`@` import に従うかど�
   Claude 専用の自分の指示はここに残ります。
   ```
 
-- **その他の Target**（codex、gemini など）は 1 つの共有ファイルを使います。そのファイルはバックアップされ、
-  共有ファイルへのリンク（シンボリックリンク）に置き換えられます。Developer Mode がオフの Windows では
-  ファイルのリンクを使えないため、代わりにコピーに置き換えられます。
+- `@import` 非対応の場合、**すべて接続** と選択行の一括接続では既存の個人ファイルの先頭に共有内容を追加します（`prepend`）。ファイルがなければリンクを作成します。開発者モードが無効な Windows と、自身のフォルダー外へのリンクを無視する goose ではコピーします。個別に接続する場合は元の内容を残すか、バックアップ後に置き換えるかを選べます。 ファイルが UTF-8 でないなどの理由で接続できない場合は、理由が表示され、ほかのターゲットの処理は続きます。
 
 グローバルモードでは、1 つの共有ファイルが次のように各 Target に届きます:
 
@@ -187,9 +187,7 @@ flowchart LR
 右側に表示されます。パス、内容（既定はレンダリングされた **プレビュー**。**ソース** に切り替えると元のテキストを表示）、そしてスイッチ付きのすべての Target です。選択したファイルは
 URL の一部になる（`/extras?tab=instructions&file=<name>`）ため、リンクからそのファイルを直接開けます。
 
-- Target のスイッチをオンにすると接続されます。import する Target には import 行が 1 つ追加され、ほかの
-  共有ファイルはそのまま残ります。すでに別の共有ファイルを使っている Target は、1 つしか使えないため、
-  先に確認を求めます。
+- スイッチをオンにして接続します。インポートと管理ブロックは共存できます。リンクとコピーはファイルを専有します。
 - スイッチをオフにすると Target が[復元](#restore-and-delete)されます。先に結果のプレビューが表示されます。
   import する Target では、このファイルの import 行だけが削除され、ほかの共有ファイルは残ります。
 - **すべて接続** と **すべて復元** は、実行する前に、変更されるすべての Target を、それぞれに何が起こるかの
@@ -214,6 +212,8 @@ URL の一部になる（`/extras?tab=instructions&file=<name>`）ため、リ�
 | モード | Target のファイル | 使える場面 |
 |------|-------------|-----------|
 | `import` | 自分のファイルに、管理ブロック内の `@import` 行が 1 つ入ります。共有ファイルの変更はすぐに反映されます | `@` import に従う Target |
+| `prepend` | 管理ブロックを先頭に追加し、同期時に更新 | 常に |
+| `append` | 同じブロックを末尾に追加 | 常に |
 | `symlink` | 共有ファイルへのリンク。変更はすぐに反映されます | Developer Mode がオフの Windows 以外 |
 | `copy` | 共有ファイルのコピー。ダッシュボードで共有ファイルを保存するとコピーも更新されます。ほかの場所で共有ファイルを編集した後は、このページの **Sync** で再度 sync します | 常に |
 
@@ -221,9 +221,12 @@ URL の一部になる（`/extras?tab=instructions&file=<name>`）ため、リ�
 
 ファイルリンクを使えない場合、**Targets** の横の情報ツールチップに Windows Developer Mode の説明が表示されます。指示ファイルの警告とエラーはダッシュボードの言語で表示され、未知のコードでは元の英語メッセージが使われます。
 
-選択肢にはデフォルトが示されます。`@` import に従う Target では `import`、それ以外では `symlink`、
-Developer Mode がオフの Windows では `copy` です。複数の共有ファイルを使う Target は `import` しか
-使えません。モードを変更すると、その Target はすぐに sync されます。`import` に戻すと、前回の `import` モードの自分の内容（未使用なら接続前の内容）が import ブロックとともに戻ります。
+複数の共有ファイルには `prepend`、`append`、対応する場合は `import` を使えます。
+
+ターゲットやほかの場所のモードを切り替えると、ダイアログで変更前後を比較できます。確定後に書き込みます。ターゲット画面で **変更** から別の共有ファイルに切り替えても `prepend` または `append` は維持されます。 リンクやコピーから `import`、`prepend`、`append` に戻すと、管理ブロックの外で最後に編集した内容が残ります。
+
+Goose は自身のフォルダー外のファイルへのリンクを無視するため、`symlink` モードの goose のファイルには、
+以前のバージョンで作られたリンクも含めて警告が表示されます。モードの選択肢で `copy` に切り替えてください。
 
 Windows では、ファイルがフォルダーとして作成されたリンクになっている Target に警告が表示されます。
 ツールはこのファイルを読めません。`copy` に切り替える（または `skillshare sync extras` を実行する）と
@@ -234,16 +237,16 @@ Windows では、ファイルがフォルダーとして作成されたリンク
 
 | ステータス | 意味 |
 |--------|---------|
-| `synced` | リンク、コピー、または import 行が配置されている |
-| `modified` | リンクが内容の異なる通常ファイルに置き換えられた、または管理対象のコピーが編集された ([後述](#when-a-linked-file-is-edited)) |
-| `drift` | Target のファイルは存在するが、共有ファイルにリンクされていないか、import 行がなくなっている |
+| `synced` | リンク、コピー、または import 行が配置されている、管理ブロックも正しい位置にある |
+| `modified` | リンクが内容の異なる通常ファイルに置き換えられた、または管理対象のコピーが編集された ([後述](#when-a-linked-file-is-edited))、またはブロックが手動で編集された |
+| `drift` | Target のファイルは存在するが、共有ファイルにリンクされていないか、import 行がなくなっている、またはブロックがないか古い |
 | `not synced` | Target のファイルがまだ存在しない |
 | `no source` | 共有ファイル自体が見つからない |
 
 Target のファイルパスにフォルダーがある場合は、そのフォルダーを削除または名前変更してから同期してください。同期はフォルダーを置き換えません。
 
 接続している Target が `drift` または `not synced` の場合、見出しに同期が必要な数と **同期** ボタンが
-表示されます。このボタンは、このファイルのリンク、コピー、import 行を再配置します。
+表示されます。このボタンは、このファイルのリンク、コピー、import 行を再配置します。 管理ブロックも同期します。
 
 **編集** は **編集** と **プレビュー** のタブがある大きなエディターでファイルを開きます。サイドパネルには、保存したファイルをすぐに読み込む Target が
 一覧され、長いファイルの一部しか読み込まない Target があれば警告が表示されます。⌘S（Ctrl+S）で保存します。
@@ -287,7 +290,7 @@ Target の下にある **その他の場所** には、共有ファイルの書�
 
 - **フォルダー**: フルパス、または `~` で始まるパス。存在しない場合は作成されます。
 - **ファイル名**: 空欄にすると共有ファイルの名前 `AGENTS.md` を使います。
-- この場所がファイルを受け取る方法: `symlink`（デフォルト）、`copy`、`import`。`import` は、このファイルを
+- この場所がファイルを受け取る方法: `symlink`（デフォルト。`.goosehints` なら `copy`）、`copy`、`import`。`import` は、このファイルを
   読むツールが `@import` に対応していることをチェックした後にだけ選べます。対応していないツールには
   パスの行しか見えないためです。Developer Mode が無効な Windows では `symlink` を使えず、`copy` が
   デフォルトになります。
@@ -302,8 +305,7 @@ skillshare は場所を追加しません。
   両方で `import` を使ってください。
 - そのフォルダーがすでにこの共有ファイルの場所になっている。その行でモードを変更してください。
 
-各行にはファイル、モードの選択、[ステータス](#manage-one-shared-file) が表示されます。モードを変更すると
-その場所はすぐに同期されます。`drift` または `not synced` の場所は、見出しの **同期** ボタンの対象に
+各行にはファイル、モードの選択、[ステータス](#manage-one-shared-file) が表示されます。確認後に同期されます。`drift` または `not synced` の場所は、見出しの **同期** ボタンの対象に
 含まれます。**削除** はまず[復元プレビュー](#restore-and-delete)を表示し、**削除して復元** でファイルを
 元の状態に戻して、その場所をリストから外します。`modified` の場所には Target の行と同じ 2 つのボタンがあり、
 編集を取り込むか上書きできます ([後述](#when-a-linked-file-is-edited))。
@@ -384,15 +386,15 @@ Target に表示されるファイルのタブは、Target が読むファイル
 
 | 読み込み方法 | 意味 |
 |-------------------|---------|
-| 直接読み込む | ツールのプロジェクトのファイルが `AGENTS.md` |
+| 直接読み込む | ツールのプロジェクトのファイルが `AGENTS.md`。copilot と qwen は自身のファイルに加えて `AGENTS.md` も読みます |
 | CLAUDE.md がないため AGENTS.md を読み込む | claude が `AGENTS.md` にフォールバックする |
 | CLAUDE.md がインポート | ツール自身のファイルに `@AGENTS.md` の行がある |
 | GEMINI.md がリンク | ツール自身のファイルが `AGENTS.md` へのシンボリックリンク |
-| CLAUDE.md があるため、claude は AGENTS.md を読み込みません | ツール自身のファイルが `AGENTS.md` を隠している |
+| CLAUDE.md があるため、claude は AGENTS.md を読み込みません | ツール自身のファイルが `AGENTS.md` を隠している。claude では `.claude/CLAUDE.md` と `CLAUDE.local.md` も、codex では `AGENTS.override.md` も同様です |
 | デフォルトでは GEMINI.md だけを読み込む | ツールは自身のファイルを読むが、そのファイルが存在しない |
 
-自身のファイルしか読まないツールには、ワンクリックの修正が用意されています。**@AGENTS.md を追加** は
-`CLAUDE.md` の先頭に import 行を追加し（先にバックアップします）、**GEMINI.md を追加** は `AGENTS.md` への
+codex の `AGENTS.override.md` には自動修正がありません。 **@AGENTS.md を追加** は
+`CLAUDE.md` の先頭に import 行を追加し（既存なら先にバックアップし、なければ作成します）、**GEMINI.md を追加** は `AGENTS.md` への
 リンクとして `GEMINI.md` を作成します。
 
 プロジェクトの `AGENTS.md` は 1 つなので、グループに分けられません。個人用と仕事用の指示を分けるには、
@@ -424,7 +426,7 @@ project モードの import は Target ファイルからの相対パスを使�
 ## バックアップ {#backups}
 
 skillshare は、ファイルを置き換える、削除する、またはあなたが書いた内容を変更する前に、そのファイルを
-バックアップします。自身の import 行の追加や削除にはバックアップは不要です。各ファイルの最新 10 バージョンが
+バックアップします。自身の import 行の追加や削除にはバックアップは不要です。既定では各ファイルの最新 10 バージョンが
 skillshare の state ディレクトリ（macOS と Linux では `~/.local/state/skillshare/extras/backups/`、
 `$XDG_STATE_HOME` が設定されている場合は `$XDG_STATE_HOME/skillshare/extras/backups/`）に保存されます。
 

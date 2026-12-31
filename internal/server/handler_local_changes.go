@@ -8,8 +8,8 @@ import (
 	"skillshare/internal/install"
 )
 
-// handleSkillLocalChanges diffs the files of a skill installed from a repo
-// against the version it was installed at. name is the skill's relative path.
+// handleSkillLocalChanges lists changes since installation, with text diffs
+// for Git sources. name is the skill's relative path.
 func (s *Server) handleSkillLocalChanges(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	s.mu.RLock()

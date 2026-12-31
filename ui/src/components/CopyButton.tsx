@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { useSizeMotion } from '../hooks/useSizeMotion';
+import { copyText } from '../lib/copyText';
 import { useToast } from './Toast';
 
 interface CopyButtonProps {
@@ -15,6 +17,9 @@ interface CopyButtonProps {
   errorMessage?: string;
   size?: number;
   strokeWidth?: number;
+  disabled?: boolean;
+  /** Glide to the width of the other label, where the two differ in length. */
+  animateWidth?: boolean;
 }
 
 const baseClassName =
@@ -31,10 +36,14 @@ export default function CopyButton({
   errorMessage = 'Failed to copy to clipboard.',
   size = 12,
   strokeWidth = 2.5,
+  disabled,
+  animateWidth = false,
 }: CopyButtonProps) {
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
   const resetTimeoutRef = useRef<number | null>(null);
+  // A label is short: its button gets there a little sooner than a block does.
+  const button = useSizeMotion<HTMLButtonElement>('width', animateWidth && copied, 200);
 
   useEffect(() => {
     return () => {
@@ -46,7 +55,7 @@ export default function CopyButton({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       setCopied(true);
       if (resetTimeoutRef.current !== null) {
         window.clearTimeout(resetTimeoutRef.current);
@@ -67,8 +76,11 @@ export default function CopyButton({
 
   return (
     <button
+      // Only a button that asks for it is measured.
+      ref={animateWidth ? button : undefined}
       type="button"
       onClick={handleCopy}
+      disabled={disabled}
       className={unstyled ? className : className ? `${baseClassName} ${className}` : baseClassName}
       // A visible label says what the button does, so a hover tooltip would only repeat it
       title={label ? undefined : title}

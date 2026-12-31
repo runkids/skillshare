@@ -31,6 +31,7 @@ func piAdapterPath(path string) string {
 }
 
 var clientFormats = map[string]clientFormat{
+	"pi-roam":        {key: "mcpServers", urlKey: "url", refPrefix: "${", envRefsOnly: true, globalPath: ".config/pi/mcp.json", projectPath: ".pi/mcp.json"},
 	"pi":             {key: "mcpServers", typeKey: "transport", urlKey: "url", refPrefix: "${", globalPath: ".pi/agent/mcp.json", projectPath: ".pi/mcp.json"},
 	"omp":            {key: "mcpServers", localType: "stdio", remoteType: "http", urlKey: "url", refPrefix: "${", globalPath: ".omp/agent/mcp.json", projectPath: ".omp/mcp.json"},
 	"amp":            {key: "amp.mcpServers", urlKey: "url", refPrefix: "${", globalPath: ".config/amp/settings.json", projectPath: ".amp/settings.json"},

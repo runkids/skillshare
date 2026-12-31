@@ -123,3 +123,10 @@ func TestSwapStagedIntoSource_FollowedCopyFailureKeepsOldSkill(t *testing.T) {
 		t.Fatalf("staged tree lost: %q, %v", got, err)
 	}
 }
+
+// Discovery skips a leftover backup by its name, so the two must agree.
+func TestBackupName_IsAStagingName(t *testing.T) {
+	if name := filepath.Base(backupName(filepath.Join("group", "notes"))); !sourcewalk.IsStagingName(name) {
+		t.Errorf("%q is not recognized as a staging folder", name)
+	}
+}

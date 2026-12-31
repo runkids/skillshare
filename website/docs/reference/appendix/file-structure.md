@@ -44,6 +44,7 @@ Directory layout and file locations for skillshare.
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # Skills backup for claude
 │   │   ├── claude-agents/   # Agents backup for claude
+│   │   ├── .claude.origin.json # What claude/ was made from (one per backup)
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
@@ -54,15 +55,25 @@ Directory layout and file locations for skillshare.
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # Commands approved on this computer
+├── handoffs/                # Local handoffs by scope
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # Original files and restore points
+├── hooks/                   # Hook state and lock
+├── bundles/                 # Bundle state by configuration
 ├── projects/                # Machine-local project registrations and locks
 │   ├── <config-identity>.yaml # Local project registry
 │   └── <config-identity>.lock # Serializes project mutations
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # Copy of an installed plugin; `plugin prune` moves unused ones to the trash
+│   ├── pi-projects/         # Projects whose Pi settings Skillshare changed; `plugin prune` checks them
 │   ├── state.json           # Machine-local plugin receipts, migration hints and selections
 │   └── .operation.lock      # Serializes plugin mutations for this config
 ├── logs/                    # Operation logs (JSONL)
 │   ├── operations.log       # install, sync, update, etc.
 │   └── audit.log            # Security audit scans
+├── log-locks/               # Locks for changes to the logs
 ├── listing/
 │   ├── state.json           # Agent skill listing keys that sync wrote (skills.listing_budget)
 │   ├── operation.lock       # Lets one sync write these keys at a time
@@ -85,6 +96,8 @@ Directory layout and file locations for skillshare.
 ```
 
 On Windows, project registrations and their locks default to `%LOCALAPPDATA%\skillshare\state\projects\`. An explicit `XDG_STATE_HOME` places them under `$XDG_STATE_HOME/skillshare/projects/` on every platform. Keep this directory local to the machine; see [shared and local registrations](../commands/project.md#local-registrations).
+
+On Windows, handoffs default to `%LOCALAPPDATA%\skillshare\state\handoffs\` unless `XDG_STATE_HOME` is set.
 
 ---
 
@@ -110,8 +123,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # Optional; defaults to <source parent>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -137,7 +151,7 @@ See [Configuration](/docs/reference/targets/configuration) for full reference.
 ~/.config/skillshare/skills/.metadata.json
 ```
 
-Stores metadata about installed and tracked skills. Lives inside the source directory so it can be synced via git for multi-machine setups. The agents source keeps its own `.metadata.json` with the same format. In project mode, `.skillshare/skills/.metadata.json` and `.skillshare/agents/.metadata.json` are added to `.gitignore`: they describe this machine's installs, and teammates share `config.yaml` and `skills.lock.json` instead. **Auto-managed** by `install`, `uninstall`, and `update` — don't edit manually.
+Stores metadata about installed and tracked skills. Lives inside the source directory so it can be synced via git for multi-machine setups. The agents source keeps its own `.metadata.json` with the same format. In project mode, `.skillshare/skills/.metadata.json` and `.skillshare/agents/.metadata.json` are added to `.gitignore`: they describe this machine's installs, and teammates share `config.yaml`, `skills.lock.json` and `agents.lock.json` instead. **Auto-managed** by `install`, `uninstall`, and `update` — don't edit manually.
 
 ### Contents
 
@@ -176,9 +190,11 @@ Each key under `entries` is the skill's path relative to the source directory.
 | `kind`, `tracked`, `group` | `kind` is `agent` for agent entries and omitted for skills; `tracked` marks a tracked repo (prefixed with `_`); `group` is the folder an entry was installed into |
 | `version`, `commit`, `tree_hash` | The installed revision; `commit` is the full SHA, which project mode pins in `skills.lock.json` |
 | `file_hashes` | Per-file hashes that `audit` uses to detect changed files |
-| `content_hash` | HTTPS archive skills: a hash of the files installed from the archive, which `check` and `update` compare with the archive's current files |
-| `installed_at`, `layout` | Install time, and whether a local install is a single file or a directory |
-| `audit_accepted` | Audit findings you accepted with `--force`, kept when an entry is rewritten |
+| `content_hash` | HTTPS archive skills, and skills [a CLI's command](/docs/reference/commands/install#cli-skills) wrote: a hash of the installed files, which `update` (and `check`, for an archive) compares with the current ones |
+| `not_installed` | Set when `skillshare install` could not install the skill, so its entry stays without a folder until an install succeeds or you uninstall or decline it |
+| `installed_at`, `layout` | Install time and what a local or Git install copied (only `SKILL.md`, the full directory, or the directory without nested skills) |
+| `audit_accepted` | Audit findings you accepted with `--force` or on the dashboard's Audit page, kept when an entry is rewritten |
+| `installed_targets` | Dashboard target choices for installed skills, including folder members. An empty list allows all targets. |
 | `target_overrides` | Targets for skills inside a tracked repo, kept here so the repo's `SKILL.md` stays untouched; an empty list means every target. Earlier dashboards set them, and the Skills page's **Remove the targets limit** sets one to an empty list |
 | `source_baselines` | The skills each source repository held at your last install or update from it, so `check` can tell which ones were added since ([New Skills Upstream](/docs/reference/commands/check#new-skills-upstream)) |
 
@@ -294,7 +310,7 @@ Agents are a separate resource kind from skills. They live in a sibling source d
 .skillshare/agents/               # Project mode
 ```
 
-The agents source is created by the first command that adds an agent, not by `skillshare init`. You can override the global location with the `agents_source` config field; project mode always uses `.skillshare/agents/`.
+The first command that adds an agent creates the directory. Global setup writes `sources.agents` in `config.yaml`. Change that value to move the source from its usual location, `~/.config/skillshare/agents/`. It takes precedence over `agents_source`. Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it.
 
 ### Agent file format
 
@@ -389,6 +405,7 @@ Trashed skills are:
 - Created by `skillshare uninstall`
 - Retained for 7 days, then automatically cleaned up
 - Named with the original skill name and a timestamp
+- Kept in a folder named after their group, if they had one. A group name that itself ends in such a timestamp gets a trailing `.skillshare-group` there
 
 ---
 

@@ -361,3 +361,47 @@ func TestServiceAdd_SavesTypedTildeRootWithSlashesWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestServicePut_RenameKeepsTargetSelection(t *testing.T) {
+	s, cfg, path, root, original := serviceFixture(t)
+	write := func(file, targets string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("---\nname: example\ndescription: Example\ntargets: ["+targets+"]\n---\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.AgentsSource = t.TempDir()
+	skill := filepath.Join(cfg.EffectiveSkillsSource(), "own", "SKILL.md")
+	agent := filepath.Join(cfg.EffectiveAgentsSource(), "private.md")
+	write(skill, "app@claude")
+	write(agent, "shop@claude")
+	next := cfg.Projects[root]
+	next.Name = "shop"
+	for _, opts := range []PutOptions{{DryRun: true}, {Detach: true, Force: true}, {}} {
+		_, err := s.Put(root, next, opts)
+		if err == nil || !strings.Contains(err.Error(), "own") || !strings.Contains(err.Error(), "private.md") || !strings.Contains(err.Error(), "shop@claude") {
+			t.Fatalf("expected both selection changes, got %v", err)
+		}
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, original) {
+			t.Fatal("refused rename changed the config")
+		}
+	}
+	write(agent, "claude")
+	cfg.TargetNaming = "standard"
+	if _, err := s.Put(root, next, PutOptions{DryRun: true}); err != nil {
+		t.Fatalf("standard naming already skips own with name example: %v", err)
+	}
+	cfg.TargetNaming = "flat"
+	next.Targets = []string{"codex", "cursor"}
+	write(skill, "app@codex")
+	if _, err := s.Put(root, next, PutOptions{DryRun: true}); err == nil || !strings.Contains(err.Error(), "own") {
+		t.Fatalf("missed selection on shared skills folder: %v", err)
+	}
+	write(skill, "app@codex, shop@cursor")
+	if _, err := s.Put(root, next, PutOptions{}); err != nil {
+		t.Fatalf("safe rename: %v", err)
+	}
+}

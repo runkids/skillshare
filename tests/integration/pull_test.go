@@ -445,3 +445,21 @@ func initLocalRepoWithRemotePull(t *testing.T, sourcePath, remote string) {
 	testutil.RunGit(t, sourcePath, "remote", "add", "origin", remote)
 	testutil.ConfigureGitUser(t, sourcePath)
 }
+
+// A folder an interrupted update left behind must not block pull.
+func TestPull_IgnoresLeftoverFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	bareRepo := filepath.Join(sb.Home, "remote.git")
+	testutil.RunGit(t, "", "init", "--bare", bareRepo)
+	testutil.RunGit(t, sb.SourcePath, "init")
+	testutil.RunGit(t, sb.SourcePath, "remote", "add", "origin", bareRepo)
+	testutil.ConfigureGitUser(t, sb.SourcePath)
+	testutil.RunGit(t, sb.SourcePath, "commit", "--allow-empty", "-m", "initial")
+	testutil.RunGit(t, sb.SourcePath, "push", "-u", "origin", "HEAD")
+	sb.CreateSkill(".skillshare-notes.old.dnrfdebdvb94", map[string]string{"SKILL.md": "# Old"})
+
+	sb.RunCLI("pull").AssertSuccess(t)
+}

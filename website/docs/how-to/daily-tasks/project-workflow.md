@@ -76,7 +76,7 @@ git add .skillshare/agents/
 git commit -m "Add my-agent"
 ```
 
-`skillshare sync` (without `agents`) syncs both skills and agents in one shot. Use `skillshare disable my-agent --kind agent -p` to add an entry to `.skillshare/agents/.agentignore` without deleting the file.
+Plain `skillshare sync` syncs skills only; use `skillshare sync --all` to sync skills, agents, extras, MCP, and hooks together (add `--plugins` to include plugins). Use `skillshare disable my-agent --kind agent -p` to add an entry to `.skillshare/agents/.agentignore` without deleting the file.
 
 ### Install a Remote Skill
 

@@ -81,8 +81,8 @@ func TestVariants_SharedFolderSyncStatusAndDiff(t *testing.T) {
 						t.Fatalf("shared folder disagrees with sync: %s", diff.Stdout)
 					}
 				}
-				// A target-only run still respects its configured co-writer.
-				sb.RunCLIInDir(root, "sync", flag, "--json", "universal").AssertSuccess(t)
+				// A second run still respects the configured co-writer.
+				sb.RunCLIInDir(root, "sync", flag, "--json").AssertSuccess(t)
 				if _, err := os.Stat(filepath.Join(dest, "_repo__internal__skills__codex__fix", "SKILL.md")); err != nil {
 					t.Fatal(err)
 				}

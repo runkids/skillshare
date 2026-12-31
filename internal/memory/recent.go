@@ -3,6 +3,7 @@ package memory
 import (
 	"io/fs"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -13,20 +14,34 @@ type Overview struct {
 	Notes       []Note `json:"notes"`
 }
 
-// Recent counts entries from metadata and reads at most two starters and four candidates.
+// Recent counts entries from metadata. It reads the index and the lessons file at
+// the root, in every spelling found, and at most four candidates. A folder with
+// notes needs neither.
 func Recent(root string) (Overview, error) {
 	return recent(root, Read)
 }
 
 func recent(root string, read func(string, string) (Note, error)) (Overview, error) {
-	result := Overview{Root: root, Initialized: true, Notes: []Note{}}
+	result := Overview{Root: root, Notes: []Note{}}
 	starters := map[string]Note{}
-	for _, starter := range starterNotes {
-		note, err := read(root, starter.path)
-		result.Initialized = result.Initialized && err == nil
+	keepsLog := false
+	readable := true
+	var names []string
+	for _, name := range []string{indexName, learnedName} {
+		found, err := rootFiles(root, name)
+		if err != nil {
+			return result, err
+		}
+		names = append(names, found...)
+	}
+	for _, name := range names {
+		note, err := read(root, name)
+		readable = readable && err == nil
 		if err == nil {
+			note.Sensitive = sensitiveNote(note)
 			note.Content = ""
-			starters[starter.path] = note
+			starters[name] = note
+			keepsLog = keepsLog || note.Metadata != nil && note.Metadata.log == "true" && strings.EqualFold(name, indexName)
 		}
 	}
 	type candidate struct {
@@ -35,6 +50,10 @@ func recent(root string, read func(string, string) (Note, error)) (Overview, err
 	}
 	candidates := []candidate{}
 	err := walkNotes(root, func(path string, entry fs.DirEntry) error {
+		// Its own history changes with every note and is none itself.
+		if keepsLog && strings.EqualFold(path, logName) {
+			return nil
+		}
 		result.Count++
 		info, err := entry.Info()
 		if err != nil || !info.Mode().IsRegular() || info.Size() > MaxNoteBytes || starters[path].Starter {
@@ -46,15 +65,14 @@ func recent(root string, read func(string, string) (Note, error)) (Overview, err
 	if err != nil {
 		return result, err
 	}
+	result.Initialized = readable && result.Count > 0
 	onlyStarters := result.Count > 0 && result.Count == len(starters)
 	for _, note := range starters {
 		onlyStarters = onlyStarters && note.Starter
 	}
 	if onlyStarters {
-		for _, starter := range starterNotes {
-			if note, found := starters[starter.path]; found {
-				result.Notes = append(result.Notes, note)
-			}
+		for _, name := range names {
+			result.Notes = append(result.Notes, starters[name])
 		}
 		return result, nil
 	}
@@ -75,8 +93,14 @@ func recent(root string, read func(string, string) (Note, error)) (Overview, err
 				continue
 			}
 		}
-		note.Content = ""
-		result.Notes = append(result.Notes, note)
+		if !cached {
+			note.Sensitive = sensitiveNote(note)
+		}
+		safe, ok := listingNote(note, "")
+		if ok {
+			safe.Content = ""
+			result.Notes = append(result.Notes, safe)
+		}
 	}
 	return result, nil
 }

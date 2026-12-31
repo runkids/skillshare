@@ -11,6 +11,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
 )
 
 func TestHandleAudit_HeaderCoverage(t *testing.T) {
@@ -415,5 +416,32 @@ func TestHandleAuditAll_RepoMembership(t *testing.T) {
 	}
 	if draft, ok := got["_draft"]; !ok || draft || !got["child"] {
 		t.Fatalf("unexpected repo membership: %v", got)
+	}
+}
+
+// A target linked to the whole source still reads these folders, so audit scans them.
+func TestDiscoverAuditSkills_IncludesStagingFolders(t *testing.T) {
+	src := t.TempDir()
+	for _, dir := range []string{"notes", "group/.skillshare-guide.old.dnrfdebdvb94"} {
+		os.MkdirAll(filepath.Join(src, dir), 0755)
+		os.WriteFile(filepath.Join(src, dir, "SKILL.md"), []byte("---\nname: x\n---\n"), 0644)
+	}
+
+	skills, err := discoverAuditSkills(src, sourcewalk.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 2 {
+		t.Errorf("skills = %+v, want notes and the leftover", skills)
+	}
+}
+
+func TestDiscoverAuditAgents_RepoMembership(t *testing.T) {
+	src := t.TempDir()
+	addTrackedRepo(t, src, "_team")
+	addAgent(t, src, "_team/reviewer.md")
+	agents, err := discoverAuditAgents(src)
+	if err != nil || len(agents) != 1 || !agents[0].isInRepo {
+		t.Fatalf("expected a tracked agent, got %+v, %v", agents, err)
 	}
 }

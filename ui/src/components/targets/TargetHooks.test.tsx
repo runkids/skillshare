@@ -118,9 +118,13 @@ describe('Target hooks editing', () => {
       </MemoryRouter>,
     );
     await user.click(screen.getByRole('button', { name: 'Edit global-lint' }));
-    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    await user.type(await screen.findByLabelText('Description'), 'Lint');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(hooksApi.save).toHaveBeenCalledWith({ name: 'global-lint', entry: both }),
+      expect(hooksApi.save).toHaveBeenCalledWith({
+        name: 'global-lint',
+        entry: { description: 'Lint', ...both },
+      }),
     );
   });
 });

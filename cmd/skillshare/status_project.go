@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/sync"
@@ -33,13 +32,9 @@ func cmdStatusProject(root string) error {
 	sp.Stop()
 	printSkippedSourceLinkWarnings(walk, false)
 
-	agentCount := -1
-	if agents, err := (resource.AgentKind{}).Discover(runtime.agentsSourcePath); err == nil && dirExists(runtime.agentsSourcePath) {
-		agentCount = len(agents)
-	}
 	show := func(path string) string { return projectStatusPath(runtime.root, path) }
 	counts := sync.CountSkills(discovered)
-	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, agentCount, stats, counts.Variants,
+	printSourceStatus(runtime.sourcePath, runtime.agentsSourcePath, show, counts.Skills, countSourceAgents(runtime.agentsSourcePath), stats, counts.Variants,
 		findDuplicates(runtime.sourcePath, discovered))
 	printTrackedReposStatus(runtime.sourcePath, discovered, trackedRepos)
 	if err := printProjectTargetsStatus(runtime, discovered, discoverErr == nil && !walk.Follow.Incomplete()); err != nil {
@@ -52,7 +47,7 @@ func cmdStatusProject(root string) error {
 		})
 	}
 
-	printAuditStatus(runtime.config.Audit)
+	printAuditStatus(projectAuditConfig(runtime.config))
 
 	return nil
 }
@@ -98,7 +93,7 @@ func cmdStatusProjectJSON(root string) error {
 		if mode == "" {
 			mode = "merge"
 		}
-		res := getTargetStatusDetail(target, runtime.sourcePath, mode)
+		res := getTargetStatusDetail(target, runtime.sourcePath, mode, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
 		output.Targets = append(output.Targets, statusJSONTarget{
 			Name:        entry.Name,
 			Path:        sc.Path,
@@ -114,12 +109,7 @@ func cmdStatusProjectJSON(root string) error {
 		})
 	}
 
-	policy := audit.ResolvePolicy(audit.PolicyInputs{
-		ConfigProfile:   runtime.config.Audit.Profile,
-		ConfigThreshold: runtime.config.Audit.BlockThreshold,
-		ConfigDedupe:    runtime.config.Audit.DedupeMode,
-		ConfigAnalyzers: runtime.config.Audit.EnabledAnalyzers,
-	})
+	policy := resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{})
 	output.Audit = statusJSONAudit{
 		Profile:   string(policy.Profile),
 		Threshold: policy.Threshold,
@@ -159,7 +149,7 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 		if err != nil {
 			expected = resource.ActiveAgents(agents) // invalid include/exclude: keep .agentignore at least
 		}
-		linked := countLinkedAgents(ac, agentPath, expected)
+		linked := countLinkedAgents(ac, agentPath, rt.agentsSourcePath, expected)
 		result.Targets = append(result.Targets, statusJSONAgentTarget{
 			Name:     entry.Name,
 			Path:     agentPath,
@@ -218,7 +208,7 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 		if mode == "" {
 			mode = "merge"
 		}
-		res := getTargetStatusDetail(target, runtime.sourcePath, mode)
+		res := getTargetStatusDetail(target, runtime.sourcePath, mode, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
 		if warning := skillTargetWarning(target, mode, warningSkills); warning != "" {
 			warnings = append(warnings, entry.Name+": "+warning)
 		}
@@ -226,12 +216,13 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 		// A target with skills off expects nothing, so it has no drift.
 		expected := 0
 		if sc.IsEnabled() && (mode == "merge" || mode == "copy") {
-			var err error
-			expected, err = sync.ExpectedSkillCount(entry.Name, sc, discovered)
+			resolution, err := sync.ResolveTargetSkillsForTarget(entry.Name, sc, discovered)
 			if err != nil {
 				return fmt.Errorf("target %s has invalid include/exclude config: %w", entry.Name, err)
 			}
-			notSynced = max(notSynced, expected-res.syncedCount)
+			expected = len(resolution.Skills)
+			synced := resolution.SyncedSkillCount(mode, sc.Path, sync.EffectiveFileIgnorePatterns(runtime.config.Ignore))
+			notSynced = max(notSynced, res.countInPlace(synced, expected))
 		} else if sc.IsEnabled() && (len(sc.Include) > 0 || len(sc.Exclude) > 0) {
 			warnings = append(warnings, entry.Name+": include/exclude ignored in symlink mode")
 		}
@@ -251,7 +242,7 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 					return err
 				}
 				preserved := 0
-				linked := countLinkedAgents(ac, agentPath, expected, &preserved)
+				linked := countLinkedAgents(ac, agentPath, runtime.agentsSourcePath, expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, entry.Name+": agents "+w)

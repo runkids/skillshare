@@ -62,6 +62,13 @@ func TestSkillPathsInTree_AgreesWithDiscovery(t *testing.T) {
 		{"nested and root skills", map[string]string{
 			"SKILL.md": skill, "a/SKILL.md": skill, "x/y/SKILL.md": skill, "x/README.md": "r",
 		}, []string{".", "a", "x/y"}},
+		{"nested dependencies are skipped", map[string]string{
+			"report/SKILL.md": skill, "report/tools/node_modules/pkg/SKILL.md": skill,
+			"report/summary/SKILL.md": skill, "group/node_modules/own/SKILL.md": skill,
+		}, []string{"group/node_modules/own", "report", "report/summary"}},
+		{"fallback skips nested dependencies", map[string]string{
+			".agents/skills/a/SKILL.md": skill, ".agents/skills/a/node_modules/pkg/SKILL.md": skill,
+		}, []string{".agents/skills/a"}},
 		{"target dot-dirs are skipped", map[string]string{
 			"a/SKILL.md": skill, ".claude/skills/b/SKILL.md": skill, "docs/.cursor/c/SKILL.md": skill,
 		}, []string{"a"}},
@@ -208,6 +215,33 @@ func TestRecordUpstream_ReportsWhatTheMoveAbsorbs(t *testing.T) {
 	}
 	if again, _ := RecordUpstream(dir, "https://example.com/r.git", "", []string{"a", "n"}); len(again) != 0 {
 		t.Errorf("a second record reported %+v; the baseline should have moved", again)
+	}
+}
+
+// Installing again without a login must not leave the login behind in the record.
+func TestRecordUpstream_DropsTheReplacedLogin(t *testing.T) {
+	const clean, login = "https://example.com/r.git", "https://u:s3cret@example.com/r.git"
+	for _, stillUsed := range []bool{false, true} {
+		dir := t.TempDir()
+		store := NewMetadataStore()
+		store.Set("a", &MetadataEntry{Source: clean + "/a", RepoURL: clean, Subdir: "a"})
+		if stillUsed {
+			store.Set("b", &MetadataEntry{Source: login + "/b", RepoURL: login, Subdir: "b"})
+		}
+		store.SetBaseline(login, "", []string{"a", "b"})
+		if err := store.Save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := RecordUpstream(dir, clean, "", []string{"a", "b"}); err != nil {
+			t.Fatal(err)
+		}
+		// A baseline recorded before its skills are is not a replaced one.
+		if _, err := RecordUpstream(dir, clean, "dev", []string{"a"}); err != nil || LoadMetadataOrNew(dir).Baseline(clean, "dev") == nil {
+			t.Errorf("the baseline just recorded is gone (err %v)", err)
+		}
+		if kept := baselineOf(t, dir, login) != nil; kept != stillUsed || baselineOf(t, dir, clean) == nil {
+			t.Errorf("still used %v: baseline of the login kept = %v", stillUsed, kept)
+		}
 	}
 }
 

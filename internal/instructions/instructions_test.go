@@ -32,9 +32,9 @@ func read(t *testing.T, path string) string {
 }
 
 func TestImportLines_SkipsFencesAndProse(t *testing.T) {
-	content := "# Title\n@rules/a.md\nsee @b.md here\n```\n@not-an-import\n```\n  @~/c.md\n"
-	if got := ImportLines(content); !slices.Equal(got, []int{2, 7}) {
-		t.Errorf("ImportLines = %v, want [2 7]", got)
+	content := "# Title\n@rules/a.md\nsee @b.md here\n```\n@not-an-import\n```\n  @~/c.md\n@~/my\\ rules/d.md\n"
+	if got := ImportLines(content); !slices.Equal(got, []int{2, 7, 8}) {
+		t.Errorf("ImportLines = %v, want [2 7 8]", got)
 	}
 }
 
@@ -108,6 +108,21 @@ func TestPlanConvert_AppendIntoExistingShared(t *testing.T) {
 	}
 }
 
+func TestPlanConvert_ManagedImportEscapesSpaces(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "CLAUDE.md")
+	shared := filepath.Join(dir, "Mobile Documents", "AGENTS.md")
+	write(t, src, "Be brief.\n")
+
+	changes, err := PlanConvert(src, ConvertOptions{Method: MethodImport, KeepToolLines: true, Dest: shared, Managed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := changes[1].After; !strings.Contains(got, `/Mobile\ Documents/AGENTS.md`) {
+		t.Errorf("CLAUDE.md = %q, want the space escaped", got)
+	}
+}
+
 func TestPlanConvert_RenameNeedsProject(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "CLAUDE.md")
 	write(t, src, "x\n")
@@ -133,6 +148,22 @@ func newResolver(sourceDir string) Resolver {
 	return Resolver{
 		SourceDir: func(e config.ExtraConfig) string { return filepath.Join(sourceDir, e.Name) },
 		TargetDir: func(p string) string { return p },
+	}
+}
+
+func TestAssign_GooseDefaultsToCopy(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src := t.TempDir()
+	write(t, filepath.Join(src, "personal", "AGENTS.md"), "p\n")
+	extras := []config.ExtraConfig{{Name: "personal", File: "AGENTS.md"}}
+	target := Target{Name: "goose", File: filepath.Join(t.TempDir(), ".goosehints")}
+
+	extras, err := Assign(extras, target, []string{"personal"}, newResolver(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := extras[0].Targets[0].Mode; mode != "copy" {
+		t.Errorf("saved mode = %q, want copy", mode)
 	}
 }
 
@@ -329,6 +360,18 @@ func TestProjectReach(t *testing.T) {
 	}
 }
 
+func TestProjectReach_ImportWithEscapedSpace(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "my project")
+	agents := filepath.Join(root, "AGENTS.md")
+	write(t, agents, "a\n")
+	write(t, filepath.Join(root, "CLAUDE.md"), "@"+strings.ReplaceAll(filepath.ToSlash(agents), " ", `\ `)+"\n")
+	claude := config.InstructionsTarget{Path: "CLAUDE.md", Fallback: "AGENTS.md", Import: true}
+
+	if r := ProjectReach(root, "claude", claude); r.How != ReachImport {
+		t.Errorf("claude = %+v, want import", r)
+	}
+}
+
 func TestApplyShim(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	root := t.TempDir()
@@ -411,5 +454,142 @@ func TestAssignments_DirectoryInTheWay(t *testing.T) {
 	got := Assignments(extras, target, r)
 	if len(got) != 1 || got[0].Reason != ReasonDirectory {
 		t.Fatalf("Assignments = %+v, want reason %q", got, ReasonDirectory)
+	}
+}
+
+func TestAssign_LinkKeepsSiblingBlock(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	src, dir := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(src, "rules", AgentsFile), "rule\n")
+	r := newResolver(src)
+	extra := config.ExtraConfig{Name: "rules", File: AgentsFile, Targets: []config.ExtraTargetConfig{{Path: dir, Mode: "append"}}}
+	f := ExtraFile(extra, 0, r)
+	if _, err := syncpkg.SyncExtraFile(f, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	want := read(t, f.Target)
+	target := Target{Name: "claude", File: filepath.Join(t.TempDir(), "CLAUDE.md")}
+	if err := os.Symlink(f.Target, target.File); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Assign([]config.ExtraConfig{extra}, target, []string{"rules"}, r); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, f.Target); got != want {
+		t.Fatalf("sibling changed to %q", got)
+	}
+}
+
+func TestProjectReach_OtherFilesOfTheTool(t *testing.T) {
+	const agents = "AGENTS.md"
+	cases := []struct {
+		name, target string
+		files        map[string]string // content, or "-> dest" for a symlink
+		want         Reach
+	}{
+		{"claude alone", "claude", nil, Reach{File: "CLAUDE.md", How: ReachFallback, Reads: true}},
+		{"claude nested file", "claude", map[string]string{".claude/CLAUDE.md": "own\n"}, Reach{File: ".claude/CLAUDE.md", How: ReachShadowed, Shim: ShimImport}},
+		{"claude local file", "claude", map[string]string{"CLAUDE.local.md": "own\n"}, Reach{File: "CLAUDE.local.md", How: ReachShadowed, Shim: ShimImport}},
+		{"claude root file is named first", "claude", map[string]string{"CLAUDE.md": "own\n", "CLAUDE.local.md": "own\n"}, Reach{File: "CLAUDE.md", How: ReachShadowed, Shim: ShimImport}},
+		{"claude root file imports", "claude", map[string]string{"CLAUDE.md": "@AGENTS.md\n", "CLAUDE.local.md": "own\n"}, Reach{File: "CLAUDE.md", How: ReachImport, Reads: true}},
+		{"claude nested file imports", "claude", map[string]string{".claude/CLAUDE.md": "@../AGENTS.md\n"}, Reach{File: ".claude/CLAUDE.md", How: ReachImport, Reads: true}},
+		{"claude local file imports", "claude", map[string]string{"CLAUDE.md": "own\n", "CLAUDE.local.md": "@AGENTS.md\n"}, Reach{File: "CLAUDE.local.md", How: ReachImport, Reads: true}},
+		{"claude nested file links", "claude", map[string]string{".claude/CLAUDE.md": "-> ../AGENTS.md"}, Reach{File: ".claude/CLAUDE.md", How: ReachLink, Reads: true}},
+		{"codex alone", "codex", nil, Reach{File: agents, How: ReachDirect, Reads: true}},
+		{"codex override", "codex", map[string]string{"AGENTS.override.md": "own\n"}, Reach{File: "AGENTS.override.md", How: ReachShadowed}},
+		{"codex empty override", "codex", map[string]string{"AGENTS.override.md": ""}, Reach{File: "AGENTS.override.md", How: ReachShadowed}},
+		{"codex override follows no import", "codex", map[string]string{"AGENTS.override.md": "@AGENTS.md\n"}, Reach{File: "AGENTS.override.md", How: ReachShadowed}},
+		{"codex override links", "codex", map[string]string{"AGENTS.override.md": "-> AGENTS.md"}, Reach{File: "AGENTS.override.md", How: ReachLink, Reads: true}},
+		{"other tools ignore the override", "amp", map[string]string{"AGENTS.override.md": "own\n"}, Reach{File: agents, How: ReachDirect, Reads: true}},
+		{"qwen alone", "qwen", nil, Reach{File: "QWEN.md", How: ReachDirect, Reads: true}},
+		{"qwen own file", "qwen", map[string]string{"QWEN.md": "own\n"}, Reach{File: "QWEN.md", How: ReachDirect, Reads: true}},
+		{"copilot alone", "copilot", nil, Reach{File: ".github/copilot-instructions.md", How: ReachDirect, Reads: true}},
+		{"copilot own file", "copilot", map[string]string{".github/copilot-instructions.md": "own\n"}, Reach{File: ".github/copilot-instructions.md", How: ReachDirect, Reads: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			write(t, filepath.Join(root, agents), "a\n")
+			for file, content := range tc.files {
+				path := filepath.Join(root, file)
+				dest, isLink := strings.CutPrefix(content, "-> ")
+				if !isLink {
+					write(t, path, content)
+					continue
+				}
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(dest, path); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			}
+			it, ok := config.LookupInstructions(tc.target, true)
+			if !ok {
+				t.Fatalf("%s has no instructions", tc.target)
+			}
+			tc.want.Target = tc.target
+			if got := ProjectReach(root, tc.target, it); got != tc.want {
+				t.Errorf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestApplyShim_CreatesClaudeFileBesideTheOneHidingAgents(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "AGENTS.md"), "a\n")
+	write(t, filepath.Join(root, "CLAUDE.local.md"), "own\n")
+	claude, _ := config.LookupInstructions("claude", true)
+	if err := ApplyShim(root, claude, ProjectReach(root, "claude", claude).Shim); err != nil {
+		t.Fatal(err)
+	}
+	if r := ProjectReach(root, "claude", claude); r.How != ReachImport || r.File != "CLAUDE.md" {
+		t.Errorf("after shim = %+v", r)
+	}
+	if got := read(t, filepath.Join(root, "CLAUDE.local.md")); got != "own\n" {
+		t.Errorf("CLAUDE.local.md = %q", got)
+	}
+}
+
+func TestReadOrder_AgentsHiddenByAnotherFile(t *testing.T) {
+	for target, file := range map[string]string{"claude": "CLAUDE.local.md", "codex": "AGENTS.override.md"} {
+		root := t.TempDir()
+		agents := filepath.Join(root, "AGENTS.md")
+		write(t, agents, "a\n")
+		it, _ := config.LookupInstructions(target, true)
+		reads := func() bool {
+			for _, e := range ReadOrder(Resolve(it, root), false) {
+				if e.Path == agents {
+					return e.Read
+				}
+			}
+			t.Fatalf("%s: AGENTS.md is not listed", target)
+			return false
+		}
+		if !reads() {
+			t.Errorf("%s does not read AGENTS.md", target)
+		}
+		write(t, filepath.Join(root, file), "own\n")
+		if reads() {
+			t.Errorf("%s reads AGENTS.md beside %s", target, file)
+		}
+	}
+}
+
+func TestReadOrder_ProjectAdditionalFiles(t *testing.T) {
+	for target, file := range map[string]string{"claude": ".claude/CLAUDE.md", "codex": "AGENTS.override.md", "qwen": "AGENTS.md", "copilot": "AGENTS.md"} {
+		t.Run(target, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, file)
+			write(t, path, "rules\n")
+			it, _ := config.LookupInstructions(target, true)
+			for _, e := range ReadOrder(Resolve(it, root), false) {
+				if e.Path == path && e.Read {
+					return
+				}
+			}
+			t.Errorf("%s not counted", file)
+		})
 	}
 }

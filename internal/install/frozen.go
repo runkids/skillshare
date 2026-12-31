@@ -17,9 +17,10 @@ const (
 	FrozenInstallFailed FrozenStatus = "install_failed" // the locked commit could not be installed
 )
 
-// FrozenCheck is the --json record of one skill.
+// FrozenCheck is the --json record of one skill or agent.
 type FrozenCheck struct {
 	Name   string       `json:"name"`
+	Kind   string       `json:"kind,omitempty"` // "agent", "" for a skill
 	Status FrozenStatus `json:"status"`
 	Commit string       `json:"commit,omitempty"` // the locked commit, when there is one
 }
@@ -32,7 +33,7 @@ func (l *Lock) Frozen(name, source string) (LockEntry, FrozenStatus) {
 	switch {
 	case !found:
 		return pin, FrozenNotLocked
-	case pin.Source != source:
+	case !SameSource(pin.Source, source):
 		return pin, FrozenSourceDiffers
 	case l.CommitFor(name, source) == "":
 		return pin, FrozenNoCommit

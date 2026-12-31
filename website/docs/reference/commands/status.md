@@ -40,7 +40,7 @@ Targets                        skills                 agents
 
 Extras
   rules     ~/.claude/rules     2 files · merge
-  rules     ~/.cursor/rules     2 files · merge
+  rules     ~/shared/rules     2 files · merge
   commands  ~/.claude/commands  1 file · merge
   team      ~/.codex            1 file · symlink
   team      ~/.claude           1 file · import
@@ -111,7 +111,7 @@ One line with the active audit policy (from CLI flags, project config, or global
 
 ### Version
 
-Shows the CLI and skill versions. When a newer skill is released, a line says how to update it. When `.skillignore` disables the skill, so sync leaves it out of every target, a line says how to enable it. (Global mode only.)
+Shows the CLI and skill versions. When a newer skill is released, a line says how to update it. When `.skillignore` disables the skill, so sync leaves it out of every target not in symlink mode, a line says how to enable it. (Global mode only.)
 
 ## Options
 

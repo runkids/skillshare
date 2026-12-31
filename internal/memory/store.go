@@ -7,12 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
-	"sort"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -24,22 +22,60 @@ import (
 const MaxNoteBytes = 1 << 20
 
 var ErrConflict = errors.New("note changed on disk; reload it before saving")
-var writeMu sync.Mutex
 
 type Note struct {
-	Path       string `json:"path"`
-	Title      string `json:"title"`
-	Content    string `json:"content,omitempty"`
-	Version    string `json:"version"`
-	Invalid    string `json:"invalid,omitempty"`
-	ModifiedAt string `json:"modified_at,omitempty"`
-	Starter    bool   `json:"starter,omitempty"`
+	SupersededBy string `json:"superseded_by,omitempty"`
+	// Archived is the archive date; empty for a current note.
+	Archived      string `json:"archived,omitempty"`
+	ArchiveReason string `json:"archive_reason,omitempty"`
+	Metadata      *Meta  `json:"metadata,omitempty"`
+	Path          string `json:"path"`
+	Title         string `json:"title"`
+	Content       string `json:"content,omitempty"`
+	Version       string `json:"version"`
+	Invalid       string `json:"invalid,omitempty"`
+	ModifiedAt    string `json:"modified_at,omitempty"`
+	Starter       bool   `json:"starter,omitempty"`
+	// Kept says Archive refuses this note, so nothing should offer it.
+	Kept bool `json:"kept,omitempty"`
+	LogFailure
+	// text is where the Markdown starts in Content, below the frontmatter.
+	text int
+	// broken says the frontmatter is not valid YAML and reads as text.
+	broken bool
+	// Sensitive is set during discovery, before a note enters a list or search.
+	Sensitive bool `json:"sensitive,omitempty"`
 }
 
-var starterNotes = []struct{ path, content string }{
-	{"INDEX.md", "# Shared memory\n\nKeep durable notes in this folder. Link relevant notes here with standard Markdown links.\n\n## Notes\n\n- [Lessons learned](LEARNED.md)\n"},
-	{"LEARNED.md", "# Lessons learned\n\nRecord durable lessons and verified solutions here. Your memory guidance says when to update these notes. Verify changeable claims before reusing them.\n\n## Lesson title\n\n- Date:\n- Context:\n- Conclusion:\n- Evidence:\n"},
+// readContent fills in what the text of a note says about it.
+func (n *Note) readContent() {
+	n.Metadata, n.text, n.broken = parseMeta(n.Content)
+	n.Title = strings.TrimSuffix(path.Base(n.Path), path.Ext(n.Path))
+	if m := n.Metadata; m != nil {
+		if m.Status == StatusDeprecated {
+			n.Archived, n.ArchiveReason = m.archivedAt, m.archiveReason
+		}
+		if m.Title != "" {
+			n.Title = m.Title
+			return
+		}
+	}
+	text := n.body()
+	if fm, ok := splitFrontmatter(n.Content); ok && n.broken {
+		text = n.Content[fm.body:]
+	}
+	for line := range strings.Lines(text) {
+		if title, ok := strings.CutPrefix(strings.TrimSpace(line), "# "); ok {
+			n.Title = strings.TrimSpace(title)
+			return
+		}
+	}
 }
+
+// body is the Markdown below the frontmatter; bodyLine is how many lines precede it.
+func (n Note) body() string { return n.Content[min(n.text, len(n.Content)):] }
+
+func (n Note) bodyLine() int { return strings.Count(n.Content[:min(n.text, len(n.Content))], "\n") }
 
 // Extra reuses the existing named source, including its per-extra override.
 func Extra(extras []config.ExtraConfig) (config.ExtraConfig, bool, error) {
@@ -73,6 +109,8 @@ func ProjectRoot(cfg *config.ProjectConfig, root string) (string, error) {
 	return config.ResolveExtrasSourceDirProject(extra, cfg.EffectiveExtrasSource(root), root), nil
 }
 
+var errNoteSize = errors.New("note must be UTF-8 text of at most 1 MiB")
+
 func notePath(root, rel string) (string, error) {
 	if strings.ContainsAny(rel, `\:`) || !strings.EqualFold(filepath.Ext(rel), ".md") {
 		return "", fmt.Errorf("note path must be a relative Markdown filename")
@@ -85,6 +123,11 @@ func notePath(root, rel string) (string, error) {
 	abs, err := config.ValidateTargetFilePath(root, rel)
 	if err != nil {
 		return "", err
+	}
+	// The path is cleaned there, so " log.md" would reach log.md under a name that
+	// no rule about log.md looks at.
+	if abs != filepath.Join(root, filepath.FromSlash(rel)) {
+		return "", fmt.Errorf("note path cannot start or end with a space")
 	}
 	// Notes are real source files, not links into a native memory store.
 	p := root
@@ -129,113 +172,63 @@ func Read(root, rel string) (Note, error) {
 		return Note{}, fmt.Errorf("note must be UTF-8 text of at most 1 MiB")
 	}
 	sum := sha256.Sum256(data)
-	note := Note{Path: rel, Content: string(data), Version: hex.EncodeToString(sum[:]), Title: strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel))}
+	note := Note{Path: rel, Content: string(data), Version: hex.EncodeToString(sum[:])}
 	note.ModifiedAt = info.ModTime().UTC().Format(time.RFC3339Nano)
-	for _, starter := range starterNotes {
-		if rel == starter.path && note.Content == starter.content {
-			note.Starter = true
-			break
-		}
-	}
-	frontmatter := strings.HasPrefix(note.Content, "---\n") || strings.HasPrefix(note.Content, "---\r\n")
-	for i, line := range strings.Split(note.Content, "\n") {
-		line = strings.TrimSpace(line)
-		if frontmatter {
-			if i > 0 && line == "---" {
-				frontmatter = false
-			}
-			continue
-		}
-		if strings.HasPrefix(line, "# ") {
-			note.Title = strings.TrimSpace(strings.TrimPrefix(line, "# "))
-			break
-		}
-	}
+	note.Starter = isStarter(rel, note.Content)
+	note.readContent()
 	return note, nil
 }
 
-func walkNotes(root string, visit func(string, fs.DirEntry) error) error {
-	walkRoot, err := filepath.EvalSymlinks(root)
-	if os.IsNotExist(err) {
-		return nil
+// prepareWrite is shared by advisory previews and the locked write. A preview
+// never grants permission to write against a later revision.
+func prepareWrite(root, rel, content, version string) (string, Note, error) {
+	if len(content) > MaxNoteBytes || !utf8.ValidString(content) {
+		return "", Note{}, errNoteSize
 	}
+	if version == "" {
+		if err := refuseSecret("", rel); err != nil {
+			return "", Note{}, err
+		}
+	}
+	abs, err := notePath(root, rel)
 	if err != nil {
-		return err
+		return "", Note{}, err
 	}
-	return filepath.WalkDir(walkRoot, func(path string, entry fs.DirEntry, err error) error {
-		if os.IsNotExist(err) && path == walkRoot {
-			return nil
+	current, err := Read(root, rel)
+	if err != nil && !os.IsNotExist(err) {
+		return "", Note{}, err
+	}
+	if err := refuseSecret(current.Content, content); err != nil {
+		return "", Note{}, err
+	}
+	if err == nil && current.Version != version || os.IsNotExist(err) && version != "" {
+		return "", Note{}, ErrConflict
+	}
+	if version == "" {
+		if err := errors.Join(refuseSecondIndex(root, rel), refuseLogName(root, rel, content)); err != nil {
+			return "", Note{}, err
 		}
-		if err != nil {
-			return err
-		}
-		if path == walkRoot {
-			return nil
-		}
-		if strings.HasPrefix(entry.Name(), ".") {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if utils.IsSymlinkOrJunction(path) {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if entry.IsDir() || !strings.EqualFold(filepath.Ext(path), ".md") {
-			return nil
-		}
-		rel, err := filepath.Rel(walkRoot, path)
-		if err != nil {
-			return err
-		}
-		return visit(filepath.ToSlash(rel), entry)
-	})
-}
-
-func List(root, query string) ([]Note, error) {
-	notes := []Note{}
-	query = strings.ToLower(strings.TrimSpace(query))
-	err := walkNotes(root, func(rel string, entry fs.DirEntry) error {
-		note, err := Read(root, rel)
-		if err != nil {
-			if os.IsNotExist(err) {
-				return nil
-			}
-			note = Note{Path: rel, Title: strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())), Invalid: err.Error()}
-		}
-		if query == "" || strings.Contains(strings.ToLower(note.Path+"\n"+note.Content), query) {
-			note.Content = ""
-			notes = append(notes, note)
-		}
-		return nil
-	})
-	sort.Slice(notes, func(i, j int) bool { return notes[i].Path < notes[j].Path })
-	return notes, err
+	}
+	return abs, current, nil
 }
 
 // Write requires the last read version; an empty version creates a new note.
 func Write(root, rel, content, version string) (Note, error) {
-	writeMu.Lock()
-	defer writeMu.Unlock()
-	if len(content) > MaxNoteBytes || !utf8.ValidString(content) {
-		return Note{}, fmt.Errorf("note must be UTF-8 text of at most 1 MiB")
-	}
-	abs, err := notePath(root, rel)
+	lock, err := lockWrites()
 	if err != nil {
 		return Note{}, err
 	}
-	current, err := Read(root, rel)
-	if err != nil && !os.IsNotExist(err) {
+	defer lock.Close()
+	return writeLocked(root, rel, content, version)
+}
+
+func writeLocked(root, rel, content, version string) (Note, error) {
+	abs, current, err := prepareWrite(root, rel, content, version)
+	if err != nil {
 		return Note{}, err
 	}
-	if err == nil && current.Version != version || os.IsNotExist(err) && version != "" {
-		return Note{}, ErrConflict
-	}
 	perm := os.FileMode(0644)
-	if err == nil {
+	if current.Version != "" {
 		if current.Content == content {
 			return current, nil
 		}
@@ -251,59 +244,73 @@ func Write(root, rel, content, version string) (Note, error) {
 	if err := os.MkdirAll(filepath.Dir(abs), 0755); err != nil {
 		return Note{}, err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(abs), ".memory-*")
+	if err := publish(root, rel, filepath.Dir(abs), content, version, perm); err != nil {
+		return Note{}, err
+	}
+	saved, err := Read(root, rel)
 	if err != nil {
 		return Note{}, err
+	}
+	event := eventCreation
+	switch {
+	case version == "" && saved.Starter:
+		// The files a folder starts with are no news.
+		event = ""
+	case version != "":
+		event = logEvents[transition(recapStateOf(current), recapStateOf(saved))]
+	}
+	if event != "" {
+		saved.LogFailure = logChange(root, logEvent{kind: event, path: rel})
+	}
+	return saved, nil
+}
+
+// publish puts content in place in one step, unless the file is no longer the
+// version it was read at.
+func publish(root, rel, dir, content, version string, perm os.FileMode) error {
+	tmp, err := os.CreateTemp(dir, ".memory-*")
+	if err != nil {
+		return err
 	}
 	defer os.Remove(tmp.Name())
 	if err := tmp.Chmod(perm); err != nil {
 		tmp.Close()
-		return Note{}, err
+		return err
 	}
 	if _, err := tmp.WriteString(content); err != nil {
 		tmp.Close()
-		return Note{}, err
+		return err
 	}
 	if err := tmp.Close(); err != nil {
-		return Note{}, err
+		return err
 	}
-	if err := commitNote(root, rel, tmp.Name(), version); err != nil {
-		return Note{}, err
-	}
-	return Read(root, rel)
+	return commitNote(root, rel, tmp.Name(), version)
 }
 
 // Delete backs up the saved note and requires its last read version.
-func Delete(root, rel, version string) error {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+// The result names the note and says whether the log could follow.
+func Delete(root, rel, version string) (Note, error) {
+	lock, err := lockWrites()
+	if err != nil {
+		return Note{}, err
+	}
+	defer lock.Close()
 	abs, err := notePath(root, rel)
 	if err != nil {
-		return err
+		return Note{}, err
 	}
 	current, err := Read(root, rel)
 	if err != nil {
-		return err
+		return Note{}, err
 	}
 	if version == "" || current.Version != version {
-		return ErrConflict
+		return Note{}, ErrConflict
 	}
 	if err := syncpkg.BackupFile(abs, syncpkg.BackupReasonDelete); err != nil {
-		return err
+		return Note{}, err
 	}
-	return removeNote(root, rel, version)
-}
-
-func Init(root string) error {
-	for _, starter := range starterNotes {
-		if _, err := Read(root, starter.path); err == nil {
-			continue
-		} else if !os.IsNotExist(err) {
-			return err
-		}
-		if _, err := Write(root, starter.path, starter.content, ""); err != nil {
-			return err
-		}
+	if err := removeNote(root, rel, version); err != nil {
+		return Note{}, err
 	}
-	return nil
+	return Note{Path: rel, LogFailure: logChange(root, logEvent{kind: eventDeletion, path: rel})}, nil
 }

@@ -81,18 +81,13 @@ export const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 /**
  * A folder the move dialog can take whole: not the source root, not a tracked repo or followed link,
- * not inside a `_`-prefixed (tracked) folder and not below a followed link (`linkNames`). The server's dry run has the last word.
+ * not below a tracked repo or followed link (`protectedRoots`). The server's dry run has the last word.
  */
 export const canMoveFolder = (
   path: string,
   node: { repo?: unknown; link?: unknown } = {},
-  linkNames: string[] = [],
-) =>
-  path !== '' &&
-  !node.repo &&
-  !node.link &&
-  !path.split('/').some((seg) => seg.startsWith('_')) &&
-  !linkNames.some((n) => under(path, n));
+  protectedRoots: string[] = [],
+) => path !== '' && !node.repo && !node.link && !protectedRoots.some((n) => under(path, n));
 
 export interface FolderPlan {
   /** Skills directly in the folder. */

@@ -18,6 +18,8 @@ services:
       # terminal; the CLI's colors (and init's logo) need truecolor.
       COLORTERM: truecolor
       GOCACHE: /go/build-cache
+      # Avoid accumulating Rspack builds in the long-lived website volume.
+      DOCUSAURUS_NO_PERSISTENT_CACHE: "1"
       SKILLSHARE_API_PORT: "49420"
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITLAB_TOKEN: ${GITLAB_TOKEN:-}
