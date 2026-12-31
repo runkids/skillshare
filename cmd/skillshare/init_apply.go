@@ -443,9 +443,21 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 // also keeps its original path (mlops/axolotl beside the link mlops__axolotl).
 func originalCopies(targetPath string, s ssync.ResolvedTargetSkill) []string {
 	places := []string{s.TargetName}
-	nested := filepath.FromSlash(utils.FlatNameToPath(s.Skill.FlatName))
-	if nested == "" || nested == s.TargetName || !filepath.IsLocal(nested) {
+	nested := filepath.FromSlash(s.Skill.RelPath)
+	if !filepath.IsLocal(nested) || filepath.Dir(nested) == "." || nested == s.TargetName {
 		return places
+	}
+	// Lstat on the final directory alone follows links in its parents.
+	parent := targetPath
+	for _, part := range strings.Split(filepath.Dir(nested), string(filepath.Separator)) {
+		parent = filepath.Join(parent, part)
+		info, err := os.Lstat(parent)
+		if err != nil || !info.IsDir() || utils.IsLinkMode(parent, info.Mode()) {
+			return places
+		}
+		if _, err := os.Lstat(filepath.Join(parent, ".git")); !os.IsNotExist(err) {
+			return places
+		}
 	}
 	if _, err := os.Stat(filepath.Join(targetPath, nested, "SKILL.md")); err != nil {
 		return places
