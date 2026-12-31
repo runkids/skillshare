@@ -7,13 +7,12 @@ import {
   Copy,
   Ellipsis,
   FileText,
-  FolderPlus,
-  Info,
   NotebookText,
   Plus,
+  RotateCcw,
+  Route,
   Search,
   Trash2,
-  X,
 } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import type {
@@ -22,13 +21,12 @@ import type {
   SharedInstructionsFile,
   SharedInstructionsTarget,
 } from '../../api/client';
-import AgentStack from '../AgentStack';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
-import { Checkbox } from '../Checkbox';
 import ConfirmDialog from '../ConfirmDialog';
-import DetailsLine from '../DetailsLine';
 import EmptyState from '../EmptyState';
+import { ReadingPathDialog } from '../ReadingPath';
+import Reveal from '../Reveal';
 import SourcePicture from '../SourcePicture';
 import { PageSkeleton } from '../Skeleton';
 import { SkillContextMenu } from '../TargetMenu';
@@ -40,19 +38,22 @@ import { queryKeys } from '../../lib/queryKeys';
 import { shortenHome } from '../../lib/paths';
 import AddLocationDialog from './AddLocationDialog';
 import InstructionsEditorDialog from './InstructionsEditorDialog';
-import LocationRows from './LocationRows';
 import NewSharedDialog from './NewSharedDialog';
 import ConnectOwnDialog from './ConnectOwnDialog';
 import ModeDialog from './ModeDialog';
 import type { ModeChange } from './ModeDialog';
+import Readers, { ADD } from './Readers';
 import RestoreDialog from './RestoreDialog';
+import RestorePreviewDialog from './RestorePreviewDialog';
 import SyncCopiesDialog from './SyncCopiesDialog';
-import TargetList from './TargetList';
 import TargetFileDialog from './TargetFileDialog';
 import { BoxHeader, InstructionsPreview } from './ViewTabs';
-import Tooltip from '../Tooltip';
-import type { ConnectStep } from './instructionsView';
+import type { ConnectStep, Reader } from './instructionsView';
 import {
+  addableTargets,
+  isBehind,
+  readerLabels,
+  blockMode,
   holdsManaged,
   instructionsErrorMessage,
   instructionsWarningMessage,
@@ -60,16 +61,17 @@ import {
   connectPlan,
   connectedTo,
   readersOf,
-  readersSummary,
+  readerNames,
+  readerUse,
   saveCopiesSummary,
   splitMemoryBlock,
-  usesOf,
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
-import { bulkGhost } from '../../lib/exitGhost';
 
 // About as many as show before the text is cut.
 const PREVIEW_LINES = 16;
+// More files than this can be searched.
+const MANY = 6;
 type Pending = {
   title: string;
   message: ReactNode;
@@ -95,6 +97,8 @@ export default function SharedInstructions({
     queryFn: () => api.listSharedInstructions(),
   });
 
+  const [path, setPath] = useState(false);
+
   // A file just created: the dialog stays until the page shows it, since the list
   // and the address reach the page in separate renders.
   const created = useRef<string | null>(null);
@@ -104,6 +108,8 @@ export default function SharedInstructions({
         const next = new URLSearchParams(prev);
         if (name) next.set('file', name);
         else next.delete('file');
+        // It opened something in the file shown first, not in every one picked later.
+        next.delete('target');
         return next;
       },
       { replace: true },
@@ -138,7 +144,9 @@ export default function SharedInstructions({
   // An older server does not say; file links then work as before.
   const fileLinks = data.file_links ?? true;
   const current = files.find((f) => f.name === params.get('file')) ?? files[0];
-  const shown = files.filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
+  // Deleting files can take the search away; what was typed then no longer counts.
+  const wanted = files.length > MANY ? query.trim().toLowerCase() : '';
+  const shown = files.filter((f) => f.name.toLowerCase().includes(wanted));
 
   return (
     <div className="flex flex-col gap-6">
@@ -149,36 +157,43 @@ export default function SharedInstructions({
           title={t('instructions.shared.empty.title')}
           pictureText={t('instructions.shared.empty.description')}
           action={
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus size={15} />
-              {t('instructions.shared.new')}
-            </Button>
+            <>
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus size={15} />
+                {t('instructions.shared.new')}
+              </Button>
+              <Button variant="ghost" onClick={() => setPath(true)}>
+                {t('readingPath.title')}
+              </Button>
+            </>
           }
         />
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[272px_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-2.5 md:sticky md:top-6 md:max-h-[calc(100dvh-48px)]">
-            <label className="ss-inp h-[34px] w-full">
-              <Search size={15} className="shrink-0 text-ink-3" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('instructions.shared.search')}
-                aria-label={t('instructions.shared.search')}
-              />
-            </label>
+            {files.length > MANY && (
+              <label className="ss-inp h-[34px] w-full">
+                <Search size={15} className="shrink-0 text-ink-3" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t('instructions.shared.search')}
+                  aria-label={t('instructions.shared.search')}
+                />
+              </label>
+            )}
             <nav
-              className="ss-list min-h-0 !overflow-y-auto max-md:max-h-[220px]"
+              className="-m-1 min-h-0 overflow-y-auto p-1 max-md:max-h-[220px]"
               aria-label={t('instructions.shared.files')}
             >
               {shown.length === 0 && (
-                <p className="px-4 py-3 text-[13px] text-ink-3">
+                <p className="px-2.5 py-3 text-[13px] text-ink-3">
                   {t('instructions.shared.noMatches')}
                 </p>
               )}
               {shown.map((f) => {
-                const using = readersOf(targets, f.name);
+                const count = readersOf(targets, f.name).length;
                 const on = f.name === current.name;
                 return (
                   <button
@@ -186,25 +201,16 @@ export default function SharedInstructions({
                     type="button"
                     aria-pressed={on}
                     onClick={() => pick(f.name)}
-                    className={`ss-r link w-full !gap-2.5 text-left ${on ? 'sel' : ''}`}
+                    className={`ss-nv !h-10 w-full text-left ${on ? 'on' : ''}`}
                   >
-                    <FileText size={15} className="shrink-0 text-ink-3" />
-                    <span className="min-w-0 flex-1 truncate font-mono text-[13.5px] font-semibold">
+                    <FileText size={15} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold">
                       {f.name}
                     </span>
-                    {using.length > 0 && (
-                      <AgentStack
-                        targets={using.map((tg) => tg.name)}
-                        max={3}
-                        showRest
-                        size="sm"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="sr-only">
-                      {t(plural('instructions.shared.count', using.length), {
-                        count: using.length,
-                      })}
+                    <span className="shrink-0 text-[12.5px] font-normal">
+                      {count > 0
+                        ? t(plural('instructions.shared.count', count), { count })
+                        : t('extras.map.noTargets')}
                     </span>
                   </button>
                 );
@@ -217,11 +223,13 @@ export default function SharedInstructions({
             targets={targets}
             fileLinks={fileLinks}
             sought={targets.find((tg) => tg.name === params.get('target'))?.name}
+            onPath={() => setPath(true)}
             onDeleted={() => pick(files.find((f) => f.name !== current.name)?.name ?? null)}
           />
         </div>
       )}
 
+      {path && <ReadingPathDialog onClose={() => setPath(false)} />}
       {creating && (
         <NewSharedDialog
           targets={targets}
@@ -245,13 +253,15 @@ function FilePanel({
   targets,
   fileLinks,
   sought,
+  onPath,
   onDeleted,
 }: {
   file: SharedInstructionsFile;
   targets: SharedInstructionsTarget[];
   fileLinks: boolean;
-  /** The target whose page led here: its row is looked up right away. */
+  /** The target whose page led here: what there is to it opens right away. */
   sought?: string;
+  onPath: () => void;
   onDeleted: () => void;
 }) {
   const t = useT();
@@ -269,7 +279,6 @@ function FilePanel({
   const { box: previewBox, mark: markPreview } = useCutMotion(expanded);
   // The card is read-only: Preview renders it (the default), Source shows the text as written.
   const [view, setView] = useState<'source' | 'preview'>('preview');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -280,42 +289,38 @@ function FilePanel({
   const [owning, setOwning] = useState<SharedInstructionsTarget | null>(null);
   const [syncing, setSyncing] = useState<{ targets: string[]; labels: string[] } | null>(null);
   const [modeChange, setModeChange] = useState<ModeChange | null>(null);
-  const checking = useRef(false);
+  // The other location that is about to be taken off the file.
+  const [removing, setRemoving] = useState<InstructionLocation | null>(null);
+  // The target being added.
+  const [adding, setAdding] = useState<string | null>(null);
   // The target whose instruction file is open for a read-only look.
   const [peek, setPeek] = useState<SharedInstructionsTarget | null>(null);
   const [addingLocation, setAddingLocation] = useState(false);
-  // Refusals the server gave for one target (another shared file holds it), shown in its row.
+  // Refusals the server gave for one target (another shared file holds it), shown in the list to add from.
   const [held, setHeld] = useState<Record<string, string>>({});
 
   const connected = connectedTo(targets, name);
   const readers = readersOf(targets, name);
-  const isOn = (tg: SharedInstructionsTarget) => !tg.same_as && usesOf(tg).includes(name);
-  const selectable = targets.filter((tg) => !tg.same_as);
-  const allOn = selectable.length > 0 && selectable.every((tg) => selected.has(tg.name));
+  const addable = addableTargets(targets, name);
   const connectAll = connectPlan(targets, file, true);
-  const locations = file.locations ?? [];
-  const {
-    attention,
-    behind,
-    behindLocations: behindLoc,
-    front,
-    frontLocations,
-  } = readersSummary(targets, file);
-  const staleCount = behind.length + behindLoc.length;
-  // One that is behind has its own button in its row, when that row is on screen.
-  const offersSync =
-    staleCount > 1 || (staleCount === 1 && front.length + frontLocations.length === 0);
-  // Without readers, connecting some is the next thing to do.
-  const [details, setDetails] = useState(connected.length === 0 || !!sought);
-  // A picked row that is out of sight is left alone.
-  const chosen = (details ? selectable : front).filter((tg) => selected.has(tg.name));
+  const behind = readerLabels(targets, file).filter((r) => isBehind(r, name));
+  const labelsOf = (rs: Reader[]) =>
+    rs.map((r) => (r.target ? readerNames(r, t) : shortenHome(r.location.file)));
   // Never empty: the server reads no targets as all of them, edited ones included.
-  const syncAll = () =>
-    staleCount > 0 &&
-    setSyncing({
-      targets: [...behind.map((tg) => tg.name), ...behindLoc.map((l) => l.path)],
-      labels: [...behind.map((tg) => tg.name), ...behindLoc.map((l) => shortenHome(l.file))],
-    });
+  const sync = (rs: Reader[]) =>
+    rs.length > 0 && setSyncing({ targets: rs.map((r) => r.key), labels: labelsOf(rs) });
+  // The label that is open. A target that reads another's file is part of that one's label.
+  const [open, setOpen] = useState<string | null>(() => {
+    const asked = targets.find((tg) => tg.name === sought);
+    const own = asked && (asked.same_as || asked.name);
+    return own ? (connected.some((tg) => tg.name === own) ? own : ADD) : null;
+  });
+  // What the list to add from is searched for, the first time only.
+  const [search, setSearch] = useState(sought);
+  const openLabel = (key: string | null) => {
+    setSearch(undefined);
+    setOpen(key);
+  };
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
 
   // Runs one change with the page busy, reporting failures and refetching afterwards.
@@ -327,11 +332,17 @@ function FilePanel({
     } catch (err) {
       toast(instructionsErrorMessage(err, t), 'error');
     } finally {
+      // The list is read again first, so what was just added does not look open for a moment.
+      await invalidate(queryClient, 'instructionsChanged');
       setBusy(false);
-      void invalidate(queryClient, 'instructionsChanged');
     }
   };
   const ask = (p: Pending) => setPending(p);
+  // The reasons are in the list to add from, which can be closed by the time they arrive.
+  const refuse = (reasons: Record<string, string>) => {
+    setHeld(reasons);
+    if (Object.keys(reasons).length > 0) openLabel(ADD);
+  };
   // A target another shared file holds is refused (409); its row says why, and the rest go on.
   const heldText = (err: unknown) =>
     err instanceof ApiError && err.code === 'instructions_target_held'
@@ -366,15 +377,13 @@ function FilePanel({
         else errors.push(instructionsErrorMessage(err, t));
       }
     }
-    setHeld(refused);
+    refuse(refused);
     if (done.length)
       toast(t('instructions.shared.assigned', { targets: list(done), files: name }), 'success');
     if (errors.length) throw new Error(errors.join('; '));
   };
-  const toggle = (tg: SharedInstructionsTarget) => {
-    if (isOn(tg)) {
-      setRestoring([tg.name]);
-    } else if (!tg.import && tg.assigned.length > 0 && !holdsManaged(tg)) {
+  const add = (tg: SharedInstructionsTarget) => {
+    if (!tg.import && tg.assigned.length > 0 && !holdsManaged(tg)) {
       const other = tg.assigned[0].name;
       ask({
         title: t('instructions.switchFrom.title', { target: tg.name, name }),
@@ -388,21 +397,20 @@ function FilePanel({
   };
   // A target that would lose sight of its own content is asked first; the server's preview says whether it has any.
   const turnOn = async (tg: SharedInstructionsTarget) => {
-    if (checking.current) return;
     const run = () => act(() => connect([{ target: tg.name, extras: connectExtras(tg, name) }]));
-    if (tg.import || tg.assigned.length > 0 || tg.linked_shared) return run();
-    checking.current = true;
+    setAdding(tg.name);
     try {
+      if (tg.import || tg.assigned.length > 0 || tg.linked_shared) return await run();
       const plan = await api.previewSharedAssign([tg.name], [name], 'prepend');
       const change = plan.changes[0];
       if (change && !change.created && change.before.trim()) setOwning(tg);
       else await run();
     } catch (err) {
       const why = heldText(err);
-      if (why) setHeld({ [tg.name]: why });
+      if (why) refuse({ [tg.name]: why });
       else toast(instructionsErrorMessage(err, t), 'error');
     } finally {
-      checking.current = false;
+      setAdding(null);
     }
   };
 
@@ -514,50 +522,24 @@ function FilePanel({
   const text = content.data?.content ?? '';
   const lines = text ? text.replace(/\n$/, '').split('\n') : [];
   const memory = splitMemoryBlock(text);
-  const bulkOff = chosen.filter((tg) => !isOn(tg));
-  const bulkOn = chosen.filter(isOn);
-  const status = () => {
-    // Anything more than a sync would put right is just a problem to look at.
-    if (attention > staleCount)
-      return {
-        tone: 'warn' as const,
-        text: t(plural('memory.reads.attention', attention), { count: attention }),
-      };
-    if (staleCount > 0)
-      return {
-        tone: 'warn' as const,
-        text: t(plural('instructions.shared.needSync', staleCount), { count: staleCount }),
-      };
-    return connected.length > 0
-      ? { tone: 'ok' as const, text: t('instructions.group.connected') }
-      : undefined;
-  };
-  const locationRows = (rows: InstructionLocation[]) => (
-    <div
-      role={rows.length > 0 ? 'group' : undefined}
-      aria-label={rows.length > 0 ? t('instructions.locations.title') : undefined}
-      className="contents [&>.ss-rv>div>.ss-r]:[border-top:var(--sep)]"
-    >
-      <LocationRows
-        name={name}
-        locations={rows}
-        fileLinks={fileLinks}
-        busy={busy}
-        act={act}
-        warn={warn}
-        onResolve={(label, path, action, block) => resolve(label, { path }, action, block)}
-        onSync={(l) => setSyncing({ targets: [l.path], labels: [shortenHome(l.file)] })}
-      />
-    </div>
-  );
+  const removeLocation = (l: InstructionLocation) =>
+    act(async () => {
+      warn((await api.removeInstructionLocation(name, l.path)).warnings);
+      toast(t('instructions.locations.removed', { path: shortenHome(l.path), name }), 'success');
+    });
+  /** How the server is told which file a label stands for. */
+  const on = (r: Reader) => (r.target ? { target: r.target.name } : { path: r.location.path });
 
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={name}>
       <div className="flex items-end gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="truncate font-mono text-[20px] font-bold">{name}</h2>
-          <span className="truncate font-mono text-[12px] text-ink-3" title={file.path}>
-            {shortenHome(file.path)}
+          <span className="flex min-w-0 flex-wrap gap-x-2 text-[12px] text-ink-3">
+            <span className="min-w-0 truncate font-mono" title={file.path}>
+              {shortenHome(file.path)}
+            </span>
+            <span>{t('readingPath.scope.global')}</span>
           </span>
         </div>
         <Button
@@ -583,123 +565,62 @@ function FilePanel({
         </button>
       </div>
 
-      <section className="ss-list" aria-label={t('instructions.detail.targets')}>
-        <DetailsLine
-          open={details}
-          onToggle={() => {
-            // Rows that are put away do not stay picked.
-            if (details)
-              setSelected(
-                new Set(front.filter((tg) => selected.has(tg.name)).map((tg) => tg.name)),
-              );
-            setDetails(!details);
-          }}
-          targets={readers.map((tg) => tg.name)}
-          title={
-            readers.length === 0
-              ? t('instructions.reads.none')
-              : t(plural('instructions.reads.count', readers.length), { count: readers.length })
-          }
-          status={status()}
-          action={
-            offersSync && (
-              <Button variant="primary" size="sm" disabled={busy} onClick={syncAll}>
-                {t(staleCount > 1 ? 'instructions.sync.all' : 'extras.sync')}
-              </Button>
-            )
-          }
-        />
-        <TargetList
+      <section aria-label={t('instructions.detail.targets')}>
+        <h3 className="mb-1.5 text-[13px] font-semibold text-ink-2">
+          {readers.length === 0
+            ? t('instructions.reads.none')
+            : t(plural('instructions.reads.count', readers.length), { count: readers.length })}
+        </h3>
+        <Readers
           file={file}
           targets={targets}
           fileLinks={fileLinks}
           busy={busy}
-          selected={selected}
-          onSelect={setSelected}
+          adding={adding}
           held={held}
-          onToggle={toggle}
-          onMode={(tg, mode) =>
-            setModeChange({
-              on: { target: tg.name },
-              label: tg.name,
-              file: tg.path,
-              from: tg.assigned.find((a) => a.name === name)?.mode ?? '',
-              mode,
-            })
-          }
-          onResolve={(tg, action, block) => resolve(tg.name, { target: tg.name }, action, block)}
-          onPeek={setPeek}
-          onSync={(tg) => setSyncing({ targets: [tg.name], labels: [tg.name] })}
-          front={front}
-          frontRows={locationRows(frontLocations)}
-          open={details}
-          sought={sought}
-          tools={{
-            select: (
-              <Checkbox
-                label={t('instructions.shared.selectAll')}
-                hideLabel
-                checked={allOn}
-                indeterminate={!allOn && chosen.length > 0}
-                onChange={() =>
-                  setSelected(allOn ? new Set() : new Set(selectable.map((tg) => tg.name)))
-                }
-                disabled={selectable.length === 0}
-              />
-            ),
-            actions: (
-              <>
-                {!fileLinks && (
-                  <Tooltip content={t('instructions.fileLinks.tooltip')}>
-                    <button
-                      type="button"
-                      className="ss-ib"
-                      aria-label={t('instructions.fileLinks.tooltip')}
-                    >
-                      <Info size={16} />
-                    </button>
-                  </Tooltip>
-                )}
-                {connectAll.some((s) => s.note !== 'held') && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => askConnect(connectAll, t('instructions.shared.connectAll'))}
-                  >
-                    {t('instructions.shared.connectAll')}
-                  </Button>
-                )}
-                {connected.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => setRestoring(connected.map((tg) => tg.name))}
-                  >
-                    {t('instructions.shared.restoreAll')}
-                  </Button>
-                )}
-              </>
-            ),
+          sought={search}
+          open={open}
+          setOpen={openLabel}
+          add={{
+            onAdd: add,
+            onAddAll:
+              addable.length > 1 && connectAll.some((s) => s.note !== 'held')
+                ? () => askConnect(connectAll, t('instructions.readers.addAll'))
+                : undefined,
+            onAddFolder: () => setAddingLocation(true),
           }}
-        >
-          {locationRows(locations.filter((l) => !frontLocations.includes(l)))}
-          <div className="ss-r !min-h-12 flex-wrap !gap-3 [border-top:var(--sep)]">
-            <FolderPlus size={15} className="shrink-0 text-ink-3" />
-            <span className="min-w-0 flex-[1_1_200px] text-[12.5px] text-ink-2">
-              {t('instructions.elsewhere.hint')}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => setAddingLocation(true)}
-            >
-              {t('instructions.locations.add')}
-            </Button>
+          actions={{
+            onMode: (r, mode) =>
+              setModeChange({
+                on: on(r),
+                label: readerNames(r, t),
+                file: r.target ? r.target.path : r.location.file,
+                from: readerUse(r, name).mode,
+                mode,
+              }),
+            onSync: (r) => sync([r]),
+            onResolve: (r, action) =>
+              resolve(readerNames(r, t), on(r), action, blockMode(readerUse(r, name).mode)),
+            onPeek: (r) => setPeek(r.target ?? null),
+            onStop: (r) => (r.target ? setRestoring([r.key]) : setRemoving(r.location)),
+          }}
+        />
+        <Reveal open={behind.length > 0} still className="mt-1.5">
+          {/* Room for the shadow it has in Playful, which the fold would cut. */}
+          <div className="[[data-theme=playful]_&]:pe-1 [[data-theme=playful]_&]:pb-1">
+            <div className="ss-note warn flex-wrap !items-center">
+              <span className="min-w-[200px] flex-1 text-warn">
+                {t(plural('instructions.readers.behind', behind.length), {
+                  count: behind.length,
+                  name: labelsOf(behind)[0] ?? '',
+                })}
+              </span>
+              <Button variant="primary" size="sm" disabled={busy} onClick={() => sync(behind)}>
+                {t(behind.length > 1 ? 'instructions.sync.all' : 'extras.sync')}
+              </Button>
+            </div>
           </div>
-        </TargetList>
+        </Reveal>
       </section>
 
       <div className="ss-list">
@@ -781,56 +702,12 @@ function FilePanel({
         )}
       </div>
 
-      {chosen.length > 0 && (
-        <div
-          ref={bulkGhost}
-          className="ss-bulk"
-          role="toolbar"
-          aria-label={t('instructions.shared.selected', { count: chosen.length })}
-        >
-          <b>{t('instructions.shared.selectedShort', { count: chosen.length })}</b>
-          <span className="dv" />
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={busy || bulkOff.length === 0}
-            title={bulkOff.length === 0 ? t('instructions.shared.noneOff', { name }) : undefined}
-            onClick={() =>
-              askConnect(
-                connectPlan(bulkOff, file, true),
-                t('instructions.shared.connect', { name }),
-              )
-            }
-          >
-            {t('instructions.shared.connect', { name })}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={busy || bulkOn.length === 0}
-            title={bulkOn.length === 0 ? t('instructions.shared.noneOn', { name }) : undefined}
-            onClick={() => setRestoring(bulkOn.map((tg) => tg.name))}
-          >
-            {t('instructions.detail.restore')}
-          </Button>
-          <span className="dv" />
-          <button
-            type="button"
-            className="ss-ib"
-            aria-label={t('instructions.shared.clear')}
-            onClick={() => setSelected(new Set())}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
       {peek && (
         <TargetFileDialog
           target={peek}
           name={name}
           onClose={() => setPeek(null)}
-          // The confirm dialog takes the dialog's place; the row shows the outcome.
+          // The confirm dialog takes the dialog's place; the label shows the outcome.
           onResolve={(action) => {
             setPeek(null);
             resolve(peek.name, { target: peek.name }, action, true);
@@ -840,10 +717,24 @@ function FilePanel({
       {restoring.length > 0 && (
         <RestoreDialog
           name={name}
-          targets={targets.filter((tg) => restoring.includes(tg.name) && isOn(tg))}
+          targets={connected.filter((tg) => restoring.includes(tg.name))}
           memory={memory.mode !== null}
-          onDone={() => setSelected(new Set())}
           onClose={() => setRestoring([])}
+        />
+      )}
+      {removing && (
+        <RestorePreviewDialog
+          name={name}
+          target={removing.path}
+          label={shortenHome(removing.path)}
+          mode={removing.mode}
+          busy={busy}
+          onClose={() => setRemoving(null)}
+          // Closed first: the refetch after removing would ask for the preview of a location that is gone.
+          onConfirm={() => {
+            setRemoving(null);
+            void removeLocation(removing);
+          }}
         />
       )}
       {owning && (
@@ -911,11 +802,27 @@ function FilePanel({
         onClose={() => setMenu(null)}
         items={[
           {
+            key: 'path',
+            label: t('readingPath.title'),
+            icon: <Route size={14} />,
+            onSelect: onPath,
+          },
+          {
             key: 'copy',
             label: t('instructions.shared.copyPath'),
             icon: <Copy size={14} />,
             onSelect: () => void copyPath(),
           },
+          ...(connected.length > 0
+            ? [
+                {
+                  key: 'restore',
+                  label: t('instructions.shared.restoreAll'),
+                  icon: <RotateCcw size={14} />,
+                  onSelect: () => setRestoring(connected.map((tg) => tg.name)),
+                },
+              ]
+            : []),
           {
             key: 'delete',
             label: t('instructions.shared.delete', { name }),
@@ -934,10 +841,8 @@ function FilePanel({
         loading={busy}
         onCancel={() => setPending(null)}
         onConfirm={async () => {
-          const p = pending!;
-          await act(p.run);
+          await act(pending!.run);
           setPending(null);
-          if (!p.danger) setSelected(new Set());
         }}
       />
     </section>

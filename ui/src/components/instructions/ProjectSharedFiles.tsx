@@ -231,7 +231,6 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
       </div>
       {locations.length > 0 ? (
         <LocationRows
-          project
           name={name}
           locations={locations}
           fileLinks={fileLinks}
@@ -290,7 +289,7 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
         <SyncCopiesDialog
           name={name}
           targets={syncing.map((l) => l.path)}
-          labels={syncing.map((l) => locationLabel(l, true))}
+          labels={syncing.map((l) => locationLabel(l))}
           onClose={() => setSyncing([])}
         />
       )}

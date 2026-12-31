@@ -1,25 +1,24 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, ChevronDown, FileText, NotebookText } from 'lucide-react';
+import { ArrowRight, FileText, NotebookText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import { useMeasure } from '../hooks/useMeasure';
 import { plural, useT } from '../i18n';
-import { fileName } from '../lib/paths';
+import { fileName, shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { MEMORY, MEMORY_KEY, ROW, readingPath } from '../lib/readingPath';
 import type { PathFile, PathHub, PathLine, PathPicture, PathSource } from '../lib/readingPath';
 import AgentStack from './AgentStack';
 import AgentTile from './AgentTile';
-import Button from './Button';
+import DialogHeader from './DialogHeader';
+import DialogShell from './DialogShell';
 import Pile from './Pile';
-import Reveal from './Reveal';
 import Tooltip from './Tooltip';
 import Wire from './Wire';
 
-const CLOSED_KEY = 'skillshare:reading-path-closed';
 const DIRECT = 'direct';
 
 /** Every target's instruction file and the shared files it reads, in this scope. */
@@ -297,15 +296,15 @@ function Picture({
   );
 }
 
-/** How a target gets to the shared file and the notes, drawn from the settings. On the Memory tab it is
- *  one part of the connection details, which open and close as a whole. On the AGENTS.md tab it opens
- *  below that tab's `heading`, and stays as it was left. */
+/** How a target gets to the shared file and the notes, drawn from the settings: one part of the Memory
+ *  tab's details, and a dialog of its own for the instruction files. */
 export default function ReadingPath({
   page,
-  heading,
+  empty = null,
 }: {
   page: 'instructions' | 'memory';
-  heading?: ReactNode;
+  /** In its place when no target has an instruction file. */
+  empty?: ReactNode;
 }) {
   const t = useT();
   const { data: guidance, isPending } = useQuery({
@@ -315,39 +314,21 @@ export default function ReadingPath({
   });
   const found = useSources();
   const [measure, width] = useMeasure<HTMLDivElement>('clientWidth');
-  const [open, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(CLOSED_KEY) === '0';
-    } catch {
-      return false;
-    }
-  });
-  const flip = () => {
-    setOpen(!open);
-    try {
-      localStorage.setItem(CLOSED_KEY, open ? '1' : '0');
-    } catch {
-      /* storage unavailable */
-    }
-  };
-  // Nothing to read yet: the AGENTS.md tab explains itself with a picture instead.
-  const nothing =
-    page === 'instructions' &&
-    found?.hubs.length === 0 &&
-    found.sources.every((source) => source.missing);
   // Drawn once both are here, so nothing moves after it is drawn.
-  const drawn = !isPending && !!found && found.sources.length > 0 && !nothing;
+  if (isPending || !found) return null;
+  if (found.sources.length === 0) return empty;
   const picture =
-    drawn && width > 0 && readingPath(found.sources, found.hubs, guidance?.targets ?? [], width);
+    width > 0 && readingPath(found.sources, found.hubs, guidance?.targets ?? [], width);
   const steps = t(`readingPath.${page}`).split(/[→←]/);
-  const inset = page === 'memory';
-  const box = drawn && (
+  return (
     <section
-      className={`ss-rel @container ${inset ? '[border-top:var(--sep)]' : 'ss-list'}`}
+      className="ss-rel @container [border-top:var(--sep)]"
       aria-label={t('readingPath.title')}
     >
       <div className="flex items-center gap-3 bg-sunken px-4 py-2.5 @min-[820px]:[border-bottom:var(--sep)]">
-        {inset && <h2 className="shrink-0 text-[13px] font-semibold">{t('readingPath.title')}</h2>}
+        {page === 'memory' && (
+          <h2 className="shrink-0 text-[13px] font-semibold">{t('readingPath.title')}</h2>
+        )}
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-2">
           {steps.map((step, i) => (
             <span key={step} className="inline-flex items-center gap-2.5">
@@ -367,28 +348,37 @@ export default function ReadingPath({
       </div>
     </section>
   );
-  if (inset) return box || null;
+}
+
+/** The reading path of the instruction files, opened from the AGENTS.md tab. */
+export function ReadingPathDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const { isProjectMode, projectRoot } = useAppContext();
+  const title = t('readingPath.title');
   return (
-    <div>
-      <div className="flex min-h-[30px] flex-wrap items-center gap-x-3 gap-y-1">
-        {heading}
-        {drawn && (
-          <Button variant="ghost" size="sm" className="ms-auto" aria-expanded={open} onClick={flip}>
-            {t('readingPath.title')}
-            <ChevronDown
-              size={15}
-              aria-hidden
-              className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-            />
-          </Button>
-        )}
+    <DialogShell open onClose={onClose} maxWidth="5xl" padding="none" ariaLabel={title}>
+      <DialogHeader
+        className="sep"
+        title={title}
+        subtitle={t(`readingPath.scope.${isProjectMode ? 'project' : 'global'}`, {
+          path: shortenHome(projectRoot ?? ''),
+        })}
+        onClose={onClose}
+      />
+      {/* A box in the picture leads to its page, which is behind the dialog. */}
+      <div
+        className="min-h-[120px] overflow-y-auto"
+        onClick={(e) => e.target instanceof Element && e.target.closest('a') && onClose()}
+      >
+        <ReadingPath
+          page="instructions"
+          empty={
+            <p className="px-[22px] py-5 text-[13px] text-ink-2">
+              {t(isProjectMode ? 'instructions.project.noTargets' : 'targets.emptyTitle')}
+            </p>
+          }
+        />
       </div>
-      {/* The space around the box is for its shadow, which the fold would cut off. */}
-      {drawn && (
-        <Reveal open={open} still className="-mx-1.5">
-          <div className="px-1.5 pt-4 pb-1.5">{box}</div>
-        </Reveal>
-      )}
-    </div>
+    </DialogShell>
   );
 }

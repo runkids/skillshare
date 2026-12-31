@@ -14,12 +14,15 @@ export default function RevealList<T>({
   items,
   keyOf,
   still = false,
+  className = '',
   children,
 }: {
   items: readonly T[];
   keyOf: (item: T) => string;
   /** Changes land at once, such as while a search narrows the list. */
   still?: boolean;
+  /** For each row's `Reveal`: `side` for labels on one line, which grow sideways. */
+  className?: string;
   children: (item: T) => ReactNode;
 }) {
   const byKey = new Map(items.map((item) => [keyOf(item), item]));
@@ -35,7 +38,7 @@ export default function RevealList<T>({
         key={key}
         open={item !== undefined}
         still={still || first.has(key)}
-        className={`ss-rv ${still ? '!transition-none' : ''}`}
+        className={`ss-rv ${still ? '!transition-none' : ''} ${className}`}
       >
         {item !== undefined && children(item)}
       </Reveal>

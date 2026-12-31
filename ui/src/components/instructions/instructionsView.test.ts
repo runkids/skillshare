@@ -15,8 +15,10 @@ import {
   defaultShareName,
   managedBlocks,
   readChain,
+  addableTargets,
+  isBehind,
   readersOf,
-  readersSummary,
+  readerLabels,
   saveCopiesSummary,
   importDecor,
   importLines,
@@ -25,7 +27,6 @@ import {
   lineDiff,
   lineRanges,
   modeOptions,
-  needsSync,
   overLimit,
   rowHint,
   setupPathOf,
@@ -307,7 +308,8 @@ describe('connect and restore plans', () => {
       assigned: [{ name: 'general', mode: 'symlink', status: 'not synced' }],
     });
     const fine = tg('amp', { assigned: [{ name: 'general', mode: 'symlink', status: 'synced' }] });
-    expect(needsSync([lost, fine, opencode], 'general').map((t) => t.name)).toEqual(['codex']);
+    const labels = readerLabels([lost, fine, opencode], general);
+    expect(labels.filter((r) => isBehind(r, 'general')).map((r) => r.key)).toEqual(['codex']);
   });
 
   it('tells a link target on another file which one it uses now', () => {
@@ -342,7 +344,7 @@ describe('connect and restore plans', () => {
   });
 });
 
-describe('readersSummary', () => {
+describe('readerLabels', () => {
   const file: SharedInstructionsFile = {
     name: 'general',
     file: 'AGENTS.md',
@@ -374,42 +376,59 @@ describe('readersSummary', () => {
     expect(readersOf([reader('universal', 'synced'), rider, own], 'general')).toHaveLength(2);
   });
 
-  it('brings out the rows with a problem and counts them', () => {
+  const behind = (targets: SharedInstructionsTarget[], of = file) =>
+    readerLabels(targets, of)
+      .filter((r) => isBehind(r, of.name))
+      .map((r) => r.key);
+
+  it('marks the labels with a problem and says which ones a sync would put right', () => {
     const drift = reader('pi', 'drift');
     const edited = reader('codex', 'modified');
-    expect(readersSummary([reader('amp', 'synced'), drift, edited], file)).toMatchObject({
-      attention: 2,
-      behind: [drift],
-      front: [drift, edited],
-    });
+    const targets = [reader('amp', 'synced'), drift, edited];
+    expect(readerLabels(targets, file).map((r) => [r.key, r.trouble])).toEqual([
+      ['amp', false],
+      ['pi', true],
+      ['codex', true],
+    ]);
+    expect(behind(targets)).toEqual(['pi']);
   });
 
-  it('leaves them in the details when they are many', () => {
-    const targets = ['a', 'b', 'c', 'd'].map((name) => reader(name, 'drift'));
-    expect(readersSummary(targets, file)).toMatchObject({ attention: 4, front: [] });
+  it('puts targets that read one file under one label', () => {
+    const base = reader('universal', 'synced');
+    const rider: SharedInstructionsTarget = {
+      ...reader('warp', 'synced'),
+      same_as: 'universal',
+      assigned: [],
+    };
+    expect(readerLabels([base, rider], file)).toEqual([
+      { key: 'universal', trouble: false, target: base, riders: [rider] },
+    ]);
+  });
+
+  it('offers a target that shares a file only through the one it follows', () => {
+    const base = { ...reader('universal', 'synced'), assigned: [] };
+    const rider = { ...base, name: 'warp', same_as: 'universal' };
+    expect(addableTargets([base, rider, reader('pi', 'synced')], 'general')).toEqual([
+      { target: base, riders: [rider] },
+    ]);
   });
 
   it('does not offer to sync over a folder that is in the way', () => {
     const blocked = reader('pi', 'not synced', 'directory');
-    expect(readersSummary([blocked], file)).toMatchObject({ behind: [], front: [blocked] });
+    expect(behind([blocked])).toEqual([]);
+    expect(readerLabels([blocked], file)[0].trouble).toBe(true);
   });
 
-  it('says nothing about a target that does not read the file', () => {
-    const own = { ...reader('zed', 'drift'), assigned: [], max_chars: 10 };
-    expect(readersSummary([own], file).attention).toBe(0);
-  });
-
-  it('brings out another location that fell behind', () => {
+  it('marks another location that fell behind', () => {
     const location: InstructionLocation = {
       path: '/n',
       file: '/n/AGENTS.md',
       mode: 'copy',
       status: 'drift',
     };
-    expect(readersSummary([], { ...file, locations: [location] })).toMatchObject({
-      attention: 1,
-      frontLocations: [location],
-    });
+    const put = { ...file, locations: [location] };
+    expect(readerLabels([], put)).toEqual([{ key: '/n', trouble: true, location }]);
+    expect(behind([], put)).toEqual(['/n']);
   });
 });
 

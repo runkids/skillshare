@@ -23,14 +23,12 @@ export default function RestoreDialog({
   name,
   targets,
   memory,
-  onDone,
   onClose,
 }: {
   name: string;
   targets: SharedInstructionsTarget[];
   /** The shared file holds the memory guidance, which these targets then lose. */
   memory: boolean;
-  onDone: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -117,7 +115,6 @@ export default function RestoreDialog({
         if (!res.success) throw new Error(res.errors.join('; '));
         done.push(tg.name);
       }
-      onDone();
       onClose();
     } catch (err) {
       setError(

@@ -179,7 +179,7 @@ Cách một target dùng một file dùng chung phụ thuộc vào việc nó c�
   Your own Claude-only instructions stay here.
   ```
 
-- Với các target không hỗ trợ `@import`, **Kết nối tất cả** và việc kết nối các hàng đã chọn giữ một file cá nhân đã có bằng cách chèn văn bản dùng chung vào đầu file (`prepend`). Khi không có file, Skillshare tạo một liên kết, hoặc một bản sao trên Windows không có Developer Mode và cho goose, vì goose bỏ qua liên kết tới một file nằm ngoài thư mục của nó. Khi kết nối một target, bạn có thể chọn giữ văn bản riêng của nó hoặc thay thế file sau khi backup. Nếu một target không qua được kiểm tra hợp lệ, ví dụ vì file của nó không phải UTF-8, dashboard báo lý do và tiếp tục với các target khác.
+- Với các target không hỗ trợ `@import`, **Thêm tất cả** giữ một file cá nhân đã có bằng cách chèn văn bản dùng chung vào đầu file (`prepend`). Khi không có file, Skillshare tạo một liên kết, hoặc một bản sao trên Windows không có Developer Mode và cho goose, vì goose bỏ qua liên kết tới một file nằm ngoài thư mục của nó. Khi thêm một target, bạn có thể chọn giữ văn bản riêng của nó hoặc thay thế file sau khi backup. Nếu một target không qua được kiểm tra hợp lệ, ví dụ vì file của nó không phải UTF-8, dashboard báo lý do và tiếp tục với các target khác.
 
 Ở chế độ toàn cục, một file dùng chung tới mỗi target như sau:
 
@@ -198,38 +198,40 @@ flowchart LR
     S -->|"symlink / copy"| O
 ```
 
-Tab liệt kê các file dùng chung ở bên trái, mỗi file kèm các target đã kết nối tới nó.
-Nhấp vào một file để hiển thị nó ở bên phải: đường dẫn của nó, một dòng cho biết có bao nhiêu target đọc nó, và
+Tab liệt kê các file dùng chung ở bên trái, mỗi file kèm số target đọc nó.
+Nhấp vào một file để hiển thị nó ở bên phải: đường dẫn của nó, một nhãn cho mỗi target đọc nó, và
 nội dung của nó (một **Xem trước** đã hiển thị theo mặc định; chuyển sang
 **Source** để xem văn bản thô).
-Mở **Chi tiết** trên dòng đó để thấy mọi target kèm một công tắc. Target nào có file cần bạn xử lý, ví dụ
-cần được sync, sẽ tự hiện bên dưới dòng đó; khi có hơn ba target như vậy,
-chúng nằm trong **Chi tiết**. **Đường đọc** ở góc trên bên phải vẽ cách các target đi tới file. File đã chọn là một phần của URL
+Khi có nhiều target, các nhãn cuộn ngang. Target nào có file cần bạn xử lý, ví dụ
+cần được sync, sẽ đứng đầu và có một dấu chấm. File đã chọn là một phần của URL
 (`/extras?tab=instructions&file=<name>`), vì vậy một liên kết sẽ mở trực tiếp file đó.
 
-- Bật một target để kết nối nó. Import và khối được quản lý có thể cùng tồn tại. Chỉ một liên kết hoặc bản sao mới yêu cầu dùng file một cách độc quyền.
-- Tắt công tắc để [restore](#restore-and-delete) target. Nó hiển thị
+- **Thêm target** ở cuối các nhãn liệt kê những target chưa đọc file này. Nhấp vào một target
+  để thêm nó; danh sách vẫn mở để thêm target tiếp theo. Ô tìm kiếm cũng tìm được những target đã đọc file này. Import và khối được quản lý có thể cùng tồn tại.
+  Chỉ một liên kết hoặc bản sao mới yêu cầu dùng file một cách độc quyền.
+- Nhấp vào một nhãn để xem file của target, đổi cách nó đọc file dùng chung, hoặc chọn
+  **Ngừng đọc** để [restore](#restore-and-delete) target. Nó hiển thị
   bản xem trước kết quả trước. Với một target import, chỉ dòng import của file này
   bị loại bỏ; các file dùng chung khác của nó vẫn ở lại.
-- **Kết nối tất cả** và **Restore tất cả** liệt kê mọi target chúng thay đổi, kèm một ghi chú về
-  điều xảy ra với mỗi target, trước khi chúng làm bất cứ điều gì. Để chỉ thay đổi một số target,
-  đánh dấu các hàng của chúng và dùng **Kết nối** hoặc **Restore** trong thanh lựa chọn.
+- **Thêm tất cả**, ở cuối **Thêm target**, và **Restore tất cả**, trong menu **⋯**, liệt kê mọi
+  target chúng thay đổi, kèm một ghi chú về điều xảy ra với mỗi target, trước khi chúng làm bất cứ điều gì.
+- **Đường đọc** trong menu **⋯** vẽ cách các target đi tới file.
 
 Một số target là trường hợp đặc biệt:
 
 - antigravity đọc cùng `~/.gemini/GEMINI.md` như gemini. Khi cả hai đều là
-  target, hàng của antigravity tuân theo gemini và không thể thay đổi riêng.
+  target, chúng dùng chung một nhãn và thay đổi cùng nhau.
 - cline, crow, jazz và warp đọc cùng `~/.agents/AGENTS.md` như universal. Khi universal
-  cũng là một target, các hàng của chúng tuân theo universal.
+  cũng là một target, chúng dùng chung nhãn của universal.
 - cursor không được liệt kê: rules người dùng của nó nằm trong cài đặt của Cursor, không nằm trong một file.
 
 Một file target ở chế độ liên kết hoặc `copy` chỉ có thể thuộc về một file dùng chung. Nó không thể đồng thời chứa
-dòng import hoặc khối của một file dùng chung khác. **Kết nối tất cả** bỏ qua các target do một file dùng chung khác giữ, bao gồm cả các liên kết bạn
+dòng import hoặc khối của một file dùng chung khác. **Thêm tất cả** bỏ qua các target do một file dùng chung khác giữ, bao gồm cả các liên kết bạn
 tự tạo; hãy restore kết nối đó trước khi gắn một file khác.
 
 ## Quản lý một file dùng chung {#manage-one-shared-file}
 
-Mỗi target đã kết nối có một bộ chọn chế độ và hiển thị trạng thái của nó. Chế độ quyết định cách
+Nhấp vào nhãn của một target để chọn **Cách đọc**; khi có vấn đề, nhãn cũng cho biết đó là gì. Chế độ đó quyết định cách
 target nhận file dùng chung:
 
 | Chế độ | File target | Khả dụng |
@@ -240,9 +242,9 @@ target nhận file dùng chung:
 | `symlink` | Một liên kết tới file dùng chung. Các thay đổi áp dụng ngay lập tức | Không có trên Windows không có Developer Mode |
 | `copy` | Một bản sao của file dùng chung. Lưu file dùng chung trong dashboard sẽ cập nhật bản sao; sau khi chỉnh sửa file dùng chung ở nơi khác, hãy sync lại bằng **Sync** trên trang này | Luôn luôn |
 
-![Extras › AGENTS.md: một file dùng chung với chế độ cho từng target và các vị trí khác](/img/extras-agents-md-shared.png)
+![Extras › AGENTS.md: một file dùng chung với một nhãn cho mỗi target và thư mục đọc nó](/img/extras-agents-md-shared.png)
 
-Khi liên kết file không khả dụng, một chú giải thông tin bên cạnh **Targets** giải thích Windows Developer Mode. Cảnh báo và lỗi hướng dẫn dùng ngôn ngữ của dashboard, với thông điệp tiếng Anh gốc làm phương án dự phòng cho các mã không xác định.
+Khi liên kết file không khả dụng, nhãn của một target ở chế độ `copy` giải thích Windows Developer Mode. Cảnh báo và lỗi hướng dẫn dùng ngôn ngữ của dashboard, với thông điệp tiếng Anh gốc làm phương án dự phòng cho các mã không xác định.
 
 Bộ chọn đánh dấu mặc định: `import` cho các target theo import `@`, nếu không thì
 `symlink`, hoặc `copy` cho goose và trên Windows không có Developer Mode; `prepend` một khi file của target
@@ -280,13 +282,13 @@ Nếu việc thay đổi chế độ thay thế một chỉnh sửa, dashboard b
 
 Nếu một thư mục chiếm đường dẫn file target, hãy xóa hoặc đổi tên thư mục, rồi sync; việc sync không thay thế nó.
 
-Khi một target đã kết nối ở trạng thái `drift` hoặc `not synced`, tiêu đề hiển thị số lượng cần
-sync và một nút **Sync** restore các liên kết, bản sao, dòng import và khối của file này.
+Khi một target đã kết nối ở trạng thái `drift` hoặc `not synced`, một dòng bên dưới các nhãn cho biết điều đó
+và có nút **Sync** restore các liên kết, bản sao, dòng import và khối của file này.
 
-Nhấp vào đường dẫn file của một target để xem file như công cụ đọc nó, với các tab **Xem trước** và
+Chọn **Xem tệp** trên nhãn của một target để xem file như công cụ đọc nó, với các tab **Xem trước** và
 **Source**. Trong **Source**, mỗi khối được quản lý được tô màu, và một khối được chỉnh sửa bằng tay
 được tô màu như một cảnh báo. Với một target `prepend` hoặc `append`, một dòng bên dưới file cho biết
-khối là gì, hoặc đề xuất cùng các lựa chọn như hàng đó khi khối ở trạng thái `modified`.
+khối là gì, hoặc đề xuất cùng các lựa chọn như trên nhãn khi khối ở trạng thái `modified`.
 **Mở trang target** đi tới tab riêng của target để chỉnh sửa file.
 
 **Chỉnh sửa** mở file trong một trình chỉnh sửa lớn với các tab **Chỉnh sửa** và **Xem trước**. Bảng
@@ -295,13 +297,13 @@ chỉ đọc một phần của một file dài. Nhấn ⌘S (Ctrl+S) để lưu
 backup, và các target ở chế độ `copy` cũng nhận nội dung mới; thông điệp sau khi
 lưu nêu tên chúng.
 
-Menu **⋯** sao chép đường dẫn của file hoặc xóa file dùng chung.
+Menu **⋯** cũng sao chép đường dẫn của file hoặc xóa file dùng chung.
 
 ### Restore và xóa {#restore-and-delete}
 
 Restore một target đưa nó trở lại trạng thái trước khi file dùng chung được gắn vào. File hoặc symlink đã ở đó được đặt lại, hoặc file bị xóa nếu trước đó không có file nào.
 
-Tắt công tắc của một target trước tiên hiển thị việc restore sẽ làm gì:
+**Ngừng đọc** trước tiên hiển thị việc restore sẽ làm gì:
 
 - Theo mặc định, nội dung file sẽ có sau khi restore, với một tab hiển thị
   sự khác biệt so với file hiện tại.
@@ -328,13 +330,12 @@ Khi một junction bạn tạo bị thay thế, cảnh báo hiển thị nơi n�
 
 ## Các vị trí khác {#other-locations}
 
-Bên dưới các target trong **Chi tiết**, **Vị trí khác** liệt kê những nơi một file dùng chung được ghi mà
-không phải là một công cụ trong danh sách: một thư mục không phải target, chẳng hạn ghi chú hoặc một repo
-dotfiles, hoặc một tên file khác, chẳng hạn `instructions.md`. Nó làm cùng việc như
+Một file dùng chung cũng có thể được ghi tới một nơi không phải là công cụ trong danh sách: một thư mục không phải target, chẳng hạn ghi chú hoặc một repo
+dotfiles, hoặc một tên file khác, chẳng hạn `instructions.md`. Mỗi vị trí có nhãn riêng. Thêm một vị trí làm cùng việc như
 `skillshare extras <name> --add-target <dir> --as <file>`, và các vị trí được thêm bằng
 lệnh đó cũng xuất hiện ở đây.
 
-**Thêm vị trí** hỏi:
+**Thêm target** → **Đặt vào thư mục khác** hỏi:
 
 - **Thư mục**: một đường dẫn đầy đủ hoặc đường dẫn bắt đầu bằng `~`. Nó được tạo nếu bị thiếu.
 - **Tên file**: để trống để dùng tên của file dùng chung, `AGENTS.md`.
@@ -348,18 +349,18 @@ skillshare từ chối một vị trí khi:
 
 - Một thư mục chắn đường tại đường dẫn file đó. Hãy dùng tên file khác, hoặc di chuyển thư mục
   trước.
-- File là file hướng dẫn riêng của một công cụ được liệt kê. Hãy bật công cụ đó trong **Targets**
+- File là file hướng dẫn riêng của một công cụ được liệt kê. Hãy thêm công cụ đó trong **Thêm target**
   thay vào đó.
 - File đã liên kết tới hoặc sao chép một file dùng chung khác. Hãy loại bỏ nó khỏi file dùng chung đó
   trước, hoặc dùng `import` trên cả hai.
-- Thư mục đã là một vị trí của file dùng chung này. Hãy thay đổi chế độ của nó trong hàng đó.
+- Thư mục đã là một vị trí của file dùng chung này. Hãy thay đổi chế độ của nó trong nhãn của nó.
 
-Mỗi hàng hiển thị file, một bộ chọn chế độ và [trạng thái](#manage-one-shared-file).
+Nhãn của nó hiển thị file, một bộ chọn chế độ và, khi có vấn đề, [vấn đề đó là gì](#manage-one-shared-file).
 Xác nhận thay đổi chế độ để sync vị trí. Một vị trí ở trạng thái `drift` hoặc
-`not synced` được tính vào nút **Sync** của tiêu đề. **Loại bỏ** trước tiên hiển thị
+`not synced` được tính vào dòng **Sync** bên dưới các nhãn. **Ngừng đọc** trước tiên hiển thị
 [bản xem trước restore](#restore-and-delete); **Loại bỏ và restore** đặt lại những gì file
 chứa trước đó và đưa vị trí ra khỏi danh sách. Một vị trí `modified` có cùng
-hai nút như một hàng target, để collect chỉnh sửa hoặc ghi đè nó
+hai nút như một target, để collect chỉnh sửa hoặc ghi đè nó
 ([xem bên dưới](#when-a-linked-file-is-edited)).
 
 Trong một dự án, các vị trí hoạt động theo cùng cách; xem
@@ -368,8 +369,8 @@ Trong một dự án, các vị trí hoạt động theo cùng cách; xem
 ## Khi một file đã liên kết bị chỉnh sửa {#when-a-linked-file-is-edited}
 
 Nếu bạn hoặc một công cụ chỉnh sửa trực tiếp file của một target và liên kết bị thay bằng một file thường
-với nội dung khác, trạng thái của nó trở thành `modified` và hàng hiển thị một ghi chú
-với hai lựa chọn:
+với nội dung khác, trạng thái của nó trở thành `modified`, nhãn của nó có thêm một dấu chấm và
+đưa ra hai lựa chọn:
 
 - **Collect vào** file dùng chung: chỉnh sửa đi vào file dùng chung, và mọi
   target dùng nó đều nhận thay đổi. File dùng chung hiện tại được backup trước.
@@ -489,8 +490,8 @@ Import ở chế độ dự án dùng các đường dẫn tương đối so v�
 và `./docs/ai/instructions.md`, hãy dùng **File dùng chung** ở cuối tab. Một
 file dùng chung là một extra một file: bản sao duy nhất của nó nằm trong
 `.skillshare/extras/<name>/` và được commit cùng dự án. **File dùng chung mới**
-tạo nó, và mỗi thẻ liệt kê các vị trí của nó với cùng **Thêm vị trí**, bộ chọn
-chế độ, trạng thái và **Loại bỏ** như [Các vị trí khác](#other-locations). Khác biệt trong một
+tạo nó, và mỗi thẻ liệt kê các vị trí của nó với **Thêm vị trí**, bộ chọn
+chế độ, trạng thái và **Xóa**. Chúng hoạt động giống [Các vị trí khác](#other-locations). Khác biệt trong một
 dự án:
 
 - **Thư mục** tương đối so với gốc dự án; dùng `.` cho chính gốc. Một đường dẫn

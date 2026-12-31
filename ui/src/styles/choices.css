@@ -72,13 +72,13 @@
   :root[data-theme='playful'] .ss-tabs > *.on {
     border-bottom-color: #c8372d;
   }
-  /* A row of tabs on one line. The side with more fades out, and an arrow there says it scrolls. */
-  .ss-tabstrip {
+  /* A row on one line. The side with more fades out, and an arrow there says it scrolls. */
+  .ss-strip {
     position: relative;
     display: grid;
     min-width: 0;
   }
-  .ss-tabstrip > .view {
+  .ss-strip > .view {
     --l: 0px;
     --r: 0px;
     display: grid;
@@ -97,25 +97,13 @@
       transparent calc(100% - var(--r))
     );
   }
-  .ss-tabstrip > .view[data-left] {
+  .ss-strip > .view[data-left] {
     --l: 28px;
   }
-  .ss-tabstrip > .view[data-right] {
+  .ss-strip > .view[data-right] {
     --r: 28px;
   }
-  .ss-tabstrip .ss-tabs {
-    width: max-content;
-    min-width: 100%;
-    flex-wrap: nowrap;
-  }
-  .ss-tabstrip .ss-tabs > * {
-    flex: none;
-    /* With the underline, as much above the label as below it: the arrows and what stands beside the
-       strip share its centre. */
-    padding-block: 10px 8px;
-    white-space: nowrap;
-  }
-  .ss-tabstrip > .go {
+  .ss-strip > .go {
     position: absolute;
     top: 50%;
     display: grid;
@@ -135,32 +123,114 @@
       visibility 0.15s,
       background-color 0.15s ease;
   }
-  .ss-tabstrip > .go[data-show] {
+  .ss-strip > .go[data-show] {
     opacity: 1;
     visibility: visible;
   }
-  .ss-tabstrip > .go.left {
+  .ss-strip > .go.left {
     left: 0;
   }
-  .ss-tabstrip > .go.right {
+  .ss-strip > .go.right {
     right: 0;
   }
-  .ss-tabstrip > .go:active {
+  .ss-strip > .go:active {
     transform: translateY(-50%) scale(0.95);
   }
   @media (hover: hover) and (pointer: fine) {
-    .ss-tabstrip > .go:hover {
+    .ss-strip > .go:hover {
       background: var(--sunken);
     }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-strip > .view {
+      scroll-behavior: auto;
+    }
+  }
+  /* Who reads a shared file: a label each, then the button that adds one, which stays put. */
+  .ss-readers {
+    position: relative;
+    display: flex;
+    align-items: center;
+    /* What sticks out of a label (its focus ring) has room; the labels stay in line with the page. */
+    margin-inline: -4px;
+  }
+  .ss-readers > .ss-strip {
+    flex: 0 1 auto;
+  }
+  .ss-readers > .ss-strip .row {
+    display: flex;
+    width: max-content;
+    padding-block: 4px;
+    padding-inline-start: 4px;
+  }
+  .ss-readers .ss-collapse.side:last-child:not(.shut) {
+    margin-inline-end: 4px;
+  }
+  .ss-readers .go.left {
+    left: 4px;
+  }
+  .ss-reader {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding-inline: 5px 14px;
+    border: var(--bw) solid var(--line-2);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background-color 0.12s,
+      border-color 0.12s,
+      transform 0.12s;
+  }
+  .ss-reader.warn {
+    border-color: color-mix(in srgb, var(--warn) 60%, transparent);
+  }
+  .ss-reader.warn::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--warn);
+  }
+  .ss-reader[aria-expanded='true'] {
+    border-color: var(--ink);
+  }
+  .ss-reader.add {
+    padding-inline: 10px 14px;
+    margin-inline: 6px 4px;
+    border-style: dashed;
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .ss-reader:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-reader:hover {
+      background: var(--sunken);
+    }
+  }
+  .ss-tabstrip .ss-tabs {
+    width: max-content;
+    min-width: 100%;
+    flex-wrap: nowrap;
+  }
+  .ss-tabstrip .ss-tabs > * {
+    flex: none;
+    /* With the underline, as much above the label as below it: the arrows and what stands beside the
+       strip share its centre. */
+    padding-block: 10px 8px;
+    white-space: nowrap;
   }
   /* The selected pill has a hard shadow, which the strip would cut off. */
   :root[data-theme='playful'] .ss-tabstrip > .view {
     padding-block: 5px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ss-tabstrip > .view {
-      scroll-behavior: auto;
-    }
   }
   .ss-cnt {
     font: 500 12px/1 var(--f);

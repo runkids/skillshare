@@ -187,6 +187,7 @@ Shared components in `ui/src/components/` wrap the `ss-*` classes. Use the compo
 | `Checkbox` | `.ss-chk` | `label` (required), `checked`, `onChange`, `indeterminate?`, `hideLabel?` for row selection |
 | `SegmentedControl` | `.ss-seg` | `value`, `onChange`, `options[]` (`count?`, `title?` for icon-only, `tip?` shown while the option is hovered or focused; a `disabled` option with a `tip` stays hoverable as `aria-disabled`), `colorFn?` |
 | `Tabs`, `TabLink`, `TabButton` | `.ss-tabs` | `Tabs`: `slideKey?` (shared by rows a route change replaces). `TabLink`: `on`, `count?` + `Link` props. `TabButton`: `on`, `count?`, inside `<Tabs role="tablist">` |
+| `SideScroll` | `.ss-strip` | One row that scrolls sideways instead of wrapping, with an arrow on each side that has more; `children` is the row. `centerInView(el)` and `uncover(el)` bring an item into sight. `TabStrip` and the target labels of a shared `AGENTS.md` (`.ss-readers` with `.ss-reader`) are built on it |
 | `TabStrip` | `.ss-tabstrip` | `active`; `TabButton` children on one line that scrolls sideways, with an arrow on each side that has more. For a row whose length is not fixed (one tab per Agent). Beside controls, put it in `.ss-tabbar` |
 | `Pagination` | `.ss-pager` | `page`, `totalPages`, `onPageChange`, `rangeText?`, `pageSize?` |
 | `Tooltip`, `TruncateTip` | `.ss-tip` | `content`, `side`, `delay`, `followCursor?`. `useTooltip` (`hooks/useTooltip.tsx`) gives the same tip as `handlers` + `tip` for an element that cannot take a wrapper; its `card` option is a light, wide tip for a list or a table |
@@ -198,7 +199,7 @@ Shared components in `ui/src/components/` wrap the `ss-*` classes. Use the compo
 | `AgentTile` | `.ss-at` + `AgentIcon` | `target?`, `size="sm\|md\|lg"` (frame/logo: 20/11, 24/14, 30/17; a plain `lg` tile in a stack is 24px), `iconSize?`, `fallback?` (drawn without a target) + span props |
 | `AgentStack` | `.ss-stack` of `AgentTile` | `targets`, `max?`, `showRest?` (ends with `+N`; one logo past `max` is drawn instead of a `+1`), `size?`, `iconSize?` (default 13 without a `size`), `tileClassName?` + span props. When tiles differ from each other, write the `.ss-stack` span with `AgentTile` children |
 | `DetailsLine` | first `.ss-r` of an `.ss-list` | `open`, `onToggle`, `ready?` (empty until then), `targets`, `title`, `status?` (`tone`, `text`), `action?` (a button beside the toggle). Settings that rarely change, in one line |
-| `RevealList` | rows, each in a `Reveal` | `items`, `keyOf`, `still?` (no motion), `children(item)`. New rows grow in, gone rows shrink away in place |
+| `RevealList` | rows, each in a `Reveal` | `items`, `keyOf`, `still?` (no motion), `className?` (`side`: items on one line, which grow in width), `children(item)`. New rows grow in, gone rows shrink away in place |
 | `CopyButton`, `CodeView`, `CodeEditor`, `MarkdownView` | `.ss-code` `.ss-prose` | Code and markdown display |
 
 Feature folders (`audit/`, `config/`, `git/`, `hub/`, `mcp/`, `plugins/`, `skill-editor/`, `sync/`, `targets/`, `tour/`) hold page-specific pieces.

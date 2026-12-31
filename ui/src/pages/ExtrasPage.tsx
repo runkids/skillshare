@@ -11,7 +11,7 @@ import MemoryNotes from '../components/memory/MemoryNotes';
 import type { MemoryDialog } from '../components/memory/memoryDialog';
 import EmptyState from '../components/EmptyState';
 import ExtrasPicture from '../components/extras/ExtrasPicture';
-import ReadingPath from '../components/ReadingPath';
+import { ReadingPathDialog } from '../components/ReadingPath';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
 import { useT } from '../i18n';
@@ -87,6 +87,7 @@ export default function ExtrasPage() {
     );
   }, [prefillInUrl, setParams]);
   const [creatingShared, setCreatingShared] = useState(false);
+  const [path, setPath] = useState(false);
   // The relation map: null is closed, and an extra's name opens it there.
   const [map, setMap] = useState<{ start?: string } | null>(null);
 
@@ -138,25 +139,19 @@ export default function ExtrasPage() {
         </TabLink>
       </Tabs>
 
-      {tab === 'instructions' && (
-        <div className="mb-4">
-          <ReadingPath
-            page={tab}
-            heading={
-              <>
-                <h2 className="ss-h2">
-                  {t(isProjectMode ? 'extras.tab.instructions' : 'instructions.shared.files')}
-                </h2>
-                <span className="text-[13px] text-ink-2">
-                  {t(`readingPath.scope.${isProjectMode ? 'project' : 'global'}`, {
-                    path: shortenHome(projectRoot ?? ''),
-                  })}
-                </span>
-              </>
-            }
-          />
+      {/* The global tab says both beside the file it shows. */}
+      {tab === 'instructions' && isProjectMode && (
+        <div className="mb-4 flex min-h-[30px] flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="ss-h2">{t('extras.tab.instructions')}</h2>
+          <span className="text-[13px] text-ink-2">
+            {t('readingPath.scope.project', { path: shortenHome(projectRoot ?? '') })}
+          </span>
+          <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setPath(true)}>
+            {t('readingPath.title')}
+          </Button>
         </div>
       )}
+      {path && <ReadingPathDialog onClose={() => setPath(false)} />}
       {tab === 'memory' ? (
         <MemoryNotes dialog={memoryDialog} setDialog={setMemoryDialog} />
       ) : tab === 'instructions' ? (

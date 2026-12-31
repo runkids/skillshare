@@ -11,7 +11,7 @@ const TOOLS = [
 
 /*
  * One AGENTS.md is written once; every tool reads it through its own file, a later change too.
- * 1–2 two lines  3 hand to Connect all  4 press  5 the tools, lines
+ * 1–2 two lines  3 hand to Add all  4 press  5 the tools, lines
  * 6 they read both  7 back to the file  8 a new line  9 out again  10 every tool has it  11 end
  */
 export default function InstructionsClip({ step, tall }: { step: number; tall: boolean }) {
@@ -51,7 +51,7 @@ export default function InstructionsClip({ step, tall }: { step: number; tall: b
         on={step >= 3 && step < 7}
         className={`ss-go ${step === 4 ? 'down' : ''}`}
       >
-        {t('instructions.shared.connectAll')}
+        {t('instructions.readers.addAll')}
       </Thing>
       {TOOLS.map((tool, i) => (
         <ToolFile

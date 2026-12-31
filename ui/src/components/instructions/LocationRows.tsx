@@ -23,7 +23,7 @@ import {
 } from './instructionsView';
 
 /**
- * The rows of a shared file's other locations: mode, status, removal after a restore
+ * The rows of the locations a project's shared file is written to: mode, status, removal after a restore
  * preview, and collect or reapply for an edited file. The caller wraps them in a list.
  */
 export default function LocationRows({
@@ -31,7 +31,6 @@ export default function LocationRows({
   locations,
   fileLinks,
   busy,
-  project = false,
   act,
   warn,
   onResolve,
@@ -41,8 +40,6 @@ export default function LocationRows({
   locations: InstructionLocation[];
   fileLinks: boolean;
   busy: boolean;
-  /** Paths are shown relative to the project root. */
-  project?: boolean;
   /** Runs one change with the caller busy, reporting failures and refetching afterwards. */
   act: (fn: () => Promise<void>) => Promise<void>;
   warn: (warnings?: InstructionsWarning[]) => void;
@@ -59,10 +56,7 @@ export default function LocationRows({
   const remove = (l: InstructionLocation) =>
     act(async () => {
       warn((await api.removeInstructionLocation(name, l.path)).warnings);
-      toast(
-        t('instructions.locations.removed', { path: locationLabel(l, project), name }),
-        'success',
-      );
+      toast(t('instructions.locations.removed', { path: locationLabel(l), name }), 'success');
     });
 
   const hintText = (h: LocationHint | null, l: InstructionLocation) => {
@@ -91,8 +85,8 @@ export default function LocationRows({
     <>
       <RevealList items={locations} keyOf={(l) => l.path}>
         {(l) => {
-          const hint = locationHint(l, project);
-          const path = locationLabel(l, project);
+          const hint = locationHint(l, true);
+          const path = locationLabel(l);
           const text = hintText(hint, l);
           const behind = !l.reason && ['not synced', 'drift'].includes(l.status);
           return (
@@ -216,7 +210,7 @@ export default function LocationRows({
         <RestorePreviewDialog
           name={name}
           target={removing.path}
-          label={locationLabel(removing, project)}
+          label={locationLabel(removing)}
           mode={removing.mode}
           busy={busy}
           onClose={() => setRemoving(null)}

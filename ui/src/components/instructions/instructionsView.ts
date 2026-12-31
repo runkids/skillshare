@@ -12,6 +12,8 @@ import type {
   SharedInstructionsTarget,
 } from '../../api/client';
 import { fileName, shortenHome } from '../../lib/paths';
+import { targetDisplay } from '../../lib/targetDisplay';
+import { targetLabel } from '../mcp/mcpView';
 import type { LineDecor } from '../CodeEditor';
 
 /** Why a new shared file name would be refused, checked as the user types. Same rule as the server. */
@@ -287,12 +289,6 @@ export const connectExtras = (target: SharedInstructionsTarget, name: string) =>
     ? [...usesOf(target).filter((n) => n !== name), name]
     : [name];
 
-/** Connected targets a sync would fix: the file or its link is gone, or points elsewhere. */
-export const needsSync = (targets: SharedInstructionsTarget[], name: string) =>
-  connectedTo(targets, name).filter((tg) =>
-    ['not synced', 'drift'].includes(tg.assigned.find((a) => a.name === name)!.status),
-  );
-
 /** Whether a file holds more than the blocks skillshare writes for shared files. */
 export const hasOwnContent = (content: string) =>
   content
@@ -488,9 +484,9 @@ export function projectLocationFile(folder: string, as: string, file: string): s
   return /^(\.\.|\/|~)/.test(dir) ? `${dir}/${name}` : `./${dir}/${name}`;
 }
 
-/** How a location row names its file: relative to the project root in a project, else by its full path. */
-export const locationLabel = (l: InstructionLocation, project: boolean) =>
-  project ? projectLocationFile(l.path, '', fileName(l.file)) : shortenHome(l.file);
+/** How a project's location row names its file: relative to the project root. */
+export const locationLabel = (l: InstructionLocation) =>
+  projectLocationFile(l.path, '', fileName(l.file));
 
 /** A project's shared file named from the project root (.skillshare/extras/…), else by its full path. */
 export function projectSourcePath(path: string): string {
@@ -534,7 +530,7 @@ const PROBLEMS: RowHint['kind'][] = [
 export const isProblem = (hint: RowHint) => PROBLEMS.includes(hint.kind);
 
 /** Something the keeper has to see in a target's row. */
-export function targetTrouble(target: SharedInstructionsTarget, file: SharedInstructionsFile) {
+function targetTrouble(target: SharedInstructionsTarget, file: SharedInstructionsFile) {
   const status = target.assigned.find((a) => a.name === file.name)?.status;
   const hint = rowHint(target, file);
   return status === 'modified' || status === 'drift' || (!!hint && isProblem(hint));
@@ -543,29 +539,140 @@ export function targetTrouble(target: SharedInstructionsTarget, file: SharedInst
 const locationTrouble = (l: InstructionLocation) =>
   l.status === 'modified' || ![null, 'import'].includes(locationHint(l));
 
-// More rows than this would push the file itself down again, so they stay in the details.
-const FRONT = 3;
+/** One label over a shared file: a target with the ones that read its file too, or another location. */
+export type Reader = {
+  /** The target's name, or the location's path. */
+  key: string;
+  trouble: boolean;
+} & (
+  | { target: SharedInstructionsTarget; riders: SharedInstructionsTarget[]; location?: never }
+  | { location: InstructionLocation; target?: never; riders?: never }
+);
 
-/** What the line over a shared file says, and the rows that show without opening its details. */
-export function readersSummary(targets: SharedInstructionsTarget[], file: SharedInstructionsFile) {
-  const locations = file.locations ?? [];
-  const bad = connectedTo(targets, file.name).filter((tg) => targetTrouble(tg, file));
-  const badLocations = locations.filter(locationTrouble);
-  // A folder in the way has to be dealt with first; its row says so.
-  const behind = needsSync(targets, file.name).filter(
-    (tg) => !tg.assigned.find((a) => a.name === file.name)!.reason,
-  );
-  const behindLocations = staleLocations(locations).filter((l) => !l.reason);
-  const attention = bad.length + badLocations.length;
-  const fits = attention <= FRONT;
-  return {
-    /** Files with any problem, the ones a sync would put right included. */
-    attention,
-    behind,
-    behindLocations,
-    front: fits ? bad : [],
-    frontLocations: fits ? badLocations : [],
-  };
+/** Targets that end up reading the same file as `target`. */
+export const ridersOf = (targets: SharedInstructionsTarget[], target: SharedInstructionsTarget) =>
+  targets.filter((tg) => tg.same_as === target.name);
+
+/** Everything that reads a shared file, one label per file it is written to. */
+export function readerLabels(
+  targets: SharedInstructionsTarget[],
+  file: SharedInstructionsFile,
+): Reader[] {
+  return [
+    ...connectedTo(targets, file.name).map((target) => ({
+      key: target.name,
+      trouble: targetTrouble(target, file),
+      target,
+      riders: ridersOf(targets, target),
+    })),
+    ...(file.locations ?? []).map((location) => ({
+      key: location.path,
+      trouble: locationTrouble(location),
+      location,
+    })),
+  ];
+}
+
+/** What targets that read one file are called together; `short` for a label, which has room for two. */
+export function labelNames(
+  targets: SharedInstructionsTarget[],
+  t: ReturnType<typeof useT>,
+  short = false,
+) {
+  // A tool that is not a target of its own goes by its product name.
+  const names = targets.map((tg) => (tg.rider_of ? targetLabel(tg.name) : targetDisplay(tg.name)));
+  return short && names.length > 2
+    ? `${names[0]} +${names.length - 1}`
+    : names.join(t('instructions.shared.listSep'));
+}
+
+export const readerNames = (r: Reader, t: ReturnType<typeof useT>, short = false) =>
+  r.target ? labelNames([r.target, ...r.riders], t, short) : shortenHome(r.location.path);
+
+/** How a label's file gets the shared one, and how that stands. */
+export const readerUse = (r: Reader, name: string): Omit<InstructionsAssignment, 'name'> =>
+  r.location ?? r.target.assigned.find((a) => a.name === name)!;
+
+/** Whether a sync would put a label's file right. A folder in the way has to be dealt with first; its label says so. */
+export function isBehind(r: Reader, name: string) {
+  const { status, reason } = readerUse(r, name);
+  return !reason && ['not synced', 'drift'].includes(status);
+}
+
+const locationRowHint = (l: InstructionLocation): RowHint | null => {
+  const kind = locationHint(l);
+  if (!kind || kind === 'import') return null;
+  if (kind === 'driftImport') return { kind: 'drift', mode: l.mode };
+  return kind === 'drift' || kind === 'notSynced' ? { kind, mode: l.mode } : { kind };
+};
+
+/** What is wrong with a label's file, and what else there is to say about it. */
+export function readerHint(
+  r: Reader,
+  file: SharedInstructionsFile,
+): { problem?: RowHint; note?: RowHint } {
+  const hint = r.target ? rowHint(r.target, file) : locationRowHint(r.location);
+  if (!hint) return {};
+  return isProblem(hint) || hint.kind === 'drift' ? { problem: hint } : { note: hint };
+}
+
+/** What is wrong with a label's file in words, or nothing. */
+export function readerProblem(
+  r: Reader,
+  file: SharedInstructionsFile,
+  t: ReturnType<typeof useT>,
+): string {
+  const { problem } = readerHint(r, file);
+  if (problem) return hintText(problem, file, t);
+  const { mode, status } = readerUse(r, file.name);
+  if (status !== 'modified') return '';
+  return t(blockMode(mode) ? 'instructions.row.modifiedBlock' : 'instructions.row.modified', {
+    name: file.name,
+  });
+}
+
+/** Targets that could read a shared file and do not yet, each with the ones that would come along. */
+export const addableTargets = (targets: SharedInstructionsTarget[], name: string) =>
+  targets
+    .filter((tg) => !tg.same_as && !usesOf(tg).includes(name))
+    .map((target) => ({ target, riders: ridersOf(targets, target) }));
+
+/** What a target's hint says, in words. */
+export function hintText(h: RowHint, file: SharedInstructionsFile, t: ReturnType<typeof useT>) {
+  const name = file.name;
+  switch (h.kind) {
+    case 'sameAs':
+      return t('instructions.hint.sameAs', { name: h.name });
+    case 'folderLink':
+      return t('instructions.hint.folderLink');
+    case 'directory':
+      return t('instructions.hint.directory');
+    case 'notSynced':
+      return t(
+        h.mode === 'symlink' ? 'instructions.hint.missingLink' : 'instructions.hint.missingFile',
+      );
+    case 'noSource':
+      return t('instructions.hint.noSource', { name });
+    case 'gooseLink':
+      return t('instructions.warning.goose_link');
+    case 'tooLong':
+      return t('instructions.shared.tooLong', {
+        name,
+        chars: file.chars.toLocaleString(),
+        max: h.max.toLocaleString(),
+      });
+    case 'usesOther':
+      return t('instructions.hint.usesOther', { name: h.name });
+    case 'alsoUses':
+      return t('instructions.hint.alsoUses', {
+        names: h.names.join(t('instructions.shared.listSep')),
+      });
+    case 'drift':
+      if (h.mode === 'import') return t('instructions.hint.driftImport');
+      return pickedMode(h.mode) === 'symlink'
+        ? t('instructions.hint.drift', { name })
+        : t(blockMode(h.mode) ? 'instructions.row.driftBlock' : 'instructions.row.drift');
+  }
 }
 
 const MEMORY_BLOCK =

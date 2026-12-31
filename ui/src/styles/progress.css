@@ -319,6 +319,37 @@
       margin-block: 0;
     }
   }
+  /* A label on one line grows and shrinks sideways instead, with the gap after it. Its content is cut
+     off 4px further out, which leaves room for a focus ring and a hard shadow. */
+  .ss-collapse.grow.side {
+    grid-template-rows: auto;
+    grid-template-columns: 1fr;
+    margin-inline-end: 8px;
+    transition:
+      grid-template-columns 0.25s cubic-bezier(0.3, 0.7, 0.3, 1),
+      opacity 0.2s,
+      margin 0.25s cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  .ss-collapse.side > * {
+    min-width: 0;
+    margin: -4px;
+    padding: 4px;
+  }
+  .ss-collapse.grow.side.shut {
+    grid-template-columns: 0fr;
+    margin-inline-end: 0;
+    transition:
+      opacity 0.12s,
+      grid-template-columns 0.25s cubic-bezier(0.3, 0.7, 0.3, 1) 0.1s,
+      margin 0.25s cubic-bezier(0.3, 0.7, 0.3, 1) 0.1s;
+  }
+  @starting-style {
+    .ss-collapse.grow.side:not(.shut) {
+      grid-template-columns: 0fr;
+      opacity: 0;
+      margin-inline-end: 0;
+    }
+  }
   /* A text about to be replaced. The delay outlasts the pause a search waits for and a quick answer, so a
      single edit shows no flicker. */
   .ss-old {
@@ -425,6 +456,15 @@
       transition:
         opacity 0.12s,
         grid-template-rows 0s 0.12s,
+        margin 0s 0.12s;
+    }
+    .ss-collapse.grow.side {
+      transition: opacity 0.2s;
+    }
+    .ss-collapse.grow.side.shut {
+      transition:
+        opacity 0.12s,
+        grid-template-columns 0s 0.12s,
         margin 0s 0.12s;
     }
   }
