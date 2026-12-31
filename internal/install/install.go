@@ -285,8 +285,7 @@ func (d *DiscoveryResult) IsMixed() bool {
 // the selected subdirectory for a subdir discovery, where SkillInfo.Path is
 // relative to that subdirectory.
 func (d *DiscoveryResult) SkillDir(skill SkillInfo) string {
-	root := discoverySourceRoot(d)
-	dir := root
+	dir := discoverySourceRoot(d)
 	if d.Source != nil && d.Source.HasSubdir() {
 		dir = filepath.Join(dir, filepath.FromSlash(d.Source.Subdir))
 	}

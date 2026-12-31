@@ -625,3 +625,73 @@ func TestUpdateDiscover_SkipsASecondNewSkillWithTheSameName(t *testing.T) {
 		t.Errorf("%d of the two twin skills were installed, want 1:\n%s", installed, output)
 	}
 }
+
+func TestUpdateDiscover_FlatNameUsesInstallGroup(t *testing.T) {
+	for _, tc := range []struct {
+		into, existing, incoming string
+		collides                 bool
+	}{
+		{"", "team/taken", "team__taken", true},
+		{"team", "team__taken", "taken", true},
+		{"other", "team/taken", "team__taken", false},
+	} {
+		t.Run(tc.into+"/"+tc.incoming, func(t *testing.T) {
+			f := newDiscoverFixture(t, false, []string{"a"}, tc.into)
+			f.publish(t, tc.incoming, "# new\n")
+			mine := filepath.Join(f.source, tc.existing)
+			if err := os.MkdirAll(mine, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("# mine\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			out := f.updateJSON(t, "--all", "--discover")
+			if f.installed(filepath.Join(tc.into, tc.incoming)) == tc.collides || len(out.NewSkills) != 0 {
+				t.Fatalf("unexpected install or retry: %+v", out)
+			}
+			if tc.collides && !slices.ContainsFunc(out.Items, func(item updateJSONItem) bool {
+				return item.Name == tc.incoming && item.Status == "skipped" && item.Error == "name already in use"
+			}) {
+				t.Fatalf("missing collision: %+v", out.Items)
+			}
+		})
+	}
+}
+
+func TestUpdateDiscover_IncompleteNameScan(t *testing.T) {
+	for _, unreadable := range []string{"team", "team/mine/SKILL.md"} {
+		t.Run(unreadable, func(t *testing.T) {
+			f := newDiscoverFixture(t, false, []string{"a"}, "")
+			f.publish(t, "taken", "# upstream\n")
+			mine := filepath.Join(f.source, "team", "mine")
+			if err := os.MkdirAll(mine, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("---\nname: taken\n---\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			blocked := filepath.Join(f.source, unreadable)
+			info, err := os.Stat(blocked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(blocked, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod(blocked, info.Mode()) })
+			if file, err := os.Open(blocked); err == nil {
+				file.Close()
+				t.Skip("permissions are not enforced here")
+			}
+			out := f.updateJSON(t, "--all", "--discover")
+			if f.installed("taken") || !slices.Equal(newSkillPaths(out), []string{"skills/taken"}) {
+				t.Fatalf("expected a manual retry without an install: %+v", out)
+			}
+			if !slices.ContainsFunc(out.Items, func(item updateJSONItem) bool {
+				return item.Name == "taken" && item.Status == "failed" && strings.Contains(item.Error, "skill names")
+			}) {
+				t.Fatalf("missing scan failure: %+v", out.Items)
+			}
+		})
+	}
+}

@@ -199,6 +199,15 @@ func DiscoverSourceSkillsAll(sourcePath string, walk ...sourcewalk.Options) ([]D
 	return skills, err
 }
 
+// DiscoverSourceSkillsForNameCheck includes ignored skills and fails on
+// inaccessible paths. Callers read the names separately, without target filters.
+func DiscoverSourceSkillsForNameCheck(sourcePath string, walk sourcewalk.Options) ([]DiscoveredSkill, error) {
+	skills, _, _, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
+		walk: walk, includeIgnored: true, failOnWalkError: true,
+	})
+	return skills, err
+}
+
 // TargetStatus represents the state of a target
 type TargetStatus int
 
