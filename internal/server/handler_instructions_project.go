@@ -76,6 +76,9 @@ func (s *Server) handlePutProjectInstructions(w http.ResponseWriter, r *http.Req
 	if !checkEditorVersion(w, path, body.ExpectedVersion) {
 		return
 	}
+	if !allowInstructionsEdit(w, path, body.Content) {
+		return
+	}
 	if err := writeInstructionsFile(path, body.Content); err != nil {
 		s.writeOpsLog("instructions-edit", "error", start, map[string]any{"path": path, "scope": "ui"}, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "instructions_write_failed", err.Error(), map[string]string{"detail": err.Error()})

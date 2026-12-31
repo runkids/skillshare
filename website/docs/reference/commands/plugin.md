@@ -60,6 +60,22 @@ changes the shared config. Removing the target or package drops it too; when
 another machine removes it from the shared config, this machine drops it on its
 next sync or other change.
 
+## Pi Roam {#pi-roam}
+
+In global mode, paste a Git repository or local folder into **Plugins → Add plugin**. Skillshare recognizes the Pi Roam manifest schema or the `@earendil-works/pi-roam` peer dependency. For a Roam-only source it shows the native installation preview automatically. For `npm:` packages, choose Pi Roam in the target list or paste `pi-roam plugin install npm:@scope/package` directly.
+
+Only the owner of a running local default instance of Pi Roam 1.12.x can manage sources. On macOS and Linux, review the staged plugins and warnings, then select the plugins to enable. Pi Roam installs the entire source. Plugins enabled by default may run before Skillshare switches off unselected plugins. The separate **Pi Roam** section lists installed sources. Choose **Install and manage** to save the verified settings locally. For sources installed outside the dashboard, expand the source in **Plugins → Pi Roam**, choose **Manage with Skillshare** and confirm. This records the current settings without reinstalling or changing any switches. The page checks remote sources alongside other plugins. Review the version or commit and all affected plugins before updating a source. On Windows use the CLI for installation. If an older Pi account is named `pi-roam`, rename that account and its references first.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+Use `enable` or `disable` with a plugin name. Use `inspect`, `update`, `retry` (failed sources), `unimport` (forget the binding) or `remove` with a source key. Removal affects every plugin, including disabled ones. Review dependencies and locked switches in Roam. Only `check` queries upstream for updates.
+
 ## Commands
 
 | Command | Behavior |
@@ -99,6 +115,11 @@ CLI that is installed but failing, and every other action still block.
 
 When a plugin source is unavailable, `plugin check` and `plugin sync` without a package name report the failed plugin, continue with the others and exit nonzero. If the replacement source cannot be fetched, the previous installation stays in place.
 
+`check` and the update preview list what each plugin includes. When a version brings
+something the installed one did not have, such as hooks, they and the finished update
+name it after `new since the installed version` (`addedComponents` in the `--json` of
+`check` and `update --dry-run`).
+
 Claude marketplace `git-subdir` entries can point to a folder in the same GitHub repository. `discover` shows the repository, folder and ref. `add` reads the manifest there and saves that folder and ref for `check` and `update`. If the branch disappears, the installed copy stays in place. If the Claude ID would change, preview shows both IDs and blocks a second install. Settings do not transfer automatically.
 
 After a successful install or update of a Codex plugin that declares hooks, Skillshare reminds you to review them in `/hooks`. If an open session still reports the old error, resume it.
@@ -126,7 +147,7 @@ After a successful install or update of a Codex plugin that declares hooks, Skil
 | `--into DIR` | Subdirectory of the skills source that receives the unpacked skills (`unpack`) |
 | `--force`, `-f` | `unpack`: replace skills and servers the plugin does not own, and overwrite local edits. `update` and `remove` of an unpacked plugin: also overwrite or remove local edits. A replaced or removed skill goes to the trash. See [ownership](#unpack-ownership) |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL` (`--threshold`, `-T`) | Audit options for unpacked skills (`unpack`; `update` of an unpacked plugin). See [audit](#unpack-audit) |
-| `--yes`, `-y` | Apply an MCP server whose command, args or URL changed without asking (`unpack`; `update` of an unpacked plugin) |
+| `--yes`, `-y` | Add or change MCP servers without asking (`unpack`; `update` of an unpacked plugin) |
 | `--json` | Machine-readable output; disables TUI. A failure exits nonzero: a printed plan or result reports it, and any other failure, such as an invalid configuration, prints `{"error": "..."}` |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
 | `--global`, `-g` | Global Skillshare config and native user scope |
@@ -159,8 +180,8 @@ Skills and MCP servers are chosen separately. For each, give at most one of:
 | Flag | Meaning | Items the plugin adds later |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | Only the named items (include list) | Reported as `new upstream ... (not selected)`; not added |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | Everything except the named items | Added by the next `update` |
-| `--all-skills` / `--all-mcp` | Everything (an exclude list that is empty) | Added by the next `update` |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | Everything except the named items | Added by the next `update`; a server waits for [confirmation](#unpack-ownership) |
+| `--all-skills` / `--all-mcp` | Everything (an exclude list that is empty) | Added by the next `update`; a server waits for [confirmation](#unpack-ownership) |
 | `--no-skills` / `--no-mcp` | None of this kind | Not added |
 
 At least one of the two kinds must be selected, and an included name that the plugin does not have is an error. Running `unpack` again with a different selection adds the new items and removes the ones no longer selected.
@@ -173,7 +194,8 @@ An unpacked plugin owns the skills and servers it wrote. Skills are marked in th
 
 - A skill or server with the same name that the plugin does not own stops `unpack`. `--force` replaces it; a replaced skill goes to the trash first, so it can be restored.
 - A skill or server edited since the plugin wrote it is skipped by `update` and reported as `modified`. `update --force` overwrites it; an edited skill goes to the trash first.
-- An update that changes what a server runs (its command, args or URL) stops until you confirm it. In a terminal Skillshare asks; otherwise rerun with `--yes`. The confirmation applies to the commit shown, so a source that moved is refused.
+- An update that adds a server, or changes what one runs or receives (its command, args, URL, `env`, headers or bearer token), stops until you confirm it. `unpack` adds the servers you select without asking, except one the plugin added since you last unpacked it, unless you name it with `--mcp`. In a terminal Skillshare asks; otherwise rerun with `--yes`. The confirmation applies to the commit shown, so a source that moved is refused.
+- Without a terminal, as in CI or a scheduled script, or with `--json`, Skillshare cannot ask. An `update` or `unpack` that needs the confirmation then exits non-zero and writes nothing for that plugin; `update --all` still updates the others. `skillshare plugin update --all --yes` accepts the changes without anyone seeing them, so list them first with `skillshare plugin update --all --dry-run`.
 - `skillshare uninstall`, `move`, per-skill `update` and the dashboard's SKILL.md editor refuse an unpacked skill and point back here. To drop one, change the selection with `unpack`.
 
 ### Audit {#unpack-audit}

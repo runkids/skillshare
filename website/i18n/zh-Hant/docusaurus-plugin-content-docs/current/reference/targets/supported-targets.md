@@ -8,7 +8,7 @@ skillshare 開箱即用支援的 AI CLI 完整清單。
 
 ## 總覽
 
-skillshare 提供 **87 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
+skillshare 提供 **88 個內建 targets**，包含共用的 Universal target。當你執行 `skillshare init` 時，它會自動偵測並設定任何已安裝的工具。
 
 ---
 
@@ -80,6 +80,7 @@ skillshare 提供 **87 個內建 targets**，包含共用的 Universal target。
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -179,6 +180,7 @@ skillshare 提供 **87 個內建 targets**，包含共用的 Universal target。
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -211,6 +213,17 @@ skillshare 提供 **87 個內建 targets**，包含共用的 Universal target。
 
 這與 [npx skills CLI](https://github.com/vercel-labs/skills) 使用的是同一個路徑。共存細節請參閱 [FAQ：搭配 npx skills 使用 universal](/docs/troubleshooting/faq#using-universal-alongside-npx-skills)。
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam) · [Pi Roam hooks](../commands/hooks.md#pi-roam)
+
+在「目標」或「專案」選擇 `pi-roam`。macOS 也會偵測 ~/Applications 或 /Applications 中的 Pi Roam.app。Pi CLI 與 Roam 共用專案的 `.pi/skills`，兩者都能讀取其中的技能。設定 `PI_CODING_AGENT_DIR` 後，Roam 全域技能仍位於 `~/.config/pi/skills`。請另外管理 Roam 外掛和 MCP。以下用 Extras 分享現有的 Markdown 提示詞。
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -288,6 +301,12 @@ Freebuff CLI 也會掃描家目錄與專案下的 `.claude/skills`。偵測時�
 skillshare init --targets freebuff -g
 skillshare target add freebuff -p
 ```
+
+## Hermes
+
+Hermes Agent 0.20.3 及更新版本會從含有 `.git` 的資料夾中的 `.hermes/skills` 與 `.agents/skills` 載入 project 的 skills，而且只有在你信任該儲存庫之後才會載入：請在其中執行一次 `hermes skills trust`。更早的版本不會讀取任何 project 資料夾。只同步檔案並不會啟用探索功能，`hermes skills list` 也不會提示它略過了哪些 skill。當 project 不是 Git 根目錄，或它讀取的 Hermes home（`HERMES_HOME` 或 `~/.hermes`）未信任該 project 或關閉了 project 探索功能時，`skillshare doctor -p` 會提出警告。參見 [Hermes 的 project 本機 skills 文件](https://hermesagent.com/docs/user-guide/features/skills)。
+
+由於 Hermes 會讀取這兩個資料夾，同時設定了 `hermes` 與 `universal` target 的 project 會把每個 skill 交給它兩次，這時 Hermes 1.1.2 兩份副本都不會列出。`skillshare doctor -p` 會回報這種重疊。請只保留這兩個 target 的其中一個：對另一個執行 `skillshare target remove <name> -p`，然後刪除它留在該 target 資料夾中的 skills，因為移除 target 會保留其檔案。如果只有 `hermes` target，`sync -p` 也會清除 skillshare 留在 `.agents/skills` 中的 skills。
 
 ## JCode
 
@@ -371,14 +390,14 @@ Muse Code 沒有自己的 project skills 資料夾，所以它的 project target
 | `tabnine-cli` | `tabnine` | 帶 CLI 後綴 |
 | `zenflow` | `zencoder` | 完整產品名稱 |
 
-你可以在所有指令中使用別名或正式名稱：
+選擇技能目標時可使用別名或正式名稱。以下兩個專案指令效果相同。
 
 ```bash
-skillshare target add claude           # 正式名稱
-skillshare target add claude-code      # 別名 — 結果相同
+skillshare target add -p claude           # 正式名稱
+skillshare target add -p claude-code      # 別名 — 結果相同
 ```
 
-別名會自動被解析。設定檔與狀態輸出中使用的是正式名稱。
+新增目標會儲存正式名稱。既有設定檔中完全相符的名稱優先。MCP 也會優先使用自己的用戶端 ID，因此 `factory` 在 MCP 中代表 Factory，在技能目標中則代表 `droid`。
 
 ---
 

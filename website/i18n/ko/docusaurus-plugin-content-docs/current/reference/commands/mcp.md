@@ -7,6 +7,17 @@ sidebar_position: 3
 이식 가능한 MCP 연결 정의를 관리하고 네이티브 Agent 설정과 동기화합니다.
 [Set up MCP once](/docs/how-to/daily-tasks/sharing-mcp)부터 시작하세요.
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Pi CLI와 공유하는 프로젝트 파일에는 하나의 도구만 쓰도록 선택하세요. stdio와 HTTP를 지원합니다. 프로젝트는 전역 서버를 비활성화할 수 있으나 연결을 재정의할 수 없습니다. 인증 정보는 Roam에서 관리하세요. 헤더, 인라인 인증, 네이티브 옵션 및 변수 확장은 지원하지 않습니다. 같은 이름의 환경 변수는 상속할 수 있습니다.
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Commands
 
 ```bash
@@ -307,8 +318,8 @@ mode에서는 프로젝트에 MCP 파일이 있거나 client가 전역적으로 
   읽기 때문에 sync가 중단됩니다. 먼저 파일을 통합하세요. project mode에서 Claude
   Code와 Copilot CLI를 함께 선택하는 것도 파일을 작성하기 전에 차단됩니다. 이 중 하나의
   client에는 global mode를 사용하세요.
-- Gemini는 Streamable HTTP에 `httpUrl`을 사용합니다. `url` 필드는 레거시 SSE를
-  의미하며 import 시 거부됩니다. Cline은 `type: streamableHttp`를, Goose는
+- Gemini는 Streamable HTTP에 `httpUrl`을 사용합니다. 가져올 때는 `type: http`가 명시된 `url`도 허용합니다. 기존 SSE를 가져오지 않도록 그 외의 `url`은 거부합니다.
+  Cline은 `type: streamableHttp`를, Goose는
   `type: streamable_http`와 `uri`를 사용합니다. Skillshare가 이를 자동으로 변환합니다.
 - Windows용 Goose는 `%APPDATA%/Block/goose/config/config.yaml`을 사용합니다. YAML
   편집은 관련 없는 설정, 주석, 내장 확장을 유지하지만 서식이 바뀔 수 있습니다.

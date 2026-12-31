@@ -1,4 +1,3 @@
-import { scalarText } from '../lib/scalarText';
 import { Fragment, isValidElement, useMemo, type ReactNode } from 'react';
 import { Info, Lightbulb, MessageSquareWarning, OctagonAlert, TriangleAlert } from 'lucide-react';
 import Markdown, { type Components, type Options } from 'react-markdown';
@@ -7,8 +6,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkBreaks from 'remark-breaks';
 import remarkGemoji from 'remark-gemoji';
 import remarkGfm from 'remark-gfm';
-import { parse as parseYaml } from 'yaml';
-import { parseSkillMarkdown } from '../lib/frontmatter';
+import { linesAbove, rehypePassage, splitFrontmatter, type HNode } from '../lib/markdownParts';
 import { highlightArgs } from '../lib/highlightArgs';
 import { highlightLines } from '../lib/highlight';
 import { useT } from '../i18n';
@@ -95,13 +93,6 @@ const ALERTS = {
   caution: OctagonAlert,
 };
 
-type HNode = {
-  type: string;
-  tagName?: string;
-  value?: string;
-  properties?: Record<string, unknown>;
-  children?: HNode[];
-};
 const ALERT_MARK = /^\[!(note|tip|important|warning|caution)\]/i;
 
 /** GitHub alerts: a blockquote opening with [!NOTE] and the like gets data-alert, and the marker is dropped. */
@@ -219,25 +210,6 @@ function rehypeLocalLinks() {
   return visit;
 }
 
-/** A leading --- block is frontmatter only when it is a YAML map; otherwise it is a rule and text. */
-function isYamlMap(text: string) {
-  try {
-    const v: unknown = parseYaml(text);
-    return v !== null && typeof v === 'object' && !Array.isArray(v);
-  } catch {
-    return false;
-  }
-}
-
-const cell = (v: unknown): string =>
-  v == null
-    ? ''
-    : Array.isArray(v)
-      ? v.map(cell).join(', ')
-      : typeof v === 'object'
-        ? JSON.stringify(v)
-        : scalarText(v);
-
 interface Props {
   children: string;
   components?: Components;
@@ -246,6 +218,10 @@ interface Props {
   /** Keep single line breaks, for files a tool reads as written. */
   breaks?: boolean;
   className?: string;
+  /** Draws the frontmatter in place of the table of its rows. */
+  head?: (rows: string[][], raw: Record<string, unknown>) => ReactNode;
+  /** The lines of `children`, counted from 1, whose blocks go in a `data-passage` box. */
+  passage?: { start: number; end: number };
 }
 
 // Raw HTML such as <details> renders, but sanitized: shown files can come from anyone's skills.
@@ -267,19 +243,6 @@ const remarkPlugins = [
 const remarkWithBreaks = [...remarkPlugins, remarkBreaks];
 const remarkRehypeOptions = { clobberPrefix: '' };
 
-/** A leading frontmatter block as table rows, and the markdown after it. */
-function splitFrontmatter(md: string): { rows: string[][]; body: string } {
-  if (!/^---\r?\n/.test(md)) return { rows: [], body: md };
-  const parsed = parseSkillMarkdown(md);
-  if (!parsed.hasFrontmatter || !isYamlMap(parsed.rawFrontmatter)) return { rows: [], body: md };
-  const rows = Object.entries(parsed.frontmatter).flatMap(([k, v]) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.entries(v).map(([sub, x]) => [`${k}.${sub}`, cell(x)])
-      : [[k, cell(v)]],
-  );
-  return { rows, body: parsed.body };
-}
-
 /** Rendered markdown. A frontmatter block at the top is shown as a key/value table, like GitHub does. */
 export default function MarkdownView({
   children,
@@ -287,28 +250,37 @@ export default function MarkdownView({
   size,
   breaks,
   className = '',
+  head,
+  passage,
 }: Props) {
-  const { rows, body } = useMemo(() => splitFrontmatter(children), [children]);
-
+  const { rows, body, raw } = useMemo(() => splitFrontmatter(children), [children]);
+  const { start = 0, end = 0 } = passage ?? {};
+  const plugins = useMemo(() => {
+    if (!end) return rehypePlugins;
+    const above = linesAbove(children, body);
+    return [...rehypePlugins, [rehypePassage, { from: start - above, to: end - above }]];
+  }, [children, body, start, end]) as PluggableList;
   return (
     <div className={`ss-prose ${size ?? ''} ${className}`}>
-      {rows.length > 0 && (
-        <div className="ss-tbl fm">
-          <table>
-            <tbody>
-              {rows.map(([k, v]) => (
-                <tr key={k}>
-                  <th>{k}</th>
-                  <td>{v}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {head
+        ? head(rows, raw)
+        : rows.length > 0 && (
+            <div className="ss-tbl fm">
+              <table>
+                <tbody>
+                  {rows.map(([k, v]) => (
+                    <tr key={k}>
+                      <th>{k}</th>
+                      <td>{v}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
       <Markdown
         remarkPlugins={breaks ? remarkWithBreaks : remarkPlugins}
-        rehypePlugins={rehypePlugins}
+        rehypePlugins={plugins}
         remarkRehypeOptions={remarkRehypeOptions}
         components={{ ...base, ...components }}
       >

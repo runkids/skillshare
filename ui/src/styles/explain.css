@@ -97,6 +97,40 @@
   .ss-ex-row.top .n {
     font-weight: 600;
   }
+  /* A name not known yet. */
+  .ss-ex-blank {
+    flex: 0 1 96px;
+    height: 8px;
+    background: var(--line-2);
+    border-radius: 99px;
+  }
+  .ss-ex-row:nth-child(odd) > .ss-ex-blank {
+    flex-basis: 68px;
+  }
+  /* What to press to see what is in it, in the room of three rows. */
+  .ss-ex-ask {
+    display: grid;
+    place-items: center;
+    height: calc(3 * 27px);
+    padding: 0 14px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--ink-2);
+  }
+  /* As high as three rows, so a short list leaves the line and all below it in place. */
+  .ss-ex-live.full {
+    min-height: calc(34px + 3 * 27px + 2 * var(--bw));
+  }
+  /* Rows that change with what is typed or found fade in where they stand. */
+  .ss-ex-live > .ss-ex-row:not(.top) {
+    transition: opacity 0.3s ease-out;
+  }
+  @starting-style {
+    .ss-ex-live > .ss-ex-row:not(.top) {
+      opacity: 0;
+    }
+  }
   /* Things that take turns in the same place. */
   .ss-ex-stack {
     display: grid;
@@ -591,6 +625,37 @@
     justify-content: flex-end;
     margin-inline-end: -8px;
   }
+  /* A skill goes from the CLI that ships it into the source. */
+  .ss-ex-cli {
+    /* Slow enough to follow: it plays once, when someone is asked to agree to it. */
+    --t: 1.2s;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 16px 20px;
+  }
+  .ss-ex-cli > .ss-ex-replay {
+    align-self: flex-end;
+    margin: 0 -8px 4px;
+  }
+  .ss-ex-cli > .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) 124px minmax(0, 1.15fr);
+    align-items: center;
+  }
+  .ss-ex-cli .cli .top .n {
+    font-family: inherit;
+  }
+  .ss-ex-cli .ss-ex-row {
+    height: 35px;
+  }
+  .ss-ex-cli .top:last-child {
+    border-bottom: 0;
+  }
+  .ss-ex-cli .ss-ex-gap {
+    height: 72px;
+    margin: 0 6px;
+  }
+
   .ss-ex-page > .stage {
     position: relative;
     max-width: 580px;

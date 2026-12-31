@@ -145,18 +145,31 @@ Lý do cho biết skillshare sắp làm gì:
 | `drift` | `mode` | Chuyển chế độ của vị trí |
 | `drift` | `restore` | Restore vị trí |
 
-Các phiên bản do bản phát hành cũ hơn lưu không có lý do. 10 phiên bản gần nhất của mỗi loại được giữ cho mỗi file.
+Các phiên bản do bản phát hành cũ hơn lưu không có lý do. Theo mặc định, mỗi file giữ 10 phiên bản mới nhất của mỗi loại.
 
 `restore` lưu nội dung hiện tại trước dưới dạng một phiên bản mới với lý do `restore`, rồi ghi phiên bản đã chọn. Nếu đường dẫn là một symlink, nó từ chối trừ khi bạn thêm `--unlink`, tùy chọn này thay thế liên kết và giữ nguyên file mà nó dẫn tới.
 
-`backup files` tuân theo chế độ: bên trong một dự án (hoặc với `-p`) nó liệt kê các file của dự án, source skill và agent của nó cùng các backup bàn giao của chính nó, và `show` / `restore` từ chối các đường dẫn khác; `-g` bao quát mọi file. Vì `files` là một lệnh con, hãy backup một target có tên đúng là `files` bằng `skillshare backup -t files`.
+`backup files` tuân theo chế độ: bên trong một dự án (hoặc với `-p`) nó liệt kê các file của dự án, source skill, agent và memory đã cấu hình của nó cùng các backup bàn giao của chính nó, và `show` / `restore` từ chối các đường dẫn khác; `-g` bao quát mọi file. Vì `files` là một lệnh con, hãy backup một target có tên đúng là `files` bằng `skillshare backup -t files`.
+
+Dùng `retention` để xem giới hạn trên máy này. Chỉ chế độ toàn cục `-g` mới được thay đổi. `--keep` là số bản của từng loại cho mỗi file, `--days` là số ngày và `--max-mb` là tổng dung lượng (MiB). Giá trị 0 bỏ giới hạn. Lưu cấu hình không xóa dữ liệu ngay. Lần backup tiếp theo sẽ dọn file đó hoặc toàn máy nếu có giới hạn dung lượng. Bản mới nhất của mỗi loại luôn được giữ dù vượt hạn mức.
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+Dùng `cleanup` để xem trước trong phạm vi đã chọn. Thêm `--missing` để chọn mọi phiên bản của file đã mất nếu thư mục cha còn tồn tại, trừ bản bàn giao và liên kết. `delete` chọn một phiên bản, `purge` chọn mọi phiên bản của một file. Ba thao tác này có thể xóa cả bản cuối. Kiểm tra đường dẫn, ID và dung lượng rồi chạy lại với `--confirm <token>` từ bản xem trước. Nếu xung đột hoặc chỉ xóa được một phần, hãy xem trước lại. File gốc, `origin` và lịch sử Git được giữ nguyên.
 
 ## Dashboard {#dashboard}
 
 **Cài đặt › Backup** trong [`skillshare ui`](/docs/reference/commands/ui) có ba tab:
 
 - **Target folders** — các snapshot ở trên, nhóm theo ngày. Lọc theo target hoặc **Chỉ agent**. Mở một snapshot để xem số file và dung lượng của từng thư mục, **Restore** bất kỳ thư mục nào trong số đó (cả mục skill lẫn agent), **Sao chép đường dẫn**, hoặc **Xóa backup này**. **Backup ngay** và **Dọn dẹp backup cũ** tương ứng với `backup` và `--cleanup`. Phần tóm tắt lưu giữ bên cạnh chúng mở một panel để thay đổi giới hạn số lượng và dung lượng, và **Xóa tất cả** xóa mọi snapshot sau khi bạn xác nhận. Backup Files, MCP và Hooks không bị ảnh hưởng.
-- **Files** — lịch sử file ở trên. Chọn một file để xem các phiên bản của nó kèm lý do, rồi **Xem trước và restore** hiển thị diff với file hiện tại hoặc toàn bộ phiên bản. Một liên kết chỉ bị thay thế sau khi bạn xác nhận **Restore và cắt liên kết**.
+- **Files** — lịch sử file ở trên. Chọn một file để xem các phiên bản của nó kèm lý do, rồi **Xem trước và restore** hiển thị diff với file hiện tại hoặc toàn bộ phiên bản. Một liên kết chỉ bị thay thế sau khi bạn xác nhận **Restore và cắt liên kết**. Ở chế độ toàn cục, chọn phần tóm tắt phía trên danh sách để thay đổi giới hạn lưu giữ. Ở chế độ dự án, bạn chỉ có thể xem các giới hạn này. **Dọn backups cũ** liệt kê những bản vượt giới hạn. **Xóa backup còn sót** chỉ liệt kê backup của file đã mất khi vẫn truy cập được thư mục cha, bỏ qua các file bàn giao và liên kết. Nút thùng rác xóa một phiên bản, **Xóa tất cả** xóa mọi phiên bản của một file. Mỗi thao tác đều liệt kê trước những gì sẽ bị xóa. Mở một file để xem ID, thời gian và kích thước của từng phiên bản. Bản `origin` lúc kết nối vẫn được giữ lại.
 - **MCP** — các backup được tạo trước mỗi lần ghi cấu hình MCP, nhóm theo cấu hình Agent, kèm các máy chủ mà mỗi bản đã thêm, thay đổi hoặc xóa. **Xem trước và restore** mở cùng hộp thoại restore như trang **MCP** (hoặc [`mcp restore`](/docs/reference/commands/mcp) trên dòng lệnh).
 
 ![Cài đặt › Backup › Files: xem trước một phiên bản CLAUDE.md cũ hơn trước khi restore](/img/backup-files-preview.png)
@@ -176,7 +189,16 @@ Các phiên bản do bản phát hành cũ hơn lưu không có lý do. 10 phiê
 | `--target, -t <name>` | Backup một target cụ thể (thay thế cho đối số vị trí) |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi |
 
-`backup files` có các tùy chọn riêng: `--project, -p`, `--global, -g`, và đối với `restore`, `--unlink` và `--dry-run, -n`. Xem [Lịch sử file](#file-history).
+[Lịch sử file](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup` cũng chấp nhận một đối số loại ở vị trí: `skillshare backup agents` giới hạn backup chỉ ở các target agent.
 

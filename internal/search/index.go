@@ -140,6 +140,11 @@ func rewriteSourceForSSHHub(source string, hubCtx hubSourceContext) string {
 	if !strings.EqualFold(cloneHost(src.CloneURL), hubCtx.sshHost) {
 		return source
 	}
+	if src.Branch != "" {
+		// An SSH source cannot name a ref, and without it the default branch
+		// would be installed. The web URL keeps the ref.
+		return source
+	}
 
 	owner, repo := src.GitHubOwner(), src.GitHubRepo()
 	if owner == "" || repo == "" {

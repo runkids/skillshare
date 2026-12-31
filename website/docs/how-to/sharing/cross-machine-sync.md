@@ -33,6 +33,32 @@ Codex`"]
 
 ---
 
+## What Moves Between Machines {#what-moves}
+
+`push` and `pull` version the files in the git root directory. `config.yaml` is never part of that repository: the default `skills` scope keeps it outside the repo, and the `root` scope ignores it. Each machine keeps its own `config.yaml`, so a new machine starts with the tools `init` detects there, their default paths, and no target filters.
+
+| Resource | Stored in | Moves with `push` / `pull` |
+|---|---|---|
+| Skills | Skills source | With `git_root: skills` (the default) or `root` |
+| Agents | Agents source | With `git_root: agents` or `root` |
+| Extras | Extras source | With `git_root: extras` or `root` |
+| `.skillignore` and each skill's `targets` field | Skills source | With the skills |
+| Targets, their paths, the sync mode, `include` / `exclude` filters, and the `extras:` definitions | `config.yaml` | No |
+| MCP servers | `config.yaml`, or the file named by `sources.mcp` | Only when that file is inside the repository |
+| Plugins | `plugins:` in `config.yaml` | No |
+| Hooks | `hooks:` in `config.yaml` | No |
+
+### Filters {#filters}
+
+The rules that decide which skills reach which tool live in two places, and only the first moves:
+
+- **In the repository:** `.skillignore`, and the `targets` field in a skill's `SKILL.md`. Every machine that pulls the repo follows them.
+- **On each machine:** each target's `include` / `exclude` patterns in `config.yaml`, and `.skillignore.local`. They apply only on the machine where you set them, so set them again on each machine that needs them. See [Targets and filters on the new machine](#second-machine-filters).
+
+The [Filtering Reference](/docs/reference/filtering) has the syntax and the order the rules apply in.
+
+---
+
 ## First Machine Setup
 
 ### Interactive (guided prompts)
@@ -73,7 +99,7 @@ Add a remote to an existing setup:
 ```bash
 skillshare init --remote git@github.com:you/my-skills.git
 ```
-This works even after initial setup — it just adds the remote.
+This works even after initial setup. It adds the remote, and pulls the repo's skills when this machine has none yet.
 :::
 
 ---
@@ -98,7 +124,7 @@ Init checks the repo before writing anything, then pulls it down. No manual `git
 1. Clones the repo into a temporary folder to count its skills and detect its layout: a whole-folder repo pushed with `--git-root root`, or skills in a `skills/` folder
 2. Skills on this machine with the same name as one in the repo use the repo version; skills only on this machine are kept and added on the next `skillshare push`
 3. After you confirm: creates the source, initializes git, adds the remote, resets to the remote branch, and sets up tracking
-4. Configures the detected local targets and offers a first sync
+4. Configures the tools detected on this machine and offers a first sync. Without a terminal, it runs that sync without asking
 :::
 
 If you prefer manual control:
@@ -109,6 +135,41 @@ git clone git@github.com:you/my-skills.git ~/.config/skillshare/skills
 skillshare init --source ~/.config/skillshare/skills
 skillshare sync
 ```
+
+### Targets and filters on the new machine {#second-machine-filters}
+
+The repo does not include `config.yaml`, so `init` sets up the tools it detects on this machine with no `include` / `exclude` filters. The first sync then sends every skill to each of those tools, except where `.skillignore` or a skill's `targets` field says otherwise. On a machine with no config yet, `init --remote` says so before it pulls:
+
+```text
+Remote   git@github.com:you/my-skills.git (12 skills → this machine)
+         config.yaml is not pulled: targets, paths, include/exclude filters
+```
+
+The manual `git clone` route above starts the same way, without that line.
+
+If the other machine limits which skills a tool gets, set the same filters here. The simplest way is after the first sync: add each filter and run `skillshare sync` again.
+
+```bash
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+```
+
+In merge and copy mode, `sync` then removes what it put in that tool for the skills the filter leaves out. A copy you edited inside the tool is kept and listed. Symlink mode links the whole folder, so target filters have no effect there.
+
+To keep those skills out of the tool from the start, set the filters before the first sync:
+
+- **With prompts:** answer **No** to "Sync to N tools now?", add the filters, then run `skillshare sync`.
+- **Without a terminal:** nothing asks before the first sync. Start with no targets, then add them and their filters yourself:
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git --no-targets
+skillshare init --discover --select claude,cursor
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+skillshare sync agents   # when the repo has agents
+```
+
+A first sync you run yourself does less than the one `init` runs. It leaves agents to `skillshare sync agents`, and it keeps a skill folder a tool already has, even one identical to the repo's copy. `sync` lists those folders, and `skillshare sync --force` replaces them with the repo's version after backing up the tool's folder.
 
 ---
 
@@ -149,16 +210,7 @@ It commits your changes, merges what the other machines pushed, pushes, and sync
 
 ## Plugins, MCP and Hooks {#plugins-mcp-hooks}
 
-`push` and `pull` version the files in the git root directory. Plugins, hooks and MCP servers are settings in `config.yaml`, and `config.yaml` is never part of that repository: the default `skills` scope keeps it outside the repo, and the `root` scope ignores it. Each machine keeps its own `config.yaml`, with its own targets and paths.
-
-| Resource | Stored in | Moves with `push` / `pull` |
-|---|---|---|
-| Skills | Skills source | Yes |
-| Agents | Agents source | With `git_root: agents` or `root` |
-| Extras | Extras source | With `git_root: extras` or `root` |
-| MCP servers | `config.yaml`, or the file named by `sources.mcp` | Only when that file is inside the repository |
-| Plugins | `plugins:` in `config.yaml` | No |
-| Hooks | `hooks:` in `config.yaml` | No |
+Plugins, hooks and MCP servers are settings in `config.yaml`, which `push` and `pull` never carry. See [What moves between machines](#what-moves).
 
 After pulling on another machine, apply the rest yourself:
 
@@ -226,6 +278,7 @@ Hooks have no separate file. Copy the `hooks:` section of `config.yaml` to the o
 
 ### What stays on each machine {#per-machine}
 
+- Targets, their paths, the sync mode and `include` / `exclude` filters, all in `config.yaml`. See [Targets and filters on the new machine](#second-machine-filters).
 - The native CLIs that install plugins (`claude`, `codex`, and so on) must be installed and on `PATH` where Skillshare runs. A scheduled job often has a shorter `PATH` than your terminal. Codex is also found inside the Codex desktop app and in Homebrew's folders; set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) on a machine where it is elsewhere.
 - Sign-ins, OAuth tokens, native trust prompts and enabled/disabled state stay in each Agent.
 - The values of environment variables that MCP servers reference.
@@ -428,31 +481,33 @@ skillshare pull 2>/dev/null
 
 ---
 
-## Alternative: Install from Config {#alternative-install-from-config}
+## Reinstall from the skill list {#alternative-install-from-config}
 
-If you don't want to set up a git remote, `config.yaml` doubles as a portable skill manifest. Every `install` / `uninstall` auto-updates the `skills:` section, and `skillshare install` (no args) reinstalls everything listed:
+Global installs use `.metadata.json` in your skills source, usually `~/.config/skillshare/skills/.metadata.json`. Keep targets, paths and filters in each machine’s own `config.yaml`.
+
+The record can contain login details and commands. Never publish it or overwrite an existing record. Only missing skills with accessible sources can be reinstalled. Back up local files and edits separately.
+
+On a new machine, run `skillshare init` outside a project. Transfer the record privately to the new skills source. Review targets and filters before syncing.
 
 ```bash
-# Machine A — config.yaml records what you installed
-skillshare install anthropics/skills -s pdf
-# config.yaml now has: skills: [{name: pdf, source: "..."}]
-
-# Machine B — copy config.yaml, then:
-skillshare install      # Installs all listed skills
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
+
+In a project, `skillshare install -p` and `skillshare uninstall -p` maintain the `skills:` list in `.skillshare/config.yaml`. Commit this file and run `skillshare install -p && skillshare sync -p` in the new checkout.
 
 ### When to use which
 
 | | `push` / `pull` | `install` (no args) |
 |---|---|---|
-| What's synced | Actual skill files (full content) | Source URLs only — re-downloads on install |
+| What's synced | Actual skill files (full content) | Reinstall from recorded sources |
 | Local/hand-written skills | Included | Not included (no source URL) |
-| Setup required | Git remote on source dir | Just `config.yaml` |
+| Setup required | Git remote on source dir | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Project mode | Global only | Works with `-p` (`.skillshare/config.yaml`) |
 | Maintenance | Manual `push` after changes | Auto-reconciled on install/uninstall |
 
-**Recommendation**: Use `push`/`pull` for personal cross-machine sync. Use `install` from config for team onboarding and project setup.
+**Recommendation**: Use `push`/`pull` for personal cross-machine sync. Use `install` from the skill list for team onboarding and project setup.
 
 ---
 

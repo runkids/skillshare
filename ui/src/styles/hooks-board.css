@@ -1,0 +1,379 @@
+@layer components {
+  /* The Hooks canvas: the relation map's surface with a panel that stands beside it. */
+  .ss-map-pane.hb:not([hidden]) {
+    position: relative;
+    display: flex;
+    margin-top: -8px;
+    background: transparent;
+  }
+  .hb > .ss-map {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+  }
+  .ss-map-pane.hb.full:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    margin: 0 !important;
+    background: var(--bg) !important;
+  }
+  .hb-side {
+    position: relative;
+    flex: none;
+    width: 372px;
+    margin: 12px 20px 20px 0;
+    overflow: hidden;
+    background: var(--surface);
+    border: var(--frame);
+    border-radius: var(--r-float);
+    box-shadow: var(--sh-float);
+    transition:
+      opacity 0.22s cubic-bezier(0.23, 1, 0.32, 1),
+      transform 0.22s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @starting-style {
+    .hb-side {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+  }
+  /* It leaves the way it came; the canvas already has its room back. */
+  .hb-side.out {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    opacity: 0;
+    transform: translateX(16px);
+    transition-duration: 0.18s;
+  }
+  /* The canvas ends just below this bar and would cut a wide shadow off. */
+  .hb .ss-map-bar {
+    box-shadow: var(--sh-box);
+  }
+  /* Each moment keeps one colour wherever it is drawn; two kinds of hook never share a list, so Git's reuse them. */
+  svg[data-mo] {
+    color: var(--ink-3);
+  }
+  svg:is([data-mo='start'], [data-mo='pre-commit']) {
+    color: var(--c-target);
+  }
+  svg:is([data-mo='send'], [data-mo='commit-msg']) {
+    color: var(--c-skill);
+  }
+  svg:is([data-mo='pre'], [data-mo='pre-push']) {
+    color: var(--warn);
+  }
+  svg:is([data-mo='post'], [data-mo='post-merge']) {
+    color: var(--c-mcp);
+  }
+  svg:is([data-mo='stop'], [data-mo='post-checkout']) {
+    color: var(--c-plugin);
+  }
+  svg[data-mo='compact'] {
+    color: var(--c-extra);
+  }
+  svg[data-mo='end'] {
+    color: var(--c-agent);
+  }
+  .hb-hid {
+    position: absolute;
+    top: -4px;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    font: inherit;
+    font-weight: 500;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+  }
+  .hb-hid:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @starting-style {
+    .hb-hid {
+      opacity: 0;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hb-hid:hover {
+      color: var(--ink);
+    }
+  }
+  /* The title and the buttons stay; only what is between them scrolls. */
+  .hb-body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .hb-body > * {
+    flex: none;
+  }
+  .hb-body > div:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+  .hb-body > .overflow-y-auto {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .hb-foot {
+    position: relative;
+  }
+  .hb-body > .hb-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: auto;
+    background: var(--sunken);
+  }
+  /* The close button keeps the top right corner to itself. */
+  .hb-body > div:first-child {
+    padding-inline-end: 52px !important;
+  }
+  .hb .ss-map-card:active {
+    transform: scale(0.985);
+  }
+  .hb .ss-map-card {
+    transition:
+      opacity 0.12s,
+      border-color 0.12s,
+      transform 0.16s cubic-bezier(0.23, 1, 0.32, 1),
+      background-color 0.2s;
+  }
+  .hb .ss-cat.sm {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--r-sm);
+  }
+  :is(.hb, .ss-dlg) .ss-cat.plain {
+    --c: var(--ink-2);
+    --cb: var(--sunken);
+  }
+  .hb-prog {
+    padding: 0 12px 0 7px;
+  }
+  .hb-prog.off b {
+    color: var(--ink-3);
+  }
+  .ss-map-card .hb-st {
+    flex: none;
+    font-weight: 500;
+  }
+  .ss-map-card .hb-st.bad {
+    color: var(--bad);
+  }
+  .ss-map-card .hb-st:is(.warn, .wait) {
+    color: var(--warn);
+  }
+  .hb .ss-map-card .text-bad {
+    color: var(--bad);
+  }
+  .hb-roll {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transition: transform 0.25s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  .hb-roll[data-roll] {
+    overflow: clip;
+  }
+  /* The cards and their lines keep up with the wheel; at rest they glide to where they go. */
+  .hb [data-moving] :is(.ss-map-node, .ss-map-lines path) {
+    transition: none;
+  }
+  /* The last row of a column with more hooks than fit: where it stands, and the way up and down. */
+  .hb-rest {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 5px 0 12px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+    background: var(--sunken);
+    border-radius: var(--r-inner);
+    outline: none;
+    transition: opacity 0.12s;
+  }
+  .hb-rest [aria-disabled='true'] {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .hb .ss-map-card.low {
+    padding: 0 10px;
+  }
+  .hb .ss-map-label[aria-pressed='true'] {
+    color: var(--ink);
+  }
+  /* What repeats stands on a tinted block, the same one the form of a new hook uses. */
+  .hb-block {
+    position: absolute;
+    border-radius: var(--r-box);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+    transition: opacity 0.12s;
+  }
+  .hb-block.ours {
+    background: var(--c-hooks-bg);
+  }
+  .hb-block.ours > span {
+    height: 32px;
+    padding-inline-start: 13px;
+    font-weight: 600;
+    color: var(--c-hooks);
+  }
+  .hb-block > span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    font: 500 11.5px/1 var(--f);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .hb-next {
+    fill: none;
+    stroke-width: 1.5 !important;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hb-bar {
+    width: 460px;
+  }
+  /* A line of text and one button still fit between the two groups of buttons. */
+  @media (min-width: 1280px) and (max-width: 1420px) {
+    .ss-map:not(.full) .hb-bar.short {
+      bottom: 20px;
+      width: auto;
+      max-width: calc(100% - 660px);
+    }
+  }
+  /* While a conversation plays, what runs is filled for as long as its step lasts. */
+  .hb .ss-map-card.now {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  .hb .ss-map-card.fire {
+    border-color: var(--l);
+    background: var(--l-bg);
+    transition-delay: 0.5s;
+  }
+  .hb .ss-map-card.fire.late {
+    transition-delay: 1.05s;
+  }
+  .hb-light {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    fill: none;
+    stroke: var(--l, var(--c-hooks));
+    stroke-width: 4;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  .hb-light path {
+    stroke-dasharray: 0.16 1.2;
+    stroke-dashoffset: 0.17;
+    animation: hb-run 0.55s cubic-bezier(0.77, 0, 0.175, 1) both;
+  }
+  /* At a missing file the light stops at the cross and goes out there. */
+  .hb-light path.stop {
+    animation-name: hb-halt;
+  }
+  @keyframes hb-halt {
+    from {
+      stroke-dashoffset: 0.17;
+    }
+    75% {
+      stroke-dashoffset: -0.84;
+      opacity: 1;
+    }
+    to {
+      stroke-dashoffset: -0.84;
+      opacity: 0;
+    }
+  }
+  .hb .hb-dead {
+    stroke-dasharray: 1 6;
+    stroke-linecap: round;
+  }
+  .hb .hb-x {
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  @keyframes hb-run {
+    from {
+      stroke-dashoffset: 0.17;
+    }
+    to {
+      stroke-dashoffset: -1.02;
+    }
+  }
+  @media (max-width: 1100px) {
+    .hb-side {
+      position: absolute;
+      inset: 12px 12px 12px auto;
+      z-index: 4;
+      margin: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hb-roll {
+      transition: none;
+    }
+    @starting-style {
+      .hb-side {
+        transform: none;
+      }
+    }
+    .hb-side.out {
+      transform: none;
+    }
+    .hb-light {
+      display: none;
+    }
+    .hb .ss-map-card:is(.fire, .fire.late) {
+      transition-delay: 0s;
+    }
+  }
+  .hb-days {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 56px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .hb-days > span {
+    display: flex;
+    flex: 1;
+    height: 100%;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .hb-days i {
+    width: 20px;
+    border-radius: 4px 4px 0 0;
+    background: var(--ink-2);
+  }
+  .hb-days > span:hover i {
+    filter: brightness(1.25);
+  }
+  /* The map keeps its left-to-right order in every language; its words keep their own. */
+  [dir='rtl']
+    .ss-map-world
+    :is(.hb-when b, small, .ss-map-head span, .hb-block span, .hb-rest span) {
+    direction: rtl;
+    text-align: left;
+  }
+}

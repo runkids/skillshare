@@ -68,7 +68,7 @@ docs() {
   local token
   token=$(call POST /extras/memory/guidance/plan '{"targets":["claude","codex"]}' | jq -r '.token')
   call POST /extras/memory/guidance/apply "$(jq -n --arg t "$token" '{targets: ["claude","codex"], token: $t}')" >/dev/null
-  note wiki/architecture.md $'# Architecture decisions\n\n## Shared memory\n\nClaude and Codex read the same Markdown notes from Skillshare.\nKeep durable decisions here and verify facts that may have changed.\n\n## Retrieval\n\nRead INDEX.md first, then only the notes relevant to the current task.\nUpdate notes when the user asks you to remember a decision.\n'
+  note wiki/architecture.md $'# Architecture decisions\n\n## Shared memory\n\nClaude and Codex read the same Markdown notes from Skillshare.\nKeep durable decisions here and verify facts that may have changed.\n\n## Retrieval\n\nRead index.md first, then only the notes relevant to the current task.\nUpdate notes when the user asks you to remember a decision.\n'
   note wiki/workflow-check.md $'# Workflow check\n\nRun the tests that cover a change before reporting it as done.\n'
 }
 

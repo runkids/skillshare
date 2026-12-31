@@ -1,4 +1,14 @@
-import { Bot, FileCog, FilePlus, FileText, Github, Library, Puzzle, Trash2 } from 'lucide-react';
+import {
+  Bot,
+  FileCog,
+  FilePlus,
+  FileText,
+  Github,
+  Library,
+  Puzzle,
+  SquareTerminal,
+  Trash2,
+} from 'lucide-react';
 import { file, review, saveThenSync, saveTwice, skill, syncButton, thenSync, turn } from './kit';
 import { button, holder, row, sheet, swap, type Story } from './story';
 
@@ -212,6 +222,76 @@ export const update: Story = {
   flies: [
     { at: 6, from: 'repo.0', to: 'mine.0', text: 'code-review', icon: Puzzle },
     { at: 9, from: 'repo.1', to: 'mine.1', text: 'pdf', icon: Puzzle },
+  ],
+  look: { 0: '' },
+};
+
+/** A CLI brings its own skill: agree to its command once, and later updates include it. */
+export const cliSkill: Story = {
+  beats: [2600, 900, 500, 2600, 500, 2500, 1900, 500, 2400, 1400],
+  says: [0, 3, 5, 6],
+  gap: 110,
+  cols: [
+    [
+      holder('cli', 'Rex', [skill('rex', { end: 'install.url.demo.new', endTone: 'new' })], {
+        icon: SquareTerminal,
+        w: 250,
+      }),
+    ],
+    [
+      sheet(
+        'ask',
+        'cliSkills.accept.runs',
+        [
+          row('rex skill setup --agent claude --autostart=false', {
+            from: 3,
+            typed: true,
+            icon: SquareTerminal,
+          }),
+        ],
+        { from: 3, until: 5, w: 500 },
+      ),
+      button('go', 'cliSkills.setUp', 2, {
+        next: [
+          { from: 3, name: 'cliSkills.accept.run', press: 4 },
+          { from: 6, name: 'update.tab.updateAll', press: 7 },
+        ],
+      }),
+    ],
+    [
+      holder(
+        'src',
+        SOURCE,
+        [
+          swap(
+            { text: 'rex', icon: Puzzle, until: 5, end: 'guide.demo.oldVersion', endTone: 'warn' },
+            {
+              text: 'rex',
+              icon: Puzzle,
+              from: 5,
+              until: 6,
+              wait: 0.9,
+              end: 'update.status.updated',
+              endTone: 'new',
+            },
+            { text: 'rex', icon: Puzzle, from: 6, until: 8, end: 'cliSkills.checkedOnUpdate' },
+            {
+              text: 'rex',
+              icon: Puzzle,
+              from: 8,
+              wait: 0.9,
+              end: 'update.status.updated',
+              endTone: 'new',
+            },
+          ),
+        ],
+        { w: 330 },
+      ),
+    ],
+  ],
+  flies: [
+    { at: 5, from: 'cli.0', to: 'src.0', text: 'rex', icon: Puzzle },
+    { at: 8, from: 'cli.0', to: 'src.0', text: 'rex', icon: Puzzle },
   ],
   look: { 0: '' },
 };

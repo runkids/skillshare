@@ -60,7 +60,10 @@ source recovery; target backups do not replace source version control.
 - A symlink or junction placed directly under the skills source is ignored unless
   `follow_source_links: true` is set; then it is followed one level under its link name,
   `skillshare link <path> [--name <name>] [--enable]` creates one after the same safety
-  checks (a junction on Windows). `skillshare unlink <name>` or dashboard **Unlink**
+  checks (a junction on Windows). For sources inside the project, `link -p` adds a managed
+  `.gitignore` rule. Check warnings before committing. A previously tracked link stays
+  tracked until you remove it from the Git index. Restoring the link restores the rule.
+  `skillshare unlink <name>` or dashboard **Unlink**
   moves only the link to trash. `uninstall <link>/<skill>` trashes the skill
   from the real checkout, and an unavailable link target holds back pruning, including
   read failures while traversing the target or its subdirectories, even after some

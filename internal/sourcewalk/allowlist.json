@@ -32,6 +32,14 @@
     "note": "Compare agent target contents"
   },
   {
+    "file": "internal/install/command.go",
+    "function": "collectCommandSkills",
+    "callee": "os.ReadDir",
+    "root": "skills",
+    "reason": "skill-dir",
+    "note": "List the skills a CLI wrote into a temporary home folder"
+  },
+  {
     "file": "internal/install/placement.go",
     "function": "folderShape",
     "callee": "filepath.WalkDir",
@@ -528,6 +536,14 @@
     "note": "Inspect unmanaged hook files"
   },
   {
+    "file": "internal/hooks/runs.go",
+    "function": "(*RunCache).scan",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "hooks",
+    "note": "Find an Agent's session logs to count hook runs; never a source folder"
+  },
+  {
     "file": "internal/hub/drafts.go",
     "function": "(DraftStore).List",
     "callee": "os.ReadDir",
@@ -672,8 +688,16 @@
     "note": "Prune MCP backup records"
   },
   {
-    "file": "internal/memory/store.go",
-    "function": "walkNotes",
+    "file": "internal/memory/library.go",
+    "function": "rootFiles",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "memory",
+    "note": "Finds the root index and lessons file under the names on disk"
+  },
+  {
+    "file": "internal/memory/discovery.go",
+    "function": "walkReadable",
     "callee": "filepath.WalkDir",
     "root": "walkRoot",
     "reason": "memory",
@@ -814,6 +838,14 @@
     "root": "anchor",
     "reason": "plugin",
     "note": "Verify Pi lock directory is empty through os.File"
+  },
+  {
+    "file": "internal/plugin/roam_discover.go",
+    "function": "roamAddArgument",
+    "callee": "os.ReadDir",
+    "root": "dir",
+    "reason": "plugin",
+    "note": "Inspect immediate plugin collection folders for Pi Roam manifests"
   },
   {
     "file": "internal/plugin/source.go",
@@ -1081,7 +1113,7 @@
   },
   {
     "file": "internal/sync/copy.go",
-    "function": "DirStampWithIgnore",
+    "function": "dirStamp",
     "callee": "filepath.Walk",
     "root": "dir",
     "reason": "skill-dir",
@@ -1115,7 +1147,7 @@
     "file": "internal/sync/extras.go",
     "function": "CollectExtraFiles",
     "callee": "filepath.Walk",
-    "root": "targetDir",
+    "root": "walkTarget",
     "reason": "extras",
     "note": "Collect extra files from target"
   },
@@ -1123,7 +1155,7 @@
     "file": "internal/sync/extras.go",
     "function": "discoverExtraFiles",
     "callee": "filepath.Walk",
-    "root": "sourcePath",
+    "root": "walkRoot",
     "reason": "extras",
     "note": "Discover extra source files"
   },
@@ -1147,7 +1179,7 @@
     "file": "internal/sync/extras.go",
     "function": "pruneExtraManagedFiles",
     "callee": "filepath.Walk",
-    "root": "targetPath",
+    "root": "walkRoot",
     "reason": "extras",
     "note": "Prune managed extra target files"
   },
@@ -1155,7 +1187,7 @@
     "file": "internal/sync/extras.go",
     "function": "pruneExtraOrphans",
     "callee": "filepath.Walk",
-    "root": "targetPath",
+    "root": "walkRoot",
     "reason": "extras",
     "note": "Prune orphan extra target files"
   },

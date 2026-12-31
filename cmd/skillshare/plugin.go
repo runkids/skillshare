@@ -74,9 +74,9 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 			}
 			switch a {
 			case "--target":
-				o.request.Targets = append(o.request.Targets, plugin.NormalizeTarget(v))
+				o.request.Targets = append(o.request.Targets, config.SupportedTargetName(plugin.NormalizeTarget(v), plugin.Targets))
 			case "--from":
-				o.request.From = plugin.NormalizeTarget(v)
+				o.request.From = config.SupportedTargetName(plugin.NormalizeTarget(v), plugin.Targets)
 			case "--plugin":
 				o.request.Plugin = v
 			case "--name":
@@ -138,7 +138,7 @@ func parsePluginOptions(args []string) (pluginOptions, error) {
 				return o, fmt.Errorf("prune takes one target, omp or an OMP account; without one it covers the unused plugin copies of every tool")
 			}
 		}
-	case "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
+	case "retry", "list", "sync", "check", "inspect", "unimport", "remove", "update", "enable", "disable":
 		if positional != "" {
 			if o.request.Name != "" {
 				return o, fmt.Errorf("specify one package name")
@@ -193,6 +193,16 @@ func pluginContext(args []string) (*plugin.Service, []string, error) {
 	if mode == modeProject {
 		s.ConfigPath = config.ProjectConfigPath(cwd)
 		s.ProjectRoot = cwd
+	} else if slices.Contains(rest, "pi-roam") {
+		if _, err := os.Stat(s.ConfigPath); err == nil {
+			cfg, err := config.LoadReadOnlyPath(s.ConfigPath)
+			if err != nil {
+				return nil, nil, err
+			}
+			s.Accounts = pluginAccounts(cfg)
+		} else if !os.IsNotExist(err) {
+			return nil, nil, err
+		}
 	} else if cfg, err := config.Load(); err == nil {
 		s.Accounts = pluginAccounts(cfg)
 	}
@@ -229,6 +239,12 @@ func runPluginCommand(args []string) error {
 	o, err := parsePluginOptions(rest)
 	if err != nil {
 		return err
+	}
+	if slices.Contains(o.request.Targets, "pi-roam") || o.request.From == "pi-roam" {
+		return runRoamPlugin(s, o)
+	}
+	if o.request.Action == "retry" {
+		return fmt.Errorf("retry requires --target pi-roam")
 	}
 	if o.request.Action == "sync" && s.ProjectRoot != "" {
 		if err := prepareProject(s.ProjectRoot, o.json, !o.dryRun); err != nil {
@@ -692,6 +708,11 @@ func executePlugin(s *plugin.Service, o pluginOptions) error {
 				if r.Message != "" {
 					ui.Note(r.Message)
 				}
+				for _, c := range p.Changes {
+					if r.Status == "installed" && c.Name == r.Name && c.Target == r.Target {
+						noteAddedComponents(c)
+					}
+				}
 			}
 			printPluginSkippedTargets(result.SkippedTargets)
 			if len(bundleUpdateAll) > 0 {
@@ -756,6 +777,12 @@ func logPluginOperation(s *plugin.Service, action string, err error, start time.
 	}
 }
 
+func noteAddedComponents(c plugin.Change) {
+	if len(c.AddedComponents) > 0 {
+		ui.Note("new since the installed version: " + strings.Join(c.AddedComponents, ", "))
+	}
+}
+
 // printPluginPlan prints one row per change, marking blocked ones as
 // failures, with what each includes and why beneath.
 func printPluginPlan(p *plugin.Plan) {
@@ -786,6 +813,7 @@ func printPluginPlan(p *plugin.Plan) {
 		if len(c.Components) > 0 {
 			ui.Note("includes " + strings.Join(c.Components, ", "))
 		}
+		noteAddedComponents(c)
 		if c.Message != "" {
 			ui.Note(c.Message)
 		}

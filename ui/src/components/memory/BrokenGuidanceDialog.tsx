@@ -34,6 +34,7 @@ export default function BrokenGuidanceDialog({
             copiedLabel={t('memory.copied')}
             errorMessage={t('memory.copyFailed')}
             unstyled
+            animateWidth
             className="ss-btn ghost sm"
           />
         )

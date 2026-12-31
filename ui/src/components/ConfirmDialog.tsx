@@ -9,6 +9,8 @@ interface ConfirmDialogProps {
   onConfirm: (e: MouseEvent) => void;
   onCancel: () => void;
   title: string;
+  titleClassName?: string;
+  subtitle?: ReactNode;
   message: ReactNode;
   confirmText?: string;
   cancelText?: string;
@@ -16,6 +18,8 @@ interface ConfirmDialogProps {
   loading?: boolean;
   /** The confirm button waits, such as for what the dialog shows to load. */
   disabled?: boolean;
+  /** Nothing to confirm after all: only the way out is left. */
+  hideConfirm?: boolean;
   wide?: boolean;
   /** A second choice shown before the confirm button. */
   extraAction?: { label: string; onClick: () => void };
@@ -28,12 +32,15 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
   title,
+  titleClassName,
+  subtitle,
   message,
   confirmText,
   cancelText,
   variant = 'default',
   loading = false,
   disabled = false,
+  hideConfirm = false,
   wide = false,
   extraAction,
   focusNext,
@@ -51,7 +58,7 @@ export default function ConfirmDialog({
       ariaLabel={title}
       focusNext={focusNext}
     >
-      <DialogHeader title={title} />
+      <DialogHeader title={title} titleClassName={titleClassName} subtitle={subtitle} />
       <div className="db text-ink-2 overflow-y-auto">{message}</div>
       <div className="df">
         {resolvedCancelText && (
@@ -64,14 +71,16 @@ export default function ConfirmDialog({
             {extraAction.label}
           </Button>
         )}
-        <Button
-          variant={variant === 'danger' ? 'danger' : 'primary'}
-          onClick={onConfirm}
-          loading={loading}
-          disabled={disabled}
-        >
-          {resolvedConfirmText}
-        </Button>
+        {!hideConfirm && (
+          <Button
+            variant={variant === 'danger' ? 'danger' : 'primary'}
+            onClick={onConfirm}
+            loading={loading}
+            disabled={disabled}
+          >
+            {resolvedConfirmText}
+          </Button>
+        )}
       </div>
     </DialogShell>
   );

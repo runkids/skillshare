@@ -149,10 +149,10 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 }
 
 // discoverSource lists what a repository, an archive or a local folder holds.
-func discoverSource(source *install.Source, onProgress install.ProgressCallback) (*install.DiscoveryResult, error) {
+func discoverSource(source *install.Source, commands *install.CommandRunner, onProgress install.ProgressCallback) (*install.DiscoveryResult, error) {
 	switch {
-	case source.Type == install.SourceTypeArchive:
-		return install.DiscoverArchive(source, onProgress)
+	case source.Type.IsPackage():
+		return install.DiscoverPackage(source, commands, onProgress)
 	case source.Type == install.SourceTypeLocalPath:
 		return install.DiscoverLocal(source)
 	case source.HasSubdir():
@@ -174,10 +174,19 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		AuditThreshold: opts.AuditThreshold,
 	}
 
+	if command, ok := install.SourceCommand(source.Raw); ok && opts.DryRun {
+		ui.Row(ui.MarkNone, "Command", command, ui.RowWidth("Command"))
+		ui.Note("A preview does not run the command, so the skills it provides are not known.")
+		ui.DryRun()
+		return logSummary, nil
+	}
+
 	// Clone with a spinner; the Source row follows once it is done
 	progressMsg := "Cloning " + sourceLabel(source.Raw) + "..."
 	if source.Type == install.SourceTypeArchive {
 		progressMsg = "Downloading archive..."
+	} else if source.Type == install.SourceTypeCommand {
+		progressMsg = "Running " + sourceLabel(source.Raw) + "..."
 	} else if source.Type == install.SourceTypeLocalPath {
 		progressMsg = "Reading " + sourceLabel(source.Raw) + "..."
 	} else if source.HasSubdir() && source.GitHubOwner() != "" && source.GitHubRepo() != "" {
@@ -190,7 +199,7 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		}
 	}
 
-	discovery, err := discoverSource(source, opts.OnProgress)
+	discovery, err := discoverSource(source, opts.Commands, opts.OnProgress)
 	if err != nil {
 		treeSpinner.Fail("Failed to prepare source")
 		return logSummary, err
@@ -504,7 +513,7 @@ func askAndInstallSkills(skills []install.SkillInfo, discovery *install.Discover
 }
 
 func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source, cfg *config.Config, opts install.InstallOptions) error {
-	if !opts.Update && source.Type != install.SourceTypeArchive {
+	if !opts.Update && !source.Type.IsPackage() {
 		return nil
 	}
 	if len(skills) > 1 {
@@ -518,8 +527,8 @@ func resolveSkillUpdateNames(skills []install.SkillInfo, source *install.Source,
 		}
 		key := strings.ToLower(name)
 		if names[key] {
-			if source.Type == install.SourceTypeArchive {
-				return fmt.Errorf("selected archive skills share the install name %q; select each member separately with --name", name)
+			if source.Type.IsPackage() {
+				return fmt.Errorf("selected skills share the install name %q; select each member separately with --name", name)
 			}
 			return fmt.Errorf("skill name collision after resolving installed names: %s; update each installed skill by name instead", name)
 		}
@@ -1218,6 +1227,9 @@ func renderSkillMeta(skill install.SkillInfo) {
 
 // sourceLabel is an install source for display, with the home folder as ~.
 func sourceLabel(raw string) string {
+	if command, ok := install.SourceCommand(raw); ok {
+		return command
+	}
 	if rest, ok := strings.CutPrefix(raw, "file://"); ok {
 		return "file://" + utils.FoldHomePath(rest)
 	}

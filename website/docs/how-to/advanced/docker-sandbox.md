@@ -211,7 +211,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -229,7 +235,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+The `home` volume is an `emptyDir`, so your config and installed skills are lost when the Pod is replaced. To keep them, use a PersistentVolumeClaim that UID 10001 can write to instead.
 
 ---
 
@@ -464,8 +482,13 @@ The CI image's entrypoint is `skillshare` itself, so you pass subcommands direct
 # Audit with threshold
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
-# Dry-run install to verify a repo
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+# Dry-run install to verify a repo. A fresh container has no config, and
+# install reads it before --dry-run, so initialize in the same container.
+# The image's entrypoint is skillshare, so override it to run both.
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox image

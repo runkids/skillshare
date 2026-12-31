@@ -73,6 +73,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | No |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | No |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | No |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | No |
 | qoder | `~/.qoder/AGENTS.md`, 그리고 `~/.qoder/rules/` | `AGENTS.md`, 그리고 `.qoder/rules/` | Yes |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Yes |
@@ -436,7 +437,7 @@ project mode의 import는 target 파일 기준 상대 경로를 사용하므로 
 ## 백업 {#backups}
 
 skillshare는 파일을 교체하거나 제거하거나 사용자가 작성한 내용을 바꾸기 전에 백업합니다.
-자체 import 줄을 추가하거나 제거할 때는 백업하지 않습니다. 각 파일의 최근 10개 버전이
+자체 import 줄을 추가하거나 제거할 때는 백업하지 않습니다. 기본적으로 각 파일의 최근 10개 버전이
 skillshare의 state 디렉터리, 즉 macOS와 Linux에서는
 `~/.local/state/skillshare/extras/backups/`(`XDG_STATE_HOME` 변수가 설정되어 있으면
 `$XDG_STATE_HOME/skillshare/extras/backups/`)에 보관됩니다.

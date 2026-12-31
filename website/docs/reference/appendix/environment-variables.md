@@ -61,6 +61,7 @@ Some targets, such as OpenCode and Crush, keep their skills under it too; see [T
 
 :::note
 If you set `XDG_CONFIG_HOME` after initial setup, move your existing `~/.config/skillshare/` directory to the new location manually.
+Update only the paths under `sources:` in `config.yaml` that pointed into the old directory. Run `skillshare sync -g` to refresh the global links.
 :::
 
 ---

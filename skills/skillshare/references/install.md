@@ -12,6 +12,14 @@ without Git tracking or refs. A URL with a query is never recorded: the skill
 installs with a warning as an unmanaged copy, `check` and `update` skip it, and
 installing the URL again with `--force` and the same `--name`/`--into` updates it.
 
+`install --from-command "<command>"` installs the skills a CLI ships, such as `"yaak agent install"`: the command
+runs without a shell in a temporary home folder and `update` runs it again. Typing it approves it on this computer
+only; ask the user before running a command they did not give you, and never put a token in it (it is saved as plain
+text). `check` does not run it. When a CLI renames its command, run `install --from-command "<new command>"`; no
+`--force` is needed and the old copy goes to the trash. `update` also offers a source for unrecorded skills of Orca,
+Herdr, Herdr Core, Rex, Yaak, msgvault and roborev when that CLI is installed, but asks in a terminal: with
+`--json` or without a terminal it only names them.
+
 Skills normally keep their directory name. For generic `skill` or `skills` directories,
 a valid `SKILL.md` frontmatter `name` is used, lowercased with spaces normalized to hyphens
 (e.g. `MinerU Document Extractor` → `mineru-document-extractor`). Missing, invalid,
@@ -173,7 +181,7 @@ folder. `--track --kind agent` on a repository without agents is refused.
 **Tracked repos:** Prefixed with `_`, nested with `__` (e.g., `_team__frontend__ui`).
 Tracked custom names must not contain path separators (`/`, `\`) or `..`.
 
-**No-arg install:** `skillshare install` (global) or `skillshare install -p` (project) installs all remote skills listed in `config.yaml`. Useful for new machines, new team members, or reproducing a skill setup from a shared config.
+**No-arg install:** `skillshare install -g` restores missing skills from `.metadata.json` in the skills source (usually `~/.config/skillshare/skills/`). Global `config.yaml` holds machine settings. Keep the record private because it may contain credentials or commands. Do not overwrite an existing record. Back up local edits separately. In a project, `skillshare install -p` reads `.skillshare/config.yaml`.
 
 **Sharing a project's installed skills:** `config.yaml` declares skills from a repository and from relative local paths; teammates get them with `install -p`. Commit the files of a skill copied from an absolute path, and of every installed skill when the project was set up with `init -p --config local`; the install output names the folders (not with `--json`). A skill from an absolute path is still declared with `--track` or when the skills folder is outside the project; the install warns that teammates cannot get it. An existing entry or ignore rule stays: the install warns and says what to change. A tracked repo cannot be committed, so with a local config it stays on one machine.
 

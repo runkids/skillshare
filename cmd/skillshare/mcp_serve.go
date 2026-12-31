@@ -73,7 +73,7 @@ func cmdMCPServe(args []string) error {
 	}
 
 	// A gateway chooses the working directory, so only -p selects project mode.
-	b := &skillserve.Builder{Target: target}
+	b := &skillserve.Builder{}
 	var targets map[string]config.TargetConfig
 	var edit *skillserve.EditOptions
 	if mode == modeProject {
@@ -103,6 +103,8 @@ func cmdMCPServe(args []string) error {
 		}
 	}
 	if target != "" {
+		target = config.ResolveTargetKey(targets, target)
+		b.Target = target
 		tc, ok := targets[target]
 		if !ok {
 			return fmt.Errorf("unknown target %q", target)

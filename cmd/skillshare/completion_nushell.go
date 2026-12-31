@@ -59,7 +59,7 @@ export extern "skillshare updates" [
 # Project command
 def "nu-complete skillshare project" [] { [list show add edit sync remove localize share] }
 def "nu-complete skillshare project-naming" [] { [flat standard prefixed] }
-def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder] }
+def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder] }
 
 export extern "skillshare project" [
     subcommand?: string@"nu-complete skillshare project"
@@ -109,7 +109,7 @@ def "nu-complete skillshare mcp" [] {
 }
 
 def "nu-complete skillshare mcp-target" [] {
-    [claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp]
+    [claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp]
 }
 
 def "nu-complete skillshare account-agent" [] {
@@ -117,11 +117,11 @@ def "nu-complete skillshare account-agent" [] {
 }
 
 def "nu-complete skillshare hooks" [] {
-    [add disable edit enable external import list remove restore sync]
+    [add blocked disable edit enable external import list remove restore sync]
 }
 
 def "nu-complete skillshare plugin-target" [] {
-    [claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app]
+    [claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi pi-roam opencode omp herdr-app]
 }
 
 def "nu-complete skillshare plugin-from" [] {
@@ -179,6 +179,17 @@ export extern "skillshare hooks" [
 ]
 
 export extern "skillshare hooks external" [
+    command?: string@[list add remove]
+    --command: string        # Hook command pattern; * matches anything
+    --file: string           # Hook file or folder name, not a path
+    --dry-run(-n)            # Preview changes
+    --json                   # JSON output
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare hooks blocked" [
     command?: string@[list add remove]
     --command: string        # Hook command pattern; * matches anything
     --file: string           # Hook file or folder name, not a path
@@ -303,6 +314,10 @@ def "nu-complete skillshare backup-files" [] {
         { value: "list", description: "List files with saved versions" }
         { value: "show", description: "Show versions of one file" }
         { value: "restore", description: "Restore a saved version" }
+        { value: "cleanup", description: "Preview file history cleanup" }
+        { value: "delete", description: "Preview deleting one version" }
+        { value: "purge", description: "Preview deleting a file history" }
+        { value: "retention", description: "View or set local file limits" }
     ]
 }
 
@@ -414,6 +429,7 @@ export extern "skillshare install" [
     --update(-u)             # Update if exists
     --dry-run(-n)            # Preview changes
     --frozen                 # Fail unless skills match the lockfile
+    --from-command: string   # Install the skills a CLI ships by running its command
     --skip-audit             # Skip security audit
     --audit-verbose          # Verbose audit output
     --audit-threshold: string@"nu-complete skillshare audit-threshold"
@@ -545,7 +561,52 @@ export extern "skillshare backup files" [
     command?: string@"nu-complete skillshare backup-files"
     path?: string
     id?: string
-    --unlink                 # restore: replace a symlink
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files retention" [
+    --keep: int
+    --days: int
+    --max-mb: int
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files cleanup" [
+    --missing
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files delete" [
+    path: string
+    id: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files purge" [
+    path: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files restore" [
+    path: string
+    id: string
+    --unlink
     --dry-run(-n)            # Preview changes
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
@@ -835,7 +896,7 @@ export extern "skillshare extras" [
 ]
 
 export extern "skillshare extras memory" [
-    command?: string@[init list show write delete instructions recall doctor brief handoff resume]
+    command?: string@[init list show write delete instructions recall doctor brief handoff resume archive restore recap]
     argument?: string        # Relative Markdown path, search query or handoff ID
     --from: string           # Input file or - for stdin
     --version: string        # Last read hash for updates
@@ -843,6 +904,16 @@ export extern "skillshare extras memory" [
     --update-mode: string    # instructions: passive or active
     --limit: int             # recall: maximum hits
     --include-superseded     # recall: include old decisions
+    --include-archived       # recall: include archived notes
+    --related                # recall and brief: follow links and backlinks
+    --compact                # brief: only selected sections in JSON
+    --include-skipped        # recall: include indexes, logs, drafts and deprecated notes
+    --log                    # init: record note changes in log.md
+    --lines: string          # show/write: inclusive lines A:B
+    --suggest                # doctor: suggest notes to compare or review
+    --preview                # write: check a draft without saving
+    --reason: string         # archive: why the note no longer applies
+    --days: int              # recap: days to look back
     --query: string          # brief: search terms
     --budget: int            # brief: character budget
     --handoffs               # brief: include local handoffs

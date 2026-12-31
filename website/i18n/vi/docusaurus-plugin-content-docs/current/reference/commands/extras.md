@@ -24,6 +24,8 @@ Trong dashboard, **Extras → Thư mục & file** liệt kê từng extra cùng 
 
 ### `extras memory`
 
+Trong công cụ hỗ trợ lệnh gạch chéo, hãy thử `/skillshare memory sắp xếp ghi chú cũ` hoặc `/skillshare memory hãy mơ`. Lệnh đầu tìm ghi chú trùng và liên kết hỏng. Lệnh sau so sánh bài học từ các sự kiện độc lập. Agent đề xuất thay đổi và chờ bạn duyệt.
+
 Quản lý các ghi chú Markdown dùng chung, thuộc sở hữu của người dùng, trong một extra có tên `memory`. Các file
 hoạt động với mọi trình chỉnh sửa văn bản. Bộ nhớ tự động gốc của agent vẫn tách biệt.
 
@@ -40,16 +42,19 @@ skillshare extras memory instructions --update-mode active -g
 
 | Lệnh con | Hành vi |
 |---|---|
-| `init` | Đăng ký một extra thư mục không có target và tạo các mẫu `INDEX.md` và `LEARNED.md` còn thiếu; giữ nguyên các file và cấu hình hiện có |
+| `init` | Đăng ký một extra thư mục không có target và tạo các mẫu `index.md` và `learned.md` còn thiếu; giữ nguyên các file và cấu hình hiện có. `INDEX.md` và `LEARNED.md` được tính là đã tồn tại. `--log` bật [nhật ký thay đổi](#change-log) trong một thư mục bạn đang dùng |
 | `list` | Liệt kê ghi chú; `--search <text>` tìm kiếm trong tên file và nội dung, không phân biệt chữ hoa/thường |
-| `recall <query>` | Trả về các đoạn văn đã xếp hạng kèm đường dẫn, khoảng dòng và trích đoạn. `--limit <n>` chấp nhận 1–50 (mặc định 5). Dùng `--include-superseded` để tìm kiếm trực tiếp trong văn bản lịch sử. |
-| `doctor` | Kiểm tra các ghi chú không đọc được, liên kết chỉ mục bị hỏng, ghi chú chưa được liệt kê và các thay thế không hợp lệ mà không chỉnh sửa. Đánh dấu `INDEX.md` vượt quá 4.000 điểm mã Unicode và các đoạn văn trùng lặp ít nhất 80 điểm mã sau khi chuẩn hóa khoảng trắng. |
-| `brief` | Đóng gói `## Pinned` từ `INDEX.md` trước, rồi đến ID và trạng thái tác vụ đang hoạt động tùy chọn (`--handoffs`), các kết quả khớp cho `--query <text>` và các đường dẫn được liên kết còn lại. `--budget <n>` đếm điểm mã Unicode (1–20.000, mặc định 2.000). Nếu chỉ riêng các mục đã ghim đã vượt quá, lệnh sẽ thất bại. JSON bao gồm `omitted` và `truncated`. |
+| `recall <query>` | Trả về các đoạn văn đã xếp hạng kèm đường dẫn, khoảng dòng và trích đoạn. `--limit <n>` chấp nhận 1–50 (mặc định 5). Dùng `--include-superseded` để tìm kiếm trực tiếp trong văn bản lịch sử và `--include-archived` để tìm trong ghi chú đã lưu trữ. `--include-skipped` thêm các ghi chú mà một [thư mục có khai báo](#memory-frontmatter) bỏ qua. |
+| `archive <note.md>` | Lưu trữ tại chỗ với `--reason <text>` trên một dòng và `--version <hash>`. Không dùng cho chỉ mục hoặc file bài học. |
+| `restore <note.md>` | Chỉ xóa các khóa lưu trữ, với `--version <hash>` hiện tại. |
+| `recap` | Xem thay đổi trong `--days <n>` ngày (1–365, mặc định 7) và kết quả kiểm tra hiện tại. Không tải lịch sử từ xa. |
+| `doctor` | Kiểm tra các ghi chú không đọc được, liên kết chỉ mục bị hỏng, ghi chú chưa được liệt kê, các thay thế không hợp lệ và frontmatter không dùng được, mà không chỉnh sửa. Báo `index.md` nằm cạnh `INDEX.md` trong bất kỳ thư mục nào là `index_conflict`, và không đề xuất cách sửa nào khác cho hai file này cho đến khi bạn gộp chúng. Đánh dấu chỉ mục vượt quá 4.000 điểm mã Unicode và các đoạn văn trùng lặp ít nhất 80 điểm mã sau khi chuẩn hóa khoảng trắng. |
+| `brief` | Đóng gói `## Pinned` từ chỉ mục trước, rồi đến ID và trạng thái tác vụ đang hoạt động tùy chọn (`--handoffs`), các kết quả khớp cho `--query <text>` và các đường dẫn được liên kết còn lại. `--budget <n>` đếm điểm mã Unicode (1–20.000, mặc định 2.000). Nếu chỉ riêng các mục đã ghim đã vượt quá, lệnh sẽ thất bại. JSON bao gồm `omitted` và `truncated`. |
 | `handoff` | Liệt kê các tác vụ đang hoạt động. Thêm `<id> --from <file>` hoặc `<id> --from -` để xem trước một ảnh chụp cục bộ mới. Thêm `--apply` để lưu nó. |
 | `resume <id>` | Đọc mà không nhận việc. Dùng `--claim <owner>` cho một tác vụ đang chờ hoặc `--complete` cho bất kỳ tác vụ đang hoạt động nào. Cả hai thay đổi đều yêu cầu `--version <hash>` từ lần `resume <id> --json` mới nhất. |
 | `show <note.md>` | In một ghi chú; `--json` bao gồm hash `version` của nó |
 | `write <note.md>` | Đọc nội dung UTF-8 từ `--from <file>` hoặc `--from -` (stdin) |
-| `instructions` | In một khối hướng dẫn được đánh dấu phạm vi/hash; source của dự án bên trong repo dùng đường dẫn tương đối với thư mục gốc dự án. Cả hai chế độ đều đọc `INDEX.md` vào đầu mỗi tác vụ. `--update-mode passive` (mặc định) yêu cầu agent chỉ ra các sự thật đáng lưu giữ và chỉ cập nhật ghi chú khi được yêu cầu; `--update-mode active` khiến chúng lưu các sự thật như vậy ở đây thay vì trong bộ nhớ riêng của công cụ và đề xuất các ghi chú mà chúng chưa chắc chắn |
+| `instructions` | In một khối hướng dẫn được đánh dấu phạm vi/hash; source của dự án bên trong repo dùng đường dẫn tương đối với thư mục gốc dự án. Khối nêu tên chỉ mục đúng như trên đĩa; khi không có chỉ mục, nó yêu cầu agent tìm kiếm. Cả hai chế độ đều đọc chỉ mục vào đầu mỗi tác vụ. `--update-mode passive` (mặc định) yêu cầu agent chỉ ra các sự thật đáng lưu giữ và chỉ cập nhật ghi chú khi được yêu cầu; `--update-mode active` khiến chúng lưu các sự thật như vậy ở đây thay vì trong bộ nhớ riêng của công cụ và đề xuất các ghi chú mà chúng chưa chắc chắn |
 | `delete <note.md> --version <hash>` | Backup và xóa phiên bản đã đọc gần nhất; từ chối các phiên bản cũ hoặc thiếu |
 
 Mọi lệnh con đều chấp nhận `--json` và `--help` / `-h`. Dùng `--global` / `-g` hoặc `--project` / `-p`.
@@ -60,17 +65,165 @@ Phạm vi được tự động phát hiện khi bị bỏ qua. Source mặc đ�
 trong một dự án. `sources.extras`, `extras_source` toàn cục và các ghi đè
 `source` riêng cho từng extra hiện có tuân theo cùng cách phân giải như các extras khác.
 
-Recall quét các phần Markdown cục bộ mà không cần cơ sở dữ liệu. Nó tách truy vấn theo khoảng trắng, bỏ qua chữ hoa/thường và xếp hạng các kết quả khớp đầy đủ trên các kết quả khớp một phần. Kết quả khớp tiêu đề và đường dẫn phá vỡ thế hòa trước thứ tự đường dẫn và dòng. Các kiểm tra chất lượng truy xuất dùng ghi chú kiểm tra tổng hợp và chạy trong quá trình phát triển. Không có lệnh đánh giá riêng.
+Recall tìm trong Markdown cục bộ mà không cần cơ sở dữ liệu. Truy vấn được tách theo khoảng trắng và dấu câu thông dụng, không phân biệt chữ hoa hay thường. Tiêu đề cha có thể bổ sung từ khớp cho mục con. Từ nguyên vẹn được ưu tiên hơn cặp chữ Hán liền nhau. Nếu bằng điểm, xét tiêu đề, gợi ý, đường dẫn rồi số dòng. Kiểm thử dùng ghi chú giả lập.
 
-Để cho nghỉ hưu cả một ghi chú, hãy đặt dòng độc lập này trong 20 dòng đầu tiên của nó, ngoài các khối mã.
+Trong JSON tóm tắt, `budget` và `used` là giới hạn và số ký tự Unicode của văn bản trả về. `archived` và `superseded` đếm ghi chú đã lưu trữ và đã thay thế trong thư mục hiện tại, và `skipped` đếm theo lý do các ghi chú khác bị bỏ qua. Mục khớp có `topic` và `matched`.
 
-```md
-> Superseded by [Current workflow](workflow.md)
+Chỉ trong bộ nhớ dự án, liệt kê các file dự án trong `x-skillshare-watch`, chẳng hạn `README.md#Build` hoặc `ui/package.json`. Dùng đường dẫn tương đối từ gốc dự án và tiêu đề chính xác. `doctor` và `recap` báo `source_changed` khi tệp mới hơn ghi chú và `source_missing` nếu không xác minh được tệp hoặc tiêu đề. Kiểm tra tiêu đề chỉ đọc Markdown UTF-8 tối đa 1 MiB, bỏ qua liên kết tượng trưng và đường dẫn ẩn. Checkout có thể đổi thời gian tệp và việc lưu ghi chú đặt lại mốc so sánh. Cả hai kết quả đều không ẩn hay thay đổi ghi chú.
+
+#### Đọc và sửa một đoạn {#memory-passages}
+
+Giữ cùng phạm vi (`-p` cho dự án, `-g` cho ghi chú chung). Dùng số dòng từ `recall` với `show --lines A:B --json` để lấy nguyên văn và `version` của cả tệp. Dòng bắt đầu từ 1 và bao gồm cả hai đầu. Truyền phiên bản này và phần nội dung thay thế không trống cho `write --lines`. Để sửa frontmatter, hãy sửa toàn bộ tệp.
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from ./replacement.txt --preview --json -p
+skillshare extras memory doctor --suggest --json -p
 ```
 
-Phân giải liên kết tương đối với ghi chú cũ trong cùng thư mục bộ nhớ. Các liên kết recall và briefing đi theo các chuỗi hợp lệ. Target thiếu, chu trình và dấu hiệu xung đột giữ nguyên bản gốc hiển thị kèm cảnh báo. `show` luôn đọc file được yêu cầu.
+`write --preview` kiểm tra bản nháp mà không lưu. So sánh `location` trong tệp đã lưu với `peer` trong bản nháp. Bỏ `--version` và `--lines` khi tạo tệp mới. Sau khi kiểm tra và được chấp thuận, chạy lại với cùng dữ liệu, bỏ `--preview`. Nếu phiên bản thay đổi, hãy đọc lại.
 
-ID tác vụ bắt đầu bằng một chữ cái hoặc chữ số ASCII và có thể chứa chữ cái, chữ số, `_` và `-` (tổng cộng 64 ký tự). Handoff ở lại trên máy này. Tác vụ toàn cục không có nhánh hoặc commit. Nếu một checkout biến mất, bạn vẫn có thể đóng các tác vụ của nó trong dashboard toàn cục. File đã hoàn thành vẫn đọc được theo ID. Dưới mục **Đã đóng**, hãy xóa một handoff đã hoàn thành để giải phóng ID của nó. **Xóa tất cả** trong chế độ xem toàn cục bao gồm các handoff đã đóng từ mọi dự án. Việc xóa loại bỏ mục khỏi danh sách và giữ một backup cục bộ trong `extras/backups/`. Nó không thu hồi dung lượng lưu trữ mà ảnh chụp sử dụng. Hãy restore nó từ **Backup → Files**. Hãy rà soát nội dung để tìm dữ liệu nhạy cảm trước khi xuất nó.
+`doctor --suggest` liệt kê các mục cần xem xét thay cho chẩn đoán. Cả hai lần kiểm tra trả về tối đa 20 gợi ý kèm đường dẫn và số dòng. `omitted` và `unreadable` cho biết số mục bị bỏ qua và không đọc được nếu có. Độ giống và xung đột chỉ là ước tính. Kiểm tra nguồn, ngày xem lại và ghi chú thay thế trước khi hợp nhất hoặc lưu trữ. Các lệnh kiểm tra không thay đổi ghi chú.
+
+#### Thông tin nhạy cảm {#sensitive-information}
+
+Hãy coi thư mục bộ nhớ là công khai: nó có thể được đồng bộ, chia sẻ hoặc đẩy lên một repository công khai. Đừng ghi mật khẩu, token, khóa, dữ liệu cá nhân hay khách hàng, liên kết, máy chủ và đường dẫn riêng tư vào ghi chú, tên file, tiêu đề, chỉ mục, nhật ký, nguồn, bàn giao và commit, cũng như vào file chỉ dẫn như `AGENTS.md`. Dù ghi chú được lưu theo yêu cầu hay tự động, khối hướng dẫn và mọi prompt mà dashboard sao chép đều bắt đầu bằng quy tắc này.
+
+Ở lớp kiểm tra thứ hai, CLI và dashboard từ chối lưu ghi chú, tên, lý do lưu trữ hoặc bàn giao khi thay đổi thêm vào thứ trông giống token, khóa riêng tư, `password: <giá trị>`, `Authorization: Bearer <giá trị>` hoặc URL có thông tin đăng nhập. Thông báo, `log.md` và nhật ký thao tác không lặp lại giá trị đó. Các tham chiếu như `$TOKEN`, `${VAR}` và phần giữ chỗ rõ ràng như `your_password_goes_here` vẫn được chấp nhận. Bàn giao ghi lại đường dẫn của dự án, nên cũng bị từ chối khi đường dẫn đó trông giống thông tin xác thực. Ghi chú đã chứa một giá trị như vậy vẫn chỉnh sửa được, và bạn có thể gỡ giá trị đó ra. Việc khôi phục một bản sao lưu sẽ đưa giá trị đó trở lại ghi chú bị từ chối, còn bản sao lưu vẫn được giữ.
+
+Ghi chú trông như đã chứa thông tin xác thực bị loại khỏi `recall` và `brief`, kể cả các mục trong `## Pinned`, và không có cờ nào thêm lại. `skipped.sensitive` đếm những ghi chú này. Nội dung tìm kiếm hoặc tác vụ tự nó chứa thông tin xác thực sẽ bị từ chối. `doctor` báo `sensitive_note` chỉ kèm đường dẫn, hoặc `[hidden]` khi chính tên file có vấn đề. Khi `git_root` là `extras` hoặc `root`, `commit` và `push` dừng lại, kể cả với `--dry-run`, nếu một ghi chú bộ nhớ hoặc file chỉ dẫn sắp được chia sẻ trông như chứa thông tin xác thực.
+
+Lớp kiểm tra này có giới hạn:
+
+- Agent hoặc trình soạn thảo sửa file trực tiếp sẽ không đi qua nó.
+- Các lệnh Git bạn tự chạy không đi qua nó.
+- Nó không nhận ra được mọi bí mật và không kiểm tra dữ liệu cá nhân.
+- Giá trị bạn đã gỡ vẫn còn trong bản sao lưu trên máy và trong lịch sử Git. Hãy thu hồi hoặc thay thế nó.
+
+#### Frontmatter trong ghi chú bộ nhớ {#memory-frontmatter}
+
+Frontmatter là tùy chọn. Skillshare đọc các khóa sau của [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md), cùng các khóa `x-skillshare-*` của riêng nó. Một lần chỉnh sửa chỉ thay đổi các khóa liên quan đến nó. Các khóa khác, chú thích và ký tự kết thúc dòng được giữ nguyên.
+
+| Khóa | Tác dụng |
+|---|---|
+| `status` | `draft`, `stable` hoặc `deprecated` |
+| `superseded_by` | Đi cùng `status: deprecated`, ghi chú thay thế ghi chú này |
+| `stale_after` | Ngày mà từ đó `doctor` báo `review_due` |
+| `verified`, `generated`, `sources` | Được giữ cho người đọc. Skillshare không bao giờ ghi chúng và không bao giờ mở một source |
+| `x-skillshare-review-interval` | Chẳng hạn `90d`. Cho ra `stale_after` tiếp theo khi bạn xác nhận một lần xem lại |
+| `x-skillshare-watch` | Một file dự án hoặc một danh sách, chẳng hạn `README.md#Build` |
+| `x-skillshare-log` | Trong chỉ mục gốc: `true` ghi các thay đổi vào `log.md` |
+| `x-skillshare-archived-at`, `x-skillshare-archive-reason` | Được `archive` ghi, được `restore` xóa |
+
+`init` trong một thư mục trống ghi `okf_version: "0.3"` và `x-skillshare-log: true` vào `index.md` mới. Trong thư mục có khóa đó ở gốc, `recall` và `brief` bỏ qua mọi `index.md` và `log.md`, bản nháp, trạng thái không xác định và các ghi chú `deprecated` không có ghi chú thay thế hay ngày lưu trữ. Chúng báo số lượng trong `skipped`; `recall --include-skipped` tìm trong các ghi chú đó. Thư mục không có khóa này vẫn tìm trong tất cả các loại trên. `init` không bao giờ thêm `okf_version` vào một thư mục đã có ghi chú.
+
+`doctor` báo frontmatter mà nó không dùng được dưới dạng `metadata` kèm một `reason`. Ghi chú có frontmatter không phải YAML hợp lệ vẫn nằm trong tìm kiếm.
+
+Để cho nghỉ hưu cả một ghi chú, hãy nêu ghi chú thay thế nó.
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
+```
+
+Đường dẫn là tương đối so với ghi chú cũ, hoặc so với thư mục bộ nhớ khi bắt đầu bằng `/`. Các liên kết recall và briefing đi theo các chuỗi hợp lệ. Khi thiếu ghi chú đích, có chu trình, hoặc ghi chú thay thế bị tìm kiếm bỏ qua (chẳng hạn bản nháp), bản gốc vẫn hiển thị kèm cảnh báo. Trong thư mục khai báo định dạng này, một chuỗi cũng có thể kết thúc ở ghi chú chỉ có `deprecated`. Khi đó không còn ghi chú nào hiện hành, nên tìm kiếm bỏ qua cả chuỗi và `doctor` báo `replacement_deprecated`: hãy trỏ `superseded_by` trong ghi chú cuối tới lời khuyên mới hơn, hoặc lưu trữ nó. `show` luôn đọc file được yêu cầu.
+
+:::caution Nâng cấp từ v0.38.10
+v0.38.10 đọc một dòng `> Superseded by [Current workflow](workflow.md)`. Giờ đó là văn bản thông thường, nên ghi chú dùng dòng này quay lại trong `recall` và `brief`. Skillshare không chuyển đổi nó. Hãy tự thay đổi ghi chú như vậy:
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+`doctor` báo mỗi ghi chú như vậy là `legacy_replacement` kèm số dòng. Nó không thay đổi ghi chú: hãy kiểm tra trước xem ghi chú được chỉ tới có còn hiện hành không. Bạn cũng có thể chạy `skillshare extras memory list --search "> Superseded by"`.
+
+Nếu nhiều người dùng chung thư mục, hãy cập nhật cho mọi người trước: v0.38.10 hiển thị các ghi chú đã bị thay thế và đã lưu trữ như nội dung hiện hành, và chạy `init` ở đó sẽ thêm chỉ mục thứ hai, `INDEX.md`.
+:::
+
+Để cho nghỉ hưu một ghi chú không có ghi chú thay thế, hãy lưu trữ nó với phiên bản bạn vừa đọc.
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+Việc lưu trữ thêm các khóa sau vào frontmatter của ghi chú. Phần thân được giữ nguyên từng byte, và phiên bản trước đó được backup như mọi lần ghi khác.
+
+```yaml
+status: deprecated
+x-skillshare-archived-at: "2026-12-31"
+x-skillshare-archive-reason: "Runner retired"
+```
+
+`recall` và `brief` bỏ qua các ghi chú đã lưu trữ, và `list` gắn nhãn cho chúng kèm ngày và lý do. `show` vẫn in file. `restore` xóa các khóa này và đặt lại `status` trước đó, nên ghi chú giống như trước khi lưu trữ. Ghi chú chỉ có `deprecated` thì chưa được lưu trữ, nên `restore` từ chối nó. Không thể lưu trữ chỉ mục và file bài học. Trong thư mục khai báo định dạng này, mọi `index.md` và `log.md` khác cũng vậy. Các liên kết tới một ghi chú đã lưu trữ không được xóa giúp bạn: `doctor` báo chúng là `archived_link` cho chỉ mục chứa liên kết. Chỉ mục trong thư mục con chỉ được kiểm tra khi thư mục khai báo định dạng này. JSON thêm `archived` (ngày) và `archive_reason` vào một ghi chú, và `archived` vào một kết quả recall.
+
+Dòng trích dẫn `> Keywords: phát hành, CI` gợi ý từ khóa cho phần hiện tại. Recall trả về `keywords` và `archived`. Thêm `--include-archived` để tìm ghi chú đã lưu trữ và `--include-superseded` để xem phiên bản đã thay thế. Brief bỏ qua ghi chú đã lưu trữ. Ghi chú có thể có `archived` và `archive_reason`. Kiểm tra liên kết trong `archived_links` khi doctor báo `archived_link`.
+
+`doctor` báo `review_due` từ ngày trong `stale_after`. Lời nhắc này không ẩn hay thay đổi ghi chú. Ghi chú không có ngày không hết hạn. Trong thư mục khai báo định dạng này, ghi chú chỉ có `deprecated` không có lời nhắc từ `stale_after` hay `x-skillshare-watch`.
+
+`recap --json` trả về `mode`, `days`, `since`, `counts`, `changes`, `limitations` và `suggestions`. Với lịch sử Git cục bộ, so sánh mỗi ghi chú một lần với commit trước kỳ (`baseline`, `baseline_date`). Ghi chú chưa commit không tính là mới. Khi không có lịch sử phù hợp, `recap` liệt kê những gì [nhật ký thay đổi](#change-log) đã ghi: mỗi ghi chú một lần, kèm trạng thái cuối cùng và mọi sự kiện đã ghi. Đó là những việc đã làm, không phải phép so sánh giữa hai thời điểm. Ghi chú mà nhật ký không nêu tên được liệt kê là đã sửa, kèm thời gian file. Khi không có nhật ký, chế độ `file_times` chỉ báo thời gian sửa file, có thể thay đổi khi đồng bộ, sao chép hoặc checkout. `mode` là `git`, `log` hoặc `file_times`. Ở chế độ `log`, một thay đổi cũng có thể là `moved` và có `from` cùng `events`. Ghi chú được ghi là đã xóa nhưng file lại xuất hiện được tính là đã sửa. Một đường dẫn có thể xuất hiện hai lần khi ghi chú khác dùng đường dẫn của ghi chú đã xóa. Mỗi giới hạn có một `code`: `log`, `log_starts_in_period`, `log_empty`, `log_unreadable`, `file_times`, `no_git`, `untracked_root`, `shallow_history`, `partial_clone`, `baseline_too_large`, `git_failed`, `history_starts_in_period`, `uncommitted` hoặc `unreadable`.
+
+#### Kết quả tìm kiếm {#search-results}
+
+Thêm `--related` vào `recall` hoặc `brief --query` để đi một bước theo liên kết Markdown và liên kết ngược trong cùng thư viện. Kết quả khớp trực tiếp được ưu tiên. `recall` điền các vị trí còn lại đến `--limit`. Bản tóm tắt thêm tối đa năm ghi chú liên quan trong giới hạn ký tự. `related_to` cho biết ghi chú gốc sau khi xử lý việc thay thế, `relation` là `link` hoặc `backlink`.
+
+Dùng `brief --query release --related --compact --json` cho tác nhân. `--compact` chỉ liệt kê các đoạn được chọn và bỏ danh sách đường dẫn của mục lục khi có truy vấn. Quy tắc đã ghim vẫn đứng đầu. Giới hạn ký tự chỉ áp dụng cho văn bản, không tính các trường JSON.
+
+`recall` và `brief` kiểm tra tệp Markdown cục bộ mỗi lần chạy và có thể dùng lại các đoạn chưa thay đổi trong bộ nhớ. Với thư viện lớn, bộ nhớ đệm cục bộ còn lưu bộ lọc tìm kiếm có thể tạo lại, chỉ gồm mã băm nội dung và tập bit. Đoạn chứa nhiều từ hơn đứng trước, sau đó là đoạn khớp nguyên từ, khớp ở tiêu đề, ở từ khóa hoặc ở đường dẫn. Khi các đoạn khớp như nhau, mỗi ghi chú cho một đoạn trước khi có ghi chú nào cho đoạn thứ hai. Chữ có dấu dạng dựng sẵn và dạng tổ hợp được coi là một. Khi không có nguyên từ, một phần của từ cũng được tính với tiếng Trung, Katakana, tiếng Hàn, Thái, Lào, Khmer và Miến Điện, và kết quả là `partial`.
+
+| JSON | Ý nghĩa |
+|---|---|
+| `version` | Phiên bản của file, cần cho `write` và `archive` |
+| `matched`, `missing`, `partial` | Những gì tìm thấy, và những từ hoàn toàn không thấy |
+| `where` | `heading`, `path`, `keywords` (gồm cả thẻ, tiêu đề và mô tả), `frontmatter`, `text`, hoặc `context` cho tiêu đề cấp trên |
+| `replaces`, `via` | Ghi chú cũ mà ghi chú này thay thế. `via` có mặt khi chỉ ghi chú cũ khớp; khi đó `matched` và `where` mô tả ghi chú cũ |
+| `state` | Khi không có kết quả: `missing` (không có thư mục), `empty` (chưa có ghi chú) hoặc `no_match` |
+| `skipped`, `left_out` | Mọi ghi chú bị bỏ qua, và những ghi chú trong số đó chứa đủ các từ, theo lý do: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated`, `status` hoặc `sensitive`. `skipped` không tính ghi chú đã lưu trữ hoặc đã được thay thế, còn `left_out` không tính ghi chú `sensitive` |
+| `unreadable` | Các file không đọc được; thư mục kết thúc bằng `/`. Phần còn lại vẫn được tìm |
+
+Đầu ra dạng văn bản cũng nói những điều này. `brief` ghi các thông báo ra standard error, nên đầu ra của nó vẫn sẵn sàng để dán.
+
+#### Nhật ký thay đổi {#change-log}
+
+Thư mục do `init` tạo có giữ `log.md`, nên vẫn có lịch sử khi không dùng Git. Skillshare thêm một dòng khi CLI hoặc dashboard thay đổi một ghi chú, ngày mới nhất ở trên cùng:
+
+```markdown
+# Memory Update Log
+
+## 2026-12-31
+
+- **Creation**: [deployment.md](deployment.md)
+- **Archive**: [deployment.md](deployment.md)
+- **Move**: [old.md](old.md) → [new.md](new.md)
+```
+
+Các sự kiện gồm Creation, Update, Deprecation (đã chỉ định ghi chú thay thế), Archive, Restore, Deletion và Move. Mỗi mục chứa ngày, sự kiện và đường dẫn, không bao giờ chứa tiêu đề, nội dung hay lý do lưu trữ. Nhiều Update của cùng một ghi chú trong một ngày gộp thành một mục, kể cả khi có ghi chú khác thay đổi ở giữa. Mọi sự kiện khác đều được giữ lại, và lần cập nhật sau đó được ghi lại lần nữa. Sự kiện đầu tiên tạo file này. Khôi phục một ghi chú từ **Settings → Backup → Files** được ghi là Restore. Thay đổi đối với chỉ mục hoặc nhật ký không được ghi, và `extras collect`, Git pull hay các chỉnh sửa bằng công cụ khác cũng vậy.
+
+Thư mục bạn đang dùng sẽ không có nhật ký cho đến khi bạn yêu cầu:
+
+```bash
+skillshare extras memory init --log -g
+```
+
+Lệnh này thêm `x-skillshare-log: true` vào chỉ mục gốc và giữ nguyên các ghi chú của bạn. Giống như `init` không có tùy chọn, nó tạo chỉ mục hoặc file bài học nếu còn thiếu. Nó dừng lại trước khi thay đổi bất cứ thứ gì nếu chỉ mục hoặc nhật ký tồn tại dưới hai cách viết, nếu frontmatter của chỉ mục không hợp lệ, nếu nhật ký là một liên kết, hoặc nếu thư mục có `log.md` mà chỉ mục không xác nhận đó là nhật ký bằng khóa này hoặc `okf_version`. Trong trường hợp cuối, hãy đổi tên ghi chú đó trước. Để ngừng ghi, đặt khóa này thành `false`; `init --log` sẽ bật lại.
+
+Khi nhật ký đang bật, ghi chú mới ở gốc không thể có tên `log.md`. Tìm kiếm, `list --search`, Brief, gợi ý chỉ mục và số đếm của recap bỏ qua `log.md` ở gốc. Mọi `log.md` khác vẫn là ghi chú bình thường trong thư mục không khai báo định dạng này.
+
+Trước khi `log.md` vượt 1 MiB, Skillshare lưu và kiểm tra bản sao đầy đủ trong [`backup files`](./backup.md#file-history) trên máy rồi bỏ các mục tự động cũ. Các phần có văn bản viết tay được giữ nguyên. Báo cáo chỉ đọc nhật ký hiện tại.
+
+Ghi chú vẫn được lưu ngay cả khi không cập nhật được nhật ký. Khi đó CLI và dashboard sẽ thông báo, và JSON có `log_error` nêu lý do; nếu lý do đã biết thì có thêm `log_code`: `format`, `full`, `conflict`, `kind`, `index`, `busy` hoặc `secret` (tên ghi chú trông giống thông tin xác thực). Nếu hai máy tính thêm mục trong cùng một ngày, Git có thể báo xung đột ở `log.md`; hãy giải quyết như với mọi ghi chú khác.
+
+ID tác vụ bắt đầu bằng một chữ cái hoặc chữ số ASCII và có thể chứa chữ cái, chữ số, `_` và `-` (tổng cộng 64 ký tự). Handoff ở lại trên máy này. Tác vụ toàn cục không có nhánh hoặc commit. Nếu một checkout biến mất, bạn vẫn có thể đóng các tác vụ của nó trong dashboard toàn cục. File đã hoàn thành vẫn đọc được theo ID. Dưới mục **Đã đóng**, hãy xóa một handoff đã hoàn thành để giải phóng ID của nó. **Xóa tất cả** trong chế độ xem toàn cục bao gồm các handoff đã đóng từ mọi dự án. Việc xóa loại bỏ mục khỏi danh sách và giữ một backup cục bộ trong `extras/backups/`. Nó không thu hồi dung lượng lưu trữ mà ảnh chụp sử dụng. Hãy restore nó từ **Settings → Backup → Files**. Hãy rà soát nội dung để tìm dữ liệu nhạy cảm trước khi xuất nó.
 
 Dùng `handoff --completed` để liệt kê các tác vụ đã đóng. Đọc `version` hiện tại, xem trước bằng `handoff <id> --delete --version <hash>` và thêm `--apply` để backup và xóa nó. Chỉ các tác vụ đã hoàn thành mới có thể bị xóa. JSON trả về `path` và `backup_id`. Hãy dùng ID backup để restore, ngay cả khi thư mục dự án đã biến mất.
 
@@ -90,7 +243,7 @@ Một ghi chú đã thay đổi hoặc đã tồn tại sẽ bị từ chối kh
 Các file đã thay đổi được backup trước khi thay thế và có thể được kiểm tra bằng
 [`backup files`](./backup.md). Ghi chú phải là file Markdown UTF-8 tối đa 1 MiB,
 với đường dẫn tương đối. File ẩn, thư mục ẩn và symlink bên trong
-source bị loại trừ. `INDEX.md` khởi đầu liên kết tới `LEARNED.md`, mẫu của nó ghi lại
+source bị loại trừ. `index.md` khởi đầu liên kết tới `learned.md`, mẫu của nó ghi lại
 ngày, bối cảnh, kết luận và bằng chứng cho một bài học. Cả hai đều có thể được người dùng chỉnh sửa;
 chạy lại `init` chỉ tạo các file còn thiếu và không bao giờ tạo lại các file hiện có.
 `SOUL.md` và `USER.md` không được tạo theo mặc định. Các mẫu này không kích hoạt
@@ -103,18 +256,18 @@ không được hỗ trợ; các ghi chú hợp lệ vẫn hoạt động. **Di 
 `.md` tương đối mới, tạo các thư mục còn thiếu, giữ nguyên nội dung và quyền, và từ chối
 đích đã tồn tại hoặc phiên bản cũ. Source được backup tại đường dẫn cũ của nó;
 các liên kết Markdown không được viết lại tự động. Hãy giữ điểm vào hướng dẫn đọc
-`INDEX.md` tại thư mục gốc của source.
+tức là chỉ mục, tại thư mục gốc của source.
 
 Việc lưu kiểm tra phiên bản đã đọc gần nhất. Một xung đột giữ nguyên bản nháp của bạn và hiển thị
 nội dung đã lưu mới nhất để so sánh. **Lưu bản nháp của tôi** yêu cầu xác nhận,
 dùng phiên bản đã làm mới, và backup file đã lưu trước khi thay thế.
 Việc xóa cũng kiểm tra phiên bản đã lưu, yêu cầu xác nhận, và backup
-ghi chú. **Lịch sử** và liên kết restore sau khi xóa mở **Backup Files** được lọc
+ghi chú. **Lịch sử** và liên kết restore sau khi xóa mở tab **File** của trang Backup, được lọc
 theo đường dẫn tuyệt đối của ghi chú.
 
-**Ghi chú mới** cung cấp **Liên kết từ INDEX.md**, được chọn theo mặc định khi chỉ mục
+**Ghi chú mới** cung cấp **Liên kết từ index.md** (hoặc tên chỉ mục của bạn), được chọn theo mặc định khi chỉ mục
 đọc được. Nó nối thêm một liên kết tại EOF với kiểm tra phiên bản và backup. Một lần cập nhật chỉ mục thất bại
-để ghi chú mới nguyên vẹn. Chọn **Thêm nó**, rà soát liên kết, và chọn **Thêm vào INDEX.md**.
+để ghi chú mới nguyên vẹn. Chọn **Thêm nó**, rà soát liên kết, và chọn **Thêm vào index.md**.
 Mở **Kiểm tra bộ nhớ** để rà soát các sửa chữa liên kết được đề xuất và xác nhận bằng **Sửa cái này**. Hãy chỉnh sửa các liên kết khác thủ công. Việc ghi qua CLI
 không thêm liên kết chỉ mục.
 
@@ -131,7 +284,7 @@ Kiểm tra một target đã kết nối trong một phiên mới. Ở đầu ta
 Để tự dán hướng dẫn, hãy mở **Cài đặt** trong **Cho phép các target đọc các ghi chú này**, chọn thời điểm ghi chú được lưu, và chọn **Sao chép hướng dẫn**. Dán khối vào một file hướng dẫn mà agent đọc trong **Extras → AGENTS.md**.
 Trong chế độ dự án, một source bên trong repo là tương đối với **thư mục gốc dự án**,
 bất kể vị trí của file hướng dẫn. Một ghi đè bên ngoài hoặc
-source toàn cục dùng đường dẫn tuyệt đối; hãy tạo lại hướng dẫn sau khi di chuyển nó.
+source toàn cục được ghi bắt đầu bằng `~`, hoặc bằng lệnh tìm ra nó khi nó nằm ngoài thư mục home; hãy tạo lại hướng dẫn sau khi di chuyển nó.
 Điều này không kích hoạt bộ nhớ tự động gốc, học tự động, hoặc tích hợp Obsidian.
 Các thao tác kết nối và chỉ mục ở trên là quy trình làm việc của dashboard.
 
@@ -178,14 +331,14 @@ Trình hướng dẫn hỏi **Bạn muốn sync gì?** sau tên: **Thư mục** 
 **Ví dụ:**
 
 ```bash
-# Sync rules tới Claude và Cursor
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+# Đồng bộ quy tắc vào Claude Code và một thư mục khác
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # Dùng thư mục source tùy chỉnh
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # Ghi đè một extra hiện có bằng các target mới
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # Extra phạm vi dự án với copy mode
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -196,6 +349,14 @@ skillshare extras init agents --target ~/.claude/agents --flatten
 # Sync một file, đổi tên tại target
 skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
+```
+
+`~/shared/rules` là một thư mục thông thường. Hãy quản lý quy tắc người dùng trong phần cài đặt của Cursor. Để đồng bộ quy tắc dự án, chạy các lệnh sau từ thư mục gốc của dự án và đặt các tệp `.mdc` vào `.skillshare/extras/cursor-rules/` trước khi đồng bộ.
+
+```bash
+skillshare extras init cursor-rules --target .cursor/rules -p
+# .skillshare/extras/cursor-rules/*.mdc
+skillshare sync extras -p
 ```
 
 `extras init` lưu cấu hình và tạo thư mục nguồn nếu cần. Lệnh này không tạo file nguồn hay chạy sync. Với thư mục, lệnh hiển thị đường dẫn nguồn thực tế. Với một file, lệnh in đường dẫn đầy đủ của file nguồn và file đích.
@@ -243,7 +404,7 @@ Khi TUI bị tắt (qua `--no-tui`, `skillshare tui off`, hoặc đầu ra đư�
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.cursor/rules  copy
+✓ ~/shared/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -338,15 +499,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # Thêm một target mới vào một extra hiện có (rồi sync)
-skillshare extras rules --add-target ~/.cursor/rules
+skillshare extras rules --add-target ~/shared/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # Xóa một target (để các file đã sync nguyên vị trí)
-skillshare extras rules --remove-target ~/.cursor/rules
+skillshare extras rules --remove-target ~/shared/rules
 
 # Xóa một target và xóa các file đã sync của nó
-skillshare extras rules --remove-target ~/.cursor/rules --prune
+skillshare extras rules --remove-target ~/shared/rules --prune
 ```
 
 Cũng có sẵn qua TUI (phím `e`) và menu target của Web UI. Trong Web UI, **Chỉnh sửa target…** cũng
@@ -815,7 +976,7 @@ Nó mặc định là tên của extra; hãy nhập thư mục của một extra
 file trong một thư mục.
 
 Backups được giữ trong thư mục trạng thái của skillshare
-(`~/.local/state/skillshare/extras/backups/` trên macOS và Linux), 10 backup gần nhất cho mỗi
+(`~/.local/state/skillshare/extras/backups/` trên macOS và Linux), mặc định là 10 backup gần nhất cho mỗi
 file. Drift backup đi tới `extras/backups/<id>/drift/` ở đó, trong đó `<id>` được suy ra
 từ đường dẫn của file target; restore không bao giờ dùng chúng. Để liệt kê hoặc restore bất kỳ phiên bản đã lưu nào, hãy dùng [`backup files`](./backup.md#file-history).
 
@@ -850,7 +1011,7 @@ extras:
     source: ~/company-shared/rules    # ghi đè tùy chọn cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -894,13 +1055,13 @@ Xem [sync extras](/docs/reference/commands/sync#sync-extras) để biết tài l
 
 ```bash
 # 1. Tạo một extra mới
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 1b. Hoặc với một thư mục source tùy chỉnh
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. Cấu hình lại một extra hiện có (ghi đè)
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # 2. Thêm file vào thư mục source
 # (chỉnh sửa thư mục source đã phân giải — kiểm tra bằng: skillshare extras list --json)

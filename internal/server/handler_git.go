@@ -11,6 +11,7 @@ import (
 	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
+	"skillshare/internal/memory"
 )
 
 type gitStatusResponse struct {
@@ -90,6 +91,11 @@ func (s *Server) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 	if status, err := git.PreviewStatus(src, git.SourcePathspec(src, skills)...); err == nil && status != "" {
 		resp.IsDirty = true
 		resp.Files = strings.Split(status, "\n")
+		for i, line := range resp.Files {
+			if len(line) > 3 {
+				resp.Files[i] = line[:3] + memory.Loggable(line[3:])
+			}
+		}
 	}
 
 	if url, err := git.GetRemoteURL(src); err == nil {
@@ -320,8 +326,8 @@ func (s *Server) handleGitCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fetch before checkout to ensure remote refs are up to date
-	if git.HasRemote(src) {
+	// Fetch before checkout only when the branch is not local yet.
+	if !git.HasLocalBranch(src, body.Branch) && git.HasRemote(src) {
 		if err := git.FetchWithEnv(src, git.AuthEnvForRepo(src, s.parseOpts())); err != nil {
 			s.writeOpsLog("checkout", "error", start, map[string]any{
 				"branch": body.Branch,
@@ -441,6 +447,9 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 	if msg == "" {
 		msg = "Update skills"
 	}
+	if memoryGitBlocked(w, git.CheckMemoryIndex(src, s.cfg)) {
+		return
+	}
 	if err := git.Commit(src, msg); err != nil {
 		writeError(w, http.StatusInternalServerError, stagingMessage(err.Error(), warnings))
 		return
@@ -483,7 +492,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "no git remote configured")
 		return
 	}
-	if s.rootConfigHistoryGuard(w, src) {
+	if s.pushHistoryGuard(w, src) {
 		return
 	}
 
@@ -551,6 +560,9 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 			fail(fmt.Errorf("failed to stage changes: %w", err))
 			return
 		}
+		if memoryGitBlocked(w, git.CheckMemoryIndex(src, s.cfg)) {
+			return
+		}
 		if err := git.Commit(src, msg); err != nil {
 			fail(err)
 			return
@@ -559,7 +571,7 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 		args["message"] = "" // nothing new was committed
 	}
 
-	if s.rootConfigHistoryGuard(w, src) {
+	if s.pushHistoryGuard(w, src) {
 		return
 	}
 	if err := git.PushRemoteWithAuth(src, s.parseOpts()); err != nil {
@@ -577,22 +589,30 @@ func (s *Server) handlePush(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, pushResponse{Success: true, Message: stagingMessage("pushed successfully", warnings), Warnings: warnings, NotBackedUp: unbacked})
 }
 
-// rootConfigHistoryGuard checks before staging and again before uploading, so
-// neither existing local commits nor newly created ones can publish config.yaml.
-func (s *Server) rootConfigHistoryGuard(w http.ResponseWriter, src string) bool {
-	if s.cfg.GitRoot != "root" {
+func memoryGitBlocked(w http.ResponseWriter, err error) bool {
+	if err == nil {
 		return false
 	}
-	if err := git.CheckUnpushedConfigHistory(src, s.parseOpts()); err != nil {
-		var historyErr *git.UnpushedConfigHistoryError
-		if errors.As(err, &historyErr) {
-			writeCodedError(w, http.StatusConflict, "unpushed_config_history", err.Error(), nil)
-		} else {
-			writeError(w, http.StatusInternalServerError, err.Error())
-		}
+	var secret *git.MemorySecretError
+	if errors.As(err, &secret) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		writeJSON(w, map[string]any{"error": err.Error(), "error_code": "memory_secret_git", "error_params": map[string][]string{"paths": secret.Paths}})
+	} else {
+		writeError(w, http.StatusInternalServerError, err.Error())
+	}
+	return true
+}
+
+// Check history before staging and again before uploading new commits.
+func (s *Server) pushHistoryGuard(w http.ResponseWriter, src string) bool {
+	err := git.CheckPushHistory(src, s.cfg, s.parseOpts())
+	var historyErr *git.UnpushedConfigHistoryError
+	if errors.As(err, &historyErr) {
+		writeCodedError(w, http.StatusConflict, "unpushed_config_history", err.Error(), nil)
 		return true
 	}
-	return false
+	return memoryGitBlocked(w, err)
 }
 
 // gitSource validates the configured git_root scope and returns the directory
@@ -632,6 +652,9 @@ func (s *Server) gitScopeGuard(w http.ResponseWriter, src string, dryRun bool) (
 	folders, unbacked := s.cfg.GitRootSources()
 	if err := git.CheckMovedSources(src, folders); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return nil, true
+	}
+	if memoryGitBlocked(w, git.CheckMemoryChanges(src, s.cfg)) {
 		return nil, true
 	}
 	if dryRun {

@@ -27,7 +27,7 @@ cursor
 Extras
 ✓ commands  ~/.claude/commands · in sync
 ✓ rules     ~/.claude/rules · in sync
-✓ rules     ~/.cursor/rules · in sync
+✓ rules     ~/shared/rules · in sync
 ✓ team      ~/.codex · in sync
 ✓ team      ~/.claude · in sync
 ✓ team      ~/.gemini · in sync
@@ -105,6 +105,8 @@ cursor
 | Orphan | マニフェストにあるが Source にない。エントリを自分のリンクに置き換えたものは含まない。たどる Source リンクが利用できない間は、sync が何も刈り取らないため表示されない | `sync` が刈り取る。copy mode では、たどれないリンクのために同期されない Skill がすべて直るまで待つ |
 | Local only | Target のみに存在し、Source にない Skill フォルダ（`SKILL.md` あり） | `collect` でインポート |
 | From another tool | skillshare が作成していない、Source 外の Skill へのリンク（別のツールがインストールしたものなど） | なし: sync と `collect` は触れない |
+
+copy モードでターゲットのスクリプトから実行権限を外した場合、タイムスタンプの変更やアップグレードだけでは権限は戻りません。権限の変更が競合した場合は解消してから同期してください。ソースのリンクが切れていると、該当するスキルと削除を保留したコピーはプレビューでスキップと表示されます。
 
 ## ファイル単位の詳細
 

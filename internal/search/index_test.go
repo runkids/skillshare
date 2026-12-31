@@ -329,6 +329,29 @@ func TestSearchIndex_SSHHubRewriteBoundaries(t *testing.T) {
 	}
 }
 
+// An SSH source cannot name a ref, so a pinned entry would install the default
+// branch instead.
+func TestSearchIndex_SSHHubKeepsPinnedRef(t *testing.T) {
+	for source, want := range map[string]string{
+		"github.com/acme/kit/tree/v1/skills/review":          "github.com/acme/kit/tree/v1/skills/review",
+		"github.com/acme/kit/tree/feat/new/skills/review":    "github.com/acme/kit/tree/feat/new/skills/review",
+		"github.com/acme/kit/blob/v1/skills/review/SKILL.md": "github.com/acme/kit/blob/v1/skills/review/SKILL.md",
+		"github.com/acme/kit/tree/v1":                        "github.com/acme/kit/tree/v1",
+		// HEAD is the default branch.
+		"github.com/acme/kit/tree/HEAD/skills/review": "git@github.com:acme/kit.git//skills/review",
+		"github.com/acme/kit/skills/review":           "git@github.com:acme/kit.git//skills/review",
+	} {
+		doc := &indexDocument{Skills: []indexSkill{{Name: "review", Source: source}}}
+		results, err := searchIndex("", 0, doc, hubSourceContextFromURL("git@github.com:acme/kit.git"))
+		if err != nil {
+			t.Fatalf("searchIndex: %v", err)
+		}
+		if len(results) != 1 || results[0].Source != want {
+			t.Errorf("results for %q = %+v, want source %q", source, results, want)
+		}
+	}
+}
+
 func TestSearchFromIndexJSON_DoesNotRewriteDomainPrefix(t *testing.T) {
 	results, err := SearchFromIndexJSON("", 20, []byte(`{
 		"schemaVersion": 1,

@@ -92,6 +92,7 @@ func cmdCollect(args []string) error {
 			logCollectOp(cfgPath, start, err, summary)
 			return err
 		}
+		opts.targetName = config.ResolveTargetKey(cfg.Targets, opts.targetName)
 		if kind == kindAgents {
 			summary, err = cmdCollectAgents(cfg, opts, start)
 		} else {

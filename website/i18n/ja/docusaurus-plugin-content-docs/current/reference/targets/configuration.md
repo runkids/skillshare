@@ -76,8 +76,6 @@ targets:
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Source ディレクトリ（Skill を編集する場所）
-source: ~/.config/skillshare/skills
 
 # Skill の Source 直下のディレクトリリンクをたどる（オプトイン）
 # follow_source_links: true
@@ -108,25 +106,16 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# リモート Skill — install/uninstall で自動管理される
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # 保存時に $HOME → ~ に折りたたむ（dotfiles フレンドリー）
 # preserve_tilde_on_save: true
 
 # commit/push/pull 対象のディレクトリ（skills がデフォルト、agents、extras、root）
 # git_root: skills
 
-# カスタム agents Source（オプション、デフォルトの場所を上書き）
-agents_source: ~/my-agents
-
-# カスタム extras Source（オプション、デフォルトの場所を上書き）
-extras_source: ~/my-extras
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # 任意のディレクトリに Sync する非 Skill リソース
 extras:
@@ -134,7 +123,7 @@ extras:
     source: ~/company-shared/rules   # オプションの extra 単位の上書き
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Sync 時に無視するファイル
@@ -537,7 +526,7 @@ Target が既知のサブセットを除いてほぼすべてを受け取るべ�
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [*-experimental, codex-*]
+    exclude: ["*-experimental", "codex-*"]
 ```
 
 用途:
@@ -553,7 +542,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, team__*]
-    exclude: [*-deprecated, team__legacy__*]
+    exclude: ["*-deprecated", "team__legacy__*"]
 ```
 
 評価順序:
@@ -656,12 +645,11 @@ Target `claude` の両方にマッチします。同じ AI CLI を指してい�
 | Target 内に作成されたローカルの非シンボリックリンクディレクトリ | 保持される |
 | 無関係なローカルコンテンツ | 保持される |
 
-### `skills`
+### `skills` {#skills}
 
-リモートインストールされた Skill を追跡します。`skillshare install` と `skillshare uninstall` に
-よって自動管理されます。
+グローバルインストールでは、Skill のソース内の `.metadata.json`（既定では `~/.config/skillshare/skills/.metadata.json`）を読み取ります。ターゲット、パス、フィルターは各マシンの `config.yaml` で管理します。
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -676,37 +664,25 @@ skills:
 | `source` | はい | GitHub URL またはローカルパス |
 | `tracked` | いいえ | `--track` でインストールされた場合は `true`（デフォルト: `false`） |
 
-引数なしで `skillshare install` を実行すると、まだ存在していないリストされたすべての Skill が
-インストールされます。これにより `config.yaml` は持ち運び可能な Skill マニフェストになります —
-別のマシンにコピーして `skillshare install && skillshare sync` を実行するだけです。
+### `sources.agents` {#agents-source}
 
-`skills:` のリストは、各 `install`・`uninstall` 操作後に自動的に更新されます。手動で編集する
-必要はありません。
+グローバル設定では、`config.yaml` の `sources.agents` を変更すると、既定の `~/.config/skillshare/agents/` から場所を変更できます。`agents_source` より優先されます。 プロジェクトの既定値は `.skillshare/agents/` です。`.skillshare/config.yaml` の `sources.agents` で変更できます。
 
-:::note .metadata.json への移行
-v0.16.2 以降、インストール済み Skill のエントリは `config.yaml` から別ファイルに移動しました。
-現在のバージョンでは、すべてのインストールメタデータは `skills/` ディレクトリ内の一元化された
-`.metadata.json` に保存されます。古いフォーマット（`registry.yaml`、Skill ごとの
-`.skillshare-meta.json`）からの移行は、初回実行時に自動的に行われます。
-:::
+v0.19.16 以降、グローバル設定はソースごとに判定されます。左の値が空でなければ優先され、未設定または空なら右の旧キーが使われます。既存の設定を移行する必要はありません。
 
-### `agents_source` {#agents-source}
+| 優先 | 旧キー |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
 
-Agent 用のカスタム Source ディレクトリ。デフォルトの `~/.config/skillshare/agents/` を上書きします。
+例えば `agents_source: ~/my-agents` を移行する場合、`skillshare init` が作成した `sources` 内の他の項目は残し、次のように `agents` を変更してトップレベルの `agents_source` を削除します。両方に値があると、`skillshare doctor` が旧キーは無視されると警告します。
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
 ```
-
-設定すると、すべての Agent がデフォルトの代わりにこのディレクトリから読み込まれます。`~` の展開に
-対応しています。
-
-デフォルト: `~/.config/skillshare/agents/`（自動検出されるため、カスタムの場所を使いたい場合を
-除き明示的に設定する必要はありません）。
-
-:::note グローバルモードのみ
-プロジェクトモードは常に `.skillshare/agents/` を使用し、`agents_source` には対応していません。
-:::
 
 Agent ファイルフォーマット、Sync の挙動、対応する Target の詳細は [Agents](/docs/understand/agents)
 を参照してください。
@@ -808,7 +784,7 @@ extras:
     source: ~/company-shared/rules    # オプションの extra 単位の上書き
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -888,7 +864,7 @@ bundles:
 
 ### `ignore`
 
-スキルの検出時には、`ignore` の設定にかかわらずスキル内の `node_modules` をスキップします。依存パッケージの `SKILL.md` は独立したスキルとして扱われません。依存ファイルをコピーから除外するには、`ignore` に `**/node_modules/**` を残してください。リンクからは元のファイルを読めるため、`audit` は引き続き検査します。
+スキルの検出時には、`ignore` の設定にかかわらずスキル内の `node_modules` をスキップします。依存パッケージの `SKILL.md` は独立したスキルとして扱われません。依存ファイルをコピーから除外するには、`ignore` に `**/node_modules/**` を残してください。リンクからは元のファイルを読めるため、`audit` は引き続き検査します。 symlink モードでソース全体をリンクする場合、`analyze` と同期の概要はこれらのスキルも集計します。個別にはインストールしません。
 
 Sync 中にスキップするファイルの glob パターン。`diff` も copy モードのターゲットを比較するとき、同じファイルを除外します。
 
@@ -1270,14 +1246,9 @@ follow_source_links: true
 
 ### `skills`（プロジェクト）
 
-[グローバルの `skills` フィールド](#skills) と同じスキーマです。`skillshare install -p` と
-`skillshare uninstall -p` によって自動管理されます。
+プロジェクトでは `skillshare install -p` と `skillshare uninstall -p` が `.skillshare/config.yaml` の `skills:` 一覧を管理します。このファイルをコミットし、新しいクローンで `skillshare install -p && skillshare sync -p` を実行します。
 
-:::tip 持ち運び可能なマニフェスト
-`config.yaml` は、グローバルモードとプロジェクトモードの両方で持ち運び可能な Skill マニフェストです。
-新しいマシンで（またはプロジェクト内で `skillshare install -p` を）実行して、同じセットアップを
-再現するには `skillshare install && skillshare sync` を実行してください。
-:::
+[`skills:`](#skills) · [一覧から Skill を再インストールする](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 
@@ -1430,10 +1401,10 @@ targets:
 ### Windows
 
 ```yaml
-source: %AppData%\skillshare\skills
+source: ~/AppData/Roaming/skillshare/skills
 targets:
   claude:
-    path: %USERPROFILE%\.claude\skills
+    path: ~/.claude/skills
 ```
 
 フォルダーは NTFS ジャンクションでリンクされます（管理者権限不要）。単一のファイル（`merge` モードの agents とディレクトリ Extras、および単一ファイルの Extras）にはファイルのシンボリックリンクが必要で、これには Developer Mode が必要です。Developer Mode がない場合はコピーされます。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。

@@ -231,7 +231,7 @@ func appendAgentRows(entries []syncMatrixEntry, agents []resource.DiscoveredReso
 		status, reason := "na", "symlink mode — filters not applicable"
 		warning := folderWarning
 		if ac.Mode != "symlink" {
-			status, reason = ssync.ClassifySkillForTarget(agentFilterName(agent.FlatName), agent.Targets, name, ac.Include, ac.Exclude, true, ac.ProjectScope)
+			status, reason = ssync.ClassifyAgentForTarget(agentFilterName(agent.FlatName), agent.Targets, name, ac)
 			if status == "synced" {
 				warning = ssync.AgentCompatibilityWarning(agent, name, ac)
 			}

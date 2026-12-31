@@ -78,6 +78,7 @@ skillshare biết các file hướng dẫn này:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Có |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | Không |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | Không |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | Không |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | Không |
 | qoder | `~/.qoder/AGENTS.md`, cùng `~/.qoder/rules/` | `AGENTS.md`, cùng `.qoder/rules/` | Có |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Có |
@@ -502,7 +503,7 @@ file trong `.skillshare/extras/` được giữ lại.
 ## Backups {#backups}
 
 skillshare backup một file trước khi nó thay thế, xóa, hoặc thay đổi nội dung
-bạn đã viết. Thêm hoặc loại bỏ dòng import của chính nó không cần backup. 10
+bạn đã viết. Thêm hoặc loại bỏ dòng import của chính nó không cần backup. Theo mặc định, 10
 phiên bản gần nhất của mỗi file được giữ trong thư mục trạng thái của skillshare, dưới
 `~/.local/state/skillshare/extras/backups/` trên macOS và Linux
 (`$XDG_STATE_HOME/skillshare/extras/backups/` khi biến đó được đặt).

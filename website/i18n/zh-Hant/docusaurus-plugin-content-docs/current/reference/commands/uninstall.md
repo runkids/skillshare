@@ -46,6 +46,8 @@ flowchart TD
 
 source 中因此清空的資料夾也會一併移除，但 source 資料夾本身會保留。
 
+移除最後一個使用某個 [CLI 安裝指令](./install.md#cli-skills)的 skill 時，這台電腦對該指令的同意也會一起撤回。還原該 skill 後，`update` 會先詢問，再執行指令。
+
 ## 選項
 
 | 旗標 | 說明 |

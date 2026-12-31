@@ -51,7 +51,8 @@ type GuidanceInput struct {
 	ProjectRoot string   // empty in global scope
 	Remove      []string // targets whose managed block should be removed
 	Readers     []GuidanceReader
-	Config      any // hashed as JSON into the plan token, so a config change makes a plan stale
+	Texts       map[string]string // InstructionsByMode, when the caller has it
+	Config      any               // hashed as JSON into the plan token, so a config change makes a plan stale
 }
 
 type GuidanceTarget struct {
@@ -125,6 +126,9 @@ func (in GuidanceInput) Scope() string {
 }
 
 func (in GuidanceInput) instructions(mode string) string {
+	if text, ok := in.Texts[mode]; ok {
+		return text
+	}
 	return Instructions(in.Root, in.ProjectRoot, mode)
 }
 

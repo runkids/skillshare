@@ -19,6 +19,9 @@ import (
 func TestHandoffLifecycle(t *testing.T) {
 	state, project := t.TempDir(), t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
+	// A project below the home folder has a label, which the preview has to show too.
+	t.Setenv("HOME", filepath.Dir(project))
+	t.Setenv("USERPROFILE", filepath.Dir(project))
 	req := HandoffRequest{Action: "create", ID: "build", Content: "# Goal\n測試\n---\n\n"}
 	preview, err := PreviewHandoff(project, req)
 	if err != nil || preview.Content != req.Content || preview.Status != "pending" || preview.UpdatedAt != "" || preview.Warnings == nil {

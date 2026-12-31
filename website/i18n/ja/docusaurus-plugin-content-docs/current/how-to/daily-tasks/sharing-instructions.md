@@ -71,6 +71,7 @@ skillshare が把握しているファイルは次のとおりです。
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | はい |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | いいえ |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | いいえ |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | いいえ |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | いいえ |
 | qoder | `~/.qoder/AGENTS.md` と `~/.qoder/rules/` | `AGENTS.md` と `.qoder/rules/` | はい |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | はい |
@@ -425,7 +426,7 @@ project モードの import は Target ファイルからの相対パスを使�
 ## バックアップ {#backups}
 
 skillshare は、ファイルを置き換える、削除する、またはあなたが書いた内容を変更する前に、そのファイルを
-バックアップします。自身の import 行の追加や削除にはバックアップは不要です。各ファイルの最新 10 バージョンが
+バックアップします。自身の import 行の追加や削除にはバックアップは不要です。既定では各ファイルの最新 10 バージョンが
 skillshare の state ディレクトリ（macOS と Linux では `~/.local/state/skillshare/extras/backups/`、
 `$XDG_STATE_HOME` が設定されている場合は `$XDG_STATE_HOME/skillshare/extras/backups/`）に保存されます。
 

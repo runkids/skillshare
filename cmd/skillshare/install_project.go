@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -77,6 +78,13 @@ func cmdInstallProjectParsed(parsed *installArgs, root string) (summary installL
 	}
 	if parsed.opts.AuditThreshold == "" {
 		parsed.opts.AuditThreshold = resolveAuditPolicy(projectAuditConfig(runtime.config), auditOptions{}).Threshold
+	}
+	parsed.opts.Commands = newCommandRunner(parsed.jsonOutput)
+	defer parsed.opts.Commands.Close()
+	parsed.opts.KeepCopy = keepCopyInTrash(root)
+	defer parsed.forgetReplacedCommands(runtime.sourcePath)()
+	if err := parsed.approveCommand(); err != nil {
+		return summary, err
 	}
 	parsed.opts.AuditProjectRoot = root
 	parsed.opts.SourceFollow = runtime.skillsWalk().Follow
@@ -204,8 +212,20 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	if agentsErr != nil {
 		agentsErr = fmt.Errorf("failed to read the project's agents: %w", agentsErr)
 	}
-	skills := len(runtime.config.Skills)
 	summary := installLogSummary{Mode: "project", Source: "project-config", DryRun: opts.DryRun}
+	if recovered := missingProjectSkills(runtime); len(recovered) > 0 {
+		runtime.config.Skills = recovered
+		note := fmt.Sprintf("config.yaml has no skills list, but .metadata.json names %d remote skill(s).", len(recovered))
+		if opts.DryRun {
+			ui.Note(note + " Would rebuild the list from that record.")
+		} else {
+			if err := runtime.config.Save(runtime.root); err != nil {
+				return summary, fmt.Errorf("failed to write the skills list back to config.yaml: %w", err)
+			}
+			ui.Note(note + " The list was rebuilt from that record.")
+		}
+	}
+	skills := len(runtime.config.Skills)
 	var err error
 	if skills > 0 || agents == nil || !agents.Any() {
 		summary, err = installSkillsFromProjectConfig(runtime, opts)
@@ -291,6 +311,37 @@ func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.Instal
 	ui.Next(append(next, warnUndeclaredSkills(runtime)...)...)
 
 	return summary, configSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
+}
+
+// missingProjectSkills recovers a missing list from older project records.
+// Installed copies may be leftovers after a teammate removed a declaration.
+func missingProjectSkills(runtime *projectRuntime) []config.SkillEntry {
+	if len(runtime.config.Skills) != 0 {
+		return nil
+	}
+	var skills []config.SkillEntry
+	for _, key := range runtime.skillsStore.List() {
+		entry := runtime.skillsStore.Get(key)
+		if entry == nil || entry.Source == "" || entry.Kind == "agent" || entry.Bundle != "" || entry.IsLocalSource() && filepath.IsAbs(entry.Source) {
+			continue
+		}
+		name := filepath.ToSlash(install.KeyToRelPath(key, entry))
+		if !filepath.IsLocal(name) {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(runtime.sourcePath, name)); !os.IsNotExist(err) {
+			continue
+		}
+		group, bare := (config.SkillEntry{Name: name}).EffectiveParts()
+		skills = append(skills, config.SkillEntry{
+			Name:    bare,
+			Source:  install.DeclaredSource(entry.Source),
+			Tracked: entry.Tracked,
+			Group:   group,
+			Branch:  entry.Branch,
+		})
+	}
+	return skills
 }
 
 // warnUndeclaredSkills names installed skills that config.yaml no longer lists,

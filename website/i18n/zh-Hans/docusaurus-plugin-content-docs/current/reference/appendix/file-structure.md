@@ -54,6 +54,7 @@ skillshare 的目录布局与文件位置。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # 在这台电脑同意过的命令
 ├── handoffs/                # 按范围分开的本地交接
 │   ├── global/<id>.md
 │   └── <checkout-hash>/<id>.md
@@ -121,8 +122,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # 可选；默认为 <source parent>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -187,7 +189,7 @@ ignore:
 | `kind`、`tracked`、`group` | `kind` 在 agent 条目中为 `agent`，skill 条目省略；`tracked` 标记被追踪的仓库（以 `_` 为前缀）；`group` 是条目安装到的文件夹 |
 | `version`、`commit`、`tree_hash` | 已安装的版本；`commit` 是完整 SHA，project 模式会把它锁定在 `skills.lock.json` |
 | `file_hashes` | 各文件的 hash，`audit` 用来检测文件是否被修改 |
-| `content_hash` | HTTPS 归档 skills：从归档安装的文件整体的 hash，`check` 和 `update` 用它与归档现在的文件比较 |
+| `content_hash` | HTTPS 归档 skills，以及 [CLI 命令](/docs/reference/commands/install#cli-skills)生成的 skills：已安装文件整体的 hash，`update`（归档还包括 `check`）用它与现在的文件比较 |
 | `not_installed` | `skillshare install` 无法安装该 skill 时会设置此字段，让没有文件夹的条目保留下来，直到安装成功，或你将其卸载或拒绝安装 |
 | `installed_at`、`layout` | 安装时间，以及本地或 Git 安装时复制的范围（仅 `SKILL.md`、整个目录，或排除嵌套技能的目录） |
 | `audit_accepted` | 通过 `--force` 或在仪表板的 Audit 页面接受的 audit findings，条目被改写时仍会保留 |
@@ -307,7 +309,7 @@ Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源�
 .skillshare/agents/               # 项目模式
 ```
 
-Agent 来源目录由第一个添加 agent 的命令创建，而不是由 `skillshare init` 创建。你可以通过 `agents_source` 配置字段覆盖全局位置；项目模式始终使用 `.skillshare/agents/`。
+首次添加 agent 时会创建该目录。 要更改默认目录 `~/.config/skillshare/agents/`，请修改全局 `config.yaml` 中的 `sources.agents`。该值优先于 `agents_source`。 项目默认使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
 
 ### Agent file format
 

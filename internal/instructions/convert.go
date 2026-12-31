@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"skillshare/internal/audit"
 	syncpkg "skillshare/internal/sync"
 )
 
@@ -82,6 +83,9 @@ func PlanConvert(src string, opts ConvertOptions) ([]Change, error) {
 		return nil, fmt.Errorf("%s has nothing to move to %s", filepath.Base(src), AgentsFile)
 	}
 
+	if audit.AddsSecret("", body) {
+		return nil, fmt.Errorf("remove possible credentials before moving instructions into a shared file")
+	}
 	switch opts.Method {
 	case MethodImport:
 		after := kept

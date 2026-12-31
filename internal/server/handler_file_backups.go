@@ -102,7 +102,7 @@ func (s *Server) handleListFileBackups(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.RUnlock()
 	files, err := syncpkg.ListFileBackups()
 	if err != nil {
-		writeCodedError(w, http.StatusInternalServerError, "file_backup_failed", err.Error(), map[string]string{"detail": err.Error()})
+		writeBackupError(w, http.StatusInternalServerError, "file_backup_failed", err.Error(), map[string]string{"detail": err.Error()})
 		return
 	}
 	targets, extras, sources := s.fileBackupOwners()
@@ -130,19 +130,29 @@ func (s *Server) handleListFileBackups(w http.ResponseWriter, r *http.Request) {
 // Callers must hold s.mu through the authorized read or write.
 func (s *Server) fileBackupPath(w http.ResponseWriter, path string) (string, bool) {
 	if path == "" {
-		writeCodedError(w, http.StatusBadRequest, "file_backup_not_found", "path is required", map[string]string{"path": path})
+		writeBackupError(w, http.StatusBadRequest, "file_backup_not_found", "path is required", map[string]string{"path": path})
 		return "", false
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		writeCodedError(w, http.StatusBadRequest, "file_backup_not_found", err.Error(), map[string]string{"path": path})
+		writeBackupError(w, http.StatusBadRequest, "file_backup_not_found", err.Error(), map[string]string{"path": path})
 		return "", false
 	}
 	if !s.fileBackupInScope(abs) {
-		writeCodedError(w, http.StatusForbidden, "file_backup_outside_project", abs+" is outside the project", map[string]string{"path": abs})
+		writeBackupError(w, http.StatusForbidden, "file_backup_outside_project", abs+" is outside the project", map[string]string{"path": abs})
 		return "", false
 	}
 	return abs, true
+}
+
+// writeBackupError answers with nothing that looks like a credential: a request
+// names a path and an ID that nobody has checked, and an error repeats them.
+func writeBackupError(w http.ResponseWriter, status int, code, msg string, params map[string]string) {
+	safe := make(map[string]string, len(params))
+	for name, value := range params {
+		safe[name] = memory.Loggable(value)
+	}
+	writeCodedError(w, status, code, memory.Loggable(msg), safe)
 }
 
 // writeFileBackupError maps sync errors to coded API errors.
@@ -150,11 +160,13 @@ func writeFileBackupError(w http.ResponseWriter, path string, err error) {
 	var linkErr *syncpkg.FileBackupLinkError
 	switch {
 	case errors.As(err, &linkErr):
-		writeCodedError(w, http.StatusConflict, "file_backup_is_link", err.Error(), map[string]string{"path": linkErr.Path, "link_to": linkErr.LinkTo})
+		writeBackupError(w, http.StatusConflict, "file_backup_is_link", err.Error(), map[string]string{"path": linkErr.Path, "link_to": linkErr.LinkTo})
 	case errors.Is(err, syncpkg.ErrFileBackupNotFound), errors.Is(err, syncpkg.ErrInvalidFileBackupID):
-		writeCodedError(w, http.StatusNotFound, "file_backup_not_found", err.Error(), map[string]string{"path": path})
+		writeBackupError(w, http.StatusNotFound, "file_backup_not_found", err.Error(), map[string]string{"path": path})
+	case errors.Is(err, memory.ErrSecretBackup):
+		writeBackupError(w, http.StatusBadRequest, "file_backup_secret", err.Error(), map[string]string{})
 	default:
-		writeCodedError(w, http.StatusInternalServerError, "file_backup_failed", err.Error(), map[string]string{"detail": err.Error()})
+		writeBackupError(w, http.StatusInternalServerError, "file_backup_failed", err.Error(), map[string]string{"detail": err.Error()})
 	}
 }
 
@@ -235,12 +247,13 @@ func (s *Server) handleRestoreFileBackup(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	saved, err := syncpkg.RestoreFileBackup(path, body.ID, body.Unlink)
-	args := map[string]any{"action": "restore-file", "path": path, "id": body.ID, "scope": "ui"}
+	root, _ := s.memoryRoot()
+	saved, log, err := memory.RestoreBackupIn(root, path, body.ID, body.Unlink)
+	args := map[string]any{"action": "restore-file", "path": memory.Loggable(path), "id": memory.Loggable(body.ID), "scope": "ui"}
 	if err != nil {
 		var linkErr *syncpkg.FileBackupLinkError
 		if !errors.As(err, &linkErr) && !errors.Is(err, syncpkg.ErrFileBackupNotFound) && !errors.Is(err, syncpkg.ErrInvalidFileBackupID) {
-			s.writeOpsLog("restore", "error", start, args, err.Error())
+			s.writeOpsLog("restore", "error", start, args, memory.Loggable(err.Error()))
 		}
 		writeFileBackupError(w, path, err)
 		return
@@ -252,6 +265,9 @@ func (s *Server) handleRestoreFileBackup(w http.ResponseWriter, r *http.Request)
 	resp := map[string]any{"success": true}
 	if saved != "" {
 		resp["backup_id"] = saved
+	}
+	if log.LogError != "" {
+		resp["log_error"], resp["log_code"] = log.LogError, log.LogCode
 	}
 	writeJSON(w, resp)
 }

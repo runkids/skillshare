@@ -26,7 +26,7 @@ skillshare is a Go CLI with a React dashboard and a Docusaurus documentation sit
 ## Hard Limits
 
 - Never run `ss`, `skillshare`, `go test`, `make test`, or frontend package scripts on the host. Exception: on explicit user request, the installed CLI may manage the user's own shared memory on the host (`skillshare extras memory ... -g`).
-- Never expose, hardcode, or commit secrets, tokens, credentials, or private user-path contents.
+- Never expose, hardcode, or commit secrets, tokens, credentials, or private user-path contents. This includes memory notes, handoffs and instruction files (`AGENTS.md`, `CLAUDE.md`), whoever approves the write.
 - Never bypass audits, hooks, tests, trust prompts, or native client confirmation.
 - Never change permissions, delete persistent data, rewrite Git history, commit, tag, push, or release without explicit authorization.
 - Resolve and confirm the exact target before a destructive action. Never recursively delete a workspace root, home directory, or unresolved broad path.
@@ -53,12 +53,14 @@ The router runs on the host and needs only Python 3.8+. On Windows, use `py` or 
 | Topic | Use when |
 |---|---|
 | `architecture` | Tracing repository structure, data flow, or CLI/Web API boundaries |
+| `install-sources` | Changing installs, checks or updates from HTTPS archives or a CLI's own install command, or how the dashboard lists a Git repository |
 | `cli-development` | Adding or changing Go CLI commands, flags, handlers, TUIs, or mutating behavior |
 | `testing` | Building, testing, reproducing bugs, or using the devcontainer/ssenv |
 | `e2e-runbooks` | Writing or running `ai_docs/tests` E2E runbooks, or verifying on a Windows guest |
 | `frontend` | Changing React, CSS, layout, or visual behavior in `ui/` or `website/` |
 | `motion` | Designing or building an animation that explains what a dashboard feature does |
 | `feature-guide` | Adding a user-facing feature, a new dashboard page or a more complex screen: it may need a film in the feature guide |
+| `memory` | Changing shared memory notes, `extras memory`, memory guidance, or the dashboard Memory tab |
 | `herdr` | Changing the native Herdr panel, gallery packages, or layout integration |
 | `documentation` | Updating README files, website docs, command flags, translations, or the built-in skill |
 | `release` | Writing changelogs or release notes, bumping versions, tagging, or releasing |

@@ -7,6 +7,17 @@ sidebar_position: 3
 ポータブルな MCP 接続定義を管理し、ネイティブな Agent 設定を同期します。
 まずは [Set up MCP once](/docs/how-to/daily-tasks/sharing-mcp) から始めてください。
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Pi CLI と共有するプロジェクトファイルの書き込み先は一つだけ選択します。stdio と HTTP に対応します。プロジェクトでグローバルサーバーを無効にできますが、接続の再定義はできません。認証情報は Roam で管理します。ヘッダー、埋め込み認証、ネイティブオプション、変数展開は非対応です。同名の環境変数を継承できます。
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## コマンド
 
 ```bash
@@ -241,7 +252,8 @@ JSON エントリは、そのファイル自体のインデントに合わせて
 - Skillshare が Cline の共有設定ファイルに書き込む場合、`cline` に同期したサーバーは Cline CLI でも利用できます。旧 VS Code 設定ファイルについては、下の Cline の注記を参照してください。他の IDE の個別の Cline プロファイルは対象外です。
 - Copilot CLI のエントリには `tools` が書き込まれます。[ツールポリシー](#tool-policy)が許可する完全一致のツール名で、それがなければ `["*"]` です。インポートでは `tools` をポリシーに読み戻します。project の `.mcp.json` が存在する場合、Copilot はその ファイルを `.github/mcp.json` より先に読み込むため sync は停止します。先にファイルを統合してください。
   project mode で Claude Code と Copilot CLI を同時に選択することも、いずれかのファイルを書き込む前にブロックされます。これらのクライアントの一方には global mode を使ってください。
-- Gemini は Streamable HTTP に `httpUrl` を使用します。その `url` フィールドはレガシーな SSE を意味し、インポート時に拒否されます。Cline は `type: streamableHttp` を、Goose は
+- Gemini は Streamable HTTP に `httpUrl` を使用します。インポート時は `type: http` が明示された `url` も受け付けます。従来の SSE を取り込まないよう、それ以外の `url` は拒否します。
+  Cline は `type: streamableHttp` を、Goose は
   `type: streamable_http` と `uri` を使用します。Skillshare はこれらを自動的に変換します。
 - Goose は Windows で `%APPDATA%/Block/goose/config/config.yaml` を使用します。YAML の編集は
   関連のない設定、コメント、組み込みの extension を保持しますが、フォーマットが変わる場合があります。Alias、merge、重複キー、複数ドキュメントは編集をブロックします。

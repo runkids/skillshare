@@ -1,9 +1,23 @@
+import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Bot, Check, CircleAlert, Download, FolderDown, GitBranch, Puzzle, X } from 'lucide-react';
+import {
+  Bot,
+  Check,
+  CircleAlert,
+  Download,
+  FolderDown,
+  GitBranch,
+  Minus,
+  Puzzle,
+  X,
+} from 'lucide-react';
 import Button from './Button';
+import CommandBlock from './CommandBlock';
+import ConfirmDialog from './ConfirmDialog';
 import ProgressBar from './ProgressBar';
+import { joinNames, sourceCommand } from '../lib/cliCommand';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
-import { useT } from '../i18n';
+import { useI18n, useT } from '../i18n';
 import type { ConfigEntry } from '../api/client';
 import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
 
@@ -29,12 +43,14 @@ export function MissingEntries({
   compact?: boolean;
 }) {
   const t = useT();
+  const { locale } = useI18n();
   const {
     entries,
     file,
     phase,
     done,
     failed,
+    skipped,
     reasons,
     warnings,
     summary,
@@ -42,7 +58,9 @@ export function MissingEntries({
     error,
     run,
     dismiss,
+    commands,
   } = state;
+  const [asking, setAsking] = useState(false);
   if (entries.length === 0) return null;
 
   const bad = failed.size > 0;
@@ -78,12 +96,22 @@ export function MissingEntries({
   }
   const problems = [done && bad ? reasons : error, done && warnings].filter(Boolean).join('\n');
 
+  // Left out by choice: a note, not a failure.
+  const skipNote =
+    done && skipped.size > 0
+      ? `${joinNames([...skipped], locale)}: ${t('cliSkills.notApproved')}`
+      : '';
+
   let action: ReactNode = null;
-  if (phase === 'idle' || (done && bad)) {
+  if (phase === 'idle' || (done && (bad || skipped.size > 0))) {
     action = (
-      <Button variant={compact && !done ? 'primary' : 'secondary'} size="sm" onClick={run}>
+      <Button
+        variant={compact && !done ? 'primary' : 'secondary'}
+        size="sm"
+        onClick={() => (commands.length > 0 ? setAsking(true) : void run())}
+      >
         <Download size={14} />
-        {done ? t('install.preview.retry') : actionLabel}
+        {done && bad ? t('install.preview.retry') : actionLabel}
       </Button>
     );
   } else if (done && compact) {
@@ -93,6 +121,11 @@ export function MissingEntries({
       </Button>
     );
   }
+
+  const answer = (approve?: string[]) => {
+    setAsking(false);
+    void run(approve);
+  };
 
   return (
     <div className={`ss-collapse ${phase === 'closing' ? 'shut' : ''}`}>
@@ -114,6 +147,7 @@ export function MissingEntries({
                 {title}
               </h2>
               {note && <p className="m-0 text-[13px] text-ink-2">{note}</p>}
+              {skipNote && <p className="m-0 text-[13px] text-ink-2">{skipNote}</p>}
               {problems && (
                 <p className="m-0 text-[13px] text-bad whitespace-pre-line break-words">
                   {problems}
@@ -128,7 +162,8 @@ export function MissingEntries({
           <div className={compact ? 'max-h-[164px] overflow-y-auto' : ''}>
             {entries.map((e, i) => {
               const lost = done && failed.has(e.name);
-              const row = phase === 'running' ? 'updating' : done && !lost ? 'flash' : '';
+              const left = done && skipped.has(e.name);
+              const row = phase === 'running' ? 'updating' : done && !lost && !left ? 'flash' : '';
               return (
                 <div
                   key={e.name}
@@ -153,11 +188,13 @@ export function MissingEntries({
                     </span>
                   )}
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
-                    {parseRemoteURL(e.source)?.ownerRepo ?? e.source}
+                    {sourceCommand(e.source) ?? parseRemoteURL(e.source)?.ownerRepo ?? e.source}
                   </span>
                   <span className="w-5 grid place-items-center">
                     {done &&
-                      (lost ? (
+                      (left ? (
+                        <Minus size={15} className="text-ink-3" />
+                      ) : lost ? (
                         <X
                           size={15}
                           strokeWidth={2.6}
@@ -179,6 +216,25 @@ export function MissingEntries({
           </div>
         </div>
       </section>
+      <ConfirmDialog
+        open={asking}
+        wide
+        title={actionLabel}
+        message={
+          <div className="flex flex-col gap-3">
+            <p className="m-0 text-[13.5px]">{t('cliSkills.missing.body')}</p>
+            <CommandBlock label={t('cliSkills.accept.runs')} commands={commands} />
+          </div>
+        }
+        confirmText={t('cliSkills.install.run')}
+        extraAction={
+          entries.some((e) => !e.command)
+            ? { label: t('cliSkills.missing.skip'), onClick: () => answer() }
+            : undefined
+        }
+        onConfirm={() => answer(commands)}
+        onCancel={() => setAsking(false)}
+      />
     </div>
   );
 }

@@ -22,6 +22,7 @@ func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.
 		return err
 	}
 
+	targetName = rt.config.ResolveTargetKey(targetName)
 	agentsSource := rt.agentsSourcePath
 	agents, _ := resource.AgentKind{}.Discover(agentsSource)
 
@@ -280,6 +281,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
+		targetPath := filepath.Join(targetDir, flatName)
 		fileType, ok := existing[flatName]
 		if !ok {
 			r.items = append(r.items, copyDiffEntry{
@@ -288,23 +290,24 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 				kind:   "agent",
 				reason: "not in target",
 				isSync: true,
+				srcDir: agent.AbsPath,
+				dstDir: targetPath,
 			})
 			r.synced = false
 			r.syncCount++
 			continue
 		}
 
-		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
 			if sync.KeepsAgentLink(targetPath, sourceDir, agent) {
-				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: sync.ForeignAgentLinkReason, isSync: true})
+				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: sync.ForeignAgentLinkReason, isSync: true, srcDir: agent.AbsPath, dstDir: targetPath})
 				r.synced = false
 				r.syncCount++
 				continue
 			}
 			if copies {
 				// Sync replaces the link with a full copy.
-				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: "content changed", isSync: true})
+				r.items = append(r.items, copyDiffEntry{action: "modify", name: flatName, kind: "agent", reason: "content changed", isSync: true, srcDir: agent.AbsPath, dstDir: targetPath})
 				r.synced = false
 				r.syncCount++
 				continue
@@ -316,6 +319,8 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 					kind:   "agent",
 					reason: "link target unreadable",
 					isSync: true,
+					srcDir: agent.AbsPath,
+					dstDir: targetPath,
 				})
 				r.synced = false
 				r.syncCount++
@@ -328,6 +333,8 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 					kind:   "agent",
 					reason: "symlink points elsewhere",
 					isSync: true,
+					srcDir: agent.AbsPath,
+					dstDir: targetPath,
 				})
 				r.synced = false
 				r.syncCount++
@@ -350,6 +357,8 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 			kind:   "agent",
 			reason: reason,
 			isSync: true,
+			srcDir: agent.AbsPath,
+			dstDir: targetPath,
 		})
 		r.synced = false
 		r.syncCount++
@@ -376,6 +385,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 					kind:   "agent",
 					reason: "orphan symlink",
 					isSync: true,
+					dstDir: targetPath,
 				})
 				r.synced = false
 				r.syncCount++
@@ -383,7 +393,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 				if empty.Keeps(name) {
 					continue
 				}
-				r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true})
+				r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true, dstDir: targetPath})
 				r.synced = false
 				r.syncCount++
 			} else if !disabled(name) && (manifest == nil || manifest.SourceDirs[name] == "") {
@@ -392,6 +402,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 					name:   name,
 					kind:   "agent",
 					reason: "local file",
+					dstDir: targetPath,
 				})
 				r.localCount++
 			}
@@ -401,7 +412,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 	// Outputs of an extension since cleared are copies too, though not .md.
 	for _, name := range slices.Sorted(maps.Keys(pruned)) {
 		if _, ok := existing[name]; !ok && !empty.Keeps(name) {
-			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true})
+			r.items = append(r.items, copyDiffEntry{action: "remove", name: name, kind: "agent", reason: "orphan copy", isSync: true, dstDir: filepath.Join(targetDir, name)})
 			r.syncCount++
 		}
 	}

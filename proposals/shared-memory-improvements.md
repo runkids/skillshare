@@ -157,8 +157,10 @@ copies cannot guarantee exclusive ownership across machines.
 
 ### 6. Mark decisions as superseded
 
-Allow an optional standalone Markdown line near the top of a note, for example
-`> Superseded by [Current workflow](workflow.md)`. Scope the first version to
+Allow an optional replacement marker in the note's frontmatter:
+`status: deprecated` with `superseded_by: ./workflow.md`. Its first form, a
+`> Superseded by` line, was dropped in favor of
+[OKF](memory-lifecycle.md#replacements). Scope the first version to
 whole notes. Never infer replacement from file modification time.
 
 For example, after a project switches from npm to pnpm, a search for the
@@ -168,9 +170,9 @@ note remains readable for someone investigating an older release.
 **Acceptance.** When an old note matches, point to its valid replacement
 and explain why. Offer `--include-superseded` for historical searches.
 Keep direct reads available. Resolve links within the same memory root.
-For a missing target, cycle, or conflicting markers, retain the original
+For a missing target or a cycle, retain the original
 result with a warning and surface the problem in Doctor. Ignore examples
-inside fenced code blocks.
+in the body.
 
 ## Alternatives Considered
 

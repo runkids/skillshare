@@ -107,7 +107,7 @@ Thư mục dưới `replaced-by-init/<tool>/` là ngoại lệ: [`init`](./init.
 
 Một skill bạn giữ trong một thư mục source tên `agents` bị đưa vào trash cùng các agent. `restore` cũng từ chối nó; hãy tự sao chép nó trở lại từ thư mục trash bằng tay.
 
-Restore cũng đưa trở lại những gì bản cài đặt đã ghi: một skill, tracked repo hoặc agent cài đặt từ GitHub hoặc một remote khác giữ source của nó, nên `update` và `check` vẫn hoạt động. Các mục bị đưa vào trash bởi phiên bản cũ hơn trở lại dưới dạng cục bộ.
+Restore cũng đưa trở lại những gì bản cài đặt đã ghi: một skill, tracked repo hoặc agent cài đặt từ GitHub hoặc một remote khác giữ source của nó, nên `update` và `check` vẫn hoạt động. Các mục bị đưa vào trash bởi phiên bản cũ hơn trở lại dưới dạng cục bộ. Skill đến từ [lệnh cài đặt của một CLI](./install.md#cli-skills) có thể cần được chấp thuận lại lệnh ở lần `update` tiếp theo.
 
 Một [source link](../targets/configuration.md#follow_source_links) trong trash được liệt kê là `link → <target>` và được restore thành một liên kết (hoặc junction) trở lại, không bao giờ thành một bản sao của target của nó. Một skill bị đưa vào trash từ phía sau một liên kết được đi theo (`_dev-skills/foo`) được restore vào checkout thật khi `follow_source_links` bật; việc restore thất bại và giữ mục trong trash khi cài đặt tắt hoặc một liên kết lồng nhau bên dưới checkout dẫn tới nơi khác.
 

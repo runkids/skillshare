@@ -63,6 +63,25 @@ Siêu dữ liệu lưu URL, thành viên đã chọn dưới dạng `#skill=<pat
 
 URL có truy vấn (`?…`), chẳng hạn liên kết tải xuống đã ký, có thể chứa token, vì vậy nó không bao giờ được ghi vào siêu dữ liệu hoặc cấu hình dự án. Skill vẫn được cài đặt, kèm cảnh báo, dưới dạng bản sao không được quản lý: mọi bản ghi trước đó hoặc mục cấu hình dự án cho đường dẫn đó đều bị gỡ, `check` và `update` bỏ qua nó, và dashboard sẽ không lưu URL như vậy làm source của skill. Để cập nhật, hãy cài đặt lại URL với `--force` và cùng `--name` và `--into`.
 
+### Skill đi kèm một CLI {#cli-skills}
+
+Một số CLI và ứng dụng có sẵn skill riêng cùng lệnh để cài đặt chúng. Hãy đưa lệnh đó cho Skillshare:
+
+```bash
+skillshare install --from-command "yaak agent install"
+```
+
+Skillshare chạy lệnh với một thư mục home tạm thời, sau đó audit các skill được ghi ra và sao chép chúng vào source của bạn. [`update`](./update.md#cli-skills) chạy lại đúng lệnh này, nên bạn không cần nhớ nó. `-s`, `--name` và `--into` hoạt động như với các source khác; `--track`, `--branch` và agent thì không được hỗ trợ.
+
+- **Sự chấp thuận chỉ có hiệu lực trên máy này.** Gõ lệnh nghĩa là bạn chấp thuận nó tại đây. Trên máy khác, Skillshare hiển thị lệnh và hỏi trước khi chạy; khi không có terminal hoặc dùng `--json`, nó từ chối. Lệnh đã thay đổi phải được chấp thuận lại. Danh sách lệnh đã chấp thuận nằm trong `~/.local/state/skillshare/approved-commands.json` và bị xóa khi không còn skill nào dùng lệnh đó, chẳng hạn sau khi bạn gỡ skill cuối cùng hoặc chuyển sang lệnh mới. Để hủy sớm hơn, hãy xóa mục tương ứng khỏi danh sách; xóa cả tệp để hủy tất cả.
+- **Một lệnh duy nhất, không qua shell.** Pipe, biến và chuyển hướng bị từ chối, và lệnh có tối đa hai phút. Lệnh nhận được `PATH` và cài đặt ngôn ngữ, nhưng không nhận các biến môi trường khác của bạn.
+- **Chỉ dùng với chương trình bạn tin tưởng.** Thư mục home tạm thời không phải là sandbox: chương trình bỏ qua `HOME` vẫn có thể ghi vào file của bạn.
+- **Không đặt mật khẩu hay token trong lệnh.** Lệnh được lưu dạng văn bản thuần trong `.metadata.json` và, với dự án, trong `.skillshare/config.yaml`.
+
+Khi CLI đổi lệnh cài đặt, hãy chạy `skillshare install --from-command "<lệnh mới>"`. Lệnh này thay thế skill do lệnh cũ cài đặt mà không cần `--force`, và bản sao trước đó được chuyển vào [thùng rác](./trash.md). Với skill nằm trong thư mục hoặc mang tên khác, hãy thêm cả `--into`, `-s` và `--name` tương ứng; khi `update` thất bại, nó in ra toàn bộ lệnh.
+
+`install -p --frozen` không thể cài đặt những skill này, vì một lệnh không có commit để ghim.
+
 ### Dạng viết tắt GitHub {#github-shorthand}
 
 Dùng định dạng `owner/repo` — tự động mở rộng thành `github.com/owner/repo`:
@@ -363,6 +382,7 @@ Xem [Thiết lập dự án](/docs/how-to/sharing/project-setup) để biết h�
 | `--global` | `-g` | Cài đặt vào `~/.config/skillshare/skills/` toàn cục |
 | `--dry-run` | `-n` | Chỉ xem trước |
 | `--frozen` | | Với `-p` và không có đối số source: thất bại trừ khi mọi skill từ xa khớp `.skillshare/skills.lock.json` và mọi tracked agent repo khớp `.skillshare/agents.lock.json`, và không bao giờ ghi hai file đó ([Cài đặt đóng băng cho CI](#frozen-install)) |
+| `--from-command <command>` | | Cài đặt các skill đi kèm một CLI bằng cách chạy lệnh cài đặt của nó, và chạy lại khi cập nhật ([Skill đi kèm một CLI](#cli-skills)). Dùng thay cho đối số source |
 | `--json` | | Xuất dưới dạng JSON không tương tác; chọn tất cả khi không có bộ lọc `--skill`/`--agent`. Skill và agent hiện có yêu cầu `--force` để ghi đè; chặn audit vẫn áp dụng |
 
 ## Đầu ra JSON {#json-output}

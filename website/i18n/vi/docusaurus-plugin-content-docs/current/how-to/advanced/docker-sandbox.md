@@ -211,7 +211,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -229,7 +235,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+Volume `home` là `emptyDir`, nên cấu hình và các skill đã cài sẽ mất khi Pod bị thay thế. Để giữ lại chúng, hãy dùng một PersistentVolumeClaim mà UID 10001 có quyền ghi.
 
 ---
 
@@ -465,7 +483,10 @@ Entrypoint của image CI là chính `skillshare`, nên bạn truyền lệnh co
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # Cài đặt chạy thử để kiểm chứng một repo
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Image sandbox

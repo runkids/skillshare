@@ -156,7 +156,12 @@ func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visit
 		return fmt.Errorf("%s links to something the sparse checkout did not fetch", linkPath)
 	}
 	target, err := os.Readlink(absLink)
-	if err != nil || filepath.IsAbs(target) || !info.IsDir() {
+	if err != nil {
+		// With core.symlinks=false Stat saw the placeholder, not its target.
+		// Retry with the full tree so the copy can resolve the indexed link.
+		return fmt.Errorf("cannot verify sparse link %s: %w", linkPath, err)
+	}
+	if filepath.IsAbs(target) || !info.IsDir() {
 		return nil
 	}
 	targetAbs := filepath.Clean(filepath.Join(filepath.Dir(absLink), target))
@@ -167,6 +172,10 @@ func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visit
 	entries, err := gitLsTree(repoPath, extraEnv, filepath.ToSlash(rel))
 	if err != nil {
 		return err
+	}
+	if len(entries) == 0 {
+		// The path leads through another link, which ls-tree does not follow.
+		return fmt.Errorf("cannot tell whether %s, which %s links to, was fetched whole", filepath.ToSlash(rel), linkPath)
 	}
 	for _, e := range entries {
 		if _, err := os.Lstat(filepath.Join(repoPath, filepath.FromSlash(e.path))); err != nil {

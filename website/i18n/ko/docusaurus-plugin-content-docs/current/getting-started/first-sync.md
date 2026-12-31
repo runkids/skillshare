@@ -166,7 +166,7 @@ skillshare sync
 
 ## 변형: 다른 머신에서 복원하기
 
-이미 다른 곳에서 skillshare를 쓰고 있고 GitHub에 개인 Skill 리포지터리가 있는 경우입니다. 새 노트북, devcontainer 또는 VM에서 네 개의 명령이면 전부 복원됩니다. 프롬프트도 선택도 없고, 다시 실행해도 결과가 같습니다.
+이미 다른 곳에서 skillshare를 쓰고 있고 GitHub에 개인 Skill 리포지터리가 있는 경우입니다. 새 노트북, devcontainer 또는 VM에서 네 개의 명령이면 Skill이 돌아옵니다. 프롬프트도 선택도 없고, 다시 실행해도 결과가 같습니다.
 
 ```bash
 # 1. CLI 설치 (Homebrew 또는 curl|sh — 위 1단계와 동일)
@@ -187,6 +187,8 @@ skillshare sync
 ```
 
 `--no-skill`은 내장 Skill을 건너뜁니다. 이 머신에서도 필요하다면 나중에 `skillshare upgrade --skill`로 추가하세요.
+
+`config.yaml`은 리포지터리에 없으므로, 이 머신은 `init`이 감지한 도구로, `include` / `exclude` 필터 없이 시작합니다. [새 머신의 Target과 필터](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)를 참고하세요.
 
 ---
 
