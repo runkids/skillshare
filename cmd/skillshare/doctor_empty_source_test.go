@@ -28,7 +28,7 @@ func TestDoctor_EmptySourceFolderByMode(t *testing.T) {
 		"copy":  "Agent target claude: [copy] 0/0 linked, 1 broken",
 	} {
 		result := &doctorResult{}
-		checkAgentTargetInline("claude", config.TargetConfig{Agents: &config.ResourceTargetConfig{Path: target, Mode: mode}}, nil, source, nil, result, func(_, _, _ string) {})
+		checkAgentTargetInline("claude", "", config.TargetConfig{Agents: &config.ResourceTargetConfig{Path: target, Mode: mode}}, nil, source, nil, result, func(_, _, _ string) {})
 		if len(result.checks) != 1 || result.checks[0].Message != want {
 			t.Errorf("agents, mode %s: %+v", mode, result.checks)
 		}

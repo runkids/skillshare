@@ -18,6 +18,8 @@ Project mode output includes: source path, targets with sync mode, remote skills
 
 **Filter warnings:** `status` also reports an include filter that matches nothing and an exclude filter that removes everything the include selects, for skills and agents. In `--json` they appear as `filter_warnings` on each entry in `targets` and `agents.targets`. An include list with an exclude made only of `*` is invalid config that sync skips; status reports it as `invalid config, sync skips this target: ...`.
 
+**Agents extension:** when a target's agents extension cannot be loaded, `status` says `agents extension unavailable: ...` with the reason, because `sync` fails for that target's agents. In `--json` the reason is `extension_error` on the entry in `agents.targets`.
+
 In Windows copy fallback, agent counts in `status` and `doctor` distinguish identical unowned files as `local preserved` (for example, `0/1 linked, 1 local preserved`). Up-to-date managed copies still count as linked.
 
 ## diff

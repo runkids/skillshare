@@ -44,6 +44,8 @@ Next
 
 `(empty source folder)` 跳过行会指出一个里面什么都没有的 Source 文件夹，以及其中有多少 Skill 或 Agent 被 `sync` 保留在 Target 中，例如因为该文件夹所在的硬盘没有连接。参见[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)。`(unreadable source folder)` 行则针对无法读取的文件夹（例如因为权限）给出同样的信息。
 
+`(agent extension)` 跳过行表示无法加载该 Target 的 Agent [extension](./extras.md#extension-transforms)，例如它的文件夹已被删除。在能够加载之前，这些 Agent 的 `sync` 会失败，因此不会列出它们的更改。由 extension 转换的 Agent 以转换后的文件名列出。使用 `--json` 时，`source` 是原始文件名。
+
 ## 交互式 TUI
 
 在 TTY 上，`diff` 会打开交互式界面：左侧是 targets，右侧是所选 target 的差异，可以一直看到文件级别的 diff。按键列在界面底部。使用 `--no-tui` 或将输出 pipe 出去，就会改为输出纯文本。

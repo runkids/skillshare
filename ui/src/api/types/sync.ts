@@ -162,6 +162,8 @@ export interface DiffTarget {
     action: string;
     reason?: string;
     kind?: 'skill' | 'agent';
+    /** The agent's file in the source, when `skill` names its converted file instead. */
+    source?: string;
     /** A "local" item that is another tool's skill: listed, but collect leaves it. */
     foreign?: boolean;
   }[];

@@ -16,7 +16,7 @@ import (
 // checkAgentTargetInline validates the agent target for a single target,
 // printing as an indented sub-item under the target name in doctor output.
 // It applies the target's include/exclude filters to compute the expected count.
-func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, agentsSource string, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
+func checkAgentTargetInline(name, extensionsDir string, target config.TargetConfig, builtinAgents map[string]config.TargetConfig, agentsSource string, allAgents []resource.DiscoveredResource, result *doctorResult, row func(mark, kind, text string)) {
 	agentPath := resolveAgentTargetPath(target, builtinAgents, name)
 	if agentPath == "" {
 		return
@@ -63,9 +63,13 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 		details = append(details, fmt.Sprintf("exclude: %s", strings.Join(ac.Exclude, ", ")))
 	}
 
-	extensionsDir := globalExtensionsDir()
-	if root := target.ProjectRoot(); root != "" {
-		extensionsDir = projectExtensionsDir(root)
+	if ac.Extension != "" {
+		if _, err := resolveExtension(ac.Extension, extensionsDir); err != nil {
+			row(ui.MarkFail, "agents", err.Error()+ui.DimText(" · "+mode))
+			result.addError()
+			result.addCheck("agent_target_"+name, checkError, fmt.Sprintf("Agent target %s: %v", name, err), details)
+			return
+		}
 	}
 	if conflicts := sync.AgentTargetCollisions(expected, ac, extensionsDir); len(conflicts) > 0 {
 		row(ui.MarkFail, "agents", conflicts[0].Error())
@@ -101,7 +105,7 @@ func checkAgentTargetInline(name string, target config.TargetConfig, builtinAgen
 	}
 
 	preserved := 0
-	linked := countLinkedAgents(ac, agentPath, agentsSource, expected, &preserved)
+	linked := countLinkedAgents(ac, agentPath, agentsSource, extensionsDir, expected, &preserved)
 	// An extension's outputs are converted copies; a leftover link still counts as broken.
 	var empty *sync.EmptySources
 	if mode == "merge" { // the only mode that prunes links

@@ -63,16 +63,23 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 	kept := sync.AgentsToKeep(agents, allAgents)
 	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, kept)
+		spec, err := sync.ResolveExtensionSpec(ac.Extension, extensionsDir)
+		// Without an agents folder, sync leaves the target alone and does not fail.
+		if _, srcErr := os.Stat(sourceDir); err != nil && srcErr == nil {
+			return []diffItem{{Skill: "(agent extension)", Action: "kept", Reason: "extension unavailable: " + err.Error(), Kind: kindAgent}}
+		}
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, kept)
 		for i, a := range agents {
-			if !synced[i] {
-				items = append(items, diffItem{
-					Skill:  a.FlatName,
-					Action: "link",
-					Reason: "output missing or outdated",
-					Kind:   kindAgent,
-				})
+			if synced[i] {
+				continue
 			}
+			items = append(items, diffItem{
+				Skill:  sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
+				Source: a.FlatName,
+				Action: "link",
+				Reason: "output missing or outdated",
+				Kind:   kindAgent,
+			})
 		}
 		for _, name := range orphans {
 			if empty.Keeps(name) {

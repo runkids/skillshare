@@ -182,6 +182,8 @@ Target の `warning` は、copy 以外の mode での `prefixed` naming など�
 
 `targets` または `agents.targets` の target には `filter_warnings` が付くことがあります。`sync` がその target について報告する include/exclude の問題で、source のどれにも一致しない include フィルター、または include フィルターが選んだものをすべて除外する exclude フィルターです。テキスト出力では targets 表の下に表示されます。フィルターを無視する symlink mode と、source を完全に読み取れなかった場合は含まれません。`include` と `*` だけの `exclude` の組み合わせは sync がスキップする無効な設定で、mode にかかわらず `invalid config, sync skips this target: ...` としてここに表示されます。
 
+`agents.targets` の target には、agent 用 extension を読み込めない理由を示す `extension_error` が付くことがあります。読み込めるようになるまで、その agent の `sync` は失敗します。テキスト出力では targets 表の下に表示されます。
+
 git status を読み取れない tracked repo は `"status": "unknown"` となり、`message` にエラーが入ります。この場合 `dirty` は false で、意味を持ちません。
 
 `source.skillignore` フィールドは、少なくとも 1 つの `.skillignore` または `.skillignore.local` ファイルが存在する場合にのみ存在します。存在しない場合: `"skillignore": { "active": false }`。`files` 配列には、存在する場合 `.skillignore.local` のパスも含まれます。テキストモードでは、`.skillignore.local` が有効な場合、`.skillignore` の行に `(.local active)` と表示されます。

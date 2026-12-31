@@ -20,7 +20,7 @@ func syncDriftChecks(t *testing.T, source string, cfg *config.Config) (*doctorRe
 	}
 	result := &doctorResult{}
 	captureStdout(t, func() {
-		cache := checkTargets(cfg, result, false, discovered, true)
+		cache := checkTargets(cfg, result, false, "", discovered, true)
 		checkSyncDrift(cfg, result, discovered, cache)
 	})
 	byName := make(map[string]doctorCheck, len(result.checks))

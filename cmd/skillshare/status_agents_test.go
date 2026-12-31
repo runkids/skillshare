@@ -22,7 +22,7 @@ func TestCountLinkedAgents_CountsFallbackCopiesAsCopyMode(t *testing.T) {
 
 	mode, status := agentStatusLabel(config.ResourceTargetConfig{})
 
-	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, "", agents); n != 1 || mode != "copy" || status != "copied" {
+	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, "", "", agents); n != 1 || mode != "copy" || status != "copied" {
 		t.Errorf("linked = %d, mode = %q, status = %q; want 1 copy in sync", n, mode, status)
 	}
 }
@@ -36,7 +36,7 @@ func TestCountLinkedAgents_IgnoresLinksOutsideExpected(t *testing.T) {
 	}
 	expected := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: filepath.Join(src, "tutor.md")}}
 
-	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, "", expected); n != 0 {
+	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, "", "", expected); n != 0 {
 		t.Errorf("linked = %d, want 0 (reviewer link is not an expected agent)", n)
 	}
 }
@@ -49,7 +49,7 @@ func TestAgentStatusPreservedFallbackCopy(t *testing.T) {
 	os.WriteFile(filepath.Join(tgt, "tutor.md"), []byte("same"), 0644)
 	agents := []resource.DiscoveredResource{{FlatName: "tutor.md", AbsPath: path}}
 	preserved := 0
-	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, "", agents, &preserved); n != 1 || preserved != 1 {
+	if n := countLinkedAgents(config.ResourceTargetConfig{}, tgt, "", "", agents, &preserved); n != 1 || preserved != 1 {
 		t.Fatalf("current=%d preserved=%d", n, preserved)
 	}
 	if got := agentCountLabel(1, 1, preserved); got != "0/1 linked, 1 local preserved" {
@@ -74,7 +74,7 @@ func TestAgentDisplays_LinkToTheUsersOwnFile(t *testing.T) {
 			if len(diff.items) != 1 || diff.items[0].reason != sync.ForeignAgentLinkReason {
 				t.Errorf("diff = %+v; want the link listed as kept", diff.items)
 			}
-			if n := countLinkedAgents(ac, tgt, src, agents); n != 0 {
+			if n := countLinkedAgents(ac, tgt, src, "", agents); n != 0 {
 				t.Errorf("linked = %d, want 0", n)
 			}
 			result := &doctorResult{}
@@ -130,7 +130,7 @@ func TestComputeAgentDiff_RenameThatOnlyChangesCase(t *testing.T) {
 	if items := computeAgentDiff("claude", tgt, src, "", config.ResourceTargetConfig{Mode: "copy"}, agents).items; len(items) != 0 {
 		t.Errorf("diff = %+v, want none", items)
 	}
-	if n := countLinkedAgents(config.ResourceTargetConfig{Mode: "copy"}, tgt, src, agents); n != 1 {
+	if n := countLinkedAgents(config.ResourceTargetConfig{Mode: "copy"}, tgt, src, "", agents); n != 1 {
 		t.Errorf("status counts %d linked, want 1", n)
 	}
 }

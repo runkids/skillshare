@@ -52,6 +52,8 @@ type diffJSONItem struct {
 	Action string `json:"action"`
 	Name   string `json:"name"`
 	Kind   string `json:"kind,omitempty"` // "skill" or "agent"
+	// Source is the agent's own file name when Name is the file an extension writes.
+	Source string `json:"source,omitempty"`
 	Reason string `json:"reason"`
 	IsSync bool   `json:"is_sync"`
 }
@@ -167,6 +169,7 @@ func (r targetDiffResult) inSync() bool {
 type copyDiffEntry struct {
 	action string // "add", "modify", "remove"
 	name   string
+	source string // an agent's own file name when name is the file an extension writes
 	kind   string // "skill" or "agent" (empty defaults to "skill")
 	reason string
 	isSync bool // true = needs sync, false = local-only
@@ -602,6 +605,7 @@ func diffItemToJSON(item copyDiffEntry, scopeFlag string) diffJSONItem {
 		Action: action,
 		Name:   item.name,
 		Kind:   k,
+		Source: item.source,
 		Reason: scopedDiffReason(item.reason, scopeFlag),
 		IsSync: item.isSync,
 	}

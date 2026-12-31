@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	ssync "skillshare/internal/sync"
 )
 
 // A link to the user's own file on an agent's name is local, as sync reports it,
@@ -52,5 +53,33 @@ func TestBuildSummaryOpenCodeTools(t *testing.T) {
 	summary, err := b.buildSummary("opencode", target, target, config.ResourceTargetConfig{})
 	if err != nil || summary.ExpectedCount != 1 {
 		t.Fatalf("expected only native agent, got %+v, %v", summary, err)
+	}
+}
+
+func TestBuildSummary_CountsConvertedAgentsByOutputName(t *testing.T) {
+	root, target := t.TempDir(), t.TempDir()
+	source := filepath.Join(root, ".skillshare", "agents")
+	extension := filepath.Join(root, ".skillshare", "extensions", "review", "extension.yaml")
+	for path, body := range map[string]string{filepath.Join(source, "guide.md"): "# Guide", extension: "run: [cat]\noutput_ext: agent.md\n"} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := newBuilder(source, root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := &ssync.ExtensionSpec{Run: []string{"cat"}, Dir: root, Name: "review", OutputExt: "agent.md"}
+	if _, err := ssync.SyncAgentsTransform(b.activeAgents, source, target, "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	summary, err := b.buildSummary("claude", target, target, config.ResourceTargetConfig{Extension: "review"})
+
+	if err != nil || summary.ManagedCount != 1 {
+		t.Errorf("summary = %+v, %v; want 1 synced agent", summary, err)
 	}
 }

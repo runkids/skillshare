@@ -130,7 +130,7 @@ func TestDiff_AgentsExtension_SyncedOutputsAreNotPending(t *testing.T) {
 
 	before := sb.RunCLI("diff", "--json")
 	before.AssertSuccess(t)
-	if !strings.Contains(before.Stdout, "reviewer.md") {
+	if !strings.Contains(before.Stdout, `"reviewer.toml"`) {
 		t.Fatalf("diff should list unsynced agents before sync, got:\n%s", before.Stdout)
 	}
 
@@ -138,7 +138,7 @@ func TestDiff_AgentsExtension_SyncedOutputsAreNotPending(t *testing.T) {
 
 	after := sb.RunCLI("diff", "--json")
 	after.AssertSuccess(t)
-	if strings.Contains(after.Stdout, "reviewer.md") || strings.Contains(after.Stdout, "editor.md") {
+	if strings.Contains(after.Stdout, `"reviewer.toml"`) || strings.Contains(after.Stdout, `"editor.toml"`) {
 		t.Errorf("diff should not list synced agents, got:\n%s", after.Stdout)
 	}
 
@@ -343,4 +343,33 @@ func TestSync_AgentsExtension_FailureKeepsLocalFile(t *testing.T) {
 	if !sb.FileExists(filepath.Join(agentsPath, "guide.md")) {
 		t.Error("guide.md should still sync")
 	}
+}
+
+// A projects entry uses the global extensions folder, as sync does, and every
+// command says why a missing extension keeps its agents from syncing.
+func TestAgentExtension_ProjectsEntryReportsLikeSync(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	createAgentSource(t, sb, map[string]string{"guide.md": "# Guide"})
+	ext := writeAgentExtension(t, sb, "review", "run: [\"cat\"]\noutput_ext: agent.md\n")
+	app := filepath.Join(sb.Home, "app")
+	if err := os.MkdirAll(app, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nprojects:\n  " + app + ":\n    targets: [claude]\n    agents: { extension: " + ext + " }\n")
+
+	diff := sb.RunCLI("diff", "--json")
+	diff.AssertOutputContains(t, `"name": "guide.agent.md"`)
+	diff.AssertOutputContains(t, `"source": "guide.md"`)
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+	doctor := sb.RunCLI("doctor", "--json")
+	doctor.AssertOutputContains(t, "Agent target app@claude: 1 agents synced")
+
+	if err := os.RemoveAll(filepath.Join(sb.Home, ".config", "skillshare", "extensions", ext)); err != nil {
+		t.Fatal(err)
+	}
+	status := sb.RunCLI("status")
+	status.AssertAnyOutputContains(t, "app@claude: agents extension unavailable: ")
+	statusJSON := sb.RunCLI("status", "--json")
+	statusJSON.AssertOutputContains(t, `"extension_error": "extension \"review\" not found`)
 }

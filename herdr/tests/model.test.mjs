@@ -28,6 +28,15 @@ test("drift keeps only what a sync would change", () => {
   assert.deepEqual([...d.keys()], ["skills:x"]);
 });
 
+test("an agent waits by its file, whatever it is named inside or converted to", () => {
+  const items = buildItems("global", {
+    list: [{ name: "Guide", relPath: "guide.md", kind: "agent" }, { name: "rev", relPath: "team/reviewer.md", kind: "agent" }],
+    diff: { targets: [{ name: "codex", items: [{ action: "add", name: "guide.toml", source: "guide.md", kind: "agent", is_sync: true }] },
+      { name: "claude", items: [{ action: "add", name: "team__reviewer.md", kind: "agent", is_sync: true }] }] },
+  });
+  assert.deepEqual(items.map((i) => [i.state, i.targets]), [["missing", ["codex"]], ["missing", ["claude"]]]);
+});
+
 test("rows get update, sync and missing states", () => {
   const items = buildItems("global", {
     list: [{ name: "a", relPath: "a" }, { name: "b", relPath: "b" }, { name: "c", relPath: "c" }, { name: "d", relPath: "d", disabled: true }],

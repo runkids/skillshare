@@ -149,7 +149,7 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 		if err != nil {
 			expected = resource.ActiveAgents(agents) // invalid include/exclude: keep .agentignore at least
 		}
-		linked := countLinkedAgents(ac, agentPath, rt.agentsSourcePath, expected)
+		linked := countLinkedAgents(ac, agentPath, rt.agentsSourcePath, projectExtensionsDir(rt.root), expected)
 		result.Targets = append(result.Targets, statusJSONAgentTarget{
 			Name:     entry.Name,
 			Path:     agentPath,
@@ -158,6 +158,7 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 			Drift:    linked != len(expected) && len(expected) > 0,
 
 			FilterWarnings: agentFilterWarnings(ac, agents, discoverErr == nil),
+			ExtensionError: agentExtensionError(ac, projectExtensionsDir(rt.root)),
 		})
 	}
 
@@ -242,10 +243,13 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 					return err
 				}
 				preserved := 0
-				linked := countLinkedAgents(ac, agentPath, runtime.agentsSourcePath, expected, &preserved)
+				linked := countLinkedAgents(ac, agentPath, runtime.agentsSourcePath, projectExtensionsDir(runtime.root), expected, &preserved)
 				row.agents = agentsCell(linked, len(expected), preserved)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, entry.Name+": agents "+w)
+				}
+				if reason := agentExtensionError(ac, projectExtensionsDir(runtime.root)); reason != "" {
+					warnings = append(warnings, entry.Name+": agents extension unavailable: "+reason)
 				}
 			}
 		}

@@ -8,7 +8,7 @@ import { gitRefs } from '../api/hubDrafts';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
 import { resourceHref } from '../lib/resourceNames';
-import ResourceDetailPage from './ResourceDetailPage';
+import ResourceDetailPage, { ProjectsList } from './ResourceDetailPage';
 
 vi.mock('../api/client', async (load) => ({
   ...(await load<typeof import('../api/client')>()),
@@ -498,4 +498,41 @@ it('opens the CLI dialog when the command of a skill fails', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'rex was not updated' });
   expect(within(dialog).getByText('unknown command: setup')).toBeInTheDocument();
   expect(within(dialog).getByText("Paste Rex's new install command")).toBeInTheDocument();
+});
+
+it('shows a pending converted agent on its project row', async () => {
+  const guide: Skill = {
+    name: 'guide',
+    kind: 'agent',
+    flatName: 'guide.md',
+    relPath: 'guide.md',
+    sourcePath: '/agents/guide.md',
+    isInRepo: false,
+  };
+  vi.mocked(api.listTargets).mockResolvedValue({
+    targets: [{ name: 'app@claude', project: '/work/app' }],
+  } as never);
+  vi.mocked(api.getSyncMatrix).mockResolvedValue({
+    entries: [{ skill: 'guide.md', target: 'app@claude', status: 'synced', kind: 'agent' }],
+  } as never);
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <ProjectsList
+            resource={guide}
+            diffs={[
+              {
+                target: 'app@claude',
+                items: [{ skill: 'guide.txt', source: 'guide.md', action: 'link', kind: 'agent' }],
+              },
+            ]}
+            statusText={(_, action) => `action: ${action}`}
+          />
+        </I18nProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByText('action: link')).toBeInTheDocument();
 });
