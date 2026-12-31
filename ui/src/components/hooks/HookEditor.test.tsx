@@ -13,6 +13,7 @@ import HookEditor from './HookEditor';
 import { HookWindow } from './HookWindow';
 import HooksImportDialog from './HooksImportDialog';
 import HooksRemoveDialog from './HooksRemoveDialog';
+import { ToastProvider } from '../Toast';
 
 vi.mock('../CodeEditor', () => ({
   default: ({
@@ -123,6 +124,24 @@ describe('Git raw YAML dialog', () => {
       'a-2',
       'b',
     ]);
+  });
+  it.each([
+    ['inline code', undefined, 1],
+    ['code kept in a file, which would stop being used', 'lint.pi.ts', 0],
+  ])('offers Format for %s: %s', async (_, codeFile, shown) => {
+    const entry = { bindings: { pi: { code: 'x', ...(codeFile && { codeFile }) } } };
+    wrap(
+      <ToastProvider>
+        <Editor
+          initial={{ name: 'lint', entry }}
+          existingNames={['lint']}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+    await screen.findByRole('textbox', { name: 'Pi Extension code' });
+    expect(screen.queryAllByRole('button', { name: 'Format' })).toHaveLength(shown);
   });
   it('stays open with what was typed when the event list fails and then loads', async () => {
     const user = userEvent.setup();
