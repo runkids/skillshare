@@ -160,12 +160,16 @@ describe('projects and hooks', () => {
     // The API sends null instead of an empty list.
     const none = { ...diff('a@instructions', []), items: null } as unknown as ExtraDiffResult;
     expect(projectHealth(a, [], undefined, undefined, [none]).state).toBe('synced');
-    const blocked = 'a folder is in its place; move it out first';
-    expect(
-      projectHealth(a, [], undefined, undefined, [
-        diff('a@instructions', [{ action: 'update', file: 'AGENTS.md', reason: blocked }]),
-      ]),
-    ).toEqual({ state: 'conflict', count: 1 });
+    // A folder in the file's place: only force, or not even force, replaces it.
+    for (const reason of [
+      'a folder is in its place',
+      'a folder is in its place; move it out first',
+    ])
+      expect(
+        projectHealth(a, [], undefined, undefined, [
+          diff('a@instructions', [{ action: 'update', file: 'AGENTS.md', reason }]),
+        ]),
+      ).toEqual({ state: 'conflict', count: 1 });
   });
 
   it('reports a conflict in the projects hook files', () => {

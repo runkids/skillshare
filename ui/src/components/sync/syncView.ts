@@ -249,7 +249,7 @@ const FOLDER_IN_PLACE = 'a folder is in its place';
 /** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reasons for a file no sync writes, even with force, and what the row says. */
-export const EXTRA_BLOCKED: Record<string, string | undefined> = {
+const EXTRA_BLOCKED: Record<string, string | undefined> = {
   [HOLDS_OWN_FILES]: 'sync.row.extraHoldsOwnFiles',
   'a folder is in its place; move it out first': 'sync.row.extraFolderInPlace',
   'overlaps its own source; use a different source or target folder': 'sync.row.extraOwnSource',
@@ -257,6 +257,9 @@ export const EXTRA_BLOCKED: Record<string, string | undefined> = {
     'sync.row.extraFolderLink',
   'its source is not a file that can be read': 'sync.row.extraSourceFile',
 };
+/** Whether a plain sync leaves the file undelivered until the user moves something or uses force. */
+export const extraUndelivered = (reason: string) =>
+  reason === FOLDER_IN_PLACE || !!EXTRA_BLOCKED[reason];
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';
 const linksElsewhere = (reason: string) => reason === LINKED_ELSEWHERE || FOREIGN_LINK.test(reason);

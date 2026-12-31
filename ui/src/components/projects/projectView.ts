@@ -3,7 +3,7 @@ import type { mcpApi } from '../../api/mcp';
 import type { HookInventory } from '../../api/hooks';
 import { scopeChanges, writes as hookWrites } from '../hooks/hooksView';
 import { projectOf, writes } from '../mcp/mcpView';
-import { countChanges, EXTRA_BLOCKED, extraGroups } from '../sync/syncView';
+import { countChanges, extraGroups, extraUndelivered } from '../sync/syncView';
 import { targetHealth } from '../targets/targetView';
 
 type MCPList = Awaited<ReturnType<typeof mcpApi.list>>;
@@ -119,10 +119,9 @@ export function projectHealth(
     changes.filter((c) => c.action === 'conflict').length +
     hookChanges.filter((c) => c.action === 'conflict').length +
     brokenHooks.length +
-    // No sync writes these extras files until the user moves something.
     projectExtrasDiff(project, extras)
       .flatMap((d) => d.items ?? []) // the API sends null for an extra in sync
-      .filter((i) => EXTRA_BLOCKED[i.reason]).length +
+      .filter((i) => extraUndelivered(i.reason)).length +
     mine.filter((h) => h.state === 'problem').length;
   if (conflicts > 0) return { state: 'conflict', count: conflicts };
   const pending =
