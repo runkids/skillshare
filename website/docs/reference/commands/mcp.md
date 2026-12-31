@@ -339,8 +339,8 @@ Additional client details:
   file ahead of `.github/mcp.json`; consolidate the files first.
   Selecting Claude Code and Copilot CLI together in project mode is also blocked
   before writing either file. Use global mode for one of these clients.
-- Gemini uses `httpUrl` for Streamable HTTP. Its `url` field means legacy SSE
-  and is rejected on import. Cline uses `type: streamableHttp`; Goose uses
+- Gemini uses `httpUrl` for Streamable HTTP. Import also accepts `url` with explicit `type: http`. Without it, `url` is rejected to avoid importing legacy SSE.
+  Cline uses `type: streamableHttp`; Goose uses
   `type: streamable_http` and `uri`. Skillshare converts these automatically.
 - Goose on Windows uses `%APPDATA%/Block/goose/config/config.yaml`. YAML edits
   preserve unrelated settings, comments and built-in extensions, but may change

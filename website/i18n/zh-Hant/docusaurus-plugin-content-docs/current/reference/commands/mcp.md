@@ -280,8 +280,8 @@ Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 se
   檔案而非 `.github/mcp.json`；請先整合這些檔案。
   在 project mode 中同時選擇 Claude Code 與 Copilot CLI 也會在寫入任一檔案前被擋下。
   其中一個 client 請改用 global mode。
-- Gemini 使用 `httpUrl` 表示 Streamable HTTP。其 `url` 欄位代表舊版 SSE，
-  在 import 時會被拒絕。Cline 使用 `type: streamableHttp`；Goose 使用
+- Gemini 使用 `httpUrl` 表示 Streamable HTTP。匯入時也接受明確指定 `type: http` 的 `url`。為避免匯入舊版 SSE，其他 `url` 寫法會被拒絕。
+  Cline 使用 `type: streamableHttp`；Goose 使用
   `type: streamable_http` 與 `uri`。Skillshare 會自動轉換這些格式。
 - Goose 在 Windows 上使用 `%APPDATA%/Block/goose/config/config.yaml`。YAML 編輯
   會保留不相關的設定、註解與內建 extensions，但可能會改變格式。
