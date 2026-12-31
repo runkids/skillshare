@@ -1,6 +1,8 @@
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -9,6 +11,8 @@ import {
 } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   EyeOff,
   Folder,
   Play,
@@ -34,8 +38,10 @@ import {
   ownerState,
   ownerTitle,
   runsNow,
+  shareRows,
   slotName,
   slotWhat,
+  urgency,
 } from './hooksBoardData';
 import { SLOTS, WALK, type Slot } from './hookMoments';
 import { brokenHooks, type HookOwner, type ModelHook } from './hooksModel';
@@ -52,6 +58,11 @@ const SIZE = { m: 214, p: 292, d: 236 },
 const M = { h: 48, low: 36 };
 const P = { h: 40, step: 48, head: 34 };
 const D = { h: 54, low: 36 };
+/** The smallest the canvas opens at because of its hooks: with more of them, the column scrolls. */
+const READS = 0.75;
+/** How fast the column catches up with the wheel, and how long after the last turn it settles on a whole row, in ms. */
+const CATCH = 45,
+  REST = 140;
 const at = (x: number, y: number): CSSProperties => ({ transform: `translate(${x}px, ${y}px)` });
 const place = (x: number, y: number, w: number, h: number): CSSProperties => ({
   ...at(x, y),
@@ -115,6 +126,8 @@ const column = (hs: number[], h: number, most: number) => {
 /** Room left of the cards for the blocks around them. */
 const SIDE = 20;
 const BLOCK = { head: 26, pad: 10 };
+/** Room beside the cards of a column that scrolls, for their shadows. */
+const EDGE = 8;
 function life(slots: Slot[], hs: number[], h: number) {
   const talk = slots.filter((s) => !EXTRA.includes(s)),
     rest = slots.filter((s) => EXTRA.includes(s));
@@ -264,18 +277,38 @@ export default function HooksBoard({
     { mine: true, title: t('hooks.board.col.mine'), list: inCol(true) },
   ].filter((g) => g.list.length || (!g.mine && hidden > 0));
   const count = (d: string) => hooks.filter((h) => dest(h) === d).length;
+  const now = step >= 0 ? (WALK[step] as Slot) : undefined;
+  /* What is looked at puts its own hooks first; a hook opened from there leaves them where they are. */
+  const [held, setHeld] = useState('');
+  // The address says which hook is open, and it changes a moment after the press.
+  const [opening, setOpening] = useState('');
+  if (opening && pick?.owner === opening) setOpening('');
+  const about = now
+    ? `m:${now}`
+    : pick?.agent
+      ? `d:${pick.agent}`
+      : pick?.col
+        ? `m:${pick.col}`
+        : pick || opening
+          ? held
+          : '';
+  const [from, setFrom] = useState<Record<string, { ours: number; others: number } | undefined>>(
+    {},
+  );
+  // Only the plain list remembers its place: every other look at it starts at the top.
+  if (about !== held) {
+    setHeld(about);
+    setFrom({ '': from[''] });
+  }
+  const seen = from[about] ?? { ours: 0, others: 0 };
+  const [rolled, setRolled] = useState(false);
+  const [moving, setMoving] = useState(false);
   const picked = pick?.owner ? byId.get(pick.owner) : undefined;
   const dests = uniq([...hooks.map(dest), ...agents]).sort(
     (a, b) => Number(a.startsWith('p:')) - Number(b.startsWith('p:')) || count(b) - count(a),
   );
 
   /* Where everything stands. The columns spread as far as the canvas is wide, so nothing is drawn small beside empty room. */
-  const rows = groups.reduce((n, g) => n + g.list.length, 0);
-  const tall =
-    rows * P.step +
-    (groups.length - 1) * (P.head + 6) -
-    (P.step - P.h) +
-    (groups.some((g) => g.mine) ? BLOCK.pad : 0);
   const mh = slots.map((s) => (hooks.some((h) => h.slot === s) ? M.h : M.low + 8));
   const dh = dests.map((d) => (count(d) ? D.h : D.low));
   // Beside the panel on a small screen the cards get narrower, so their words keep their size.
@@ -291,6 +324,67 @@ export default function HooksBoard({
   };
   const steps = mh.reduce((a, b) => a + b + 10, 0) + BLOCK.head * 2 + BLOCK.pad * 2 + P.head;
   const least = (hs: number[]) => hs.reduce((a, b) => a + b + 8, 0);
+  const frame =
+    (groups.length - 1) * (P.head + 6) -
+    (P.step - P.h) +
+    (groups.some((g) => g.mine) ? BLOCK.pad : 0);
+  const free = Math.max(steps, least(dh), 420, (room.h - 104) / READS - TOP - 4);
+  const share = shareRows(
+    groups.map((g) => g.list.length),
+    Math.floor((free - frame) / P.step),
+  );
+  /* A group with more hooks than rows shows a part of them, and what the rest does ends at its last row. */
+  const crowded = groups.some((g, i) => share[i] < g.list.length);
+  const columns = groups.map((g, i) => {
+    const total = g.list.length,
+      side = g.mine ? 'ours' : 'others';
+    // Once one group scrolls, both are in the same order.
+    const all = !crowded
+      ? g.list
+      : g.list
+          .map((o) => {
+            const hs = hooks.filter((h) => h.owner === o.id);
+            const mine = hs.some((h) => about === `m:${h.slot}` || about === `d:${dest(h)}`);
+            return { o, at: (mine ? 0 : 10) + urgency(o, hs) };
+          })
+          .sort((a, b) => a.at - b.at)
+          .map(({ o }) => o);
+    if (share[i] >= total)
+      return {
+        ...g,
+        side,
+        shown: all,
+        drawn: all,
+        at: 0,
+        start: 0,
+        total,
+        more: null,
+      } as const;
+    // While it scrolls it stands between two rows, and one more is drawn; the row that shows more counts.
+    const size = share[i] - 1,
+      top = Math.max(0, Math.min(total - size, seen[side])),
+      start = Math.round(top),
+      first = Math.floor(top);
+    return {
+      ...g,
+      side,
+      shown: all.slice(start, start + size),
+      drawn: all.slice(first, Math.ceil(top) + size),
+      at: top - first,
+      start,
+      total,
+      more: { id: `~${side}`, all, size, top },
+    } as const;
+  });
+  const rows = share.reduce((a, b) => a + b, 0);
+  const tall = rows * P.step + frame;
+  /** The row a hook's lines meet: its own, or the last one of its group while it is scrolled away. */
+  const scrolled = new Map(
+    columns.flatMap((c) =>
+      c.more ? c.more.all.filter((o) => !c.shown.includes(o)).map((o) => [o.id, c.more.id]) : [],
+    ),
+  );
+  const rowOf = (owner: string) => scrolled.get(owner) ?? owner;
   const H = TOP + Math.max(tall, steps, least(dh), 420) + 4;
   // On a narrow page the bar stands above the buttons, so the cards end higher to stay clear of it.
   const spare =
@@ -307,20 +401,24 @@ export default function HooksBoard({
   const my = flow.y;
   const dy = new Map(column(dh, H, 34).map((y, i) => [dests[i], y]));
   const py = new Map<string, number>();
+  const tops: number[] = [];
   const heads: [string, number][] = [];
   let y = TOP + Math.max(0, (H - TOP - 4 - tall) / 2);
   /** Skillshare's own stand together on their colour, so they are told apart at a glance, dimmed or not. */
   let ours: [number, number] | null = null;
-  groups.forEach((g, i) => {
+  columns.forEach((g, i) => {
     const top = i ? y : y - TOP;
     if (i) y += P.head + 2;
     if (!g.mine) heads.push([g.title, top]);
-    g.list.forEach((o) => {
-      py.set(o.id, Math.round(y));
+    const first = Math.round(y);
+    tops.push(first);
+    g.drawn.forEach((o, k) => py.set(o.id, first + (k - g.at) * P.step));
+    y += (g.more ? g.more.size : g.shown.length) * P.step;
+    if (g.more) {
+      py.set(g.more.id, Math.round(y));
       y += P.step;
-    });
-    if (g.mine)
-      ours = [Math.round(py.get(g.list[0].id)! - 32), Math.round(y - (P.step - P.h) + BLOCK.pad)];
+    }
+    if (g.mine) ours = [first - 32, Math.round(y - (P.step - P.h) + BLOCK.pad)];
     y += 4;
   });
   const box0 = ours as [number, number] | null;
@@ -336,8 +434,11 @@ export default function HooksBoard({
     const left = new Map<string, ModelHook[]>(),
       right = new Map<string, ModelHook[]>();
     hooks.forEach((h) => {
-      const a = `${h.slot}\t${h.owner}`,
-        b = `${h.owner}\t${dest(h)}`;
+      const row = rowOf(h.owner);
+      // A last row stands for many hooks: each kind of line keeps its own, so none hides another.
+      const kind = row === h.owner ? '' : gone(h) ? 'gone' : waiting(h) ? 'wait' : h.state;
+      const a = `${h.slot}\t${row}\t${kind}`,
+        b = `${row}\t${dest(h)}\t${kind}`;
       left.set(a, [...(left.get(a) ?? []), h]);
       right.set(b, [...(right.get(b) ?? []), h]);
     });
@@ -353,25 +454,25 @@ export default function HooksBoard({
     ): Edge[] => {
       const all = [...m].map(([k, hs]) => {
         const [a, b] = k.split('\t');
-        return { a, b, hs };
+        return { k, a, b, hs };
       });
-      return all.map(({ a, b, hs }) => {
+      return all.map(({ k, a, b, hs }) => {
         const outs = all.filter((e) => e.a === a).sort((p, q) => by.get(p.b)! - by.get(q.b)!),
           ins = all.filter((e) => e.b === b).sort((p, q) => ay.get(p.a)! - ay.get(q.a)!);
         const y0 = port(
-          outs.findIndex((e) => e.b === b),
+          outs.findIndex((e) => e.k === k),
           outs.length,
           ay.get(a)!,
           ah(a),
         );
         const y1 = port(
-          ins.findIndex((e) => e.a === a),
+          ins.findIndex((e) => e.k === k),
           ins.length,
           by.get(b)!,
           bh(b),
         );
         return {
-          id: `${side}:${a}>${b}`,
+          id: `${side}:${k}`,
           from: side === 'l' ? `m:${a}` : `o:${a}`,
           to: side === 'l' ? `o:${b}` : `d:${b}`,
           d: curve(x0, y0, x1, y1),
@@ -422,13 +523,114 @@ export default function HooksBoard({
     hold,
     still,
   } = usePanZoom({ h: H + spare, w: W, focus: null, onMove: () => {}, onLift: () => {} });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const o = new ResizeObserver(() => setRoom({ w: el.clientWidth, h: el.clientHeight }));
+    const measure = () => setRoom({ w: el.clientWidth, h: el.clientHeight });
+    // Before the paint: how many hooks are drawn depends on it.
+    measure();
+    const o = new ResizeObserver(measure);
     o.observe(el);
     return () => o.disconnect();
   }, [box]);
+  /* The wheel moves the hooks while it is over them, and the map everywhere else. */
+  const wheel = useRef({ frame: 0, side: 'ours' as 'ours' | 'others', v: 0, goal: 0, at: 0 });
+  const put = (side: 'ours' | 'others', v: number) =>
+    setFrom((was) => ({
+      '': was[''],
+      [about]: { ...(was[about] ?? { ours: 0, others: 0 }), [side]: v },
+    }));
+  const halt = useCallback(() => {
+    const { frame, side } = wheel.current;
+    if (!frame) return;
+    cancelAnimationFrame(frame);
+    wheel.current.frame = 0;
+    setMoving(false);
+    // Stopped half way, it still ends on a whole row.
+    setFrom((was) =>
+      Object.fromEntries(
+        Object.entries(was).map(([k, v]) => [k, v && { ...v, [side]: Math.round(v[side]) }]),
+      ),
+    );
+  }, []);
+  // Another look at the list ends a scroll that is still under way.
+  useEffect(() => halt, [about, halt]);
+  const roll = (side: 'ours' | 'others', by: number) => {
+    const c = columns.find((x) => x.side === side);
+    if (!c?.more) return;
+    halt();
+    setHover(null);
+    setRolled(true);
+    put(side, Math.max(0, Math.min(c.total - c.more.size, c.start + by)));
+  };
+  const onRoll = useEffectEvent((e: WheelEvent) => {
+    const side = (e.target as Element).closest<HTMLElement>('[data-roll]')?.dataset.roll;
+    const c = columns.find((x) => x.side === side);
+    // A pinch zooms the map, and a swipe to the side moves it.
+    if (!c?.more || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const w = wheel.current,
+      el = world.current!;
+    if (!w.frame || w.side !== side) {
+      halt();
+      w.side = c.side;
+      w.v = w.goal = c.more.top;
+    }
+    // The rows keep up with the fingers whatever size the map is drawn at.
+    const row = (P.step * el.getBoundingClientRect().width) / el.offsetWidth;
+    const by = (e.deltaY * (e.deltaMode === 1 ? 16 : 1)) / row;
+    w.goal = Math.max(0, Math.min(c.total - c.more.size, w.goal + by));
+    w.at = performance.now();
+    if (w.frame) return;
+    setHover(null);
+    setRolled(true);
+    setMoving(true);
+    // A card that scrolls away would take the keyboard's place with it.
+    const roller = el.querySelector(`.hb-roll[data-roll="${c.side}"]`);
+    if (roller?.contains(document.activeElement))
+      el.querySelector<HTMLElement>(`[data-rest="${c.side}"]`)?.focus({ preventScroll: true });
+    let last = performance.now();
+    const step = (time: number) => {
+      const rest = performance.now() - w.at > REST;
+      if (rest) w.goal = Math.round(w.goal);
+      const jump = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const v = w.v + (w.goal - w.v) * (jump ? 1 : 1 - Math.exp(-Math.max(0, time - last) / CATCH));
+      last = time;
+      const next = Math.abs(w.goal - v) < 0.004 ? w.goal : v;
+      if (next !== w.v) put(c.side, next);
+      w.v = next;
+      if (rest && next === w.goal) halt();
+      else w.frame = requestAnimationFrame(step);
+    };
+    w.frame = requestAnimationFrame(step);
+  });
+  useEffect(() => {
+    const el = world.current;
+    el?.addEventListener('wheel', onRoll, { passive: false });
+    return () => el?.removeEventListener('wheel', onRoll);
+  }, [world]);
+  const settled = () => still() && !wheel.current.frame;
+  // A hook picked elsewhere, or just saved, is brought to where it can be seen.
+  const show = pick?.owner ?? fresh[0];
+  const spots = columns.flatMap((c) =>
+    c.more ? [`${c.more.all.findIndex((o) => o.id === show)}/${c.more.size}`] : [],
+  );
+  const bringRow = useEffectEvent(() => {
+    for (const c of columns) {
+      const i =
+        c.more && !c.shown.some((o) => o.id === show)
+          ? c.more.all.findIndex((o) => o.id === show)
+          : -1;
+      if (i >= 0) roll(c.side, i - c.start - Math.floor(c.more!.size / 2));
+    }
+  });
+  // It is brought back when a sync or a new size of the canvas moves it, not when the wheel does.
+  const spot = spots.join();
+  useEffect(() => {
+    if (show) bringRow();
+  }, [show, spot]);
+
   // Opening or closing the panel changes the canvas's width: it glides there instead of jumping.
   const side = useLeave(open && panel, 180);
   const was = useRef(open);
@@ -453,7 +655,6 @@ export default function HooksBoard({
     const id = setTimeout(() => setStep(step + 1 < WALK.length ? step + 1 : -1), 2300);
     return () => clearTimeout(id);
   }, [step]);
-  const now = step >= 0 ? (WALK[step] as Slot) : undefined;
   // A line that has just been written lights up once.
   const waits = hooks
     .filter((h) => h.state === 'wait')
@@ -487,7 +688,11 @@ export default function HooksBoard({
       : hover;
   const key = act?.slice(2);
   const on = (h: ModelHook) =>
-    (act?.[0] === 'o' ? h.owner === key : act?.[0] === 'd' ? dest(h) === key : h.slot === key) &&
+    (act?.[0] === 'o'
+      ? h.owner === key || rowOf(h.owner) === key
+      : act?.[0] === 'd'
+        ? dest(h) === key
+        : h.slot === key) &&
     (!now || runsNow(h) || gone(h));
   const lit = act
     ? hooks.filter((h) => on(h) && (now || !open || !near.length || near.includes(h.id)))
@@ -497,7 +702,7 @@ export default function HooksBoard({
   const busy = Boolean(act) || fresh.length > 0;
   const nodes = new Set([
     act,
-    ...lit.flatMap((h) => [`m:${h.slot}`, `o:${h.owner}`, `d:${dest(h)}`]),
+    ...lit.flatMap((h) => [`m:${h.slot}`, `o:${rowOf(h.owner)}`, `d:${dest(h)}`]),
   ]);
 
   /* A hook of the user's own can go to another Agent from here. */
@@ -509,15 +714,18 @@ export default function HooksBoard({
     setStep(-1);
     setHover(null);
     if (act === id && pick) onClose();
-    else onPick(p);
+    else {
+      setOpening(p.owner ?? '');
+      onPick(p);
+    }
   };
   const hovers = (id: string) => ({
     onMouseEnter: () => {
       clearTimeout(away.current);
-      if (!pick && still()) setHover(id);
+      if (!pick && settled()) setHover(id);
     },
     onMouseMove: () => {
-      if (!pick && hover !== id && still()) setHover(id);
+      if (!pick && hover !== id && settled()) setHover(id);
     },
     onMouseLeave: () => {
       clearTimeout(away.current);
@@ -584,7 +792,13 @@ export default function HooksBoard({
         }}
       >
         <div className="ss-map-grid" />
-        <div ref={world} className="ss-map-world" dir="ltr" style={{ width: W, height: H }}>
+        <div
+          ref={world}
+          className="ss-map-world"
+          data-moving={moving || undefined}
+          dir="ltr"
+          style={{ width: W, height: H }}
+        >
           <div
             className="hb-block"
             style={{
@@ -733,7 +947,7 @@ export default function HooksBoard({
               offers.map((d) => (
                 <path
                   key={`+${d}`}
-                  d={curve(at0.p + ww.p, py.get(picked.id)! + P.h / 2, at0.d, mid(d))}
+                  d={curve(at0.p + ww.p, py.get(rowOf(picked.id))! + P.h / 2, at0.d, mid(d))}
                   strokeDasharray="2 6"
                   style={{ stroke: 'var(--ink-3)', opacity: 0.5 }}
                 />
@@ -796,9 +1010,12 @@ export default function HooksBoard({
               </div>
             );
           })}
-          {groups
-            .flatMap((g) => g.list)
-            .map((o, i) => {
+          {columns.map((c, n) => {
+            const before = n ? columns[0].shown.length : 0;
+            // A group stands in one box, which cuts its cards off once it scrolls; the gaps scroll it too.
+            const clip = { x: at0.p - EDGE, y: tops[n] - 4 };
+            const cards = c.drawn.map((o, k) => {
+              const i = before + k;
               const id = `o:${o.id}`,
                 hs = hooks.filter((h) => h.owner === o.id),
                 state = ownerState(o, hs);
@@ -808,8 +1025,9 @@ export default function HooksBoard({
                   key={id}
                   className="ss-map-node"
                   style={{
-                    ...place(at0.p, py.get(o.id)!, ww.p, P.h),
+                    ...place(at0.p - clip.x, py.get(o.id)! - clip.y, ww.p, P.h),
                     animationDelay: `${60 + i * 14}ms`,
+                    animationName: rolled ? 'none' : undefined,
                     opacity: hs.length && hs.every((h) => leaving.has(h.id)) ? 0 : undefined,
                   }}
                 >
@@ -835,7 +1053,61 @@ export default function HooksBoard({
                   </button>
                 </div>
               );
-            })}
+            });
+            const list = (
+              <div
+                key={c.side}
+                data-roll={c.more ? c.side : undefined}
+                className="hb-roll"
+                style={place(clip.x, clip.y, ww.p + EDGE * 2, c.shown.length * P.step)}
+              >
+                {cards}
+              </div>
+            );
+            if (!c.more) return list;
+            const id = `o:${c.more.id}`,
+              { size } = c.more;
+            const { onFocus: _, onBlur: __, ...over } = hovers(id);
+            const rest = (
+              <div
+                key={id}
+                data-roll={c.side}
+                className="ss-map-node"
+                style={place(at0.p, py.get(c.more.id)!, ww.p, P.h)}
+              >
+                <div
+                  role="group"
+                  tabIndex={-1}
+                  data-rest={c.side}
+                  aria-label={c.title}
+                  className="hb-rest"
+                  style={{ opacity: dim(id) }}
+                  {...over}
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {t('hooks.board.rows.range', {
+                      from: c.start + 1,
+                      to: c.start + size,
+                      total: c.total,
+                    })}
+                  </span>
+                  <IconButton
+                    icon={<ChevronUp size={15} />}
+                    label={t('hooks.board.rows.up')}
+                    aria-disabled={!c.start}
+                    onClick={() => roll(c.side, -size)}
+                  />
+                  <IconButton
+                    icon={<ChevronDown size={15} />}
+                    label={t('hooks.board.rows.down')}
+                    aria-disabled={c.start + size >= c.total}
+                    onClick={() => roll(c.side, size)}
+                  />
+                </div>
+              </div>
+            );
+            return [list, rest];
+          })}
           {dests.map((d, i) => {
             const id = `d:${d}`,
               hs = hooks.filter((h) => dest(h) === d),

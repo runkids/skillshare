@@ -123,7 +123,7 @@ extras:
     source: ~/company-shared/rules   # オプションの extra 単位の上書き
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Sync 時に無視するファイル
@@ -526,7 +526,7 @@ Target が既知のサブセットを除いてほぼすべてを受け取るべ�
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [*-experimental, codex-*]
+    exclude: ["*-experimental", "codex-*"]
 ```
 
 用途:
@@ -542,7 +542,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, team__*]
-    exclude: [*-deprecated, team__legacy__*]
+    exclude: ["*-deprecated", "team__legacy__*"]
 ```
 
 評価順序:
@@ -784,7 +784,7 @@ extras:
     source: ~/company-shared/rules    # オプションの extra 単位の上書き
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -1401,10 +1401,10 @@ targets:
 ### Windows
 
 ```yaml
-source: %AppData%\skillshare\skills
+source: ~/AppData/Roaming/skillshare/skills
 targets:
   claude:
-    path: %USERPROFILE%\.claude\skills
+    path: ~/.claude/skills
 ```
 
 フォルダーは NTFS ジャンクションでリンクされます（管理者権限不要）。単一のファイル（`merge` モードの agents とディレクトリ Extras、および単一ファイルの Extras）にはファイルのシンボリックリンクが必要で、これには Developer Mode が必要です。Developer Mode がない場合はコピーされます。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。

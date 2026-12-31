@@ -241,6 +241,9 @@ internal/install/install_update.go	updateRepoRootOrchestrator	os.MkdirTemp	""	tm
 internal/install/install_update.go	updateRepoRootOrchestrator	os.RemoveAll	tempDir	tmp
 internal/install/installed_shape.go	keepInstalledShape	os.RemoveAll	filepath.Join(dir, filepath.FromSlash(skill.Path))	tmp
 internal/install/installed_shape.go	keepOnlySkillFile	os.RemoveAll	filepath.Join(dir, e.Name())	tmp
+internal/install/listing.go	checkoutPatterns	os.MkdirAll	info	tmp
+internal/install/listing.go	checkoutPatterns	os.WriteFile	filepath.Join(info, "sparse-checkout")	tmp
+internal/install/listing.go	listFromTree	os.MkdirTemp	""	tmp
 internal/install/local_changes.go	fetchVersion	os.MkdirTemp	""	tmp
 internal/install/local_changes.go	fetchVersion	os.RemoveAll	tmp	tmp
 internal/install/local_changes.go	LocalChanges	os.RemoveAll	tmp	tmp

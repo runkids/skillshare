@@ -279,14 +279,14 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 **Examples:**
 
 ```bash
-# Sync rules to Claude and Cursor
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+# Claude Code와 다른 폴더에 규칙 동기화
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # Use a custom source directory
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # Overwrite an existing extra with new targets
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # Project-scoped extra with copy mode
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -297,6 +297,14 @@ skillshare extras init agents --target ~/.claude/agents --flatten
 # Sync one file, renamed at the target
 skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
+```
+
+`~/shared/rules`는 일반 폴더입니다. Cursor의 사용자 규칙은 설정에서 관리하세요. 프로젝트 규칙을 동기화하려면 프로젝트 루트에서 다음 명령을 실행하고 동기화 전에 `.mdc` 파일을 `.skillshare/extras/cursor-rules/`에 넣으세요.
+
+```bash
+skillshare extras init cursor-rules --target .cursor/rules -p
+# .skillshare/extras/cursor-rules/*.mdc
+skillshare sync extras -p
 ```
 
 `extras init`는 설정을 저장하고 필요한 경우 소스 디렉터리를 만듭니다. 소스 파일을 만들거나 동기화하지는 않습니다. 폴더의 경우 실제 소스 디렉터리를 표시하고, 단일 파일의 경우 소스 및 대상 파일의 전체 경로를 표시합니다.
@@ -344,7 +352,7 @@ TUI가 비활성화된 경우 (`--no-tui`, `skillshare tui off`, 또는 파이�
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.cursor/rules  copy
+✓ ~/shared/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -436,15 +444,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # Add a new target to an existing extra (then sync)
-skillshare extras rules --add-target ~/.cursor/rules
+skillshare extras rules --add-target ~/shared/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # Remove a target (leaves synced files in place)
-skillshare extras rules --remove-target ~/.cursor/rules
+skillshare extras rules --remove-target ~/shared/rules
 
 # Remove a target and delete its synced files
-skillshare extras rules --remove-target ~/.cursor/rules --prune
+skillshare extras rules --remove-target ~/shared/rules --prune
 ```
 
 TUI(`e` 키)와 Web UI의 target 메뉴에서도 사용할 수 있습니다. Web UI의 **Edit target…**에서는 target의 폴더, 파일 이름, 파일 필터도 바꿀 수 있고, **Edit extra…**에서는 extra 이름을 바꾸거나 다른 source 폴더를 지정할 수 있습니다. target 폴더나 source 폴더 변경은 바로 적용됩니다. skillshare가 이전 위치에 만든 링크를 제거하고(복사된 파일은 남음) 동기화합니다. 이름을 바꿔도 source 폴더는 그대로이며, extra의 `source`로 기록됩니다. 이름이 `agents`와 `memory`인 extra는 이름을 바꿀 수 없습니다.
@@ -910,7 +918,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -958,13 +966,13 @@ skillshare sync --all         # sync skills + extras together
 
 ```bash
 # 1. Create a new extra
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 1b. Or with a custom source directory
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. Reconfigure an existing extra (overwrite)
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # 2. Add files to the source directory
 # (edit the resolved source dir — check with: skillshare extras list --json)

@@ -122,7 +122,7 @@ extras:
     source: ~/company-shared/rules   # tùy chọn ghi đè riêng cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # File cần bỏ qua khi sync
@@ -527,7 +527,7 @@ Dùng `exclude` khi một target nên nhận gần như mọi thứ trừ một 
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [*-experimental, codex-*]
+    exclude: ["*-experimental", "codex-*"]
 ```
 
 Trường hợp sử dụng:
@@ -543,7 +543,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, team__*]
-    exclude: [*-deprecated, team__legacy__*]
+    exclude: ["*-deprecated", "team__legacy__*"]
 ```
 
 Thứ tự đánh giá:
@@ -771,7 +771,7 @@ extras:
     source: ~/company-shared/rules    # tùy chọn ghi đè riêng cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -1351,10 +1351,10 @@ Dùng symlink.
 ### Windows
 
 ```yaml
-source: %AppData%\skillshare\skills
+source: ~/AppData/Roaming/skillshare/skills
 targets:
   claude:
-    path: %USERPROFILE%\.claude\skills
+    path: ~/.claude/skills
 ```
 
 Các thư mục được liên kết bằng NTFS junction (không cần quyền admin). Các file đơn lẻ — agent và extras thư mục ở chế độ `merge`, và extras một file — cần symlink file, vốn yêu cầu Developer Mode; không có nó, chúng được sao chép thay thế. Xem [khắc phục sự cố Windows](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).

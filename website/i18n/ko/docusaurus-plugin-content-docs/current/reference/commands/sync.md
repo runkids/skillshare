@@ -430,7 +430,7 @@ target이 엄선된 subset만 받아야 할 때 사용합니다.
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [codex-*, *-experimental]
+    exclude: ["codex-*", "*-experimental"]
 ```
 
 `sync` 후, claude는 다음을 받습니다.
@@ -447,7 +447,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, codex-*]
-    exclude: [*-experimental]
+    exclude: ["*-experimental"]
 ```
 
 `sync` 후, cursor는 다음을 받습니다.
@@ -650,7 +650,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: commands
     targets:
@@ -714,7 +714,7 @@ $ skillshare sync extras
 
 Extras
 ✓ rules     ~/.claude/rules  2 files linked
-✓ rules     ~/.cursor/rules  2 files copied
+✓ rules     ~/shared/rules  2 files copied
 ✓ commands  ~/.claude/commands  1 files linked
 
 ✓ Synced 2 extras to 3 folders · 0.0s

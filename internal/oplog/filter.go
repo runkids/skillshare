@@ -54,7 +54,9 @@ func FilterEntries(entries []Entry, f Filter) []Entry {
 // ParseSince parses a human-friendly time specification into a time.Time.
 // Supported formats:
 //   - Relative: "30m", "2h", "2d", "1w" (minutes, hours, days, weeks)
-//   - Absolute date: "2006-01-02"
+//   - Absolute date: "2006-01-02", read as midnight in the local time zone
+//     because entries are written with time.Now(), shown in local time, and the
+//     rest of the CLI reads day-based values as local time (#1871)
 //   - RFC3339: "2006-01-02T15:04:05Z07:00"
 func ParseSince(s string) (time.Time, error) {
 	s = strings.TrimSpace(s)
@@ -81,8 +83,8 @@ func ParseSince(s string) (time.Time, error) {
 		}
 	}
 
-	// Try absolute date
-	if t, err := time.Parse("2006-01-02", s); err == nil {
+	// Try absolute date, read as local midnight so the whole local day is included
+	if t, err := time.ParseInLocation("2006-01-02", s, time.Local); err == nil {
 		return t, nil
 	}
 

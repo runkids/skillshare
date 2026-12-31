@@ -81,7 +81,7 @@ Narrow results by command, status, or time range. When `--cmd` targets a specifi
 skillshare log --cmd install              # Only install entries
 skillshare log --status error             # Only errors
 skillshare log --since 1h                 # Last hour (also: 30m, 2d, 1w)
-skillshare log --since 2026-01-15         # Since a specific date
+skillshare log --since 2026-01-15         # From local midnight on January 15
 skillshare log --cmd sync --status error  # Combine filters
 ```
 

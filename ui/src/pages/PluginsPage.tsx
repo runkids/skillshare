@@ -74,7 +74,7 @@ import {
   packageRecipe,
   usePluginsFlow,
 } from '../components/plugins/pluginsFlow';
-import PluginList, { VersionChange } from '../components/plugins/PluginList';
+import PluginList, { AddedComponents, VersionChange } from '../components/plugins/PluginList';
 import { PluginRunLine, UnchangedRuns } from '../components/plugins/PluginRuns';
 import { useT, plural } from '../i18n';
 import { useSlow } from '../hooks/useSlow';
@@ -1339,6 +1339,7 @@ export default function PluginsPage() {
                             </span>
                           )
                         )}
+                        <AddedComponents names={c.addedComponents ?? []} />
                       </span>
                       <span className={`ss-tag ${c.failed ? 'bad' : actionTone(c.action)}`}>
                         {c.failed ? t('plugins.outcome.failed') : actionText(c.action)}

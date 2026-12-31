@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"errors"
 	"os"
 	"path"
 	"path/filepath"
@@ -23,6 +24,8 @@ type FileDiff struct {
 	SrcMtime  time.Time
 	DstMtime  time.Time
 	rewritten *string
+	srcFile   string
+	dstFile   string
 }
 
 // DiffFiles walks both directories and compares files after the copy's name rewrite.
@@ -93,18 +96,84 @@ func DiffFiles(srcDir, dstDir, copyName string, copyIgnore []string) ([]FileDiff
 	return entries, nil
 }
 
+// DiffFile compares a single source file against a single target file.
+// Either path may be empty (add or delete). displayName is used as RelPath.
+func DiffFile(srcFile, dstFile, displayName string) ([]FileDiff, error) {
+	var srcInfo, dstInfo os.FileInfo
+	var srcErr, dstErr error
+	if srcFile != "" {
+		srcInfo, srcErr = os.Stat(srcFile)
+	}
+	if dstFile != "" {
+		dstInfo, dstErr = os.Lstat(dstFile)
+	}
+	for _, err := range []error{srcErr, dstErr} {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	}
+	// A target link can point outside the managed tree. Never read through it.
+	if (srcInfo != nil && !srcInfo.Mode().IsRegular()) || (dstInfo != nil && !dstInfo.Mode().IsRegular()) {
+		return nil, nil
+	}
+	hasSrc, hasDst := srcInfo != nil, dstInfo != nil
+
+	switch {
+	case hasSrc && hasDst:
+		if srcInfo.Size() == dstInfo.Size() && contentEqual(srcFile, dstFile) {
+			return nil, nil
+		}
+		return []FileDiff{{
+			RelPath:  displayName,
+			Action:   "modify",
+			SrcSize:  srcInfo.Size(),
+			DstSize:  dstInfo.Size(),
+			SrcMtime: srcInfo.ModTime(),
+			DstMtime: dstInfo.ModTime(),
+			srcFile:  srcFile,
+			dstFile:  dstFile,
+		}}, nil
+	case hasSrc:
+		return []FileDiff{{
+			RelPath:  displayName,
+			Action:   "add",
+			SrcSize:  srcInfo.Size(),
+			SrcMtime: srcInfo.ModTime(),
+			srcFile:  srcFile,
+		}}, nil
+	case hasDst:
+		return []FileDiff{{
+			RelPath:  displayName,
+			Action:   "delete",
+			DstSize:  dstInfo.Size(),
+			DstMtime: dstInfo.ModTime(),
+			dstFile:  dstFile,
+		}}, nil
+	default:
+		return nil, nil
+	}
+}
+
 // Patch renders the same source content used for comparison and sizing.
 func (f FileDiff) Patch(srcDir, dstDir string) string {
 	var oldPath, newPath string
 	if f.Action != "add" {
-		oldPath = filepath.Join(dstDir, filepath.FromSlash(f.RelPath))
+		if f.dstFile != "" {
+			oldPath = f.dstFile
+		} else {
+			oldPath = filepath.Join(dstDir, filepath.FromSlash(f.RelPath))
+		}
 	}
 	if f.rewritten != nil {
 		old, _ := os.ReadFile(oldPath) // a missing copy reads as empty
 		return textdiff.Lines(string(old), *f.rewritten)
 	}
 	if f.Action != "delete" {
-		newPath = filepath.Join(srcDir, filepath.FromSlash(f.RelPath))
+		if f.srcFile != "" {
+			newPath = f.srcFile
+		} else {
+			newPath = filepath.Join(srcDir, filepath.FromSlash(f.RelPath))
+		}
 	}
 	return textdiff.Files(oldPath, newPath)
 }

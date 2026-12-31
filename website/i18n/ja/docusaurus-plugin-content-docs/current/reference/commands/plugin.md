@@ -79,6 +79,8 @@ skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry
 
 プラグインのソースにアクセスできない場合、パッケージ名を省略した `plugin check` と `plugin sync` は失敗したプラグイン名を表示し、残りの処理を続けてからゼロ以外の終了コードを返します。置き換え先のソースを取得できない場合は、既存のインストールを維持します。
 
+`check` と更新のプレビューは、各 plugin に含まれるものを一覧にします。インストール済みのバージョンになかったもの（hooks など）が新しいバージョンに加わると、完了した更新の結果も含めて `new since the installed version` の後に表示します（`check` と `update --dry-run` の `--json` では `addedComponents`）。
+
 `sync` は、この環境に CLI がインストールされていない Agent をスキップします。共有 config が一部の環境にしかない Agent に package をバインドしていても動作します。スキップした Agent ごとに `skipped: omp (not installed here)` のような行を 1 行表示し、残りを適用して終了コードは 0 のままです。`--json` では `skippedTargets` に一覧されます。スキップした binding は宣言、レシート、保留中の削除を保持するため、CLI をインストールした後の次の sync で完了します。その source は取得しないため、この環境に存在しなくてもかまいません。そのような環境で `sync --target omp` を指定した場合、インストール済みでも失敗する CLI、ほかのすべてのアクションは、これまでどおりブロックされます。
 
 Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォルダを指定できます。`discover` はリポジトリ、フォルダ、ref を表示します。`add` はそこでマニフェストを読み、`check` と `update` 用にフォルダと ref を保存します。ブランチが消えてもインストール済みのコピーは残ります。Claude ID が変わる場合、プレビューは両方の ID を表示し、重複インストールを防ぎます。設定は自動で引き継がれません。
@@ -108,7 +110,7 @@ Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォ
 | `--into DIR` | unpack した skill を受け取る skills source のサブディレクトリ（`unpack`） |
 | `--force`, `-f` | `unpack`: plugin が所有していない skill とサーバーを置き換え、ローカルでの編集を上書きする。unpack 済み plugin の `update` と `remove`: ローカルでの編集も上書き・削除する。置き換えられた skill や削除された skill は trash に移る。[所有権](#unpack-ownership)を参照 |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`（`--threshold`, `-T`） | unpack した skill の audit オプション（`unpack`、unpack 済み plugin の `update`）。[audit](#unpack-audit)を参照 |
-| `--yes`, `-y` | command、args、URL が変わった MCP サーバーを確認なしで適用（`unpack`、unpack 済み plugin の `update`） |
+| `--yes`, `-y` | MCP サーバーを確認なしで追加または変更（`unpack`、unpack 済み plugin の `update`） |
 | `--json` | 機械可読な出力。TUI を無効化。失敗時は 0 以外で終了します。出力済みのプラン・結果がその失敗を示し、無効な設定などその他の失敗では `{"error": "..."}` を出力します |
 | `--no-tui` | インタラクティブメニューを無効化。`tui: false` でも同様 |
 | `--global`, `-g` | global Skillshare config とネイティブユーザースコープ |
@@ -139,8 +141,8 @@ skill と MCP サーバーは別々に選びます。それぞれ、次のうち
 | フラグ | 意味 | plugin が後から追加する項目 |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | 指定した項目のみ（include リスト） | `new upstream ... (not selected)` と報告され、追加されない |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | 指定した項目以外のすべて | 次の `update` で追加される |
-| `--all-skills` / `--all-mcp` | すべて（空の exclude リスト） | 次の `update` で追加される |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 指定した項目以外のすべて | 次の `update` で追加される。サーバーは[確認](#unpack-ownership)が必要 |
+| `--all-skills` / `--all-mcp` | すべて（空の exclude リスト） | 次の `update` で追加される。サーバーは[確認](#unpack-ownership)が必要 |
 | `--no-skills` / `--no-mcp` | この種類は何も選ばない | 追加されない |
 
 2 種類のうち少なくとも 1 つは選択する必要があり、include に指定した名前が plugin にない場合はエラーです。別の選択で `unpack` を再実行すると、新しい項目が追加され、選択から外れた項目は削除されます。
@@ -153,7 +155,8 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 - plugin が所有していない同名の skill またはサーバーがあると、`unpack` は停止します。`--force` で置き換えられ、置き換えられた skill は先に trash に移るため復元できます。
 - plugin が書き込んだ後に編集された skill やサーバーは、`update` でスキップされ、`modified` と報告されます。`update --force` で上書きされ、編集された skill は先に trash に移ります。
-- サーバーの実行内容（command、args、URL）が変わる更新は、確認するまで停止します。ターミナルでは Skillshare が確認し、それ以外では `--yes` を付けて再実行します。確認は表示されたコミットに対して有効なため、ソースが先に進んでいた場合は拒否されます。
+- サーバーを追加する更新や、サーバーが実行または受け取る内容（command、args、URL、`env`、headers、bearer token）が変わる更新は、確認するまで停止します。`unpack` は選択したサーバーを確認なしで追加します。ただし、前回の unpack 以降に plugin が追加したサーバーは、`--mcp` で名前を指定しない限り確認します。ターミナルでは Skillshare が確認し、それ以外では `--yes` を付けて再実行します。確認は表示されたコミットに対して有効なため、ソースが先に進んでいた場合は拒否されます。
+- CI や定期実行スクリプトのようにターミナルがない場合や、`--json` を使う場合、Skillshare は確認を求められません。このとき確認が必要な `update` や `unpack` は 0 以外で終了し、その plugin には何も書き込みません。`update --all` はほかの plugin を引き続き更新します。`skillshare plugin update --all --yes` は誰も内容を見ないまま変更を受け入れるため、先に `skillshare plugin update --all --dry-run` で一覧を確認してください。
 - `skillshare uninstall`、`move`、skill 単位の `update`、dashboard の SKILL.md エディターは、unpack された skill を拒否し、ここへ誘導します。削除するには、`unpack` で選択を変更してください。
 
 ### Audit {#unpack-audit}

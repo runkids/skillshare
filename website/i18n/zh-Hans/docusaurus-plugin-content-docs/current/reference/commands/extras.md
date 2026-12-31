@@ -279,14 +279,14 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 **Examples:**
 
 ```bash
-# 将 rules 同步到 Claude 和 Cursor
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+# 将规则同步到 Claude Code 和另一个文件夹
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 使用自定义 source 目录
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # 用新的 targets 覆盖一个已存在的 extra
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # project 范围的 extra，使用 copy mode
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -297,6 +297,14 @@ skillshare extras init agents --target ~/.claude/agents --flatten
 # 同步一个文件，并在 target 中重命名
 skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
+```
+
+`~/shared/rules` 是普通文件夹。请在 Cursor 设置中管理用户规则。要同步项目规则，请在项目根目录运行以下命令，并在同步前将 `.mdc` 文件放入 `.skillshare/extras/cursor-rules/`。
+
+```bash
+skillshare extras init cursor-rules --target .cursor/rules -p
+# .skillshare/extras/cursor-rules/*.mdc
+skillshare sync extras -p
 ```
 
 `extras init` 保存配置，并在需要时创建源目录。它不会创建源文件，也不会执行同步。对于文件夹，它会显示解析后的源目录。对于单个文件，它会显示源文件和目标文件的完整路径：
@@ -344,7 +352,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.cursor/rules  copy
+✓ ~/shared/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -436,15 +444,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # 为已存在的 extra 添加一个新 target（然后 sync）
-skillshare extras rules --add-target ~/.cursor/rules
+skillshare extras rules --add-target ~/shared/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # 移除一个 target（保留已同步的文件）
-skillshare extras rules --remove-target ~/.cursor/rules
+skillshare extras rules --remove-target ~/shared/rules
 
 # 移除一个 target 并删除其已同步的文件
-skillshare extras rules --remove-target ~/.cursor/rules --prune
+skillshare extras rules --remove-target ~/shared/rules --prune
 ```
 
 也可以通过 TUI（`e` 键）和 Web UI 的 target 菜单进行操作。在 Web UI 中，**Edit target…** 还能修改 target 的文件夹、文件名和文件筛选，**Edit extra…** 可以重命名 extra 或改用另一个 source 文件夹。修改 target 文件夹或 source 文件夹会立即生效：skillshare 会移除它在旧位置创建的链接（复制的文件会保留），然后同步。重命名不会移动 source 文件夹，而是把它记为该 extra 的 `source`。名为 `agents` 和 `memory` 的 extra 不能重命名。
@@ -887,7 +895,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -931,13 +939,13 @@ skillshare sync --all         # sync skills + extras together
 
 ```bash
 # 1. 创建一个新的 extra
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 1b. 或者使用自定义 source 目录
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. 重新配置一个已存在的 extra（覆盖）
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # 2. 向 source 目录添加文件
 # (编辑解析出的 source 目录 — 可通过以下命令查看: skillshare extras list --json)
