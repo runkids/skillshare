@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { AlertCircle } from 'lucide-react';
 import { hooksApi, type HookResult } from '../../api/hooks';
 import { ApiError } from '../../api/http';
+import { SHORT_WAIT, useSlow } from '../../hooks/useSlow';
 import { plural, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
@@ -55,6 +56,8 @@ export default function HooksDropDialog({
     placeholderData: keepPreviousData,
     gcTime: 0,
   });
+  // Each tick asks for a new preview; a short wait must not push a skeleton in and out below the files.
+  const slow = useSlow(isFetching, SHORT_WAIT);
 
   const remove = async () => {
     if (!plan) return;
@@ -128,7 +131,7 @@ export default function HooksDropDialog({
             </section>
           );
         })}
-        {isFetching && <CodeSkeleton />}
+        {(slow || (!plan && isFetching)) && <CodeSkeleton />}
         {(previewError || error) && (
           <div className="ss-note bad" role="alert">
             <AlertCircle size={16} />

@@ -328,6 +328,15 @@
     opacity: 0.5;
     transition-delay: 0.35s;
   }
+  /* Content that takes another's place in a pane. It starts half visible: from nothing, every pick would blink. */
+  .ss-swap {
+    transition: opacity 0.15s ease;
+  }
+  @starting-style {
+    .ss-swap {
+      opacity: 0.5;
+    }
+  }
   /* A removed row slides out, then its .ss-collapse wrapper closes the gap */
   /* --d staggers the rows of one batch: each row and its gap start that much later. */
   .ss-collapse.out {

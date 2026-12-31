@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Eye } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
 import type { MemoryUpdateMode } from '../../api/memory';
 import { useSizeMotion } from '../../hooks/useSizeMotion';
+import { SHORT_WAIT, useSlow } from '../../hooks/useSlow';
 import { plural, useT } from '../../i18n';
 import { fileName, shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
@@ -12,7 +14,9 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import CopyButton from '../CopyButton';
 import { FilePane } from '../FileChange';
+import IconButton from '../IconButton';
 import OptionList from '../OptionList';
+import Reveal from '../Reveal';
 import ScrollList from '../ScrollList';
 import Spinner from '../Spinner';
 import SplitDialog from '../SplitDialog';
@@ -92,6 +96,28 @@ export default function ConnectDialog({
       ? guidance.data?.instructions[shown.mode]
       : undefined;
   const change = plan.isPlaceholderData ? undefined : changes.find((c) => c.path === shown?.file);
+  const view = change
+    ? {
+        path: change.path,
+        before: change.before,
+        after: change.after,
+        note: t(change.created ? 'memory.connect.creates' : 'problem.after'),
+      }
+    : unchanged
+      ? {
+          path: shown.file,
+          before: unchanged,
+          after: unchanged,
+          note: t('memory.connect.step.same'),
+        }
+      : null;
+  // Every tick asks for a new preview. The pane keeps what it shows until that is here, so it does not blink.
+  const waiting =
+    changing.some(({ file }) => file === shown) && (plan.isPending || plan.isPlaceholderData);
+  const slow = useSlow(waiting, SHORT_WAIT);
+  const [held, setHeld] = useState(view);
+  if (!waiting && JSON.stringify(held) !== JSON.stringify(view)) setHeld(view);
+  const seen = waiting ? held : view;
   const warnings = changing.length > 0 ? (plan.data?.warnings ?? []) : [];
   const affected = affectedTargets(changing, warnings);
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
@@ -176,25 +202,19 @@ export default function ConnectDialog({
     }
   };
 
-  const pane = change ? (
-    <FilePane
-      path={change.path}
-      before={change.before}
-      after={change.after}
-      note={t(change.created ? 'memory.connect.creates' : 'problem.after')}
-    />
-  ) : unchanged ? (
-    <FilePane
-      path={shown.file}
-      before={unchanged}
-      after={unchanged}
-      note={t('memory.connect.step.same')}
-    />
-  ) : (
-    <div className="grid flex-1 place-items-center p-10 text-center text-[13px] text-ink-3">
-      {changing.length > 0 && plan.isFetching ? <Spinner /> : t('memory.connect.pickHint')}
-    </div>
-  );
+  const pane =
+    seen && !slow ? (
+      <div key={seen.path} className="ss-swap">
+        <FilePane {...seen} />
+      </div>
+    ) : (
+      <div
+        key={slow ? 'wait' : 'hint'}
+        className="ss-swap grid flex-1 place-items-center p-10 text-center text-[13px] text-ink-3"
+      >
+        {slow ? <Spinner /> : t('memory.connect.pickHint')}
+      </div>
+    );
   const title = t(fresh ? 'memory.init' : 'memory.connect.title');
   const applyLabel =
     changing.length === 0
@@ -294,26 +314,24 @@ export default function ConnectDialog({
               const names = targetNames(file.targets, t);
               const gone = removing.includes(file.file);
               const others = alsoRead(change, warnings);
+              const seeable = change.step !== null || file.state === 'configured';
               return (
                 <div
                   key={file.key}
-                  className={`ss-r !min-h-14 ${showFiles && file === shown ? 'sel' : ''}`}
+                  className={`ss-r !min-h-14 transition-[background-color] duration-150 ease-[ease] ${busy ? '' : 'link'} ${showFiles && file === shown ? 'sel' : ''}`}
+                  title={file.file}
                 >
                   <span className="ss-first">
+                    {/* The box's label covers the row, so a click anywhere in it ticks the file. */}
                     <Checkbox
                       hideLabel
                       label={names}
-                      className="ss-lead"
+                      className="ss-lead !static after:absolute after:inset-0"
                       checked={picked(file) && !gone}
                       disabled={busy}
                       onChange={(on) => pick(file, on)}
                     />
-                    <button
-                      type="button"
-                      className="ss-first text-start"
-                      onClick={() => setFocus(file.file)}
-                      title={file.file}
-                    >
+                    <span className="ss-first">
                       <span className="ss-lead">
                         <AgentStack targets={file.targets} max={3} showRest />
                       </span>
@@ -328,19 +346,28 @@ export default function ConnectDialog({
                           {what(change)}
                           {file.targets.length > 1 && t('memory.connect.together')}
                         </span>
-                        {others.length > 0 && (
+                        <Reveal open={others.length > 0} still>
                           <span className="mt-1 flex items-center gap-2 text-[12px] text-ink-2">
                             <AgentStack targets={others} max={3} size="sm" showRest />
                             {t('memory.alsoReadBy', { targets: targetNames(others, t) })}
                           </span>
-                        )}
+                        </Reveal>
                       </span>
-                    </button>
+                    </span>
                   </span>
+                  {showFiles && (
+                    <IconButton
+                      icon={<Eye size={15} />}
+                      label={t('instructions.peek.label', { target: names })}
+                      className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${seeable && file !== shown ? '' : 'invisible opacity-0'}`}
+                      onClick={() => setFocus(file.file)}
+                    />
+                  )}
                   {file.state !== 'unconfigured' && (
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="relative"
                       disabled={busy}
                       onClick={() => flipRemove(file)}
                     >
