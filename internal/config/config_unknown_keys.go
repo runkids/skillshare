@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -103,17 +104,25 @@ func walkConfigKeys(node *yaml.Node, typ reflect.Type, prefix string, paths *[]s
 
 // configField returns the type of the struct field a YAML key names, following
 // the yaml.v3 tag rules: "-" skips a field, an untagged field is named by its
-// lowercased field name, and embedded structs inline their fields.
+// lowercased field name, embedded or not, and only a struct tagged ",inline"
+// adds its fields to the parent's. Inline maps are not supported: the keys they
+// take are reported as unknown.
 func configField(typ reflect.Type, key string) (reflect.Type, bool) {
 	for i := range typ.NumField() {
 		field := typ.Field(i)
-		if field.PkgPath != "" {
+		if field.PkgPath != "" && !field.Anonymous {
 			continue // unexported fields are not configuration
 		}
-		name, _, _ := strings.Cut(field.Tag.Get("yaml"), ",")
-		if field.Anonymous && name == "" {
-			if fieldType, ok := configField(field.Type, key); ok {
-				return fieldType, true
+		name, flags, _ := strings.Cut(field.Tag.Get("yaml"), ",")
+		if slices.Contains(strings.Split(flags, ","), "inline") {
+			inlined := field.Type
+			for inlined.Kind() == reflect.Pointer {
+				inlined = inlined.Elem()
+			}
+			if inlined.Kind() == reflect.Struct {
+				if fieldType, ok := configField(inlined, key); ok {
+					return fieldType, true
+				}
 			}
 			continue
 		}
