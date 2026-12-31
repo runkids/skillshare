@@ -429,7 +429,7 @@ func replaceIdenticalCopies(cfg *config.Config, skills []ssync.DiscoveredSkill) 
 				// Move the copy to the trash rather than deleting it, so it can be
 				// copied back by hand. A nested original (mlops/axolotl) is not the
 				// flattened link (mlops__axolotl), so both have to be compared.
-				if _, err := trash.MoveToTrash(dst, place, filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
+				if _, err := trash.MoveToTrash(dst, filepath.ToSlash(place), filepath.Join(trash.TrashDir(), trash.ReplacedByInitDir, name)); err != nil {
 					notTrashed = append(notTrashed, fmt.Sprintf("%s/%s: %v", name, place, err))
 				}
 			}
