@@ -156,6 +156,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 - plugin이 소유하지 않은 같은 이름의 skill 또는 서버가 있으면 `unpack`이 중단됩니다. `--force`로 교체할 수 있으며, 교체되는 skill은 먼저 trash로 이동하므로 복원할 수 있습니다.
 - plugin이 기록한 뒤에 편집된 skill 또는 서버는 `update`에서 건너뛰고 `modified`로 보고합니다. `update --force`는 이를 덮어쓰며, 편집된 skill은 먼저 trash로 이동합니다.
 - 서버를 추가하거나, 서버가 실행하거나 받는 내용(command, args, URL, `env`, headers, bearer token)이 바뀌는 업데이트는 확인할 때까지 중단됩니다. `unpack`은 선택한 서버를 묻지 않고 추가합니다. 단, 마지막으로 unpack한 뒤 plugin이 추가한 서버는 `--mcp`로 이름을 지정하지 않으면 묻습니다. 터미널에서는 Skillshare가 묻고, 그 외에는 `--yes`를 붙여 다시 실행합니다. 확인은 표시된 커밋에 적용되므로 source가 앞서 나갔다면 거부됩니다.
+- CI나 예약 스크립트처럼 터미널이 없거나 `--json`을 사용하면 Skillshare가 물을 수 없습니다. 이때 확인이 필요한 `update`나 `unpack`은 0이 아닌 코드로 종료되고 해당 plugin에는 아무것도 쓰지 않습니다. `update --all`은 다른 plugin을 계속 업데이트합니다. `skillshare plugin update --all --yes`는 아무도 보지 않은 채 변경을 받아들이므로, 먼저 `skillshare plugin update --all --dry-run`으로 목록을 확인하세요.
 - `skillshare uninstall`, `move`, skill 단위 `update`, dashboard의 SKILL.md 편집기는 unpack된 skill을 거부하고 이곳을 안내합니다. 하나를 없애려면 `unpack`으로 선택을 바꾸세요.
 
 ### Audit {#unpack-audit}

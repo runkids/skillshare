@@ -417,7 +417,7 @@
   "bundle.add.leaveSkills": "Only the skills ticked here. You pick each new one yourself.",
   "bundle.add.addSkills": "Every skill except the ones unticked here. New skills arrive with the next update.",
   "bundle.add.leaveServers": "Only the servers ticked here.",
-  "bundle.add.addServers": "Every server except the ones unticked here.",
+  "bundle.add.addServers": "Every server except the ones unticked here. New servers wait for your confirmation when you update.",
   "bundle.add.skippedHint": "Only skills and MCP servers come over. Install {plugin} as a plugin to get the rest.",
   "bundle.add.skippedNone": "Everything in this plugin is added.",
   "bundle.add.skipped.runs": "Runs code in the Agent. Not converted; install the plugin for it.",
