@@ -167,10 +167,16 @@ func SyncTargetCopyWithSkillsOptions(name string, target config.TargetConfig, al
 		recordedNaming := manifest.Naming[activeName]
 		namingChanged := onDesiredName && recordedNaming != "" && recordedNaming != naming
 		// Under prefixed naming the copy's name: becomes the entry name, so it
-		// matches its folder. A legacy entry kept under its old name is copied as is.
+		// matches its folder. A held prefixed copy keeps its rewritten name.
 		rewriteName := ""
 		if onDesiredName {
 			rewriteName = resolved.CopyName()
+			// Reclassification can drop the prefix without changing the naming mode.
+			if recordedNaming == "prefixed" && rewriteName == "" && manifest.Rewritten[activeName] != "" {
+				namingChanged = true
+			}
+		} else if recordedNaming == "prefixed" && manifest.Rewritten[activeName] != "" {
+			rewriteName = activeName
 		}
 		recordNaming := func() {
 			if dryRun {

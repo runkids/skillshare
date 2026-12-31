@@ -501,9 +501,10 @@ func parseAuditArgs(args []string) (auditOptions, bool, error) {
 
 // auditSkillRef is a lightweight name+path pair used during audit discovery.
 type auditSkillRef struct {
-	name string
-	path string
-	rel  string
+	inRepo bool
+	name   string
+	path   string
+	rel    string
 }
 
 func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]auditSkillRef, error) {
@@ -521,7 +522,7 @@ func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]a
 			continue
 		}
 		seen[d.SourcePath] = true
-		skillPaths = append(skillPaths, auditSkillRef{d.FlatName, d.SourcePath, filepath.ToSlash(d.RelPath)})
+		skillPaths = append(skillPaths, auditSkillRef{inRepo: d.IsInRepo, name: d.FlatName, path: d.SourcePath, rel: filepath.ToSlash(d.RelPath)})
 	}
 
 	entries, _ := sourcewalk.ReadDir(sourcePath, walk)
@@ -533,7 +534,7 @@ func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]a
 		p := filepath.Join(sourcePath, e.Name())
 		if !seen[p] {
 			seen[p] = true
-			skillPaths = append(skillPaths, auditSkillRef{e.Name(), p, e.Name()})
+			skillPaths = append(skillPaths, auditSkillRef{name: e.Name(), path: p, rel: e.Name()})
 		}
 	}
 
@@ -602,7 +603,7 @@ func collectInstalledAgentPaths(agentsSourcePath string) ([]auditSkillRef, error
 	var agentPaths []auditSkillRef
 	// Audit scans ALL agents including disabled ones — security risks don't respect .agentignore.
 	for _, d := range discovered {
-		agentPaths = append(agentPaths, auditSkillRef{name: d.FlatName, path: d.AbsPath, rel: filepath.ToSlash(d.RelPath)})
+		agentPaths = append(agentPaths, auditSkillRef{inRepo: d.IsInRepo, name: d.FlatName, path: d.AbsPath, rel: filepath.ToSlash(d.RelPath)})
 	}
 	return agentPaths, nil
 }
@@ -734,6 +735,7 @@ func auditInstalled(sourcePath, agentsSourcePath, mode, projectRoot, threshold s
 		sr.Result.Threshold = threshold
 		opts.markAccepted(sr.Result)
 		sr.Result.IsBlocked = sr.Result.HasSeverityAtOrAbove(threshold)
+		sr.Result.InRepo = sp.inRepo
 		sr.Result.Kind = kind.SingularNoun()
 		// Use relative path so TUI shows group hierarchy (e.g. "frontend/vue/skill").
 		if rel, err := filepath.Rel(scanRoot, sr.Result.ScanTarget); err == nil && rel != sr.Result.SkillName {
@@ -915,6 +917,7 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 		sr.Result.Threshold = threshold
 		opts.markAccepted(sr.Result)
 		sr.Result.IsBlocked = sr.Result.HasSeverityAtOrAbove(threshold)
+		sr.Result.InRepo = sp.inRepo
 		sr.Result.Kind = kind.SingularNoun()
 		if rel, err := filepath.Rel(scanRoot, sr.Result.ScanTarget); err == nil && rel != sr.Result.SkillName {
 			sr.Result.SkillName = rel

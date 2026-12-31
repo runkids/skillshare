@@ -72,7 +72,7 @@ Các tracked repo được thêm tiền tố `_` để phân biệt chúng với
 
 Tên thư mục đến từ chủ sở hữu và repo (`_<owner>-<repo>`), nên `alice/skills` và `bob/skills` cài đặt thành `_alice-skills` và `_bob-skills` thay vì xung đột. Dùng `--name` để chọn một tên khác. Các repo bạn đã cài đặt trước đó giữ nguyên tên hiện tại của chúng.
 
-Một tracked repo được cài đặt với `--into` nằm bên trong một thư mục, chẳng hạn `devops/_team-skills/`. Nó vẫn được coi là một repo: các skill của nó được nhóm dưới nó, `status` đếm chúng, và bạn cập nhật hoặc gỡ cài đặt nó dưới dạng `devops/_team-skills`. Dưới cấp cao nhất, một thư mục `_` chỉ tính là tracked repo khi nó là một git clone, nên một thư mục thường như `devops/_drafts/` vẫn là một thư mục thông thường.
+Một tracked repo được cài đặt với `--into` nằm bên trong một thư mục, chẳng hạn `devops/_team-skills/`. Nó vẫn được coi là một repo: các skill của nó được nhóm dưới nó, `status` đếm chúng, và bạn cập nhật hoặc gỡ cài đặt nó dưới dạng `devops/_team-skills`. Thư mục có tên bắt đầu bằng `_` chỉ được coi là tracked repo nếu đó là bản sao Git hoặc nếu thư mục ở cấp cao nhất vẫn được ghi nhận là tracked repo nhưng đã mất dữ liệu Git. Các thư mục thông thường như `_drafts/` và `devops/_drafts/` vẫn là thư mục cục bộ.
 
 ---
 
@@ -93,7 +93,7 @@ _team-skills/
 └── devops/
     └── deploy/         ───►   _team-skills__devops__deploy/
 
-• tiền tố _ = tracked repo
+• Tên tracked repo bắt đầu bằng _ (tên cục bộ cũng có thể như vậy)
 • __ (gạch dưới kép) = dấu phân cách đường dẫn
 ```
 

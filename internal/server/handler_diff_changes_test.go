@@ -104,6 +104,7 @@ func TestHandleDiffChanges_DifferentCopiesSplitIntoGroups(t *testing.T) {
 func TestHandleDiffChanges_PrefixedNameIsNotAChange(t *testing.T) {
 	s, src := newTestServer(t)
 	copyTargets(t, s, "prefixed", "codex")
+	addTrackedRepo(t, src, "_emil-design")
 	addSkillNested(t, src, "_emil-design/skills/prototype")
 	syncCopy(t, s, src, "codex")
 	writeSkillFile(t, src, "_emil-design/skills/prototype/notes.md", "new notes")
@@ -294,6 +295,7 @@ func TestHandleDiffChanges_ProjectAgentUsesTheProjectsFolders(t *testing.T) {
 func TestHandleDiffChanges_LargePrefixedCopiesSplitIntoGroups(t *testing.T) {
 	s, src := newTestServer(t)
 	copyTargets(t, s, "prefixed", "codex", "cursor")
+	addTrackedRepo(t, src, "_emil-design")
 	addSkillNested(t, src, "_emil-design/skills/prototype")
 	const path = "_emil-design/skills/prototype/SKILL.md"
 	body := "---\nname: prototype\n---\n" + strings.Repeat("x", 1_000_000) + "\n"

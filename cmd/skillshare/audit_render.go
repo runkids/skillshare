@@ -145,6 +145,7 @@ func launchAuditTUIWithTabs(results []*audit.Result, scanOutputs []audit.ScanOut
 					sr.Result.Threshold = ctx.threshold
 					ctx.markAccepted(sr.Result)
 					sr.Result.IsBlocked = sr.Result.HasSeverityAtOrAbove(ctx.threshold)
+					sr.Result.InRepo = otherPaths[i].inRepo
 					sr.Result.Kind = otherKindFilter.SingularNoun()
 					if rel, relErr := filepath.Rel(otherSource, sr.Result.ScanTarget); relErr == nil {
 						sr.Result.SkillName = rel

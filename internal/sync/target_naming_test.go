@@ -585,3 +585,55 @@ func TestSkillFileCandidates_RejectsInvalidName(t *testing.T) {
 		t.Fatalf("invalid SKILL.md name produced candidates %v", c)
 	}
 }
+
+func TestFormerUnderscorePrefix(t *testing.T) {
+	for _, local := range []bool{false, true} {
+		for _, folder := range []string{"foo", "other"} {
+			t.Run(fmt.Sprintf("%s/local=%t", folder, local), func(t *testing.T) {
+				source, target := t.TempDir(), t.TempDir()
+				old := createTempSkill(t, source, "_drafts/"+folder, "foo")
+				old.IsInRepo, old.RepoRelPath = true, "_drafts"
+				cfg := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: target, Mode: "copy", TargetNaming: "prefixed"}}
+				if _, err := SyncTargetCopyWithSkills("claude", cfg, []DiscoveredSkill{old}, source, false, false, nil); err != nil {
+					t.Fatal(err)
+				}
+				if folder == "other" {
+					// Copies through v0.38.10 had no rewritten checksum.
+					m, err := ReadManifest(target)
+					if err != nil {
+						t.Fatal(err)
+					}
+					m.Rewritten = nil
+					if err := WriteManifest(target, m); err != nil {
+						t.Fatal(err)
+					}
+					writeSkillMD(t, old.SourcePath, "---\nname: foo\n---\n# Updated")
+				}
+				if local {
+					createTempSkill(t, target, "foo", "local")
+				}
+				for _, dry := range []bool{true, false, false} {
+					if _, err := SyncTargetCopy("claude", cfg, source, dry, false); err != nil {
+						t.Fatal(err)
+					}
+					pruned, err := PruneOrphanCopies(target, source, nil, nil, "claude", "prefixed", dry)
+					if err != nil || len(pruned.Removed) != 0 {
+						t.Fatalf("unexpected prune: %+v %v", pruned, err)
+					}
+					want := "foo"
+					if local || dry {
+						want = "drafts-foo"
+					}
+					if name, err := utils.ParseSkillName(filepath.Join(target, want)); err != nil || name != want {
+						t.Fatalf("expected %s, got %s, %v", want, name, err)
+					}
+					if local {
+						if name, err := utils.ParseSkillName(filepath.Join(target, "foo")); err != nil || name != "local" {
+							t.Fatalf("local skill changed: %s %v", name, err)
+						}
+					}
+				}
+			})
+		}
+	}
+}

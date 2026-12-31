@@ -396,10 +396,20 @@ func (r ResolvedTargetSkill) skillFileCandidates(prefixed bool) []namedTarget {
 			return nil
 		}
 	}
-	if name == filepath.Base(filepath.Clean(r.Skill.SourcePath)) {
-		return nil
-	}
 	var candidates []namedTarget
+	// Older releases prefixed copies from any top-level _ folder. Only a
+	// recorded prefixed copy can claim this alias during migration.
+	if prefixed && !r.Skill.IsInRepo && utils.IsTrackedRepoDir(r.Skill.RelPath) {
+		old := r.Skill
+		old.IsInRepo = true
+		old.RepoRelPath, _, _ = strings.Cut(old.RelPath, "/")
+		if prior := PrefixedTargetName(old, name); prior != name {
+			candidates = append(candidates, namedTarget{"prefixed", prior})
+		}
+	}
+	if name == filepath.Base(filepath.Clean(r.Skill.SourcePath)) {
+		return candidates
+	}
 	if standard {
 		candidates = append(candidates, namedTarget{"standard", name})
 	}

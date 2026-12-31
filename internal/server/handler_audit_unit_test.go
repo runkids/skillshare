@@ -394,6 +394,31 @@ func TestHandleAuditSkill_AgentInIgnoredFolder(t *testing.T) {
 	}
 }
 
+func TestHandleAuditAll_RepoMembership(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "_draft")
+	addTrackedRepo(t, src, "_team")
+	addSkill(t, src, "_team/child")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/audit", nil))
+	var resp struct {
+		Results []struct {
+			SkillName string `json:"skillName"`
+			IsInRepo  bool   `json:"isInRepo"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, result := range resp.Results {
+		got[result.SkillName] = result.IsInRepo
+	}
+	if draft, ok := got["_draft"]; !ok || draft || !got["child"] {
+		t.Fatalf("unexpected repo membership: %v", got)
+	}
+}
+
 // A target linked to the whole source still reads these folders, so audit scans them.
 func TestDiscoverAuditSkills_IncludesStagingFolders(t *testing.T) {
 	src := t.TempDir()
@@ -408,5 +433,15 @@ func TestDiscoverAuditSkills_IncludesStagingFolders(t *testing.T) {
 	}
 	if len(skills) != 2 {
 		t.Errorf("skills = %+v, want notes and the leftover", skills)
+	}
+}
+
+func TestDiscoverAuditAgents_RepoMembership(t *testing.T) {
+	src := t.TempDir()
+	addTrackedRepo(t, src, "_team")
+	addAgent(t, src, "_team/reviewer.md")
+	agents, err := discoverAuditAgents(src)
+	if err != nil || len(agents) != 1 || !agents[0].isInRepo {
+		t.Fatalf("expected a tracked agent, got %+v, %v", agents, err)
 	}
 }

@@ -11,7 +11,11 @@ import type { HookEntry, HookProject } from '../../api/hooks';
 import type { MCPServer } from '../../api/mcp';
 import type { PluginPackage } from '../../api/plugins';
 import { shortenHome } from '../../lib/paths';
-import { formatAgentDisplayName, formatTrackedRepoName } from '../../lib/resourceNames';
+import {
+  formatAgentDisplayName,
+  formatSkillDisplayName,
+  formatTrackedRepoName,
+} from '../../lib/resourceNames';
 import { parseRemoteURL } from '../../lib/parseRemoteURL';
 import { repoOf } from '../../lib/resourceGrouping';
 import { resolveSource } from '../SourceBadge';
@@ -253,7 +257,9 @@ export function relationMap(input: MapInput): RelationMap {
         name:
           kind === 'agent'
             ? formatAgentDisplayName(s.flatName)
-            : formatTrackedRepoName(s.relPath || s.flatName),
+            : (s.isInRepo ? formatTrackedRepoName : formatSkillDisplayName)(
+                s.relPath || s.flatName,
+              ),
         ...(resolveSource(s.type, s.isInRepo) !== 'local' && {
           from: repoOf(s) ?? s.repoKey ?? s.source ?? s.type,
         }),

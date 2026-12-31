@@ -13,6 +13,7 @@ import (
 func setupTrackedSkills(t *testing.T, overrides map[string][]string) string {
 	t.Helper()
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	fm := "---\nname: s\nmetadata:\n  targets:\n    - cursor\n---\n# s"
 	writeSkillMD(t, filepath.Join(src, "_repo", "skills", "tracked"), fm)
 	writeSkillMD(t, filepath.Join(src, "local"), fm)
@@ -42,11 +43,36 @@ func discoveredTargets(t *testing.T, src string) map[string][]string {
 }
 
 func TestDiscover_TargetOverrideReplacesTrackedFrontmatter(t *testing.T) {
-	src := setupTrackedSkills(t, map[string][]string{"_repo/skills/tracked": {"claude"}})
+	src := setupTrackedSkills(t, map[string][]string{
+		"_repo/skills/tracked": {"claude"},
+		"_draft":               {"claude"},
+	})
 
+	writeSkillMD(t, filepath.Join(src, "_draft"), "# draft")
 	got := discoveredTargets(t, src)
 	if !reflect.DeepEqual(got["_repo/skills/tracked"], []string{"claude"}) {
 		t.Errorf("tracked skill: want [claude], got %v", got["_repo/skills/tracked"])
+	}
+	if !reflect.DeepEqual(got["_draft"], []string{"claude"}) {
+		t.Errorf("formerly tracked skill: want [claude], got %v", got["_draft"])
+	}
+}
+
+func TestDiscover_InstalledTargetsOverrideLegacyUnderscoreChoice(t *testing.T) {
+	src := t.TempDir()
+	store := install.NewMetadataStore()
+	for _, name := range []string{"_drafts/one", "_drafts/all"} {
+		writeSkillMD(t, filepath.Join(src, name), "# draft")
+		store.SetTargetOverride(name, []string{"claude"})
+	}
+	store.SetInstalledTargets("_drafts/one", []string{"cursor"})
+	store.SetInstalledTargets("_drafts/all", nil)
+	if err := store.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	got := discoveredTargets(t, src)
+	if len(got) != 2 || !reflect.DeepEqual(got["_drafts/one"], []string{"cursor"}) || got["_drafts/all"] != nil {
+		t.Fatalf("unexpected targets: %v", got)
 	}
 }
 

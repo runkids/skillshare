@@ -151,13 +151,23 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 	ignoreMatchers := make(map[string]*skillignore.Matcher) // tracked repo slash rel path → .skillignore matcher
 	repoRoots := make(map[string]bool)                      // slash rel paths of _-prefixed git repos seen so far, e.g. org/_team from --into
 
-	// repoOf returns the tracked repo root containing slash relPath, or "". A
-	// _-prefixed first segment always counts; a deeper one only when the walk
-	// saw it as a git repo, so a plain org/_drafts folder is not mistaken for a repo.
+	walkRoot := utils.ResolveSymlink(sourcePath)
+	metadata := sync.OnceValue(func() *install.MetadataStore {
+		store, _ := install.ReadSkillMetadata(walkRoot)
+		return store
+	})
+
+	// Only top-level tracked declarations still count without a Git checkout.
 	repoOf := func(relPath string) string {
 		first, _, _ := strings.Cut(relPath, "/")
-		if utils.IsTrackedRepoDir(first) {
+		if repoRoots[first] {
 			return first
+		}
+		if utils.IsTrackedRepoDir(first) {
+			e := metadata().GetExact(first)
+			if e != nil && e.Tracked && e.Source != "" && e.Group == "" {
+				return first
+			}
 		}
 		for i := len(first) + 1; i <= len(relPath); i++ {
 			if (i == len(relPath) || relPath[i] == '/') && repoRoots[relPath[:i]] {
@@ -167,7 +177,6 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 		return ""
 	}
 
-	walkRoot := utils.ResolveSymlink(sourcePath)
 	rootMatcher := skillignore.ReadMatcher(walkRoot)
 
 	// Stats collection (only allocated when needed)
@@ -416,7 +425,9 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 	confirmSkillVariants(skills, walkRoot)
 	if opts.parseFrontmatter || opts.collectContext {
-		applyTargetOverrides(skills, walkRoot)
+		if store := metadata(); store != nil {
+			applyTargetOverrides(skills, store)
+		}
 	}
 
 	return skills, trackedRepos, stats, nil
@@ -484,11 +495,11 @@ func walkRepoAgentsSkills(walkRoot string, repoRoots map[string]bool, skills []D
 // installed skills with the overrides stored in the source's .metadata.json,
 // so every consumer of discovery sees the same effective targets. An empty
 // override means all targets.
-func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
+func applyTargetOverrides(skills []DiscoveredSkill, store *install.MetadataStore) {
 	if len(skills) == 0 {
 		return
 	}
-	repos, installed := install.LoadEffectiveTargetOverrides(sourceDir)
+	repos, installed := store.TargetOverrides, store.InstalledTargets
 	if len(repos) == 0 && len(installed) == 0 {
 		return
 	}
@@ -497,7 +508,13 @@ func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
 		if skills[i].IsInRepo {
 			overrides = repos
 		}
-		targets, ok := overrides[skills[i].RelPath]
+		rel := skills[i].RelPath
+		targets, ok := overrides[rel]
+		// Before plain top-level _ folders were distinguished from repos,
+		// the dashboard saved their choices in TargetOverrides.
+		if !ok && !skills[i].IsInRepo && utils.IsTrackedRepoDir(rel) {
+			targets, ok = repos[rel]
+		}
 		if !ok {
 			continue
 		}

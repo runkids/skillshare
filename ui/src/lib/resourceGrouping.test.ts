@@ -9,7 +9,9 @@ import {
   foldersAsItems,
   nestSkills,
   outermost,
+  parentPath,
   sortSkills,
+  sourceName,
   withAncestors,
 } from './resourceGrouping';
 
@@ -21,6 +23,11 @@ const skill = (relPath: string, extra: Partial<Skill> = {}): Skill => ({
   sourcePath: '',
   isInRepo: false,
   ...extra,
+});
+
+it('keeps the name of a linked local folder', () => {
+  const linked = skill('_drafts/a', { linkName: '_drafts', linkTarget: '/tmp/drafts' });
+  expect(sourceName(linked)).toBe('_drafts');
 });
 
 describe('sortSkills', () => {
@@ -106,6 +113,28 @@ describe('groupByFolder', () => {
       ['', ['root']],
       ['work', ['b', 'a']],
     ]);
+  });
+
+  it('orders folders by the label each one shows', () => {
+    const groups = groupByFolder([
+      skill('work/a'),
+      skill('_zeta/b'),
+      skill('_beta/c', { isInRepo: true }),
+    ]);
+
+    expect(groups.map((g) => g.key)).toEqual(['_zeta', '_beta', 'work']);
+  });
+});
+
+describe('parentPath', () => {
+  it('keeps plain folder names distinct and formats only a tracked repo', () => {
+    expect(
+      [
+        skill('_drafts/a'),
+        skill('drafts/b'),
+        skill('org/_repo/skills/c', { isInRepo: true, repoPath: 'org/_repo' }),
+      ].map((s) => parentPath(s)),
+    ).toEqual(['_drafts', 'drafts', 'org/_repo/skills']);
   });
 });
 

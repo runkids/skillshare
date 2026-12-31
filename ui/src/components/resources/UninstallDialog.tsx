@@ -13,7 +13,7 @@ import {
 import { api } from '../../api/client';
 import type { BatchUninstallItemResult, Skill } from '../../api/client';
 import { clearAuditCache } from '../../lib/auditCache';
-import { formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
+import { formatSkillDisplayName, formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
 import {
   countLabel,
   descendantCount,
@@ -124,7 +124,11 @@ export function UninstallDialog({
                 ) : (
                   <CircleX size={16} className="shrink-0 text-bad" />
                 )}
-                <span className="nm m flex-1 truncate">{formatTrackedRepoName(r.name)}</span>
+                <span className="nm m flex-1 truncate">
+                  {selection.some((s) => s.flatName === r.name && !s.isInRepo)
+                    ? formatSkillDisplayName(r.name)
+                    : formatTrackedRepoName(r.name)}
+                </span>
                 <span className={`text-[13px] ${r.success ? 'text-ink-2' : 'text-bad'}`}>
                   {r.success
                     ? t('resources.uninstall.movedToTrash')

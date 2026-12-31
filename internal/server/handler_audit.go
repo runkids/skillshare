@@ -43,6 +43,7 @@ type auditFindingResponse struct {
 }
 
 type auditResultResponse struct {
+	IsInRepo       bool                   `json:"isInRepo,omitempty"`
 	BinaryFiles    int                    `json:"binaryFiles"`
 	SkippedFiles   int                    `json:"skippedFiles"`
 	OversizedFiles int                    `json:"oversizedFiles"`
@@ -86,8 +87,9 @@ type auditSummary struct {
 }
 
 type skillEntry struct {
-	name string
-	path string
+	name     string
+	path     string
+	isInRepo bool
 }
 
 // discoverAuditAgents discovers agents (individual .md files) for audit scanning.
@@ -108,7 +110,7 @@ func discoverAuditAgents(source string) ([]skillEntry, error) {
 	}
 	var agents []skillEntry
 	for _, d := range discovered {
-		agents = append(agents, skillEntry{name: d.FlatName, path: d.AbsPath})
+		agents = append(agents, skillEntry{name: d.FlatName, path: d.AbsPath, isInRepo: d.IsInRepo})
 	}
 	return agents, nil
 }
@@ -141,7 +143,7 @@ func discoverAuditSkills(source string, walk sourcewalk.Options) ([]skillEntry, 
 			continue
 		}
 		seen[d.SourcePath] = true
-		skills = append(skills, skillEntry{d.FlatName, d.SourcePath})
+		skills = append(skills, skillEntry{d.FlatName, d.SourcePath, d.IsInRepo})
 	}
 
 	return skills, nil
@@ -196,6 +198,7 @@ func processAuditResults(skills []skillEntry, scanned []audit.ScanOutput, policy
 
 		rawResults = append(rawResults, result)
 		resp := toAuditResponse(result)
+		resp.IsInRepo = skills[i].isInRepo
 		results = append(results, resp)
 
 		if len(result.Findings) == 0 {

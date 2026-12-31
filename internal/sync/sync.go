@@ -26,7 +26,7 @@ type DiscoveredSkill struct {
 	RelPath        string      // Relative path from source: _team/frontend/ui
 	entryName      string      // Observed link name in a shared target folder
 	FlatName       string      // Flat name for target: _team__frontend__ui
-	IsInRepo       bool        // Whether this skill is inside a tracked repo (_-prefixed directory)
+	IsInRepo       bool        // Whether this skill is inside a tracked repository
 	RepoRelPath    string      // Tracked repo root relative to source (_team, or org/_team via --into); set when IsInRepo
 	LogicalID      string      // Repository + full prefix/suffix identity for recognized agent variants
 	VariantAgent   string      // Canonical agent from a tracked skills/<agent>/<suffix> layout

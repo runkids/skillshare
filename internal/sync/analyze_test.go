@@ -361,6 +361,7 @@ func TestTargetSkills_ForeignLinkOverCopyCountsNested(t *testing.T) {
 // each would be hashed again on every run.
 func TestDeliversSkillFile_PrefixedName(t *testing.T) {
 	src, dst := t.TempDir(), t.TempDir()
+	markTrackedRepo(t, src, "_team")
 	writeAnalyzeSkill(t, filepath.Join(src, "_team"), "notes", "source")
 	target := skillTarget(dst, "copy")
 	target.Skills.TargetNaming = "prefixed"
@@ -881,6 +882,7 @@ func TestTargetSkills_SkillsOffCountsSkillsNestedInACopy(t *testing.T) {
 // Prefixed naming rewrites name:, which is no edit of the user's.
 func TestTargetSkills_SkillsOffKnowsARenamedCopy(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
+	markTrackedRepo(t, src, "_team")
 	writeAnalyzeSkill(t, filepath.Join(src, "_team"), "notes", "source")
 	writeAnalyzeSkill(t, filepath.Join(src, "_team", "notes"), "deep", "source")
 	target := skillTarget(tgt, "copy")

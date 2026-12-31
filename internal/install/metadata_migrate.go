@@ -31,6 +31,19 @@ func storeFingerprint(s *MetadataStore) uint64 {
 	return h
 }
 
+// ReadSkillMetadata includes pending skill declarations without saving the
+// store or removing registry files during discovery.
+func ReadSkillMetadata(dir string) (*MetadataStore, error) {
+	store, legacy, err := ReadMetadata(dir)
+	if err == nil && (legacy || store.RegistryPending) {
+		migrateRegistryEntries(store, dir, "")
+		if parent := filepath.Dir(dir); parent != dir {
+			migrateRegistryEntries(store, parent, "")
+		}
+	}
+	return store, err
+}
+
 // LoadMetadataWithMigration loads .metadata.json, or migrates from old format if needed.
 // kind is "" for skills directories, "agent" for agents directories.
 // When .metadata.json already exists, LoadMetadata handles sidecar cleanup automatically.

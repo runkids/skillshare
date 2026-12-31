@@ -56,20 +56,3 @@ func (s *MetadataStore) HasTargetOverrideOwner(sourceDir, relPath string) bool {
 	}
 	return false
 }
-
-// LoadTargetOverrides reads the target overrides from dir's .metadata.json
-// without migrating or rewriting the file. Returns nil when there are none.
-func LoadTargetOverrides(dir string) map[string][]string {
-	repos, _ := LoadEffectiveTargetOverrides(dir)
-	return repos
-}
-
-// LoadEffectiveTargetOverrides reads both kinds of dashboard choices without
-// migrating the metadata file. A stale repo setting never affects a local skill.
-func LoadEffectiveTargetOverrides(dir string) (repos, installed map[string][]string) {
-	store, err := loadMetadataFile(dir)
-	if err != nil {
-		return nil, nil
-	}
-	return store.TargetOverrides, store.InstalledTargets
-}

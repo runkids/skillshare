@@ -20,12 +20,11 @@ func TestReconcileGlobalSkills_KeepsTrackedRecordWithoutClone(t *testing.T) {
 	sourceDir := filepath.Join(root, "skills")
 	t.Setenv("HOME", root)
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
-	for key, value := range (&testutil.Sandbox{Home: root}).MachineEnv() {
+	sb := &testutil.Sandbox{T: t, Home: root, SourcePath: sourceDir}
+	for key, value := range sb.MachineEnv() {
 		t.Setenv(key, value)
 	}
-	if err := os.MkdirAll(sourceDir, 0755); err != nil {
-		t.Fatal(err)
-	}
+	sb.CreateSkill("_team/child", map[string]string{"SKILL.md": "# child"})
 	remote := testutil.SetupBareRemoteRepo(t, root)
 	testutil.SeedRemoteBranch(t, root, remote, "main", map[string]string{"README.md": "# team"})
 	testutil.RunGit(t, "", "clone", remote, filepath.Join(sourceDir, "org", "_team"))

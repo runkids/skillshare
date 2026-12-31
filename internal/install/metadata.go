@@ -41,7 +41,7 @@ type MetadataStore struct {
 	// accepted with --force or on the Audit page. Kept outside Entries so it survives entry rewrites
 	// and works for tracked repos that have no entry of their own.
 	AuditAccepted map[string][]string `json:"audit_accepted,omitempty"`
-	// TargetOverrides applies only inside tracked repositories. InstalledTargets
+	// TargetOverrides covers tracked repos and legacy top-level _ folders. InstalledTargets
 	// follows an installed skill even if it leaves its folder install or upgrade
 	// drops the built-in skill's record. Empty lists mean all targets.
 	TargetOverrides  map[string][]string `json:"target_overrides,omitempty"`

@@ -39,6 +39,14 @@ export function isRepoRoot(node: FolderNode): boolean {
   return !!node.repo;
 }
 
+/** Whether a folder is a tracked repo or inside one, going by its skills, not its name. */
+export function isTrackedFolder(node: FolderNode, skills: Skill[]): boolean {
+  return skills.every((s) => {
+    const repo = repoOf(s);
+    return !!repo && `${node.path}/`.startsWith(`${repo}/`);
+  });
+}
+
 export function buildTree(skills: Skill[], links: SourceLink[] = []): FolderNode {
   const root: FolderNode = { name: '', path: '', children: new Map(), skills: [], count: 0 };
   for (const skill of skills) {

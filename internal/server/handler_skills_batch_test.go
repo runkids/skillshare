@@ -382,7 +382,7 @@ func TestHandleUninstallRepo_RemovesTargetOverrides(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
 
-	overrides := install.LoadTargetOverrides(src)
+	overrides := install.LoadMetadataOrNew(src).TargetOverrides
 	if _, ok := overrides[trackedSkillRel]; ok {
 		t.Errorf("expected override for %s to be removed, got %v", trackedSkillRel, overrides)
 	}
@@ -404,7 +404,7 @@ func TestHandleBatchUninstall_RemovesTargetOverrides(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
 
-	if overrides := install.LoadTargetOverrides(src); len(overrides) != 0 {
+	if overrides := install.LoadMetadataOrNew(src).TargetOverrides; len(overrides) != 0 {
 		t.Errorf("expected no target overrides after uninstall, got %v", overrides)
 	}
 }
@@ -500,6 +500,36 @@ func TestHandleSetSkillTargets_RefusesABundleSkill(t *testing.T) {
 	after, _ := os.ReadFile(filepath.Join(src, "owned", "SKILL.md"))
 	if rr.Code != http.StatusConflict || string(after) != string(before) {
 		t.Fatalf("got %d %s, SKILL.md changed: %v; want 409 and no change", rr.Code, rr.Body.String(), string(after) != string(before))
+	}
+}
+
+func TestHandleSetSkillTargets_PlainUnderscore(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "_draft")
+	addSkill(t, src, "_draft/nested")
+	s.skillsStore.SetTargetOverride("_draft", []string{"claude"})
+	s.skillsStore.SetTargetOverride("_draft/nested", []string{"cursor"})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	setSkillTarget(t, s, "_draft", "")
+	if got := effectiveTargets(t, src, "_draft"); len(got) != 0 {
+		t.Errorf("expected all targets, got %v", got)
+	}
+	if got := install.LoadMetadataOrNew(src).TargetOverrides; len(got) != 1 || len(got["_draft/nested"]) != 1 {
+		t.Errorf("expected only nested override, got %v", got)
+	}
+}
+
+func TestHandleBatchUninstall_PlainUnderscore(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "_draft")
+	b, _ := json.Marshal(batchUninstallRequest{Names: []string{"_draft"}, Force: true})
+	req := httptest.NewRequest(http.MethodPost, "/api/uninstall", bytes.NewReader(b))
+	rr := httptest.NewRecorder()
+	s.handleBatchUninstall(rr, req)
+	if _, err := os.Stat(filepath.Join(src, "_draft")); !os.IsNotExist(err) || rr.Code != http.StatusOK {
+		t.Fatalf("uninstall failed: %d %s, stat: %v", rr.Code, rr.Body.String(), err)
 	}
 }
 

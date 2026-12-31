@@ -857,6 +857,16 @@ func followUp(root *sourcefs.Root, moved []*Planned, o Options) error {
 		maps.Copy(pins, p.renames(o.Store))
 		maps.Copy(rules, p.ignoreRenames(o.Store))
 		if o.Store != nil {
+			// A former _ folder loses its legacy override lookup outside the
+			// source root. Carry that choice with the skill before rekeying.
+			for _, skill := range p.Skills {
+				if targets, ok := o.Store.TargetOverrides[skill.From]; ok && utils.IsTrackedRepoDir(skill.From) && !utils.IsTrackedRepoDir(skill.To) {
+					if _, newer := o.Store.InstalledTargets[skill.From]; !newer {
+						o.Store.SetInstalledTargets(skill.From, targets)
+					}
+					delete(o.Store.TargetOverrides, skill.From)
+				}
+			}
 			o.Store.MovePath(p.From, p.To)
 		}
 	}

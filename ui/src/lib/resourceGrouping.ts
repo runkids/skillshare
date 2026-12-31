@@ -162,12 +162,12 @@ export function parentPath(s: Skill, inGroup = false): string {
   const dir = s.relPath.slice(0, i);
   const repo = inGroup ? (sourceLinkOf(s)?.name ?? repoOf(s)) : undefined;
   if (repo) return dir === repo ? '' : dir.slice(repo.length + 1);
-  return formatTrackedRepoName(dir);
+  return s.isInRepo ? formatTrackedRepoName(dir) : dir;
 }
 
 export function sourceName(s: Skill): string {
   const link = sourceLinkOf(s);
-  if (link) return formatTrackedRepoName(link.name);
+  if (link) return link.name;
   const repo = repoOf(s);
   if (repo) return formatTrackedRepoName(repo);
   if (s.cli) return s.cli.label;
@@ -247,9 +247,8 @@ export function groupByFolder(items: Skill[], links: SourceLink[] = []): FolderG
     if (group) group.link = link;
     else groups.set(link.name, { key: link.name, repo: false, link, items: [] });
   }
-  return [...groups.values()].sort((a, b) =>
-    formatTrackedRepoName(a.key).localeCompare(formatTrackedRepoName(b.key)),
-  );
+  const label = (g: FolderGroup) => (g.repo ? formatTrackedRepoName(g.key) : g.key);
+  return [...groups.values()].sort((a, b) => label(a).localeCompare(label(b)));
 }
 
 /** Cut groups down to the first `limit` items, preserving standalone empty groups. */

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/install"
 	"skillshare/internal/sourcewalk"
 )
 
@@ -250,7 +251,7 @@ func TestDiscoverSourceSkills_SkipsRoot(t *testing.T) {
 
 func TestDiscoverSourceSkills_TrackedRepo(t *testing.T) {
 	src := t.TempDir()
-	// "_team" prefix indicates a tracked repo
+	markTrackedRepo(t, src, "_team")
 	writeSkillMD(t, filepath.Join(src, "_team", "coding"), "---\nname: coding\n---\n# Coding")
 
 	skills, err := DiscoverSourceSkills(src)
@@ -1127,6 +1128,44 @@ func TestDiscoverSourceSkills_DirOnlyRulesMatchSkillFolder(t *testing.T) {
 	}
 }
 
+func markTrackedRepo(t *testing.T, src, repo string) {
+	t.Helper()
+	mustMkdir(t, filepath.Join(src, repo, ".git"))
+}
+
+func TestDiscoverSourceSkills_WithoutCheckout(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry *install.MetadataEntry
+		want  string
+	}{
+		{"no record", nil, ""},
+		{"tracked", &install.MetadataEntry{Source: "example/team", Tracked: true}, "_team"},
+		{"grouped", &install.MetadataEntry{Source: "example/team", Tracked: true, Group: "backend"}, ""},
+		{"legacy tracked", &install.MetadataEntry{Source: "example/team"}, "_team"},
+		{"regular install", &install.MetadataEntry{Source: "example/team", Type: "github"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := t.TempDir()
+			writeSkillMD(t, filepath.Join(src, "_team", "coding"), "# Coding")
+			if tc.entry != nil {
+				store := install.NewMetadataStore()
+				store.Set("_team", tc.entry)
+				if err := store.Save(src); err != nil {
+					t.Fatal(err)
+				}
+			}
+			skills, err := DiscoverSourceSkills(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(skills) != 1 || skills[0].IsInRepo != (tc.want != "") || skills[0].RepoRelPath != tc.want {
+				t.Fatalf("expected one skill with repo %q, got %+v", tc.want, skills)
+			}
+		})
+	}
+}
+
 // Folders skillshare left beside a skill when a write was interrupted are not skills.
 func TestDiscoverSourceSkills_SkillDependenciesRemainAuditable(t *testing.T) {
 	src := t.TempDir()
@@ -1195,5 +1234,28 @@ func TestDiscoverSourceSkills_SourceRootNamedAsStagingDir(t *testing.T) {
 	}
 	if len(skills) != 1 {
 		t.Errorf("skills = %+v, want demo", skills)
+	}
+}
+
+func TestDiscoverLegacyTrackedWithoutGit(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "skills")
+	for _, agent := range []string{"claude", "codex"} {
+		writeSkillMD(t, filepath.Join(src, "_team", "skills", agent, "foo"), "# Foo")
+	}
+	reg := filepath.Join(root, "registry.yaml")
+	data := "skills:\n  - name: _team\n    source: example/team\n    tracked: true\n"
+	if err := os.WriteFile(reg, []byte(data), 0644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := DiscoverSourceSkills(src)
+	if err != nil || len(got) != 2 || !got[0].UsesVariantRouting() || !got[1].UsesVariantRouting() || got[0].VariantAgent == got[1].VariantAgent {
+		t.Fatalf("lost tracked declaration: %+v %v", got, err)
+	}
+	if after, err := os.ReadFile(reg); err != nil || string(after) != data {
+		t.Fatal("discovery changed the legacy registry")
+	}
+	if _, err := os.Stat(filepath.Join(src, install.MetadataFileName)); !os.IsNotExist(err) {
+		t.Fatal("discovery must not migrate metadata")
 	}
 }

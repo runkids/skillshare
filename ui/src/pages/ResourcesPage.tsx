@@ -474,7 +474,14 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     () => (isAgent ? [] : (data?.sourceLinks ?? [])),
     [isAgent, data?.sourceLinks],
   );
-  const linkNames = useMemo(() => sourceLinks.map((l) => l.name), [sourceLinks]);
+  const protectedRoots = useMemo(() => {
+    const roots = new Set(sourceLinks.map((l) => l.name));
+    for (const skill of all) {
+      const repo = repoOf(skill);
+      if (repo) roots.add(repo);
+    }
+    return [...roots];
+  }, [all, sourceLinks]);
 
   const targetIndex = useMemo(
     () => byTargetOrProject(syncedByTarget(items, matrix)),
@@ -1028,13 +1035,16 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     );
   };
 
+  // `_` and `__` spell a repository name only in a repository; a plain folder keeps its own.
+  const repoFolders = new Set(items.map(repoOf));
+  const folderSpelling = (key: string) => (repoFolders.has(key) ? formatTrackedRepoName(key) : key);
   const folderName = (key: string) =>
-    key === '' ? t('resources.folder.root') : formatTrackedRepoName(key);
+    key === '' ? t('resources.folder.root') : folderSpelling(key);
 
   const folderLabel = (g: FolderGroup) => (g.link ? g.link.name : folderName(g.key));
 
   // A plain folder: not the source root, a tracked repo or a followed link.
-  const movable = (g: FolderGroup) => !isAgent && canMoveFolder(g.key, g, linkNames);
+  const movable = (g: FolderGroup) => !isAgent && canMoveFolder(g.key, g, protectedRoots);
 
   const folderHead = (g: FolderGroup, asLabel: boolean) => (
     <div
@@ -1485,7 +1495,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     const paneMove = isAgent
       ? undefined
       : subject.type === 'folder'
-        ? canMoveFolder(subject.node.path, subject.node, linkNames)
+        ? canMoveFolder(subject.node.path, subject.node, protectedRoots)
           ? { label: t('move.menu.folder'), run: () => setMoving({ folder: subject.node.path }) }
           : undefined
         : picked
@@ -1514,7 +1524,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                 : (e, row) => {
                     if (row.type === 'item') openItemMenu(e, row.skill);
                     else if (row.repo && !row.node.link) openGroupMenu(e, row.node.path);
-                    else if (canMoveFolder(row.node.path, row.node, linkNames))
+                    else if (canMoveFolder(row.node.path, row.node, protectedRoots))
                       openFolderMenu(e, row.node.path);
                   }
             }
@@ -1843,9 +1853,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
                   options={[
                     { value: 'all', label: 'All' },
                     ...[...folderIndex]
-                      .sort((a, b) =>
-                        formatTrackedRepoName(a[0]).localeCompare(formatTrackedRepoName(b[0])),
-                      )
+                      .sort((a, b) => folderSpelling(a[0]).localeCompare(folderSpelling(b[0])))
                       .map(([key, n]) => ({
                         value: `/${key}`,
                         label: `${folderName(key)} (${n})`,

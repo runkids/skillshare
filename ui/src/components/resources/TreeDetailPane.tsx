@@ -8,8 +8,8 @@ import { formatVersion } from '../../lib/format';
 import Button from '../Button';
 import Switch from '../Switch';
 import GroupTargets from './GroupTargets';
-import { canUninstall } from '../../lib/resourceGrouping';
-import { isRepoRoot } from './tree';
+import { canUninstall, repoOf } from '../../lib/resourceGrouping';
+import { isRepoRoot, isTrackedFolder } from './tree';
 import type { FolderNode } from './tree';
 
 export type PaneSubject =
@@ -35,11 +35,11 @@ interface Props {
 }
 
 /** "_team-repo/frontend" → "team-repo / frontend": the repo's leading "_" is how it is stored, not its name. */
-function crumb(path: string): string {
+function crumb(path: string, repo?: string): string {
   return path
     .split('/')
     .filter(Boolean)
-    .map((seg, i) => (i === 0 && seg.startsWith('_') ? formatTrackedRepoName(seg) : seg))
+    .map((seg, i) => (i === 0 && seg === repo ? formatTrackedRepoName(seg) : seg))
     .join(' / ');
 }
 
@@ -79,7 +79,7 @@ export default function TreeDetailPane({
     const repo = !link && isRepoRoot(node);
     path = node.path.slice(0, node.path.length - node.name.length);
     title = link ? link.name : repo ? formatTrackedRepoName(node.name) : node.name;
-    tracked = !link && node.path.startsWith('_');
+    tracked = !link && isTrackedFolder(node, skills);
     meta = [link?.warning ?? count(skills.length), repo ? skills[0]?.branch : '']
       .filter(Boolean)
       .join(' · ');
@@ -107,7 +107,11 @@ export default function TreeDetailPane({
   return (
     <div className="flex flex-col gap-5 p-6">
       <div className="flex flex-col gap-1.5">
-        {path && <div className="truncate font-mono text-xs text-ink-3">{crumb(path)} /</div>}
+        {path && (
+          <div className="truncate font-mono text-xs text-ink-3">
+            {crumb(path, skills[0] && repoOf(skills[0]))} /
+          </div>
+        )}
         <div className="flex min-w-0 items-center gap-2.5">
           <h2
             className={`min-w-0 truncate text-lg font-bold tracking-tight ${subject.type === 'multi' ? '' : 'font-mono'}`}

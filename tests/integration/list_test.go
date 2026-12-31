@@ -78,6 +78,7 @@ func TestList_TrackedRepo_HiddenDirs(t *testing.T) {
 	defer sb.Cleanup()
 
 	// Simulate a tracked repo with skills inside hidden directories
+	grMkdir(t, filepath.Join(sb.SourcePath, "_openai-skills", ".git"))
 	sb.CreateNestedSkill("_openai-skills/skills/.curated/pdf", map[string]string{
 		"SKILL.md": "# PDF",
 	})

@@ -79,6 +79,11 @@ const mcp = {
 };
 
 describe('relationMap', () => {
+  it('keeps the underscore in a local skill name', () => {
+    const map = build({ skills: [skill('_draft')], matrix: [] });
+    expect(map.items.skill[0].name).toBe('_draft');
+  });
+
   it('shows an Agent that only MCP goes to, though it is no target', () => {
     const map = build({ mcp: { targets: ['vscode'], servers: { db: { command: 'db' } } } });
     expect(at(map, 'vscode').type).toBe('other');

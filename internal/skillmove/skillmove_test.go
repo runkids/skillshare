@@ -1205,3 +1205,20 @@ func TestCheckDest_InvalidBeforeWalk(t *testing.T) {
 		t.Fatalf("got %v, want invalid_dest", r)
 	}
 }
+
+func TestRun_LegacyTargetsFollowPlainUnderscoreFolder(t *testing.T) {
+	f := newFixture(t)
+	f.skill(t, "_drafts/guide")
+	f.store.SetTargetOverride("_drafts/guide", []string{"claude"})
+	if err := f.store.Save(f.source); err != nil {
+		t.Fatal(err)
+	}
+	out := Run(f.plan(t, "archive", "_drafts"), f.opts)
+	if out.Err != nil {
+		t.Fatal(out.Err)
+	}
+	got, err := sync.DiscoverSourceSkills(f.source)
+	if err != nil || len(got) != 1 || got[0].RelPath != "archive/_drafts/guide" || !slices.Equal(got[0].Targets, []string{"claude"}) {
+		t.Fatalf("moved skill lost its targets: %+v, %v", got, err)
+	}
+}

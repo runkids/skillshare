@@ -109,3 +109,15 @@ func TestSyncFollowedWalkFailureKeepsTargets(t *testing.T) {
 		})
 	}
 }
+
+func TestDiscoverFollowsPlainUnderscoreFolderAsLocal(t *testing.T) {
+	source := linkedRepoSource(t)
+	if err := os.Remove(filepath.Join(source, "_dev-skills", ".git")); err != nil {
+		t.Fatal(err)
+	}
+	walk := sourcewalk.Options{Follow: sourcewalk.NewFollow(source, nil)}
+	skills, repos, err := DiscoverSourceSkillsLite(source, walk)
+	if err != nil || len(repos) != 0 || len(skills) != 1 || skills[0].IsInRepo {
+		t.Fatalf("expected a linked local skill, got %+v, repos %v, %v", skills, repos, err)
+	}
+}
