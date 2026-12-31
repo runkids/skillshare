@@ -73,4 +73,3 @@ func TestClassifyForTarget_AccountAgentIdentity(t *testing.T) {
 		t.Errorf("ClassifyAgentForTarget(cursor -> claude-work) = %q, want skill_target_mismatch", status)
 	}
 }
-

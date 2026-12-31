@@ -104,4 +104,3 @@ func TestSelectTargetAgents_MatchesAccountAgent(t *testing.T) {
 		t.Fatalf("primary got %d agents, want 3", len(gotPrimary))
 	}
 }
-
