@@ -122,7 +122,11 @@ it('turns syncing of a Herdr mod that only Herdr can take off from its switch', 
   expect(onToggle).toHaveBeenCalledWith('demo', 'herdr-app', false);
 });
 const repo = 'https://github.com/owner/pixel/tree/main';
-const grouped = (onToggle = vi.fn(), onGroupMenu = vi.fn()) => {
+const grouped = (
+  onToggle = vi.fn(),
+  onGroupMenu = vi.fn(),
+  updates?: React.ComponentProps<typeof PluginList>['updates'],
+) => {
   vi.mocked(pluginsApi.discover).mockResolvedValue({ source: repo, candidates: [] } as never);
   const mod = (sync?: boolean) => ({
     bindings: { 'herdr-app': { id: 'x', source: repo, ...(sync === false && { sync }) } },
@@ -142,6 +146,7 @@ const grouped = (onToggle = vi.fn(), onGroupMenu = vi.fn()) => {
           hosts: [],
         }}
         names={['company-a', 'company-b', 'other']}
+        updates={updates}
         kind="herdr"
         busy={false}
         working=""
@@ -167,4 +172,9 @@ it('hands the group menu every package in the group', () => {
   grouped(vi.fn(), onGroupMenu);
   fireEvent.click(screen.getAllByRole('button', { name: 'mcp.moreActions' })[0]);
   expect(onGroupMenu).toHaveBeenCalledWith(expect.anything(), ['company-a', 'company-b']);
+});
+it('names what an update adds on the row, and on its group while closed', () => {
+  const added = { 'herdr-app': { version: '2.0.0', addedComponents: ['hooks'] } };
+  grouped(vi.fn(), vi.fn(), { 'company-a': added, other: added });
+  expect(screen.getAllByText('plugins.addedComponents hooks')).toHaveLength(2);
 });

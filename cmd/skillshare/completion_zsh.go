@@ -188,8 +188,8 @@ _skillshare() {
                         '--force[Overwrite collisions or local edits]' \
                         '-f[Overwrite collisions or local edits]' \
                         '--accept-audit[Accept audit findings (unpack, update)]' \
-                        '--yes[Confirm MCP servers that run something else (unpack, update)]' \
-                        '-y[Confirm MCP servers that run something else (unpack, update)]' \
+                        '--yes[Confirm MCP servers that are added or changed (unpack, update)]' \
+                        '-y[Confirm MCP servers that are added or changed (unpack, update)]' \
                         '--skip-audit[Skip security audit]' \
                         '--share[Share the native ID in config (import)]' \
                         '--accept-native[Install declared native IDs (sync, update)]' \
