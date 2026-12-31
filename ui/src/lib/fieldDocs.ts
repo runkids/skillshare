@@ -235,6 +235,18 @@ export const fieldDocs: Record<string, FieldDoc> = {
     type: 'object',
     example: 'projects:\n  /work/app:\n    entries: {}',
   },
+  'hooks.external': {
+    description:
+      'Hooks another program owns, matched by command or file name. They list as ignored and are never imported or changed.',
+    type: 'object[]',
+    example: "external:\n  - command: '*/tool-hook *'",
+  },
+  'hooks.blocked': {
+    description:
+      'Hooks each sync removes from the Agents, matched by command or file name. Each file is backed up first. v0.38.10 and earlier reject a config with it.',
+    type: 'object[]',
+    example: "blocked:\n  - command: '*/tool-hook *'",
+  },
   'mcp.targets': {
     description: 'Default MCP clients. Individual servers can override this list.',
     type: 'string[]',

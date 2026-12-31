@@ -41,7 +41,7 @@ Tài liệu tham khảo đầy đủ cho mọi lệnh của skillshare.
 | **Cốt lõi** | `init`, `install`, `uninstall`, `link`, `unlink`, `list`, `search`, `sync`, `status` |
 | **Quản lý skill** | `new`, `check`, `update`, `upgrade`, `enable`, `disable`, `move` |
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
-| **Hook** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`) |
+| **Hook** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`, `blocked`) |
 | **Quản lý plugin** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
 | **Quản lý target** | `target`, `project`, `diff` |
 | **Quản lý extras** | `extras` (`init`, `list`, `remove`, `collect`) |

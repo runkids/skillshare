@@ -160,6 +160,12 @@ func scrub(s string) string {
 	return inlineSecret.ReplaceAllString(s, "${1}${2}"+mask)
 }
 
+// Scrub hides the credentials a string may carry behind Mask.
+func Scrub(s string) string { return scrub(s) }
+
+// Mask stands for a hidden credential.
+const Mask = mask
+
 // maskURL keeps a URL's scheme, host and readable path. A webhook or a keyed
 // endpoint carries its secret as a path segment, which reads as a token: long,
 // or mixing letters and digits.

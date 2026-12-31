@@ -116,6 +116,10 @@ const tickTarget = async (
   await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
 };
 
+// The switch is on the hook's own page; it has a card under each moment it runs at.
+const openHook = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click((await screen.findAllByRole('button', { name: /Block force pushes/ }))[0]);
+
 describe('Hooks page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -136,7 +140,8 @@ describe('Hooks page', () => {
     const user = userEvent.setup();
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     renderPage();
-    await user.click(await screen.findByRole('switch', { name: 'Enable guard' }));
+    await openHook(user);
+    await user.click(screen.getByRole('switch', { name: 'Enable guard' }));
     await waitFor(() =>
       expect(hooksApi.save).toHaveBeenCalledWith({
         name: 'guard',
@@ -153,6 +158,7 @@ describe('Hooks page', () => {
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     renderPage();
     await user.click((await screen.findAllByRole('button', { name: 'Add hook' }))[0]);
+    await user.click(await screen.findByRole('button', { name: /^Full editor/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Add hook' });
     await user.type(within(dialog).getByLabelText('Name'), 'audit');
     await tickTarget(user, dialog, 'OpenCode');
@@ -173,6 +179,7 @@ describe('Hooks page', () => {
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     renderPage();
     await user.click((await screen.findAllByRole('button', { name: 'Add hook' }))[0]);
+    await user.click(await screen.findByRole('button', { name: /^Full editor/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Add hook' });
     await user.type(within(dialog).getByLabelText('Name'), 'lint');
     await tickTarget(user, dialog, 'Claude');
@@ -235,7 +242,8 @@ describe('Hooks page', () => {
     });
     renderPage();
     // A blocked plan does not stop source-only saves, and the toggle never replaces.
-    await user.click(await screen.findByRole('switch', { name: 'Enable guard' }));
+    await openHook(user);
+    await user.click(screen.getByRole('switch', { name: 'Enable guard' }));
     await waitFor(() =>
       expect(hooksApi.save).toHaveBeenCalledWith(expect.not.objectContaining({ replace: true })),
     );

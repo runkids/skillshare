@@ -7,20 +7,32 @@ description: Reference for skillshare hooks, which manages named hooks and syncs
 
 Manage named hooks and synchronize each receiving Agent's or Git's native configuration.
 Use the dashboard's **Hooks** page to add, edit, import, enable or disable entries,
-then preview before syncing. Its **Timeline** tab draws one conversation from left to
-right, with a line for each Agent that has hooks: every point shows the Agent's own name
-for that moment (`PreToolUse` in Claude Code is `BeforeTool` in Gemini CLI) and the
-hooks that run there. Hooks for code Agents and Git have no fixed moment, so they are
-listed beside the lines. A narrow window lists the hooks by moment instead, where
-selecting a hook opens it for editing. In the drawing, select a point to see each hook's matcher, timeout and
-command and to edit it, select a moment to compare what every Agent calls it, or select
-**Play one conversation** to step through the moments and see which hooks run every
-time and which wait for their matcher. Hooks also appear in destination **Targets** and
+then preview before syncing. It draws every hook it finds, managed or not, as lines from
+the moment that starts it, through the program or Skillshare hook, to the Agent that runs it:
+
+- A solid line runs now, a dashed line waits for a sync, and a line that ends in a cross
+  runs a script file that is not on this computer.
+- Select a program or hook to see where it runs, read its command and scripts, or edit or
+  remove it. Select a moment or an Agent to see only its hooks.
+- **Play a conversation** steps through the moments and shows which hooks run at each.
+- **Who writes hooks** lists the programs that write their own hooks, and when Skillshare
+  first saw each one. There, or in a program's panel, hide it from the page or
+  [block it](#blocked).
+
+Run counts cover the last 7 days and come from Claude's own session records, the only ones
+that hold hook runs, and only for some moments. A narrow window lists the hooks by moment
+instead. Hooks also appear in destination **Targets** and
 **Projects**, **Sync**, and **Settings → Backups**. The **Hooks** page works only
 when the browser opens the dashboard by `localhost`, an IP address or a trusted
 origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 
-The hook dialog lists its sections on the left, each with what it holds now:
+**Add hook** starts from an example or a blank form and asks when it runs, what it runs
+and in which Agents, with a preview of the conversation and of the text sync writes.
+**Let an AI write it** gives you a prompt to paste into any AI, then reads its answer into
+the form; nothing runs until you save and sync. **Paste existing settings** reads hooks
+copied from elsewhere.
+
+**Full editor** has every field. It lists its sections on the left, each with what it holds now:
 **Name and description**, **Targets**, then one per ticked target for what it
 runs. While a command target is empty and another ticked target has commands,
 it offers to copy them. If a `matcher` filter cannot carry over to the receiving
@@ -60,6 +72,9 @@ skillshare hooks restore BACKUP_ID
 skillshare hooks external
 skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
+skillshare hooks blocked
+skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
+skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
 Without a subcommand, `hooks` lists entries. `add` and `edit` read an Entry JSON
@@ -82,7 +97,7 @@ the managed file Muse's `managed_hooks_path` names, and Git config hooks. They s
 `"importable": false` in `--json`, and appear in the dashboard without a Review
 button.
 
-The dashboard's **Hooks in targets** dialog opens with no hook selected; tick the ones to
+The dashboard's **Hooks in targets** dialog, under **Who writes hooks**, opens with no hook selected; tick the ones to
 import. It can also edit or remove a hook in its Agent's
 settings file without importing it. This works for every Agent whose hooks are
 configuration: events in one settings file (Claude, Codex, Gemini, Cursor, Qwen,
@@ -180,8 +195,8 @@ or a Copilot hooks file, not a path. `moshi-hooks*.ts` matches only `.ts` files;
 
 Matching hooks show as `external` in `hooks list`, without `!`. `--json` lists
 them under `external` instead of `unmanaged`; a settings-file entry there also
-lists, under `commands`, the commands a rule matched in each event. The dashboard
-leaves them out of its notice. `hooks import` does not offer them. To import such a file anyway,
+lists, under `commands`, the commands a rule matched in each event. The dashboard's Hooks page
+does not draw them. `hooks import` does not offer them. To import such a file anyway,
 name it: `hooks import moshi-hooks --from omp`. For a settings file, name
 the event's candidate, such as `claude-stop`. This works only when every
 unmanaged hook of that event matches a rule; otherwise that name is the candidate
@@ -197,8 +212,51 @@ eye-off button on a hook) opens a dialog with the hook's Agent, file and
 commands, and a suggested rule: the tool's file name, or its program in any
 folder with any arguments. When an event runs several commands, you pick the
 one to ignore. The dialog lists every hook the rule would ignore before you add
-it, and adding saves it to the config at once. **Ignored hooks** lists the
+it, and adding saves it to the config at once. On the Hooks page, **Hide on this page**
+adds the same kind of rule for a whole program. **Ignored hooks** lists the
 rules with the hooks each one ignores; removing a rule asks first.
+
+## Keep a tool's hooks out {#blocked}
+
+Some tools add their hooks back every time they start or update. A rule in
+`hooks.blocked` makes each sync take them out again:
+
+```yaml
+hooks:
+  blocked:
+    - command: '*/pane-status.sh *'   # hooks in a settings file, matched by command
+    - file: pane-status*              # hook files or folders, matched by name
+```
+
+```bash
+skillshare hooks blocked add --command '*/pane-status.sh *'   # lists what goes, then adds the rule
+skillshare hooks sync --dry-run                               # the full preview
+skillshare hooks sync                                         # removes them, with a backup of each file
+skillshare hooks blocked                                      # each rule with the hooks it matches now
+skillshare hooks blocked remove --command '*/pane-status.sh *'
+```
+
+Rules match in the same way as [`hooks.external`](#external), and `add` and `remove`
+take the same `--dry-run`, `--json`, `-g` and `-p`. Adding a rule changes only the
+config; the next sync removes the hooks. A hook that any Skillshare config manages is
+never removed by a rule. A hook that matches both lists is removed.
+
+In a group that runs several commands, only the matching ones go. Sync does not write
+through links, delete folders, or edit files it only reads, such as hooks written in Codex's
+`config.toml`. A matching hook there stays: `hooks blocked` lists it with the reason, and
+the sync preview shows it as `inactive`.
+
+Removing a rule does not bring the hooks back. Restore the file from its backup
+with `hooks restore`, or let the tool write them again.
+
+v0.38.10 and earlier do not know `hooks.blocked`. They report the hooks config as invalid,
+so update Skillshare on every machine that shares the config before you add a rule.
+
+In the dashboard, **Block** in a program's panel, or **Blocked** beside it under **Who writes
+hooks**, shows the files that change, then saves the rule and removes the hooks. **Unblock**,
+or **Allow** there, removes the rule.
+To remove hooks without a rule, use **Remove**: it backs up each file, and **Undo** opens
+that backup.
 
 ## Source fields
 
@@ -226,7 +284,7 @@ The file passed to `hooks add check --file check.yaml` contains only the Entry:
 `description`, `enabled` and `bindings`, without the `hooks.entries` wrapper.
 
 Skillshare writes the `hooks` section in indented block style, and each save
-unfolds entries an earlier edit left on one line. The **config.yaml** button on
+unfolds entries an earlier edit left on one line. The **Edit config.yaml** button on
 the Hooks page opens **Settings → Files** at the `hooks:` section. There,
 clicking a `hooks` key explains it in the right panel, and **Beautify** unfolds
 nested one-line sections while short lists such as `targets: [claude, codex]`
@@ -288,6 +346,38 @@ hooks:
           files:
             lint.sh: { from: hooks/lint.sh }
 ```
+
+### Scripts stored with a hook {#files}
+
+A command Agent's `files` are written to its `hooks/skillshare/<entry>/` folder.
+Write `{files}` in the command where that folder goes, and sync fills it in for each
+Agent and each machine:
+
+```yaml
+hooks:
+  entries:
+    lint:
+      bindings:
+        claude:
+          events:
+            PostToolUse:
+              - matcher: Edit|Write
+                hooks:
+                  - type: command
+                    command: sh {files}/lint.sh
+          files:
+            lint.sh: |
+              #!/bin/sh
+              npm run lint >&2 || exit 2
+```
+
+In a project, the path never names your machine: it starts from the Agent's own project
+variable such as `$CLAUDE_PROJECT_DIR`, from the repository root for Codex, or from the
+project folder. The file you commit works on every machine. `{files}` is replaced only in a binding that has `files`; a command that
+names the folder itself keeps working. For Git, see [Git hooks](#git-hooks).
+
+v0.38.10 and earlier replace `{files}` for Git only. Machines that share a config but run
+different versions rewrite such a command in turn, so update them all first.
 
 ### Oh My Pi code bindings {#omp}
 

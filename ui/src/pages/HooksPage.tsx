@@ -18,8 +18,12 @@ export default function HooksPage() {
       {data ? (
         <HooksScope
           data={data}
-          header={(actions) => (
-            <PageHeader title={t('hooks.title')} subtitle={t('hooks.subtitle')} actions={actions} />
+          header={(actions, subtitle) => (
+            <PageHeader
+              title={t('hooks.title')}
+              subtitle={subtitle ?? t('hooks.subtitle')}
+              actions={actions}
+            />
           )}
         />
       ) : (
