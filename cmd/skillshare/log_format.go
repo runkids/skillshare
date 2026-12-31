@@ -45,7 +45,7 @@ func formatLogDetailPairs(e oplog.Entry) []logDetailPair {
 		return formatUpgradeLogPairs(e.Args)
 	case "project":
 		return formatProjectLogPairs(e.Args)
-	case "hooks external":
+	case "hooks external", "hooks blocked":
 		return formatHooksExternalLogPairs(e.Args)
 	default:
 		return formatGenericLogPairs(e.Args)
@@ -540,7 +540,7 @@ func formatProjectLogDetail(args map[string]any) string {
 	return strings.Join(parts, ", ")
 }
 
-// hooks external logs the action and the rule, a command or a file pattern.
+// hooks external and hooks blocked log the action and the rule, a command or a file pattern.
 func formatHooksExternalLogPairs(args map[string]any) []logDetailPair {
 	var pairs []logDetailPair
 	for _, key := range []string{"action", "command", "file", "scope"} {
@@ -628,7 +628,7 @@ func formatLogDetail(e oplog.Entry, truncate bool) string {
 			detail = formatUpgradeLogDetail(e.Args)
 		case "project":
 			detail = formatProjectLogDetail(e.Args)
-		case "hooks external":
+		case "hooks external", "hooks blocked":
 			detail = formatHooksExternalLogDetail(e.Args)
 		default:
 			detail = formatGenericLogDetail(e.Args)

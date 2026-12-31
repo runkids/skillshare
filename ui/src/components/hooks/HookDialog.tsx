@@ -53,6 +53,8 @@ interface Props {
   onClose: () => void;
   /** `synced` when the save also wrote the target files. */
   onSaved: (synced: boolean) => void;
+  /** The name it was saved under, told just before `onSaved`. */
+  onNamed?: (name: string) => void;
 }
 
 /** The filled command target a new target can copy from: the first one, in display order. */
@@ -83,6 +85,7 @@ export default function HookDialog({
   unmanaged = [],
   onClose,
   onSaved,
+  onNamed,
 }: Props) {
   const t = useT();
   const accounts = project ? {} : configuredAccounts;
@@ -214,6 +217,7 @@ export default function HookDialog({
       const synced = sync && fresh && preview !== null;
       if (synced) await hooksApi.configure(mutation(), preview.plan.revision, true);
       else await hooksApi.save(mutation());
+      onNamed?.(trimmed);
       onSaved(synced);
     } catch (e) {
       setError((e as Error).message);

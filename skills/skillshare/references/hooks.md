@@ -25,7 +25,17 @@ as `external` (JSON `external`, not `unmanaged`; settings-file entries add `comm
 the import name is the file's, or an event's (such as `claude-stop`) whose
 unmanaged hooks all match a rule. `hooks external [list|add|remove] --command '<pattern>' | --file <name>` (`-n`, `--json`)
 and the dashboard's Hooks in targets dialog add
-and remove these rules (Ignore this hook on a row, Ignored hooks).
+and remove these rules (Ignore this hook on a row, Ignored hooks), as does **Hide on this
+page** on the Hooks page. That page draws every native hook, managed or not, from the moment
+that starts it to the Agent that runs it, and can block or remove another program's hooks.
+`hooks.blocked` takes the same rules and does the opposite: every sync removes the
+unmanaged hooks they match, with a backup (`hooks blocked [list|add|remove]`, same flags).
+`add` only saves the rule and lists what goes; preview with `hooks sync --dry-run` and get
+the user's approval before syncing. `remove` does not bring hooks back: use `hooks restore`.
+v0.38.10 and earlier reject a config with `hooks.blocked`. `hooks blocked` gives a `reason`
+for a hook sync leaves in place (linked files, folders, Codex `config.toml`).
+Give a command Agent's script to `files` and write `{files}/<name>` in the command
+(`sh {files}/check.sh`); sync puts in the real folder, without a machine path in a project.
 Pi and OMP share `PI_CODING_AGENT_DIR`; colliding output paths block before writes.
 An invalid entry still lists (exit 0): check `source.problems` in `hooks list --json`;
 each names the entry, its error and, for an Antigravity hooks group, a `fix`. Sync
@@ -48,6 +58,7 @@ skillshare hooks restore BACKUP_ID --dry-run --json
 skillshare hooks restore BACKUP_ID
 skillshare hooks external --json
 skillshare hooks external add --command '*/tool-hook *' --dry-run --json
+skillshare hooks blocked add --command '*/tool-hook *' --dry-run --json
 ```
 
 The file for add/edit is an Entry, without the `hooks.entries` wrapper. Import

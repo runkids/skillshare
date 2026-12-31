@@ -7,21 +7,33 @@ description: Tài liệu tham khảo cho skillshare hooks, lệnh quản lý cá
 
 Quản lý các hook có tên và sync cấu hình gốc của từng Agent hoặc Git nhận chúng.
 Dùng trang **Hooks** của dashboard để thêm, chỉnh sửa, nhập, bật hoặc tắt các mục,
-rồi xem trước trước khi sync. Tab **Dòng thời gian** vẽ một cuộc trò chuyện từ
-trái sang phải, mỗi Agent có hook được một đường riêng: mỗi điểm cho biết tên mà
-Agent đó dùng cho thời điểm ấy (`PreToolUse` trong Claude Code là `BeforeTool`
-trong Gemini CLI) và các hook chạy tại đó. Hook của các Agent dạng code và của Git
-không có thời điểm cố định nên được liệt kê bên cạnh các đường. Cửa sổ hẹp thay vào đó
-liệt kê các hook theo thời điểm, chọn một hook để chỉnh sửa. Trong hình vẽ, chọn một điểm để xem matcher,
-thời gian chờ và lệnh của từng hook rồi chỉnh sửa, chọn một thời điểm để so sánh
-tên gọi của nó ở mọi Agent, hoặc chọn **Phát một cuộc trò chuyện** để đi lần lượt
-qua các thời điểm và xem hook nào chạy mọi lần, hook nào chờ matcher của nó.
-Hook cũng xuất hiện trong **Targets** đích và
+rồi xem trước trước khi sync. Trang này vẽ mọi hook tìm thấy, dù có được quản lý hay không,
+thành các đường đi từ thời điểm khởi động hook, qua chương trình hoặc hook của Skillshare,
+tới Agent chạy nó:
+
+- Đường liền là đang chạy, đường nét đứt là đang chờ sync, còn đường kết thúc bằng dấu chéo
+  là chạy một file script không có trên máy này.
+- Chọn một chương trình hoặc hook để xem nó chạy ở đâu, đọc lệnh và script, hoặc chỉnh sửa
+  hay gỡ nó. Chọn một thời điểm hoặc một Agent để chỉ xem các hook của nó.
+- **Phát cuộc trò chuyện** đi lần lượt qua các thời điểm và cho thấy hook nào chạy ở mỗi thời điểm.
+- **Ai ghi hook** liệt kê các chương trình tự ghi hook của mình, và thời điểm Skillshare
+  thấy từng chương trình lần đầu. Ở đó, hoặc trong panel của chương trình, bạn có thể ẩn nó khỏi trang
+  hoặc [chặn nó](#blocked).
+
+Số lần chạy tính trong 7 ngày gần nhất và lấy từ bản ghi phiên của chính Claude, bản ghi duy nhất
+có lưu các lần chạy hook, và chỉ cho một số thời điểm. Cửa sổ hẹp thay vào đó liệt kê các hook
+theo thời điểm. Hook cũng xuất hiện trong **Targets** đích và
 **Projects**, **Sync**, và **Settings → Backups**. Trang **Hooks** chỉ hoạt động
 khi trình duyệt mở dashboard bằng `localhost`, một địa chỉ IP hoặc một origin
 đáng tin cậy; xem [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 
-Hộp thoại hook liệt kê các phần của nó ở bên trái, mỗi phần kèm những gì nó đang chứa:
+**Thêm hook** bắt đầu từ một ví dụ hoặc một form trống, rồi hỏi khi nào chạy, chạy gì
+và ở những Agent nào, kèm bản xem trước cuộc trò chuyện và nội dung mà sync sẽ ghi.
+**Nhờ AI viết** đưa cho bạn một prompt để dán vào bất kỳ AI nào, rồi đọc câu trả lời của nó vào
+form; không có gì chạy cho tới khi bạn lưu và sync. **Dán cấu hình có sẵn** đọc các hook
+sao chép từ nơi khác.
+
+**Trình sửa đầy đủ** có mọi trường. Nó liệt kê các phần ở bên trái, mỗi phần kèm những gì nó đang chứa:
 **Tên và mô tả**, **Targets**, rồi một phần cho mỗi target đã chọn về những gì nó
 chạy. Khi một target dạng lệnh đang trống và một target đã chọn khác có lệnh,
 nó đề nghị sao chép chúng. Nếu một bộ lọc `matcher` không thể chuyển sang target
@@ -61,6 +73,9 @@ skillshare hooks restore BACKUP_ID
 skillshare hooks external
 skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
+skillshare hooks blocked
+skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
+skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
 Không có lệnh con, `hooks` liệt kê các mục. `add` và `edit` đọc một tài liệu Entry JSON
@@ -82,7 +97,7 @@ loại bỏ nó. Nhập chỉ đọc cấu hình hoặc mã và không bao giờ
 file được quản lý mà `managed_hooks_path` của Muse nêu tên, và hook cấu hình Git. Chúng hiển thị là `left as is` thay vì `not managed`, mang
 `"importable": false` trong `--json`, và xuất hiện trong dashboard mà không có nút Review.
 
-Hộp thoại **Hooks in targets** của dashboard mở mà không có hook nào được chọn; chọn những hook
+Hộp thoại **Hooks trong các target** của dashboard, nằm dưới **Ai ghi hook**, mở mà không có hook nào được chọn; chọn những hook
 cần nhập. Nó cũng có thể chỉnh sửa hoặc gỡ bỏ một hook trong file cài đặt của Agent của nó
 mà không nhập nó. Điều này hoạt động với mọi Agent mà hook của chúng là
 cấu hình: các sự kiện trong một file cài đặt (Claude, Codex, Gemini, Cursor, Qwen,
@@ -180,8 +195,8 @@ hoặc một file hook Copilot, không phải đường dẫn. `moshi-hooks*.ts`
 
 Hook khớp hiển thị là `external` trong `hooks list`, không có `!`. `--json` liệt kê
 chúng dưới `external` thay vì `unmanaged`; một mục file cài đặt ở đó cũng
-liệt kê, dưới `commands`, các lệnh một rule đã khớp trong mỗi sự kiện. Dashboard
-bỏ chúng ra khỏi thông báo của nó. `hooks import` không đề nghị chúng. Để nhập một file như vậy dù sao đi nữa,
+liệt kê, dưới `commands`, các lệnh một rule đã khớp trong mỗi sự kiện. Trang Hooks của dashboard
+không vẽ chúng. `hooks import` không đề nghị chúng. Để nhập một file như vậy dù sao đi nữa,
 hãy nêu tên nó: `hooks import moshi-hooks --from omp`. Với một file cài đặt, nêu tên
 ứng viên của sự kiện, như `claude-stop`. Điều này chỉ hoạt động khi mọi
 hook không được quản lý của sự kiện đó khớp một rule; nếu không, tên đó là ứng viên
@@ -192,13 +207,56 @@ Danh sách nằm trong cấu hình, nên nó áp dụng trên mọi máy sử d�
 cấu hình dự án có thể có danh sách riêng. Danh sách toàn cục cũng áp dụng cho các
 thư mục gốc `hooks.projects`.
 
-Trong hộp thoại **Hooks in targets** của dashboard, **Ignore this hook** (nút
+Trong hộp thoại **Hooks trong các target** của dashboard, **Bỏ qua hook này** (nút
 eye-off trên một hook) mở một hộp thoại với Agent, file và
 lệnh của hook, cùng một rule được đề xuất: tên file của công cụ, hoặc chương trình của nó trong bất kỳ
 thư mục nào với bất kỳ đối số nào. Khi một sự kiện chạy nhiều lệnh, bạn chọn
 lệnh cần bỏ qua. Hộp thoại liệt kê mọi hook rule sẽ bỏ qua trước khi bạn thêm
-nó, và việc thêm lưu nó vào cấu hình ngay lập tức. **Ignored hooks** liệt kê các
+nó, và việc thêm lưu nó vào cấu hình ngay lập tức. Trên trang Hooks, **Ẩn ở đây**
+thêm cùng loại rule cho cả một chương trình. **Hook bị bỏ qua** liệt kê các
 rule kèm các hook mỗi rule bỏ qua; gỡ một rule sẽ hỏi trước.
+
+## Chặn hook của một công cụ {#blocked}
+
+Một số công cụ thêm lại hook của chúng mỗi lần khởi động hoặc cập nhật. Một rule trong
+`hooks.blocked` khiến mỗi lần sync gỡ chúng ra lại:
+
+```yaml
+hooks:
+  blocked:
+    - command: '*/pane-status.sh *'   # hook trong file cài đặt, khớp theo lệnh
+    - file: pane-status*              # file hoặc thư mục hook, khớp theo tên
+```
+
+```bash
+skillshare hooks blocked add --command '*/pane-status.sh *'   # liệt kê những gì sẽ bị gỡ, rồi thêm rule
+skillshare hooks sync --dry-run                               # bản xem trước đầy đủ
+skillshare hooks sync                                         # gỡ chúng, kèm backup từng file
+skillshare hooks blocked                                      # mỗi rule kèm các hook đang khớp
+skillshare hooks blocked remove --command '*/pane-status.sh *'
+```
+
+Rule khớp theo cùng cách như [`hooks.external`](#external), và `add` cùng `remove`
+nhận cùng các cờ `--dry-run`, `--json`, `-g` và `-p`. Thêm một rule chỉ thay đổi
+cấu hình; lần sync tiếp theo mới gỡ hook. Hook mà bất kỳ cấu hình Skillshare nào quản lý
+không bao giờ bị rule gỡ. Hook khớp cả hai danh sách thì bị gỡ.
+
+Trong một nhóm chạy nhiều lệnh, chỉ những lệnh khớp bị gỡ. Sync không ghi qua liên kết, không
+xóa thư mục, và không sửa các file mà nó chỉ đọc, chẳng hạn hook viết trong `config.toml` của
+Codex. Hook khớp ở những nơi đó vẫn được giữ lại: `hooks blocked` liệt kê nó kèm lý do, và bản
+xem trước khi sync hiển thị nó là `inactive`.
+
+Gỡ một rule không đưa hook trở lại. Khôi phục file từ backup
+bằng `hooks restore`, hoặc để công cụ ghi lại chúng.
+
+v0.38.10 trở về trước không biết `hooks.blocked`. Chúng báo cấu hình hooks không hợp lệ,
+vì vậy hãy cập nhật Skillshare trên mọi máy dùng chung cấu hình trước khi thêm rule.
+
+Trong dashboard, **Chặn** trong panel của một chương trình, hoặc **Chặn** bên cạnh chương trình đó
+dưới **Ai ghi hook**, hiển thị các file sẽ thay đổi, rồi lưu rule và gỡ hook. **Bỏ chặn**, hoặc
+**Cho phép** ở đó, xóa rule.
+Để gỡ hook mà không tạo rule, dùng **Gỡ**: nó backup từng file, và **Hoàn tác** mở
+bản backup đó.
 
 ## Các trường source
 
@@ -226,7 +284,7 @@ File được truyền tới `hooks add check --file check.yaml` chỉ chứa En
 `description`, `enabled` và `bindings`, không có vỏ bọc `hooks.entries`.
 
 Skillshare ghi phần `hooks` theo kiểu khối thụt lề, và mỗi lần lưu
-mở ra các mục mà một lần chỉnh sửa trước để trên một dòng. Nút **config.yaml** trên
+mở ra các mục mà một lần chỉnh sửa trước để trên một dòng. Nút **Chỉnh sửa config.yaml** trên
 trang Hooks mở **Settings → Files** tại phần `hooks:`. Ở đó,
 nhấp vào một khóa `hooks` giải thích nó trong panel bên phải, và **Beautify** mở ra
 các phần một dòng lồng nhau trong khi các danh sách ngắn như `targets: [claude, codex]`
@@ -288,6 +346,38 @@ hooks:
           files:
             lint.sh: { from: hooks/lint.sh }
 ```
+
+### Script lưu cùng hook {#files}
+
+`files` của một Agent dạng lệnh được ghi vào thư mục `hooks/skillshare/<entry>/` của nó.
+Viết `{files}` trong lệnh ở chỗ cần đặt thư mục đó, và sync điền vào cho từng
+Agent và từng máy:
+
+```yaml
+hooks:
+  entries:
+    lint:
+      bindings:
+        claude:
+          events:
+            PostToolUse:
+              - matcher: Edit|Write
+                hooks:
+                  - type: command
+                    command: sh {files}/lint.sh
+          files:
+            lint.sh: |
+              #!/bin/sh
+              npm run lint >&2 || exit 2
+```
+
+Trong một dự án, đường dẫn không bao giờ chứa tên máy của bạn: nó bắt đầu từ biến dự án
+riêng của Agent như `$CLAUDE_PROJECT_DIR`, từ thư mục gốc repository với Codex, hoặc từ
+thư mục dự án. File bạn commit chạy được trên mọi máy. `{files}` chỉ được thay thế trong binding có `files`; một lệnh
+tự nêu tên thư mục vẫn hoạt động. Với Git, xem [Git hooks](#git-hooks).
+
+v0.38.10 trở về trước chỉ thay `{files}` cho Git. Các máy dùng chung một cấu hình nhưng chạy
+phiên bản khác nhau sẽ lần lượt ghi đè lệnh như vậy, vì vậy hãy cập nhật tất cả trước.
 
 ### Binding mã Oh My Pi {#omp}
 

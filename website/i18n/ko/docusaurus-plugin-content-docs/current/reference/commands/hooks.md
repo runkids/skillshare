@@ -4,9 +4,18 @@ sidebar_position: 4
 
 # hooks
 
-이름이 있는 hooks를 관리하고 각 Agent의 네이티브 설정에 동기화합니다. Dashboard의 **Hooks**에서 추가, 편집, 가져오기, 활성화／비활성화, 미리보기와 동기화를 할 수 있습니다. **타임라인** 탭은 대화 한 번을 왼쪽에서 오른쪽으로 그리며, hooks가 있는 Agent마다 선을 하나씩 표시합니다. 각 지점에는 그 시점을 부르는 Agent 고유의 이름(Claude Code의 `PreToolUse`는 Gemini CLI에서 `BeforeTool`)과 거기서 실행되는 hooks가 표시됩니다. 코드 Agent와 Git의 hooks는 정해진 시점이 없어 선 옆에 따로 나열됩니다. 좁은 창에서는 대신 hooks를 시점별 목록으로 보여 주며, hook을 선택하면 편집할 수 있습니다. 그림에서는 지점을 선택하면 각 hook의 matcher, 타임아웃, 명령을 확인하고 편집할 수 있고, 시점을 선택하면 각 Agent에서 부르는 이름을 비교할 수 있습니다. **대화 한 번 재생**을 선택하면 시점을 차례로 따라가며 어떤 hooks가 매번 실행되고 어떤 hooks가 matcher가 일치할 때만 실행되는지 볼 수 있습니다. hooks는 **Targets**, **Projects**, **Sync**, **Settings → Backups**에도 표시됩니다. **Hooks** 페이지는 브라우저가 `localhost`, IP 주소 또는 trusted origin으로 대시보드를 열 때만 동작합니다. [리버스 프록시](/docs/reference/commands/ui#reverse-proxy)를 참고하세요.
+이름이 있는 hooks를 관리하고 각 Agent의 네이티브 설정에 동기화합니다. Dashboard의 **Hooks**에서 추가, 편집, 가져오기, 활성화／비활성화, 미리보기와 동기화를 할 수 있습니다. 이 페이지는 관리 여부와 상관없이 발견한 모든 hook을 선으로 그립니다. 선은 hook을 시작하는 시점에서 프로그램 또는 Skillshare hook을 거쳐 그것을 실행하는 Agent로 이어집니다.
 
-hook 대화상자는 왼쪽에 섹션 목록을 보여 주며, 각 섹션에는 현재 담긴 내용이 표시됩니다. **이름과 설명**, **대상**, 그리고 선택한 대상마다 그 대상이 실행할 내용을 위한 섹션이 하나씩 있습니다. 명령형 대상이 비어 있고 선택한 다른 대상에 명령이 있으면 그 명령을 복사할 수 있습니다. `matcher` 필터를 복사할 대상에 그대로 적용할 수 없으면 대화상자에 해당 이벤트가 표시되며, 필터를 제외하고 복사할 수 있습니다. Claude Code의 `Interrupt` 필터는 도구 이름이 아니라 중단 출처(`user`, `session`, `system`)와 일치합니다. Codex의 `Interrupt`는 필터를 사용하지 않습니다.
+- 실선은 지금 실행되는 것, 점선은 동기화를 기다리는 것, 끝에 ×표가 있는 선은 이 컴퓨터에 없는 스크립트 파일을 실행하는 것입니다.
+- 프로그램이나 hook을 선택하면 실행되는 위치를 보고, 명령과 스크립트를 읽고, 편집하거나 제거할 수 있습니다. 시점이나 Agent를 선택하면 해당 hook만 표시합니다.
+- **대화 재생**은 시점을 차례로 따라가며 각 시점에서 어떤 hooks가 실행되는지 보여 줍니다.
+- **hook을 쓰는 프로그램**에는 자체 hook을 쓰는 프로그램과 Skillshare가 각각을 처음 발견한 때가 나열됩니다. 여기나 프로그램의 패널에서 페이지에서 숨기거나 [차단](#blocked)할 수 있습니다.
+
+실행 횟수는 최근 7일 기준이며 Claude 자체의 세션 기록에서 가져옵니다. hook 실행이 남는 기록은 이것뿐이고, 일부 시점만 해당됩니다. 좁은 창에서는 대신 hooks를 시점별 목록으로 보여 줍니다. hooks는 **Targets**, **Projects**, **Sync**, **Settings → Backups**에도 표시됩니다. **Hooks** 페이지는 브라우저가 `localhost`, IP 주소 또는 trusted origin으로 대시보드를 열 때만 동작합니다. [리버스 프록시](/docs/reference/commands/ui#reverse-proxy)를 참고하세요.
+
+**hook 추가**는 예시나 빈 양식에서 시작해 언제 실행할지, 무엇을 실행할지, 어느 Agent에서 사용할지를 묻고, 대화와 동기화가 쓸 텍스트의 미리보기를 보여 줍니다. **AI에게 작성 맡기기**는 아무 AI에나 붙여넣을 프롬프트를 제공하고 그 답변을 양식으로 읽어 들입니다. 저장하고 동기화하기 전에는 아무것도 실행되지 않습니다. **기존 설정 붙여넣기**는 다른 곳에서 복사한 hook을 읽습니다.
+
+**전체 편집기**에는 모든 필드가 있습니다. 왼쪽에 섹션 목록을 보여 주며, 각 섹션에는 현재 담긴 내용이 표시됩니다. **이름과 설명**, **대상**, 그리고 선택한 대상마다 그 대상이 실행할 내용을 위한 섹션이 하나씩 있습니다. 명령형 대상이 비어 있고 선택한 다른 대상에 명령이 있으면 그 명령을 복사할 수 있습니다. `matcher` 필터를 복사할 대상에 그대로 적용할 수 없으면 대화상자에 해당 이벤트가 표시되며, 필터를 제외하고 복사할 수 있습니다. Claude Code의 `Interrupt` 필터는 도구 이름이 아니라 중단 출처(`user`, `session`, `system`)와 일치합니다. Codex의 `Interrupt`는 필터를 사용하지 않습니다.
 
 hook 행의 메뉴에서 각 대상의 네이티브 설정이나 코드, 스크립트 파일과 출력 경로를 확인할 수 있습니다. 이 읽기 전용 미리보기는 해당 hook의 내용만 표시하며 공유 파일의 다른 설정은 유지합니다. 비활성화된 hook도 확인할 수 있지만 게시하지 않습니다.
 
@@ -37,9 +46,12 @@ skillshare hooks restore BACKUP_ID
 skillshare hooks external
 skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
+skillshare hooks blocked
+skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
+skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Muse의 `managed_hooks_path`가 가리키는 managed 파일, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「대상에 있는 hook」 대화상자는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, Muse, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
+하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Muse의 `managed_hooks_path`가 가리키는 managed 파일, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「hook을 쓰는 프로그램」 아래에 있는 「대상에 있는 hook」 대화상자는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, Muse, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
 
 | Option | Meaning |
 |---|---|
@@ -92,11 +104,40 @@ skillshare hooks external remove --command '*/moshi-hook *'
 
 `*`는 `/`와 공백을 포함한 모든 문자열에 일치합니다. `command` 규칙은 설정 파일 안 hook의 모든 핸들러가 규칙에 일치하는 command를 실행할 때 그 hook에 일치합니다. prompt나 HTTP 핸들러도 가진 hook은 관리되지 않은 채 남습니다. Copilot에서는 `bash`와 `powershell`이 모두 일치해야 하며, hook 파일은 통째로 가져오므로 그 안의 모든 hook이 일치할 때만 해당됩니다. `file` 규칙은 경로가 아니라 코드 파일(Pi, Oh My Pi, Amp, OpenCode), OpenCode v2 패키지 폴더, Copilot hook 파일의 이름에 일치합니다. `moshi-hooks*.ts`는 `.ts` 파일에만 일치하지만, `moshi-hooks*`는 `moshi-hooks-tui` 같은 폴더에도 일치합니다.
 
-일치한 hook은 `hooks list`에서 `!` 없이 `external`로 표시됩니다. `--json`은 이들을 `unmanaged` 대신 `external` 아래에 나열하며, 설정 파일 항목에는 event마다 규칙이 일치한 명령이 `commands`로 함께 나옵니다. Dashboard는 알림에서 제외합니다. `hooks import`도 이들을 후보로 보여 주지 않습니다. 그래도 그런 파일을 가져오려면 이름을 지정하세요: `hooks import moshi-hooks --from omp`. 설정 파일의 경우 `claude-stop`처럼 event의 후보를 지정하세요. 그 event의 관리되지 않은 hook이 모두 규칙에 일치할 때만 가능합니다. 그렇지 않으면 그 이름은 자신의 hook 후보를 가리키며 도구의 hook은 포함되지 않습니다. 규칙은 Skillshare가 관리하지 않는 hook만 분류하며, 관리 중인 hook은 계속 관리됩니다.
+일치한 hook은 `hooks list`에서 `!` 없이 `external`로 표시됩니다. `--json`은 이들을 `unmanaged` 대신 `external` 아래에 나열하며, 설정 파일 항목에는 event마다 규칙이 일치한 명령이 `commands`로 함께 나옵니다. Dashboard의 Hooks 페이지는 이들을 그리지 않습니다. `hooks import`도 이들을 후보로 보여 주지 않습니다. 그래도 그런 파일을 가져오려면 이름을 지정하세요: `hooks import moshi-hooks --from omp`. 설정 파일의 경우 `claude-stop`처럼 event의 후보를 지정하세요. 그 event의 관리되지 않은 hook이 모두 규칙에 일치할 때만 가능합니다. 그렇지 않으면 그 이름은 자신의 hook 후보를 가리키며 도구의 hook은 포함되지 않습니다. 규칙은 Skillshare가 관리하지 않는 hook만 분류하며, 관리 중인 hook은 계속 관리됩니다.
 
 목록은 설정에 저장되므로 그 설정을 쓰는 모든 머신에 적용됩니다. project 설정은 자체 목록을 가질 수 있습니다. global 목록은 `hooks.projects` 루트에도 적용됩니다.
 
-Dashboard의 **대상에 있는 hook** 대화 상자에서 hook의 **이 hook 무시**(숨김 아이콘 버튼)를 누르면 대화 상자가 열리고, 그 hook의 Agent, 파일, 명령과 제안된 규칙이 표시됩니다. 규칙은 도구의 파일 이름이나, 어느 폴더에 있든 인수가 무엇이든 일치하는 프로그램 이름입니다. 한 event에 명령이 여러 개면 무시할 명령을 고를 수 있습니다. 추가하기 전에 규칙이 무시할 hook이 모두 표시되고, 추가하면 바로 설정에 저장됩니다. **무시한 hook**에는 규칙과 각 규칙이 무시하는 hook이 나열되며, 규칙을 삭제하기 전에 확인합니다.
+Dashboard의 **대상에 있는 hook** 대화 상자에서 hook의 **이 hook 무시**(숨김 아이콘 버튼)를 누르면 대화 상자가 열리고, 그 hook의 Agent, 파일, 명령과 제안된 규칙이 표시됩니다. 규칙은 도구의 파일 이름이나, 어느 폴더에 있든 인수가 무엇이든 일치하는 프로그램 이름입니다. 한 event에 명령이 여러 개면 무시할 명령을 고를 수 있습니다. 추가하기 전에 규칙이 무시할 hook이 모두 표시되고, 추가하면 바로 설정에 저장됩니다. Hooks 페이지의 **여기서 숨기기**는 프로그램 전체에 대해 같은 종류의 규칙을 추가합니다. **무시한 hook**에는 규칙과 각 규칙이 무시하는 hook이 나열되며, 규칙을 삭제하기 전에 확인합니다.
+
+## 도구의 hook 막기 {#blocked}
+
+일부 도구는 시작하거나 업데이트할 때마다 자신의 hook을 다시 추가합니다. `hooks.blocked`에 규칙을 두면 동기화할 때마다 다시 제거합니다.
+
+```yaml
+hooks:
+  blocked:
+    - command: '*/pane-status.sh *'   # hooks in a settings file, matched by command
+    - file: pane-status*              # hook files or folders, matched by name
+```
+
+```bash
+skillshare hooks blocked add --command '*/pane-status.sh *'   # 제거될 항목을 나열한 뒤 규칙을 추가
+skillshare hooks sync --dry-run                               # 전체 미리보기
+skillshare hooks sync                                         # 각 파일을 백업하고 제거
+skillshare hooks blocked                                      # 각 규칙과 지금 일치하는 hook을 표시
+skillshare hooks blocked remove --command '*/pane-status.sh *'
+```
+
+규칙은 [`hooks.external`](#external)과 같은 방식으로 일치하며, `add`와 `remove`는 동일하게 `--dry-run`, `--json`, `-g`, `-p`를 받습니다. 규칙을 추가하면 설정만 바뀌고, hook은 다음 동기화에서 제거됩니다. 어느 Skillshare 설정이든 관리하는 hook은 규칙으로 제거되지 않습니다. 두 목록에 모두 일치하는 hook은 제거됩니다.
+
+여러 명령을 실행하는 그룹에서는 일치하는 명령만 제거됩니다. 동기화는 링크를 따라 쓰거나, 폴더를 삭제하거나, Codex의 `config.toml`에 작성된 hook처럼 읽기만 하는 파일을 편집하지 않습니다. 그런 곳의 일치하는 hook은 그대로 남습니다. `hooks blocked`는 이유와 함께 나열하고, 동기화 미리보기에는 `inactive`로 표시됩니다.
+
+규칙을 삭제해도 hook은 돌아오지 않습니다. `hooks restore`로 백업에서 파일을 복원하거나 도구가 다시 쓰도록 하세요.
+
+v0.38.10 이하 버전은 `hooks.blocked`를 알지 못합니다. 이 버전들은 hooks 설정이 잘못되었다고 보고하므로, 규칙을 추가하기 전에 이 설정을 공유하는 모든 머신에서 Skillshare를 업데이트하세요.
+
+대시보드에서는 프로그램 패널의 **차단**이나 **hook을 쓰는 프로그램** 아래 해당 프로그램 옆의 **차단**이 변경될 파일을 보여 준 다음, 규칙을 저장하고 hook을 제거합니다. **차단 해제**나 그곳의 **허용**은 규칙을 삭제합니다. 규칙 없이 hook을 제거하려면 **제거**를 사용하세요. 각 파일을 백업하며, **실행 취소**는 그 백업을 엽니다.
 
 ## 소스 필드
 
@@ -120,7 +161,7 @@ hooks:
 
 `hooks add check --file check.yaml` 파일에는 Entry의 `description`, `enabled`, `bindings`만 포함하고 바깥쪽 `hooks.entries`는 넣지 않습니다.
 
-Skillshare는 `hooks` 섹션을 들여쓴 block 형식으로 쓰며, 저장할 때마다 이전에 한 줄로 압축된 entry도 펼칩니다. Hooks 페이지의 **config.yaml** 버튼은 **Settings → Files**를 `hooks:` 섹션 위치에서 엽니다. `hooks` 키를 클릭하면 오른쪽 패널에 설명이 표시되고, **정리**는 중첩된 한 줄 섹션을 펼칩니다. `targets: [claude, codex]` 같은 짧은 목록은 한 줄로 유지됩니다.
+Skillshare는 `hooks` 섹션을 들여쓴 block 형식으로 쓰며, 저장할 때마다 이전에 한 줄로 압축된 entry도 펼칩니다. Hooks 페이지의 **config.yaml 편집** 버튼은 **Settings → Files**를 `hooks:` 섹션 위치에서 엽니다. `hooks` 키를 클릭하면 오른쪽 패널에 설명이 표시되고, **정리**는 중첩된 한 줄 섹션을 펼칩니다. `targets: [claude, codex]` 같은 짧은 목록은 한 줄로 유지됩니다.
 
 | Option | Meaning |
 |---|---|
@@ -152,6 +193,32 @@ hooks:
           files:
             lint.sh: { from: hooks/lint.sh }
 ```
+
+### hook과 함께 저장하는 스크립트 {#files}
+
+명령형 Agent의 `files`는 해당 Agent의 `hooks/skillshare/<entry>/` 폴더에 기록됩니다. 명령에서 그 폴더가 들어갈 자리에 `{files}`를 쓰면 동기화가 Agent와 머신마다 채워 넣습니다.
+
+```yaml
+hooks:
+  entries:
+    lint:
+      bindings:
+        claude:
+          events:
+            PostToolUse:
+              - matcher: Edit|Write
+                hooks:
+                  - type: command
+                    command: sh {files}/lint.sh
+          files:
+            lint.sh: |
+              #!/bin/sh
+              npm run lint >&2 || exit 2
+```
+
+project에서는 경로에 사용자의 머신 이름이 들어가지 않습니다. `$CLAUDE_PROJECT_DIR` 같은 Agent 고유의 project 변수, Codex의 경우 repository 루트, 또는 프로젝트 폴더에서 시작합니다. 커밋한 파일은 모든 머신에서 동작합니다. `{files}`는 `files`가 있는 binding에서만 치환되며, 폴더를 직접 지정한 명령은 계속 동작합니다. Git은 [Git hooks](#git-hooks)를 참고하세요.
+
+v0.38.10 이하 버전은 `{files}`를 Git에서만 치환합니다. 설정을 공유하면서 서로 다른 버전을 실행하는 머신은 이런 명령을 번갈아 다시 쓰므로, 먼저 모두 업데이트하세요.
 
 ### Oh My Pi code bindings {#omp}
 
