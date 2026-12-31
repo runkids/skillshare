@@ -251,10 +251,7 @@ Skill 単位の `targets` フィールドが適用されます。
 - **名前の衝突** — 両方のツールが同じ名前の Skill をインストールした場合、最後に sync/install
   した方が勝ちます。同じ Skill を両方のツールでインストールすることは避けてください。
 - **copy モード** — 他のツールがコピーを編集した場合、通常の更新ではコピーを保持して警告します。置き換える場合は `sync --force` の前に `skillshare diff` で確認してください。
-- **`npx skills list` に skillshare の Skill は表示されない** — npx skills CLI はディレクトリを
-  スキャンするのではなく、ロックファイル（`~/.agents/.skill-lock.json`）でインストールを追跡
-  します。skillshare が Sync した Skill は `npx skills list -g` には表示されませんが、Agent CLI
-  からは**見えます**。
+- **グローバルとプロジェクトの一覧** — `npx skills list` はプロジェクトを対象とします。グローバルの一覧には `npx skills list -g` を使います。バージョン 1.12.2 では、`~/.agents/skills` に同期したシンボリックリンクが `Source: untracked` と表示されることがあります。引き続き Skillshare が管理します。
 - **他の Agent 固有の Target も引き続き有用** — `universal` と `claude` は異なるパス
   （`~/.agents/skills` と `~/.claude/skills`）を指します。両方を選択しても安全で、冗長では
   ありません。

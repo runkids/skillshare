@@ -108,7 +108,7 @@ skillshare sync
 ### AI CLI에서 테스트
 
 skill을 사용해 보세요.
-- 명시적으로 호출: `/skill:my-skill`
+- 명시적으로 호출: Claude Code에서는 `/my-skill`, Pi에서는 `/skill:my-skill`
 - 또는 작업을 설명하고 AI가 이를 인식하는지 확인
 
 ### 반복

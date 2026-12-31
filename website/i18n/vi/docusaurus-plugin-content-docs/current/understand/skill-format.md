@@ -56,7 +56,7 @@ Mô tả khi nào nên dùng skill này.
 ### `name`
 
 Định danh của skill. Được dùng để:
-- Gọi skill (ví dụ: `/skill:my-skill`)
+- Gọi skill (ví dụ: `/my-skill` trong Claude Code hoặc `/skill:my-skill` trong Pi)
 - Phát hiện xung đột tên
 - Hiển thị trong danh sách skill
 

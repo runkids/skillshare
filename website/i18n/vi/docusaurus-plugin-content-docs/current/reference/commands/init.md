@@ -75,7 +75,7 @@ Khi thiết lập `root` lần đầu, lệnh vẫn kéo nhánh mặc định d�
 `init` chỉ tạo thư mục source của skills. Thư mục `agents/` bên cạnh nó được tạo bởi lệnh đầu tiên thêm một agent, chẳng hạn `skillshare install`; để tự viết một agent bằng tay, hãy tạo thư mục trước. Với `--git-root agents`, init tạo nó để git có thể quản lý phiên bản. Xem [Agents](/docs/understand/agents) để biết định dạng file agent.
 
 :::info Target universal
-Khi bất kỳ AI CLI nào được phát hiện, `init` tự động đề xuất target **universal** (`~/.agents/skills`). Đây là thư mục dùng chung được [vercel-labs/skills](https://github.com/vercel-labs/skills) (`npx skills list`) sử dụng để cung cấp skill cho mọi agent tương thích cùng lúc.
+Khi bất kỳ AI CLI nào được phát hiện, `init` tự động đề xuất target **universal** (`~/.agents/skills`). Đây là thư mục dùng chung được [vercel-labs/skills](https://github.com/vercel-labs/skills) (`npx skills list -g`) sử dụng để cung cấp skill cho mọi agent tương thích cùng lúc.
 :::
 
 :::tip Đường dẫn source của agents

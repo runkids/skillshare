@@ -208,7 +208,7 @@ targets:
 **What to watch out for:**
 - **이름 충돌** — 두 도구가 같은 이름의 skill을 설치하면, 마지막 sync/install이 우선합니다. 두 도구로 동일한 skill을 설치하지 마세요.
 - **copy 모드** — 다른 도구가 복사본을 수정하면 일반 업데이트 시 복사본을 유지하고 경고합니다. 덮어쓰려면 `sync --force` 전에 `skillshare diff`로 확인하세요.
-- **`npx skills list`에는 skillshare skill이 표시되지 않음** — npx skills CLI는 디렉터리를 스캔하는 대신 lock 파일(`~/.agents/.skill-lock.json`)로 설치를 추적합니다. skillshare가 동기화한 skill은 `npx skills list -g`에 나타나지 않지만, Agent CLI에는 **보입니다**.
+- **전역 및 프로젝트 목록** — `npx skills list`는 프로젝트를 조회합니다. 전역 skill은 `npx skills list -g`로 확인하세요. 버전 1.12.2에서는 `~/.agents/skills`에 동기화된 심볼릭 링크가 `Source: untracked`로 표시될 수 있습니다. 이 skill은 여전히 Skillshare가 관리합니다.
 - **다른 agent 전용 Target도 여전히 유용함** — `universal`과 `claude`는 서로 다른 경로(`~/.agents/skills` vs `~/.claude/skills`)를 가리킵니다. 둘 다 선택하는 것은 안전하며 중복도 아닙니다.
 
 **Recommended workflow:**

@@ -198,7 +198,7 @@ Skill tự động được quét trong lúc cài đặt. Phát hiện ở `audi
 
 ```bash
 skillshare install /path/to/evil-skill
-# Error: security audit failed: critical threats detected in skill
+# ✗ blocked by security audit (use --force to override)
 
 skillshare install /path/to/evil-skill --force
 # Cài đặt kèm cảnh báo (thận trọng khi dùng)

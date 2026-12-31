@@ -55,7 +55,7 @@ Describe when this skill should be used.
 ### `name`
 
 Skill 标识符，用于：
-- 调用该 Skill（例如 `/skill:my-skill`）
+- 调用该 Skill（例如 在 Claude Code 中使用 `/my-skill`，在 Pi 中使用 `/skill:my-skill`）
 - 冲突检测
 - 在 Skill 列表中显示
 

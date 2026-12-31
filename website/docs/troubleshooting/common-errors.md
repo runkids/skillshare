@@ -93,7 +93,7 @@ With an extension, `X is the source file itself, which the converted file would 
 
 ## Target Errors
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **Cause:** The skills directory doesn't exist yet.
 
@@ -103,7 +103,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **Cause:** Warning that path doesn't follow convention.
 
@@ -112,7 +112,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # Preferred
 ```
 
-### `target directory already exists with files`
+### Existing files in the target directory
 
 **Cause:** Target has existing files that might be overwritten.
 
@@ -263,7 +263,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # Then add the public key to GitHub → Settings → SSH keys
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **Cause:** Remote repository is ahead of local.
 
@@ -273,21 +273,9 @@ skillshare pull   # Get remote changes first
 skillshare push   # Now push works
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**Cause:** You have local changes that haven't been pushed.
-
-**Solution:**
-```bash
-# Option 1: Push your changes first
-skillshare push -m "Local changes"
-skillshare pull
-
-# Option 2: Discard local changes
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+The source repository has uncommitted changes. Review them before running `skillshare push`, then retry `skillshare pull`. To keep the changes local, run `git stash -u` in the repository shown by the CLI, pull, then run `git stash pop` there.
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -394,7 +382,7 @@ Or use the one-click disable on the web UI Git Sync page. skillshare also keeps 
 
 ## Install Errors
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **Cause:** A skill with the same name is already installed.
 
@@ -521,7 +509,7 @@ Git for Windows includes Git LFS.
 
 If the message says the files *could not be downloaded* instead, Git LFS is installed but the repository's storage refused the download, for example because the owner's Git LFS quota is used up. Try again later, or ask the repository owner.
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **Cause:** The source doesn't have a valid SKILL.md file.
 
@@ -577,20 +565,11 @@ skillshare update _repo-name
 
 ## Audit Errors
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**Cause:** The skill contains patterns matching critical security threats (prompt injection, data exfiltration, credential access).
+A finding reached the active blocking threshold (default `CRITICAL`). Review the reported file and line in the source before retrying. For a local folder, run `skillshare audit /path/to/skill`.
 
-**Solution:**
-```bash
-# Review the findings
-skillshare audit <skill-name>
-
-# If you trust the source, force install
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation. A zero-width joiner between two emoji, which builds emoji such as a family, is not reported (see [audit engine](/docs/understand/audit-engine)).
 
@@ -688,11 +667,10 @@ skillshare sync -g
 
 If you changed a path under `extras`, also run `skillshare sync extras -g`.
 
-### `skill name 'X' is defined in multiple places`
+### `duplicate skill names`
 
-**Cause:** Multiple skills have the same `name` field and land on the same target.
+Two skills resolve to the same name on one target. This can happen even with different source names when the target uses `prefixed` naming. Rename a local skill or use `include` and `exclude` filters. For tracked skills, use filters. Only in `prefixed` mode can you also change the prefix by tracking the repository again with `--name`.
 
-**Solution:** Rename one of them (its folder and the name in its SKILL.md) or use `include`/`exclude` filters to route them to different targets:
 ```yaml
 # Option 1: Rename the folder and the name in its SKILL.md
 name: team-a-skill-name
@@ -758,11 +736,9 @@ skillshare backup -p --all           # Same as above (narrows to agents)
 
 The same rule applies to `restore`: `restore is not supported in project mode (except for agents)`.
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**Cause:** An agent filename or `name:` frontmatter field contains characters outside the allowed set.
-
-**Solution:** Agent names must use only `a-z`, `0-9`, `_`, `-`, `.`. Rename the file (and update its `name:` field to match) so they share the same canonical name.
+Check the agent entry in the project’s `config.yaml`. For an individual agent, use a nonempty name without a leading dot, slash or backslash. Put its folder in `group`.
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 

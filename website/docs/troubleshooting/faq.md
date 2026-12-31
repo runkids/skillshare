@@ -209,7 +209,7 @@ The `universal` target points to `~/.agents/skills`, the same directory used by 
 **What to watch out for:**
 - **Name collision** — If both tools install a skill with the same name, the last sync/install wins. Avoid installing the same skill through both tools.
 - **Copy mode** — If another tool edits a managed copy, a normal source update keeps the edited copy and warns you. Check `skillshare diff` before using `sync --force`, which replaces it.
-- **`npx skills list` won't show skillshare skills** — The npx skills CLI tracks installs via a lock file (`~/.agents/.skill-lock.json`), not by scanning the directory. Skills synced by skillshare won't appear in `npx skills list -g`, but they **are** visible to agent CLIs.
+- **Global and project listings** — `npx skills list` checks the project. Use `npx skills list -g` for global skills. Version 1.12.2 can list symlinks synced to `~/.agents/skills` as `Source: untracked`. Skillshare still manages those skills.
 - **Other agent-specific targets still useful** — `universal` and `claude` point to different paths (`~/.agents/skills` vs `~/.claude/skills`). Selecting both is safe and not redundant.
 
 **Recommended workflow:**

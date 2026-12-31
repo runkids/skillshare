@@ -109,7 +109,7 @@ skillshare sync
 ### Kiểm thử trong AI CLI của bạn
 
 Thử dùng skill:
-- Gọi tường minh: `/skill:my-skill`
+- Gọi tường minh: `/my-skill` trong Claude Code hoặc `/skill:my-skill` trong Pi
 - Hoặc mô tả công việc và xem AI có nhặt nó lên không
 
 ### Lặp lại

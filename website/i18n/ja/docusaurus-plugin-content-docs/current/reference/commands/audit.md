@@ -197,7 +197,7 @@ Skill はインストール中に自動的にスキャンされます。`audit.b
 
 ```bash
 skillshare install /path/to/evil-skill
-# Error: security audit failed: critical threats detected in skill
+# ✗ blocked by security audit (use --force to override)
 
 skillshare install /path/to/evil-skill --force
 # 警告付きでインストールする（注意して使用）

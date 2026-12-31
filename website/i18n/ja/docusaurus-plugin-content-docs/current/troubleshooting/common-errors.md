@@ -114,7 +114,7 @@ extension を使う場合の `X is the source file itself, which the converted f
 
 ## Target エラー
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **原因:** Skill ディレクトリがまだ存在しません。
 
@@ -124,7 +124,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **原因:** パスが規約に従っていないという警告。
 
@@ -133,7 +133,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # 推奨
 ```
 
-### `target directory already exists with files`
+### Target ディレクトリに既存のファイルがある
 
 **原因:** Target に上書きされる可能性のある既存のファイルがある。
 
@@ -259,7 +259,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # その後、公開鍵を GitHub → Settings → SSH keys に追加する
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **原因:** リモートリポジトリがローカルより先行している。
 
@@ -269,21 +269,9 @@ skillshare pull   # まずリモートの変更を取得する
 skillshare push   # これで push できる
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**原因:** push されていないローカルの変更がある。
-
-**解決策:**
-```bash
-# オプション1: 先に変更を push する
-skillshare push -m "Local changes"
-skillshare pull
-
-# オプション2: ローカルの変更を破棄する
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+ソースリポジトリに未コミットの変更があります。変更を確認してから `skillshare push` を実行し、`skillshare pull` を再試行してください。変更をローカルに残す場合は、CLI に表示されたリポジトリで `git stash -u` を実行し、pull 後に同じ場所で `git stash pop` を実行します。
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -419,7 +407,7 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 
 ## Install エラー
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **原因:** 同じ名前の Skill がすでにインストールされている。
 
@@ -551,7 +539,7 @@ Git for Windows には Git LFS が含まれています。
 
 メッセージが *could not be downloaded* の場合は、Git LFS はインストール済みですが、リポジトリのストレージがダウンロードを拒否しています。たとえば所有者の Git LFS 容量が上限に達している場合です。時間をおいて再試行するか、リポジトリの所有者に連絡してください。
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **原因:** Source に有効な SKILL.md ファイルがない。
 
@@ -602,21 +590,11 @@ skillshare update _repo-name
 
 ## Audit エラー
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**原因:** Skill に重大なセキュリティ脅威（プロンプトインジェクション、データ持ち出し、認証情報への
-アクセス）にマッチするパターンが含まれている。
+検出結果がブロックのしきい値（既定値は `CRITICAL`）に達しました。再試行する前に、ソースの該当ファイルと行を確認してください。ローカルフォルダなら `skillshare audit /path/to/skill` を実行します。
 
-**解決策:**
-```bash
-# 検出結果を確認する
-skillshare audit <skill-name>
-
-# Source を信頼する場合は強制インストールする
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **原因:** Skill にコピー&ペーストの痕跡、または意図的な難読化である可能性のある不可視の
 Unicode 文字が含まれている。2 つの絵文字の間にあるゼロ幅接合子（家族などの絵文字の組み立てに使われる）は報告されない（[Audit エンジン](/docs/understand/audit-engine)を参照）。
@@ -723,12 +701,10 @@ skillshare sync -g
 
 `extras` のパスを変更した場合は、`skillshare sync extras -g` も実行してください。
 
-### `skill name 'X' is defined in multiple places`
+### `duplicate skill names`
 
-**原因:** 複数の Skill が同じ `name` フィールドを持ち、同じ Target に配置されている。
+同じ Target で複数の Skill が同じ名前に解決されます。`prefixed` では元の名前が違っても衝突することがあります。ローカルの Skill の名前を変更するか、`include` と `exclude` で絞り込んでください。追跡中の Skill にはフィルターを使います。`prefixed` の場合に限り、`--name` を指定してリポジトリを再追跡し、接頭辞を変更します。
 
-**解決策:** 一方の名前（フォルダ名と SKILL.md の名前）を変更するか、`include`/`exclude` フィルターを使って異なる
-Target にルーティングしてください。
 ```yaml
 # オプション1: フォルダ名と SKILL.md の名前を一緒に変える
 name: team-a-skill-name
@@ -801,13 +777,9 @@ skillshare backup -p --all           # 上と同じ（Agent に絞り込まれ�
 同じルールが `restore` にも適用されます:
 `restore is not supported in project mode (except for agents)`
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**原因:** Agent のファイル名または `name:` frontmatter フィールドに、許可された文字セット外の
-文字が含まれている。
-
-**解決策:** Agent 名には `a-z`、`0-9`、`_`、`-`、`.` のみを使用できます。ファイル名を変更し
-（`name:` フィールドも一致するよう更新して）、同じ正規名を共有するようにしてください。
+プロジェクトの `config.yaml` でエージェントの設定を確認してください。個別のエージェント名は空にせず、先頭のドットや名前に含まれるスラッシュ、バックスラッシュを取り除きます。フォルダは `group` に指定します。
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 

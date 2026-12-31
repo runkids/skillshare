@@ -55,7 +55,7 @@ Describe when this skill should be used.
 ### `name`
 
 Skill の識別子です。次の用途に使われます。
-- Skill の呼び出し（例: `/skill:my-skill`）
+- Skill の呼び出し（例: Claude Code では `/my-skill`、Pi では `/skill:my-skill`）
 - 衝突の検出
 - Skill 一覧での表示
 
