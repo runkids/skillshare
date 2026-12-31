@@ -64,37 +64,70 @@ func TestHandleAvailableTargets_CodexDetectedViaInstallDir(t *testing.T) {
 	t.Setenv("HOME", home) // newTestServer only sets HOME when it is unset
 	os.MkdirAll(filepath.Join(home, ".agents"), 0755)
 
-	codexDetected := func() bool {
-		t.Helper()
-		s, _ := newTestServer(t)
-		req := httptest.NewRequest(http.MethodGet, "/api/config/available-targets", nil)
-		rr := httptest.NewRecorder()
-		s.handler.ServeHTTP(rr, req)
-
-		var resp struct {
-			Targets []struct {
-				Name     string `json:"name"`
-				Detected bool   `json:"detected"`
-			} `json:"targets"`
-		}
-		json.Unmarshal(rr.Body.Bytes(), &resp)
-		for _, tgt := range resp.Targets {
-			if tgt.Name == "codex" {
-				return tgt.Detected
-			}
-		}
-		t.Fatal("codex missing from available targets")
-		return false
-	}
-
-	if codexDetected() {
+	t.Setenv("USERPROFILE", home)
+	s, _ := newTestServer(t)
+	if availableTargetDetected(t, s, "codex") {
 		t.Error("codex detected = true with only ~/.agents present, want false")
 	}
 
 	os.MkdirAll(filepath.Join(home, ".codex"), 0755)
-	if !codexDetected() {
+	if !availableTargetDetected(t, s, "codex") {
 		t.Error("codex detected = false with ~/.codex present, want true")
 	}
+}
+
+func TestHandleAvailableTargets_GeminiCLI(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("PATH", home)
+	t.Setenv("GEMINI_CLI_HOME", "")
+	if err := os.MkdirAll(filepath.Join(home, ".gemini", "skills"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := newTestServer(t)
+	if availableTargetDetected(t, s, "gemini") {
+		t.Error("shared skills alone should not identify Gemini CLI")
+	}
+	if err := os.WriteFile(filepath.Join(home, ".gemini", "installation_id"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, s, "gemini") {
+		t.Error("Gemini CLI installation marker was ignored")
+	}
+
+	t.Run("project mode ignores custom GEMINI_CLI_HOME", func(t *testing.T) {
+		ps, projectRoot := newTestProjectServerWithExtras(t, nil)
+		t.Chdir(projectRoot)
+		t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+		if err := os.MkdirAll(filepath.Join(projectRoot, ".gemini"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if !availableTargetDetected(t, ps, "gemini") {
+			t.Error("project mode gemini with .gemini/ should stay detected even with custom GEMINI_CLI_HOME")
+		}
+	})
+}
+
+func availableTargetDetected(t *testing.T, s *Server, name string) bool {
+	t.Helper()
+	rr := serve(t, s, http.MethodGet, "/api/config/available-targets", "")
+	var resp struct {
+		Targets []struct {
+			Name     string
+			Detected bool
+		}
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range resp.Targets {
+		if target.Name == name {
+			return target.Detected
+		}
+	}
+	t.Fatalf("%s missing from available targets", name)
+	return false
 }
 
 func TestHandlePutConfig_InvalidJSON(t *testing.T) {
@@ -591,5 +624,31 @@ func TestHandlePutConfig_RelativeGlobalTarget(t *testing.T) {
 				t.Errorf("expected unchanged config, got %s (err %v)", after, err)
 			}
 		})
+	}
+}
+
+func TestHandleAvailableTargets_ProjectGeminiUsesProjectRoot(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+	if err := os.Mkdir(filepath.Join(root, ".gemini"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, s, "gemini") {
+		t.Error("a custom global home should not hide the project's Gemini directory")
+	}
+
+	other, _ := newTestProjectServerWithExtras(t, nil)
+	t.Setenv("GEMINI_CLI_HOME", "")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.Mkdir(filepath.Join(home, ".gemini"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".gemini", "installation_id"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if availableTargetDetected(t, other, "gemini") {
+		t.Error("global installation should not mark an empty project as using Gemini")
 	}
 }

@@ -54,6 +54,11 @@ func (s *Server) handleGetProjectInstructions(w http.ResponseWriter, r *http.Req
 			writeCodedError(w, http.StatusInternalServerError, "instructions_read_failed", err.Error(), map[string]string{"detail": err.Error()})
 			return
 		}
+		if link, err := os.Lstat(path); err == nil && link.Mode()&os.ModeSymlink != 0 {
+			if resolved, err := filepath.EvalSymlinks(path); err == nil {
+				resp["resolved"] = resolved
+			}
+		}
 		resp["contentVersion"] = contentVersion(data)
 		resp["exists"], resp["content"], resp["size"] = true, string(data), info.Size()
 	}

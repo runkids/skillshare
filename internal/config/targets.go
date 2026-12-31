@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -83,12 +84,18 @@ type targetInstructions struct {
 	// Fallback files are read when the corresponding primary file is absent.
 	GlobalFallback  string `yaml:"global_fallback,omitempty"`
 	ProjectFallback string `yaml:"project_fallback,omitempty"`
+	// ProjectOverrides are files that stop the runtime reading a project's
+	// AGENTS.md, besides Project.
+	ProjectOverrides []string `yaml:"project_overrides,omitempty"`
+	// ProjectAgents marks a runtime that reads a project's AGENTS.md as well as Project.
+	ProjectAgents bool `yaml:"project_agents,omitempty"`
 	// Rules is a directory of extra .md files the runtime loads as well.
 	Rules targetPathPair `yaml:"rules,omitempty"`
 }
 
 // InstructionsTarget is a target's instruction file. Paths are tilde-expanded
-// in global mode and relative to the project root in project mode.
+// in global mode and relative to the project root in project mode. Overrides
+// and AdditionalPath are set in project mode only.
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
@@ -98,6 +105,9 @@ type InstructionsTarget struct {
 	MaxChars int
 	Fallback string
 	Rules    string
+
+	Overrides      []string // files that hide the project's AGENTS.md, besides Path
+	AdditionalPath string   // project AGENTS.md read alongside Path
 }
 
 type targetSpec struct {
@@ -394,6 +404,12 @@ func specInstructions(spec targetSpec, project bool) (InstructionsTarget, bool) 
 	it := InstructionsTarget{Path: in.Global, Fallback: in.GlobalFallback, Import: in.Import, SameAs: in.SameAs, MaxChars: in.MaxChars, Rules: in.Rules.Global}
 	if project {
 		it = InstructionsTarget{Path: in.Project, Import: in.Import, Fallback: in.ProjectFallback, Rules: in.Rules.Project}
+		if in.ProjectAgents {
+			it.AdditionalPath = "AGENTS.md"
+		}
+		for _, path := range in.ProjectOverrides {
+			it.Overrides = append(it.Overrides, normalizeTargetPath(path))
+		}
 	}
 	if it.Path == "" {
 		return InstructionsTarget{}, false
@@ -574,6 +590,26 @@ func envTrue(v string) bool {
 		return true
 	}
 	return false
+}
+
+// GeminiCLIInstalled checks for the command or Gemini CLI's runtime marker.
+// Antigravity CLI also reads ~/.gemini/skills, and Skillshare can create
+// settings.json itself. Neither proves that Gemini CLI is installed.
+func GeminiCLIInstalled() bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	// Discovery offers the built-in ~/.gemini/skills path. A CLI using
+	// a different home is not evidence for that default destination.
+	if custom := os.Getenv("GEMINI_CLI_HOME"); custom != "" && !utils.PathsEqual(filepath.Clean(custom), filepath.Clean(home)) {
+		return false
+	}
+	if _, err := exec.LookPath("gemini"); err == nil {
+		return true
+	}
+	info, err := os.Stat(filepath.Join(home, ".gemini", "installation_id"))
+	return err == nil && info.Mode().IsRegular()
 }
 
 // DetectDir returns the install directory that identifies a target's tool,
