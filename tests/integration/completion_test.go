@@ -664,9 +664,17 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, commands)
-			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete", "include-archived", "reason", "days"} {
+			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete", "include-archived", "include-skipped", "reason", "days"} {
 				result.AssertOutputContains(t, flag)
 			}
+			// "log" alone is also the name of a command.
+			result.AssertOutputContains(t, map[string]string{
+				"bash":       `init) memory_flags="${memory_flags} --log" ;;`,
+				"zsh":        "init) extras_sub_flags=('--log[Record note changes in log.md]') ;;",
+				"fish":       "'__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from init' -l log -d",
+				"powershell": "'extras memory' = '--log',",
+				"nushell":    "    --log                    # init: record note changes in log.md",
+			}[shell])
 		})
 	}
 }

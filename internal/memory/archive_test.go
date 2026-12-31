@@ -28,27 +28,41 @@ func archiveNote(t *testing.T, root, rel, reason string) Note {
 func TestArchiveRestoreKeepsEveryByte(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	bodies := map[string]string{
-		"plain.md":       "# CI\nRetry the upload job.\n",
-		"frontmatter.md": "---\ntype: project\n---\n# Build notes\nUse the devcontainer.\n",
-		"crlf.md":        "# CI\r\nRetry.\r\n",
-		"no-newline.md":  "# CI\nRetry",
-		"quote.md":       "> Superseded by [new](plain.md)\n\n# Old\n",
-		"blank.md":       "\n\n# Leading blank lines\n",
-		"empty.md":       "",
-		"nested/deep.md": "# 發版\n先確認 CI。\n",
+		"plain.md":         "# CI\nRetry the upload job.\n",
+		"frontmatter.md":   "---\ntype: project\n---\n# Build notes\nUse the devcontainer.\n",
+		"status.md":        "---\n# keep this comment\nstatus:   'draft'  # not ready\nowner: {name: Ada, tags: [a, b]}\n\nlong: |\n  ---\n  text\n---\n\n# Draft\n",
+		"empty-status.md":  "---\nstatus:\ntype: guide\n---\n# Empty status\n",
+		"replaced.md":      "---\nstatus: deprecated\nsuperseded_by: ./plain.md\n---\n# Old\n",
+		"crlf.md":          "# CI\r\nRetry.\r\n",
+		"crlf-meta.md":     "---\r\ntype: guide\r\nstatus: stable\r\n---\r\n# CI\r\n",
+		"bom.md":           "\ufeff---\ntype: guide\n---\n# BOM\n",
+		"bom-plain.md":     "\ufeff# BOM\n",
+		"no-newline.md":    "# CI\nRetry",
+		"rule.md":          "---\nJust text between two rules.\n---\n",
+		"empty-block.md":   "---\n---\n# Empty block\n",
+		"open-rule.md":     "---\n# Never closed\n",
+		"blank.md":         "\n\n# Leading blank lines\n",
+		"empty.md":         "",
+		"nested/deep.md":   "# 發版\n先確認 CI。\n",
+		"old-marker.md":    "> Archived: 2026-01-01\n> Reason: ordinary text\n\n# Quote\n",
+		"nested-key.md":    "---\nmeta:\n  status: draft\n  x-skillshare-archived-at: no\n---\n# Nested\n",
+		"quoted-status.md": "---\ntype: guide\nstatus: \"stable\"\n---\n# Quoted\n",
 	}
 	root := recallCorpus(t, bodies)
 	for rel, body := range bodies {
-		archived := archiveNote(t, root, rel, "  Fixed upstream ")
-		if archived.Archived != "2026-12-31" || archived.ArchiveReason != "Fixed upstream" {
+		before, err := Read(root, rel)
+		if err != nil || before.Archived != "" {
+			t.Fatalf("%s starts archived: %v", rel, err)
+		}
+		archived := archiveNote(t, root, rel, "  Fixed: \"upstream\" # 1 ")
+		if archived.Archived != "2026-12-31" || archived.ArchiveReason != "Fixed: \"upstream\" # 1" || archived.Title != before.Title {
 			t.Fatalf("%s: state %+v", rel, archived)
 		}
-		eol := "\n"
-		if strings.Contains(body, "\r\n") {
-			eol = "\r\n"
-		}
-		if want := "> Archived: 2026-12-31" + eol + "> Reason: Fixed upstream" + eol + eol + body; archived.Content != want {
+		if archived.body() != before.body() || archived.Metadata.Status != StatusDeprecated {
 			t.Fatalf("%s: content %q", rel, archived.Content)
+		}
+		if strings.Contains(body, "\r\n") && strings.Count(archived.Content, "\n") != strings.Count(archived.Content, "\r\n") {
+			t.Fatalf("%s: mixed line endings %q", rel, archived.Content)
 		}
 		if _, err := Archive(root, rel, "again", archived.Version, archiveDay); !errors.Is(err, ErrAlreadyArchived) {
 			t.Fatalf("%s: second archive: %v", rel, err)
@@ -61,25 +75,47 @@ func TestArchiveRestoreKeepsEveryByte(t *testing.T) {
 			t.Fatalf("%s: second restore: %v", rel, err)
 		}
 	}
-	if note, _ := Read(root, "frontmatter.md"); note.Title != "Build notes" {
-		t.Fatalf("title %q", note.Title)
-	}
-	note := archiveNote(t, root, "frontmatter.md", "Fixed upstream")
-	if note.Title != "Build notes" {
-		t.Fatalf("archived title %q", note.Title)
-	}
-	// The marker does not join or hide the redirect below it.
-	archiveNote(t, root, "quote.md", "Fixed upstream")
-	catalog, err := scanCatalog(root, nil)
-	if err != nil || catalog.targets["quote.md"] != "plain.md" || !catalog.archived["quote.md"] {
+	// An archived note keeps its replacement.
+	archiveNote(t, root, "replaced.md", "Fixed upstream")
+	catalog, err := scanCatalog(root, library{}, nil, nil)
+	if err != nil || catalog.targets["replaced.md"] != "plain.md" || !catalog.archived["replaced.md"] {
 		t.Fatalf("catalog %+v %v", catalog, err)
+	}
+}
+
+// A block the editor cannot change line by line is left for the user.
+func TestArchiveRefusesFrontmatterItCannotEdit(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	root := recallCorpus(t, map[string]string{
+		"flow.md":   "---\n{type: guide, status: draft}\n---\n# Flow\n",
+		"broken.md": "---\ntype: [\n---\n# Broken\n",
+		"twice.md":  "---\nstatus: draft\nstatus: stable\n---\n# Twice\n",
+		"list.md":   "---\nstatus: [draft]\n---\n# List\n",
+		"anchor.md": "---\nstatus: &s draft\nother: *s\n---\n# Anchor\n",
+	})
+	for _, note := range mustList(t, root) {
+		before, _ := Read(root, note.Path)
+		if _, err := Archive(root, note.Path, "Fixed upstream", note.Version, archiveDay); !errors.Is(err, ErrFrontmatter) {
+			t.Errorf("%s: %v", note.Path, err)
+		}
+		if after, _ := Read(root, note.Path); after.Content != before.Content {
+			t.Errorf("%s changed", note.Path)
+		}
+	}
+}
+
+func TestDeprecatedAloneIsNotAnArchive(t *testing.T) {
+	root := recallCorpus(t, map[string]string{"old.md": "---\nstatus: deprecated\n---\n# Old\n"})
+	note, _ := Read(root, "old.md")
+	if _, err := Restore(root, "old.md", note.Version); !errors.Is(err, ErrNotArchived) {
+		t.Fatal(err)
 	}
 }
 
 func TestArchiveRefusalsLeaveTheFileAlone(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	root := t.TempDir()
-	if err := Init(root); err != nil {
+	if err := Init(root, false); err != nil {
 		t.Fatal(err)
 	}
 	large := "# Large\n" + strings.Repeat("x", MaxNoteBytes-20)
@@ -89,8 +125,8 @@ func TestArchiveRefusalsLeaveTheFileAlone(t *testing.T) {
 		}
 	}
 	ci, _ := Read(root, "ci.md")
-	index, _ := Read(root, "INDEX.md")
-	learned, _ := Read(root, "LEARNED.md")
+	index, _ := Read(root, indexName)
+	learned, _ := Read(root, learnedName)
 	big, _ := Read(root, "large.md")
 	cases := []struct {
 		rel, reason, version string
@@ -101,8 +137,10 @@ func TestArchiveRefusalsLeaveTheFileAlone(t *testing.T) {
 		{"ci.md", "", ci.Version, nil},
 		{"ci.md", "  ", ci.Version, nil},
 		{"ci.md", "two\nlines", ci.Version, nil},
+		{indexName, "Fixed upstream", index.Version, ErrArchiveKept},
+		{"wiki/index.md", "Fixed upstream", "", ErrArchiveKept},
+		{"log.md", "Fixed upstream", "", ErrArchiveKept},
 		{"INDEX.md", "Fixed upstream", index.Version, ErrArchiveKept},
-		{"index.md", "Fixed upstream", index.Version, ErrArchiveKept},
 		{" INDEX.md", "Fixed upstream", index.Version, ErrArchiveKept},
 		{" LEARNED.md", "Fixed upstream", learned.Version, ErrArchiveKept},
 		{"LEARNED.md", "Fixed upstream", learned.Version, ErrArchiveKept},
@@ -122,7 +160,7 @@ func TestArchiveRefusalsLeaveTheFileAlone(t *testing.T) {
 			t.Errorf("restore %s accepted", rel)
 		}
 	}
-	for rel, want := range map[string]string{"ci.md": ci.Version, "INDEX.md": index.Version, "LEARNED.md": learned.Version, "large.md": big.Version} {
+	for rel, want := range map[string]string{"ci.md": ci.Version, indexName: index.Version, learnedName: learned.Version, "large.md": big.Version} {
 		if note, err := Read(root, rel); err != nil || note.Version != want {
 			t.Errorf("%s changed: %v", rel, err)
 		}
@@ -136,40 +174,20 @@ func TestArchiveRefusalsLeaveTheFileAlone(t *testing.T) {
 	}
 }
 
-func TestArchiveMarkerIsOnlyTheGeneratedPrefix(t *testing.T) {
-	marker := "> Archived: 2026-12-31\n> Reason: Fixed upstream\n"
-	for content, archived := range map[string]bool{
-		marker + "\n# CI\n":                       true,
-		marker:                                    true,
-		strings.TrimSuffix(marker, "\n"):          true,
-		strings.ReplaceAll(marker, "\n", "\r\n"):  true,
-		"```md\n" + marker + "```\n":              false,
-		"# CI\n\n" + marker:                       false,
-		"\n" + marker:                             false,
-		marker + "> more of the quote\n":          false,
-		"> Archived: soon\n> Reason: maybe\n":     false,
-		"> Archived: 2026-12-31\n\n> Reason: x\n": false,
-	} {
-		if _, _, length := archiveMarker(content); (length > 0) != archived {
-			t.Errorf("%q archived = %v", content, length > 0)
-		}
-	}
-}
-
 func TestArchivedNotesLeaveRecallBriefAndIndexAdvice(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	redirect := func(to string) string { return "> Superseded by [new](" + to + ")\n" }
+	redirect := func(to string) string { return "---\nstatus: deprecated\nsuperseded_by: " + to + "\n---\n" }
 	root := recallCorpus(t, map[string]string{
 		"INDEX.md":    "# Index\n\n- [CI](ci.md)\n- [Live](live.md)\n",
 		"ci.md":       "# CI workaround\nRetry the upload job.\n",
 		"live.md":     "# Upload\nThe upload job is stable.\n",
 		"loose.md":    "# Loose\nAn upload reminder nobody linked.\n",
-		"old.md":      "# Legacy upload\n" + redirect("gone.md"),
+		"old.md":      redirect("gone.md") + "# Legacy upload\n",
 		"gone.md":     "# Gone\nReplaced upload advice.\n",
-		"first.md":    "# First upload\n" + redirect("middle.md"),
-		"middle.md":   "# Middle upload\n" + redirect("last.md"),
+		"first.md":    redirect("middle.md") + "# First upload\n",
+		"middle.md":   redirect("last.md") + "# Middle upload\n",
 		"last.md":     "# Last\nCurrent upload advice.\n",
-		"example.md":  "# Example\n\n```md\n> Archived: 2026-12-31\n> Reason: Fixed upstream\n```\n\nupload example\n",
+		"example.md":  "> Archived: 2026-12-31\n> Reason: Fixed upstream\n\n# Example\n\n```md\n---\nstatus: deprecated\nx-skillshare-archived-at: 2026-12-31\n---\n```\n\nupload example\n",
 		"unlisted.md": "# Unlisted\nNothing.\n",
 	})
 	for _, rel := range []string{"ci.md", "gone.md", "middle.md", "loose.md"} {
@@ -177,7 +195,7 @@ func TestArchivedNotesLeaveRecallBriefAndIndexAdvice(t *testing.T) {
 	}
 	paths := func(history History) []string {
 		t.Helper()
-		hits, err := Recall(root, "upload", 50, history)
+		hits, err := recallHits(root, "upload", 50, history)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,7 +205,7 @@ func TestArchivedNotesLeaveRecallBriefAndIndexAdvice(t *testing.T) {
 			if archived := slices.Contains([]string{"ci.md", "gone.md", "middle.md", "loose.md"}, hit.Path); hit.Archived != archived {
 				t.Errorf("%s archived = %v", hit.Path, hit.Archived)
 			}
-			if hit.Archived && strings.Contains(hit.Excerpt, "Archived:") {
+			if hit.Archived && strings.Contains(hit.Excerpt, "archived-at") {
 				t.Errorf("marker in hit %+v", hit)
 			}
 		}
@@ -208,8 +226,8 @@ func TestArchivedNotesLeaveRecallBriefAndIndexAdvice(t *testing.T) {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
-	hits, err := Recall(root, "workaround", 5, History{Archived: true})
-	if err != nil || len(hits) != 1 || hits[0].Start != 4 || hits[0].End != 5 || hits[0].Excerpt != "Retry the upload job." {
+	hits, err := recallHits(root, "workaround", 5, History{Archived: true})
+	if err != nil || len(hits) != 1 || hits[0].Start != 6 || hits[0].End != 7 || hits[0].Excerpt != "Retry the upload job." {
 		t.Fatalf("archived hit keeps file lines: %+v %v", hits, err)
 	}
 	brief, err := Brief(root, "", "upload", 4000, false)

@@ -26,6 +26,9 @@ func (s *Server) handleMemoryRecall(w http.ResponseWriter, r *http.Request) {
 	if history.Superseded, err = memoryBool(r, "include_superseded"); err == nil {
 		history.Archived, err = memoryBool(r, "include_archived")
 	}
+	if err == nil {
+		history.Skipped, err = memoryBool(r, "include_skipped")
+	}
 	if err != nil {
 		writeMemoryError(w, err)
 		return
@@ -35,12 +38,12 @@ func (s *Server) handleMemoryRecall(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	hits, err := memory.Recall(root, q.Get("query"), limit, history)
+	results, err := memory.Recall(root, q.Get("query"), limit, history)
 	if err != nil {
 		writeMemoryError(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"hits": hits})
+	writeJSON(w, results)
 }
 
 func memoryBool(r *http.Request, key string) (bool, error) {
@@ -95,7 +98,7 @@ func (s *Server) handleMemoryBrief(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var pins *memory.PinBudgetError
 		if errors.As(err, &pins) {
-			writeCodedError(w, http.StatusBadRequest, "memory_brief_pins_over_budget", err.Error(), map[string]string{"chars": strconv.Itoa(pins.Chars), "budget": strconv.Itoa(budget)})
+			writeCodedError(w, http.StatusBadRequest, "memory_brief_pins_over_budget", err.Error(), map[string]string{"index": pins.Index, "chars": strconv.Itoa(pins.Chars), "budget": strconv.Itoa(budget)})
 			return
 		}
 		writeMemoryError(w, err)
@@ -150,7 +153,7 @@ func (s *Server) handleMemoryHandoffWrite(w http.ResponseWriter, r *http.Request
 		if err == nil {
 			args["store"] = filepath.Base(filepath.Dir(result.Path))
 		}
-		s.writeOpsLog("memory-handoff", status, start, args, "")
+		s.writeMemoryLog("memory-handoff", status, start, args, "")
 	default:
 		err = errors.New("unknown handoff action")
 	}

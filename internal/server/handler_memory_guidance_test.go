@@ -160,7 +160,7 @@ func TestMemoryGuidance_UpdatesOutdatedBlockInPlace(t *testing.T) {
 	applyGuidance(t, s, `["codex"]`, plan.Token)
 	writeHome(t, home, ".codex/AGENTS.md", readFile(t, codex)+"bottom\n")
 
-	moved := t.TempDir()
+	moved := filepath.Join(home, "notes")
 	s.cfg.Extras = append(s.cfg.Extras, config.ExtraConfig{Name: "memory", Source: moved})
 	if err := s.cfg.Save(); err != nil {
 		t.Fatal(err)
@@ -171,7 +171,7 @@ func TestMemoryGuidance_UpdatesOutdatedBlockInPlace(t *testing.T) {
 	plan = planGuidanceFor(t, s, `["codex"]`)
 	applyGuidance(t, s, `["codex"]`, plan.Token)
 	got := readFile(t, codex)
-	if !strings.HasPrefix(got, "top\n\n<!--") || !strings.HasSuffix(got, "-->\nbottom\n") || !strings.Contains(got, filepath.ToSlash(moved)) || strings.Count(got, "scope=global") != 1 {
+	if !strings.HasPrefix(got, "top\n\n<!--") || !strings.HasSuffix(got, "-->\nbottom\n") || !strings.Contains(got, "`~/notes`") || strings.Count(got, "scope=global") != 1 {
 		t.Errorf("codex = %q", got)
 	}
 	if state := guidanceState(t, s)["codex"].State; state != "configured" {

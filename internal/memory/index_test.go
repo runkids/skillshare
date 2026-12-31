@@ -47,3 +47,19 @@ func mustList(t *testing.T, root string) []Note {
 	}
 	return notes
 }
+
+// Where the format is not declared, an index below the root can be a note of the user's own.
+func TestIndexStatusNamesFolderIndexesAndTheLog(t *testing.T) {
+	notes := map[string]string{"ops/INDEX.md": "# Ops\n", "ops/deep/index.md": "# Deep\n", "ops/a.md": "# A\n"}
+	notes["index.md"] = "---\nokf_version: \"0.3\"\nx-skillshare-log: true\n---\n# Notes\n"
+	root := recallCorpus(t, notes)
+	status := InspectIndex(root, mustList(t, root))
+	if strings.Join(status.Folders, " ") != "ops/INDEX.md ops/deep/index.md" || !status.Log {
+		t.Errorf("declared: %+v", status)
+	}
+	notes["index.md"] = "# Notes\n"
+	root = recallCorpus(t, notes)
+	if status = InspectIndex(root, mustList(t, root)); status.Folders != nil || status.Log {
+		t.Errorf("undeclared: %+v", status)
+	}
+}

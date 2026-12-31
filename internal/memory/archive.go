@@ -2,8 +2,7 @@ package memory
 
 import (
 	"errors"
-	"fmt"
-	"regexp"
+	"path"
 	"strings"
 	"time"
 	"unicode"
@@ -12,36 +11,24 @@ import (
 var (
 	ErrAlreadyArchived = errors.New("note is already archived")
 	ErrNotArchived     = errors.New("note is not archived")
-	ErrArchiveKept     = errors.New("INDEX.md and LEARNED.md cannot be archived; edit or supersede their entries instead")
+	ErrArchiveKept     = errors.New("the index, the lessons file and log.md cannot be archived; edit their entries instead")
 )
 
-// The marker is the first two lines of the file followed by a blank line or
-// the end of the file. Anything else, a fenced example or a longer quote
-// included, leaves the note current.
-var archivePrefix = regexp.MustCompile(`^> Archived: (\d{4}-\d{2}-\d{2})\r?\n> Reason: ([^\r\n]+)(?:\r?\n\r?\n|\r?\n?$)`)
-
-// archiveMarker returns the date, the reason and the length of the marker
-// that starts content. The length is zero for a current note.
-func archiveMarker(content string) (date, reason string, length int) {
-	m := archivePrefix.FindStringSubmatch(content)
-	if m == nil {
-		return "", "", 0
+func archiveKept(lib library, rel string) bool {
+	if strings.EqualFold(rel, indexName) || strings.EqualFold(rel, learnedName) {
+		return true
 	}
-	return m[1], strings.TrimSpace(m[2]), len(m[0])
-}
-
-func archiveKept(rel string) bool {
-	for _, starter := range starterNotes {
-		if strings.EqualFold(rel, starter.path) {
-			return true
-		}
-	}
-	return false
+	name := path.Base(rel)
+	return lib.isLog(rel) || lib.okf && (strings.EqualFold(name, indexName) || strings.EqualFold(name, logName))
 }
 
 // versioned reads the note a retirement change starts from.
 func versioned(root, rel, version string) (Note, error) {
-	if archiveKept(strings.TrimSpace(rel)) {
+	lib, err := openLibrary(root)
+	if err != nil {
+		return Note{}, err
+	}
+	if archiveKept(lib, strings.TrimSpace(rel)) {
 		return Note{}, ErrArchiveKept
 	}
 	note, err := Read(root, rel)
@@ -54,12 +41,16 @@ func versioned(root, rel, version string) (Note, error) {
 	return note, nil
 }
 
-// Archive marks a note as no longer applying. The body and path stay; only
-// the marker is put in front, in the note's own line endings.
+// Archive marks a note as no longer applying. Its text and path stay. An
+// earlier status is kept as written, so Restore can put it back.
 func Archive(root, rel, reason, version string, now time.Time) (Note, error) {
 	reason = strings.TrimSpace(reason)
 	if reason == "" || strings.IndexFunc(reason, unicode.IsControl) >= 0 {
 		return Note{}, errors.New("archive requires a single-line reason")
+	}
+	// Looked at as typed: YAML quotes can break a value up.
+	if err := refuseSecret("", reason); err != nil {
+		return Note{}, err
 	}
 	note, err := versioned(root, rel, version)
 	if err != nil {
@@ -68,15 +59,25 @@ func Archive(root, rel, reason, version string, now time.Time) (Note, error) {
 	if note.Archived != "" {
 		return Note{}, ErrAlreadyArchived
 	}
-	eol := "\n"
-	if strings.Contains(note.Content, "\r\n") {
-		eol = "\r\n"
+	status, had, ok := rawValue(note.Content, keyStatus)
+	if !ok {
+		return Note{}, ErrFrontmatter
 	}
-	marker := fmt.Sprintf("> Archived: %s%s> Reason: %s%s%s", now.Format("2006-01-02"), eol, reason, eol, eol)
-	return Write(root, rel, marker+note.Content, version)
+	edits := []metaEdit{
+		{key: keyStatus, value: StatusDeprecated},
+		{key: keyArchivedAt, value: quoted(now.Format(time.DateOnly))},
+		{key: keyArchiveReason, value: quoted(reason)},
+		{key: keyArchivedStatus, value: status, remove: !had},
+	}
+	content, err := editMeta(note.Content, edits...)
+	if err != nil {
+		return Note{}, err
+	}
+	return Write(root, rel, content, version)
 }
 
-// Restore removes the marker and nothing else.
+// Restore removes what Archive added and nothing else. A note that is only
+// deprecated was not archived here, so there is nothing to put back.
 func Restore(root, rel, version string) (Note, error) {
 	note, err := versioned(root, rel, version)
 	if err != nil {
@@ -85,5 +86,18 @@ func Restore(root, rel, version string) (Note, error) {
 	if note.Archived == "" {
 		return Note{}, ErrNotArchived
 	}
-	return Write(root, rel, note.Content[note.marker:], version)
+	status, had, ok := rawValue(note.Content, keyArchivedStatus)
+	if !ok {
+		return Note{}, ErrFrontmatter
+	}
+	content, err := editMeta(note.Content,
+		metaEdit{key: keyStatus, value: status, remove: !had},
+		metaEdit{key: keyArchivedAt, remove: true},
+		metaEdit{key: keyArchiveReason, remove: true},
+		metaEdit{key: keyArchivedStatus, remove: true},
+	)
+	if err != nil {
+		return Note{}, err
+	}
+	return Write(root, rel, content, version)
 }

@@ -680,8 +680,16 @@
     "note": "Prune MCP backup records"
   },
   {
+    "file": "internal/memory/library.go",
+    "function": "rootFiles",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "memory",
+    "note": "Finds the root index and lessons file under the names on disk"
+  },
+  {
     "file": "internal/memory/store.go",
-    "function": "walkNotes",
+    "function": "walkReadable",
     "callee": "filepath.WalkDir",
     "root": "walkRoot",
     "reason": "memory",

@@ -4,8 +4,8 @@
 
 Verify source-only initialization, Markdown search, versioned updates, stale
 edit protection, project source overrides, and exclusion of linked/hidden notes.
-Native automatic memory is separate. Initialization creates missing `INDEX.md`
-and `LEARNED.md` templates without overwriting user notes.
+Native automatic memory is separate. Initialization creates missing `index.md`
+and `learned.md` templates without overwriting user notes.
 
 ## Environment
 
@@ -20,8 +20,8 @@ Every step initializes the scope it uses and does not depend on previous steps.
 ```bash
 memory_cli=${MEMORY_CLI:-skillshare}
 "$memory_cli" extras memory init -g >/dev/null
-"$memory_cli" extras memory show INDEX.md -g | grep -Fq '[Lessons learned](LEARNED.md)'
-"$memory_cli" extras memory show LEARNED.md -g | grep -q 'Evidence:'
+"$memory_cli" extras memory show index.md -g | grep -Fq '[Lessons learned](learned.md)'
+"$memory_cli" extras memory show learned.md -g | grep -q 'Evidence:'
 printf '# Architecture\nShared seam and agent instructions.\n' > "$HOME/memory-input.md"
 "$memory_cli" extras memory write architecture.md --from "$HOME/memory-input.md" -g >/dev/null
 "$memory_cli" extras memory list --search 'SHARED SEAM' --json -g
@@ -137,9 +137,9 @@ Expected:
 ```bash
 memory_cli=${MEMORY_CLI:-skillshare}
 root=$("$memory_cli" extras memory init --json -g | jq -r '.root')
-printf '# Legacy tooling\n\n> Superseded by [Setup](current.md)\n' > "$root/previous.md"
+printf '%s\n' --- 'status: deprecated' 'superseded_by: ./current.md' --- '# Legacy tooling' > "$root/previous.md"
 printf '# Current tooling\nCheck the lockfile.\n' > "$root/current.md"
-printf '## Pinned\nVerify the checkout.\n\n## Notes\n[Missing](absent.md)\n' > "$root/INDEX.md"
+printf '## Pinned\nVerify the checkout.\n\n## Notes\n[Missing](absent.md)\n' > "$root/index.md"
 "$memory_cli" extras memory doctor -g --json | jq -e '.findings | any(.code == "broken_link" and .target == "absent.md")' >/dev/null
 "$memory_cli" extras memory brief --query legacy --budget 300 -g --json | jq -e '(.text | contains("Verify the checkout.")) and (.text | contains("current.md")) and (.text | length <= 300)' >/dev/null
 "$memory_cli" extras memory recall legacy -g --limit 1 --json
@@ -244,6 +244,9 @@ root=$("$memory_cli" extras memory init -p --json | jq -er .root)
 printf '# Release\n\n> Keywords: 發版, publishing\n\nCheck the artifact.\n' > "$root/ci.md"
 "$memory_cli" extras memory recall 發版 -p --json | jq -e '.hits[0].path=="ci.md"' >/dev/null
 "$memory_cli" extras memory recap --days 30 -p --json | jq -e '.mode=="file_times" and (.changes | any(.path=="ci.md" and .kind=="modified"))' >/dev/null
+printf '# Logged\n' > logged.md
+"$memory_cli" extras memory write logged.md --from logged.md -p --json | jq -e 'has("log_error") | not' >/dev/null
+"$memory_cli" extras memory recap -p --json | jq -e '.mode=="log" and (.changes | any(.path=="logged.md" and .kind=="added")) and (.changes | any(.path=="ci.md" and .kind=="modified"))' >/dev/null
 git init -q
 git add -f -- "$root/ci.md"
 GIT_COMMITTER_DATE="2001-01-01T00:00:00Z" git -c user.name=Fixture -c user.email=test@example.org commit -qm baseline

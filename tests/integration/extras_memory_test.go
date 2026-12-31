@@ -4,8 +4,10 @@ package integration
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,8 +22,8 @@ func TestExtrasMemory_GlobalWorkflow(t *testing.T) {
 	defer sb.Cleanup()
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 	sb.RunCLI("extras", "memory", "init", "-g").AssertSuccess(t)
-	sb.RunCLI("extras", "memory", "show", "INDEX.md", "-g").AssertOutputContains(t, "[Lessons learned](LEARNED.md)")
-	sb.RunCLI("extras", "memory", "show", "LEARNED.md", "-g").AssertOutputContains(t, "Evidence:")
+	sb.RunCLI("extras", "memory", "show", "index.md", "-g").AssertOutputContains(t, "[Lessons learned](learned.md)")
+	sb.RunCLI("extras", "memory", "show", "learned.md", "-g").AssertOutputContains(t, "Evidence:")
 	input := filepath.Join(sb.Home, "note.md")
 	os.WriteFile(input, []byte("# Build\nUse the devcontainer.\n"), 0644)
 	sb.RunCLI("extras", "memory", "write", "build.md", "--from", input, "-g").AssertSuccess(t)
@@ -41,9 +43,9 @@ func TestExtrasMemory_ProjectSourceAndUpdate(t *testing.T) {
 	project := filepath.Join(sb.Home, "project")
 	sb.WriteProjectConfig(project, "targets: []\nextras:\n  - name: memory\n    source: notes\n    targets: []\n")
 	sb.RunCLIInDir(project, "extras", "memory", "init", "-p").AssertSuccess(t)
-	sb.RunCLIInDir(project, "extras", "memory", "show", "LEARNED.md", "-p").AssertOutputContains(t, "Evidence:")
+	sb.RunCLIInDir(project, "extras", "memory", "show", "learned.md", "-p").AssertOutputContains(t, "Evidence:")
 	sb.RunCLIInDir(project, "extras", "memory", "instructions", "-p").AssertOutputContains(t, "`notes` (relative to the project root)")
-	if _, err := os.Stat(filepath.Join(project, "notes/INDEX.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(project, "notes/index.md")); err != nil {
 		t.Fatal(err)
 	}
 	input := filepath.Join(sb.Home, "note.md")
@@ -57,7 +59,7 @@ func TestExtrasMemory_ProjectSourceAndUpdate(t *testing.T) {
 	if err := json.Unmarshal([]byte(shown.Stdout), &note); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(input, []byte("# Second\n\n> Watch: missing.md#Build\n"), 0644); err != nil {
+	if err := os.WriteFile(input, []byte("---\ntype: note\nx-skillshare-watch: missing.md#Build\n---\n# Second\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	sb.RunCLIInDir(project, "extras", "memory", "write", "decisions.md", "--from", input, "--version", note.Version).AssertSuccess(t)
@@ -80,20 +82,20 @@ func TestExtrasMemory_Delete(t *testing.T) {
 				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 			}
 			sb.RunCLIInDir(dir, "extras", "memory", "init", scope).AssertSuccess(t)
-			shown := sb.RunCLIInDir(dir, "extras", "memory", "show", "LEARNED.md", "--json", scope)
+			shown := sb.RunCLIInDir(dir, "extras", "memory", "show", "learned.md", "--json", scope)
 			shown.AssertSuccess(t)
 			var note memory.Note
 			if err := json.Unmarshal([]byte(shown.Stdout), &note); err != nil {
 				t.Fatal(err)
 			}
-			sb.RunCLIInDir(dir, "extras", "memory", "delete", "LEARNED.md", scope).AssertFailure(t)
-			sb.RunCLIInDir(dir, "extras", "memory", "delete", "LEARNED.md", "--version", "stale", scope).AssertFailure(t)
-			sb.RunCLIInDir(dir, "extras", "memory", "show", "LEARNED.md", scope).AssertSuccess(t)
-			deleted := sb.RunCLIInDir(dir, "extras", "memory", "delete", "LEARNED.md", "--version", note.Version, "--json", scope)
+			sb.RunCLIInDir(dir, "extras", "memory", "delete", "learned.md", scope).AssertFailure(t)
+			sb.RunCLIInDir(dir, "extras", "memory", "delete", "learned.md", "--version", "stale", scope).AssertFailure(t)
+			sb.RunCLIInDir(dir, "extras", "memory", "show", "learned.md", scope).AssertSuccess(t)
+			deleted := sb.RunCLIInDir(dir, "extras", "memory", "delete", "learned.md", "--version", note.Version, "--json", scope)
 			deleted.AssertSuccess(t)
 			deleted.AssertOutputContains(t, `"success":true`)
-			sb.RunCLIInDir(dir, "extras", "memory", "show", "LEARNED.md", scope).AssertFailure(t)
-			sb.RunCLIInDir(dir, "extras", "memory", "show", "INDEX.md", scope).AssertSuccess(t)
+			sb.RunCLIInDir(dir, "extras", "memory", "show", "learned.md", scope).AssertFailure(t)
+			sb.RunCLIInDir(dir, "extras", "memory", "show", "index.md", scope).AssertSuccess(t)
 		})
 	}
 }
@@ -298,7 +300,7 @@ func TestExtrasMemory_ArchiveRestoreAndRecap(t *testing.T) {
 				return note
 			}
 			run("init").AssertSuccess(t)
-			body := "# CI\n\n> Verified: 2020-01-01\n> Review after: 90d\n\n## Release checklist\n\n> Keywords: 發版, publishing\n\nRetry the upload job.\n"
+			body := "---\ntype: note\nowner: ops\nstale_after: 2020-01-01\n---\n# CI\n\n## Release checklist\n\n> Keywords: 發版, publishing\n\nRetry the upload job.\n"
 			sb.RunCLIInDirWithInput(dir, body, "extras", "memory", scope, "write", "ci.md", "--from", "-").AssertSuccess(t)
 			run("doctor", "--json").AssertOutputContains(t, `"code":"review_due"`)
 			hinted := run("recall", "發版", "--json")
@@ -313,7 +315,7 @@ func TestExtrasMemory_ArchiveRestoreAndRecap(t *testing.T) {
 				{"archive", "ci.md", "--reason", "Fixed upstream"},
 				{"archive", "ci.md", "--reason", "Fixed upstream", "--version", "stale"},
 				{"archive", "../ci.md", "--reason", "Fixed upstream", "--version", note.Version},
-				{"archive", "INDEX.md", "--reason", "Fixed upstream", "--version", show("INDEX.md").Version},
+				{"archive", "index.md", "--reason", "Fixed upstream", "--version", show("index.md").Version},
 				{"restore", "ci.md", "--version", note.Version},
 				{"restore", "ci.md", "--reason", "x", "--version", note.Version},
 				{"recall", "upload", "--days", "3"},
@@ -327,7 +329,7 @@ func TestExtrasMemory_ArchiveRestoreAndRecap(t *testing.T) {
 			archived := run("archive", "ci.md", "--reason", "Fixed upstream", "--version", note.Version, "--json")
 			archived.AssertSuccess(t)
 			archived.AssertOutputContains(t, `"archive_reason":"Fixed upstream"`)
-			if got := show("ci.md"); got.Archived == "" || !strings.HasSuffix(got.Content, body) {
+			if got := show("ci.md"); got.Archived == "" || !strings.Contains(got.Content, "owner: ops\n") || !strings.Contains(got.Content, "status: deprecated\n") || !strings.HasSuffix(got.Content, body[strings.Index(body, "# CI"):]) {
 				t.Fatalf("archived note: %+v", got)
 			}
 			run("list").AssertOutputContains(t, "archived "+show("ci.md").Archived+": Fixed upstream")
@@ -356,9 +358,14 @@ func TestExtrasMemory_ArchiveRestoreAndRecap(t *testing.T) {
 			if err := json.Unmarshal([]byte(recap.Stdout), &report); err != nil {
 				t.Fatal(err)
 			}
-			if report.Mode != memory.RecapFileTimes || report.Days != memory.DefaultRecapDays || report.Counts["modified"] != 3 || strings.Contains(recap.Stdout, "Retry the upload job") {
+			if report.Mode != memory.RecapLog || report.Days != memory.DefaultRecapDays || report.Counts["restored"] != 1 || report.Counts["modified"] != 2 || strings.Contains(recap.Stdout, "Retry the upload job") {
 				t.Fatalf("recap: %s", recap.Stdout)
 			}
+			logged := run("recap")
+			logged.AssertSuccess(t)
+			logged.AssertOutputContains(t, "as recorded in log.md")
+			index := show("index.md")
+			sb.RunCLIInDirWithInput(dir, strings.Replace(index.Content, "x-skillshare-log: true", "x-skillshare-log: false", 1), "extras", "memory", scope, "write", "index.md", "--from", "-", "--version", index.Version).AssertSuccess(t)
 			text := run("recap", "--days", "30")
 			text.AssertSuccess(t)
 			text.AssertOutputContains(t, "Last 30 days")
@@ -381,4 +388,228 @@ func TestExtrasMemory_ArchiveRestoreAndRecap(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A folder made before the format was adopted keeps its files and its search;
+// one made now leaves its index, log and drafts out until asked.
+func TestExtrasMemory_FormatDecidesWhatSearchLeavesOut(t *testing.T) {
+	for _, declared := range []bool{false, true} {
+		t.Run(map[bool]string{false: "existing folder", true: "new folder"}[declared], func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir := filepath.Join(sb.Home, "project")
+			sb.WriteProjectConfig(dir, "targets: []\nextras:\n  - name: memory\n    source: notes\n    targets: []\n")
+			index := "index.md"
+			if !declared {
+				index = "INDEX.md"
+				if err := os.MkdirAll(filepath.Join(dir, "notes"), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "notes", index), []byte("# Mine\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			run := func(input string, args ...string) *testutil.Result {
+				t.Helper()
+				return sb.RunCLIInDirWithInput(dir, input, append([]string{"extras", "memory", "-p"}, args...)...)
+			}
+			run("", "init").AssertSuccess(t)
+			for path, body := range map[string]string{
+				"log.md":   "# Log\n\nThe kestrel moved.\n",
+				"draft.md": "---\ntype: note\nstatus: draft\n---\n# Draft\n\nA kestrel idea.\n",
+				// The marker of v0.38.10 is ordinary text now.
+				"old.md": "# Old\n> Superseded by [New](log.md)\n\nThe kestrel nests.\n",
+			} {
+				sb.WriteFile(filepath.Join(dir, "notes", path), body)
+			}
+			// What brief leaves out goes beside the text to paste, not into it.
+			brief := run("", "brief", "--query", "kestrel")
+			brief.AssertSuccess(t)
+			if strings.Contains(brief.Stdout, "Left out") || strings.Contains(brief.Stderr, "1 draft") != declared {
+				t.Errorf("brief: %q %q", brief.Stdout, brief.Stderr)
+			}
+			run("", "list").AssertOutputContains(t, "draft.md\tDraft\tstatus draft")
+			run("", "recall", "idea", "--include-skipped").AssertOutputContains(t, map[bool]string{false: "Status: draft", true: "Normally left out: draft"}[declared])
+			recall := func(args ...string) string {
+				t.Helper()
+				result := run("", append([]string{"recall", "kestrel", "--json"}, args...)...)
+				result.AssertSuccess(t)
+				var found memory.Results
+				if err := json.Unmarshal([]byte(result.Stdout), &found); err != nil {
+					t.Fatal(err)
+				}
+				var paths []string
+				for _, hit := range found.Hits {
+					paths = append(paths, hit.Path)
+				}
+				slices.Sort(paths)
+				return strings.Join(paths, " ")
+			}
+			want := "draft.md log.md old.md"
+			if got := recall("--include-skipped"); got != want {
+				t.Errorf("everything: %q", got)
+			}
+			if declared {
+				want = "old.md"
+				run("", "recall", "kestrel").AssertOutputContains(t, "--include-skipped")
+			}
+			if got := recall(); got != want {
+				t.Errorf("normal search: %q, want %q", got, want)
+			}
+			run("", "instructions").AssertOutputContains(t, "Read `"+index+"`")
+		})
+	}
+}
+
+func TestExtrasMemory_LogIsAskedForAndNeverBlocksANote(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := filepath.Join(sb.Home, "project")
+	sb.WriteProjectConfig(dir, "targets: []\n")
+	root := filepath.Join(dir, ".skillshare", "extras", "memory")
+	index := filepath.Join(root, "INDEX.md")
+	sb.WriteFile(index, "# Mine\n")
+	run := func(input string, args ...string) *testutil.Result {
+		t.Helper()
+		return sb.RunCLIInDirWithInput(dir, input, append([]string{"extras", "memory", "-p"}, args...)...)
+	}
+	run("", "init").AssertSuccess(t)
+	run("# A\n", "write", "a.md", "--from", "-").AssertSuccess(t)
+	log := filepath.Join(root, "log.md")
+	if sb.FileExists(log) {
+		t.Fatal("a folder that never asked got a log")
+	}
+	run("", "list", "--log").AssertFailure(t)
+	run("", "init", "--log").AssertSuccess(t)
+	if got := sb.ReadFile(index); got != "---\nx-skillshare-log: true\n---\n# Mine\n" {
+		t.Fatalf("index: %q", got)
+	}
+	run("# B\n", "write", "b.md", "--from", "-").AssertSuccess(t)
+	if got := sb.ReadFile(log); !strings.Contains(got, "- **Creation**: [b.md](b.md)") {
+		t.Fatalf("log: %q", got)
+	}
+	if err := os.WriteFile(log, []byte("---\ntype: x\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	saved := run("# C\n", "write", "c.md", "--from", "-")
+	saved.AssertSuccess(t)
+	saved.AssertAnyOutputContains(t, "but log.md was not updated")
+	var note memory.Note
+	if err := json.Unmarshal([]byte(run("", "show", "c.md", "--json").Stdout), &note); err != nil || note.Content != "# C\n" {
+		t.Fatalf("%+v %v", note, err)
+	}
+	gone := run("", "delete", "c.md", "--version", note.Version, "--json")
+	gone.AssertSuccess(t)
+	gone.AssertOutputContains(t, `"log_error"`)
+}
+
+// No command keeps or repeats a credential it was given, also when it fails for
+// another reason first.
+func TestExtrasMemory_ASecretIsNeitherSavedNorRepeated(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	run := func(input string, args ...string) *testutil.Result {
+		t.Helper()
+		return sb.RunCLIInDirWithInput(sb.Home, input, append([]string{"extras", "memory", "-g"}, args...)...)
+	}
+	run("", "init").AssertSuccess(t)
+	saved := run("# A\n", "write", "a.md", "--from", "-", "--json")
+	saved.AssertSuccess(t)
+	var note struct{ Version string }
+	if err := json.Unmarshal([]byte(saved.Stdout), &note); err != nil {
+		t.Fatal(err)
+	}
+	const refused = "take the value out"
+	for _, tc := range []struct {
+		input string
+		args  []string
+		want  string
+	}{
+		{"# B\n" + token + "\n", []string{"write", "b.md", "--from", "-"}, refused},
+		{token, []string{"write", "a.md", "--from", "-", "--version", note.Version, "--json"}, refused},
+		{"# B\n", []string{"write", token + ".md", "--from", "-"}, refused},
+		{"", []string{"archive", "a.md", "--reason", token, "--version", note.Version}, refused},
+		{"", []string{"archive", token + ".md", "--reason", "old", "--version", "0"}, "not repeated here"},
+		{"", []string{"restore", token + ".md", "--version", "0"}, "not repeated here"},
+		{"", []string{"delete", token + ".md", "--version", "0"}, "not repeated here"},
+		{"", []string{"show", token + ".md"}, "not repeated here"},
+		{token, []string{"handoff", "task", "--from", "-"}, refused},
+		{token, []string{"handoff", "task", "--from", "-", "--apply"}, refused},
+		{"x", []string{"handoff", token, "--from", "-", "--apply"}, refused},
+		{"", []string{"resume", token}, "not repeated here"},
+	} {
+		got := run(tc.input, tc.args...)
+		got.AssertFailure(t)
+		got.AssertAnyOutputContains(t, tc.want)
+		if strings.Contains(got.Output(), token) {
+			t.Errorf("%s repeats the value", tc.args[0])
+		}
+	}
+	sb.RunCLIInDir(sb.Home, "backup", "files", "restore", token+".md", "20260101-000000", "-g").AssertFailure(t)
+	sb.RunCLIInDir(sb.Home, "backup", "files", "restore", "a.md", token, "-g").AssertFailure(t)
+	logged := false
+	err := filepath.WalkDir(sb.Root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		logged = logged || strings.Contains(string(data), "[hidden]")
+		if strings.Contains(path, token) || strings.Contains(string(data), token) {
+			t.Errorf("%s keeps the value", strings.ReplaceAll(path, token, "…"))
+		}
+		return nil
+	})
+	if err != nil || !logged {
+		t.Errorf("logged = %v, %v", logged, err)
+	}
+}
+
+// A search that finds nothing says why, and where the words are after all.
+func TestExtrasMemory_SearchSaysWhyItFoundNothing(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\n")
+	run := func(args ...string) *testutil.Result {
+		t.Helper()
+		result := sb.RunCLI(append([]string{"extras", "memory"}, append(args, "-g")...)...)
+		result.AssertSuccess(t)
+		return result
+	}
+	run("recall", "deploy").AssertOutputContains(t, "the notes folder does not exist yet")
+	run("init")
+	run("recall", "deploy").AssertOutputContains(t, "there are no notes yet")
+	var folder struct{ Root string }
+	if err := json.Unmarshal([]byte(run("list", "--json").Stdout), &folder); err != nil || folder.Root == "" {
+		t.Fatalf("%+v, %v", folder, err)
+	}
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(folder.Root, name), []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("draft.md", "---\nstatus: draft\n---\n# Draft\n\nDeploy on Friday.\n")
+	write("old.md", "---\nstatus: deprecated\nx-skillshare-archived-at: \"2026-01-02\"\n---\n# Old\n\nDeploy on Friday.\n")
+	write("bad.md", "# \xff")
+	const left = "Every word is in notes that search leaves out: 1 archived (recall --include-archived), 1 draft (recall --include-skipped)"
+	found := run("recall", "deploy friday")
+	found.AssertOutputContains(t, "No matching passages.")
+	found.AssertOutputContains(t, left)
+	found.AssertOutputContains(t, "Could not be read: bad.md")
+	// The brief itself stays clean: it is text to paste.
+	brief := run("brief", "--query", "deploy friday")
+	if !strings.Contains(brief.Stderr, left) || strings.Contains(brief.Stdout, "leaves out") {
+		t.Errorf("%q\n%q", brief.Stdout, brief.Stderr)
+	}
+	run("recall", "deploy friday", "--json").AssertOutputContains(t, `"state":"no_match"`)
+	write("now.md", "# Now\n\nDeploy on Monday.\n")
+	some := run("recall", "deploy friday")
+	some.AssertOutputContains(t, "Partial match: deploy (in text)")
+	some.AssertOutputContains(t, "Missing: friday")
+	some.AssertOutputNotContains(t, "Every word is in notes")
 }

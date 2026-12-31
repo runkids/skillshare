@@ -29,6 +29,7 @@ type Handoff struct {
 	Instance       string   `json:"-" yaml:"instance,omitempty"`
 	BackupID       string   `json:"backup_id,omitempty" yaml:"-"`
 	Project        string   `json:"project,omitempty" yaml:"project,omitempty"`
+	ProjectLabel   string   `json:"project_label,omitempty" yaml:"-"` // PathLabel
 	ProjectMissing bool     `json:"project_missing,omitempty" yaml:"-"`
 	ID             string   `json:"id" yaml:"id"`
 	Content        string   `json:"content" yaml:"-"`
@@ -222,6 +223,7 @@ func parseHandoff(root, id string, note Note) (Handoff, error) {
 	h.Content, h.Version, h.UpdatedAt = body, note.Version, note.ModifiedAt
 	h.Path = filepath.Join(root, id+".md")
 	h.Warnings = []string{}
+	h.ProjectLabel = PathLabel(h.Project, "")
 	if h.Project == "" {
 		h.Branch, h.Commit = "", ""
 	}
@@ -359,9 +361,20 @@ func prepareHandoff(project, root string, req HandoffRequest) (Handoff, []byte, 
 	if req.Action != "create" && req.Action != "claim" && req.Action != "complete" && req.Action != "delete" {
 		return Handoff{}, nil, fmt.Errorf("unknown handoff action")
 	}
+	// What a handoff says is fixed once it is saved, so only a new one and the
+	// owner a claim adds are looked at. One that is already there can be closed.
+	if holdsSecret(req.Owner) || req.Action == "create" && (holdsSecret(req.ID) || holdsSecret(req.Content)) {
+		return Handoff{}, nil, ErrSecret
+	}
+	if req.Action == "create" && holdsSecret(project) {
+		return Handoff{}, nil, ErrSecretProject
+	}
 	info := handoffCheckout(project)
 	var h Handoff
 	if req.Action == "create" {
+		if holdsSecret(info.branch) {
+			info.branch = ""
+		}
 		if !validHandoffID(req.ID) {
 			return Handoff{}, nil, fmt.Errorf("invalid handoff ID")
 		}

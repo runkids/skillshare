@@ -204,18 +204,18 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 		return nil
 	}
 
-	saved, err := sync.RestoreFileBackup(abs, id, unlink)
+	saved, log, err := memory.RestoreBackup(abs, id, unlink)
 	var linkErr *sync.FileBackupLinkError
 	if errors.As(err, &linkErr) {
 		return fmt.Errorf("%s is a link to %s; add --unlink to replace the link", linkErr.Path, linkErr.LinkTo)
 	}
 	e := oplog.NewEntry("restore", statusFromErr(err), time.Since(start))
-	e.Args = map[string]any{"action": "restore-file", "path": abs, "id": id}
+	e.Args = map[string]any{"action": "restore-file", "path": memory.Loggable(abs), "id": memory.Loggable(id)}
 	if saved != "" {
 		e.Args["backup_id"] = saved
 	}
 	if err != nil {
-		e.Message = err.Error()
+		e.Message = memory.Loggable(err.Error())
 	}
 	oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 	if err != nil {
@@ -224,6 +224,9 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 	ui.Done(ui.MarkOK, fmt.Sprintf("Restored %s to version %s", utils.FoldHomePath(abs), id), time.Since(start))
 	if saved != "" {
 		ui.Note("The previous content was saved as version " + saved)
+	}
+	if log.LogError != "" {
+		ui.Warning("The note was changed, but log.md was not updated: %s", log.LogError)
 	}
 	return nil
 }

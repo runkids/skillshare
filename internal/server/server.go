@@ -762,6 +762,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/extras/memory/move", s.handleMemoryMove)
 	s.mux.HandleFunc("POST /api/extras/memory/archive", s.handleMemoryArchive(false))
 	s.mux.HandleFunc("POST /api/extras/memory/restore", s.handleMemoryArchive(true))
+	s.mux.HandleFunc("POST /api/extras/memory/review/plan", s.handleMemoryReviewPlan)
+	s.mux.HandleFunc("POST /api/extras/memory/metadata/plan", s.handleMemoryMetadataPlan)
 	s.mux.HandleFunc("GET /api/extras/memory/recap", s.handleMemoryRecap)
 	s.mux.HandleFunc("GET /api/extras/memory/notes/content", s.handleMemoryContent)
 	s.mux.HandleFunc("PUT /api/extras/memory/notes/content", s.handleMemoryWrite)

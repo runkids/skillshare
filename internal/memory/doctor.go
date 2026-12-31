@@ -3,6 +3,8 @@ package memory
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -40,27 +42,34 @@ func Doctor(root, project string) ([]Finding, error) {
 	seen := map[[32]byte]PassageLocation{}
 	groups := map[[32]byte]int{}
 	var notes []Note
-	today := time.Now().Format(time.DateOnly)
+	now := time.Now()
 	var reviews []Finding
-	var watches []sourceWatch
-	var watchList *[]sourceWatch
-	if project != "" {
-		watchList = &watches
+	var watched []sourceWatch
+	lib, err := openLibrary(root)
+	if err != nil {
+		// Reported with the index below; the notes are still checked.
+		lib = library{}
 	}
-	catalog, err := scanCatalog(root, func(n Note) {
-		if n.Invalid != "" && n.Path != "INDEX.md" {
+	isIndex := func(rel string) bool { return strings.EqualFold(rel, indexName) }
+	catalog, err := scanCatalog(root, lib, func(n Note) {
+		if n.Invalid != "" && !isIndex(n.Path) {
 			add("unreadable", n.Path, n.Invalid)
 		}
-		if n.Path == "INDEX.md" {
+		for _, f := range metadataFindings(n, lib) {
+			findings = append(findings, f)
+		}
+		if isIndex(n.Path) {
 			if chars := utf8.RuneCountInString(n.Content); chars > indexLimit {
 				f := add("large_index", n.Path, fmt.Sprintf("Index exceeds %d characters. Move longer entries to linked notes.", indexLimit))
 				f.Chars, f.Limit = chars, indexLimit
 			}
 		}
 		// An archived note is history: its text is not compared with current notes.
+		// Nor is an index in two spellings: keeping one copy would edit it.
+		conflicted := conflictedIndex(root, n.Path) != nil
 		var live []passage
-		if n.Archived == "" {
-			live = paragraphs(n, watchList)
+		if n.Archived == "" && !conflicted {
+			live = paragraphs(n)
 		}
 		for _, sec := range live {
 			body := strings.Join(strings.Fields(sec.Body), " ")
@@ -87,12 +96,19 @@ func Doctor(root, project string) ([]Finding, error) {
 			}
 			f.Locations = append(f.Locations, PassageLocation{n.Path, sec.Start, sec.End})
 		}
-		if f := dueReview(n, today); f != nil {
-			reviews = append(reviews, *f)
+		// A retired note that searches leave out has nothing to keep current.
+		if lib.skips(n) != SkipDeprecated {
+			if f := dueReview(n, now); f != nil && !conflicted {
+				if archiveKept(lib, n.Path) {
+					f.Detail = strings.TrimSuffix(f.Detail, ", or archive the note.") + "."
+				}
+				reviews = append(reviews, *f)
+			}
+			watched = append(watched, watches(n)...)
 		}
 		n.Content = ""
 		notes = append(notes, n)
-	})
+	}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -105,33 +121,88 @@ func Doctor(root, project string) ([]Finding, error) {
 		}
 		f.Detail = detail.String()
 	}
-	index := InspectIndex(root, notes)
+	index, below := inspectIndex(root, notes)
 	if index.Error != "" {
-		add("index_error", "INDEX.md", index.Error)
+		add("index_error", index.Path, index.Error)
 	}
-	for _, path := range index.BrokenLinks {
-		f := add("broken_link", "INDEX.md", "Restore "+path+" or update its link in INDEX.md.")
-		f.Target = path
-	}
-	for _, path := range index.ArchivedLinks {
-		f := add("archived_link", "INDEX.md", "INDEX.md links to archived note "+path+". Remove the link or restore the note.")
-		f.Target = path
+	for _, at := range append([]folderIndex{{index.Path, index.BrokenLinks, index.ArchivedLinks, index.Conflict}}, below...) {
+		if len(at.conflict) > 0 {
+			add("index_conflict", at.path, "One folder has both "+strings.Join(at.conflict, " and ")+". Merge them into one; Skillshare changes neither.").Paths = at.conflict
+		}
+		for _, path := range at.broken {
+			add("broken_link", at.path, "Restore "+path+" or update its link in "+at.path+".").Target = path
+		}
+		for _, path := range at.archived {
+			add("archived_link", at.path, at.path+" links to archived note "+path+". Remove the link or restore the note.").Target = path
+		}
 	}
 	for _, path := range index.Unindexed {
 		if catalog.targets[path] != "" {
 			continue
 		}
-		add("unindexed", path, "Consider linking this note from INDEX.md.")
+		add("unindexed", path, "Consider linking this note from "+index.Path+".").Target = index.Path
 	}
 	for _, n := range notes {
 		if issue := catalog.issues[n.Path]; issue != "" {
-			add("replacement", n.Path, issue+": check the Superseded by link.").Reason = issue
+			// In a chain only the last link is wrong; mending it mends the ones before.
+			if issue != "replacement_cycle" && catalog.issues[catalog.readable[n.Path]] != "" {
+				continue
+			}
+			detail := issue + ": check superseded_by in the frontmatter."
+			if issue == "replacement_skipped" {
+				detail = issue + ": searches leave out the note that replaces it, so this one stays. Set the new note to status: stable when it is ready, or point superseded_by to another note."
+			}
+			add("replacement", n.Path, detail).Reason = issue
 		}
+	}
+	// The last note of a chain can be retired itself. Then nothing in it is current.
+	ends := map[string][]string{}
+	for _, n := range notes {
+		if end := catalog.targets[n.Path]; n.Archived == "" && catalog.skipped[end] == SkipDeprecated {
+			ends[end] = append(ends[end], n.Path)
+		}
+	}
+	for _, end := range slices.Sorted(maps.Keys(ends)) {
+		advice := "Point its superseded_by to the current advice, or archive it if there is none."
+		if archiveKept(lib, end) {
+			advice = "Point its superseded_by to the current advice, or remove its status if it still applies."
+		}
+		f := add("replacement", end, "replacement_deprecated: "+strings.Join(ends[end], ", ")+" led here, but this note is deprecated too and names no newer one. "+advice)
+		f.Paths, f.Reason = append(f.Paths, ends[end]...), "replacement_deprecated"
 	}
 	for _, f := range reviews {
 		if catalog.targets[f.Path] == "" {
 			findings = append(findings, f)
 		}
 	}
-	return append(findings, checkSources(project, watches, catalog)...), nil
+	return append(findings, checkSources(project, watched, catalog)...), nil
+}
+
+// metadataFindings reports frontmatter that does not say what its author meant.
+func metadataFindings(n Note, lib library) []Finding {
+	report := func(reason, value string, line int, detail string) Finding {
+		return Finding{Code: "metadata", Path: n.Path, Paths: []string{n.Path}, Reason: reason, Target: value, Start: line, Detail: detail}
+	}
+	if n.broken {
+		return []Finding{report("frontmatter_invalid", "", 1, "The frontmatter is not valid YAML, so it is read as text.")}
+	}
+	if n.Metadata == nil {
+		return nil
+	}
+	var found []Finding
+	for _, p := range n.Metadata.problems {
+		found = append(found, report(p.reason, p.value, p.line, metadataDetail[p.reason]))
+	}
+	if lib.skips(n) == SkipStatus {
+		found = append(found, report("status_unknown", n.Metadata.Status, 1, "Use draft, stable or deprecated. Search leaves this note out until then."))
+	}
+	return found
+}
+
+var metadataDetail = map[string]string{
+	"stale_after_invalid":     "stale_after must be a date such as 2027-03-01. Nobody can tell when this note needs a review.",
+	"review_interval_invalid": "The review interval must be a number of days such as 90d.",
+	"watch_invalid":           "A watched file must be a path inside the project, such as README.md#Build.",
+	"replacement_inactive":    "superseded_by only applies with status: deprecated. The note still counts as current.",
+	"archive_inactive":        "The archive date only applies with status: deprecated. The note still counts as current.",
 }

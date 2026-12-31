@@ -169,7 +169,7 @@ func TestNoteMutationsTimeOutOnHeldLock(t *testing.T) {
 	}
 	synctest.Test(t, func(t *testing.T) {
 		_, writeErr := Write(root, note.Path, "edited", note.Version)
-		deleteErr := Delete(root, note.Path, note.Version)
+		_, deleteErr := Delete(root, note.Path, note.Version)
 		_, moveErr := Move(root, note.Path, "moved.md", note.Version)
 		for op, err := range map[string]error{"write": writeErr, "delete": deleteErr, "move": moveErr} {
 			if !errors.Is(err, context.DeadlineExceeded) {
@@ -217,7 +217,7 @@ func TestWriteConcurrentRemoval(t *testing.T) {
 			if op == "move" {
 				_, err = Move(root, note.Path, "moved.md", note.Version)
 			} else {
-				err = Delete(root, note.Path, note.Version)
+				_, err = Delete(root, note.Path, note.Version)
 			}
 			saveErr := <-saved
 			switch {

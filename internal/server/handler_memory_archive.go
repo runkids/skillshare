@@ -43,13 +43,64 @@ func (s *Server) handleMemoryArchive(restore bool) http.HandlerFunc {
 		}
 		args := map[string]any{"path": body.Path, "scope": "ui"}
 		if err != nil {
-			s.writeOpsLog(op, "error", start, args, err.Error())
+			s.writeMemoryLog(op, "error", start, args, err.Error())
 			writeMemoryError(w, err)
 			return
 		}
-		s.writeOpsLog(op, "ok", start, args, "")
+		s.writeMemoryLog(op, "ok", start, args, "")
 		writeJSON(w, note)
 	}
+}
+
+// handleMemoryReviewPlan returns the text of a note with its review keys
+// changed. It reads and writes no file; saving goes through the note itself.
+func (s *Server) handleMemoryReviewPlan(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		memory.ReviewPlan
+		Content string `json:"content"`
+	}
+	if err := decodeJSON(w, r, &body, 6*memory.MaxNoteBytes+4096); err != nil {
+		if !errors.Is(err, errBodyTooLarge) {
+			writeError(w, http.StatusBadRequest, "invalid JSON body")
+		}
+		return
+	}
+	content, err := memory.PlanReview(body.Content, body.ReviewPlan, time.Now())
+	if err != nil {
+		writeMemoryError(w, err)
+		return
+	}
+	writeJSON(w, map[string]string{"content": content})
+}
+
+// handleMemoryMetadataPlan answers with the text a note would have; it writes
+// nothing. The draft comes with the request, so unsaved words are kept.
+func (s *Server) handleMemoryMetadataPlan(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		memory.Properties
+		Path    string `json:"path"`
+		Content string `json:"content"`
+	}
+	if err := decodeJSON(w, r, &body, 6*memory.MaxNoteBytes+64<<10); err != nil {
+		if !errors.Is(err, errBodyTooLarge) {
+			writeError(w, http.StatusBadRequest, "invalid JSON body")
+		}
+		return
+	}
+	root, err := s.memoryToolsRoot()
+	if err != nil {
+		writeMemoryError(w, err)
+		return
+	}
+	content, err := memory.PlanProperties(root, body.Path, body.Content, body.Properties, time.Now())
+	if err != nil {
+		writeMemoryError(w, err)
+		return
+	}
+	writeJSON(w, struct {
+		Content string `json:"content"`
+		memory.PropertyState
+	}{content, memory.ReadProperties(body.Path, content)})
 }
 
 func (s *Server) handleMemoryRecap(w http.ResponseWriter, r *http.Request) {

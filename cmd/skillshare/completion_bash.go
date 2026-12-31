@@ -271,8 +271,9 @@ _skillshare() {
                         else
                             local memory_flags="--json --help -h"
                             case "${words[3]}" in
-                                recall) memory_flags="${memory_flags} --limit --include-superseded --include-archived" ;;
+                                recall) memory_flags="${memory_flags} --limit --include-superseded --include-archived --include-skipped" ;;
                                 archive) memory_flags="${memory_flags} --reason --version" ;;
+                                init) memory_flags="${memory_flags} --log" ;;
                                 restore) memory_flags="${memory_flags} --version" ;;
                                 recap) memory_flags="${memory_flags} --days" ;;
                                 brief) memory_flags="${memory_flags} --query --budget --handoffs" ;;

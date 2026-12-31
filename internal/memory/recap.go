@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -26,19 +27,31 @@ const (
 	MaxRecapDays     = 365
 )
 
-// Recap modes. Git compares the notes with a commit; file times only list
-// what the file system says was modified.
+// Recap modes. Git compares the notes with a commit, the log lists what Skillshare
+// recorded, and file times only list what the file system says was modified.
 const (
 	RecapGit       = "git"
+	RecapLog       = "log"
 	RecapFileTimes = "file_times"
 )
 
 type RecapChange struct {
 	Path string `json:"path"`
 	// Kind is added, edited, superseded, archived, restored, removed or
-	// uncommitted in git mode, and modified in file-time mode.
-	Kind       string `json:"kind"`
-	ModifiedAt string `json:"modified_at,omitempty"`
+	// uncommitted in git mode, and modified in file-time mode. Log mode has the
+	// last recorded event, or moved; a note no entry names is modified.
+	Kind string `json:"kind"`
+	// From is where a moved note was before.
+	From string `json:"from,omitempty"`
+	// Events are the recorded ones in log mode, oldest first. They are what was
+	// done, not the difference between two points in time.
+	Events     []RecapEvent `json:"events,omitempty"`
+	ModifiedAt string       `json:"modified_at,omitempty"`
+}
+
+type RecapEvent struct {
+	Date string `json:"date"`
+	Kind string `json:"kind"`
 }
 
 // RecapLimit names something the recap could not establish.
@@ -52,6 +65,14 @@ func (l RecapLimit) Text() string {
 	switch l.Code {
 	case "file_times":
 		return "No usable Git baseline, so this lists file modification times only. A checkout, copy or sync can change them. Added, removed, archived and restored notes are not counted."
+	case "log":
+		return "No usable Git baseline, so this lists what log.md recorded. A note it does not name is listed by the time its file was modified; nobody can say what changed or which tool did it."
+	case "log_starts_in_period":
+		return "The log starts inside the period, so it says nothing about the days before."
+	case "log_empty":
+		return "log.md holds no entries yet."
+	case "log_unreadable":
+		return "log.md could not be read."
 	case "no_git":
 		return "The notes are not in a Git repository."
 	case "untracked_root":
@@ -99,16 +120,25 @@ func Recap(root, project string, days int, now time.Time) (RecapReport, error) {
 	}
 	cutoff := now.Add(-time.Duration(days) * 24 * time.Hour)
 	report := RecapReport{Days: days, Since: cutoff.UTC().Format(time.RFC3339), Counts: map[string]int{}, Changes: []RecapChange{}, Limitations: []RecapLimit{}}
+	lib, err := openLibrary(root)
+	if err != nil {
+		// Reported with the suggestions; the notes are still compared.
+		lib = library{}
+	}
 	current := map[string]recapState{}
 	var unreadable []string
 	modified := map[string]time.Time{}
-	err := walkNotes(root, func(rel string, entry fs.DirEntry) error {
+	err = walkNotes(root, func(rel string, entry fs.DirEntry) error {
+		// The log changes with every note, so it would count each change twice.
+		if lib.isLog(rel) {
+			return nil
+		}
 		note, err := Read(root, rel)
 		if err != nil {
 			unreadable = append(unreadable, rel)
 			return nil
 		}
-		current[rel] = recapSnapshot(rel, note.Content)
+		current[rel] = recapStateOf(note)
 		if info, err := entry.Info(); err == nil {
 			modified[rel] = info.ModTime()
 		}
@@ -120,9 +150,22 @@ func Recap(root, project string, days int, now time.Time) (RecapReport, error) {
 	base, reason := gitBaseline(root, cutoff)
 	if reason != "" {
 		report.Mode = RecapFileTimes
-		report.Limitations = append(report.Limitations, RecapLimit{Code: "file_times"}, RecapLimit{Code: reason})
+		named := map[string]bool{}
+		problem := ""
+		if lib.log {
+			if report.Changes, named, problem = recapLog(root, cutoff.Format(time.DateOnly), modified); report.Changes != nil {
+				report.Mode = RecapLog
+			} else {
+				report.Changes = []RecapChange{}
+			}
+		}
+		for _, code := range []string{report.Mode, reason, problem} {
+			if code != "" {
+				report.Limitations = append(report.Limitations, RecapLimit{Code: code})
+			}
+		}
 		for rel, at := range modified {
-			if !at.Before(cutoff) {
+			if !at.Before(cutoff) && !named[rel] {
 				report.Changes = append(report.Changes, RecapChange{Path: rel, Kind: "modified", ModifiedAt: at.UTC().Format(time.RFC3339)})
 			}
 		}
@@ -151,10 +194,11 @@ func Recap(root, project string, days int, now time.Time) (RecapReport, error) {
 			}
 		}
 		for rel := range base.notes {
-			if _, ok := current[rel]; !ok && !slices.Contains(unreadable, rel) {
+			if _, ok := current[rel]; !ok && !slices.Contains(unreadable, rel) && !lib.isLog(rel) {
 				report.Changes = append(report.Changes, RecapChange{Path: rel, Kind: "removed"})
 			}
 		}
+		base.oversize = slices.DeleteFunc(base.oversize, lib.isLog)
 		if len(base.oversize) > 0 {
 			report.Limitations = append(report.Limitations, RecapLimit{Code: "baseline_too_large", Paths: base.oversize})
 		}
@@ -167,7 +211,8 @@ func Recap(root, project string, days int, now time.Time) (RecapReport, error) {
 		sort.Strings(unreadable)
 		report.Limitations = append(report.Limitations, RecapLimit{Code: "unreadable", Paths: unreadable})
 	}
-	sort.Slice(report.Changes, func(i, j int) bool { return report.Changes[i].Path < report.Changes[j].Path })
+	// Two notes that had one path stay in the order of the log.
+	sort.SliceStable(report.Changes, func(i, j int) bool { return report.Changes[i].Path < report.Changes[j].Path })
 	for _, change := range report.Changes {
 		report.Counts[change.Kind]++
 	}
@@ -175,6 +220,94 @@ func Recap(root, project string, days int, now time.Time) (RecapReport, error) {
 		return RecapReport{}, err
 	}
 	return report, nil
+}
+
+// Each event by the kind a recap calls it, and back for a change made here.
+var (
+	eventKinds = map[string]string{
+		eventCreation: "added", eventUpdate: "edited", eventDeprecation: "superseded", eventArchive: "archived",
+		eventRestore: "restored", eventDeletion: "removed", eventMove: "moved",
+	}
+	logEvents = map[string]string{
+		"edited": eventUpdate, "superseded": eventDeprecation, "archived": eventArchive, "restored": eventRestore,
+	}
+)
+
+// recapLog lists the notes the log names since a day, each once, with what was
+// recorded. A path is listed twice when another note took the place of a deleted
+// one. The changes are nil when the log says nothing at all.
+func recapLog(root, since string, modified map[string]time.Time) (changes []RecapChange, named map[string]bool, problem string) {
+	name, err := logFile(root)
+	if err != nil {
+		return nil, nil, "log_unreadable"
+	}
+	log, err := Read(root, name)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, nil, "log_unreadable"
+	}
+	days := readLog(log.Content)
+	days = slices.DeleteFunc(days, func(day logDay) bool { return len(day.events) == 0 })
+	if len(days) == 0 {
+		return nil, nil, "log_empty"
+	}
+	slices.SortStableFunc(days, func(a, b logDay) int { return strings.Compare(a.date, b.date) })
+	if days[0].date > since {
+		problem = "log_starts_in_period"
+	}
+	// The notes recorded at each path, the one that is or was there last on top.
+	at := map[string][]*RecapChange{}
+	for _, day := range days {
+		if day.date < since {
+			continue
+		}
+		for _, e := range day.events {
+			kind := eventKinds[e.kind]
+			if kind == "" {
+				continue
+			}
+			source := e.path
+			if e.from != "" {
+				source = e.from
+			}
+			var change *RecapChange
+			if old := at[source]; len(old) > 0 {
+				// A deleted note can only come back. Anything else is about another
+				// note of that name, so the deletion stays an entry of its own.
+				if top := old[len(old)-1]; top.Kind != "removed" || kind == "restored" || kind == "removed" {
+					change, at[source] = top, old[:len(old)-1]
+				}
+			}
+			if change == nil {
+				change = &RecapChange{}
+			}
+			// A move takes along what was recorded of the note, and nothing else.
+			at[e.path] = append(at[e.path], change)
+			change.Path = e.path
+			if e.from != "" && change.From == "" {
+				change.From = e.from
+			}
+			if change.From == e.path {
+				change.From = ""
+			}
+			// An edit or a move says less than what was recorded before it.
+			if change.Kind == "" || change.Kind == "edited" || kind != "edited" && kind != "moved" {
+				change.Kind = kind
+			}
+			change.Events = append(change.Events, RecapEvent{day.date, kind})
+		}
+	}
+	changes, named = []RecapChange{}, map[string]bool{}
+	for rel, notes := range at {
+		for i, change := range notes {
+			named[rel] = true
+			// Back on the disk without an entry: only the file itself says so.
+			if at, there := modified[rel]; there && change.Kind == "removed" && i == len(notes)-1 {
+				change.Kind, change.ModifiedAt = "modified", at.UTC().Format(time.RFC3339)
+			}
+			changes = append(changes, *change)
+		}
+	}
+	return changes, named, problem
 }
 
 // Keep only what is needed to compare a pair of notes. A checkout can
@@ -186,10 +319,14 @@ type recapState struct {
 
 func recapSnapshot(rel, content string) recapState {
 	note := Note{Path: rel, Content: content}
-	note.Archived, _, note.marker = archiveMarker(content)
-	target, warning := replacementMarker(note)
+	note.readContent()
+	return recapStateOf(note)
+}
+
+func recapStateOf(note Note) recapState {
+	target, warning := replacementTarget(note)
 	return recapState{
-		digest:   sha256.Sum256([]byte(strings.ReplaceAll(content, "\r\n", "\n"))),
+		digest:   sha256.Sum256([]byte(strings.ReplaceAll(note.Content, "\r\n", "\n"))),
 		archived: note.Archived != "", superseded: target != "" || warning != "",
 	}
 }

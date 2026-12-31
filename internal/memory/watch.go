@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/yuin/goldmark/ast"
 )
 
 type sourceWatch struct {
@@ -18,41 +16,26 @@ type sourceWatch struct {
 	saved        time.Time
 }
 
-// Only a top-level quote opts in. Never interpret examples in code or
-// ordinary Markdown links as permission to inspect other project files.
-func watchQuote(n Note, node ast.Node, data []byte, watches *[]sourceWatch, offset, line int) (int, int) {
-	saved, _ := time.Parse(time.RFC3339Nano, n.ModifiedAt)
-	for p := node.FirstChild(); p != nil; p = p.NextSibling() {
-		if p.Kind() != ast.KindParagraph {
-			continue
-		}
-		for i := 0; i < p.Lines().Len(); i++ {
-			segment := p.Lines().At(i)
-			target := watchTarget(n.Content, segment.Start, string(segment.Value(data)))
-			if target == "" {
-				continue
-			}
-			line += strings.Count(n.Content[offset:segment.Start], "\n")
-			offset = segment.Start
-			*watches = append(*watches, sourceWatch{n.Path, target, line, saved})
-		}
+// watches lists the project files a note asks to be compared with. Neither
+// sources nor ordinary links are permission to inspect a file.
+func watches(n Note) []sourceWatch {
+	if n.Metadata == nil || n.Archived != "" {
+		return nil
 	}
-	return offset, line
+	saved, _ := time.Parse(time.RFC3339Nano, n.ModifiedAt)
+	var found []sourceWatch
+	for _, entry := range n.Metadata.watch {
+		found = append(found, sourceWatch{n.Path, entry.target, entry.line, saved})
+	}
+	return found
 }
 
-func watchTarget(content string, start int, value string) string {
-	if !strings.HasPrefix(value, "Watch: ") || start < 2 || content[start-2:start] != "> " || (start > 2 && content[start-3] != '\n') {
-		return ""
-	}
-	target := strings.TrimSpace(strings.TrimPrefix(value, "Watch: "))
+func validWatch(target string) bool {
 	file, heading, hasHeading := strings.Cut(target, "#")
 	if !fs.ValidPath(file) || strings.HasPrefix(file, ".") || strings.Contains(file, "/.") || strings.ContainsAny(file, "\\:\x00") {
-		return ""
+		return false
 	}
-	if hasHeading && (heading == "" || !strings.EqualFold(path.Ext(file), ".md")) {
-		return ""
-	}
-	return target
+	return !hasHeading || heading != "" && strings.EqualFold(path.Ext(file), ".md")
 }
 
 type sourceState struct {
@@ -100,7 +83,8 @@ func inspectSource(root *os.Root, file string, checkHeadings bool) sourceState {
 		return state
 	}
 	state.headingsRead = true
-	for _, section := range markdownSections(string(data), 6) {
+	_, text, _ := parseMeta(string(data))
+	for _, section := range markdownSections(string(data[text:]), 6) {
 		state.headings[section.Heading] = true
 	}
 	return state

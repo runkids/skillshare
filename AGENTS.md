@@ -26,7 +26,7 @@ skillshare is a Go CLI with a React dashboard and a Docusaurus documentation sit
 ## Hard Limits
 
 - Never run `ss`, `skillshare`, `go test`, `make test`, or frontend package scripts on the host. Exception: on explicit user request, the installed CLI may manage the user's own shared memory on the host (`skillshare extras memory ... -g`).
-- Never expose, hardcode, or commit secrets, tokens, credentials, or private user-path contents.
+- Never expose, hardcode, or commit secrets, tokens, credentials, or private user-path contents. This includes memory notes, handoffs and instruction files (`AGENTS.md`, `CLAUDE.md`), whoever approves the write.
 - Never bypass audits, hooks, tests, trust prompts, or native client confirmation.
 - Never change permissions, delete persistent data, rewrite Git history, commit, tag, push, or release without explicit authorization.
 - Resolve and confirm the exact target before a destructive action. Never recursively delete a workspace root, home directory, or unresolved broad path.

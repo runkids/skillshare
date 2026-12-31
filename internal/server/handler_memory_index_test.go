@@ -23,13 +23,13 @@ func TestMemoryIndexAPI_Scopes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := memory.Init(root); err != nil {
+			if err := memory.Init(root, false); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := memory.Write(root, "wiki/build.md", "# Build\n", ""); err != nil {
 				t.Fatal(err)
 			}
-			index, _ := memory.Read(root, "INDEX.md")
+			index, _ := memory.Read(root, "index.md")
 			for version, status := range map[string]int{"stale": http.StatusConflict, index.Version: http.StatusOK} {
 				body, _ := json.Marshal(map[string]string{"path": "wiki/build.md", "version": version})
 				rr := httptest.NewRecorder()
@@ -38,7 +38,7 @@ func TestMemoryIndexAPI_Scopes(t *testing.T) {
 					t.Fatalf("index update: %d %s", rr.Code, rr.Body)
 				}
 			}
-			updated, _ := memory.Read(root, "INDEX.md")
+			updated, _ := memory.Read(root, "index.md")
 			if !strings.Contains(updated.Content, "wiki/build.md") {
 				t.Fatal("index link missing")
 			}

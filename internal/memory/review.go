@@ -1,79 +1,78 @@
 package memory
 
 import (
-	"regexp"
-	"strconv"
-	"strings"
+	"errors"
 	"time"
-
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/text"
 )
 
 // ReviewDue describes the reminder and the exact revision its date belongs to.
 type ReviewDue struct {
-	Verified string `json:"verified"`
-	Due      string `json:"due"`
-	Today    string `json:"today"`
-	Version  string `json:"version"`
+	Due string `json:"due"`
+	// Days is the note's review interval; zero when it has none.
+	Days    int    `json:"days,omitempty"`
+	Version string `json:"version"`
 }
 
-var reviewPair = regexp.MustCompile(`^> Verified: (\d{4}-\d{2}-\d{2})\r?\n> Review after: ([1-9][0-9]*)d(?:\r?\n|$)`)
-
-// The parser points just past the "> " quote prefix.
-func reviewAt(content string, start int) []string {
-	if start < 0 || (start > 0 && content[start-1] != '\n') {
+// dueReview reports a note whose stale_after has passed. A note without a date
+// is never called stale, and one that is replaced or archived needs no review.
+func dueReview(n Note, now time.Time) *Finding {
+	m := n.Metadata
+	if m == nil || m.staleAt.IsZero() || n.Archived != "" || now.Before(m.staleAt) {
 		return nil
 	}
-	return reviewPair.FindStringSubmatch(content[start:])
+	return &Finding{Code: "review_due", Path: n.Path, Paths: []string{n.Path}, Start: m.staleLine,
+		Review: &ReviewDue{Due: m.StaleAfter, Days: m.ReviewDays, Version: n.Version},
+		Detail: "Review due since " + m.StaleAfter + ". Check the advice, then move stale_after to the next date, or archive the note."}
 }
 
-// Only adjacent lines in a top-level quote opt in. Fenced examples and
-// ambiguous schedules must never cause an edit to the wrong date.
-func dueReview(n Note, today string) *Finding {
-	if n.Invalid != "" || n.Archived != "" || !strings.Contains(n.Content, "> Verified: ") {
-		return nil
+// ReviewPlan is a change to the review keys of a note's text.
+type ReviewPlan struct {
+	// Confirm moves stale_after by the note's own interval, or to Until.
+	Confirm bool `json:"confirm,omitempty"`
+	// Days sets the interval and the first date counted from today.
+	Days int `json:"days,omitempty"`
+	// Until sets a date and leaves the interval alone.
+	Until string `json:"until,omitempty"`
+}
+
+// ErrReviewDate asks for a date: without an interval the next one is the user's to choose.
+var ErrReviewDate = errors.New("choose the next review date; this note has no review interval")
+
+// ErrReviewLater refuses a review date that has come already.
+var ErrReviewLater = errors.New("the next review date must be a later day, as YYYY-MM-DD")
+
+var errReviewDays = errors.New("the review interval must be between 1 and 36500 days")
+
+// PlanReview returns content with its review keys changed. It writes nothing
+// and never records a verification: nobody has said who checked the note.
+func PlanReview(content string, plan ReviewPlan, now time.Time) (string, error) {
+	var edits []metaEdit
+	// Dates start at midnight UTC. Counting from the later of the two days keeps
+	// the next review from being due before the user's own day is over.
+	from := now
+	if utc := now.UTC(); utc.Format(time.DateOnly) > now.Format(time.DateOnly) {
+		from = utc
 	}
-	doc := goldmark.DefaultParser().Parse(text.NewReader([]byte(n.Content)))
-	var match []string
-	var offset int
-	for b := doc.FirstChild(); b != nil; b = b.NextSibling() {
-		if b.Kind() != ast.KindBlockquote {
-			continue
+	date := plan.Until
+	switch {
+	case date != "":
+		if _, err := time.Parse(time.DateOnly, date); err != nil || date <= from.Format(time.DateOnly) {
+			return "", ErrReviewLater
 		}
-		for p := b.FirstChild(); p != nil; p = p.NextSibling() {
-			if p.Kind() != ast.KindParagraph {
-				continue
-			}
-			for i := 0; i+1 < p.Lines().Len(); i++ {
-				start := p.Lines().At(i).Start - 2
-				if m := reviewAt(n.Content, start); m != nil {
-					if match != nil {
-						return nil
-					}
-					match, offset = m, start
-				}
-			}
+	case plan.Days != 0:
+		if plan.Days < 1 || plan.Days > MaxReviewDays {
+			return "", errReviewDays
 		}
+		date = from.AddDate(0, 0, plan.Days).Format(time.DateOnly)
+		edits = append(edits, metaEdit{key: keyReviewInterval, value: formatInterval(plan.Days)})
+	case plan.Confirm:
+		meta, _, _ := parseMeta(content)
+		if meta == nil || meta.ReviewDays == 0 {
+			return "", ErrReviewDate
+		}
+		date = from.AddDate(0, 0, meta.ReviewDays).Format(time.DateOnly)
+	default:
+		return "", errors.New("no review change given")
 	}
-	if match == nil {
-		return nil
-	}
-	verified, err := time.Parse(time.DateOnly, match[1])
-	if err != nil {
-		return nil
-	}
-	days, err := strconv.Atoi(match[2])
-	// A longer interval cannot fit in the four-digit calendar.
-	if err != nil || days > 3652425 {
-		return nil
-	}
-	due := verified.AddDate(0, 0, days)
-	if due.Year() > 9999 || due.Format(time.DateOnly) > today {
-		return nil
-	}
-	review := &ReviewDue{Verified: match[1], Due: due.Format(time.DateOnly), Today: today, Version: n.Version}
-	return &Finding{Code: "review_due", Path: n.Path, Paths: []string{n.Path}, Start: 1 + strings.Count(n.Content[:offset], "\n"), Review: review,
-		Detail: "Review due " + review.Due + ". Last verified " + review.Verified + ". Check the advice before updating Verified. The note remains active."}
+	return editMeta(content, append([]metaEdit{{key: keyStaleAfter, value: quoted(date)}}, edits...)...)
 }

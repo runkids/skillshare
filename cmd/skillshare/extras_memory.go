@@ -10,12 +10,12 @@ import (
 )
 
 type memoryOptions struct {
-	command, path, from, version, search, mode   string
-	json                                         bool
-	query, claim, reason                         string
-	limit, budget, days                          int
-	includeSuperseded, handoffs, apply, complete bool
-	completed, deleteHandoff, includeArchived    bool
+	command, path, from, version, search, mode                   string
+	json                                                         bool
+	query, claim, reason                                         string
+	limit, budget, days                                          int
+	includeSuperseded, includeSkipped, handoffs, apply, complete bool
+	completed, deleteHandoff, includeArchived, log               bool
 }
 
 func memoryTextOutput(args []string) bool {
@@ -48,8 +48,8 @@ func cmdExtrasMemory(args []string) error {
 	}
 	opts := memoryOptions{command: rest[0], limit: memory.DefaultRecallLimit, budget: memory.DefaultBriefBudget, days: memory.DefaultRecapDays}
 	allowed := map[string]string{
-		"--search": "list", "--update-mode": "instructions",
-		"--limit": "recall", "--include-superseded": "recall", "--include-archived": "recall",
+		"--log": "init", "--search": "list", "--update-mode": "instructions",
+		"--limit": "recall", "--include-superseded": "recall", "--include-archived": "recall", "--include-skipped": "recall",
 		"--reason": "archive", "--days": "recap",
 		"--query": "brief", "--budget": "brief", "--handoffs": "brief",
 		"--apply": "handoff", "--completed": "handoff", "--delete": "handoff", "--claim": "resume", "--complete": "resume",
@@ -67,10 +67,14 @@ func cmdExtrasMemory(args []string) error {
 			opts.path = rest[i]
 		case "--json":
 			opts.json = true
+		case "--log":
+			opts.log = true
 		case "--include-superseded":
 			opts.includeSuperseded = true
 		case "--include-archived":
 			opts.includeArchived = true
+		case "--include-skipped":
+			opts.includeSkipped = true
 		case "--handoffs":
 			opts.handoffs = true
 		case "--delete":
@@ -189,13 +193,15 @@ func cmdExtrasMemory(args []string) error {
 func printMemoryHelp() {
 	printHelp("skillshare extras memory <command> [options]", "Manage user-owned Markdown notes under extras/memory.",
 		helpGroup{title: "Commands", rows: []helpRow{
-			{"init", "Create the memory extra with INDEX.md and LEARNED.md"},
+			{"init [--log]", "Create the memory extra with index.md and learned.md; keeps files you have"},
+			{"", "A new folder records changes in log.md. --log turns that on for a folder you already use."},
 			{"list [--search <text>]", "List notes, searching names and content"},
-			{"recall <query> [--limit <n>] [--include-superseded] [--include-archived]", ""},
+			{"recall <query> [--limit <n>] [--include-superseded] [--include-archived] [--include-skipped]", ""},
 			{"", "Rank passages by task terms and topic (1–50, default 5). Use -- before a query starting with a dash."},
 			{"", "Archived and superseded notes are left out unless their flag is given."},
+			{"", "An index with okf_version also leaves out indexes, logs, drafts and deprecated notes; --include-skipped adds them."},
 			{"recap [--days <n>]", "Summarize which notes changed (1–365 days, default 7). Read-only."},
-			{"doctor", "Check notes, index and project > Watch: sources without editing"},
+			{"doctor", "Check notes, frontmatter, index and watched project files without editing"},
 			{"brief [--query <text>] [--budget <n>] [--handoffs]", ""},
 			{"", "Prepare context (1–20000 characters, default 2000). Use --json for budget use and match reasons."},
 			{"handoff [--completed]", "List active or completed tasks (-g includes projects)."},
@@ -226,8 +232,11 @@ func printMemoryHelp() {
 			"An empty --version creates a new note. To update, use the version from show --json.",
 			"Changes are backed up; a stale version is rejected. Native automatic memory is separate.",
 			"A section can start with `> Keywords: 發版, publishing` to be found by words it does not use.",
-			"recap compares with local Git history when the notes are committed; otherwise it lists file modification times only. It never fetches.",
-			"Both modes read INDEX.md at the start of each task. --update-mode passive (default) points out facts worth keeping and saves them only when asked; active saves them here instead of the tool's own memory and proposes ones it is unsure of.",
+			"To replace a note, set `status: deprecated` and `superseded_by: ./new.md` in the old note's frontmatter.",
+			"With `stale_after: 2027-03-01` in the frontmatter, doctor asks for a review from that day.",
+			"recap compares with local Git history when the notes are committed, otherwise it lists what log.md recorded, or else file modification times only. It never fetches.",
+			"log.md holds dates, events and paths only. A note is saved even when the log cannot be updated; log_error in the JSON output says why.",
+			"Both modes read the index at the start of each task. --update-mode passive (default) points out facts worth keeping and saves them only when asked; active saves them here instead of the tool's own memory and proposes ones it is unsure of.",
 		),
 	)
 }

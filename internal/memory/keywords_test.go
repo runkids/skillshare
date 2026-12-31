@@ -18,7 +18,7 @@ func TestRecallKeywordHints(t *testing.T) {
 	})
 	recall := func(query string) []Hit {
 		t.Helper()
-		hits, err := Recall(root, query, 10, History{})
+		hits, err := recallHits(root, query, 10, History{})
 		if err != nil {
 			t.Fatal(err)
 		}

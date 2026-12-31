@@ -773,9 +773,10 @@ _skillshare() {
                                 _arguments '1:command:(init list show write delete instructions recall doctor brief handoff resume archive restore recap)' $global_flags '--help[Show help]' '-h[Show help]'
                             else
                                 case ${words[2]} in
-                                    recall) extras_sub_flags=('--limit[Maximum hits]:count:' '--include-superseded[Include old decisions]' '--include-archived[Include archived notes]') ;;
+                                    recall) extras_sub_flags=('--limit[Maximum hits]:count:' '--include-superseded[Include old decisions]' '--include-archived[Include archived notes]' '--include-skipped[Include indexes, logs, drafts and deprecated notes]') ;;
                                     archive) extras_sub_flags=('--reason[Why the note no longer applies]:reason:' '--version[Last read hash]:hash:') ;;
                                     restore) extras_sub_flags=('--version[Last read hash]:hash:') ;;
+                                    init) extras_sub_flags=('--log[Record note changes in log.md]') ;;
                                     recap) extras_sub_flags=('--days[Days to look back]:count:') ;;
                                     brief) extras_sub_flags=('--query[Search terms]:query:' '--budget[Character budget]:count:' '--handoffs[Include local handoffs]') ;;
                                     handoff) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--apply[Apply creation or deletion]' '--completed[List completed handoffs]' '--delete[Delete a completed handoff]' '--version[Last read hash]:hash:') ;;

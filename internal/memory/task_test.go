@@ -15,14 +15,14 @@ func TestTaskBrief(t *testing.T) {
 		"INDEX.md":     "# Index\n\n## Pinned\n保留",
 		"ui/search.md": "# Dashboard\n\n## 搜尋\n避免重複渲染。\n",
 		"other.md":     "# 搜尋\n舊資料。",
-		"old.md":       "> Superseded by [new](other.md)\n",
-		"archive.md":   "> Archived: 2026-01-01\n> Reason: obsolete\n\n# History\n",
+		"old.md":       "---\nstatus: deprecated\nsuperseded_by: other.md\n---\n",
+		"archive.md":   archivedText("2026-01-01", "obsolete", "# History\n"),
 	})
-	hits, err := Recall(root, "Dashboard 搜尋，", 5, History{})
+	hits, err := recallHits(root, "Dashboard 搜尋，", 5, History{})
 	if err != nil || len(hits) == 0 || hits[0].Heading != "搜尋" || hits[0].Path != "ui/search.md" || hits[0].Partial {
 		t.Errorf("topic: %+v %v", hits, err)
 	}
-	hits, err = Recall(root, "Dashboard 修正搜尋渲染問題", 1, History{})
+	hits, err = recallHits(root, "Dashboard 修正搜尋渲染問題", 1, History{})
 	if err != nil || len(hits) != 1 || hits[0].Heading != "搜尋" || !hits[0].Partial {
 		t.Errorf("mixed task: %+v %v", hits, err)
 	}
@@ -41,9 +41,9 @@ func TestTaskBrief(t *testing.T) {
 func TestWatchSources(t *testing.T) {
 	project := t.TempDir()
 	root := recallCorpus(t, map[string]string{
-		"guide.md":   "# Guide\n> Watch: README.md#Build\n> Watch: README.md#Gone\n> Watch: absent.json\n> Watch: binary.md#Build\n> Watch: ../secret.md\n> Watch: link.md#Build\nWatch: lazy.md\n\n~~~\n> Watch: example.md\n~~~\n",
-		"old.md":     "> Superseded by [new](guide.md)\n\n> Watch: missing.md\n",
-		"history.md": "> Archived: 2025-01-01\n> Reason: obsolete\n\n> Watch: retired.md\n",
+		"guide.md":   "---\nsources:\n  - resource: cited.md\nx-skillshare-watch:\n  - README.md#Build\n  - README.md#Gone\n  - absent.json\n  - binary.md#Build\n  - ../secret.md\n  - link.md#Build\n---\n# Guide\n> Watch: quote.md\n\n[Link](linked.md)\n",
+		"old.md":     "---\nstatus: deprecated\nsuperseded_by: guide.md\nx-skillshare-watch: missing.md\n---\n",
+		"history.md": "---\nstatus: deprecated\nx-skillshare-archived-at: 2025-01-01\nx-skillshare-watch: retired.md\n---\n",
 	})
 	file := filepath.Join(project, "README.md")
 	if err := os.WriteFile(file, []byte("# Build\n~~~\n# Gone\n~~~\n"), 0600); err != nil {
@@ -92,13 +92,13 @@ func TestWatchSources(t *testing.T) {
 	}
 }
 
-func TestBriefSkipsNavigationAndWatchMetadata(t *testing.T) {
+func TestBriefSkipsNavigationAndMetadata(t *testing.T) {
 	root := recallCorpus(t, map[string]string{
 		"INDEX.md": "# Index",
-		"guide.md": "# Dashboard\n\n## Search\nCheck rendering.\n\n> Watch: README.md#Dashboard\n\n## Layout\nCheck width.\n\n> Watch: README.md#Dashboard\n",
+		"guide.md": "---\nx-skillshare-watch: README.md#Dashboard\n---\n# Dashboard\n\n## Search\nCheck rendering.\n\n## Layout\nCheck width.\n",
 	})
 	b, err := Brief(root, "", "Dashboard rendering", 2000, false)
-	if err != nil || strings.Contains(b.Text, "Watch:") || strings.Contains(b.Text, "Layout") || strings.Contains(b.Text, "1-1 Dashboard") || !strings.Contains(b.Text, "Check rendering.") {
+	if err != nil || strings.Contains(b.Text, "watch") || strings.Contains(b.Text, "Layout") || strings.Contains(b.Text, "4-4 Dashboard") || !strings.Contains(b.Text, "Check rendering.") {
 		t.Fatalf("brief: %s %v", b.Text, err)
 	}
 }

@@ -17,7 +17,7 @@ import (
 	"skillshare/internal/utils"
 )
 
-func runMemory(mode runMode, opts memoryOptions) error {
+func runMemory(mode runMode, opts memoryOptions) (err error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
@@ -38,7 +38,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		cfgPath, projectRoot = config.ProjectConfigPath(cwd), cwd
 		extras = cfg.Extras
 		initialize = func() error {
-			if err := memory.Init(root); err != nil {
+			if err := memory.Init(root, opts.log); err != nil {
 				return err
 			}
 			extra, found, err := memory.Extra(cfg.Extras)
@@ -60,7 +60,7 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		cfgPath = config.ConfigPath()
 		extras = cfg.Extras
 		initialize = func() error {
-			if err := memory.Init(root); err != nil {
+			if err := memory.Init(root, opts.log); err != nil {
 				return err
 			}
 			extra, found, err := memory.Extra(cfg.Extras)
@@ -72,10 +72,11 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		}
 	}
 	start := time.Now()
+	defer func() { err = memory.SafeError(err) }()
 	if slices.Contains([]string{"init", "write", "delete", "archive", "restore"}, opts.command) || opts.apply || opts.complete || opts.claim != "" {
 		defer func() {
 			entry := oplog.NewEntry("memory-"+opts.command, statusFromErr(err), time.Since(start))
-			entry.Args = map[string]any{"path": opts.path, "scope": modeString(mode)}
+			entry.Args = map[string]any{"path": memory.Loggable(opts.path), "scope": modeString(mode)}
 			if opts.command == "handoff" || opts.command == "resume" {
 				entry.Args["action"] = opts.handoffAction()
 			}
@@ -83,17 +84,19 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		}()
 	}
 	var result any
+	var logError string
 	switch opts.command {
 	case "init":
 		err = initialize()
 		result = map[string]any{"root": root}
 	case "recall":
-		var hits []memory.Hit
-		hits, err = memory.Recall(root, opts.path, opts.limit, memory.History{Superseded: opts.includeSuperseded, Archived: opts.includeArchived})
-		result = map[string]any{"hits": hits}
+		var results memory.Results
+		results, err = memory.Recall(root, opts.path, opts.limit, memory.History{Superseded: opts.includeSuperseded, Archived: opts.includeArchived, Skipped: opts.includeSkipped})
+		hits := results.Hits
+		result = results
 		if err == nil && !opts.json {
 			if len(hits) == 0 {
-				ui.Note("No matching passages.")
+				ui.Note(memoryNothing(results.State))
 			}
 			for _, hit := range hits {
 				fmt.Printf("%s:%d-%d  %s\n%s\n", hit.Path, hit.Start, hit.End, hit.Heading, hit.Excerpt)
@@ -104,19 +107,39 @@ func runMemory(mode runMode, opts memoryOptions) error {
 				if hit.Partial {
 					label = "Partial match"
 				}
-				fmt.Printf("%s: %s\n", label, strings.Join(hit.Matched, ", "))
+				fmt.Printf("%s: %s", label, strings.Join(hit.Matched, ", "))
+				if len(hit.Where) > 0 {
+					fmt.Print(" (in " + strings.Join(hit.Where, ", ") + ")")
+				}
+				fmt.Println()
+				if len(hit.Missing) > 0 {
+					fmt.Println("Missing:", strings.Join(hit.Missing, ", "))
+				}
 				if len(hit.Keywords) > 0 {
 					fmt.Println("Keywords:", strings.Join(hit.Keywords, ", "))
 				}
 				if hit.Archived {
 					fmt.Println("Archived")
 				}
-				if hit.Replaces != "" {
+				if hit.Skipped != "" {
+					fmt.Println("Normally left out:", hit.Skipped)
+				} else if hit.Status != "" {
+					fmt.Println("Status:", hit.Status)
+				}
+				if hit.Via != "" {
+					fmt.Println("Found through the note it replaces:", hit.Via)
+				} else if hit.Replaces != "" {
 					fmt.Println("Replaces:", hit.Replaces)
 				}
 				if hit.Warning != "" {
 					fmt.Println("Warning:", hit.Warning)
 				}
+			}
+			if left := memorySkipped(results.Skipped); left != "" {
+				ui.Note("Left out: " + left + ". Use --include-skipped to search them.")
+			}
+			for _, line := range memoryDiagnostics(len(hits) == 0, results.LeftOut, results.Unreadable) {
+				ui.Note(line)
 			}
 		}
 	case "doctor":
@@ -137,6 +160,18 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		result = brief
 		if err == nil && !opts.json {
 			fmt.Print(brief.Text)
+			// Standard output is the text to paste, and nothing else. It has no
+			// newline at its end, so the notice starts with one.
+			if left := memorySkipped(brief.Skipped); left != "" {
+				fmt.Fprintln(os.Stderr, "\nLeft out: "+left+". Use recall --include-skipped to search them.")
+			}
+			lines := memoryDiagnostics(brief.State != "", brief.LeftOut, brief.Unreadable)
+			if brief.State != "" {
+				lines = append([]string{memoryNothing(brief.State)}, lines...)
+			}
+			if len(lines) > 0 {
+				fmt.Fprintln(os.Stderr, "\n"+strings.Join(lines, "\n"))
+			}
 		}
 	case "handoff", "resume":
 		result, err = runMemoryHandoff(projectRoot, opts)
@@ -148,6 +183,10 @@ func runMemory(mode runMode, opts memoryOptions) error {
 			for _, note := range notes {
 				if note.Archived != "" {
 					fmt.Printf("%s\t%s\tarchived %s: %s\n", note.Path, note.Title, note.Archived, note.ArchiveReason)
+					continue
+				}
+				if status := note.UnusualStatus(); status != "" {
+					fmt.Printf("%s\t%s\tstatus %s\n", note.Path, note.Title, status)
 					continue
 				}
 				fmt.Printf("%s\t%s\n", note.Path, note.Title)
@@ -170,8 +209,13 @@ func runMemory(mode runMode, opts memoryOptions) error {
 		}
 		result, err = memory.Write(root, opts.path, content, opts.version)
 	case "delete":
-		err = memory.Delete(root, opts.path, opts.version)
-		result = map[string]any{"success": err == nil, "path": opts.path}
+		var deleted memory.Note
+		deleted, err = memory.Delete(root, opts.path, opts.version)
+		answer := map[string]any{"success": err == nil, "path": opts.path}
+		if deleted.LogError != "" {
+			answer["log_error"], answer["log_code"] = deleted.LogError, deleted.LogCode
+		}
+		logError, result = deleted.LogError, answer
 	case "archive":
 		result, err = memory.Archive(root, opts.path, opts.reason, opts.version, time.Now())
 	case "restore":
@@ -197,6 +241,12 @@ func runMemory(mode runMode, opts memoryOptions) error {
 	}
 	if opts.json {
 		return json.NewEncoder(os.Stdout).Encode(result)
+	}
+	if note, ok := result.(memory.Note); ok {
+		logError = note.LogError
+	}
+	if logError != "" {
+		defer func() { ui.Warning("The note was changed, but log.md was not updated: %s", logError) }()
 	}
 	switch opts.command {
 	case "init":
@@ -225,6 +275,57 @@ func runMemory(mode runMode, opts memoryOptions) error {
 	return nil
 }
 
+// memoryNothing says why a search has no hits.
+func memoryNothing(state string) string {
+	switch state {
+	case memory.StateMissing:
+		return "No matching passages: the notes folder does not exist yet. `skillshare extras memory init` creates it."
+	case memory.StateEmpty:
+		return "No matching passages: there are no notes yet."
+	}
+	return "No matching passages."
+}
+
+// memoryDiagnostics names the files a search could not read and, when it found
+// nothing, how to reach the notes left out that hold every word.
+func memoryDiagnostics(nothing bool, leftOut map[string]int, unreadable []string) []string {
+	var lines []string
+	if len(unreadable) > 0 {
+		lines = append(lines, "Could not be read: "+strings.Join(unreadable, ", "))
+	}
+	if !nothing {
+		return lines
+	}
+	var left []string
+	if n := leftOut[memory.LeftArchived]; n > 0 {
+		left = append(left, fmt.Sprintf("%d archived (recall --include-archived)", n))
+	}
+	if n := leftOut[memory.LeftSuperseded]; n > 0 {
+		left = append(left, fmt.Sprintf("%d superseded (recall --include-superseded)", n))
+	}
+	if skipped := memorySkipped(leftOut); skipped != "" {
+		left = append(left, skipped+" (recall --include-skipped)")
+	}
+	if len(left) > 0 {
+		lines = append(lines, "Every word is in notes that search leaves out: "+strings.Join(left, ", "))
+	}
+	return lines
+}
+
+// memorySkipped lists how many notes a search left out, by reason.
+func memorySkipped(counts map[string]int) string {
+	var parts []string
+	for _, reason := range []struct{ key, label string }{
+		{memory.SkipIndex, "index"}, {memory.SkipLog, "log"}, {memory.SkipDraft, "draft"},
+		{memory.SkipDeprecated, "deprecated"}, {memory.SkipStatus, "unknown status"},
+	} {
+		if n := counts[reason.key]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, reason.label))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
 func readMemoryInput(from string) (string, error) {
 	input := os.Stdin
 	if from != "-" {
@@ -246,6 +347,8 @@ func printMemoryRecap(report memory.RecapReport) {
 		since = since[:10]
 	}
 	switch {
+	case report.Mode == memory.RecapLog:
+		fmt.Printf("Last %d days (since %s), as recorded in log.md\n", report.Days, since)
 	case report.Mode == memory.RecapFileTimes:
 		fmt.Printf("Last %d days (since %s), by file modification time\n", report.Days, since)
 	case report.Baseline == "":
@@ -256,13 +359,24 @@ func printMemoryRecap(report memory.RecapReport) {
 	if len(report.Changes) == 0 {
 		ui.Note("No note changed in this period.")
 	}
-	for _, kind := range []string{"added", "edited", "superseded", "archived", "restored", "removed", "uncommitted", "modified"} {
+	for _, kind := range []string{"added", "edited", "superseded", "archived", "restored", "moved", "removed", "uncommitted", "modified"} {
 		if count := report.Counts[kind]; count > 0 {
 			fmt.Printf("%s\t%d\n", kind, count)
 		}
 	}
 	for _, change := range report.Changes {
-		fmt.Printf("%s\t%s\n", change.Kind, change.Path)
+		line := change.Kind + "\t" + change.Path
+		if change.From != "" {
+			line += "\tfrom " + change.From
+		}
+		if len(change.Events) > 1 {
+			var events []string
+			for _, e := range change.Events {
+				events = append(events, e.Date+" "+e.Kind)
+			}
+			line += "\t" + strings.Join(events, ", ")
+		}
+		fmt.Println(line)
 	}
 	for _, limit := range report.Limitations {
 		ui.Note(limit.Text())

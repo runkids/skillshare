@@ -9,6 +9,11 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
+// markdown is built once: making a parser costs more than reading a short note.
+// It holds nothing of a document, whose state is in a context of its own, and
+// may be used by several requests at a time.
+var markdown = goldmark.DefaultParser()
+
 type passage struct {
 	Level         int
 	Heading, Body string
@@ -28,7 +33,7 @@ func splitSections(content string, maxLevel int, search bool) ([]passage, map[in
 	hints := map[int][]string{}
 	var omit []int
 	source := []byte(content)
-	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
+	doc := markdown.Parse(text.NewReader(source))
 	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
 	var sections []passage
 	section := passage{Start: 1}
@@ -65,22 +70,12 @@ func splitSections(content string, maxLevel int, search bool) ([]passage, map[in
 					seg := p.Lines().At(i)
 					raw := string(seg.Value(source))
 					value, ok := strings.CutPrefix(strings.TrimSpace(raw), "Keywords:")
-					watch := watchTarget(content, seg.Start, raw) != ""
-					review := i+1 < p.Lines().Len() && reviewAt(content, seg.Start-2) != nil
-					if !ok && !review && !watch {
+					if !ok {
 						continue
 					}
 					line += strings.Count(content[offset:seg.Start], "\n")
 					offset = seg.Start
 					omit = append(omit, line)
-					if watch {
-						continue
-					}
-					if review {
-						omit = append(omit, line+1)
-						i++
-						continue
-					}
 					for _, hint := range strings.Split(strings.ToLower(value), ",") {
 						if hint = strings.TrimSpace(hint); hint != "" && !slices.Contains(hints[section.Start], hint) {
 							hints[section.Start] = append(hints[section.Start], hint)
@@ -110,16 +105,13 @@ func splitSections(content string, maxLevel int, search bool) ([]passage, map[in
 
 // Parse actual Markdown paragraphs so unrelated lists and fenced examples
 // cannot hide or manufacture duplicate prose.
-func paragraphs(n Note, watches *[]sourceWatch) []passage {
-	content := n.Content
+func paragraphs(n Note) []passage {
+	content := n.body()
 	source := []byte(content)
-	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
+	doc := markdown.Parse(text.NewReader(source))
 	var result []passage
-	offset, line := 0, 1
+	offset, line := 0, 1+n.bodyLine()
 	for node := doc.FirstChild(); node != nil; node = node.NextSibling() {
-		if watches != nil && node.Kind() == ast.KindBlockquote {
-			offset, line = watchQuote(n, node, source, watches, offset, line)
-		}
 		if node.Kind() != ast.KindParagraph || node.Lines().Len() == 0 {
 			continue
 		}

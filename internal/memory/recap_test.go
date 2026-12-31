@@ -57,7 +57,7 @@ func recapLimits(report RecapReport) []string {
 func TestRecapComparesWithGitBaseline(t *testing.T) {
 	repo := t.TempDir()
 	root := filepath.Join(repo, "docs", "team memory")
-	marker := "> Archived: 2026-12-30\n> Reason: Fixed upstream\n\n"
+	marker := archivedText("2026-12-30", "Fixed upstream", "")
 	body := "# Note\nSECRET-BODY-TEXT stays out of the recap.\n"
 	// Git quotes this name in its output. Windows does not allow the quotes themselves.
 	unusual := "發版 \"q\".md"
@@ -98,7 +98,7 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 	recapFiles(t, repo, map[string]string{
 		"docs/team memory/flip.md":       body,
 		"docs/team memory/revive.md":     body,
-		"docs/team memory/replace.md":    "> Superseded by [new](new.md)\n\n" + body,
+		"docs/team memory/replace.md":    "---\nstatus: deprecated\nsuperseded_by: new.md\n---\n" + body,
 		"docs/team memory/" + unusual:    body + "更多。\n",
 		"docs/team memory/eol.md":        strings.ReplaceAll(body, "\n", "\r\n"),
 		"docs/team memory/draft.md":      body,

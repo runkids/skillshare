@@ -845,6 +845,8 @@ export extern "skillshare extras memory" [
     --limit: int             # recall: maximum hits
     --include-superseded     # recall: include old decisions
     --include-archived       # recall: include archived notes
+    --include-skipped        # recall: include indexes, logs, drafts and deprecated notes
+    --log                    # init: record note changes in log.md
     --reason: string         # archive: why the note no longer applies
     --days: int              # recap: days to look back
     --query: string          # brief: search terms
