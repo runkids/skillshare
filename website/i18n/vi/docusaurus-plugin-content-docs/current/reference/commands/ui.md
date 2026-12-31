@@ -265,9 +265,11 @@ location /skillshare/ {
 ### Caddy
 
 ```
-handle_path /skillshare/* {
+handle /skillshare/* {
     reverse_proxy 127.0.0.1:19420
 }
+
+redir /skillshare /skillshare/
 ```
 
 Giữ header `Host` của trình duyệt, kể cả cổng của nó, như cả hai ví dụ làm. Dashboard khớp `Host` với trusted origin, và từ chối thay đổi khi `Origin` của yêu cầu không khớp `Host` của nó, vì vậy website khác không thể thực hiện thay đổi qua trình duyệt của bạn. Caddy giữ `Host` theo mặc định; không viết lại nó bằng `header_up Host`.

@@ -264,9 +264,11 @@ location /skillshare/ {
 ### Caddy
 
 ```
-handle_path /skillshare/* {
+handle /skillshare/* {
     reverse_proxy 127.0.0.1:19420
 }
+
+redir /skillshare /skillshare/
 ```
 
 如兩個範例所示，請保留瀏覽器的 `Host` 標頭，包括連接埠。dashboard 會將 `Host` 與 trusted origin 比對，而且請求的 `Origin` 與 `Host` 不一致時，dashboard 會拒絕變更，這樣其他網站就無法透過你的瀏覽器進行變更。Caddy 預設會保留 `Host`，不要用 `header_up Host` 改寫它。

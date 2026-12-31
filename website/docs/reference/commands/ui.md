@@ -265,9 +265,11 @@ location /skillshare/ {
 ### Caddy
 
 ```
-handle_path /skillshare/* {
+handle /skillshare/* {
     reverse_proxy 127.0.0.1:19420
 }
+
+redir /skillshare /skillshare/
 ```
 
 Keep the browser's `Host` header, including its port, as both examples do. The dashboard matches `Host` against the trusted origins, and refuses a change when the request's `Origin` does not match its `Host`, so another website cannot make changes through your browser. Caddy keeps `Host` by default; do not rewrite it with `header_up Host`.
