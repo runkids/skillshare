@@ -329,6 +329,9 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .hb-roll {
+      transition: none;
+    }
     @starting-style {
       .hb-side {
         transform: none;
