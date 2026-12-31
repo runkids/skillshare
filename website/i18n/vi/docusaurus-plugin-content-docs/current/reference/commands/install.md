@@ -663,7 +663,7 @@ Token của nhà cung cấp chỉ được gửi qua HTTPS trên cổng mặc đ
 
 Biến riêng theo nền tảng được ưu tiên hơn `SKILLSHARE_GIT_TOKEN`.
 
-Token tới git qua trình trợ giúp thông tin xác thực theo phạm vi máy chủ, vì vậy nó không bao giờ xuất hiện trong đối số tiến trình như đầu ra `ps`. Trong khi token áp dụng cho một máy chủ, git không hỏi trình trợ giúp thông tin xác thực hoặc keychain của riêng bạn cho máy chủ đó và không lưu gì ở đó.
+Token tới git qua trình trợ giúp thông tin xác thực theo phạm vi máy chủ và cổng của URL, vì vậy nó không bao giờ xuất hiện trong đối số tiến trình như đầu ra `ps`. Trong khi token áp dụng cho một máy chủ và cổng, git không hỏi trình trợ giúp thông tin xác thực hoặc keychain của riêng bạn cho địa chỉ đó và không lưu gì ở đó.
 
 Đừng đặt token ngay trong URL. `config.yaml` và `skills.lock.json` của dự án, cũng như chỉ mục mà [`hub index`](./hub.md) ghi ra, không chứa thông tin đăng nhập của URL nguồn, nên đồng đội cần có quyền truy cập riêng vào repo. Máy đã cài bằng thông tin đăng nhập giữ lại nó để cập nhật, trong bản ghi cài đặt (`.metadata.json`) và trong bản clone của tracked repo; `skillshare push` mang theo bản ghi global. Đến v0.38.10, các tệp dự án và chỉ mục cũng chứa thông tin đăng nhập. Chạy lại `hub index` để có chỉ mục sạch. Việc cập nhật và `install -p` không thay đổi các mục dự án đã chứa thông tin đăng nhập, vì đồng đội có thể đang cài bằng nó: [`skillshare doctor -p`](./doctor.md) liệt kê các mục đó. Hãy xóa nó khỏi URL trong cả hai tệp và thu hồi token đã được commit. Máy đã cài bằng token đó vẫn tiếp tục dùng nó cho đến khi bạn cài lại một lần bằng URL không có thông tin đăng nhập, kèm các tùy chọn như lần đầu, chẳng hạn `--track` hoặc `--into`, và `--force`, tùy chọn này bỏ các thay đổi cục bộ.
 
