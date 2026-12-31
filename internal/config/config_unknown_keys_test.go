@@ -3,9 +3,12 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestUnknownKeyPathsNamesMisspeltKeys(t *testing.T) {
@@ -199,6 +202,62 @@ func TestUnknownKeyPathsAcceptsMergeKeys(t *testing.T) {
 	for _, data := range []string{mergeConfig, mergeListConfig} {
 		if paths := unknownKeyPaths([]byte(data)); len(paths) != 0 {
 			t.Errorf("unexpected warnings for YAML merge: %v", paths)
+		}
+	}
+}
+
+type inlineShared struct {
+	Foo string `yaml:"foo"`
+}
+
+type InlineBase struct {
+	Foo string `yaml:"foo"`
+}
+
+type InlineCount int
+
+// The YAML decoder in strict mode is the reference: configField must know
+// exactly the keys it accepts.
+func TestConfigFieldFollowsYAMLInlineRules(t *testing.T) {
+	cases := []struct {
+		name string
+		typ  any
+		keys map[string]string // key to a value the decoder can read into it
+	}{
+		{"embedded without inline", struct{ InlineBase }{}, map[string]string{"foo": "x", "inlinebase": "{foo: x}"}},
+		{"embedded pointer without inline", struct{ *InlineBase }{}, map[string]string{"foo": "x", "inlinebase": "{foo: x}"}},
+		{"embedded non-struct", struct{ InlineCount }{}, map[string]string{"inlinecount": "1"}},
+		{"inline embedded", struct {
+			InlineBase `yaml:",inline"`
+		}{}, map[string]string{"foo": "x", "inlinebase": "{foo: x}"}},
+		{"inline embedded pointer", struct {
+			*InlineBase `yaml:",inline"`
+		}{}, map[string]string{"foo": "x", "inlinebase": "{foo: x}"}},
+		{"inline embedded unexported", struct {
+			inlineShared `yaml:",inline"`
+		}{}, map[string]string{"foo": "x", "inlineshared": "{foo: x}"}},
+		{"inline named field", struct {
+			Base InlineBase `yaml:",omitempty,inline"`
+		}{}, map[string]string{"foo": "x", "base": "{foo: x}"}},
+		{"field after an inline map", struct {
+			Rest map[string]string `yaml:",inline"`
+			Foo  string            `yaml:"foo"`
+		}{}, map[string]string{"foo": "x"}},
+	}
+	for _, tc := range cases {
+		typ := reflect.TypeOf(tc.typ)
+		for key, value := range tc.keys {
+			t.Run(tc.name+"/"+key, func(t *testing.T) {
+				dec := yaml.NewDecoder(strings.NewReader(key + ": " + value + "\n"))
+				dec.KnownFields(true)
+				err := dec.Decode(reflect.New(typ).Interface())
+				if err != nil && !strings.Contains(err.Error(), "not found in type") {
+					t.Fatal(err)
+				}
+				if _, known := configField(typ, key); known != (err == nil) {
+					t.Errorf("configField knows %q = %v, yaml decode error = %v", key, known, err)
+				}
+			})
 		}
 	}
 }
