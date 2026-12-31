@@ -95,6 +95,18 @@ func TestHandleAvailableTargets_GeminiCLI(t *testing.T) {
 	if !availableTargetDetected(t, s, "gemini") {
 		t.Error("Gemini CLI installation marker was ignored")
 	}
+
+	t.Run("project mode ignores custom GEMINI_CLI_HOME", func(t *testing.T) {
+		ps, projectRoot := newTestProjectServerWithExtras(t, nil)
+		t.Chdir(projectRoot)
+		t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+		if err := os.MkdirAll(filepath.Join(projectRoot, ".gemini"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if !availableTargetDetected(t, ps, "gemini") {
+			t.Error("project mode gemini with .gemini/ should stay detected even with custom GEMINI_CLI_HOME")
+		}
+	})
 }
 
 func availableTargetDetected(t *testing.T, s *Server, name string) bool {
