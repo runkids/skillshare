@@ -588,3 +588,29 @@ func TestMemoryGuidance_ProjectClaudeAlternateLinkKeepsPrimary(t *testing.T) {
 		t.Fatalf("lost primary guidance: %+v", got)
 	}
 }
+
+func TestMemoryGuidance_ProjectClaudeSharedAliases(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "claude"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(root, "shared.md")
+	if err := os.WriteFile(shared, []byte("rules\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"CLAUDE.md", ".claude/CLAUDE.md"} {
+		if err := os.Symlink(shared, filepath.Join(root, file)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan := planGuidanceFor(t, s, `["claude"]`)
+	applyGuidance(t, s, `["claude"]`, plan.Token)
+	removal := readReview(t, reviewCall(t, s, "POST", "extras/memory/guidance/plan", `{"remove":["claude"]}`, 200))
+	if len(removal.Changes) != 1 || removal.Changes[0].Path != shared {
+		t.Fatalf("expected one change to the shared file: %+v", removal)
+	}
+}
