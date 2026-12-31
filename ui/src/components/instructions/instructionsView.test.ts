@@ -15,6 +15,8 @@ import {
   defaultShareName,
   managedBlocks,
   readChain,
+  readersOf,
+  readersSummary,
   saveCopiesSummary,
   importDecor,
   importLines,
@@ -337,6 +339,77 @@ describe('connect and restore plans', () => {
       ],
     });
     expect(rowHint(both, general)).toEqual({ kind: 'alsoUses', names: ['team'] });
+  });
+});
+
+describe('readersSummary', () => {
+  const file: SharedInstructionsFile = {
+    name: 'general',
+    file: 'AGENTS.md',
+    path: '/x/general/AGENTS.md',
+    exists: true,
+    size: 100,
+    chars: 100,
+    targets: 0,
+  };
+  const reader = (
+    name: string,
+    status: string,
+    reason?: 'directory',
+  ): SharedInstructionsTarget => ({
+    name,
+    path: `/h/${name}/AGENTS.md`,
+    import: false,
+    exists: true,
+    assigned: [{ name: 'general', mode: 'copy', status, reason }],
+  });
+
+  it('counts a target that reads the file of a connected one', () => {
+    const rider: SharedInstructionsTarget = {
+      ...reader('warp', 'synced'),
+      same_as: 'universal',
+      assigned: [],
+    };
+    const own: SharedInstructionsTarget = { ...reader('zed', 'synced'), assigned: [] };
+    expect(readersOf([reader('universal', 'synced'), rider, own], 'general')).toHaveLength(2);
+  });
+
+  it('brings out the rows with a problem and counts them', () => {
+    const drift = reader('pi', 'drift');
+    const edited = reader('codex', 'modified');
+    expect(readersSummary([reader('amp', 'synced'), drift, edited], file)).toMatchObject({
+      attention: 2,
+      behind: [drift],
+      front: [drift, edited],
+    });
+  });
+
+  it('leaves them in the details when they are many', () => {
+    const targets = ['a', 'b', 'c', 'd'].map((name) => reader(name, 'drift'));
+    expect(readersSummary(targets, file)).toMatchObject({ attention: 4, front: [] });
+  });
+
+  it('does not offer to sync over a folder that is in the way', () => {
+    const blocked = reader('pi', 'not synced', 'directory');
+    expect(readersSummary([blocked], file)).toMatchObject({ behind: [], front: [blocked] });
+  });
+
+  it('says nothing about a target that does not read the file', () => {
+    const own = { ...reader('zed', 'drift'), assigned: [], max_chars: 10 };
+    expect(readersSummary([own], file).attention).toBe(0);
+  });
+
+  it('brings out another location that fell behind', () => {
+    const location: InstructionLocation = {
+      path: '/n',
+      file: '/n/AGENTS.md',
+      mode: 'copy',
+      status: 'drift',
+    };
+    expect(readersSummary([], { ...file, locations: [location] })).toMatchObject({
+      attention: 1,
+      frontLocations: [location],
+    });
   });
 });
 

@@ -165,6 +165,9 @@ describe('Turning a target on or off', () => {
     HTMLElement.prototype.scrollIntoView = vi.fn();
   });
 
+  /** A file that is read already keeps its targets under one line. */
+  const openDetails = async () =>
+    userEvent.click(await screen.findByRole('button', { name: /Details/ }));
   const press = async (name: string) =>
     userEvent.click(await screen.findByRole('switch', { name: `${name} uses personal` }));
 
@@ -260,6 +263,7 @@ describe('Turning a target on or off', () => {
       target('gemini', { assigned: [{ name: 'personal', mode: 'prepend', status: 'synced' }] }),
     );
     renderAt('/extras?tab=instructions');
+    await openDetails();
     await userEvent.click(
       await screen.findByRole('combobox', { name: 'How gemini gets personal' }),
     );
@@ -293,6 +297,7 @@ describe('Turning a target on or off', () => {
       }),
     );
     renderAt('/extras?tab=instructions&file=personal');
+    await openDetails();
     await press('claude');
     const restore = within(await screen.findByRole('dialog')).getByRole('button', {
       name: 'Restore',
@@ -340,6 +345,30 @@ describe('Turning a target on or off', () => {
     );
   });
 
+  it('opens on the row of the target whose page led here', async () => {
+    serve(
+      target('claude', {
+        import: true,
+        assigned: [{ name: 'personal', mode: 'import', status: 'synced' }],
+      }),
+      target('gemini'),
+    );
+    renderAt('/extras?tab=instructions&target=gemini');
+    expect(await screen.findByRole('switch', { name: 'gemini uses personal' })).toBeInTheDocument();
+  });
+
+  it('keeps only the picks that stay on screen when the details close', async () => {
+    const on = (status: string) => [{ name: 'personal', mode: 'copy', status } as const];
+    serve(target('gemini', { assigned: on('drift') }), target('codex', { assigned: on('synced') }));
+    renderAt('/extras?tab=instructions&file=personal');
+    await openDetails();
+    await userEvent.click(await screen.findByRole('checkbox', { name: /gemini/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /codex/ }));
+    await screen.findByRole('toolbar', { name: /2/ });
+    await userEvent.click(screen.getByRole('button', { name: /Hide/ }));
+    expect(await screen.findByRole('toolbar', { name: /1/ })).toBeInTheDocument();
+  });
+
   it('stops a restore of several targets when a later one no longer matches its preview', async () => {
     let later = false;
     vi.mocked(api.previewSharedAssign).mockImplementation((targets) =>
@@ -357,6 +386,7 @@ describe('Turning a target on or off', () => {
       target('codex', { import: true, assigned: [{ ...on, name: 'team' }, on] }),
     );
     renderAt('/extras?tab=instructions&file=personal');
+    await openDetails();
     await userEvent.click(await screen.findByRole('button', { name: 'Restore all' }));
     const restore = within(await screen.findByRole('dialog')).getByRole('button', {
       name: 'Restore',

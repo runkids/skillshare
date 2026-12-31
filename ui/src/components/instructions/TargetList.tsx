@@ -1,5 +1,5 @@
 import { targetDisplay } from '../../lib/targetDisplay';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
@@ -16,18 +16,21 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import { targetLabel } from '../mcp/mcpView';
 import Reveal from '../Reveal';
+import RevealList from '../RevealList';
 import { Select } from '../Select';
 import Switch from '../Switch';
 import Tooltip from '../Tooltip';
 import type { ModeOption, RowHint } from './instructionsView';
 import {
   blockMode,
+  isProblem,
   modeOptions,
   needsSync,
   pickedMode,
   rowHint,
   statusLabel,
   statusTone,
+  targetTrouble,
   usesOf,
 } from './instructionsView';
 
@@ -40,18 +43,11 @@ const GROUPS: { id: Group; tone: string }[] = [
   { id: 'connected', tone: 'ok' },
   { id: 'own', tone: 'off' },
 ];
-// Hints that say something is wrong, or stands in the way, whether the target is on or off.
-const PROBLEMS = [
-  'sameAs',
-  'folderLink',
-  'directory',
-  'noSource',
-  'notSynced',
-  'gooseLink',
-  'tooLong',
-];
+// Each row can come and go by itself, so it draws the line above it.
+const LINE = '[border-top:var(--sep)]';
 
-/** The targets of a shared file, one row each, and after them whatever else it is put in. */
+/** The targets of a shared file, one row each, below the line that sums them up. The ones in `front`
+ *  always show; the rest, and whatever else the file is put in, open with the details. */
 export default function TargetList({
   file,
   targets,
@@ -65,7 +61,11 @@ export default function TargetList({
   onResolve,
   onPeek,
   onSync,
-  onSyncAll,
+  front,
+  frontRows,
+  open,
+  sought,
+  tools,
   children,
 }: {
   file: SharedInstructionsFile;
@@ -81,14 +81,21 @@ export default function TargetList({
   onResolve: (tg: SharedInstructionsTarget, action: 'collect' | 'reapply', block: boolean) => void;
   onPeek: (tg: SharedInstructionsTarget) => void;
   onSync: (tg: SharedInstructionsTarget) => void;
-  /** Undefined when nothing can be synced. */
-  onSyncAll?: () => void;
+  front: SharedInstructionsTarget[];
+  /** Other locations that show with them. */
+  frontRows: ReactNode;
+  /** The details are open. */
+  open: boolean;
+  /** What to do with all of them at once. */
+  /** What the search starts with. */
+  sought?: string;
+  tools: { select: ReactNode; actions: ReactNode };
   /** Rows below the targets: other locations. */
   children: ReactNode;
 }) {
   const t = useT();
   const name = file.name;
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(sought ?? '');
   const [opened, setOpened] = useState<Partial<Record<Group, boolean>>>({});
   // Only a click on a group moves it: groups open on arrival, or opened by a search, are just there.
   const [moves, setMoves] = useState(false);
@@ -132,7 +139,7 @@ export default function TargetList({
   /** How the target reads the file, or what is in the way. */
   const sentence = (tg: SharedInstructionsTarget): { text: string; warn?: boolean }[] => {
     const hint = rowHint(tg, file);
-    if (hint && (PROBLEMS.includes(hint.kind) || hint.kind === 'drift'))
+    if (hint && (isProblem(hint) || hint.kind === 'sameAs' || hint.kind === 'drift'))
       return [{ text: hintText(hint), warn: hint.kind !== 'sameAs' }];
     const also = hint ? [{ text: hintText(hint) }] : [];
     const a = tg.assigned.find((x) => x.name === name);
@@ -153,7 +160,7 @@ export default function TargetList({
     const label = t('instructions.shared.switch', { target: tg.name, name });
     const behind = on && !a?.reason && ['not synced', 'drift'].includes(a?.status ?? '');
     return (
-      <div key={tg.name} className={`ss-r !block !p-0 ${selected.has(tg.name) ? 'sel' : ''}`}>
+      <div className={`ss-r !block !p-0 ${LINE} ${selected.has(tg.name) ? 'sel' : ''}`}>
         <div className="flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <span className="ss-first flex-[1_1_300px]">
             <span className="ss-lead">
@@ -310,36 +317,31 @@ export default function TargetList({
     (tg.same_as && targets.find((x) => x.name === tg.same_as)) || tg;
   const groupOf = (tg: SharedInstructionsTarget): Group =>
     stale.has(tg.name) ? 'stale' : isOn(reads(tg)) ? 'connected' : 'own';
-  // Something the keeper has to see, so its group starts open.
-  const needsLook = (tg: SharedInstructionsTarget) => {
-    const a = tg.assigned.find((x) => x.name === name);
-    const hint = rowHint(tg, file);
-    return (
-      Boolean(held[tg.name]) ||
-      a?.status === 'modified' ||
-      (!!hint && hint.kind !== 'sameAs' && PROBLEMS.includes(hint.kind))
-    );
-  };
+  const inFront = new Set(front.map((tg) => tg.name));
+  const rest = targets.filter((tg) => !inFront.has(tg.name));
   const wanted = query.trim().toLowerCase();
+  const matches = (tg: SharedInstructionsTarget) => tg.name.toLowerCase().includes(wanted);
   const groups = GROUPS.map((g) => {
-    const all = targets.filter((tg) => groupOf(tg) === g.id);
+    const all = rest.filter((tg) => groupOf(tg) === g.id);
     const label = t(`instructions.group.${g.id}`);
-    const found =
-      !wanted || label.toLowerCase().includes(wanted)
-        ? all
-        : all.filter((tg) => tg.name.toLowerCase().includes(wanted));
-    const open = wanted ? true : (opened[g.id] ?? (g.id === 'stale' || all.some(needsLook)));
-    return { ...g, label, rows: found, open };
+    const found = !wanted || label.toLowerCase().includes(wanted) ? all : all.filter(matches);
+    // Something the keeper has to see starts its group open.
+    const look = all.some((tg) => Boolean(held[tg.name]) || targetTrouble(tg, file));
+    return { ...g, label, rows: found, open: wanted ? true : (opened[g.id] ?? look) };
   }).filter((g) => g.rows.length > 0);
+  const byName = (tg: SharedInstructionsTarget) => tg.name;
 
   return (
-    <div className="ss-list">
-      {!grouped ? (
-        targets.map(row)
-      ) : (
-        <>
-          <div className="ss-r !py-2.5">
-            <label className="ss-inp h-[34px] w-full">
+    <>
+      <RevealList items={front} keyOf={byName}>
+        {row}
+      </RevealList>
+      {frontRows}
+      <Reveal open={open} still>
+        <div className={`ss-r flex-wrap !gap-y-2 !py-2.5 ${LINE}`}>
+          {tools.select}
+          {grouped ? (
+            <label className="ss-inp h-[34px] min-w-0 flex-[1_1_200px]">
               <Search size={15} className="shrink-0 text-ink-3" />
               <input
                 type="search"
@@ -352,59 +354,70 @@ export default function TargetList({
                 aria-label={t('instructions.search.targets')}
               />
             </label>
-          </div>
-          {groups.length === 0 && (
-            <div className="ss-r text-[13px] text-ink-3">{t('instructions.search.none')}</div>
+          ) : (
+            <h3 className="min-w-0 flex-1 text-[13px] font-semibold">
+              {t('instructions.detail.targets')}
+            </h3>
           )}
-          {groups.map((g) => (
-            <Fragment key={g.id}>
-              <div
-                className={`group ss-r !min-h-11 !py-1.5 ${wanted ? '' : 'link'} ${moves ? 'transition-colors duration-200' : ''} ${g.open ? 'bg-sunken' : ''}`}
-              >
-                <button
-                  type="button"
-                  aria-expanded={g.open}
-                  disabled={Boolean(wanted)}
-                  className="flex min-h-7 min-w-0 flex-1 items-center gap-2.5 text-start text-[13px] after:absolute after:inset-0"
-                  onClick={() => {
-                    setMoves(true);
-                    setOpened((prev) => ({ ...prev, [g.id]: !g.open }));
-                  }}
-                >
-                  <ChevronRight
-                    size={15}
-                    className={`shrink-0 text-ink-3 ${moves ? 'transition-transform' : ''} duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${g.open ? 'rotate-90' : ''}`}
-                  />
-                  <span className={`ss-st ${g.tone}`}>{g.label}</span>
-                  <span className="ss-cnt">{g.rows.length}</span>
-                  <AgentStack
-                    targets={g.rows.map((tg) => tg.name)}
-                    max={6}
-                    showRest
-                    className={`ms-auto group-hover:[&>.ss-at]:shadow-[0_0_0_2px_var(--sunken)] ${moves ? 'transition-opacity duration-200' : ''} ${g.open ? 'opacity-0' : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
-                {g.id === 'stale' && onSyncAll && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="relative z-10"
-                    disabled={busy}
-                    onClick={onSyncAll}
-                  >
-                    {t('instructions.sync.all')}
-                  </Button>
-                )}
+          <span className="ml-auto flex shrink-0 items-center gap-1">{tools.actions}</span>
+        </div>
+        {!grouped ? (
+          <RevealList items={rest} keyOf={byName}>
+            {row}
+          </RevealList>
+        ) : (
+          <>
+            {/* A target already shown above is not missing. */}
+            {groups.length === 0 && !front.some(matches) && (
+              <div className={`ss-r text-[13px] text-ink-3 ${LINE}`}>
+                {t('instructions.search.none')}
               </div>
-              <Reveal open={g.open} className={`ss-rv ${moves ? '' : '!transition-none'}`}>
-                {g.open ? g.rows.map(row) : null}
-              </Reveal>
-            </Fragment>
-          ))}
-        </>
-      )}
-      {children}
-    </div>
+            )}
+            <RevealList items={groups} keyOf={(g) => g.id} still={Boolean(wanted)}>
+              {(g) => (
+                <>
+                  <div
+                    className={`group ss-r !min-h-11 !py-1.5 ${LINE} ${wanted ? '' : 'link'} ${moves ? 'transition-colors duration-200' : ''} ${g.open ? 'bg-sunken' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={g.open}
+                      disabled={Boolean(wanted)}
+                      className="flex min-h-7 min-w-0 flex-1 items-center gap-2.5 text-start text-[13px] after:absolute after:inset-0"
+                      onClick={() => {
+                        setMoves(true);
+                        setOpened((prev) => ({ ...prev, [g.id]: !g.open }));
+                      }}
+                    >
+                      <ChevronRight
+                        size={15}
+                        className={`shrink-0 text-ink-3 ${moves ? 'transition-transform' : ''} duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${g.open ? 'rotate-90' : ''}`}
+                      />
+                      <span className={`ss-st ${g.tone}`}>{g.label}</span>
+                      <span className="ss-cnt">{g.rows.length}</span>
+                      <AgentStack
+                        targets={g.rows.map(byName)}
+                        max={6}
+                        showRest
+                        className={`ms-auto group-hover:[&>.ss-at]:shadow-[0_0_0_2px_var(--sunken)] ${moves ? 'transition-opacity duration-200' : ''} ${g.open ? 'opacity-0' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                  <Reveal open={g.open} className={moves ? '' : '!transition-none'}>
+                    {g.open ? (
+                      <RevealList items={g.rows} keyOf={byName} still={Boolean(wanted)}>
+                        {row}
+                      </RevealList>
+                    ) : null}
+                  </Reveal>
+                </>
+              )}
+            </RevealList>
+          </>
+        )}
+        {children}
+      </Reveal>
+    </>
   );
 }

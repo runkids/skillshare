@@ -9,6 +9,8 @@ import { fileName, shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
 import Button from '../Button';
 import CopyButton from '../CopyButton';
+import Reveal from '../Reveal';
+import RevealList from '../RevealList';
 import Spinner from '../Spinner';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import ClosedHandoffs from './ClosedHandoffs';
@@ -72,18 +74,27 @@ export default function MemoryHandoffs({
   const current = all.find((handoff) => handoffKey(handoff) === opened);
   // It went away. Another one saved under its name later must not open by itself.
   if (opened && data && !current) setOpened('');
+  // With nothing to list, the heading is all there is, on one line.
+  const empty = !!data && !error && all.length + invalid.length === 0;
   return (
     <section
       id={id}
-      className="flex min-w-0 scroll-mt-6 flex-col gap-3"
+      className="flex min-w-0 scroll-mt-6 flex-col"
       aria-label={t('memory.handoff.title')}
     >
-      <div className="flex flex-wrap items-center gap-2 pt-1.5 pl-1">
+      {/* One tree for both, so the focus stays on the button when the last handoff goes. */}
+      <div
+        className={`flex flex-wrap items-center gap-2 ${empty ? 'ss-list px-4 py-2.5' : 'pt-1.5 pl-1'}`}
+      >
         <h3 className="text-[15px] font-bold">{t('memory.handoff.title')}</h3>
-        <span className="text-[12.5px] text-ink-3">
-          {t(isProjectMode ? 'memory.handoff.about' : 'memory.handoff.aboutGlobal')}
+        <span className={`text-[12.5px] text-ink-3 ${empty ? 'min-w-0 flex-[1_1_260px]' : ''}`}>
+          {t(isProjectMode || empty ? 'memory.handoff.about' : 'memory.handoff.aboutGlobal')}
         </span>
-        <span className="flex-1" />
+        {empty ? (
+          <span className="text-[12.5px] text-ink-2">{t('memory.handoff.empty')}</span>
+        ) : (
+          <span className="flex-1" />
+        )}
         <Button
           ref={newButton}
           variant="secondary"
@@ -99,103 +110,111 @@ export default function MemoryHandoffs({
         </Button>
       </div>
       {error ? (
-        <div className="ss-note bad">{instructionsErrorMessage(error, t)}</div>
+        <div className="ss-note bad mt-3">{instructionsErrorMessage(error, t)}</div>
       ) : !data ? (
-        <div className="grid min-h-[56px] place-items-center">
+        <div className="mt-3 grid min-h-[56px] place-items-center">
           <Spinner size="sm" />
         </div>
       ) : (
-        <div className="ss-list">
-          {handoffs.length + invalid.length === 0 && (
-            <p className="p-4 text-[13px] text-ink-2">{t('memory.handoff.empty')}</p>
-          )}
-          {handoffs.map((handoff) => {
-            const { goal, next } = handoffSummary(handoff.content);
-            const key = handoffKey(handoff);
-            const second = next && next !== goal ? t('memory.handoff.nextIs', { next }) : '';
-            return (
-              <div
-                key={key}
-                className={`ss-r link !min-h-[56px] flex-wrap ${changed === key ? 'ss-chg' : ''}`}
-              >
-                {/* Its ::after covers the row, so a press anywhere else on the row opens it too. */}
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5 text-start after:absolute after:inset-0"
-                  title={handoff.id}
-                  onClick={() => setOpened(key)}
-                >
-                  <bdi className="max-w-full self-start truncate text-[14px] font-semibold">
-                    {goal || handoff.id}
-                  </bdi>
-                  <span className="max-w-full truncate text-[12.5px] text-ink-3">
-                    {!isProjectMode && (
-                      <span className="text-ink-2" title={handoff.project}>
-                        {place(handoff)}
-                        {' · '}
+        // The space around the list is for its shadow, which the fold would cut off.
+        <Reveal open={!empty} still className="-mx-1.5">
+          <div className="px-1.5 pt-3 pb-1.5">
+            <div className="ss-list">
+              <Reveal open={handoffs.length + invalid.length === 0} still>
+                <p className="p-4 text-[13px] text-ink-2">{t('memory.handoff.empty')}</p>
+              </Reveal>
+              <RevealList items={handoffs} keyOf={handoffKey}>
+                {(handoff) => {
+                  const { goal, next } = handoffSummary(handoff.content);
+                  const key = handoffKey(handoff);
+                  const second = next && next !== goal ? t('memory.handoff.nextIs', { next }) : '';
+                  return (
+                    <div
+                      className={`ss-r link !min-h-[56px] flex-wrap ${changed === key ? 'ss-chg' : ''}`}
+                    >
+                      {/* Its ::after covers the row, so a press anywhere else on the row opens it too. */}
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5 text-start after:absolute after:inset-0"
+                        title={handoff.id}
+                        onClick={() => setOpened(key)}
+                      >
+                        <bdi className="max-w-full self-start truncate text-[14px] font-semibold">
+                          {goal || handoff.id}
+                        </bdi>
+                        <span className="max-w-full truncate text-[12.5px] text-ink-3">
+                          {!isProjectMode && (
+                            <span className="text-ink-2" title={handoff.project}>
+                              {place(handoff)}
+                              {' · '}
+                            </span>
+                          )}
+                          {second || formatRelativeTime(handoff.updated_at, locale)}
+                        </span>
+                      </button>
+                      {handoff.project_missing ? (
+                        <span className="ss-st warn" title={handoff.project}>
+                          {t('memory.handoff.projectGone')}
+                        </span>
+                      ) : (
+                        <span
+                          className={`ss-st min-w-0 max-w-[200px] ${handoff.owner ? 'ok' : 'off'}`}
+                          title={handoff.owner}
+                        >
+                          <span className="truncate">
+                            {handoff.owner
+                              ? t('memory.handoff.takenBy', { owner: handoff.owner })
+                              : t('memory.handoff.waiting')}
+                          </span>
+                        </span>
+                      )}
+                      {!handoff.owner && !handoff.project_missing && (
+                        <CopyForAgent handoff={handoff} className="relative z-10" />
+                      )}
+                    </div>
+                  );
+                }}
+              </RevealList>
+              <RevealList items={invalid} keyOf={(file) => file.path}>
+                {(file) => (
+                  <div className="ss-r !min-h-[56px]">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="nm m truncate">{fileName(file.path)}</span>
+                      <span className="text-[12.5px] text-ink-2" title={file.error}>
+                        {t('memory.handoff.invalid')}
                       </span>
-                    )}
-                    {second || formatRelativeTime(handoff.updated_at, locale)}
-                  </span>
-                </button>
-                {handoff.project_missing ? (
-                  <span className="ss-st warn" title={handoff.project}>
-                    {t('memory.handoff.projectGone')}
-                  </span>
-                ) : (
-                  <span
-                    className={`ss-st min-w-0 max-w-[200px] ${handoff.owner ? 'ok' : 'off'}`}
-                    title={handoff.owner}
-                  >
-                    <span className="truncate">
-                      {handoff.owner
-                        ? t('memory.handoff.takenBy', { owner: handoff.owner })
-                        : t('memory.handoff.waiting')}
                     </span>
-                  </span>
+                    <CopyButton
+                      value={file.path}
+                      title={`${t('common.copyPath')}: ${fileName(file.path)}`}
+                      label={t('common.copyPath')}
+                      copiedLabel={t('memory.copied')}
+                      errorMessage={t('memory.copyFailed')}
+                      unstyled
+                      className="ss-btn ghost sm shrink-0"
+                    />
+                  </div>
                 )}
-                {!handoff.owner && !handoff.project_missing && (
-                  <CopyForAgent handoff={handoff} className="relative z-10" />
-                )}
-              </div>
-            );
-          })}
-          {invalid.map((file) => (
-            <div key={file.path} className="ss-r !min-h-[56px]">
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="nm m truncate">{fileName(file.path)}</span>
-                <span className="text-[12.5px] text-ink-2" title={file.error}>
-                  {t('memory.handoff.invalid')}
-                </span>
-              </span>
-              <CopyButton
-                value={file.path}
-                title={`${t('common.copyPath')}: ${fileName(file.path)}`}
-                label={t('common.copyPath')}
-                copiedLabel={t('memory.copied')}
-                errorMessage={t('memory.copyFailed')}
-                unstyled
-                className="ss-btn ghost sm shrink-0"
-              />
+              </RevealList>
+              <Reveal open={closed.length > 0} still className="ss-rv">
+                <ClosedHandoffs
+                  handoffs={closed}
+                  keyOf={handoffKey}
+                  place={place}
+                  onOpen={(handoff) => setOpened(handoffKey(handoff))}
+                  onDeleted={(paths) => setBackups(paths.length === 1 ? paths[0] : 'all')}
+                  onRefresh={refresh}
+                  focusNext={focusNext}
+                />
+              </Reveal>
             </div>
-          ))}
-          {closed.length > 0 && (
-            <ClosedHandoffs
-              handoffs={closed}
-              keyOf={handoffKey}
-              place={place}
-              onOpen={(handoff) => setOpened(handoffKey(handoff))}
-              onDeleted={(paths) => setBackups(paths.length === 1 ? paths[0] : 'all')}
-              onRefresh={refresh}
-              focusNext={focusNext}
-            />
-          )}
-        </div>
+          </div>
+        </Reveal>
       )}
       {backups && (
         <Link
           ref={restoreLink}
-          className="ss-more self-start"
+          className="ss-more mt-3 self-start"
           to={`/backup?tab=files${backups === 'all' ? '' : `&path=${encodeURIComponent(backups)}`}`}
         >
           {t('memory.handoff.restore')}

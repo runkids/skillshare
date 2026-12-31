@@ -359,7 +359,7 @@ export default function ConnectDialog({
                     <IconButton
                       icon={<Eye size={15} />}
                       label={t('instructions.peek.label', { target: names })}
-                      className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${seeable && file !== shown ? '' : 'invisible opacity-0'}`}
+                      className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${seeable && file !== shown ? '' : 'invisible opacity-0 focus-visible:visible focus-visible:opacity-100'}`}
                       onClick={() => setFocus(file.file)}
                     />
                   )}

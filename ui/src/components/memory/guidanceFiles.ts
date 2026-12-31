@@ -93,17 +93,34 @@ export const affectedTargets = (changes: GuidanceChange[], warnings: PlanWarning
   ]),
 ];
 
-// Past this many files the ones in the same state share a row.
-const MAX_ROWS = 6;
+/** Files the page shows in one row. */
+export interface GuidanceRow extends GuidanceFile {
+  files: number;
+}
 
-/** The page's rows: one per file, or one per state when there are many. A file with a problem keeps
- *  its own row, as each is dealt with in its own place. */
-export function guidanceRows(files: GuidanceFile[]): (GuidanceFile & { files: number })[] {
-  if (files.length <= MAX_ROWS) return files.map((file) => ({ ...file, files: 1 }));
-  const rows = new Map<string, GuidanceFile & { files: number }>();
+export interface GuidanceSummary {
+  /** Targets that find the notes through their guidance, an older version included. */
+  reading: string[];
+  total: number;
+  /** Files whose guidance is behind or broken. One that was never connected may be meant that way. */
+  attention: number;
+  /** What there is something to do about, the most pressing first. */
+  open: GuidanceRow[];
+  /** The rest, one row per way of saving. */
+  configured: GuidanceRow[];
+}
+
+const OPEN_ORDER = ['broken', 'outdated', 'unconfigured'];
+
+/** Files in one state share a row, however many there are. A file with a problem keeps its own row,
+ *  as each is dealt with in its own place. */
+function guidanceRows(files: GuidanceFile[]): GuidanceRow[] {
+  const rows = new Map<string, GuidanceRow>();
   for (const file of files) {
     const key =
-      file.state === 'broken' ? file.key : [file.state, file.detail, file.mode ?? ''].join('\0');
+      file.state === 'broken'
+        ? file.key
+        : [file.state, file.detail, file.state === 'configured' ? file.mode : ''].join('\0');
     const row = rows.get(key);
     if (row) {
       row.targets = [...row.targets, ...file.targets];
@@ -111,4 +128,21 @@ export function guidanceRows(files: GuidanceFile[]): (GuidanceFile & { files: nu
     } else rows.set(key, { ...file, key, files: 1 });
   }
   return [...rows.values()];
+}
+
+/** What the Memory tab says about its targets: one line, and the rows that need a hand. */
+export function guidanceSummary(targets: MemoryGuidanceTarget[]): GuidanceSummary {
+  const files = guidanceFiles(targets);
+  const rows = guidanceRows(files);
+  return {
+    reading: targets
+      .filter(({ state }) => state === 'configured' || state === 'outdated')
+      .map(({ name }) => name),
+    total: targets.length,
+    attention: files.filter(({ state }) => state === 'outdated' || state === 'broken').length,
+    open: rows
+      .filter(({ state }) => state !== 'configured')
+      .sort((a, b) => OPEN_ORDER.indexOf(a.state) - OPEN_ORDER.indexOf(b.state)),
+    configured: rows.filter(({ state }) => state === 'configured'),
+  };
 }

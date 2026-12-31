@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, FileText, NotebookText } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, NotebookText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
@@ -297,8 +297,16 @@ function Picture({
   );
 }
 
-/** How a target gets to the shared file and the notes, drawn from the settings. */
-export default function ReadingPath({ page }: { page: 'instructions' | 'memory' }) {
+/** How a target gets to the shared file and the notes, drawn from the settings. On the Memory tab it is
+ *  one part of the connection details, which open and close as a whole. On the AGENTS.md tab it opens
+ *  below that tab's `heading`, and stays as it was left. */
+export default function ReadingPath({
+  page,
+  heading,
+}: {
+  page: 'instructions' | 'memory';
+  heading?: ReactNode;
+}) {
   const t = useT();
   const { data: guidance, isPending } = useQuery({
     queryKey: queryKeys.memory.guidance,
@@ -306,45 +314,40 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
     staleTime: staleTimes.extras,
   });
   const found = useSources();
-  const { data: memory, isLoading: reading } = useQuery({
-    queryKey: queryKeys.memory.list,
-    queryFn: () => api.listMemoryNotes(),
-    staleTime: staleTimes.extras,
-    enabled: page === 'memory',
-  });
   const [measure, width] = useMeasure<HTMLDivElement>('clientWidth');
-  const [closed, setClosed] = useState(() => {
+  const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(CLOSED_KEY) === '1';
+      return localStorage.getItem(CLOSED_KEY) === '0';
     } catch {
       return false;
     }
   });
   const flip = () => {
-    setClosed(!closed);
+    setOpen(!open);
     try {
-      localStorage.setItem(CLOSED_KEY, closed ? '0' : '1');
+      localStorage.setItem(CLOSED_KEY, open ? '1' : '0');
     } catch {
       /* storage unavailable */
     }
   };
-  // Drawn once both are here, so nothing moves after it is drawn.
-  if (isPending || reading || !found || found.sources.length === 0) return null;
-  // Nothing to read yet: the page explains itself with a picture instead. Notes that cannot be read do not count.
+  // Nothing to read yet: the AGENTS.md tab explains itself with a picture instead.
   const nothing =
-    page === 'memory'
-      ? memory && !memory.initialized && memory.notes.length === 0
-      : found.hubs.length === 0 && found.sources.every((source) => source.missing);
-  if (nothing) return null;
+    page === 'instructions' &&
+    found?.hubs.length === 0 &&
+    found.sources.every((source) => source.missing);
+  // Drawn once both are here, so nothing moves after it is drawn.
+  const drawn = !isPending && !!found && found.sources.length > 0 && !nothing;
   const picture =
-    width > 0 && readingPath(found.sources, found.hubs, guidance?.targets ?? [], width);
+    drawn && width > 0 && readingPath(found.sources, found.hubs, guidance?.targets ?? [], width);
   const steps = t(`readingPath.${page}`).split(/[→←]/);
-  return (
-    <section className="ss-list ss-rel @container" aria-label={t('readingPath.title')}>
-      <div
-        className={`flex items-center gap-3 bg-sunken px-4 py-2.5 ${closed ? '' : '@min-[820px]:[border-bottom:var(--sep)]'}`}
-      >
-        <h2 className="shrink-0 text-[13px] font-semibold">{t('readingPath.title')}</h2>
+  const inset = page === 'memory';
+  const box = drawn && (
+    <section
+      className={`ss-rel @container ${inset ? '[border-top:var(--sep)]' : 'ss-list'}`}
+      aria-label={t('readingPath.title')}
+    >
+      <div className="flex items-center gap-3 bg-sunken px-4 py-2.5 @min-[820px]:[border-bottom:var(--sep)]">
+        {inset && <h2 className="shrink-0 text-[13px] font-semibold">{t('readingPath.title')}</h2>}
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-2">
           {steps.map((step, i) => (
             <span key={step} className="inline-flex items-center gap-2.5">
@@ -356,23 +359,36 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
             </span>
           ))}
         </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="hidden shrink-0 @min-[820px]:inline-flex"
-          aria-expanded={!closed}
-          onClick={flip}
-        >
-          {t(closed ? 'readingPath.open' : 'readingPath.close')}
-        </Button>
       </div>
-      <Reveal open={!closed} still>
-        <div className="hidden px-5 py-6 @min-[820px]:block">
-          <div ref={measure}>
-            {picture && <Picture picture={picture} width={width} page={page} />}
-          </div>
+      <div className="hidden px-5 py-6 @min-[820px]:block">
+        <div ref={measure}>
+          {picture && <Picture picture={picture} width={width} page={page} />}
         </div>
-      </Reveal>
+      </div>
     </section>
+  );
+  if (inset) return box || null;
+  return (
+    <div>
+      <div className="flex min-h-[30px] flex-wrap items-center gap-x-3 gap-y-1">
+        {heading}
+        {drawn && (
+          <Button variant="ghost" size="sm" className="ms-auto" aria-expanded={open} onClick={flip}>
+            {t('readingPath.title')}
+            <ChevronDown
+              size={15}
+              aria-hidden
+              className={`transition-transform duration-200 ease-[cubic-bezier(.3,.7,.3,1)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+            />
+          </Button>
+        )}
+      </div>
+      {/* The space around the box is for its shadow, which the fold would cut off. */}
+      {drawn && (
+        <Reveal open={open} still className="-mx-1.5">
+          <div className="px-1.5 pt-4 pb-1.5">{box}</div>
+        </Reveal>
+      )}
+    </div>
   );
 }

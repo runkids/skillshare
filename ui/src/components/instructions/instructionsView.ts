@@ -267,6 +267,12 @@ export const usesOf = (target: SharedInstructionsTarget) => target.assigned.map(
 export const connectedTo = (targets: SharedInstructionsTarget[], name: string) =>
   targets.filter((tg) => !tg.same_as && usesOf(tg).includes(name));
 
+/** Every target that ends up reading the file, the ones that read a connected target's file included. */
+export const readersOf = (targets: SharedInstructionsTarget[], name: string) => {
+  const connected = new Set(connectedTo(targets, name).map((tg) => tg.name));
+  return targets.filter((tg) => connected.has(tg.same_as || tg.name));
+};
+
 /** A mode that keeps a managed part of the target file (an @import line or a content block) rather than replacing the whole file; several can share one file. */
 export const managedMode = (mode: string) =>
   mode === 'import' || mode === 'prepend' || mode === 'append';
@@ -513,6 +519,53 @@ export function locationHint(l: InstructionLocation, project = false): LocationH
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
   if (!project && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
   return l.mode === 'import' ? 'import' : null;
+}
+
+/** Row hints that say something is wrong, or stands in the way, whether the target is on or off. */
+const PROBLEMS: RowHint['kind'][] = [
+  'folderLink',
+  'directory',
+  'noSource',
+  'notSynced',
+  'gooseLink',
+  'tooLong',
+];
+
+export const isProblem = (hint: RowHint) => PROBLEMS.includes(hint.kind);
+
+/** Something the keeper has to see in a target's row. */
+export function targetTrouble(target: SharedInstructionsTarget, file: SharedInstructionsFile) {
+  const status = target.assigned.find((a) => a.name === file.name)?.status;
+  const hint = rowHint(target, file);
+  return status === 'modified' || status === 'drift' || (!!hint && isProblem(hint));
+}
+
+const locationTrouble = (l: InstructionLocation) =>
+  l.status === 'modified' || ![null, 'import'].includes(locationHint(l));
+
+// More rows than this would push the file itself down again, so they stay in the details.
+const FRONT = 3;
+
+/** What the line over a shared file says, and the rows that show without opening its details. */
+export function readersSummary(targets: SharedInstructionsTarget[], file: SharedInstructionsFile) {
+  const locations = file.locations ?? [];
+  const bad = connectedTo(targets, file.name).filter((tg) => targetTrouble(tg, file));
+  const badLocations = locations.filter(locationTrouble);
+  // A folder in the way has to be dealt with first; its row says so.
+  const behind = needsSync(targets, file.name).filter(
+    (tg) => !tg.assigned.find((a) => a.name === file.name)!.reason,
+  );
+  const behindLocations = staleLocations(locations).filter((l) => !l.reason);
+  const attention = bad.length + badLocations.length;
+  const fits = attention <= FRONT;
+  return {
+    /** Files with any problem, the ones a sync would put right included. */
+    attention,
+    behind,
+    behindLocations,
+    front: fits ? bad : [],
+    frontLocations: fits ? badLocations : [],
+  };
 }
 
 const MEMORY_BLOCK =

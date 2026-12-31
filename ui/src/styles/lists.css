@@ -171,6 +171,7 @@
   }
   /* Rows revealed inside a list keep the separators a plain run of rows would have. */
   .ss-r + .ss-rv > div > .ss-r:first-child,
+  .ss-rv + .ss-rv > div > .ss-r:first-child,
   .ss-rv + .ss-r {
     border-top: var(--sep);
   }

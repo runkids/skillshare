@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Info, Plus, Workflow } from 'lucide-react';
+import { Plus, Workflow } from 'lucide-react';
 import { api } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import Button from '../components/Button';
 import MemoryActions from '../components/memory/MemoryActions';
 import MemoryNotes from '../components/memory/MemoryNotes';
-import MemoryTools from '../components/memory/MemoryTools';
 import type { MemoryDialog } from '../components/memory/memoryDialog';
 import EmptyState from '../components/EmptyState';
 import ExtrasPicture from '../components/extras/ExtrasPicture';
@@ -139,17 +138,23 @@ export default function ExtrasPage() {
         </TabLink>
       </Tabs>
 
-      {tab !== 'folders' && (
-        <div className="mb-7 flex flex-col gap-4">
-          <p className="-mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-ink-2">
-            <Info size={14} className="mt-1 shrink-0 text-ink-3" />
-            {t(
-              `${tab === 'memory' ? 'memory' : 'readingPath'}.scope.${isProjectMode ? 'project' : 'global'}`,
-              { path: shortenHome(projectRoot ?? '') },
-            )}
-          </p>
-          {tab === 'memory' && <MemoryTools onOpen={setMemoryDialog} />}
-          <ReadingPath page={tab} />
+      {tab === 'instructions' && (
+        <div className="mb-4">
+          <ReadingPath
+            page={tab}
+            heading={
+              <>
+                <h2 className="ss-h2">
+                  {t(isProjectMode ? 'extras.tab.instructions' : 'instructions.shared.files')}
+                </h2>
+                <span className="text-[13px] text-ink-2">
+                  {t(`readingPath.scope.${isProjectMode ? 'project' : 'global'}`, {
+                    path: shortenHome(projectRoot ?? ''),
+                  })}
+                </span>
+              </>
+            }
+          />
         </div>
       )}
       {tab === 'memory' ? (
