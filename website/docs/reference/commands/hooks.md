@@ -93,7 +93,7 @@ retiring it. Import only reads configuration or code and never runs it.
 inline `[hooks]` tables in `config.toml`, OMP's `hooks/pre` and `hooks/post`,
 Droid's legacy `hooks/hooks.json`, Claude's `settings.local.json` in a project,
 the managed file Muse's `managed_hooks_path` names, Pi Roam plugin folders with a hook in
-`worker.ts`, and Git config hooks. They show as `left as is` instead of `not managed`, carry
+`worker.ts` or `src/worker.ts` (`.tsx` too), and Git config hooks. They show as `left as is` instead of `not managed`, carry
 `"importable": false` in `--json`, and appear in the dashboard without a Review
 button.
 
@@ -147,7 +147,7 @@ skillshare hooks remove check --keep-files
 This removes `check` from the source and forgets which native registrations and
 files Skillshare wrote for it. No Agent file changes. From then on those entries
 are yours: sync neither removes nor updates them, and `hooks import` offers them
-again. `--keep-files` cannot be combined with `--sync`. The dashboard's remove
+again, except a Pi Roam plugin folder. `--keep-files` cannot be combined with `--sync`. The dashboard's remove
 dialog offers it as **Stop managing**, on the Hooks page and in a project's
 **Hooks** tab. **Remove from source only** is different: the next sync deletes
 the hook's entries from the Agent files.
@@ -383,7 +383,8 @@ different versions rewrite such a command in turn, so update them all first.
 
 Pi Roam (1.12 or later) runs hooks from plugins: a folder with a `plugin.json` and a
 `worker.ts` that adds a harness extension. Give the `worker.ts` as `bindings.pi-roam.code`
-and Skillshare writes the whole folder, `~/.config/pi/plugins/skillshare-NAME/`:
+and Skillshare writes the whole folder, `~/.config/pi/plugins/skillshare-NAME/`
+(`$XDG_CONFIG_HOME/pi/plugins/` on Linux when that variable is set):
 
 | File | Content |
 |---|---|
@@ -433,10 +434,14 @@ A running Pi Roam keeps the plugins it has loaded. After a sync, press **Apply**
 plugins for the whole machine and has none per project, so the binding is refused in project mode,
 under `hooks.projects` and on an account.
 
+Every machine that shares this config needs a Skillshare release that knows `pi-roam`: an older one
+reports an unsupported Agent and syncs no hooks. To bring back a removed hook, add it again;
+each backup restores one file of the folder, not the whole plugin.
+
 Skillshare writes the `worker.ts` of a hook only. A plugin that also has a page, stored data or an
 approval prompt is a complete plugin: install it with
 [`plugin add`](./plugin.md#pi-roam). Plugin folders you made yourself appear in `hooks list` when
-their `worker.ts` adds a hook, and are never imported or removed.
+their worker file adds a hook, and are never imported or removed.
 
 ### Oh My Pi code bindings {#omp}
 
@@ -475,7 +480,7 @@ you provide. Inspect the exact paths in the preview.
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | Named hook blocks, one per hook |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json` (default `~/.config/muse/…`) | `.muse/hooks.json` | `hooks` event map with matcher groups |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
-| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` | none | Plugin folder with `worker.ts` (see above) |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` (Linux: `$XDG_CONFIG_HOME/pi/plugins/…` when set) | none | Plugin folder with `worker.ts` (see above) |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |

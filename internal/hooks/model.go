@@ -426,7 +426,7 @@ func (e Entry) validate(name string, accounts map[string]string, scope validatio
 			}
 		}
 		if agent == "pi-roam" && scope == validateProject {
-			return fmt.Errorf("hook %s: Pi Roam loads plugins for the whole machine and has none per project; bind pi-roam in the global hooks", name)
+			return fmt.Errorf("hook %s: %w", name, errRoamProject)
 		}
 		b := e.Bindings[target]
 		if b.Package != nil {

@@ -312,6 +312,9 @@ func (s *Service) configDir(target string) (string, error) {
 	if s.ProjectRoot != "" {
 		dirs := map[string]string{"claude": ".claude", "codex": ".codex", "gemini": ".gemini", "qwen": ".qwen", "copilot": ".github", "cursor": ".cursor", "droid": ".factory", "antigravity": ".agents", "muse": ".muse", "pi": ".pi", "omp": ".omp", "amp": ".amp", "opencode": ".opencode"}
 		dir, ok := dirs[target]
+		if target == "pi-roam" {
+			return "", errRoamProject
+		}
 		if !ok {
 			return "", fmt.Errorf("unsupported hooks Agent %q", target)
 		}

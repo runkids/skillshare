@@ -10,7 +10,7 @@ a value is the contents or `{from: path}`, resolved like `codeFile`. Do not tran
 names, matchers, handler types or timeout units across Agents.
 
 Pi Roam (`pi-roam`, global only) takes `code` as a plugin's `worker.ts`: sync writes the folder
-`~/.config/pi/plugins/skillshare-NAME/` with `plugin.json` and a `plugin.ts` whose `hookPlugin`
+`~/.config/pi/plugins/skillshare-NAME/` (Linux: under `$XDG_CONFIG_HOME` when set) with `plugin.json` and a `plugin.ts` whose `hookPlugin`
 gives the ids (`import { hookPlugin } from "./plugin.ts"`, `hookPlugin.id("hooks")`). The user then
 presses Apply in Pi Roam or runs `pi-roam apply`. Its other plugin folders with a hook are listed, never
 imported. A plugin with more than a worker goes through `plugin add`.
@@ -90,7 +90,7 @@ conflict even with `--replace`; move that command into a group of its own.
 Never add it to bypass a conflict automatically. A stale preview requires refresh (`--revision` can
 require a specific one). Unrelated native settings and unowned hooks survive.
 `remove --keep-files` stops managing an entry: its native entries stay as they
-are, sync no longer touches them, and import offers them again (not with `--sync`).
+are, sync no longer touches them, and import offers them again, except a Pi Roam plugin folder (not with `--sync`).
 
 Agent IDs: `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`,
 `antigravity`, `muse`, `pi`, `pi-roam`, `omp`, `amp`, `opencode`, `git`; `factory` aliases `droid`, and

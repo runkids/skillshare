@@ -51,7 +51,7 @@ skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
 skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 文件、`worker.ts` 中带 hook 的 Pi Roam 插件文件夹，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 中位于 **谁在写入 hook** 下的「目标里的 hook」对话框（有可列出的 hook 或忽略规则时才会出现）打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入；Pi Roam 插件文件夹只会显示）。写入前会显示文件差异并备份，该 hook 保持不受管理。
+没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 文件、`worker.ts` 或 `src/worker.ts`（`.tsx` 也算）中带 hook 的 Pi Roam 插件文件夹，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 中位于 **谁在写入 hook** 下的「目标里的 hook」对话框（有可列出的 hook 或忽略规则时才会出现）打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入；Pi Roam 插件文件夹只会显示）。写入前会显示文件差异并备份，该 hook 保持不受管理。
 
 | Option | Meaning |
 |---|---|
@@ -77,7 +77,7 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 skillshare hooks remove check --keep-files
 ```
 
-这会从来源移除 `check`，并忘记 Skillshare 为它写入的原生注册和文件。Agent 文件不会变动。之后这些条目就归你所有：同步不会再移除或更新它们，`hooks import` 也会再次列出它们。`--keep-files` 不能与 `--sync` 同时使用。Dashboard 的移除对话框在 Hooks 页面和项目的 **Hooks** 标签页都提供 **停止管理**。**仅从来源移除** 则不同：下次同步时，会从 Agent 文件删掉该 hook 的条目。
+这会从来源移除 `check`，并忘记 Skillshare 为它写入的原生注册和文件。Agent 文件不会变动。之后这些条目就归你所有：同步不会再移除或更新它们，`hooks import` 也会再次列出它们（Pi Roam 插件文件夹除外）。`--keep-files` 不能与 `--sync` 同时使用。Dashboard 的移除对话框在 Hooks 页面和项目的 **Hooks** 标签页都提供 **停止管理**。**仅从来源移除** 则不同：下次同步时，会从 Agent 文件删掉该 hook 的条目。
 
 只会影响你移除它的那个范围。停止管理 global hook 时，项目中同名的 hook 仍受管理，反之亦然。若要重新管理这些条目，请导入它们。
 
@@ -222,7 +222,7 @@ v0.38.10 及更早版本只为 Git 替换 `{files}`。共用同一配置但运�
 
 ### Pi Roam code binding {#pi-roam}
 
-Pi Roam（1.12 或更高版本）从插件运行 hook：插件是一个文件夹，包含 `plugin.json` 和添加 harness extension 的 `worker.ts`。将 `worker.ts` 作为 `bindings.pi-roam.code` 提供，Skillshare 就会写入整个文件夹 `~/.config/pi/plugins/skillshare-NAME/`：
+Pi Roam（1.12 或更高版本）从插件运行 hook：插件是一个文件夹，包含 `plugin.json` 和添加 harness extension 的 `worker.ts`。将 `worker.ts` 作为 `bindings.pi-roam.code` 提供，Skillshare 就会写入整个文件夹 `~/.config/pi/plugins/skillshare-NAME/`（在 Linux 上若设置了 `$XDG_CONFIG_HOME`，则为 `$XDG_CONFIG_HOME/pi/plugins/`）：
 
 | 文件 | 内容 |
 |---|---|
@@ -267,7 +267,9 @@ hooks:
 
 运行中的 Pi Roam 会保留已加载的插件。同步后，请在 Pi Roam 中按 **Apply** 或运行 `pi-roam apply`；Skillshare 不会重启它，也不会检查代码能否编译。Pi Roam 为整台机器加载这些插件，没有按项目区分的插件，因此该 binding 在项目模式、`hooks.projects` 下和账号上会被拒绝。
 
-Skillshare 只写入 hook 的 `worker.ts`。还带有页面、存储数据或审批提示的插件是完整插件：请用 [`plugin add`](./plugin.md#pi-roam) 安装。你自己创建的插件文件夹，如果其 `worker.ts` 添加了 hook，会出现在 `hooks list` 中，并且永远不会被导入或移除。
+共用此配置的每台机器都需要支持 `pi-roam` 的 Skillshare 版本：旧版本会报告不支持的 Agent，并且不同步任何 hook。要找回已移除的 hook，请重新添加；每份备份只还原该文件夹中的一个文件，而不是整个插件。
+
+Skillshare 只写入 hook 的 `worker.ts`。还带有页面、存储数据或审批提示的插件是完整插件：请用 [`plugin add`](./plugin.md#pi-roam) 安装。你自己创建的插件文件夹，如果其 worker 文件添加了 hook，会出现在 `hooks list` 中，并且永远不会被导入或移除。
 
 ### Oh My Pi code binding {#omp}
 
@@ -294,7 +296,7 @@ command binding 的脚本位于 Agent 配置目录的 `hooks/skillshare/NAME/`�
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | 具名 hook block，每个 hook 一个 |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json`（默认 `~/.config/muse/…`） | `.muse/hooks.json` | `hooks` event map，带 matcher group |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
-| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` | 无 | 带 `worker.ts` 的插件文件夹（见上文） |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/`（Linux：设置了 `$XDG_CONFIG_HOME` 时为 `$XDG_CONFIG_HOME/pi/plugins/…`） | 无 | 带 `worker.ts` 的插件文件夹（见上文） |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |

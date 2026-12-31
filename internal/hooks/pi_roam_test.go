@@ -73,6 +73,9 @@ func TestPiRoam_ProjectBindingIsRefused(t *testing.T) {
 	if _, ok := s.Paths()["pi-roam"]; ok {
 		t.Fatal("a project has no Pi Roam plugins folder")
 	}
+	if _, err := s.Import(ImportRequest{From: "pi-roam"}); err == nil || !strings.Contains(err.Error(), "none per project") {
+		t.Fatalf("project import: %v", err)
+	}
 }
 
 func TestPiRoam_ProjectOfTheGlobalConfigIsRefused(t *testing.T) {
@@ -156,6 +159,11 @@ func TestPiRoam_ExistingFolderOfTheSameNameIsAConflict(t *testing.T) {
 	must(t, err)
 	if !strings.Contains(actions(p), "conflict") {
 		t.Fatalf("changes: %s", actions(p))
+	}
+	for _, c := range p.Changes {
+		if strings.Contains(c.Message, "import it") {
+			t.Errorf("import never reads a plugin folder: %s", c.Message)
+		}
 	}
 	_, _ = e.service.Mutate(Mutation{Name: "guard", Entry: roamEntry(t, roamCode)}, p.Revision, true)
 	if read(t, worker) != "// mine\n" {

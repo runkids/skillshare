@@ -51,7 +51,7 @@ skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
 skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-サブコマンドなしでは entries を一覧表示します。`add`／`edit` は `--file` の Entry JSON/YAML を読み込みます。インポートで名前を省略すると候補（Agent の event またはファイルごとに 1 件）を表示し、名前を指定すると保存します。インポートを保存すると、読み取った登録をその場で引き継ぎます。次回の同期は `--replace` なしで adopt し、インポートしなかった event は管理外のままです。ターゲットのネイティブフォルダから直接（`--file` なしで）インポートした場合、フラットなコードファイル（Pi、Oh My Pi、Amp、OpenCode）と Copilot の hook ファイルは、同期時に `skillshare-NAME` を書き出し、バックアップ後にインポート元のファイルを退避します（同名の既存 `skillshare-NAME` はその場で引き継ぎます。ただし出力がディレクトリパッケージになる OpenCode v2 は除きます）。退避した元のファイルは `hooks restore` で戻せます。`--file` によるインポートは指定ファイルを読むだけで退避しません。設定とコードを読むだけで実行しません。`hooks list` は、Agent が読み込むもののインポートでは読まないソースも表示します：Codex の `config.toml` 内の inline `[hooks]`、OMP の `hooks/pre` と `hooks/post`、Droid の旧 `hooks/hooks.json`、プロジェクト内の Claude の `settings.local.json`、Muse の `managed_hooks_path` が指す managed ファイル、`worker.ts` に hook がある Pi Roam のプラグインフォルダ、Git config の hook。これらは `not managed` ではなく `left as is` と表示され、`--json` では `"importable": false` を持ち、Dashboard では「確認」ボタンなしで表示されます。追加、編集、インポート、有効化、無効化、削除はソースのみを保存し、`--sync` で同期します。同期と復元は適用前に再プレビューします。Dashboard の「hook を書き込むプログラム」にある「ターゲット内の hook」ダイアログ（一覧できる hook か無視ルールがあるときに表示）は何も選択していない状態で開き、インポートする hook にチェックを入れます。インポートしていない hook を Agent の設定ファイル内で直接編集・削除することもできます（hook が設定である Agent すべて：1 つの設定ファイルの event（Claude、Codex、Gemini、Cursor、Qwen、Muse、および Droid の `hooks.json`）、Antigravity の名前付きブロック、Copilot の hook ファイル。Copilot の hook を削除するとそのファイルを削除します。コードの hook（Pi、Oh My Pi、Amp、OpenCode）は先にインポートが必要です。Pi Roam のプラグインフォルダは表示のみです）。書き込み前にファイルの差分を表示してバックアップを取り、hook は管理外のままです。
+サブコマンドなしでは entries を一覧表示します。`add`／`edit` は `--file` の Entry JSON/YAML を読み込みます。インポートで名前を省略すると候補（Agent の event またはファイルごとに 1 件）を表示し、名前を指定すると保存します。インポートを保存すると、読み取った登録をその場で引き継ぎます。次回の同期は `--replace` なしで adopt し、インポートしなかった event は管理外のままです。ターゲットのネイティブフォルダから直接（`--file` なしで）インポートした場合、フラットなコードファイル（Pi、Oh My Pi、Amp、OpenCode）と Copilot の hook ファイルは、同期時に `skillshare-NAME` を書き出し、バックアップ後にインポート元のファイルを退避します（同名の既存 `skillshare-NAME` はその場で引き継ぎます。ただし出力がディレクトリパッケージになる OpenCode v2 は除きます）。退避した元のファイルは `hooks restore` で戻せます。`--file` によるインポートは指定ファイルを読むだけで退避しません。設定とコードを読むだけで実行しません。`hooks list` は、Agent が読み込むもののインポートでは読まないソースも表示します：Codex の `config.toml` 内の inline `[hooks]`、OMP の `hooks/pre` と `hooks/post`、Droid の旧 `hooks/hooks.json`、プロジェクト内の Claude の `settings.local.json`、Muse の `managed_hooks_path` が指す managed ファイル、`worker.ts` または `src/worker.ts`（`.tsx` も）に hook がある Pi Roam のプラグインフォルダ、Git config の hook。これらは `not managed` ではなく `left as is` と表示され、`--json` では `"importable": false` を持ち、Dashboard では「確認」ボタンなしで表示されます。追加、編集、インポート、有効化、無効化、削除はソースのみを保存し、`--sync` で同期します。同期と復元は適用前に再プレビューします。Dashboard の「hook を書き込むプログラム」にある「ターゲット内の hook」ダイアログ（一覧できる hook か無視ルールがあるときに表示）は何も選択していない状態で開き、インポートする hook にチェックを入れます。インポートしていない hook を Agent の設定ファイル内で直接編集・削除することもできます（hook が設定である Agent すべて：1 つの設定ファイルの event（Claude、Codex、Gemini、Cursor、Qwen、Muse、および Droid の `hooks.json`）、Antigravity の名前付きブロック、Copilot の hook ファイル。Copilot の hook を削除するとそのファイルを削除します。コードの hook（Pi、Oh My Pi、Amp、OpenCode）は先にインポートが必要です。Pi Roam のプラグインフォルダは表示のみです）。書き込み前にファイルの差分を表示してバックアップを取り、hook は管理外のままです。
 
 | Option | Meaning |
 |---|---|
@@ -77,7 +77,7 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 skillshare hooks remove check --keep-files
 ```
 
-ソースから `check` を削除し、Skillshare がそのために書き込んだネイティブの登録とファイルの記録を忘れます。Agent のファイルは変わりません。以後それらのエントリはあなたのものです。同期は削除も更新もせず、`hooks import` で再び候補に表示されます。`--keep-files` は `--sync` と併用できません。ダッシュボードの削除ダイアログでは、Hooks ページとプロジェクトの **Hooks** タブで **管理を停止** として選べます。**ソースからのみ削除** は異なり、次回の同期で Agent のファイルからその hook のエントリを削除します。
+ソースから `check` を削除し、Skillshare がそのために書き込んだネイティブの登録とファイルの記録を忘れます。Agent のファイルは変わりません。以後それらのエントリはあなたのものです。同期は削除も更新もせず、`hooks import` で再び候補に表示されます（Pi Roam のプラグインフォルダは除きます）。`--keep-files` は `--sync` と併用できません。ダッシュボードの削除ダイアログでは、Hooks ページとプロジェクトの **Hooks** タブで **管理を停止** として選べます。**ソースからのみ削除** は異なり、次回の同期で Agent のファイルからその hook のエントリを削除します。
 
 変わるのは削除したスコープだけです。global の hook の管理をやめても、同じ名前のプロジェクトの hook は管理されたままで、その逆も同様です。再び管理するには、インポートしてください。
 
@@ -222,7 +222,7 @@ v0.38.10 以前は、`{files}` を Git でのみ置き換えます。設定を�
 
 ### Pi Roam のコード binding {#pi-roam}
 
-Pi Roam（1.12 以降）は、プラグインから hook を実行します。プラグインは `plugin.json` と、harness extension を追加する `worker.ts` を持つフォルダです。`worker.ts` を `bindings.pi-roam.code` として指定すると、Skillshare はフォルダ全体 `~/.config/pi/plugins/skillshare-NAME/` を書き出します：
+Pi Roam（1.12 以降）は、プラグインから hook を実行します。プラグインは `plugin.json` と、harness extension を追加する `worker.ts` を持つフォルダです。`worker.ts` を `bindings.pi-roam.code` として指定すると、Skillshare はフォルダ全体 `~/.config/pi/plugins/skillshare-NAME/`（Linux で `$XDG_CONFIG_HOME` が設定されている場合は `$XDG_CONFIG_HOME/pi/plugins/`）を書き出します：
 
 | ファイル | 内容 |
 |---|---|
@@ -267,7 +267,9 @@ hooks:
 
 実行中の Pi Roam は、読み込み済みのプラグインを保持します。同期した後、Pi Roam で **Apply** を押すか `pi-roam apply` を実行してください。Skillshare は Pi Roam の再起動も、コードがコンパイルできるかの確認もしません。Pi Roam はこれらのプラグインをマシン全体で読み込み、プロジェクト単位のものはないため、この binding はプロジェクトモード、`hooks.projects` の下、アカウントでは拒否されます。
 
-Skillshare が書き出すのは hook の `worker.ts` だけです。ページ、保存データ、承認プロンプトも持つプラグインは完全なプラグインなので、[`plugin add`](./plugin.md#pi-roam) でインストールしてください。自分で作ったプラグインフォルダは、その `worker.ts` が hook を追加していれば `hooks list` に表示されますが、インポートも削除もされません。
+この設定を共有するすべてのマシンには、`pi-roam` に対応した Skillshare のリリースが必要です。古いリリースは未対応の Agent と報告し、どの hook も同期しません。削除した hook を戻すには、もう一度追加してください。バックアップは 1 件につきフォルダ内のファイル 1 つを復元し、プラグイン全体は復元しません。
+
+Skillshare が書き出すのは hook の `worker.ts` だけです。ページ、保存データ、承認プロンプトも持つプラグインは完全なプラグインなので、[`plugin add`](./plugin.md#pi-roam) でインストールしてください。自分で作ったプラグインフォルダは、その worker ファイルが hook を追加していれば `hooks list` に表示されますが、インポートも削除もされません。
 
 ### Oh My Pi のコード binding {#omp}
 
@@ -296,7 +298,7 @@ command binding のスクリプトは Agent 設定ディレクトリの `hooks/s
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | hook ごとに 1 つの名前付きブロック |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json`（既定 `~/.config/muse/…`） | `.muse/hooks.json` | `hooks` event map（matcher group 付き） |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
-| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` | なし | `worker.ts` を含むプラグインフォルダ（上記参照） |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/`（Linux：`$XDG_CONFIG_HOME` 設定時は `$XDG_CONFIG_HOME/pi/plugins/…`） | なし | `worker.ts` を含むプラグインフォルダ（上記参照） |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |

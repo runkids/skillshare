@@ -1308,7 +1308,7 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		p.adopted[key] = adopted
 		set("adopt", "")
 	case has && !replace:
-		pl.note(w.target, w.path, w.root, w.entry, "conflict", "file changed or removed outside Skillshare; import it or explicitly replace it")
+		pl.note(w.target, w.path, w.root, w.entry, "conflict", roamAdvice(s.agentOf(w.target), "file changed or removed outside Skillshare; import it or explicitly replace it"))
 	case !has && !exists:
 		f.write = w.content
 		set("add", "")
@@ -1323,7 +1323,7 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		}
 		set("adopt", "")
 	case !has && !replace:
-		pl.note(w.target, w.path, w.root, w.entry, "conflict", "a file Skillshare does not manage already exists here; import it or explicitly replace it")
+		pl.note(w.target, w.path, w.root, w.entry, "conflict", roamAdvice(s.agentOf(w.target), "a file Skillshare does not manage already exists here; import it or explicitly replace it"))
 	default:
 		f.write = w.content
 		set("update", "replacing a file Skillshare did not write")

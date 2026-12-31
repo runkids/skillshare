@@ -590,11 +590,14 @@ export default function HookBindingEditor({
                   onClick={() => onChange({ ...draft, code: formatJson(draft.code) })}
                 />
               ) : (
-                <FormatCodeButton
-                  value={draft.code}
-                  disabled={disabled}
-                  onChange={(code) => onChange({ ...draft, code })}
-                />
+                // Laid-out code would no longer come from its file.
+                draft.code !== draft.codeFile?.code && (
+                  <FormatCodeButton
+                    value={draft.code}
+                    disabled={disabled}
+                    onChange={(code) => onChange({ ...draft, code })}
+                  />
+                )
               )}
             </>
           )}

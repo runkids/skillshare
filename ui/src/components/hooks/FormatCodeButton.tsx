@@ -18,9 +18,12 @@ export default function FormatCodeButton({
   const t = useT();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
-  const now = useRef({ value, onChange });
+  const now = useRef<{ value: string; onChange: (code: string) => void } | null>(null);
   useLayoutEffect(() => {
     now.current = { value, onChange };
+    return () => {
+      now.current = null;
+    };
   });
 
   const run = async () => {
@@ -28,7 +31,7 @@ export default function FormatCodeButton({
     try {
       const code = await formatCode(value);
       // Typed or closed in the meantime: what is there now wins.
-      if (now.current.value !== value) return;
+      if (now.current?.value !== value) return;
       if (code === value) toast(t('hooks.format.already'), 'info');
       else now.current.onChange(code);
     } catch (e) {

@@ -319,7 +319,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
   const openWriters = () => setPanel('writers');
   const trust = trustable ? () => setTrusting(true) : undefined;
   const listed = project ? data.targets.filter((tg) => paths[tg.name]) : data.targets;
-  const unsupported = project ? tools.filter((x) => !data.targets.some((tg) => tg.name === x)) : [];
+  const unsupported = project ? tools.filter((x) => !listed.some((tg) => tg.name === x)) : [];
   const stops = Boolean(project && inScope.some((o) => o.mine));
 
   const news = nativeData?.recorded

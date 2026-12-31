@@ -25,7 +25,8 @@ import {
 } from 'lucide-react';
 import { hooksApi } from '../../api/hooks';
 import type { HookCandidate, HookMutation } from '../../api/hooks';
-import { plural, useT } from '../../i18n';
+import { plural, useI18n, useT } from '../../i18n';
+import { joinNames } from '../../lib/cliCommand';
 import { useStepMove } from '../../hooks/useStepMove';
 import { queryKeys } from '../../lib/queryKeys';
 import { invalidate } from '../../lib/queryEvents';
@@ -155,6 +156,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
     onSaved,
   } = props;
   const t = useT();
+  const { locale } = useI18n();
   const offered = useScopeAgents(project);
   const allowed = props.agents ?? offered;
   const cache = useQueryClient();
@@ -550,7 +552,12 @@ function Composer(props: Props & { catalog: HookCatalog }) {
         Icon,
         way,
         t(`hooks.compose.way.${way}.title`),
-        t(`hooks.compose.way.${way}.what`),
+        t(`hooks.compose.way.${way}.what`, {
+          agents: joinNames(
+            CODE_AGENTS.filter((a) => codeKeys.includes(a)).map((a) => keyLabel(configured, a)),
+            locale,
+          ),
+        }),
         go,
       );
     return (

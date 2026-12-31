@@ -94,7 +94,7 @@ loại bỏ nó. Nhập chỉ đọc cấu hình hoặc mã và không bao giờ
 `[hooks]` nội tuyến của Codex trong `config.toml`, `hooks/pre` và `hooks/post` của OMP,
 `hooks/hooks.json` cũ của Droid, `settings.local.json` của Claude trong một dự án,
 file được quản lý mà `managed_hooks_path` của Muse nêu tên, các thư mục plugin Pi Roam có hook trong
-`worker.ts`, và hook cấu hình Git. Chúng hiển thị là `left as is` thay vì `not managed`, mang
+`worker.ts` hoặc `src/worker.ts` (cả `.tsx`), và hook cấu hình Git. Chúng hiển thị là `left as is` thay vì `not managed`, mang
 `"importable": false` trong `--json`, và xuất hiện trong dashboard mà không có nút Review.
 
 Hộp thoại **Hooks trong các target** của dashboard, nằm dưới **Ai ghi hook** khi có hook hoặc rule bỏ qua để liệt kê, mở mà không có hook nào được chọn; chọn những hook
@@ -147,7 +147,7 @@ skillshare hooks remove check --keep-files
 Điều này gỡ `check` khỏi source và quên những đăng ký gốc và
 file nào Skillshare đã ghi cho nó. Không có file Agent nào thay đổi. Từ đó trở đi những mục đó
 là của bạn: sync không gỡ bỏ cũng không cập nhật chúng, và `hooks import` đề nghị chúng
-lại. `--keep-files` không thể kết hợp với `--sync`. Hộp thoại gỡ bỏ của dashboard
+lại, trừ thư mục plugin Pi Roam. `--keep-files` không thể kết hợp với `--sync`. Hộp thoại gỡ bỏ của dashboard
 đề nghị nó dưới dạng **Stop managing**, trên trang Hooks và trong tab **Hooks** của một dự án.
 **Remove from source only** thì khác: lần sync tiếp theo xóa
 các mục của hook khỏi các file Agent.
@@ -383,7 +383,8 @@ phiên bản khác nhau sẽ lần lượt ghi đè lệnh như vậy, vì vậy
 
 Pi Roam (1.12 trở lên) chạy hook từ plugin: một thư mục có `plugin.json` và một
 `worker.ts` thêm một harness extension. Cung cấp `worker.ts` dưới dạng `bindings.pi-roam.code`
-và Skillshare ghi toàn bộ thư mục `~/.config/pi/plugins/skillshare-NAME/`:
+và Skillshare ghi toàn bộ thư mục `~/.config/pi/plugins/skillshare-NAME/`
+(`$XDG_CONFIG_HOME/pi/plugins/` trên Linux khi biến đó được đặt):
 
 | File | Nội dung |
 |---|---|
@@ -433,10 +434,14 @@ Pi Roam đang chạy giữ các plugin đã tải. Sau khi sync, nhấn **Apply*
 plugin này cho toàn bộ máy và không có plugin riêng cho từng dự án, nên binding bị từ chối trong chế độ dự án,
 dưới `hooks.projects` và trên một tài khoản.
 
+Mọi máy dùng chung cấu hình này cần một bản phát hành Skillshare biết `pi-roam`: bản cũ hơn
+báo Agent không được hỗ trợ và không sync hook nào. Để đưa lại một hook đã gỡ, hãy thêm nó lần nữa;
+mỗi bản sao lưu khôi phục một file của thư mục, không phải toàn bộ plugin.
+
 Skillshare chỉ ghi `worker.ts` của một hook. Plugin còn có trang, dữ liệu lưu trữ hoặc
 lời nhắc phê duyệt là một plugin hoàn chỉnh: cài đặt nó bằng
 [`plugin add`](./plugin.md#pi-roam). Thư mục plugin bạn tự tạo xuất hiện trong `hooks list` khi
-`worker.ts` của chúng thêm một hook, và không bao giờ bị nhập hay gỡ bỏ.
+file worker của chúng thêm một hook, và không bao giờ bị nhập hay gỡ bỏ.
 
 ### Binding mã Oh My Pi {#omp}
 
@@ -475,7 +480,7 @@ bạn cung cấp. Kiểm tra các đường dẫn chính xác trong bản xem tr
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | Khối hook có tên, mỗi hook một khối |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json` (mặc định `~/.config/muse/…`) | `.muse/hooks.json` | Map sự kiện `hooks` với các nhóm matcher |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Mã extension gốc |
-| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` | không có | Thư mục plugin có `worker.ts` (xem ở trên) |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` (Linux: `$XDG_CONFIG_HOME/pi/plugins/…` khi được đặt) | không có | Thư mục plugin có `worker.ts` (xem ở trên) |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Mã extension OMP gốc |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Mã plugin gốc |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | File v1; gói thư mục v2 (xem bên dưới) |

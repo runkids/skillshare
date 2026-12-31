@@ -51,7 +51,7 @@ skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
 skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Muse의 `managed_hooks_path`가 가리키는 managed 파일, `worker.ts`에 hook이 있는 Pi Roam 플러그인 폴더, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「hook을 쓰는 프로그램」 아래에 있는 「대상에 있는 hook」 대화상자(보여 줄 hook이나 무시 규칙이 있을 때만 표시)는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, Muse, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다. Pi Roam 플러그인 폴더는 표시만 됩니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
+하위 명령이 없으면 entries를 나열합니다. `add`／`edit`는 `--file`의 Entry JSON/YAML을 읽습니다. 이름 없는 가져오기는 후보(Agent event 또는 파일마다 하나)를 나열하고 이름을 지정하면 저장합니다. 가져오기를 저장하면 읽은 등록을 그 자리에서 인수합니다. 다음 동기화는 `--replace` 없이 adopt하며, 가져오지 않은 event는 관리되지 않은 채 남습니다. 타깃의 네이티브 폴더에서 직접(`--file` 없이) 가져오면 평면 코드 파일(Pi, Oh My Pi, Amp, OpenCode)과 Copilot hook 파일은 동기화 때 `skillshare-NAME`을 쓰고 백업 후 가져온 원래 파일을 정리합니다(같은 이름의 기존 `skillshare-NAME`은 그 자리에서 인수하며, 출력이 디렉터리 패키지인 OpenCode v2는 예외). 정리된 원래 파일은 `hooks restore`로 되돌릴 수 있고, `--file` 가져오기는 지정한 파일을 읽기만 하고 정리하지 않습니다. 설정과 코드만 읽고 실행하지 않습니다. `hooks list`는 Agent가 불러오지만 가져오기가 읽지 않는 소스도 보여 줍니다: Codex `config.toml`의 inline `[hooks]`, OMP의 `hooks/pre`와 `hooks/post`, Droid의 이전 `hooks/hooks.json`, 프로젝트 안 Claude의 `settings.local.json`, Muse의 `managed_hooks_path`가 가리키는 managed 파일, `worker.ts` 또는 `src/worker.ts`(`.tsx` 포함)에 hook이 있는 Pi Roam 플러그인 폴더, Git config의 hook. 이 소스는 `not managed` 대신 `left as is`로 표시되고, `--json`에서 `"importable": false`를 가지며, Dashboard에서는 「확인」 버튼 없이 표시됩니다. 추가, 편집, 가져오기, 활성화, 비활성화, 제거는 소스만 저장하며 `--sync`를 붙이면 동기화합니다. 동기화와 복원은 적용 전 다시 미리 봅니다. Dashboard의 「hook을 쓰는 프로그램」 아래에 있는 「대상에 있는 hook」 대화상자(보여 줄 hook이나 무시 규칙이 있을 때만 표시)는 아무것도 선택하지 않은 상태로 열리며, 가져올 hook을 체크합니다. 가져오지 않은 hook을 Agent 설정 파일에서 바로 편집하거나 제거할 수도 있습니다(hook이 설정인 Agent 모두 해당: 하나의 설정 파일 안 event(Claude, Codex, Gemini, Cursor, Qwen, Muse, 그리고 Droid의 `hooks.json`), Antigravity의 이름 있는 블록, Copilot의 hook 파일. Copilot hook을 제거하면 그 파일을 삭제합니다. 코드인 hook(Pi, Oh My Pi, Amp, OpenCode)은 먼저 가져와야 합니다. Pi Roam 플러그인 폴더는 표시만 됩니다). 쓰기 전에 파일 diff를 보여 주고 백업하며, hook은 관리되지 않은 상태로 남습니다.
 
 | Option | Meaning |
 |---|---|
@@ -77,7 +77,7 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 skillshare hooks remove check --keep-files
 ```
 
-소스에서 `check`를 제거하고, Skillshare가 이 hook을 위해 쓴 네이티브 등록과 파일을 더 이상 기억하지 않습니다. Agent 파일은 바뀌지 않습니다. 이후 그 항목은 사용자의 것이 되어, 동기화가 제거하거나 업데이트하지 않으며 `hooks import`에서 다시 후보로 나타납니다. `--keep-files`는 `--sync`와 함께 쓸 수 없습니다. 대시보드의 제거 대화상자는 Hooks 페이지와 프로젝트의 **Hooks** 탭에서 **관리 중단**으로 이 선택지를 제공합니다. **소스에서만 제거**는 다릅니다. 다음 동기화 때 Agent 파일에서 해당 hook 항목을 삭제합니다.
+소스에서 `check`를 제거하고, Skillshare가 이 hook을 위해 쓴 네이티브 등록과 파일을 더 이상 기억하지 않습니다. Agent 파일은 바뀌지 않습니다. 이후 그 항목은 사용자의 것이 되어, 동기화가 제거하거나 업데이트하지 않으며 `hooks import`에서 다시 후보로 나타납니다(Pi Roam 플러그인 폴더는 제외). `--keep-files`는 `--sync`와 함께 쓸 수 없습니다. 대시보드의 제거 대화상자는 Hooks 페이지와 프로젝트의 **Hooks** 탭에서 **관리 중단**으로 이 선택지를 제공합니다. **소스에서만 제거**는 다릅니다. 다음 동기화 때 Agent 파일에서 해당 hook 항목을 삭제합니다.
 
 제거한 범위만 바뀝니다. global hook의 관리를 멈춰도 같은 이름의 프로젝트 hook은 계속 관리되며, 그 반대도 마찬가지입니다. 다시 관리하려면 가져오기(import)하세요.
 
@@ -222,7 +222,7 @@ v0.38.10 이하 버전은 `{files}`를 Git에서만 치환합니다. 설정을 �
 
 ### Pi Roam code bindings {#pi-roam}
 
-Pi Roam(1.12 이상)은 플러그인에서 hook을 실행합니다. 플러그인은 `plugin.json`과 harness extension을 추가하는 `worker.ts`가 있는 폴더입니다. `worker.ts`를 `bindings.pi-roam.code`로 지정하면 Skillshare가 폴더 전체 `~/.config/pi/plugins/skillshare-NAME/`를 기록합니다:
+Pi Roam(1.12 이상)은 플러그인에서 hook을 실행합니다. 플러그인은 `plugin.json`과 harness extension을 추가하는 `worker.ts`가 있는 폴더입니다. `worker.ts`를 `bindings.pi-roam.code`로 지정하면 Skillshare가 폴더 전체 `~/.config/pi/plugins/skillshare-NAME/`(Linux에서 `$XDG_CONFIG_HOME`이 설정되어 있으면 `$XDG_CONFIG_HOME/pi/plugins/`)를 기록합니다:
 
 | 파일 | 내용 |
 |---|---|
@@ -267,7 +267,9 @@ hooks:
 
 실행 중인 Pi Roam은 이미 로드한 플러그인을 유지합니다. 동기화한 뒤 Pi Roam에서 **Apply**를 누르거나 `pi-roam apply`를 실행하세요. Skillshare는 Pi Roam을 다시 시작하지 않으며 코드가 컴파일되는지도 확인하지 않습니다. Pi Roam은 이 플러그인을 머신 전체에 로드하고 프로젝트별 플러그인이 없으므로, 이 binding은 프로젝트 모드, `hooks.projects` 아래, 계정에서는 거부됩니다.
 
-Skillshare는 hook의 `worker.ts`만 기록합니다. 페이지, 저장 데이터 또는 승인 프롬프트까지 있는 플러그인은 완전한 플러그인이므로 [`plugin add`](./plugin.md#pi-roam)로 설치하세요. 직접 만든 플러그인 폴더는 `worker.ts`가 hook을 추가하면 `hooks list`에 표시되지만, 가져오거나 제거하지 않습니다.
+이 설정을 공유하는 모든 머신에는 `pi-roam`을 아는 Skillshare 릴리스가 필요합니다. 이전 릴리스는 지원하지 않는 Agent라고 보고하고 어떤 hook도 동기화하지 않습니다. 제거한 hook을 되살리려면 다시 추가하세요. 백업 하나는 플러그인 전체가 아니라 폴더의 파일 하나를 복원합니다.
+
+Skillshare는 hook의 `worker.ts`만 기록합니다. 페이지, 저장 데이터 또는 승인 프롬프트까지 있는 플러그인은 완전한 플러그인이므로 [`plugin add`](./plugin.md#pi-roam)로 설치하세요. 직접 만든 플러그인 폴더는 worker 파일이 hook을 추가하면 `hooks list`에 표시되지만, 가져오거나 제거하지 않습니다.
 
 ### Oh My Pi code bindings {#omp}
 
@@ -292,7 +294,7 @@ Pi와 OMP는 모두 `PI_CODING_AGENT_DIR`을 따릅니다. binding이 같은 출
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | hook마다 하나의 이름 있는 블록 |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json`（기본값 `~/.config/muse/…`） | `.muse/hooks.json` | `hooks` event map, matcher 그룹 포함 |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
-| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` | 없음 | `worker.ts`가 있는 플러그인 폴더 (위 참고) |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` (Linux: `$XDG_CONFIG_HOME` 설정 시 `$XDG_CONFIG_HOME/pi/plugins/…`) | 없음 | `worker.ts`가 있는 플러그인 폴더 (위 참고) |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
