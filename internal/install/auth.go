@@ -188,8 +188,10 @@ func authEnvWithOptions(cloneURL string, cnbHosts, giteaHosts []string) []string
 		return nil
 	}
 
-	host := extractHost(cloneURL)
-	if host == "" {
+	// Not extractHost: git matches the setting by port too, and an IPv6 host
+	// needs its brackets.
+	u, err := url.Parse(strings.TrimSpace(cloneURL))
+	if err != nil || u.Hostname() == "" {
 		return nil
 	}
 
@@ -199,7 +201,7 @@ func authEnvWithOptions(cloneURL string, cnbHosts, giteaHosts []string) []string
 	// The empty entry clears the user's helpers for this host, so git never
 	// asks their keychain or erases from it.
 	base := existingConfigCount()
-	key := fmt.Sprintf("credential.https://%s.helper", host)
+	key := fmt.Sprintf("credential.https://%s.helper", u.Host)
 	return []string{
 		fmt.Sprintf("GIT_CONFIG_COUNT=%d", base+2),
 		fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", base, key),
