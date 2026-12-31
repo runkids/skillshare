@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "对话结束",
   "hooks.insertVariable": "插入：",
   "hooks.format": "格式化",
+  "hooks.format.already": "已经是整齐的格式",
+  "hooks.format.syntax": "第 {line} 行有语法错误，代码没有改动",
   "hooks.expand": "展开",
   "hooks.collapse": "收起",
   "hooks.viewConfig": "查看各目标会写入的配置",

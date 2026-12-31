@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "Fin de session",
   "hooks.insertVariable": "Insérer :",
   "hooks.format": "Formater",
+  "hooks.format.already": "Déjà formaté",
+  "hooks.format.syntax": "La ligne {line} contient une erreur de syntaxe, le code n’a pas été modifié",
   "hooks.expand": "Agrandir",
   "hooks.collapse": "Réduire",
   "hooks.viewConfig": "Voir ce que reçoit chaque cible",

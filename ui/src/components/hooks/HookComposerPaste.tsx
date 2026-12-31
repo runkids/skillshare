@@ -8,6 +8,7 @@ import Button from '../Button';
 import IconButton from '../IconButton';
 import CodeEditor from '../CodeEditor';
 import EmptyState from '../EmptyState';
+import FormatCodeButton from './FormatCodeButton';
 import { pretty } from './HookCode';
 import type { Paste, usePasted } from './hookPaste';
 import { agentOfKey, eventsToRows, hookMessage, isCodeAgent, keyLabel } from './hooksView';
@@ -83,6 +84,12 @@ export default function HookComposerPaste({
         <div className="ss-fld min-h-0 !shrink flex-1">
           <span className="flex min-h-7 items-center text-[13px] font-semibold">
             <span className="flex-1">{t('hooks.compose.paste.text')}</span>
+            {code && paste.text.trim() && (
+              <FormatCodeButton
+                value={paste.text}
+                onChange={(text) => setPaste({ ...paste, text })}
+              />
+            )}
             {!code && tidy(paste.text) !== paste.text && (
               <IconButton
                 size="sm"

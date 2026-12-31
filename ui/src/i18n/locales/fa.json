@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "پایان جلسه",
   "hooks.insertVariable": "درج:",
   "hooks.format": "قالب‌بندی",
+  "hooks.format.already": "از قبل قالب‌بندی شده است",
+  "hooks.format.syntax": "خط {line} خطای نحوی دارد، بنابراین کد تغییری نکرد",
   "hooks.expand": "بزرگ‌کردن",
   "hooks.collapse": "کوچک‌کردن",
   "hooks.viewConfig": "دیدن آنچه هر هدف دریافت می‌کند",

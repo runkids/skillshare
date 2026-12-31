@@ -36,6 +36,7 @@ import CodeEditor from '../CodeEditor';
 import IconButton from '../IconButton';
 import { Select } from '../Select';
 import { useSaveShortcut } from '../instructions/useSaveShortcut';
+import FormatCodeButton from './FormatCodeButton';
 import HookAsk, { type Ask } from './HookAsk';
 import { AgentToggle, Block, Naming, When } from './HookComposerParts';
 import HookComposerPaste from './HookComposerPaste';
@@ -753,6 +754,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
             <div className="flex items-center gap-2">
               <h2 className="flex-1 text-[15px] font-semibold">{t('hooks.compose.code')}</h2>
               {askAI}
+              <FormatCodeButton value={d.command} onChange={(command) => set({ command })} />
             </div>
             <CodeEditor
               lang="javascript"

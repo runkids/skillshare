@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "セッション終了",
   "hooks.insertVariable": "挿入:",
   "hooks.format": "整形",
+  "hooks.format.already": "すでに整形されています",
+  "hooks.format.syntax": "{line} 行目に構文エラーがあるため、コードは変更していません",
   "hooks.expand": "展開",
   "hooks.collapse": "折りたたむ",
   "hooks.viewConfig": "各ターゲットに書き込まれる設定を表示",

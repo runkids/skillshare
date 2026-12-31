@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "Session ends",
   "hooks.insertVariable": "Insert:",
   "hooks.format": "Format",
+  "hooks.format.already": "Already formatted",
+  "hooks.format.syntax": "Line {line} has a syntax error, so the code was left as it is",
   "hooks.expand": "Expand",
   "hooks.collapse": "Collapse",
   "hooks.viewConfig": "View what each target gets",

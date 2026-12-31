@@ -33,6 +33,7 @@ import {
   switchMode,
   eventsToRows,
 } from './hooksView';
+import FormatCodeButton from './FormatCodeButton';
 import type { BindingCheck, BindingDraft } from './hooksView';
 import {
   commandPlaceholder,
@@ -576,7 +577,26 @@ export default function HookBindingEditor({
           grow
           title={`${hookLabel(agent)} ${t('hooks.code')}`}
           tools={(expanded) => (
-            <span className="flex-1 text-[13px] font-semibold">{!expanded && t('hooks.code')}</span>
+            <>
+              <span className="flex-1 text-[13px] font-semibold">
+                {!expanded && t('hooks.code')}
+              </span>
+              {draft.package ? (
+                <IconButton
+                  size="sm"
+                  icon={<WandSparkles size={14} />}
+                  label={t('hooks.format')}
+                  disabled={disabled}
+                  onClick={() => onChange({ ...draft, code: formatJson(draft.code) })}
+                />
+              ) : (
+                <FormatCodeButton
+                  value={draft.code}
+                  disabled={disabled}
+                  onChange={(code) => onChange({ ...draft, code })}
+                />
+              )}
+            </>
           )}
         >
           {() => (

@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "Sesi berakhir",
   "hooks.insertVariable": "Sisipkan:",
   "hooks.format": "Rapikan",
+  "hooks.format.already": "Sudah rapi",
+  "hooks.format.syntax": "Baris {line} memiliki kesalahan sintaks, jadi kode tidak diubah",
   "hooks.expand": "Perluas",
   "hooks.collapse": "Ciutkan",
   "hooks.viewConfig": "Lihat yang diterima tiap target",

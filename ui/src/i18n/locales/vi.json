@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "Phiên kết thúc",
   "hooks.insertVariable": "Chèn:",
   "hooks.format": "Định dạng",
+  "hooks.format.already": "Đã được định dạng",
+  "hooks.format.syntax": "Dòng {line} có lỗi cú pháp nên mã được giữ nguyên",
   "hooks.expand": "Mở rộng",
   "hooks.collapse": "Thu gọn",
   "hooks.viewConfig": "Xem mỗi target nhận được gì",

@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "對話結束",
   "hooks.insertVariable": "插入：",
   "hooks.format": "格式化",
+  "hooks.format.already": "已經是整齊的格式",
+  "hooks.format.syntax": "第 {line} 行有語法錯誤，程式碼沒有更動",
   "hooks.expand": "展開",
   "hooks.collapse": "收合",
   "hooks.viewConfig": "檢視各目標會寫入的設定",

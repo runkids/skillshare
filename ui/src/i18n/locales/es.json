@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "Termina la sesión",
   "hooks.insertVariable": "Insertar:",
   "hooks.format": "Formatear",
+  "hooks.format.already": "Ya está formateado",
+  "hooks.format.syntax": "La línea {line} tiene un error de sintaxis; el código no se ha cambiado",
   "hooks.expand": "Ampliar",
   "hooks.collapse": "Contraer",
   "hooks.viewConfig": "Ver lo que recibe cada destino",

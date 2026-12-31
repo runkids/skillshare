@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "세션 종료",
   "hooks.insertVariable": "삽입:",
   "hooks.format": "서식 정리",
+  "hooks.format.already": "이미 정리되어 있습니다",
+  "hooks.format.syntax": "{line}번째 줄에 구문 오류가 있어 코드를 바꾸지 않았습니다",
   "hooks.expand": "펼치기",
   "hooks.collapse": "접기",
   "hooks.viewConfig": "각 대상에 기록될 설정 보기",

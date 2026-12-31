@@ -4446,6 +4446,8 @@
   "hooks.timeline.moment.sessionend": "Sitzung endet",
   "hooks.insertVariable": "Einfügen:",
   "hooks.format": "Formatieren",
+  "hooks.format.already": "Bereits formatiert",
+  "hooks.format.syntax": "Zeile {line} hat einen Syntaxfehler, der Code bleibt unverändert",
   "hooks.expand": "Erweitern",
   "hooks.collapse": "Einklappen",
   "hooks.viewConfig": "Anzeigen, was jedes Ziel bekommt",
