@@ -75,24 +75,43 @@ Delivery: 1,000 FCFA, same day if ordered before 17:00.
 
 ### Step 3: Audit by hand, then sync
 
+Run the audit yourself first:
+
 ```bash
 skillshare audit whatsapp-commerce
+```
+
+Read the audit result before going further. If it reports findings,
+review them and fix the skill before syncing. Only then distribute the
+source to your targets:
+
+```bash
 skillshare sync
 ```
 
-Run the audit yourself before every sync. `sync` distributes the source
-to your targets; it does not replace reading the audit result. If the
-audit reports findings, review them before syncing.
+`sync` does not replace reading the audit result, which is why the two
+commands are separate steps here rather than one block to paste.
 
 ### Step 4: Update the price list once
 
 When a price changes, edit the catalogue table in the source `SKILL.md`
-only, then repeat the audit and sync:
+only. For example, change the blue bag from 8,500 FCFA to 9,000 FCFA.
+Then audit again, on its own:
 
 ```bash
 skillshare audit whatsapp-commerce
+```
+
+Review any findings, then sync:
+
+```bash
 skillshare sync
 ```
+
+Finally, verify the updated price: ask two different tools for the
+price of the blue bag. Both should now answer 9,000 FCFA, with the same
+1,000 FCFA delivery fee. If one tool still says 8,500 FCFA, it is a
+copy-mode target that has not synced yet — see below.
 
 How fast each tool sees the change depends on its sync mode:
 
@@ -117,7 +136,7 @@ it is the only way copy-mode tools catch up.
 
 - **Project mode**: Keep the skill with a shop repository using
   `skillshare init -p`, so a teammate who clones the repo syncs the same
-  reply rules. See [Project Mode Workflow](skill-per-project-workflow).
+  reply rules. See [Project Mode Workflow](/docs/how-to/recipes/skill-per-project-workflow).
 - **Team shop**: Track the skills source in Git and share it with
   `skillshare push` / `skillshare pull`, so every seller on the team
   drafts from the same catalogue.
