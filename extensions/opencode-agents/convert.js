@@ -7,7 +7,7 @@
 //   helper agent as a primary agent
 // - a `model` that is not provider/model-id is dropped, so OpenCode uses its default
 // - a `color` that OpenCode does not accept, such as Claude's `blue`, is dropped,
-//   because OpenCode refuses to start on it
+//   because OpenCode v1 refuses to start on it
 // - `tools`, `disallowedTools` and `permissionMode` fail the conversion: they
 //   restrict a Claude agent, and dropping them would let the OpenCode agent use
 //   every tool
@@ -15,7 +15,7 @@
 // Frontmatter keys passed through unchanged. Add OpenCode keys here as needed.
 const KEEP = ["description", "mode", "model", "temperature", "top_p", "steps", "permission", "hidden", "color", "prompt"];
 
-// The colors OpenCode accepts: a 6-digit hex value or a theme color. A hex value
+// OpenCode v1 accepts theme names as well as hex. For both versions, hex
 // needs quotes, because YAML reads an unquoted # as the start of a comment.
 const COLOR = /^(?:(["'])#[0-9a-fA-F]{6}\1|(["']?)(?:primary|secondary|accent|success|warning|error|info)\2)(?:\s+#.*)?$/;
 

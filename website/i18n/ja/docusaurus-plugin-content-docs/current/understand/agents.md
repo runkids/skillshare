@@ -175,7 +175,7 @@ Web ダッシュボードでは、Target の **Agents** タブからこれを設
 
 Agent の `tools` が文字列またはリストの場合（例: `tools: Read, Grep`）、OpenCode が起動しないことがあります。拡張機能が未設定のとき、merge と copy は警告を表示し、その Agent の OpenCode への同期をスキップします。`tools` がマッピングの場合や指定がない場合は同期されます。symlink モードはフォルダーを変更しません。既存のリンクに互換性のないファイルが含まれる場合は、merge または copy に切り替えて再同期してください。
 
-**`opencode-agents`** は Claude 形式の Agent を [OpenCode](https://opencode.ai/docs/agents/) 向けに変換します。OpenCode のドキュメントに記載されたフィールド（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`）だけを残し、`mode` がなければ `mode: subagent` を追加します。`provider/model-id` 形式でない `model` と、Claude の `blue` のように OpenCode が受け付けない `color` は削除されます。OpenCode が受け付けるのは、引用符で囲んだ 6 桁の 16 進数値（`"#FF5733"`）かテーマカラー（`primary`、`secondary`、`accent`、`success`、`warning`、`error`、`info`）です。`description` がない場合は失敗します。Claude の `tools:`、`disallowedTools:`、`permissionMode:` のいずれかを設定した Agent は推測で変換せずに失敗します。`permission:` と `targets: [opencode]` を使った OpenCode 用のバリアントを別に用意してください。
+**`opencode-agents`** は Claude 形式の Agent を [OpenCode](https://opencode.ai/docs/agents/) 向けに変換します。OpenCode のドキュメントに記載されたフィールド（`description`、`mode`、`model`、`temperature`、`top_p`、`steps`、`permission`、`hidden`、`color`、`prompt`）だけを残し、`mode` がなければ `mode: subagent` を追加します。`provider/model-id` 形式でない `model` と、Claude の `blue` のように OpenCode が受け付けない `color` は削除されます。OpenCode v2 ではテーマカラー名は無視されるため、引用符で囲んだ 6 桁の 16 進数値を使ってください。OpenCode v1 が受け付けるのは、引用符で囲んだ 6 桁の 16 進数値（`"#FF5733"`）かテーマカラー（`primary`、`secondary`、`accent`、`success`、`warning`、`error`、`info`）です。`description` がない場合は失敗します。Claude の `tools:`、`disallowedTools:`、`permissionMode:` のいずれかを設定した Agent は推測で変換せずに失敗します。`permission:` と `targets: [opencode]` を使った OpenCode 用のバリアントを別に用意してください。
 
 ---
 
