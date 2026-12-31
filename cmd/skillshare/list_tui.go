@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -109,6 +110,8 @@ type listTUIModel struct {
 	detailCache      map[string]*detailData // key = RelPath; lazy-populated
 	// resolutions caches sync's per-target skill resolution (key = target name); nil marks a failed one.
 	resolutions map[string]*sync.TargetSkillResolution
+	// manualOnlyEdits holds what m last wrote to each SKILL.md (key = file path), so the next m can undo it.
+	manualOnlyEdits map[string]manualOnlyEdit
 
 	// Async loading — spinner shown until data arrives
 	loading     bool
@@ -205,6 +208,7 @@ func newListTUIModel(loadFn listLoadFn, skills []skillItem, totalCount int, mode
 		tabPinned:        initialKind != kindAll,
 		detailCache:      make(map[string]*detailData),
 		resolutions:      make(map[string]*sync.TargetSkillResolution),
+		manualOnlyEdits:  make(map[string]manualOnlyEdit),
 		loading:          loadFn != nil,
 		loadSpinner:      sp,
 		loadFn:           loadFn,
@@ -648,7 +652,7 @@ func (m listTUIModel) toggleModelInvocation() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	skillMD := filepath.Join(m.sourcePath, item.entry.RelPath, "SKILL.md")
-	if _, err := utils.ToggleFrontmatterFlag(skillMD, modelInvocationKey); err != nil {
+	if err := m.flipModelInvocation(skillMD); err != nil {
 		// The selected skill is already visible; keep file errors to one short line.
 		if pathErr, ok := err.(*os.PathError); ok {
 			err = fmt.Errorf("%s: %w", pathErr.Op, pathErr.Err)
@@ -659,6 +663,32 @@ func (m listTUIModel) toggleModelInvocation() (tea.Model, tea.Cmd) {
 	delete(m.detailCache, item.entry.RelPath) // the chip re-reads the file
 	clear(m.resolutions)
 	return m, nil
+}
+
+// manualOnlyEdit is a SKILL.md before and after one press of m.
+type manualOnlyEdit struct{ before, after []byte }
+
+// flipModelInvocation toggles the flag, or undoes the last press when the file is still as that
+// press left it. The toggle alone cannot: "true" does not say whether the line was false or absent.
+func (m listTUIModel) flipModelInvocation(skillMD string) error {
+	before, err := os.ReadFile(skillMD)
+	if err != nil {
+		return err
+	}
+	if last, ok := m.manualOnlyEdits[skillMD]; ok && bytes.Equal(before, last.after) {
+		if err := os.WriteFile(skillMD, last.before, 0644); err != nil {
+			return err
+		}
+		delete(m.manualOnlyEdits, skillMD)
+		return nil
+	}
+	if _, err := utils.ToggleFrontmatterFlag(skillMD, modelInvocationKey); err != nil {
+		return err
+	}
+	if after, err := os.ReadFile(skillMD); err == nil {
+		m.manualOnlyEdits[skillMD] = manualOnlyEdit{before, after}
+	}
+	return nil
 }
 
 func (m listTUIModel) quitWithAction(action string) (tea.Model, tea.Cmd) {

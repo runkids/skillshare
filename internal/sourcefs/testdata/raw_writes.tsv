@@ -20,6 +20,7 @@ cmd/skillshare/init_project.go	performProjectInit	os.MkdirAll	filepath.Join(proj
 cmd/skillshare/init_remote.go	inspectRemote	os.MkdirTemp	""	tmp
 cmd/skillshare/init_remote.go	inspectRemote	os.RemoveAll	tmp	tmp
 cmd/skillshare/json_output.go	suppressUIToDevnull	os.OpenFile	os.DevNull	devnull
+cmd/skillshare/list_tui.go	(listTUIModel).flipModelInvocation	os.WriteFile	skillMD	source-unmigrated
 cmd/skillshare/main.go	cleanupOldBinary	os.Remove	oldPath	binary
 cmd/skillshare/new.go	cmdNew	os.MkdirAll	dirPath	source-unmigrated
 cmd/skillshare/new.go	cmdNew	os.MkdirAll	skillDir	source-unmigrated
