@@ -358,6 +358,9 @@ func TestAgentExtension_ProjectsEntryReportsLikeSync(t *testing.T) {
 	}
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nprojects:\n  " + app + ":\n    targets: [claude]\n    agents: { extension: " + ext + " }\n")
 
+	diff := sb.RunCLI("diff", "--json")
+	diff.AssertOutputContains(t, `"name": "guide.agent.md"`)
+	diff.AssertOutputContains(t, `"source": "guide.md"`)
 	sb.RunCLI("sync", "agents").AssertSuccess(t)
 	doctor := sb.RunCLI("doctor", "--json")
 	doctor.AssertOutputContains(t, "Agent target app@claude: 1 agents synced")

@@ -45,7 +45,7 @@ Các biến thể agent mơ hồ xuất hiện dưới dạng hàng bỏ qua `(s
 
 Một hàng bỏ qua `(empty source folder)` nêu tên một thư mục source không có gì trong đó và số skill hoặc agent của nó mà `sync` giữ lại trong target, ví dụ vì ổ đĩa của thư mục không được kết nối. Xem [Thư mục source trống](../targets/configuration.md#empty-source-folders). Hàng `(unreadable source folder)` cho biết điều tương tự với một thư mục không đọc được, chẳng hạn do quyền truy cập.
 
-Hàng bỏ qua `(agent extension)` nghĩa là không tải được [extension](./extras.md#extension-transforms) cho agent của target, ví dụ vì thư mục của nó đã bị xóa. `sync` sẽ thất bại với các agent này cho đến khi tải được, nên không có thay đổi nào được liệt kê cho chúng. Agent được extension chuyển đổi được liệt kê theo tên file đã chuyển đổi.
+Hàng bỏ qua `(agent extension)` nghĩa là không tải được [extension](./extras.md#extension-transforms) cho agent của target, ví dụ vì thư mục của nó đã bị xóa. `sync` sẽ thất bại với các agent này cho đến khi tải được, nên không có thay đổi nào được liệt kê cho chúng. Agent được extension chuyển đổi được liệt kê theo tên file đã chuyển đổi. Với `--json`, `source` chứa tên file gốc.
 
 ## TUI tương tác {#interactive-tui}
 

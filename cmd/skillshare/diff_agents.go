@@ -244,6 +244,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 			r.items = append(r.items, copyDiffEntry{
 				action: "add",
 				name:   sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
+				source: a.FlatName,
 				kind:   "agent",
 				reason: "output missing or outdated",
 				isSync: true,

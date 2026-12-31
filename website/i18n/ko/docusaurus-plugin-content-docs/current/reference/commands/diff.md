@@ -44,7 +44,7 @@ Next
 
 `(empty source folder)` 건너뛰기 행은 안에 아무것도 없는 source 폴더와, 그 폴더의 skill 또는 agent 중 `sync`가 target에 유지하는 개수를 알려 줍니다. 예를 들어 그 폴더의 드라이브가 연결되지 않은 경우입니다. [빈 source 폴더](../targets/configuration.md#empty-source-folders)를 참고하세요. `(unreadable source folder)` 행은 권한 등의 이유로 읽을 수 없는 폴더에 대해 같은 내용을 알려 줍니다.
 
-`(agent extension)` 건너뛰기 행은 폴더가 삭제된 경우처럼 target의 agent용 [extension](./extras.md#extension-transforms)을 불러올 수 없다는 뜻입니다. 불러올 수 있을 때까지 이 agent들의 `sync`는 실패하므로 변경 사항이 표시되지 않습니다. extension이 변환하는 agent는 변환된 파일 이름으로 표시됩니다.
+`(agent extension)` 건너뛰기 행은 폴더가 삭제된 경우처럼 target의 agent용 [extension](./extras.md#extension-transforms)을 불러올 수 없다는 뜻입니다. 불러올 수 있을 때까지 이 agent들의 `sync`는 실패하므로 변경 사항이 표시되지 않습니다. extension이 변환하는 agent는 변환된 파일 이름으로 표시됩니다. `--json`에서는 `source`에 원본 파일 이름이 들어갑니다.
 
 ## 인터랙티브 TUI
 
