@@ -50,9 +50,9 @@ Each answer has a default, so pressing <kbd>Enter</kbd> through every question g
 
 **Change settings** in the summary edits the source path, the sync mode, and what git versions.
 
-**Connect my existing repo** is for a second machine. It checks the repo first, without writing anything, and works out its layout: a repo pushed with `--git-root root` becomes the whole skillshare folder, and a repo whose skills sit in a `skills/` folder uses it as the source. Skills that exist both on this machine and in the repo use the repo version. Skills only on this machine are offered to keep, and are added to the repo on your next `skillshare push`.
+**Connect my existing repo** is for a second machine. It checks the repo first, without writing anything, and works out its layout: a repo pushed with `--git-root root` becomes the whole skillshare folder, and a repo whose skills sit in a `skills/` folder uses it as the source. Skills that exist both on this machine and in the repo use the repo version; one already in the source folder is copied to the [trash](./trash.md) first. Skills only on this machine are offered to keep, and are added to the repo on your next `skillshare push`. The repo does not include `config.yaml`, so the summary notes that the other machine's targets, paths and `include` / `exclude` filters are not pulled. See [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
 
-During the first sync, a skill folder in a tool that is byte-for-byte identical to the source copy is replaced with a link. The folder is moved to the trash first, and `skillshare trash list` shows it under `replaced-by-init/<tool>/` until trash cleanup removes it (7 days). `trash restore` refuses these entries, because it restores into the source, which already holds the same skill; copy the folder back from the trash by hand if you need it. Folders that differ, and links another tool put on a skill's name, are kept and listed; run `skillshare sync --force` to replace them. An agent file a tool already has under an agent's name is kept and listed the same way; `skillshare sync agents --force` replaces it.
+During the first sync, a tool's skill folder is replaced with a link if the tool receives that skill and the folder is byte-for-byte identical to the source copy. The folder is moved to the trash first, and `skillshare trash list` shows it under `replaced-by-init/<tool>/` until trash cleanup removes it (7 days). `trash restore` refuses these entries, because it restores into the source, which already holds the same skill; copy the folder back from the trash by hand if you need it. Folders that differ or contain `.git` at any depth, and links another tool put on a skill's name, are kept and listed; run `skillshare sync --force` to replace them. An agent file a tool already has under an agent's name is kept and listed the same way; `skillshare sync agents --force` replaces it.
 
 ### Without a terminal
 
@@ -68,7 +68,9 @@ When stdin or stdout is not a terminal (CI, scripts, an AI agent), `init` asks n
 ✓ Sync     merge (--mode)
 ```
 
-With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. Output without a terminal has no colors or escape codes.
+With `--remote`, a repo that already has skills is pulled, and same-name skills use the repo version; their names are listed. A skill already in the source folder is copied to the trash before the repo version replaces it, and any other replaced file, such as an agent, is saved to the [file history](./backup.md#file-history). The plan also notes that `config.yaml` is not pulled. Nothing asks before the first sync here, so pass `--no-targets` to set up targets and their filters first. Output without a terminal has no colors or escape codes.
+
+A fresh `root` setup pulls the default branch even if it contains only agents, extras or a README. It keeps both sets of `.gitignore` rules, with local rules last, and keeps `config.yaml` local. If the remote tracks `config.yaml`, remove it from tracking there before pulling. An existing local root repository keeps its history. Run `skillshare pull` before pushing.
 
 `init` creates the skills source directory only. The `agents/` directory beside it is created by the first command that adds an agent, such as `skillshare install`; to write an agent by hand, create the folder first. With `--git-root agents`, init creates it so git can version it. See [Agents](/docs/understand/agents) for the agent file format.
 
@@ -77,7 +79,7 @@ When any AI CLI is detected, `init` automatically recommends the **universal** t
 :::
 
 :::tip Agents source path
-The agents source defaults to `<source parent>/agents` (so `~/.config/skillshare/agents/` for the default install). Set `agents_source:` in `config.yaml` to override the location. Project mode always uses `agents/` inside the project directory and does not honor `agents_source`. The [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync`.
+Global setup writes `sources.agents` in `config.yaml`. Change that value to move the source from its usual location, `~/.config/skillshare/agents/`. It takes precedence over `agents_source`. Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it. [targets that take agents](/docs/understand/agents#supported-targets) pick agents up automatically once you run `skillshare sync agents` (or `skillshare sync --all`).
 :::
 
 ## Project Mode
@@ -114,10 +116,10 @@ Re-run init on an existing setup to detect and add new AI CLI targets:
 
 ```bash
 skillshare init --discover              # Interactive selection
-skillshare init --discover --select codex,opencode  # Non-interactive
+skillshare init --discover --select cursor,opencode  # Non-interactive
 ```
 
-Scans for newly installed AI CLIs not yet in your config and asks which to add; all start checked. Without a terminal, every new tool is added. The `universal` target (`~/.agents/skills`) is automatically recommended whenever any CLI is detected.
+Scans for newly installed AI CLIs not yet in your config and asks which to add; all start checked. Without a terminal, every new tool is added. The `universal` target (`~/.agents/skills`) is automatically recommended whenever any CLI is detected. Codex reads that folder, so `--select codex` adds `universal` when Codex is found on the machine.
 
 ### Project
 
@@ -150,13 +152,13 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | Flag | Description |
 |------|-------------|
 | `--source, -s <path>` | Custom source directory (also under **Change settings** in the summary) |
-| `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version |
+| `--remote <url>` | Set git remote (implies `--git`). A repo that already has skills is pulled; same-name skills use the repo version. A fresh `root` setup also pulls a default branch with no skills. |
 | `--project, -p` | Initialize project-level skills in current directory |
 | `--copy-from, -c <name\|path>` | Copy skills from a specific CLI or path |
-| `--no-copy` | Start with empty source (skip copy prompt) |
+| `--no-copy` | Skip copying skills from tools. Existing skills stay in the source. |
 | `--targets, -t <list>` | Comma-separated target names |
 | `--all-targets` | Add all detected targets |
-| `--no-targets` | Skip target selection |
+| `--no-targets` | Skip target selection. With no targets, `init` runs no first sync |
 | `--mode, -m <mode>` | Set default mode for newly configured targets (`merge`, `copy`, `symlink`). With `--discover`, affects only newly added targets. |
 | `--git` | Initialize git without prompting (the default) |
 | `--no-git` | Skip git initialization |
@@ -164,11 +166,13 @@ If you run `skillshare init` on an already-initialized setup without `--discover
 | `--no-skill` | Skip built-in skill installation |
 | `--discover, -d` | Detect and add new AI CLI targets to existing config |
 | `--select <list>` | Comma-separated targets to add (requires `--discover`) |
-| `--config local` | Gitignore `config.yaml` so each developer manages own targets (project mode only). See [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe. |
+| `--config local` | Gitignore `config.yaml` so each developer manages own targets (project mode only). See [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe. Commit the files of the skills you install. |
 | `--visible` | Create a visible `skillshare/` project directory instead of `.skillshare/` (project mode only). See [Project Skills](/docs/understand/project-skills#visible-project-directory). |
-| `--git-root <scope>` | Directory for `commit`/`push`/`pull` operations (`skills` default, `agents`, `extras`, `root`). `root` versions skills + agents + extras together in one repo with `config.yaml` auto-ignored. Defaults to `root` when a remote is linked, otherwise `skills`; also under **Change settings** in the summary. Re-run `skillshare init --git-root <scope>` later to switch scope headlessly — it inits a repo at the new scope and persists the setting, but does not move existing history. |
+| `--git-root <scope>` | Directory for `commit`/`push`/`pull` operations (`skills` default, `agents`, `extras`, `root`). `root` versions skills + agents + extras together in one repo with `config.yaml` auto-ignored. Defaults to `root` when a remote is linked, otherwise `skills`; also under **Change settings** in the summary. Re-run `skillshare init --git-root <scope>` later to switch scope headlessly — it persists the setting and creates a repo at the new scope unless that directory is already in one, but does not move existing history. See [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init). |
 | `--subdir <name>` | Use a subdirectory as the source path (e.g. `skills`); detected automatically when connecting a repo |
 | `--dry-run, -n` | Preview without changes |
+
+New `skills` and `root` repositories get `* -text` in `.gitattributes` so Git preserves file bytes across different `core.autocrlf` settings. This keeps installation and audit hashes valid. Existing repositories, remote checkouts and existing attributes keep their own rules. For an older repository, review local changes on the machine with the original files, add the rule if compatible, then commit and push the attributes and original files together. The rule alone cannot restore bytes Git already converted. When connecting a remote, only a fresh setup that confirmed the remote has no attributes and needs no initial pull adds this default.
 
 `init` sets your starting mode policy. You can always fine-tune per target later:
 

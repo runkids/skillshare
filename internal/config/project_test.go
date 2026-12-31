@@ -394,3 +394,30 @@ targets:
 		t.Errorf("EffectiveExtrasSource() = %q, want %q (default)", got, wantExtras)
 	}
 }
+
+func TestLoadProject_IgnoresAnOldRegistryBesideDeclaredSkills(t *testing.T) {
+	// A fresh clone has no install records, so only the declared skills tell that
+	// the registry.yaml still in the repository is out of date.
+	root := t.TempDir()
+	dir := filepath.Join(root, ".skillshare")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"config.yaml":   "targets:\n  - claude\nskills:\n  - name: two\n    source: acme/two\n",
+		"registry.yaml": "skills:\n  - name: one\n    source: acme/one\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cfg, err := LoadProject(root)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Skills) != 1 || cfg.Skills[0].Name != "two" {
+		t.Errorf("skills = %+v, want only two", cfg.Skills)
+	}
+}

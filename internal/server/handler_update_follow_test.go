@@ -161,6 +161,9 @@ func newUpdateFollowServer(t *testing.T, project, enabled bool) (*Server, string
 			Sources:           config.ProjectSources{Skills: source},
 			FollowSourceLinks: enabled,
 		}
+		if err := s.projectCfg.Save(s.projectRoot); err != nil {
+			t.Fatal(err)
+		}
 	} else {
 		s.cfg.FollowSourceLinks = enabled
 	}

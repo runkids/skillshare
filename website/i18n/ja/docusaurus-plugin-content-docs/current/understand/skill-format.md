@@ -65,7 +65,7 @@ name: my-skill
 
 **ルール:**
 - 小文字英字、数字、ハイフン、アンダースコアのみ使用可能
-- 英字または数字で始まる必要がある
+- 英小文字またはアンダースコアで始める必要がある（`skillshare new` は数字で始まる名前を受け付けない）
 - すべての Skill の中で一意であることが望ましい
 
 **例:**
@@ -125,10 +125,10 @@ targets: [claude, cursor]
 | 値 | 動作 |
 |-------|----------|
 | *(省略時)* | すべての Target に Sync されます（デフォルト） |
-| `[claude]` | "claude" にマッチする Target にのみ Sync されます |
+| `claude`, `[claude]` | "claude" にマッチする Target にのみ Sync されます |
 | `[claude, cursor]` | いずれかの名前にマッチする Target に Sync されます |
 
-**モード横断のマッチング:** `targets: [claude]` を宣言した Skill は、project の Target `claude` ともマッチします。どちらも同じ AI CLI を指しているためです。マッチングには [target registry](/docs/reference/targets/supported-targets) が使われます。
+**モード横断のマッチング:** `targets: [claude]` を宣言した Skill は、project の Target `claude` ともマッチします。どちらも同じ AI CLI を指しているためです。`--agent claude` で追加したアカウントも対象になります。特定のアカウントだけに同期するには、`targets: [claude-work]` のように Target 名を直接指定します。別のツールは、Sync するモードでデフォルトの skills フォルダが同じ場合にのみマッチします。たとえば `targets: [cursor]` は、どちらも `.agents/skills` を使う project では `codex` にもマッチしますが、global ではマッチしません。マッチングには [target registry](/docs/reference/targets/supported-targets) が使われます。
 
 **config フィルターとの関係:** Skill レベルの `targets` は、config レベルの `include`/`exclude` の**後に**適用されます。Skill が Sync されるには両方を満たす必要があります。詳しくは [Configuration](/docs/reference/targets/configuration#skill-level-targets) を参照してください。
 

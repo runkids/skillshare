@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/sourcefs"
@@ -18,21 +19,17 @@ import (
 	"skillshare/internal/sync"
 )
 
-// skillContentRequest is the JSON body for PUT /api/resources/{name}/content
-type skillContentRequest struct {
-	Content string `json:"content"`
-}
-
 // skillContentResponse is the JSON response on successful save.
 type skillContentResponse struct {
-	BytesWritten int    `json:"bytesWritten"`
-	Path         string `json:"path"`
-	ContentType  string `json:"contentType"`
-	SavedAt      string `json:"savedAt"`
+	ContentVersion string `json:"contentVersion"`
+	BytesWritten   int    `json:"bytesWritten"`
+	Path           string `json:"path"`
+	ContentType    string `json:"contentType"`
+	SavedAt        string `json:"savedAt"`
 }
 
 // handlePutSkillContent saves the SKILL.md (or agent markdown) content to disk.
-// Request body: {"content": "..."}
+// Dashboard saves include the content version returned by GET.
 // Writes atomically via <file>.tmp + rename.
 func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
@@ -49,7 +46,7 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req skillContentRequest
+	var req editorContentRequest
 	if err := decodeJSON(w, r, &req, defaultJSONBodyLimit); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
 			writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
@@ -74,13 +71,20 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 		// A plugin's skill changes from Plugins: an edited skill no longer updates
 		// with its plugin.
 		if rel, relErr := filepath.Rel(source, filepath.Dir(targetPath)); relErr == nil {
-			if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(rel))); bErr != nil {
+			if bErr := install.BundleSkillError(name, s.skillEntry(filepath.ToSlash(rel))); bErr != nil {
 				writeError(w, http.StatusConflict, bErr.Error())
 				return
 			}
 		}
-		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if resolvedKind == "skill" {
+		err = writeSourceFileAtomic(source, targetPath, []byte(req.Content), s.skillsWalk().Follow, req.ExpectedVersion)
 	} else {
+		if !checkEditorVersion(w, targetPath, req.ExpectedVersion) {
+			return
+		}
 		if err = sync.BackupFile(targetPath, sync.BackupReasonEdit); errors.Is(err, fs.ErrNotExist) {
 			err = nil
 		}
@@ -88,7 +92,7 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 			err = writeFileAtomic(targetPath, []byte(req.Content), 0o644)
 		}
 	}
-	if errors.Is(err, sourcefs.ErrLink) {
+	if errors.Is(err, errEditorConflict) || errors.Is(err, sourcefs.ErrLink) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
@@ -105,16 +109,18 @@ func (s *Server) handlePutSkillContent(w http.ResponseWriter, r *http.Request) {
 	}, "")
 
 	writeJSON(w, skillContentResponse{
-		BytesWritten: len(req.Content),
-		Path:         targetPath,
-		ContentType:  "text/markdown",
-		SavedAt:      time.Now().UTC().Format(time.RFC3339),
+		ContentVersion: contentVersion([]byte(req.Content)),
+		BytesWritten:   len(req.Content),
+		Path:           targetPath,
+		ContentType:    "text/markdown",
+		SavedAt:        time.Now().UTC().Format(time.RFC3339),
 	})
 }
 
 // patchSourceRequest is the JSON body for PATCH /api/resources/{name}/source.
 type patchSourceRequest struct {
-	Source string `json:"source"`
+	Source          string `json:"source"`
+	ExpectedVersion string `json:"expectedVersion,omitempty"`
 }
 
 // handlePatchSkillSource updates the source URL for a tracked skill or agent.
@@ -147,6 +153,11 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if parsed.Type == install.SourceTypeCommand {
+		writeError(w, http.StatusBadRequest, "A command cannot be entered as a source. Use Install, or skillshare install --from-command")
+		return
+	}
+
 	newRepoURL := req.Source
 	if parsed.IsGit() {
 		newRepoURL = parsed.CloneURL
@@ -164,12 +175,27 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, bErr.Error())
 		return
 	}
+	// The editor patches the source before saving the draft content.
+	if !checkEditorVersion(w, m.ContentPath, req.ExpectedVersion) {
+		return
+	}
+	var projectAgents *config.ProjectAgents
+	if m.Kind == "agent" {
+		var err error
+		if _, projectAgents, err = s.trackProjectAgents(true); err == nil {
+			m = s.findMetadataEntry(name, "agent", source, agentsSource) // in the store just read
+		}
+		if err != nil || m == nil {
+			writeError(w, http.StatusInternalServerError, fmt.Sprintf("failed to read the project's agents: %v", err))
+			return
+		}
+	}
 	entry := m.Entry
 	if entry == nil {
 		entry = &install.MetadataEntry{}
 	}
 
-	if entry.IsArchive() && parsed.Type == install.SourceTypeLocalPath {
+	if entry.IsPackage() && parsed.Type == install.SourceTypeLocalPath {
 		writeError(w, http.StatusBadRequest, "Copy the skill and edits to a new folder outside this installation. Install that copy with the same --name, --into if grouped, and --force.")
 		return
 	}
@@ -213,12 +239,36 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	repoAgent := m.Kind == "agent" && isTracked
+	if repoAgent { // its repo has the record
+		if rel, err := filepath.Rel(m.StoreDir, repoRoot); err == nil {
+			m.RelPath = filepath.ToSlash(rel)
+		}
+		if entry = m.Store.GetExact(m.RelPath); entry == nil {
+			entry = &install.MetadataEntry{Kind: "agent", Tracked: true, Group: install.GroupOf(m.RelPath)}
+			m.Entry = nil
+		} else {
+			m.Entry = entry
+		}
+		// Up to v0.38.10 the edited agent got a record too; it would hide the repo's.
+		for _, key := range m.Store.List() {
+			if strings.HasPrefix(key, m.RelPath+"/") {
+				m.Store.Remove(key)
+			}
+		}
+	}
 	if m.Entry == nil {
 		m.Store.Set(m.RelPath, entry)
 	}
 
+	updatedSources := make(map[string]string)
+
 	// For tracked repos, update ALL skills sharing the same git repo.
-	if oldRepoURL != "" && isTracked {
+	if repoAgent {
+		entry.Source = install.DeclaredSource(req.Source)
+		entry.RepoURL = newRepoURL
+		updated = 1
+	} else if oldRepoURL != "" && isTracked {
 		oldBase := strings.TrimSuffix(oldRepoURL, ".git")
 		newBase := strings.TrimSuffix(newRepoURL, ".git")
 		for _, key := range m.Store.List() {
@@ -230,26 +280,52 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 			if oldBase != newBase {
 				e.Source = strings.Replace(e.Source, oldBase, newBase, 1)
 			}
+			updatedSources[filepath.ToSlash(install.KeyToRelPath(key, e))] = e.Source
 			updated++
 		}
 		// Also update the entry itself if it was freshly created (no RepoURL yet).
 		if entry.RepoURL != newRepoURL {
 			entry.Source = req.Source
 			entry.RepoURL = newRepoURL
+			updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 			updated++
 		}
-	} else if entry.IsArchive() || parsed.Type == install.SourceTypeArchive {
+	} else if entry.IsPackage() || parsed.Type == install.SourceTypeArchive {
 		entry.SetSource(parsed)
+		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	} else {
 		entry.Source = req.Source
 		entry.RepoURL = newRepoURL
+		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	}
 
 	if err := m.Store.Save(m.StoreDir); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save metadata: "+err.Error())
 		return
+	}
+	if command, ok := install.SourceCommand(oldSource); ok {
+		forgetUnusedCommands([]string{command}, m.StoreDir)
+	}
+
+	if s.IsProjectMode() && s.projectCfg != nil {
+		if err := s.syncProjectSourceURL(m, updatedSources, repoRoot, oldRepoURL, newRepoURL); err != nil {
+			s.writeOpsLog("skill.source", "error", start, map[string]any{
+				"name":      name,
+				"kind":      m.Kind,
+				"oldSource": oldSource,
+				"newSource": req.Source,
+			}, err.Error())
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if projectAgents != nil {
+		if err := projectAgents.For(s.projectCfg).Reconcile(); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 
 	s.writeOpsLog("skill.source", "ok", start, map[string]any{
@@ -268,15 +344,68 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// syncProjectSourceURL keeps .skillshare/config.yaml and skills.lock.json in sync
+// when a skill or agent's source URL is edited in project dashboard mode.
+func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[string]string, repoRoot, oldRepoURL, newRepoURL string) error {
+	relRepo := ""
+	if repoRoot != "" {
+		if rel, err := filepath.Rel(m.StoreDir, repoRoot); err == nil {
+			relRepo = filepath.ToSlash(rel)
+		}
+	}
+	newRepoURL = install.DeclaredSource(newRepoURL)
+	oldBase := strings.TrimSuffix(install.DeclaredSource(oldRepoURL), ".git")
+	newBase := strings.TrimSuffix(newRepoURL, ".git")
+
+	cfgChanged := false
+	for i := range s.projectCfg.Skills {
+		sk := &s.projectCfg.Skills[i]
+		if sk.EffectiveKind() != m.Kind {
+			continue
+		}
+		fullName := sk.FullName()
+		if newSrc, ok := updatedSources[fullName]; ok && newSrc != "" {
+			if newSrc = install.DeclaredSource(newSrc); sk.Source != newSrc {
+				sk.Source = newSrc
+				cfgChanged = true
+			}
+			continue
+		}
+		if m.Kind == "skill" && relRepo != "" && sk.Tracked && fullName == relRepo {
+			newSrc := newRepoURL
+			if oldBase != "" && oldBase != newBase && strings.Contains(install.DeclaredSource(sk.Source), oldBase) {
+				newSrc = strings.Replace(install.DeclaredSource(sk.Source), oldBase, newBase, 1)
+			}
+			if newSrc != "" && sk.Source != newSrc {
+				sk.Source = newSrc
+				cfgChanged = true
+			}
+		}
+	}
+	if !cfgChanged {
+		return nil
+	}
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		return fmt.Errorf("failed to save project config: %w", err)
+	}
+	if m.Kind == "skill" {
+		if err := config.WriteProjectLock(s.projectRoot, s.projectCfg, m.Store, m.StoreDir); err != nil {
+			return fmt.Errorf("failed to update %s: %w", install.LockFileName, err)
+		}
+	}
+	return nil
+}
+
 // metadataLookup holds the result of findMetadataEntry.
 type metadataLookup struct {
-	Store      *install.MetadataStore
-	StoreDir   string
-	Entry      *install.MetadataEntry // nil if resource exists on disk but has no metadata
-	RelPath    string
-	SourcePath string
-	IsInRepo   bool
-	Kind       string // "skill" or "agent"
+	Store       *install.MetadataStore
+	StoreDir    string
+	Entry       *install.MetadataEntry // nil if resource exists on disk but has no metadata
+	RelPath     string
+	SourcePath  string
+	ContentPath string
+	IsInRepo    bool
+	Kind        string // "skill" or "agent"
 }
 
 // findMetadataEntry looks up a metadata entry by name across skills and agents stores.
@@ -289,7 +418,8 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 					Store: s.skillsStore, StoreDir: source,
 					Entry:   s.skillsStore.GetByPath(d.RelPath),
 					RelPath: d.RelPath, SourcePath: d.SourcePath,
-					IsInRepo: d.IsInRepo, Kind: "skill",
+					ContentPath: filepath.Join(d.SourcePath, "SKILL.md"),
+					IsInRepo:    d.IsInRepo, Kind: "skill",
 				}
 			}
 		}
@@ -302,7 +432,8 @@ func (s *Server) findMetadataEntry(name, kind, source, agentsSource string) *met
 				Store: s.agentsStore, StoreDir: agentsSource,
 				Entry:   s.agentsStore.GetByPath(agentKey),
 				RelPath: agentKey, SourcePath: filepath.Dir(d.SourcePath),
-				IsInRepo: d.IsInRepo, Kind: "agent",
+				ContentPath: d.SourcePath,
+				IsInRepo:    d.IsInRepo, Kind: "agent",
 			}
 		}
 	}
@@ -374,7 +505,7 @@ func withinDir(path, dir string) bool {
 // source-write handle, so neither the temp file nor the rename can reach
 // outside the source through a link, and a file that is a link is refused.
 // The file's current content is kept in the file history first.
-func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.Follow) error {
+func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.Follow, expected string) error {
 	src, err := sourcefs.Open(source, follow)
 	if err != nil {
 		return err
@@ -384,7 +515,7 @@ func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.
 	if err != nil {
 		return err
 	}
-	if err := backupSourceFile(src, rel, path); err != nil {
+	if err := backupSourceFile(src, rel, path, expected); err != nil {
 		return err
 	}
 	return src.WriteFileAtomic(rel, data, 0o644)
@@ -392,12 +523,15 @@ func writeSourceFileAtomic(source, path string, data []byte, follow *sourcewalk.
 
 // backupSourceFile keeps the current content of rel, when it exists, in the
 // file history before skillshare replaces it. A link is refused before it is read.
-func backupSourceFile(src *sourcefs.Root, rel, path string) error {
+func backupSourceFile(src *sourcefs.Root, rel, path, expected string) error {
 	if err := src.CheckNoLink(rel); err != nil {
 		return err
 	}
 	f, err := src.OpenFile(rel, os.O_RDONLY, 0)
 	if errors.Is(err, fs.ErrNotExist) {
+		if expected != "" {
+			return errEditorConflict
+		}
 		return nil
 	}
 	if err != nil {
@@ -407,6 +541,9 @@ func backupSourceFile(src *sourcefs.Root, rel, path string) error {
 	f.Close()
 	if err != nil {
 		return err
+	}
+	if expected != "" && expected != contentVersion(data) {
+		return errEditorConflict
 	}
 	return sync.BackupContent(path, data, sync.BackupReasonEdit)
 }

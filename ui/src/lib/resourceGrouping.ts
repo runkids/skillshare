@@ -117,6 +117,35 @@ export function repoOf(s: Skill): string | undefined {
   return s.isInRepo ? folderOf(s) : undefined;
 }
 
+/** The resources with each folder install in place of the skills that came with it, since a check or
+ * an update names the folder. */
+export function foldersAsItems(resources: Skill[]): Skill[] {
+  const folders = new Map<string, Skill>();
+  const rest: Skill[] = [];
+  for (const s of resources) {
+    const folder = s.folderInstall;
+    if (!folder) {
+      rest.push(s);
+    } else if (!folders.has(folder.path)) {
+      folders.set(folder.path, {
+        name: folder.path.split('/').pop()!,
+        kind: s.kind,
+        flatName: folder.path.replaceAll('/', '__'),
+        relPath: folder.path,
+        sourcePath: '',
+        isInRepo: false,
+        source: folder.source,
+        type: folder.type,
+        repoUrl: folder.repoUrl,
+        branch: folder.branch,
+        version: folder.version,
+        folderInstall: folder,
+      });
+    }
+  }
+  return [...rest, ...folders.values()];
+}
+
 /** An unpacked plugin owns its skills: its next update would install one again, so deselect it from the plugin instead. */
 export const canUninstall = (s: Skill) => !s.bundle;
 
@@ -141,6 +170,7 @@ export function sourceName(s: Skill): string {
   if (link) return formatTrackedRepoName(link.name);
   const repo = repoOf(s);
   if (repo) return formatTrackedRepoName(repo);
+  if (s.cli) return s.cli.label;
   if (s.source) return parseRemoteURL(s.source)?.ownerRepo ?? s.source;
   return SOURCE_LABEL.local;
 }
@@ -157,6 +187,8 @@ export interface Group {
   link?: SourceLink;
   /** The unpacked plugin these skills come from; each one is its own group. */
   bundle?: string;
+  /** The CLI these skills come with. */
+  cli?: Skill['cli'];
   items: Skill[];
 }
 
@@ -167,16 +199,18 @@ export function groupBySource(items: Skill[], links: SourceLink[] = []): Group[]
     const bundle = s.bundle;
     const link = bundle ? undefined : sourceLinkOf(s);
     const repo = bundle ? undefined : repoOf(s);
+    const cli = bundle || link || repo ? undefined : s.cli;
     const upstream =
-      !bundle && !link && !repo && (source === 'github' || source === 'remote')
+      !cli && !bundle && !link && !repo && (source === 'github' || source === 'remote')
         ? s.repoKey
         : undefined;
     const key = bundle
       ? `bundle:${bundle}`
       : link
         ? `link:${link.name}`
-        : (repo ?? (upstream ? `up:${upstream}` : source));
-    if (!groups.has(key)) groups.set(key, { key, source, repo, upstream, link, bundle, items: [] });
+        : (repo ?? (cli ? `cli:${cli.id || cli.label}` : upstream ? `up:${upstream}` : source));
+    if (!groups.has(key))
+      groups.set(key, { key, source, repo, upstream, link, bundle, cli, items: [] });
     groups.get(key)!.items.push(s);
   }
   for (const link of links) {

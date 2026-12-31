@@ -31,7 +31,9 @@ The first hub added is automatically set as the default. Labels are case-insensi
 
 A hub URL can be an HTTP(S) URL, a local file path, or an SSH URL — scp-style (`git@host:org/repo.git`) or scheme-style (`ssh://git@host/org/repo.git`). For SSH sources the index file is read from the repo via the `//path` suffix, defaulting to `skillshare-hub.json` at the repo root. SSH sources are cloned using your SSH agent/keys, which works for private and GitHub Enterprise hosts.
 
-When an SSH hub contains same-host GitHub or GitHub Enterprise domain-prefixed entries, Skillshare installs them through the hub's SSH identity. For example, a hub added as `acme@acme.ghe.com:Org/skills.git//hubs/team.json` can contain `acme.ghe.com/Org/skills/skills/reviewer`, and search results install it as `acme@acme.ghe.com:Org/skills.git//skills/reviewer`. Outside an SSH hub, domain-prefixed sources still mean HTTPS.
+When an SSH hub contains same-host GitHub or GitHub Enterprise domain-prefixed entries, Skillshare installs them through the hub's SSH identity. For example, a hub added as `acme@acme.ghe.com:Org/skills.git//hubs/team.json` can contain `acme.ghe.com/Org/skills/skills/reviewer`, and search results install it as `acme@acme.ghe.com:Org/skills.git//skills/reviewer`. Outside an SSH hub, domain-prefixed sources still mean HTTPS. A `github.com` entry pinned to a branch, tag or commit, such as `github.com/Org/skills/tree/v1.2.0/skills/reviewer`, keeps its HTTPS URL, because an SSH URL cannot name a ref. If you only have SSH access, install it with `--branch` instead: `skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`.
+
+`hub add` saves a relative path as an absolute one in the global config, so the hub works from any folder. The dashboard does the same when you add a hub, starting from the folder its server was started in. A project hub keeps the path as typed.
 
 ```bash
 skillshare hub add https://internal.corp/hub.json --label team
@@ -56,7 +58,7 @@ skillshare hub list [options]
 ```
 $ skillshare hub list
   team      https://internal.corp/hub.json · default
-  local     ./local-hub.json
+  local     /home/user/local-hub.json
 
 2 hubs
 ```
@@ -232,7 +234,7 @@ hub:
     - label: team
       url: https://internal.corp/hub.json
     - label: local
-      url: ./local-hub.json
+      url: /home/user/local-hub.json
     - label: ghe
       url: git@ghe.corp.com:team/skills.git//hubs/team.json
 ```

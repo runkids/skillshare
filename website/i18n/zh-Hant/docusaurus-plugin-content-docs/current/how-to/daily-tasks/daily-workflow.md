@@ -74,7 +74,7 @@ dashboard 的 **Sync** 頁面會在寫入前，逐一顯示每個 target 的相�
 skillshare sync agents
 ```
 
-`skillshare sync` 會一次同時執行 Skills 與 agents 的同步。agent 檔案格式與支援的 Targets 請參閱 [Agents](/docs/understand/agents)。
+直接執行 `skillshare sync` 僅會同步 skills；使用 `skillshare sync --all` 可一次同步 skills、agents、extras、MCP 與 hooks（加上 `--plugins` 可同時包含 plugins）。agent 檔案格式與支援的 Targets 請參閱 [Agents](/docs/understand/agents)。
 
 ---
 

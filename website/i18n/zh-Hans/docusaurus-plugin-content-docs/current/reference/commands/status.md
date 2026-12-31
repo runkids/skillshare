@@ -39,7 +39,7 @@ Targets                        skills                 agents
 
 Extras
   rules     ~/.claude/rules     2 files · merge
-  rules     ~/.cursor/rules     2 files · merge
+  rules     ~/shared/rules     2 files · merge
   commands  ~/.claude/commands  1 file · merge
   team      ~/.codex            1 file · symlink
   team      ~/.claude           1 file · import
@@ -110,7 +110,7 @@ Extras
 
 ### Version
 
-显示 CLI 和 skill 的版本。有更新的 skill 发布时，会多一行说明如何更新。`.skillignore` 禁用了该 skill、sync 不会把它放进任何 target 时，会多一行说明如何启用。（仅限 global 模式）
+显示 CLI 和 skill 的版本。有更新的 skill 发布时，会多一行说明如何更新。`.skillignore` 禁用了该 skill、sync 不会把它放进任何非 symlink 模式的 target 时，会多一行说明如何启用。（仅限 global 模式）
 
 ## Options
 

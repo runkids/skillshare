@@ -126,7 +126,7 @@ skillshare backup -g
 skillshare backup -g --list
 ```
 
-檢查輸出中的失敗，確認實際 skill 檔案已涵蓋。Target 備份會**略過 symlink**，不會備份連結指向的內容，也不包含 target 目錄外的 npx lock。它只是步驟 1 快照的補充，不能取代快照。
+檢查輸出中的失敗，確認實際 skill 檔案已涵蓋。指向 Skillshare source 以外的連結，target 備份只會存下連結本身，**不包含連結指向的檔案**。只有連結的 target 完全不會備份，target 目錄外的 npx lock 也不會包含在內。它只是步驟 1 快照的補充，不能取代快照。
 
 ### 步驟 3：選擇本地副本或上游追蹤
 
@@ -182,7 +182,7 @@ Force 會作用於設定的 targets，不是單一 skill 的遷移開關。若�
 
 Skillshare 不會移除舊 npx lock 項目。交接後不要對已遷移的 skills 使用 `npx skills update`、`remove`、`install` 或 `sync`。部分遷移時，避免未指定範圍而包含它們的批次命令。
 
-若要回復，先暫停兩個管理工具，再一起還原保存的原始檔案、連結配置與 lock。Skillshare target 備份可協助復原本地檔案，但無法單獨重建原始 npx symlink 或 lock。
+若要回復，先暫停兩個管理工具，再一起還原保存的原始檔案、連結配置與 lock。Skillshare target 備份可協助復原本地檔案和部分連結，但不要靠它還原原始的 npx 連結配置，而且它不包含 lock。
 
 ### 專案安裝與 npm 同步
 
@@ -198,31 +198,35 @@ Skillshare 不會移除舊 npx lock 項目。交接後不要對已遷移的 skil
 
 ### 步驟 1：匯出 submodule 內容
 
+從每個已初始化的子模組的 Git 索引匯出檔案。請先暫存要保留的修改，並在同一個終端機工作階段完成匯入。
+
 ```bash
 # 在你既有的 Skills repo 中
-git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$name'
+export_dir=$(mktemp -d) && export export_dir &&
+git submodule foreach 'git checkout-index --all --prefix="${export_dir:?}/$sm_path/"'
 ```
 
 ### 步驟 2：初始化 skillshare
 
 ```bash
-skillshare init
+skillshare init -g
 ```
 
 ### 步驟 3：匯入 Skills
 
 ```bash
 # 複製到 Source
-cp -r ~/temp-skills/* ~/.config/skillshare/skills/
+source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/skills"
+cp -Rn "${export_dir:?}/." "$source_dir/"
 
 # 或以 tracked repo 的方式安裝
-skillshare install github.com/org/skill-repo --track
+skillshare install github.com/org/skill-repo --track -g
 ```
 
 ### 步驟 4：Sync
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
 ---
@@ -358,9 +362,9 @@ cp -r ~/.config/skillshare/skills/deploy-rules .skillshare/skills/
 ### 步驟 3：從 Global 中移除（可選）
 
 ```bash
-skillshare uninstall api-guide
-skillshare uninstall deploy-rules
-skillshare sync   # 清理 Global symlink
+skillshare uninstall api-guide -g
+skillshare uninstall deploy-rules -g
+skillshare sync -g   # 清理 Global symlink
 ```
 
 ### 步驟 4：Sync 並 commit
@@ -412,8 +416,13 @@ skillshare restore cursor
 ### 重新開始
 
 ```bash
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# 目標備份不含 config.yaml。請保留原檔，同步前先還原 MCP、hooks、extras 與篩選設定。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

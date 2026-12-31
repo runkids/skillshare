@@ -3,7 +3,10 @@ package hooks
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/tailscale/hujson"
@@ -16,7 +19,8 @@ type NativeEdit struct {
 	Target string `json:"target"`
 	// Root edits a hooks.projects root's native file instead of the current scope's.
 	Root string `json:"root,omitempty"`
-	// Source names the Antigravity block or Copilot file, as Candidate.Source does.
+	// Source names the Antigravity block or hook file, as Candidate.Source does. For a code
+	// Agent it is the whole edit: the file is deleted.
 	Source string `json:"source,omitempty"`
 	// Before holds the unmanaged registrations as Import listed them, keyed by event.
 	Before map[string]any `json:"before"`
@@ -60,7 +64,9 @@ func (s *Service) PreviewNativeEdits(edits []NativeEdit) (*Plan, error) {
 	for _, e := range edits {
 		target := canonicalTarget(e.Target)
 		scope, agent := s.forTarget(target)
-		if !nativeEditable(agent) {
+		def, _ := targetDef(agent)
+		deletes := def.Kind == KindCode && e.Source != "" && len(e.Before)+len(e.After) == 0
+		if !nativeEditable(agent) && !deletes {
 			return nil, fmt.Errorf("%s hooks cannot be edited in place; import them to change them", e.Target)
 		}
 		root := ""
@@ -82,6 +88,15 @@ func (s *Service) PreviewNativeEdits(edits []NativeEdit) (*Plan, error) {
 		path, err := scope.nativePath(agent)
 		if err != nil {
 			return nil, err
+		}
+		if deletes {
+			f, err := s.codeFileDelete(target, agent, root, filepath.Join(path, e.Source), state)
+			if err != nil {
+				return nil, err
+			}
+			p.files = append(p.files, f)
+			p.Changes = append(p.Changes, Change{Target: target, Path: f.path, Root: root, Name: e.Source, Action: "remove"})
+			continue
 		}
 		if len(e.Before) == 0 {
 			return nil, fmt.Errorf("%s: no hooks named to change", e.Target)
@@ -167,6 +182,17 @@ func (s *Service) PreviewNativeEdits(edits []NativeEdit) (*Plan, error) {
 				return nil, fmt.Errorf("%s: %w", f.path, err)
 			}
 			f.after = after
+			if f.agent == "codex" {
+				written, err := parseNative(f.agent, after)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", f.path, err)
+				}
+				owner, err := filepath.Abs(s.ConfigPath)
+				if err != nil {
+					return nil, fmt.Errorf("resolve hooks config owner: %w", err)
+				}
+				p.Warnings = append(p.Warnings, movedCodexHooks(f.path, f.root, owner, s.ProjectRoot != "", file.doc, written, state.Records)...)
+			}
 		}
 		revision += digest([]byte(f.path + "\x00" + f.section))
 	}
@@ -319,6 +345,123 @@ func (s *Service) copilotEdit(target, root, dir string, e NativeEdit, state ledg
 	f.write = v.Pack()
 	f.after = f.write
 	return f, nil
+}
+
+// codeFileDelete plans deleting one hook file of a code Agent no config owns.
+func (s *Service) codeFileDelete(target, agent, root, path string, state ledger) (*filePlan, error) {
+	base, err := s.base(target, root)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkPath(base, path); err != nil {
+		return nil, err
+	}
+	scope, _ := s.forTarget(target)
+	if root != "" {
+		scope = s.scoped(root)
+	}
+	if !slices.Contains(scope.unownedFiles(agent, filepath.Dir(path), state), filepath.Base(path)) {
+		return nil, fmt.Errorf("%s is not an unmanaged hook file: %w", path, ErrStaleRevision)
+	}
+	if info, err := os.Lstat(path); err != nil {
+		return nil, err
+	} else if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is a folder or a link; remove it yourself", path)
+	}
+	data, _, mode, err := safeRead(path)
+	if err != nil {
+		return nil, err
+	}
+	return &filePlan{path: path, target: target, agent: agent, root: root, base: base, kind: kindFile, before: data, exists: true, mode: mode, section: digest(data), remove: true}, nil
+}
+
+// DropEdits are the edits that take the listed unmanaged hooks out. A group or file that
+// also holds other hooks keeps those.
+func (s *Service) DropEdits(ids []string) ([]NativeEdit, error) {
+	list, err := s.NativeHooks()
+	if err != nil {
+		return nil, err
+	}
+	var out []NativeEdit
+	dropped := map[*nativePart]map[handlerPlace]bool{}
+	var parts []NativeHook
+	for _, id := range ids {
+		i := slices.IndexFunc(list.Hooks, func(h NativeHook) bool { return h.ID == id })
+		if i < 0 {
+			return nil, fmt.Errorf("the hooks changed since they were read: %w", ErrStaleRevision)
+		}
+		row := list.Hooks[i]
+		if !row.Removable {
+			return nil, fmt.Errorf("a hook in %s cannot be removed here", row.Path)
+		}
+		if row.part == nil {
+			out = append(out, NativeEdit{Target: row.Target, Root: row.Project, Source: row.Source})
+			continue
+		}
+		if dropped[row.part] == nil {
+			dropped[row.part] = map[handlerPlace]bool{}
+			parts = append(parts, row)
+		}
+		dropped[row.part][row.handler] = true
+	}
+	for _, row := range parts {
+		out = append(out, NativeEdit{Target: row.Target, Root: row.Project, Source: row.Source, Before: row.part.events, After: without(row.part.events, dropped[row.part])})
+	}
+	return out, nil
+}
+
+// without copies an event map, leaving the named handlers out.
+func without(events map[string]any, drop map[handlerPlace]bool) map[string]any {
+	out := map[string]any{}
+	for event, value := range events {
+		items, ok := value.([]any)
+		if !ok {
+			out[event] = value
+			continue
+		}
+		var kept []any
+		for i, item := range items {
+			if item = withoutHandlers(item, func(n int) bool { return drop[handlerPlace{event, i, n}] }); item != nil {
+				kept = append(kept, item)
+			}
+		}
+		if len(kept) > 0 {
+			out[event] = kept
+		}
+	}
+	return out
+}
+
+// withoutHandlers is item without the handlers drop names by their number in
+// hookHandlers, or nil when none is left.
+func withoutHandlers(item any, drop func(int) bool) any {
+	total, gone := len(hookHandlers(item)), 0
+	for n := range total {
+		if drop(n) {
+			gone++
+		}
+	}
+	obj, _ := item.(map[string]any)
+	group, ok := obj["hooks"].([]any)
+	switch {
+	case gone == 0:
+		return item
+	case gone == total || !ok:
+		return nil
+	}
+	var kept []any
+	n := 0
+	for _, h := range group {
+		if _, handler := h.(map[string]any); handler {
+			if n++; drop(n - 1) {
+				continue
+			}
+		}
+		kept = append(kept, h)
+	}
+	out := maps.Clone(obj)
+	out["hooks"] = kept
+	return out
 }
 
 // ApplyNativeEdits writes previewed edits, with a backup per file.

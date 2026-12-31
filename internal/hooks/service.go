@@ -45,6 +45,10 @@ type Mutation struct {
 	// identical unmanaged registration, an unmanaged file at an output path, or an
 	// owned output edited outside Skillshare. It never overrides another config.
 	Replace bool `json:"replace,omitempty"`
+	// ReplaceRows, with Replace or ReplaceNames, are the NativeHook IDs the user picked as edited copies of
+	// those entries' registrations: they are replaced in place. Without it a copy that runs
+	// something else stays beside the entry's own.
+	ReplaceRows []string `json:"replaceRows,omitempty"`
 	// ReplaceNames scopes explicit takeover across multiple named entries in one sync.
 	ReplaceNames []string `json:"replaceNames,omitempty"`
 	// Adopt saves an imported entry as the owner of the native registrations it was
@@ -56,9 +60,14 @@ type Mutation struct {
 	// imported file-based hook adopts; sync writes Skillshare's file and deletes the
 	// original after taking a backup.
 	AdoptSource string `json:"adoptSource,omitempty"`
+	// NativeImport allows a live re-import to follow changes in registration order.
+	NativeImport bool `json:"-"`
 	// Unmanage, with Remove and a Name, also forgets which native registrations the
 	// hook wrote, so sync leaves them in place as the user's own hooks.
 	Unmanage bool `json:"unmanage,omitempty"`
+	// Block adds a hooks.blocked rule and Unblock takes one out. Each stands alone.
+	Block   []External `json:"block,omitempty"`
+	Unblock []External `json:"unblock,omitempty"`
 }
 
 // Change carries the commands a shared hooks file runs, but no code, scripts or file contents.
@@ -77,6 +86,8 @@ type Change struct {
 	// Commands lists, per native event of a shared hooks file, the commands this
 	// change's registrations run, as written.
 	Commands map[string][]string `json:"commands,omitempty"`
+	// Blocked is the hooks.blocked rule that takes out a hook no config owns.
+	Blocked *External `json:"blocked,omitempty"`
 }
 
 // EventChanges is the event-level detail of a change to a shared hooks file: events
@@ -105,12 +116,18 @@ type Plan struct {
 	state      ledger
 	stateBytes []byte
 	files      []*filePlan
-	// adopted are the shared-file ledger keys an Adopt mutation claims; adoptedFiles
-	// are file-based records (including retired source files) recorded even without sync.
-	adopted      []string
+	// adopted holds the on-disk ledger records an Adopt mutation claims before any
+	// file write; released are prior ledger keys dropped when an Adopt+Replace
+	// mutation no longer owns a registration removed or changed outside Skillshare;
+	// adoptedFiles are file-based records (including retired source files) recorded
+	// even without sync.
+	adopted      map[string]record
+	released     []string
 	adoptedFiles map[string]record
 	gitGuards    []*gitGuard
 	gitInactive  map[string]string
+	// moved are the warnings about Codex hooks a write moves, per hooks.projects root.
+	moved map[string][]string
 }
 
 // FileDiff is one native file's text before and after a planned sync.
@@ -157,6 +174,8 @@ type SourceInfo struct {
 	Problems []Problem `json:"problems,omitempty"`
 	// External are the hooks.external rules, in config order.
 	External []External `json:"external,omitempty"`
+	// Blocked are the hooks.blocked rules, in config order.
+	Blocked []External `json:"blocked,omitempty"`
 }
 
 // Problem is a hook the config holds but sync refuses. It stays listed so the rest
@@ -194,9 +213,13 @@ type Unmanaged struct {
 	// Commands lists, per event of an ignored hooks list, the commands a hooks.external
 	// rule matched there.
 	Commands map[string][]string `json:"commands,omitempty"`
+	// Git is what each named hook of a Git config file runs, and at which events.
+	Git map[string]GitCommand `json:"git,omitempty"`
 	// Importable is false for sources Skillshare only lists: Codex inline TOML, OMP
 	// factories, Droid's legacy file, Claude's local project settings and Git config.
 	Importable bool `json:"importable"`
+	// Reason is why a sync leaves hooks a hooks.blocked rule names.
+	Reason string `json:"reason,omitempty"`
 }
 
 // Inventory is everything the list views need.
@@ -223,7 +246,10 @@ type Inventory struct {
 // ImportRequest reads native hooks without executing them. Content, when set,
 // replaces reading the Agent's file in the current scope.
 type ImportRequest struct {
-	From string `json:"from"`
+	// RequireCandidate prevents a native import typo from naming all events.
+	RequireCandidate bool   `json:"-"`
+	Replace          bool   `json:"-"`
+	From             string `json:"from"`
 	// Root reads a hooks.projects root's native files instead of the current scope's.
 	Root    string `json:"root,omitempty"`
 	Content string `json:"content,omitempty"`
@@ -286,6 +312,9 @@ func (s *Service) configDir(target string) (string, error) {
 	if s.ProjectRoot != "" {
 		dirs := map[string]string{"claude": ".claude", "codex": ".codex", "gemini": ".gemini", "qwen": ".qwen", "copilot": ".github", "cursor": ".cursor", "droid": ".factory", "antigravity": ".agents", "muse": ".muse", "pi": ".pi", "omp": ".omp", "amp": ".amp", "opencode": ".opencode"}
 		dir, ok := dirs[target]
+		if target == "pi-roam" {
+			return "", errRoamProject
+		}
 		if !ok {
 			return "", fmt.Errorf("unsupported hooks Agent %q", target)
 		}
@@ -321,6 +350,12 @@ func (s *Service) defaultConfigDir(target string) (string, error) {
 		return filepath.Join(home, ".gemini", "config"), nil
 	case "pi":
 		return filepath.Join(home, ".pi", "agent"), nil
+	case "pi-roam":
+		// Pi Roam follows XDG_CONFIG_HOME on Linux only.
+		if s.platform() != "linux" {
+			xdg = filepath.Join(home, ".config")
+		}
+		return filepath.Join(xdg, "pi"), nil
 	case "omp":
 		return filepath.Join(home, ".omp", "agent"), nil
 	case "amp":
@@ -359,7 +394,7 @@ func (s *Service) nativePath(target string) (string, error) {
 		return filepath.Join(dir, "hooks"), nil
 	case "pi", "omp":
 		return filepath.Join(dir, "extensions"), nil
-	case "amp", "opencode":
+	case "amp", "opencode", "pi-roam":
 		return filepath.Join(dir, "plugins"), nil
 	}
 	return "", fmt.Errorf("unsupported hooks Agent %q", target)

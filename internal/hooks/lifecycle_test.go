@@ -238,11 +238,12 @@ func TestSync_RejectsMalformedAndUnsafeDestinations(t *testing.T) {
 
 func TestSync_CrossConfigOwnershipIsRespected(t *testing.T) {
 	e := newEnv(t)
-	save(t, e.service, Mutation{Name: "guard", Entry: entry(t, claudeEntry)})
+	guard := strings.Replace(claudeEntry, `"events"`, `"files":{"a.sh":"echo"},"events"`, 1)
+	save(t, e.service, Mutation{Name: "guard", Entry: entry(t, guard)})
 	other := *e.service
 	other.ConfigPath = filepath.Join(filepath.Dir(e.config), "other.yaml")
 	write(t, other.ConfigPath, "targets: {}\n")
-	p, err := other.PreviewMutation(Mutation{Name: "guard", Entry: entry(t, claudeEntry), Replace: true})
+	p, err := other.PreviewMutation(Mutation{Name: "guard", Entry: entry(t, guard), Replace: true})
 	must(t, err)
 	if !p.Blocked || !strings.Contains(p.Changes[0].Message, "another Skillshare config") {
 		t.Fatalf("replace must not take another live config's hook: %+v", p.Changes)
@@ -254,7 +255,14 @@ func TestSync_CrossConfigOwnershipIsRespected(t *testing.T) {
 	}
 	// Once the owner is gone, an explicit replace may take over.
 	must(t, os.Remove(e.config))
-	save(t, &other, Mutation{Name: "guard", Entry: entry(t, claudeEntry), Replace: true})
+	p, err = other.PreviewMutation(Mutation{Name: "guard", Entry: entry(t, guard)})
+	must(t, err)
+	for _, c := range p.Changes {
+		if c.Action != "conflict" {
+			t.Fatalf("taking over needs an explicit replace: %+v", p.Changes)
+		}
+	}
+	save(t, &other, Mutation{Name: "guard", Entry: entry(t, guard), Replace: true})
 	if n := len(events(t, filepath.Join(e.home, ".claude", "settings.json"), true)["PreToolUse"]); n != 1 {
 		t.Fatalf("takeover must not duplicate: %d", n)
 	}

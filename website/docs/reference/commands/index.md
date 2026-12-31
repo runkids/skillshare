@@ -26,7 +26,7 @@ Complete reference for all skillshare commands.
 | Manage native hooks across tools | [`hooks`](./hooks.md) |
 | Manage complete plugins across supported tools | [`plugin`](./plugin.md) |
 | Manage non-skill resources (rules, commands) | [`extras`](./extras.md) |
-| Manage single-file `.md` agents | Most commands accept `agents` or `--kind agent` — see [Agents](/docs/understand/agents) |
+| Manage single-file `.md` agents | Most commands accept `agents`; `install`, `enable`, and `disable` use `--kind agent` — see [Agents](/docs/understand/agents) |
 | See which skills use the most context tokens | [`analyze`](./analyze.md) |
 | Fix something broken | [`doctor`](./doctor.md) |
 | Enable tab-completion in my shell | [`completion`](./completion.md) |
@@ -41,7 +41,7 @@ Complete reference for all skillshare commands.
 | **Core** | `init`, `install`, `uninstall`, `link`, `unlink`, `list`, `search`, `sync`, `status` |
 | **Skill Management** | `new`, `check`, `update`, `upgrade`, `enable`, `disable`, `move` |
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
-| **Hooks** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`) |
+| **Hooks** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`, `blocked`) |
 | **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
 | **Target Management** | `target`, `project`, `diff` |
 | **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |

@@ -78,8 +78,8 @@ describe('paths', () => {
 });
 
 describe('groupActions', () => {
-  it('offers edit and remove for a top-level extra', () => {
-    expect(groupActions({}, false)).toEqual(['sync', 'force', 'edit', 'remove']);
+  it('offers the map, edit and remove for a top-level extra', () => {
+    expect(groupActions({}, false)).toEqual(['map', 'sync', 'force', 'edit', 'remove']);
   });
 
   it('sends a project extra on the Extras page to its project', () => {
@@ -90,8 +90,9 @@ describe('groupActions', () => {
     ]);
   });
 
-  it('offers edit and remove for a project extra on its own project page', () => {
+  it('offers the map, edit and remove for a project extra on its own project page', () => {
     expect(groupActions({ project: 'shop-web' }, true)).toEqual([
+      'map',
       'sync',
       'force',
       'edit',

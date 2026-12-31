@@ -40,7 +40,7 @@ skillshare sync -p
 ```
 
 これにより `.skillshare/skills/` からプロジェクトレベルの Target ディレクトリ（例: `.claude/skills/`、
-`.cursor/skills/`）へのシンボリックリンクが作成されます。
+`.agents/skills/`）へのシンボリックリンクが作成されます。
 
 ### ステップ 4: バージョン管理にコミットする
 

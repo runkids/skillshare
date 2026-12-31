@@ -111,6 +111,7 @@ git commit -m "Add project-level skills"
 **コミットされるもの:**
 - `.skillshare/config.yaml` — Target とリモート Skill のリスト
 - `.skillshare/skills.lock.json` — 各リモート Skill を固定する commit。全員が同じバージョンをインストールできます
+- `.skillshare/agents.lock.json` — 同様に、インストールした agent 用のファイル。プロジェクトに agent がある場合に作られます
 - `.skillshare/.gitignore` — プロジェクトのログ、trash、バックアップ、インストールメタデータ、clone された Skill の無視パターン
 - `.skillshare/skills/<local-skills>/` — ローカルの Skill の内容
 
@@ -169,7 +170,7 @@ Target は既知の名前とカスタムパスの両方に対応しています�
 # .skillshare/config.yaml
 targets:
   - claude                    # 既知の名前 → .claude/skills/
-  - cursor                         # 既知の名前 → .cursor/skills/
+  - cursor                         # 既知の名前 → .agents/skills/
   - name: custom-tool              # カスタムパス
     path: ./tools/ai/skills        # プロジェクトルートからの相対パス
   - name: another-tool
@@ -246,10 +247,10 @@ Alice は金融アプリとマーケティングダッシュボードに取り�
 
 ```bash
 cd ~/finance-app
-skillshare status     # システム全体の Target にある金融プロジェクトの Skill + 組織の Skill を表示
+skillshare status     # 金融プロジェクトの Skill だけを表示
 
 cd ~/marketing-dash
-skillshare status     # マーケティングプロジェクトの Skill + 同じ組織の Skill を表示
+skillshare status     # マーケティングプロジェクトの Skill だけを表示
 ```
 
 各プロジェクトが独自のコンテキストを持ちながら、組織の標準はグローバルに適用されます。

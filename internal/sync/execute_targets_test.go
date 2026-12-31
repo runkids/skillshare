@@ -239,3 +239,75 @@ func TestExecuteTargets_ReturnsDiscoveredAgentsForIgnoreReport(t *testing.T) {
 		}
 	})
 }
+
+func TestExecuteTargets_SharedCopyPreview(t *testing.T) {
+	source, skills := skillRunSource(t)
+	path := t.TempDir()
+	cfg := &config.Config{Source: source, Mode: "copy", Targets: map[string]config.TargetConfig{
+		"first":  {Path: path},
+		"second": {Path: path},
+	}}
+	run := func(targets map[string]config.TargetConfig, dryRun, force bool) []TargetResult {
+		t.Helper()
+		got, err := ExecuteTargets(context.Background(), cfg, targets, ExecuteOptions{
+			Kinds: []string{"skill"}, DryRun: dryRun, Force: force, Discovery: TargetDiscovery{Skills: skills},
+		})
+		if err != nil || len(got.Results) != len(targets) {
+			t.Fatalf("run: %+v, %v", got, err)
+		}
+		return got.Results
+	}
+	preview := run(cfg.Targets, true, false)
+	if !slices.Equal(preview[0].Linked, []string{"alpha"}) || len(preview[1].Linked) != 0 || !slices.Equal(preview[1].Skipped, []string{"alpha"}) {
+		t.Fatalf("shared preview: %+v", preview)
+	}
+	only := run(map[string]config.TargetConfig{"second": cfg.Targets["second"]}, true, false)
+	if !slices.Equal(only[0].Linked, []string{"alpha"}) {
+		t.Fatalf("single target: %+v", only)
+	}
+	run(cfg.Targets, false, false)
+	for _, result := range run(cfg.Targets, true, true) {
+		if !slices.Equal(result.Updated, []string{"alpha"}) {
+			t.Fatalf("force rewrites both targets: %+v", result)
+		}
+	}
+}
+
+func TestExecuteTargets_CopyPreviewReplacesSeparateSourceLinks(t *testing.T) {
+	source, skills := skillRunSource(t)
+	cfg := &config.Config{Source: source, Mode: "copy", Targets: map[string]config.TargetConfig{}}
+	for _, name := range []string{"first", "second"} {
+		path := filepath.Join(t.TempDir(), "skills")
+		if err := os.Symlink(source, path); err != nil {
+			t.Skipf("cannot create symlink: %v", err)
+		}
+		cfg.Targets[name] = config.TargetConfig{Path: path}
+	}
+	got, err := ExecuteTargets(context.Background(), cfg, cfg.Targets, ExecuteOptions{
+		Kinds: []string{"skill"}, DryRun: true, Discovery: TargetDiscovery{Skills: skills},
+	})
+	if err != nil || len(got.Results) != 2 {
+		t.Fatalf("run: %+v, %v", got, err)
+	}
+	for _, result := range got.Results {
+		if !slices.Equal(result.Linked, []string{"alpha"}) {
+			t.Fatalf("each source link becomes a distinct folder: %+v", result)
+		}
+	}
+}
+
+func TestExecuteTargets_ForcePreviewChecksBackupWithEmptySource(t *testing.T) {
+	target := t.TempDir()
+	file := filepath.Join(target, "local.txt")
+	if err := os.WriteFile(file, []byte("local"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(file); !os.IsPermission(err) {
+		t.Skip("requires a user without permission to read the file")
+	}
+	cfg := &config.Config{Source: t.TempDir(), Targets: map[string]config.TargetConfig{"alpha": {Path: target}}}
+	got, _ := ExecuteTargets(context.Background(), cfg, cfg.Targets, ExecuteOptions{Kinds: []string{"skill"}, DryRun: true, Force: true})
+	if len(got.Failed) != 1 || !strings.Contains(got.Failed[0].Error, "backup failed") {
+		t.Fatalf("expected a backup failure: %+v", got)
+	}
+}

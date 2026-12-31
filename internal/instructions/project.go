@@ -17,7 +17,7 @@ const (
 	ReachFallback = "fallback" // it reads AGENTS.md because its own file is absent
 	ReachImport   = "import"   // its own file has an @AGENTS.md line
 	ReachLink     = "link"     // its own file is a symlink to AGENTS.md
-	ReachShadowed = "shadowed" // its own file exists and hides AGENTS.md
+	ReachShadowed = "shadowed" // another of its files exists and hides AGENTS.md
 	ReachMissing  = "missing"  // it reads only its own file, which is absent
 )
 
@@ -30,7 +30,7 @@ const (
 // Reach reports whether a target reads the project's AGENTS.md.
 type Reach struct {
 	Target string `json:"target"`
-	File   string `json:"file"` // the target's own file, relative to the project
+	File   string `json:"file"` // the target's file How is about, relative to the project
 	How    string `json:"how"`
 	Reads  bool   `json:"reads"`
 	Shim   string `json:"shim,omitempty"`
@@ -40,33 +40,99 @@ type Reach struct {
 // target's project-mode instructions (paths relative to root).
 func ProjectReach(root, name string, it config.InstructionsTarget) Reach {
 	r := Reach{Target: name, File: filepath.ToSlash(it.Path)}
-	own := filepath.Join(root, it.Path)
+	agents := filepath.Join(root, AgentsFile)
+	direct := it.AdditionalPath != ""
+	files := it.Overrides
 	if filepath.Base(it.Path) == AgentsFile && filepath.Dir(it.Path) == "." {
-		r.How, r.Reads = ReachDirect, true
-		return r
+		direct = true
+	} else {
+		files = append([]string{it.Path}, files...)
 	}
-	info, err := os.Lstat(own)
+	// Any file the target loads can lead it to AGENTS.md.
+	for _, file := range files {
+		if how := leadsTo(filepath.Join(root, file), agents, it.Import); how != "" {
+			r.File, r.How, r.Reads = filepath.ToSlash(file), how, true
+			return r
+		}
+	}
+	_, err := os.Lstat(filepath.Join(root, it.Path))
+	hides := overriding(root, it)
 	switch {
-	case os.IsNotExist(err) && filepath.Base(it.Fallback) == AgentsFile:
-		r.How, r.Reads = ReachFallback, true
-	case os.IsNotExist(err):
-		r.How, r.Shim = ReachMissing, ShimLink
+	case !direct && !os.IsNotExist(err):
+		r.How = ReachShadowed
+		if err == nil && it.Import {
+			r.Shim = ShimImport
+		}
+	case hides != "":
+		r.File, r.How = filepath.ToSlash(hides), ReachShadowed
 		if it.Import {
 			r.Shim = ShimImport
 		}
-	case err != nil:
-		r.How = ReachShadowed
-	case utils.IsLinkMode(own, info.Mode()) && pointsTo(own, filepath.Join(root, AgentsFile)):
-		r.How, r.Reads = ReachLink, true
-	case it.Import && importsAgents(own, filepath.Join(root, AgentsFile)):
-		r.How, r.Reads = ReachImport, true
+	case direct:
+		r.How, r.Reads = ReachDirect, true
+	case filepath.Base(it.Fallback) == AgentsFile:
+		r.How, r.Reads = ReachFallback, true
 	default:
-		r.How = ReachShadowed
+		r.How, r.Shim = ReachMissing, ShimLink
 		if it.Import {
 			r.Shim = ShimImport
 		}
 	}
 	return r
+}
+
+// leadsTo reports how the file at path makes its reader read agents: ReachLink,
+// ReachImport, or "" when it does not.
+func leadsTo(path, agents string, imports bool) string {
+	info, err := os.Lstat(path)
+	switch {
+	case err != nil:
+		return ""
+	case utils.IsLinkMode(path, info.Mode()) && pointsTo(path, agents):
+		return ReachLink
+	case imports && importsAgents(path, agents):
+		return ReachImport
+	}
+	return ""
+}
+
+// ProjectSources lists the files to inspect for memory guidance, preferred
+// destination first. A link replaces only the file that supplies it.
+func ProjectSources(root string, it config.InstructionsTarget, reach Reach) []string {
+	agents := filepath.Join(root, AgentsFile)
+	var paths []string
+	if reach.Reads {
+		paths = append(paths, agents)
+	}
+	add := func(file string) {
+		path := filepath.Join(root, file)
+		if path != agents && (!reach.Reads || !pointsTo(path, agents)) {
+			paths = append(paths, path)
+		}
+	}
+	add(it.Path)
+	for _, file := range it.Overrides {
+		if fileExists(filepath.Join(root, file)) {
+			add(file)
+		}
+	}
+	return paths
+}
+
+// HasProjectOverride reports whether a resolved target would ignore AGENTS.md after rename.
+func HasProjectOverride(it config.InstructionsTarget) bool {
+	return overriding("", it) != ""
+}
+
+// overriding returns the first file besides the target's own one that stops it
+// reading AGENTS.md, or "". root is empty when it is resolved (absolute paths).
+func overriding(root string, it config.InstructionsTarget) string {
+	for _, file := range it.Overrides {
+		if fileExists(filepath.Join(root, file)) {
+			return file
+		}
+	}
+	return ""
 }
 
 func pointsTo(link, target string) bool {
@@ -90,6 +156,7 @@ func importsAgents(path, agents string) bool {
 	lines := strings.Split(string(data), "\n")
 	for _, n := range ImportLines(string(data)) {
 		ref := strings.TrimPrefix(strings.TrimSpace(lines[n-1]), "@")
+		ref = strings.ReplaceAll(ref, `\ `, " ")
 		if !filepath.IsAbs(ref) {
 			ref = filepath.Join(filepath.Dir(path), ref)
 		}

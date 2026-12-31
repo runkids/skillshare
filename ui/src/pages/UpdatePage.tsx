@@ -10,7 +10,7 @@ import {
   Download,
   Ellipsis,
   ExternalLink,
-  FolderX,
+  Folders,
   GitBranch,
   Link,
   Loader2,
@@ -27,6 +27,7 @@ import { formatVersion } from '../lib/format';
 import { api } from '../api/client';
 import type {
   CheckResult,
+  CLISkill,
   LinkedRepo,
   NewUpstreamSkill,
   Skill,
@@ -35,10 +36,13 @@ import type {
 import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
 import { isAuditBlock, parseFindings, thresholdOf, type Finding } from '../lib/auditMessage';
+import { stoppedItemMessage } from '../lib/batchStop';
+import { itemsNamed } from '../lib/itemsNamed';
 import { describeOffBranch, offBranch } from '../lib/offBranch';
+import { keptFolderReason } from '../lib/keptFolder';
 import { parseRemoteURL } from '../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName } from '../lib/resourceNames';
-import { countLabel, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
+import { countLabel, foldersAsItems, repoOf, SOURCE_LABEL } from '../lib/resourceGrouping';
 import {
   failedRowShows,
   foldsAway,
@@ -59,9 +63,12 @@ import {
 } from '../lib/updateFilters';
 import { formatNumber, formatRelativeTime, plural, useI18n, useT } from '../i18n';
 import Button from '../components/Button';
+import CLIIcon from '../components/CLIIcon';
+import CLIUpdateDialog from '../components/CLIUpdateDialog';
 import DrawnCheck from '../components/DrawnCheck';
 import BusyStatus from '../components/BusyStatus';
 import ProgressBar from '../components/ProgressBar';
+import Reveal from '../components/Reveal';
 import { Checkbox } from '../components/Checkbox';
 import EmptyState from '../components/EmptyState';
 import InstallAuditDialog from '../components/InstallAuditDialog';
@@ -71,11 +78,13 @@ import SyncPreviewModal from '../components/SyncPreviewModal';
 import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
 import UpdatePreviewDialog from '../components/UpdatePreviewDialog';
 import { useToast } from '../components/Toast';
+import { commandFailure, joinNames, sourceCommand, type CLIFailure } from '../lib/cliCommand';
 import { useDiffQuery, useSkillsQuery } from '../hooks/useSharedQueries';
 import { countChanges, resourceGroups } from '../components/sync/syncView';
 import { invalidate } from '../lib/queryEvents';
 import { updateCheckTitle } from '../lib/updateCheckSummary';
 import { groupBySharedFetch, sharedFetchKey, sharesOneFetch } from '../lib/sharedFetch';
+import { MissingEntries } from '../components/ConfigInstallPanel';
 import { useInstallFromConfig } from '../hooks/useInstallFromConfig';
 import { useStuck } from '../hooks/useStuck';
 
@@ -147,7 +156,26 @@ interface RunState {
   status: RunStatus;
   message?: string;
   auditRiskLabel?: string;
+  /** Set when the command of the CLI that provides the skill did not run or failed. */
+  code?: string;
+  /** What a CLI's command printed. */
+  output?: string;
 }
+
+/** How a streamed result shows on its row. */
+const runState = (item: UpdateResultItem, t: ReturnType<typeof useT>): RunState => ({
+  status: actionToStatus(item.action),
+  message: item.code ? item.message : stoppedItemMessage(item.message, t),
+  output: item.output,
+  auditRiskLabel: item.auditRiskLabel,
+  code: item.code,
+});
+
+const commandFailed = (code?: string) =>
+  !!code?.startsWith('command.') && code !== 'command.not_approved';
+
+/** A skill its CLI's command updates; only an update runs the command, so a check cannot compare it. */
+const fromCommand = (item?: Skill) => sourceCommand(item?.source) !== null;
 
 /* -- Shared check state --------------------------- */
 
@@ -281,6 +309,9 @@ export function updateUnits(
   return units.sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** A folder of skills installed as one. It has no Prune: uninstall knows its skills, not the folder. */
+const isFolderUnit = (unit: UpdateUnit) => !!unit.items[0]?.folderInstall;
+
 /** Repo status is copied to every item in the repo, so the first item speaks for the unit. */
 /** A skill's key in the check statuses: its relative path, since names repeat across folders. */
 export const checkKey = (item: Pick<Skill, 'relPath'>) => item.relPath;
@@ -307,12 +338,12 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
   const { data: skillsData } = useSkillsQuery();
   // Entries recorded in config but missing on disk (issue #212)
-  const missing = useInstallFromConfig();
-  const showMissing = kind === 'skill' && missing.entries.length > 0;
+  const missing = useInstallFromConfig(kind);
+  const showMissing = missing.entries.length > 0;
 
   // A bundle's skills update with their bundle, from its own menu; skill check skips them.
   const resources = useMemo(
-    () => (skillsData?.resources ?? []).filter((s) => !s.bundle),
+    () => foldersAsItems((skillsData?.resources ?? []).filter((s) => !s.bundle)),
     [skillsData],
   );
   // A full check covers both kinds, so results are applied to every updatable item.
@@ -321,10 +352,26 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     () => (kind === 'skill' ? (skillsData?.linked_repos ?? []) : []),
     [skillsData, kind],
   );
-  const units = useMemo(
-    () => updateUnits(resources, kind, linkedRepos),
-    [resources, kind, linkedRepos],
+  const { data: cliSkills } = useQuery({
+    queryKey: queryKeys.cliSkills,
+    queryFn: () => api.listCliSkills(),
+    enabled: kind === 'skill',
+  });
+  // Skills their CLI could keep up to date, waiting for a source or for this computer's approval.
+  const notSetUp = useMemo(
+    () => [
+      ...(cliSkills?.setup ?? []),
+      ...(cliSkills?.recorded ?? []).filter((skill) => !skill.approved),
+    ],
+    [cliSkills],
   );
+  const [cliDialog, setCliDialog] = useState<{ skill: CLISkill; failure?: CLIFailure } | null>(
+    null,
+  );
+  const units = useMemo(() => {
+    const waiting = new Set(notSetUp.map((skill) => skill.path));
+    return updateUnits(resources, kind, linkedRepos).filter((u) => !waiting.has(u.name));
+  }, [resources, kind, linkedRepos, notSetUp]);
   const fetchKeys = useMemo(() => new Map(units.map((u) => [u.name, sharedFetchKey(u)])), [units]);
 
   const [statuses, setStatuses] = useCheckStatuses();
@@ -428,12 +475,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           }
         }
 
-        // Nested installs are reported by metadata relative path while the list shows the
-        // basename; match every stable identifier so nested items don't stay checking.
+        const skills = updatable.filter((i) => i.kind === 'skill' && !i.isInRepo);
         for (const skill of result.skills) {
-          const item = updatable.find(
-            (i) => i.kind === 'skill' && !i.isInRepo && matchesCheckSkill(i, skill.name),
-          );
+          const item = itemsNamed(skills, skill.name)[0];
           if (!item) continue;
           reports.push({ repoUrl: item.repoUrl, defaultBranch: skill.default_branch });
           next.set(checkKey(item), {
@@ -446,7 +490,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     ? 'dirty'
                     : skill.status === 'error'
                       ? 'error'
-                      : 'up-to-date',
+                      : fromCommand(item)
+                        ? 'unchecked'
+                        : 'up-to-date',
             // The modified reason is English API copy; the translated label says it.
             message: skill.status === 'modified' ? undefined : skill.message,
             checkedAt,
@@ -469,7 +515,9 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     ? offBranch(agent.message)
                       ? 'off-branch'
                       : 'error'
-                    : 'up-to-date',
+                    : agent.status === 'local' && agent.message
+                      ? 'unchecked' // no recorded version to compare
+                      : 'up-to-date',
             // As for a modified skill, the translated label says it.
             message: edited ? undefined : agent.message,
             checkedAt,
@@ -514,7 +562,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setStatuses((prev) => {
             const next = new Map(prev);
             const checkedAt = new Date().toISOString();
-            for (const item of items) next.set(checkKey(item), { status: 'error', checkedAt });
+            for (const item of items)
+              next.set(checkKey(item), { status: 'error', message: err.message, checkedAt });
             return next;
           });
           setChecking(false);
@@ -543,14 +592,12 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         };
         for (const result of results) {
           if (!isSuccessfulUpdateAction(result.action)) continue;
-          for (const item of updatable) {
-            if (item.kind !== (result.kind ?? 'skill')) continue;
-            const hit = result.isRepo
-              ? repoOf(item) === result.name
-              : !item.isInRepo &&
-                (matchesCheckSkill(item, result.name) || agentKey(item) === result.name);
-            if (hit) next.set(checkKey(item), { ...status, message: result.message });
-          }
+          const items = updatable.filter((i) => i.kind === (result.kind ?? 'skill'));
+          const own = items.filter((i) => !i.isInRepo);
+          const hits = result.isRepo
+            ? items.filter((i) => repoOf(i) === result.name)
+            : [...itemsNamed(own, result.name), ...own.filter((i) => agentKey(i) === result.name)];
+          for (const item of hits) next.set(checkKey(item), { ...status, message: result.message });
         }
         return next;
       });
@@ -562,8 +609,34 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     setRun((prev) => new Map(prev).set(name, patch));
   }, []);
 
+  const openCliFailure = useCallback(
+    ({
+      name,
+      code,
+      output,
+      message,
+    }: Pick<UpdateResultItem, 'name' | 'code' | 'output' | 'message'>) => {
+      const skill = cliSkills?.recorded.find((s) => s.path === name);
+      const failure = skill && commandFailure({ code, output, message }, skill.label, t);
+      if (failure) setCliDialog({ skill, failure });
+    },
+    [cliSkills, t],
+  );
+  const cliDone = (skill: CLISkill) => {
+    setCliDialog(null);
+    // The row says so, rather than folding away with what a check found current.
+    setRun((prev) => new Map(prev).set(skill.path, { status: 'success' }));
+    toast(t('cliSkills.done', { name: skill.path.split('/').pop()!, cli: skill.label }), 'success');
+    invalidateSkillData();
+  };
+
+  const bulkRun = useRef(false); // whether the last run updated everything
   const startUpdate = useCallback(
-    (requested: string[], forceUpdate: boolean, merge = false) => {
+    (
+      requested: string[],
+      forceUpdate: boolean,
+      { merge = false, bulk = false }: { merge?: boolean; bulk?: boolean } = {},
+    ) => {
       if (requested.length === 0) return;
       // Skills sharing a download finish together, so they are sent side by side and shown under way
       // together; results still arrive one per name, in the order sent.
@@ -576,6 +649,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           patchRun(name, { status: 'in-progress' });
       };
       esRef.current?.close();
+      bulkRun.current = bulk;
       setRun(new Map(names.map((n) => [n, { status: 'pending' }])));
       setRetried(new Set());
       setOpenDetails(new Set());
@@ -587,12 +661,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         () => begin(0),
         (item) => {
           const name = names[index++];
-          if (name)
-            patchRun(name, {
-              status: actionToStatus(item.action),
-              message: item.message,
-              auditRiskLabel: item.auditRiskLabel,
-            });
+          if (name) patchRun(name, runState(item, t));
           if (names[index]) begin(index);
         },
         (data) => {
@@ -602,6 +671,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setSelected(new Set());
           setRunning(false);
           setFinished(true);
+          if (data.results.length === 1) openCliFailure(data.results[0]);
         },
         (err) => {
           toast(err.message, 'error');
@@ -619,10 +689,15 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           setRunning(false);
           setFinished(true);
         },
-        merge ? { names, kind, merge } : { names, kind, force: forceUpdate },
+        {
+          names,
+          kind,
+          ...(merge ? { merge } : { force: forceUpdate }),
+          ...(bulk && { all: true }),
+        },
       );
     },
-    [kind, fetchKeys, patchRun, applyUpdateResults, invalidateSkillData, toast],
+    [kind, fetchKeys, patchRun, applyUpdateResults, invalidateSkillData, toast, openCliFailure],
   );
 
   // Force overwrites local edits; merge keeps them and applies the upstream changes.
@@ -632,19 +707,15 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       patchRun(name, { status: 'in-progress' });
       esRef.current = api.updateAllStream(
         () => {},
-        (item) =>
-          patchRun(name, {
-            status: actionToStatus(item.action),
-            message: item.message,
-            auditRiskLabel: item.auditRiskLabel,
-          }),
+        (item) => patchRun(name, runState(item, t)),
         (data) => {
           // A merged item still differs from its install, so its check result stands.
           if (mode === 'force') applyUpdateResults(data.results);
           invalidateSkillData();
         },
         (err) => patchRun(name, { status: 'error', message: err.message }),
-        { names: [name], kind, [mode]: true },
+        // After an update of everything, a folder that would lose a skill still says so first.
+        { names: [name], kind, [mode]: true, ...(bulkRun.current && { all: true }) },
       );
     },
     [kind, patchRun, applyUpdateResults, invalidateSkillData],
@@ -699,6 +770,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             ...(force && { force: true }),
           });
           const blocked: NewUpstreamSkill[] = [];
+          for (const note of res.notes ?? []) toast(note, 'warning');
           // The batch install answers in request order; names can repeat across folders.
           for (const [i, s] of g.skills.entries()) {
             const item = res.results[i];
@@ -713,7 +785,10 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
               );
               patch([s], { status: 'blocked', message: item.error });
             } else if (!item || item.error) {
-              patch([s], { status: 'failed', message: item?.error });
+              patch([s], {
+                status: 'failed',
+                message: stoppedItemMessage(item?.error, t),
+              });
             } else {
               patch([s], { status: 'installed' });
             }
@@ -739,7 +814,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         setNewAudit(null);
       }
     },
-    [invalidateSkillData],
+    [invalidateSkillData, toast],
   );
 
   const installNew = (list: NewUpstreamSkill[]) => {
@@ -856,13 +931,22 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     diff.isSuccess &&
     !diff.isFetching &&
     countChanges(resourceGroups(diff.data.diffs, [], new Set([kind]), false).groups) > 0;
-  const isTrouble = (name: string) => {
-    const s = run.get(name)?.status;
-    return s === 'blocked' || s === 'error' || retried.has(name);
+  // Why the last update left a folder of skills as it is. Local changes have their own buttons.
+  const keptReason = (unit: UpdateUnit) => {
+    const r = run.get(unit.name);
+    if (r?.status !== 'skipped' || !r.message || !unit.items[0].folderInstall) return undefined;
+    return isForceRetryable(r.message) ? undefined : keptFolderReason(r.message, t);
   };
-  const failedUnits = showDone ? units.filter((u) => isTrouble(u.name)) : [];
+
+  // A folder kept by a retry goes back to the list, where its reason and its menu are.
+  const isTrouble = (u: UpdateUnit) => {
+    const s = run.get(u.name)?.status;
+    return s === 'blocked' || s === 'error' || (retried.has(u.name) && !keptReason(u));
+  };
+  const failedUnits = showDone ? units.filter(isTrouble) : [];
   const staleUnits = units.filter(
-    (u) => unitCheck(statuses, u).status === 'stale' && !failedUnits.includes(u),
+    (u) =>
+      unitCheck(statuses, u).status === 'stale' && !isFolderUnit(u) && !failedUnits.includes(u),
   );
   const listUnits = units.filter((u) => !failedUnits.includes(u) && !staleUnits.includes(u));
 
@@ -974,7 +1058,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           </span>
         );
       default:
-        return <span className="ss-st off">{t('update.check.unchecked')}</span>;
+        return (
+          <span className="ss-st off" title={fromCommand(unit.items[0]) ? undefined : c.message}>
+            {t(fromCommand(unit.items[0]) ? 'cliSkills.checkedOnUpdate' : 'update.check.unchecked')}
+          </span>
+        );
     }
   };
 
@@ -1053,9 +1141,19 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
       <span className="w-[26px] grid place-items-center text-ink-2">
         <GitBranch size={15} />
       </span>
+    ) : unit.items[0]?.cli ? (
+      <span className="w-[26px] grid place-items-center">
+        <CLIIcon id={unit.items[0].cli.id} />
+      </span>
     ) : (
       <span className={`ss-cat sm ${kind}`}>
-        {kind === 'agent' ? <Bot size={14} /> : <Puzzle size={14} />}
+        {kind === 'agent' ? (
+          <Bot size={14} />
+        ) : isFolderUnit(unit) ? (
+          <Folders size={14} />
+        ) : (
+          <Puzzle size={14} />
+        )}
       </span>
     );
 
@@ -1086,15 +1184,33 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
           <span className="truncate">{unit.items[0].branch}</span>
         </span>
       )}
-      <span className="basis-full md:basis-auto font-mono text-xs text-ink-3 truncate">
-        {sourceLabel(unit.source)}
-      </span>
+      {unit.items[0]?.cli ? (
+        <span
+          className="basis-full md:basis-auto text-[13px] text-ink-3 truncate"
+          title={sourceCommand(unit.source) ?? unit.source}
+        >
+          {t('cliSkills.from', { cli: unit.items[0].cli.label })}
+        </span>
+      ) : (
+        <span className="basis-full md:basis-auto font-mono text-xs text-ink-3 truncate">
+          {sourceLabel(unit.source)}
+        </span>
+      )}
     </span>
   );
 
   // A failed check says why under the name, where it can be read without hovering.
   const listName = (unit: UpdateUnit) => {
     const c = unitCheck(statuses, unit);
+    const kept = keptReason(unit);
+    if (kept) {
+      return (
+        <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+          {unitName(unit)}
+          <span className="text-[12.5px] text-warn">{kept}</span>
+        </span>
+      );
+    }
     const offReason = c.status === 'off-branch' ? offBranchReason(c.message, t) : undefined;
     if (offReason && !run.has(unit.name)) {
       return (
@@ -1127,7 +1243,10 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     const c = unitCheck(statuses, unit).status;
     return {
       check: kind === 'skill' && !busy,
-      update: !busy && !run.has(unit.name) && c !== 'up-to-date' && c !== 'checking',
+      update:
+        !busy &&
+        c !== 'checking' &&
+        (!!keptReason(unit) || (!run.has(unit.name) && c !== 'up-to-date')),
       page: sourcePage(unit, 'tree', branches),
     };
   };
@@ -1173,7 +1292,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   };
   const canPurge = (unit: UpdateUnit) => {
     const r = run.get(unit.name);
-    return r?.status === 'error' && isStaleError(r.message);
+    return !isFolderUnit(unit) && r?.status === 'error' && isStaleError(r.message);
   };
 
   // The failed section explains only the buttons its rows show.
@@ -1183,6 +1302,18 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
   ].filter(Boolean);
 
   const failureActions = (unit: UpdateUnit) => {
+    const r = run.get(unit.name);
+    if (commandFailed(r?.code)) {
+      return (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => openCliFailure({ ...r!, name: unit.name })}
+        >
+          {t('update.failed.showDetails')}
+        </Button>
+      );
+    }
     if (canForceRetry(unit)) {
       return (
         <Button variant="secondary" size="sm" onClick={() => retryUpdate(unit.name, 'force')}>
@@ -1275,12 +1406,16 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
     ).length;
     // Failures headline only when nothing can be updated; otherwise the updates lead.
     const failedLead = failedChecks > 0 && available === 0;
+    const title = updateCheckTitle(failedChecks > 0, !!lastChecked, available);
+    const uncovered = notSetUp.length > 0 || units.some((u) => statusOf(u) === 'unchecked');
     hero = {
       icon: failedLead ? <CircleAlert size={20} /> : <CircleArrowUp size={20} />,
       tone: failedLead ? 'warn' : '',
-      title: t(updateCheckTitle(failedChecks > 0, !!lastChecked, available), {
-        count: available,
-      }),
+      // Skills the last check did not cover must not count as current.
+      title:
+        title === 'update.hero.allCurrent' && uncovered
+          ? t('cliSkills.noNew')
+          : t(title, { count: available }),
       sub: (
         <>
           {failedChecks > 0 && !failedLead && (
@@ -1358,6 +1493,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     startUpdate(
                       shown.map((u) => u.name),
                       force,
+                      { bulk: true },
                     )
                   }
                 >
@@ -1377,6 +1513,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                     startUpdate(
                       needsUpdate.map((u) => u.name),
                       force,
+                      { bulk: true },
                     )
                   }
                 >
@@ -1399,76 +1536,57 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
             active={busy}
             value={checking ? undefined : runDone}
             max={run.size}
-            waiting={shared}
+            working={Math.max(underWay.length, 1)}
             label={checking ? t('update.tab.checking') : t('update.status.updating')}
             className="[--bar-gap:16px]"
           />
         </section>
       )}
 
-      {showMissing &&
-        (() => {
-          const { done, summary, contents } = missing;
-          const failed = missing.failed.size;
-          return (
-            <div className={`ss-collapse ${missing.phase === 'closing' ? 'shut' : ''}`}>
-              <div
-                className={`ss-note live items-center ${done && !failed ? 'ok' : 'warn'}`}
-                aria-live="polite"
-              >
-                {missing.phase === 'running' ? (
-                  <Download size={16} />
-                ) : done ? (
-                  failed ? (
-                    <CircleAlert size={16} className="ss-pop" />
-                  ) : (
-                    <Check size={16} strokeWidth={2.6} className="ss-pop" />
-                  )
-                ) : (
-                  <FolderX size={16} />
-                )}
-                <div key={missing.phase} className="flex-1 min-w-0 animate-fade-in">
-                  {missing.phase === 'running' ? (
-                    <>
-                      <b className="ss-shimmer">
-                        {t('install.fromConfig.installing', { file: missing.file })}
-                      </b>{' '}
-                      {t('install.audited')}
-                    </>
-                  ) : done ? (
-                    <>
-                      <b>{summary}.</b>{' '}
-                      {t(failed ? 'install.fromConfig.failedHint' : 'install.fromConfig.syncHint', {
-                        file: missing.file,
-                      })}
-                    </>
-                  ) : (
-                    <>
-                      <b>
-                        {t(plural('update.missingEntries.title', missing.entries.length), {
-                          count: missing.entries.length,
-                          file: missing.file,
-                        })}
-                      </b>{' '}
-                      ({contents}):{' '}
-                      <span className="font-mono">
-                        {missing.entries.map((e) => e.name).join(', ')}
-                      </span>
-                      . {t('update.missingEntries.description')}
-                      {missing.error && <span className="block text-bad">{missing.error}</span>}
-                    </>
-                  )}
-                </div>
-                {(missing.phase === 'idle' || (done && failed > 0)) && (
-                  <Button variant="secondary" size="sm" onClick={missing.run}>
-                    <Download size={14} />
-                    {t(done ? 'install.preview.retry' : 'update.missingEntries.install')}
-                  </Button>
-                )}
+      <MissingEntries kind={kind} state={missing} />
+
+      {notSetUp.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="update-cli-title">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id="update-cli-title" className="m-0 text-[14px] font-semibold">
+              {t('cliSkills.section.title', { count: notSetUp.length })}
+            </h2>
+            <span className="text-[13px] text-ink-2">
+              {t('cliSkills.section.note', {
+                names: joinNames(
+                  notSetUp.map((s) => s.label),
+                  locale,
+                ),
+              })}
+            </span>
+          </div>
+          <div className="ss-list">
+            {notSetUp.map((skill) => (
+              <div key={skill.path} className="ss-r flex-wrap md:flex-nowrap">
+                <span className="w-[26px] grid place-items-center">
+                  <CLIIcon id={skill.provider} />
+                </span>
+                <span className="flex min-w-0 flex-1 items-baseline gap-3">
+                  <span className="nm m truncate" title={skill.path}>
+                    {skill.path.split('/').pop()}
+                  </span>
+                  <span className="shrink-0 text-[13px] text-ink-3">
+                    {t('cliSkills.comesWith', { cli: skill.label })}
+                  </span>
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setCliDialog({ skill })}
+                >
+                  {t('cliSkills.setUp')}
+                </Button>
               </div>
-            </div>
-          );
-        })()}
+            ))}
+          </div>
+        </section>
+      )}
 
       {(staleUnits.length > 0 || pruned > 0) && (
         <div className={`ss-collapse ${staleUnits.length === 0 ? 'shut' : ''}`}>
@@ -1660,7 +1778,8 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
 
       {units.length === 0
         ? !showMissing &&
-          linkedRepos.length === 0 && (
+          linkedRepos.length === 0 &&
+          notSetUp.length === 0 && (
             <EmptyState
               icon={CircleCheck}
               title={t(kind === 'agent' ? 'update.empty.agentsTitle' : 'update.empty.title')}
@@ -1812,7 +1931,7 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                             </span>
                             <div className="w-full flex flex-wrap items-center gap-2 pl-[38px] md:contents">
                               {riskTag(unit)}
-                              {trouble && message && (
+                              {trouble && message && !commandFailed(r?.code) && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -1837,11 +1956,11 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                               </span>
                             </div>
                           </div>
-                          {trouble && open && message && (
-                            <pre className="m-0 ml-[38px] p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words animate-fade-in">
+                          <Reveal open={Boolean(trouble && open && message)} className="-mt-2">
+                            <pre className="m-0 ml-[38px] mt-2 p-3 rounded-lg bg-sunken font-mono text-xs leading-relaxed text-ink-2 whitespace-pre-wrap break-words">
                               {message}
                             </pre>
-                          )}
+                          </Reveal>
                         </div>
                       );
                     })}
@@ -1926,15 +2045,19 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
                         key={unit.name}
                         className={`ss-r flex-wrap md:flex-nowrap ${selected.has(unit.name) ? 'sel' : ''} ${rowState}`}
                       >
-                        <Checkbox
-                          hideLabel
-                          label={unit.label}
-                          checked={selected.has(unit.name)}
-                          disabled={busy}
-                          onChange={() => toggle(unit.name)}
-                        />
-                        {unitIcon(unit)}
-                        {listName(unit)}
+                        <span className="ss-first">
+                          <span className="ss-lead">
+                            <Checkbox
+                              hideLabel
+                              label={unit.label}
+                              checked={selected.has(unit.name)}
+                              disabled={busy}
+                              onChange={() => toggle(unit.name)}
+                            />
+                            {unitIcon(unit)}
+                          </span>
+                          {listName(unit)}
+                        </span>
                         <div className="w-full flex flex-wrap items-center gap-2 pl-[66px] md:contents">
                           {riskTag(unit)}
                           {hasPreview && (
@@ -2015,9 +2138,18 @@ export default function UpdatePage({ kind }: { kind: Kind }) {
         onUpdate={({ force: forced, merge }) => {
           const unit = preview!.unit;
           setPreview(null);
-          startUpdate([unit.name], forced ?? force, merge);
+          startUpdate([unit.name], forced ?? force, { merge });
         }}
       />
+      {cliDialog && (
+        <CLIUpdateDialog
+          skill={cliDialog.skill}
+          failure={cliDialog.failure}
+          canEnterCommand={cliSkills?.canEnterCommand ?? false}
+          onClose={() => setCliDialog(null)}
+          onDone={() => cliDone(cliDialog.skill)}
+        />
+      )}
       <SyncPreviewModal open={syncOpen} onClose={() => setSyncOpen(false)} kind={kind} />
     </>
   );
@@ -2126,10 +2258,6 @@ function failureSummary(message: string): string {
     .map((l) => l.trim())
     .filter(Boolean);
   return lines.find((l) => /^(CRITICAL|HIGH|MEDIUM|LOW|INFO):/.test(l)) ?? lines[0] ?? '';
-}
-
-function matchesCheckSkill(item: Skill, resultName: string): boolean {
-  return item.name === resultName || item.flatName === resultName || item.relPath === resultName;
 }
 
 /** An agent's update result names it by its path without `.md`. */

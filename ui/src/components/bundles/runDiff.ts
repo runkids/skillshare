@@ -1,23 +1,27 @@
 /**
  * Reads the details an unpacked plugin's server update carries (internal/bundle
  * mcpRunChanges and describeMCPDiff): "changed: args, env", then per field that
- * decides what the server runs, "args: old → new", or "args: now new" when the old
+ * decides what the server runs or receives, "args: old → new", or "args: now new" when the old
  * value is not the plugin's to show.
  */
 export interface RunChange {
   field: string;
+  /** Missing when it was not set, or is not the plugin's to show. */
   before?: string;
-  after: string;
+  /** Missing when the update removes it. */
+  after?: string;
 }
 export interface RunDiff {
   changes: RunChange[];
-  /** Changed fields whose values are not shown, such as env or headers. */
+  /** Changed fields whose values are not shown, such as tools. */
   also: string[];
   /** Any line this does not read, shown as it came. */
   other: string[];
 }
 
 const ARROW = ' → ';
+/** How the server writes a value that was not set. */
+const NONE = '(none)';
 
 export function parseRunDiff(details: string[]): RunDiff {
   const changes: RunChange[] = [];
@@ -28,7 +32,7 @@ export function parseRunDiff(details: string[]): RunDiff {
       changed = line.slice('changed: '.length).split(', ');
       continue;
     }
-    const m = /^(command|args|url): (.*)$/.exec(line);
+    const m = /^(command|args|url|bearerToken|(?:env|headers)\.[^:]+): (.*)$/.exec(line);
     if (!m) {
       if (line !== 'configuration updated') other.push(line);
       continue;
@@ -37,11 +41,13 @@ export function parseRunDiff(details: string[]): RunDiff {
     const at = rest.indexOf(ARROW);
     // "now" first: the new value alone may hold an arrow of its own.
     if (rest.startsWith('now ')) changes.push({ field, after: rest.slice('now '.length) });
-    else if (at >= 0)
-      changes.push({ field, before: rest.slice(0, at), after: rest.slice(at + ARROW.length) });
-    else changes.push({ field, after: rest });
+    else if (at >= 0) {
+      const before = rest.slice(0, at);
+      const after = rest.slice(at + ARROW.length);
+      changes.push({ field, ...(before !== NONE && { before }), ...(after !== NONE && { after }) });
+    } else changes.push({ field, after: rest });
   }
-  const shown = new Set(changes.map((c) => c.field));
+  const shown = new Set(changes.map((c) => c.field.split('.')[0]));
   return { changes, also: changed.filter((f) => !shown.has(f)), other };
 }
 

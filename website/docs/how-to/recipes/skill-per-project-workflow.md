@@ -40,7 +40,7 @@ Skills are placed in `.skillshare/skills/`.
 skillshare sync -p
 ```
 
-This creates symlinks from `.skillshare/skills/` into project-level target directories (e.g., `.claude/skills/`, `.cursor/skills/`).
+This creates symlinks from `.skillshare/skills/` into project-level target directories (e.g., `.claude/skills/`, `.agents/skills/`).
 
 ### Step 4: Commit to version control
 

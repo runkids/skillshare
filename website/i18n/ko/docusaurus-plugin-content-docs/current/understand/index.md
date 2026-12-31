@@ -31,7 +31,7 @@ flowchart LR
     subgraph PROJ["PROJECT LEVEL"]
         PROJ_SRC[".skillshare/skills/"]
         PROJ_SRC -- sync --> PROJ_T1[".claude/skills/"]
-        PROJ_SRC -- sync --> PROJ_T2[".cursor/skills/"]
+        PROJ_SRC -- sync --> PROJ_T2[".agents/skills/"]
         PROJ_SRC -- sync --> PROJ_T3[".custom/skills/"]
     end
 ```

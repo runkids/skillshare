@@ -44,19 +44,20 @@ skillshare 知道以下指示文件：
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | 否 |
 | antigravity | `~/.gemini/GEMINI.md`（与 gemini 是同一个文件） | `AGENTS.md` | 否 |
 | antigravity-cli | `~/.gemini/GEMINI.md`（与 gemini 是同一个文件） | `AGENTS.md` | 否 |
-| claude | `~/.claude/CLAUDE.md`，以及 `~/.claude/rules/` | `CLAUDE.md`，没有 `CLAUDE.md` 时则为 `AGENTS.md`，以及 `.claude/rules/` | 是 |
+| claude | `~/.claude/CLAUDE.md`，以及 `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` 都不存在时才读取 `AGENTS.md` (始终读取 `.claude/rules/`) | 是 |
 | cline | `~/.agents/AGENTS.md`（与 universal 是同一个文件），以及 `~/Documents/Cline/Rules/` | `AGENTS.md`，以及 `.clinerules/` | 否 |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`，以及 `~/.codebuddy/rules/` | `CODEBUDDY.md`，没有 `CODEBUDDY.md` 时则为 `AGENTS.md`，以及 `.codebuddy/rules/` | 是 |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | 否 |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md` 优先，否则读取 `AGENTS.md` | 否 |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | 是 |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | 否 |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` 和 `AGENTS.md` | 否 |
 | crow | `~/.agents/AGENTS.md`（与 universal 是同一个文件） | `AGENTS.md` | 否 |
 | cursor | 无：User Rules 存在 Cursor 的设置里 | `AGENTS.md` | 否 |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | 否 |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | 否 |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | 否 |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | 否 |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | 否 |
+| forgecode | `~/.forge/AGENTS.md`（如果 `~/forge` 存在，则为 `~/forge/AGENTS.md`） | `AGENTS.md` | 否 |
+| freebuff | `~/.AGENTS.md` (若不存在则读取 `~/.CLAUDE.md`) | `AGENTS.md` | 否 |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | 否 |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，以及 `~/.grok/rules/` | `AGENTS.md`，以及 `.grok/rules/` | 否 |
@@ -67,9 +68,10 @@ skillshare 知道以下指示文件：
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | 否 |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | 否 |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | 否 |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | 否 |
 | qoder | `~/.qoder/AGENTS.md`，以及 `~/.qoder/rules/` | `AGENTS.md`，以及 `.qoder/rules/` | 是 |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | 是 |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` 和 `AGENTS.md` | 是 |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | 否 |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | 否 |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | 否 |
@@ -79,7 +81,7 @@ skillshare 知道以下指示文件：
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（前 6,000 个字符） | `AGENTS.md` | 否 |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | 否 |
 
-设置 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 等工具自己的文件夹变量后，上面部分 `~/.config` 路径（例如 OpenCode 的）会移动；参见[位于 `~/.config` 下的 Target](../../reference/targets/supported-targets.md#targets-under-config)。
+设置 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 等工具自己的文件夹变量后，上面部分路径会移动，例如 OpenCode 的 `~/.config/opencode/AGENTS.md`，以及设置 `CLAUDE_CONFIG_DIR` 时的 `~/.claude/CLAUDE.md`；参见[位于 `~/.config` 下的 Target](../../reference/targets/supported-targets.md#targets-under-config)和[各工具自己的文件夹变量](../../reference/targets/supported-targets.md#tool-folder-variables)。
 
 Claude、Codex 或 Pi 的[第二个账号](../../reference/targets/configuration.md#agent-config-dir)
 读取的是其自身配置目录中的同一个文件，例如 `~/.claude-work/CLAUDE.md`。对于其他
@@ -104,6 +106,8 @@ skills 文件夹，Gemini CLI、Pi、OpenCode 等工具则是除了自己的文�
 
 ## 将 CLAUDE.md 转换为 AGENTS.md {#convert-claudemd-to-agentsmd}
 
+如果 `~/.codex/AGENTS.md` 链接到 `~/.claude/CLAUDE.md`，即使未配置 Codex，仪表板也会将 Codex 列为读取该文件的工具。由于 Codex 只能读到导入指令，仪表板会禁用此全局文件的导入选项。
+
 在 target 的标签页上点击 **转换…**，让它的内容也能被其他工具读取。当文件有可移动的
 内容、且本身还不是 `AGENTS.md` 时，这个按钮才会出现。对话框会在写入任何内容之前预览
 所有变更，被它修改或移除的每个文件都会先备份。
@@ -111,7 +115,7 @@ skills 文件夹，Gemini CLI、Pi、OpenCode 等工具则是除了自己的文�
 | 方式 | 结果 | 适用 |
 |--------|--------|-----------|
 | **移到 AGENTS.md，CLAUDE.md 改为导入它**（推荐） | 内容移到 `AGENTS.md`。`CLAUDE.md` 只保留一行 `@AGENTS.md` 以及只有 claude 能理解的行 | 会展开 `@` import 的工具（claude） |
-| **将 CLAUDE.md 重命名为 AGENTS.md** | `CLAUDE.md` 被移除，claude 改为读取 `AGENTS.md` | 仅限项目，且工具在自己的文件不存在时会读取 `AGENTS.md`。存在 `CLAUDE.local.md` 时，或 `CLAUDE.md` 正在使用共享 `AGENTS.md` 时会被拒绝（下次 sync 会把 `CLAUDE.md` 重新建出来） |
+| **将 CLAUDE.md 重命名为 AGENTS.md** | `CLAUDE.md` 被移除，claude 改为读取 `AGENTS.md` | 仅限项目，且工具在自己的文件不存在时会读取 `AGENTS.md`。存在 `.claude/CLAUDE.md` 或 `CLAUDE.local.md` 时，或 `CLAUDE.md` 正在使用共享 `AGENTS.md` 时会被拒绝（下次 sync 会把 `CLAUDE.md` 重新建出来） |
 | **复制为 AGENTS.md** | 两个文件都保留并各自编辑，之后内容会逐渐不一致 | 始终可用 |
 
 文件名随 target 而定：对于 gemini，对话框只提供 **复制为 AGENTS.md**。使用第一种方式时，
@@ -132,9 +136,8 @@ skills 文件夹，Gemini CLI、Pi、OpenCode 等工具则是除了自己的文�
 前往 **Extras** 并打开 **AGENTS.md** 标签页。**新建共享 AGENTS.md** 会要求输入名称
 （英文字母、数字、`-` 和 `_`）以及起始内容：
 
-- **空白文件**：在对话框中编写第一版内容。
-- **把 claude 的文件移进来**（或任何其他有文件、且尚未使用共享文件的 target）：该 target
-  当前的文件会移进这份共享文件，之后该 target 就改用共享文件。原文件会先备份。
+- **空白** 可从头编写。
+- **使用 claude 现有的文件** 可从尚未连接共享文件的目标开始。系统先备份原文件，再让该目标读取共享文件。
 
 每份共享文件存储在 `<extras source>/<name>/AGENTS.md`，默认为
 `~/.config/skillshare/extras/<name>/AGENTS.md`。
@@ -154,9 +157,7 @@ target 如何使用共享文件，取决于它是否会展开 `@` import：
   Your own Claude-only instructions stay here.
   ```
 
-- **其他 target**（codex、gemini 等）使用一份共享文件。它们的文件会先备份，然后被替换为
-  指向共享文件的链接（symlink）。在未开启 Developer Mode 的 Windows 上无法使用文件链接，
-  因此会改为替换成一份副本。
+- 不支持 `@import` 的目标使用 **全部连接** 或勾选多行连接时，已有自己的文件就用 `prepend` 把共享内容加在开头，保留原文。没有文件才创建链接；Windows 未开启开发人员模式时改用副本，goose 会忽略指向自身文件夹之外的链接，所以也用副本。单独连接时，可选择保留原文或备份后替换。 如果某个目标因文件不是 UTF-8 等原因未通过检查，界面会列出原因并继续处理其他目标。
 
 在全局模式下，一份共享文件会这样送到各个 target：
 
@@ -179,8 +180,7 @@ flowchart LR
 内容（默认显示渲染后的 **预览**，可切换到 **源代码** 查看原始文本），以及每个 target 和对应的开关。选中的文件会写进 URL
 （`/extras?tab=instructions&file=<name>`），因此通过链接可以直接打开那份文件。
 
-- 打开某个 target 的开关即可连接它。import target 会多一行 import，并保留它的其他共享文件。
-  已经在使用另一份共享文件的 target 会先询问，因为它只能使用一份。
+- 打开目标的开关即可连接。导入和受管理块可共存，链接和副本则独占文件。
 - 关闭开关会[还原](#restore-and-delete)该 target，并且会先显示结果的预览。对于 import
   target，只会去掉这份文件的 import 行，其他共享文件保留。
 - **全部连接** 和 **全部还原** 在执行任何操作之前，会列出所有将被修改的 target，并说明每个
@@ -205,6 +205,8 @@ flowchart LR
 | Mode | Target 文件 | 可用范围 |
 |------|-------------|-----------|
 | `import` | 你自己的文件，受管区块中有一行 `@import`。对共享文件的修改立即生效 | 会展开 `@` import 的 target |
+| `prepend` | 将受管理块加在文件开头，同步时更新 | 始终可用 |
+| `append` | 将相同块加在文件末尾 | 始终可用 |
 | `symlink` | 指向共享文件的链接。修改立即生效 | 未开启 Developer Mode 的 Windows 上不可用 |
 | `copy` | 共享文件的副本。在控制台中保存共享文件会更新副本；在其他地方编辑共享文件后，请在这个页面点 **Sync** 再同步一次 | 始终可用 |
 
@@ -212,9 +214,12 @@ flowchart LR
 
 无法使用文件链接时，**Targets** 旁的信息提示会说明 Windows Developer Mode。指令文件的警告和错误会使用控制台语言；未知代码则显示原始英文消息。
 
-选择器会标出默认值：会展开 `@` import 的 target 为 `import`，其他为 `symlink`，在未开启
-Developer Mode 的 Windows 上则为 `copy`。使用多份共享文件的 target 只能使用 `import`。
-更改 mode 会立即 sync 该 target。切回 `import` 时，会放回上次在 `import` mode 的自有内容（若未用过则使用连接前的内容），再加上 import 区块。
+多份共享文件可用 `prepend`、`append`，支持导入时也可用 `import`。
+
+在目标或其他位置切换连接方式时，先在对话框比较修改前后的内容，确认后才写入。在目标页点击 **更换** 改用其他共享文件时，原来的 `prepend` 或 `append` 会保留。 切换成链接或副本，再切回 `import`、`prepend` 或 `append` 时，会保留你在托管块外最后编辑的内容。
+
+Goose 会忽略指向自身文件夹之外的链接，所以使用 `symlink` 的 goose 文件（包括旧版本建立的链接）
+会显示警告。请在 mode 选择器中把它切换为 `copy`。
 
 在 Windows 上，如果 target 的文件是一个被建成文件夹的链接，就会显示警告：工具读不到它。
 把它切换为 `copy`（或运行 `skillshare sync extras`）即可修复；参见
@@ -224,16 +229,16 @@ Developer Mode 的 Windows 上则为 `copy`。使用多份共享文件的 target
 
 | 状态 | 含义 |
 |--------|---------|
-| `synced` | 链接、副本或 import 行已就位 |
-| `modified` | 链接被替换为内容不同的普通文件，或受管理的副本被修改 ([见下文](#when-a-linked-file-is-edited)) |
-| `drift` | target 文件存在，但没有链接到共享文件，或不再有 import 行 |
+| `synced` | 链接、副本或 import 行已就位，受管理块也在正确位置 |
+| `modified` | 链接被替换为内容不同的普通文件，或受管理的副本被修改 ([见下文](#when-a-linked-file-is-edited))，或手动编辑了块 |
+| `drift` | target 文件存在，但没有链接到共享文件，或不再有 import 行，或块缺失或过期 |
 | `not synced` | target 文件还不存在 |
 | `no source` | 共享文件本身不存在 |
 
 如果 target 文件路径被文件夹占用，请先删除或重命名该文件夹，再同步；同步不会替换它。
 
 当有已连接的 target 处于 `drift` 或 `not synced` 时，标题会显示有多少个需要 sync，并提供
-**同步** 按钮，把这份文件的链接、副本和 import 行放回原位。
+**同步** 按钮，把这份文件的链接、副本和 import 行放回原位。 同步也会更新受管理块。
 
 **编辑** 会在大尺寸编辑器中打开文件，带有 **编辑** 和 **预览** 两个标签页。侧边栏列出保存后会立即读到这份文件的 target，并对只
 读取长文件前一部分的 target 给出警告。按 ⌘S（Ctrl+S）保存。上一个版本会被备份，`copy` 模式的 target 也会获得新内容；保存后的提示会列出这些 target。
@@ -273,7 +278,7 @@ Developer Mode 的 Windows 上则为 `copy`。使用多份共享文件的 target
 
 - **文件夹**：完整路径，或以 `~` 开头的路径。不存在时会自动创建。
 - **文件名**：留空则使用共享文件的名称 `AGENTS.md`。
-- 这个位置获取文件的方式：`symlink`（默认）、`copy` 或 `import`。必须先勾选读取这个文件的工具支持
+- 这个位置获取文件的方式：`symlink`（默认；`.goosehints` 为 `copy`）、`copy` 或 `import`。必须先勾选读取这个文件的工具支持
   `@import`，才能选择 `import`；不支持的工具只会看到一行路径。Windows 未开启 Developer Mode 时无法使用
   `symlink`，默认改为 `copy`。
 
@@ -284,7 +289,7 @@ Developer Mode 的 Windows 上则为 `copy`。使用多份共享文件的 target
 - 该文件已经链接或复制了另一份共享文件。请先从那份共享文件中移除它，或两边都使用 `import`。
 - 这个文件夹已经是这份共享文件的位置。请在那一行更改模式。
 
-每一行显示文件、模式选择器和[状态](#manage-one-shared-file)。更改模式会立即同步该位置。
+每一行显示文件、模式选择器和[状态](#manage-one-shared-file)。确认后才同步该位置。
 处于 `drift` 或 `not synced` 的位置会计入标题的 **同步** 按钮。**移除** 会先显示
 [还原预览](#restore-and-delete)；**移除并还原** 会放回文件原来的内容，并把该位置从列表中移除。
 `modified` 的位置和 target 行一样有两个按钮，可以收回修改或覆盖它（[见下文](#when-a-linked-file-is-edited)）。
@@ -364,15 +369,15 @@ universal 标签页上列出的工具没有 target 配置，因此无法更改�
 
 | 读取方式 | 含义 |
 |-------------------|---------|
-| 直接读取 | 该工具的项目文件就是 `AGENTS.md` |
+| 直接读取 | 该工具的项目文件就是 `AGENTS.md`。copilot 和 qwen 除了自己的文件也会读取 `AGENTS.md` |
 | 没有 CLAUDE.md，所以会读取 AGENTS.md | claude 回退到读取 `AGENTS.md` |
 | CLAUDE.md 导入了它 | 该工具自己的文件中有一行 `@AGENTS.md` |
 | GEMINI.md 链接到它 | 该工具自己的文件是指向 `AGENTS.md` 的 symlink |
-| 已有 CLAUDE.md，所以 claude 不会读取 AGENTS.md | 该工具自己的文件遮住了 `AGENTS.md` |
+| 已有 CLAUDE.md，所以 claude 不会读取 AGENTS.md | 该工具自己的文件遮住了 `AGENTS.md`。claude 的 `.claude/CLAUDE.md` 和 `CLAUDE.local.md`、codex 的 `AGENTS.override.md` 也有同样效果 |
 | 默认只读取 GEMINI.md | 该工具读取自己的文件，而该文件不存在 |
 
-只读取自己文件的工具可以一键修正：**添加 @AGENTS.md** 会在 `CLAUDE.md` 顶部加入 import 行
-（先备份），**添加 GEMINI.md** 会创建指向 `AGENTS.md` 的链接 `GEMINI.md`。
+codex 的 `AGENTS.override.md` 不提供一键修正。 **添加 @AGENTS.md** 会在 `CLAUDE.md` 顶部加入 import 行
+（文件存在时先备份，否则新建），**添加 GEMINI.md** 会创建指向 `AGENTS.md` 的链接 `GEMINI.md`。
 
 一个项目只有一份 `AGENTS.md`，因此无法分组。要把个人和工作的指令分开，请在 global mode
 下使用共享文件。
@@ -400,7 +405,7 @@ project mode 的 import 使用相对于 target 文件的路径，因此移动 re
 ## 备份 {#backups}
 
 skillshare 在替换、移除文件，或修改你写的内容之前，都会先备份该文件。添加或移除它自己的
-import 行则不需要备份。每个文件最近的 10 个版本保存在 skillshare 的 state 目录中，在
+import 行则不需要备份。默认每个文件最近的 10 个版本保存在 skillshare 的 state 目录中，在
 macOS 和 Linux 上位于 `~/.local/state/skillshare/extras/backups/`（设置了
 `$XDG_STATE_HOME` 时为 `$XDG_STATE_HOME/skillshare/extras/backups/`）。
 

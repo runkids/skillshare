@@ -3,7 +3,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
-import { composeSkillMarkdown, parseSkillMarkdown, type Frontmatter } from '../../lib/frontmatter';
+import { parseSkillMarkdown, type Frontmatter } from '../../lib/frontmatter';
+import { applyEdits } from '../../lib/frontmatterEdit';
 import FrontmatterEditor from './FrontmatterEditor';
 
 const records = {
@@ -32,10 +33,14 @@ function Harness({
       <FrontmatterEditor
         frontmatter={frontmatter}
         onChange={setFrontmatter}
+        manualOnlyOff={null}
+        fileText=""
         yaml={false}
         onYaml={vi.fn()}
       />
-      <button onClick={() => saved(composeSkillMarkdown(frontmatter, '# Body'))}>Save</button>
+      <button onClick={() => saved(applyEdits(parseSkillMarkdown(''), frontmatter, '# Body'))}>
+        Save
+      </button>
     </I18nProvider>
   );
 }

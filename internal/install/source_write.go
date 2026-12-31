@@ -87,14 +87,14 @@ func SwapStagedIntoSource(sourceDir, staged, destPath string, follow *sourcewalk
 	}
 	if moveErr != nil {
 		if err := src.RemoveAll(rel); err != nil {
-			return fmt.Errorf("failed to move updated skill: %w; cleanup failed: %v", moveErr, err)
+			return fmt.Errorf("failed to put the skill in place: %w; cleanup failed: %v", moveErr, err)
 		}
 		if backup != "" {
 			if err := src.Rename(backup, rel); err != nil {
-				return fmt.Errorf("failed to move updated skill: %w; restore failed: %v", moveErr, err)
+				return fmt.Errorf("failed to put the skill in place: %w; restore failed: %v", moveErr, err)
 			}
 		}
-		return fmt.Errorf("failed to move updated skill: %w", moveErr)
+		return fmt.Errorf("failed to put the skill in place: %w", moveErr)
 	}
 	if backup != "" {
 		return src.RemoveAll(backup)

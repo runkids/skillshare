@@ -24,6 +24,8 @@ export interface Overview {
   trackedRepos: TrackedRepo[];
   isProjectMode: boolean;
   projectRoot?: string;
+  /** That folder for a text that is copied. Empty when its name looks like a credential. */
+  projectLabel?: string;
   /** Folder holding config.yaml */
   configDir: string;
 }
@@ -31,6 +33,16 @@ export interface Overview {
 export interface LinkedRepo {
   name: string;
   target: string;
+}
+
+export interface FolderInstall {
+  /** Relative to the source. */
+  path: string;
+  source: string;
+  type?: string;
+  repoUrl?: string;
+  branch?: string;
+  version?: string;
 }
 
 export interface Skill {
@@ -60,6 +72,10 @@ export interface Skill {
   description?: string;
   /** Frontmatter `metadata.version` as written; `version` is the installed commit. */
   metadataVersion?: string;
+  /** The program whose own installer, or public repository, provides the skill. */
+  cli?: { id?: string; label: string };
+  /** The folder of skills this one was installed with; it is checked and updated as one. */
+  folderInstall?: FolderInstall;
   branch?: string;
   /** The unpacked plugin (bundles: entry) that owns this skill; it updates and is removed with that plugin. */
   bundle?: string;
@@ -274,6 +290,8 @@ export interface CollectScanTarget {
 export interface CollectScanResult {
   targets: CollectScanTarget[];
   totalCount: number;
+  /** Targets a scan of every target could not read. */
+  failed?: { targetName: string; error: string }[];
 }
 
 export interface CollectResult {

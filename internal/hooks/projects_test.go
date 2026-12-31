@@ -9,8 +9,7 @@ import (
 
 func TestProjects_GlobalConfigPublishesIntoRootsOnly(t *testing.T) {
 	e := newEnv(t)
-	a := filepath.Join(filepath.Dir(e.home), "a")
-	b := filepath.Join(filepath.Dir(e.home), "b")
+	a, b := t.TempDir(), t.TempDir()
 	save(t, e.service, Mutation{Project: a})
 	save(t, e.service, Mutation{Project: a, Name: "guard", Entry: entry(t, claudeEntry)})
 	save(t, e.service, Mutation{Project: b, Name: "guard", Entry: entry(t, claudeEntry)})
@@ -78,8 +77,7 @@ func TestProjects_ApplyProjectNeedsFreshRevision(t *testing.T) {
 
 func TestProjects_MutationSyncsOnlyItsRoot(t *testing.T) {
 	e := newEnv(t)
-	a := filepath.Join(filepath.Dir(e.home), "a")
-	b := filepath.Join(filepath.Dir(e.home), "b")
+	a, b := t.TempDir(), t.TempDir()
 	// Pending global output, and a pending project B output that conflicts with an
 	// identical hook B's user wrote.
 	_, err := e.service.Mutate(Mutation{Name: "global", Entry: entry(t, claudeEntry)}, "", false)
@@ -134,8 +132,7 @@ func TestProjects_MutationConflictInItsRootBlocksSourceAndNative(t *testing.T) {
 
 func TestProjects_BlockRemovalSyncPrunesOnlyItsRoot(t *testing.T) {
 	e := newEnv(t)
-	a := filepath.Join(filepath.Dir(e.home), "a")
-	b := filepath.Join(filepath.Dir(e.home), "b")
+	a, b := t.TempDir(), t.TempDir()
 	save(t, e.service, Mutation{Project: a, Name: "guard", Entry: entry(t, claudeEntry)})
 	save(t, e.service, Mutation{Project: b, Name: "guard", Entry: entry(t, claudeEntry)})
 	_, err := e.service.Mutate(Mutation{Name: "global", Entry: entry(t, claudeEntry)}, "", false)
@@ -194,7 +191,7 @@ func TestList_InventoryShowsTargetsPathsUnmanagedAndBackups(t *testing.T) {
 	save(t, e.service, Mutation{Name: "guard", Entry: entry(t, claudeEntry)})
 	inv, err := e.service.List()
 	must(t, err)
-	if len(inv.Targets) != 14 || inv.Paths["droid"] != filepath.Join(e.home, ".factory", "hooks.json") || len(inv.Backups) != 1 || inv.Plan == nil {
+	if len(inv.Targets) != 15 || inv.Paths["droid"] != filepath.Join(e.home, ".factory", "hooks.json") || len(inv.Backups) != 1 || inv.Plan == nil {
 		t.Fatalf("inventory: %+v", inv)
 	}
 	got := map[string]string{}

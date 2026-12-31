@@ -39,7 +39,7 @@ Targets                        skills                 agents
 
 Extras
   rules     ~/.claude/rules     2 files · merge
-  rules     ~/.cursor/rules     2 files · merge
+  rules     ~/shared/rules     2 files · merge
   commands  ~/.claude/commands  1 file · merge
   team      ~/.codex            1 file · symlink
   team      ~/.claude           1 file · import
@@ -110,7 +110,7 @@ Extras
 
 ### Version
 
-CLI と skill のバージョンを表示します。新しい skill がリリースされている場合は、更新方法を示す行が加わります。`.skillignore` で skill が無効になっていて sync がどの target にも配置しない場合は、有効にする方法を示す行が加わります。（global mode のみ）
+CLI と skill のバージョンを表示します。新しい skill がリリースされている場合は、更新方法を示す行が加わります。`.skillignore` で skill が無効になっていて sync が symlink mode 以外のどの target にも配置しない場合は、有効にする方法を示す行が加わります。（global mode のみ）
 
 ## オプション
 

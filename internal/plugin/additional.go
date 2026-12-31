@@ -54,7 +54,7 @@ func validTargetID(target, id string) bool {
 func (s *Service) snapshotPath(b Binding, target string) string {
 	market := "skillshare-" + hash([]byte(s.ConfigPath + "\x00" + b.Source + "\x00" + b.Plugin + "\x00" + target))[:16]
 	if marketplaceAgent(s.agentOf(target)) {
-		_, market, _ = strings.Cut(b.ID, "@")
+		market = marketOf(b.ID)
 	}
 	return filepath.Join(s.managedRoot(), market)
 }

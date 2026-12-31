@@ -143,3 +143,66 @@ func TestEditLaysOutWhatItWritesAndLeavesTheRestAlone(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeKeepsCommentAfterLastServer(t *testing.T) {
+	for _, suffix := range []string{" // token expires in May\n", ", // token expires in May\n", ", /* token expires in May */", " /* token expires in May */"} {
+		t.Run(suffix, func(t *testing.T) {
+			input := `{"mcpServers":{"mine":{"command":"true"}` + suffix + `}}`
+			n, err := ParseNative("cursor", []byte(input))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, change := range []map[string]map[string]any{{"docs": {"url": "https://example.com/mcp"}}, {"docs": {"url": "https://example.com/new"}}, {"docs": nil}} {
+				out, err := n.Edit(change)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if strings.Count(string(out), "token expires in May") != 1 {
+					t.Fatalf("comment changed after %v: %s", change, out)
+				}
+				n, err = ParseNative("cursor", out)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func TestNativeKeepsClosingComments(t *testing.T) {
+	for _, tc := range []struct{ target, input string }{
+		{"cursor", `{"mcpServers":{ /* servers */ } /* settings */ }`},
+		{"openclaw", `{"mcp":{"servers":{ /* servers */ } /* mcp */ } /* settings */ }`},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			n, err := ParseNative(tc.target, []byte(tc.input))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := n.Edit(map[string]map[string]any{"docs": {"url": "https://example.com/mcp"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Count(string(out), "/*") != strings.Count(tc.input, "/*") {
+				t.Fatalf("lost a closing comment: %s", out)
+			}
+		})
+	}
+}
+
+func TestNativeKeepsCommentsOutsideChangedValues(t *testing.T) {
+	input := `{"mcpServers": /* team */ {"docs": /* before */ {"command":"true"} /* after */, "mine":{"command":"true"}}}`
+	n, err := ParseNative("cursor", []byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := n.Edit(map[string]map[string]any{"docs": {"command": "updated"}, "second": {"command": "true"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range []string{"/* team */", "/* before */", "/* after */"} {
+		if strings.Count(string(out), note) != 1 {
+			t.Errorf("lost %s: %s", note, out)
+		}
+	}
+}
