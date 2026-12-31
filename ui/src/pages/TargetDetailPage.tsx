@@ -179,12 +179,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
   const [addingFile, setAddingFile] = useState(false);
   const skillsOn = target.skillsEnabled !== false;
   const available = useAvailableTargetsQuery({ enabled: tab === 'skill' });
-  // While skills are on the target list leaves skillsReadFrom out, so the confirm dialog asks available-targets.
-  const readsFrom = (
-    target.skillsReadFrom ??
-    available.data?.targets.find((a) => a.name === target.name)?.readsFrom ??
-    []
-  ).filter((n) => n !== target.name);
+  const readsFrom = target.skillsReadFrom ?? [];
   const readFromName = readsFrom[0];
   const readFrom = targets.find((x) => x.name === readFromName);
   // Everyone else reading this folder, so turning it off shows who loses the skills with it.

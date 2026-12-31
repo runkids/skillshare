@@ -229,6 +229,9 @@ func TestSkillsReadFrom_UnconfiguredTool(t *testing.T) {
 	if got := SkillsReadFrom(targets, "gemini", ""); len(got) != 0 {
 		t.Errorf("disabled universal is not a source, got %v", got)
 	}
+	if got := SkillsReadFromOff(targets, "gemini", ""); !slices.Equal(got, []string{"universal"}) {
+		t.Errorf("SkillsReadFromOff(gemini) = %v, want [universal]", got)
+	}
 }
 
 // An account target is its Agent's tool in another config directory: it reads

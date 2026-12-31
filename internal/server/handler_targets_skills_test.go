@@ -43,6 +43,7 @@ type skillsTargetItem struct {
 	Name              string   `json:"name"`
 	SkillsEnabled     bool     `json:"skillsEnabled"`
 	SkillsReadFrom    []string `json:"skillsReadFrom"`
+	SkillsReadFromOff []string `json:"skillsReadFromOff"`
 	SkillsAlsoReadBy  []string `json:"skillsAlsoReadBy"`
 	SkillsSharedWith  []string `json:"skillsSharedWith"`
 	LinkedCount       int      `json:"linkedCount"`
@@ -111,6 +112,25 @@ func TestListTargets_NamesTargetsSharingASkillsFolder(t *testing.T) {
 	}
 	if len(items["claude"].SkillsSharedWith) != 0 {
 		t.Errorf("claude = %+v, want no sharing", items["claude"])
+	}
+}
+
+// A target that syncs its own skills can still find others in a shared folder.
+func TestListTargets_SkillsReadFromWithSkillsOn(t *testing.T) {
+	s, _, _, _ := newSkillsOffServer(t)
+	items := listSkillsTargets(t, s)
+	if !items["gemini"].SkillsEnabled || !slices.Equal(items["gemini"].SkillsReadFrom, []string{"universal"}) {
+		t.Errorf("gemini = %+v", items["gemini"])
+	}
+}
+
+// The relation map's draft can turn a source on, so the list also names those that are off.
+func TestListTargets_SkillsReadFromOff(t *testing.T) {
+	s, _, _, _ := newSkillsOffServer(t)
+	serve(t, s, http.MethodPatch, "/api/targets/universal", `{"skills_enabled":false}`)
+	items := listSkillsTargets(t, s)
+	if got := items["gemini"]; len(got.SkillsReadFrom) != 0 || !slices.Equal(got.SkillsReadFromOff, []string{"universal"}) {
+		t.Errorf("gemini = %+v", got)
 	}
 }
 

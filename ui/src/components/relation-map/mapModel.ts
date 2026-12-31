@@ -283,10 +283,8 @@ export function relationMap(input: MapInput): RelationMap {
   };
 }
 
-export const within = (path: string, dir: string) => {
-  const plain = (p: string) => p.replaceAll('\\', '/').replace(/\/+$/, '');
-  return `${plain(path)}/`.startsWith(`${plain(dir)}/`);
-};
+const plain = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '');
+export const within = (path: string, dir: string) => `${plain(path)}/`.startsWith(`${plain(dir)}/`);
 
 /* ── Where things come from ── */
 
@@ -438,6 +436,48 @@ export function spread(map: RelationMap, kind: Kind, key: string, draft: Draft) 
   return { to: able.filter((d) => reaches(map, d, kind, key, draft)).length, of: able.length };
 }
 
+/** A skills folder of other targets that a tool reads besides what is synced to it. */
+export interface Read {
+  path: string;
+  /** The target the folder is named after, first, and the others that sync to it. */
+  from: Dest[];
+  /** Which of the targets asked about read it. */
+  by: Dest[];
+  /** The skills they find only there: not the ones synced to them. */
+  items: Item[];
+}
+/** What these targets read from other targets' folders, as the draft leaves them; `key` asks about one skill. */
+export function readsOf(map: RelationMap, who: Dest[], draft: Draft, key?: string): Read[] {
+  const folder = (dest: Dest) => plain(shortenHome(main(dest)?.path ?? ''));
+  const items = key === undefined ? map.items.skill : [{ key, name: key }];
+  const reads = new Map<string, Read>();
+  for (const dest of who) {
+    if (!isEditable(dest)) continue;
+    // The draft may turn a source on or off; one that is off gives nothing.
+    const { skillsReadFrom = [], skillsReadFromOff = [] } = main(dest) ?? {};
+    for (const name of [...skillsReadFrom, ...skillsReadFromOff]) {
+      const from = map.byId.get(name);
+      if (!from) continue;
+      // Skills the draft turns on go to that same folder, so it is no longer another one.
+      if (skillsOn(dest, draft) && folder(from) === folder(dest)) continue;
+      const found = items.filter(
+        (item) =>
+          reaches(map, from, 'skill', item.key, draft) &&
+          !reaches(map, dest, 'skill', item.key, draft),
+      );
+      if (found.length === 0) continue;
+      const path = folder(from);
+      const read = reads.get(path) ?? { path, from: [], by: [], items: [] };
+      // The shared folder is known as universal's, whoever else writes there.
+      if (!read.from.includes(from)) read.from[from.id === 'universal' ? 'unshift' : 'push'](from);
+      if (!read.by.includes(dest)) read.by.push(dest);
+      read.items = [...new Set([...read.items, ...found])];
+      reads.set(path, read);
+    }
+  }
+  return [...reads.values()];
+}
+
 /* ── Cards ── */
 
 /** Up to this many destinations each have a card; past it, those set up the same share one. */
@@ -462,6 +502,8 @@ function setup(map: RelationMap, dest: Dest): string {
         : taken(map, dest, kind, NO_DRAFT);
       return gone.map((item) => item.key);
     }),
+    // Only a target that finds more there: most tools read a shared folder and get it all synced anyway.
+    readsOf(map, [dest], NO_DRAFT).map((read) => read.path),
   ]);
 }
 

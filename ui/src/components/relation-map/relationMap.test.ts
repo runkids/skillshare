@@ -4,6 +4,7 @@ import {
   NO_DRAFT,
   fate,
   groupDests,
+  readsOf,
   reposOf,
   needsPreview,
   relationMap,
@@ -77,6 +78,89 @@ const mcp = {
   targets: ['claude', 'cursor'],
   servers: { db: { command: 'db' }, docs: { url: 'https://x', targets: ['claude'] } },
 };
+
+describe('skills a tool reads from another target’s folder', () => {
+  const two = ['pdf', 'docx'].map(skill);
+  const shared = (more: Partial<Target>, name = 'opencode') =>
+    target(name, { skillsReadFrom: ['universal'], ...more });
+  const found = (map: RelationMap, id: string, draft = NO_DRAFT) =>
+    readsOf(map, [at(map, id)], draft).map((r) => [r.path, r.items.map((i) => i.key)]);
+  const map = build({
+    targets: [target('universal'), shared({ skillsEnabled: false })],
+    skills: two,
+    matrix: [entry('pdf', 'universal'), entry('docx', 'universal', 'excluded', 'docx')],
+  });
+
+  it('are what that target gets, for a tool whose own skills are off', () => {
+    expect(found(map, 'opencode')).toEqual([['/h/.universal/skills', ['pdf']]]);
+  });
+
+  it('leave out what is synced to the tool itself', () => {
+    const both = build({
+      targets: [target('universal'), shared({})],
+      skills: two,
+      matrix: [
+        entry('pdf', 'universal'),
+        entry('docx', 'universal'),
+        entry('pdf', 'opencode'),
+        entry('docx', 'opencode', 'not_included'),
+      ],
+    });
+    expect(found(both, 'opencode')).toEqual([['/h/.universal/skills', ['docx']]]);
+  });
+
+  it('go when the draft turns that target’s skills off', () => {
+    expect(found(map, 'opencode', setSkills(NO_DRAFT, [at(map, 'universal')], false))).toEqual([]);
+  });
+
+  it('come when the draft turns that target’s skills on', () => {
+    const off = build({
+      targets: [
+        target('universal', { skillsEnabled: false, mode: 'symlink' }),
+        target('opencode', { skillsEnabled: false, skillsReadFromOff: ['universal'] }),
+      ],
+    });
+    expect(found(off, 'opencode')).toEqual([]);
+    const on = setSkills(NO_DRAFT, [at(off, 'universal')], true);
+    expect(found(off, 'opencode', on)).toEqual([['/h/.universal/skills', ['pdf']]]);
+  });
+
+  it('are none once the draft syncs the tool into that same folder', () => {
+    const same = build({
+      targets: [
+        target('universal'),
+        shared({ skillsEnabled: false, path: '/h/.universal/skills', exclude: ['pdf'] }),
+      ],
+      matrix: [entry('pdf', 'universal'), entry('pdf', 'opencode', 'na')],
+    });
+    const on = withPreviews(same, [entry('pdf', 'opencode', 'excluded', 'pdf')]);
+    expect(found(on, 'opencode', setSkills(NO_DRAFT, [at(on, 'opencode')], true))).toEqual([]);
+  });
+
+  it('come from one folder when two targets write it, named after universal', () => {
+    const codex = target('codex', { path: '/h/.universal/skills' });
+    const both = build({
+      targets: [
+        codex,
+        target('universal'),
+        shared({ skillsEnabled: false, skillsReadFrom: ['codex', 'universal'] }),
+      ],
+      matrix: [entry('pdf', 'universal'), entry('pdf', 'codex')],
+    });
+    const [read, ...rest] = readsOf(both, [at(both, 'opencode')], NO_DRAFT);
+    expect(read.from.map((d) => d.id)).toEqual(['universal', 'codex']);
+    expect(rest).toEqual([]);
+  });
+
+  it('keep a target that has some off the card of those that have none', () => {
+    const off = ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => target(n, { skillsEnabled: false }));
+    const many = build({
+      targets: [target('universal'), ...off, shared({ skillsEnabled: false })],
+      matrix: [entry('pdf', 'universal')],
+    });
+    expect(groupDests(many).find((g) => g.id === 'opencode')?.dests).toHaveLength(1);
+  });
+});
 
 describe('relationMap', () => {
   it('shows an Agent that only MCP goes to, though it is no target', () => {

@@ -15,6 +15,7 @@ import {
   isFiltered,
   missing,
   modeOf,
+  readsOf,
   skillsOn,
   spread,
   taken,
@@ -337,6 +338,22 @@ export function LineMenu({
       </div>
     );
   }
+  if (kind === 'skill')
+    for (const read of readsOf(map, who, draft, one ?? undefined)) {
+      const text = t(plural('relationMap.menu.reads', read.items.length), {
+        count: read.items.length,
+        from: joinList(
+          read.from.map((d) => d.name),
+          locale,
+        ),
+        path: read.path,
+      });
+      const by = joinList(
+        read.by.map((d) => d.name),
+        locale,
+      );
+      notes.push(read.by.length < who.length ? `${by}: ${text}` : text);
+    }
   if (editable && who.length > 1 && (kind === 'skill' || kind === 'agent' || kind === 'mcp'))
     notes.push(t('relationMap.menu.together', { count: who.length }));
   if (editable && sharers.length > 0)
