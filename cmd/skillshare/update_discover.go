@@ -7,10 +7,14 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"skillshare/internal/check"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
+	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
+	"skillshare/internal/utils"
 )
 
 // noteNewUpstream remembers skills an update found added upstream, once each.
@@ -277,6 +281,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 	if groups := install.LoadMetadataOrNew(uc.sourcePath).InstalledGroups(repoURL, branch); len(groups) == 1 {
 		opts.Into = groups[0]
 	}
+	taken := installedSkillNames(uc.sourcePath, uc.follow)
 
 	var out []upstreamResult
 	saved := 0
@@ -303,7 +308,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		}
 		dest := destWithInto(uc.sourcePath, opts, skill.Name)
 		where := ui.DimText(label + " · " + p)
-		if _, err := os.Lstat(dest); err == nil {
+		if _, err := os.Lstat(dest); err == nil || taken[strings.ToLower(skill.Name)] {
 			out = append(out, upstreamResult{
 				mark: ui.MarkWarn, name: skill.Name, detail: where + " " + ui.DimText("· name already in use"),
 				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "skipped", Error: "name already in use"},
@@ -363,6 +368,28 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		}
 	}
 	return out, err
+}
+
+// installedSkillNames returns the lowercase names of the skills already in
+// the source: each skill's folder name and, when it sets one, the name in its
+// SKILL.md. A new skill whose name is on this list is skipped wherever it
+// would go, so installing it in another folder cannot leave two skills of one
+// name that a tool may load either of.
+func installedSkillNames(sourcePath string, follow *sourcewalk.Follow) map[string]bool {
+	names := map[string]bool{}
+	skills, err := ssync.DiscoverSourceSkillsAll(sourcePath, sourcewalk.Options{Follow: follow})
+	if err != nil {
+		return names
+	}
+	for _, skill := range skills {
+		if base := path.Base(skill.RelPath); base != "" && base != "." {
+			names[strings.ToLower(base)] = true
+		}
+		if name, err := utils.ParseSkillName(skill.SourcePath); err == nil && name != "" {
+			names[strings.ToLower(name)] = true
+		}
+	}
+	return names
 }
 
 // skillNameOf names a skill that was not found again: its folder, or the

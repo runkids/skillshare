@@ -515,3 +515,62 @@ func TestParseUpdateArgs_Discover(t *testing.T) {
 		t.Error("--discover with --dry-run must be refused: a dry run installs nothing")
 	}
 }
+
+// A name taken by a skill in another folder is skipped too: installing at the
+// top level would leave two skills with one name, and a tool that loads skills
+// by name could pick the other one.
+func TestUpdateDiscover_SkipsANameUsedInAnotherFolder(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		t.Run(fmt.Sprintf("project=%t", project), func(t *testing.T) {
+			f := newDiscoverFixture(t, project, []string{"a"}, "")
+			f.publish(t, "taken", "---\nname: taken\n---\n# upstream taken\n")
+			mine := filepath.Join(f.source, "team", "taken")
+			if err := os.MkdirAll(mine, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			mineSkill := "---\nname: taken\n---\n# mine\n"
+			if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte(mineSkill), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			output, err := f.update(t, "--all", "--discover")
+			if err != nil {
+				t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+			}
+			if !strings.Contains(output, "name already in use") {
+				t.Errorf("output does not say why taken was skipped:\n%s", output)
+			}
+			if _, err := os.Stat(filepath.Join(f.source, "taken")); err == nil {
+				t.Errorf("a second taken was installed at the top level:\n%s", output)
+			}
+			if body, _ := os.ReadFile(filepath.Join(mine, "SKILL.md")); string(body) != mineSkill {
+				t.Errorf("the existing skill was changed: %q", body)
+			}
+		})
+	}
+}
+
+// The name a skill already uses in its SKILL.md counts as taken as well, even
+// when its folder is called something else.
+func TestUpdateDiscover_SkipsANameASkillUsesInItsFrontmatter(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	f.publish(t, "taken", "---\nname: taken\n---\n# upstream taken\n")
+	mine := filepath.Join(f.source, "team", "mine")
+	if err := os.MkdirAll(mine, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("---\nname: taken\n---\n# mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := f.update(t, "--all", "--discover")
+	if err != nil {
+		t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "name already in use") {
+		t.Errorf("output does not say why taken was skipped:\n%s", output)
+	}
+	if _, err := os.Stat(filepath.Join(f.source, "taken")); err == nil {
+		t.Errorf("a second taken was installed at the top level:\n%s", output)
+	}
+}
