@@ -308,7 +308,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		}
 		dest := destWithInto(uc.sourcePath, opts, skill.Name)
 		where := ui.DimText(label + " · " + p)
-		if _, err := os.Lstat(dest); err == nil || taken[strings.ToLower(skill.Name)] {
+		if _, err := os.Lstat(dest); err == nil || incomingNameTaken(taken, discovery, skill) {
 			out = append(out, upstreamResult{
 				mark: ui.MarkWarn, name: skill.Name, detail: where + " " + ui.DimText("· name already in use"),
 				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "skipped", Error: "name already in use"},
@@ -339,6 +339,8 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 				path:     path.Join(filepath.ToSlash(opts.Into), skill.Name),
 				warnings: res.Warnings, result: res,
 			})
+			// The names this skill took stay taken for the rest of the batch.
+			addSkillNames(taken, discovery, skill)
 			_ = batch.FlushIfFull()
 		case isSecurityError(err):
 			// The same digest a batch install shows for a blocked skill.
@@ -371,10 +373,10 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 }
 
 // installedSkillNames returns the lowercase names of the skills already in
-// the source: each skill's folder name and, when it sets one, the name in its
-// SKILL.md. A new skill whose name is on this list is skipped wherever it
-// would go, so installing it in another folder cannot leave two skills of one
-// name that a tool may load either of.
+// the source, each skill's folder name and the name in its SKILL.md. A new
+// skill that would introduce one of them is skipped wherever it would go, so
+// installing it in another folder cannot leave two skills of one name that a
+// tool may load either of.
 func installedSkillNames(sourcePath string, follow *sourcewalk.Follow) map[string]bool {
 	names := map[string]bool{}
 	skills, err := ssync.DiscoverSourceSkillsAll(sourcePath, sourcewalk.Options{Follow: follow})
@@ -385,11 +387,36 @@ func installedSkillNames(sourcePath string, follow *sourcewalk.Follow) map[strin
 		if base := path.Base(skill.RelPath); base != "" && base != "." {
 			names[strings.ToLower(base)] = true
 		}
-		if name, err := utils.ParseSkillName(skill.SourcePath); err == nil && name != "" {
+		if name := skillNameOfDir(skill.SourcePath); name != "" {
 			names[strings.ToLower(name)] = true
 		}
 	}
 	return names
+}
+
+// incomingNameTaken reports whether a skill about to be installed uses a name
+// in taken: its install name (the folder it would get) or the name in its
+// SKILL.md frontmatter, which a tool that loads skills by name also sees.
+func incomingNameTaken(taken map[string]bool, discovery *install.DiscoveryResult, skill install.SkillInfo) bool {
+	return taken[strings.ToLower(skill.Name)] || taken[skillNameOfDir(discovery.SkillDir(skill))]
+}
+
+// addSkillNames records the names skill introduces, so a later skill of this
+// batch cannot take them.
+func addSkillNames(taken map[string]bool, discovery *install.DiscoveryResult, skill install.SkillInfo) {
+	taken[strings.ToLower(skill.Name)] = true
+	if name := skillNameOfDir(discovery.SkillDir(skill)); name != "" {
+		taken[name] = true
+	}
+}
+
+// skillNameOfDir reads the name in dir's SKILL.md; "" when it has none.
+func skillNameOfDir(dir string) string {
+	name, err := utils.ParseSkillName(dir)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(name)
 }
 
 // skillNameOf names a skill that was not found again: its folder, or the

@@ -574,3 +574,29 @@ func TestUpdateDiscover_SkipsANameASkillUsesInItsFrontmatter(t *testing.T) {
 		t.Errorf("a second taken was installed at the top level:\n%s", output)
 	}
 }
+
+// A new skill whose folder name differs from the name in its SKILL.md is
+// caught by that name too: the tool that loads skills by name would see two
+// skills called taken.
+func TestUpdateDiscover_SkipsANewSkillsFrontmatterNameInUse(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	f.publish(t, "tools", "---\nname: taken\n---\n# upstream taken\n")
+	mine := filepath.Join(f.source, "team", "taken")
+	if err := os.MkdirAll(mine, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mine, "SKILL.md"), []byte("---\nname: taken\n---\n# mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	output, err := f.update(t, "--all", "--discover")
+	if err != nil {
+		t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "name already in use") {
+		t.Errorf("output does not say why tools was skipped:\n%s", output)
+	}
+	if _, err := os.Stat(filepath.Join(f.source, "tools")); err == nil {
+		t.Errorf("the conflicting skill was installed under a free folder name:\n%s", output)
+	}
+}

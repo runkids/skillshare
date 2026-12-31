@@ -276,6 +276,19 @@ func (d *DiscoveryResult) IsMixed() bool {
 	return d.HasSkills() && d.HasAgents()
 }
 
+// SkillDir is the directory in the fetched tree that skill was discovered in.
+// It is the fetched root itself for a root skill (skill.Path "."), and below
+// the selected subdirectory for a subdir discovery, where SkillInfo.Path is
+// relative to that subdirectory.
+func (d *DiscoveryResult) SkillDir(skill SkillInfo) string {
+	root := discoverySourceRoot(d)
+	dir := root
+	if d.Source != nil && d.Source.HasSubdir() {
+		dir = filepath.Join(dir, filepath.FromSlash(d.Source.Subdir))
+	}
+	return filepath.Join(dir, filepath.FromSlash(skill.Path))
+}
+
 // TrackedRepoResult reports the outcome of a tracked repo installation
 type TrackedRepoResult struct {
 	RepoName       string   // Name of the tracked repo (e.g., "_team-skills")
