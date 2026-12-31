@@ -403,13 +403,9 @@ export default function SyncPage() {
   const syncedTargets = new Set(
     (outcome?.results ?? []).map((r) => r.target).filter((name) => !failedTargets.has(name)),
   ).size;
-  // Force shows where it matters: an edited copy, a failure it would fix, or
-  // extras files kept for an empty source folder, which the preview does not list.
-  const showForce =
-    edited > 0 ||
-    force ||
-    failures.some(forceFixes) ||
-    extraWarnings.some((w) => w.includes(', which is empty'));
+  // Force shows where it matters: an edited copy, what is kept for an empty
+  // source folder, or a failure it would fix.
+  const showForce = edited > 0 || force || failures.some(forceFixes);
   const lastFailed = !outcome && !!last && last.status !== 'ok';
   const lastFailedNames: string[] = Array.isArray(last?.args?.failed_targets)
     ? last.args.failed_targets

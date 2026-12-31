@@ -96,7 +96,9 @@ func buildExtrasListEntries(extras []config.ExtraConfig, extrasSource, extension
 			} else if targetFiles, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", t); err != nil {
 				ti.Status = "no source"
 			} else {
-				ti.Status = sync.CheckSyncStatus(targetFiles, sourceDir, resolvedPath, m, t.Flatten, spec)
+				resolved := t
+				resolved.Path = resolvedPath
+				ti.Status = sync.ExtraFolderStatus(extra.Name, sourceDir, resolved, m, targetFiles, spec)
 			}
 
 			entry.Targets = append(entry.Targets, ti)

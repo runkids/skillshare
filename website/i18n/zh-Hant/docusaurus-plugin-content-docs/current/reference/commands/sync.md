@@ -680,7 +680,7 @@ Source 檔案位於 `extras/` 子目錄下：
 | `copy` | 逐檔案複製 |
 | `symlink` | 整個 source 目錄 symlink 到 target 路徑 |
 
-在 merge mode 中，只有失效的 symlink 和指向該 extra 之 source 的 symlink 會被清除 — 使用者自建的本地檔案，以及指向其他位置的有效連結會被保留。
+在 merge mode 中，只有失效的 symlink 和指向該 extra 之 source 的 symlink 會被清除 — 使用者自建的本地檔案，以及指向其他位置的有效連結會被保留。在 sync 移除這些連結之前，`--dry-run` 會顯示數量，`skillshare diff` 和 dashboard 的 Sync 頁面會列出名稱。
 
 對於資料夾形式的 extra，在 merge 和 copy mode 中，如果要同步的名稱上已有你自己的檔案，或指向其他位置的連結，也會保留：sync 會將其計為略過，使用 `--force` 才會取代。失效的連結和指向該 extra 之 source 的連結不需要 `--force` 就會被取代。如果 source 檔案本身是連結，而你的連結指向同一個檔案，merge mode 會保留你的連結，copy mode 會把它換成副本。當同一個資料夾裡的兩個 extra 有同名檔案時，已存在的那個會保留，另一個會被略過；要同時同步兩者，請為其中一個指定另一個資料夾。
 

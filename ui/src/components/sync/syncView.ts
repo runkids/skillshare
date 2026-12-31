@@ -84,6 +84,29 @@ const editedRow = (force: boolean, elsewhere = false) =>
     edited: true,
   }) as const;
 
+/** What sync keeps because its source folder is empty or cannot be read, or null for any other item. */
+const keptFolderRow = (item: string, reason = '', force: boolean) => {
+  if (item === '(empty source folder)')
+    return {
+      name: /([^\\/]+), which is empty/.exec(reason)?.[1] ?? item,
+      icon: force ? 'remove' : 'kept',
+      text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
+      detail: reason,
+      counts: force,
+      edited: true,
+    } as const;
+  // Force removes nothing here either: what the folder holds is unknown.
+  if (item === '(unreadable source folder)')
+    return {
+      name: /([^\\/]+), which cannot be read/.exec(reason)?.[1] ?? item,
+      icon: 'kept',
+      text: 'sync.row.unreadableFolder',
+      detail: reason,
+      counts: false,
+    } as const;
+  return null;
+};
+
 const flatKey = (name: string) => name.replace(/\//g, '__').replace(/\.md$/i, '');
 
 /**
@@ -110,14 +133,12 @@ export function resourceGroups(
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
-      const emptyFolder = item.skill === '(empty source folder)';
-      const unreadableFolder = item.skill === '(unreadable source folder)';
+      const keptFolder = keptFolderRow(item.skill, item.reason, force);
       const warning =
         item.skill === '(target naming)' ||
         item.skill === '(sync manifest)' ||
         item.skill === '(skill selection)' ||
-        emptyFolder ||
-        unreadableFolder;
+        !!keptFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
@@ -133,26 +154,7 @@ export function resourceGroups(
           text: 'sync.skipped.ambiguousVariant',
           counts: false,
         });
-      else if (emptyFolder)
-        rows.push({
-          ...row,
-          name: /([^\\/]+), which is empty/.exec(item.reason ?? '')?.[1] ?? item.skill,
-          icon: force ? 'remove' : 'kept',
-          text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
-          detail: item.reason,
-          counts: force,
-          edited: true,
-        });
-      // Force removes nothing here either: what the folder holds is unknown.
-      else if (unreadableFolder)
-        rows.push({
-          ...row,
-          name: /([^\\/]+), which cannot be read/.exec(item.reason ?? '')?.[1] ?? item.skill,
-          icon: 'kept',
-          text: 'sync.row.unreadableFolder',
-          detail: item.reason,
-          counts: false,
-        });
+      else if (keptFolder) rows.push({ ...row, ...keptFolder });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
       else if (item.reason === FOLDER_LINK)
@@ -276,6 +278,29 @@ const extraDiffs = (reason: string, mode: string) =>
   (reason === 'drift' && !['merge', 'symlink'].includes(mode)) ||
   (reason === 'modified' && ['merge', 'symlink', 'copy'].includes(mode));
 
+const extraRow = (i: ExtraDiffResult['items'][number], force: boolean) => {
+  const kept = keptFolderRow(i.file, i.reason, force);
+  if (kept) return kept;
+  const blocked = EXTRA_BLOCKED[i.reason];
+  if (blocked) return { icon: 'kept', text: blocked, counts: false } as const;
+  if (i.action === 'prune')
+    return { icon: 'remove', text: 'sync.row.prune', counts: true } as const;
+  if (i.reason === FOLDER_IN_PLACE)
+    return {
+      icon: force ? 'update' : 'kept',
+      text: force ? 'sync.row.extraUpdate' : 'sync.row.extraFolderInPlace',
+      counts: force,
+      edited: true,
+    } as const;
+  if (linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason) || i.reason === UNREADABLE)
+    return editedRow(force, linksElsewhere(i.reason));
+  if (i.reason === FOLDER_LINK)
+    return { icon: 'update', text: 'sync.row.folderUnlink', counts: true } as const;
+  return i.action === 'update'
+    ? ({ icon: 'update', text: 'sync.row.extraUpdate', counts: true } as const)
+    : ({ icon: 'add', text: 'sync.row.extraCreate', counts: true } as const);
+};
+
 export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGroup[] {
   return diffs
     .filter((d) => d.items?.length)
@@ -297,33 +322,12 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               counts: false,
             }
           : {
-              key: `${d.name}/${d.target}/${i.file}`,
+              // A folder extra can keep files for several empty source folders, all under one name.
+              key: `${d.name}/${d.target}/${i.file}${i.action === 'skip' ? `/${i.reason}` : ''}`,
               part: 'extra',
               name: i.file,
               ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
-              ...(EXTRA_BLOCKED[i.reason]
-                ? ({ icon: 'kept', text: EXTRA_BLOCKED[i.reason] ?? null, counts: false } as const)
-                : i.reason === FOLDER_IN_PLACE
-                  ? ({
-                      icon: force ? 'update' : 'kept',
-                      text: force ? 'sync.row.extraUpdate' : 'sync.row.extraFolderInPlace',
-                      counts: force,
-                      edited: true,
-                    } as const)
-                  : linksElsewhere(i.reason) ||
-                      EXTRA_EDITED.has(i.reason) ||
-                      i.reason === UNREADABLE
-                    ? editedRow(force, linksElsewhere(i.reason))
-                    : {
-                        icon: i.action === 'update' ? 'update' : 'add',
-                        text:
-                          i.reason === FOLDER_LINK
-                            ? 'sync.row.folderUnlink'
-                            : i.action === 'update'
-                              ? 'sync.row.extraUpdate'
-                              : 'sync.row.extraCreate',
-                        counts: true,
-                      }),
+              ...extraRow(i, force),
             },
       ),
     }));

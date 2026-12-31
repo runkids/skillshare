@@ -141,6 +141,7 @@ func cmdSyncExtrasGlobal(dryRun, force, jsonOutput, partOfAll bool, start time.T
 			return resolveExtension(ext, globalExtensionsDir())
 		},
 		AgentTargetPaths: agentTargetPaths,
+		Previewed:        map[string]bool{},
 	}
 
 	opts.CheckDir = config.NewExtraDirectoryCheck(extras, source, opts.ResolvePath)
@@ -293,6 +294,7 @@ func cmdSyncExtrasProject(cwd string, dryRun, force, jsonOutput, partOfAll bool,
 			return resolveExtension(ext, projectExtensionsDir(cwd))
 		},
 		AgentTargetPaths: agentTargetPaths,
+		Previewed:        map[string]bool{},
 	}
 
 	source := func(e config.ExtraConfig) string {
@@ -423,6 +425,7 @@ func runExtrasSyncEntries(extras []config.ExtraConfig, namePrefix string, source
 			return resolveExtension(ext, extDir)
 		},
 		AgentTargetPaths: agentTargetPaths,
+		Previewed:        map[string]bool{},
 	}
 
 	var totals extrasSyncTotals

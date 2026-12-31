@@ -241,7 +241,7 @@ skillshare sync
 ! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
 ```
 
-- それ以外は通常どおり sync され、他の孤立したものは引き続き prune されます。Skill と Agent については、`diff` とダッシュボードの Sync ページにもそのフォルダー名が表示されます。`doctor` はそれらのリンクを警告として一覧表示します（コピーは対象外です。extras では Target フォルダー直下のリンクだけが対象です）。
+- それ以外は通常どおり sync され、他の孤立したものは引き続き prune されます。`diff` とダッシュボードの Sync ページにもそのフォルダー名が表示されます。`doctor` はそれらのリンクを警告として一覧表示します（コピーは対象外です。extras では Target フォルダー直下のリンクだけが対象です）。
 - Source 内の空のフォルダーにあった Skill については、インストールメタデータと project の `skills:` エントリも保持されます。
 - `skillshare uninstall`、`skillshare move`、`skillshare update --prune` は、処理の結果空になったフォルダーを削除するため、次の `sync` は通常どおり prune します。リンクしたフォルダーや実際のマウントポイントは、空になっても削除できません。その場合は、`uninstall` の出力にあるとおり `sync --force` を使ってください。`skillshare uninstall agents` と、memory のノートの削除や移動でも、空になったフォルダーは削除されます。最後の memory ノートを削除した後は、`sync extras --force` を実行してください。フォルダー内の最後のファイルを手動で削除した場合は、そのフォルダーも削除してください。
 - `sync --force` の対象は Skill だけです。Agent には `sync agents --force`、extras には `sync extras --force`、すべてには `sync --all --force` を使ってください。いずれも、Target 側で編集したファイルや、Source のものと同じ名前で Target に追加したファイルを置き換えます。
