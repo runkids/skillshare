@@ -600,3 +600,28 @@ func TestUpdateDiscover_SkipsANewSkillsFrontmatterNameInUse(t *testing.T) {
 		t.Errorf("the conflicting skill was installed under a free folder name:\n%s", output)
 	}
 }
+
+// Two new skills of one repository whose frontmatter names match: the first
+// keeps the name, the second is skipped instead of installing beside it.
+func TestUpdateDiscover_SkipsASecondNewSkillWithTheSameName(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "")
+	f.publish(t, "one/tools", "---\nname: twin\n---\n# one\n")
+	f.publish(t, "two/other", "---\nname: twin\n---\n# two\n")
+
+	output, err := f.update(t, "--all", "--discover")
+	if err != nil {
+		t.Fatalf("a taken name is not an error: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "name already in use") {
+		t.Errorf("output does not say why the second twin was skipped:\n%s", output)
+	}
+	installed := 0
+	for _, rel := range []string{"tools", "other"} {
+		if _, err := os.Stat(filepath.Join(f.source, rel, "SKILL.md")); err == nil {
+			installed++
+		}
+	}
+	if installed != 1 {
+		t.Errorf("%d of the two twin skills were installed, want 1:\n%s", installed, output)
+	}
+}
