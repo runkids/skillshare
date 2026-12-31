@@ -158,7 +158,7 @@ This command manages a project's skills, agents and [extras](/docs/reference/tar
 
 A project is saved in one of two places:
 
-- **`config.yaml`** (`origin: shared`, the default). Every machine that uses this config file gets the project, for example through dotfiles or `skillshare push`.
+- **`config.yaml`** (`origin: shared`, the default). Machines share the project only if they use the same configuration, for example through dotfiles. `skillshare push` excludes `config.yaml`.
 - **This machine only** (`origin: local`). A registry outside the config directory, for a folder that exists on one machine.
 
 `project add` uses `config.yaml` unless you pass `--machine-local`. To make machine-local the default, set [`projects_storage: machine-local`](/docs/reference/targets/configuration#projects-storage) in `config.yaml`; `--shared` then saves one project in `config.yaml`. The dashboard's **Add project** dialog offers the same choice and starts from this setting. Edits and removals stay in the place the project is saved.

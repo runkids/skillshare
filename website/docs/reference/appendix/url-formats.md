@@ -157,7 +157,7 @@ skillshare install ./local-skill
 skillshare install D:\skills\my-skill
 ```
 
-Local installs **copy** files (not symlink) and are not updatable via `skillshare update`.
+Local installs **copy** files. [`skillshare update`](../commands/update.md) can refresh the copy from the original path. Back up any edits to the installed copy elsewhere before updating.
 
 A source that starts with `-` or contains a control character is refused, and so is an `ssh://` URL whose user or host starts with `-`, because git would read it as an option. For a local folder whose name starts with `-`, prefix it with `./`, as in `skillshare install ./-my-skill`.
 

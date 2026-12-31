@@ -157,7 +157,7 @@ Edit 與移除並非交易式操作：後續的分離或儲存失敗，可能會
 
 專案儲存在以下兩處之一：
 
-- **`config.yaml`**（`origin: shared`，預設）。使用該設定檔的每台機器都會取得該專案，例如透過 dotfiles 或 `skillshare push`。
+- **`config.yaml`**（`origin: shared`，預設）。透過 dotfiles 等方式共用這份設定檔的機器都能讀取該專案。`skillshare push` 不會推送 `config.yaml`。
 - **僅限本機**（`origin: local`）。位於設定目錄之外的 registry，適用於只存在於一台機器上的資料夾。
 
 `project add` 預設儲存到 `config.yaml`，除非傳入 `--machine-local`。若要將僅限本機設為預設，請在 `config.yaml` 中設定 [`projects_storage: machine-local`](/docs/reference/targets/configuration#projects-storage)；此時 `--shared` 可把單一專案儲存到 `config.yaml`。儀表板的 **新增專案** 對話框提供同樣的選擇，並以該設定作為初始值。編輯與移除都在專案所儲存的位置進行。

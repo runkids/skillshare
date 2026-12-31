@@ -157,7 +157,7 @@ edit 和移除不是事务性的：之后的分离或保存失败可能会留下
 
 项目保存在以下两处之一：
 
-- **`config.yaml`**（`origin: shared`，默认）。使用该配置文件的每台机器都会获得该项目，例如通过 dotfiles 或 `skillshare push`。
+- **`config.yaml`**（`origin: shared`，默认）。通过 dotfiles 等方式共享此配置文件的机器都能读取该项目。`skillshare push` 不会推送 `config.yaml`。
 - **仅本机**（`origin: local`）。位于配置目录之外的注册表，适用于只存在于一台机器上的文件夹。
 
 `project add` 默认保存到 `config.yaml`，除非传入 `--machine-local`。若要将本机保存设为默认，请在 `config.yaml` 中设置 [`projects_storage: machine-local`](/docs/reference/targets/configuration#projects-storage)；此时 `--shared` 可把单个项目保存到 `config.yaml`。仪表板的 **添加项目** 对话框提供同样的选择，并以该设置作为初始值。编辑和移除都在项目所保存的位置进行。

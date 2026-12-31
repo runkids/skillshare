@@ -158,7 +158,7 @@ Lệnh này quản lý skill, agent và [extras](/docs/reference/targets/configu
 
 Một dự án được lưu ở một trong hai nơi:
 
-- **`config.yaml`** (`origin: shared`, mặc định). Mọi máy dùng file cấu hình này đều nhận được dự án, ví dụ qua dotfiles hoặc `skillshare push`.
+- **`config.yaml`** (`origin: shared`, mặc định). Các máy dùng chung tệp cấu hình này, chẳng hạn qua dotfiles, đều nhận được dự án. `skillshare push` không gửi `config.yaml`.
 - **Chỉ máy này** (`origin: local`). Một registry ngoài thư mục cấu hình, cho một thư mục tồn tại trên một máy.
 
 `project add` dùng `config.yaml` trừ khi bạn truyền `--machine-local`. Để biến chỉ-máy-này thành mặc định, hãy đặt [`projects_storage: machine-local`](/docs/reference/targets/configuration#projects-storage) trong `config.yaml`; `--shared` khi đó lưu một dự án vào `config.yaml`. Hộp thoại **Add project** của dashboard đưa ra cùng lựa chọn và bắt đầu từ cài đặt này. Chỉnh sửa và xóa ở lại nơi dự án được lưu.
