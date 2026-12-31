@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "貼上現有設定",
   "hooks.compose.paste.whose": "這是哪個 Agent 的設定",
   "hooks.compose.paste.text": "貼上內容",
-  "hooks.compose.paste.tidy": "整理格式",
   "hooks.compose.paste.empty": "貼上後，裡面的 hook 會列在這裡",
   "hooks.compose.paste.none": "裡面沒有 {agent} 的 hook",
   "hooks.compose.paste.found.one": "裡面有 {count} 個 hook",

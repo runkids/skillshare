@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "既存の設定を貼り付け",
   "hooks.compose.paste.whose": "どの Agent の設定ですか",
   "hooks.compose.paste.text": "貼り付けたテキスト",
-  "hooks.compose.paste.tidy": "整形",
   "hooks.compose.paste.empty": "貼り付けた内容の hook がここに表示されます",
   "hooks.compose.paste.none": "{agent} の hook は含まれていません",
   "hooks.compose.paste.found.one": "hook が {count} 件見つかりました",

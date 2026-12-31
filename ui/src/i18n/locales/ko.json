@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "기존 설정 붙여넣기",
   "hooks.compose.paste.whose": "어느 Agent의 설정인가요",
   "hooks.compose.paste.text": "붙여넣은 텍스트",
-  "hooks.compose.paste.tidy": "정렬",
   "hooks.compose.paste.empty": "붙여넣은 내용의 hook이 여기에 표시됩니다",
   "hooks.compose.paste.none": "{agent} hook이 없습니다",
   "hooks.compose.paste.found.one": "hook {count}개 찾음",

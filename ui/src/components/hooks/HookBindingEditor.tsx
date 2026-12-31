@@ -320,15 +320,13 @@ function CommandCards({
                           </button>
                         ))}
                       </span>
-                      <button
-                        type="button"
-                        className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
+                      <IconButton
+                        size="sm"
+                        icon={<WandSparkles size={14} />}
+                        label={t('hooks.format')}
                         disabled={disabled}
                         onClick={() => patch(r.id, { command: formatCommand(r.command) })}
-                      >
-                        <WandSparkles size={13} />
-                        {t('hooks.format')}
-                      </button>
+                      />
                     </>
                   )}
                 >
@@ -685,15 +683,13 @@ export default function HookBindingEditor({
                   {errors.length}
                 </span>
               )}
-              <button
-                type="button"
-                className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-ink-2 hover:text-ink disabled:opacity-50"
+              <IconButton
+                size="sm"
+                icon={<WandSparkles size={14} />}
+                label={t('hooks.format')}
                 disabled={disabled || Boolean(parsed.error)}
                 onClick={() => onChange({ ...draft, native: formatJson(draft.native) })}
-              >
-                <WandSparkles size={13} />
-                {t('hooks.format')}
-              </button>
+              />
             </>
           )}
         >

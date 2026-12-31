@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "چسباندن تنظیمات موجود",
   "hooks.compose.paste.whose": "این تنظیمات برای کدام Agent است",
   "hooks.compose.paste.text": "متن چسبانده‌شده",
-  "hooks.compose.paste.tidy": "قالب‌بندی",
   "hooks.compose.paste.empty": "hookهای متن چسبانده‌شده اینجا فهرست می‌شوند",
   "hooks.compose.paste.none": "هیچ hook از {agent} در آن نیست",
   "hooks.compose.paste.found.one": "{count} hook پیدا شد",

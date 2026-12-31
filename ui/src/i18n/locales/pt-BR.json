@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "Colar configurações existentes",
   "hooks.compose.paste.whose": "De qual Agent são estas configurações",
   "hooks.compose.paste.text": "Texto colado",
-  "hooks.compose.paste.tidy": "Formatar",
   "hooks.compose.paste.empty": "Os hooks do que você colar aparecem aqui",
   "hooks.compose.paste.none": "Não há hooks do {agent} nele",
   "hooks.compose.paste.found.one": "{count} hook encontrado",

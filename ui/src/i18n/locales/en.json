@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "Paste existing settings",
   "hooks.compose.paste.whose": "Which Agent are these settings for",
   "hooks.compose.paste.text": "Pasted text",
-  "hooks.compose.paste.tidy": "Format",
   "hooks.compose.paste.empty": "Hooks in what you paste are listed here",
   "hooks.compose.paste.none": "No {agent} hooks in it",
   "hooks.compose.paste.found.one": "{count} hook found",

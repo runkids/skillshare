@@ -5,6 +5,7 @@ import { plural, useT } from '../../i18n';
 import AgentIcon from '../AgentIcon';
 import AgentSelect from '../AgentSelect';
 import Button from '../Button';
+import IconButton from '../IconButton';
 import CodeEditor from '../CodeEditor';
 import EmptyState from '../EmptyState';
 import { pretty } from './HookCode';
@@ -83,14 +84,12 @@ export default function HookComposerPaste({
           <span className="flex min-h-7 items-center text-[13px] font-semibold">
             <span className="flex-1">{t('hooks.compose.paste.text')}</span>
             {!code && tidy(paste.text) !== paste.text && (
-              <Button
+              <IconButton
                 size="sm"
-                variant="ghost"
+                icon={<WandSparkles size={14} />}
+                label={t('hooks.format')}
                 onClick={() => setPaste({ ...paste, text: tidy(paste.text) })}
-              >
-                <WandSparkles size={14} />
-                {t('hooks.compose.paste.tidy')}
-              </Button>
+              />
             )}
           </span>
           <CodeEditor

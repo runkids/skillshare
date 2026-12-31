@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "Pegar ajustes existentes",
   "hooks.compose.paste.whose": "Para qué Agent son estos ajustes",
   "hooks.compose.paste.text": "Texto pegado",
-  "hooks.compose.paste.tidy": "Formatear",
   "hooks.compose.paste.empty": "Aquí se listan los hooks de lo que pegues",
   "hooks.compose.paste.none": "No contiene hooks de {agent}",
   "hooks.compose.paste.found.one": "{count} hook encontrado",

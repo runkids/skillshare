@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "Dán cấu hình có sẵn",
   "hooks.compose.paste.whose": "Cấu hình này của Agent nào",
   "hooks.compose.paste.text": "Nội dung đã dán",
-  "hooks.compose.paste.tidy": "Định dạng",
   "hooks.compose.paste.empty": "Hook trong nội dung bạn dán sẽ hiện ở đây",
   "hooks.compose.paste.none": "Không có hook của {agent} trong đó",
   "hooks.compose.paste.found.one": "Tìm thấy {count} hook",

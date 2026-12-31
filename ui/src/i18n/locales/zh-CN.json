@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "粘贴现有设置",
   "hooks.compose.paste.whose": "这些是哪个 Agent 的设置",
   "hooks.compose.paste.text": "粘贴的文本",
-  "hooks.compose.paste.tidy": "格式化",
   "hooks.compose.paste.empty": "粘贴内容里的 hook 会列在这里",
   "hooks.compose.paste.none": "其中没有 {agent} 的 hook",
   "hooks.compose.paste.found.one": "找到 {count} 个 hook",

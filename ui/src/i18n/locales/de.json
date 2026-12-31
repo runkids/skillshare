@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "Vorhandene Einstellungen einfügen",
   "hooks.compose.paste.whose": "Für welchen Agent sind diese Einstellungen",
   "hooks.compose.paste.text": "Eingefügter Text",
-  "hooks.compose.paste.tidy": "Formatieren",
   "hooks.compose.paste.empty": "Hooks aus dem Eingefügten werden hier aufgelistet",
   "hooks.compose.paste.none": "Keine {agent}-Hooks enthalten",
   "hooks.compose.paste.found.one": "{count} Hook gefunden",

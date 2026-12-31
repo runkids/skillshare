@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "Coller des réglages existants",
   "hooks.compose.paste.whose": "À quel Agent sont ces réglages",
   "hooks.compose.paste.text": "Texte collé",
-  "hooks.compose.paste.tidy": "Formater",
   "hooks.compose.paste.empty": "Les hooks du texte collé s’affichent ici",
   "hooks.compose.paste.none": "Aucun hook {agent} dedans",
   "hooks.compose.paste.found.one": "{count} hook trouvé",

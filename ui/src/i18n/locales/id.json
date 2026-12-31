@@ -5262,7 +5262,6 @@
   "hooks.compose.paste.title": "Tempel pengaturan yang ada",
   "hooks.compose.paste.whose": "Pengaturan ini untuk Agent mana",
   "hooks.compose.paste.text": "Teks yang ditempel",
-  "hooks.compose.paste.tidy": "Rapikan",
   "hooks.compose.paste.empty": "Hook dalam teks yang ditempel muncul di sini",
   "hooks.compose.paste.none": "Tidak ada hook {agent} di dalamnya",
   "hooks.compose.paste.found.one": "{count} hook ditemukan",
