@@ -2,7 +2,8 @@ import { scalarText } from '../../lib/scalarText';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, Plus, X } from 'lucide-react';
 import {
-  serializeFrontmatter,
+  isEmptyField,
+  parseSkillMarkdown,
   type Frontmatter,
   type FrontmatterValue,
 } from '../../lib/frontmatter';
@@ -27,6 +28,7 @@ interface FieldDef {
   showWhen?: { key: string; value: string };
 }
 
+export const MANUAL_ONLY = 'disable-model-invocation';
 const FIELDS: FieldDef[] = [
   { key: 'name', group: 'identity', type: 'text', hint: 'name' },
   { key: 'description', group: 'identity', type: 'multiline', hint: 'description' },
@@ -34,7 +36,7 @@ const FIELDS: FieldDef[] = [
   { key: 'argument-hint', group: 'invocation', type: 'text', hint: 'argumentHint' },
   { key: 'paths', group: 'invocation', type: 'list', hint: 'paths' },
   {
-    key: 'disable-model-invocation',
+    key: MANUAL_ONLY,
     group: 'invocation',
     type: 'bool',
     hint: 'disableModelInvocation',
@@ -102,15 +104,29 @@ const isStructured = (v: FrontmatterValue | undefined) =>
   typeof v === 'object' &&
   (!Array.isArray(v) || v.some((item) => item != null && typeof item === 'object'));
 
+/** The form edits text: a value whose text is back to the file's keeps the file's type, such as `Read, Grep` or 1. */
+const asOpened = (was: FrontmatterValue | undefined, value: FrontmatterValue) =>
+  was !== undefined && !isStructured(was) && listText(was) === listText(value) ? was : value;
+
 interface Props {
   frontmatter: Frontmatter;
   onChange: (next: Frontmatter) => void;
+  manualOnlyOff: FrontmatterValue; // what switching manual only off writes; null for no line
+  fileText: string; // what a save writes; the YAML view shows its header
   yaml: boolean;
   onYaml: (yaml: boolean) => void;
 }
 
-export default function FrontmatterEditor({ frontmatter, onChange, yaml, onYaml }: Props) {
+export default function FrontmatterEditor({
+  frontmatter,
+  onChange,
+  manualOnlyOff,
+  fileText,
+  yaml,
+  onYaml,
+}: Props) {
   const t = useT();
+  const [opened] = useState(frontmatter);
   // Rows stay on screen while their value is cleared; only the remove button hides them
   const [shown, setShown] = useState(
     () => new Set(Object.keys(frontmatter).filter((k) => KNOWN.has(k))),
@@ -120,17 +136,20 @@ export default function FrontmatterEditor({ frontmatter, onChange, yaml, onYaml 
   const meta = readMetadata(frontmatter);
   const otherRoot = Object.keys(frontmatter).filter((k) => !KNOWN.has(k) && k !== 'metadata');
 
-  const set = (key: string, value: FrontmatterValue) => {
+  const set = (key: string, edited: FrontmatterValue) => {
+    const value = asOpened(opened[key], edited);
+    if (isEmptyField(value) && opened[key] !== value) remove(key);
+    else onChange({ ...frontmatter, [key]: value });
+  };
+  const remove = (key: string) => {
     const next = { ...frontmatter };
-    if (value == null || value === '' || (Array.isArray(value) && value.length === 0))
-      delete next[key];
-    else next[key] = value;
+    delete next[key];
     onChange(next);
   };
   const setMeta = (key: string, value: FrontmatterValue | undefined) => {
     const next = { ...meta };
     if (value === undefined) delete next[key];
-    else next[key] = value;
+    else next[key] = asOpened(readMetadata(opened)[key], value);
     onChange(withMetadata(frontmatter, next));
   };
   const hide = (key: string) => {
@@ -139,7 +158,7 @@ export default function FrontmatterEditor({ frontmatter, onChange, yaml, onYaml 
       next.delete(key);
       return next;
     });
-    set(key, null);
+    remove(key);
   };
 
   const visible = (f: FieldDef) =>
@@ -159,7 +178,9 @@ export default function FrontmatterEditor({ frontmatter, onChange, yaml, onYaml 
             checked={value === true}
             aria-label={f.key}
             className="mt-[7px]"
-            onChange={() => set(f.key, value === true ? false : true)}
+            onChange={() =>
+              set(f.key, value !== true || (f.key === MANUAL_ONLY ? manualOnlyOff : false))
+            }
           />
         );
       case 'enum':
@@ -203,10 +224,14 @@ export default function FrontmatterEditor({ frontmatter, onChange, yaml, onYaml 
   };
 
   if (yaml) {
+    const file = parseSkillMarkdown(fileText);
     return (
       <div className="flex flex-col gap-3">
         <Header yaml={yaml} onYaml={onYaml} />
-        <CodeView content={serializeFrontmatter(frontmatter)} lang="yaml" />
+        <CodeView
+          content={file.hasFrontmatter ? `---\n${file.rawFrontmatter}\n---` : ''}
+          lang="yaml"
+        />
       </div>
     );
   }
@@ -230,14 +255,14 @@ export default function FrontmatterEditor({ frontmatter, onChange, yaml, onYaml 
       {(otherRoot.length > 0 || Object.keys(meta).length > 0 || addingMeta) && (
         <FieldGroup label={t('frontmatterEditor.group.metadata')}>
           {otherRoot.map((key) => (
-            <Row key={key} name={key} onRemove={() => set(key, null)}>
+            <Row key={key} name={key} onRemove={() => remove(key)}>
               {/* Clearing the value keeps the key, so the row does not vanish while typing */}
               {isStructured(frontmatter[key]) ? (
                 <CodeView content={JSON.stringify(frontmatter[key], null, 2)} lang="json" />
               ) : Array.isArray(frontmatter[key]) ? (
                 <ListInput
                   value={frontmatter[key]}
-                  onChange={(v) => onChange({ ...frontmatter, [key]: v })}
+                  onChange={(v) => onChange({ ...frontmatter, [key]: asOpened(opened[key], v) })}
                   label={key}
                 />
               ) : (
@@ -245,7 +270,9 @@ export default function FrontmatterEditor({ frontmatter, onChange, yaml, onYaml 
                   aria-label={key}
                   className="ss-inp w-full font-mono outline-none"
                   value={listText(frontmatter[key])}
-                  onChange={(e) => onChange({ ...frontmatter, [key]: e.target.value })}
+                  onChange={(e) =>
+                    onChange({ ...frontmatter, [key]: asOpened(opened[key], e.target.value) })
+                  }
                 />
               )}
             </Row>
