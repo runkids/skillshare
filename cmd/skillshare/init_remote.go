@@ -14,6 +14,7 @@ import (
 	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/skillignore"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/trash"
 	"skillshare/internal/utils"
@@ -369,15 +370,26 @@ func resetToRemoteBranch(gitRoot, ref string) error {
 	return nil
 }
 
-// hasSkillDirsBesides reports whether dir holds a skill (a folder with
-// SKILL.md, directly or in a subfolder) outside the folder named skip.
+// Keep the existing source scope when moving into skills/ would discard
+// root ignore rules that apply to a mixed repository.
 func hasSkillDirsBesides(dir, skip string) bool {
+	if len(skillignore.ReadMatcher(dir).Patterns()) > 0 {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return true
+		}
+		for _, e := range entries {
+			if e.Name() != skip && isSkillEntry(dir, e) {
+				return true
+			}
+		}
+	}
 	if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err == nil {
 		return true
 	}
 	skills, _, err := ssync.DiscoverSourceSkillsLite(dir)
 	if err != nil {
-		return false
+		return true
 	}
 	prefix := skip + "/"
 	for _, s := range skills {

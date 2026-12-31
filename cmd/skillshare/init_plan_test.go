@@ -393,3 +393,25 @@ func TestDiscover_OMPAccountAndPiOnly(t *testing.T) {
 		t.Fatalf("saved default = %q; want %q", target.SkillsConfig().Path, want)
 	}
 }
+
+func TestInspectRemote_PreservesRootIgnore(t *testing.T) {
+	repo := t.TempDir()
+	for _, name := range []string{"skills/public", "skills/private", "other/demo"} {
+		dir := filepath.Join(repo, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".skillignore"), []byte("other/\nskills/private/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "ignored skills")
+	if r := inspectRemote(repo); r.subdir != "" || r.skills != 1 {
+		t.Fatalf("want root with only public skill, got subdir=%q skills=%d", r.subdir, r.skills)
+	}
+}
