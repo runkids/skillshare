@@ -375,7 +375,7 @@
   "bundle.add.leaveSkills": "Hanya skill yang dicentang di sini. Kamu memilih sendiri setiap skill baru.",
   "bundle.add.addSkills": "Semua skill kecuali yang tidak dicentang di sini. Skill baru datang bersama pembaruan berikutnya.",
   "bundle.add.leaveServers": "Hanya server yang dicentang di sini.",
-  "bundle.add.addServers": "Semua server kecuali yang tidak dicentang di sini.",
+  "bundle.add.addServers": "Semua server kecuali yang tidak dicentang di sini. Saat memperbarui, server baru menunggu konfirmasi Anda.",
   "bundle.add.skippedHint": "Hanya skill dan server MCP yang dibawa. Pasang {plugin} sebagai plugin untuk mendapatkan sisanya.",
   "bundle.add.skippedNone": "Semua isi plugin ini ditambahkan.",
   "bundle.add.skipped.runs": "Menjalankan kode di Agent. Tidak dikonversi; pasang plugin untuk menggunakannya.",

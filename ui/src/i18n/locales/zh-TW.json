@@ -373,7 +373,7 @@
   "bundle.add.leaveSkills": "只加入這裡勾選的 Skills。每個新的都由你自己挑選。",
   "bundle.add.addSkills": "加入除了這裡取消勾選以外的每個 Skill。新的 Skills 會隨下次更新加入。",
   "bundle.add.leaveServers": "只加入這裡勾選的伺服器。",
-  "bundle.add.addServers": "加入除了這裡取消勾選以外的每個伺服器。",
+  "bundle.add.addServers": "加入除了這裡取消勾選以外的每個伺服器。更新帶來新的伺服器時，會先請你確認。",
   "bundle.add.skippedHint": "只有 Skills 與 MCP 伺服器會被帶入。將 {plugin} 安裝為 plugin 即可取得其餘部分。",
   "bundle.add.skippedNone": "這個 plugin 的所有內容都會加入。",
   "bundle.add.skipped.runs": "在 Agent 中執行程式碼。不會轉換；請安裝 plugin 來使用。",

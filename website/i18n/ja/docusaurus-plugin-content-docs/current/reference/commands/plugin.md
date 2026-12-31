@@ -156,6 +156,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 - plugin が所有していない同名の skill またはサーバーがあると、`unpack` は停止します。`--force` で置き換えられ、置き換えられた skill は先に trash に移るため復元できます。
 - plugin が書き込んだ後に編集された skill やサーバーは、`update` でスキップされ、`modified` と報告されます。`update --force` で上書きされ、編集された skill は先に trash に移ります。
 - サーバーを追加する更新や、サーバーが実行または受け取る内容（command、args、URL、`env`、headers、bearer token）が変わる更新は、確認するまで停止します。`unpack` は選択したサーバーを確認なしで追加します。ただし、前回の unpack 以降に plugin が追加したサーバーは、`--mcp` で名前を指定しない限り確認します。ターミナルでは Skillshare が確認し、それ以外では `--yes` を付けて再実行します。確認は表示されたコミットに対して有効なため、ソースが先に進んでいた場合は拒否されます。
+- CI や定期実行スクリプトのようにターミナルがない場合や、`--json` を使う場合、Skillshare は確認を求められません。このとき確認が必要な `update` や `unpack` は 0 以外で終了し、その plugin には何も書き込みません。`update --all` はほかの plugin を引き続き更新します。`skillshare plugin update --all --yes` は誰も内容を見ないまま変更を受け入れるため、先に `skillshare plugin update --all --dry-run` で一覧を確認してください。
 - `skillshare uninstall`、`move`、skill 単位の `update`、dashboard の SKILL.md エディターは、unpack された skill を拒否し、ここへ誘導します。削除するには、`unpack` で選択を変更してください。
 
 ### Audit {#unpack-audit}

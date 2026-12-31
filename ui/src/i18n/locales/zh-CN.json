@@ -375,7 +375,7 @@
   "bundle.add.leaveSkills": "只添加这里勾选的技能。每个新技能都由你自己挑选。",
   "bundle.add.addSkills": "添加除了这里取消勾选以外的每个技能。新技能会随下次更新加入。",
   "bundle.add.leaveServers": "只添加这里勾选的服务器。",
-  "bundle.add.addServers": "添加除了这里取消勾选以外的每个服务器。",
+  "bundle.add.addServers": "添加除了这里取消勾选以外的每个服务器。更新带来新的服务器时，会先请你确认。",
   "bundle.add.skippedHint": "只有技能和 MCP 服务器会被带入。将 {plugin} 安装为插件即可获得其余部分。",
   "bundle.add.skippedNone": "这个插件的所有内容都会添加。",
   "bundle.add.skipped.runs": "在 Agent 中运行代码。不会转换；请安装插件来使用。",

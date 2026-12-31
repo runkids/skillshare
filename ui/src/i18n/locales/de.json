@@ -373,7 +373,7 @@
   "bundle.add.leaveSkills": "Nur die hier angehakten Skills. Jeden neuen wählst du selbst aus.",
   "bundle.add.addSkills": "Jeder Skill außer den hier abgewählten. Neue Skills kommen mit dem nächsten Update.",
   "bundle.add.leaveServers": "Nur die hier angehakten Server.",
-  "bundle.add.addServers": "Jeder Server außer den hier abgewählten.",
+  "bundle.add.addServers": "Jeder Server außer den hier abgewählten. Neue Server warten beim Update auf deine Bestätigung.",
   "bundle.add.skippedHint": "Nur Skills und MCP-Server werden übernommen. Installiere {plugin} als Plugin, um den Rest zu bekommen.",
   "bundle.add.skippedNone": "Alles in diesem Plugin wird hinzugefügt.",
   "bundle.add.skipped.runs": "Führt Code im Agent aus. Nicht konvertiert; installiere dafür das Plugin.",
