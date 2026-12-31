@@ -377,31 +377,36 @@ func TestInstallProject_RebuildsAMissingSkillsListFromMetadata(t *testing.T) {
 	plainLocal.AssertSuccess(t)
 	plainLocal.AssertAnyOutputContains(t, "No remote skills defined")
 
-	project = sb.SetupProjectDir("claude")
-	skills = filepath.Join(project, ".skillshare", "skills")
+	repo := filepath.Join(sb.Root, "remote")
+	sb.WriteFile(filepath.Join(repo, "sub", "SKILL.md"), "---\nname: sub\n---\n# sub")
+	initGitRepo(t, repo)
+	remote := "file://" + repo + "//sub"
 	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
-		Source: "owner/repo/sub",
-		Type:   "github",
+		Source: remote,
+		Type:   "git",
+		Group:  "team",
 	})
-	plain := sb.RunCLIInDir(project, "install", "-p")
-	plain.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
-	cfg := sb.ReadFile(filepath.Join(project, ".skillshare", "config.yaml"))
-	if !strings.Contains(cfg, "owner/repo/sub") {
-		t.Fatalf("config.yaml was not rebuilt:\n%s", cfg)
+	configPath := filepath.Join(project, ".skillshare", "config.yaml")
+	before := sb.ReadFile(configPath)
+	preview := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	if sb.ReadFile(configPath) != before {
+		t.Fatal("--dry-run changed config.yaml")
 	}
-
-	project = sb.SetupProjectDir("claude")
-	skills = filepath.Join(project, ".skillshare", "skills")
-	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
-		Source: "owner/repo/sub",
-		Type:   "github",
-	})
 	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
 	frozen.AssertFailure(t)
 	frozen.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
-	if strings.Contains(sb.ReadFile(filepath.Join(project, ".skillshare", "config.yaml")), "owner/repo/sub") {
+	if sb.ReadFile(configPath) != before {
 		t.Fatal("--frozen wrote the skills list into config.yaml")
 	}
+
+	plain := sb.RunCLIInDir(project, "install", "-p")
+	plain.AssertSuccess(t)
+	plain.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
+	if cfg := sb.ReadFile(configPath); !strings.Contains(cfg, remote) {
+		t.Fatalf("config.yaml was not rebuilt:\n%s", cfg)
+	}
+	sb.ReadFile(filepath.Join(skills, "team", "sub", "SKILL.md"))
 }
 
 func TestInstall_NoArgs_InstallsFromConfig(t *testing.T) {

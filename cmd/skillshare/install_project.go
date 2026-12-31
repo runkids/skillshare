@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -211,8 +212,20 @@ func installFromProjectConfig(runtime *projectRuntime, opts install.InstallOptio
 	if agentsErr != nil {
 		agentsErr = fmt.Errorf("failed to read the project's agents: %w", agentsErr)
 	}
-	skills := len(runtime.config.Skills)
 	summary := installLogSummary{Mode: "project", Source: "project-config", DryRun: opts.DryRun}
+	if recovered := missingProjectSkills(runtime); len(recovered) > 0 {
+		runtime.config.Skills = recovered
+		note := fmt.Sprintf("config.yaml has no skills list, but .metadata.json names %d remote skill(s).", len(recovered))
+		if opts.DryRun {
+			ui.Note(note + " Would rebuild the list from that record.")
+		} else {
+			if err := runtime.config.Save(runtime.root); err != nil {
+				return summary, fmt.Errorf("failed to write the skills list back to config.yaml: %w", err)
+			}
+			ui.Note(note + " The list was rebuilt from that record.")
+		}
+	}
+	skills := len(runtime.config.Skills)
 	var err error
 	if skills > 0 || agents == nil || !agents.Any() {
 		summary, err = installSkillsFromProjectConfig(runtime, opts)
@@ -245,16 +258,9 @@ func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.Instal
 	opts.Committed = config.CommittedInProject(runtime.root, runtime.sourcePath)
 
 	if len(ctx.ConfigSkills()) == 0 {
-		rebuilt, err := rebuildSkillsFromMetadata(runtime)
-		if err != nil {
-			return summary, err
-		}
-		if rebuilt == 0 {
-			ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
-			ui.Next(warnUndeclaredSkills(runtime)...)
-			return summary, nil
-		}
-		ui.Note(fmt.Sprintf("config.yaml has no skills list, but .metadata.json names %d remote skill(s). The list was rebuilt from that record.", rebuilt))
+		ui.Done(ui.MarkNone, "No remote skills defined in .skillshare/config.yaml", 0)
+		ui.Next(warnUndeclaredSkills(runtime)...)
+		return summary, nil
 	}
 
 	opts.Moved, summary.Warnings, err = install.FollowTeamMoves(ctx, opts.DryRun)
@@ -307,27 +313,12 @@ func installSkillsFromProjectConfig(runtime *projectRuntime, opts install.Instal
 	return summary, configSkillsFailedError(len(result.InstalledSkills)+result.Skipped, result.Failures)
 }
 
-// remoteSkillsInMetadata counts remote skills the record names and the config
-// does not. A folder from this machine does not count.
-func remoteSkillsInMetadata(runtime *projectRuntime) int {
-	if len(runtime.config.Skills) > 0 {
-		return 0
+// missingProjectSkills recovers a missing list from older project records.
+// Installed copies may be leftovers after a teammate removed a declaration.
+func missingProjectSkills(runtime *projectRuntime) []config.SkillEntry {
+	if len(runtime.config.Skills) != 0 {
+		return nil
 	}
-	n := 0
-	for _, key := range runtime.skillsStore.List() {
-		entry := runtime.skillsStore.Get(key)
-		if entry == nil || entry.Source == "" || entry.Kind == "agent" || entry.Bundle != "" || entry.IsLocalSource() && filepath.IsAbs(entry.Source) {
-			continue
-		}
-		n++
-	}
-	return n
-}
-
-// rebuildSkillsFromMetadata writes remote skills recorded in .metadata.json
-// back into a config that lost its skills list (0.19.0 through 0.19.11).
-// A skill from a folder on this machine stays out: teammates may not have it.
-func rebuildSkillsFromMetadata(runtime *projectRuntime) (int, error) {
 	var skills []config.SkillEntry
 	for _, key := range runtime.skillsStore.List() {
 		entry := runtime.skillsStore.Get(key)
@@ -335,23 +326,22 @@ func rebuildSkillsFromMetadata(runtime *projectRuntime) (int, error) {
 			continue
 		}
 		name := filepath.ToSlash(install.KeyToRelPath(key, entry))
+		if !filepath.IsLocal(name) {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(runtime.sourcePath, name)); !os.IsNotExist(err) {
+			continue
+		}
+		group, bare := (config.SkillEntry{Name: name}).EffectiveParts()
 		skills = append(skills, config.SkillEntry{
-			Name:    name,
-			Source:  entry.Source,
+			Name:    bare,
+			Source:  install.DeclaredSource(entry.Source),
 			Tracked: entry.Tracked,
-			Group:   entry.Group,
+			Group:   group,
 			Branch:  entry.Branch,
 		})
 	}
-	if len(skills) == 0 {
-		return 0, nil
-	}
-	slices.SortFunc(skills, func(a, b config.SkillEntry) int { return strings.Compare(a.Name, b.Name) })
-	runtime.config.Skills = skills
-	if err := runtime.config.Save(runtime.root); err != nil {
-		return 0, fmt.Errorf("failed to write the skills list back to config.yaml: %w", err)
-	}
-	return len(skills), nil
+	return skills
 }
 
 // warnUndeclaredSkills names installed skills that config.yaml no longer lists,
