@@ -462,29 +462,29 @@ skillshare pull 2>/dev/null
 
 ---
 
-## 代替案: Config からインストールする {#alternative-install-from-config}
+## 一覧から Skill を再インストールする {#alternative-install-from-config}
 
-git remote をセットアップしたくない場合、`config.yaml` は持ち運び可能な Skill マニフェストとしても
-機能します。`install` / `uninstall` のたびに `skills:` セクションが自動更新され、
-`skillshare install`（引数なし）はリストされているすべてを再インストールします。
+グローバルインストールでは、Skill のソース内の `.metadata.json`（既定では `~/.config/skillshare/skills/.metadata.json`）を読み取ります。ターゲット、パス、フィルターは各マシンの `config.yaml` で管理します。
+
+記録には認証情報やコマンドが含まれる場合があります。公開や既存の記録の上書きは避けてください。再インストールできるのは取得元にアクセスできる未導入の Skill だけです。ローカルファイルと変更は別途バックアップしてください。
+
+新しいマシンでプロジェクトの外から `skillshare init` を実行し、安全な方法で記録を新しいソースに転送します。同期前にターゲットとフィルターを確認してください。
 
 ```bash
-# マシン A — config.yaml にインストールしたものが記録される
-skillshare install anthropics/skills -s pdf
-# config.yaml には次が含まれる: skills: [{name: pdf, source: "..."}]
-
-# マシン B — config.yaml をコピーしてから:
-skillshare install      # リストされたすべての Skill をインストールする
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
+
+プロジェクトでは `skillshare install -p` と `skillshare uninstall -p` が `.skillshare/config.yaml` の `skills:` 一覧を管理します。このファイルをコミットし、新しいクローンで `skillshare install -p && skillshare sync -p` を実行します。
 
 ### どちらを使うべきか
 
 | | `push` / `pull` | `install`（引数なし） |
 |---|---|---|
-| Sync されるもの | 実際の Skill ファイル（完全な内容） | Source の URL のみ — インストール時に再ダウンロード |
+| Sync されるもの | 実際の Skill ファイル（完全な内容） | 記録された取得元から再インストール |
 | ローカル/手書きの Skill | 含まれる | 含まれない（Source URL がない） |
-| 必要なセットアップ | Source ディレクトリの Git remote | `config.yaml` のみ |
+| 必要なセットアップ | Source ディレクトリの Git remote | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Project mode | Global のみ | `-p`（`.skillshare/config.yaml`）で動作する |
 | メンテナンス | 変更後に手動で `push` | install/uninstall 時に自動調整される |
 

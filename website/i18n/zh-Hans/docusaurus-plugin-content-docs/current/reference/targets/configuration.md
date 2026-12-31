@@ -104,14 +104,6 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# 远程 Skill —— 由 install/uninstall 自动管理
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # 保存时将 $HOME 折叠为 ~（对 dotfiles 友好）
 # preserve_tilde_on_save: true
 
@@ -631,11 +623,11 @@ Source Skills
 | 在 Target 中创建的本地非符号链接目录 | 被保留 |
 | 无关的本地内容 | 被保留 |
 
-### `skills`
+### `skills` {#skills}
 
-追踪远程安装的 Skill。由 `skillshare install` 和 `skillshare uninstall` 自动管理。
+全局安装会读取 skills 源目录中的 `.metadata.json`，默认路径为 `~/.config/skillshare/skills/.metadata.json`。每台电脑的目标、路径和筛选规则由各自的 `config.yaml` 管理。
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -649,14 +641,6 @@ skills:
 | `name` | 是 | Skill 目录名称 |
 | `source` | 是 | GitHub URL 或本地路径 |
 | `tracked` | 否 | 若以 `--track` 安装则为 `true`（默认：`false`） |
-
-当你不带任何参数运行 `skillshare install` 时，所有列出但尚未安装的 Skill 都会被安装。这使得 `config.yaml` 成为一份可移植的 Skill 清单——将其复制到另一台机器上，运行 `skillshare install && skillshare sync` 即可重现相同设置。
-
-`skills:` 列表会在每次 `install` 和 `uninstall` 操作后自动更新。你不需要手动编辑它。
-
-:::note 已迁移到 .metadata.json
-从 v0.16.2 开始，已安装的 Skill 条目从 `config.yaml` 移动到了一个独立文件。在当前版本中，所有安装元数据都集中存储在 `skills/` 目录内的 `.metadata.json` 中。从旧格式（`registry.yaml`、逐 Skill 的 `.skillshare-meta.json`）迁移是首次运行时自动完成的。
-:::
 
 ### `sources.agents` {#agents-source}
 
@@ -1203,11 +1187,9 @@ follow_source_links: true
 
 ### `skills`（项目）
 
-与[全局 `skills` 字段](#skills)相同的 schema。由 `skillshare install -p` 和 `skillshare uninstall -p` 自动管理。
+在项目中，`skillshare install -p` 和 `skillshare uninstall -p` 会维护 `.skillshare/config.yaml` 中的 `skills:` 清单。提交此文件后，在新克隆的项目中运行 `skillshare install -p && skillshare sync -p`。
 
-:::tip 可移植清单
-`config.yaml` 在 Global mode 和 Project mode 下都是一份可移植的 Skill 清单——在新机器上运行 `skillshare install && skillshare sync`（在项目中运行 `skillshare install -p`）即可重现相同设置。
-:::
+[`skills:`](#skills) · [从安装清单重新安装](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 
