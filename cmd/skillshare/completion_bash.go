@@ -277,12 +277,12 @@ _skillshare() {
                         else
                             local memory_flags="--json --help -h"
                             case "${words[3]}" in
-                                recall) memory_flags="${memory_flags} --limit --include-superseded --include-archived --include-skipped" ;;
+                                recall) memory_flags="${memory_flags} --limit --include-superseded --include-archived --include-skipped --related" ;;
                                 archive) memory_flags="${memory_flags} --reason --version" ;;
                                 init) memory_flags="${memory_flags} --log" ;;
                                 restore) memory_flags="${memory_flags} --version" ;;
                                 recap) memory_flags="${memory_flags} --days" ;;
-                                brief) memory_flags="${memory_flags} --query --budget --handoffs" ;;
+                                brief) memory_flags="${memory_flags} --query --budget --handoffs --related --compact" ;;
                                 handoff) memory_flags="${memory_flags} --from --apply --completed --delete --version" ;;
                                 resume) memory_flags="${memory_flags} --claim --complete --version" ;;
                                 list) memory_flags="${memory_flags} --search" ;;

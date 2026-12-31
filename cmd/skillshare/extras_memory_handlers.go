@@ -91,7 +91,7 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 		result = map[string]any{"root": root}
 	case "recall":
 		var results memory.Results
-		results, err = memory.Recall(root, opts.path, opts.limit, memory.History{Superseded: opts.includeSuperseded, Archived: opts.includeArchived, Skipped: opts.includeSkipped})
+		results, err = memory.Recall(root, opts.path, opts.limit, memory.History{Related: opts.related, Superseded: opts.includeSuperseded, Archived: opts.includeArchived, Skipped: opts.includeSkipped})
 		hits := results.Hits
 		result = results
 		if err == nil && !opts.json {
@@ -103,20 +103,24 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 				if hit.Topic != "" && hit.Topic != hit.Heading {
 					fmt.Println("Topic:", hit.Topic)
 				}
-				label := "Matched"
-				if hit.Partial {
-					label = "Partial match"
-				}
-				fmt.Printf("%s: %s", label, strings.Join(hit.Matched, ", "))
-				if len(hit.Where) > 0 {
-					fmt.Print(" (in " + strings.Join(hit.Where, ", ") + ")")
-				}
-				fmt.Println()
-				if len(hit.Missing) > 0 {
-					fmt.Println("Missing:", strings.Join(hit.Missing, ", "))
-				}
-				if len(hit.Keywords) > 0 {
-					fmt.Println("Keywords:", strings.Join(hit.Keywords, ", "))
+				if hit.RelatedTo != "" {
+					fmt.Printf("Related to %s (%s)\n", hit.RelatedTo, hit.Relation)
+				} else {
+					label := "Matched"
+					if hit.Partial {
+						label = "Partial match"
+					}
+					fmt.Printf("%s: %s", label, strings.Join(hit.Matched, ", "))
+					if len(hit.Where) > 0 {
+						fmt.Print(" (in " + strings.Join(hit.Where, ", ") + ")")
+					}
+					fmt.Println()
+					if len(hit.Missing) > 0 {
+						fmt.Println("Missing:", strings.Join(hit.Missing, ", "))
+					}
+					if len(hit.Keywords) > 0 {
+						fmt.Println("Keywords:", strings.Join(hit.Keywords, ", "))
+					}
 				}
 				if hit.Archived {
 					fmt.Println("Archived")
@@ -156,7 +160,7 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 		}
 	case "brief":
 		var brief memory.Briefing
-		brief, err = memory.Brief(root, projectRoot, opts.query, opts.budget, opts.handoffs)
+		brief, err = memory.TaskBrief(root, projectRoot, opts.query, opts.budget, opts.handoffs, memory.BriefOptions{Compact: opts.compact, Related: opts.related})
 		result = brief
 		if err == nil && !opts.json {
 			fmt.Print(brief.Text)

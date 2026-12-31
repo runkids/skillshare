@@ -10,6 +10,7 @@ import (
 )
 
 type memoryOptions struct {
+	related, compact                                             bool
 	command, path, from, version, search, mode                   string
 	json                                                         bool
 	query, claim, reason                                         string
@@ -51,7 +52,7 @@ func cmdExtrasMemory(args []string) error {
 		"--log": "init", "--search": "list", "--update-mode": "instructions",
 		"--limit": "recall", "--include-superseded": "recall", "--include-archived": "recall", "--include-skipped": "recall",
 		"--reason": "archive", "--days": "recap",
-		"--query": "brief", "--budget": "brief", "--handoffs": "brief",
+		"--compact": "brief", "--query": "brief", "--budget": "brief", "--handoffs": "brief",
 		"--apply": "handoff", "--completed": "handoff", "--delete": "handoff", "--claim": "resume", "--complete": "resume",
 	}
 	for i := 1; i < len(rest); i++ {
@@ -75,6 +76,13 @@ func cmdExtrasMemory(args []string) error {
 			opts.includeArchived = true
 		case "--include-skipped":
 			opts.includeSkipped = true
+		case "--related":
+			if opts.command != "recall" && opts.command != "brief" {
+				return fmt.Errorf("--related is only supported by recall and brief")
+			}
+			opts.related = true
+		case "--compact":
+			opts.compact = true
 		case "--handoffs":
 			opts.handoffs = true
 		case "--delete":
@@ -131,6 +139,12 @@ func cmdExtrasMemory(args []string) error {
 			}
 			opts.path = rest[i]
 		}
+	}
+	if opts.compact && !opts.json {
+		return fmt.Errorf("--compact requires --json")
+	}
+	if opts.related && opts.command == "brief" && strings.TrimSpace(opts.query) == "" {
+		return fmt.Errorf("--related requires --query for brief")
 	}
 	switch opts.command {
 	case "init", "list", "instructions", "doctor", "brief", "recap":
@@ -196,13 +210,13 @@ func printMemoryHelp() {
 			{"init [--log]", "Create the memory extra with index.md and learned.md; keeps files you have"},
 			{"", "A new folder records changes in log.md. --log turns that on for a folder you already use."},
 			{"list [--search <text>]", "List notes, searching names and content"},
-			{"recall <query> [--limit <n>] [--include-superseded] [--include-archived] [--include-skipped]", ""},
+			{"recall <query> [--limit <n>] [--include-superseded] [--include-archived] [--include-skipped] [--related]", ""},
 			{"", "Rank passages by task terms and topic (1–50, default 5). Use -- before a query starting with a dash."},
 			{"", "Archived and superseded notes are left out unless their flag is given."},
 			{"", "An index with okf_version also leaves out indexes, logs, drafts and deprecated notes; --include-skipped adds them."},
 			{"recap [--days <n>]", "Summarize which notes changed (1–365 days, default 7). Read-only."},
 			{"doctor", "Check notes, frontmatter, index and watched project files without editing"},
-			{"brief [--query <text>] [--budget <n>] [--handoffs]", ""},
+			{"brief [--query <text>] [--budget <n>] [--handoffs] [--related] [--compact]", ""},
 			{"", "Prepare context (1–20000 characters, default 2000). Use --json for budget use and match reasons."},
 			{"handoff [--completed]", "List active or completed tasks (-g includes projects)."},
 			{"handoff <id> --delete --version <hash> [--apply]", ""},
@@ -225,6 +239,8 @@ func printMemoryHelp() {
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--json", "Emit JSON"},
+			{"--related", "Follow links and backlinks one hop after direct matches (recall or brief with --query)"},
+			{"--compact", "For brief --json, return selected sections only and skip unrelated index paths for a query"},
 			{"-g, --global", "Use global extras"},
 			{"-p, --project", "Use project extras"},
 		}},

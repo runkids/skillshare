@@ -402,7 +402,8 @@ Deliver in order, each stage reviewable on its own:
    Whole words rank above parts, equal matches take turns between notes, and a
    hit names where it matched and the older note it came through. These orders
    apply to every folder; what a search leaves out still depends on the format.
-   There is no cache. One parser serves every note; making one per note took about
+   Before the incremental search work below, each request started from scratch.
+   One parser serves every note. Making one per note took about
    40% of what a search allocates. Medians for 10,000 notes in ms, with the range,
    before and after this step:
 
@@ -431,3 +432,87 @@ ignore case. Exercise domain rules, CLI text and JSON, HTTP handlers, dashboard
 interactions and localized strings. Update command help, the built-in skill,
 review prompts, user documentation and matching translations. Use synthetic
 fixtures. No real memory edits are needed for acceptance.
+
+## Incremental search and linked context
+
+The portable unit is the Markdown folder. Open it in an editor, change one
+file or check out another revision. The next search checks the filesystem.
+Copying the folder to another machine needs no database export or service.
+
+* Recall and Brief share one process-local snapshot of the last library
+  (at most 50,000 files and 32 MiB of source text, excluding parsed objects).
+  Linux and macOS check directory and file identity, change time, modification
+  time and size. This is still a linear metadata pass. In-place edits reuse
+  unaffected documents. Directory changes trigger discovery again. Systems
+  without these stamps read and compare content versions. A network filesystem
+  that hides changes until its metadata refreshes can delay detection.
+* With 256–50,000 files, a private file under the local Skillshare cache
+  (`memory/v1-*.bin`) can accelerate later CLI invocations. It maps content
+  hashes to 512-bit trigram filters. The cache contains no plaintext excerpts,
+  paths or queries. Keep it local. Membership bits can reveal information
+  about text. Deleting it is safe. Missing, corrupt or unwritable caches
+  fall back to Markdown. Every candidate still goes through the passage
+  matcher. Short queries and script runs can require a full scan.
+* Finish ranking each file before pruning a batch to the best K. This preserves
+  equal-score turns. Keep the full ranking when replacement chains can merge
+  hits. With `--related`, follow one hop in either direction from direct matches.
+  For example, a release note can link to a CI checklist and a rollback guide
+  can link back to it. Their text need not contain "release". Skip index hubs
+  and log files. Report the seed and direction, never infer an observed read.
+* For a known scope the built-in skill can go straight to
+  `skillshare extras memory brief --query release --budget 2000 --related --compact --json -p`.
+  This keeps pinned rules, selected sections and provenance, without sending an
+  inventory of every note. Full JSON remains available for the dashboard.
+
+### Reproduce the measurements
+
+Run inside the devcontainer with isolated synthetic notes:
+
+```sh
+go test ./internal/memory -run '^$' -bench '^BenchmarkMemoryIndex$' -benchmem -benchtime=5x -count=3
+```
+
+Linux arm64, Go 1.26.10, 18 logical CPUs, temporary filesystem. Medians of three
+runs, five operations per run. The fixture has 10,000 notes and an index.
+One in 100 notes mentions release. Every note has a build keyword. Recall
+returns up to 20 hits. MB denotes cumulative allocations per operation in
+decimal units, excluding retained snapshots and operating system caches.
+
+| Operation | ms | MB |
+|---|---:|---:|
+| Release, build filters and parse candidates | 124.8 | 88.2 |
+| Release, disk filters only, reset process snapshot | 82.4 | 84.2 |
+| Release, warm process | 4.4 | 0.82 |
+| Build, warm process | 32.4 | 10.8 |
+| In-place edit of one note and release search | 4.9 | 2.07 |
+| Full brief and JSON encoding | 20.4 | 35.7 |
+| Compact linked brief and JSON encoding | 6.2 | 1.37 |
+
+The filter file was 960,128 bytes. The two briefs used the same 2,000-character
+budget. Their encoded sizes were 1,612,735 and 1,788 bytes respectively.
+The compact response deliberately excludes navigation paths and unselected
+sections. This fixture has no links between ordinary notes. See
+`TestExtrasMemoryLinkedContext` for a linked example in both scopes.
+
+For a fresh-process comparison, pass a binary built at `2eaa53882` as the optional
+baseline. The helper creates an isolated home with synthetic notes, discards a
+warm-up and reports the median of seven launches. It checks that both versions
+return identical recall JSON. Filesystem caches may remain warm.
+
+```sh
+go build -o /tmp/skillshare-current ./cmd/skillshare
+python3 scripts/testing/memory-bench.py /tmp/skillshare-current --baseline /tmp/skillshare-before --sqlite
+```
+
+Fresh CLI recall fell from 222 to 111 ms. The optional `--sqlite` reference
+requires Python with FTS5, only for the benchmark. SQLite 3.40.1 returned
+20 paths in about 0.05 ms on an open connection (median of 100 warm queries).
+This path-only query uses an already built full-text index. It does not check
+external files, resolve replacements, select passages or return source lines.
+
+The Markdown files contained 9.12 MB of text plus 0.96 MB of local filters.
+Small files occupied 41.25 MB of filesystem blocks before filters on this
+volume. The SQLite table including the external-content FTS5 index occupied
+12.99 MB. File allocation and query time vary by storage and corpus.
+The advantage of the folder is that an editor or Git can change a single
+source file and the next search sees it without an import step.

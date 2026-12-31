@@ -7,18 +7,18 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
-
-	"golang.org/x/text/unicode/norm"
 )
 
 const DefaultRecallLimit = 5
 
 type Hit struct {
-	Topic   string `json:"topic,omitempty"`
-	Path    string `json:"path"`
-	Heading string `json:"heading"`
-	Start   int    `json:"start"`
-	End     int    `json:"end"`
+	RelatedTo string `json:"related_to,omitempty"`
+	Relation  string `json:"relation,omitempty"`
+	Topic     string `json:"topic,omitempty"`
+	Path      string `json:"path"`
+	Heading   string `json:"heading"`
+	Start     int    `json:"start"`
+	End       int    `json:"end"`
 	// Version is the file's, as show and write use it.
 	Version string   `json:"version"`
 	Excerpt string   `json:"excerpt"`
@@ -46,7 +46,7 @@ type Hit struct {
 type rankedHit struct {
 	Hit
 	headingMatches, pathMatches int
-	direct, whole               int
+	direct, whole, turn         int
 }
 
 const (
@@ -67,6 +67,7 @@ func (h *rankedHit) foundIn(part string) {
 // History selects notes a normal search leaves out. The kinds are independent:
 // each can be searched without the others.
 type History struct {
+	Related              bool
 	Superseded, Archived bool
 	// Skipped includes the index, log, draft and deprecated notes of a folder
 	// that declares the format.
@@ -119,28 +120,21 @@ func rank(candidates []rankedHit) {
 	slices.SortFunc(candidates, func(a, b rankedHit) int {
 		return cmp.Or(a.order(b), cmp.Compare(a.Path, b.Path), cmp.Compare(a.Start, b.Start))
 	})
-	for from := 0; from < len(candidates); {
-		to := from + 1
-		for to < len(candidates) && candidates[from].order(candidates[to]) == 0 {
-			to++
+	// Equal hits of the same file are adjacent. Number each run in place.
+	rounds := false
+	for i := range candidates {
+		h := &candidates[i]
+		h.turn = 0
+		if i > 0 && candidates[i-1].Path == h.Path && candidates[i-1].order(*h) == 0 {
+			h.turn = candidates[i-1].turn + 1
+			rounds = true
 		}
-		if equal := candidates[from:to]; len(equal) > 2 {
-			turn, turns := map[string]int{}, make(map[passageKey]int, len(equal))
-			for _, hit := range equal {
-				turns[passageKey{hit.Path, hit.Start}] = turn[hit.Path]
-				turn[hit.Path]++
-			}
-			slices.SortStableFunc(equal, func(a, b rankedHit) int {
-				return cmp.Compare(turns[passageKey{a.Path, a.Start}], turns[passageKey{b.Path, b.Start}])
-			})
-		}
-		from = to
 	}
-}
-
-type passageKey struct {
-	path  string
-	start int
+	if rounds {
+		slices.SortStableFunc(candidates, func(a, b rankedHit) int {
+			return cmp.Or(a.order(b), cmp.Compare(a.turn, b.turn))
+		})
+	}
 }
 
 // Recall searches the selected directory directly, including edits made outside skillshare.
@@ -148,15 +142,17 @@ func Recall(root, query string, limit int, history History) (Results, error) {
 	if limit < 1 || limit > 50 {
 		return Results{}, errors.New("limit must be between 1 and 50")
 	}
-	if len(parseTask(query).terms) == 0 {
+	task := parseTask(query)
+	if len(task.terms) == 0 {
 		return Results{}, errors.New("recall requires a search query")
 	}
-	lib, err := openLibrary(root)
+	idx := newSearchIndex(root, task)
+	lib, err := idx.library()
 	if err != nil {
 		// Notes stay searchable without a readable index.
 		lib = library{}
 	}
-	found, err := searchCatalog(root, query, lib, searchOptions{limit: limit, history: history.Superseded, archived: history.Archived, skipped: history.Skipped})
+	found, err := searchCatalog(idx, task, lib, searchOptions{limit: limit, related: history.Related, history: history.Superseded, archived: history.Archived, skipped: history.Skipped})
 	if err != nil {
 		return Results{}, err
 	}
@@ -179,28 +175,42 @@ type searchResult struct {
 type searchOptions struct {
 	limit int
 	// history shows superseded notes themselves; archived includes archived ones.
-	history, archived, skipped, brief bool
+	history, archived, skipped, brief, related bool
 }
 
 // Briefing can request the link graph alone by omitting the query.
-func searchCatalog(root, query string, lib library, opts searchOptions) (searchResult, error) {
-	task := parseTask(query)
+func searchCatalog(idx *searchIndex, task taskQuery, lib library, opts searchOptions) (searchResult, error) {
+	root := idx.root
 	result := searchResult{terms: task.terms, leftOut: map[string]int{}}
 	var candidates []rankedHit
 	leads := map[string]Hit{}
 	total := 0 // files that say something: neither the log nor an untouched starter
-	catalog, err := scanCatalog(root, lib, func(note Note) {
+	graph := make(linkGraph)
+	catalog, err := scanIndexed(root, lib, idx, func(note Note) {
+		if note.Invalid != "" {
+			result.unreadable = append(result.unreadable, note.Path)
+		}
+	}, &result.unreadable)
+	if err != nil {
+		return searchResult{}, err
+	}
+	result.catalog = catalog
+	if len(task.terms) == 0 {
+		idx.finish(catalog, result.unreadable)
+		return result, nil
+	}
+	bounded := opts.history || len(catalog.targets) == 0
+	for _, f := range idx.current.files {
+		doc := idx.resolve(f.doc)
+		if doc == nil {
+			result.unreadable = append(result.unreadable, f.doc.note.Path)
+			continue
+		}
+		note := doc.note
 		if !lib.isLog(note.Path) && !isStarter(note.Path, note.Content) {
 			total++
 		}
-		if note.Invalid != "" {
-			result.unreadable = append(result.unreadable, note.Path)
-			return
-		}
 		skipped := lib.skips(note)
-		if len(task.terms) == 0 {
-			return
-		}
 		left := ""
 		if note.Archived != "" && !opts.archived {
 			left = LeftArchived
@@ -213,16 +223,17 @@ func searchCatalog(root, query string, lib library, opts searchOptions) (searchR
 			if holdsAll(note, task.terms) {
 				result.leftOut[left]++
 			}
-			return
+			continue
 		}
+		if opts.related && linkable(note.Path) {
+			graph.connect(note.Path, doc.connections())
+		}
+		if !doc.matches(idx.probes) {
+			continue
+		}
+		doc.prepare()
 		path := fold(note.Path)
-		// Sections come from the body, so frontmatter is never an excerpt; their
-		// lines still count from the top of the file.
-		offset := note.bodyLine()
-		sections, hints := splitSections(norm.NFC.String(note.body()), 6, true)
-		if len(sections) == 0 && note.Metadata != nil {
-			sections, offset = []passage{{Heading: note.Title, Start: 1, End: max(1, offset)}}, 0
-		}
+		sections, hints, offset := doc.sections, doc.hints, doc.offset
 		start := len(candidates)
 		var trail topicTrail
 		for i, section := range sections {
@@ -231,9 +242,6 @@ func searchCatalog(root, query string, lib library, opts searchOptions) (searchR
 			section.End += offset
 			hit := rankSection(note.Path, path, section, keywords, task, trail.next(section), i == 0, note.Metadata)
 			hit.Archived, hit.Skipped, hit.Status, hit.Version = note.Archived != "", skipped, note.UnusualStatus(), note.Version
-			if i == 0 {
-				leads[note.Path] = hit.Hit
-			}
 			if len(hit.Matched) > 0 {
 				candidates = append(candidates, hit)
 			}
@@ -244,14 +252,32 @@ func searchCatalog(root, query string, lib library, opts searchOptions) (searchR
 			kept := slices.DeleteFunc(candidates[start:], func(h rankedHit) bool { return h.Excerpt == "" })
 			candidates = candidates[:start+len(kept)]
 		}
-	}, &result.unreadable)
-	if err != nil {
-		return searchResult{}, err
+		// A completed file's turns cannot change when another file arrives.
+		// Keep a bounded batch unless redirects may coalesce distinct hits.
+		if bounded && len(candidates) >= 2*opts.limit {
+			rank(candidates)
+			clear(candidates[opts.limit:])
+			candidates = candidates[:opts.limit]
+		}
 	}
-	result.catalog = catalog
+	// A matching old note can point at a current note with no query terms.
+	for _, c := range candidates {
+		target := catalog.targets[c.Path]
+		if target != "" && !opts.history {
+			if _, ok := leads[target]; !ok {
+				if hit, ok := idx.lead(target, catalog, opts); ok {
+					leads[target] = hit
+				}
+			}
+		}
+	}
 	result.hits = rankedResults(candidates, leads, catalog, opts, result.leftOut)
+	if opts.related {
+		result.hits = graph.expand(result.hits, idx, catalog, opts)
+	}
+	idx.finish(catalog, result.unreadable)
 	switch {
-	case len(result.hits) > 0 || len(task.terms) == 0:
+	case len(result.hits) > 0:
 	case total == 0 && len(result.unreadable) == 0:
 		result.state = StateEmpty
 		if _, err := os.Stat(root); os.IsNotExist(err) {
@@ -369,7 +395,7 @@ func rankSection(rel, path string, section passage, hints []string, task taskQue
 			hit.Missing = append(hit.Missing, term)
 		}
 	}
-	if first || len(hit.Matched) > 0 {
+	if len(hit.Matched) > 0 {
 		hit.Topic = taskTopic(rel, parents, section.Heading, hit.Matched)
 		hit.Excerpt = recallExcerpt(prose, utf8.RuneCountInString(body[:max(0, pos)]))
 	}
@@ -385,7 +411,7 @@ func rankedResults(candidates []rankedHit, leads map[string]Hit, catalog noteCat
 	// Prefer the best matching current section over the first section. Resolve
 	// redirects before limiting results so a lower-ranked source still gets credit.
 	replaces, hidden := map[string]string{}, map[string]bool{}
-	if !opts.history {
+	if !opts.history && len(catalog.targets) != 0 {
 		for i := len(candidates) - 1; i >= 0; i-- {
 			hit := candidates[i].Hit
 			leads[hit.Path] = hit
@@ -432,7 +458,19 @@ func rankedResults(candidates []rankedHit, leads map[string]Hit, catalog noteCat
 
 func recallExcerpt(body string, pos int) string {
 	const size = 240
-	runes := []rune(body)
-	start := max(0, min(pos-size/3, len(runes)-size))
-	return strings.TrimSpace(string(runes[start:min(start+size, len(runes))]))
+	start := 0
+	if pos > size/3 {
+		start = max(0, min(pos-size/3, utf8.RuneCountInString(body)-size))
+	}
+	left, n := 0, 0
+	for at := range body {
+		if n == start {
+			left = at
+		}
+		if n == start+size {
+			return strings.TrimSpace(body[left:at])
+		}
+		n++
+	}
+	return strings.TrimSpace(body[left:])
 }

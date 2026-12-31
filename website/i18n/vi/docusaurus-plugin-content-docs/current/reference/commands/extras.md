@@ -156,7 +156,11 @@ Dòng trích dẫn `> Keywords: phát hành, CI` gợi ý từ khóa cho phần 
 
 #### Kết quả tìm kiếm {#search-results}
 
-`recall` và `brief` đọc các ghi chú trên đĩa mỗi lần chạy. Đoạn chứa nhiều từ hơn đứng trước, sau đó là đoạn khớp nguyên từ, khớp ở tiêu đề, ở từ khóa hoặc ở đường dẫn. Khi các đoạn khớp như nhau, mỗi ghi chú cho một đoạn trước khi có ghi chú nào cho đoạn thứ hai. Chữ có dấu dạng dựng sẵn và dạng tổ hợp được coi là một. Khi không có nguyên từ, một phần của từ cũng được tính với tiếng Trung, Katakana, tiếng Hàn, Thái, Lào, Khmer và Miến Điện, và kết quả là `partial`.
+Thêm `--related` vào `recall` hoặc `brief --query` để đi một bước theo liên kết Markdown và liên kết ngược trong cùng thư viện. Kết quả khớp trực tiếp được ưu tiên. `recall` điền các vị trí còn lại đến `--limit`. Bản tóm tắt thêm tối đa năm ghi chú liên quan trong giới hạn ký tự. `related_to` cho biết ghi chú gốc sau khi xử lý việc thay thế, `relation` là `link` hoặc `backlink`.
+
+Dùng `brief --query release --related --compact --json` cho tác nhân. `--compact` chỉ liệt kê các đoạn được chọn và bỏ danh sách đường dẫn của mục lục khi có truy vấn. Quy tắc đã ghim vẫn đứng đầu. Giới hạn ký tự chỉ áp dụng cho văn bản, không tính các trường JSON.
+
+`recall` và `brief` kiểm tra tệp Markdown cục bộ mỗi lần chạy và có thể dùng lại các đoạn chưa thay đổi trong bộ nhớ. Với thư viện lớn, bộ nhớ đệm cục bộ còn lưu bộ lọc tìm kiếm có thể tạo lại, chỉ gồm mã băm nội dung và tập bit. Đoạn chứa nhiều từ hơn đứng trước, sau đó là đoạn khớp nguyên từ, khớp ở tiêu đề, ở từ khóa hoặc ở đường dẫn. Khi các đoạn khớp như nhau, mỗi ghi chú cho một đoạn trước khi có ghi chú nào cho đoạn thứ hai. Chữ có dấu dạng dựng sẵn và dạng tổ hợp được coi là một. Khi không có nguyên từ, một phần của từ cũng được tính với tiếng Trung, Katakana, tiếng Hàn, Thái, Lào, Khmer và Miến Điện, và kết quả là `partial`.
 
 | JSON | Ý nghĩa |
 |---|---|

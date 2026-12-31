@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,7 +9,7 @@ import (
 	"testing"
 )
 
-// The disk is read on every search, so the time grows with the number of notes.
+// Every search checks the filesystem. Use BenchmarkMemoryIndex to isolate cache states.
 func BenchmarkMemorySearch(b *testing.B) {
 	for _, count := range []int{1000, 5000, 10000} {
 		root := benchNotes(b, count)
@@ -33,6 +34,7 @@ func BenchmarkMemorySearch(b *testing.B) {
 
 func benchNotes(b *testing.B, count int) string {
 	b.Helper()
+	b.Setenv("XDG_CACHE_HOME", b.TempDir())
 	root := b.TempDir()
 	var index strings.Builder
 	index.WriteString("# Notes\n\n")
@@ -51,4 +53,65 @@ func benchNotes(b *testing.B, count int) string {
 		b.Fatal(err)
 	}
 	return root
+}
+
+func BenchmarkMemoryIndex(b *testing.B) {
+	root := benchNotes(b, 10000)
+	search := func(b *testing.B, query string) {
+		b.Helper()
+		r, err := Recall(root, query, 20, History{})
+		if err != nil || len(r.Hits) != 20 {
+			b.Fatalf("hits=%d err=%v", len(r.Hits), err)
+		}
+	}
+	for _, name := range []string{"Cold", "Restart", "Warm", "Common", "EditOne"} {
+		b.Run(name, func(b *testing.B) {
+			query := "release"
+			if name == "Common" {
+				query = "build"
+			}
+			search(b, query)
+			p := signaturePath(root)
+			file := filepath.Join(root, "note-00001.md")
+			for i := 0; b.Loop(); i++ {
+				switch name {
+				case "Cold", "Restart":
+					b.StopTimer()
+					recentSearch.Store(nil)
+					if name == "Cold" {
+						if err := os.Remove(p); err != nil {
+							b.Fatal(err)
+						}
+					}
+					b.StartTimer()
+				case "EditOne":
+					if err := os.WriteFile(file, fmt.Appendf(nil, "# Build\nEdit %d\n", i), 0600); err != nil {
+						b.Fatal(err)
+					}
+				}
+				search(b, query)
+			}
+			if info, err := os.Stat(p); err == nil {
+				b.ReportMetric(float64(info.Size()), "bytes/cache")
+			}
+		})
+	}
+	for _, compact := range []bool{false, true} {
+		b.Run(fmt.Sprintf("BriefCompact=%t", compact), func(b *testing.B) {
+			search(b, "release")
+			var size int
+			for b.Loop() {
+				brief, err := TaskBrief(root, "", "release", 2000, false, BriefOptions{Related: compact, Compact: compact})
+				if err != nil {
+					b.Fatal(err)
+				}
+				out, err := json.Marshal(brief)
+				if err != nil {
+					b.Fatal(err)
+				}
+				size = len(out)
+			}
+			b.ReportMetric(float64(size), "bytes/response")
+		})
+	}
 }

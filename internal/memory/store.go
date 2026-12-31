@@ -180,10 +180,10 @@ func Read(root, rel string) (Note, error) {
 }
 
 func walkNotes(root string, visit func(string, fs.DirEntry) error) error {
-	return walkReadable(root, nil, visit)
+	return walkReadable(root, nil, nil, visit)
 }
 
-func walkReadable(root string, unreadable *[]string, visit func(string, fs.DirEntry) error) error {
+func walkReadable(root string, unreadable *[]string, idx *searchIndex, visit func(string, fs.DirEntry) error) error {
 	walkRoot, err := filepath.EvalSymlinks(root)
 	if os.IsNotExist(err) {
 		return nil
@@ -204,6 +204,9 @@ func walkReadable(root string, unreadable *[]string, visit func(string, fs.DirEn
 			return fs.SkipDir
 		}
 		if path == walkRoot {
+			if idx != nil {
+				idx.directory(path)
+			}
 			return nil
 		}
 		if strings.HasPrefix(entry.Name(), ".") {
@@ -218,7 +221,13 @@ func walkReadable(root string, unreadable *[]string, visit func(string, fs.DirEn
 			}
 			return nil
 		}
-		if entry.IsDir() || !strings.EqualFold(filepath.Ext(path), ".md") {
+		if entry.IsDir() {
+			if idx != nil {
+				idx.directory(path)
+			}
+			return nil
+		}
+		if !strings.EqualFold(filepath.Ext(path), ".md") {
 			return nil
 		}
 		rel, err := filepath.Rel(walkRoot, path)
@@ -230,8 +239,12 @@ func walkReadable(root string, unreadable *[]string, visit func(string, fs.DirEn
 }
 
 func visitNotes(root string, unreadable *[]string, visit func(Note)) error {
-	return walkReadable(root, unreadable, func(rel string, entry fs.DirEntry) error {
-		note, err := Read(root, rel)
+	return visitIndexed(root, unreadable, nil, visit)
+}
+
+func visitIndexed(root string, unreadable *[]string, idx *searchIndex, visit func(Note)) error {
+	return walkReadable(root, unreadable, idx, func(rel string, entry fs.DirEntry) error {
+		note, err := idx.read(root, rel)
 		if err != nil {
 			if os.IsNotExist(err) {
 				return nil

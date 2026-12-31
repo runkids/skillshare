@@ -673,7 +673,7 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, commands)
-			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete", "include-archived", "include-skipped", "reason", "days"} {
+			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete", "include-archived", "include-skipped", "related", "compact", "reason", "days"} {
 				result.AssertOutputContains(t, flag)
 			}
 			// "log" alone is also the name of a command.

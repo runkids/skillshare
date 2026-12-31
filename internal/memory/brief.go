@@ -19,19 +19,25 @@ func (e *PinBudgetError) Error() string {
 	return "pinned guidance exceeds budget; read " + e.Index + " or increase --budget"
 }
 
+type BriefOptions struct {
+	Related, Compact bool
+}
+
 type BriefSection struct {
-	Topic    string   `json:"topic,omitempty"`
-	Matched  []string `json:"matched,omitempty"`
-	Version  string   `json:"version,omitempty"`
-	Key      string   `json:"key"`
-	Kind     string   `json:"kind"`
-	Path     string   `json:"path"`
-	Start    int      `json:"start"`
-	End      int      `json:"end"`
-	Heading  string   `json:"heading"`
-	Chars    int      `json:"chars"`
-	Included bool     `json:"included"`
-	Excluded bool     `json:"excluded"`
+	RelatedTo string   `json:"related_to,omitempty"`
+	Relation  string   `json:"relation,omitempty"`
+	Topic     string   `json:"topic,omitempty"`
+	Matched   []string `json:"matched,omitempty"`
+	Version   string   `json:"version,omitempty"`
+	Key       string   `json:"key"`
+	Kind      string   `json:"kind"`
+	Path      string   `json:"path"`
+	Start     int      `json:"start"`
+	End       int      `json:"end"`
+	Heading   string   `json:"heading"`
+	Chars     int      `json:"chars"`
+	Included  bool     `json:"included"`
+	Excluded  bool     `json:"excluded"`
 }
 
 type Briefing struct {
@@ -55,11 +61,18 @@ type Briefing struct {
 // Brief packs whole entries in priority order. Pins must fit even when no
 // space remains to display the optional omission notice.
 func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude ...string) (Briefing, error) {
+	return TaskBrief(root, projectRoot, query, budget, handoffs, BriefOptions{}, exclude...)
+}
+
+// TaskBrief supports a compact agent response without changing dashboard previews.
+func TaskBrief(root, projectRoot, query string, budget int, handoffs bool, opts BriefOptions, exclude ...string) (Briefing, error) {
 	if budget < 1 || budget > 20000 {
 		return Briefing{}, errors.New("budget must be between 1 and 20000")
 	}
 
-	lib, err := openLibrary(root)
+	task := parseTask(query)
+	idx := newSearchIndex(root, task)
+	lib, err := idx.library()
 	if err != nil {
 		return Briefing{}, err
 	}
@@ -89,15 +102,22 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 			budget -= cost
 			section.Included = true
 		}
-		b.Sections = append(b.Sections, section)
+		if !opts.Compact || section.Included {
+			b.Sections = append(b.Sections, section)
+		}
 		return section.Included || section.Excluded
 	}
 	included := map[string]bool{}
 	links := map[string]bool{}
 	for _, index := range lib.indexes {
 		included[index.Path] = true
-		for link := range indexLinks(index).notes {
-			links[link] = true
+		if !opts.Compact || strings.TrimSpace(query) == "" {
+			for link := range indexLinks(index).notes {
+				links[link] = true
+			}
+		}
+		if !strings.Contains(index.body(), "Pinned") {
+			continue
 		}
 		for _, section := range markdownSections(index.body(), 2) {
 			if section.Level == 2 && section.Heading == "Pinned" && section.Body != "" {
@@ -118,7 +138,7 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 			appendEntry(BriefSection{Kind: "handoff", Path: task.ID, Heading: task.ID}, "Handoff: "+task.ID+" ("+task.Status+")")
 		}
 	}
-	found, err := searchCatalog(root, query, lib, searchOptions{limit: DefaultRecallLimit, brief: true})
+	found, err := searchCatalog(idx, task, lib, searchOptions{limit: DefaultRecallLimit, brief: true, related: opts.Related})
 	if err != nil {
 		return Briefing{}, err
 	}
@@ -129,6 +149,9 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 	b.Skipped = catalog.skipCounts()
 	for _, hit := range hits {
 		entry := fmt.Sprintf("%s:%d-%d %s\n%s", hit.Path, hit.Start, hit.End, hit.Heading, hit.Excerpt)
+		if hit.Status != "" {
+			entry += "\nStatus: " + hit.Status
+		}
 		if hit.Warning != "" {
 			entry += "\nWarning: " + hit.Warning
 		}
@@ -138,7 +161,12 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 		if hit.Via != "" {
 			entry += " (only that note matched)"
 		}
-		if appendEntry(BriefSection{Kind: "match", Topic: hit.Topic, Matched: hit.Matched, Version: hit.Version, Path: hit.Path, Start: hit.Start, End: hit.End, Heading: hit.Heading}, strings.TrimSpace(entry)) {
+		kind := "match"
+		if hit.RelatedTo != "" {
+			kind = "related"
+			entry = fmt.Sprintf("Related to %s (%s)\n%s", hit.RelatedTo, hit.Relation, entry)
+		}
+		if appendEntry(BriefSection{Kind: kind, RelatedTo: hit.RelatedTo, Relation: hit.Relation, Topic: hit.Topic, Matched: hit.Matched, Version: hit.Version, Path: hit.Path, Start: hit.Start, End: hit.End, Heading: hit.Heading}, strings.TrimSpace(entry)) {
 			included[hit.Path] = true
 		}
 	}
@@ -157,7 +185,11 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 		}
 	}
 	sort.Strings(paths)
-	for _, path := range paths {
+	for i, path := range paths {
+		if opts.Compact && budget < 6 {
+			b.Omitted += len(paths) - i
+			break
+		}
 		entry := "- " + path
 		if catalog.issues[path] != "" {
 			entry += " (" + catalog.issues[path] + ")"

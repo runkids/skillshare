@@ -164,7 +164,11 @@ A query word that matches only a hint still finds the section, and the hit lists
 
 #### Search results {#search-results}
 
-`recall` and `brief` read the notes on disk each time. A passage that holds more of the words comes first, then one that holds them as whole words, in a heading, as a keyword or in the path. Where passages match equally well, each note gives one before any note gives a second. Composed and decomposed accents are the same letter. When a whole word is not there, parts of it count in Chinese, Japanese Katakana, Korean, Thai, Lao, Khmer and Burmese, and the hit is `partial`.
+Add `--related` to `recall` or `brief --query` to follow Markdown links and backlinks one step within this folder. Direct matches come first. `recall` fills remaining slots up to `--limit`. A brief can add up to five neighbors within the budget. `related_to` names the source note after resolving replacements and `relation` says `link` or `backlink`.
+
+Use `brief --query release --related --compact --json` for an agent. `--compact` returns only included sections and, with a query, omits the index path list. Pinned rules still come first. The budget limits the text, not the JSON envelope.
+
+`recall` and `brief` check local Markdown files on each request. Skillshare can reuse unchanged passages in memory. For larger libraries it also keeps a disposable search filter in the local cache, with content hashes and bit sets only. A passage that holds more of the words comes first, then one that holds them as whole words, in a heading, as a keyword or in the path. Where passages match equally well, each note gives one before any note gives a second. Composed and decomposed accents are the same letter. When a whole word is not there, parts of it count in Chinese, Japanese Katakana, Korean, Thai, Lao, Khmer and Burmese, and the hit is `partial`.
 
 | JSON | Meaning |
 |---|---|

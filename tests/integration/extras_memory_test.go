@@ -613,3 +613,67 @@ func TestExtrasMemory_SearchSaysWhyItFoundNothing(t *testing.T) {
 	some.AssertOutputContains(t, "Missing: friday")
 	some.AssertOutputNotContains(t, "Every word is in notes")
 }
+
+func TestExtrasMemoryLinkedContext(t *testing.T) {
+	for _, scope := range []string{"-p", "-g"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			dir := sb.Home
+			if scope == "-p" {
+				dir = filepath.Join(sb.Home, "project")
+				sb.WriteProjectConfig(dir, "targets: []\n")
+			} else {
+				sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			}
+			run := func(args ...string) string {
+				r := sb.RunCLIInDir(dir, append([]string{"extras", "memory", scope}, args...)...)
+				r.AssertSuccess(t)
+				return r.Stdout
+			}
+			var lib struct{ Root string }
+			if err := json.Unmarshal([]byte(run("init", "--json")), &lib); err != nil || lib.Root == "" {
+				t.Fatal(err)
+			}
+			put := func(name, body string) {
+				if err := os.WriteFile(filepath.Join(lib.Root, name), []byte(body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			put("index.md", "---\nokf_version: \"0.3\"\n---\n## Pinned\nCheck staging.\n## Notes\n"+strings.Repeat("[other](other.md)\n", 10))
+			put("other.md", "# Unrelated\n")
+			put("plan.md", "# Deploy\n[Read](ops.md)\n")
+			put("ops.md", "# Operations\nCheck metrics.\n")
+			put("undo.md", "# Rollback\n[See](plan.md)\n")
+			if raw := run("recall", "Deploy", "--json"); strings.Contains(raw, "undo.md") {
+				t.Fatal(raw)
+			}
+			raw := run("recall", "Deploy", "--related", "--json")
+			if !strings.Contains(raw, "undo.md") || !strings.Contains(raw, `"related_to":"plan.md"`) {
+				t.Fatal(raw)
+			}
+			brief := func() string { return run("brief", "--query", "Deploy", "--related", "--compact", "--json") }
+			raw = brief()
+			if !strings.Contains(raw, "Check staging.") || !strings.Contains(raw, "Check metrics.") || !strings.Contains(raw, "Rollback") || strings.Contains(raw, "other.md") {
+				t.Fatal(raw)
+			}
+			put("ops.md", "# Operations\nCheck reports.\n")
+			if raw = brief(); !strings.Contains(raw, "Check reports.") || strings.Contains(raw, "Check metrics.") {
+				t.Fatal(raw)
+			}
+			if raw = run("brief", "--query", "Deploy", "--json"); !strings.Contains(raw, "other.md") {
+				t.Fatal(raw)
+			}
+			put("index.md", "# Legacy notes\n")
+			put("ops.md", "---\nstatus: draft\n---\n# Operations\nCheck reports.\n")
+			for _, out := range []string{run("recall", "Deploy", "--related"), brief()} {
+				if !strings.Contains(out, "Status: draft") {
+					t.Errorf("missing related status: %s", out)
+				}
+			}
+			for _, args := range [][]string{{"brief", "--compact"}, {"list", "--compact", "--json"}, {"doctor", "--related"}} {
+				sb.RunCLIInDir(dir, append([]string{"extras", "memory", scope}, args...)...).AssertFailure(t)
+			}
+		})
+	}
+}

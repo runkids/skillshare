@@ -21,7 +21,7 @@ note if linking fails. Broken and archived links are reported for the index that
 declared); taking one out keeps the text beside it.
 The CLI and `handler_memory_tools.go` share request-scoped operations in
 `internal/memory`. `scanCatalog` visits readable and invalid notes once, resolves
-whole-note replacement chains, and discards bodies after each visitor. Recall
+whole-note replacement chains and retains only metadata. Recall
 ranks Markdown passages by task terms, a whole word above a part of one, and
 gives equal matches one passage per note in turn. Topics follow directory and heading
 ancestry with a matched-word fallback. `fold` (NFC, lower case) makes text and query
@@ -29,8 +29,11 @@ comparable. Without the full term, `task.go` tries at most 32 adjacent Han pairs
 longest shared stretch of Katakana, Hangul, Thai, Lao, Khmer and Burmese runs. The
 server sends `terms`, `missing` and `where`; the UI never splits a query itself.
 Only a search passes over a folder it cannot read; checks and lists fail.
-No cache: `BenchmarkMemorySearch` takes about 0.25 s and 230–260 MB of allocations for 10,000 notes (numbers and
-environment: `proposals/memory-lifecycle.md`, step 3). Requests share one Markdown parser, which keeps nothing of a note. Brief reuses that scan for ranked excerpts and current
+Search rechecks files on every request. `search_index.go` can reuse the last notebook's parsed passages.
+`signature.go` caches content hashes and trigram bit sets locally. See `BenchmarkMemoryIndex` in
+`proposals/memory-lifecycle.md`. CLI `--related` follows local links and backlinks once. A queried
+`brief --compact --json` omits navigation paths and lists only included sections.
+Brief reuses that scan for ranked excerpts and current
 index links, reserving space for pinned guidance first. Brief sections
 report inclusion, topic, matched words and character counts. JSON also
 reports the budget, used characters and archived, superseded and skipped note counts. Repeated `exclude` keys skip optional

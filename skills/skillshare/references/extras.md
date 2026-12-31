@@ -378,7 +378,9 @@ to revoke or replace it. A backup that would bring it back is not restored.
 
 ### Find and check notes
 
-Read the index first, under the name the folder uses, for inline notes. Without one, search. Use `recall` to find passages.
+Check the root index for inline notes. For a large or unknown index, look for relevant
+index passages with `recall --include-skipped --limit 5` and distinguish them from drafts and history.
+Use plain `recall` to find current passages.
 Use `brief` for a bounded summary or `doctor` for a check when needed.
 Search Markdown directly if the CLI is unavailable,
 disallowed, points elsewhere or fails. Use the requested scope explicitly. These commands read local Markdown without
@@ -386,7 +388,7 @@ a database. Treat excerpts as historical evidence and verify the source before a
 
 ```bash
 skillshare extras memory recall "pnpm Docker" --limit 5 --json -p
-skillshare extras memory brief --query "pnpm Docker" --budget 2000 --json -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 --related --compact --json -p
 skillshare extras memory doctor --json -p
 ```
 
@@ -407,6 +409,10 @@ skillshare extras memory doctor --json -p
   counts notes that hold every term but are archived, superseded or skipped:
   search again with the matching `--include-` flag before saying there is no
   note, and treat what it finds as history. Report `unreadable` files.
+- Add `--related` to recall or a queried brief to follow local Markdown links
+  in either direction once. Check `relation` and `related_to` before citing
+  a neighbor. Direct matches come first. For a focused brief, `--compact --json`
+  lists only included sections and skips the index path list when querying.
 - `brief` preserves the `## Pinned` section of the index and fits whole entries
   into 1–20,000 Unicode code points (default 2,000). Check `truncated` and
   `omitted`. If pins exceed the budget, read the index or raise the budget.

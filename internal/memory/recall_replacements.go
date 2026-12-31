@@ -33,8 +33,8 @@ func ListWithReplacements(root, query string) (visible, all []Note, err error) {
 	return visible, all, err
 }
 
-// A catalog lives for one request. Visitors consume bodies during the walk;
-// only relative paths and replacement metadata survive the scan.
+// A catalog holds only paths and replacement metadata. Search can reuse
+// it while the files and library policy still agree.
 type noteCatalog struct {
 	readable map[string]string
 	targets  map[string]string
@@ -47,11 +47,18 @@ type noteCatalog struct {
 // A folder that cannot be read ends the scan, or is named in unreadable when the
 // caller only looks for something.
 func scanCatalog(root string, lib library, visit func(Note), unreadable *[]string) (noteCatalog, error) {
+	return scanIndexed(root, lib, nil, visit, unreadable)
+}
+
+func scanIndexed(root string, lib library, idx *searchIndex, visit func(Note), unreadable *[]string) (noteCatalog, error) {
+	if idx != nil && idx.warm {
+		return idx.current.catalog, nil
+	}
 	skipped := map[string]string{}
 	next := map[string]string{}
 	issues := map[string]string{}
 	archived := map[string]bool{}
-	err := visitNotes(root, unreadable, func(note Note) {
+	err := visitIndexed(root, unreadable, idx, func(note Note) {
 		if visit != nil {
 			visit(note)
 		}

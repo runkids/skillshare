@@ -529,6 +529,8 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recap' -l days -r -d 'Days to look back'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l query -r -d 'Search terms'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l budget -r -d 'Character budget'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall brief' -l related -d 'Follow links and backlinks'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l compact -d 'Only selected sections in JSON'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l handoffs -d 'Include local handoffs'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l apply -d 'Apply creation or deletion'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l completed -d 'List completed handoffs'
