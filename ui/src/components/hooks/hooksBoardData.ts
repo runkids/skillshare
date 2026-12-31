@@ -207,3 +207,25 @@ export const destHooks = (
         project,
       ) === dest,
   );
+
+const URGENT = ['bad', 'warn', 'wait', ''];
+/** What needs a hand comes first, what is off or blocked last; the rest keeps its order. */
+export const urgency = (owner: HookOwner, hooks: ModelHook[]) =>
+  owner.off || owner.blocked ? URGENT.length : URGENT.indexOf(ownerState(owner, hooks).tone);
+
+/**
+ * How many rows each group gets when only `most` can be drawn at a size that reads. A group that
+ * gets fewer than it has gives its last row to the one that says how many there are.
+ */
+export function shareRows(sizes: number[], most: number): number[] {
+  let left = most;
+  const rows = sizes.map(() => 0);
+  // The smallest first: what it does not need goes to the others.
+  [...sizes.keys()]
+    .sort((a, b) => sizes[a] - sizes[b])
+    .forEach((i, n, all) => {
+      rows[i] = Math.min(sizes[i], Math.max(3, Math.floor(left / (all.length - n))));
+      left -= rows[i];
+    });
+  return rows;
+}
