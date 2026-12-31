@@ -286,7 +286,7 @@ function ProjectEditor({
   );
 
   return (
-    <div className="animate-page-in">
+    <div className="ss-map-host animate-page-in">
       <PageHeader
         crumbs={[{ label: t('projects.title'), to: '/projects' }, { label: project.name }]}
         title={project.name}

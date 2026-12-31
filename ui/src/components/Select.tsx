@@ -230,6 +230,14 @@ export function Select({
     }
   }, [open, focusIdx]);
 
+  // Closing returns focus to the trigger when it was in the search box.
+  const close = useCallback(() => {
+    setOpen(false);
+    if (!search) return;
+    if (menuRef.current?.contains(document.activeElement))
+      triggerRef.current?.querySelector('button')?.focus();
+  }, [search]);
+
   const select = useCallback(
     (val: string) => {
       if (options.find((o) => o.value === val)?.disabled) return;
@@ -243,18 +251,10 @@ export function Select({
         return;
       }
       onChange?.(val);
-      setOpen(false);
+      close();
     },
-    [onChange, onChangeValues, values, options],
+    [onChange, onChangeValues, values, options, close],
   );
-
-  // Closing returns focus to the trigger when it was in the search box.
-  const close = useCallback(() => {
-    setOpen(false);
-    if (!search) return;
-    if (menuRef.current?.contains(document.activeElement))
-      triggerRef.current?.querySelector('button')?.focus();
-  }, [search]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {

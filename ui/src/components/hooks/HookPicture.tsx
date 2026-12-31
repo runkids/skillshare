@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
-import { Check, Flag, MessageSquare, Play, Webhook, Wrench } from 'lucide-react';
+import { Check, Webhook } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Bit } from '../explain/Explain';
 import PagePicture from '../explain/PagePicture';
 import { useSteps } from '../explain/useSteps';
+import { ICON } from './hooksBoardData';
 
 const LEG = 0.24; // seconds from one moment to the next, at one steady speed
 const MOMENTS = [
-  { event: 'sessionstart', icon: Play, command: 'cat notes.md' },
-  { event: 'userpromptsubmit', icon: MessageSquare, command: 'date' },
-  { event: 'pretooluse', icon: Wrench, command: './check-push.sh' },
-  { event: 'posttooluse', icon: Check, command: 'npx prettier --write .' },
-  { event: 'stop', icon: Flag, command: 'afplay done.wav' },
+  { event: 'sessionstart', icon: ICON.start, command: 'cat notes.md' },
+  { event: 'userpromptsubmit', icon: ICON.send, command: 'date' },
+  { event: 'pretooluse', icon: ICON.pre, command: './check-push.sh' },
+  { event: 'posttooluse', icon: ICON.post, command: 'npx prettier --write .' },
+  { event: 'stop', icon: ICON.stop, command: 'afplay done.wav' },
 ];
 const LAST = MOMENTS.length - 1;
 // 1: the conversation runs to the picked moment  2: the hook runs  3: what it did  4: to the end

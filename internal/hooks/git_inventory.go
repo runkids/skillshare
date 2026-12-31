@@ -91,13 +91,20 @@ func (s *Service) gitUnmanaged(state ledger) []Unmanaged {
 	if err != nil {
 		return nil
 	}
-	names := map[string]map[string]bool{}
+	names := map[string]map[string]GitCommand{}
+	off, runs := map[string]bool{}, map[string]bool{} // one config may name the command and another the event
 	for _, row := range snapshot.hooks {
 		key := strings.TrimPrefix(row.Key, "hook.")
 		name, field, ok := strings.Cut(key, ".")
 		// Friendly names may contain dots; the final key component is the field.
 		if i := strings.LastIndex(key, "."); i >= 0 {
 			name, field, ok = key[:i], key[i+1:], true
+		}
+		if ok && field == "enabled" {
+			off[name] = gitConfigFalse(row) // Git reads the last one
+		}
+		if ok && field == "event" {
+			runs[name] = row.Value != ""
 		}
 		if !ok || field != "command" && field != "event" {
 			continue
@@ -112,13 +119,35 @@ func (s *Service) gitUnmanaged(state ledger) []Unmanaged {
 			continue
 		}
 		if names[row.Origin] == nil {
-			names[row.Origin] = map[string]bool{}
+			names[row.Origin] = map[string]GitCommand{}
 		}
-		names[row.Origin][name] = true
+		hook := names[row.Origin][name]
+		if field == "command" {
+			hook.Command = row.Value // Git runs the last one
+		} else if row.Value == "" {
+			hook.Events = nil
+			for _, before := range names { // an empty value clears the ones before it
+				if h, ok := before[name]; ok {
+					h.Events = nil
+					before[name] = h
+				}
+			}
+		} else {
+			hook.Events = append(hook.Events, row.Value)
+		}
+		names[row.Origin][name] = hook
 	}
 	var out []Unmanaged
 	for _, origin := range sortedKeys(names) {
-		out = append(out, Unmanaged{Target: "git", Path: origin, Names: sortedKeys(names[origin])})
+		for name := range names[origin] {
+			if off[name] || !runs[name] {
+				delete(names[origin], name) // Git does not run it
+			}
+		}
+		if len(names[origin]) == 0 {
+			continue
+		}
+		out = append(out, Unmanaged{Target: "git", Path: origin, Names: sortedKeys(names[origin]), Git: names[origin]})
 	}
 	return out
 }

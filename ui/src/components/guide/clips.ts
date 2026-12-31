@@ -219,6 +219,7 @@ export const CHAPTERS: Chapter[] = [
       ...stories({
         hookFormats: connect.hookFormats,
         hookImport: connect.hookImport,
+        hookBlock: connect.hookBlock,
         hookGit: connect.hookGit,
       }),
     ],

@@ -105,14 +105,6 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# Remote skills — auto-managed by install/uninstall
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # Fold $HOME → ~ on save (dotfiles-friendly)
 # preserve_tilde_on_save: true
 
@@ -131,7 +123,7 @@ extras:
     source: ~/company-shared/rules   # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Files to ignore during sync
@@ -643,11 +635,11 @@ When you add or change filters, then run `skillshare sync`:
 | Local non-symlink directory created in target | Preserved |
 | Unrelated local content | Preserved |
 
-### `skills`
+### `skills` {#skills}
 
-Tracks remotely-installed skills. Auto-managed by `skillshare install` and `skillshare uninstall`.
+Global installs use `.metadata.json` in your skills source, usually `~/.config/skillshare/skills/.metadata.json`. Keep targets, paths and filters in each machine’s own `config.yaml`.
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -661,14 +653,6 @@ skills:
 | `name` | Yes | Skill directory name |
 | `source` | Yes | GitHub URL or local path |
 | `tracked` | No | `true` if installed with `--track` (default: `false`) |
-
-When you run `skillshare install` with no arguments, all listed skills that aren't already present are installed. This makes `config.yaml` a portable skill manifest — copy it to another machine and run `skillshare install && skillshare sync`.
-
-The `skills:` list is automatically updated after each `install` and `uninstall` operation. You don't need to edit it manually.
-
-:::note Migrated to .metadata.json
-Starting from v0.16.2, installed skill entries moved from `config.yaml` to a separate file. In the current version, all installation metadata is stored in a centralized `.metadata.json` inside the `skills/` directory. Migration from older formats (`registry.yaml`, per-skill `.skillshare-meta.json`) is automatic on first run.
-:::
 
 ### `sources.agents` (legacy: `agents_source`) {#agents-source}
 
@@ -789,7 +773,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -1216,11 +1200,9 @@ relative to the project root.
 
 ### `skills` (project)
 
-Same schema as the [global `skills` field](#skills). Auto-managed by `skillshare install -p` and `skillshare uninstall -p`.
+In a project, `skillshare install -p` and `skillshare uninstall -p` maintain the `skills:` list in `.skillshare/config.yaml`. Commit this file and run `skillshare install -p && skillshare sync -p` in the new checkout.
 
-:::tip Portable Manifest
-`config.yaml` is a portable skill manifest — in both global and project mode. Run `skillshare install && skillshare sync` on a new machine (or `skillshare install -p` in a project) to reproduce the same setup.
-:::
+[`skills:`](#skills) · [Reinstall from the skill list](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 

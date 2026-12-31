@@ -54,7 +54,7 @@ Formula Homebrew cài đặt script hoàn thành cho Bash, Zsh và Fish, nên b�
 Các script được tạo cung cấp tính năng hoàn thành bằng phím Tab cho:
 
 - **Lệnh** — mọi lệnh cấp cao nhất (`sync`, `install`, `list`, v.v.)
-- **Lệnh con** — `target add/remove/list`, `trash list/restore/delete/empty`, `hub add/list/remove/default/index`, `extras init/list/remove/collect/source`, `audit rules disable/enable/severity/reset/init/builtin`, `backup files list/show/restore`, `ui start/stop`, `hooks add/disable/edit/enable/import/list/remove/restore/sync`
+- **Lệnh con** — `target add/remove/list`, `trash list/restore/delete/empty`, `hub add/list/remove/default/index`, `extras init/list/remove/collect/source`, `audit rules disable/enable/severity/reset/init/builtin`, `backup files list/show/restore`, `ui start/stop`, `hooks add/blocked/disable/edit/enable/external/import/list/remove/restore/sync`
 - **Flag** — flag theo từng lệnh với dạng ngắn (`--dry-run`/`-n`, `--force`/`-f`, v.v.)
 - **Flag toàn cục** — `--project`/`-p`, `--global`/`-g`
 
