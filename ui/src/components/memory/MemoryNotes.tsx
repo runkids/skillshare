@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Search } from 'lucide-react';
@@ -36,6 +36,9 @@ import type { EditReason } from './memoryView';
 import { needsFileSync } from './guidanceFiles';
 import { useHandoffDraft } from './useHandoffDraft';
 import { useLogWarning } from './useLogWarning';
+
+/** Opened now and then, and large. */
+const MemoryGraphDialog = lazy(() => import('./graph/MemoryGraphDialog'));
 
 const NO_FINDINGS: MemoryFinding[] = [];
 
@@ -431,6 +434,20 @@ export default function MemoryNotes({
           onOrganize={() => setDialog({ kind: 'organize' })}
           onClose={closeDialog}
         />
+      )}
+      {dialog?.kind === 'graph' && (
+        <Suspense fallback={null}>
+          <MemoryGraphDialog
+            notes={data.notes}
+            index={data.index}
+            findings={findings}
+            onOpen={(path) => {
+              closeDialog();
+              showNote(path);
+            }}
+            onClose={closeDialog}
+          />
+        </Suspense>
       )}
       {dialog?.kind === 'brief' && <TaskBriefDialog onClose={closeDialog} />}
       {dialog?.kind === 'trial' && guidance && (

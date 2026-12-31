@@ -351,6 +351,14 @@ Connected instruction files still teach the old line. Select **Update** next to 
 If several people share the folder, update Skillshare for everyone first. v0.38.10 does not read this frontmatter, so it shows replaced and archived notes as current. On a disk that tells upper and lower case apart, such as on Linux, it also does not find `index.md` and `learned.md`: running `extras memory init` there adds `INDEX.md` and `LEARNED.md`, which you then have to merge by hand.
 :::
 
+## See how notes are connected
+
+Choose **Relation map** at the top of the Memory tab. Each dot is a note, each line a link between two notes, and the root index is in the middle. Colors show folders. Point at a note to see only what it is connected with, select it for its links in both directions, or drag it to move it out of the way. A note you moved stays there until you choose **Show the whole map** or close the map. Drag the background to move the map, and scroll or pinch to zoom. None of this changes a file.
+
+**Walk from index.md** counts the notes reachable by following links from the index. Notes it never gets to are drawn as empty circles. **Go through them** shows them one by one, and **Add to index.md** lists the note in the index. Superseded, archived and unreadable notes and the change log are not counted. The walk does not follow the links of a superseded or archived note, except to the note that replaced it.
+
+The map follows the same retirement rules as search. A note marked only `status: deprecated` is excluded when the root index declares `okf_version`. In other folders the map still follows its links. The generated instructions ask agents to skip deprecated notes in either case. Without a root index there is nothing to walk from, and when both `INDEX.md` and `index.md` exist you have to merge them before the map can add a note.
+
 ## See what changed recently
 
 Choose **Memory → Recent changes** and pick 7, 30 or 90 days. When the memory folder is committed to Git, the list compares today's notes with the last commit before that period and counts each note once: added, edited, superseded, archived, restored or removed. Without usable Git history it lists what Skillshare recorded in [`log.md`](/docs/reference/commands/extras#change-log): each note once, with the events of the period. New memory folders keep this log. To start one in a folder you already use, choose **Turn on the change log** in this dialog, or run `skillshare extras memory init --log`. Both add one key to the index, create `learned.md` if it is missing, and leave your notes as they are. Without a log it lists file modification times only. A line under the list says which of the three it used. It reads local history only, never downloads anything and never shows note text. Choose a note to go to it. Below the list are the first items **Memory check** finds now; choose one to open the check there.

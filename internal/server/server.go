@@ -765,6 +765,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/hooks/catalog", s.requireLocalHooks(s.handleHooksCatalog))
 	s.mux.HandleFunc("GET /api/extras", s.handleExtras)
 	s.mux.HandleFunc("GET /api/extras/memory/notes", s.handleMemoryNotes)
+	s.mux.HandleFunc("GET /api/extras/memory/graph", s.handleMemoryGraph)
 	s.mux.HandleFunc("GET /api/extras/memory/recall", s.handleMemoryRecall)
 	s.mux.HandleFunc("GET /api/extras/memory/doctor", s.handleMemoryDoctor)
 	s.mux.HandleFunc("GET /api/extras/memory/brief", s.handleMemoryBrief)

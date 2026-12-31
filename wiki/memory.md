@@ -21,8 +21,15 @@ note if linking fails. Broken and archived links are reported for the index that
 declared); taking one out keeps the text beside it.
 The CLI and `handler_memory_tools.go` share request-scoped operations in
 `internal/memory`. `scanCatalog` visits readable and invalid notes once, resolves
-whole-note replacement chains and retains only metadata. Recall
-ranks Markdown passages by task terms, a whole word above a part of one, and
+whole-note replacement chains and retains only metadata.
+
+The dashboard relation map combines the note list with `GET /api/extras/memory/graph`.
+`ReadGraph` returns local links between listed notes and retired paths, without
+note text. The browser walks links breadth-first from the index. At a retired
+note it follows only the replacement. Reachability says nothing about what an
+agent actually read. Only the explicit add action writes an index link.
+
+Recall ranks Markdown passages by task terms, a whole word above a part of one, and
 gives equal matches one passage per note in turn. Topics follow directory and heading
 ancestry with a matched-word fallback. `fold` (NFC, lower case) makes text and query
 comparable. Without the full term, `task.go` tries at most 32 adjacent Han pairs and the

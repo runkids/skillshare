@@ -326,6 +326,59 @@ export const memoryPrompt: Story = {
   look: { 0: '' },
 };
 
+/** Agents follow the links from the index. The map walks the same way and shows the note it never gets to. */
+export const memoryGraph: Story = {
+  beats: [2300, 900, 500, 3000, 900, 500, 2300, 900, 500, 3000],
+  says: [0, 3, 6, 9],
+  gap: 120,
+  cols: [
+    [
+      sheet(
+        'index',
+        'index.md',
+        [file('release.md'), file('ports.md', { from: 9, wait: 0.5, tone: 'new' })],
+        { icon: Brain, w: 260 },
+      ),
+      button('go', 'memory.graph.walk', 2, {
+        until: 9,
+        who: 'index.md',
+        next: [
+          { from: 4, name: 'memory.graph.each', press: 5 },
+          { from: 7, name: 'memory.fix.unindexed.action', who: 'index.md', press: 8 },
+        ],
+      }),
+    ],
+    [
+      sheet('release', 'release.md', [], { icon: FileText, w: 230 }),
+      sheet(
+        'ports',
+        'ports.md',
+        [
+          swap(
+            { text: 'guide.demo.noLink', words: true, tone: 'warn', from: 3, until: 9, wait: 1.5 },
+            {
+              text: 'guide.demo.linked',
+              words: true,
+              tone: 'new',
+              from: 9,
+              icon: Check,
+              wait: 0.9,
+            },
+          ),
+        ],
+        { icon: FileText, w: 230, lit: [6, 7, 8] },
+      ),
+    ],
+    [sheet('ci', 'ci.md', [], { icon: FileText, w: 180 })],
+  ],
+  links: [
+    { from: 'index.0', to: 'release', on: 3 },
+    { from: 'release', to: 'ci', on: 3, wait: 0.7 },
+    { from: 'index.1', to: 'ports', on: 9, wait: 0.6 },
+  ],
+  look: { 0: '' },
+};
+
 /** The agent says what it would tidy; the notes change once you agree. */
 export const memoryTidy: Story = {
   beats: [1700, 900, 500, 2600, 1100, 500, 2300, 1400],

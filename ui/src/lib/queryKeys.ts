@@ -98,6 +98,7 @@ export const queryKeys = {
     all: ['memory'] as const,
     overview: ['memory', 'overview'] as const,
     list: ['memory', 'notes'] as const,
+    graph: ['memory', 'graph'] as const,
     content: (path: string) => ['memory', 'content', path] as const,
     properties: (path: string, content: string) => ['memory', 'properties', path, content] as const,
     guidance: ['memory', 'guidance'] as const,

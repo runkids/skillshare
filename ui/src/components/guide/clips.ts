@@ -183,6 +183,7 @@ export const CHAPTERS: Chapter[] = [
       memoryConnect: files.memoryConnect,
       memoryCheck: files.memoryCheck,
       memoryPrompt: files.memoryPrompt,
+      memoryGraph: files.memoryGraph,
       memoryTidy: files.memoryTidy,
       memoryArchive: files.memoryArchive,
       handoff: files.handoff,

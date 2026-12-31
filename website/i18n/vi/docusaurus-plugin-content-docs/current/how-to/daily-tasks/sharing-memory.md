@@ -275,6 +275,14 @@ skillshare extras memory recap --days 30 -g
 
 Khi rà soát, đoạn trích chỉ cho phép đọc chính đoạn đó. Muốn tra cứu thêm, hãy chỉ rõ nguồn, dự án và khoảng thời gian. Agent chỉ đọc phần cần thiết, không lưu phiên gốc và không tính nhiều bản tóm tắt của một sự kiện thành nhiều bằng chứng độc lập.
 
+## Xem các ghi chú liên kết với nhau thế nào {#see-how-notes-are-connected}
+
+Chọn **Bản đồ quan hệ** ở đầu tab Memory. Mỗi chấm là một ghi chú, mỗi đường là một liên kết giữa hai ghi chú, và chỉ mục gốc nằm ở giữa. Màu cho biết thư mục. Trỏ vào một ghi chú để chỉ xem những ghi chú nối với nó, chọn nó để xem liên kết theo cả hai chiều, hoặc kéo để dời nó sang chỗ khác. Ghi chú đã dời ở yên đó cho đến khi bạn chọn **Hiển thị toàn bộ bản đồ** hoặc đóng bản đồ. Kéo nền để di chuyển bản đồ, cuộn hoặc chụm hai ngón để thu phóng. Các thao tác này không thay đổi tệp nào.
+
+**Đi từ index.md** đếm số ghi chú có thể tới được khi đi theo liên kết từ chỉ mục. Ghi chú không tới được là vòng tròn rỗng; **Xem từng ghi chú** cho xem lần lượt, và **Thêm vào index.md** đưa ghi chú vào chỉ mục. Ghi chú đã được thay thế, đã lưu trữ, không đọc được và nhật ký thay đổi không được tính. Liên kết trong ghi chú đã được thay thế hoặc đã lưu trữ không được đi theo, trừ liên kết tới ghi chú thay thế nó.
+
+Giống như tìm kiếm, bản đồ chỉ loại ghi chú chỉ có `status: deprecated` khi chỉ mục gốc khai báo `okf_version`. Nếu không có khai báo, bản đồ vẫn đi theo các liên kết của ghi chú đó. Hướng dẫn được tạo yêu cầu Agent bỏ qua ghi chú đã ngừng sử dụng trong cả hai trường hợp. Không có chỉ mục gốc thì không có điểm xuất phát; khi có cả `INDEX.md` và `index.md`, bạn phải gộp chúng trước khi thêm ghi chú từ bản đồ.
+
 ## Trỏ ghi chú cũ tới ghi chú thay thế {#point-an-old-note-at-its-replacement}
 
 Khi một ghi chú mới hơn thay thế một ghi chú cũ, thêm hai khóa vào frontmatter của ghi chú cũ. Đường dẫn là tương đối so với ghi chú cũ.

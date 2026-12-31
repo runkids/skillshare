@@ -562,7 +562,12 @@ context, conclusion, and evidence fields for durable lessons. `passive` guidance
 them save lasting facts, propose notes they are unsure of, and report what they
 saved. Templates do not enable automatic learning.
 
-The dashboard's Extras → Memory tab edits the same source. Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
+The dashboard's Extras → Memory tab edits the same source. **Relation map**
+shows links in both directions. **Walk from index.md** follows outgoing links
+from the index. Inspect unreachable notes before choosing **Add to index.md**.
+The map cannot tell you which notes an agent actually read.
+
+Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
 updates a scope/hash-marked block in the existing instruction file or shared
 source without changing other content, assignments, or connection modes.
 Existing files are backed up and a stale review must be repeated. Intact outdated

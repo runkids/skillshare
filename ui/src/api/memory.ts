@@ -144,6 +144,13 @@ export interface MemoryNotesResponse {
   index?: MemoryIndex;
 }
 
+export interface MemoryLinks {
+  /** The listed notes each note links to. A note without links is left out. */
+  links: Record<string, string[]>;
+  /** Archived, replaced and deprecated notes that searches leave out too. */
+  retired: string[];
+}
+
 export interface MemoryOverviewResponse {
   root: string;
   count: number;
@@ -340,6 +347,7 @@ const writeHandoff = (body: Record<string, string>) =>
 export const memoryApi = {
   getMemoryOverview: () => http.get<MemoryOverviewResponse>('/extras/memory/recent'),
   listMemoryNotes: () => http.get<MemoryNotesResponse>('/extras/memory/notes'),
+  getMemoryLinks: (signal?: AbortSignal) => http.get<MemoryLinks>('/extras/memory/graph', signal),
   recallMemory: (
     query: string,
     opts: {
