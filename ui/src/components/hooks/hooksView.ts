@@ -21,6 +21,7 @@ export const hookLabel = (agent: string) =>
     antigravity: 'Antigravity',
     muse: 'Muse Code',
     pi: 'Pi',
+    'pi-roam': 'Pi Roam',
     omp: 'Oh My Pi',
     amp: 'Amp',
     opencode: 'OpenCode',
@@ -30,6 +31,10 @@ export const hookLabel = (agent: string) =>
 /** The dashboard's own wording of an Agent's native loading and trust guidance. Only an Agent this build does not know falls back to the server's English note. */
 export const hookNote = (t: (key: string) => string, agent: string, fallback?: string) =>
   (hookAgents as readonly string[]).includes(agent) ? t(`hooks.native.${agent}`) : fallback;
+
+/** The Agents a hook can go to. Pi Roam loads plugins for the whole machine only, so a project has no place for one. */
+export const scopeAgents = (inProject: boolean): readonly string[] =>
+  hookAgents.filter((a) => !inProject || a !== 'pi-roam');
 
 export const isCodeAgent = (agent: string) => hookCodeAgents.includes(agent);
 
@@ -504,6 +509,29 @@ export interface BindingCheck {
   empty: boolean;
 }
 
+/** A script's name must be a plain file name, and its own. */
+export const fileNameBad = (files: readonly FileRow[], i: number) => {
+  const names = files.map((f) => f.name.trim());
+  const n = names[i];
+  return !SCRIPT_NAME.test(n) || n === '.' || n === '..' || names.indexOf(n) !== i;
+};
+
+/** Text to compare two entries by. No events and an empty event map save the same. */
+export const asSaved = (value: unknown) =>
+  JSON.stringify(value, (key, v) =>
+    key === 'events' && isObject(v) && !Object.keys(v).length ? undefined : v,
+  );
+
+/** Everything typed for one Agent, with what `draftToBinding` cannot save yet, to tell an edit. */
+export const typedIn = (agent: string, d: BindingDraft) =>
+  asSaved([
+    draftToBinding(agent, d),
+    d.rows.filter((r) => !rowBlank(r)).map((r) => ({ ...r, id: '' })),
+    d.files.map((f) => [f.name, f.content]),
+    d.code,
+    checkBinding(agent, d).nativeError ? d.native.trim() : '',
+  ]);
+
 export function checkBinding(agent: string, d: BindingDraft): BindingCheck {
   if (agent === 'git') {
     const parsed = parseGitBinding(d.native);
@@ -540,10 +568,7 @@ export function checkBinding(agent: string, d: BindingDraft): BindingCheck {
     d.mode === 'simple'
       ? active.filter((r) => Object.values(rowProblems(r)).some(Boolean)).length
       : 0;
-  const names = d.files.map((f) => f.name.trim());
-  const fileErrors =
-    names.some((n) => !SCRIPT_NAME.test(n) || n === '.' || n === '..') ||
-    new Set(names).size !== names.length;
+  const fileErrors = d.files.some((_, i) => fileNameBad(d.files, i));
   const events = d.mode === 'native' ? parseNative(d.native).value : rowsToEvents(d.rows);
   return {
     nativeError,

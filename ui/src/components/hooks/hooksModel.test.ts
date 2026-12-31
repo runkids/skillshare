@@ -97,6 +97,16 @@ describe('hooksModel', () => {
     expect(m.hooks.map((h) => [h.command, h.state])).toEqual([['sh {files}/run.sh', 'wait']]);
   });
 
+  it('names the file with the code of a Pi Roam hook, not the first of its folder', () => {
+    const at = (path: string) => change({ target: 'pi-roam', name: 'guard', action: 'add', path });
+    const data = inventory({
+      entries: { guard: { bindings: { 'pi-roam': { code: 'x' } } } },
+      changes: [at('/h/guard/plugin.json'), at('/h/guard/plugin.ts'), at('/h/guard/worker.ts')],
+    });
+    const [hook] = hooksModel(data, undefined, catalog).owners[0].hooks;
+    expect([hook.path, hook.event]).toEqual(['/h/guard/worker.ts', 'worker.ts']);
+  });
+
   it('keeps a hook sync refuses apart from one that waits', () => {
     const m = hooksModel(
       inventory({

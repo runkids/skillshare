@@ -73,13 +73,11 @@ export default function HooksBlockDialog({
       preventClose={running}
       ariaLabel={t('hooks.board.blockTitle', { name })}
     >
-      <DialogHeader
-        title={t('hooks.board.blockTitle', { name })}
-        subtitle={t('hooks.board.blockSubtitle')}
-      />
+      <DialogHeader title={t('hooks.board.blockTitle', { name })} />
       <div className="db">
         {!plan && isFetching && <CodeSkeleton />}
         {plan && <HooksPreview plan={{ ...plan, changes: sorted }} />}
+        <p className="text-[13px] text-ink-2">{t('hooks.board.blockSubtitle')}</p>
         <p className="text-[13px] text-ink-2">{t('hooks.board.blockGap')}</p>
         <p className="text-[13px] text-ink-2">{t('hooks.board.blockNeeds')}</p>
         {plan?.blocked && (

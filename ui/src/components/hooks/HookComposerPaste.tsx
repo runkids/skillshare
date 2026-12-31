@@ -2,13 +2,16 @@
 import { ClipboardPaste, WandSparkles } from 'lucide-react';
 import type { HookCandidate } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
+import AgentIcon from '../AgentIcon';
 import AgentSelect from '../AgentSelect';
 import Button from '../Button';
+import IconButton from '../IconButton';
 import CodeEditor from '../CodeEditor';
 import EmptyState from '../EmptyState';
+import FormatCodeButton from './FormatCodeButton';
 import { pretty } from './HookCode';
 import type { Paste, usePasted } from './hookPaste';
-import { eventsToRows, hookLabel, hookMessage } from './hooksView';
+import { agentOfKey, eventsToRows, hookMessage, isCodeAgent, keyLabel } from './hooksView';
 
 const tidy = (text: string) => {
   try {
@@ -42,13 +45,28 @@ interface Props {
   paste: Paste;
   setPaste: (p: Paste) => void;
   keys: string[];
+  accounts: Record<string, string>;
   found: ReturnType<typeof usePasted>;
+  /** The name it is saved under, which differs when its own is taken. */
+  nameOf: (c: HookCandidate) => string;
   onUse: (c: HookCandidate) => void;
   busy: boolean;
 }
 
-export default function HookComposerPaste({ paste, setPaste, keys, found, onUse, busy }: Props) {
+export default function HookComposerPaste({
+  paste,
+  setPaste,
+  keys,
+  accounts,
+  found,
+  nameOf,
+  onUse,
+  busy,
+}: Props) {
   const t = useT();
+  const agentOf = (key: string) => agentOfKey(accounts, key);
+  /** These Agents run a file of code, not settings. */
+  const code = isCodeAgent(agentOf(paste.agent));
   const got = paste.text.trim() ? found.data : undefined;
   return (
     <div className="ss-pair hc-body">
@@ -57,30 +75,38 @@ export default function HookComposerPaste({ paste, setPaste, keys, found, onUse,
           label={t('hooks.compose.paste.whose')}
           value={paste.agent}
           onChange={(agent) => setPaste({ ...paste, agent })}
-          agents={keys.map((a) => ({ value: a, label: hookLabel(a) }))}
+          agents={keys.map((a) => ({
+            value: a,
+            label: keyLabel(accounts, a),
+            icon: <AgentIcon target={agentOf(a)} size={16} />,
+          }))}
         />
         <div className="ss-fld min-h-0 !shrink flex-1">
           <span className="flex min-h-7 items-center text-[13px] font-semibold">
             <span className="flex-1">{t('hooks.compose.paste.text')}</span>
-            {tidy(paste.text) !== paste.text && (
-              <Button
+            {code && paste.text.trim() && (
+              <FormatCodeButton
+                value={paste.text}
+                onChange={(text) => setPaste({ ...paste, text })}
+              />
+            )}
+            {!code && tidy(paste.text) !== paste.text && (
+              <IconButton
                 size="sm"
-                variant="ghost"
+                icon={<WandSparkles size={14} />}
+                label={t('hooks.format')}
                 onClick={() => setPaste({ ...paste, text: tidy(paste.text) })}
-              >
-                <WandSparkles size={14} />
-                {t('hooks.compose.paste.tidy')}
-              </Button>
+              />
             )}
           </span>
           <CodeEditor
-            lang="json"
+            lang={code ? 'typescript' : 'json'}
             fill
             wrap
             ariaLabel={t('hooks.compose.paste.text')}
             className={`min-h-[180px] flex-1 ${found.error && paste.text.trim() ? '!border-bad' : ''}`}
             value={paste.text}
-            placeholder={'{ "hooks": { "Stop": [ … ] } }'}
+            placeholder={code ? undefined : '{ "hooks": { "Stop": [ … ] } }'}
             onChange={(text) => setPaste({ ...paste, text })}
           />
         </div>
@@ -91,12 +117,12 @@ export default function HookComposerPaste({ paste, setPaste, keys, found, onUse,
         )}
         {paste.text.trim() && found.error && (
           <p className="text-[13px] text-bad [overflow-wrap:anywhere]">
-            {isJSON(paste.text) ? found.error.message : t('hooks.compose.paste.badJson')}
+            {code || isJSON(paste.text) ? found.error.message : t('hooks.compose.paste.badJson')}
           </p>
         )}
         {got && got.length === 0 && (
           <p className="text-[13px] text-bad">
-            {t('hooks.compose.paste.none', { agent: hookLabel(paste.agent) })}
+            {t('hooks.compose.paste.none', { agent: keyLabel(accounts, paste.agent) })}
           </p>
         )}
         {got && got.length > 0 && (
@@ -108,7 +134,7 @@ export default function HookComposerPaste({ paste, setPaste, keys, found, onUse,
               {got.map((c, i) => (
                 <div key={i} className="ss-r !min-h-[56px]">
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <b className="truncate text-[13px] font-semibold">{c.name}</b>
+                    <b className="truncate text-[13px] font-semibold">{nameOf(c)}</b>
                     <code className="truncate font-mono text-xs text-ink-3">{summary(c)}</code>
                     {[...(c.problems ?? []), ...(c.warnings ?? [])].map((p) => (
                       <span

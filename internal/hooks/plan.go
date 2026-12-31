@@ -263,6 +263,12 @@ func (s *Service) renderScope(d *desired, root string, entries map[string]Entry)
 					continue
 				}
 			}
+			if agent == "pi-roam" {
+				if err := sc.renderRoam(root, target, name, b, addFile); err != nil {
+					return err
+				}
+				continue
+			}
 			events, err := sc.renderedEvents(agent, name, b)
 			if err != nil {
 				return err
@@ -767,7 +773,7 @@ func (pl *planner) adoptSourceFiles(d *desired, state ledger) error {
 			continue
 		}
 		def, _ := targetDef(agent)
-		if !((def.Kind == KindCode && b.Package == nil) || agent == "copilot") {
+		if !((def.Kind == KindCode && b.Package == nil && agent != "pi-roam") || agent == "copilot") {
 			return fmt.Errorf("hook %s: adoptSource applies only to code or Copilot file bindings", name)
 		}
 		rendered := false
@@ -1302,7 +1308,7 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		p.adopted[key] = adopted
 		set("adopt", "")
 	case has && !replace:
-		pl.note(w.target, w.path, w.root, w.entry, "conflict", "file changed or removed outside Skillshare; import it or explicitly replace it")
+		pl.note(w.target, w.path, w.root, w.entry, "conflict", roamAdvice(s.agentOf(w.target), "file changed or removed outside Skillshare; import it or explicitly replace it"))
 	case !has && !exists:
 		f.write = w.content
 		set("add", "")
@@ -1317,7 +1323,7 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		}
 		set("adopt", "")
 	case !has && !replace:
-		pl.note(w.target, w.path, w.root, w.entry, "conflict", "a file Skillshare does not manage already exists here; import it or explicitly replace it")
+		pl.note(w.target, w.path, w.root, w.entry, "conflict", roamAdvice(s.agentOf(w.target), "a file Skillshare does not manage already exists here; import it or explicitly replace it"))
 	default:
 		f.write = w.content
 		set("update", "replacing a file Skillshare did not write")

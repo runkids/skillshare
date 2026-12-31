@@ -287,6 +287,7 @@ var Targets = []TargetDef{
 	{Name: "antigravity", Kind: KindCommand, Note: "Antigravity and its CLI (agy) share hooks.json: ~/.gemini/config/hooks.json globally and .agents/hooks.json in a project, where hooks load only in a trusted folder. Each hook is a named block; Skillshare writes one block per hook, named after it. The CLI can also read hooks from ~/.gemini/antigravity-cli/settings.json, which Skillshare leaves untouched."},
 	{Name: "muse", Kind: KindCommand, Note: "Muse Code reads user hooks from settings.json, which also holds its MCP servers, and project hooks from .muse/hooks.json, which run only once the folder is trusted. Hooks load when a session starts; start a new session after sync."},
 	{Name: "pi", Kind: KindCode, Note: "Pi discovers extensions at startup; project extensions load only after project trust is granted. The code must use the extension API of your installed Pi version."},
+	{Name: "pi-roam", Kind: KindCode, Note: "Pi Roam loads one plugin folder per hook from ~/.config/pi/plugins, for every session on this machine; it has no project plugins. After sync, press Apply on its Plugins page or run pi-roam apply. A removed hook keeps running until then too. Hooks in plugins Pi Roam installed from npm or Git are not listed. The code must use the plugin API of your installed Pi Roam version."},
 	{Name: "omp", Kind: KindCode, Note: "Oh My Pi discovers extensions at startup from its agent directory (~/.omp/agent/extensions, or PI_CODING_AGENT_DIR, which Pi reads too) and from .omp/extensions in a project. OMP has no project trust gate, so the next startup can execute the code. Its own hooks/pre and hooks/post factories are left untouched and listed as additional sources. The code must use the extension API of your installed OMP version."},
 	{Name: "amp", Kind: KindCode, Note: "Amp runs plugins from its plugins folder with Bun; run 'plugins: reload' after sync. The code must use your Amp version's plugin API."},
 	{Name: "opencode", Kind: KindCode, Note: "OpenCode v1 receives a flat plugin file; v2 receives a directory package and directory registration. Code must match the installed API. Skillshare never loads code or installs dependencies."},
@@ -423,6 +424,9 @@ func (e Entry) validate(name string, accounts map[string]string, scope validatio
 				}
 				return fmt.Errorf("hook %s: unsupported Agent %q: it is neither an Agent nor a target with agent and config_dir", name, target)
 			}
+		}
+		if agent == "pi-roam" && scope == validateProject {
+			return fmt.Errorf("hook %s: %w", name, errRoamProject)
 		}
 		b := e.Bindings[target]
 		if b.Package != nil {

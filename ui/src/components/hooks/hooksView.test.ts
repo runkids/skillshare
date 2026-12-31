@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { hookAgents } from '../../api/hooks';
 import {
+  asSaved,
   hookAccounts,
   keyLabel,
   agentOfKey,
@@ -25,6 +27,7 @@ import {
   syncState,
   writes,
   isCodeAgent,
+  scopeAgents,
   hookLabel,
   hookNote,
   scopeProblems,
@@ -230,6 +233,15 @@ describe('binding validation', () => {
     const draft = bindingToDraft('opencode', { code });
     expect(draftToBinding('opencode', draft)).toEqual({ code });
     expect(checkBinding('opencode', bindingToDraft('opencode', undefined)).codeMissing).toBe(true);
+  });
+});
+
+describe('asSaved', () => {
+  it('reads an empty event map as no events, and a filled one as an edit', () => {
+    expect(asSaved({ bindings: { claude: { events: {} } } })).toBe(
+      asSaved({ bindings: { claude: {} } }),
+    );
+    expect(asSaved({ events: { Stop: [] } })).not.toBe(asSaved({}));
   });
 });
 
@@ -649,4 +661,9 @@ describe('hook problems', () => {
     const fix = { binding: 'antigravity', events: { SessionStart: [], Stop: [] } };
     expect(fixText(fix)).toBe('"SessionStart": [],\n"Stop": []');
   });
+});
+
+it('Pi Roam is offered for the whole machine only', () => {
+  expect(scopeAgents(false)).toContain('pi-roam');
+  expect(scopeAgents(true)).toEqual(hookAgents.filter((a) => a !== 'pi-roam'));
 });

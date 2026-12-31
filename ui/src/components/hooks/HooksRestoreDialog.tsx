@@ -57,12 +57,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
       ariaLabel={title}
       className="!max-w-[680px]"
     >
-      <DialogHeader
-        title={title}
-        subtitle={t('hooks.backupsHint')}
-        onClose={onClose}
-        closeDisabled={busy}
-      />
+      <DialogHeader title={title} onClose={onClose} closeDisabled={busy} />
       <div className="db">
         <div
           role="radiogroup"
@@ -116,7 +111,9 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
           ) : (
             preview.data && <HooksPreview plan={preview.data} />
           )}
-          <span className="hp">{t('hooks.restoreHint')}</span>
+          <span className="hp">
+            {t('hooks.restoreHint')} {t('hooks.backupsHint')}
+          </span>
         </div>
       </div>
       <div className="df">
