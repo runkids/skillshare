@@ -23,7 +23,7 @@ import {
   WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
-import { hookAgents, hooksApi } from '../../api/hooks';
+import { hooksApi } from '../../api/hooks';
 import type { HookCandidate, HookMutation } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
 import { useStepMove } from '../../hooks/useStepMove';
@@ -80,7 +80,8 @@ import {
 } from './hookDraft';
 import { RECIPES, type Recipe } from './hookRecipes';
 import { phrase, rich, momentName } from './hookText';
-import { agentOfKey, keyLabel, rootName, scopeEntries } from './hooksView';
+import { agentOfKey, keyLabel, rootName, scopeAgents, scopeEntries } from './hooksView';
+import { useScopeAgents } from './useScopeAgents';
 import { COLS } from './hookMoments';
 import type { HookEntry, HookUnmanaged } from '../../api/hooks';
 import { uniq } from '../../lib/uniq';
@@ -147,13 +148,14 @@ function Composer(props: Props & { catalog: HookCatalog }) {
     existingNames,
     project,
     projects,
-    agents: allowed = hookAgents,
     accounts: configured = {},
     catalog,
     onClose,
     onSaved,
   } = props;
   const t = useT();
+  const offered = useScopeAgents(project);
+  const allowed = props.agents ?? offered;
   const cache = useQueryClient();
   const editing = Boolean(initial);
 
@@ -606,7 +608,13 @@ function Composer(props: Props & { catalog: HookCatalog }) {
     d.kind === 'talk'
       ? uniq([...keysFor(accounts, TALK_AGENTS), ...agents])
       : d.kind === 'code'
-        ? uniq([...keysFor(accounts, CODE_AGENTS), ...agents])
+        ? uniq([
+            ...keysFor(
+              accounts,
+              CODE_AGENTS.filter((a) => scopeAgents(Boolean(d.project)).includes(a)),
+            ),
+            ...agents,
+          ])
         : [];
   const lacks = (a: string) =>
     d.kind === 'talk' &&
@@ -687,6 +695,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
   const template = d.kind === 'code' ? codeTemplate(agentOf(agents[0] ?? '')) : '';
   const missingFiles = filesMissing(d);
   const roots = !editing && !project ? (projects ?? []) : [];
+  const machineOnly = 'pi-roam' in d.at;
   const problem = editing || !taken ? undefined : nameProblem(d, taken);
 
   return (
@@ -1037,13 +1046,16 @@ function Composer(props: Props & { catalog: HookCatalog }) {
                 }}
                 options={[
                   { value: '', label: t('hooks.compose.global') },
-                  ...roots.map((r) => ({
+                  ...(machineOnly ? [] : roots).map((r) => ({
                     value: r,
                     label: rootName(r),
                     description: shortenHome(r),
                   })),
                 ]}
               />
+            )}
+            {roots.length > 0 && machineOnly && (
+              <p className="text-[13px] text-ink-2">{t('hooks.compose.machineOnly')}</p>
             )}
           </Naming>
           {it.error && !it.plan && (

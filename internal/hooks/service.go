@@ -347,6 +347,12 @@ func (s *Service) defaultConfigDir(target string) (string, error) {
 		return filepath.Join(home, ".gemini", "config"), nil
 	case "pi":
 		return filepath.Join(home, ".pi", "agent"), nil
+	case "pi-roam":
+		// Pi Roam follows XDG_CONFIG_HOME on Linux only.
+		if s.platform() != "linux" {
+			xdg = filepath.Join(home, ".config")
+		}
+		return filepath.Join(xdg, "pi"), nil
 	case "omp":
 		return filepath.Join(home, ".omp", "agent"), nil
 	case "amp":
@@ -385,7 +391,7 @@ func (s *Service) nativePath(target string) (string, error) {
 		return filepath.Join(dir, "hooks"), nil
 	case "pi", "omp":
 		return filepath.Join(dir, "extensions"), nil
-	case "amp", "opencode":
+	case "amp", "opencode", "pi-roam":
 		return filepath.Join(dir, "plugins"), nil
 	}
 	return "", fmt.Errorf("unsupported hooks Agent %q", target)

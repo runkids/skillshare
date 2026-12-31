@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hookAgents } from '../../api/hooks';
 import {
   asSaved,
   hookAccounts,
@@ -26,6 +27,7 @@ import {
   syncState,
   writes,
   isCodeAgent,
+  scopeAgents,
   hookLabel,
   hookNote,
   scopeProblems,
@@ -659,4 +661,9 @@ describe('hook problems', () => {
     const fix = { binding: 'antigravity', events: { SessionStart: [], Stop: [] } };
     expect(fixText(fix)).toBe('"SessionStart": [],\n"Stop": []');
   });
+});
+
+it('Pi Roam is offered for the whole machine only', () => {
+  expect(scopeAgents(false)).toContain('pi-roam');
+  expect(scopeAgents(true)).toEqual(hookAgents.filter((a) => a !== 'pi-roam'));
 });

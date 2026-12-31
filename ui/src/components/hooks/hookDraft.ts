@@ -586,6 +586,7 @@ const DOCS: Record<string, string> = {
   antigravity: 'https://antigravity.google/docs/hooks',
   muse: 'https://meta-models.github.io/muse-code-sdk/1.5/guides/extend/hooks/',
   pi: 'https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md',
+  'pi-roam': 'https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md',
   omp: 'https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md',
   amp: 'https://ampcode.com/docs/plugin-api',
   opencode: 'https://opencode.ai/docs/plugins/',

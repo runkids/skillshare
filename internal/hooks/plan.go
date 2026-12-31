@@ -263,6 +263,12 @@ func (s *Service) renderScope(d *desired, root string, entries map[string]Entry)
 					continue
 				}
 			}
+			if agent == "pi-roam" {
+				if err := sc.renderRoam(root, target, name, b, addFile); err != nil {
+					return err
+				}
+				continue
+			}
 			events, err := sc.renderedEvents(agent, name, b)
 			if err != nil {
 				return err
@@ -767,7 +773,7 @@ func (pl *planner) adoptSourceFiles(d *desired, state ledger) error {
 			continue
 		}
 		def, _ := targetDef(agent)
-		if !((def.Kind == KindCode && b.Package == nil) || agent == "copilot") {
+		if !((def.Kind == KindCode && b.Package == nil && agent != "pi-roam") || agent == "copilot") {
 			return fmt.Errorf("hook %s: adoptSource applies only to code or Copilot file bindings", name)
 		}
 		rendered := false

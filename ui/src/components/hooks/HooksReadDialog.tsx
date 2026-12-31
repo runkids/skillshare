@@ -64,12 +64,13 @@ function Scripts({ owner, hook }: { owner: HookOwner; hook: ModelHook }) {
       </div>
     ));
   if (hook.native) return null;
-  const files = Object.entries(binding?.files ?? {});
-  if (binding?.code) files.unshift([hook.event, binding.code]);
-  return files.map(([name, content]) => (
+  const files = Object.entries(binding?.files ?? {}).map(([name, text]) => [name, text, name]);
+  // Code is TypeScript whatever the file it lands in is called.
+  if (binding?.code) files.unshift([hook.event, binding.code, 'hook.ts']);
+  return files.map(([name, content, lang]) => (
     <div key={name} className="flex flex-col gap-1.5">
       {named(name)}
-      <HookCode text={content} lang={name} />
+      <HookCode text={content} lang={lang} />
     </div>
   ));
 }
@@ -101,10 +102,12 @@ export default function HooksReadDialog({
         title={
           <span className="flex min-w-0 items-center gap-x-3 gap-y-1 max-sm:flex-wrap">
             <Mark owner={owner} />
-            <span>{ownerTitle(owner)}</span>
+            <span className="truncate sm:max-w-[55%] sm:shrink-0" title={ownerTitle(owner)}>
+              {ownerTitle(owner)}
+            </span>
             <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-ink-2">
               <AgentIcon target={first.agent} size={14} />
-              {keyLabel(accounts, first.key)}
+              <span className="shrink-0">{keyLabel(accounts, first.key)}</span>
               <code className="truncate font-mono text-xs text-ink-3" title={first.path}>
                 {shortenHome(first.path)}
               </code>

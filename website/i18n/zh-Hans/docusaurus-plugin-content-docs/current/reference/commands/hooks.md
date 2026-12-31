@@ -51,7 +51,7 @@ skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
 skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 文件，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 中位于 **谁在写入 hook** 下的「目标里的 hook」对话框（有可列出的 hook 或忽略规则时才会出现）打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入）。写入前会显示文件差异并备份，该 hook 保持不受管理。
+没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 文件、`worker.ts` 中带 hook 的 Pi Roam 插件文件夹，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 中位于 **谁在写入 hook** 下的「目标里的 hook」对话框（有可列出的 hook 或忽略规则时才会出现）打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入；Pi Roam 插件文件夹只会显示）。写入前会显示文件差异并备份，该 hook 保持不受管理。
 
 | Option | Meaning |
 |---|---|
@@ -102,7 +102,7 @@ skillshare hooks external remove --command '*/moshi-hook *'
 
 `add` 和 `remove` 支持用 `--dry-run` 预览，也支持 `--json`。即使规则在这台机器上没有匹配任何 hook，`add` 也会写入，因为该工具可能装在别处；列表中已有的规则不会重复添加。`remove` 会拒绝列表中不存在的规则。`-p` 写入 project 的配置。
 
-`*` 匹配任意一段字符，包括 `/` 和空格。`command` 规则匹配设置文件里的 hook，条件是该 hook 的每个 handler 运行的命令都与规则匹配；同时带有 prompt 或 HTTP handler 的 hook 仍不受管理。对 Copilot，`bash` 和 `powershell` 必须都匹配；hook 文件是整份导入的，所以只有文件里每个 hook 都匹配时才算。`file` 规则匹配的是代码文件（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 软件包文件夹或 Copilot hook 文件的名称，而不是路径。`moshi-hooks*.ts` 只匹配 `.ts` 文件；`moshi-hooks*` 还会匹配 `moshi-hooks-tui` 这样的文件夹。
+`*` 匹配任意一段字符，包括 `/` 和空格。`command` 规则匹配设置文件里的 hook，条件是该 hook 的每个 handler 运行的命令都与规则匹配；同时带有 prompt 或 HTTP handler 的 hook 仍不受管理。对 Copilot，`bash` 和 `powershell` 必须都匹配；hook 文件是整份导入的，所以只有文件里每个 hook 都匹配时才算。`file` 规则匹配的是代码文件（Pi、Oh My Pi、Amp、OpenCode）、OpenCode v2 软件包文件夹、Pi Roam 插件文件夹或 Copilot hook 文件的名称，而不是路径。`moshi-hooks*.ts` 只匹配 `.ts` 文件；`moshi-hooks*` 还会匹配 `moshi-hooks-tui` 这样的文件夹。
 
 匹配的 hook 在 `hooks list` 中显示为 `external`，不带 `!`。`--json` 把它们列在 `external` 而不是 `unmanaged` 下，设置文件的条目还会在 `commands` 中列出每个 event 里规则匹配到的命令。Dashboard 的 Hooks 页面不会画出它们。`hooks import` 不会提供它们。若仍要导入这样的文件，请指定名称：`hooks import moshi-hooks --from omp`。对于设置文件，请指定该 event 的候选项，例如 `claude-stop`。仅当该 event 中不受管理的 hook 全都符合规则时才有效；否则该名称指的是你自己的 hook 的候选项，不包含该工具的 hook。规则只分类 Skillshare 没有管理的 hook；已受管理的 hook 仍受管理。
 
@@ -169,11 +169,11 @@ Skillshare 以缩进的 block 格式写入 `hooks` 区段；每次保存也会�
 | `enabled` | 默认 true；false 保留来源，下次同步移除未被修改的自有输出 |
 | `bindings` | Agent ID 到原生 binding 的映射 |
 | `bindings.AGENT.events` | command／配置型 Agent 的原生 event map |
-| `bindings.AGENT.code` | Pi、OMP、Amp、OpenCode 的原生 extension/plugin 代码 |
+| `bindings.AGENT.code` | Pi、Pi Roam、OMP、Amp、OpenCode 的原生 extension/plugin 代码 |
 | `bindings.AGENT.codeFile` | 代替 `code`：相对于 config 所在文件夹的路径，文件内容作为 `code` 使用，每次读取 config 时重新读取；路径必须位于该文件夹内 |
 | `bindings.AGENT.files` | 可选 UTF-8 脚本文件，以相对文件名为 key；值为文件内容，或按 `codeFile` 相同规则读取的 `{from: path}` |
 
-Agent ID 为 `claude`、`codex`、`gemini`、`copilot`、`cursor`、`droid`、`qwen`、`antigravity`、`muse`、`pi`、`omp`、`amp`、`opencode`、`git`；`factory` 是 `droid` 的别名，`antigravity-cli` 和 `agy` 是 `antigravity` 的别名。event、matcher、handler type、command、timeout 单位和 payload 均保留原生格式，不自动跨 Agent 转换。event 名称会对照各 command Agent 文档列出的事件检查：未知名称（例如拼错的 `Stopp`）在预览和 plan 的 `warnings` 中显示警告，但不阻止同步，因为 Agent 会陆续新增事件。Pi、OMP、Amp、OpenCode 的代码不检查。Pi、OMP、Amp、OpenCode 的代码及 imports 须匹配已安装版本，发布为独立的 `skillshare-NAME.ts` 文件（OpenCode v1）或 OpenCode v2 目录包，不生成共享执行引擎。
+Agent ID 为 `claude`、`codex`、`gemini`、`copilot`、`cursor`、`droid`、`qwen`、`antigravity`、`muse`、`pi`、`pi-roam`、`omp`、`amp`、`opencode`、`git`；`factory` 是 `droid` 的别名，`antigravity-cli` 和 `agy` 是 `antigravity` 的别名。event、matcher、handler type、command、timeout 单位和 payload 均保留原生格式，不自动跨 Agent 转换。event 名称会对照各 command Agent 文档列出的事件检查：未知名称（例如拼错的 `Stopp`）在预览和 plan 的 `warnings` 中显示警告，但不阻止同步，因为 Agent 会陆续新增事件。Pi、Pi Roam、OMP、Amp、OpenCode 的代码不检查。Pi、Pi Roam、OMP、Amp、OpenCode 的代码及 imports 须匹配已安装版本，发布为独立的 `skillshare-NAME.ts` 文件（OpenCode v1）、OpenCode v2 目录包或 [Pi Roam 插件文件夹](#pi-roam)，不生成共享执行引擎。
 
 较长的代码和脚本可以用 `codeFile` 或 `files` 的 `{from: path}` 从独立文件读取。路径以持有该 entry 的 config 所在文件夹为准（项目是 `.skillshare/`，global 的 `hooks.projects` 则是 global config 文件夹）；`hooks add|edit --file` 也以选定的 config 为准，而不是 entry 文件所在位置。路径必须位于该文件夹内，不能经过 symlink；文件缺失会使该 entry 无效：`hooks list` 和 dashboard 仍会列出它，但在修正或移除之前，hooks 写入和 `sync --all` 都会停止，与其他无效 entry 相同。每次读取 config 都会重新读取文件，预览后内容有变化就会拒绝应用。
 
@@ -220,6 +220,55 @@ hooks:
 
 v0.38.10 及更早版本只为 Git 替换 `{files}`。共用同一配置但运行不同版本的机器会轮流改写这样的命令，因此请先全部更新。
 
+### Pi Roam code binding {#pi-roam}
+
+Pi Roam（1.12 或更高版本）从插件运行 hook：插件是一个文件夹，包含 `plugin.json` 和添加 harness extension 的 `worker.ts`。将 `worker.ts` 作为 `bindings.pi-roam.code` 提供，Skillshare 就会写入整个文件夹 `~/.config/pi/plugins/skillshare-NAME/`：
+
+| 文件 | 内容 |
+|---|---|
+| `worker.ts` | 你的代码，原样写入 |
+| `plugin.json` | 插件的 name、title 和 description |
+| `plugin.ts` | 导出 `hookPlugin`（插件自身的名称），供 `worker.ts` 导入 |
+
+```yaml
+hooks:
+  entries:
+    no-rm-rf:
+      bindings:
+        pi-roam:
+          code: |
+            import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
+            import { defineExtension, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+            import { HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
+            import { hookPlugin } from "./plugin.ts";
+
+            const id = hookPlugin.id("hooks");
+
+            export default defineFacet((host) => {
+              contribute(host, id, (self) => {
+                self.contribute(HarnessPlugins, [
+                  defineExtension({
+                    name: id,
+                    hooks: [
+                      hook(ToolTask, {
+                        beforeTool: (call) =>
+                          call.name === "bash" && String(call.arguments.command).includes("rm -rf")
+                            ? { block: "rm -rf is not allowed" }
+                            : undefined,
+                      }),
+                    ],
+                  }),
+                ]);
+              });
+            });
+```
+
+请像上例那样从 `hookPlugin` 取得 id：如果插件的 id 已被其他插件使用，Pi Roam 会跳过该插件。其他 hook 请参见它的 [harness 指南](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md)。
+
+运行中的 Pi Roam 会保留已加载的插件。同步后，请在 Pi Roam 中按 **Apply** 或运行 `pi-roam apply`；Skillshare 不会重启它，也不会检查代码能否编译。Pi Roam 为整台机器加载这些插件，没有按项目区分的插件，因此该 binding 在项目模式、`hooks.projects` 下和账号上会被拒绝。
+
+Skillshare 只写入 hook 的 `worker.ts`。还带有页面、存储数据或审批提示的插件是完整插件：请用 [`plugin add`](./plugin.md#pi-roam) 安装。你自己创建的插件文件夹，如果其 `worker.ts` 添加了 hook，会出现在 `hooks list` 中，并且永远不会被导入或移除。
+
 ### Oh My Pi code binding {#omp}
 
 请使用 `bindings.omp.code`，并配合你已安装 OMP 版本的 extension API。Skillshare 会原样复制源码；它不会转换 shell event，也不会执行该 extension 来验证它。OMP 没有项目信任提示，因此同步到项目中的 extension 可能会在下一次 OMP 启动时执行。
@@ -245,6 +294,7 @@ command binding 的脚本位于 Agent 配置目录的 `hooks/skillshare/NAME/`�
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | 具名 hook block，每个 hook 一个 |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json`（默认 `~/.config/muse/…`） | `.muse/hooks.json` | `hooks` event map，带 matcher group |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` | 无 | 带 `worker.ts` 的插件文件夹（见上文） |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |

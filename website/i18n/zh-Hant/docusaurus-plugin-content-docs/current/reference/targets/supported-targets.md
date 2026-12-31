@@ -216,7 +216,7 @@ skillshare 提供 **88 個內建 targets**，包含共用的 Universal target。
 
 ## Pi Roam
 
-[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam) · [Pi Roam hooks](../commands/hooks.md#pi-roam)
 
 在「目標」或「專案」選擇 `pi-roam`。macOS 也會偵測 ~/Applications 或 /Applications 中的 Pi Roam.app。Pi CLI 與 Roam 共用專案的 `.pi/skills`，兩者都能讀取其中的技能。設定 `PI_CODING_AGENT_DIR` 後，Roam 全域技能仍位於 `~/.config/pi/skills`。請另外管理 Roam 外掛和 MCP。以下用 Extras 分享現有的 Markdown 提示詞。
 

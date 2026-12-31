@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { Download, EyeOff, Pencil, Trash2, TriangleAlert } from 'lucide-react';
-import { hookAgents, hooksApi } from '../../api/hooks';
+import { hooksApi } from '../../api/hooks';
 import { ApiError } from '../../api/http';
 import type { HookInventory, HookPreview } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
@@ -22,6 +22,7 @@ import HooksImportRow from './HooksImportRow';
 import { nativeEdits, rowEvents, rowPath, rowTitle, sameEvents } from './hooksImport';
 import type { ImportRow, NativeChange } from './hooksImport';
 import HooksPreview from './HooksPreview';
+import { useScopeAgents } from './useScopeAgents';
 import {
   HOOK_NAME,
   hookAccounts,
@@ -71,7 +72,8 @@ export default function HooksImportDialog({
   const accounts = project ? {} : hookAccounts(data.targets);
   const agentOf = (key: string) => agentOfKey(accounts, key);
   const labelOf = (key: string) => keyLabel(accounts, key);
-  const available = [...hookAgents.filter((a) => a !== 'git'), ...Object.keys(accounts).sort()];
+  const offered = useScopeAgents(project);
+  const available = [...offered.filter((a) => a !== 'git'), ...Object.keys(accounts).sort()];
   const targets = available.filter((a) => unmanaged.some((u) => u.target === a && u.importable));
   const reads = useQueries({
     queries: targets.map((from) => ({

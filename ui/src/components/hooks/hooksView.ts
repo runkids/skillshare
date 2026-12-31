@@ -21,6 +21,7 @@ export const hookLabel = (agent: string) =>
     antigravity: 'Antigravity',
     muse: 'Muse Code',
     pi: 'Pi',
+    'pi-roam': 'Pi Roam',
     omp: 'Oh My Pi',
     amp: 'Amp',
     opencode: 'OpenCode',
@@ -30,6 +31,10 @@ export const hookLabel = (agent: string) =>
 /** The dashboard's own wording of an Agent's native loading and trust guidance. Only an Agent this build does not know falls back to the server's English note. */
 export const hookNote = (t: (key: string) => string, agent: string, fallback?: string) =>
   (hookAgents as readonly string[]).includes(agent) ? t(`hooks.native.${agent}`) : fallback;
+
+/** The Agents a hook can go to. Pi Roam loads plugins for the whole machine only, so a project has no place for one. */
+export const scopeAgents = (inProject: boolean): readonly string[] =>
+  hookAgents.filter((a) => !inProject || a !== 'pi-roam');
 
 export const isCodeAgent = (agent: string) => hookCodeAgents.includes(agent);
 

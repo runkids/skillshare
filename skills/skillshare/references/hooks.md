@@ -3,11 +3,17 @@
 Manage hooks with `skillshare hooks`; use `-g` or `-p` explicitly. Declarations
 live in `hooks.entries` in the selected config. Entries contain `description`,
 optional `enabled` (default true), and `bindings` keyed by receiving Agent.
-Command bindings keep native `events`; Pi, OMP, Amp and OpenCode bindings keep native
+Command bindings keep native `events`; Pi, Pi Roam, OMP, Amp and OpenCode bindings keep native
 `code`, or `codeFile`: a path relative to the config's folder (no symlinks)
 whose contents are used as `code`; edit that file, then `hooks sync`. Optional command scripts use `files`;
 a value is the contents or `{from: path}`, resolved like `codeFile`. Do not translate native event
 names, matchers, handler types or timeout units across Agents.
+
+Pi Roam (`pi-roam`, global only) takes `code` as a plugin's `worker.ts`: sync writes the folder
+`~/.config/pi/plugins/skillshare-NAME/` with `plugin.json` and a `plugin.ts` whose `hookPlugin`
+gives the ids (`import { hookPlugin } from "./plugin.ts"`, `hookPlugin.id("hooks")`). The user then
+presses Apply in Pi Roam or runs `pi-roam apply`. Its other plugin folders with a hook are listed, never
+imported. A plugin with more than a worker goes through `plugin add`.
 
 OMP writes verbatim `code` to `~/.omp/agent/extensions/skillshare-NAME.ts`,
 `.omp/extensions/skillshare-NAME.ts` in a project, or an explicit account's
@@ -87,7 +93,7 @@ require a specific one). Unrelated native settings and unowned hooks survive.
 are, sync no longer touches them, and import offers them again (not with `--sync`).
 
 Agent IDs: `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`,
-`antigravity`, `muse`, `pi`, `omp`, `amp`, `opencode`, `git`; `factory` aliases `droid`, and
+`antigravity`, `muse`, `pi`, `pi-roam`, `omp`, `amp`, `opencode`, `git`; `factory` aliases `droid`, and
 `antigravity-cli`/`agy` alias `antigravity`. Muse writes `settings.json` globally
 (adding `schema_version`) and `.muse/hooks.json` in a project; its handlers take
 only the fields Muse documents, and `UserPromptSubmit`/`Stop` take no matcher.

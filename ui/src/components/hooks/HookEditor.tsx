@@ -2,7 +2,7 @@
 import { useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, Plus } from 'lucide-react';
-import { hookAgents, hooksApi } from '../../api/hooks';
+import { hooksApi } from '../../api/hooks';
 import type { HookEntry, HookUnmanaged } from '../../api/hooks';
 import { useT } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
@@ -17,6 +17,7 @@ import { AgentToggle, Block, Naming } from './HookComposerParts';
 import { HookSyncDialog, LeaveDialog, SaveButtons, SyncFiles, useHookSave } from './HookSave';
 import type { Leaving } from './HookSave';
 import { HookPage } from './HookWindow';
+import { useScopeAgents } from './useScopeAgents';
 import {
   asSaved,
   agentOfKey,
@@ -93,7 +94,7 @@ export default function HookEditor({
   initial,
   existingNames,
   project,
-  agents = hookAgents,
+  agents,
   accounts: configuredAccounts = {},
   unmanaged = [],
   agent: preferred,
@@ -107,7 +108,8 @@ export default function HookEditor({
   const accounts = project ? {} : configuredAccounts;
   const agentOf = (key: string) => agentOfKey(accounts, key);
   const labelOf = (key: string) => keyLabel(accounts, key);
-  const picker = agents.flatMap((agent) => [
+  const offered = useScopeAgents(project);
+  const picker = (agents ?? offered).flatMap((agent) => [
     agent,
     ...Object.keys(accounts)
       .filter((key) => accounts[key] === agent)
