@@ -421,7 +421,8 @@ function LoadedMap({
     const key =
       kind === 'extra'
         ? group.name
-        : map.items[kind].find((i) => i.key === row.name || i.name === row.name)?.key;
+        : map.items[kind].find((i) => i.key === (row.source ?? row.name) || i.name === row.name)
+            ?.key;
     setHover(null);
     setSolo(null);
     setMenu(null);

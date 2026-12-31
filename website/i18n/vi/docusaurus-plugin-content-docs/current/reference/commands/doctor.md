@@ -139,7 +139,7 @@ Kiểm tra source link áp dụng ở cả chế độ toàn cục và dự án.
 Mỗi target hiển thị các mục con cho **skill** và **agent** (khi agent được cấu hình):
 - Skill: đường dẫn, chế độ sync, trạng thái sync, số lượng dùng chung/cục bộ
   - "N skills not synced" chỉ tính các skill mà `sync` sẽ đặt; những skill nó bỏ qua có chủ đích (một tên không hợp lệ dưới đặt tên `standard` hoặc `prefixed`) bị loại trừ
-- Agent: chế độ sync, số lượng đã liên kết, phát hiện độ lệch. Trên Windows không có Developer Mode, `merge` hiển thị là `copy`; các bản sao được quản lý đã cập nhật được tính là đã liên kết. Các file cục bộ giống hệt mà skillshare không sở hữu được giữ lại. Trong dự phòng sao chép, số lượng agent hiển thị chúng riêng dưới dạng `local preserved`, ví dụ `0/1 linked, 1 local preserved`.
+- Agent: chế độ sync, số lượng đã liên kết, phát hiện độ lệch. Trên Windows không có Developer Mode, `merge` hiển thị là `copy`; các bản sao được quản lý đã cập nhật được tính là đã liên kết. Các file cục bộ giống hệt mà skillshare không sở hữu được giữ lại. Trong dự phòng sao chép, số lượng agent hiển thị chúng riêng dưới dạng `local preserved`, ví dụ `0/1 linked, 1 local preserved`. Extension cho agent không tải được là một lỗi, vì `sync` thất bại với target đó.
 - Không có symlink bị hỏng
 - Target link bị hỏng: một thư mục skill, agent hoặc extras là, hoặc nằm dưới, một liên kết tới một nơi không tồn tại là một lỗi nêu tên liên kết và nơi đó, vì `sync` không thể dùng nó. Ở symlink mode, chỉ một liên kết phía trên thư mục mới được tính
 - Kiểm tra skill trùng lặp cho các xung đột cục bộ không chủ đích:

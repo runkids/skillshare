@@ -60,6 +60,7 @@ func diffGlobalAgents(cfg *config.Config, targetName string, opts diffRenderOpts
 	agentsSource := cfg.EffectiveAgentsSource()
 	agents, _ := resource.AgentKind{}.Discover(agentsSource)
 
+	extensionsDir := globalExtensionsDir()
 	builtinAgents := config.DefaultAgentTargets()
 	var results []targetDiffResult
 
@@ -73,7 +74,7 @@ func diffGlobalAgents(cfg *config.Config, targetName string, opts diffRenderOpts
 			continue
 		}
 
-		r := computeAgentDiff(name, agentPath, agentsSource, globalExtensionsDir(), tc.AgentsConfig(), agents)
+		r := computeAgentDiff(name, agentPath, agentsSource, extensionsDir, tc.AgentsConfig(), agents)
 		results = append(results, r)
 	}
 
@@ -97,6 +98,7 @@ func mergeAgentDiffsGlobal(cfg *config.Config, results []targetDiffResult, targe
 	agentsSource := cfg.EffectiveAgentsSource()
 	agents, _ := resource.AgentKind{}.Discover(agentsSource)
 
+	extensionsDir := globalExtensionsDir()
 	builtinAgents := config.DefaultAgentTargets()
 	var agentResults []targetDiffResult
 	for name := range cfg.Targets {
@@ -108,7 +110,7 @@ func mergeAgentDiffsGlobal(cfg *config.Config, results []targetDiffResult, targe
 		if agentPath == "" {
 			continue
 		}
-		agentResults = append(agentResults, computeAgentDiff(name, agentPath, agentsSource, globalExtensionsDir(), tc.AgentsConfig(), agents))
+		agentResults = append(agentResults, computeAgentDiff(name, agentPath, agentsSource, extensionsDir, tc.AgentsConfig(), agents))
 	}
 
 	return mergeAgentResults(results, agentResults)
@@ -227,18 +229,27 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 	kept := sync.AgentsToKeep(agents, allAgents)
 	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)
 	if ac.Extension != "" {
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, kept)
+		spec, err := sync.ResolveExtensionSpec(ac.Extension, extensionsDir)
+		// Without an agents folder, sync leaves the target alone and does not fail.
+		if err != nil && dirExists(sourceDir) {
+			r.synced = false
+			r.items = []copyDiffEntry{{action: "skip", name: "(agent extension)", kind: "agent", reason: "extension unavailable: " + err.Error()}}
+			return r
+		}
+		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, kept)
 		for i, a := range agents {
-			if !synced[i] {
-				r.items = append(r.items, copyDiffEntry{
-					action: "add",
-					name:   a.FlatName,
-					kind:   "agent",
-					reason: "output missing or outdated",
-					isSync: true,
-				})
-				r.syncCount++
+			if synced[i] {
+				continue
 			}
+			r.items = append(r.items, copyDiffEntry{
+				action: "add",
+				name:   sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
+				source: a.FlatName,
+				kind:   "agent",
+				reason: "output missing or outdated",
+				isSync: true,
+			})
+			r.syncCount++
 		}
 		for _, name := range orphans {
 			if empty.Keeps(name) {

@@ -134,6 +134,7 @@ func TestHandleDiff_AgentExtensionOutputsAreNotPending(t *testing.T) {
 		t.Fatalf("seed converted output: %v", err)
 	}
 
+	writeExtension(t, s.extensionsDir(), "id")
 	s.cfg.AgentsSource = agentSource
 	s.cfg.Targets["codex"] = config.TargetConfig{
 		Skills: &config.ResourceTargetConfig{Path: filepath.Join(t.TempDir(), "codex-skills")},
@@ -150,7 +151,7 @@ func TestHandleDiff_AgentExtensionOutputsAreNotPending(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
-	if strings.Contains(rr.Body.String(), "reviewer") {
+	if strings.Contains(rr.Body.String(), "reviewer") || strings.Contains(rr.Body.String(), "(agent extension)") {
 		t.Fatalf("converted agent should not be pending: %s", rr.Body.String())
 	}
 }

@@ -179,7 +179,9 @@ func extensionTargetFixture(t *testing.T) (targetDir string, agents []resource.D
 func TestComputeAgentTargetDiff_ExtensionOutputInSync(t *testing.T) {
 	targetDir, agents := extensionTargetFixture(t)
 
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), "", config.ResourceTargetConfig{Extension: "x"}, agents)
+	extensionsDir := t.TempDir()
+	writeExtension(t, extensionsDir, "x")
+	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: "x"}, agents)
 
 	if len(items) != 0 {
 		t.Fatalf("expected 0 items (converted output in sync), got %+v", items)
@@ -190,9 +192,11 @@ func TestComputeAgentTargetDiff_ExtensionOutputOutdated(t *testing.T) {
 	targetDir, agents := extensionTargetFixture(t)
 	os.WriteFile(agents[0].AbsPath, []byte("# Reviewer v2"), 0644)
 
-	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), "", config.ResourceTargetConfig{Extension: "x"}, agents)
+	extensionsDir := t.TempDir()
+	writeExtension(t, extensionsDir, "x")
+	items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: "x"}, agents)
 
-	if len(items) != 1 || items[0].Action != "link" {
+	if len(items) != 1 || items[0].Action != "link" || items[0].Skill != "reviewer.toml" || items[0].Source != "reviewer.md" {
 		t.Fatalf("expected 1 link item, got %+v", items)
 	}
 }
@@ -217,6 +221,8 @@ func TestComputeAgentTargetDiff_EmptySourceKeepsEveryKindOfEntry(t *testing.T) {
 	if err := os.Symlink(filepath.Join(source, "gone.md"), filepath.Join(linked, "gone.md")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
+	extensionsDir := t.TempDir()
+	writeExtension(t, extensionsDir, "x")
 	for name, tt := range map[string]struct {
 		target string
 		ac     config.ResourceTargetConfig
@@ -226,7 +232,7 @@ func TestComputeAgentTargetDiff_EmptySourceKeepsEveryKindOfEntry(t *testing.T) {
 		"copy":                 {copied, config.ResourceTargetConfig{Mode: "copy"}},
 		"link":                 {linked, config.ResourceTargetConfig{}},
 	} {
-		items := computeAgentTargetDiff("claude", tt.target, source, "", tt.ac, nil)
+		items := computeAgentTargetDiff("claude", tt.target, source, extensionsDir, tt.ac, nil)
 		if len(items) != 1 || items[0].Action != "skip" || items[0].Kind != kindAgent || !strings.Contains(items[0].Reason, "kept 1 agent from "+source) {
 			t.Errorf("%s: %+v", name, items)
 		}
@@ -236,7 +242,9 @@ func TestComputeAgentTargetDiff_EmptySourceKeepsEveryKindOfEntry(t *testing.T) {
 func TestComputeAgentTargetDiff_ExtensionOrphanOutput(t *testing.T) {
 	targetDir, _ := extensionTargetFixture(t)
 
-	items := computeAgentTargetDiff("codex", targetDir, uninstalledAgentsSource(t), "", config.ResourceTargetConfig{Extension: "x"}, nil)
+	extensionsDir := t.TempDir()
+	writeExtension(t, extensionsDir, "x")
+	items := computeAgentTargetDiff("codex", targetDir, uninstalledAgentsSource(t), extensionsDir, config.ResourceTargetConfig{Extension: "x"}, nil)
 
 	if len(items) != 1 || items[0].Action != "prune" || items[0].Skill != "reviewer.toml" {
 		t.Fatalf("expected prune of reviewer.toml, got %+v", items)
@@ -509,5 +517,21 @@ func TestComputeAgentTargetDiff_FlatNameCollision(t *testing.T) {
 	target := config.TargetConfig{Agents: &config.ResourceTargetConfig{Mode: "copy"}}
 	if _, err := agentCopyChanges("claude", target, t.TempDir(), "team__guide.md", agents); err == nil {
 		t.Fatal("copy changes selected one of two conflicting sources")
+	}
+}
+
+func TestComputeAgentTargetDiff_ExtensionUnavailable(t *testing.T) {
+	targetDir, agents := extensionTargetFixture(t)
+	dir := t.TempDir()
+	_, err := sync.ResolveExtensionSpec("x", dir)
+	for _, agents := range [][]resource.DiscoveredResource{agents, nil} {
+		items := computeAgentTargetDiff("codex", targetDir, t.TempDir(), dir, config.ResourceTargetConfig{Extension: "x"}, agents)
+		if len(items) != 1 || items[0].Kind != kindAgent || items[0].Action != "kept" || items[0].Skill != "(agent extension)" || items[0].Reason != "extension unavailable: "+err.Error() {
+			t.Errorf("expected one kept agent, got %+v", items)
+		}
+	}
+	noAgentsFolder := filepath.Join(t.TempDir(), "agents")
+	if items := computeAgentTargetDiff("codex", t.TempDir(), noAgentsFolder, dir, config.ResourceTargetConfig{Extension: "x"}, nil); len(items) != 0 {
+		t.Errorf("without an agents folder: %+v; want none", items)
 	}
 }

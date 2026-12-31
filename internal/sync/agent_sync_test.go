@@ -1924,7 +1924,7 @@ func TestPruneOrphanAgents_KeepsConvertedExtra(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, orphans := ExtensionOutputStatus(target, nil); len(orphans) != 0 {
+	if _, orphans := ExtensionOutputStatus(target, spec, nil); len(orphans) != 0 {
 		t.Errorf("extension diff reported orphans: %v", orphans)
 	}
 	agentsDir := t.TempDir()
@@ -2005,7 +2005,7 @@ func TestExtensionOutputStatus_IgnoresMatchingExtra(t *testing.T) {
 		t.Fatal(err)
 	}
 	agents := []resource.DiscoveredResource{{FlatName: "guide.md", AbsPath: filepath.Join(src, "guide.txt")}}
-	if synced, _ := ExtensionOutputStatus(target, agents); synced[0] {
+	if synced, _ := ExtensionOutputStatus(target, spec, agents); synced[0] {
 		t.Error("converted extra satisfied a missing agent output")
 	}
 }

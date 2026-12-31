@@ -230,14 +230,15 @@ export function sourceLine(git) {
 }
 
 // Resource names the targets still need, per kind, from `diff --json`. Items a sync would not
-// touch (is_sync false: local-only in a target) are left out.
+// touch (is_sync false: local-only in a target) are left out. source is an agent's own name when an
+// extension writes it under another one.
 export function driftFrom(diff) {
   const out = new Map();
   for (const t of diff?.targets ?? []) {
     for (const item of t.items ?? []) {
       if (!item.is_sync) continue;
       const kind = item.kind === "agent" ? "agents" : "skills";
-      const key = `${kind}:${item.name.replace(/\.md$/, "")}`;
+      const key = `${kind}:${(item.source ?? item.name).replace(/\.md$/, "")}`;
       const was = out.get(key);
       out.set(key, { action: was?.action === "modify" ? "modify" : item.action, reason: was?.reason ?? item.reason, targets: [...(was?.targets ?? []), t.name] });
     }
@@ -372,7 +373,8 @@ export function buildItems(scope, raw) {
     const rel = String(s.relPath ?? s.name).replace(/\.md$/, "");
     const check = checks.get(`${kind}:${rel}`) ?? checks.get(`${kind}:${flat}`);
     const repo = s.repoName ? behind.get(s.repoName) : null;
-    const d = drift.get(`${kind}:${flat}`);
+    // diff names an agent by its path; list by the name inside the file, which can differ.
+    const d = drift.get(`${kind}:${kind === "agents" ? rel.replaceAll("/", "__") : flat}`);
     const item = {
       key: `${scope}:${kind}:${flat}`, kind, scope, name: flat, label: rel.split("/").pop(), rel, path: String(s.relPath ?? s.name),
       src: shortSource(check?.source ?? s.source) || (s.repoName ? `tracked repo ${s.repoName}` : rel.includes("/") ? rel : "local"),

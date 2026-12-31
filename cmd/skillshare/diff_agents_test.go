@@ -22,7 +22,8 @@ func TestComputeAgentDiff_ExtensionOutputInSync(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := computeAgentDiff("codex", targetDir, srcDir, "", config.ResourceTargetConfig{Extension: "x"}, agents)
+	extensionsDir := agentTestExtensions(t)
+	r := computeAgentDiff("codex", targetDir, srcDir, extensionsDir, config.ResourceTargetConfig{Extension: "x"}, agents)
 
 	if !r.synced || len(r.items) != 0 {
 		t.Fatalf("expected converted output in sync, got %+v", r.items)
@@ -152,8 +153,9 @@ func TestComputeAgentDiff_EmptySourceKeepsConvertedFiles(t *testing.T) {
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
+	extensionsDir := agentTestExtensions(t)
 	for _, ac := range []config.ResourceTargetConfig{{Extension: "x"}, {Mode: "copy"}} {
-		r := computeAgentDiff("claude", targetDir, srcDir, "", ac, nil)
+		r := computeAgentDiff("claude", targetDir, srcDir, extensionsDir, ac, nil)
 		if r.syncCount != 0 || len(r.items) != 1 || r.items[0].name != sync.EmptySourceRow {
 			t.Errorf("%+v: %+v", ac, r.items)
 		}
@@ -280,7 +282,7 @@ func TestAgentFlatNameCollisionAfterConversion(t *testing.T) {
 		t.Fatalf("converted conflict: %+v", r)
 	}
 	result := &doctorResult{}
-	checkAgentTargetInline("codex", config.TargetConfig{Agents: &ac}, nil, source, agents, result, func(_, _, _ string) {})
+	checkAgentTargetInline("codex", "", config.TargetConfig{Agents: &ac}, nil, source, agents, result, func(_, _, _ string) {})
 	if result.errors != 1 || len(result.checks) != 1 || !strings.Contains(result.checks[0].Message, "team__guide.toml") {
 		t.Fatalf("doctor missed converted conflict: %+v", result.checks)
 	}
@@ -369,5 +371,57 @@ func TestAgentPatchPerTarget(t *testing.T) {
 	})
 	if !strings.Contains(out, "(12 bytes)") || !strings.Contains(out, "(11 bytes)") {
 		t.Fatalf("missing target-specific sizes:\n%s", out)
+	}
+}
+
+func agentTestExtensions(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeSourceFile(t, filepath.Join(dir, "x", "extension.yaml"), "run: [never-run]\noutput_ext: toml\n")
+	return dir
+}
+
+func TestMergeAgentDiffsProject_ExtensionRename(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, ".skillshare", "agents")
+	writeSourceFile(t, config.ProjectConfigPath(root), "targets:\n  - name: claude\n    agents:\n      extension: review\n")
+	writeSourceFile(t, filepath.Join(root, ".skillshare", "extensions", "review", "extension.yaml"), "run: [never-run]\noutput_ext: agent.md\n")
+	writeSourceFile(t, filepath.Join(src, "guide.md"), "---\nname: guide\n---\nGuide.")
+	agents, err := resource.AgentKind{}.Discover(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := &sync.ExtensionSpec{Run: []string{"cat"}, Dir: src, Name: "review", OutputExt: "md"}
+	if _, err := sync.SyncAgentsTransform(agents, src, filepath.Join(root, ".claude", "agents"), "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+
+	got := mergeAgentDiffsProject(root, nil, "claude")
+	if len(got) != 1 || len(got[0].items) != 2 {
+		t.Fatalf("expected a replacement, got %+v", got)
+	}
+	items := got[0].items
+	if items[0].action != "add" || items[0].name != "guide.agent.md" || items[1].action != "remove" || items[1].name != "guide.md" {
+		t.Fatalf("unexpected replacement: %+v", items)
+	}
+}
+
+func TestComputeAgentDiff_ExtensionUnavailable(t *testing.T) {
+	agents := []resource.DiscoveredResource{{FlatName: "reviewer.md"}}
+	dir := t.TempDir()
+	_, err := sync.ResolveExtensionSpec("x", dir)
+	for _, agents := range [][]resource.DiscoveredResource{agents, nil} {
+		r := computeAgentDiff("codex", t.TempDir(), t.TempDir(), dir, config.ResourceTargetConfig{Extension: "x"}, agents)
+		if r.synced || r.inSync() || r.syncCount != 0 || len(r.items) != 1 {
+			t.Errorf("expected one skip, synced=%v syncCount=%d items=%+v", r.synced, r.syncCount, r.items)
+			continue
+		}
+		if item := r.items[0]; item.action != "skip" || item.isSync || item.kind != "agent" || item.name != "(agent extension)" || item.reason != "extension unavailable: "+err.Error() {
+			t.Errorf("unexpected skip: %+v", item)
+		}
+	}
+	noAgentsFolder := filepath.Join(t.TempDir(), "agents")
+	if r := computeAgentDiff("codex", t.TempDir(), noAgentsFolder, dir, config.ResourceTargetConfig{Extension: "x"}, nil); !r.inSync() {
+		t.Errorf("without an agents folder: %+v; want in sync", r.items)
 	}
 }

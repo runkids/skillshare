@@ -44,6 +44,8 @@ Next
 
 `(empty source folder)` のスキップ行は、中身が何もない Source フォルダーと、そのフォルダーの Skill または Agent のうち `sync` が Target に残す数を示します。たとえば、そのフォルダーのドライブが接続されていない場合です。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)を参照してください。`(unreadable source folder)` の行は、権限などの理由で読み取れないフォルダーについて同じ内容を示します。
 
+`(agent extension)` のスキップ行は、フォルダーが削除されたなどの理由で、Target の Agent 用 [extension](./extras.md#extension-transforms) を読み込めないことを示します。読み込めるようになるまで `sync` はこれらの Agent で失敗するため、変更は表示されません。extension が変換する Agent は、変換後のファイル名で表示されます。`--json` では、`source` に元のファイル名が入ります。
+
 ## インタラクティブ TUI
 
 TTY 上では、`diff` はインタラクティブな画面を開きます。左側にターゲット、右側に選択したターゲットの差分が表示され、ファイル単位の diff まで確認できます。キーは画面下部に表示されます。プレーンテキストにするには `--no-tui` を使うか、出力をパイプしてください。
