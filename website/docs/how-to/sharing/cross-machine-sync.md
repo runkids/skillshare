@@ -481,35 +481,29 @@ skillshare pull 2>/dev/null
 
 ---
 
-## Alternative: Install from the skill list {#alternative-install-from-config}
+## Reinstall from the skill list {#alternative-install-from-config}
 
-If you don't want to set up a git remote, the skill list is enough to reinstall. `skillshare install` with no arguments reinstalls everything it names:
+Global installs use `.metadata.json` in your skills source, usually `~/.config/skillshare/skills/.metadata.json`. Keep targets, paths and filters in each machine’s own `config.yaml`.
+
+The record can contain login details and commands. Never publish it or overwrite an existing record. Only missing skills with accessible sources can be reinstalled. Back up local files and edits separately.
+
+On a new machine, run `skillshare init` outside a project. Transfer the record privately to the new skills source. Review targets and filters before syncing.
 
 ```bash
-# Machine A
-skillshare install anthropics/skills -s pdf
-
-# Machine B — copy the file that holds the list, then:
-skillshare install      # Installs all listed skills
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
 
-Which file that is depends on the mode:
-
-| Mode | Copy this | Then |
-|------|-----------|------|
-| Global | `skills/.metadata.json` (usually `~/.config/skillshare/skills/.metadata.json`) | `skillshare install && skillshare sync` |
-| Project | `.skillshare/config.yaml` | `skillshare install -p && skillshare sync` |
-
-The global `config.yaml` does not hold the installed skills. Copying only that file, or adding a `skills:` list to it, does not install them. The next command removes such a list.
+In a project, `skillshare install -p` and `skillshare uninstall -p` maintain the `skills:` list in `.skillshare/config.yaml`. Commit this file and run `skillshare install -p && skillshare sync -p` in the new checkout.
 
 ### When to use which
 
 | | `push` / `pull` | `install` (no args) |
 |---|---|---|
-| What's synced | Actual skill files (full content) | Source URLs only — re-downloads on install |
+| What's synced | Actual skill files (full content) | Reinstall from recorded sources |
 | Local/hand-written skills | Included | Not included (no source URL) |
-| Setup required | Git remote on source dir | The skill list: `skills/.metadata.json` globally, or `.skillshare/config.yaml` in a project |
+| Setup required | Git remote on source dir | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Project mode | Global only | Works with `-p` (`.skillshare/config.yaml`) |
 | Maintenance | Manual `push` after changes | Auto-reconciled on install/uninstall |
 

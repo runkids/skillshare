@@ -106,14 +106,6 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# リモート Skill — install/uninstall で自動管理される
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # 保存時に $HOME → ~ に折りたたむ（dotfiles フレンドリー）
 # preserve_tilde_on_save: true
 
@@ -653,12 +645,11 @@ Target `claude` の両方にマッチします。同じ AI CLI を指してい�
 | Target 内に作成されたローカルの非シンボリックリンクディレクトリ | 保持される |
 | 無関係なローカルコンテンツ | 保持される |
 
-### `skills`
+### `skills` {#skills}
 
-リモートインストールされた Skill を追跡します。`skillshare install` と `skillshare uninstall` に
-よって自動管理されます。
+グローバルインストールでは、Skill のソース内の `.metadata.json`（既定では `~/.config/skillshare/skills/.metadata.json`）を読み取ります。ターゲット、パス、フィルターは各マシンの `config.yaml` で管理します。
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -672,20 +663,6 @@ skills:
 | `name` | はい | Skill ディレクトリ名 |
 | `source` | はい | GitHub URL またはローカルパス |
 | `tracked` | いいえ | `--track` でインストールされた場合は `true`（デフォルト: `false`） |
-
-引数なしで `skillshare install` を実行すると、まだ存在していないリストされたすべての Skill が
-インストールされます。これにより `config.yaml` は持ち運び可能な Skill マニフェストになります —
-別のマシンにコピーして `skillshare install && skillshare sync` を実行するだけです。
-
-`skills:` のリストは、各 `install`・`uninstall` 操作後に自動的に更新されます。手動で編集する
-必要はありません。
-
-:::note .metadata.json への移行
-v0.16.2 以降、インストール済み Skill のエントリは `config.yaml` から別ファイルに移動しました。
-現在のバージョンでは、すべてのインストールメタデータは `skills/` ディレクトリ内の一元化された
-`.metadata.json` に保存されます。古いフォーマット（`registry.yaml`、Skill ごとの
-`.skillshare-meta.json`）からの移行は、初回実行時に自動的に行われます。
-:::
 
 ### `sources.agents` {#agents-source}
 
@@ -1269,14 +1246,9 @@ follow_source_links: true
 
 ### `skills`（プロジェクト）
 
-[グローバルの `skills` フィールド](#skills) と同じスキーマです。`skillshare install -p` と
-`skillshare uninstall -p` によって自動管理されます。
+プロジェクトでは `skillshare install -p` と `skillshare uninstall -p` が `.skillshare/config.yaml` の `skills:` 一覧を管理します。このファイルをコミットし、新しいクローンで `skillshare install -p && skillshare sync -p` を実行します。
 
-:::tip 持ち運び可能なマニフェスト
-`config.yaml` は、グローバルモードとプロジェクトモードの両方で持ち運び可能な Skill マニフェストです。
-新しいマシンで（またはプロジェクト内で `skillshare install -p` を）実行して、同じセットアップを
-再現するには `skillshare install && skillshare sync` を実行してください。
-:::
+[`skills:`](#skills) · [一覧から Skill を再インストールする](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 

@@ -105,14 +105,6 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# Remote skills — auto-managed by install/uninstall
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # Fold $HOME → ~ on save (dotfiles-friendly)
 # preserve_tilde_on_save: true
 
@@ -643,11 +635,11 @@ When you add or change filters, then run `skillshare sync`:
 | Local non-symlink directory created in target | Preserved |
 | Unrelated local content | Preserved |
 
-### `skills`
+### `skills` {#skills}
 
-Tracks remotely-installed skills. Auto-managed by `skillshare install` and `skillshare uninstall`.
+Global installs use `.metadata.json` in your skills source, usually `~/.config/skillshare/skills/.metadata.json`. Keep targets, paths and filters in each machine’s own `config.yaml`.
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -661,16 +653,6 @@ skills:
 | `name` | Yes | Skill directory name |
 | `source` | Yes | GitHub URL or local path |
 | `tracked` | No | `true` if installed with `--track` (default: `false`) |
-
-When you run `skillshare install` with no arguments, all listed skills that aren't already present are installed.
-
-The `skills:` list is automatically updated after each `install` and `uninstall` operation. You don't need to edit it manually.
-
-:::note Where the list lives
-In a project, this list is in `.skillshare/config.yaml`. Commit that file and a teammate can run `skillshare install -p && skillshare sync`.
-
-In global mode the list is not in `config.yaml`. Copy `skills/.metadata.json` (usually `~/.config/skillshare/skills/.metadata.json`) to the new machine, then run `skillshare install && skillshare sync`. A `skills:` list left in the global `config.yaml` is not installed, and the next command removes it.
-:::
 
 ### `sources.agents` (legacy: `agents_source`) {#agents-source}
 
@@ -1218,13 +1200,9 @@ relative to the project root.
 
 ### `skills` (project)
 
-Same schema as the [global `skills` field](#skills). Auto-managed by `skillshare install -p` and `skillshare uninstall -p`.
+In a project, `skillshare install -p` and `skillshare uninstall -p` maintain the `skills:` list in `.skillshare/config.yaml`. Commit this file and run `skillshare install -p && skillshare sync -p` in the new checkout.
 
-:::tip Portable Manifest
-In a project, `.skillshare/config.yaml` is the skill list. Commit it and run `skillshare install -p && skillshare sync` on another machine.
-
-In global mode, copy `skills/.metadata.json` instead of `config.yaml`, then run `skillshare install && skillshare sync`.
-:::
+[`skills:`](#skills) · [Reinstall from the skill list](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 
