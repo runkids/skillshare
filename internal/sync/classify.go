@@ -27,7 +27,7 @@ func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.Re
 		if skill.variantRouting || selected[skill.RelPath] {
 			targets = nil
 		}
-		status, reason := ClassifySkillForTarget(skill.FlatName, targets, name, sc.Include, sc.Exclude, false, sc.ProjectScope)
+		status, reason := classifyForTarget(skill.FlatName, targets, name, targetAgent(name, sc), sc.Include, sc.Exclude, false, sc.ProjectScope)
 		if status == "synced" && !selected[skill.RelPath] {
 			if warning, ok := selection.Skipped[skill.RelPath]; ok {
 				status, reason = "skipped", warning
@@ -42,6 +42,12 @@ func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.Re
 	return rows, nil
 }
 
+// ClassifyAgentForTarget determines whether an agent should sync to a target,
+// accounting for explicit account agent identity (e.g. --agent claude).
+func ClassifyAgentForTarget(flatName string, agentTargets []string, targetName string, ac config.ResourceTargetConfig) (status, reason string) {
+	return classifyForTarget(flatName, agentTargets, targetName, targetAgent(targetName, ac), ac.Include, ac.Exclude, true, ac.ProjectScope)
+}
+
 // ClassifySkillForTarget determines whether a skill should sync to a target,
 // returning a status string and an optional reason.
 //
@@ -51,16 +57,13 @@ func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.Re
 //   - "not_included": include patterns exist but skill matched none
 //   - "skill_target_mismatch": SKILL.md targets field excludes this target (reason = declared targets)
 func ClassifySkillForTarget(flatName string, skillTargets []string, targetName string, include, exclude []string, agents, project bool) (status, reason string) {
+	return classifyForTarget(flatName, skillTargets, targetName, "", include, exclude, agents, project)
+}
+
+func classifyForTarget(flatName string, skillTargets []string, targetName, agent string, include, exclude []string, agents, project bool) (status, reason string) {
 	// 1. Check SKILL.md targets field first
 	if skillTargets != nil {
-		matched := false
-		for _, t := range skillTargets {
-			if config.MatchesTargetName(t, targetName, agents, project) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
+		if !matchesDeclaredTargets(skillTargets, targetName, agent, agents, project) {
 			return "skill_target_mismatch", strings.Join(skillTargets, ", ")
 		}
 	}
