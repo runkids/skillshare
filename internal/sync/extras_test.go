@@ -2041,39 +2041,64 @@ func TestExtraRemovals_FileMovedToAnotherExtra(t *testing.T) {
 	}
 }
 
-// An earlier extra takes a link over only when what it puts there works, and
-// with force also when the link is live.
+// Whether a link is left for the later extra to remove depends on what the
+// earlier one can put in its place.
 func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 	if !CanCreateFileLink() {
 		t.Skip("file links unavailable")
 	}
+	merge, copied, converted := config.ExtraTargetConfig{}, config.ExtraTargetConfig{Mode: "copy"}, config.ExtraTargetConfig{Extension: "same"}
 	for _, tt := range []struct {
-		name  string
-		force bool
-		want  int
-	}{{"dead source link", false, 1}, {"live link, force", true, 0}} {
+		name   string
+		target config.ExtraTargetConfig
+		source string // what x.md is in the earlier extra
+		force  bool   // x.md is still in the later extra, whose filter leaves it out
+		want   int
+	}{
+		{"merge, dead link", merge, "dead", false, 1},
+		{"merge, folder link", merge, "folder", false, 0},
+		{"merge, file, force", merge, "file", true, 0},
+		{"copy, dead link", copied, "dead", false, 0},
+		{"copy, folder link", copied, "folder", false, 1},
+		{"extension, dead link", converted, "dead", false, 1},
+		{"extension, folder link", converted, "folder", false, 1},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			later, tgt := setupExtrasTest(t, map[string]string{"stay.md": "", "x.md": "later"})
-			first := t.TempDir()
+			first, folder := t.TempDir(), t.TempDir()
+			tt.target.Path = tgt
 			run := func(dryRun bool) int {
-				opts := ExtraRunOptions{DryRun: dryRun, Force: tt.force, ResolvePath: config.ExpandPath, Previewed: map[string]bool{}}
-				RunExtraTargets(config.ExtraConfig{Name: "first", Targets: []config.ExtraTargetConfig{{Path: tgt}}}, first, opts)
+				opts := ExtraRunOptions{
+					DryRun: dryRun, Force: tt.force, ResolvePath: config.ExpandPath, Previewed: map[string]bool{},
+					ResolveExtension: func(ext string) (*ExtensionSpec, error) {
+						if ext == "" {
+							return nil, nil
+						}
+						return &ExtensionSpec{Run: []string{"cat"}}, nil
+					},
+				}
+				RunExtraTargets(config.ExtraConfig{Name: "first", Targets: []config.ExtraTargetConfig{tt.target}}, first, opts)
 				extra := config.ExtraConfig{Name: "later", Targets: []config.ExtraTargetConfig{{Path: tgt, Exclude: []string{"x.md"}}}}
 				return RunExtraTargets(extra, later, opts).Targets[0].Result.Pruned
 			}
 			if err := os.Symlink(filepath.Join(later, "x.md"), filepath.Join(tgt, "x.md")); err != nil {
 				t.Fatal(err)
 			}
-			x := filepath.Join(first, "x.md")
-			if tt.force {
-				if err := os.WriteFile(x, []byte("first"), 0644); err != nil {
-					t.Fatal(err)
-				}
-			} else {
+			if !tt.force {
 				os.Remove(filepath.Join(later, "x.md"))
-				if err := os.Symlink("nowhere", x); err != nil {
-					t.Fatal(err)
-				}
+			}
+			x := filepath.Join(first, "x.md")
+			var err error
+			switch tt.source {
+			case "file":
+				err = os.WriteFile(x, []byte("first"), 0644)
+			case "folder":
+				err = os.Symlink(folder, x)
+			case "dead":
+				err = os.Symlink(filepath.Join(folder, "nowhere"), x)
+			}
+			if err != nil {
+				t.Fatal(err)
 			}
 			if preview, pruned := run(true), run(false); preview != tt.want || pruned != tt.want {
 				t.Errorf("dry run counted %d, sync removed %d, want %d", preview, pruned, tt.want)

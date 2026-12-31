@@ -758,9 +758,8 @@ func ExtraRemovals(name, sourcePath string, target config.ExtraTargetConfig, fil
 	return firstPreviewed(opts.Previewed, target.Path, removed), empty.KeptSources()
 }
 
-// claimPreviewed adds to seen the links that this extra replaces with a file or
-// link that works: an extra after it that shares the folder no longer removes
-// them. outputExt is what its extension, if any, names the files.
+// claimPreviewed adds to seen the links that this extra replaces: an extra after
+// it that shares the folder no longer removes them. outputExt is what its extension, if any, names the files.
 func claimPreviewed(seen map[string]bool, sourcePath string, target config.ExtraTargetConfig, mode, outputExt string, force bool, files []string) {
 	if seen == nil || mode != "copy" && (mode != "merge" || !canCreateFileLink()) {
 		return
@@ -775,10 +774,23 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 		if info, err := os.Lstat(path); err != nil || !utils.IsLinkMode(path, info.Mode()) {
 			continue
 		}
-		if _, err := os.Stat(src); err == nil && (force || !KeepsLink(path, sourcePath, src)) {
+		if replacesLink(src, mode, target.Extension != "") && (force || !KeepsLink(path, sourcePath, src)) {
 			seen[previewedKey(path)] = true
 		}
 	}
+}
+
+// replacesLink reports whether nothing is left for a later extra to remove once
+// sync has put src where a link was.
+func replacesLink(src, mode string, converted bool) bool {
+	info, err := os.Stat(src)
+	switch {
+	case converted: // a failed conversion leaves the link
+		return err == nil && !info.IsDir()
+	case mode == "copy": // skips a folder, and removes the link before a copy that fails
+		return err != nil || !info.IsDir()
+	}
+	return err == nil // a link to a missing file is broken again
 }
 
 // previewedKey names path the same however its folder is spelled.
