@@ -177,3 +177,62 @@ func TestFileCopyChanges(t *testing.T) {
 		t.Fatalf("equal copy: want no changes, got %+v", got)
 	}
 }
+
+func TestDiffFile(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "src.md"), filepath.Join(dir, "dst.md")
+	mustWrite(t, src, "line one\nline two\n")
+
+	// Source only -> add
+	diffs, err := DiffFile(src, dst, "team__src.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diffs) != 1 || diffs[0].Action != "add" || diffs[0].RelPath != "team__src.md" {
+		t.Fatalf("add: got %+v", diffs)
+	}
+
+	// Differing content -> modify with Patch reading srcFile/dstFile directly
+	mustWrite(t, dst, "line one\nold two\n")
+	diffs, err = DiffFile(src, dst, "team__src.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diffs) != 1 || diffs[0].Action != "modify" || diffs[0].RelPath != "team__src.md" {
+		t.Fatalf("modify: got %+v", diffs)
+	}
+	patch := diffs[0].Patch("", "")
+	if !strings.Contains(patch, "- old two") || !strings.Contains(patch, "+ line two") {
+		t.Fatalf("patch missing expected diff lines:\n%s", patch)
+	}
+
+	// Identical content -> empty
+	mustWrite(t, dst, "line one\nline two\n")
+	diffs, err = DiffFile(src, dst, "team__src.md")
+	if err != nil || len(diffs) != 0 {
+		t.Fatalf("equal: got %+v, err=%v", diffs, err)
+	}
+
+	// Destination only -> delete
+	diffs, err = DiffFile("", dst, "orphan.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diffs) != 1 || diffs[0].Action != "delete" || diffs[0].RelPath != "orphan.md" {
+		t.Fatalf("delete: got %+v", diffs)
+	}
+}
+
+func TestDiffFileDoesNotFollowTargetLink(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "agent.md"), filepath.Join(dir, "link.md")
+	external := filepath.Join(t.TempDir(), "outside.md")
+	mustWrite(t, src, "source")
+	mustWrite(t, external, "outside")
+	if err := os.Symlink(external, dst); err != nil {
+		t.Fatal(err)
+	}
+	if diffs, err := DiffFile(src, dst, "agent.md"); err != nil || len(diffs) != 0 {
+		t.Fatalf("unexpected diff for link: %+v, %v", diffs, err)
+	}
+}
