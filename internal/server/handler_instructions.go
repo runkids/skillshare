@@ -232,7 +232,7 @@ func convertMethods(it config.InstructionsTarget, exists, project, shared bool) 
 	switch {
 	case project && filepath.Base(it.Fallback) == instructions.AgentsFile && shared:
 		blocked[instructions.MethodRename] = "shared"
-	case project && filepath.Base(it.Fallback) == instructions.AgentsFile:
+	case project && filepath.Base(it.Fallback) == instructions.AgentsFile && !instructions.HasProjectOverride(it):
 		methods = append(methods, instructions.MethodRename)
 	default:
 		blocked[instructions.MethodRename] = "global"

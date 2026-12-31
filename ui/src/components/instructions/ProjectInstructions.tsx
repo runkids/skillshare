@@ -44,8 +44,8 @@ export default function ProjectInstructions({
   const shim = async (r: ProjectInstructionsReach) => {
     setBusy(r.target);
     try {
-      await api.addProjectInstructionsShim(r.target);
-      toast(t('instructions.project.shimDone', { name: r.target, file: r.file }), 'success');
+      const { target } = await api.addProjectInstructionsShim(r.target);
+      toast(t('instructions.project.shimDone', { name: r.target, file: target.file }), 'success');
       void invalidate(queryClient, 'instructionsChanged');
     } catch (err) {
       toast(instructionsErrorMessage(err, t), 'error');

@@ -185,6 +185,13 @@ func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 	modes := map[string]bool{}
 	var embedded map[string]string
 	for i, src := range site.sources {
+		// Several project instruction paths can link to the same file.
+		// Keep all paths for preview validation, but inspect its block once.
+		if in.ProjectRoot != "" && slices.ContainsFunc(site.sources[:i], func(prev GuidanceSource) bool {
+			return prev.Write == src.Write
+		}) {
+			continue
+		}
 		data, err := os.ReadFile(src.Read)
 		if err != nil && !os.IsNotExist(err) {
 			site.State, site.Detail, site.File = "broken", "unreadable", src.Write
