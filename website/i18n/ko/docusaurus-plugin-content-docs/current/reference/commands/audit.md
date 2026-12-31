@@ -197,7 +197,7 @@ Skill은 설치 중 자동으로 스캔됩니다. `audit.block_threshold`(기본
 
 ```bash
 skillshare install /path/to/evil-skill
-# Error: security audit failed: critical threats detected in skill
+# ✗ blocked by security audit (use --force to override)
 
 skillshare install /path/to/evil-skill --force
 # 경고와 함께 설치됨 (주의해서 사용)

@@ -208,7 +208,7 @@ targets:
 **需要注意的地方：**
 - **名稱衝突** — 如果兩個工具安裝了同名的 Skill，最後一次 sync/install 會勝出。避免用兩個工具安裝同一個 Skill。
 - **copy 模式** — 若其他工具編輯了副本，正常更新時會保留副本並顯示警告。使用 `sync --force` 覆寫前，請先用 `skillshare diff` 檢查。
-- **`npx skills list` 不會顯示 skillshare 的 Skill** — npx skills CLI 是透過 lock 檔案（`~/.agents/.skill-lock.json`）追蹤安裝項目，而非掃描目錄。由 skillshare 同步的 Skill 不會出現在 `npx skills list -g` 中，但 Agent CLI **看得到**它們。
+- **全域與專案清單** — `npx skills list` 會列出目前專案的技能。要查看全域技能，請用 `npx skills list -g`。1.12.2 版可能會將同步到 `~/.agents/skills` 的符號連結顯示為 `Source: untracked`。這些技能仍由 Skillshare 管理。
 - **其他 Agent 專屬的 Target 仍然有用** — `universal` 與 `claude` 指向不同的路徑（`~/.agents/skills` 對比 `~/.claude/skills`）。同時選用兩者是安全且不重複的。
 
 **建議的工作流程：**

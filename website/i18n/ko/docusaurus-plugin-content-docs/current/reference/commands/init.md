@@ -74,7 +74,7 @@ stdin 또는 stdout이 터미널이 아니면(CI, 스크립트, AI agent) `init`
 `init`은 skill source 디렉터리만 생성합니다. 그 옆의 `agents/` 디렉터리는 `skillshare install`처럼 agent를 추가하는 첫 명령이 생성합니다. agent를 직접 작성하려면 먼저 폴더를 만드세요. `--git-root agents`를 지정하면 git으로 관리하기 위해 init이 만듭니다. agent 파일 형식은 [Agents](/docs/understand/agents)를 참고하세요.
 
 :::info Universal target
-AI CLI가 감지되면, `init`은 자동으로 **universal** target(`~/.agents/skills`)을 추천합니다. 이는 [vercel-labs/skills](https://github.com/vercel-labs/skills)(`npx skills list`)가 사용하는 공유 디렉터리로, 호환되는 모든 agent에 한 번에 skill을 제공합니다.
+AI CLI가 감지되면, `init`은 자동으로 **universal** target(`~/.agents/skills`)을 추천합니다. 이는 [vercel-labs/skills](https://github.com/vercel-labs/skills)(`npx skills list -g`)가 사용하는 공유 디렉터리로, 호환되는 모든 agent에 한 번에 skill을 제공합니다.
 :::
 
 :::tip Agents source path

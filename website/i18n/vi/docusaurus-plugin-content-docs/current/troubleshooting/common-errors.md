@@ -93,7 +93,7 @@ Với một tiện ích mở rộng, `X is the source file itself, which the con
 
 ## Lỗi target
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **Nguyên nhân:** Thư mục skill chưa tồn tại.
 
@@ -103,7 +103,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **Nguyên nhân:** Cảnh báo rằng đường dẫn không tuân theo quy ước.
 
@@ -112,7 +112,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # Ưu tiên
 ```
 
-### `target directory already exists with files`
+### Thư mục đích đã có file
 
 **Nguyên nhân:** Target đã có file sẵn có thể bị ghi đè.
 
@@ -263,7 +263,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # Rồi thêm khóa công khai vào GitHub → Settings → SSH keys
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **Nguyên nhân:** Repo remote đi trước local.
 
@@ -273,21 +273,9 @@ skillshare pull   # Lấy thay đổi remote trước
 skillshare push   # Giờ push hoạt động
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**Nguyên nhân:** Bạn có các thay đổi local chưa được push.
-
-**Giải pháp:**
-```bash
-# Lựa chọn 1: Push thay đổi của bạn trước
-skillshare push -m "Local changes"
-skillshare pull
-
-# Lựa chọn 2: Bỏ các thay đổi local
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+Kho nguồn có thay đổi chưa commit. Kiểm tra trước khi chạy `skillshare push`, rồi thử lại `skillshare pull`. Để giữ thay đổi ở máy này, chạy `git stash -u` trong kho mà CLI hiển thị, sau đó pull và chạy `git stash pop` trong cùng kho.
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -386,7 +374,7 @@ Hoặc dùng tính năng vô hiệu hóa một cú nhấp trên trang Git Sync c
 
 ## Lỗi cài đặt
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **Nguyên nhân:** Một skill cùng tên đã được cài đặt.
 
@@ -513,7 +501,7 @@ Git for Windows bao gồm Git LFS.
 
 Nếu thông báo nói các file *không thể tải xuống* thay vào đó, Git LFS đã được cài đặt nhưng kho lưu trữ của repo từ chối việc tải xuống, ví dụ vì hạn mức Git LFS của chủ sở hữu đã dùng hết. Hãy thử lại sau, hoặc hỏi chủ sở hữu repo.
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **Nguyên nhân:** Source không có file SKILL.md hợp lệ.
 
@@ -569,20 +557,11 @@ skillshare update _repo-name
 
 ## Lỗi audit
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**Nguyên nhân:** Skill chứa các mẫu khớp với các mối đe dọa bảo mật nghiêm trọng (tiêm prompt, rò rỉ dữ liệu, truy cập thông tin đăng nhập).
+Một phát hiện đã đạt ngưỡng chặn hiện tại (mặc định là `CRITICAL`). Kiểm tra file và dòng được báo trong nguồn trước khi thử lại. Với thư mục cục bộ, chạy `skillshare audit /path/to/skill`.
 
-**Giải pháp:**
-```bash
-# Xem xét các phát hiện
-skillshare audit <skill-name>
-
-# Nếu bạn tin cậy source, cài đặt bắt buộc
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **Nguyên nhân:** Skill chứa các ký tự Unicode vô hình, có thể là sản phẩm phụ của sao chép-dán hoặc cố ý che giấu. Một ký tự nối có độ rộng bằng không giữa hai emoji, vốn tạo thành emoji chẳng hạn một gia đình, không bị báo cáo (xem [công cụ audit](/docs/understand/audit-engine)).
 
@@ -680,11 +659,10 @@ skillshare sync -g
 
 Nếu bạn đã thay đổi một đường dẫn dưới `extras`, cũng chạy `skillshare sync extras -g`.
 
-### `skill name 'X' is defined in multiple places`
+### `duplicate skill names`
 
-**Nguyên nhân:** Nhiều skill có cùng trường `name` và đáp xuống cùng một target.
+Hai skill có cùng tên trên một target. Với `prefixed`, tên gốc khác nhau vẫn có thể trùng nhau sau khi thêm tiền tố. Đổi tên skill cục bộ hoặc dùng bộ lọc `include` và `exclude`. Với skill được theo dõi, hãy dùng bộ lọc. Chỉ trong chế độ `prefixed`, bạn mới có thể theo dõi lại kho với `--name` để đổi tiền tố.
 
-**Giải pháp:** Đổi tên một trong số chúng (thư mục của nó và tên trong SKILL.md của nó) hoặc dùng bộ lọc `include`/`exclude` để định tuyến chúng tới các target khác nhau:
 ```yaml
 # Lựa chọn 1: Đổi tên thư mục và tên trong SKILL.md của nó
 name: team-a-skill-name
@@ -750,11 +728,9 @@ skillshare backup -p --all           # Giống như trên (thu hẹp tới agent
 
 Cùng rule áp dụng cho `restore`: `restore is not supported in project mode (except for agents)`.
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**Nguyên nhân:** Một tên file agent hoặc trường frontmatter `name:` chứa các ký tự ngoài tập được phép.
-
-**Giải pháp:** Tên agent chỉ được dùng `a-z`, `0-9`, `_`, `-`, `.`. Đổi tên file (và cập nhật trường `name:` của nó cho khớp) để chúng dùng chung một tên chuẩn.
+Kiểm tra mục agent trong `config.yaml` của dự án. Tên của từng agent không được để trống, bắt đầu bằng dấu chấm hoặc chứa dấu gạch chéo hay gạch chéo ngược. Đặt thư mục trong `group`.
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 

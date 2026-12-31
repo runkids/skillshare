@@ -56,7 +56,7 @@ Describe when this skill should be used.
 ### `name`
 
 The skill identifier. Used for:
-- Invoking the skill (e.g., `/skill:my-skill`)
+- Invoking the skill (e.g., `/my-skill` in Claude Code or `/skill:my-skill` in Pi)
 - Collision detection
 - Display in skill lists
 

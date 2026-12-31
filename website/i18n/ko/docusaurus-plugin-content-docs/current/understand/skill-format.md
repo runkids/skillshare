@@ -55,7 +55,7 @@ Describe when this skill should be used.
 ### `name`
 
 skill 식별자입니다. 다음에 사용됩니다:
-- skill 호출 (예: `/skill:my-skill`)
+- skill 호출 (예: Claude Code에서는 `/my-skill`, Pi에서는 `/skill:my-skill`)
 - 충돌 감지
 - skill 목록에서의 표시
 

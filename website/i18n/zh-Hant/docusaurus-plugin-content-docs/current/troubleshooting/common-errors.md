@@ -92,7 +92,7 @@ sources:
 
 ## Target 錯誤
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **原因：** Skill 目錄尚不存在。
 
@@ -102,7 +102,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **原因：** 提醒路徑不符合慣例。
 
@@ -111,7 +111,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # 建議做法
 ```
 
-### `target directory already exists with files`
+### 目標目錄中已有檔案
 
 **原因：** Target 已有可能被覆寫的既有檔案。
 
@@ -230,7 +230,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # 然後把公開金鑰加到 GitHub → Settings → SSH keys
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **原因：** Remote 儲存庫領先於本地。
 
@@ -240,21 +240,9 @@ skillshare pull   # 先取得 remote 的變更
 skillshare push   # 現在可以 push 了
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**原因：** 你有尚未 push 的本地變更。
-
-**解決方法：**
-```bash
-# 選項 1：先 push 你的變更
-skillshare push -m "Local changes"
-skillshare pull
-
-# 選項 2：捨棄本地變更
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+來源儲存庫有尚未提交的變更。確認內容後執行 `skillshare push`，再重試 `skillshare pull`。若只想保留在本機，請在 CLI 顯示的儲存庫執行 `git stash -u`，拉取後在同一儲存庫執行 `git stash pop`。
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -361,7 +349,7 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 
 ## 安裝錯誤
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **原因：** 已安裝同名的 Skill。
 
@@ -488,7 +476,7 @@ Git for Windows 已內含 Git LFS。
 
 如果訊息說的是檔案 *could not be downloaded*，代表 Git LFS 已經安裝，但 repository 的儲存空間拒絕下載，例如擁有者的 Git LFS 額度已用完。請稍後再試，或聯絡 repository 擁有者。
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **原因：** Source 沒有有效的 SKILL.md 檔案。
 
@@ -538,20 +526,11 @@ skillshare update _repo-name
 
 ## 稽核錯誤
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**原因：** 該 Skill 包含符合重大安全威脅的樣式（Prompt injection、資料外洩、憑證存取）。
+掃描結果達到目前的封鎖門檻（預設為 `CRITICAL`）。重試前請檢查來源檔案中標示的行。若是本機資料夾，可執行 `skillshare audit /path/to/skill`。
 
-**解決方法：**
-```bash
-# 檢視發現的問題
-skillshare audit <skill-name>
-
-# 如果你信任此 Source，強制安裝
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **原因：** 該 Skill 包含隱藏的 Unicode 字元，可能是複製貼上留下的痕跡，也可能是刻意的混淆手法。兩個表情符號之間的零寬度連接字元（用於組合家庭等表情符號）不會被回報（參見[Audit Engine](/docs/understand/audit-engine)）。
 
@@ -649,11 +628,10 @@ skillshare sync -g
 
 如果改了 `extras` 底下的路徑，也要執行 `skillshare sync extras -g`。
 
-### `skill name 'X' is defined in multiple places`
+### `duplicate skill names`
 
-**原因：** 多個 Skill 有相同的 `name` 欄位，且會落在同一個 Target 上。
+兩個技能在同一目標上的名稱衝突。使用 `prefixed` 時，即使原名不同，加上前綴後也可能重名。可以重新命名本機技能，或使用 `include` 和 `exclude` 篩選。對於追蹤中儲存庫的技能，請使用篩選條件。只有在 `prefixed` 模式下，才能用 `--name` 重新追蹤儲存庫來變更前綴。
 
-**解決方法：** 重新命名其中一個（資料夾和 SKILL.md 中的名稱），或使用 `include`/`exclude` 篩選條件，將它們導向不同的 Target：
 ```yaml
 # 選項 1：資料夾和 SKILL.md 中的名稱一起改
 name: team-a-skill-name
@@ -719,11 +697,9 @@ skillshare backup -p --all           # 效果相同（會縮小範圍到 Agent�
 
 `restore` 也套用相同規則：`restore is not supported in project mode (except for agents)`。
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**原因：** Agent 的檔名或 `name:` frontmatter 欄位包含允許字元集之外的字元。
-
-**解決方法：** Agent 名稱只能使用 `a-z`、`0-9`、`_`、`-`、`.`。重新命名檔案（並同步更新其 `name:` 欄位），讓兩者共用同一個標準名稱。
+檢查專案 `config.yaml` 中的 agent 設定。個別 agent 的名稱不可留空、以句點開頭或包含斜線或反斜線。請用 `group` 指定資料夾。
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 

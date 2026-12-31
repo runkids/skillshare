@@ -209,7 +209,7 @@ Target `universal` trỏ tới `~/.agents/skills`, cùng thư mục được [np
 **Điều cần lưu ý:**
 - **Trùng tên** — Nếu cả hai công cụ cài đặt skill cùng tên, lần sync/cài đặt cuối cùng sẽ thắng. Tránh cài đặt cùng một skill qua cả hai công cụ.
 - **Copy mode** — Nếu công cụ khác sửa một bản sao được quản lý, lần cập nhật source bình thường sẽ giữ bản sao đã sửa và cảnh báo bạn. Kiểm tra `skillshare diff` trước khi dùng `sync --force`, lệnh này sẽ thay thế nó.
-- **`npx skills list` sẽ không hiển thị skill của skillshare** — npx skills CLI theo dõi cài đặt qua lockfile (`~/.agents/.skill-lock.json`), không phải bằng cách quét thư mục. Skill được skillshare sync sẽ không xuất hiện trong `npx skills list -g`, nhưng chúng **vẫn** hiển thị với agent CLI.
+- **Danh sách toàn cục và dự án** — `npx skills list` kiểm tra dự án. Dùng `npx skills list -g` để xem các skill toàn cục. Phiên bản 1.12.2 có thể hiển thị các symlink được đồng bộ vào `~/.agents/skills` với nhãn `Source: untracked`. Skillshare vẫn quản lý các skill này.
 - **Các target riêng cho agent khác vẫn hữu ích** — `universal` và `claude` trỏ tới các đường dẫn khác nhau (`~/.agents/skills` so với `~/.claude/skills`). Chọn cả hai là an toàn và không dư thừa.
 
 **Quy trình khuyến nghị:**

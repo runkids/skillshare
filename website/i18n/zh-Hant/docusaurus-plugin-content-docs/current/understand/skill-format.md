@@ -55,7 +55,7 @@ Describe when this skill should be used.
 ### `name`
 
 Skill 的識別碼。用於：
-- 呼叫 skill（例如 `/skill:my-skill`）
+- 呼叫 skill（例如 在 Claude Code 使用 `/my-skill`，在 Pi 使用 `/skill:my-skill`）
 - 衝突偵測
 - 在 skill 清單中顯示
 

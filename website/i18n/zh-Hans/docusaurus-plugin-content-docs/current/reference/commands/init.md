@@ -74,7 +74,7 @@ stdin 或 stdout 不是终端时（CI、脚本、AI agent），`init` 不会提�
 `init` 只创建 skills source 目录。与之并列的 `agents/` 目录由第一个添加 agent 的命令（例如 `skillshare install`）创建；如需手动编写 agent，请先创建该文件夹。使用 `--git-root agents` 时，init 会创建它以便 git 管理。agent 文件格式参见 [Agents](/docs/understand/agents)。
 
 :::info Universal target
-当检测到任意 AI CLI 时，`init` 会自动推荐 **universal** target（`~/.agents/skills`）。这是 [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list`）所使用的共享目录，可一次性为所有兼容的 agent 提供 skills。
+当检测到任意 AI CLI 时，`init` 会自动推荐 **universal** target（`~/.agents/skills`）。这是 [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list -g`）所使用的共享目录，可一次性为所有兼容的 agent 提供 skills。
 :::
 
 :::tip Agents source path

@@ -92,7 +92,7 @@ extension을 사용할 때 나타나는 `X is the source file itself, which the 
 
 ## Target Errors
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **Cause:** skill 디렉터리가 아직 존재하지 않습니다.
 
@@ -102,7 +102,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **Cause:** 경로가 관례를 따르지 않는다는 경고입니다.
 
@@ -111,7 +111,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # 권장
 ```
 
-### `target directory already exists with files`
+### 대상 디렉터리에 기존 파일이 있음
 
 **Cause:** Target에 덮어써질 수 있는 기존 파일이 있습니다.
 
@@ -230,7 +230,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # 그런 다음 공개 키를 GitHub → Settings → SSH keys에 추가
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **Cause:** Remote repository가 로컬보다 앞서 있습니다.
 
@@ -240,21 +240,9 @@ skillshare pull   # 먼저 remote 변경 사항 받기
 skillshare push   # 이제 push가 동작함
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**Cause:** 아직 push되지 않은 로컬 변경 사항이 있습니다.
-
-**Solution:**
-```bash
-# 옵션 1: 먼저 변경 사항 push
-skillshare push -m "Local changes"
-skillshare pull
-
-# 옵션 2: 로컬 변경 사항 폐기
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+소스 저장소에 커밋하지 않은 변경 사항이 있습니다. 변경 사항을 검토하고 `skillshare push` 후 `skillshare pull`을 다시 실행하세요. 로컬에만 보관하려면 CLI에 표시된 저장소에서 `git stash -u`를 실행하고 pull 후 같은 위치에서 `git stash pop`을 실행하세요.
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -361,7 +349,7 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 
 ## Install Errors
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **Cause:** 동일한 이름의 skill이 이미 설치되어 있습니다.
 
@@ -488,7 +476,7 @@ Git for Windows에는 Git LFS가 포함되어 있습니다.
 
 메시지가 *could not be downloaded*라면 Git LFS는 설치되어 있지만 저장소의 스토리지가 다운로드를 거부한 것입니다. 예를 들어 소유자의 Git LFS 용량이 소진된 경우입니다. 나중에 다시 시도하거나 저장소 소유자에게 문의하세요.
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **Cause:** Source에 유효한 SKILL.md 파일이 없습니다.
 
@@ -538,20 +526,11 @@ skillshare update _repo-name
 
 ## Audit Errors
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**Cause:** skill이 중요 보안 위협(prompt injection, 데이터 유출, 자격 증명 접근)과 일치하는 패턴을 포함하고 있습니다.
+탐지 결과가 차단 기준(기본값 `CRITICAL`)에 도달했습니다. 다시 시도하기 전에 소스에서 표시된 파일과 줄을 확인하세요. 로컬 폴더라면 `skillshare audit /path/to/skill`을 실행하세요.
 
-**Solution:**
-```bash
-# 발견 항목 검토
-skillshare audit <skill-name>
-
-# Source를 신뢰한다면, 강제 설치
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **Cause:** skill에 보이지 않는 유니코드 문자가 포함되어 있으며, 이는 복사-붙여넣기 흔적이거나 의도적인 난독화일 수 있습니다. 두 이모지 사이의 zero-width joiner(가족 같은 이모지를 조합할 때 쓰임)는 보고하지 않습니다([Audit Engine](/docs/understand/audit-engine) 참고).
 
@@ -649,11 +628,10 @@ skillshare sync -g
 
 `extras`의 경로를 바꿨다면 `skillshare sync extras -g`도 실행하세요.
 
-### `skill name 'X' is defined in multiple places`
+### `duplicate skill names`
 
-**Cause:** 여러 skill이 동일한 `name` 필드를 가지고 있으며 같은 Target에 도달합니다.
+한 대상에서 두 skill이 같은 이름으로 해석됩니다. `prefixed` 모드에서는 원래 이름이 달라도 충돌할 수 있습니다. 로컬 skill의 이름을 바꾸거나 `include`와 `exclude` 필터를 사용하세요. 추적 중인 skill은 필터를 사용하세요. `prefixed` 모드에서만 `--name`으로 저장소를 다시 추적하여 접두사를 바꾸세요.
 
-**Solution:** 하나의 이름(폴더와 SKILL.md의 이름)을 바꾸거나, `include`/`exclude` 필터로 서로 다른 Target으로 라우팅하세요.
 ```yaml
 # 옵션 1: 폴더와 SKILL.md의 이름을 함께 변경
 name: team-a-skill-name
@@ -719,11 +697,9 @@ skillshare backup -p --all           # 위와 동일 (agent로 좁혀짐)
 
 `restore`에도 동일한 규칙이 적용됩니다: `restore is not supported in project mode (except for agents)`.
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**Cause:** agent 파일 이름 또는 `name:` frontmatter 필드에 허용되지 않은 문자가 포함되어 있습니다.
-
-**Solution:** Agent 이름은 `a-z`, `0-9`, `_`, `-`, `.`만 사용해야 합니다. 파일 이름을 바꾸고(`name:` 필드도 함께 업데이트해) 동일한 정식 이름을 공유하도록 하세요.
+프로젝트의 `config.yaml`에서 에이전트 항목을 확인하세요. 개별 에이전트 이름은 비워 두거나 점으로 시작할 수 없고 슬래시나 역슬래시를 포함할 수 없습니다. 폴더는 `group`에 지정하세요.
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 
