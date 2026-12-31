@@ -49,12 +49,12 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | No |
 | antigravity | `~/.gemini/GEMINI.md` (gemini와 같은 파일) | `AGENTS.md` | No |
 | antigravity-cli | `~/.gemini/GEMINI.md` (gemini와 같은 파일) | `AGENTS.md` | No |
-| claude | `~/.claude/CLAUDE.md`, 그리고 `~/.claude/rules/` | `CLAUDE.md`, `CLAUDE.md`가 없으면 `AGENTS.md`, 그리고 `.claude/rules/` | Yes |
+| claude | `~/.claude/CLAUDE.md`, 그리고 `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`가 모두 없을 때만 `AGENTS.md` (항상 `.claude/rules/`) | Yes |
 | cline | `~/.agents/AGENTS.md` (universal과 같은 파일), 그리고 `~/Documents/Cline/Rules/` | `AGENTS.md`, 그리고 `.clinerules/` | No |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`, 그리고 `~/.codebuddy/rules/` | `CODEBUDDY.md`, `CODEBUDDY.md`가 없으면 `AGENTS.md`, 그리고 `.codebuddy/rules/` | Yes |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | No |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md`를 우선하며 없으면 `AGENTS.md` | No |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | Yes |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | No |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` 및 `AGENTS.md` | No |
 | crow | `~/.agents/AGENTS.md` (universal과 같은 파일) | `AGENTS.md` | No |
 | cursor | 없음: 사용자 rules는 Cursor 설정에 있음 | `AGENTS.md` | No |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | No |
@@ -76,7 +76,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | No |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | No |
 | qoder | `~/.qoder/AGENTS.md`, 그리고 `~/.qoder/rules/` | `AGENTS.md`, 그리고 `.qoder/rules/` | Yes |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Yes |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` 및 `AGENTS.md` | Yes |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | No |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | No |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | No |
@@ -122,7 +122,7 @@ target 탭에서 **변환…** 을 클릭하면 그 내용을 다른 도구도 �
 | 방법 | 결과 | 사용 가능 조건 |
 |--------|--------|-----------|
 | **AGENTS.md로 옮기고 CLAUDE.md에서 가져오기** (권장) | 내용이 `AGENTS.md`로 옮겨집니다. `CLAUDE.md`에는 `@AGENTS.md` 한 줄과 claude만 이해하는 줄만 남습니다 | `@` import를 따르는 도구(claude) |
-| **CLAUDE.md 이름을 AGENTS.md로 변경** | `CLAUDE.md`가 제거되고 claude는 대신 `AGENTS.md`를 읽습니다 | 프로젝트에서만, 자기 파일이 없을 때 `AGENTS.md`를 읽는 도구. `CLAUDE.local.md`가 있거나 `CLAUDE.md`가 공유 `AGENTS.md`를 사용 중이면 거부됩니다(다음 sync 때 `CLAUDE.md`가 다시 생김) |
+| **CLAUDE.md 이름을 AGENTS.md로 변경** | `CLAUDE.md`가 제거되고 claude는 대신 `AGENTS.md`를 읽습니다 | 프로젝트에서만, 자기 파일이 없을 때 `AGENTS.md`를 읽는 도구. `.claude/CLAUDE.md` 또는 `CLAUDE.local.md`가 있거나 `CLAUDE.md`가 공유 `AGENTS.md`를 사용 중이면 거부됩니다(다음 sync 때 `CLAUDE.md`가 다시 생김) |
 | **AGENTS.md로 복사** | 두 파일이 모두 남아 따로 편집되므로 내용이 점점 달라집니다 | 항상 |
 
 파일 이름은 target에 따라 바뀝니다. gemini의 경우 대화상자는 **AGENTS.md로 복사**만
@@ -399,15 +399,15 @@ target에는 지침 파일을 포함해 파일 탭이 최대 세 개까지 표�
 
 | 읽는 방법 | 의미 |
 |-------------------|---------|
-| 직접 읽음 | 도구의 프로젝트 파일이 `AGENTS.md` |
+| 직접 읽음 | 도구의 프로젝트 파일이 `AGENTS.md`. copilot과 qwen은 자체 파일과 함께 `AGENTS.md`도 읽습니다 |
 | CLAUDE.md이(가) 없어서 AGENTS.md를 읽음 | claude가 `AGENTS.md`로 대체해서 읽음 |
 | CLAUDE.md에서 가져옴 | 도구의 자체 파일에 `@AGENTS.md` 줄이 있음 |
 | GEMINI.md이(가) 링크함 | 도구의 자체 파일이 `AGENTS.md`에 대한 symlink |
-| CLAUDE.md이(가) 있어서 claude은(는) AGENTS.md를 읽지 않습니다 | 도구의 자체 파일이 `AGENTS.md`를 가림 |
+| CLAUDE.md이(가) 있어서 claude은(는) AGENTS.md를 읽지 않습니다 | 도구의 자체 파일이 `AGENTS.md`를 가림. claude의 `.claude/CLAUDE.md` 및 `CLAUDE.local.md`, codex의 `AGENTS.override.md`도 마찬가지입니다 |
 | 기본적으로 GEMINI.md만 읽음 | 도구가 자체 파일을 읽지만 그 파일이 없음 |
 
-자체 파일만 읽는 도구에는 클릭 한 번으로 해결하는 방법이 있습니다. **@AGENTS.md 추가**는
-`CLAUDE.md` 맨 위에 import 줄을 추가하고(먼저 백업), **GEMINI.md 추가**는 `AGENTS.md`에
+codex의 `AGENTS.override.md`에는 자동 수정이 없습니다. **@AGENTS.md 추가**는
+`CLAUDE.md` 맨 위에 import 줄을 추가하고(기존 파일은 먼저 백업하고 없으면 생성), **GEMINI.md 추가**는 `AGENTS.md`에
 대한 링크로 `GEMINI.md`를 만듭니다.
 
 프로젝트에는 `AGENTS.md`가 하나뿐이므로 그룹으로 나눌 수 없습니다. 개인용과 업무용

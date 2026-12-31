@@ -567,3 +567,24 @@ func TestMemoryGuidance_ProjectFindsGuidanceInTheOwnFileOfAnAgentsReader(t *test
 		t.Errorf("qwen = %+v", got)
 	}
 }
+
+func TestMemoryGuidance_ProjectClaudeAlternateLinkKeepsPrimary(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "claude"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"CLAUDE.md", "AGENTS.md"} {
+		if err := os.WriteFile(filepath.Join(root, file), []byte("rules\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan := planGuidanceFor(t, s, `["claude"]`)
+	applyGuidance(t, s, `["claude"]`, plan.Token)
+	if err := os.Symlink("AGENTS.md", filepath.Join(root, "CLAUDE.local.md")); err != nil {
+		t.Fatal(err)
+	}
+	if got := guidanceState(t, s)["claude"]; got.State != "configured" || got.File != filepath.Join(root, "CLAUDE.md") {
+		t.Fatalf("lost primary guidance: %+v", got)
+	}
+}

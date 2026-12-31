@@ -41,7 +41,7 @@ type Reach struct {
 func ProjectReach(root, name string, it config.InstructionsTarget) Reach {
 	r := Reach{Target: name, File: filepath.ToSlash(it.Path)}
 	agents := filepath.Join(root, AgentsFile)
-	direct := it.ReadsAgents
+	direct := it.AdditionalPath != ""
 	files := it.Overrides
 	if filepath.Base(it.Path) == AgentsFile && filepath.Dir(it.Path) == "." {
 		direct = true
@@ -94,6 +94,34 @@ func leadsTo(path, agents string, imports bool) string {
 		return ReachImport
 	}
 	return ""
+}
+
+// ProjectSources lists the files to inspect for memory guidance, preferred
+// destination first. A link replaces only the file that supplies it.
+func ProjectSources(root string, it config.InstructionsTarget, reach Reach) []string {
+	agents := filepath.Join(root, AgentsFile)
+	var paths []string
+	if reach.Reads {
+		paths = append(paths, agents)
+	}
+	add := func(file string) {
+		path := filepath.Join(root, file)
+		if path != agents && (!reach.Reads || !pointsTo(path, agents)) {
+			paths = append(paths, path)
+		}
+	}
+	add(it.Path)
+	for _, file := range it.Overrides {
+		if fileExists(filepath.Join(root, file)) {
+			add(file)
+		}
+	}
+	return paths
+}
+
+// HasProjectOverride reports whether a resolved target would ignore AGENTS.md after rename.
+func HasProjectOverride(it config.InstructionsTarget) bool {
+	return overriding("", it) != ""
 }
 
 // overriding returns the first file besides the target's own one that stops it

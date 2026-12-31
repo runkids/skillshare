@@ -44,12 +44,12 @@ skillshare 知道以下指示文件：
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | 否 |
 | antigravity | `~/.gemini/GEMINI.md`（与 gemini 是同一个文件） | `AGENTS.md` | 否 |
 | antigravity-cli | `~/.gemini/GEMINI.md`（与 gemini 是同一个文件） | `AGENTS.md` | 否 |
-| claude | `~/.claude/CLAUDE.md`，以及 `~/.claude/rules/` | `CLAUDE.md`，没有 `CLAUDE.md` 时则为 `AGENTS.md`，以及 `.claude/rules/` | 是 |
+| claude | `~/.claude/CLAUDE.md`，以及 `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` 都不存在时才读取 `AGENTS.md` (始终读取 `.claude/rules/`) | 是 |
 | cline | `~/.agents/AGENTS.md`（与 universal 是同一个文件），以及 `~/Documents/Cline/Rules/` | `AGENTS.md`，以及 `.clinerules/` | 否 |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`，以及 `~/.codebuddy/rules/` | `CODEBUDDY.md`，没有 `CODEBUDDY.md` 时则为 `AGENTS.md`，以及 `.codebuddy/rules/` | 是 |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | 否 |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md` 优先，否则读取 `AGENTS.md` | 否 |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | 是 |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | 否 |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` 和 `AGENTS.md` | 否 |
 | crow | `~/.agents/AGENTS.md`（与 universal 是同一个文件） | `AGENTS.md` | 否 |
 | cursor | 无：User Rules 存在 Cursor 的设置里 | `AGENTS.md` | 否 |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | 否 |
@@ -71,7 +71,7 @@ skillshare 知道以下指示文件：
 | pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | 否 |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | 否 |
 | qoder | `~/.qoder/AGENTS.md`，以及 `~/.qoder/rules/` | `AGENTS.md`，以及 `.qoder/rules/` | 是 |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | 是 |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` 和 `AGENTS.md` | 是 |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | 否 |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | 否 |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | 否 |
@@ -115,7 +115,7 @@ skills 文件夹，Gemini CLI、Pi、OpenCode 等工具则是除了自己的文�
 | 方式 | 结果 | 适用 |
 |--------|--------|-----------|
 | **移到 AGENTS.md，CLAUDE.md 改为导入它**（推荐） | 内容移到 `AGENTS.md`。`CLAUDE.md` 只保留一行 `@AGENTS.md` 以及只有 claude 能理解的行 | 会展开 `@` import 的工具（claude） |
-| **将 CLAUDE.md 重命名为 AGENTS.md** | `CLAUDE.md` 被移除，claude 改为读取 `AGENTS.md` | 仅限项目，且工具在自己的文件不存在时会读取 `AGENTS.md`。存在 `CLAUDE.local.md` 时，或 `CLAUDE.md` 正在使用共享 `AGENTS.md` 时会被拒绝（下次 sync 会把 `CLAUDE.md` 重新建出来） |
+| **将 CLAUDE.md 重命名为 AGENTS.md** | `CLAUDE.md` 被移除，claude 改为读取 `AGENTS.md` | 仅限项目，且工具在自己的文件不存在时会读取 `AGENTS.md`。存在 `.claude/CLAUDE.md` 或 `CLAUDE.local.md` 时，或 `CLAUDE.md` 正在使用共享 `AGENTS.md` 时会被拒绝（下次 sync 会把 `CLAUDE.md` 重新建出来） |
 | **复制为 AGENTS.md** | 两个文件都保留并各自编辑，之后内容会逐渐不一致 | 始终可用 |
 
 文件名随 target 而定：对于 gemini，对话框只提供 **复制为 AGENTS.md**。使用第一种方式时，
@@ -369,15 +369,15 @@ universal 标签页上列出的工具没有 target 配置，因此无法更改�
 
 | 读取方式 | 含义 |
 |-------------------|---------|
-| 直接读取 | 该工具的项目文件就是 `AGENTS.md` |
+| 直接读取 | 该工具的项目文件就是 `AGENTS.md`。copilot 和 qwen 除了自己的文件也会读取 `AGENTS.md` |
 | 没有 CLAUDE.md，所以会读取 AGENTS.md | claude 回退到读取 `AGENTS.md` |
 | CLAUDE.md 导入了它 | 该工具自己的文件中有一行 `@AGENTS.md` |
 | GEMINI.md 链接到它 | 该工具自己的文件是指向 `AGENTS.md` 的 symlink |
-| 已有 CLAUDE.md，所以 claude 不会读取 AGENTS.md | 该工具自己的文件遮住了 `AGENTS.md` |
+| 已有 CLAUDE.md，所以 claude 不会读取 AGENTS.md | 该工具自己的文件遮住了 `AGENTS.md`。claude 的 `.claude/CLAUDE.md` 和 `CLAUDE.local.md`、codex 的 `AGENTS.override.md` 也有同样效果 |
 | 默认只读取 GEMINI.md | 该工具读取自己的文件，而该文件不存在 |
 
-只读取自己文件的工具可以一键修正：**添加 @AGENTS.md** 会在 `CLAUDE.md` 顶部加入 import 行
-（先备份），**添加 GEMINI.md** 会创建指向 `AGENTS.md` 的链接 `GEMINI.md`。
+codex 的 `AGENTS.override.md` 不提供一键修正。 **添加 @AGENTS.md** 会在 `CLAUDE.md` 顶部加入 import 行
+（文件存在时先备份，否则新建），**添加 GEMINI.md** 会创建指向 `AGENTS.md` 的链接 `GEMINI.md`。
 
 一个项目只有一份 `AGENTS.md`，因此无法分组。要把个人和工作的指令分开，请在 global mode
 下使用共享文件。

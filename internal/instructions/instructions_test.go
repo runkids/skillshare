@@ -576,3 +576,20 @@ func TestReadOrder_AgentsHiddenByAnotherFile(t *testing.T) {
 		}
 	}
 }
+
+func TestReadOrder_ProjectAdditionalFiles(t *testing.T) {
+	for target, file := range map[string]string{"claude": ".claude/CLAUDE.md", "codex": "AGENTS.override.md", "qwen": "AGENTS.md", "copilot": "AGENTS.md"} {
+		t.Run(target, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, file)
+			write(t, path, "rules\n")
+			it, _ := config.LookupInstructions(target, true)
+			for _, e := range ReadOrder(Resolve(it, root), false) {
+				if e.Path == path && e.Read {
+					return
+				}
+			}
+			t.Errorf("%s not counted", file)
+		})
+	}
+}

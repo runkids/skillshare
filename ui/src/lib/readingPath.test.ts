@@ -59,6 +59,16 @@ describe('what each target reads', () => {
     ]);
   });
 
+  it('names the guidance file separately from the project link', () => {
+    const picture = readingPath(
+      [{ ...reads('claude', 'link'), file: 'CLAUDE.local.md' }],
+      [hub('agents')],
+      [guided('claude', '/s/CLAUDE.md')],
+      WIDTH,
+    );
+    expect(picture.files.find((file) => !file.hub)?.names).toEqual(['CLAUDE.md']);
+  });
+
   it('gives a target both files when its own one carries the guidance', () => {
     const picture = readingPath(
       [reads('claude', 'import')],

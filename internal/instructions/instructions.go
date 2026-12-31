@@ -46,6 +46,7 @@ func Resolve(it config.InstructionsTarget, projectRoot string) config.Instructio
 		return filepath.Join(projectRoot, p)
 	}
 	it.Path, it.Fallback, it.Rules = abs(it.Path), abs(it.Fallback), abs(it.Rules)
+	it.AdditionalPath = abs(it.AdditionalPath)
 	it.Overrides = slices.Clone(it.Overrides)
 	for i, p := range it.Overrides {
 		it.Overrides[i] = abs(p)
@@ -58,8 +59,16 @@ func Resolve(it config.InstructionsTarget, projectRoot string) config.Instructio
 // target with a project fallback does not read.
 func ReadOrder(it config.InstructionsTarget, global bool) []Entry {
 	mainExists := fileExists(it.Path)
-	hidden := overriding("", it) != ""
+	hidden := HasProjectOverride(it)
 	out := []Entry{{Path: it.Path, Kind: KindMain, Exists: mainExists, Read: mainExists && !(hidden && filepath.Base(it.Path) == AgentsFile)}}
+	for _, path := range it.Overrides {
+		if fileExists(path) {
+			out = append(out, Entry{Path: path, Kind: KindMain, Exists: true, Read: true})
+		}
+	}
+	if it.AdditionalPath != "" && fileExists(it.AdditionalPath) {
+		out = append(out, Entry{Path: it.AdditionalPath, Kind: KindMain, Exists: true, Read: true})
+	}
 	if it.Fallback != "" {
 		exists := fileExists(it.Fallback)
 		out = append(out, Entry{Path: it.Fallback, Kind: KindFallback, Exists: exists, Read: exists && !mainExists && !hidden})

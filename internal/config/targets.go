@@ -94,7 +94,7 @@ type targetInstructions struct {
 
 // InstructionsTarget is a target's instruction file. Paths are tilde-expanded
 // in global mode and relative to the project root in project mode. Overrides
-// and ReadsAgents are set in project mode only.
+// and AdditionalPath are set in project mode only.
 type InstructionsTarget struct {
 	Path     string
 	Import   bool
@@ -105,8 +105,8 @@ type InstructionsTarget struct {
 	Fallback string
 	Rules    string
 
-	Overrides   []string // files that hide the project's AGENTS.md, besides Path
-	ReadsAgents bool     // the project's AGENTS.md is read as well as Path
+	Overrides      []string // files that hide the project's AGENTS.md, besides Path
+	AdditionalPath string   // project AGENTS.md read alongside Path
 }
 
 type targetSpec struct {
@@ -402,7 +402,10 @@ func specInstructions(spec targetSpec, project bool) (InstructionsTarget, bool) 
 	in := spec.Instructions
 	it := InstructionsTarget{Path: in.Global, Fallback: in.GlobalFallback, Import: in.Import, SameAs: in.SameAs, MaxChars: in.MaxChars, Rules: in.Rules.Global}
 	if project {
-		it = InstructionsTarget{Path: in.Project, Import: in.Import, Fallback: in.ProjectFallback, Rules: in.Rules.Project, ReadsAgents: in.ProjectAgents}
+		it = InstructionsTarget{Path: in.Project, Import: in.Import, Fallback: in.ProjectFallback, Rules: in.Rules.Project}
+		if in.ProjectAgents {
+			it.AdditionalPath = "AGENTS.md"
+		}
 		for _, path := range in.ProjectOverrides {
 			it.Overrides = append(it.Overrides, normalizeTargetPath(path))
 		}

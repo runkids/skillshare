@@ -131,7 +131,7 @@ file it changes or removes is backed up first.
 | Method | Result | Available |
 |--------|--------|-----------|
 | **Move to AGENTS.md, CLAUDE.md imports it** (recommended) | The content moves to `AGENTS.md`. `CLAUDE.md` keeps only an `@AGENTS.md` line and the lines only claude understands | Tools that follow `@` imports (claude) |
-| **Rename CLAUDE.md to AGENTS.md** | `CLAUDE.md` is removed and claude reads `AGENTS.md` in its place | Projects only, for a tool that reads `AGENTS.md` when its own file is missing. Refused while a `CLAUDE.local.md` exists, or while `CLAUDE.md` uses a shared `AGENTS.md` (the next sync would bring `CLAUDE.md` back) |
+| **Rename CLAUDE.md to AGENTS.md** | `CLAUDE.md` is removed and claude reads `AGENTS.md` in its place | Projects only, for a tool that reads `AGENTS.md` when its own file is missing. Refused while `.claude/CLAUDE.md` or `CLAUDE.local.md` exists, or while `CLAUDE.md` uses a shared `AGENTS.md` (the next sync would bring `CLAUDE.md` back) |
 | **Copy to AGENTS.md** | Both files stay and are edited separately, so they will drift apart | Always |
 
 The file names follow the target: for gemini the dialog offers **Copy to
@@ -469,8 +469,8 @@ whether each target can read it:
 | `CLAUDE.md` exists, so claude doesn't read `AGENTS.md` | The tool's own file hides `AGENTS.md`. For claude, `.claude/CLAUDE.md` and `CLAUDE.local.md` do too; for codex, `AGENTS.override.md` does |
 | Reads only `GEMINI.md` by default | The tool reads its own file, which doesn't exist |
 
-Tools that only read their own file get a one-click fix: **Add @AGENTS.md** adds the
-import line at the top of `CLAUDE.md` (backing it up first, or creating it), and **Add GEMINI.md**
+Codex has no one-click fix for `AGENTS.override.md`. For Claude, **Add @AGENTS.md** adds the
+import line at the top of `CLAUDE.md` (backing it up first, or creating it). For Gemini, **Add GEMINI.md**
 creates `GEMINI.md` as a link to `AGENTS.md`.
 
 A project has one `AGENTS.md`, so it can't be split into groups. To keep personal and
