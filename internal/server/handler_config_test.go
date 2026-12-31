@@ -652,3 +652,36 @@ func TestHandleAvailableTargets_ProjectGeminiUsesProjectRoot(t *testing.T) {
 		t.Error("global installation should not mark an empty project as using Gemini")
 	}
 }
+
+// In a project, the dashboard lists the tools project init finds: a Codex
+// project (.codex/config.toml) offers universal, not xcode-codex, and a
+// repository with only .github/workflows does not offer copilot.
+func TestHandleAvailableTargets_ProjectInitMarkers(t *testing.T) {
+	codex, codexRoot := newTestProjectServerWithExtras(t, nil)
+	if err := os.MkdirAll(filepath.Join(codexRoot, ".codex"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(codexRoot, ".codex", "config.toml"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, codex, "universal") {
+		t.Error("universal not detected in a Codex project")
+	}
+	if availableTargetDetected(t, codex, "xcode-codex") {
+		t.Error("xcode-codex detected in a Codex project")
+	}
+
+	github, githubRoot := newTestProjectServerWithExtras(t, nil)
+	if err := os.MkdirAll(filepath.Join(githubRoot, ".github", "workflows"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if availableTargetDetected(t, github, "copilot") {
+		t.Error("copilot detected through .github/workflows")
+	}
+	if err := os.WriteFile(filepath.Join(githubRoot, ".github", "copilot-instructions.md"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, github, "copilot") {
+		t.Error("copilot not detected through .github/copilot-instructions.md")
+	}
+}

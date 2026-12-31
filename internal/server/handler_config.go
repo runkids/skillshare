@@ -326,17 +326,15 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 	items := make([]availTarget, 0, len(defaults))
 	for name, tc := range defaults {
 		_, installed := targets[name]
-		// Check if the tool's config directory exists: its declared detect dir,
-		// else the parent of the skills path.
+		// Check whether the tool is set up: in a project, the folders and files
+		// init -p looks for under the project root; globally, its declared detect
+		// dir, else the parent of the skills path.
 		detected := false
-		if !installed && name == "gemini" {
-			if isProjectMode {
-				// Match project init even when the dashboard runs outside the project.
-				info, err := os.Stat(filepath.Join(projectRoot, filepath.Dir(tc.Path)))
-				detected = err == nil && info.IsDir()
-			} else {
-				detected = config.GeminiCLIInstalled()
-			}
+		if !installed && isProjectMode {
+			// Match project init even when the dashboard runs outside the project.
+			detected = config.ProjectTargetDetected(projectRoot, name, tc.Path)
+		} else if !installed && name == "gemini" {
+			detected = config.GeminiCLIInstalled()
 		} else if !installed {
 			probe := config.DetectDir(name)
 			if probe == "" {

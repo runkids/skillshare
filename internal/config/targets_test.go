@@ -841,3 +841,145 @@ func TestTargetAliasAmbiguousLegacyNames(t *testing.T) {
 		}
 	}
 }
+
+// A project's .github/ exists for workflows in most repositories, so copilot is
+// only found through files Copilot itself reads (issue #1774).
+func TestProjectTargetDetected_CopilotNeedsItsOwnFiles(t *testing.T) {
+	workflows := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(workflows, ".github", "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if ProjectTargetDetected(workflows, "copilot", ".github/skills") {
+		t.Error("copilot found through .github/workflows alone")
+	}
+
+	for _, marker := range []string{".github/copilot-instructions.md", ".github/mcp.json", ".github/agents", ".github/hooks", ".github/skills"} {
+		root := t.TempDir()
+		path := filepath.Join(root, filepath.FromSlash(marker))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if marker == ".github/copilot-instructions.md" || marker == ".github/mcp.json" {
+			if err := os.WriteFile(path, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if !ProjectTargetDetected(root, "copilot", ".github/skills") {
+			t.Errorf("copilot not found through %s", marker)
+		}
+	}
+
+	// Other tools' project folders do not mark Copilot.
+	others := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(others, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if ProjectTargetDetected(others, "copilot", ".github/skills") {
+		t.Error("copilot found through .claude/")
+	}
+}
+
+// A project's .codex/ (config.toml, hooks.json) belongs to Codex. init -p used
+// to set up xcode-codex, the assistant inside Xcode, instead (issues #1904, #1774).
+func TestProjectGroupDetected_CodexFindsUniversalNotXcode(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".codex", "config.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var detected []string
+	for _, g := range GroupedProjectTargets() {
+		if _, found := ProjectGroupDetected(root, g.Name, g.Path, g.Members); found {
+			detected = append(detected, g.Name)
+		}
+	}
+	if !slices.Equal(detected, []string{"universal"}) {
+		t.Errorf("detected %v, want only universal for a .codex/ project", detected)
+	}
+	if ProjectTargetDetected(root, "xcode-codex", ".codex/skills") {
+		t.Error("dashboard found xcode-codex in a Codex project")
+	}
+	if !ProjectTargetDetected(root, "universal", ".agents/skills") {
+		t.Error("dashboard did not find universal in a Codex project")
+	}
+}
+
+// The Xcode assistants never mark a project: .claude/ and .codex/ belong to
+// Claude Code and Codex.
+func TestProjectGroupDetected_XcodeTargetsNeverDetected(t *testing.T) {
+	for _, dir := range []string{".claude", ".codex"} {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range GroupedProjectTargets() {
+			if g.Name != "xcode-codex" && g.Name != "xcode-claude" {
+				continue
+			}
+			if _, found := ProjectGroupDetected(root, g.Name, g.Path, g.Members); found {
+				t.Errorf("%s detected with only %s/ present", g.Name, dir)
+			}
+		}
+		if ProjectTargetDetected(root, "xcode-claude", ".claude/skills") || ProjectTargetDetected(root, "xcode-codex", ".codex/skills") {
+			t.Errorf("dashboard found an Xcode target with only %s/", dir)
+		}
+	}
+	// Claude Code still owns .claude/ and .claude/skills.
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !ProjectTargetDetected(root, "claude", ".claude/skills") {
+		t.Error("claude not found through .claude/")
+	}
+}
+
+func TestTargetSpecs_ProjectDetectMetadata(t *testing.T) {
+	specs, err := loadTargetSpecs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]targetSpec{}
+	for _, s := range specs {
+		byName[s.Name] = s
+	}
+	for name, want := range map[string][]string{
+		"codex":        {".codex"},
+		"copilot":      {".github/copilot-instructions.md", ".github/agents", ".github/hooks", ".github/mcp.json"},
+		"xcode-codex":  {},
+		"xcode-claude": {},
+	} {
+		got := byName[name].ProjectDetect
+		if got == nil {
+			t.Errorf("%s has no project_detect metadata", name)
+			continue
+		}
+		if !slices.Equal(got, want) && len(got)+len(want) > 0 {
+			t.Errorf("%s project_detect = %v, want %v", name, got, want)
+		}
+	}
+	if byName["claude"].ProjectDetect != nil {
+		t.Errorf("claude project_detect = %v, want none (parent .claude/ still finds it)", byName["claude"].ProjectDetect)
+	}
+}
+
+func TestTargetSpec_ParsesProjectDetect(t *testing.T) {
+	var file targetsFile
+	if err := yaml.Unmarshal([]byte("targets:\n  - name: codex\n    project_detect: [\".codex\"]\n  - name: xcode-codex\n    project_detect: []\n  - name: claude\n"), &file); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got := file.Targets[0].ProjectDetect; !slices.Equal(got, []string{".codex"}) {
+		t.Errorf("codex ProjectDetect = %v", got)
+	}
+	if got := file.Targets[1].ProjectDetect; got == nil || len(got) != 0 {
+		t.Errorf("xcode-codex ProjectDetect = %#v, want declared empty", got)
+	}
+	if got := file.Targets[2].ProjectDetect; got != nil {
+		t.Errorf("claude ProjectDetect = %#v, want nil", got)
+	}
+}
