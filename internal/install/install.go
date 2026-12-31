@@ -16,6 +16,11 @@ import (
 
 // InstallOptions configures the install behavior
 type InstallOptions struct {
+	// Commands runs the install command of a command source; nil refuses it.
+	Commands *CommandRunner
+	// KeepCopy saves the skill at path before a command source replaces one that
+	// the same CLI provides; nil refuses, as for any other existing skill.
+	KeepCopy         func(path, name string) error
 	restoreGit       bool
 	Name             string // Override skill name
 	Kind             string // "skill", "agent", or "" (auto-detect)
@@ -254,6 +259,10 @@ type DiscoveryResult struct {
 	// tree-hash lookups, agent blob-hash lookups, and upstream path listing.
 	treeIndex     *repoTreeIndex
 	treeIndexDone bool
+
+	// listing marks a clone that holds only what discovery reads. FetchSelected
+	// downloads the rest; installing without it would copy half a skill.
+	listing bool
 }
 
 // HasAgents reports whether the discovery found any agents.
@@ -484,8 +493,8 @@ func (e *TrackKindAmbiguousError) Error() string {
 // the kind explicitly to avoid ambiguous install roots; in that case the
 // returned error is a *TrackKindAmbiguousError carrying the discovered counts.
 func InferTrackedKind(source *Source, explicitKind string) (string, error) {
-	if source.Type == SourceTypeArchive {
-		return "", fmt.Errorf("archive sources cannot be tracked")
+	if source.Type.IsPackage() {
+		return "", fmt.Errorf("archive and command sources cannot be tracked")
 	}
 	if err := normalizeTrackSource(source); err != nil {
 		return "", err

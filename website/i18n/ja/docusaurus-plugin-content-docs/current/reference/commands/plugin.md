@@ -40,6 +40,22 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `--machine-local` は、選択を共有設定ではなくこのマシンの plugin 状態に保存するため、ほかのマシンは共有設定の選択のままです。このマシンでは `sync plugins`、`update --all`、`check` がこの選択に従い、`list` と `inspect` は target に `enabled on this machine only` または `disabled on this machine only` と表示します。共有設定がすでに選んでいる内容を選んだ場合（たとえば、すでに有効な target への `enable --machine-local`）は、この上書きが解除されます。共有設定も変更する通常の `enable` や `disable` でも同様です。target や package を削除したときも解除されます。ほかのマシンが共有設定から削除した場合は、このマシンの次の sync やほかの変更のときに解除されます。
 
+## Pi Roam {#pi-roam}
+
+グローバルモードの **プラグイン → プラグインを追加** に Git リポジトリまたはローカルフォルダーを入力します。Pi Roam のマニフェストスキーマまたは `@earendil-works/pi-roam` のピア依存関係を検出し、Pi Roam 専用ならインストールのプレビューを自動表示します。`npm:` は対象一覧から Pi Roam を選ぶか、`pi-roam plugin install npm:@scope/package` を貼り付けてください。
+
+ローカルで稼働中の Pi Roam 1.12.x の default インスタンスの所有者が対象です。macOS と Linux では警告を確認し、有効にするプラグインを選んでインストールします。Pi Roam はソース全体をインストールするため、既定で有効なプラグインは未選択でも無効化前に実行されることがあります。Pi Roam 専用欄にインストール済みのソースが並びます。画面からのインストール後は自動で管理されます。その他のソースは「Skillshare で管理」を選び、確認してください。再インストールや有効状態の変更はありません。リモートソースも更新チェックに含まれます。更新前にバージョンまたはコミットと対象の全プラグインを確認してください。Windows では CLI でインストールします。以前の Pi アカウントが `pi-roam` なら先に名前と参照を変更してください。
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+`enable` と `disable` にはプラグイン名、`inspect`、`update`、`retry`（失敗時）、`unimport`（関連付け解除）、`remove` にはソースキーを指定します。削除は無効なものを含む全プラグインに影響します。依存関係とロックは Roam で確認します。`check` はネットワークで更新を確認します。
+
 ## コマンド
 
 | コマンド | 動作 |
@@ -62,6 +78,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 引数なしのコマンドはターミナルで不足している入力をプロンプトします。非インタラクティブな変更コマンドには明示的な入力が必要です。`sync` と `check` はすべての package を対象に動作でき、`update` は `--all`（`-a`）を指定するとすべての管理下 package を更新します。1 つの package を複数の Agent で更新する場合（`--target` なし、または 2 つ以上）も Agent ごとに同じように動作します。失敗した Agent は理由とともに報告され、ほかの Agent は更新され、コマンドは 0 以外で終了します。ほかに更新する Agent がない場合や、`--target` を 1 つだけ指定した場合は、更新はブロックされます。`sync --all` は plugin を含み**ません**。`sync plugins` を明示的に使うか、`--plugins` を付けて（`sync --all --plugins`）plugin sync を最後のステップとして実行してください。
 
 プラグインのソースにアクセスできない場合、パッケージ名を省略した `plugin check` と `plugin sync` は失敗したプラグイン名を表示し、残りの処理を続けてからゼロ以外の終了コードを返します。置き換え先のソースを取得できない場合は、既存のインストールを維持します。
+
+`check` と更新のプレビューは、各 plugin に含まれるものを一覧にします。インストール済みのバージョンになかったもの（hooks など）が新しいバージョンに加わると、完了した更新の結果も含めて `new since the installed version` の後に表示します（`check` と `update --dry-run` の `--json` では `addedComponents`）。
 
 `sync` は、この環境に CLI がインストールされていない Agent をスキップします。共有 config が一部の環境にしかない Agent に package をバインドしていても動作します。スキップした Agent ごとに `skipped: omp (not installed here)` のような行を 1 行表示し、残りを適用して終了コードは 0 のままです。`--json` では `skippedTargets` に一覧されます。スキップした binding は宣言、レシート、保留中の削除を保持するため、CLI をインストールした後の次の sync で完了します。その source は取得しないため、この環境に存在しなくてもかまいません。そのような環境で `sync --target omp` を指定した場合、インストール済みでも失敗する CLI、ほかのすべてのアクションは、これまでどおりブロックされます。
 
@@ -92,7 +110,7 @@ Claude marketplace の `git-subdir` は同じ GitHub リポジトリ内のフォ
 | `--into DIR` | unpack した skill を受け取る skills source のサブディレクトリ（`unpack`） |
 | `--force`, `-f` | `unpack`: plugin が所有していない skill とサーバーを置き換え、ローカルでの編集を上書きする。unpack 済み plugin の `update` と `remove`: ローカルでの編集も上書き・削除する。置き換えられた skill や削除された skill は trash に移る。[所有権](#unpack-ownership)を参照 |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`（`--threshold`, `-T`） | unpack した skill の audit オプション（`unpack`、unpack 済み plugin の `update`）。[audit](#unpack-audit)を参照 |
-| `--yes`, `-y` | command、args、URL が変わった MCP サーバーを確認なしで適用（`unpack`、unpack 済み plugin の `update`） |
+| `--yes`, `-y` | MCP サーバーを確認なしで追加または変更（`unpack`、unpack 済み plugin の `update`） |
 | `--json` | 機械可読な出力。TUI を無効化。失敗時は 0 以外で終了します。出力済みのプラン・結果がその失敗を示し、無効な設定などその他の失敗では `{"error": "..."}` を出力します |
 | `--no-tui` | インタラクティブメニューを無効化。`tui: false` でも同様 |
 | `--global`, `-g` | global Skillshare config とネイティブユーザースコープ |
@@ -123,8 +141,8 @@ skill と MCP サーバーは別々に選びます。それぞれ、次のうち
 | フラグ | 意味 | plugin が後から追加する項目 |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | 指定した項目のみ（include リスト） | `new upstream ... (not selected)` と報告され、追加されない |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | 指定した項目以外のすべて | 次の `update` で追加される |
-| `--all-skills` / `--all-mcp` | すべて（空の exclude リスト） | 次の `update` で追加される |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 指定した項目以外のすべて | 次の `update` で追加される。サーバーは[確認](#unpack-ownership)が必要 |
+| `--all-skills` / `--all-mcp` | すべて（空の exclude リスト） | 次の `update` で追加される。サーバーは[確認](#unpack-ownership)が必要 |
 | `--no-skills` / `--no-mcp` | この種類は何も選ばない | 追加されない |
 
 2 種類のうち少なくとも 1 つは選択する必要があり、include に指定した名前が plugin にない場合はエラーです。別の選択で `unpack` を再実行すると、新しい項目が追加され、選択から外れた項目は削除されます。
@@ -137,7 +155,8 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 - plugin が所有していない同名の skill またはサーバーがあると、`unpack` は停止します。`--force` で置き換えられ、置き換えられた skill は先に trash に移るため復元できます。
 - plugin が書き込んだ後に編集された skill やサーバーは、`update` でスキップされ、`modified` と報告されます。`update --force` で上書きされ、編集された skill は先に trash に移ります。
-- サーバーの実行内容（command、args、URL）が変わる更新は、確認するまで停止します。ターミナルでは Skillshare が確認し、それ以外では `--yes` を付けて再実行します。確認は表示されたコミットに対して有効なため、ソースが先に進んでいた場合は拒否されます。
+- サーバーを追加する更新や、サーバーが実行または受け取る内容（command、args、URL、`env`、headers、bearer token）が変わる更新は、確認するまで停止します。`unpack` は選択したサーバーを確認なしで追加します。ただし、前回の unpack 以降に plugin が追加したサーバーは、`--mcp` で名前を指定しない限り確認します。ターミナルでは Skillshare が確認し、それ以外では `--yes` を付けて再実行します。確認は表示されたコミットに対して有効なため、ソースが先に進んでいた場合は拒否されます。
+- CI や定期実行スクリプトのようにターミナルがない場合や、`--json` を使う場合、Skillshare は確認を求められません。このとき確認が必要な `update` や `unpack` は 0 以外で終了し、その plugin には何も書き込みません。`update --all` はほかの plugin を引き続き更新します。`skillshare plugin update --all --yes` は誰も内容を見ないまま変更を受け入れるため、先に `skillshare plugin update --all --dry-run` で一覧を確認してください。
 - `skillshare uninstall`、`move`、skill 単位の `update`、dashboard の SKILL.md エディターは、unpack された skill を拒否し、ここへ誘導します。削除するには、`unpack` で選択を変更してください。
 
 ### Audit {#unpack-audit}

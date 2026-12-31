@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"skillshare/internal/config"
@@ -203,6 +204,24 @@ func TestTargetSkills_CopyModeCountsEditedCopies(t *testing.T) {
 		writeAnalyzeSkill(t, src, "notes", "source")
 		syncCopy(t, target, src)
 		writeAnalyzeSkill(t, dst, "notes", "edited")
+		want(t, analyze(), "notes", true)
+	})
+	t.Run("permission conflict holds older content", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("no executable bits")
+		}
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "notes", "source")
+		if err := os.WriteFile(filepath.Join(src, "notes", "run.sh"), []byte("run"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		syncCopy(t, target, src)
+		if err := os.Chmod(filepath.Join(dst, "notes", "run.sh"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		writeAnalyzeSkill(t, src, "notes", "updated source")
+		want(t, analyze(), "notes", true)
+		syncCopy(t, target, src)
 		want(t, analyze(), "notes", true)
 	})
 	t.Run("source changed, copy unedited", func(t *testing.T) {
@@ -1010,5 +1029,30 @@ func TestTargetSkills_PrefixedCopyExcludesRejectedNames(t *testing.T) {
 	got, err := TargetSkills("claude", target, "copy", src, discovered)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("skills: %+v, err %v", got, err)
+	}
+}
+
+func TestTargetSkills_WholeLinkExposesDependencies(t *testing.T) {
+	src := t.TempDir()
+	writeAnalyzeSkill(t, src, "parent", "body")
+	writeAnalyzeSkill(t, src, "parent/lib/node_modules/nested", "body")
+	linked := skillTarget(t.TempDir(), "symlink")
+	all, err := DiscoverSkillsForTargetAnalysis(src, nil, map[string]config.TargetConfig{"claude": linked}, "merge", sourcewalk.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := TargetSkills("claude", linked, "merge", src, all)
+	if err != nil || len(got) != 2 {
+		t.Errorf("whole folder: %+v %v", got, err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		items, err := TargetSkills("claude", skillTarget(t.TempDir(), mode), "merge", src, all)
+		if err != nil || len(items) != 1 {
+			t.Errorf("%s: %+v %v", mode, items, err)
+		}
+	}
+	enabled, cost, stats, err := DiscoverSkillsForSync(src, map[string]config.TargetConfig{"claude": linked}, "merge", sourcewalk.Options{})
+	if err != nil || len(enabled) != 1 || len(cost) != 2 || len(stats.IgnoredSkills) != 0 {
+		t.Errorf("enabled=%d cost=%d stats=%+v err=%v", len(enabled), len(cost), stats, err)
 	}
 }

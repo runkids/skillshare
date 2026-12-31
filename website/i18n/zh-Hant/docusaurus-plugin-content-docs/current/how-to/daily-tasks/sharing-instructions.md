@@ -42,12 +42,12 @@ skillshare 知道這些指示檔案：
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | 否 |
 | antigravity | `~/.gemini/GEMINI.md`（與 gemini 是同一個檔案） | `AGENTS.md` | 否 |
 | antigravity-cli | `~/.gemini/GEMINI.md`（與 gemini 是同一個檔案） | `AGENTS.md` | 否 |
-| claude | `~/.claude/CLAUDE.md`，加上 `~/.claude/rules/` | `CLAUDE.md`，沒有 `CLAUDE.md` 時則為 `AGENTS.md`，加上 `.claude/rules/` | 是 |
+| claude | `~/.claude/CLAUDE.md`，加上 `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` 都不存在時才讀取 `AGENTS.md` (一律讀取 `.claude/rules/`) | 是 |
 | cline | `~/.agents/AGENTS.md`（與 universal 是同一個檔案），加上 `~/Documents/Cline/Rules/` | `AGENTS.md`，加上 `.clinerules/` | 否 |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`，加上 `~/.codebuddy/rules/` | `CODEBUDDY.md`，沒有 `CODEBUDDY.md` 時則為 `AGENTS.md`，加上 `.codebuddy/rules/` | 是 |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | 否 |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md` 優先，否則讀取 `AGENTS.md` | 否 |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | 是 |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | 否 |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` 和 `AGENTS.md` | 否 |
 | crow | `~/.agents/AGENTS.md`（與 universal 是同一個檔案） | `AGENTS.md` | 否 |
 | cursor | 無：User Rules 存在 Cursor 的設定裡 | `AGENTS.md` | 否 |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | 否 |
@@ -55,6 +55,7 @@ skillshare 知道這些指示檔案：
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | 否 |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | 否 |
 | forgecode | `~/.forge/AGENTS.md`（如果 `~/forge` 存在，則為 `~/forge/AGENTS.md`） | `AGENTS.md` | 否 |
+| freebuff | `~/.AGENTS.md` (若不存在則讀取 `~/.CLAUDE.md`) | `AGENTS.md` | 否 |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | 否 |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，加上 `~/.grok/rules/` | `AGENTS.md`，加上 `.grok/rules/` | 否 |
@@ -65,9 +66,10 @@ skillshare 知道這些指示檔案：
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | 否 |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | 否 |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | 否 |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | 否 |
 | qoder | `~/.qoder/AGENTS.md`，加上 `~/.qoder/rules/` | `AGENTS.md`，加上 `.qoder/rules/` | 是 |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | 是 |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` 和 `AGENTS.md` | 是 |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | 否 |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | 否 |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | 否 |
@@ -111,7 +113,7 @@ skills 資料夾，Gemini CLI、Pi、OpenCode 等工具則是除了自己的資�
 | 做法 | 結果 | 適用情況 |
 |--------|--------|-----------|
 | **搬到 AGENTS.md，CLAUDE.md 改成匯入它**（建議） | 內容搬到 `AGENTS.md`。`CLAUDE.md` 只剩一行 `@AGENTS.md`，以及只有 claude 看得懂的行 | 會展開 `@` import 的工具（claude） |
-| **把 CLAUDE.md 改名成 AGENTS.md** | `CLAUDE.md` 會被移除，claude 改讀 `AGENTS.md` | 僅限專案，且工具在自己的檔案不存在時會改讀 `AGENTS.md`。當 `CLAUDE.local.md` 存在，或 `CLAUDE.md` 正在使用共用 `AGENTS.md` 時會拒絕執行（下次 sync 會把 `CLAUDE.md` 建回來） |
+| **把 CLAUDE.md 改名成 AGENTS.md** | `CLAUDE.md` 會被移除，claude 改讀 `AGENTS.md` | 僅限專案，且工具在自己的檔案不存在時會改讀 `AGENTS.md`。當 `.claude/CLAUDE.md` 或 `CLAUDE.local.md` 存在，或 `CLAUDE.md` 正在使用共用 `AGENTS.md` 時會拒絕執行（下次 sync 會把 `CLAUDE.md` 建回來） |
 | **複製一份 AGENTS.md** | 兩個檔案都保留、各自編輯，所以內容之後會分岔 | 一律可用 |
 
 檔名會跟著 target 變：gemini 的對話框只提供 **複製一份 AGENTS.md**。使用第一種做法時，
@@ -359,14 +361,14 @@ drift backup，所以如果共用檔案應該拿到這些改動，請在同步�
 
 | 怎麼讀到 | 意義 |
 |-------------------|---------|
-| 直接讀 | 工具的專案檔案就是 `AGENTS.md` |
+| 直接讀 | 工具的專案檔案就是 `AGENTS.md`。copilot 和 qwen 除了自己的檔案也會讀取 `AGENTS.md` |
 | 沒有 CLAUDE.md，所以會讀 AGENTS.md | claude 會改讀 `AGENTS.md` |
 | CLAUDE.md 匯入了它 | 工具自己的檔案有一行 `@AGENTS.md` |
 | GEMINI.md 連結到它 | 工具自己的檔案是指向 `AGENTS.md` 的 symlink |
-| 已有 CLAUDE.md，所以 claude 不會讀 AGENTS.md | 工具自己的檔案蓋過了 `AGENTS.md` |
+| 已有 CLAUDE.md，所以 claude 不會讀 AGENTS.md | 工具自己的檔案蓋過了 `AGENTS.md`。claude 的 `.claude/CLAUDE.md` 和 `CLAUDE.local.md`、codex 的 `AGENTS.override.md` 也有相同效果 |
 | 預設只讀 GEMINI.md | 工具只讀自己的檔案，而該檔案不存在 |
 
-只讀自己檔案的工具可以一鍵修正：**補上 @AGENTS.md** 會在 `CLAUDE.md` 頂端加入 import 行（會先備份），
+codex 的 `AGENTS.override.md` 不提供一鍵修正。 **補上 @AGENTS.md** 會在 `CLAUDE.md` 頂端加入 import 行（檔案存在時先備份，否則建立新檔），
 **補上 GEMINI.md** 則會建立一個連結到 `AGENTS.md` 的 `GEMINI.md`。
 
 專案只有一個 `AGENTS.md`，所以不能分組。要把個人和公司的指示分開，請在 global mode 使用共用檔案。
@@ -394,7 +396,7 @@ project mode 的 import 使用相對於 target 檔案的路徑，因此移動 re
 ## 備份 {#backups}
 
 skillshare 在取代、移除檔案，或更動你寫的內容之前，都會先備份該檔案。加入或移除它自己的 import 行
-則不需要備份。每個檔案最近的 10 個版本會保存在 skillshare 的 state 目錄中，在 macOS 與 Linux 上是
+則不需要備份。預設每個檔案最近的 10 個版本會保存在 skillshare 的 state 目錄中，在 macOS 與 Linux 上是
 `~/.local/state/skillshare/extras/backups/`（有設定 `$XDG_STATE_HOME` 時則為
 `$XDG_STATE_HOME/skillshare/extras/backups/`）。
 

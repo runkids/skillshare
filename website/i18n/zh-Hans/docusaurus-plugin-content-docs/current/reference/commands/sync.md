@@ -457,7 +457,7 @@ targets:
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [codex-*, *-experimental]
+    exclude: ["codex-*", "*-experimental"]
 ```
 
 `sync` 之后，claude 会收到：
@@ -474,7 +474,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, codex-*]
-    exclude: [*-experimental]
+    exclude: ["*-experimental"]
 ```
 
 `sync` 之后，cursor 会收到：
@@ -693,7 +693,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: commands
     targets:
@@ -757,7 +757,7 @@ $ skillshare sync extras
 
 Extras
 ✓ rules     ~/.claude/rules  2 files linked
-✓ rules     ~/.cursor/rules  2 files copied
+✓ rules     ~/shared/rules  2 files copied
 ✓ commands  ~/.claude/commands  1 files linked
 
 ✓ Synced 2 extras to 3 folders · 0.0s

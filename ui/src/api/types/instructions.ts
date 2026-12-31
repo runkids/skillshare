@@ -171,6 +171,7 @@ export interface ProjectInstructionsReach {
 }
 
 export interface ProjectInstructions {
+  resolved?: string;
   contentVersion?: string;
   path: string;
   exists: boolean;

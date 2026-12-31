@@ -35,9 +35,18 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
   const counts = useEntryCounts(kind);
   const done = phase === 'done' || phase === 'closing';
   const repoSkills = useCountUp(result?.installedRepoSkills ?? 0, done);
-  const failed = new Set(result?.failed ?? []);
+  /** Skills left out because the user did not agree to run their CLI's command. */
+  const skipped = new Set(
+    (result?.failures ?? []).filter((f) => f.code === 'command.not_approved').map((f) => f.name),
+  );
+  const failed = new Set((result?.failed ?? []).filter((name) => !skipped.has(name)));
   /** Why the run failed, or one line per failed entry. An entry may be missing from `entries`, which lists absent ones only. */
-  const reasons = error ?? (result?.failures ?? []).map((f) => `${f.name}: ${f.error}`).join('\n');
+  const reasons =
+    error ??
+    (result?.failures ?? [])
+      .filter((f) => !skipped.has(f.name))
+      .map((f) => `${f.name}: ${f.error}`)
+      .join('\n');
   const warnings = (result?.warnings ?? []).join('\n');
   const restored = result?.restoredRepos ?? 0;
   const installedRepos = (result?.installedRepos ?? 0) - restored;
@@ -57,38 +66,47 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
     restored > 0 && t('install.fromConfig.restored', { items: counts(restored, 0) }),
     moved > 0 && t('install.fromConfig.moved', { count: moved }),
     failed.size > 0 && t('install.fromConfig.failed', { count: failed.size }),
+    skipped.size > 0 && t('update.summary.skipped', { count: skipped.size }),
   ]
     .filter(Boolean)
     .join(', ');
   /** What the entries hold: "1 tracked repo, 2 skills". */
   const contents = counts(repos, entries.length - repos);
 
-  const run = useCallback(async () => {
-    setSnapshot(entries); // a retry keeps its rows: what did install is no longer missing
-    setPhase('running');
-    setError(null);
-    try {
-      const r = await api.installFromConfig(kind);
-      if (r.restoredRepos) {
-        setSnapshot((rows) =>
-          rows.map((row) =>
-            row.missingGit && !r.failed.includes(row.name) ? { ...row, missingGit: false } : row,
-          ),
-        );
-      }
-      setResult(r);
-      setPhase('done');
-      void invalidate(queryClient, 'configInstalled');
-    } catch (err) {
-      if (isConnectionLost(err)) {
-        setError(t('common.connectionLost'));
+  /** The commands a run needs approved first. */
+  const commands = [...new Set(entries.flatMap((e) => (e.command ? [e.command] : [])))];
+
+  const run = useCallback(
+    async (approve?: string[]) => {
+      setSnapshot(entries); // a retry keeps its rows: what did install is no longer missing
+      setPhase('running');
+      setError(null);
+      try {
+        const r = await (approve
+          ? api.installFromConfig(kind, approve)
+          : api.installFromConfig(kind));
+        if (r.restoredRepos) {
+          setSnapshot((rows) =>
+            rows.map((row) =>
+              row.missingGit && !r.failed.includes(row.name) ? { ...row, missingGit: false } : row,
+            ),
+          );
+        }
+        setResult(r);
+        setPhase('done');
         void invalidate(queryClient, 'configInstalled');
-      } else {
-        setError(stoppedItemMessage((err as Error).message, t) ?? null);
+      } catch (err) {
+        if (isConnectionLost(err)) {
+          setError(t('common.connectionLost'));
+          void invalidate(queryClient, 'configInstalled');
+        } else {
+          setError(stoppedItemMessage((err as Error).message, t) ?? null);
+        }
+        setPhase(done ? 'done' : 'idle'); // idle hides the panel when nothing is missing
       }
-      setPhase(done ? 'done' : 'idle'); // idle hides the panel when nothing is missing
-    }
-  }, [kind, entries, done, queryClient, t]);
+    },
+    [kind, entries, done, queryClient, t],
+  );
 
   /** Collapses the finished panel, then hands the list back to the query. */
   const dismiss = useCallback(() => {
@@ -105,10 +123,12 @@ export function useInstallFromConfig(kind: ConfigEntry['kind']) {
     phase,
     done,
     failed,
+    skipped,
     reasons,
     warnings,
     summary,
     contents,
+    commands,
     restoredOnly: restored > 0 && installed === 0 && moved === 0,
     error,
     run,

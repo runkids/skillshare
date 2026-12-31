@@ -30,7 +30,7 @@ import PageHeader from '../components/PageHeader';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
-import { gitWarningText, parseStatusLine } from '../components/git/gitView';
+import { gitErrorText, gitWarningText, parseStatusLine } from '../components/git/gitView';
 import GitPicture from '../components/git/GitPicture';
 import PullConflictDialog from '../components/git/PullConflictDialog';
 import SharedNameNotices from '../components/sync/SharedNameNotices';
@@ -126,7 +126,7 @@ export default function GitSyncPage() {
     try {
       await work();
     } catch (err) {
-      setRunError((err as Error).message);
+      setRunError(gitErrorText(err, t));
       setMergeFailed(err instanceof ApiError && err.code === 'merge_failed');
       setPushRejected(err instanceof ApiError && err.code === 'push_rejected');
       setLockedPath(

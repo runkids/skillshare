@@ -22,7 +22,7 @@ import (
 )
 
 func cmdBackup(args []string) error {
-	mode, args, err := parseModeArgs(args, "--target", "-t", "--delete")
+	mode, args, err := parseModeArgs(args, "--target", "-t", "--delete", "--confirm", "--keep", "--days", "--max-mb")
 	if err != nil {
 		return err
 	}
@@ -160,6 +160,7 @@ func createAllBackups(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
+	targetName = config.ResolveTargetKey(cfg.Targets, targetName)
 	backupDir, agents, err := resolveGlobalAgentBackupContextFromCfg(cfg)
 	if err != nil {
 		return err
@@ -182,6 +183,7 @@ func createBackup(targetName string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
+	targetName = config.ResolveTargetKey(cfg.Targets, targetName)
 	run := backup.NewRun(backup.BackupDir(), time.Now(), targetName == "" && len(cfg.Targets) > 1)
 	return createSkillBackups(cfg, targetName, dryRun, run)
 }
@@ -522,6 +524,7 @@ func cmdRestore(args []string) error {
 		return err
 	}
 
+	targetName = config.ResolveTargetKey(cfg.Targets, targetName)
 	target, exists := cfg.Targets[targetName]
 	if !exists {
 		return fmt.Errorf("target '%s' not found in config", targetName)
@@ -868,7 +871,7 @@ func previewRestoreInDir(backupDir string, entry backup.Entry, targetPath, times
 }
 
 func printBackupHelp() {
-	printHelp("skillshare backup [agents] [target] [options]\n       skillshare backup files [list|show|restore] ...", "Create a snapshot of target skill directories.\nWithout arguments, backs up all targets.",
+	printHelp("skillshare backup [agents] [target] [options]\n       skillshare backup files [list|show|restore|retention|cleanup|delete|purge] ...", "Create a snapshot of target skill directories.\nWithout arguments, backs up all targets.",
 		helpGroup{title: "Arguments", rows: []helpRow{
 			{"target", "Target name to backup (optional; backs up all if omitted)"},
 		}},

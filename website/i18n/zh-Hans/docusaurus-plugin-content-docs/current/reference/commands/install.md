@@ -62,6 +62,25 @@ skillshare install
 
 ## Source 格式
 
+### CLI 附带的 skill {#cli-skills}
+
+有些 CLI 和 app 会附带自己的 skill，并提供安装命令。把该命令交给 Skillshare：
+
+```bash
+skillshare install --from-command "yaak agent install"
+```
+
+Skillshare 会用临时的主目录运行命令，然后审计它写出的 skill，并复制到你的 source。[`update`](./update.md#cli-skills) 会再次运行同一命令，所以你不用记住它。`-s`、`--name` 和 `--into` 的用法与其他 source 相同；`--track`、`--branch` 和 agent 不适用。
+
+- **同意只在这台电脑有效。** 输入命令就等于在这台电脑同意。换到另一台电脑时，Skillshare 会先显示命令并询问；没有终端或使用 `--json` 时会拒绝运行。命令改变后需要重新同意。 同意记录保存在 `~/.local/state/skillshare/approved-commands.json`，没有任何 skill 再使用该命令时就会清除，例如卸载了最后一个 skill，或改用新命令。想提前撤回，从列表中删除该项；删除整个文件会撤回全部同意。
+- **只能是一条命令，不经过 shell。** 不接受管道、变量和重定向，运行时间上限为两分钟。命令会获得 `PATH` 和语言设置，但拿不到你的其他环境变量。
+- **只用于你信任的程序。** 临时主目录不是沙箱：不理会 `HOME` 的程序仍可能写入你自己的文件。
+- **不要把密码或 token 放进命令。** 命令会以纯文本保存在 `.metadata.json`，在项目中还会保存在 `.skillshare/config.yaml`。
+
+CLI 更改安装命令时，运行 `skillshare install --from-command "<新命令>"`。它不需要 `--force` 就会替换旧命令安装的 skill，原来的副本会移到[回收站](./trash.md)。 如果 skill 在文件夹里或用了别的名称，也要加上相同的 `--into`、`-s` 和 `--name`；`update` 失败时会显示完整的命令。
+
+`install -p --frozen` 无法安装这类 skill，因为命令没有可以固定的 commit。
+
 ### GitHub 简写形式
 
 使用 `owner/repo` 格式 —— 会自动展开为 `github.com/owner/repo`：
@@ -358,6 +377,7 @@ skillshare sync
 | `--global` | `-g` | 安装到 global 的 `~/.config/skillshare/skills/` |
 | `--dry-run` | `-n` | 仅预览 |
 | `--frozen` | | 与 `-p` 一起使用，且不带 source 参数。任一远程 Skill 与 `.skillshare/skills.lock.json` 不一致，或任一 tracked agent repo 与 `.skillshare/agents.lock.json` 不一致时失败，且不会写入这两个锁定文件（见[CI 中的 frozen 安装](#frozen-install)） |
+| `--from-command <command>` | | 运行 CLI 的安装命令来安装它附带的 skill，更新时会再运行一次（[CLI 附带的 skill](#cli-skills)）。用来代替 source 参数 |
 | `--json` | | 以非交互式 JSON 输出；未指定 `--skill`/`--agent` 过滤条件时全选。覆盖已有 skill 或 agent 需要 `--force`；安全审计拦截仍然生效 |
 
 ## JSON 输出

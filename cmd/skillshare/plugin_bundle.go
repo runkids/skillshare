@@ -115,7 +115,7 @@ func parsePluginUnpackOptions(args []string) (pluginUnpackOptions, error) {
 				o.excludeMCP = append(o.excludeMCP, splitCSV(v)...)
 			case "--target", "--mcp-target":
 				for _, t := range splitCSV(v) {
-					o.mcpTargets = append(o.mcpTargets, mcp.CanonicalTarget(t))
+					o.mcpTargets = append(o.mcpTargets, mcpClientName(t))
 				}
 			case "--audit-threshold", "--threshold", "-T":
 				t, err := normalizeInstallAuditThreshold(v)
@@ -769,7 +769,7 @@ func printBundleCheckResults(results []bundle.CheckResult) {
 }
 
 // updateBundlesConfirming updates bundles, then asks about each one that
-// stopped because a server would run something else, and updates the ones the
+// stopped because servers would be added or changed, and updates the ones the
 // user confirms again, bound to the commit shown. Without a terminal or with
 // --json it asks nothing and the results stay needs_confirm. A dry run never
 // stops there: it lists the changes it would make.
@@ -808,8 +808,8 @@ func updateBundlesConfirming(ctx context.Context, svc *bundle.Service, jsonOut b
 	return results, nil
 }
 
-// askBundleMCPChanges lists how the bundle's servers would change what they run
-// and asks to apply it. It answers no without a terminal or with --json.
+// askBundleMCPChanges lists the servers the bundle would add or change and asks
+// to apply it. It answers no without a terminal or with --json.
 func askBundleMCPChanges(name string, items []bundle.ItemAction, jsonOut bool) (bool, error) {
 	if jsonOut || !canAsk() {
 		return false, nil
@@ -818,10 +818,14 @@ func askBundleMCPChanges(name string, items []bundle.ItemAction, jsonOut bool) (
 	var err error
 	ui.WithLivePaused(func() {
 		fmt.Println()
-		ui.Warning("%s: MCP servers would run something else", name)
+		ui.Warning("%s: MCP servers would be added or changed", name)
 		for _, it := range items {
-			if it.Kind == "mcp" && it.Action == "update" {
-				fmt.Printf("  %s\n", it.Name)
+			if it.Confirm {
+				label := it.Name
+				if it.Action == "install" {
+					label += " (new)"
+				}
+				fmt.Printf("  %s\n", label)
 				for _, d := range it.Details {
 					fmt.Printf("    %s\n", d)
 				}

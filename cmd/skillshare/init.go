@@ -620,11 +620,17 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	if err := gitops.CheckConflicts(sourcePath); err != nil {
 		return err
 	}
+	if err := gitops.CheckMemoryChanges(sourcePath, cfg); err != nil {
+		return err
+	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
 	if err := gitops.StageSource(sourcePath, skills); err != nil {
 		return err
 	}
 
+	if err := gitops.CheckMemoryIndex(sourcePath, cfg); err != nil {
+		return err
+	}
 	// Determine commit message based on content
 	entries, err := os.ReadDir(sourcePath)
 	if err != nil {
@@ -885,22 +891,20 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 			continue
 		}
 		if isSharedUniversalSkillsAlias(name, target, defaultTargets) {
-			// Detected through its install dir instead; counts for universal.
-			if dir := config.DetectDir(name); dir != "" {
-				if _, err := os.Stat(dir); err == nil {
-					universalAlias = true
-				}
+			// Counts for universal.
+			if installedUniversalAlias(name, target, defaultTargets) {
+				universalAlias = true
 			}
 			continue
 		}
 
-		if _, exists := existingCfg.Targets[name]; exists {
+		if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists {
 			continue
 		}
 
 		sc := target.SkillsConfig()
 		parent := filepath.Dir(sc.Path)
-		if _, err := os.Stat(parent); err != nil {
+		if _, err := os.Stat(parent); err != nil && name != "pi-roam" && name != "gemini" {
 			continue
 		}
 
@@ -917,7 +921,7 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 	// Auto-include universal if any new agent is found but universal isn't
 	// already configured and not yet in the candidate list.
 	if len(newAgents) > 0 || universalAlias {
-		if _, configured := existingCfg.Targets["universal"]; !configured {
+		if _, configured := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, "universal")]; !configured {
 			if !sliceHasName(newAgents, "universal", func(a agentInfo) string { return a.name }) {
 				if target, ok := defaultTargets["universal"]; ok {
 					newAgents = append(newAgents, agentInfo{
@@ -1062,15 +1066,24 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 	var addedNames []string
 
 	for _, name := range names {
-		name = strings.TrimSpace(name)
+		name = config.TargetKey(strings.TrimSpace(name))
 		if name == "" {
 			continue
+		}
+
+		// A tool that reads the universal folder is set up as universal,
+		// unless the config already names it.
+		alias := ""
+		if _, own := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; !own && installedUniversalAlias(name, defaultTargets[name], defaultTargets) {
+			alias, name = name, "universal"
 		}
 
 		// Check if it's in the available new agents
 		if !availableAgents[name] {
 			// Check if it's already in config
-			if _, exists := existingCfg.Targets[name]; exists {
+			if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists && alias != "" {
+				fmt.Printf("  %s is set up as universal, which is already in your config (skipped)\n", alias)
+			} else if exists {
 				fmt.Printf("  %s is already set up (skipped)\n", name)
 			} else if _, ok := defaultTargets[name]; !ok {
 				ui.Warning("Unknown AI tool: %s (skipped)", name)
@@ -1084,7 +1097,11 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 		if target, ok := defaultTargets[name]; ok {
 			target.EnsureSkills().Mode = modeOverrideForTarget(mode, existingCfg.Mode)
 			existingCfg.Targets[name] = target
+			delete(availableAgents, name)
 			addedNames = append(addedNames, name)
+			if alias != "" {
+				fmt.Printf("  %s reads the universal skills folder: adding universal\n", alias)
+			}
 		}
 	}
 

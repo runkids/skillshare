@@ -93,12 +93,15 @@ audit:
 ```yaml
 # audit-rules.yaml
 rules:
-  - id: network-request-0
-    enabled: false          # Tắt rule cụ thể này
   - id: my-custom-check
     severity: MEDIUM
-    pattern: "TODO|FIXME"
-    description: Policy violation — unresolved TODOs
+    pattern: todo-comment
+    message: "Unresolved TODO or FIXME"
+    regex: '\b(TODO|FIXME)\b'
+
+  # Bỏ chú thích để tắt một rule tích hợp
+  # - id: insecure-http-0
+  #   enabled: false
 ```
 
 ## Liên quan

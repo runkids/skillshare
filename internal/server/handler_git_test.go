@@ -138,6 +138,27 @@ func TestHandleGitCheckout_FetchFailureStopsCheckout(t *testing.T) {
 	s, src := newTestServer(t)
 	initServerGitRepo(t, src)
 	base := testutil.RunGit(t, src, "branch", "--show-current")
+	addFailingOriginRemote(t, src)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/git/checkout", strings.NewReader(`{"branch":"remote-only"}`))
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "git fetch failed") || strings.Contains(rr.Body.String(), "exit status") {
+		t.Fatalf("response %q should report git's fetch error message", rr.Body.String())
+	}
+	if current := testutil.RunGit(t, src, "branch", "--show-current"); current != base {
+		t.Fatalf("current branch = %q, want %q", current, base)
+	}
+}
+
+func TestHandleGitCheckout_LocalBranchSwitchesWhenRemoteUnreachable(t *testing.T) {
+	s, src := newTestServer(t)
+	initServerGitRepo(t, src)
+	base := testutil.RunGit(t, src, "branch", "--show-current")
 	testutil.RunGit(t, src, "checkout", "-b", "feature")
 	testutil.RunGit(t, src, "checkout", base)
 	addFailingOriginRemote(t, src)
@@ -146,14 +167,11 @@ func TestHandleGitCheckout_FetchFailureStopsCheckout(t *testing.T) {
 	rr := httptest.NewRecorder()
 	s.handler.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusInternalServerError {
-		t.Fatalf("expected 500, got %d: %s", rr.Code, rr.Body.String())
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
 	}
-	if !strings.Contains(rr.Body.String(), "git fetch failed") {
-		t.Fatalf("response %q does not mention fetch failure", rr.Body.String())
-	}
-	if current := testutil.RunGit(t, src, "branch", "--show-current"); current != base {
-		t.Fatalf("current branch = %q, want %q", current, base)
+	if current := testutil.RunGit(t, src, "branch", "--show-current"); current != "feature" {
+		t.Fatalf("current branch = %q, want feature", current)
 	}
 }
 
@@ -1211,4 +1229,50 @@ func TestHandleGitStatus_UnicodePaths(t *testing.T) {
 	if !slices.Contains(resp.Files, "?? 會議記錄/SKILL.md") {
 		t.Errorf("expected readable skill name, got %q", resp.Files)
 	}
+}
+
+// The dashboard checks both previews and writes, even with a clean tree
+// after a local commit removed a credential.
+func TestGitMemoryGuard(t *testing.T) {
+	s, src := newTestServer(t)
+	setServerGitRoot(t, "root", src)
+	base := config.BaseDir()
+	if err := os.MkdirAll(base, 0755); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, base)
+	remote := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	testutil.RunGit(t, base, "remote", "add", "origin", remote)
+	testutil.RunGit(t, base, "push", "-u", "origin", "HEAD")
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	sensitivePath := filepath.Join(base, token+".md")
+	if err := os.WriteFile(sensitivePath, []byte("text"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	status := serveJSON(t, s, http.MethodGet, "/api/git/status", "")
+	if status.Code != 200 || strings.Contains(status.Body.String(), token) || !strings.Contains(status.Body.String(), "[hidden]") {
+		t.Errorf("unsafe status %d", status.Code)
+	}
+	if err := os.Remove(sensitivePath); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(base, "AGENTS.md")
+	if err := os.WriteFile(name, []byte(token), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(endpoint string) {
+		for _, dry := range []bool{true, false} {
+			rr := serveJSON(t, s, http.MethodPost, endpoint, fmt.Sprintf(`{"message":"save","dryRun":%t}`, dry))
+			if rr.Code != 409 || !strings.Contains(rr.Body.String(), "memory_secret_git") || !strings.Contains(rr.Body.String(), `"paths":["AGENTS.md"]`) || strings.Contains(rr.Body.String(), token) {
+				t.Fatalf("unsafe response %s dry=%t status=%d", endpoint, dry, rr.Code)
+			}
+		}
+	}
+	check("/api/git/commit")
+	check("/api/push")
+	testutil.RunGit(t, base, "add", "AGENTS.md")
+	testutil.RunGit(t, base, "commit", "-m", "external edit")
+	testutil.RunGit(t, base, "rm", "AGENTS.md")
+	testutil.RunGit(t, base, "commit", "-m", "removed")
+	check("/api/push")
 }

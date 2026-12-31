@@ -298,6 +298,9 @@ func sanitizeTokens(text string) string {
 // back unchanged. So does the login of an SSH URL without a password: it is no
 // secret, and advice such as "ssh -T git@host" needs it.
 func cutLogin(repoURL string) (clean, login string) {
+	if strings.HasPrefix(repoURL, commandPrefix) {
+		return repoURL, ""
+	}
 	scheme, rest, ok := strings.Cut(repoURL, "://")
 	if !ok {
 		if isLocalPath(repoURL) || gitSSHPattern.MatchString(repoURL) {

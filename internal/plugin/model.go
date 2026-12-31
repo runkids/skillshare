@@ -198,6 +198,7 @@ func (c *Candidate) block(key, message string, args map[string]string) {
 }
 
 type Discovery struct {
+	RoamSource        string             `json:"roamSource,omitempty"`
 	Warnings          []string           `json:"warnings,omitempty"`
 	TargetDefinitions []TargetDefinition `json:"targetDefinitions"`
 	SourceRef         string             `json:"sourceRef,omitempty"`
@@ -333,6 +334,8 @@ type Change struct {
 	MessageArgs map[string]string `json:"messageArgs,omitempty"`
 	Binding     Binding           `json:"binding"`
 	Components  []string          `json:"components,omitempty"`
+	// AddedComponents are those of Components the installed version did not have.
+	AddedComponents []string `json:"addedComponents,omitempty"`
 	// Logo is the package logo for a change with no Agent, as a data: URI.
 	Logo string `json:"logo,omitempty"`
 }

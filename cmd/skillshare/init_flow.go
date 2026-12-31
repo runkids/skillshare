@@ -364,6 +364,14 @@ func printHeadlessPlan(p *initPlan) {
 	if same := p.sameNameAsRemote(); len(same) > 0 {
 		fmt.Printf("  repo version used for %s\n", strings.Join(same, ", "))
 	}
+	if p.pull {
+		note := "  " + notPulledNote
+		// Nothing asks before the first sync here, so name the flag that skips it.
+		if len(p.targets) > 0 {
+			note += " " + hint("--no-targets skips the first sync")
+		}
+		fmt.Println(note)
+	}
 	skill := "install skillshare"
 	if !p.skill {
 		skill = "skip"
@@ -372,6 +380,12 @@ func printHeadlessPlan(p *initPlan) {
 	ui.Answered("Sync", p.mode+" "+hint("--mode"))
 	fmt.Println()
 }
+
+// notPulledNote is shown when init brings a repo to this machine: the repo
+// never holds config.yaml, so the other machine's targets, paths and target
+// filters do not come with it. It fits an 80-column summary row: the summary
+// is redrawn in place by line count, and a wrapped line breaks that.
+const notPulledNote = "config.yaml is not pulled: targets, paths, include/exclude filters"
 
 var syncModeNotes = map[string]string{
 	"merge":   "link each skill",
@@ -411,6 +425,7 @@ func summaryLines(p *initPlan, title, changed string) []string {
 	if p.remoteURL != "" {
 		if p.pull {
 			row("Remote", p.remoteURL+" "+dim.Render(fmt.Sprintf("(%s → this machine)", describeRemote(p.remote))), "")
+			lines = append(lines, fmt.Sprintf("  %-8s %s", "", dim.Render(notPulledNote)))
 		} else {
 			row("Remote", p.remoteURL+" "+dim.Render("(link only)"), "")
 		}

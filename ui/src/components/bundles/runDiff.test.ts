@@ -10,6 +10,27 @@ describe('parseRunDiff', () => {
     });
   });
 
+  it('reads env, header and token changes, which their field name then covers', () => {
+    expect(
+      parseRunDiff([
+        'changed: bearerToken, env, headers',
+        'env.NODE_OPTIONS: (none) → --inspect',
+        'headers.X-Key: now ${KEY}',
+        'env.OLD: a → (none)',
+        'bearerToken: (none) → ${TOKEN}',
+      ]),
+    ).toEqual({
+      changes: [
+        { field: 'env.NODE_OPTIONS', after: '--inspect' },
+        { field: 'headers.X-Key', after: '${KEY}' },
+        { field: 'env.OLD', before: 'a' },
+        { field: 'bearerToken', after: '${TOKEN}' },
+      ],
+      also: [],
+      other: [],
+    });
+  });
+
   it('shows only the new value when the old one is not the plugin’s', () => {
     expect(parseRunDiff(['command: now uvx', 'args: now a → b']).changes).toEqual([
       { field: 'command', after: 'uvx' },

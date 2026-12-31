@@ -12,6 +12,7 @@ import (
 	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
 )
@@ -109,7 +110,8 @@ func changesToCommit(sourcePath, skills string, dryRun bool, spinner *ui.Spinner
 }
 
 // stageAndCommit stages all changes and commits
-func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.Spinner) error {
+func stageAndCommit(cfg *config.Config, sourcePath, operation, message string, spinner *ui.Spinner) error {
+	skills := cfg.EffectiveSkillsSource()
 	printSourceLinkWarnings(sourcePath, skills, operation, spinner)
 	spinner.Update("Staging changes...")
 	if err := gitops.StageSource(sourcePath, skills); err != nil {
@@ -117,6 +119,10 @@ func stageAndCommit(sourcePath, skills, operation, message string, spinner *ui.S
 		return fmt.Errorf("failed to stage changes: %w", err)
 	}
 
+	if err := gitops.CheckMemoryIndex(sourcePath, cfg); err != nil {
+		spinner.Stop()
+		return err
+	}
 	spinner.Update("Committing...")
 	cmd := gitenv.Command("commit", "-m", message)
 	cmd.Dir = sourcePath
@@ -278,13 +284,10 @@ func cmdPush(args []string) (err error) {
 	if err := checkGitRepo(source, spinner); err != nil {
 		return err
 	}
-	if cfg.GitRoot == "root" {
-		if err := gitops.CheckUnpushedConfigHistory(source, parseOptsFromConfig(cfg)); err != nil {
-			spinner.Fail("Cannot safely push config.yaml history")
-			return err
-		}
+	if err := gitops.CheckPushHistory(source, cfg, parseOptsFromConfig(cfg)); err != nil {
+		spinner.Stop()
+		return err
 	}
-
 	sweep := gitSafetySweep(cfg, source, opts.dryRun)
 	folders, unbacked := cfg.GitRootSources()
 	if sweep.hasNotice() || len(unbacked) > 0 {
@@ -300,6 +303,10 @@ func cmdPush(args []string) (err error) {
 	}
 
 	if err := gitops.CheckMovedSources(source, folders); err != nil {
+		spinner.Stop()
+		return err
+	}
+	if err := gitops.CheckMemoryChanges(source, cfg); err != nil {
 		spinner.Stop()
 		return err
 	}
@@ -345,7 +352,7 @@ func cmdPush(args []string) (err error) {
 	}
 
 	if hasChanges {
-		if err := stageAndCommit(source, cfg.EffectiveSkillsSource(), "push", opts.message, spinner); err != nil {
+		if err := stageAndCommit(cfg, source, "push", opts.message, spinner); err != nil {
 			return err
 		}
 		spinner.Stop()
@@ -396,10 +403,8 @@ func cmdPush(args []string) (err error) {
 		}
 	}
 
-	if cfg.GitRoot == "root" {
-		if err := gitops.CheckUnpushedConfigHistory(source, parseOptsFromConfig(cfg)); err != nil {
-			return err
-		}
+	if err := gitops.CheckPushHistory(source, cfg, parseOptsFromConfig(cfg)); err != nil {
+		return err
 	}
 	spinner = ui.StartSpinner("Pushing to remote...")
 	if err := gitPush(source, spinner, parseOptsFromConfig(cfg)); err != nil {
@@ -433,7 +438,7 @@ func porcelainChange(line string) string {
 	if len(line) < 4 || line[2] != ' ' {
 		return line
 	}
-	code, path := line[:2], line[3:]
+	code, path := line[:2], memory.Loggable(line[3:])
 	switch {
 	case code == "??" || strings.Contains(code, "A"):
 		return "+ " + path

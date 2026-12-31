@@ -8,6 +8,17 @@ description: Tài liệu tham chiếu cho skillshare mcp, lệnh quản lý các
 Quản lý các định nghĩa MCP connection di động và sync cài đặt gốc của Agent.
 Hãy bắt đầu với [Thiết lập MCP một lần](/docs/how-to/daily-tasks/sharing-mcp).
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Chỉ chọn một công cụ ghi tệp dự án dùng chung với Pi CLI. Roam hỗ trợ stdio và HTTP. Dự án có thể tắt máy chủ toàn cục nhưng không được định nghĩa lại kết nối. Quản lý thông tin xác thực trong Roam. Không hỗ trợ tiêu đề HTTP, xác thực nội tuyến, tùy chọn gốc hoặc mở rộng biến. Biến môi trường có thể kế thừa biến cùng tên.
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Lệnh {#commands}
 
 ```bash
@@ -326,8 +337,8 @@ Chi tiết client bổ sung:
   trước `.github/mcp.json`; hãy hợp nhất các file trước.
   Chọn Claude Code và Copilot CLI cùng nhau trong chế độ dự án cũng bị chặn
   trước khi ghi bất kỳ file nào. Dùng chế độ toàn cục cho một trong các client này.
-- Gemini dùng `httpUrl` cho HTTP dạng Streamable. Trường `url` của nó có nghĩa là SSE cũ
-  và bị từ chối khi import. Cline dùng `type: streamableHttp`; Goose dùng
+- Gemini dùng `httpUrl` cho Streamable HTTP. Khi nhập, Skillshare cũng chấp nhận `url` nếu có `type: http`. Các trường hợp `url` khác bị từ chối để tránh nhập SSE cũ.
+  Cline dùng `type: streamableHttp`; Goose dùng
   `type: streamable_http` và `uri`. Skillshare chuyển đổi các thứ này tự động.
 - Goose trên Windows dùng `%APPDATA%/Block/goose/config/config.yaml`. Các chỉnh sửa YAML
   giữ nguyên các cài đặt không liên quan, nhận xét và các tiện ích mở rộng tích hợp sẵn, nhưng có thể thay đổi

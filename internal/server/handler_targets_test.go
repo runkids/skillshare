@@ -1029,3 +1029,99 @@ func TestHandleRemoveTarget_SourceNotAvailable(t *testing.T) {
 		t.Errorf("force left the link: %v", err)
 	}
 }
+
+func TestHandleRemoveTarget_AgentLinks(t *testing.T) {
+	folder := t.TempDir()
+	s, _ := newTestServerWithTargets(t, map[string]string{"first": t.TempDir(), "last": t.TempDir()})
+	for name, target := range s.cfg.Targets {
+		target.Agents = &config.ResourceTargetConfig{Path: folder}
+		s.cfg.Targets[name] = target
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	source := addAgentFile(t, s.agentsSource(), "reviewer.md")
+	link := addAgentLink(t, folder, "reviewer.md", source)
+	// A skill holding a broken link fails the skills step, once.
+	skill := filepath.Join(s.skillsSource(), "alpha")
+	addAgentFile(t, skill, "SKILL.md")
+	addAgentLink(t, skill, "broken", "missing")
+	last := s.cfg.Targets["last"]
+	addAgentLink(t, last.SkillsConfig().Path, "alpha", skill)
+	for i, step := range []struct {
+		name   string
+		code   int
+		linked bool
+	}{{"first", http.StatusOK, true}, {"last", http.StatusInternalServerError, true}, {"last", http.StatusOK, false}} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/"+step.name, nil))
+		if rr.Code != step.code {
+			t.Fatalf("step %d, remove %s: %d %s", i, step.name, rr.Code, rr.Body.String())
+		}
+		if info, err := os.Lstat(link); err != nil || (info.Mode()&os.ModeSymlink != 0) != step.linked {
+			t.Fatalf("step %d, unexpected agent after removing %s: %v, %v", i, step.name, info, err)
+		}
+		if step.code == http.StatusInternalServerError {
+			addAgentFile(t, skill, "missing")
+		}
+		// Only a successful removal drops the target.
+		if _, ok := s.cfg.Targets[step.name]; ok != (step.code != http.StatusOK) {
+			t.Fatalf("step %d, target %s configured = %v", i, step.name, ok)
+		}
+	}
+}
+
+func TestHandleRemoveTarget_AgentFailureKeepsSkills(t *testing.T) {
+	skills := filepath.Join(t.TempDir(), "skills")
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": skills})
+	target := s.cfg.Targets["claude"]
+	folder := filepath.Join(t.TempDir(), "agents")
+	target.Agents = &config.ResourceTargetConfig{Path: folder, Mode: "symlink"}
+	s.cfg.Targets["claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	addAgentLink(t, s.agentsSource(), "broken.md", "missing")
+	if err := os.Symlink(s.agentsSource(), folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(skills); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(s.skillsSource(), skills); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("remove: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Readlink(skills); err != nil {
+		t.Fatalf("failed removal detached skills: %v", err)
+	}
+}
+
+func TestHandleRemoveTarget_OfflineAgentsKeepLinks(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"first": t.TempDir()})
+	target := s.cfg.Targets["first"]
+	folder := t.TempDir()
+	target.Agents = &config.ResourceTargetConfig{Path: folder}
+	s.cfg.Targets["first"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	link := addAgentLink(t, folder, "writer.md", filepath.Join(s.agentsSource(), "writer.md"))
+	for _, query := range []string{"", "?force=true"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/first"+query, nil))
+		if rr.Code != http.StatusConflict {
+			t.Fatalf("expected conflict, got %d %s", rr.Code, rr.Body.String())
+		}
+		if _, err := os.Readlink(link); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := s.cfg.Targets["first"]; !ok {
+			t.Fatal("target dropped")
+		}
+	}
+}

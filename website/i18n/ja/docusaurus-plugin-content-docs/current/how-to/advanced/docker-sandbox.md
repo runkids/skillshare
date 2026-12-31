@@ -210,7 +210,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -228,7 +234,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+`home` ボリュームは `emptyDir` なので、Pod が置き換えられると設定とインストール済みの Skill は失われます。保持するには、代わりに UID 10001 が書き込める PersistentVolumeClaim を使用してください。
 
 ---
 
@@ -464,7 +482,10 @@ CI イメージのエントリーポイントは `skillshare` 自体なので、
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # リポジトリ検証のためのドライラン install
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox イメージ

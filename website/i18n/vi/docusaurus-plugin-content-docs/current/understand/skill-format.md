@@ -129,7 +129,7 @@ Nếu cả hai cùng xuất hiện, `metadata.targets` được ưu tiên hơn `
 | `claude`, `[claude]` | Chỉ sync tới các target khớp với "claude" |
 | `[claude, cursor]` | Sync tới các target khớp với một trong hai tên |
 
-**Khớp chéo chế độ:** Một skill khai báo `targets: [claude]` cũng khớp với target dự án `claude`, vì cả hai cùng chỉ một AI CLI. Một công cụ khác chỉ khớp khi cả hai có cùng thư mục skill mặc định trong chế độ đang được sync: `targets: [cursor]` cũng khớp với `codex` trong một dự án, nơi cả hai cùng dùng `.agents/skills`, nhưng không khớp ở phạm vi toàn cục. Việc khớp sử dụng [target registry](/docs/reference/targets/supported-targets).
+**Khớp chéo chế độ:** Một skill khai báo `targets: [claude]` cũng khớp với target dự án `claude`, vì cả hai cùng chỉ một AI CLI. Các tài khoản được thêm bằng `--agent claude` cũng khớp. Để chỉ sync với một tài khoản, hãy ghi rõ tên target, ví dụ `targets: [claude-work]`. Một công cụ khác chỉ khớp khi cả hai có cùng thư mục skill mặc định trong chế độ đang được sync: `targets: [cursor]` cũng khớp với `codex` trong một dự án, nơi cả hai cùng dùng `.agents/skills`, nhưng không khớp ở phạm vi toàn cục. Việc khớp sử dụng [target registry](/docs/reference/targets/supported-targets).
 
 **Tương tác với bộ lọc cấu hình:** `targets` ở cấp skill được áp dụng **sau** `include`/`exclude` ở cấp cấu hình. Cả hai đều phải đạt thì skill mới được sync. Xem [Cấu hình](/docs/reference/targets/configuration#skill-level-targets).
 

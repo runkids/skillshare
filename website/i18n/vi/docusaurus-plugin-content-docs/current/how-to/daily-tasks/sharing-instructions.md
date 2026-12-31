@@ -54,12 +54,12 @@ skillshare biết các file hướng dẫn này:
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | Không |
 | antigravity | `~/.gemini/GEMINI.md` (cùng file với gemini) | `AGENTS.md` | Không |
 | antigravity-cli | `~/.gemini/GEMINI.md` (cùng file với gemini) | `AGENTS.md` | Không |
-| claude | `~/.claude/CLAUDE.md`, cùng `~/.claude/rules/` | `CLAUDE.md`, hoặc `AGENTS.md` khi không có `CLAUDE.md`, cùng `.claude/rules/` | Có |
+| claude | `~/.claude/CLAUDE.md`, cùng `~/.claude/rules/` | Nếu `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` đều không tồn tại thì dùng `AGENTS.md` (luôn đọc `.claude/rules/`) | Có |
 | cline | `~/.agents/AGENTS.md` (cùng file với universal), cùng `~/Documents/Cline/Rules/` | `AGENTS.md`, cùng `.clinerules/` | Không |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`, cùng `~/.codebuddy/rules/` | `CODEBUDDY.md`, hoặc `AGENTS.md` khi không có `CODEBUDDY.md`, cùng `.codebuddy/rules/` | Có |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | Không |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md` được ưu tiên, nếu không có thì dùng `AGENTS.md` | Không |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | Có |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | Không |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` và `AGENTS.md` | Không |
 | crow | `~/.agents/AGENTS.md` (cùng file với universal) | `AGENTS.md` | Không |
 | cursor | Không có: rules người dùng nằm trong cài đặt của Cursor | `AGENTS.md` | Không |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | Không |
@@ -67,6 +67,7 @@ skillshare biết các file hướng dẫn này:
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | Không |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | Không |
 | forgecode | `~/.forge/AGENTS.md` (`~/forge/AGENTS.md` nếu `~/forge` tồn tại) | `AGENTS.md` | Không |
+| freebuff | `~/.AGENTS.md` (nếu không có thì đọc `~/.CLAUDE.md`) | `AGENTS.md` | Không |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | Không |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | Không |
 | grok | `~/.grok/AGENTS.md`, cùng `~/.grok/rules/` | `AGENTS.md`, cùng `.grok/rules/` | Không |
@@ -77,9 +78,10 @@ skillshare biết các file hướng dẫn này:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Có |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | Không |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | Không |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | Không |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | Không |
 | qoder | `~/.qoder/AGENTS.md`, cùng `~/.qoder/rules/` | `AGENTS.md`, cùng `.qoder/rules/` | Có |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Có |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` và `AGENTS.md` | Có |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | Không |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | Không |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | Không |
@@ -129,7 +131,7 @@ file nó thay đổi hoặc xóa đều được backup trước.
 | Phương thức | Kết quả | Khả dụng |
 |--------|--------|-----------|
 | **Chuyển sang AGENTS.md, CLAUDE.md import nó** (khuyến nghị) | Nội dung chuyển sang `AGENTS.md`. `CLAUDE.md` chỉ giữ một dòng `@AGENTS.md` và các dòng chỉ claude hiểu | Các công cụ theo import `@` (claude) |
-| **Đổi tên CLAUDE.md thành AGENTS.md** | `CLAUDE.md` bị xóa và claude đọc `AGENTS.md` thay vào đó | Chỉ trong dự án, cho một công cụ đọc `AGENTS.md` khi file riêng của nó bị thiếu. Bị từ chối khi `CLAUDE.local.md` tồn tại, hoặc khi `CLAUDE.md` dùng một `AGENTS.md` dùng chung (lần sync tiếp theo sẽ đưa `CLAUDE.md` trở lại) |
+| **Đổi tên CLAUDE.md thành AGENTS.md** | `CLAUDE.md` bị xóa và claude đọc `AGENTS.md` thay vào đó | Chỉ trong dự án, cho một công cụ đọc `AGENTS.md` khi file riêng của nó bị thiếu. Bị từ chối khi `.claude/CLAUDE.md` hoặc `CLAUDE.local.md` tồn tại, hoặc khi `CLAUDE.md` dùng một `AGENTS.md` dùng chung (lần sync tiếp theo sẽ đưa `CLAUDE.md` trở lại) |
 | **Sao chép sang AGENTS.md** | Cả hai file đều ở lại và được chỉnh sửa riêng, vì vậy chúng sẽ dần lệch nhau | Luôn luôn |
 
 Tên file tuân theo target: với gemini, hộp thoại chỉ đề xuất **Sao chép sang
@@ -459,15 +461,15 @@ liệu mỗi target có thể đọc nó hay không:
 
 | Cách nó tới đó | Ý nghĩa |
 |-------------------|---------|
-| Đọc trực tiếp | File dự án của công cụ là `AGENTS.md` |
+| Đọc trực tiếp | File dự án của công cụ là `AGENTS.md`. copilot và qwen cũng đọc `AGENTS.md` cùng với file riêng |
 | Đọc vì không có `CLAUDE.md` | claude dự phòng sang `AGENTS.md` |
 | `CLAUDE.md` import nó | File riêng của công cụ có một dòng `@AGENTS.md` |
 | `GEMINI.md` liên kết tới nó | File riêng của công cụ là một symlink tới `AGENTS.md` |
-| `CLAUDE.md` tồn tại, vì vậy claude không đọc `AGENTS.md` | File riêng của công cụ che `AGENTS.md` |
+| `CLAUDE.md` tồn tại, vì vậy claude không đọc `AGENTS.md` | File riêng của công cụ che `AGENTS.md`. Với claude, `.claude/CLAUDE.md` và `CLAUDE.local.md` cũng che file này. Với codex, đó là `AGENTS.override.md` |
 | Chỉ đọc `GEMINI.md` theo mặc định | Công cụ đọc file riêng của nó, file này không tồn tại |
 
-Các công cụ chỉ đọc file riêng của chúng nhận một cách sửa một nhấp: **Thêm @AGENTS.md** thêm dòng
-import vào đầu `CLAUDE.md` (backup nó trước), và **Thêm GEMINI.md**
+Không có cách sửa tự động cho `AGENTS.override.md` của codex. **Thêm @AGENTS.md** thêm dòng
+import vào đầu `CLAUDE.md` (sao lưu trước nếu đã có, tạo mới nếu chưa có), và **Thêm GEMINI.md**
 tạo `GEMINI.md` dưới dạng một liên kết tới `AGENTS.md`.
 
 Một dự án có một `AGENTS.md`, vì vậy nó không thể được chia thành các nhóm. Để giữ hướng dẫn cá nhân và
@@ -501,7 +503,7 @@ file trong `.skillshare/extras/` được giữ lại.
 ## Backups {#backups}
 
 skillshare backup một file trước khi nó thay thế, xóa, hoặc thay đổi nội dung
-bạn đã viết. Thêm hoặc loại bỏ dòng import của chính nó không cần backup. 10
+bạn đã viết. Thêm hoặc loại bỏ dòng import của chính nó không cần backup. Theo mặc định, 10
 phiên bản gần nhất của mỗi file được giữ trong thư mục trạng thái của skillshare, dưới
 `~/.local/state/skillshare/extras/backups/` trên macOS và Linux
 (`$XDG_STATE_HOME/skillshare/extras/backups/` khi biến đó được đặt).

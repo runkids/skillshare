@@ -19,6 +19,13 @@ func printPluginHelp() {
 			{"prune", "Move plugin copies that updates and removals left behind and\nnothing uses to the trash"},
 			{"prune --target omp", "Remove OMP marketplaces and cache that earlier updates\nleft behind and nothing uses (or name an OMP account)"},
 		}},
+		helpGroup{title: "Pi Roam (default instance, -g --target pi-roam)", rows: []helpRow{
+			{"list | check", "List plugins locally or explicitly check upstream updates"},
+			{"add <source>", "Install with native confirmation, then import the reviewed source key"},
+			{"import | unimport <key>", "Manage or forget a local source binding without uninstalling"},
+			{"enable | disable <plugin>", "Switch one independent plugin"},
+			{"inspect | update | retry | remove <key>", "Review or change one exact source and all its plugins"},
+		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--target <target>", "Receiving client (repeat to select several; add without\nit keeps the plugin in Skillshare only; unpack sets mcp.targets)"},
 			{"--plugin <name>", "Select one plugin from a marketplace"},
@@ -35,7 +42,7 @@ func printPluginHelp() {
 			{"-f, --force", "Replace skills and MCP servers that are not owned (unpack only),\nand overwrite or remove local edits (unpack; update/remove of an\nunpacked bundle); replaced or removed skills go to the trash"},
 			{"--accept-audit", "Proceed despite audit findings and record them as accepted\n(unpack; update of an unpacked bundle)"},
 			{"--skip-audit", "Skip the security audit of unpacked skills\n(unpack; update of an unpacked bundle)"},
-			{"-y, --yes", "Apply MCP servers whose command, args or URL changed without\nasking (unpack; update of an unpacked bundle)"},
+			{"-y, --yes", "Add or change MCP servers without asking (unpack; update of an\nunpacked bundle)"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
 			{"", "Block unpacked skills by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i; unpack; update of an unpacked bundle)"},
 			{"--from <target>", "Import from this native client in the selected scope"},

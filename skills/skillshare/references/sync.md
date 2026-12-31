@@ -11,7 +11,7 @@
 
 ## sync
 
-Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them. When a symlink target exposes the whole source, `analyze` and the sync summary count these nested skills without installing them separately.
 
 Distribute skills from source to all targets using each target's sync mode (`merge` / `copy` / `symlink`).
 
@@ -110,7 +110,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 ```
 

@@ -270,7 +270,7 @@ describe('BackupPage', () => {
       }),
     );
     await user.click(
-      within(within(panel).getByRole('radiogroup', { name: 'Most total size' })).getByRole(
+      within(within(panel).getByRole('radiogroup', { name: 'Most total size (MB)' })).getByRole(
         'radio',
         { name: 'No limit' },
       ),

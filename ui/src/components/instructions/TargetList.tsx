@@ -1,3 +1,4 @@
+import { targetDisplay } from '../../lib/targetDisplay';
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -187,7 +188,7 @@ export default function TargetList({
                     to={`/targets/${encodeURIComponent(tg.name)}?tab=instructions`}
                     className="text-[13px] font-semibold hover:underline"
                   >
-                    {tg.name}
+                    {targetDisplay(tg.name)}
                   </Link>
                 )}
                 {/* A rider has no file of its own to show; its row names the target it reads. */}

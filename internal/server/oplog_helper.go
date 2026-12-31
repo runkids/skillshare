@@ -3,6 +3,7 @@ package server
 import (
 	"time"
 
+	"skillshare/internal/memory"
 	"skillshare/internal/oplog"
 )
 
@@ -39,4 +40,10 @@ func writeAuditLogTo(cfgPath, status string, start time.Time, args map[string]an
 		e.Message = msg
 	}
 	oplog.Write(cfgPath, oplog.AuditFile, e) //nolint:errcheck
+}
+
+// writeMemoryLog leaves out a name or message that holds a credential, whatever
+// the request failed for.
+func (s *Server) writeMemoryLog(cmd, status string, start time.Time, args map[string]any, msg string) {
+	s.writeOpsLog(cmd, status, start, memory.LoggableArgs(args), memory.Loggable(msg))
 }

@@ -84,7 +84,142 @@
   }
   .ss-inp:focus-within {
     border-color: var(--accent);
+    /* A textarea is its own box, so the browser would draw its ring over this one. */
+    outline: none;
     box-shadow: 0 0 0 3px var(--accent-bg);
+  }
+  /* Words in a box: they wrap, and the field takes what is left of the last line. */
+  .ss-inp.ss-tags {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    height: auto;
+    min-height: 34px;
+    padding: 3px 5px;
+    cursor: text;
+  }
+  .ss-inp.ss-tags > input {
+    flex: 1 1 90px;
+    min-width: 0;
+    height: 26px;
+    padding-inline: 6px;
+    background: none;
+    outline: none;
+  }
+  .ss-tags .ss-tag {
+    max-width: 100%;
+    height: auto;
+    min-height: 26px;
+    padding-inline: 8px 1px;
+    cursor: default;
+  }
+  .ss-tags .ss-tag bdi {
+    min-width: 0;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .ss-tags .ss-tag button {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    color: var(--ink-3);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .ss-tags .ss-tag button:hover {
+    color: var(--ink);
+  }
+  /* The month of a date field: react-day-picker's own class names, drawn like a menu. */
+  .ss-cal {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .ss-cal .rdp-root,
+  .ss-cal .rdp-months {
+    position: relative;
+  }
+  .ss-cal .rdp-nav {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 0;
+    display: flex;
+    gap: 2px;
+  }
+  .ss-cal .rdp-nav button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    color: var(--ink-2);
+    border-radius: var(--r-in);
+    cursor: pointer;
+  }
+  .ss-cal .rdp-nav button[aria-disabled='true'] {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .ss-cal .rdp-month_caption {
+    display: flex;
+    align-items: center;
+    height: 30px;
+    padding-inline-start: 9px;
+    font-weight: 600;
+  }
+  .ss-cal .rdp-month_grid {
+    width: 100%;
+    margin-top: 6px;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  .ss-cal .rdp-weekday {
+    height: 28px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .ss-cal .rdp-day {
+    padding: 0;
+    text-align: center;
+  }
+  .ss-cal .rdp-day_button {
+    width: 34px;
+    height: 34px;
+    font-variant-numeric: tabular-nums;
+    border-radius: var(--r-in);
+    cursor: pointer;
+  }
+  .ss-cal .rdp-outside .rdp-day_button {
+    color: var(--ink-3);
+  }
+  .ss-cal .rdp-today .rdp-day_button {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .ss-cal .rdp-disabled .rdp-day_button {
+    color: var(--ink-3);
+    opacity: 0.45;
+    cursor: default;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-cal :is(.rdp-nav button:not([aria-disabled='true']), .rdp-day_button:not(:disabled)):hover {
+      background: var(--sel);
+      color: var(--sel-ink);
+    }
+  }
+  .ss-cal .rdp-selected .rdp-day_button,
+  .ss-cal .rdp-selected .rdp-day_button:hover {
+    font-weight: 600;
+    color: var(--on-pri);
+    background: var(--pri);
+    opacity: 1;
+  }
+  .ss-cal .foot {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: var(--sep);
   }
   .ss-inp.err {
     border-color: var(--bad);

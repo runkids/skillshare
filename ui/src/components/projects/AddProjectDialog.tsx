@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, Folder, TriangleAlert, X } from 'lucide-react';
 import { api, type ProjectList, type ProjectScan, type ProjectStorage } from '../../api/client';
 import { hooksApi } from '../../api/hooks';
-import { mcpApi, mcpTargets } from '../../api/mcp';
+import { mcpApi, projectMCPClients } from '../../api/mcp';
 import Button from '../Button';
 import { Select } from '../Select';
 import { useDraftClose } from '../../hooks/useDraftClose';
@@ -155,7 +155,7 @@ export default function AddProjectDialog({
 
   // MCP and hooks are not part of a project entry; each new project gets them here.
   const addParts = async (roots: string[]) => {
-    const clients = mcpTargets.filter((x) => targets.includes(x));
+    const clients = projectMCPClients(targets);
     for (const project of roots) {
       if (parts.mcp) {
         await mcpApi.save({
@@ -365,7 +365,13 @@ export default function AddProjectDialog({
                 onChange={setTargets}
                 disabled={saving}
               />
-              <span className="hp">{t('projects.add.targetsHint')}</span>
+              <span className="hp">
+                {t(
+                  targets.includes('pi-roam')
+                    ? 'projects.add.roamHint'
+                    : 'projects.add.targetsHint',
+                )}
+              </span>
               {folders > 0 && (
                 <span className="hp">
                   {t(plural('projects.add.writes', folders), { count: folders })}

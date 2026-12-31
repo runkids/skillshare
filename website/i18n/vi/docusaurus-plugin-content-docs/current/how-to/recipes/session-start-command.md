@@ -17,7 +17,7 @@ Skillshare không dịch các sự kiện giữa các Agent. Mỗi Agent nhận 
 
 Script trong ví dụ này là `scripts/status.mjs` trong dự án. Nó phải thoát với mã 0 và chỉ in ra stdout những gì mô hình nên đọc. Nó chạy với thư mục gốc dự án là thư mục làm việc của nó.
 
-Khai báo Entry dưới `hooks.projects` trong cấu hình toàn cục. Khóa là thư mục gốc tuyệt đối của dự án, và nó phải là thư mục gốc repository Git: các liên kết Codex và OpenCode phân giải đường dẫn từ thư mục gốc repository, và với một khóa thư mục con như một gói monorepo, không liên kết nào thêm trạng thái trong một lần chạy kiểm tra. Các liên kết lệnh không mở rộng `{files}` (chỉ các liên kết Git mới làm), nên mỗi lệnh tự chuyển tới thư mục gốc dự án:
+Khai báo Entry dưới `hooks.projects` trong cấu hình toàn cục. Khóa là thư mục gốc tuyệt đối của dự án, và nó phải là thư mục gốc repository Git: các liên kết Codex và OpenCode phân giải đường dẫn từ thư mục gốc repository, và với một khóa thư mục con như một gói monorepo, không liên kết nào thêm trạng thái trong một lần chạy kiểm tra. Script này thuộc về dự án chứ không thuộc về hook, nên `{files}` không trỏ tới nó, và mỗi lệnh tự chuyển tới thư mục gốc dự án:
 
 ```yaml
 hooks:

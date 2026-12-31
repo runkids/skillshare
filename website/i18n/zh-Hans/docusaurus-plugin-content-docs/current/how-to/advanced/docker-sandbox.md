@@ -210,7 +210,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -228,7 +234,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+`home` 卷使用的是 `emptyDir`，因此 Pod 被替换后，配置和已安装的 Skill 会丢失。如需保留，请改用 UID 10001 可写入的 PersistentVolumeClaim。
 
 ---
 
@@ -464,7 +482,10 @@ CI 镜像的入口点就是 `skillshare` 本身，因此你可以直接传入子
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # 试运行 install 以验证仓库
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox 镜像

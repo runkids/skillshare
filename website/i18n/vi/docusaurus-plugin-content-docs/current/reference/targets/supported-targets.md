@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-description: 86 target AI CLI tích hợp sẵn mà skillshare phát hiện khi chạy init, kèm đường dẫn skill, alias và cách kiểm tra đường dẫn của một target.
+description: 88 target AI CLI tích hợp sẵn mà skillshare phát hiện khi chạy init, kèm đường dẫn skill, alias và cách kiểm tra đường dẫn của một target.
 ---
 
 # Các target được hỗ trợ
@@ -9,7 +9,7 @@ Danh sách đầy đủ các AI CLI mà skillshare hỗ trợ sẵn.
 
 ## Tổng quan
 
-skillshare cung cấp **86 target tích hợp sẵn**, bao gồm target Universal dùng chung. Khi bạn chạy `skillshare init`, công cụ sẽ tự động phát hiện và cấu hình mọi công cụ đã cài đặt.
+skillshare cung cấp **88 target tích hợp sẵn**, bao gồm target Universal dùng chung. Khi bạn chạy `skillshare init`, công cụ sẽ tự động phát hiện và cấu hình mọi công cụ đã cài đặt.
 
 ---
 
@@ -51,6 +51,7 @@ Các target này được tự động phát hiện khi chạy `skillshare init`
   <a className="target-badge" href="#target-droid">Droid</a>
   <a className="target-badge" href="#target-firebender">Firebender</a>
   <a className="target-badge" href="#target-forgecode">ForgeCode</a>
+  <a className="target-badge" href="#target-freebuff">Freebuff</a>
   <a className="target-badge" href="#target-fx">fx</a>
   <a className="target-badge" href="#target-gemini">Gemini CLI</a>
   <a className="target-badge" href="#target-gitlab-duo">GitLab Duo</a>
@@ -80,6 +81,7 @@ Các target này được tự động phát hiện khi chạy `skillshare init`
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -148,6 +150,7 @@ Các target này được tự động phát hiện khi chạy `skillshare init`
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
 <tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-freebuff"><td>freebuff</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -178,6 +181,7 @@ Các target này được tự động phát hiện khi chạy `skillshare init`
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -206,10 +210,21 @@ Các target này được tự động phát hiện khi chạy `skillshare init`
 </table>
 
 :::info Target Universal
-Target **universal** (`&#126;/.agents/skills`) là thư mục agent dùng chung mà nhiều AI CLI có thể đọc. Target này được tự động phát hiện khi chạy `skillshare init` nếu tìm thấy bất kỳ agent nào khác. Ở chế độ dự án, `amp`, `codex`, `cursor`, `dexto`, `kimi`, `purecode`, `replit`, `warp`, `witsy`, `zed` và `zencoder` dùng chung đường dẫn `.agents/skills` và được tự động nhóm dưới `universal`.
+Target **universal** (`&#126;/.agents/skills`) là thư mục agent dùng chung mà nhiều AI CLI có thể đọc. Target này được tự động phát hiện khi chạy `skillshare init` nếu tìm thấy bất kỳ agent nào khác. Ở chế độ dự án, `amp`, `codex`, `cursor`, `dexto`, `freebuff`, `kimi`, `purecode`, `replit`, `warp`, `witsy`, `zed` và `zencoder` dùng chung đường dẫn `.agents/skills` và được tự động nhóm dưới `universal`.
 
 Đây cũng là đường dẫn mà [npx skills CLI](https://github.com/vercel-labs/skills) sử dụng. Xem [FAQ: Dùng universal cùng npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills) để biết chi tiết về việc dùng song song.
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam) · [Pi Roam hooks](../commands/hooks.md#pi-roam)
+
+Chọn `pi-roam` trong mục tiêu hoặc dự án. Trên macOS, Skillshare cũng phát hiện Pi Roam.app trong ~/Applications hoặc /Applications. Pi CLI và Roam dùng chung `.pi/skills` của dự án và cả hai đều đọc được các kỹ năng ở đó. Kỹ năng toàn cục của Roam vẫn ở `~/.config/pi/skills` khi đặt `PI_CODING_AGENT_DIR`. Quản lý plugin Roam và MCP riêng. Dùng Extras để chia sẻ một tệp Markdown có sẵn làm lời nhắc.
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -285,6 +300,23 @@ CUGA chỉ đọc `.cuga/skills` khi `[skills] enabled = true` trong `settings.t
 
 ForgeCode giữ file của nó trong `~/.forge`, nhưng dùng `~/forge` thay thế khi thư mục đó đã tồn tại. skillshare tuân theo cùng rule cho skill và `AGENTS.md`. skillshare không tuân theo `FORGE_CONFIG`, biến mà ForgeCode kiểm tra đầu tiên và dùng làm thư mục của nó; nếu bạn đặt biến này, hãy cấp cho target `forgecode` một đường dẫn skill tường minh, và cấp đường dẫn tường minh cho cả extra `AGENTS.md` dùng chung nếu bạn dùng.
 
+## Freebuff
+
+Freebuff CLI cũng quét `.claude/skills` trong thư mục chính của người dùng và thư mục dự án. skillshare phát hiện Freebuff qua `~/.config/manicode` hoặc đường dẫn tuyệt đối trong `FREEBUFF_CONFIG_DIR`. Freebuff bỏ qua mà không cảnh báo nếu tên thư mục không khớp với `name` của skill hoặc chứa ký tự ngoài chữ thường, chữ số và dấu gạch nối đơn giữa các phần. Với skill lồng nhau, hãy dùng `--target-naming standard` cho target đồng bộ thư mục dùng chung.
+
+Dùng tên chính thức `freebuff` khi khởi tạo toàn cục và thiết lập dự án.
+
+```bash
+skillshare init --targets freebuff -g
+skillshare target add freebuff -p
+```
+
+## Hermes
+
+Hermes Agent 0.20.3 trở lên nạp skill của một dự án từ `.hermes/skills` và `.agents/skills` trong thư mục chứa `.git`, và chỉ sau khi bạn tin cậy repo đó: hãy chạy `hermes skills trust` trong repo một lần. Các bản phát hành trước đó không đọc thư mục dự án nào. Chỉ sync tệp thì không bật được việc phát hiện skill, và `hermes skills list` không cho biết gì về những skill mà nó đã bỏ qua. `skillshare doctor -p` cảnh báo khi dự án không phải là gốc Git, hoặc khi thư mục home của Hermes mà nó đọc (`HERMES_HOME`, hoặc `~/.hermes`) không tin cậy dự án hoặc đã tắt việc phát hiện skill của dự án. Xem [tài liệu về skill cục bộ của dự án trong Hermes](https://hermesagent.com/docs/user-guide/features/skills).
+
+Vì Hermes đọc cả hai thư mục, một dự án có target `hermes` và `universal` sẽ đưa mỗi skill cho nó hai lần, và khi đó Hermes 1.1.2 không liệt kê bản nào. `skillshare doctor -p` báo phần chồng lấn này. Hãy chỉ giữ một trong hai target: chạy `skillshare target remove <name> -p` cho target còn lại, rồi xóa các skill mà nó để lại trong thư mục của target đó, vì việc xóa một target vẫn giữ nguyên các tệp của nó. Khi chỉ có target `hermes`, `sync -p` cũng dọn các skill mà skillshare đã để lại trong `.agents/skills`.
+
 ## JCode
 
 JCode cũng đọc `~/.agents/skills` ở phạm vi toàn cục, và `.agents/skills` cùng `.claude/skills` trong một dự án, nên việc kiểm tra chồng lấn xử lý theo cách đó. Khi các thư mục này chứa skill trùng tên, JCode chỉ nạp một trong số đó. skillshare không tuân theo `JCODE_HOME`, biến JCode dùng cho các lần chạy trong sandbox. Nó chuyển thư mục riêng của JCode tới `$JCODE_HOME/skills` và thư mục toàn cục ở trên tới `$JCODE_HOME/external/.agents/skills`; nếu bạn đặt biến này, hãy cấp cho target `jcode` một đường dẫn skill tường minh, và hãy dự liệu việc kiểm tra chồng lấn cho JCode sẽ sai.
@@ -310,7 +342,7 @@ Hãy chạy skillshare với cùng `XDG_CONFIG_HOME` như công cụ đó, và c
 
 ### Biến thư mục riêng của từng công cụ {#tool-folder-variables}
 
-Nhiều công cụ đọc một biến riêng chỉ định thư mục của chúng. Với các công cụ ở trên, biến này được ưu tiên hơn `XDG_CONFIG_HOME`. skillshare tuân theo biến đó khi nó là đường dẫn tuyệt đối. Goose bỏ qua giá trị tương đối, Letta Code từ chối giá trị đó, còn các công cụ khác đọc giá trị tương đối từ nơi chúng khởi động, điều skillshare không thể biết, nên hãy cấp đường dẫn tuyệt đối:
+Nhiều công cụ đọc một biến riêng chỉ định thư mục của chúng. Với các công cụ ở trên, biến này được ưu tiên hơn `XDG_CONFIG_HOME`. skillshare tuân theo biến đó khi nó là đường dẫn tuyệt đối. Goose bỏ qua giá trị tương đối, Freebuff và Letta Code từ chối giá trị đó, còn các công cụ khác đọc giá trị tương đối từ nơi chúng khởi động, điều skillshare không thể biết, nên hãy cấp đường dẫn tuyệt đối:
 
 | Biến | Target | Thứ di chuyển |
 |----------|--------|------------|
@@ -326,6 +358,7 @@ Nhiều công cụ đọc một biến riêng chỉ định thư mục của ch�
 | `OPENCODE_CONFIG_DIR` | `opencode` | Skill, agent và `AGENTS.md` đi tới thư mục của biến thay vì `~/.config/opencode` |
 | `PI_CODING_AGENT_DIR` | `pi`, `omp` | Skill, `AGENTS.md` và `APPEND_SYSTEM.md` đi tới thư mục của biến thay vì `~/.pi/agent` và `~/.omp/agent`. Cả hai công cụ đều đọc biến này, nên khi bật cả hai target, chúng [dùng chung thư mục đó](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` đi tới thư mục của biến. Skill vẫn ở `~/.kilo/skills`, nơi Kilo vẫn đọc |
+| `FREEBUFF_CONFIG_DIR` | `freebuff` | Chỉ thay đổi thư mục dùng để phát hiện công cụ. Skill vẫn ở `~/.agents/skills` |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` và `~/.config/goose/skills` được quét đi tới `<GOOSE_PATH_ROOT>/config`, trên mọi nền tảng. Skill vẫn ở `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | Skill đi tới thư mục của biến, thư mục này có thể bắt đầu bằng `~` hoặc một biến như `$HOME`. Crush không đọc thư mục skill toàn cục nào khác |
 
@@ -351,6 +384,7 @@ Một số target có tên thay thế để tương thích ngược hoặc cho t
 | `deep-agents` | `deepagents` | Biến thể có dấu gạch nối |
 | `factory` | `droid` | Thương hiệu / tên thư mục cấu hình |
 | `forge-code` | `forgecode` | Biến thể có dấu gạch nối |
+| `codebuff` | `freebuff` | Codebuff |
 | `gemini-cli` | `gemini` | Có hậu tố CLI |
 | `github-copilot` | `copilot` | Tên sản phẩm đầy đủ |
 | `iflow-cli` | `iflow` | Có hậu tố CLI |

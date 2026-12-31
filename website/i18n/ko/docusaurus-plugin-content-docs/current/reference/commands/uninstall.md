@@ -46,6 +46,8 @@ flowchart TD
 
 이 작업으로 비게 된 source 안의 폴더도 제거됩니다. source 폴더 자체는 항상 유지됩니다.
 
+[CLI의 설치 명령](./install.md#cli-skills)을 쓰는 마지막 skill을 제거하면 이 컴퓨터에서 그 명령에 대한 승인도 취소됩니다. skill을 복원하면 `update`가 명령을 다시 실행하기 전에 묻습니다.
+
 ## 옵션
 
 | Flag | Description |

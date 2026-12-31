@@ -40,6 +40,22 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `--machine-local`은 선택을 공유 config 대신 이 머신의 plugin 상태에 저장하므로 다른 머신은 공유 선택을 그대로 유지합니다. 이 머신에서는 `sync plugins`, `update --all`, `check`가 이 선택을 따르고, `list`와 `inspect`는 target에 `enabled on this machine only` 또는 `disabled on this machine only`로 표시합니다. 공유 config가 이미 선택한 값을 고르면(예: 이미 활성화된 target에 `enable --machine-local`) 이 재정의가 해제되며, 공유 config도 함께 바꾸는 일반 `enable`이나 `disable`도 마찬가지입니다. target이나 패키지를 제거해도 해제됩니다. 다른 머신이 공유 config에서 제거한 경우에는 이 머신의 다음 sync나 다른 변경 때 해제됩니다.
 
+## Pi Roam {#pi-roam}
+
+전역 모드에서 **플러그인 → 플러그인 추가**에 Git 저장소나 로컬 폴더를 입력하세요. Pi Roam 매니페스트 스키마 또는 `@earendil-works/pi-roam` 피어 의존성을 감지하고 Pi Roam 전용이면 설치 미리보기를 자동으로 표시합니다. `npm:` 패키지는 대상 목록에서 Pi Roam을 선택하거나 `pi-roam plugin install npm:@scope/package`를 붙여넣으세요.
+
+실행 중인 로컬 Pi Roam 1.12.x 기본 인스턴스 소유자만 소스를 관리합니다. macOS와 Linux에서는 경고를 확인하고 활성화할 플러그인을 선택한 후 설치하세요. Pi Roam은 소스 전체를 설치하므로 기본 활성 플러그인은 선택하지 않아도 꺼지기 전에 실행될 수 있습니다. Pi Roam 전용 섹션에 설치된 소스가 표시됩니다. 대시보드에서 설치하면 자동으로 관리됩니다. 다른 소스는 ‘Skillshare로 관리’를 선택하고 확인하세요. 재설치하거나 활성화 상태를 바꾸지 않습니다. 원격 소스도 업데이트 확인에 포함됩니다. 업데이트 전 버전 또는 커밋과 영향을 받는 모든 플러그인을 확인하세요. Windows에서는 CLI로 설치하세요. 기존 Pi 계정명이 `pi-roam`이면 먼저 이름과 참조를 변경하세요.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+`enable`과 `disable`에는 플러그인 이름을 사용합니다. `inspect`, `update`, `retry`(실패 시), `unimport`(연결 해제), `remove`에는 소스 키를 사용합니다. 제거하면 비활성 플러그인도 모두 영향을 받습니다. 종속성과 잠금은 Roam에서 확인합니다. `check`는 네트워크로 업데이트를 확인합니다.
+
 ## 명령
 
 | Command | 동작 |
@@ -62,6 +78,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 인수 없는 명령은 터미널에서 누락된 입력을 프롬프트로 요청합니다. 비대화형 변경 명령은 명시적인 입력이 필요합니다. `sync`와 `check`는 모든 패키지에 대해 동작할 수 있으며, `update`는 `--all`(`-a`)을 지정하면 관리되는 모든 패키지를 업데이트합니다. 패키지 하나를 여러 Agent에 대해 업데이트할 때(`--target` 없이, 또는 둘 이상 지정)도 Agent별로 같은 방식으로 동작합니다. 실패한 Agent는 이유와 함께 보고되고, 다른 Agent는 업데이트되며, 명령은 0이 아닌 코드로 종료됩니다. 업데이트할 다른 Agent가 없거나 `--target`을 하나만 지정하면 업데이트는 차단됩니다. `sync --all`은 plugin을 포함하지 **않습니다**. `sync plugins`를 명시적으로 사용하거나, `--plugins`를 추가해(`sync --all --plugins`) plugin sync를 마지막 단계로 실행하세요.
 
 플러그인 소스에 접근할 수 없으면 패키지 이름 없이 실행한 `plugin check`와 `plugin sync`는 실패한 플러그인을 표시하고 나머지를 처리한 뒤 0이 아닌 종료 코드를 반환합니다. 교체할 소스를 가져올 수 없으면 기존 설치를 유지합니다.
+
+`check`와 업데이트 미리보기는 각 plugin에 포함된 항목을 나열합니다. 설치된 버전에 없던 항목(예: hooks)이 새 버전에 추가되면 완료된 업데이트 결과에서도 `new since the installed version` 뒤에 표시합니다(`check`와 `update --dry-run`의 `--json`에서는 `addedComponents`).
 
 `sync`는 이 컴퓨터에 CLI가 설치되어 있지 않은 Agent를 건너뜁니다. 따라서 공유 config가 일부 컴퓨터에만 있는 Agent에 패키지를 바인딩해도 동작합니다. 건너뛴 Agent마다 `skipped: omp (not installed here)` 같은 줄을 한 줄 출력하고 나머지를 적용하며 종료 코드는 0입니다. `--json`에서는 `skippedTargets`에 나열됩니다. 건너뛴 binding은 선언, 영수증, 대기 중인 제거를 유지하므로 CLI를 설치한 뒤 다음 sync에서 마무리됩니다. 그 source는 가져오지 않으므로 이 컴퓨터에 없어도 됩니다. 이런 컴퓨터에서 `sync --target omp`를 지정한 경우, 설치되어 있지만 실패하는 CLI, 그 밖의 모든 동작은 계속 차단됩니다.
 
@@ -92,7 +110,7 @@ Claude marketplace의 `git-subdir`는 같은 GitHub 저장소의 폴더를 지�
 | `--into DIR` | unpack한 skill을 받는 skills source의 하위 디렉터리(`unpack`) |
 | `--force`, `-f` | `unpack`: plugin이 소유하지 않은 skill과 서버를 교체하고 로컬 편집을 덮어씀. unpack한 plugin의 `update`와 `remove`: 로컬 편집도 덮어쓰거나 제거. 교체되거나 제거된 skill은 trash로 이동. [소유권](#unpack-ownership) 참고 |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`(`--threshold`, `-T`) | unpack한 skill의 audit 옵션(`unpack`, unpack한 plugin의 `update`). [audit](#unpack-audit) 참고 |
-| `--yes`, `-y` | command, args, URL이 바뀐 MCP 서버를 묻지 않고 적용(`unpack`, unpack한 plugin의 `update`) |
+| `--yes`, `-y` | MCP 서버를 묻지 않고 추가하거나 변경(`unpack`, unpack한 plugin의 `update`) |
 | `--json` | 기계가 읽을 수 있는 출력. TUI를 비활성화. 실패하면 0이 아닌 코드로 종료합니다. 이미 출력한 계획이나 결과가 실패를 알려 주며, 잘못된 설정 같은 그 밖의 실패는 `{"error": "..."}`를 출력합니다 |
 | `--no-tui` | 대화형 메뉴를 비활성화. `tui: false`도 준수 |
 | `--global`, `-g` | global Skillshare config와 네이티브 사용자 scope |
@@ -123,8 +141,8 @@ skill과 MCP 서버는 따로 고릅니다. 각각 다음 중 최대 하나를 �
 | 플래그 | 의미 | plugin이 나중에 추가하는 항목 |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | 지정한 항목만(include 목록) | `new upstream ... (not selected)`로 보고되며 추가되지 않음 |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | 지정한 항목을 뺀 모든 항목 | 다음 `update`에서 추가됨 |
-| `--all-skills` / `--all-mcp` | 모든 항목(비어 있는 exclude 목록) | 다음 `update`에서 추가됨 |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 지정한 항목을 뺀 모든 항목 | 다음 `update`에서 추가됨. 서버는 [확인](#unpack-ownership)이 필요함 |
+| `--all-skills` / `--all-mcp` | 모든 항목(비어 있는 exclude 목록) | 다음 `update`에서 추가됨. 서버는 [확인](#unpack-ownership)이 필요함 |
 | `--no-skills` / `--no-mcp` | 이 종류는 아무것도 선택하지 않음 | 추가되지 않음 |
 
 두 종류 중 적어도 하나는 선택해야 하며, include에 지정한 이름이 plugin에 없으면 오류입니다. 다른 선택으로 `unpack`을 다시 실행하면 새 항목이 추가되고 더 이상 선택되지 않은 항목은 제거됩니다.
@@ -137,7 +155,8 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 
 - plugin이 소유하지 않은 같은 이름의 skill 또는 서버가 있으면 `unpack`이 중단됩니다. `--force`로 교체할 수 있으며, 교체되는 skill은 먼저 trash로 이동하므로 복원할 수 있습니다.
 - plugin이 기록한 뒤에 편집된 skill 또는 서버는 `update`에서 건너뛰고 `modified`로 보고합니다. `update --force`는 이를 덮어쓰며, 편집된 skill은 먼저 trash로 이동합니다.
-- 서버가 실행하는 내용(command, args, URL)이 바뀌는 업데이트는 확인할 때까지 중단됩니다. 터미널에서는 Skillshare가 묻고, 그 외에는 `--yes`를 붙여 다시 실행합니다. 확인은 표시된 커밋에 적용되므로 source가 앞서 나갔다면 거부됩니다.
+- 서버를 추가하거나, 서버가 실행하거나 받는 내용(command, args, URL, `env`, headers, bearer token)이 바뀌는 업데이트는 확인할 때까지 중단됩니다. `unpack`은 선택한 서버를 묻지 않고 추가합니다. 단, 마지막으로 unpack한 뒤 plugin이 추가한 서버는 `--mcp`로 이름을 지정하지 않으면 묻습니다. 터미널에서는 Skillshare가 묻고, 그 외에는 `--yes`를 붙여 다시 실행합니다. 확인은 표시된 커밋에 적용되므로 source가 앞서 나갔다면 거부됩니다.
+- CI나 예약 스크립트처럼 터미널이 없거나 `--json`을 사용하면 Skillshare가 물을 수 없습니다. 이때 확인이 필요한 `update`나 `unpack`은 0이 아닌 코드로 종료되고 해당 plugin에는 아무것도 쓰지 않습니다. `update --all`은 다른 plugin을 계속 업데이트합니다. `skillshare plugin update --all --yes`는 아무도 보지 않은 채 변경을 받아들이므로, 먼저 `skillshare plugin update --all --dry-run`으로 목록을 확인하세요.
 - `skillshare uninstall`, `move`, skill 단위 `update`, dashboard의 SKILL.md 편집기는 unpack된 skill을 거부하고 이곳을 안내합니다. 하나를 없애려면 `unpack`으로 선택을 바꾸세요.
 
 ### Audit {#unpack-audit}

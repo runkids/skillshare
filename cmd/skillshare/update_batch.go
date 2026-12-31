@@ -29,6 +29,8 @@ type updateContext struct {
 	follow      *sourcewalk.Follow // writes pass through followed source links; nil follows none
 	declined    map[string]bool    // resources whose findings the user declined at the prompt
 
+	commands *install.CommandRunner // one per run, so a CLI that provides several skills runs once
+
 	// newUpstream collects the skills this run found added to the sources it
 	// updated; --discover installs them.
 	newUpstream []install.NewUpstreamSkill
@@ -38,6 +40,9 @@ type updateContext struct {
 	// reconcile records the installed skills, given by source-relative path, in
 	// the config; nil when there is none.
 	reconcile func(installed ...string) error
+	// setUpErr names the CLI skills that could not be given a source; the other
+	// skills still update, and the run ends with it.
+	setUpErr error
 }
 
 func (uc *updateContext) markDeclined(name string) {
@@ -87,8 +92,12 @@ func (uc *updateContext) isProject() bool {
 }
 
 func (uc *updateContext) makeInstallOpts() install.InstallOptions {
+	if uc.commands == nil {
+		uc.commands = newCommandRunner(uc.opts.jsonOutput)
+	}
 	opts := install.InstallOptions{
 		ParseOptions:    uc.parseOpts,
+		Commands:        uc.commands,
 		Force:           true,
 		AuditOverride:   uc.opts.force,
 		Reinstall:       uc.opts.force,
@@ -113,6 +122,7 @@ var updateSkillsFromRepo = install.UpdateSkillsFromRepo
 // executeBatchUpdate runs the 3-phase batch update loop shared by global and
 // project modes. Returns combined updateResult and any security error.
 func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...updateJSONItem) (updateResult, error) {
+	defer func() { uc.commands.Close() }()
 	total := len(targets)
 	start := time.Now()
 
@@ -158,6 +168,8 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		failedEntries = append(failedEntries, batchBlockedEntry{name: item.Name, errMsg: item.Error})
 	}
 
+	var commandFailure error // the first, of the skill commandFailedAt
+	var commandFailedAt updateTarget
 	var notAttempted []string
 	recordNotAttempted := func(name string, err error) {
 		result.record(updateJSONItem{Name: name, Type: "skill", Status: "failed", Error: err.Error()})
@@ -504,8 +516,14 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				result.securityFailed++
 				blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
+			} else if errors.Is(err, install.ErrCommandNotApproved) {
+				keptWarnings = append(keptWarnings, notApprovedWarning(t.name, err))
+				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped", Error: err.Error()})
 			} else {
 				recordFailure(t.name, "skill", err)
+				if commandFailure == nil && asCommandError(err) != nil {
+					commandFailure, commandFailedAt = err, t
+				}
 			}
 		} else if installRes != nil && installRes.Action == "up-to-date" {
 			result.upToDate++
@@ -540,6 +558,9 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 		}
 		for _, e := range slices.Concat(failedEntries, statusFailedEntries, linkRefusedEntries, folderGoneEntries, conflictEntries, refused) {
 			ui.Error("%s: %s", e.name, e.errMsg)
+		}
+		if commandFailure != nil {
+			printCommandFailed(filepath.ToSlash(commandFailedAt.name), commandFailedAt.meta.Source, commandFailure)
 		}
 		slices.Sort(notAttempted)
 		printNotAttempted(notAttempted, "skill")
@@ -717,6 +738,9 @@ func handleGroupedBatchProgress(progressBar *ui.ProgressBar, line string) bool {
 // isStaleError returns true if the error indicates a skill path was deleted
 // from the upstream repository.
 func isStaleError(err error) bool {
+	if asCommandError(err) != nil {
+		return false // it quotes whatever the CLI printed
+	}
 	msg := err.Error()
 	return strings.Contains(msg, "not found in repository") ||
 		strings.Contains(msg, "does not exist in repository")
@@ -724,16 +748,10 @@ func isStaleError(err error) bool {
 
 // pruneSkill moves a stale skill to the trash directory.
 func pruneSkill(skillPath, name string, uc *updateContext) error {
-	var trashDir string
-	if uc.isProject() {
-		trashDir = trash.ProjectTrashDir(uc.projectRoot)
-	} else {
-		trashDir = trash.TrashDir()
-	}
 	if err := sourcefs.CheckMoveOut(uc.sourcePath, skillPath, uc.follow); err != nil {
 		return err
 	}
-	if _, err := trash.MoveToTrash(skillPath, name, trashDir); err != nil {
+	if _, err := trash.MoveToTrash(skillPath, name, skillTrashDir(uc.projectRoot)); err != nil {
 		return err
 	}
 	sourcefs.RemoveEmptyParents(uc.sourcePath, skillPath, uc.follow)

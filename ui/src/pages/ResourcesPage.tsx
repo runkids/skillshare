@@ -1,3 +1,4 @@
+import { targetDisplay } from '../lib/targetDisplay';
 import { useResourceToggle } from '../hooks/useResourceToggle';
 import {
   useEffect,
@@ -85,6 +86,7 @@ import { Checkbox } from '../components/Checkbox';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EmptyState from '../components/EmptyState';
 import InstallDialog from '../components/InstallDialog';
+import CLIIcon from '../components/CLIIcon';
 import InstallPicture from '../components/InstallPicture';
 import SyncPreviewModal from '../components/SyncPreviewModal';
 import { countChanges, resourceGroups } from '../components/sync/syncView';
@@ -257,7 +259,7 @@ function TargetStack({
   );
   if (reachable.length === 0)
     return (
-      <span className="inline-flex items-center" title={names.join(', ')}>
+      <span className="inline-flex items-center" title={names.map(targetDisplay).join(', ')}>
         {icons}
       </span>
     );
@@ -269,7 +271,7 @@ function TargetStack({
           {global.length > 0 && (
             <>
               <span className="font-semibold">{t('resources.targets.global')}</span>
-              <span className="opacity-70">{global.join(', ')}</span>
+              <span className="opacity-70">{global.map(targetDisplay).join(', ')}</span>
             </>
           )}
           <span className={`font-semibold ${global.length > 0 ? 'mt-1.5' : ''}`}>
@@ -279,7 +281,7 @@ function TargetStack({
             <span key={p} className="flex justify-between gap-4">
               <span>{p}</span>
               <span className="opacity-70">
-                {synced.get(p)?.join(', ') ?? t('resources.targets.notIncluded')}
+                {synced.get(p)?.map(targetDisplay).join(', ') ?? t('resources.targets.notIncluded')}
               </span>
             </span>
           ))}
@@ -496,7 +498,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           }
         : {
             value: name,
-            label: `${name} (${set.size})`,
+            label: `${targetDisplay(name)} (${set.size})`,
             group: grouped ? t('resources.targets.global') : undefined,
           },
     );
@@ -947,10 +949,15 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     const remote =
       g.upstream || g.repo ? parseRemoteURL(g.items[0]?.repoUrl ?? g.items[0]?.source) : null;
     const owner = remote?.platform === 'github' ? remote.owner.toLowerCase() : null;
-    const icon = <Icon size={15} className="shrink-0 text-ink-2" />;
+    const icon = g.cli ? (
+      <CLIIcon id={g.cli.id} size={18} />
+    ) : (
+      <Icon size={15} className="shrink-0 text-ink-2" />
+    );
     const name =
       g.bundle ??
       g.link?.name ??
+      g.cli?.label ??
       (g.upstream
         ? repoLabel(g.upstream)
         : formatTrackedRepoName(g.repo ?? SOURCE_LABEL[g.source]));
@@ -987,7 +994,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             {name}
           </b>
         ) : (
-          <b className="min-w-0 truncate">{SOURCE_LABEL[g.source]}</b>
+          <b className="min-w-0 truncate">{g.cli?.label ?? SOURCE_LABEL[g.source]}</b>
         )}
         {g.bundle && <span className="ss-tag">plugin</span>}
         {g.repo && !g.link && <span className="ss-tag">tracked</span>}

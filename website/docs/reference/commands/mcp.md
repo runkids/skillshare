@@ -8,6 +8,17 @@ description: Reference for skillshare mcp, which manages portable MCP server def
 Manage portable MCP connection definitions and synchronize native Agent settings.
 Start with [Set up MCP once](/docs/how-to/daily-tasks/sharing-mcp).
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Use one writer for the project file shared with Pi CLI. Roam supports stdio and HTTP. A project may disable a machine server but cannot redefine its connection. Keep credentials in Roam. Headers, inline authentication, native options and variable expansion are unsupported. An environment variable may inherit its own name.
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Commands
 
 ```bash
@@ -328,8 +339,8 @@ Additional client details:
   file ahead of `.github/mcp.json`; consolidate the files first.
   Selecting Claude Code and Copilot CLI together in project mode is also blocked
   before writing either file. Use global mode for one of these clients.
-- Gemini uses `httpUrl` for Streamable HTTP. Its `url` field means legacy SSE
-  and is rejected on import. Cline uses `type: streamableHttp`; Goose uses
+- Gemini uses `httpUrl` for Streamable HTTP. Import also accepts `url` with explicit `type: http`. Without it, `url` is rejected to avoid importing legacy SSE.
+  Cline uses `type: streamableHttp`; Goose uses
   `type: streamable_http` and `uri`. Skillshare converts these automatically.
 - Goose on Windows uses `%APPDATA%/Block/goose/config/config.yaml`. YAML edits
   preserve unrelated settings, comments and built-in extensions, but may change

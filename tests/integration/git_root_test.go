@@ -1062,3 +1062,45 @@ func gitStatusCheck(t *testing.T, stdout string) doctorJSONCheck {
 	t.Fatalf("no git_status check in:\n%s", stdout)
 	return doctorJSONCheck{}
 }
+
+func TestGitRoot_MemorySecret(t *testing.T) {
+	requireWorkingGit(t)
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	base := filepath.Dir(sb.ConfigPath)
+	extras := filepath.Join(base, "extras")
+	skills := filepath.Join(base, "skills")
+	grMkdir(t, skills)
+	grMkdir(t, filepath.Join(extras, "memory"))
+	sb.WriteConfig("git_root: extras\nsources:\n  skills: " + skills + "\n  extras: " + extras + "\ntargets: {}\n")
+	testutil.RunGit(t, extras, "init")
+	testutil.ConfigureGitUser(t, extras)
+	grWrite(t, filepath.Join(extras, "memory", "initial.md"), "# Safe\n")
+	testutil.RunGit(t, extras, "add", "-A")
+	testutil.RunGit(t, extras, "commit", "-m", "initial")
+	remote := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	testutil.RunGit(t, extras, "remote", "add", "origin", remote)
+	testutil.RunGit(t, extras, "push", "-u", "origin", "HEAD")
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	name := filepath.Join(extras, "memory", "local note.md")
+	grWrite(t, name, token)
+	for _, op := range []string{"commit", "push"} {
+		for _, dry := range []bool{true, false} {
+			args := []string{op, "-m", "safe message"}
+			if dry {
+				args = append(args, "--dry-run")
+			}
+			result := sb.RunCLI(args...)
+			result.AssertFailure(t)
+			result.AssertAnyOutputContains(t, "credential")
+			if strings.Contains(result.Stdout+result.Stderr, token) {
+				t.Fatal("credential repeated")
+			}
+			if got := testutil.RunGit(t, extras, "diff", "--cached", "--name-only"); got != "" {
+				t.Fatal("unsafe file staged")
+			}
+		}
+	}
+	grWrite(t, name, "# Safe\n")
+	sb.RunCLI("commit", "-m", "clean").AssertSuccess(t)
+}

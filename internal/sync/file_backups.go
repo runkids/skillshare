@@ -252,6 +252,12 @@ func LockHandoffStore(dir *sourcefs.Root) (*flock.Flock, error) {
 // path is replaced only when unlink is set. An origin recorded as "no file"
 // removes the file.
 func RestoreFileBackup(path, id string, unlink bool) (string, error) {
+	return RestoreFileBackupIf(path, id, unlink, nil)
+}
+
+// RestoreFileBackupIf asks allow about the very content it is about to write.
+// When allow returns an error, the file and its backups stay as they are.
+func RestoreFileBackupIf(path, id string, unlink bool, allow func(content []byte) error) (string, error) {
 	path, dir, err := fileBackupDirFor(path)
 	if err != nil {
 		return "", err
@@ -291,6 +297,11 @@ func RestoreFileBackup(path, id string, unlink bool) (string, error) {
 		return "", fmt.Errorf("%s is not a regular file", path)
 	}
 
+	if allow != nil && !v.None && v.LinkTo == "" {
+		if err := allow(data); err != nil {
+			return "", err
+		}
+	}
 	saved := ""
 	if exists && !isLink {
 		name, err := storeExtraBackup(path, BackupReasonRestore)
@@ -326,7 +337,10 @@ func RestoreFileBackup(path, id string, unlink bool) (string, error) {
 		}
 	default:
 		if store != nil {
-			return saved, store.WriteFileAtomic(filepath.Base(path), data, 0600)
+			if err := store.WriteFileAtomic(filepath.Base(path), data, 0600); err != nil {
+				return saved, err
+			}
+			break
 		}
 		perm := os.FileMode(0644)
 		if exists && !isLink {
@@ -343,6 +357,9 @@ func RestoreFileBackup(path, id string, unlink bool) (string, error) {
 		if err := os.WriteFile(path, data, perm); err != nil {
 			return saved, err
 		}
+	}
+	if saved != "" {
+		pruneExtraBackups(path)
 	}
 	return saved, nil
 }

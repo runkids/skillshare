@@ -19,6 +19,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/hooks"
 	"skillshare/internal/install"
 	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
@@ -27,6 +28,7 @@ import (
 
 // Server holds the HTTP server state
 type Server struct {
+	roamTickets sync.Map // one-use preview IDs to *plugin.RoamPreview
 	cfg         *config.Config
 	skillsStore *install.MetadataStore
 	agentsStore *install.MetadataStore
@@ -54,6 +56,9 @@ type Server struct {
 	pluginStop atomic.Bool
 	// pluginReads lets the dashboard's Agent list and update check share each Agent's CLI run.
 	pluginReads plugin.HostReads
+
+	// hookRuns keeps the hook runs read from Claude's session files.
+	hookRuns hooks.RunCache
 
 	// discoveries keeps the clone a skill listing made for the install that follows.
 	discoveries discoveryCache
@@ -663,6 +668,9 @@ func (s *Server) registerRoutes() {
 	// Update & Check
 	s.mux.HandleFunc("POST /api/update", withLongWriteDeadline(s.changesProject(s.handleUpdate)))
 	s.mux.HandleFunc("GET /api/update/stream", requireSameOrigin(s.handleUpdateStream))
+	s.mux.HandleFunc("GET /api/cli-skills", s.handleListCLISkills)
+	s.mux.HandleFunc("POST /api/cli-skills/update", s.requireLocalCommand(s.changesProject(s.handleUpdateCLISkills)))
+	s.mux.HandleFunc("POST /api/cli-skills/install", s.requireLocalCommand(s.changesProject(s.handleInstallFromCommand)))
 	s.mux.HandleFunc("GET /api/check/stream", s.handleCheckStream)
 	s.mux.HandleFunc("GET /api/check", withLongWriteDeadline(s.handleCheck))
 
@@ -692,6 +700,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/file-backups", s.handleListFileBackups)
 	s.mux.HandleFunc("GET /api/file-backups/versions", s.handleFileBackupVersions)
 	s.mux.HandleFunc("GET /api/file-backups/version", s.handleFileBackupVersion)
+	s.mux.HandleFunc("GET /api/file-backups/retention", s.handleFileRetention)
+	s.mux.HandleFunc("PUT /api/file-backups/retention", s.handleFileRetention)
+	s.mux.HandleFunc("POST /api/file-backups/cleanup", s.handleFileCleanup)
 	s.mux.HandleFunc("POST /api/file-backups/restore", s.handleRestoreFileBackup)
 
 	// Trash
@@ -701,6 +712,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/trash/empty", s.handleEmptyTrash)
 
 	// Extras
+	s.mux.HandleFunc("POST /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamAction))
+	s.mux.HandleFunc("GET /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamInventory))
 	s.mux.HandleFunc("GET /api/plugins", s.requireLocalPlugin(s.handlePluginList))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files", s.requireLocalPlugin(s.handlePluginFiles))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files/{filepath...}", s.requireLocalPlugin(s.handlePluginFile))
@@ -738,6 +751,10 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/hooks/changes", s.requireLocalHooks(s.handleHooksChanges))
 	s.mux.HandleFunc("POST /api/hooks/render", s.requireLocalHooks(s.handleHooksRender))
 	s.mux.HandleFunc("POST /api/hooks/import", s.requireLocalHooks(s.handleHooksImport))
+	s.mux.HandleFunc("GET /api/hooks/native", s.requireLocalHooks(s.handleHooksNativeList))
+	s.mux.HandleFunc("POST /api/hooks/native/seen", s.requireLocalHooks(s.handleHooksNativeSeen))
+	s.mux.HandleFunc("POST /api/hooks/native/file", s.requireLocalHooks(s.handleHooksNativeFile))
+	s.mux.HandleFunc("GET /api/hooks/runs", withLongWriteDeadline(s.requireLocalHooks(s.handleHooksRuns)))
 	s.mux.HandleFunc("POST /api/hooks/native", s.requireLocalHooks(s.handleHooksNativeApply))
 	s.mux.HandleFunc("POST /api/hooks/native/preview", s.requireLocalHooks(s.handleHooksNativePreview))
 	s.mux.HandleFunc("POST /api/hooks/restore", s.requireLocalHooks(s.handleHooksRestore))
@@ -748,6 +765,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/hooks/catalog", s.requireLocalHooks(s.handleHooksCatalog))
 	s.mux.HandleFunc("GET /api/extras", s.handleExtras)
 	s.mux.HandleFunc("GET /api/extras/memory/notes", s.handleMemoryNotes)
+	s.mux.HandleFunc("GET /api/extras/memory/graph", s.handleMemoryGraph)
 	s.mux.HandleFunc("GET /api/extras/memory/recall", s.handleMemoryRecall)
 	s.mux.HandleFunc("GET /api/extras/memory/doctor", s.handleMemoryDoctor)
 	s.mux.HandleFunc("GET /api/extras/memory/brief", s.handleMemoryBrief)
@@ -757,6 +775,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/extras/memory/init", s.handleMemoryInit)
 	s.mux.HandleFunc("PUT /api/extras/memory/index", s.handleMemoryIndex)
 	s.mux.HandleFunc("POST /api/extras/memory/move", s.handleMemoryMove)
+	s.mux.HandleFunc("POST /api/extras/memory/archive", s.handleMemoryArchive(false))
+	s.mux.HandleFunc("POST /api/extras/memory/restore", s.handleMemoryArchive(true))
+	s.mux.HandleFunc("POST /api/extras/memory/review/plan", s.handleMemoryReviewPlan)
+	s.mux.HandleFunc("POST /api/extras/memory/metadata/plan", s.handleMemoryMetadataPlan)
+	s.mux.HandleFunc("GET /api/extras/memory/recap", s.handleMemoryRecap)
 	s.mux.HandleFunc("GET /api/extras/memory/notes/content", s.handleMemoryContent)
 	s.mux.HandleFunc("PUT /api/extras/memory/notes/content", s.handleMemoryWrite)
 	s.mux.HandleFunc("DELETE /api/extras/memory/notes/content", s.handleMemoryDelete)

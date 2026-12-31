@@ -138,10 +138,10 @@ func TestReviewedMemoryIndexAndBrief(t *testing.T) {
 	call("POST", "init", "", 200)
 	call("PUT", "notes/content", `{"path":"task.md","content":"# Deploy\nDocker"}`, 200)
 	root, _ := s.memoryRoot()
-	path := filepath.Join(root, "INDEX.md")
+	path := filepath.Join(root, "index.md")
 	before, _ := os.ReadFile(path)
 	var note struct{ Version string }
-	if err := json.Unmarshal([]byte(call("GET", "notes/content?path=INDEX.md", "", 200)), &note); err != nil {
+	if err := json.Unmarshal([]byte(call("GET", "notes/content?path=index.md", "", 200)), &note); err != nil {
 		t.Fatal(err)
 	}
 	base := `{"path":"task.md","version":"` + note.Version + `"`
@@ -290,7 +290,7 @@ func TestReviewedBriefMultipleExclusions(t *testing.T) {
 	s, _ := newTestProjectServerWithExtras(t, nil)
 	reviewCall(t, s, "POST", "extras/memory/init", "", 200)
 	root, _ := s.memoryRoot()
-	writeHome(t, root, "INDEX.md", "# Notes\n## Pinned\nKeep this\n")
+	writeHome(t, root, "index.md", "# Notes\n## Pinned\nKeep this\n")
 	writeHome(t, root, "a.md", "# First\nCheck deployment\n")
 	writeHome(t, root, "b.md", "# Second\nCheck deployment\n")
 	var b struct {

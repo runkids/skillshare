@@ -44,6 +44,22 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `--machine-local` 会把选择保存到这台机器的 plugin 状态，而不是共享配置，因此其他机器仍沿用共享配置的选择。在这台机器上，`sync plugins`、`update --all` 和 `check` 都会遵循它，`list` 与 `inspect` 会把该 target 标为 `enabled on this machine only` 或 `disabled on this machine only`。选择共享配置已经选定的状态（例如对已启用的 target 执行 `enable --machine-local`）会清除这项覆盖；不带该选项的 `enable` 或 `disable` 也会清除，同时还会更改共享配置。移除该 target 或 package 同样会清除它；其他机器从共享配置中移除时，这台机器会在下次 sync 或其他变更时清除。
 
+## Pi Roam {#pi-roam}
+
+在全局模式的 **Plugins → 添加 plugin** 中粘贴 Git 仓库或本地文件夹。Skillshare 会识别 Pi Roam 的 manifest schema 或 `@earendil-works/pi-roam` 对等依赖。如果来源仅支持 Pi Roam，会自动显示原生安装预览。使用 `npm:` 时，请从目标列表选择 Pi Roam，或直接粘贴 `pi-roam plugin install npm:@scope/package`。
+
+仅限本机运行中的 Pi Roam 1.12.x 默认实例所有者管理来源。在 macOS 和 Linux 上，确认警告、勾选要启用的插件，再点击“安装并交由 Skillshare 管理”。Pi Roam 会安装整个来源，默认启用的插件可能在 Skillshare 关闭未勾选项之前运行。独立的 Pi Roam 区域会列出已安装的来源。通过网页成功安装后会自动纳管。其他来源可展开后选择“交由 Skillshare 管理”并确认。此操作仅在本机记录当前状态，不会重新安装或更改开关。页面会一并检查远程来源的更新。更新前请确认版本或 commit 和受影响的所有插件。Windows 请使用 CLI 安装。若旧 Pi 账号名为 `pi-roam`，请先重命名并更新引用。
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+`enable` 和 `disable` 使用插件名称。`inspect`、`update`、`retry`（失败后重试）、`unimport`（解除绑定）与 `remove` 使用来源键。移除会影响所有插件，包括已停用的项目。请在 Roam 确认依赖和锁定状态。`check` 会联网检查更新。
+
 ## 命令
 
 | Command | Behavior |
@@ -68,6 +84,8 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 `sync plugins`，或加上 `--plugins`（`sync --all --plugins`），让 plugin sync 作为最后一步运行。
 
 如果某个插件来源无法访问，未指定包名的 `plugin check` 和 `plugin sync` 会列出失败的插件，继续处理其他插件，最后返回非零退出码。无法获取替换来源时，原来安装的版本会保留。
+
+`check` 和更新预览会列出每个 plugin 包含的内容。新版本如果带来已安装版本没有的内容（例如 hooks），它们和完成后的更新结果都会列在 `new since the installed version` 之后（在 `check` 和 `update --dry-run` 的 `--json` 中为 `addedComponents`）。
 
 `sync` 会跳过 CLI 未安装在本机的 Agent，因此共享配置可以把 package 绑定到只有部分机器才有的 Agent。每个被跳过的 Agent 输出一行，例如 `skipped: omp (not installed here)`，其余照常应用，退出码仍为 0；`--json` 会把它们列在 `skippedTargets` 中。被跳过的绑定保留其声明、回执和待处理的移除，安装 CLI 后下一次 sync 会完成它们。它的 source 不会被获取，所以本机上不需要有。在这样的机器上用 `sync --target omp` 指定它、CLI 已安装但运行失败，以及其他所有操作，仍会被阻止。
 
@@ -98,7 +116,7 @@ Claude marketplace 的 `git-subdir` 可指向同一 GitHub 仓库内的目录。
 | `--into DIR` | skills source 中接收解包后 skills 的子目录（`unpack`） |
 | `--force`, `-f` | `unpack`：替换该 plugin 并不拥有的 skills 和服务器，并覆盖本地编辑。对已解包 plugin 的 `update` 与 `remove`：同样覆盖或移除本地编辑。被替换或移除的 skill 会进入 trash。参见[所有权](#unpack-ownership) |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`（`--threshold`, `-T`） | 解包后 skills 的 audit 选项（`unpack`；对已解包 plugin 的 `update`）。参见 [audit](#unpack-audit) |
-| `--yes`, `-y` | 不再询问，直接应用 command、args 或 URL 已变化的 MCP 服务器（`unpack`；对已解包 plugin 的 `update`） |
+| `--yes`, `-y` | 不再询问，直接新增或更改 MCP 服务器（`unpack`；对已解包 plugin 的 `update`） |
 | `--json` | 机器可读输出；停用 TUI。失败时以非零状态退出：已输出的计划或结果会说明失败，其他失败（例如无效配置）输出 `{"error": "..."}` |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
 | `--global`, `-g` | Global Skillshare config and native user scope |
@@ -131,8 +149,8 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 | 标志 | 含义 | plugin 之后新增的项目 |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | 只取指定的项目（include 列表） | 报告为 `new upstream ... (not selected)`；不会添加 |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | 除指定项目之外的全部 | 下一次 `update` 时添加 |
-| `--all-skills` / `--all-mcp` | 全部（空的 exclude 列表） | 下一次 `update` 时添加 |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 除指定项目之外的全部 | 下一次 `update` 时添加；服务器需要先[确认](#unpack-ownership) |
+| `--all-skills` / `--all-mcp` | 全部（空的 exclude 列表） | 下一次 `update` 时添加；服务器需要先[确认](#unpack-ownership) |
 | `--no-skills` / `--no-mcp` | 这一类一个都不要 | 不会添加 |
 
 两类中至少要选择一类，且 include 中的名称若不在 plugin 里会报错。用不同的选择再次运行 `unpack`，会添加新项目，并移除不再选中的项目。
@@ -145,7 +163,8 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 
 - 与 plugin 并不拥有的 skill 或服务器同名时，`unpack` 会停止。`--force` 会替换它；被替换的 skill 会先进入 trash，因此可以恢复。
 - 自 plugin 写入后被编辑过的 skill 或服务器，会被 `update` 跳过并报告为 `modified`。`update --force` 会覆盖它；被编辑过的 skill 会先进入 trash。
-- 改变服务器运行内容（command、args 或 URL）的更新会停下来，直到你确认。在终端中 Skillshare 会询问；否则请加上 `--yes` 重新运行。确认只对所显示的 commit 有效，因此 source 若已前进，会被拒绝。
+- 新增服务器，或改变服务器运行或接收的内容（command、args、URL、`env`、headers 或 bearer token）的更新会停下来，直到你确认。`unpack` 会直接加入你选择的服务器，不会询问；但上次解包之后 plugin 才新增的服务器除外，除非你用 `--mcp` 指名。在终端中 Skillshare 会询问；否则请加上 `--yes` 重新运行。确认只对所显示的 commit 有效，因此 source 若已前进，会被拒绝。
+- 没有终端时（例如 CI 或定时脚本），或使用 `--json` 时，Skillshare 无法询问。此时需要确认的 `update` 或 `unpack` 会以非零状态退出，且不会为该 plugin 写入任何内容；`update --all` 仍会更新其他 plugin。`skillshare plugin update --all --yes` 会在没有人看过的情况下接受更改，因此请先用 `skillshare plugin update --all --dry-run` 列出它们。
 - `skillshare uninstall`、`move`、单个 skill 的 `update` 和 dashboard 的 SKILL.md 编辑器会拒绝处理已解包的 skill，并指回这里。要移除其中之一，请用 `unpack` 更改选择。
 
 ### Audit {#unpack-audit}

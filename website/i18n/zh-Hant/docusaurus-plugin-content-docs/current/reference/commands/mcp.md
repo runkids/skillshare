@@ -7,6 +7,17 @@ sidebar_position: 3
 管理可攜式 MCP 連線定義，並同步原生 Agent 設定。
 先從 [設定一次 MCP](/docs/how-to/daily-tasks/sharing-mcp) 開始。
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+專案和 Pi CLI 共用檔案，請只選一個寫入者。Roam 支援 stdio 與 HTTP。專案能停用全域伺服器，無法覆寫連線。請在 Roam 管理憑證。不支援標頭、內嵌驗證、原生選項和變數展開。環境變數可繼承同名變數。
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Commands
 
 ```bash
@@ -269,8 +280,8 @@ Dashboard 只會提供目前 scope 與主機平台可用的目的地。每個 se
   檔案而非 `.github/mcp.json`；請先整合這些檔案。
   在 project mode 中同時選擇 Claude Code 與 Copilot CLI 也會在寫入任一檔案前被擋下。
   其中一個 client 請改用 global mode。
-- Gemini 使用 `httpUrl` 表示 Streamable HTTP。其 `url` 欄位代表舊版 SSE，
-  在 import 時會被拒絕。Cline 使用 `type: streamableHttp`；Goose 使用
+- Gemini 使用 `httpUrl` 表示 Streamable HTTP。匯入時也接受明確指定 `type: http` 的 `url`。為避免匯入舊版 SSE，其他 `url` 寫法會被拒絕。
+  Cline 使用 `type: streamableHttp`；Goose 使用
   `type: streamable_http` 與 `uri`。Skillshare 會自動轉換這些格式。
 - Goose 在 Windows 上使用 `%APPDATA%/Block/goose/config/config.yaml`。YAML 編輯
   會保留不相關的設定、註解與內建 extensions，但可能會改變格式。

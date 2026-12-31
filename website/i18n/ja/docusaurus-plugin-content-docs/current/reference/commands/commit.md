@@ -61,6 +61,8 @@ Skillshare は Python キャッシュ（`__pycache__/` と `*.pyc`）を警告�
 
 Source（Skill、Agent、extras、または `sources.mcp` が指す `mcp.yaml`）をこの Git リポジトリの外へ移動した場合、コミットするとそのファイルがリポジトリから削除されるときは、`commit` は何もステージせずに中止します。`--dry-run` にも適用されます。[対処方法](/docs/troubleshooting/common-errors#source-moved-out-of-git)を参照してください。
 
+`git_root` が `extras` または `root` の場合、メモリーノートや指示ファイルに認証情報が含まれているように見えると、`commit` は `--dry-run` でも中止します。ファイル名は示しますが、値は表示しません。値を取り除き、失効させてください。自分で実行する Git コマンドは確認されません。[機密情報](./extras.md#sensitive-information)を参照してください。
+
 ## 前提条件
 
 skills source ディレクトリが git リポジトリである必要があります。

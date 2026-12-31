@@ -60,6 +60,22 @@ thay đổi cấu hình dùng chung. Gỡ target hoặc gói cũng bỏ ghi đè
 một máy khác gỡ nó khỏi cấu hình dùng chung, máy này bỏ ghi đè ở
 lần sync hoặc thay đổi tiếp theo.
 
+## Pi Roam {#pi-roam}
+
+Trong chế độ toàn cục, nhập kho Git hoặc thư mục cục bộ vào **Plugin → Thêm plugin**. Skillshare nhận diện schema của manifest Pi Roam hoặc phụ thuộc ngang hàng `@earendil-works/pi-roam` và tự động hiển thị bản xem trước cài đặt nếu nguồn chỉ hỗ trợ Pi Roam. Với `npm:`, chọn Pi Roam trong danh sách đích hoặc dán `pi-roam plugin install npm:@scope/package`.
+
+Chỉ chủ sở hữu phiên bản default của Pi Roam 1.12.x đang chạy cục bộ mới quản lý được nguồn. Trên macOS và Linux, xem cảnh báo, chọn plugin cần bật rồi cài đặt. Pi Roam cài cả nguồn nên plugin bật mặc định có thể chạy trước khi Skillshare tắt các mục không được chọn. Mục Pi Roam riêng liệt kê các nguồn đã cài. Nguồn cài từ bảng điều khiển được quản lý tự động. Với nguồn khác, chọn “Quản lý bằng Skillshare” rồi xác nhận để lưu trạng thái mà không cài lại hay thay đổi trạng thái bật tắt. Trang cũng kiểm tra cập nhật cho nguồn từ xa. Trước khi cập nhật, xem phiên bản hoặc commit và mọi plugin bị ảnh hưởng. Trên Windows, dùng CLI để cài đặt. Nếu tài khoản Pi cũ có tên `pi-roam`, hãy đổi tên và cập nhật các tham chiếu trước.
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+Dùng tên plugin cho `enable`, `disable` và khóa nguồn cho `inspect`, `update`, `retry` (khi lỗi), `unimport` (bỏ liên kết), `remove`. Gỡ nguồn ảnh hưởng cả plugin đã tắt. Kiểm tra phụ thuộc và khóa trong Roam. `check` kết nối mạng để tìm bản cập nhật.
+
 ## Các lệnh
 
 | Lệnh | Hành vi |
@@ -99,6 +115,10 @@ CLI đã cài đặt nhưng đang lỗi, và mọi hành động khác vẫn b�
 
 Khi một source của plugin không khả dụng, `plugin check` và `plugin sync` không kèm tên gói sẽ báo plugin thất bại, tiếp tục với các plugin còn lại và thoát với mã khác 0. Nếu source thay thế không tải về được, bản cài đặt trước đó vẫn giữ nguyên.
 
+`check` và bản xem trước cập nhật liệt kê những gì mỗi plugin bao gồm. Khi một phiên bản mang đến
+thứ mà phiên bản đã cài không có, chẳng hạn hooks, chúng và bản cập nhật đã hoàn tất nêu tên thứ đó
+sau `new since the installed version` (`addedComponents` trong `--json` của `check` và `update --dry-run`).
+
 Các mục `git-subdir` của marketplace Claude có thể trỏ tới một thư mục trong cùng kho GitHub. `discover` hiển thị kho, thư mục và ref. `add` đọc manifest ở đó và lưu thư mục cùng ref đó cho `check` và `update`. Nếu nhánh biến mất, bản sao đã cài đặt vẫn giữ nguyên. Nếu ID Claude sẽ thay đổi, bản xem trước hiển thị cả hai ID và chặn một lần cài đặt thứ hai. Cài đặt không tự chuyển sang.
 
 Sau một lần cài đặt hoặc cập nhật thành công một plugin Codex có khai báo hook, Skillshare nhắc bạn xem lại chúng trong `/hooks`. Nếu một phiên đang mở vẫn báo lỗi cũ, hãy tiếp tục (resume) nó.
@@ -126,7 +146,7 @@ Sau một lần cài đặt hoặc cập nhật thành công một plugin Codex 
 | `--into DIR` | Thư mục con của source skill nhận các skill đã giải nén (`unpack`) |
 | `--force`, `-f` | `unpack`: thay thế các skill và server mà plugin không sở hữu, và ghi đè các chỉnh sửa cục bộ. `update` và `remove` một plugin đã giải nén: cũng ghi đè hoặc gỡ các chỉnh sửa cục bộ. Một skill bị thay thế hoặc bị gỡ sẽ vào trash. Xem [quyền sở hữu](#unpack-ownership) |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL` (`--threshold`, `-T`) | Các tùy chọn audit cho các skill đã giải nén (`unpack`; `update` một plugin đã giải nén). Xem [audit](#unpack-audit) |
-| `--yes`, `-y` | Áp dụng một MCP server mà lệnh, đối số hoặc URL của nó đã thay đổi mà không hỏi (`unpack`; `update` một plugin đã giải nén) |
+| `--yes`, `-y` | Thêm hoặc thay đổi MCP server mà không hỏi (`unpack`; `update` một plugin đã giải nén) |
 | `--json` | Đầu ra máy đọc được; tắt TUI. Một thất bại thoát với mã khác 0: một kế hoạch hoặc kết quả đã in sẽ báo nó, và mọi thất bại khác, chẳng hạn một cấu hình không hợp lệ, in `{"error": "..."}` |
 | `--no-tui` | Tắt các menu tương tác; cũng tuân theo `tui: false` |
 | `--global`, `-g` | Cấu hình Skillshare toàn cục và phạm vi người dùng gốc |
@@ -159,8 +179,8 @@ Skill và MCP server được chọn riêng. Đối với mỗi loại, hãy cho
 | Cờ | Ý nghĩa | Các mục plugin thêm sau này |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | Chỉ các mục được nêu tên (danh sách bao gồm) | Được báo là `new upstream ... (not selected)`; không được thêm |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | Mọi thứ trừ các mục được nêu tên | Được thêm bởi lần `update` tiếp theo |
-| `--all-skills` / `--all-mcp` | Mọi thứ (một danh sách loại trừ rỗng) | Được thêm bởi lần `update` tiếp theo |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | Mọi thứ trừ các mục được nêu tên | Được thêm bởi lần `update` tiếp theo; một server chờ [xác nhận](#unpack-ownership) |
+| `--all-skills` / `--all-mcp` | Mọi thứ (một danh sách loại trừ rỗng) | Được thêm bởi lần `update` tiếp theo; một server chờ [xác nhận](#unpack-ownership) |
 | `--no-skills` / `--no-mcp` | Không mục nào thuộc loại này | Không được thêm |
 
 Ít nhất một trong hai loại phải được chọn, và một tên được bao gồm mà plugin không có là một lỗi. Chạy lại `unpack` với một lựa chọn khác sẽ thêm các mục mới và gỡ những mục không còn được chọn.
@@ -173,7 +193,8 @@ Một plugin đã giải nén sở hữu các skill và server nó đã ghi. Ski
 
 - Một skill hoặc server cùng tên mà plugin không sở hữu sẽ dừng `unpack`. `--force` thay thế nó; một skill bị thay thế vào trash trước, nên có thể được restore.
 - Một skill hoặc server đã chỉnh sửa kể từ khi plugin ghi nó bị `update` bỏ qua và được báo là `modified`. `update --force` ghi đè nó; một skill đã chỉnh sửa vào trash trước.
-- Một bản cập nhật thay đổi điều một server chạy (lệnh, đối số hoặc URL của nó) dừng lại cho đến khi bạn xác nhận. Trong terminal Skillshare hỏi; nếu không hãy chạy lại với `--yes`. Việc xác nhận áp dụng cho commit được hiển thị, nên một source đã di chuyển bị từ chối.
+- Một bản cập nhật thêm server, hoặc thay đổi điều một server chạy hay nhận (lệnh, đối số, URL, `env`, headers hoặc bearer token của nó), dừng lại cho đến khi bạn xác nhận. `unpack` thêm các server bạn chọn mà không hỏi, trừ server mà plugin thêm vào kể từ lần giải nén trước, trừ khi bạn nêu tên nó bằng `--mcp`. Trong terminal Skillshare hỏi; nếu không hãy chạy lại với `--yes`. Việc xác nhận áp dụng cho commit được hiển thị, nên một source đã di chuyển bị từ chối.
+- Khi không có terminal, như trong CI hoặc script chạy theo lịch, hoặc với `--json`, Skillshare không thể hỏi. Khi đó `update` hoặc `unpack` cần xác nhận sẽ thoát với mã khác 0 và không ghi gì cho plugin đó; `update --all` vẫn cập nhật các plugin khác. `skillshare plugin update --all --yes` chấp nhận các thay đổi mà không ai xem chúng, nên hãy liệt kê chúng trước bằng `skillshare plugin update --all --dry-run`.
 - `skillshare uninstall`, `move`, `update` theo từng skill và trình chỉnh sửa SKILL.md của dashboard từ chối một skill đã giải nén và chỉ ngược về đây. Để loại bỏ một skill, hãy thay đổi lựa chọn bằng `unpack`.
 
 ### Audit {#unpack-audit}

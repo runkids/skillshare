@@ -32,6 +32,32 @@ Codex`"]
 
 ---
 
+## 哪些東西會在機器之間移動 {#what-moves}
+
+`push` 和 `pull` 只會版本控制 git root 目錄裡的檔案。`config.yaml` 永遠不在這個 repository 裡：預設的 `skills` scope 把它放在 repo 之外，`root` scope 則會 ignore 它。每台機器都保有自己的 `config.yaml`，所以新機器一開始只有 `init` 在本機偵測到的工具、它們的預設路徑，而且沒有任何 target 篩選器。
+
+| 資源 | 存放位置 | 是否隨 `push` / `pull` 移動 |
+|---|---|---|
+| Skills | Skills source | `git_root: skills`（預設）或 `root` 時 |
+| Agents | Agents source | `git_root: agents` 或 `root` 時 |
+| Extras | Extras source | `git_root: extras` 或 `root` 時 |
+| `.skillignore` 和各個 skill 的 `targets` 欄位 | Skills source | 隨 skills 一起 |
+| Targets、它們的路徑、sync mode、`include` / `exclude` 篩選器，以及 `extras:` 定義 | `config.yaml` | 否 |
+| MCP servers | `config.yaml`，或 `sources.mcp` 指定的檔案 | 只有該檔案位於 repository 內時 |
+| Plugins | `config.yaml` 的 `plugins:` | 否 |
+| Hooks | `config.yaml` 的 `hooks:` | 否 |
+
+### 篩選器 {#filters}
+
+決定哪些 skills 會到達哪些工具的規則放在兩個地方，只有第一處會跟著移動：
+
+- **在 repository 裡：** `.skillignore`，以及 skill 的 `SKILL.md` 裡的 `targets` 欄位。每台 pull 這個 repo 的機器都會遵循。
+- **在各台機器上：** `config.yaml` 裡各 target 的 `include` / `exclude` 規則，以及 `.skillignore.local`。它們只在設定它們的機器上生效，所以每台需要的機器都要再設定一次。參見[新機器上的 targets 與篩選器](#second-machine-filters)。
+
+語法與規則的套用順序請見[篩選機制參考](/docs/reference/filtering)。
+
+---
+
 ## 第一台機器的設定
 
 ### 互動模式（引導式提示）
@@ -72,7 +98,7 @@ skillshare push
 ```bash
 skillshare init --remote git@github.com:you/my-skills.git
 ```
-即使在初始設定之後執行也沒問題 — 它只會新增 remote。
+即使在初始設定之後執行也沒問題。它會新增 remote，並在這台機器還沒有任何 skill 時拉取 repo 裡的 skills。
 :::
 
 ---
@@ -97,7 +123,7 @@ Init 會先檢查 repo（不寫入任何東西），再把它拉下來。不需�
 1. 把 repo clone 到暫存資料夾，計算 skills 數量並判斷結構：用 `--git-root root` 推上去的整個資料夾，或放在 `skills/` 資料夾裡的 skills
 2. 這台機器上與 repo 同名的 skills 使用 repo 版本；只存在於這台機器的 skills 會保留，並在下次 `skillshare push` 時加入 repo
 3. 確認後：建立 source、初始化 git、新增 remote、重設為 remote 分支並設定追蹤
-4. 設定偵測到的本機 targets，並詢問要不要第一次同步
+4. 設定在這台機器上偵測到的工具，並詢問要不要第一次同步。沒有終端機時，它會直接執行該次同步而不詢問
 :::
 
 如果你偏好手動控制：
@@ -108,6 +134,41 @@ git clone git@github.com:you/my-skills.git ~/.config/skillshare/skills
 skillshare init --source ~/.config/skillshare/skills
 skillshare sync
 ```
+
+### 新機器上的 targets 與篩選器 {#second-machine-filters}
+
+repo 不包含 `config.yaml`，所以 `init` 設定這台機器上偵測到的工具時，不會帶任何 `include` / `exclude` 篩選器。第一次 sync 接著會把每個 skill 送到這些工具中的每一個，除非 `.skillignore` 或某個 skill 的 `targets` 欄位另有規定。在還沒有設定的機器上，`init --remote` 會在 pull 之前說明這一點：
+
+```text
+Remote   git@github.com:you/my-skills.git (12 skills → this machine)
+         config.yaml is not pulled: targets, paths, include/exclude filters
+```
+
+上面手動 `git clone` 的做法起點相同，只是不會顯示這一行。
+
+如果另一台機器限制了某個工具能收到哪些 skills，請在這裡設定相同的篩選器。最簡單的做法是在第一次 sync 之後進行：逐一加入篩選器，再執行一次 `skillshare sync`。
+
+```bash
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+```
+
+在 merge 和 copy 模式下，`sync` 接著會移除自己為被篩選器排除的 skills 放進該工具的內容。你在工具裡編輯過的副本會保留並列出。symlink 模式會連結整個資料夾，所以 target 篩選器在那裡沒有作用。
+
+若要讓這些 skills 從一開始就不進到該工具，請在第一次 sync 之前設定篩選器：
+
+- **有提示時：** 對 "Sync to N tools now?" 回答 **No**，加入篩選器，再執行 `skillshare sync`。
+- **沒有終端機時：** 第一次 sync 之前不會有任何詢問。先不帶任何 target 開始，再自行加入 targets 和它們的篩選器：
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git --no-targets
+skillshare init --discover --select claude,cursor
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+skillshare sync agents   # repo 有 agents 時
+```
+
+你自己執行的第一次 sync 做的事比 `init` 執行的那次少。它把 agents 留給 `skillshare sync agents`，並保留工具裡已有的 skill 資料夾，即使和 repo 的副本完全相同。`sync` 會列出這些資料夾，`skillshare sync --force` 會先備份工具的資料夾，再用 repo 版本換掉它們。
 
 ---
 
@@ -148,16 +209,7 @@ skillshare push --pull -m "Update my-skill"
 
 ## Plugins、MCP 與 Hooks {#plugins-mcp-hooks}
 
-`push` 和 `pull` 只會版本控制 git root 目錄裡的檔案。Plugins、hooks 和 MCP server 是 `config.yaml` 裡的設定，而 `config.yaml` 永遠不在這個 repository 裡：預設的 `skills` scope 把它放在 repo 之外，`root` scope 則會 ignore 它。每台機器都保有自己的 `config.yaml`，以及自己的 targets 和路徑。
-
-| 資源 | 存放位置 | 是否隨 `push` / `pull` 移動 |
-|---|---|---|
-| Skills | Skills source | 是 |
-| Agents | Agents source | `git_root: agents` 或 `root` 時 |
-| Extras | Extras source | `git_root: extras` 或 `root` 時 |
-| MCP servers | `config.yaml`，或 `sources.mcp` 指定的檔案 | 只有該檔案位於 repository 內時 |
-| Plugins | `config.yaml` 的 `plugins:` | 否 |
-| Hooks | `config.yaml` 的 `hooks:` | 否 |
+Plugins、hooks 和 MCP server 是 `config.yaml` 裡的設定，而 `push` 和 `pull` 永遠不會帶走 `config.yaml`。參見[哪些東西會在機器之間移動](#what-moves)。
 
 在另一台機器 pull 之後，其餘部分要自己套用：
 
@@ -204,6 +256,7 @@ Hooks 沒有獨立的檔案。把 `config.yaml` 的 `hooks:` 區段複製到另�
 
 ### 留在各台機器上的部分 {#per-machine}
 
+- Targets、它們的路徑、sync mode 以及 `include` / `exclude` 篩選器，全都在 `config.yaml` 裡。參見[新機器上的 targets 與篩選器](#second-machine-filters)。
 - 安裝 plugin 用的 native CLI（`claude`、`codex` 等）必須安裝在 Skillshare 執行的環境中，並且在 `PATH` 上。排程工作的 `PATH` 通常比你的終端機短。Codex 也會從 Codex 桌面 app 和 Homebrew 的資料夾裡找；裝在其他位置的機器，請設定 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli)。
 - 登入狀態、OAuth token、native 信任確認，以及啟用/停用狀態，都留在各個 Agent 裡。
 - MCP server 參照的環境變數的值。
@@ -406,27 +459,29 @@ skillshare pull 2>/dev/null
 
 ---
 
-## 替代方案：從 Config 安裝 {#alternative-install-from-config}
+## 從安裝清單重新安裝 {#alternative-install-from-config}
 
-如果你不想設定 git remote，`config.yaml` 也可以當作可攜的 skill 清單。每次 `install` / `uninstall` 都會自動更新 `skills:` 區塊，而 `skillshare install`（不帶參數）會重新安裝清單中列出的所有項目：
+全域安裝會讀取 skills 來源目錄中的 `.metadata.json`，預設路徑為 `~/.config/skillshare/skills/.metadata.json`。每台電腦的目標、路徑和篩選規則都由各自的 `config.yaml` 管理。
+
+紀錄可能含登入資訊和指令。請勿公開或覆蓋既有紀錄。只有仍能存取來源的缺少項目才能重新安裝，本機檔案和修改請另行備份。
+
+在新電腦的專案目錄外執行 `skillshare init`，透過安全管道將紀錄傳到新的 skills 來源目錄。同步前先檢查目標和篩選規則。
 
 ```bash
-# 機器 A — config.yaml 會記錄你安裝了什麼
-skillshare install anthropics/skills -s pdf
-# config.yaml now has: skills: [{name: pdf, source: "..."}]
-
-# 機器 B — 複製 config.yaml，然後：
-skillshare install      # Installs all listed skills
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
+
+在專案中，`skillshare install -p` 和 `skillshare uninstall -p` 會維護 `.skillshare/config.yaml` 的 `skills:` 清單。提交這份檔案後，在新複製的專案中執行 `skillshare install -p && skillshare sync -p`。
 
 ### 該用哪一種
 
 | | `push` / `pull` | `install`（不帶參數） |
 |---|---|---|
-| Sync 了什麼 | 實際的 skill 檔案（完整內容） | 僅 source URL — 安裝時重新下載 |
+| Sync 了什麼 | 實際的 skill 檔案（完整內容） | 從紀錄中的來源重新安裝 |
 | 本機/手寫的 skills | 包含 | 不包含（沒有 source URL） |
-| 需要的設定 | source 目錄要有 Git remote | 只需要 `config.yaml` |
+| 需要的設定 | source 目錄要有 Git remote | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Project mode | 僅限 Global | 可搭配 `-p`（`.skillshare/config.yaml`） |
 | 維護方式 | 變更後需手動 `push` | install/uninstall 時自動同步 |
 

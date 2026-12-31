@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -23,7 +24,7 @@ func (s *Service) List() (*Inventory, error) {
 	}
 	inv := &Inventory{
 		ProjectGit:     map[string]*GitInfo{},
-		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems, External: source.External},
+		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems, External: source.External, Blocked: source.Blocked},
 		Targets:        s.targetDefs(),
 		Paths:          s.Paths(),
 		Unmanaged:      []Unmanaged{},
@@ -67,6 +68,12 @@ func (s *Service) sortNative(source *Source, state ledger, ext externalRules) (u
 			continue
 		}
 		plain, theirs := s.scoped(root).unmanaged(state, ext)
+		// Git reads the user's own config in every repository; its hooks are not this project's.
+		plain = slices.DeleteFunc(plain, func(u Unmanaged) bool {
+			return u.Target == "git" && slices.ContainsFunc(unmanaged, func(g Unmanaged) bool {
+				return g.Target == "git" && g.Project == "" && g.Path == u.Path
+			})
+		})
 		for i := range plain {
 			plain[i].Project = root
 		}
@@ -139,7 +146,8 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 			plain, owned := ext.copilotFiles(path, sc.unownedFiles(agent, path, state))
 			add(t.Name, path, plain, owned, true)
 		case t.Kind == KindCode:
-			addFiles(t.Name, path, sc.unownedFiles(agent, path, state), true)
+			// A Pi Roam plugin can hold more than hooks, so it is listed and never taken over.
+			addFiles(t.Name, path, sc.unownedFiles(agent, path, state), agent != "pi-roam")
 		default:
 			doc, _, err := sc.readDoc(agent, path)
 			if err != nil || doc == nil {
@@ -173,8 +181,8 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 // museManagedHooks is the managed hooks file a Muse settings file names, resolved
 // against the settings file's folder, or "" when it names none.
 func museManagedHooks(settings string) string {
-	data, exists, _, err := safeRead(settings)
-	if err != nil || !exists {
+	data, _, ok := readLinked(settings)
+	if !ok {
 		return ""
 	}
 	v, err := hujson.Parse(data)
@@ -275,6 +283,14 @@ func (s *Service) unownedFiles(target, dir string, state ledger) []string {
 	for _, e := range entries {
 		name := e.Name()
 		ext := filepath.Ext(name)
+		if target == "pi-roam" {
+			worker := roamWorkerPath(filepath.Join(dir, name))
+			owned := func(key string) bool { return sameExistingFile(state.Records[key].Path, worker) }
+			if worker != "" && !slices.ContainsFunc(sortedKeys(state.Records), owned) {
+				names = append(names, name)
+			}
+			continue
+		}
 		if target == "opencode" && e.IsDir() {
 			// Only OpenCode v2 loads a directory as a plugin.
 			if packages == nil {
@@ -698,6 +714,9 @@ func (s *Service) importCode(target string, req ImportRequest, state ledger, ext
 		return nil, err
 	}
 	out := []Candidate{}
+	if target == "pi-roam" {
+		return out, nil
+	}
 	files, _ := ext.files(s.unownedFiles(target, dir, state))
 	for _, file := range files {
 		path := filepath.Join(dir, file)

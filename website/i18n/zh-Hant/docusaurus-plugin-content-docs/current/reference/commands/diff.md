@@ -27,7 +27,7 @@ cursor
 Extras
 ✓ commands  ~/.claude/commands · in sync
 ✓ rules     ~/.claude/rules · in sync
-✓ rules     ~/.cursor/rules · in sync
+✓ rules     ~/shared/rules · in sync
 ✓ team      ~/.codex · in sync
 ✓ team      ~/.claude · in sync
 ✓ team      ~/.gemini · in sync
@@ -105,6 +105,8 @@ cursor
 | Orphan | 存在於 manifest 但不在 source 中。被你換成自己連結的項目不算在內。被跟進的 source 連結無法存取時不會列出，因為那時 sync 不會清除任何東西 | `sync` 會清除它。在 copy mode 中，會先等所有因連結無法讀取而被略過的 skills 修好 |
 | Local only | 只存在於 target、不在 source 中的技能資料夾（含 `SKILL.md`） | 用 `collect` 匯入 |
 | From another tool | 指向 source 之外、並非 skillshare 建立的技能的連結（例如其他工具安裝的） | 無：sync 與 `collect` 不會處理它 |
+
+在 copy 模式下，如果你移除了目標腳本的執行權限，單純變更時間戳或升級不會加回權限。若權限變更有衝突，請先解決再同步。來源連結失效時，預覽會將受影響的技能和暫時保留的副本標為略過。
 
 ## 檔案層級細節
 

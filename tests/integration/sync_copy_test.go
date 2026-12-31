@@ -699,6 +699,46 @@ func TestSync_CopyMode_FollowsExecutableBit(t *testing.T) {
 	sb.RunCLI("diff", "--json").AssertOutputContains(t, `"synced": true`)
 }
 
+func TestSync_CopyMode_TrackedManifestKeepsLocalChmod(t *testing.T) {
+	for _, variant := range []string{"regular", "linked", "naming"} {
+		t.Run(variant, func(t *testing.T) {
+			if runtime.GOOS == "windows" {
+				t.Skip("Windows files have no executable bit")
+			}
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			target := sb.CreateTarget("claude")
+			src := sb.CreateSkill("one", map[string]string{"SKILL.md": "---\nname: one\ndescription: Test\n---\n# One", "run.sh": "#!/bin/sh\n"})
+			sb.WriteConfig("source: " + sb.SourcePath + "\nmode: copy\ntargets:\n  claude:\n    path: " + target + "\n")
+			if err := os.Chmod(filepath.Join(src, "run.sh"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLI("sync").AssertSuccess(t)
+			testutil.RunGit(t, target, "init")
+			testutil.RunGit(t, target, "add", "-f", sync.ManifestFile)
+			if variant == "linked" {
+				if err := os.Symlink("SKILL.md", filepath.Join(src, "AGENTS.md")); err != nil {
+					t.Skip(err)
+				}
+			}
+			script := filepath.Join(target, "one", "run.sh")
+			if err := os.Chmod(script, 0644); err != nil {
+				t.Fatal(err)
+			}
+			if variant == "naming" {
+				sb.WriteConfig("source: " + sb.SourcePath + "\nmode: copy\ntarget_naming: standard\ntargets:\n  claude:\n    path: " + target + "\n")
+			} else {
+				sb.WriteFile(filepath.Join(src, "SKILL.md"), "# Changed")
+			}
+			sb.RunCLI("diff", "--json").AssertOutputContains(t, sync.EditedCopyReason)
+			sb.RunCLI("sync").AssertSuccess(t)
+			if info, err := os.Stat(script); err != nil || info.Mode().Perm()&0111 != 0 {
+				t.Fatal("sync granted execute permission")
+			}
+		})
+	}
+}
+
 // Where sync cannot record a new source stamp, a copy on a filesystem that shows
 // every file as executable must not be updated on every sync.
 func TestSync_CopyMode_ExecutableBitNotKeptByTarget(t *testing.T) {
