@@ -1,6 +1,6 @@
 ---
 sidebar_position: 1
-description: Lists copy-paste skillshare recipes for CI validation, Git hooks, private enterprise repos, project mode, cross-machine sync, team onboarding, and session start commands.
+description: Lists copy-paste skillshare recipes for CI validation, Git hooks, private enterprise repos, project mode, cross-machine sync, team onboarding, session start commands, and a WhatsApp commerce skill.
 ---
 
 # Recipes
@@ -22,3 +22,4 @@ Each recipe follows the same structure: **Scenario** (when/why), **Solution** (s
 | [Centralized Skills Repo](centralized-skills-repo) | One repo for skills, targets in each developer's config |
 | [Many Projects, One Config](many-projects-one-config) | Send skills and MCP servers into several project folders from the global config |
 | [Session Start Command](session-start-command) | Run one project script at session start in Claude Code, Codex, Pi and OpenCode |
+| [WhatsApp Commerce Skill](whatsapp-commerce-skill) | One reply skill with exact prices, synced to every AI tool |

@@ -41,10 +41,13 @@ export const queryKeys = {
   backups: ['backups'] as const,
   restoreValidate: (timestamp: string, target: string) =>
     ['restore-validate', timestamp, target] as const,
+  /** Not under `file-backups`: what a dialog shows must not change because something else did. */
+  fileCleanup: (request: object) => ['file-cleanup', request] as const,
   fileBackups: {
     all: ['file-backups'] as const,
     versions: (path: string) => ['file-backups', 'versions', path] as const,
     version: (path: string, id: string) => ['file-backups', 'version', path, id] as const,
+    retention: ['file-backups', 'retention'] as const,
   },
   trash: ['trash'] as const,
   gitStatus: ['git-status'] as const,
@@ -95,10 +98,13 @@ export const queryKeys = {
     all: ['memory'] as const,
     overview: ['memory', 'overview'] as const,
     list: ['memory', 'notes'] as const,
+    graph: ['memory', 'graph'] as const,
     content: (path: string) => ['memory', 'content', path] as const,
+    properties: (path: string, content: string) => ['memory', 'properties', path, content] as const,
     guidance: ['memory', 'guidance'] as const,
-    recall: (query: string, includeSuperseded: boolean) =>
-      ['memory', 'recall', query, includeSuperseded] as const,
+    recall: (query: string, superseded: boolean, archived: boolean, skipped: boolean) =>
+      ['memory', 'recall', query, superseded, archived, skipped] as const,
+    recap: (days: number) => ['memory', 'recap', days] as const,
     doctor: ['memory', 'doctor'] as const,
     briefs: ['memory', 'brief'] as const,
     brief: (query: string, budget: number, handoffs: boolean, exclude: string[]) =>
@@ -152,12 +158,18 @@ export const queryKeys = {
     ['omp-extensions-preview', name, revision, changes] as const,
   hooks: ['hooks'] as const,
   hooksCatalog: ['hooks', 'catalog'] as const,
+  hooksNative: ['hooks', 'native'] as const,
+  hooksNativeFile: (id: string, path: string) => ['hooks', 'native-file', id, path] as const,
+  hooksDropPreview: (ids: readonly string[]) => ['hooks-drop-preview', ids] as const,
+  hooksBlockPreview: (rule: string) => ['hooks-block-preview', rule] as const,
+  // Outside the hooks root: reading session logs is slow, and saving a hook does not change them.
+  hooksRuns: ['hooks-runs'] as const,
   hooksImport: (project: string, from: string) => ['hooks', 'import', project, from] as const,
   hooksRender: (mutation: string) => ['hooks', 'render', mutation] as const,
   hooksExternalMatch: (rules: string) => ['hooks', 'external', rules] as const,
   hooksCodexTrustPreview: () => ['hooks-codex-trust-preview'] as const,
-  hooksSyncPreview: (project: string, replacing: readonly string[]) =>
-    ['hooks-sync-preview', project, replacing] as const,
+  hooksSyncPreview: (project: string, replacing: readonly string[], rows: readonly string[] = []) =>
+    ['hooks-sync-preview', project, replacing, rows] as const,
   hooksRemovePreview: (project: string | undefined, name: string) =>
     ['hooks-remove-preview', project, name] as const,
   hooksRestorePreview: (id: string) => ['hooks-restore-preview', id] as const,

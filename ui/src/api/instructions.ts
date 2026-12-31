@@ -7,6 +7,7 @@ import type {
   InstructionsPreviewChange,
   InstructionsWarning,
   ProjectInstructions,
+  ProjectInstructionsReach,
   SharedCopyResult,
   SharedInstructionsFile,
   SharedInstructionsTarget,
@@ -177,5 +178,8 @@ export const instructionsApi = {
       expectedVersion,
     }),
   addProjectInstructionsShim: (target: string) =>
-    http.post<{ success: boolean }>('/instructions/project/shim', { target }),
+    http.post<{ success: boolean; target: ProjectInstructionsReach }>(
+      '/instructions/project/shim',
+      { target },
+    ),
 };

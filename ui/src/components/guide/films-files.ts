@@ -201,7 +201,7 @@ export const memoryConnect: Story = {
   gap: 200,
   cols: [
     [
-      holder('notes', NOTES, [file('INDEX.md'), file('release.md')], { icon: Brain }),
+      holder('notes', NOTES, [file('index.md'), file('release.md')], { icon: Brain }),
       button('go', 'memory.reads.connect', 2, {
         next: [{ from: 3, name: 'memory.connect.apply.other', count: 2, press: 4 }],
       }),
@@ -239,7 +239,7 @@ export const memoryCheck: Story = {
         'notes',
         NOTES,
         [
-          file('INDEX.md'),
+          file('index.md'),
           swap({
             text: 'ss-4f2a',
             icon: Check,
@@ -279,16 +279,27 @@ export const memoryCheck: Story = {
 
 /** A chat in the browser cannot read files of this computer, so what the notes say about the task is pasted in. */
 export const memoryPrompt: Story = {
-  beats: [900, 1300, 2300, 1900, 1500, 700, 500, 2400, 2200, 1200],
-  says: [0, 3, 7],
+  beats: [900, 1300, 2300, 1900, 1500, 2300, 500, 2400, 2200, 1200],
+  says: [0, 3, 5, 7],
   gap: 180,
   cols: [
     [
-      sheet('brief', 'memory.brief.next', [line('memory.demo.task', { from: 3, typed: true })], {
-        icon: Pencil,
-        from: 3,
-        w: 290,
-      }),
+      sheet(
+        'brief',
+        'memory.brief.next',
+        [
+          line('memory.demo.task', { from: 3, typed: true }),
+          // The smallest size is the one it starts with; a larger one holds more notes.
+          {
+            says: [
+              { text: 'memory.brief.size', words: true, end: '2,000', until: 5 },
+              { text: 'memory.brief.size', words: true, end: '6,000', endTone: 'new', from: 5 },
+            ],
+            control: { kind: 'row', press: 5 },
+          },
+        ],
+        { icon: Pencil, from: 3, w: 290 },
+      ),
       holder(
         'notes',
         NOTES,
@@ -312,6 +323,59 @@ export const memoryPrompt: Story = {
     ],
   ],
   flies: [{ at: 7, from: 'notes.0', to: 'chat.2', text: 'release.md', icon: FileText }],
+  look: { 0: '' },
+};
+
+/** Agents follow the links from the index. The map walks the same way and shows the note it never gets to. */
+export const memoryGraph: Story = {
+  beats: [2300, 900, 500, 3000, 900, 500, 2300, 900, 500, 3000],
+  says: [0, 3, 6, 9],
+  gap: 120,
+  cols: [
+    [
+      sheet(
+        'index',
+        'index.md',
+        [file('release.md'), file('ports.md', { from: 9, wait: 0.5, tone: 'new' })],
+        { icon: Brain, w: 260 },
+      ),
+      button('go', 'memory.graph.walk', 2, {
+        until: 9,
+        who: 'index.md',
+        next: [
+          { from: 4, name: 'memory.graph.each', press: 5 },
+          { from: 7, name: 'memory.fix.unindexed.action', who: 'index.md', press: 8 },
+        ],
+      }),
+    ],
+    [
+      sheet('release', 'release.md', [], { icon: FileText, w: 230 }),
+      sheet(
+        'ports',
+        'ports.md',
+        [
+          swap(
+            { text: 'guide.demo.noLink', words: true, tone: 'warn', from: 3, until: 9, wait: 1.5 },
+            {
+              text: 'guide.demo.linked',
+              words: true,
+              tone: 'new',
+              from: 9,
+              icon: Check,
+              wait: 0.9,
+            },
+          ),
+        ],
+        { icon: FileText, w: 230, lit: [6, 7, 8] },
+      ),
+    ],
+    [sheet('ci', 'ci.md', [], { icon: FileText, w: 180 })],
+  ],
+  links: [
+    { from: 'index.0', to: 'release', on: 3 },
+    { from: 'release', to: 'ci', on: 3, wait: 0.7 },
+    { from: 'index.1', to: 'ports', on: 9, wait: 0.6 },
+  ],
   look: { 0: '' },
 };
 
@@ -351,6 +415,89 @@ export const memoryTidy: Story = {
   ],
   flies: [{ at: 3, from: 'go', to: 'chat', text: 'memory.dream', icon: Bot }],
   look: { 0: '' },
+};
+
+/** A keyword still brings up the retired runner. Keep the note without recommending it. */
+export const memoryArchive: Story = {
+  beats: [950, 1300, 1250, 650, 750, 1600, 650, 2300, 1000, 750, 2900, 2100, 2600, 3000],
+  says: [0, 3, 7, 9, 11, 13],
+  cols: [
+    [
+      sheet(
+        'search',
+        'memory.searchShort',
+        [
+          row('CI', { typed: true }),
+          file('release.md', { from: 1, tone: 'new' }),
+          file('runner.md', { from: 1, until: 7, control: { kind: 'row', press: 2 } }),
+        ],
+        { icon: Brain, until: 10 },
+      ),
+      button('recent', 'memory.recap', 9, { from: 8, until: 10 }),
+    ],
+    [
+      sheet(
+        'note',
+        'runner.md',
+        [
+          row('> Keywords: CI'),
+          swap(
+            { text: 'guide.demo.retired', words: true, typed: true, from: 5, until: 7 },
+            { text: 'memory.archived', words: true, tone: 'new', from: 7 },
+          ),
+        ],
+        { from: 3, until: 10, icon: FileText },
+      ),
+      button('actions', 'instructions.shared.more', 3, {
+        from: 3,
+        until: 10,
+        next: [
+          { from: 4, name: 'memory.archive', press: 4 },
+          { from: 5, name: 'memory.archive.confirm', press: 6 },
+          { from: 7, name: 'memory.archive.restore' },
+        ],
+      }),
+    ],
+    [
+      sheet(
+        'changes',
+        'memory.recap',
+        [file('runner.md', { end: 'memory.recap.kind.archived', tone: 'new' })],
+        { from: 10, until: 11, w: 310 },
+      ),
+      sheet(
+        'review',
+        'release.md',
+        [
+          swap(
+            { text: 'memory.properties.interval', words: true, until: 12 },
+            {
+              text: 'memory.fix.review_due.notice',
+              words: true,
+              from: 12,
+              until: 13,
+              tone: 'warn',
+            },
+            { text: 'x-skillshare-watch: docs/ci.md', from: 13 },
+          ),
+          swap(
+            { text: 'x-skillshare-review-interval: 90d', until: 12 },
+            { text: 'memory.fix.review_due.action', words: true, from: 12, until: 13, icon: Check },
+            // A reminder the note asked for itself, in a project: the file it names has changed.
+            { text: 'guide.demo.sourceChanged', words: true, from: 13, tone: 'warn' },
+          ),
+        ],
+        { from: 11, w: 350 },
+      ),
+    ],
+  ],
+  look: {
+    0: 'search',
+    2: 'search note actions',
+    8: 'search recent note actions',
+    10: 'changes',
+    11: 'review',
+  },
 };
 
 /** Half-done work becomes a note, and another conversation goes on from it. */

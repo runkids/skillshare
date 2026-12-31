@@ -210,7 +210,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -228,7 +234,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+`home` volume 使用的是 `emptyDir`，因此 Pod 被替換後，設定與已安裝的 Skill 會遺失。若要保留，請改用 UID 10001 可寫入的 PersistentVolumeClaim。
 
 ---
 

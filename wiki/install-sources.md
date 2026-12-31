@@ -1,6 +1,6 @@
 # Install Sources
 
-Use when changing how a skill is installed, checked or updated from an HTTPS archive or from a CLI's own install command.
+Use when changing how a skill is installed, checked or updated from an HTTPS archive or from a CLI's own install command, or how the dashboard lists a Git repository.
 
 ## HTTPS Archive Sources
 
@@ -9,3 +9,7 @@ Use when changing how a skill is installed, checked or updated from an HTTPS arc
 ## Command Sources
 
 A skill a CLI ships is recorded as `command:<command>[#skill=<name>]` (`SourceTypeCommand`; `IsPackage()` covers it and archives). `install.CommandRunner` in `install/command.go` is the only code that runs such a command: no shell, a temporary home, an environment allowlist, once per run however many skills it writes, and only when `clisource` has that exact text approved in the state directory. A nil or approval-only runner (automatic paths, `--json`) refuses the rest with `ErrCommandNotApproved`; a dry run never runs one. The dashboard's install from config approves only commands of missing skills, sent back in `approve`. `config.ForgetUnusedCommands` withdraws an approval once no skill records the command here, in the global source or in a registered project; uninstall, install and the dashboard's source change call it for the commands they may have dropped. `internal/clisource` holds the list of known CLIs; use `Repo` there only when the public files equal what the CLI writes. `update.FindCLISkills` matches unrecorded skills to it by name and installed CLI, never by the skill's text. In the dashboard, `/api/cli-skills*` approves and runs commands; one that is neither listed nor recorded needs `browserOnServerMachine`.
+
+## Dashboard Listing of a Git Repository
+
+`/api/discover` lists a whole repository with `install.ListFromGit` (`install/listing.go`), not `DiscoverFromGit`: a blobless clone, then a sparse checkout of only what `scanClone` reads (each `SKILL.md`, the ignore files, `agents/` Markdown and every link). The discovery rules therefore stay the ones a whole clone uses; a file discovery starts to read must be added to `listingPatterns`. No skills found, a `SKILL.md` that is a link, or any Git error means a whole clone. The result is marked `listing`, and installing from it fails until `install.FetchSelected` returns a copy with the picked folders downloaded. It checks every file against the tree and what links lead to, and otherwise checks out the whole repository, because a half-copied skill would be recorded with the full tree hash and `check` would never report it. `handleInstallBatch` fetches before it takes the server lock. The CLI still clones whole repositories, and a subdirectory source was already sparse.

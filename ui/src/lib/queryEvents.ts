@@ -184,6 +184,7 @@ const events = {
 
   // Backups, logs, git and the app itself
   backupsChanged: () => keys(k.backups),
+  fileBackupsChanged: () => keys(k.fileBackups.all),
   backupLimitsSaved: () => keys(k.backups, k.config),
   backupRestored: () => keys(k.backups, k.targets.all),
   logsCleared: () => keys(k.logAll, k.logStatsAll),

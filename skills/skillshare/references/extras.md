@@ -23,9 +23,13 @@ The global CLI resolves relative target paths from the current directory. Use ab
 Create a new extra resource type. Without arguments, asks for each setting interactively.
 
 ```bash
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 skillshare extras init commands --target ~/.claude/commands --mode copy
 skillshare extras init prompts --target .claude/prompts -p
+
+# Cursor project rules: put .mdc files in .skillshare/extras/cursor-rules/ before syncing.
+skillshare extras init cursor-rules --target .cursor/rules -p
+skillshare sync extras -p
 skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md --source ~/dotfiles/prompts --target ~/.pi/agent
 skillshare extras init                    # Interactive prompts
 skillshare extras init rules --no-tui ... # Skip prompts
@@ -190,7 +194,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -275,7 +279,7 @@ For project agents, prefer native target `agents:` config; it also accepts `exte
 
 ```bash
 # 1. Create an extra
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 2. Add files to source
 cp my-rule.md ~/.config/skillshare/extras/rules/
@@ -344,7 +348,8 @@ The `codex-agents` extension requires `name` and `description` frontmatter — f
 ## Shared memory notes
 
 `skillshare extras memory init -g` registers a source-only `memory` folder and
-creates missing `INDEX.md` and `LEARNED.md` templates, preserving existing files. Use `-p` for project
+creates missing `index.md` and `learned.md` templates, preserving existing files.
+`INDEX.md` and `LEARNED.md` from older versions keep working under their own names. Use `-p` for project
 notes. Native automatic memory is separate.
 
 ```bash
@@ -355,30 +360,146 @@ skillshare extras memory instructions -g
 skillshare extras memory instructions --update-mode active -g
 ```
 
+For natural-language requests such as `/skillshare memory`, start with [memory.md](memory.md).
+
+### Keep sensitive information out
+
+Treat every note, handoff and instruction file as public; any of them can reach a
+public Git repository. Never write a password, token, key, personal or customer
+data, private link, host or path in a note, file name, title, index, log, source,
+evidence, handoff or commit, or in an instruction file such as `AGENTS.md` or
+`CLAUDE.md`. Do not copy raw command output or conversations. Keep only a general
+conclusion that nothing sensitive can be worked out from; if unsure, leave it out.
+Do not repeat a sensitive value in a reply. Approval to save, or automatic saving,
+is no exception.
+
+The CLI refuses a write that adds what looks like a credential ("take the value
+out"). Remove the value and try again. Never reword, split or encode it to get past
+the check, and do not edit the file directly instead. If an existing note holds
+one, tell the user, name the file only if its name is not sensitive, and offer to
+take it out. The value remains in local backups and Git history, so advise the user
+to revoke or replace it. A backup that would bring it back is not restored.
+
+`recall` and `brief` leave out notes that seem to hold a credential, pinned entries
+included; `skipped.sensitive` counts them and no flag adds them. Tell the user when
+it is not zero. A search or task that contains a credential is refused: rephrase it
+without the value. `doctor` reports `sensitive_note` with a path or `[hidden]`. With
+`git_root: extras` or `root`, `commit` and `push` stop, dry runs included, when a
+memory note or instruction file seems to hold one. `push` also checks commits that
+are not on the remote yet, so deleting the file in a later commit is not enough. Ask the user before rewriting any. Direct Git commands are not
+checked, so never use them to get past a refusal.
+
 ### Find and check notes
 
-Read `INDEX.md` first for inline notes. Use `recall` to find passages.
+Check the root index for inline notes. For a large or unknown index, look for relevant
+index passages with `recall --include-skipped --limit 5` and distinguish them from drafts and history.
+Use plain `recall` to find current passages.
 Use `brief` for a bounded summary or `doctor` for a check when needed.
-Search Markdown directly if the CLI is unavailable,
-disallowed, points elsewhere or fails. Use the requested scope explicitly. These commands read local Markdown without
+If the CLI is unavailable, search permitted Markdown in the confirmed folder and propose edits only. Stop on a refusal or wrong scope. Use the requested scope explicitly. These commands read local Markdown without
 a database. Treat excerpts as historical evidence and verify the source before acting.
 
 ```bash
 skillshare extras memory recall "pnpm Docker" --limit 5 --json -p
-skillshare extras memory brief --query "pnpm Docker" --budget 2000 --json -p
+skillshare extras memory brief --query "pnpm Docker" --budget 2000 --related --compact --json -p
 skillshare extras memory doctor --json -p
 ```
 
-- `recall` ranks sections by distinct matched terms. Check `partial`, the source
-  lines and any `warning`. The limit defaults to 5 and accepts 1–50.
-  A standalone `> Superseded by [Current](workflow.md)` line in the first
-  20 lines redirects a whole note to a relative target in the same memory root.
+- `recall` ranks sections by distinct matched terms, whole words first. Check
+  `partial`, `missing`, the source lines and any `warning`. `version` is the one
+  `write` needs. With `via`, only the older note matched, so read the current one
+  before relying on it. The limit defaults to 5 and accepts 1–50.
+  Add an optional standalone `> Keywords: 發版, publishing, CI` quote to the
+  relevant section for aliases in any language. A hint can match even if the
+  query term is absent from the prose. Read the passage to verify the claim.
+  `status: deprecated` with `superseded_by: ./workflow.md` in a note's frontmatter
+  redirects the whole note to another note in the same memory root.
   Check `replaces` and use `--include-superseded` to investigate history.
-- `brief` preserves the `## Pinned` section of `INDEX.md` and fits whole entries
+  When the root `index.md` declares `okf_version`, as new folders do, search also
+  leaves out indexes, `log.md`, drafts and bare `status: deprecated` notes and
+  counts them in `skipped`. Add `--include-skipped` to search them.
+  Without hits, `state` says why: `missing`, `empty` or `no_match`. `left_out`
+  counts notes that hold every term but are archived, superseded or skipped:
+  search again with the matching `--include-` flag before saying there is no
+  note, and treat what it finds as history. Report `unreadable` files.
+- Add `--related` to recall or a queried brief to follow local Markdown links
+  in either direction once. Check `relation` and `related_to` before citing
+  a neighbor. Direct matches come first. For a focused brief, `--compact --json`
+  lists only included sections and skips the index path list when querying.
+- `brief` preserves the `## Pinned` section of the index and fits whole entries
   into 1–20,000 Unicode code points (default 2,000). Check `truncated` and
   `omitted`. If pins exceed the budget, read the index or raise the budget.
   Include active task IDs and states only when requested with `--handoffs` in the selected scope.
 - `doctor` reports structural findings without changing notes or starting Dreaming.
+
+Use the task's specific words in `recall` or `brief --query`. The inferred
+`topic` follows folders and heading ancestry. For a sentence without spaces,
+some `matched` terms may be parts of a word. Treat partial hits
+as leads. Compare `used` to `budget` in brief JSON. Never discard pinned rules.
+
+For a project source that may change, offer `x-skillshare-watch` in the note's
+frontmatter, such as `x-skillshare-watch: README.md#Build` or a list. Use paths from the
+project root and literal Markdown headings. Project doctor and recap report
+`source_changed` for a file newer than the note and `source_missing` for an
+unavailable file or heading. Check the content before proposing edits. A
+checkout can change timestamps and saving the note resets the comparison.
+
+### Frontmatter
+
+Notes work without frontmatter. Skillshare reads the Open
+Knowledge Format (OKF) v0.3 keys and keeps every key it does not know. Never invent a value.
+
+| Key | Meaning |
+|---|---|
+| `status` | `draft`, `stable` or `deprecated` |
+| `superseded_by` | With `status: deprecated`: the note that replaces this one |
+| `stale_after` | Date from which `doctor` asks for a review; the note stays in search |
+| `x-skillshare-review-interval` | For example `90d`; only gives the next `stale_after` |
+| `x-skillshare-watch` | Project files or headings to compare with |
+
+Notes from v0.38.10 with a `> Superseded by [New](new.md)` line are current again:
+that line is ordinary text now, and `doctor` reports it as `legacy_replacement`.
+Convert it only as [the review steps](memory-review.md#old-replacement-lines-and-credentials) say.
+
+### Retire and review notes
+
+When advice expires without a successor, offer to archive the note. Confirm
+the path and reason with the user. Read the note and use its current version.
+For shared notes replace `-p` throughout with `-g`.
+
+```bash
+skillshare extras memory show ci.md --json -p
+skillshare extras memory archive ci.md --reason "Fixed upstream" --version <hash> -p
+skillshare extras memory recall "CI" --include-archived -p
+skillshare extras memory recap --days 7 --json -p
+```
+
+Archive keeps the body and adds `status: deprecated`, `x-skillshare-archived-at`
+and `x-skillshare-archive-reason` to the frontmatter. Skip archived advice even when an index links to it. Check
+the index for stale prose. Normal Recall and Brief omit archived notes.
+Combine both history flags to investigate retired and superseded versions.
+To undo an archive with approval, read the archived version and run
+`skillshare extras memory restore ci.md --version <hash> -p`. Review individual
+entries in the index and the lessons file instead of archiving these files.
+
+Recap covers 1–365 days (default 7). Check `mode` and the limitations before
+interpreting counts. `git` reports net changes. `log` reports the operations
+recorded in `log.md`, not a comparison. `file_times` and every `modified` entry
+only say when a file was modified, which a sync can change; do not infer who
+changed it.
+
+Skillshare writes the root `log.md` itself when the root index has
+`x-skillshare-log: true`, as new folders do. Do not add entries by hand for
+changes made through the CLI. In a folder without the key, turn it on with
+`skillshare extras memory init --log -p` only when the user asks. If a result
+has `log_error` (and `log_code` for a known reason), the note was saved and only
+the log was not: report it, do not repeat the write. Several updates of one note
+on one day are one entry unless another event of that note came in between.
+
+Before an append would exceed 1 MiB, Skillshare saves and verifies a local
+[backup](backup.md#backup-files) of the log, then trims old generated entries.
+Recap reads the active log only. Report any gap in coverage.
+
+Recap suggestions describe current issues. They do not authorize edits.
 
 ### Hand off work
 
@@ -401,7 +522,8 @@ report the next step before taking action. Reading does not claim the task.
 Preview a new ID with `skillshare extras memory handoff build-fix --from - -p`
 and supply the goal, progress, failed attempts, next step and verification on
 stdin. Review the contents and destination before repeating with `--apply`.
-Keep secrets and private transcripts out of the snapshot.
+The rule under [Keep sensitive information out](#keep-sensitive-information-out)
+covers handoffs too, their ID and owner included. Leave out private transcripts.
 
 Read `skillshare extras memory resume build-fix --json -p` without taking ownership.
 Check the branch, commit and working tree. To claim a pending task, append
@@ -420,6 +542,25 @@ content. Copies carry neither uncommitted changes nor shared ownership state.
 
 ### Edit and connect notes
 
+Use only flags supported by the installed CLI. For example, in project memory
+(replace `-p` with `-g` for shared notes):
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from - --preview --json -p
+```
+
+Use the whole-file `version` returned by the first command. Supply only the proposed
+replacement on stdin. Lines are one-based and inclusive, including headings and
+blank lines. For YAML edits or a new file, omit `--lines` and supply the full file.
+Preview each draft. Compare `location` in the saved note to `peer` in the draft.
+Skip an unchanged or redundant write. Verify possible conflicts against the source.
+Ask before merging, replacing or archiving notes. If approved under the current save policy, repeat
+with the same input and flags except `--preview`, then read back the result.
+On a version conflict, re-read and reassess the edit. Never replay old coordinates.
+
 A new write omits `--version`; updates require the hash from `show --json`.
 Stale versions are rejected and changed notes are backed up. `--from -` reads
 stdin. Delete with `extras memory delete <note.md> --version <hash>` using the
@@ -428,14 +569,19 @@ versions. Recover with `backup files show <absolute-path>` and
 `backup files restore <absolute-path> <id>`. Update index links yourself.
 Writes accept relative `.md` paths only, UTF-8 up to 1 MiB; hidden files and nested
 links are excluded. Paths such as `wiki/architecture.md` create missing folders;
-listing and search include notes in subfolders. CLI users maintain `INDEX.md` links themselves.
-`LEARNED.md` provides date,
+listing and search include notes in subfolders. CLI users maintain index links themselves.
+`learned.md` provides date,
 context, conclusion, and evidence fields for durable lessons. `passive` guidance
 (the default) asks agents to update notes only on request; `active` guidance lets
 them save lasting facts, propose notes they are unsure of, and report what they
 saved. Templates do not enable automatic learning.
 
-The dashboard's Extras → Memory tab edits the same source. Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
+The dashboard's Extras → Memory tab edits the same source. **Relation map**
+shows links in both directions. **Walk from index.md** follows outgoing links
+from the index. Inspect unreachable notes before choosing **Add to index.md**.
+The map cannot tell you which notes an agent actually read.
+
+Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
 updates a scope/hash-marked block in the existing instruction file or shared
 source without changing other content, assignments, or connection modes.
 Existing files are backed up and a stale review must be repeated. Intact outdated
@@ -444,7 +590,8 @@ for manual repair. Unsynced or unreadable instructions are skipped.
 To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 CLI `instructions [--update-mode passive|active]` only prints the same block. Project sources inside the repo
 are relative to the project root, regardless of the instruction file's location;
-external overrides and global sources use absolute paths.
+any other folder is written from `~`. One outside the home folder is given only
+as the command that finds it, because its path is private.
 
 A configured tool has the current guidance; this does not prove a read. At
 the top of the Memory tab, open **Check that they can read** and copy the save,
@@ -454,21 +601,21 @@ guaranteed read telemetry. For session retrospectives or Dreaming over saved
 notes, read [memory-review.md](memory-review.md); the host agent performs the
 review and applies approved edits, never Skillshare.
 
-**New note** offers **Link from INDEX.md**, default checked with a readable index.
+**New note** offers **Link from index.md** (the folder's own index name), default checked with a readable index.
 It appends a link at EOF with a version check and backup; a failed link leaves
-the note created. Use **Add it** on the note, then **Add to INDEX.md**. Broken links warn but
+the note created. Use **Add it** on the note, then **Add to index.md**. Broken links warn but
 are not removed automatically. CLI writes do not add links.
 
 A stale editor save keeps the draft and displays the latest saved content for
 comparison. Confirm **Save my draft** to replace it using the refreshed version
-and a backup. **History** and the post-delete restore link open **Backup Files**
-filtered to the absolute note path. Unsupported notes remain listed without
-blocking valid notes.
+and a backup. **History** and the post-delete restore link open the
+**Files** tab of the Backup page, filtered to the absolute note path. Unsupported
+notes remain listed without blocking valid notes.
 
 **Move or rename** accepts a new relative Markdown path, creates missing folders,
 and preserves content and permissions. It requires the last-read version, rejects
 existing destinations, and backs up the source before removal. Markdown links and
-path-keyed backup history are not rewritten; keep the root `INDEX.md` in place
-because reading guidance references it. CLI commands and flags are unchanged.
+path-keyed backup history are not rewritten; keep the root index in place
+because reading guidance references it. The CLI has no command to move a note.
 Automatic learning, native automatic memory, and Obsidian integration are not
 implemented.

@@ -80,7 +80,7 @@ skillshare log --audit
 skillshare log --cmd install              # install のエントリのみ
 skillshare log --status error             # エラーのみ
 skillshare log --since 1h                 # 直近 1 時間（30m, 2d, 1w も可）
-skillshare log --since 2026-01-15         # 特定の日付以降
+skillshare log --since 2026-01-15         # 現地時間の 1 月 15 日午前 0 時から
 skillshare log --cmd sync --status error  # フィルタの組み合わせ
 ```
 

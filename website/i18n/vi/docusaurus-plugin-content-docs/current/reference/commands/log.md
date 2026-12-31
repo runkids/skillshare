@@ -81,7 +81,7 @@ Thu hẹp kết quả theo lệnh, trạng thái hoặc khoảng thời gian. Kh
 skillshare log --cmd install              # Chỉ các mục install
 skillshare log --status error             # Chỉ các lỗi
 skillshare log --since 1h                 # Giờ qua (cũng có: 30m, 2d, 1w)
-skillshare log --since 2026-01-15         # Kể từ một ngày cụ thể
+skillshare log --since 2026-01-15         # Từ 0 giờ ngày 15 tháng 1 theo giờ địa phương
 skillshare log --cmd sync --status error  # Kết hợp các bộ lọc
 ```
 

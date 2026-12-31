@@ -149,3 +149,55 @@ func TestBackup_ListAndCleanup_ProjectMode(t *testing.T) {
 	cleanup.AssertSuccess(t)
 	cleanup.AssertAnyOutputContains(t, "1 backup, ")
 }
+func TestBackupFilesCleanupConfirmation(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	path := filepath.Join(sb.Home, "note.md")
+	sb.WriteFile(path, "current")
+	seedFileBackupDir(sb, path, "1700000000000000001.edit.bak", "old")
+	seedFileBackupDir(sb, path, "1700000000000000002.edit.bak", "newer")
+	sb.RunCLI("backup", "files", "retention", "--keep", "1", "-g").AssertSuccess(t)
+	preview := sb.RunCLI("backup", "files", "cleanup", "-g")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "1700000000000000001.edit")
+	fields := strings.Fields(preview.Stdout + preview.Stderr)
+	var token string
+	for i, f := range fields {
+		if f == "--confirm" && i+1 < len(fields) {
+			token = fields[i+1]
+		}
+	}
+	if token == "" {
+		t.Fatalf("no confirmation: %v", fields)
+	}
+	sb.RunCLI("backup", "files", "cleanup", "--confirm", "stale", "-g").AssertFailure(t)
+	sb.RunCLI("backup", "files", "cleanup", "--confirm", token, "-g").AssertSuccess(t)
+	show := sb.RunCLI("backup", "files", "show", path, "-g")
+	show.AssertSuccess(t)
+	if strings.Contains(show.Stdout, "1700000000000000001.edit") || !strings.Contains(show.Stdout, "1700000000000000002.edit") || sb.ReadFile(path) != "current" {
+		t.Fatal(show.Stdout)
+	}
+	sb.RunCLI("backup", "files", "purge", path, "--confirm", token, "-g").AssertFailure(t)
+	sb.RunCLI("backup", "files", "delete", path, "origin", "-g").AssertFailure(t)
+	sb.RunCLI("backup", "files", "retention", "--days", "-1", "-g").AssertFailure(t)
+}
+
+func TestBackupFilesProjectCleanupScope(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := filepath.Join(sb.Home, "project")
+	extras := filepath.Join(sb.Home, "outside")
+	sb.WriteProjectConfig(project, "targets: []\nsources:\n  extras: "+filepath.ToSlash(extras)+"\nextras:\n  - name: memory\n    targets: []\n")
+	for _, folder := range []string{"memory", "other"} {
+		name := filepath.Join(extras, folder)
+		sb.WriteFile(filepath.Join(name, "index.md"), "# Index")
+		seedFileBackupDir(sb, filepath.Join(name, folder+".md"), "1700000000000000001.edit.bak", "old")
+	}
+	preview := sb.RunCLIInDir(project, "backup", "files", "cleanup", "--missing", "-p")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "memory.md")
+	preview.AssertOutputNotContains(t, "other.md")
+	sb.RunCLIInDir(project, "backup", "files", "retention", "--keep", "1", "-p").AssertFailure(t)
+	sb.RunCLIInDir(project, "backup", "files", "purge", filepath.Join(extras, "other", "other.md"), "-p").AssertFailure(t)
+}

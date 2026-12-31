@@ -10,10 +10,9 @@ import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { Input, Textarea } from '../Input';
 import { useToast } from '../Toast';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { HANDOFF_HEADINGS, handoffMarkdown } from './handoffForm';
 import type { HandoffForm } from './handoffForm';
-import { checkoutLabel, validHandoffId } from './memoryView';
+import { agentPrompt, checkoutLabel, handoffErrorMessage, validHandoffId } from './memoryView';
 import { useDialogStep } from './useDialogStep';
 
 export type HandoffDraft = HandoffForm & { id: string };
@@ -55,7 +54,7 @@ export default function NewHandoffDialog({
         setUsed(draft.id);
         if (step === 'preview') go('write', 'back');
       } else {
-        toast(instructionsErrorMessage(err, t), 'error');
+        toast(handoffErrorMessage(err, t), 'error');
       }
     } finally {
       setBusy(false);
@@ -182,8 +181,9 @@ export default function NewHandoffDialog({
             </Button>
             <span className="flex-1" />
             <CopyButton
-              value={t(
-                isProjectMode ? 'memory.handoff.savePrompt' : 'memory.handoff.savePromptGlobal',
+              value={agentPrompt(
+                t(isProjectMode ? 'memory.handoff.savePrompt' : 'memory.handoff.savePromptGlobal'),
+                t,
               )}
               title={t('memory.handoff.copy')}
               label={t('memory.handoff.copy')}
@@ -191,7 +191,8 @@ export default function NewHandoffDialog({
               errorMessage={t('memory.copyFailed')}
               size={14}
               unstyled
-              className="ss-btn pri sm"
+              animateWidth
+              className="ss-btn sm"
             />
           </>
         ) : step === 'write' ? (
@@ -201,7 +202,7 @@ export default function NewHandoffDialog({
             </Button>
             <span className="flex-1" />
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               loading={busy}
               disabled={!validHandoffId(draft.id) || used === draft.id || !filled}
@@ -216,7 +217,7 @@ export default function NewHandoffDialog({
               {t('memory.handoff.edit')}
             </Button>
             <span className="flex-1" />
-            <Button variant="primary" size="sm" loading={busy} onClick={() => confirm(save)}>
+            <Button variant="secondary" size="sm" loading={busy} onClick={() => confirm(save)}>
               {t('memory.handoff.save')}
             </Button>
           </>

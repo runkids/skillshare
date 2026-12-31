@@ -61,6 +61,7 @@ $_skillshareCompleter = {
         )
         'hooks' = @(
             @{ Name = 'add'; Desc = 'Hooks add' }
+            @{ Name = 'blocked'; Desc = 'Hooks skillshare removes on sync (hooks.blocked)' }
             @{ Name = 'disable'; Desc = 'Hooks disable' }
             @{ Name = 'edit'; Desc = 'Hooks edit' }
             @{ Name = 'enable'; Desc = 'Hooks enable' }
@@ -75,6 +76,11 @@ $_skillshareCompleter = {
             @{ Name = 'list'; Desc = 'List ignore rules' }
             @{ Name = 'add'; Desc = 'Ignore hooks a rule matches' }
             @{ Name = 'remove'; Desc = 'Stop ignoring them' }
+        )
+        'hooks blocked' = @(
+            @{ Name = 'list'; Desc = 'List block rules' }
+            @{ Name = 'add'; Desc = 'Block hooks a rule matches' }
+            @{ Name = 'remove'; Desc = 'Stop blocking them' }
         )
         'plugin' = @(
             @{ Name = 'add'; Desc = 'Plugin add' }
@@ -132,6 +138,9 @@ $_skillshareCompleter = {
             @{ Name = 'brief'; Desc = 'Prepare bounded context' }
             @{ Name = 'handoff'; Desc = 'List or save local handoffs' }
             @{ Name = 'resume'; Desc = 'Read or update a local handoff' }
+            @{ Name = 'archive'; Desc = 'Mark a note as no longer applying' }
+            @{ Name = 'restore'; Desc = 'Make an archived note current again' }
+            @{ Name = 'recap'; Desc = 'Summarize recent note changes' }
         )
         'backup' = @(
             @{ Name = 'files'; Desc = 'Versions of single files skillshare rewrote' }
@@ -152,6 +161,10 @@ $_skillshareCompleter = {
             @{ Name = 'list'; Desc = 'List files with saved versions' }
             @{ Name = 'show'; Desc = 'Show versions of one file' }
             @{ Name = 'restore'; Desc = 'Restore a saved version' }
+            @{ Name = 'cleanup'; Desc = 'Preview file history cleanup' }
+            @{ Name = 'delete'; Desc = 'Preview deleting one version' }
+            @{ Name = 'purge'; Desc = 'Preview deleting a file history' }
+            @{ Name = 'retention'; Desc = 'View or set local file limits' }
         )
         'audit rules' = @(
             @{ Name = 'disable'; Desc = 'Disable a rule' }
@@ -214,7 +227,13 @@ $_skillshareCompleter = {
         'list' = '--verbose', '-v', '--json', '-j', '--no-tui', '--type', '-t', '--status', '--sort', '-s', '--all', '--help', '-h', '--project', '-p', '--global', '-g'
         'sync' = '--all', '--plugins', '--dry-run', '-n', '--force', '-f', '--json', '--quiet', '-q', '--replace-entry', '--help', '-h', '--project', '-p', '--global', '-g'
         'diff' = '--no-tui', '--patch', '--stat', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
-        'backup' = '--list', '-l', '--cleanup', '-c', '--delete', '--all', '--unlink', '--dry-run', '-n', '--target', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
+        'backup files' = '--help', '-h', '--project', '-p', '--global', '-g'
+        'backup files restore' = '--unlink', '--dry-run', '-n'
+        'backup files cleanup' = '--missing', '--confirm', '--dry-run', '-n'
+        'backup files delete' = '--confirm', '--dry-run', '-n'
+        'backup files purge' = '--confirm', '--dry-run', '-n'
+        'backup files retention' = '--keep', '--days', '--max-mb'
+        'backup' = '--list', '-l', '--cleanup', '-c', '--delete', '--all', '--dry-run', '-n', '--target', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
         'restore' = '--from', '-f', '--force', '--yes', '-y', '--all', '--dry-run', '-n', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'collect' = '--all', '-a', '--dry-run', '-n', '--force', '-f', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'pull' = '--dry-run', '-n', '--force', '-f', '--help', '-h'
@@ -235,7 +254,7 @@ $_skillshareCompleter = {
         'analyze' = '--verbose', '-v', '--filter', '--fail-on', '--no-tui', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'mcp' = '--tools-allow', '--tools-deny', '--pi-options', '--target', '--from', '--url', '--file', '--sync', '--replace', '--disabled', '--keep-files', '--revision', '--dry-run', '-n', '--json', '--no-dns', '--live', '--accept-tools', '--timeout', '--http', '--tls-cert', '--tls-key', '--http-allow-insecure', '--check', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'plugin' = '--target', '--from', '--plugin', '--name', '--source-ref', '--entry', '--place', '--no-place', '--revision', '--all', '-a', '--into', '--skills', '--exclude-skills', '--all-skills', '--no-skills', '--mcp', '--exclude-mcp', '--all-mcp', '--no-mcp', '--force', '-f', '--accept-audit', '--yes', '-y', '--skip-audit', '--share', '--accept-native', '--machine-local', '--audit-threshold', '--dry-run', '-n', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
-        'extras memory' = '--from', '--version', '--search', '--update-mode', '--limit', '--include-superseded', '--query', '--budget', '--handoffs', '--apply', '--completed', '--delete', '--claim', '--complete', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'extras memory' = '--log', '--lines', '--suggest', '--preview', '--from', '--version', '--search', '--update-mode', '--limit', '--include-superseded', '--include-archived', '--include-skipped', '--related', '--compact', '--reason', '--days', '--query', '--budget', '--handoffs', '--apply', '--completed', '--delete', '--claim', '--complete', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'extras' = '--mode', '--target', '--source', '--file', '--as', '--flatten', '--no-flatten', '--include', '--exclude', '--add-include', '--add-exclude', '--remove-include', '--remove-exclude', '--add-target', '--remove-target', '--prune', '--from', '--dry-run', '--force', '-f', '--json', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'status' = '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'new' = '--pattern', '-P', '--dry-run', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
@@ -244,6 +263,7 @@ $_skillshareCompleter = {
         'tui' = '--help', '-h'
         'hooks' = '--file', '--from', '--sync', '--replace', '--keep-files', '--trust', '--yes', '-y', '--revision', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'hooks external' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'hooks blocked' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'completion' = '--install', '--help', '-h'
     }
 
@@ -338,7 +358,11 @@ $_skillshareCompleter = {
     if ($wordToComplete.StartsWith('-')) {
         $flagKey = if ($flags.ContainsKey($nested)) { $nested } elseif ($flags.ContainsKey($cmd)) { $cmd } else { '' }
         if ($flags.ContainsKey($flagKey)) {
-            $flags[$flagKey] | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+            $choices = $flags[$flagKey]
+            if ($nested -eq 'backup files' -and $elements.Count -gt 3) {
+                $choices += $flags["$nested $($elements[3])"]
+            }
+            $choices | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
                 [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)
             }
         }

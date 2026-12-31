@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, ReactNode, Ref, TextareaHTMLAttributes } from 'react';
 
 // Re-export split components for backward compatibility
 export { Checkbox } from './Checkbox';
@@ -8,6 +8,7 @@ export { Select, type SelectOption } from './Select';
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: ReactNode;
   size?: 'sm' | 'md';
+  ref?: Ref<HTMLInputElement>;
 }
 
 const control = 'ss-inp w-full outline-none placeholder:text-ink-3 disabled:opacity-50';

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
 import { api } from '../../api/client';
+import type { MemoryIndex } from '../../api/memory';
 import type { Overview } from '../../api/types/resources';
 import { AppProvider } from '../../context/AppContext';
 import { queryKeys } from '../../lib/queryKeys';
@@ -27,14 +28,18 @@ const overview: Overview = {
   isProjectMode: false,
   configDir: '/config',
 };
-const renderDialog = () => {
+const renderDialog = (index?: Partial<MemoryIndex>, rootLabel = '.skillshare/extras/memory') => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <AppProvider>
         <I18nProvider>
           <ToastProvider>
-            <OrganizeDialog root="/notes" onClose={() => {}} />
+            <OrganizeDialog
+              rootLabel={rootLabel}
+              index={{ path: 'INDEX.md', version: 'v', unindexed: [], broken_links: [], ...index }}
+              onClose={() => {}}
+            />
           </ToastProvider>
         </I18nProvider>
       </AppProvider>
@@ -56,7 +61,8 @@ it.each(['Review this session', 'Dream'])(
     vi.mocked(api.getOverview).mockResolvedValue({
       ...overview,
       isProjectMode: true,
-      projectRoot: '/project',
+      projectRoot: '/home/me/web',
+      projectLabel: '~/web',
     });
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, 'writeText');
@@ -65,14 +71,25 @@ it.each(['Review this session', 'Dream'])(
     await user.click(screen.getByRole('radio', { name: new RegExp(`^${mode}`) }));
     await user.click(copyButton());
     const prompt = write.mock.calls[0][0];
-    expect(prompt).toContain('/notes');
+    expect(prompt).toContain('Memory source: .skillshare/extras/memory\n');
     expect(prompt).toContain('Scope: Project');
-    expect(prompt).toContain('/project');
+    expect(prompt).toContain('Project directory: ~/web\n');
+    expect(prompt).not.toContain('/home/me');
     expect(prompt).toContain('version-checked Skillshare CLI');
     expect(prompt).toContain('unavailable CLI or a conflict');
     expect(prompt).toContain('partial failures');
     expect(prompt).toContain('approval');
-    expect(prompt).not.toContain('{root}');
+    expect(prompt).not.toMatch(/\{\w+\}/);
+    expect(prompt).toContain('start with INDEX.md');
+    expect(prompt).toContain('superseded_by: ./new.md');
+    // Old marks and credentials are found by the check, and the value is never repeated.
+    expect(prompt).toContain('legacy_replacement marks');
+    expect(prompt).toContain('Never repeat the value or quote its line');
+    // Without the flag, a check reads whichever memory the current folder leads to.
+    expect(prompt).toContain('extras memory doctor --json -p');
+    expect(prompt).toContain('extras memory doctor --suggest --json -p');
+    expect(prompt).toContain('--version <hash> -p');
+    expect(prompt).not.toMatch(/> (?:Archived|Superseded|Verified|Watch)/);
     expect(screen.getByRole('region').textContent).toBe(prompt);
   },
 );
@@ -110,3 +127,38 @@ it.each(['failed overview', 'missing project root'])(
     expect(write).not.toHaveBeenCalled();
   },
 );
+
+it.each([
+  [{ path: '' }, 'this folder has no index'],
+  [{ path: 'INDEX.md', conflict: ['INDEX.md', 'index.md'] }, 'two indexes, INDEX.md + index.md'],
+])('tells the agent how to read a folder with %o', async (index, told) => {
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, 'writeText');
+  renderDialog(index);
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  await user.click(copyButton());
+  expect(write.mock.calls[0][0]).toContain(told);
+  expect(write.mock.calls[0][0]).not.toContain('start with');
+  expect(write.mock.calls[0][0]).toContain('extras memory doctor --json -g');
+  expect(write.mock.calls[0][0]).toContain('extras memory doctor --suggest --json -g');
+  expect(write.mock.calls[0][0]).toContain('--version <hash> -g');
+});
+
+it('copies no folder name that the server holds back, and says how to tell the project', async () => {
+  vi.mocked(api.getOverview).mockResolvedValue({
+    ...overview,
+    isProjectMode: true,
+    projectRoot: '/work/held-back',
+    projectLabel: '',
+  });
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, 'writeText');
+  renderDialog({}, '');
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  await user.click(copyButton());
+  const prompt = write.mock.calls[0][0];
+  expect(prompt).not.toContain('held-back');
+  expect(prompt).toContain('extras memory list --json -p');
+  expect(prompt).toContain('Memory source: <root>\n');
+  expect(prompt).toMatch(/Project directory: not given.*Ask me/);
+});

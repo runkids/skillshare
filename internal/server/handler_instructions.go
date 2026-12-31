@@ -10,8 +10,10 @@ import (
 	"sort"
 	"time"
 
+	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/instructions"
+	"skillshare/internal/memory"
 	syncpkg "skillshare/internal/sync"
 )
 
@@ -230,7 +232,7 @@ func convertMethods(it config.InstructionsTarget, exists, project, shared bool) 
 	switch {
 	case project && filepath.Base(it.Fallback) == instructions.AgentsFile && shared:
 		blocked[instructions.MethodRename] = "shared"
-	case project && filepath.Base(it.Fallback) == instructions.AgentsFile:
+	case project && filepath.Base(it.Fallback) == instructions.AgentsFile && !instructions.HasProjectOverride(it):
 		methods = append(methods, instructions.MethodRename)
 	default:
 		blocked[instructions.MethodRename] = "global"
@@ -280,6 +282,9 @@ func (s *Server) handlePutTargetInstructions(w http.ResponseWriter, r *http.Requ
 	if !checkEditorVersion(w, it.Path, body.ExpectedVersion) {
 		return
 	}
+	if !allowInstructionsEdit(w, it.Path, body.Content) {
+		return
+	}
 	if err := writeInstructionsFile(it.Path, body.Content); err != nil {
 		s.writeOpsLog("instructions-edit", "error", start, map[string]any{"target": name, "scope": "ui"}, err.Error())
 		writeCodedError(w, http.StatusInternalServerError, "instructions_write_failed", err.Error(), map[string]string{"detail": err.Error()})
@@ -287,6 +292,20 @@ func (s *Server) handlePutTargetInstructions(w http.ResponseWriter, r *http.Requ
 	}
 	s.writeOpsLog("instructions-edit", "ok", start, map[string]any{"target": name, "path": it.Path, "scope": "ui"}, "")
 	writeJSON(w, map[string]any{"success": true, "contentVersion": contentVersion([]byte(body.Content)), "path": it.Path})
+}
+
+// Check before backup or propagation to shared copies. An existing value
+// can still be removed without reproducing it in an error response.
+func allowInstructionsEdit(w http.ResponseWriter, path, content string) bool {
+	if !audit.AddsSecret("", content) {
+		return true
+	}
+	before, err := readLimited(path)
+	if err == nil && !audit.AddsSecret(string(before), content) {
+		return true
+	}
+	writeMemoryError(w, memory.ErrSecret)
+	return false
 }
 
 // writeInstructionsFile backs up an existing file, then writes content.

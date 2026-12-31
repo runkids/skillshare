@@ -133,7 +133,7 @@ _skillshare() {
                         '-h[Show help]'
                     ;;
                 hooks)
-                    if [[ ${words[2]} == external ]] && (( CURRENT > 2 )); then
+                    if [[ ${words[2]} == (external|blocked) ]] && (( CURRENT > 2 )); then
                         shift words; (( CURRENT-- ))
                         _arguments \
                             '1:command:(list add remove)' \
@@ -146,7 +146,7 @@ _skillshare() {
                             '--help[Show help]'
                     else
                         _arguments \
-                            '1:command:(add disable edit enable external import list remove restore sync)' \
+                            '1:command:(add blocked disable edit enable external import list remove restore sync)' \
                             '--file[Entry or native file]:file:_files' \
                             '--from[Import Agent]:agent:' \
                             '--sync[Sync after saving]' \
@@ -188,8 +188,8 @@ _skillshare() {
                         '--force[Overwrite collisions or local edits]' \
                         '-f[Overwrite collisions or local edits]' \
                         '--accept-audit[Accept audit findings (unpack, update)]' \
-                        '--yes[Confirm MCP servers that run something else (unpack, update)]' \
-                        '-y[Confirm MCP servers that run something else (unpack, update)]' \
+                        '--yes[Confirm MCP servers that are added or changed (unpack, update)]' \
+                        '-y[Confirm MCP servers that are added or changed (unpack, update)]' \
                         '--skip-audit[Skip security audit]' \
                         '--share[Share the native ID in config (import)]' \
                         '--accept-native[Install declared native IDs (sync, update)]' \
@@ -338,11 +338,18 @@ _skillshare() {
                 backup)
                     if (( CURRENT > 2 )) && [[ ${words[2]} == files ]]; then
                         shift words; (( CURRENT-- ))
+                        local -a file_flags
+                        case "${words[2]}" in
+                            retention) file_flags=('--keep[Versions per kind]:count:' '--days[Age in days]:days:' '--max-mb[Total size in MiB]:size:') ;;
+                            cleanup|delete|purge)
+                                file_flags=('--confirm[Apply preview token]:token:' '--dry-run[Preview changes]' '-n[Preview changes]')
+                                [[ ${words[2]} == cleanup ]] && file_flags+=('--missing[Include missing files only]')
+                                ;;
+                            restore) file_flags=('--unlink[Replace a symlink]' '--dry-run[Preview changes]' '-n[Preview changes]') ;;
+                        esac
                         _arguments \
-                            '1:files command:(list show restore)' \
-                            '--unlink[restore: replace a symlink]' \
-                            '--dry-run[Preview changes]' \
-                            '-n[Preview changes]' \
+                            '1:files command:(list show restore cleanup delete purge retention)' \
+                            $file_flags \
                             $global_flags \
                             '--help[Show help]' \
                             '-h[Show help]'
@@ -770,16 +777,22 @@ _skillshare() {
                         if [[ ${words[2]} == memory ]]; then
                             shift words; (( CURRENT-- ))
                             if (( CURRENT == 2 )); then
-                                _arguments '1:command:(init list show write delete instructions recall doctor brief handoff resume)' $global_flags '--help[Show help]' '-h[Show help]'
+                                _arguments '1:command:(init list show write delete instructions recall doctor brief handoff resume archive restore recap)' $global_flags '--help[Show help]' '-h[Show help]'
                             else
                                 case ${words[2]} in
-                                    recall) extras_sub_flags=('--limit[Maximum hits]:count:' '--include-superseded[Include old decisions]') ;;
-                                    brief) extras_sub_flags=('--query[Search terms]:query:' '--budget[Character budget]:count:' '--handoffs[Include local handoffs]') ;;
+                                    recall) extras_sub_flags=('--limit[Maximum hits]:count:' '--include-superseded[Include old decisions]' '--include-archived[Include archived notes]' '--include-skipped[Include indexes, logs, drafts and deprecated notes]' '--related[Follow links and backlinks]') ;;
+                                    archive) extras_sub_flags=('--reason[Why the note no longer applies]:reason:' '--version[Last read hash]:hash:') ;;
+                                    restore) extras_sub_flags=('--version[Last read hash]:hash:') ;;
+                                    init) extras_sub_flags=('--log[Record note changes in log.md]') ;;
+                                    recap) extras_sub_flags=('--days[Days to look back]:count:') ;;
+                                    brief) extras_sub_flags=('--query[Search terms]:query:' '--budget[Character budget]:count:' '--handoffs[Include local handoffs]' '--related[Follow links and backlinks]' '--compact[Only selected sections in JSON]') ;;
                                     handoff) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--apply[Apply creation or deletion]' '--completed[List completed handoffs]' '--delete[Delete a completed handoff]' '--version[Last read hash]:hash:') ;;
                                     resume) extras_sub_flags=('--claim[Claim task]:owner:' '--complete[Complete task]' '--version[Last read hash]:hash:') ;;
                                     list) extras_sub_flags=('--search[Search names and content]:text:') ;;
                                     delete) extras_sub_flags=('--version[Last read hash]:hash:') ;;
-                                    write) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--version[Last read hash]:hash:') ;;
+                                    show) extras_sub_flags=('--lines[Read source lines]:start-end:') ;;
+                                    doctor) extras_sub_flags=('--suggest[Suggest notes to compare or review]') ;;
+                                    write) extras_sub_flags=('--lines[Replace body lines]:start-end:' '--preview[Check draft without writing]' '--from[Input file or stdin]:file:_files' '--version[Last read hash]:hash:') ;;
                                     instructions) extras_sub_flags=('--update-mode[How agents update notes]:mode:(passive active)') ;;
                                 esac
                                 shift words; (( CURRENT-- ))

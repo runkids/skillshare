@@ -259,6 +259,10 @@ type DiscoveryResult struct {
 	// tree-hash lookups, agent blob-hash lookups, and upstream path listing.
 	treeIndex     *repoTreeIndex
 	treeIndexDone bool
+
+	// listing marks a clone that holds only what discovery reads. FetchSelected
+	// downloads the rest; installing without it would copy half a skill.
+	listing bool
 }
 
 // HasAgents reports whether the discovery found any agents.

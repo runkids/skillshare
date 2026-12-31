@@ -382,7 +382,7 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 	for shell, subcommands := range map[string][]string{
 		"bash": {
 			`backup_subcmds="files agents"`,
-			`backup_files_subcmds="list show restore"`,
+			`backup_files_subcmds="list show restore cleanup delete purge retention"`,
 			`extras_subcmds="init list remove collect source memory"`,
 			`audit_rules_subcmds="disable enable severity reset init builtin"`,
 			`audit_rules_flags="--pattern --severity --disabled --format --no-tui --yes -y --help -h"`,
@@ -391,7 +391,7 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 		},
 		"zsh": {
 			"'files:Versions of single files skillshare rewrote'",
-			"'1:files command:(list show restore)'",
+			"'1:files command:(list show restore cleanup delete purge retention)'",
 			"'1:rules command:(disable enable severity reset init builtin)'",
 			"'(-y --yes)'{-y,--yes}'[Turn off built-in rules without asking]'",
 			"'1:subcommand:(start stop)'",
@@ -399,13 +399,14 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 		},
 		"fish": {
 			"backup' -a files",
-			"backup files' -a 'list show restore'",
+			"backup files' -a 'list show restore cleanup delete purge retention'",
 			"audit rules' -a 'disable enable severity reset init builtin'",
 			"audit rules' -l yes -s y",
 			"ui' -a 'start stop'",
 			"ui' -l trusted-origin -r",
 		},
 		"powershell": {
+			"@{ Name = 'purge'; Desc = 'Preview deleting a file history' }",
 			"'backup files' = @(",
 			"'audit rules' = @(",
 			"@{ Name = 'builtin'; Desc = 'Turn built-in rules on or off' }",
@@ -414,6 +415,7 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 			"'-b', '--trusted-origin'",
 		},
 		"nushell": {
+			"--confirm: string",
 			`export extern "skillshare backup files"`,
 			`export extern "skillshare audit rules"`,
 			`{ value: "builtin", description: "Turn built-in rules on or off" }`,
@@ -424,6 +426,13 @@ func TestCompletion_Subcommands_AllShells(t *testing.T) {
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
+		for _, flag := range []string{"keep", "days", "max-mb", "missing", "confirm"} {
+			prefix := "--"
+			if shell == "fish" {
+				prefix = "-l "
+			}
+			result.AssertOutputContains(t, prefix+flag)
+		}
 		for _, s := range subcommands {
 			result.AssertOutputContains(t, s)
 		}
@@ -439,11 +448,11 @@ func TestCompletion_Hooks_AllShells(t *testing.T) {
 	defer sb.Cleanup()
 
 	for shell, want := range map[string][2]string{
-		"bash":       {"add disable edit enable external import list remove restore sync", "--keep-files --trust --yes -y"},
-		"zsh":        {"(add disable edit enable external import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
-		"fish":       {"-a 'add disable edit enable external import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
+		"bash":       {"add blocked disable edit enable external import list remove restore sync", "--keep-files --trust --yes -y"},
+		"zsh":        {"(add blocked disable edit enable external import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
+		"fish":       {"-a 'add blocked disable edit enable external import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
 		"powershell": {"@{ Name = 'sync'; Desc = 'Hooks sync' }", "'--keep-files', '--trust', '--yes', '-y'"},
-		"nushell":    {"[add disable edit enable external import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
+		"nushell":    {"[add blocked disable edit enable external import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
@@ -640,7 +649,7 @@ func TestCompletion_Zsh_CompletesMCPCheck(t *testing.T) {
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare mcp "), "add", "check", "edit", "import", "list", "remove", "restore")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare mcp check --"), "--no-dns", "--live", "--accept-tools", "--timeout")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare backup "), "files", "agents")
-	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare backup files "), "list", "show", "restore")
+	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare backup files "), "list", "show", "restore", "cleanup", "delete", "purge", "retention")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare hub index --"), "--audit", "--full")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras "), "init", "list", "remove", "collect", "source", "memory")
 	assertCandidates(t, completeIn(t, "zsh", "-f", capture, dir, "skillshare extras memory "), "init", "list", "show", "write", "delete", "instructions")
@@ -654,19 +663,27 @@ func TestCompletion_Memory_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	for shell, commands := range map[string]string{
-		"bash":       "init list show write delete instructions recall doctor brief handoff resume",
-		"zsh":        "(init list show write delete instructions recall doctor brief handoff resume)",
-		"fish":       "-a 'init list show write delete instructions recall doctor brief handoff resume'",
+		"bash":       "init list show write delete instructions recall doctor brief handoff resume archive restore recap",
+		"zsh":        "(init list show write delete instructions recall doctor brief handoff resume archive restore recap)",
+		"fish":       "-a 'init list show write delete instructions recall doctor brief handoff resume archive restore recap'",
 		"powershell": "'extras memory' = @(",
-		"nushell":    "[init list show write delete instructions recall doctor brief handoff resume]",
+		"nushell":    "[init list show write delete instructions recall doctor brief handoff resume archive restore recap]",
 	} {
 		t.Run(shell, func(t *testing.T) {
 			result := sb.RunCLI("completion", shell)
 			result.AssertSuccess(t)
 			result.AssertOutputContains(t, commands)
-			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete"} {
+			for _, flag := range []string{"version", "search", "from", "update-mode", "recall", "doctor", "brief", "handoff", "resume", "limit", "include-superseded", "query", "budget", "handoffs", "apply", "claim", "complete", "include-archived", "include-skipped", "related", "compact", "lines", "suggest", "preview", "reason", "days"} {
 				result.AssertOutputContains(t, flag)
 			}
+			// "log" alone is also the name of a command.
+			result.AssertOutputContains(t, map[string]string{
+				"bash":       `init) memory_flags="${memory_flags} --log" ;;`,
+				"zsh":        "init) extras_sub_flags=('--log[Record note changes in log.md]') ;;",
+				"fish":       "'__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from init' -l log -d",
+				"powershell": "'extras memory' = '--log',",
+				"nushell":    "    --log                    # init: record note changes in log.md",
+			}[shell])
 		})
 	}
 }
@@ -680,6 +697,24 @@ func TestCompletion_HooksExternal_AllShells(t *testing.T) {
 		"fish":       {"enable external import", "-a 'list add remove'", "hooks external' -l command"},
 		"powershell": {"Name = 'external'", "'hooks external' = @(", "'hooks external' = '--command'"},
 		"nushell":    {"enable external import", `export extern "skillshare hooks external"`, "--command: string"},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, s := range want {
+			result.AssertOutputContains(t, s)
+		}
+	}
+}
+
+func TestCompletion_HooksBlocked_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {"add blocked disable", `== external || "${subcmd}" == blocked`},
+		"zsh":        {"add blocked disable", "== (external|blocked)"},
+		"fish":       {"add blocked disable", "hooks blocked' -l command"},
+		"powershell": {"Name = 'blocked'", "'hooks blocked' = @(", "'hooks blocked' = '--command'"},
+		"nushell":    {"add blocked disable", `export extern "skillshare hooks blocked"`},
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)

@@ -183,7 +183,9 @@ export const CHAPTERS: Chapter[] = [
       memoryConnect: files.memoryConnect,
       memoryCheck: files.memoryCheck,
       memoryPrompt: files.memoryPrompt,
+      memoryGraph: files.memoryGraph,
       memoryTidy: files.memoryTidy,
+      memoryArchive: files.memoryArchive,
       handoff: files.handoff,
     }),
   },
@@ -219,6 +221,7 @@ export const CHAPTERS: Chapter[] = [
       ...stories({
         hookFormats: connect.hookFormats,
         hookImport: connect.hookImport,
+        hookBlock: connect.hookBlock,
         hookGit: connect.hookGit,
       }),
     ],

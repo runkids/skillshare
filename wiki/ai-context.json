@@ -14,7 +14,7 @@
       ]
     },
     "install-sources": {
-      "description": "Change installs, checks or updates from HTTPS archives or a CLI's own install command.",
+      "description": "Change installs, checks or updates from HTTPS archives or a CLI's own install command, or how the dashboard lists a Git repository.",
       "sources": [
         {
           "path": "wiki/install-sources.md"
@@ -73,6 +73,14 @@
       "sources": [
         {
           "path": "wiki/feature-guide.md"
+        }
+      ]
+    },
+    "memory": {
+      "description": "Change shared memory notes: internal/memory, extras memory, reading guidance, or the dashboard Memory tab.",
+      "sources": [
+        {
+          "path": "wiki/memory.md"
         }
       ]
     },

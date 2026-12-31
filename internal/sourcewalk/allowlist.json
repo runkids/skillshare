@@ -536,6 +536,14 @@
     "note": "Inspect unmanaged hook files"
   },
   {
+    "file": "internal/hooks/runs.go",
+    "function": "(*RunCache).scan",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "hooks",
+    "note": "Find an Agent's session logs to count hook runs; never a source folder"
+  },
+  {
     "file": "internal/hub/drafts.go",
     "function": "(DraftStore).List",
     "callee": "os.ReadDir",
@@ -680,8 +688,16 @@
     "note": "Prune MCP backup records"
   },
   {
-    "file": "internal/memory/store.go",
-    "function": "walkNotes",
+    "file": "internal/memory/library.go",
+    "function": "rootFiles",
+    "callee": "os.ReadDir",
+    "root": "root",
+    "reason": "memory",
+    "note": "Finds the root index and lessons file under the names on disk"
+  },
+  {
+    "file": "internal/memory/discovery.go",
+    "function": "walkReadable",
     "callee": "filepath.WalkDir",
     "root": "walkRoot",
     "reason": "memory",

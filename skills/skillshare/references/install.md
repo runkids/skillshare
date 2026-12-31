@@ -181,7 +181,7 @@ folder. `--track --kind agent` on a repository without agents is refused.
 **Tracked repos:** Prefixed with `_`, nested with `__` (e.g., `_team__frontend__ui`).
 Tracked custom names must not contain path separators (`/`, `\`) or `..`.
 
-**No-arg install:** `skillshare install` (global) or `skillshare install -p` (project) installs all remote skills listed in `config.yaml`. Useful for new machines, new team members, or reproducing a skill setup from a shared config.
+**No-arg install:** `skillshare install -g` restores missing skills from `.metadata.json` in the skills source (usually `~/.config/skillshare/skills/`). Global `config.yaml` holds machine settings. Keep the record private because it may contain credentials or commands. Do not overwrite an existing record. Back up local edits separately. In a project, `skillshare install -p` reads `.skillshare/config.yaml`.
 
 **Sharing a project's installed skills:** `config.yaml` declares skills from a repository and from relative local paths; teammates get them with `install -p`. Commit the files of a skill copied from an absolute path, and of every installed skill when the project was set up with `init -p --config local`; the install output names the folders (not with `--json`). A skill from an absolute path is still declared with `--track` or when the skills folder is outside the project; the install warns that teammates cannot get it. An existing entry or ignore rule stays: the install warns and says what to change. A tracked repo cannot be committed, so with a local config it stays on one machine.
 

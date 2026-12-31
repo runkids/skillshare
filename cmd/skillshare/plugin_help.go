@@ -42,7 +42,7 @@ func printPluginHelp() {
 			{"-f, --force", "Replace skills and MCP servers that are not owned (unpack only),\nand overwrite or remove local edits (unpack; update/remove of an\nunpacked bundle); replaced or removed skills go to the trash"},
 			{"--accept-audit", "Proceed despite audit findings and record them as accepted\n(unpack; update of an unpacked bundle)"},
 			{"--skip-audit", "Skip the security audit of unpacked skills\n(unpack; update of an unpacked bundle)"},
-			{"-y, --yes", "Apply MCP servers whose command, args or URL changed without\nasking (unpack; update of an unpacked bundle)"},
+			{"-y, --yes", "Add or change MCP servers without asking (unpack; update of an\nunpacked bundle)"},
 			{"-T, --audit-threshold, --threshold <t>", ""},
 			{"", "Block unpacked skills by severity at/above: critical|high|medium|low|info\n(also supports c|h|m|l|i; unpack; update of an unpacked bundle)"},
 			{"--from <target>", "Import from this native client in the selected scope"},

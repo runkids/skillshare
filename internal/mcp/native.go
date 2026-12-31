@@ -589,6 +589,15 @@ func managedEntry(target string, entry map[string]any) map[string]any {
 	if out["disabled"] == false {
 		delete(out, "disabled")
 	}
+	// Gemini CLI also writes Streamable HTTP as url with an explicit type.
+	// A bare url is SSE and must never match an HTTP adoption.
+	if target == "gemini" && out["type"] == "http" && out["url"] != nil {
+		if _, exists := out["httpUrl"]; !exists {
+			out["httpUrl"] = out["url"]
+			delete(out, "url")
+			delete(out, "type")
+		}
+	}
 	if kind := out["type"]; out["command"] != nil && kind == "stdio" || out["url"] != nil && (kind == "http" || kind == "streamable-http") {
 		delete(out, "type")
 	}

@@ -374,14 +374,23 @@ func filterSkillsByTarget(skills []DiscoveredSkill, targetName, agent string, pr
 			selection.Skills = append(selection.Skills, skill)
 			continue
 		}
-		for _, t := range skill.Targets {
-			if config.MatchesTargetName(t, targetName, false, project) {
-				selection.Skills = append(selection.Skills, skill)
-				break
-			}
+		if matchesDeclaredTargets(skill.Targets, targetName, agent, false, project) {
+			selection.Skills = append(selection.Skills, skill)
 		}
 	}
 	return selection
+}
+
+func matchesDeclaredTargets(declared []string, targetName, agent string, agents, project bool) bool {
+	for _, t := range declared {
+		if config.MatchesTargetName(t, targetName, agents, project) {
+			return true
+		}
+		if agent != "" && config.MatchesTargetName(t, agent, agents, project) {
+			return true
+		}
+	}
+	return false
 }
 
 // An explicit empty YAML list parses as nil (all tools). Invalid targets and
@@ -410,17 +419,14 @@ func FilterAgentsByTarget(agents []resource.DiscoveredResource, targetName strin
 // FilterAgentsForScope is FilterAgentsByTarget for a target in the global config
 // or, when project is set, in a project's own config.
 func FilterAgentsForScope(agents []resource.DiscoveredResource, targetName string, project bool) []resource.DiscoveredResource {
+	return filterAgentsForTarget(agents, targetName, "", project)
+}
+
+func filterAgentsForTarget(agents []resource.DiscoveredResource, targetName, agentName string, project bool) []resource.DiscoveredResource {
 	filtered := make([]resource.DiscoveredResource, 0, len(agents))
 	for _, agent := range agents {
-		if agent.Targets == nil {
+		if agent.Targets == nil || matchesDeclaredTargets(agent.Targets, targetName, agentName, true, project) {
 			filtered = append(filtered, agent)
-			continue
-		}
-		for _, t := range agent.Targets {
-			if config.MatchesTargetName(t, targetName, true, project) {
-				filtered = append(filtered, agent)
-				break
-			}
 		}
 	}
 	return filtered
@@ -429,7 +435,7 @@ func FilterAgentsForScope(agents []resource.DiscoveredResource, targetName strin
 // SelectTargetAgents applies frontmatter restrictions and native format
 // checks after include/exclude. Extensions validate their own input.
 func SelectTargetAgents(agents []resource.DiscoveredResource, name string, ac config.ResourceTargetConfig) ([]resource.DiscoveredResource, []string) {
-	selected := FilterAgentsForScope(agents, name, ac.ProjectScope)
+	selected := filterAgentsForTarget(agents, name, targetAgent(name, ac), ac.ProjectScope)
 	var warnings []string
 	kept := selected[:0]
 	for _, agent := range selected {

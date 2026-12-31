@@ -364,39 +364,14 @@ func (e *UnpushedConfigHistoryError) Error() string {
 // diffs check new resolutions without treating config inherited from upstream
 // as a new local change. The check never changes the index, worktree, or refs.
 func CheckUnpushedConfigHistory(dir string, opts install.ParseOptions) error {
-	head := gitenv.Command("rev-parse", "--verify", "--quiet", "HEAD")
-	head.Dir = dir
-	if err := head.Run(); err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() == 1 {
-			return nil // no commits yet
-		}
-		return fmt.Errorf("check config.yaml history: %w", err)
-	}
-	remote, branch := pushTarget(dir)
-	// Replacement refs change what log reads but not what push uploads.
+	return (&pushHistory{dir: dir, opts: opts}).checkConfig()
+}
+
+func (h *pushHistory) checkConfig() error {
+	dir := h.dir
 	args := []string{"--no-replace-objects", "log", "--format=%x00%h", "--full-history", "--root",
 		"-c", "--diff-filter=AMT", "--no-renames", "--no-show-signature", "--raw"}
-	cmd := gitenv.Command()
-	live, rejected, ok := liveRemoteCommits(dir, remote, branch, opts)
-	if rejected {
-		return nil
-	}
-	if ok {
-		args = append(args, "--stdin")
-		// "^<id>" lines, not "--not": git before 2.42 rejects options on stdin.
-		var revs strings.Builder
-		revs.WriteString("HEAD\n")
-		for _, id := range live {
-			revs.WriteString("^" + id + "\n")
-		}
-		cmd.Stdin = strings.NewReader(revs.String())
-	} else {
-		args = append(args, "HEAD", "--not", "--remotes="+remote)
-	}
-	cmd.Args = append(cmd.Args, append(args, "--", ":(top,literal)config.yaml")...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	out, err := h.log(args, ":(top,literal)config.yaml")
 	if err != nil {
 		return fmt.Errorf("check config.yaml history: %w", err)
 	}
@@ -420,6 +395,57 @@ func CheckUnpushedConfigHistory(dir string, opts install.ParseOptions) error {
 		return histErr
 	}
 	return nil
+}
+
+// pushHistory takes one snapshot of the remote refs per preflight. The
+// preflight just before upload gets fresh refs and includes the new commit.
+type pushHistory struct {
+	dir          string
+	opts         install.ParseOptions
+	remote       string
+	live         []string
+	rejected, ok bool
+}
+
+// log excludes only commits the push destination already has.
+// Callers disable replacement refs because push uploads the original objects.
+func (h *pushHistory) log(args []string, paths ...string) ([]byte, error) {
+	dir := h.dir
+	head := gitenv.Command("rev-parse", "--verify", "--quiet", "HEAD")
+	head.Dir = dir
+	if err := head.Run(); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil, nil // no commits yet
+		}
+		return nil, err
+	}
+	if h.remote == "" {
+		remote, branch := pushTarget(dir)
+		h.remote = remote
+		h.live, h.rejected, h.ok = liveRemoteCommits(dir, remote, branch, h.opts)
+	}
+	cmd := gitenv.Command()
+	if h.rejected {
+		return nil, nil
+	}
+	if h.ok {
+		args = append(args, "--stdin")
+		// "^<id>" lines, not "--not": git before 2.42 rejects options on stdin.
+		var revs strings.Builder
+		revs.WriteString("HEAD\n")
+		for _, id := range h.live {
+			revs.WriteString("^" + id + "\n")
+		}
+		cmd.Stdin = strings.NewReader(revs.String())
+	} else {
+		args = append(args, "HEAD", "--not", "--remotes="+h.remote)
+	}
+	cmd.Args = append(cmd.Args, args...)
+	cmd.Args = append(cmd.Args, "--")
+	cmd.Args = append(cmd.Args, paths...)
+	cmd.Dir = dir
+	return cmd.Output()
 }
 
 // liveRemoteCommits returns the objects that the refs of every push URL of

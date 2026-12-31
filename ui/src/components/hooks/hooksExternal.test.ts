@@ -13,7 +13,6 @@ import type { ImportRow } from './hooksImport';
 const settingsRow = (...commands: string[]): ImportRow => ({
   id: 'claude:Stop',
   target: 'claude',
-  adopt: true,
   candidate: {
     name: 'claude-stop',
     problems: [],
@@ -31,7 +30,6 @@ const settingsRow = (...commands: string[]): ImportRow => ({
 const fileRow = (source: string): ImportRow => ({
   id: `omp:${source}`,
   target: 'omp',
-  adopt: true,
   candidate: { name: 'moshi', problems: [], warnings: [], source, entry: { bindings: {} } },
 });
 
@@ -117,7 +115,6 @@ describe('ruleMatchesRow', () => {
     const row: ImportRow = {
       id: 'antigravity:lint',
       target: 'antigravity',
-      adopt: true,
       candidate: {
         name: 'lint',
         problems: [],

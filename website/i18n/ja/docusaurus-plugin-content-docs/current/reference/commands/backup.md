@@ -144,18 +144,31 @@ Versions  ~/.claude/CLAUDE.md
 | `drift` | `mode` | 配置先のモードを切り替える前 |
 | `drift` | `restore` | 配置先を復元する前 |
 
-以前のリリースで保存されたバージョンには理由がありません。各ファイルについて、種類ごとに最新 10 件が保持されます。
+以前のリリースで保存されたバージョンには理由がありません。既定ではファイルごとに各種類の最新 10 件を保持します。
 
 `restore` は、まず現在の内容を理由 `restore` の新しいバージョンとして保存してから、選んだバージョンを書き込みます。パスがシンボリックリンクの場合は、`--unlink` を付けない限り拒否されます。`--unlink` はリンクを置き換え、リンク先のファイルは変更しません。
 
-`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内と、その skills・agents source（別の場所にある場合もあります）内のファイルに加え、そのプロジェクトの引き継ぎのバックアップを一覧表示し、`show` / `restore` はそれ以外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
+`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内と、その skills・agents・設定済みの memory source（別の場所にある場合もあります）内のファイルに加え、そのプロジェクトの引き継ぎのバックアップを一覧表示し、`show` / `restore` はそれ以外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
+
+`retention` で端末の設定を確認できます。変更はグローバルモード `-g` でのみ可能です。`--keep` はファイルごとの種類別件数、`--days` は日数、`--max-mb` は合計容量（MiB）です。0 は無制限です。設定時には削除せず、次回のバックアップ時にそのファイルを、容量制限があれば端末全体を整理します。上限を超えても各種類の最新の 1 件は残ります。
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+`cleanup` で対象範囲の削除候補を確認します。`--missing` を付けると親フォルダーが残っている消失ファイルの全履歴が対象になり、引き継ぎとリンクは除外されます。`delete` は指定の 1 件、`purge` は 1 ファイルの全履歴を対象とします。この 3 操作では最後の 1 件も削除できます。パス、ID、容量を確認し、表示された `--confirm <token>` を付けて再実行します。競合や一部失敗の後は再確認してください。原本、`origin`、Git 履歴は残ります。
 
 ## ダッシュボード {#dashboard}
 
 [`skillshare ui`](/docs/reference/commands/ui) の **設定 › バックアップ** には 3 つのタブがあります。
 
 - **ターゲットフォルダー** — 上記のスナップショットを日付ごとに表示します。ターゲットまたは **agents のみ** でフィルタできます。スナップショットを開くと各フォルダーのファイル数とサイズが表示され、どれか 1 つを **復元**（Skill と agent のエントリのどちらも）したり、**パスをコピー** や **このバックアップを削除** ができます。**今すぐバックアップ** と **古いバックアップを整理** は、`backup` と `--cleanup` に相当します。その横の保持の概要から件数とサイズの上限を変更でき、**すべて削除** は確認後にすべてのスナップショットを削除します。ファイル、MCP、Hooks のバックアップには影響しません。
-- **ファイル** — 上記のファイル履歴。ファイルを選ぶと理由付きでバージョンが表示され、**プレビューして復元** で現在のファイルとの差分、またはバージョン全体を確認できます。リンクは、**復元してリンクを切る** を確認した後にのみ置き換えられます。
+- **ファイル** — 上記のファイル履歴。ファイルを選ぶと理由付きでバージョンが表示され、**プレビューして復元** で現在のファイルとの差分、またはバージョン全体を確認できます。リンクは、**復元してリンクを切る** を確認した後にのみ置き換えられます。グローバルモードでは一覧の上の要約から保持上限を変更できます。プロジェクトモードでは閲覧のみ可能です。**古いバックアップを整理** は上限を超えたバックアップを表示します。**残ったバックアップを削除** は元のファイルがなく、親フォルダーにアクセスできる場合のみバックアップを表示します。引き継ぎファイルとリンクは対象外です。ゴミ箱ボタンは 1 つのバージョンを、**すべて削除** は 1 つのファイルの全バージョンを削除します。どれも先に対象を一覧で示し、ファイルを開くとバージョン ID、日時、サイズを確認できます。接続時の `origin` は残ります。
 - **MCP** — MCP 設定の書き込み前に毎回取られるバックアップ。Agent の設定ごとにグループ化され、それぞれで追加・変更・削除されたサーバーが表示されます。**プレビューして復元** は **MCP** ページと同じ復元ダイアログを開きます（コマンドラインでは [`mcp restore`](/docs/reference/commands/mcp)）。
 
 ![設定 › バックアップ › ファイル: 復元前に以前の CLAUDE.md を確認する](/img/backup-files-preview.png)
@@ -175,7 +188,16 @@ Versions  ~/.claude/CLAUDE.md
 | `--target, -t <name>` | 特定のバックアップを対象にする（位置引数の代替） |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 
-`backup files` には独自のオプションがあります: `--project, -p`、`--global, -g`、`restore` 用の `--unlink` と `--dry-run, -n`。[ファイル履歴](#file-history) を参照してください。
+[ファイル履歴](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup` は位置引数として種類も受け付けます。`skillshare backup agents` は、バックアップを agent ターゲットのみに限定します。
 

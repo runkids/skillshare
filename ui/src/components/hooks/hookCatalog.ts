@@ -281,6 +281,32 @@ export default function (pi: ExtensionAPI) {
   });
 }
 `,
+    'pi-roam': `import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
+import { defineExtension, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+import { HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
+// Skillshare writes plugin.ts: it gives this hook a name of its own.
+import { hookPlugin } from "./plugin.ts";
+
+const id = hookPlugin.id("hooks");
+
+export default defineFacet((host) => {
+  contribute(host, id, (self) => {
+    self.contribute(HarnessPlugins, [
+      defineExtension({
+        name: id,
+        hooks: [
+          hook(ToolTask, {
+            beforeTool: (call) => {
+              // Inspect call.name and call.arguments; return { block: reason } to stop the call.
+              return undefined;
+            },
+          }),
+        ],
+      }),
+    ]);
+  });
+});
+`,
     // Oh My Pi is a Pi fork with the same extension shape under its own package name.
     omp: `import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 

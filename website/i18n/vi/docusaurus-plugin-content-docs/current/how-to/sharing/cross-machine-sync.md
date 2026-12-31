@@ -480,27 +480,29 @@ skillshare pull 2>/dev/null
 
 ---
 
-## Lựa chọn thay thế: Cài từ cấu hình {#alternative-install-from-config}
+## Cài lại từ danh sách skill {#alternative-install-from-config}
 
-Nếu bạn không muốn thiết lập một git remote, `config.yaml` kiêm vai trò manifest skill di động. Mỗi lần `install` / `uninstall` tự cập nhật phần `skills:`, và `skillshare install` (không tham số) cài lại mọi thứ được liệt kê:
+Khi cài đặt toàn cục, Skillshare đọc `.metadata.json` trong thư mục nguồn skill, mặc định là `~/.config/skillshare/skills/.metadata.json`. Mỗi máy quản lý đích, đường dẫn và bộ lọc trong `config.yaml` riêng.
+
+Bản ghi có thể chứa thông tin đăng nhập và lệnh. Đừng công khai hoặc ghi đè bản ghi hiện có. Chỉ có thể cài lại skill còn thiếu nếu truy cập được nguồn. Hãy sao lưu riêng các tệp và thay đổi cục bộ.
+
+Trên máy mới, chạy `skillshare init` bên ngoài dự án. Chuyển bản ghi qua kênh bảo mật vào thư mục nguồn skill mới. Kiểm tra đích và bộ lọc trước khi đồng bộ.
 
 ```bash
-# Máy A — config.yaml ghi lại nội dung bạn đã cài
-skillshare install anthropics/skills -s pdf
-# config.yaml giờ có: skills: [{name: pdf, source: "..."}]
-
-# Máy B — sao chép config.yaml, rồi:
-skillshare install      # Cài mọi skill được liệt kê
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
+
+Trong dự án, `skillshare install -p` và `skillshare uninstall -p` quản lý danh sách `skills:` trong `.skillshare/config.yaml`. Commit tệp này rồi chạy `skillshare install -p && skillshare sync -p` trong bản sao mới.
 
 ### Khi nào dùng cách nào
 
 | | `push` / `pull` | `install` (không tham số) |
 |---|---|---|
-| Nội dung được sync | File skill thực tế (toàn bộ nội dung) | Chỉ URL source — tải lại khi cài |
+| Nội dung được sync | File skill thực tế (toàn bộ nội dung) | Cài lại từ nguồn đã ghi |
 | Skill cục bộ/viết tay | Bao gồm | Không bao gồm (không có URL source) |
-| Thiết lập cần thiết | Git remote trên thư mục source | Chỉ `config.yaml` |
+| Thiết lập cần thiết | Git remote trên thư mục source | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Chế độ dự án | Chỉ toàn cục | Hoạt động với `-p` (`.skillshare/config.yaml`) |
 | Bảo trì | `push` thủ công sau thay đổi | Tự đối chiếu khi cài/gỡ cài |
 

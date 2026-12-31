@@ -620,11 +620,17 @@ func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	if err := gitops.CheckConflicts(sourcePath); err != nil {
 		return err
 	}
+	if err := gitops.CheckMemoryChanges(sourcePath, cfg); err != nil {
+		return err
+	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
 	if err := gitops.StageSource(sourcePath, skills); err != nil {
 		return err
 	}
 
+	if err := gitops.CheckMemoryIndex(sourcePath, cfg); err != nil {
+		return err
+	}
 	// Determine commit message based on content
 	entries, err := os.ReadDir(sourcePath)
 	if err != nil {
@@ -898,7 +904,7 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 
 		sc := target.SkillsConfig()
 		parent := filepath.Dir(sc.Path)
-		if _, err := os.Stat(parent); err != nil && name != "pi-roam" {
+		if _, err := os.Stat(parent); err != nil && name != "pi-roam" && name != "gemini" {
 			continue
 		}
 

@@ -84,6 +84,8 @@ skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry
 
 若某個外掛來源無法存取，未指定套件名稱的 `plugin check` 和 `plugin sync` 會列出失敗的外掛，繼續處理其他外掛，最後回傳非零結束碼。無法取得替換來源時，原本安裝的版本會保留。
 
+`check` 和更新預覽會列出每個 plugin 包含的內容。新版本若帶來已安裝版本沒有的內容（例如 hooks），它們和完成後的更新結果都會列在 `new since the installed version` 之後（在 `check` 和 `update --dry-run` 的 `--json` 中為 `addedComponents`）。
+
 `sync` 會略過 CLI 未安裝在本機的 Agent，因此共用設定可以把套件綁定到只有部分機器才有的 Agent。每個被略過的 Agent 輸出一行，例如 `skipped: omp (not installed here)`，其餘照常套用，結束碼仍為 0；`--json` 會把它們列在 `skippedTargets`。被略過的綁定保留其宣告、回執與待處理的移除，安裝 CLI 後下一次 sync 會完成。它的 source 不會被抓取，所以本機上不需要有。在這樣的機器上以 `sync --target omp` 指定它、CLI 已安裝但執行失敗，以及其他所有動作，仍會被擋下。
 
 Claude marketplace 的 `git-subdir` 可指向同一個 GitHub 儲存庫內的資料夾。`discover` 會顯示儲存庫、資料夾和 ref。`add` 從該位置讀取 manifest，並儲存資料夾和 ref 供 `check` 與 `update` 使用。分支消失時，已安裝的副本保持不變。如果 Claude ID 會改變，預覽會列出新舊 ID 並阻止重複安裝。設定不會自動轉移。
@@ -113,7 +115,7 @@ Claude marketplace 的 `git-subdir` 可指向同一個 GitHub 儲存庫內的資
 | `--into DIR` | skills source 中接收解開後 skills 的子目錄（`unpack`） |
 | `--force`, `-f` | `unpack`：取代該 plugin 並不擁有的 skills 與伺服器，並覆寫本機編輯。對已解開 plugin 的 `update` 與 `remove`：同樣覆寫或移除本機編輯。被取代或移除的 skill 會進入 trash。參見[擁有權](#unpack-ownership) |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`（`--threshold`, `-T`） | 解開後 skills 的 audit 選項（`unpack`；對已解開 plugin 的 `update`）。參見 [audit](#unpack-audit) |
-| `--yes`, `-y` | 不再詢問，直接套用 command、args 或 URL 已變更的 MCP 伺服器（`unpack`；對已解開 plugin 的 `update`） |
+| `--yes`, `-y` | 不再詢問，直接新增或變更 MCP 伺服器（`unpack`；對已解開 plugin 的 `update`） |
 | `--json` | 機器可讀輸出；停用 TUI。失敗時以非零狀態結束：已輸出的計畫或結果會說明失敗，其他失敗（例如設定無效）輸出 `{"error": "..."}` |
 | `--no-tui` | 停用互動式選單；同時遵循 `tui: false` |
 | `--global`, `-g` | 全域 Skillshare 設定與原生使用者範圍 |
@@ -146,8 +148,8 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 | 旗標 | 意義 | plugin 之後新增的項目 |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | 只取指定的項目（include 清單） | 回報為 `new upstream ... (not selected)`；不會加入 |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | 除指定項目之外的全部 | 下一次 `update` 時加入 |
-| `--all-skills` / `--all-mcp` | 全部（空的 exclude 清單） | 下一次 `update` 時加入 |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 除指定項目之外的全部 | 下一次 `update` 時加入；伺服器需要先[確認](#unpack-ownership) |
+| `--all-skills` / `--all-mcp` | 全部（空的 exclude 清單） | 下一次 `update` 時加入；伺服器需要先[確認](#unpack-ownership) |
 | `--no-skills` / `--no-mcp` | 這一類一個都不要 | 不會加入 |
 
 兩類中至少要選擇一類，且 include 中的名稱若不在 plugin 裡會出錯。用不同的選擇再次執行 `unpack`，會加入新項目，並移除不再選取的項目。
@@ -160,7 +162,8 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 
 - 與 plugin 並不擁有的 skill 或伺服器同名時，`unpack` 會停止。`--force` 會取代它；被取代的 skill 會先進入 trash，因此可以還原。
 - 自 plugin 寫入後被編輯過的 skill 或伺服器，會被 `update` 略過並回報為 `modified`。`update --force` 會覆寫它；被編輯過的 skill 會先進入 trash。
-- 會改變伺服器執行內容（command、args 或 URL）的更新會停下來，直到你確認。在終端機中 Skillshare 會詢問；否則請加上 `--yes` 重新執行。確認只對所顯示的 commit 有效，因此 source 若已前進，會被拒絕。
+- 會新增伺服器，或改變伺服器執行或接收的內容（command、args、URL、`env`、headers 或 bearer token）的更新會停下來，直到你確認。`unpack` 會直接加入你選的伺服器，不會詢問；但上次解開之後 plugin 才新增的伺服器除外，除非你用 `--mcp` 指名。在終端機中 Skillshare 會詢問；否則請加上 `--yes` 重新執行。確認只對所顯示的 commit 有效，因此 source 若已前進，會被拒絕。
+- 沒有終端機時（例如 CI 或排程腳本），或使用 `--json` 時，Skillshare 無法詢問。此時需要確認的 `update` 或 `unpack` 會以非零狀態結束，且不會為該 plugin 寫入任何內容；`update --all` 仍會更新其他 plugin。`skillshare plugin update --all --yes` 會在沒有人看過的情況下接受變更，因此請先用 `skillshare plugin update --all --dry-run` 列出它們。
 - `skillshare uninstall`、`move`、單一 skill 的 `update` 與 dashboard 的 SKILL.md 編輯器會拒絕處理已解開的 skill，並指回這裡。要移除其中之一，請用 `unpack` 變更選擇。
 
 ### Audit {#unpack-audit}

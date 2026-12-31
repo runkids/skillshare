@@ -22,9 +22,9 @@ func TestDoctorAndBrief(t *testing.T) {
 	save("a.md", "# Build\n"+lesson)
 	save("b.md", "# Duplicate\n- a checklist\n\n"+lesson)
 	save("invalid.md", string([]byte{255}))
-	save("old.md", "# Earlier\n> Superseded by [Latest](a.md)\n")
-	save("bad.md", "> Superseded by [Missing](missing.md)\n")
-	findings, err := Doctor(root)
+	save("old.md", "---\nstatus: deprecated\nsuperseded_by: a.md\n---\n# Earlier\n")
+	save("bad.md", "---\nstatus: deprecated\nsuperseded_by: missing.md\n---\n")
+	findings, err := Doctor(root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,17 +59,6 @@ func TestDoctorAndBrief(t *testing.T) {
 	}
 }
 
-func TestDoctorMissingIndex(t *testing.T) {
-	root := t.TempDir()
-	if _, err := Write(root, "note.md", "hello", ""); err != nil {
-		t.Fatal(err)
-	}
-	findings, err := Doctor(root)
-	if err != nil || len(findings) != 1 || findings[0].Code != "index_error" {
-		t.Fatalf("%+v %v", findings, err)
-	}
-}
-
 func TestBriefNestedPins(t *testing.T) {
 	root := recallCorpus(t, map[string]string{"INDEX.md": "## Pinned\n### Release\nReview changes first.\n## Notes\nOther text."})
 	b, err := Brief(root, "", "", 100, false)
@@ -82,9 +71,9 @@ func TestBriefNestedPins(t *testing.T) {
 }
 
 func TestRecallBlankReplacement(t *testing.T) {
-	root := recallCorpus(t, map[string]string{"old.md": "# Legacy\n> Superseded by [new](new.md)", "new.md": " \n"})
-	hits, err := Recall(root, "legacy", 5, false)
-	if err != nil || len(hits) != 1 || hits[0].Path != "old.md" || hits[0].Warning == "" || hits[0].Start != 1 {
+	root := recallCorpus(t, map[string]string{"old.md": "---\nstatus: deprecated\nsuperseded_by: new.md\n---\n# Legacy", "new.md": " \n"})
+	hits, err := recallHits(root, "legacy", 5, History{})
+	if err != nil || len(hits) != 1 || hits[0].Path != "old.md" || hits[0].Warning == "" || hits[0].Start != 5 {
 		t.Fatalf("%+v %v", hits, err)
 	}
 }
@@ -92,7 +81,7 @@ func TestRecallBlankReplacement(t *testing.T) {
 func TestDoctorDuplicateLocations(t *testing.T) {
 	body := strings.Repeat("shared text ", 8)
 	root := recallCorpus(t, map[string]string{"INDEX.md": "[A](a.md) [B](b.md)", "a.md": "# A\n" + body + "\n\n" + body, "b.md": "# B\n" + strings.Replace(body, " ", "\n", 1)})
-	findings, err := Doctor(root)
+	findings, err := Doctor(root, "")
 	if err != nil || len(findings) != 1 || findings[0].Code != "duplicate" {
 		t.Fatalf("%+v %v", findings, err)
 	}

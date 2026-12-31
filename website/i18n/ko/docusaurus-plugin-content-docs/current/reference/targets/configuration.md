@@ -104,14 +104,6 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# Remote skill — install/uninstall에 의해 자동 관리됨
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # 저장 시 $HOME → ~ 로 접기 (dotfiles 친화적)
 # preserve_tilde_on_save: true
 
@@ -129,7 +121,7 @@ extras:
     source: ~/company-shared/rules   # extra별 선택적 재정의
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Sync 중 무시할 파일
@@ -531,7 +523,7 @@ Target이 알려진 일부를 제외한 거의 모든 것을 받아야 할 때 `
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [*-experimental, codex-*]
+    exclude: ["*-experimental", "codex-*"]
 ```
 
 Use case:
@@ -547,7 +539,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, team__*]
-    exclude: [*-deprecated, team__legacy__*]
+    exclude: ["*-deprecated", "team__legacy__*"]
 ```
 
 Evaluation order:
@@ -636,11 +628,11 @@ Source Skills
 | Target에 생성된 로컬 non-symlink 디렉터리 | 보존됨 |
 | 관련 없는 로컬 콘텐츠 | 보존됨 |
 
-### `skills`
+### `skills` {#skills}
 
-원격으로 설치된 skill을 추적합니다. `skillshare install`과 `skillshare uninstall`에 의해 자동 관리됩니다.
+전역 설치는 Skill 소스의 `.metadata.json`을 읽습니다. 기본 경로는 `~/.config/skillshare/skills/.metadata.json`입니다. 대상, 경로, 필터는 컴퓨터마다 별도의 `config.yaml`에서 관리합니다.
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -654,14 +646,6 @@ skills:
 | `name` | Yes | Skill 디렉터리 이름 |
 | `source` | Yes | GitHub URL 또는 로컬 경로 |
 | `tracked` | No | `--track`으로 설치된 경우 `true` (기본값: `false`) |
-
-인자 없이 `skillshare install`을 실행하면, 아직 설치되지 않은 목록의 모든 skill이 설치됩니다. 이 덕분에 `config.yaml`은 이식 가능한 skill 매니페스트가 됩니다 — 다른 머신으로 복사한 뒤 `skillshare install && skillshare sync`를 실행하면 됩니다.
-
-`skills:` 목록은 각 `install`과 `uninstall` 작업 후 자동으로 업데이트됩니다. 수동으로 편집할 필요가 없습니다.
-
-:::note Migrated to .metadata.json
-v0.16.2부터 설치된 skill 항목이 `config.yaml`에서 별도 파일로 이동했습니다. 현재 버전에서는 모든 설치 메타데이터가 `skills/` 디렉터리 내부의 중앙화된 `.metadata.json`에 저장됩니다. 이전 형식(`registry.yaml`, skill별 `.skillshare-meta.json`)에서의 마이그레이션은 처음 실행 시 자동으로 이루어집니다.
-:::
 
 ### `sources.agents` {#agents-source}
 
@@ -782,7 +766,7 @@ extras:
     source: ~/company-shared/rules    # extra별 선택적 재정의
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -1208,11 +1192,9 @@ Object 항목에는 프로젝트 루트 기준 상대 경로로 [`instructions`]
 
 ### `skills` (project)
 
-[Global `skills` 필드](#skills)와 동일한 스키마입니다. `skillshare install -p`와 `skillshare uninstall -p`에 의해 자동 관리됩니다.
+프로젝트에서는 `skillshare install -p`와 `skillshare uninstall -p`가 `.skillshare/config.yaml`의 `skills:` 목록을 관리합니다. 이 파일을 커밋하고 새로 복제한 프로젝트에서 `skillshare install -p && skillshare sync -p`를 실행하세요.
 
-:::tip Portable Manifest
-`config.yaml`은 global mode와 project mode 모두에서 이식 가능한 skill 매니페스트입니다. 새 머신에서 `skillshare install && skillshare sync`(또는 프로젝트에서 `skillshare install -p`)를 실행하면 동일한 설정을 재현할 수 있습니다.
-:::
+[`skills:`](#skills) · [목록에서 Skill 다시 설치하기](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 
@@ -1363,10 +1345,10 @@ symlink를 사용합니다.
 ### Windows
 
 ```yaml
-source: %AppData%\skillshare\skills
+source: ~/AppData/Roaming/skillshare/skills
 targets:
   claude:
-    path: %USERPROFILE%\.claude\skills
+    path: ~/.claude/skills
 ```
 
 폴더는 NTFS junction으로 링크됩니다 (관리자 권한 불필요). 단일 파일 — `merge` 모드의 agents와 디렉터리 extras, 그리고 single-file extras — 은 파일 symlink가 필요하며, 이는 Developer Mode가 있어야 합니다. 없으면 대신 복사됩니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요.

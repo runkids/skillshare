@@ -459,27 +459,29 @@ skillshare pull 2>/dev/null
 
 ---
 
-## 대안: Config에서 설치하기 {#alternative-install-from-config}
+## 목록에서 Skill 다시 설치하기 {#alternative-install-from-config}
 
-git remote를 설정하고 싶지 않다면, `config.yaml`이 이식 가능한 Skill 매니페스트 역할을 합니다. `install` / `uninstall`을 실행할 때마다 `skills:` 섹션이 자동으로 갱신되며, `skillshare install` (인자 없음)을 실행하면 나열된 모든 항목을 다시 설치합니다:
+전역 설치는 Skill 소스의 `.metadata.json`을 읽습니다. 기본 경로는 `~/.config/skillshare/skills/.metadata.json`입니다. 대상, 경로, 필터는 컴퓨터마다 별도의 `config.yaml`에서 관리합니다.
+
+기록에는 로그인 정보와 명령이 포함될 수 있습니다. 공개하거나 기존 기록을 덮어쓰지 마세요. 원본에 접근할 수 있는 누락된 Skill만 다시 설치할 수 있습니다. 로컬 파일과 변경 사항은 별도로 백업하세요.
+
+새 컴퓨터에서 프로젝트 폴더 밖에서 `skillshare init`을 실행한 뒤 기록을 새 소스 폴더로 안전하게 전송하세요. 동기화 전에 대상과 필터를 확인하세요.
 
 ```bash
-# Machine A — config.yaml이 설치한 항목을 기록합니다
-skillshare install anthropics/skills -s pdf
-# config.yaml에 이제 다음이 포함됩니다: skills: [{name: pdf, source: "..."}]
-
-# Machine B — config.yaml을 복사한 다음:
-skillshare install      # 나열된 모든 Skill을 설치합니다
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
+
+프로젝트에서는 `skillshare install -p`와 `skillshare uninstall -p`가 `.skillshare/config.yaml`의 `skills:` 목록을 관리합니다. 이 파일을 커밋하고 새로 복제한 프로젝트에서 `skillshare install -p && skillshare sync -p`를 실행하세요.
 
 ### 어떤 방법을 사용해야 할까요
 
 | | `push` / `pull` | `install` (인자 없음) |
 |---|---|---|
-| 동기화되는 것 | 실제 Skill 파일 (전체 내용) | Source URL만 — 설치 시 다시 다운로드 |
+| 동기화되는 것 | 실제 Skill 파일 (전체 내용) | 기록된 소스에서 다시 설치 |
 | 로컬/수동 작성 Skill | 포함됨 | 포함되지 않음 (Source URL 없음) |
-| 필요한 설정 | Source 디렉터리의 git remote | `config.yaml`만 있으면 됨 |
+| 필요한 설정 | Source 디렉터리의 git remote | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Project mode | Global만 가능 | `-p`(`.skillshare/config.yaml`)와 함께 동작 |
 | 유지 관리 | 변경 후 수동 `push` | install/uninstall 시 자동 조정 |
 
