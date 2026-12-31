@@ -465,6 +465,17 @@ describe('Turning a target on or off', () => {
     expect(api.removeInstructionLocation).toHaveBeenCalledWith('personal', '/h/notes');
   });
 
+  it('still finds a target when all of them read the file', async () => {
+    const reads = [{ name: 'personal', mode: 'symlink' as const, status: 'synced' }];
+    serve(target('gemini', { assigned: reads }), target('amp', { assigned: reads }));
+    renderAt('/extras?tab=instructions');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add targets' }));
+    const list = within(await screen.findByRole('dialog', { name: 'Add targets' }));
+    await userEvent.type(list.getByRole('searchbox'), 'gem');
+    await userEvent.click(list.getByRole('button', { name: 'gemini' }));
+    expect(await screen.findByRole('dialog', { name: 'gemini' })).toBeInTheDocument();
+  });
+
   it('leaves the focus alone while a dialog is still open', async () => {
     const at = (...targets: SharedInstructionsTarget[]) =>
       vi.mocked(api.listSharedInstructions).mockResolvedValue({

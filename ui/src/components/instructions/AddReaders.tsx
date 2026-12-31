@@ -60,17 +60,18 @@ export default function AddReaders({
     .map((target) => ({ target, riders: ridersOf(targets, target) }));
   const wanted = query.trim().toLowerCase();
   // Looking for one that reads it already finds it too: with many labels it can be out of sight.
+  // With none left to add, those are the list.
   const reads = (name: string) => !offered.has(name) && !open.has(name);
-  const listed = rows.some(({ target }) => !reads(target.name));
+  const left = rows.some(({ target }) => !reads(target.name));
   const shown = rows.filter(
     ({ target, riders }) =>
-      (wanted || !reads(target.name)) &&
+      (wanted || !left || !reads(target.name)) &&
       [target, ...riders].some((tg) => tg.name.toLowerCase().includes(wanted)),
   );
 
   return (
     <>
-      {listed && (
+      {rows.length > 0 && (
         <label className="ss-inp mx-[3px] mt-[3px] mb-1.5 shrink-0">
           <Search size={14} />
           <input
@@ -135,11 +136,11 @@ export default function AddReaders({
             </Fragment>
           );
         })}
-        {listed && shown.length === 0 && (
+        {rows.length > 0 && shown.length === 0 && (
           <p className="px-[9px] py-2 text-[13px] text-ink-3">{t('instructions.search.none')}</p>
         )}
       </div>
-      {listed && <hr />}
+      {rows.length > 0 && <hr />}
       {onAddAll && (
         <button type="button" disabled={busy} onClick={onAddAll}>
           <ListChecks size={15} aria-hidden="true" />
