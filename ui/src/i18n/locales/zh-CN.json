@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "返回目标列表",
   "targetDetail.saved": "已保存 {name}。",
   "targetDetail.remove": "移除目标",
+  "targetDetail.copyRun": "复制 {command}，粘贴到终端启动这个账号",
   "targetDetail.museNoDataDir": "这个 Muse 账号没有设置 Plugin 数据文件夹，所以不会安装 plugin，Plugins 页也不会列出它。",
   "targetDetail.museNoDataDirFix": "要让它安装 plugin，请在配置文件里为它加上 data_dir，例如",
   "targetDetail.museNoDataDirOpen": "打开配置",

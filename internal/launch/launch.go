@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -47,6 +48,27 @@ func command(name string, target config.TargetConfig) (agent, program string, ar
 		program = opencode.FindCLI()
 	}
 	return agent, program, args
+}
+
+// Command is what a user types to start the account called name, or "" where run does not cover
+// it: a plain target, which starts with the Agent's own command, a project's target, a name that
+// run would read as an option, and a system it cannot start Agents on.
+func Command(name string, target config.TargetConfig) string {
+	if !Supported || target.Agent == "" || target.ProjectRoot() != "" || strings.HasPrefix(name, "-") {
+		return ""
+	}
+	return "skillshare run " + QuoteArg(name)
+}
+
+// plainArg needs no quotes. A leading = does: zsh looks up a command by that name.
+var plainArg = regexp.MustCompile(`^[A-Za-z0-9_@%+:,./-][A-Za-z0-9_@%+=:,./-]*$`)
+
+// QuoteArg shows where an argument starts and ends, as a POSIX shell would take it.
+func QuoteArg(arg string) string {
+	if plainArg.MatchString(arg) {
+		return arg
+	}
+	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }
 
 // List returns the targets that New can start, by name.

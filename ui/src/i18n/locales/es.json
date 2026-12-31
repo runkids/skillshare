@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "Volver a destinos",
   "targetDetail.saved": "{name} guardado.",
   "targetDetail.remove": "Quitar destino",
+  "targetDetail.copyRun": "Copiar {command} para iniciar esta cuenta en una terminal",
   "targetDetail.museNoDataDir": "Esta cuenta de Muse no tiene carpeta de datos de plugins, así que no recibe plugins y la página Plugins no la muestra.",
   "targetDetail.museNoDataDirFix": "Para darle plugins, añade data_dir a su entrada en el archivo de configuración, por ejemplo",
   "targetDetail.museNoDataDirOpen": "Abrir configuración",

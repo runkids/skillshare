@@ -8,6 +8,9 @@ import (
 	"syscall"
 )
 
+// Supported reports whether Exec can start an Agent on this system.
+const Supported = true
+
 // Exec replaces this process with the Agent, so the terminal, signals and exit code are its
 // own. It returns only when the Agent could not be started.
 func (p *Plan) Exec(environ []string) error {

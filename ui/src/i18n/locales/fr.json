@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "Retour aux cibles",
   "targetDetail.saved": "{name} enregistré.",
   "targetDetail.remove": "Retirer la cible",
+  "targetDetail.copyRun": "Copier {command} pour lancer ce compte dans un terminal",
   "targetDetail.museNoDataDir": "Ce compte Muse n'a pas de dossier de données de plugins : il ne reçoit aucun plugin et la page Plugins ne l'affiche pas.",
   "targetDetail.museNoDataDirFix": "Pour lui installer des plugins, ajoutez data_dir à son entrée dans le fichier de configuration, par exemple",
   "targetDetail.museNoDataDirOpen": "Ouvrir la configuration",

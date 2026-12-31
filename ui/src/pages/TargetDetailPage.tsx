@@ -9,10 +9,12 @@ import {
   Info,
   Plus,
   Puzzle,
+  SquareTerminal,
   Target as TargetIcon,
   TriangleAlert,
 } from 'lucide-react';
 import { api, type Target } from '../api/client';
+import CopyButton from '../components/CopyButton';
 import { SwitchMark } from '../components/Switch';
 import Button from '../components/Button';
 import CollectDialog from '../components/CollectDialog';
@@ -441,6 +443,22 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           { label: t('targets.title'), to: '/targets' },
           { label: targetDisplay(target.name) },
         ]}
+        crumbAction={
+          target.runCommand && (
+            <CopyButton
+              unstyled
+              className="ss-btn ghost sm max-w-full bg-sel font-mono font-medium text-ink-2 hover:text-ink max-md:h-11 [&_.lucide-check]:text-ok"
+              value={target.runCommand}
+              title={t('targetDetail.copyRun', { command: target.runCommand })}
+              copiedLabel=""
+              size={14}
+              strokeWidth={1.75}
+            >
+              <SquareTerminal size={14} />
+              <span className="truncate">{target.runCommand}</span>
+            </CopyButton>
+          )
+        }
         title={targetDisplay(target.name)}
         subtitle={
           (subtitle || target.cli || target.dataDir) && (

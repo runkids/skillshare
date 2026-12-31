@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -134,23 +133,13 @@ func printRunPlan(plan *launch.Plan) {
 	}
 	quoted := make([]string, 0, len(plan.Args))
 	for _, arg := range plan.Args[1:] {
-		quoted = append(quoted, quoteArg(arg))
+		quoted = append(quoted, launch.QuoteArg(arg))
 	}
 	width := ui.RowWidth("Arguments")
 	ui.Row(ui.MarkNone, "Program", plan.Path, width)
 	ui.Row(ui.MarkNone, "Arguments", orNone(quoted), width)
 	ui.Row(ui.MarkNone, "Sets", orNone(slices.Sorted(maps.Keys(plan.Env.Set))), width)
 	ui.Row(ui.MarkNone, "Removes", orNone(plan.Env.Unset), width)
-}
-
-var plainArg = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
-
-// quoteArg shows where an argument starts and ends, as a POSIX shell would take it.
-func quoteArg(arg string) string {
-	if plainArg.MatchString(arg) {
-		return arg
-	}
-	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }
 
 func printRunHelp() {

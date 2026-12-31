@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "Back to targets",
   "targetDetail.saved": "Saved {name}.",
   "targetDetail.remove": "Remove target",
+  "targetDetail.copyRun": "Copy {command} to start this account in a terminal",
   "targetDetail.museNoDataDir": "This Muse account has no plugin data folder, so it gets no plugins and the Plugins page doesn't list it.",
   "targetDetail.museNoDataDirFix": "To give it plugins, add data_dir to its entry in the config file, for example",
   "targetDetail.museNoDataDirOpen": "Open config",

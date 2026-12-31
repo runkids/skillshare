@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "Kembali ke target",
   "targetDetail.saved": "{name} disimpan.",
   "targetDetail.remove": "Hapus target",
+  "targetDetail.copyRun": "Salin {command} untuk menjalankan akun ini di terminal",
   "targetDetail.museNoDataDir": "Akun Muse ini tidak punya folder data plugin, jadi tidak mendapat plugin dan tidak tampil di halaman Plugins.",
   "targetDetail.museNoDataDirFix": "Agar akun ini mendapat plugin, tambahkan data_dir ke entrinya di file konfigurasi, misalnya",
   "targetDetail.museNoDataDirOpen": "Buka konfigurasi",

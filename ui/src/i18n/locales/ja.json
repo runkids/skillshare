@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "ターゲット一覧に戻る",
   "targetDetail.saved": "{name} を保存しました。",
   "targetDetail.remove": "ターゲットを削除",
+  "targetDetail.copyRun": "{command} をコピーし、ターミナルでこのアカウントを起動",
   "targetDetail.museNoDataDir": "この Muse アカウントには Plugin データフォルダーが設定されていないため、plugin はインストールされず、Plugins ページにも表示されません。",
   "targetDetail.museNoDataDirFix": "plugin を使うには、設定ファイルのこのアカウントに data_dir を追加してください。例：",
   "targetDetail.museNoDataDirOpen": "設定を開く",

@@ -14,6 +14,8 @@ interface PageHeaderProps {
   backTo?: string;
   /** Breadcrumb trail above the title; the last crumb is the current page */
   crumbs?: { label: string; to?: string; onClick?: () => void }[];
+  /** Shown at the right of the breadcrumb row; on a phone, which has no room there, above the actions */
+  crumbAction?: React.ReactNode;
   /** Set the title in monospace, for resource names */
   mono?: boolean;
   /** Start the actions on the title row and stack them at the right, instead of beside the subtitle's last line */
@@ -31,6 +33,7 @@ export default function PageHeader({
   className = '',
   backTo,
   crumbs,
+  crumbAction,
   mono,
   actionsOnTitleRow,
   actionsAlign = 'start',
@@ -46,24 +49,35 @@ export default function PageHeader({
         </Link>
       )}
       {crumbs && (
-        <nav className="ss-crumb !mb-0" aria-label="Breadcrumb">
-          {crumbs.map((c, i) => (
-            <Fragment key={i}>
-              {i > 0 && <ChevronRight size={13} />}
-              {c.to ? (
-                <Link to={c.to} className="hover:text-ink">
-                  {c.label}
-                </Link>
-              ) : c.onClick ? (
-                <button type="button" className="cursor-pointer hover:text-ink" onClick={c.onClick}>
-                  {c.label}
-                </button>
-              ) : (
-                <span aria-current="page">{c.label}</span>
-              )}
-            </Fragment>
-          ))}
-        </nav>
+        <div className="flex items-center justify-between gap-6">
+          <nav className="ss-crumb !mb-0" aria-label="Breadcrumb">
+            {crumbs.map((c, i) => (
+              <Fragment key={i}>
+                {i > 0 && <ChevronRight size={13} />}
+                {c.to ? (
+                  <Link to={c.to} className="hover:text-ink">
+                    {c.label}
+                  </Link>
+                ) : c.onClick ? (
+                  <button
+                    type="button"
+                    className="cursor-pointer hover:text-ink"
+                    onClick={c.onClick}
+                  >
+                    {c.label}
+                  </button>
+                ) : (
+                  <span aria-current="page">{c.label}</span>
+                )}
+              </Fragment>
+            ))}
+          </nav>
+          {/* Taller than the breadcrumb: the margin keeps the title in the same place on every page.
+              It gives up its width before the breadcrumb wraps. */}
+          {crumbAction && (
+            <div className="-my-1.5 max-w-80 min-w-40 shrink-[99] max-md:hidden">{crumbAction}</div>
+          )}
+        </div>
       )}
       <div
         className={
@@ -78,6 +92,7 @@ export default function PageHeader({
           </h1>
           {subtitle && <p>{subtitle}</p>}
         </div>
+        {crumbAction && <div className="max-w-full md:hidden">{crumbAction}</div>}
         {actions && (
           // Stacked at the right, starting on the title row. The column takes the room the title leaves, down
           // to its narrowest item, so it stays beside the title on narrow screens too.

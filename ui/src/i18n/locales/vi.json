@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "Quay lại targets",
   "targetDetail.saved": "Đã lưu {name}.",
   "targetDetail.remove": "Xóa target",
+  "targetDetail.copyRun": "Sao chép {command} để khởi chạy tài khoản này trong terminal",
   "targetDetail.museNoDataDir": "Tài khoản Muse này không có thư mục dữ liệu plugin, nên không có plugin và trang Plugin không liệt kê nó.",
   "targetDetail.museNoDataDirFix": "Để cấp plugin, thêm data_dir vào mục của nó trong file cấu hình, ví dụ",
   "targetDetail.museNoDataDirOpen": "Mở cấu hình",

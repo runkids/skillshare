@@ -2264,6 +2264,7 @@
   "targetDetail.backToTargets": "بازگشت به هدف‌ها",
   "targetDetail.saved": "{name} ذخیره شد.",
   "targetDetail.remove": "حذف هدف",
+  "targetDetail.copyRun": "کپی {command} برای اجرای این حساب در ترمینال",
   "targetDetail.museNoDataDir": "این حساب Muse پوشهٔ دادهٔ پلاگین ندارد، پس پلاگینی دریافت نمی‌کند و صفحهٔ Plugins آن را نشان نمی‌دهد.",
   "targetDetail.museNoDataDirFix": "برای نصب پلاگین در آن، data_dir را به مدخل آن در فایل پیکربندی اضافه کنید، برای نمونه",
   "targetDetail.museNoDataDirOpen": "باز کردن پیکربندی",
