@@ -92,6 +92,62 @@ func TestPlanProperties(t *testing.T) {
 		"no source": {
 			"---\nsources:\n- resource: a\nx-a: 1\n---" + body, "---\nx-a: 1\n---" + body, Properties{Sources: &[]Source{}},
 		},
+		"a status marked deprecated by hand can change": {
+			"---\nstatus: deprecated\n---" + body, "---\nstatus: stable\n---" + body, Properties{Status: ptr("stable")},
+		},
+		"a replacement that never retired the note": {
+			"---\nstatus: stable\nsuperseded_by: ./b.md\n---" + body, "---\nstatus: stable\n---" + body,
+			Properties{SupersededBy: ptr("")},
+		},
+		"no interval and no date": {
+			"---\ntype: guide\nx-skillshare-review-interval: 30d\n---" + body, "---\ntype: guide\n---" + body,
+			Properties{ReviewDays: ptr(0)},
+		},
+		"a comment below the tags stays": {
+			"---\ntags:\n- a\n# about x\nx-a: 1\n---" + body, "---\ntags:\n- a\n- b\n# about x\nx-a: 1\n---" + body,
+			Properties{Tags: ptr([]string{"a", "b"})},
+		},
+		"tags as the only key": {
+			"---\ntags: [a]\n---\n# A\n", "# A\n", Properties{Tags: ptr([]string{})},
+		},
+		"the last key takes blank lines along": {
+			"---\n\nstatus: draft\n\n---\n# A\n", "# A\n", Properties{Status: ptr("")},
+		},
+		"the same tag twice, an empty one, and quotes that stay": {
+			"---\ntags: ['a', b]\n---" + body, "---\ntags: ['a', b, c]\n---" + body,
+			Properties{Tags: ptr([]string{"a", "b", "c", " ", "c"})},
+		},
+		"a source with another title is another source": {
+			"---\nsources:\n- resource: a\n  title: A\n---" + body, "---\nsources:\n- resource: a\n  title: B\n---" + body,
+			Properties{Sources: &[]Source{{"a", "B"}}},
+		},
+		"a source the form cannot show stays": {
+			"---\nsources:\n- title: a book\n- resource: a\n---" + body, "---\nsources:\n- title: a book\n---" + body,
+			Properties{Sources: &[]Source{{" ", "no address"}}},
+		},
+		"the same tags in a form that cannot be edited": {
+			"---\ntags:\n- a # why\n---" + body, "---\ntags:\n- a # why\n---" + body, Properties{Tags: ptr([]string{"a"})},
+		},
+		"a tag the note repeats": {
+			"---\ntags: [a, a, b]\n---" + body, "---\ntags: [a, a, b, c]\n---" + body,
+			Properties{Tags: ptr([]string{"a", "a", "b", "c", "c"})},
+		},
+		"a source with spaces in its address keeps what else it says": {
+			"---\nsources:\n- resource: a  b\n  by: me\n---" + body, "---\nsources:\n- resource: a  b\n  by: me\n- resource: c\n---" + body,
+			Properties{Sources: &[]Source{{"a  b", ""}, {"c", ""}}},
+		},
+		"one of two equal sources": {
+			"---\nsources:\n- resource: a\n- resource: a\n---" + body, "---\nsources:\n- resource: a\n---" + body,
+			Properties{Sources: &[]Source{{"a", ""}}},
+		},
+		"an interval without a date": {
+			"---\ntype: guide\n---" + body, "---\ntype: guide\nx-skillshare-review-interval: 30d\n---" + body,
+			Properties{ReviewDays: ptr(30), StaleAfter: ptr("")},
+		},
+		"the same sources in a form that cannot be edited": {
+			"---\nsources: [{resource: a}]\n---" + body, "---\nsources: [{resource: a}]\n---" + body,
+			Properties{Sources: &[]Source{{"a", ""}}},
+		},
 		"verified and generated are never touched": {
 			"---\ngenerated: {by: x, at: 2026-01-01}\nverified:\n  - {by: me, at: 2026-02-01}\n---" + body,
 			"---\ngenerated: {by: x, at: 2026-01-01}\nverified:\n  - {by: me, at: 2026-02-01}\nstatus: stable\n---" + body,
@@ -114,20 +170,30 @@ func TestPlanPropertiesRefuses(t *testing.T) {
 		p    Properties
 		want error
 	}{
-		"broken YAML":          {"---\na: [\n---\n", Properties{Type: ptr("x")}, ErrFrontmatter},
-		"broken YAML, tags":    {"---\na: [\n---\n", Properties{Tags: ptr([]string{"x"})}, ErrFrontmatter},
-		"flow block":           {"---\n{type: a, tags: [b]}\n---\n", Properties{Tags: ptr([]string{"x"})}, ErrFrontmatter},
-		"text over lines":      {"---\ndescription: |\n  a\n  b\n---\n", Properties{Description: ptr("x")}, ErrFrontmatter},
-		"comment on a tag":     {"---\ntags:\n  - a # why\n  - b\n---\n", Properties{Tags: ptr([]string{"b"})}, ErrFrontmatter},
-		"comment among tags":   {"---\ntags:\n  - a\n  # why\n  - b\n---\n", Properties{Tags: ptr([]string{"b"})}, ErrFrontmatter},
-		"anchor":               {"---\ntags: &t [a]\nx-t: *t\n---\n", Properties{Tags: ptr([]string{"b"})}, ErrFrontmatter},
-		"sources on one line":  {"---\nsources: [{resource: a}]\n---\n", Properties{Sources: &[]Source{{"a", ""}, {"b", ""}}}, ErrFrontmatter},
-		"comment in a source":  {"---\nsources:\n- resource: a\n  # why\n  by: me\n- resource: b\n---\n", Properties{Sources: &[]Source{{"b", ""}}}, ErrFrontmatter},
-		"deprecated by hand":   {"# A\n", Properties{Status: ptr("deprecated")}, errStatus},
-		"archived":             {"---\nstatus: deprecated\nx-skillshare-archived-at: 2027-01-01\n---\n", Properties{Status: ptr("stable")}, ErrRetired},
-		"replaced":             {"---\nstatus: deprecated\nsuperseded_by: ./b.md\n---\n", Properties{Status: ptr("draft")}, ErrRetired},
-		"an interval of years": {"# A\n", Properties{ReviewDays: ptr(MaxReviewDays + 1)}, errReviewDays},
-		"a review in the past": {"# A\n", Properties{StaleAfter: ptr("2026-01-01")}, ErrReviewLater},
+		"broken YAML":           {"---\na: [\n---\n", Properties{Type: ptr("x")}, ErrFrontmatter},
+		"broken YAML, tags":     {"---\na: [\n---\n", Properties{Tags: ptr([]string{"x"})}, ErrFrontmatter},
+		"flow block":            {"---\n{type: a, tags: [b]}\n---\n", Properties{Tags: ptr([]string{"x"})}, ErrFrontmatter},
+		"text over lines":       {"---\ndescription: |\n  a\n  b\n---\n", Properties{Description: ptr("x")}, ErrFrontmatter},
+		"comment on a tag":      {"---\ntags:\n  - a # why\n  - b\n---\n", Properties{Tags: ptr([]string{"b"})}, ErrFrontmatter},
+		"comment among tags":    {"---\ntags:\n  - a\n  # why\n  - b\n---\n", Properties{Tags: ptr([]string{"b"})}, ErrFrontmatter},
+		"anchor":                {"---\ntags: &t [a]\nx-t: *t\n---\n", Properties{Tags: ptr([]string{"b"})}, ErrFrontmatter},
+		"sources on one line":   {"---\nsources: [{resource: a}]\n---\n", Properties{Sources: &[]Source{{"a", ""}, {"b", ""}}}, ErrFrontmatter},
+		"comment in a source":   {"---\nsources:\n- resource: a\n  # why\n  by: me\n- resource: b\n---\n", Properties{Sources: &[]Source{{"b", ""}}}, ErrFrontmatter},
+		"a tag with a value":    {"---\ntags: [a, {k: v}]\n---\n", Properties{Tags: ptr([]string{"a", "b"})}, ErrFrontmatter},
+		"one of two lookalikes": {"---\nsources:\n- resource: a\n  by: me\n- resource: a\n  by: you\n---\n", Properties{Sources: &[]Source{{"a", ""}}}, ErrFrontmatter},
+		"unused anchor":         {"---\ntags: [&t a]\n---\n", Properties{Tags: ptr([]string{"a", "b"})}, ErrFrontmatter},
+		"gap among tags":        {"---\ntags:\n  - a\n\n  - b\n---\n", Properties{Tags: ptr([]string{"b"})}, ErrFrontmatter},
+		"dash on its own line":  {"---\nsources:\n-\n  resource: a\n---\n", Properties{Sources: &[]Source{{"a", ""}, {"b", ""}}}, ErrFrontmatter},
+		"comment on the list":   {"---\nsources: # why\n- resource: a\n---\n", Properties{Sources: &[]Source{}}, ErrFrontmatter},
+		"only a comment left":   {"---\n# mine\nstatus: draft\n---\n", Properties{Status: ptr("")}, ErrFrontmatter},
+		"a comment, no tags":    {"---\n# mine\ntags: [a]\n---\n", Properties{Tags: ptr([]string{})}, ErrFrontmatter},
+		"deprecated by hand":    {"# A\n", Properties{Status: ptr("deprecated")}, errStatus},
+		"archived":              {"---\nstatus: deprecated\nx-skillshare-archived-at: 2027-01-01\n---\n", Properties{Status: ptr("stable")}, ErrRetired},
+		"replaced":              {"---\nstatus: deprecated\nsuperseded_by: ./b.md\n---\n", Properties{Status: ptr("draft")}, ErrRetired},
+		"an interval of years":  {"# A\n", Properties{ReviewDays: ptr(MaxReviewDays + 1)}, errReviewDays},
+		"years with a date":     {"---\nstale_after: 2027-05-01\n---\n", Properties{ReviewDays: ptr(MaxReviewDays + 1)}, errReviewDays},
+		"less than no days":     {"---\nstale_after: 2027-05-01\n---\n", Properties{ReviewDays: ptr(-1)}, errReviewDays},
+		"a review in the past":  {"# A\n", Properties{StaleAfter: ptr("2026-01-01")}, ErrReviewLater},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got, err := PlanProperties(t.TempDir(), "a.md", tt.in, tt.p, now); !errors.Is(err, tt.want) || got != "" {
@@ -199,5 +265,47 @@ func TestPlanPropertiesReplacement(t *testing.T) {
 	archived := "---\nstatus: deprecated\nx-skillshare-archived-at: 2027-01-01\n---\n"
 	if _, err := PlanProperties(root, "gone.md", archived, Properties{SupersededBy: ptr("ops/a.md")}, time.Now()); !errors.Is(err, ErrRetired) {
 		t.Errorf("an archived note: %v", err)
+	}
+}
+
+func TestPropertiesWithoutTheFormat(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("INDEX.md", "# Index\n")
+	write("a.md", "# A\n")
+	if got, err := PlanProperties(root, "a.md", "# A\n", Properties{SupersededBy: ptr("INDEX.md")}, time.Now()); !errors.Is(err, ErrReplacement) {
+		t.Errorf("the index as a replacement: %q, %v", got, err)
+	}
+	// A date left behind by hand does not make the note an archived one.
+	kept := "---\nx-skillshare-archived-at: 2027-01-01\n---\n"
+	write("b.md", "# B\n")
+	if _, err := PlanProperties(root, "a.md", kept, Properties{SupersededBy: ptr("b.md")}, time.Now()); err != nil {
+		t.Errorf("a note that is in use: %v", err)
+	}
+	if state := ReadProperties("a.md", "---\nstatus: stable\nsuperseded_by: ./b.md\n---\n"); state.SupersededBy != "" {
+		t.Errorf("a note in use shows a replacement: %+v", state)
+	}
+	if state := ReadProperties("a.md", "---\nstatus: deprecated\nsuperseded_by: ../../b.md\n---\n"); state.SupersededBy != "../../b.md" {
+		t.Errorf("a link that leads out: %+v", state)
+	}
+}
+
+// Two indexes stop changes to the index, not to the notes.
+func TestPropertiesWithTwoIndexes(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"index.md", "INDEX.md"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("# Index\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) < 2 {
+		t.Skip("this disk ignores case")
+	}
+	if got, err := PlanProperties(root, "a.md", "# A\n", Properties{Type: ptr("guide")}, time.Now()); err != nil || !strings.Contains(got, "type: guide") {
+		t.Errorf("%q, %v", got, err)
 	}
 }

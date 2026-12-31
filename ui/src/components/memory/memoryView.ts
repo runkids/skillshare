@@ -1,5 +1,11 @@
 import { ApiError } from '../../api/client';
-import type { MemoryBrief, MemoryFinding, MemoryIndex, MemoryNote } from '../../api/memory';
+import type {
+  MemoryBrief,
+  MemoryFinding,
+  MemoryIndex,
+  MemoryNote,
+  MemoryRecap,
+} from '../../api/memory';
 import type { useT } from '../../i18n';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { isCurrent } from './noteProperties';
@@ -331,6 +337,20 @@ export function recapGroups(findings: MemoryFinding[]) {
   const groups = groupFindings(bundleUnlisted(findings));
   const hidden = groups.slice(3).reduce((sum, group) => sum + group.findings.length, 0);
   return { groups: groups.slice(0, 3), hidden };
+}
+
+/** What a recap could not see, as far as it changes how the list reads. That there is no Git history
+ *  or no entry yet is ordinary: how the list was made already says so. A note the check lists as
+ *  unreadable is not named twice. */
+export function recapLimits({ mode, limitations, suggestions }: MemoryRecap) {
+  const reported = new Set(
+    suggestions.filter(({ code }) => code === 'unreadable').map(({ path }) => path),
+  );
+  return limitations.filter(
+    ({ code, paths = [] }) =>
+      ![mode as string, 'no_git', 'untracked_root', 'log_empty'].includes(code) &&
+      !(code === 'unreadable' && paths.every((path) => reported.has(path))),
+  );
 }
 
 // Keep the matching line in view even when a long index excerpt starts

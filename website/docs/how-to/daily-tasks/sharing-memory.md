@@ -115,7 +115,7 @@ If the note is still unindexed after saving, choose **Add it**, check the propos
 
 Choose **N items to check** to open **Memory check**. For a broken link, review any suggested replacement or removal and choose **Fix this**. Text beside a removed link stays. Edit the Markdown yourself if no suggestion fits.
 
-The tree lists titles in nested folders. After an external edit, select **Refresh** beside the search box. Open **More actions** beside **Edit** to switch between **View source** and **View preview**, copy the file path, open **History**, move or rename the note, or delete it. Relative links open other notes in the viewer.
+The tree lists titles in nested folders. After an external edit, select **Refresh** beside the search box. **Open in a large window** beside **Edit** gives a long note more room. Open **More actions** next to it to switch between **View source** and **View preview**, copy the file path, open **History**, move or rename the note, or delete it. Relative links open other notes in the viewer.
 
 ![English two-pane Memory browser with wiki expanded](/img/memory-tree-demo.png)
 
@@ -353,7 +353,7 @@ If several people share the folder, update Skillshare for everyone first. v0.38.
 
 ## See what changed recently
 
-Choose **Memory → Recent changes** and pick 7, 30 or 90 days. When the memory folder is committed to Git, the list compares today's notes with the last commit before that period and counts each note once: added, edited, superseded, archived, restored or removed. Without usable Git history it lists what Skillshare recorded in [`log.md`](/docs/reference/commands/extras#change-log): each note once, with the events of the period. New memory folders keep this log. To start one in a folder you already use, choose **Turn on the change log** in this dialog, or run `skillshare extras memory init --log`. Both add one key to the index and leave your notes as they are. Without a log it lists file modification times only. A label at the top says which of the three it used. It reads local history only, never downloads anything and never shows note text. Below the list are the items **Memory check** finds now.
+Choose **Memory → Recent changes** and pick 7, 30 or 90 days. When the memory folder is committed to Git, the list compares today's notes with the last commit before that period and counts each note once: added, edited, superseded, archived, restored or removed. Without usable Git history it lists what Skillshare recorded in [`log.md`](/docs/reference/commands/extras#change-log): each note once, with the events of the period. New memory folders keep this log. To start one in a folder you already use, choose **Turn on the change log** in this dialog, or run `skillshare extras memory init --log`. Both add one key to the index, create `learned.md` if it is missing, and leave your notes as they are. Without a log it lists file modification times only. A line under the list says which of the three it used. It reads local history only, never downloads anything and never shows note text. Choose a note to go to it. Below the list are the first items **Memory check** finds now; choose one to open the check there.
 
 ```bash
 skillshare extras memory recap --days 30 -g

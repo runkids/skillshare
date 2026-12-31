@@ -78,6 +78,8 @@ export default function MemoryNotes({
   const [passage, setPassage] = useState<
     ({ id: number } & Pick<MemoryRecallHit, 'path' | 'start' | 'end' | 'version'>) | null
   >(null);
+  /** A note picked in a dialog over the page: it comes into view once it is open. */
+  const [arrived, setArrived] = useState<{ id: number; path: string } | null>(null);
   const query = search.trim();
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.memory.list,
@@ -137,6 +139,7 @@ export default function MemoryNotes({
       // A place asked for earlier and never reached, such as behind a draft that was kept.
       setLocate(null);
       setPassage(null);
+      setArrived(null);
       setParams((prev) => {
         const next = new URLSearchParams(prev);
         next.set('note', path);
@@ -147,6 +150,10 @@ export default function MemoryNotes({
     },
     [setParams],
   );
+  const showNote = (path: string) => {
+    openNote(path);
+    setArrived({ id: ++asked.current, path });
+  };
   const endEdit = () => {
     setLocate(null);
     setParams(
@@ -337,6 +344,7 @@ export default function MemoryNotes({
           busy={busy}
           findings={findings}
           locate={locate}
+          arrived={arrived}
           passage={passage}
           onEdit={(path) => void editNote(path)}
           onEditEnd={endEdit}
@@ -418,7 +426,7 @@ export default function MemoryNotes({
             setReason('');
           }}
           notes={data.notes}
-          onOpen={openNote}
+          onOpen={showNote}
           onEdit={(path, reason) => void editNote(path, reason)}
           onOrganize={() => setDialog({ kind: 'organize' })}
           onClose={closeDialog}
@@ -448,9 +456,9 @@ export default function MemoryNotes({
           index={data.initialized ? data.index : undefined}
           onOpen={(path) => {
             closeDialog();
-            openNote(path);
+            showNote(path);
           }}
-          onChecks={() => setDialog({ kind: 'checks' })}
+          onChecks={(initial) => setDialog({ kind: 'checks', initial })}
           onClose={closeDialog}
         />
       )}

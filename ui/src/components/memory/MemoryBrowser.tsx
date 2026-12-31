@@ -13,6 +13,7 @@ import {
   Eye,
   FolderInput,
   History,
+  Maximize2,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
@@ -32,19 +33,20 @@ import Spinner from '../Spinner';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
 import NoteEditor from './NoteEditor';
+import NoteHead from './NoteHead';
+import NoteReaderDialog from './NoteReaderDialog';
 import PropertiesDialog from './PropertiesDialog';
 import { findingNotice } from './findingText';
 import {
   FEW_NOTES,
   groupFindings,
   noteList,
-  statusText,
   titleOf,
   withoutTitle,
+  statusText,
 } from './memoryView';
 import { linkPath } from './noteFixes';
-import { day, dayAfter, hasProperties, noteFacts } from './noteProperties';
-import type { FactName } from './noteProperties';
+import { hasProperties } from './noteProperties';
 
 // The folds of replaced and of archived notes. No folder is called either: a note's path has no
 // empty part.
@@ -54,64 +56,6 @@ const ARCHIVED = '/';
 const NO_FOLDERS: string[] = [];
 
 type Lines = { start: number; end: number };
-
-/** A fact of the note's frontmatter in the reader's words. */
-function factValue(
-  name: FactName,
-  meta: NonNullable<MemoryNote['metadata']>,
-  from: string,
-  paths: Set<string>,
-  link: (path: string) => ReactNode,
-  t: ReturnType<typeof useT>,
-): ReactNode {
-  switch (name) {
-    case 'status':
-      return meta.status === 'stable' ? t('memory.status.stable') : statusText(meta.status!, t);
-    case 'tags':
-      return (
-        <span className="flex flex-wrap gap-1.5">
-          {meta.tags!.map((tag) => (
-            <bdi
-              key={tag}
-              className="ss-tag max-w-full !h-auto min-h-[20px] [overflow-wrap:anywhere]"
-            >
-              {tag}
-            </bdi>
-          ))}
-        </span>
-      );
-    case 'interval':
-      return t('memory.recap.days', { count: meta.review_days! });
-    case 'next':
-      return (
-        <span className={day(meta.stale_after) < dayAfter(1) ? 'font-medium text-warn' : undefined}>
-          {day(meta.stale_after)}
-        </span>
-      );
-    case 'verified':
-      return `${day(meta.verified_at)} · ${meta.verified_by}`;
-    case 'sources':
-      return meta.sources!.map(({ resource, title }, at) => {
-        const to = linkPath(resource, from);
-        return (
-          <span key={at} className="block [overflow-wrap:anywhere]">
-            {title && <>{title} · </>}
-            {/^https?:\/\//i.test(resource) ? (
-              <a href={resource} target="_blank" rel="noopener noreferrer">
-                {resource}
-              </a>
-            ) : paths.has(to) ? (
-              link(to)
-            ) : (
-              resource
-            )}
-          </span>
-        );
-      });
-    default:
-      return meta[name as 'type' | 'description'];
-  }
-}
 
 /** The notes on the left, the latest first, and the picked one on the right, to read or to edit. A search shows its results on the right instead. */
 export default function MemoryBrowser({
@@ -123,6 +67,7 @@ export default function MemoryBrowser({
   findings,
   locate,
   passage,
+  arrived,
   onEdit,
   onEditEnd,
   onSaved,
@@ -148,6 +93,8 @@ export default function MemoryBrowser({
   locate?: { id: number; path: string; line?: number; text?: string } | null;
   /** The lines a search found, marked while the note is still the text that was searched. */
   passage?: { id: number; path: string; start: number; end: number; version: string } | null;
+  /** A note opened from a dialog, to bring into view once per `id`. */
+  arrived?: { id: number; path: string } | null;
   /** Opens a note's editor, which `?edit` keeps in the address. */
   onEdit: (path: string) => void;
   onEditEnd: () => void;
@@ -175,6 +122,7 @@ export default function MemoryBrowser({
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   const nav = useRef<HTMLElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [enlarged, setEnlarged] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
   // Named as the disk spells it; empty when the folder has none.
@@ -272,6 +220,8 @@ export default function MemoryBrowser({
     const above = parts.map((_, i) => [parts.slice(0, i + 1).join('/'), true]);
     setFolds((prev) => ({ ...prev, ...Object.fromEntries(above) }));
     setShowFolder({ folder });
+    // The folder is in the list behind the dialog.
+    setEnlarged(false);
   }, []);
   // Searching keeps the editor mounted. Reuse the rendered note too, especially
   // a long index with hundreds of links behind the results.
@@ -327,17 +277,14 @@ export default function MemoryBrowser({
       const text = withoutTitle(content, title ?? '');
       // The heading left out stands above every line that can be marked.
       const gone = content.split('\n').length - text.split('\n').length;
-      const link = (to: string) => <Link to={noteLink(to)}>{to}</Link>;
+      const link = (to: string, name: string) => <Link to={noteLink(to)}>{name}</Link>;
       return (
         <MarkdownView
           size="lg"
           components={markdown}
-          facts={noteFacts(meta).map(({ name, key }) => ({
-            key,
-            label: t(`memory.properties.${name}`),
-            value: factValue(name, meta!, path, paths, link, t),
-            wide: ['description', 'tags', 'sources'].includes(name),
-          }))}
+          head={(rows, raw) => (
+            <NoteHead rows={rows} raw={raw} meta={meta} from={path} paths={paths} link={link} />
+          )}
           passage={lines && { start: lines.start - gone, end: lines.end - gone }}
         >
           {text}
@@ -357,9 +304,12 @@ export default function MemoryBrowser({
   );
   const reading = useRef<HTMLDivElement>(null);
   const shownPassage = asked && !file.isFetching ? asked.id : 0;
+  /** The last request that moved the page. A note read again, or come back to, moves nothing. */
+  const came = useRef(0);
   useEffect(() => {
     const box = reading.current;
-    if (!shownPassage || !box) return;
+    if (!shownPassage || !box || came.current === shownPassage) return;
+    came.current = shownPassage;
     // The result that was pressed is gone, so the focus goes to the text it led to.
     box.focus({ preventScroll: true });
     const first = box.querySelector<HTMLElement>('[data-passage]');
@@ -369,6 +319,43 @@ export default function MemoryBrowser({
     // On a narrow page the box is as long as the note, and the page scrolls instead.
     first.scrollIntoView({ block: 'nearest' });
   }, [shownPassage]);
+  const shown = invalid ? (
+    <div className="ss-note warn">
+      <span>
+        {invalid}
+        <br />
+        {t('memory.invalidHint')}
+      </span>
+    </div>
+  ) : file.error ? (
+    <div className="ss-note bad">{file.error.message}</div>
+  ) : !file.data ? (
+    <div className="grid min-h-[200px] place-items-center">
+      <Spinner />
+    </div>
+  ) : source ? (
+    <CodeView
+      content={file.data.content ?? ''}
+      lang={path}
+      line={found?.start}
+      tints={
+        found && Array.from({ length: found.end - found.start + 1 }, (_, i) => found.start + i)
+      }
+    />
+  ) : (
+    preview
+  );
+  const pane = useRef<HTMLElement>(null);
+  // Once its text is there: until then a narrow page may be too short to scroll that far.
+  const shownArrival = arrived?.path === path && (invalid || !file.isPending) ? arrived.id : 0;
+  useEffect(() => {
+    if (!shownArrival || came.current === shownArrival) return;
+    came.current = shownArrival;
+    // What opened the dialog is further up, and would leave the keyboard there.
+    reading.current?.focus({ preventScroll: true });
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pane.current?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  }, [shownArrival]);
   const unavailable = busy || !!invalid || !file.data || file.isFetching;
   const notePath = `${root}/${path}`;
   const copyPath = async () => {
@@ -567,7 +554,8 @@ export default function MemoryBrowser({
           {selected && (
             // Kept while a search covers it, so a draft survives the search.
             <section
-              className={`min-h-0 min-w-0 flex-1 flex-col gap-3.5 ${results ? 'hidden' : 'flex'}`}
+              ref={pane}
+              className={`min-h-0 min-w-0 flex-1 scroll-mt-4 flex-col gap-3.5 ${results ? 'hidden' : 'flex'}`}
               aria-label={titleOf(selected)}
             >
               <div className="flex items-end gap-3">
@@ -629,6 +617,18 @@ export default function MemoryBrowser({
                   >
                     {t('instructions.edit')}
                   </Button>
+                )}
+                {!edits && (
+                  <button
+                    type="button"
+                    className="ss-ib"
+                    title={t('memory.enlarge')}
+                    aria-label={t('memory.enlarge')}
+                    aria-haspopup="dialog"
+                    onClick={() => setEnlarged(true)}
+                  >
+                    <Maximize2 size={15} />
+                  </button>
                 )}
                 <button
                   type="button"
@@ -710,39 +710,17 @@ export default function MemoryBrowser({
                   aria-label={titleOf(selected)}
                   className="ss-list relative min-h-0 flex-1 !overflow-y-auto outline-none"
                 >
-                  <div className="px-6 py-5">
-                    {invalid ? (
-                      <div className="ss-note warn">
-                        <span>
-                          {invalid}
-                          <br />
-                          {t('memory.invalidHint')}
-                        </span>
-                      </div>
-                    ) : file.error ? (
-                      <div className="ss-note bad">{file.error.message}</div>
-                    ) : !file.data ? (
-                      <div className="grid min-h-[200px] place-items-center">
-                        <Spinner />
-                      </div>
-                    ) : source ? (
-                      <CodeView
-                        content={file.data.content ?? ''}
-                        lang={path}
-                        line={found?.start}
-                        tints={
-                          found &&
-                          Array.from(
-                            { length: found.end - found.start + 1 },
-                            (_, i) => found.start + i,
-                          )
-                        }
-                      />
-                    ) : (
-                      preview
-                    )}
-                  </div>
+                  <div className="px-6 py-5">{shown}</div>
                 </div>
+              )}
+              {enlarged && !edits && (
+                <NoteReaderDialog
+                  title={titleOf(selected)}
+                  path={path}
+                  onClose={() => setEnlarged(false)}
+                >
+                  {shown}
+                </NoteReaderDialog>
               )}
               <SkillContextMenu
                 open={menu !== null}

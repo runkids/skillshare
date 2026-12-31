@@ -44,7 +44,7 @@ type Properties struct {
 // cannot be changed that way is refused with ErrFrontmatter.
 func PlanProperties(root, rel, content string, p Properties, now time.Time) (string, error) {
 	lib, err := openLibrary(root)
-	if err != nil && !errors.Is(err, ErrIndexConflict) {
+	if err != nil {
 		return "", err
 	}
 	if archiveKept(lib, rel) && (strings.Contains(rel, "/") || strings.EqualFold(rel, logName)) {
@@ -164,7 +164,7 @@ func replacementLink(root string, lib library, rel, to string) (string, error) {
 		return "", err
 	}
 	m := note.Metadata
-	if note.Path == rel || lib.isIndex(note.Path) || lib.skips(note) != "" || note.Archived != "" ||
+	if note.Path == rel || lib.isIndex(note.Path) || lib.skips(note) != "" ||
 		m != nil && m.Status == StatusDeprecated {
 		return "", ErrReplacement
 	}
@@ -270,21 +270,27 @@ func (b listBlock) replace(from, to int, lines ...string) (string, error) {
 	if !reflect.DeepEqual(before, after) {
 		return "", ErrFrontmatter
 	}
-	if strings.TrimSpace(block) == "" {
-		return b.content[:b.fm.open] + b.content[b.fm.body:], nil
-	}
-	return b.content[:b.fm.start] + block + b.content[b.fm.end:], nil
+	return putBlock(b.content, b.fm, block)
 }
 
 // editTags keeps the form of the list, on one line or an item a line.
 func editTags(content string, tags []string) (string, error) {
+	meta, _, _ := parseMeta(content)
+	count := func(list []string, tag string) (n int) {
+		for _, other := range list {
+			if other == tag {
+				n++
+			}
+		}
+		return n
+	}
 	var want []string
 	for _, tag := range tags {
-		if tag = oneLine(tag); tag != "" && !slices.Contains(want, tag) {
+		// A new tag is there once. One the note repeats stays as often as it is.
+		if tag = oneLine(tag); tag != "" && (!slices.Contains(want, tag) || meta != nil && count(want, tag) < count(meta.Tags, tag)) {
 			want = append(want, tag)
 		}
 	}
-	meta, _, _ := parseMeta(content)
 	if meta == nil && len(want) == 0 || meta != nil && slices.Equal(meta.Tags, want) {
 		return content, nil
 	}
@@ -313,7 +319,9 @@ func editTags(content string, tags []string) (string, error) {
 	if b.value == nil {
 		return checkTags(want)(editMeta(content, metaEdit{key: "tags", value: flow}))
 	}
-	if commented(b.value) || slices.ContainsFunc(b.lines[b.from:b.to], loose) {
+	// An entry that is no word is not among the tags, and writing them again would lose it.
+	nested := func(n *yaml.Node) bool { return n.Kind != yaml.ScalarNode }
+	if commented(b.value) || slices.ContainsFunc(items(b.value), nested) || slices.ContainsFunc(b.lines[b.from:b.to], loose) {
 		return "", ErrFrontmatter
 	}
 	var lines []string
@@ -349,6 +357,11 @@ func checkTags(want []string) func(string, error) (string, error) {
 	}
 }
 
+func sameValue(a, b *yaml.Node) bool {
+	var x, y any
+	return a.Decode(&x) == nil && b.Decode(&y) == nil && reflect.DeepEqual(x, y)
+}
+
 // editSources takes out the entries that are not in want and adds the new ones.
 // An entry can hold more than a form shows, so none is ever written again.
 func editSources(content string, want []Source) (string, error) {
@@ -366,7 +379,7 @@ func editSources(content string, want []Source) (string, error) {
 	var drop []int
 	if b.value != nil {
 		for i, item := range items(b.value) {
-			source := Source{scalar(field(item, "resource")), oneLine(scalar(field(item, "title")))}
+			source := Source{oneLine(scalar(field(item, "resource"))), oneLine(scalar(field(item, "title")))}
 			if at := slices.Index(added, source); at >= 0 {
 				added = slices.Delete(added, at, at+1)
 			} else if source.Resource != "" {
@@ -374,6 +387,17 @@ func editSources(content string, want []Source) (string, error) {
 				continue
 			}
 			keep = append(keep, item)
+		}
+		// Two entries can look the same in a form and still say different things: which one was
+		// taken out is not known.
+		for _, i := range drop {
+			gone := items(b.value)[i]
+			for _, item := range keep {
+				if oneLine(scalar(field(item, "resource"))) == oneLine(scalar(field(gone, "resource"))) &&
+					oneLine(scalar(field(item, "title"))) == oneLine(scalar(field(gone, "title"))) && !sameValue(item, gone) {
+					return "", ErrFrontmatter
+				}
+			}
 		}
 	}
 	if len(drop)+len(added) == 0 {
@@ -396,8 +420,7 @@ func editSources(content string, want []Source) (string, error) {
 			return "", ErrFrontmatter
 		}
 		for i, old := range keep {
-			var was, is any
-			if old.Decode(&was) != nil || items(after.value)[i].Decode(&is) != nil || !reflect.DeepEqual(was, is) {
+			if !sameValue(old, items(after.value)[i]) {
 				return "", ErrFrontmatter
 			}
 		}

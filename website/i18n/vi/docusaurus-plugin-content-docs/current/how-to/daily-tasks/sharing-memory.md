@@ -108,7 +108,7 @@ Nếu ghi chú vẫn chưa được lập chỉ mục sau khi lưu, chọn **Th�
 
 Chọn **N mục cần kiểm tra** để mở **Kiểm tra bộ nhớ**. Với một liên kết hỏng, xem lại bất kỳ đề xuất thay thế hoặc loại bỏ nào và chọn **Sửa mục này**. Văn bản bên cạnh liên kết bị loại bỏ được giữ lại. Tự chỉnh sửa Markdown nếu không đề xuất nào phù hợp.
 
-Cây liệt kê các tiêu đề trong các thư mục lồng nhau. Sau một lần chỉnh sửa bên ngoài, chọn **Làm mới** bên cạnh hộp tìm kiếm. Mở **Hành động khác** bên cạnh **Chỉnh sửa** để chuyển đổi giữa **Xem nguồn** và **Xem bản xem trước**, sao chép đường dẫn file, mở **Lịch sử**, di chuyển hoặc đổi tên ghi chú, hoặc xóa nó. Các liên kết tương đối mở các ghi chú khác trong trình xem.
+Cây liệt kê các tiêu đề trong các thư mục lồng nhau. Sau một lần chỉnh sửa bên ngoài, chọn **Làm mới** bên cạnh hộp tìm kiếm. **Xem trong cửa sổ lớn** bên cạnh **Sửa** cho ghi chú dài nhiều chỗ hơn. Mở **Thêm thao tác** bên cạnh đó để chuyển đổi giữa **Xem nguồn** và **Xem bản xem trước**, sao chép đường dẫn file, mở **Lịch sử**, di chuyển hoặc đổi tên ghi chú, hoặc xóa nó. Các liên kết tương đối mở các ghi chú khác trong trình xem.
 
 ![Trình duyệt Bộ nhớ hai ngăn tiếng Anh với wiki đã mở rộng](/img/memory-tree-demo.png)
 
@@ -265,7 +265,7 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 Thêm một dòng riêng như `> Keywords: phát hành, CI` dưới tiêu đề để tìm phần đó bằng từ khóa. Khi hướng dẫn hết hiệu lực, chọn **Lưu trữ ghi chú** trong menu của ghi chú và ghi lý do. Nội dung vẫn còn trong thư mục với ngày và lý do trong frontmatter của nó. Chọn **Khôi phục** để dùng lại. Để tìm trong lịch sử, bật **Bao gồm ghi chú đã lưu trữ**. Kiểm tra cả liên kết cũ trong chỉ mục.
 
-Chọn **Bộ nhớ → Thay đổi gần đây** để xem 7, 30 hoặc 90 ngày. Git cho biết thay đổi so với đầu kỳ. Khi không có lịch sử Git phù hợp, danh sách hiển thị những gì Skillshare đã ghi trong [`log.md`](/docs/reference/commands/extras#change-log): mỗi ghi chú một lần, kèm các sự kiện trong kỳ. Thư mục bộ nhớ mới có giữ nhật ký này. Để bắt đầu trong một thư mục bạn đang dùng, chọn **Bật nhật ký thay đổi** trong hộp thoại này, hoặc chạy `skillshare extras memory init --log`. Cả hai cách đều chỉ thêm một khóa vào chỉ mục và giữ nguyên các ghi chú. Khi không có nhật ký, bạn chỉ thấy thời gian sửa file. Một nhãn ở trên cùng cho biết đã dùng cách nào trong ba cách. Nó chỉ đọc lịch sử cục bộ, không tải gì về và không bao giờ hiển thị nội dung ghi chú. Bên dưới danh sách là các mục mà **Kiểm tra bộ nhớ** tìm thấy lúc này.
+Chọn **Bộ nhớ → Thay đổi gần đây** để xem 7, 30 hoặc 90 ngày. Git cho biết thay đổi so với đầu kỳ. Khi không có lịch sử Git phù hợp, danh sách hiển thị những gì Skillshare đã ghi trong [`log.md`](/docs/reference/commands/extras#change-log): mỗi ghi chú một lần, kèm các sự kiện trong kỳ. Thư mục bộ nhớ mới có giữ nhật ký này. Để bắt đầu trong một thư mục bạn đang dùng, chọn **Bật nhật ký thay đổi** trong hộp thoại này, hoặc chạy `skillshare extras memory init --log`. Cả hai cách đều thêm một khóa vào chỉ mục, tạo `learned.md` nếu còn thiếu và giữ nguyên các ghi chú. Khi không có nhật ký, bạn chỉ thấy thời gian sửa file. Một dòng bên dưới danh sách cho biết đã dùng cách nào trong ba cách. Nó chỉ đọc lịch sử cục bộ, không tải gì về và không bao giờ hiển thị nội dung ghi chú. Chọn một ghi chú để đi tới ghi chú đó. Bên dưới danh sách là vài mục đầu tiên mà **Kiểm tra bộ nhớ** tìm thấy lúc này; chọn một mục để mở phần kiểm tra ngay tại đó.
 
 ```bash
 version=$(skillshare extras memory show ci.md --json -g | jq -r '.version')

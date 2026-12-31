@@ -7,6 +7,7 @@ import type { MemoryIndex, MemoryNote, MemoryPropertyState, MemorySource } from 
 import { useT } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
+import ConfirmDialog from '../ConfirmDialog';
 import DateField from '../DateField';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
@@ -52,6 +53,10 @@ export default function PropertiesDialog({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  // ✕, Esc and the backdrop ask before what was typed is dropped.
+  const close = () => (dirty ? setDiscarding(true) : onClose());
   const { data, error } = useQuery({
     queryKey: queryKeys.memory.properties(note.path, content),
     queryFn: () => api.planMemoryProperties(note.path, content, {}),
@@ -61,14 +66,14 @@ export default function PropertiesDialog({
   return (
     <DialogShell
       open
-      onClose={onClose}
-      preventClose={busy}
+      onClose={close}
+      preventClose={busy || discarding}
       padding="none"
       ariaLabel={t('memory.properties')}
     >
       <DialogHeader
         title={t('memory.properties.title', { name: titleOf(note) })}
-        onClose={onClose}
+        onClose={close}
         closeDisabled={busy}
       />
       {data ? (
@@ -81,7 +86,9 @@ export default function PropertiesDialog({
           draft={draft}
           busy={busy}
           setBusy={setBusy}
+          onDirty={setDirty}
           onApply={onApply}
+          onCancel={close}
           onClose={onClose}
         />
       ) : (
@@ -104,6 +111,15 @@ export default function PropertiesDialog({
           </div>
         </>
       )}
+      <ConfirmDialog
+        open={discarding}
+        title={t('config.discard.title')}
+        message={t('config.discard.message')}
+        confirmText={t('config.discard.confirmText')}
+        variant="danger"
+        onCancel={() => setDiscarding(false)}
+        onConfirm={onClose}
+      />
     </DialogShell>
   );
 }
@@ -151,15 +167,15 @@ function TagField({
       >
         {tags.length > 0 && (
           <ul className="contents">
-            {tags.map((name) => (
-              <li key={name} className="ss-tag">
+            {tags.map((name, at) => (
+              <li key={`${at}:${name}`} className="ss-tag">
                 <bdi>{name}</bdi>
                 <button
                   type="button"
                   aria-label={t('memory.properties.remove', { name })}
                   disabled={disabled}
                   onClick={() => {
-                    onTags(tags.filter((other) => other !== name));
+                    onTags(tags.filter((_, i) => i !== at));
                     field.current?.focus();
                   }}
                 >
@@ -278,6 +294,9 @@ function SourceField({
             ref={first}
             autoFocus
             aria-label={t('memory.properties.sourceResource')}
+            // A title alone names no source, and saving would drop it without a word.
+            required={!!typed.title.trim()}
+            pattern={typed.title.trim() ? '.*\\S.*' : undefined}
             placeholder={t('memory.properties.sourceResource')}
             value={typed.resource}
             onChange={(e) => onTyped({ ...typed, resource: e.target.value })}
@@ -309,7 +328,9 @@ function Fields({
   draft,
   busy,
   setBusy,
+  onDirty,
   onApply,
+  onCancel,
   onClose,
 }: {
   state: MemoryPropertyState;
@@ -320,7 +341,11 @@ function Fields({
   draft: boolean;
   busy: boolean;
   setBusy: (busy: boolean) => void;
+  /** Something typed here is not saved yet. */
+  onDirty: (dirty: boolean) => void;
   onApply: (content: string) => Promise<void> | void;
+  /** Leaves the form, with a question when something is not saved. */
+  onCancel: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -344,12 +369,17 @@ function Fields({
     const title = source.title.trim();
     return resource ? [...sources, title ? { resource, title } : { resource }] : sources;
   };
-  const edits = propertyEdits(from, {
-    ...form,
-    tags: withTags(form.tags, tag),
-    sources: withSource(form.sources),
-  });
-  const dirty = Object.keys(edits).length > 0;
+  const edits = propertyEdits(
+    from,
+    {
+      ...form,
+      tags: withTags(form.tags, tag),
+      sources: withSource(form.sources),
+    },
+    state.metadata?.stale_after,
+  );
+  const dirty = Object.keys(edits).length > 0 || !!source.title.trim();
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
   const addSource = () => {
     set({ sources: withSource(form.sources) });
     setSource({ resource: '', title: '' });
@@ -522,7 +552,7 @@ function Fields({
         <span className="basis-full text-[12px] text-ink-3 sm:min-w-[140px] sm:flex-1 sm:basis-0">
           {t('memory.properties.keeps')}
         </span>
-        <Button variant="ghost" onClick={onClose} disabled={busy}>
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>
           {t('common.cancel')}
         </Button>
         <Button type="submit" variant="primary" loading={busy} disabled={!dirty || stale}>

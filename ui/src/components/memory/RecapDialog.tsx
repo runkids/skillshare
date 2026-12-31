@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, TriangleAlert } from 'lucide-react';
+import { ChevronRight, FileText, TriangleAlert } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import type { MemoryIndex, MemoryNote } from '../../api/memory';
@@ -14,7 +14,14 @@ import SegmentedControl from '../SegmentedControl';
 import Spinner from '../Spinner';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { findingText } from './findingText';
-import { logFiles, memoryErrorMessage, recapGroups, recapKinds } from './memoryView';
+import {
+  findingKey,
+  logFiles,
+  memoryErrorMessage,
+  recapGroups,
+  recapKinds,
+  recapLimits,
+} from './memoryView';
 
 const PERIODS = ['7', '30', '90'] as const;
 
@@ -31,12 +38,14 @@ export default function RecapDialog({
   /** Left out until the folder is set up, when there is nothing to turn on. */
   index?: MemoryIndex;
   onOpen: (path: string) => void;
-  onChecks: () => void;
+  /** Opens the check, at one finding when a key names it. */
+  onChecks: (finding?: string) => void;
   onClose: () => void;
 }) {
   const t = useT();
   const { locale } = useI18n();
   const periodId = useId();
+  const checksId = useId();
   const [days, setDays] = useState<(typeof PERIODS)[number]>('7');
   const { data, error } = useQuery({
     queryKey: queryKeys.memory.recap(Number(days)),
@@ -45,15 +54,30 @@ export default function RecapDialog({
   });
   const there = new Set(notes.map((note) => note.path));
   const { groups, hidden } = recapGroups(data?.suggestions ?? []);
+  const found = groups.reduce((sum, group) => sum + group.findings.length, hidden);
   const kinds = recapKinds(data?.counts ?? {});
   // How the period was read and what that leaves out, in one quiet place under the list.
-  const limits = data?.limitations.filter(({ code }) => code !== data.mode) ?? [];
+  const limits = data ? recapLimits(data) : [];
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
   const [starting, setStarting] = useState(false);
   const [refused, setRefused] = useState('');
-  const logLine = useRef<HTMLParagraphElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+  /** That the log is on is news only when it was turned on here. */
+  const [wasOff] = useState(!!index && !index.log);
   const files = logFiles(index, notes);
+  // A history that starts inside the period says so among the limits.
+  const how =
+    data?.mode === 'file_times'
+      ? t('memory.recap.fileTimes')
+      : data?.mode === 'log'
+        ? t('memory.recap.log')
+        : data?.baseline
+          ? t('memory.recap.git', {
+              commit: data.baseline.slice(0, 7),
+              date: formatDateTime(data.baseline_date ?? '', locale),
+            })
+          : '';
   const startLog = async () => {
     setStarting(true);
     setRefused('');
@@ -172,51 +196,60 @@ export default function RecapDialog({
               </div>
             )}
             {groups.length > 0 && (
-              <div className="ss-note warn !items-start">
-                <TriangleAlert size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <h3 className="text-[13px] font-semibold">{t('memory.recap.suggestions')}</h3>
-                  <ul className="flex flex-col gap-1 text-[13px] text-ink-2">
-                    {groups.map(({ code, findings }) => (
-                      <li key={code} className="flex items-baseline gap-2">
-                        <span className="min-w-0 [overflow-wrap:anywhere]">
-                          {/* Several sources may be unchecked for different reasons: no one title fits. */}
-                          {code === 'source_missing' && findings.length > 1
-                            ? t('memory.fix.source_missing.group')
-                            : findingText(findings[0], notes, t).title}
-                        </span>
-                        {findings.length > 1 && (
-                          <span className="shrink-0 text-[12px] text-ink-3 tabular-nums">
-                            ×{findings.length}
+              <section aria-labelledby={checksId} className="flex flex-col gap-2">
+                <h3 id={checksId} className="text-[13px] font-semibold">
+                  {t(plural('memory.check.count', found), { count: found })}
+                </h3>
+                <div className="ss-list !shadow-none">
+                  {groups.map(({ code, findings }) => {
+                    const { title, problem, reason } = findingText(findings[0], notes, t);
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        className="ss-r link w-full !gap-3 text-start"
+                        onClick={() => onChecks(findingKey(findings[0]))}
+                      >
+                        <TriangleAlert size={15} aria-hidden className="shrink-0 text-warn" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5 [overflow-wrap:anywhere] [text-spacing-trim:trim-start]">
+                          <span className="text-[13px] font-medium">
+                            {/* Several sources may be unchecked for different reasons: no one title fits. */}
+                            {code === 'source_missing' && findings.length > 1
+                              ? t('memory.fix.source_missing.group')
+                              : title}
+                            {findings.length > 1 && (
+                              <span className="ms-2 text-[12px] font-normal text-ink-3 tabular-nums">
+                                ×{findings.length}
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                          <span className="line-clamp-2 text-[12px] text-ink-3">
+                            {/* That a note is not listed is all its title says: tell why it matters. */}
+                            {code === 'unindexed' ? reason : problem}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          size={15}
+                          aria-hidden
+                          className="shrink-0 text-ink-3 rtl:rotate-180"
+                        />
+                      </button>
+                    );
+                  })}
                   {hidden > 0 && (
-                    <span className="text-[12px] text-ink-3">
+                    <button
+                      type="button"
+                      className="ss-r link !min-h-10 w-full text-start text-[12.5px] text-ink-2"
+                      onClick={() => onChecks()}
+                    >
                       {t(plural('memory.check.left', hidden), { count: hidden })}
-                    </span>
+                    </button>
                   )}
                 </div>
-                <Button variant="secondary" size="sm" className="shrink-0" onClick={onChecks}>
-                  {t('memory.check.title')}
-                </Button>
-              </div>
+              </section>
             )}
-            <div className="flex flex-col gap-1 pt-3 text-[12px] leading-[1.6] text-ink-3 [border-top:var(--sep)] [overflow-wrap:anywhere]">
-              <p>
-                {data.mode === 'file_times'
-                  ? t('memory.recap.fileTimes')
-                  : data.mode === 'log'
-                    ? t('memory.recap.log')
-                    : data.baseline
-                      ? t('memory.recap.git', {
-                          commit: data.baseline.slice(0, 7),
-                          date: formatDateTime(data.baseline_date ?? '', locale),
-                        })
-                      : t('memory.recap.gitStart')}
-              </p>
+            <div className="flex flex-col gap-1.5 text-[12px] leading-[1.6] text-ink-3 [overflow-wrap:anywhere]">
+              {how && <p>{how}</p>}
               {limits.map(({ code, paths = [] }) => (
                 <p key={code}>
                   {t(`memory.recap.limit.${code}`, undefined, code)}
@@ -228,10 +261,10 @@ export default function RecapDialog({
                   )}
                 </p>
               ))}
-              {index && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {index && (!index.log || wasOff) && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <p
-                    ref={logLine}
+                    ref={line}
                     tabIndex={-1}
                     role="status"
                     className="min-w-0 flex-1 basis-[240px] outline-none"
@@ -284,7 +317,7 @@ export default function RecapDialog({
         loading={starting}
         onCancel={() => setAsking(false)}
         onConfirm={() => void startLog()}
-        focusNext={() => logLine.current}
+        focusNext={() => line.current}
       />
     </DialogShell>
   );

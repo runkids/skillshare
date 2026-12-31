@@ -69,8 +69,18 @@ func editMeta(content string, edits ...metaEdit) (string, error) {
 	if !reflect.DeepEqual(before, after) {
 		return "", ErrFrontmatter
 	}
-	if block == "" {
+	return putBlock(content, fm, block)
+}
+
+// putBlock writes block in place of the one at fm. A block without a key would be
+// read as Markdown, so a blank one goes, and one that still holds a comment is
+// refused: the comment would show up as a heading of the note.
+func putBlock(content string, fm frontmatter, block string) (string, error) {
+	if strings.TrimSpace(block) == "" {
 		return content[:fm.open] + content[fm.body:], nil
+	}
+	if mapping, _ := yamlMapping(block); mapping == nil {
+		return "", ErrFrontmatter
 	}
 	return content[:fm.start] + block + content[fm.end:], nil
 }

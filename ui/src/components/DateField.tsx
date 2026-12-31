@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DayPicker, type DayPickerProps } from 'react-day-picker';
@@ -76,6 +76,19 @@ export default function DateField({ label, value, onChange, min, disabled }: Dat
     trigger.current?.focus();
   };
   useDismiss(panel, open, (e) => e.type === 'mousedown' && setOpen(false), trigger);
+  const escape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    // The month takes the key, wherever a press on its plain parts left the focus; the dialog
+    // around the field stays.
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  });
+  useEffect(() => {
+    if (!open) return;
+    document.addEventListener('keydown', escape, true);
+    return () => document.removeEventListener('keydown', escape, true);
+  }, [open]);
   const pick = (day: string) => {
     onChange(day);
     close();
@@ -122,12 +135,6 @@ export default function DateField({ label, value, onChange, min, disabled }: Dat
               ...pos,
               width: WIDTH,
               transformOrigin: pos.top === undefined ? 'bottom' : 'top',
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Escape') return;
-              // The month takes the key; the dialog around the field stays.
-              e.stopPropagation();
-              close();
             }}
           >
             <FocusTrap inside={panel}>

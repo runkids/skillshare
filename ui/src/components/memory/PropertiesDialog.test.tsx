@@ -74,6 +74,63 @@ it('keeps the status picked while taking a replacement out', async () => {
   expect(lastEdits()).toEqual({ superseded_by: '', status: 'draft' });
 });
 
+it('saves a tag and a source that were typed but not added yet', async () => {
+  const { onApply } = open({});
+  await userEvent.type(await screen.findByLabelText('Tags'), 'ci');
+  await userEvent.click(screen.getByRole('button', { name: 'Add a source' }));
+  await userEvent.type(screen.getByLabelText('Link or file'), './b.md');
+  await userEvent.type(screen.getByLabelText('Title (optional)'), 'B');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onApply).toHaveBeenCalled());
+  expect(lastEdits()).toEqual({ tags: ['ci'], sources: [{ resource: './b.md', title: 'B' }] });
+});
+
+it('closes only the month on Escape, and keeps what was typed', async () => {
+  const { onClose } = open({});
+  await userEvent.type(await screen.findByLabelText('Type'), 'guide');
+  await userEvent.click(screen.getByRole('button', { name: /Next review/ }));
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('grid')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Type')).toHaveValue('guide');
+});
+
+it('closes only the month on Escape when no field has the focus', async () => {
+  const { onClose } = open({});
+  await userEvent.type(await screen.findByLabelText('Type'), 'guide');
+  await userEvent.click(screen.getByRole('button', { name: /Next review/ }));
+  (document.activeElement as HTMLElement).blur();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('grid')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Type')).toHaveValue('guide');
+});
+
+it('asks before what was typed is dropped', async () => {
+  const { onClose } = open({});
+  await userEvent.type(await screen.findByLabelText('Type'), 'guide');
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(onClose).not.toHaveBeenCalled();
+  await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('does not save a source title that names no source', async () => {
+  const { onApply, onClose } = open({});
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a source' }));
+  await userEvent.type(screen.getByLabelText('Title (optional)'), 'Docs');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onApply).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Title (optional)')).toHaveValue('Docs');
+  // A space is no address either.
+  await userEvent.type(screen.getByPlaceholderText('Link or file'), ' ');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onApply).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 it('stops when the note changed elsewhere, and keeps what was typed', async () => {
   const { onClose } = open(
     {},

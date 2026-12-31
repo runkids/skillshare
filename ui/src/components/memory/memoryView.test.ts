@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ApiError } from '../../api/client';
-import type { MemoryBrief, MemoryFinding, MemoryNote } from '../../api/memory';
+import type { MemoryBrief, MemoryFinding, MemoryNote, MemoryRecap } from '../../api/memory';
 import { translate, type TranslationParams } from '../../i18n';
 import {
   agentPrompt,
@@ -22,6 +22,7 @@ import {
   charCount,
   topicAbove,
   recapGroups,
+  recapLimits,
   recallExcerpt,
   statusText,
   titleOf,
@@ -255,6 +256,29 @@ it('summarizes repeated findings and counts those outside the first three groups
     ['archived_link', 2],
   ]);
   expect(result.hidden).toBe(1);
+});
+
+it('names what a recap could not see, but not that there is no history, nor a note twice', () => {
+  const shown = (limitations: MemoryRecap['limitations'], suggestions: MemoryFinding[] = []) =>
+    recapLimits({ mode: 'file_times', limitations, suggestions } as MemoryRecap).map(
+      ({ code }) => code,
+    );
+  expect(
+    shown([
+      { code: 'file_times' },
+      { code: 'no_git' },
+      { code: 'untracked_root' },
+      { code: 'log_empty' },
+      { code: 'shallow_history' },
+    ]),
+  ).toEqual(['shallow_history']);
+  const unreadable = { code: 'unreadable', paths: ['a.md', 'b.md'] };
+  expect(
+    shown([unreadable], [finding('unreadable', 'a.md'), finding('unreadable', 'b.md')]),
+  ).toEqual([]);
+  expect(
+    shown([unreadable], [finding('unreadable', 'a.md'), finding('large_index', 'b.md')]),
+  ).toEqual(['unreadable']);
 });
 
 it('keeps matching index entries on separate lines as plain text', () => {

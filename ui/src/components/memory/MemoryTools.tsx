@@ -42,23 +42,21 @@ export default function MemoryTools({ onOpen }: { onOpen: (dialog: MemoryDialog)
             style={arriving ? { transitionDelay: `${200 + i * 60}ms` } : undefined}
             onClick={() => onOpen({ kind })}
           >
-            <span className="flex min-w-0 items-start gap-2.5 transition-[scale] duration-[120ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:group-active:scale-[0.97]">
-              <Icon
-                size={16}
-                aria-hidden
-                className="mt-0.5 shrink-0 text-ink-2 transition-colors duration-150 group-hover:text-ink"
-              />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold">
-                  {t(label)}
-                  <ArrowRight
-                    size={13}
-                    aria-hidden
-                    className="shrink-0 opacity-0 transition-[opacity,translate] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:-translate-x-1 motion-safe:group-hover:translate-x-0 motion-safe:group-focus-visible:translate-x-0 rtl:rotate-180"
-                  />
-                </span>
-                <span className="text-[12.5px] text-ink-2">{t(hint)}</span>
+            <span className="flex min-w-0 flex-col gap-1 transition-[scale] duration-[120ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:group-active:scale-[0.97]">
+              <span className="flex items-center gap-2 text-[13px] font-semibold">
+                <Icon
+                  size={16}
+                  aria-hidden
+                  className="shrink-0 text-ink-2 transition-colors duration-150 group-hover:text-ink"
+                />
+                {t(label)}
+                <ArrowRight
+                  size={13}
+                  aria-hidden
+                  className="shrink-0 opacity-0 transition-[opacity,translate] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:-translate-x-1 motion-safe:group-hover:translate-x-0 motion-safe:group-focus-visible:translate-x-0 rtl:rotate-180"
+                />
               </span>
+              <span className="text-[12.5px] text-ink-2">{t(hint)}</span>
             </span>
           </button>
         ))}

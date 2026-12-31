@@ -196,6 +196,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   ompExtensionsChanged: { args: ['omp'], stale: ['omp', ...P] },
 
   backupsChanged: ['backups'],
+  fileBackupsChanged: ['fileBackups'],
   backupLimitsSaved: ['backups', 'config'],
   backupRestored: ['backups', ...T],
   logsCleared: ['log', 'logStats'],

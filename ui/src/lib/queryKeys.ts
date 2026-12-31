@@ -41,10 +41,13 @@ export const queryKeys = {
   backups: ['backups'] as const,
   restoreValidate: (timestamp: string, target: string) =>
     ['restore-validate', timestamp, target] as const,
+  /** Not under `file-backups`: what a dialog shows must not change because something else did. */
+  fileCleanup: (request: object) => ['file-cleanup', request] as const,
   fileBackups: {
     all: ['file-backups'] as const,
     versions: (path: string) => ['file-backups', 'versions', path] as const,
     version: (path: string, id: string) => ['file-backups', 'version', path, id] as const,
+    retention: ['file-backups', 'retention'] as const,
   },
   trash: ['trash'] as const,
   gitStatus: ['git-status'] as const,
