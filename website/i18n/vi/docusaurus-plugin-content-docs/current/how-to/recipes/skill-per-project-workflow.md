@@ -40,7 +40,7 @@ Các skill được đặt trong `.skillshare/skills/`.
 skillshare sync -p
 ```
 
-Thao tác này tạo các symlink từ `.skillshare/skills/` vào các thư mục target cấp dự án (ví dụ `.claude/skills/`, `.cursor/skills/`).
+Thao tác này tạo các symlink từ `.skillshare/skills/` vào các thư mục target cấp dự án (ví dụ `.claude/skills/`, `.agents/skills/`).
 
 ### Bước 4: Commit vào kiểm soát phiên bản
 

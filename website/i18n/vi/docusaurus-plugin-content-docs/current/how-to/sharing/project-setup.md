@@ -163,7 +163,7 @@ Target hỗ trợ cả tên đã biết và đường dẫn tùy chỉnh:
 # .skillshare/config.yaml
 targets:
   - claude                    # Tên đã biết → .claude/skills/
-  - cursor                         # Tên đã biết → .cursor/skills/
+  - cursor                         # Tên đã biết → .agents/skills/
   - name: custom-tool              # Đường dẫn tùy chỉnh
     path: ./tools/ai/skills        # Tương đối so với thư mục gốc dự án
   - name: another-tool
@@ -240,10 +240,10 @@ Alice làm việc trên một ứng dụng tài chính và một dashboard marke
 
 ```bash
 cd ~/finance-app
-skillshare status     # Hiển thị skill dự án tài chính + skill tổ chức ở target toàn hệ thống
+skillshare status     # Chỉ hiển thị skill của dự án tài chính
 
 cd ~/marketing-dash
-skillshare status     # Hiển thị skill dự án marketing + cùng skill tổ chức
+skillshare status     # Chỉ hiển thị skill của dự án marketing
 ```
 
 Mỗi dự án có ngữ cảnh riêng, trong khi tiêu chuẩn tổ chức áp dụng toàn cục.

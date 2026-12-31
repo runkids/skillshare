@@ -157,7 +157,7 @@ edit과 제거는 트랜잭션이 아닙니다. 이후의 분리나 저장이 �
 
 프로젝트는 두 곳 중 한 곳에 저장됩니다.
 
-- **`config.yaml`**(`origin: shared`, 기본값). 이 설정 파일을 쓰는 모든 기기에 프로젝트가 적용됩니다. 예를 들어 dotfiles나 `skillshare push`를 사용하는 경우입니다.
+- **`config.yaml`**(`origin: shared`, 기본값). dotfiles 등으로 같은 설정 파일을 공유하는 기기에 프로젝트가 적용됩니다. `skillshare push`는 `config.yaml`을 제외합니다.
 - **이 기기에만**(`origin: local`). 설정 디렉터리 밖의 레지스트리이며, 한 기기에만 있는 폴더를 위한 것입니다.
 
 `project add`는 `--machine-local`을 붙이지 않으면 `config.yaml`에 저장합니다. 기기 전용을 기본값으로 바꾸려면 `config.yaml`에 [`projects_storage: machine-local`](/docs/reference/targets/configuration#projects-storage)을 설정하세요. 이 경우 `--shared`로 프로젝트 하나만 `config.yaml`에 저장할 수 있습니다. 대시보드의 **프로젝트 추가** 대화상자도 같은 선택지를 제공하며 이 설정을 초기값으로 사용합니다. 편집과 제거는 프로젝트가 저장된 곳에서 이루어집니다.

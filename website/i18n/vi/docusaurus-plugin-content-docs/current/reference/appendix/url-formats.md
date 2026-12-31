@@ -157,7 +157,7 @@ skillshare install ./local-skill
 skillshare install D:\skills\my-skill
 ```
 
-Cài đặt cục bộ **sao chép** file (không tạo symlink) và không cập nhật được qua `skillshare update`.
+Cài đặt cục bộ **sao chép** file. [`skillshare update`](../commands/update.md) có thể cập nhật bản sao từ đường dẫn ban đầu. Hãy lưu các chỉnh sửa của bản sao ở nơi khác trước khi cập nhật.
 
 Một source bắt đầu bằng `-` hoặc chứa ký tự điều khiển sẽ bị từ chối, và URL `ssh://` mà user hoặc host bắt đầu bằng `-` cũng vậy, vì git sẽ đọc nó như một tùy chọn. Với thư mục cục bộ có tên bắt đầu bằng `-`, hãy thêm tiền tố `./`, ví dụ `skillshare install ./-my-skill`.
 

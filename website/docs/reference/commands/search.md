@@ -71,7 +71,7 @@ in it are not installed; `search` prints the command that adds them.
 | `--hub [URL]` | Search from a hub index (default: [skillshare-hub](https://github.com/runkids/skillshare-hub); or custom URL/path) |
 | `--list`, `-l` | List results only, no install prompt |
 | `--json` | Output as JSON (for scripting) |
-| `--limit N`, `-n N` | Maximum results (default: 20, max: 100) |
+| `--limit N`, `-n N` | GitHub returns 20 results by default, up to 100. With `--hub`, all matches are returned unless you set a limit. |
 | `--help`, `-h` | Show help |
 
 :::tip Auto-detection

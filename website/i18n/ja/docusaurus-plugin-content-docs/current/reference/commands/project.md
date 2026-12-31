@@ -157,7 +157,7 @@ edit と削除はトランザクションではありません。後続の切り
 
 project は次の 2 か所のどちらかに保存されます。
 
-- **`config.yaml`**（`origin: shared`、デフォルト）。この設定ファイルを使うすべてのマシンに project が反映されます。たとえば dotfiles や `skillshare push` を使う場合です。
+- **`config.yaml`**（`origin: shared`、デフォルト）。同じ設定ファイルを dotfiles などで共有するマシンにプロジェクトが反映されます。`skillshare push` は `config.yaml` を除外します。
 - **このマシンだけ**（`origin: local`）。設定ディレクトリの外にあるレジストリで、1 台のマシンにしかないフォルダー向けです。
 
 `project add` は、`--machine-local` を付けない限り `config.yaml` に保存します。マシン固有をデフォルトにするには、`config.yaml` に [`projects_storage: machine-local`](/docs/reference/targets/configuration#projects-storage) を設定します。その場合、`--shared` で 1 つの project だけを `config.yaml` に保存できます。ダッシュボードの **プロジェクトを追加** ダイアログも同じ選択肢を提供し、この設定を初期値にします。編集と削除は project が保存されている場所で行われます。

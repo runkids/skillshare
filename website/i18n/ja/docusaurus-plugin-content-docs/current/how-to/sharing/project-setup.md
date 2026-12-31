@@ -170,7 +170,7 @@ Target は既知の名前とカスタムパスの両方に対応しています�
 # .skillshare/config.yaml
 targets:
   - claude                    # 既知の名前 → .claude/skills/
-  - cursor                         # 既知の名前 → .cursor/skills/
+  - cursor                         # 既知の名前 → .agents/skills/
   - name: custom-tool              # カスタムパス
     path: ./tools/ai/skills        # プロジェクトルートからの相対パス
   - name: another-tool
@@ -247,10 +247,10 @@ Alice は金融アプリとマーケティングダッシュボードに取り�
 
 ```bash
 cd ~/finance-app
-skillshare status     # システム全体の Target にある金融プロジェクトの Skill + 組織の Skill を表示
+skillshare status     # 金融プロジェクトの Skill だけを表示
 
 cd ~/marketing-dash
-skillshare status     # マーケティングプロジェクトの Skill + 同じ組織の Skill を表示
+skillshare status     # マーケティングプロジェクトの Skill だけを表示
 ```
 
 各プロジェクトが独自のコンテキストを持ちながら、組織の標準はグローバルに適用されます。

@@ -66,7 +66,7 @@ name: my-skill
 
 **Rules:**
 - Chữ cái thường, số, dấu gạch ngang, dấu gạch dưới
-- Phải bắt đầu bằng một chữ cái hoặc số
+- Phải bắt đầu bằng một chữ cái hoặc dấu gạch dưới (`skillshare new` từ chối tên bắt đầu bằng số)
 - Nên là duy nhất trên tất cả các skill
 
 **Ví dụ:**
