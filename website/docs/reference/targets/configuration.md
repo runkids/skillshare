@@ -123,7 +123,7 @@ extras:
     source: ~/company-shared/rules   # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Files to ignore during sync
@@ -773,7 +773,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:

@@ -346,7 +346,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules          # merge (default): per-file symlinks
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy                     # copy: real file copies
 ```
 
