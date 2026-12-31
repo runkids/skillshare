@@ -391,6 +391,9 @@ targets:
       global: "~/.fx/AGENTS.md"
       project: "AGENTS.md"
   - name: gemini
+    # ~/.gemini itself is shared with Antigravity, so it doesn't show that the
+    # Gemini CLI is installed. The skills folder does: the CLI creates it.
+    detect: "~/.gemini/skills"
     skills:
       global: "~/.gemini/skills"
       project: ".gemini/skills"

@@ -401,6 +401,36 @@ func TestDiscover_OMPAccountAndPiOnly(t *testing.T) {
 	}
 }
 
+// ~/.gemini is also Antigravity's home, so it must not offer the Gemini CLI.
+func TestDiscover_GeminiNeedsItsOwnSkillsFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, dir := range []string{".gemini/config/skills", ".gemini/antigravity", ".gemini/antigravity-cli"} {
+		if err := os.MkdirAll(filepath.Join(home, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := &config.Config{Targets: map[string]config.TargetConfig{}}
+	for _, agent := range detectNewAgents(cfg) {
+		if agent.name == "gemini" {
+			t.Fatal("Antigravity's ~/.gemini offered the Gemini CLI")
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".gemini", "skills"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, agent := range detectNewAgents(cfg) {
+		if agent.name == "gemini" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("discover did not find the Gemini CLI once ~/.gemini/skills exists")
+	}
+}
+
 func TestInspectRemote_PreservesRootIgnore(t *testing.T) {
 	repo := t.TempDir()
 	for _, name := range []string{"skills/public", "skills/private", "other/demo"} {

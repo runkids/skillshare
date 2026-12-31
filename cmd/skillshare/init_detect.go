@@ -60,7 +60,9 @@ func installedUniversalAlias(name string, target config.TargetConfig, defaultTar
 // detectedByOwnFolder reports whether only the tool's own folder shows that it is
 // installed. Pi and OMP may share a skills folder, and Roam can be installed
 // as a desktop app before its skills folder exists.
-func detectedByOwnFolder(name string) bool { return name == "omp" || name == "pi" || name == "pi-roam" }
+func detectedByOwnFolder(name string) bool {
+	return name == "omp" || name == "pi" || name == "pi-roam" || name == "gemini"
+}
 
 func hasTargetInstall(name string) bool {
 	if !detectedByOwnFolder(name) {
