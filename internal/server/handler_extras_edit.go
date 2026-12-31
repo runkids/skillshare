@@ -149,9 +149,8 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 	status, msg := "ok", ""
 	if moved {
 		sourceDir := s.extrasSourceDir(extra)
-		oldMode := syncpkg.ExtraTargetMode(old.Mode, extra.File != "")
 		var errs []string
-		resp["pruned"], _, errs = syncpkg.ClearExtraTarget(extra, sourceDir, oldPath, old.As, oldMode, nil, s.instructionsResolver().TargetDir)
+		resp["pruned"], _, errs = syncpkg.ClearExtraTarget(extra, sourceDir, oldPath, old.As, extraClearMode(extra, old), nil, s.instructionsResolver().TargetDir)
 		results := s.syncExtras(name, false, false)
 		resp["extras"] = results
 		if len(errs) > 0 {
@@ -289,8 +288,7 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 	var pruneErrs []string
 	if relink {
 		for _, t := range extra.Targets {
-			mode := syncpkg.ExtraTargetMode(t.Mode, extra.File != "")
-			_, _, errs := syncpkg.ClearExtraTarget(extra, oldSource, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, mode, nil, s.instructionsResolver().TargetDir)
+			_, _, errs := syncpkg.ClearExtraTarget(extra, oldSource, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, extraClearMode(extra, t), nil, s.instructionsResolver().TargetDir)
 			pruneErrs = append(pruneErrs, errs...)
 		}
 	}
@@ -311,6 +309,16 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 		"name": next.Name, "from": name, "source": next.Source, "scope": "ui",
 	}, msg)
 	writeJSON(w, resp)
+}
+
+// extraClearMode is the mode to clear target t of extra with. A directory extra
+// in merge mode keeps that mode where file links are unavailable, as its copies
+// are then found in the target's manifest.
+func extraClearMode(extra config.ExtraConfig, t config.ExtraTargetConfig) string {
+	if extra.File != "" {
+		return syncpkg.ExtraTargetMode(t.Mode, true)
+	}
+	return syncpkg.EffectiveMode(t.Mode)
 }
 
 // storedExtraSource is dir as an extra's source field: absolute in global

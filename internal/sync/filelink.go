@@ -305,16 +305,59 @@ func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir 
 	}
 }
 
-// linkCopiesFrom returns the unedited copies made in place of links into sourceDir.
+// heldByOther reports whether rel is an agent's copy, or was made from the
+// source folder of another extra that still has the file. Such a copy stays with
+// its maker, as a link would, when this extra has the same content for it.
+func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
+	key := filepath.ToSlash(rel)
+	if t.m.Origins[key] != "" {
+		return true
+	}
+	dir := t.m.SourceDirs[key]
+	if dir == "" || dir == sourceDir {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(dir, rel))
+	return err == nil && !utils.SameDir(dir, sourceDir)
+}
+
+// linkCopiesFrom returns the copies made in place of links into sourceDir. One
+// whose folder is now a link is left out: the file it leads to is not a copy.
 func (t *copyTracker) linkCopiesFrom(sourceDir string) map[string]bool {
 	copies := make(map[string]bool)
+	root := utils.ResolveExisting(t.dir)
 	for key, dir := range t.m.SourceDirs {
-		_, converted := t.m.Sources[key]
-		if rel := filepath.FromSlash(key); !converted && t.owns(rel) && utils.SameDir(dir, sourceDir) {
+		if _, converted := t.m.Sources[key]; converted || !utils.SameDir(dir, sourceDir) {
+			continue
+		}
+		rel := filepath.FromSlash(key)
+		if parent := filepath.Dir(rel); utils.PathsEqual(utils.ResolveExisting(filepath.Join(t.dir, parent)), filepath.Join(root, parent)) {
 			copies[rel] = true
 		}
 	}
 	return copies
+}
+
+// pruneLinkCopies removes the copies made in place of links into sourcePath.
+// Edited ones stay and are the user's from then on.
+func pruneLinkCopies(targetPath, sourcePath string) (int, error) {
+	copies := loadCopyTracker(targetPath)
+	ours := copies.linkCopiesFrom(sourcePath)
+	if len(ours) == 0 {
+		return 0, nil
+	}
+	ours = withoutLinkedSources(ours, sourcePath, targetPath)
+	keep := make(map[string]bool)
+	for key := range copies.m.Managed {
+		if rel := filepath.FromSlash(key); !ours[rel] {
+			keep[rel] = true
+		}
+	}
+	removed, err := copies.pruneOrphans(keep, nil, false)
+	for _, rel := range removed {
+		cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
+	}
+	return len(removed), errors.Join(err, copies.save())
 }
 
 // pruneOrphans removes tracked copies whose name is not in expected, keeping

@@ -458,7 +458,7 @@ skillshare extras rules --remove-target ~/shared/rules
 skillshare extras rules --remove-target ~/shared/rules --prune
 ```
 
-也可以通过 TUI（`e` 键）和 Web UI 的 target 菜单进行操作。在 Web UI 中，**Edit target…** 还能修改 target 的文件夹、文件名和文件筛选，**Edit extra…** 可以重命名 extra 或改用另一个 source 文件夹。修改 target 文件夹或 source 文件夹会立即生效：skillshare 会移除它在旧位置创建的链接（复制的文件会保留），然后同步。重命名不会移动 source 文件夹，而是把它记为该 extra 的 `source`。名为 `agents` 和 `memory` 的 extra 不能重命名。
+也可以通过 TUI（`e` 键）和 Web UI 的 target 菜单进行操作。在 Web UI 中，**Edit target…** 还能修改 target 的文件夹、文件名和文件筛选，**Edit extra…** 可以重命名 extra 或改用另一个 source 文件夹。修改 target 文件夹或 source 文件夹会立即生效：skillshare 会移除它在旧位置创建的链接，以及无法使用文件链接时改为创建的副本，然后同步。`copy` 模式的副本会保留。重命名不会移动 source 文件夹，而是把它记为该 extra 的 `source`。名为 `agents` 和 `memory` 的 extra 不能重命名。
 
 ### `extras remove`
 

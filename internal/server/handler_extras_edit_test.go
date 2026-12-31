@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	ssync "skillshare/internal/sync"
 )
 
 // newDocsExtraServer serves a docs extra holding index.md and draft.md with
@@ -138,6 +139,35 @@ func TestHandleExtrasEdit_NewSourceRelinksTargets(t *testing.T) {
 	}
 	if dest, err := os.Readlink(filepath.Join(tgt, "guide.md")); err != nil || !strings.HasPrefix(dest, newSrc) {
 		t.Errorf("guide.md should link into the new folder, got %q, %v", dest, err)
+	}
+}
+
+func TestHandleExtrasEdit_RemovesCopiesMadeInPlaceOfLinks(t *testing.T) {
+	t.Cleanup(ssync.SetFileLinksForTest(false))
+	newSrc, newTgt := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(newSrc, "guide.md"), []byte("g"), 0644)
+	for name, edit := range map[string]func(s *Server, tgt string) *httptest.ResponseRecorder{
+		"new source": func(s *Server, _ string) *httptest.ResponseRecorder {
+			return serveExtras(s, http.MethodPatch, "/api/extras/docs", `{"source":"`+newSrc+`"}`)
+		},
+		"new target": func(s *Server, tgt string) *httptest.ResponseRecorder {
+			return serveExtras(s, http.MethodPut, "/api/extras/docs/targets", `{"path":"`+tgt+`","target":{"path":"`+newTgt+`"}}`)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _, tgt := newDocsExtraServer(t, config.ExtraTargetConfig{})
+			serveExtras(s, http.MethodPost, "/api/extras/sync", `{"name":"docs"}`)
+			if _, err := os.Stat(filepath.Join(tgt, "index.md")); err != nil {
+				t.Fatal(err)
+			}
+
+			if rr := edit(s, tgt); rr.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+			}
+			if _, err := os.Lstat(filepath.Join(tgt, "index.md")); !os.IsNotExist(err) {
+				t.Errorf("the old copy should be gone, lstat err = %v", err)
+			}
+		})
 	}
 }
 

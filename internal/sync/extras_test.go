@@ -2057,6 +2057,7 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 	const deadLink, liveLink, tracked = "a dead link", "a live link", "a copy in place of a link"
 	const sharedSource = "a link into the source of both"
 	const noLinks = "a copy while links are still unavailable"
+	const filtered = "a copy that the later extra now excludes, without links"
 	for _, tt := range []struct {
 		target config.ExtraTargetConfig // of the earlier extra
 		file   bool                     // the earlier extra is a single-file one
@@ -2075,6 +2076,8 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 		{mode("merge"), false, "file", noLinks, false, 0},
 		{mode("merge"), false, "same", noLinks, false, 0},
 		{mode("merge"), false, "folder", noLinks, false, 1},
+		{mode("merge"), false, "same", filtered, false, 1},
+		{mode("merge"), false, "file", filtered, false, 0},
 		{mode("copy"), false, "file", noLinks, false, 1},
 		{mode("copy"), false, "dead", deadLink, false, 0},
 		{mode("copy"), false, "folder", deadLink, false, 1},
@@ -2103,7 +2106,7 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 				ResolveExtension: func(string) (*ExtensionSpec, error) { return &ExtensionSpec{Run: []string{"cat"}}, nil },
 			}
 			laterExtra := config.ExtraConfig{Name: "later", Targets: []config.ExtraTargetConfig{{Path: tgt}}}
-			restore := SetFileLinksForTest(tt.there != tracked && tt.there != noLinks)
+			restore := SetFileLinksForTest(tt.there != tracked && tt.there != noLinks && tt.there != filtered)
 			defer restore()
 			RunExtraTargets(laterExtra, later, opts)
 			if tt.there == tracked {
@@ -2112,7 +2115,7 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 			if tt.there == sharedSource {
 				first = later
 			}
-			if tt.there == liveLink || tt.there == sharedSource {
+			if tt.there == liveLink || tt.there == sharedSource || tt.there == filtered {
 				laterExtra.Targets[0].Exclude = []string{"x.md"}
 			} else if err := os.Remove(filepath.Join(later, "x.md")); err != nil {
 				t.Fatal(err)
@@ -2200,31 +2203,118 @@ func TestRunExtraTargets_KeepsCopiesOfAnotherExtra(t *testing.T) {
 }
 
 // A copy made in place of a link goes where the link would: with its target or
-// with the source folder it came from, unless it was edited.
+// with the source folder it came from.
 func TestClearExtraTarget_MergeRemovesCopiesOfLinks(t *testing.T) {
 	defer SetFileLinksForTest(false)()
-	src, tgt := setupExtrasTest(t, map[string]string{"a.md": "a", "edited.md": "a"})
-	other := t.TempDir()
-	if err := os.WriteFile(filepath.Join(other, "b.md"), []byte("b"), 0644); err != nil {
-		t.Fatal(err)
+	src, tgt := setupExtrasTest(t, map[string]string{
+		"a.md": "a", ".hidden.md": "a", "sub/.hidden.md": "a", "edited.md": "a", "linked/x.md": "a", "shared.md": "both", "mine.md": "a",
+	})
+	other, elsewhere := t.TempDir(), t.TempDir()
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	for _, dir := range []string{src, other} {
+	write(filepath.Join(other, "b.md"), "b")
+	write(filepath.Join(other, "shared.md"), "both")
+	write(filepath.Join(tgt, "mine.md"), "a")
+	for _, dir := range []string{other, src} {
 		if _, err := syncExtraDir(dir, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(tgt, "edited.md"), []byte("mine"), 0644); err != nil {
+	write(filepath.Join(tgt, "edited.md"), "mine")
+	// The user moved this folder and left a link to it.
+	if err := os.Rename(filepath.Join(tgt, "linked"), filepath.Join(elsewhere, "linked")); err != nil {
 		t.Fatal(err)
 	}
+	symlinkOrSkip(t, filepath.Join(elsewhere, "linked"), filepath.Join(tgt, "linked"))
 
 	pruned, _, errs := ClearExtraTarget(config.ExtraConfig{}, src, tgt, "", "merge", nil, nil)
-	if pruned != 1 || len(errs) > 0 {
+	if pruned != 3 || len(errs) > 0 {
 		t.Errorf("pruned %d, errors %v", pruned, errs)
 	}
-	for name, want := range map[string]bool{"a.md": false, "b.md": true, "edited.md": true} {
+	for name, want := range map[string]bool{
+		"a.md": false, ".hidden.md": false, "sub": false,
+		"b.md": true, "shared.md": true, "edited.md": true, "linked/x.md": true, "mine.md": true,
+	} {
 		if _, err := os.Stat(filepath.Join(tgt, name)); (err == nil) != want {
 			t.Errorf("%s: kept = %v, want %v", name, err == nil, want)
 		}
+	}
+}
+
+func TestClearExtraTarget_MergeKeepsWhatOthersMadeFromTheSameContent(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	src, tgt := setupExtrasTest(t, map[string]string{"agent.md": "same", "converted.md": "same"})
+	copies := loadCopyTracker(tgt)
+	for _, name := range []string{"agent.md", "converted.md"} {
+		if err := os.WriteFile(filepath.Join(tgt, name), []byte("same"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	copies.record("agent.md", "")
+	copies.m.Origins = map[string]string{"agent.md": "agent.md"}
+	if err := copies.save(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{Include: []string{"agent.md"}}, nil, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	copies = loadCopyTracker(tgt)
+	copies.record("converted.md", src)
+	copies.recordSource("converted.md", filepath.Join(src, "converted.md"))
+	if err := copies.save(); err != nil {
+		t.Fatal(err)
+	}
+
+	if pruned, _, errs := ClearExtraTarget(config.ExtraConfig{}, src, tgt, "", "merge", nil, nil); pruned != 0 || len(errs) > 0 {
+		t.Errorf("pruned %d, errors %v; want nothing removed", pruned, errs)
+	}
+}
+
+func TestClearExtraTarget_KeepsCopiesWhenFoldersOverlap(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	src, tgt := setupExtrasTest(t, map[string]string{"a.md": "a"})
+	if _, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(tgt, "source")
+	if err := os.Rename(src, moved); err != nil {
+		t.Fatal(err)
+	}
+	symlinkOrSkip(t, moved, src)
+
+	pruned, _, errs := ClearExtraTarget(config.ExtraConfig{}, src, tgt, "", "merge", nil, nil)
+	if pruned != 0 || len(errs) != 1 {
+		t.Errorf("pruned %d, errors %v; want only the overlap reported", pruned, errs)
+	}
+}
+
+// Two extras with the same file must not hand its copy back and forth: that
+// rewrites the manifest on every sync.
+func TestRunExtraTargets_SharedCopyStaysWithItsMaker(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	a, tgt := setupExtrasTest(t, map[string]string{"x.md": "same"})
+	b := t.TempDir()
+	if err := os.WriteFile(filepath.Join(b, "x.md"), []byte("same"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	run := func() string {
+		for _, src := range []string{a, b} {
+			if _, err := syncExtraDir(src, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		data, err := os.ReadFile(filepath.Join(tgt, ManifestFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if first, second := run(), run(); first != second {
+		t.Errorf("manifest changed:\n%s\n%s", first, second)
 	}
 }
 

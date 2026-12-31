@@ -524,8 +524,8 @@ skillshare extras rules --remove-target ~/shared/rules --prune
 Also available via the TUI (`e` key) and the Web UI target menu. In the Web UI, **Edit target…** also
 changes a target's folder, file name, and file filters, and **Edit extra…** renames an extra or points
 it at another source folder. A new target folder or source folder takes effect right away: skillshare
-removes the links it made at the old place (copies stay) and syncs. A rename keeps the source folder
-and records it as the extra's `source`. The extras named `agents` and `memory` cannot be renamed.
+removes the links it made at the old place, or the copies made where file links are unavailable, and
+syncs. Copies from `copy` mode stay. A rename keeps the source folder and records it as the extra's `source`. The extras named `agents` and `memory` cannot be renamed.
 
 ### `extras remove`
 

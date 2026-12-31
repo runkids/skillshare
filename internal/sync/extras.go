@@ -812,7 +812,8 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 		case info.IsDir():
 			replaced = false
 		case merge:
-			replaced = copies.owns(out)
+			// A copy that is already right stays with the extra that made it.
+			replaced = copies.owns(out) && (canCreateFileLink() || !copies.heldByOther(out, sourcePath) || !contentEqual(src, path))
 		case !converted:
 			replaced = force && !contentEqual(src, path)
 		}
@@ -955,7 +956,7 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 				if copies != nil && !copies.owns(tgtRel) {
 					return 0, 1, nil
 				}
-				if copies != nil && !dryRun {
+				if copies != nil && !dryRun && !copies.heldByOther(tgtRel, sourceDir) {
 					copies.record(tgtRel, sourceDir) // older versions did not record the source folder
 				}
 				return 1, 0, nil
@@ -1162,11 +1163,14 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 	switch mode {
 	case "merge":
 		pruned, errors = PruneExtraTarget(targetPath, sourcePath, mode)
-		if copies := loadCopyTracker(targetPath).linkCopiesFrom(sourcePath); len(copies) > 0 {
-			n, errs := pruneExtraManagedFiles(targetPath, withoutLinkedSources(copies, sourcePath, targetPath))
-			pruned, errors = pruned+n, append(errors, errs...)
+		if utils.SameDir(targetPath, sourcePath) || checkExtraOverlap(targetPath, sourcePath) != nil {
+			return pruned, errors // PruneExtraTarget reported the overlap
 		}
-		return pruned, errors
+		n, err := pruneLinkCopies(targetPath, sourcePath)
+		if err != nil {
+			errors = append(errors, err.Error())
+		}
+		return pruned + n, errors
 	case "copy":
 		if utils.SameDir(targetPath, sourcePath) {
 			return 0, nil
