@@ -637,7 +637,9 @@ func (m listTUIModel) pressModelInvocation() (tea.Model, tea.Cmd) {
 	m.confirmAction = confirmModelInvocation
 	m.confirmSkill = e.RelPath
 	m.confirmKind = e.Kind
-	if e.RepoName != "" {
+	if m.undoesLastPress(m.skillMDPath(e)) {
+		m.confirmNote = "This undoes your last m. 'skillshare update' skips it only if there were local changes before that."
+	} else if e.RepoName != "" {
 		m.confirmNote = "This edits SKILL.md in a tracked repo. 'skillshare update' skips the repo until you press m again."
 	} else {
 		m.confirmNote = "This edits an installed SKILL.md. 'skillshare update' skips the skill as modified until you press m again or use --force."
@@ -651,8 +653,7 @@ func (m listTUIModel) toggleModelInvocation() (tea.Model, tea.Cmd) {
 	if !ok {
 		return m, nil
 	}
-	skillMD := filepath.Join(m.sourcePath, item.entry.RelPath, "SKILL.md")
-	if err := m.flipModelInvocation(skillMD); err != nil {
+	if err := m.flipModelInvocation(m.skillMDPath(item.entry)); err != nil {
 		// The selected skill is already visible; keep file errors to one short line.
 		if pathErr, ok := err.(*os.PathError); ok {
 			err = fmt.Errorf("%s: %w", pathErr.Op, pathErr.Err)
@@ -668,19 +669,33 @@ func (m listTUIModel) toggleModelInvocation() (tea.Model, tea.Cmd) {
 // manualOnlyEdit is a SKILL.md before and after one press of m.
 type manualOnlyEdit struct{ before, after []byte }
 
+func (m listTUIModel) skillMDPath(e skillEntry) string {
+	return filepath.Join(m.sourcePath, e.RelPath, "SKILL.md")
+}
+
+// undoesLastPress reports whether the next m restores skillMD: the file is still as the last press left it.
+func (m listTUIModel) undoesLastPress(skillMD string) bool {
+	last, ok := m.manualOnlyEdits[skillMD]
+	if !ok {
+		return false
+	}
+	data, err := os.ReadFile(skillMD)
+	return err == nil && bytes.Equal(data, last.after)
+}
+
 // flipModelInvocation toggles the flag, or undoes the last press when the file is still as that
 // press left it. The toggle alone cannot: "true" does not say whether the line was false or absent.
 func (m listTUIModel) flipModelInvocation(skillMD string) error {
-	before, err := os.ReadFile(skillMD)
-	if err != nil {
-		return err
-	}
-	if last, ok := m.manualOnlyEdits[skillMD]; ok && bytes.Equal(before, last.after) {
-		if err := os.WriteFile(skillMD, last.before, 0644); err != nil {
+	if m.undoesLastPress(skillMD) {
+		if err := os.WriteFile(skillMD, m.manualOnlyEdits[skillMD].before, 0644); err != nil {
 			return err
 		}
 		delete(m.manualOnlyEdits, skillMD)
 		return nil
+	}
+	before, err := os.ReadFile(skillMD)
+	if err != nil {
+		return err
 	}
 	if _, err := utils.ToggleFrontmatterFlag(skillMD, modelInvocationKey); err != nil {
 		return err

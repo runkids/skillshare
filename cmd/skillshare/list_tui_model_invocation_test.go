@@ -161,6 +161,28 @@ func TestModelInvocationKey_KeepsEditsMadeBetweenPresses(t *testing.T) {
 	}
 }
 
+func TestModelInvocationKey_NoteSaysWhenThePressIsAnUndo(t *testing.T) {
+	const undo, edit = "This undoes your last m.", "This edits SKILL.md in a tracked repo."
+	entry := skillEntry{Name: "theirs", RelPath: "_team/theirs", RepoName: "_team"}
+	for _, tc := range []struct{ name, between, want string }{
+		{"file as the last press left it", "", undo},
+		{"file edited since", "---\nname: theirs\n---\n# New body\n", edit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, path := modelInvocationTUI(t, entry, "---\n"+flagLine+"\nname: theirs\n---\n# Body\n")
+			m = pressKey(t, m, "m")
+			if tc.between != "" {
+				if err := os.WriteFile(path, []byte(tc.between), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if m = pressKey(t, m, "m"); !m.confirming || !strings.HasPrefix(m.confirmNote, tc.want) {
+				t.Errorf("confirming = %v, note = %q, want it to start with %q", m.confirming, m.confirmNote, tc.want)
+			}
+		})
+	}
+}
+
 func TestModelInvocationKey_IgnoresAgents(t *testing.T) {
 	agents := t.TempDir()
 	path := filepath.Join(agents, "helper.md")
