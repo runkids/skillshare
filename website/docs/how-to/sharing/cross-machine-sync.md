@@ -481,19 +481,27 @@ skillshare pull 2>/dev/null
 
 ---
 
-## Alternative: Install from Config {#alternative-install-from-config}
+## Alternative: Install from the skill list {#alternative-install-from-config}
 
-If you don't want to set up a git remote, `config.yaml` doubles as a portable skill manifest. Every `install` / `uninstall` auto-updates the `skills:` section, and `skillshare install` (no args) reinstalls everything listed:
+If you don't want to set up a git remote, the skill list is enough to reinstall. `skillshare install` with no arguments reinstalls everything it names:
 
 ```bash
-# Machine A — config.yaml records what you installed
+# Machine A
 skillshare install anthropics/skills -s pdf
-# config.yaml now has: skills: [{name: pdf, source: "..."}]
 
-# Machine B — copy config.yaml, then:
+# Machine B — copy the file that holds the list, then:
 skillshare install      # Installs all listed skills
 skillshare sync
 ```
+
+Which file that is depends on the mode:
+
+| Mode | Copy this | Then |
+|------|-----------|------|
+| Global | `skills/.metadata.json` (usually `~/.config/skillshare/skills/.metadata.json`) | `skillshare install && skillshare sync` |
+| Project | `.skillshare/config.yaml` | `skillshare install -p && skillshare sync` |
+
+The global `config.yaml` does not hold the installed skills. Copying only that file, or adding a `skills:` list to it, does not install them. The next command removes such a list.
 
 ### When to use which
 
@@ -501,11 +509,11 @@ skillshare sync
 |---|---|---|
 | What's synced | Actual skill files (full content) | Source URLs only — re-downloads on install |
 | Local/hand-written skills | Included | Not included (no source URL) |
-| Setup required | Git remote on source dir | Just `config.yaml` |
+| Setup required | Git remote on source dir | The skill list: `skills/.metadata.json` globally, or `.skillshare/config.yaml` in a project |
 | Project mode | Global only | Works with `-p` (`.skillshare/config.yaml`) |
 | Maintenance | Manual `push` after changes | Auto-reconciled on install/uninstall |
 
-**Recommendation**: Use `push`/`pull` for personal cross-machine sync. Use `install` from config for team onboarding and project setup.
+**Recommendation**: Use `push`/`pull` for personal cross-machine sync. Use `install` from the skill list for team onboarding and project setup.
 
 ---
 

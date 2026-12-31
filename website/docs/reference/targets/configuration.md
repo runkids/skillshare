@@ -662,12 +662,14 @@ skills:
 | `source` | Yes | GitHub URL or local path |
 | `tracked` | No | `true` if installed with `--track` (default: `false`) |
 
-When you run `skillshare install` with no arguments, all listed skills that aren't already present are installed. This makes `config.yaml` a portable skill manifest — copy it to another machine and run `skillshare install && skillshare sync`.
+When you run `skillshare install` with no arguments, all listed skills that aren't already present are installed.
 
 The `skills:` list is automatically updated after each `install` and `uninstall` operation. You don't need to edit it manually.
 
-:::note Migrated to .metadata.json
-Starting from v0.16.2, installed skill entries moved from `config.yaml` to a separate file. In the current version, all installation metadata is stored in a centralized `.metadata.json` inside the `skills/` directory. Migration from older formats (`registry.yaml`, per-skill `.skillshare-meta.json`) is automatic on first run.
+:::note Where the list lives
+In a project, this list is in `.skillshare/config.yaml`. Commit that file and a teammate can run `skillshare install -p && skillshare sync`.
+
+In global mode the list is not in `config.yaml`. Copy `skills/.metadata.json` (usually `~/.config/skillshare/skills/.metadata.json`) to the new machine, then run `skillshare install && skillshare sync`. A `skills:` list left in the global `config.yaml` is not installed, and the next command removes it.
 :::
 
 ### `sources.agents` (legacy: `agents_source`) {#agents-source}
@@ -1219,7 +1221,9 @@ relative to the project root.
 Same schema as the [global `skills` field](#skills). Auto-managed by `skillshare install -p` and `skillshare uninstall -p`.
 
 :::tip Portable Manifest
-`config.yaml` is a portable skill manifest — in both global and project mode. Run `skillshare install && skillshare sync` on a new machine (or `skillshare install -p` in a project) to reproduce the same setup.
+In a project, `.skillshare/config.yaml` is the skill list. Commit it and run `skillshare install -p && skillshare sync` on another machine.
+
+In global mode, copy `skills/.metadata.json` instead of `config.yaml`, then run `skillshare install && skillshare sync`.
 :::
 
 ---
