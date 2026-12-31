@@ -291,11 +291,30 @@ func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, output
 // keepOtherExtraOutputs protects what other extras put in a shared target.
 // Agents pass an empty sourceDir because they own no extra outputs.
 func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir string) {
+	own := map[string]bool{sourceDir: true}
 	for key, dir := range t.m.SourceDirs {
-		if dir != sourceDir {
+		same, known := own[dir]
+		if !known {
+			// A project opened through a link spells its source another way.
+			same = sourceDir != "" && utils.SameDir(dir, sourceDir)
+			own[dir] = same
+		}
+		if !same {
 			expected[filepath.FromSlash(key)] = true
 		}
 	}
+}
+
+// linkCopiesFrom returns the unedited copies made in place of links into sourceDir.
+func (t *copyTracker) linkCopiesFrom(sourceDir string) map[string]bool {
+	copies := make(map[string]bool)
+	for key, dir := range t.m.SourceDirs {
+		_, converted := t.m.Sources[key]
+		if rel := filepath.FromSlash(key); !converted && t.owns(rel) && utils.SameDir(dir, sourceDir) {
+			copies[rel] = true
+		}
+	}
+	return copies
 }
 
 // pruneOrphans removes tracked copies whose name is not in expected, keeping

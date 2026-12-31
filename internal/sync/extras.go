@@ -1151,8 +1151,9 @@ func PruneExtraTarget(targetPath, sourcePath, mode string) (pruned int, errors [
 
 // PruneExtraTargetFiles removes the files known to be managed in a removed
 // target. Copy targets use the managed file set so local files in the same
-// directory survive. Merge targets keep the existing symlink-only pruning
-// behavior. Symlink targets remove only the target symlink itself.
+// directory survive. Merge targets lose the links into sourcePath and the
+// unedited copies made in place of such links. Symlink targets remove only the
+// target symlink itself.
 func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map[string]bool) (pruned int, errors []string) {
 	if mode == "" {
 		mode = "merge"
@@ -1160,7 +1161,12 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 
 	switch mode {
 	case "merge":
-		return PruneExtraTarget(targetPath, sourcePath, mode)
+		pruned, errors = PruneExtraTarget(targetPath, sourcePath, mode)
+		if copies := loadCopyTracker(targetPath).linkCopiesFrom(sourcePath); len(copies) > 0 {
+			n, errs := pruneExtraManagedFiles(targetPath, withoutLinkedSources(copies, sourcePath, targetPath))
+			pruned, errors = pruned+n, append(errors, errs...)
+		}
+		return pruned, errors
 	case "copy":
 		if utils.SameDir(targetPath, sourcePath) {
 			return 0, nil
@@ -1177,10 +1183,11 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 }
 
 // ClearExtraTarget removes what skillshare put at one target: a single-file
-// target goes back to how it was, links into sourceDir go in merge mode, the
-// managedFiles go in copy mode, and in symlink mode the target goes only when
-// it is a link to sourceDir. kept reports a symlink-mode target left in place
-// because it is something else, or a target that is the source folder.
+// target goes back to how it was, links into sourceDir and copies made in place
+// of them go in merge mode, the managedFiles go in copy mode, and in symlink
+// mode the target goes only when it is a link to sourceDir. kept reports a
+// symlink-mode target left in place because it is something else, or a target
+// that is the source folder.
 func ClearExtraTarget(extra config.ExtraConfig, sourceDir, targetPath, as, mode string, managedFiles map[string]bool, resolve func(string) string) (pruned int, kept bool, errors []string) {
 	if extra.File != "" {
 		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, targetPath, as, mode).WithSiblings(extra, resolve))

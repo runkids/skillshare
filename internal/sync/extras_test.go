@@ -2198,3 +2198,53 @@ func TestRunExtraTargets_KeepsCopiesOfAnotherExtra(t *testing.T) {
 		})
 	}
 }
+
+// A copy made in place of a link goes where the link would: with its target or
+// with the source folder it came from, unless it was edited.
+func TestClearExtraTarget_MergeRemovesCopiesOfLinks(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	src, tgt := setupExtrasTest(t, map[string]string{"a.md": "a", "edited.md": "a"})
+	other := t.TempDir()
+	if err := os.WriteFile(filepath.Join(other, "b.md"), []byte("b"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{src, other} {
+		if _, err := syncExtraDir(dir, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(tgt, "edited.md"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	pruned, _, errs := ClearExtraTarget(config.ExtraConfig{}, src, tgt, "", "merge", nil, nil)
+	if pruned != 1 || len(errs) > 0 {
+		t.Errorf("pruned %d, errors %v", pruned, errs)
+	}
+	for name, want := range map[string]bool{"a.md": false, "b.md": true, "edited.md": true} {
+		if _, err := os.Stat(filepath.Join(tgt, name)); (err == nil) != want {
+			t.Errorf("%s: kept = %v, want %v", name, err == nil, want)
+		}
+	}
+}
+
+func TestSyncExtra_PrunesOwnCopyWhenSourceIsReachedThroughALink(t *testing.T) {
+	src, tgt := setupExtrasTest(t, map[string]string{"a.md": "a", "drop.md": "drop"})
+	alias := filepath.Join(t.TempDir(), "alias")
+	symlinkOrSkip(t, src, alias)
+	defer SetFileLinksForTest(false)()
+	sync := func(dir string) *ExtraResult {
+		result, err := syncExtraDir(dir, tgt, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	sync(alias)
+	if err := os.Remove(filepath.Join(src, "drop.md")); err != nil {
+		t.Fatal(err)
+	}
+	if result := sync(src); result.Pruned != 1 {
+		t.Errorf("pruned %d, want drop.md", result.Pruned)
+	}
+}
