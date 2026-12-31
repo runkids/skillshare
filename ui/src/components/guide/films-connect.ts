@@ -214,6 +214,47 @@ export const hookImport: Story = {
   look: { 0: '' },
 };
 
+/** The program's hook in a tool's file: there from `from`, taken out after the block. */
+const written = (from: number, wait = 0) => ({
+  says: [
+    { text: 'pane-status', icon: Anchor, from, until: 8, wait, tone: 'new' as const },
+    { text: 'pane-status', icon: Anchor, from: 8, until: 9, tone: 'struck' as const },
+  ],
+});
+
+/** A program wrote into two tools by itself; blocked, its hooks go and come back only until a sync. */
+export const hookBlock: Story = {
+  beats: [900, 2300, 900, 1500, 1100, 700, 1100, 700, 2600, 1500],
+  says: [0, 3, 5, 8],
+  gap: 190,
+  cols: [
+    [
+      sheet('claude', 'Claude', [hook('./lint.sh'), written(1)], { tool: 'claude', w: 270 }),
+      sheet('codex', 'Codex', [written(1, 0.4)], { tool: 'codex', w: 270 }),
+    ],
+    [
+      holder(
+        'page',
+        'Hooks',
+        [
+          hook('./lint.sh', { from: 3, end: 'Skillshare' }),
+          turn(
+            8,
+            { text: 'pane-status', icon: Anchor, from: 3, wait: 0.3, tone: 'new', end: 'Pane app' },
+            { tone: 'struck', wait: 0, end: 'hooks.board.state.blocked' },
+          ),
+        ],
+        { icon: Webhook, w: 290 },
+      ),
+      button('go', 'hooks.board.block', 5, {
+        from: 4,
+        next: [{ from: 6, name: 'hooks.board.blockRemove.other', count: 2, press: 7 }],
+      }),
+    ],
+  ],
+  look: { 0: '' },
+};
+
 /** Git runs the check before it commits, and does not commit when it fails. */
 export const hookGit: Story = {
   beats: [1000, 2000, 2200, 2700, 1500],

@@ -8,7 +8,7 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import HooksPreview from './HooksPreview';
 import { backupTime } from './hooksView';
 import { queryKeys } from '../../lib/queryKeys';
@@ -17,7 +17,7 @@ interface Props {
   backups: HookBackup[];
   initialId?: string;
   onClose: () => void;
-  onRestored: () => void;
+  onRestored: (id: string) => void;
 }
 
 /** Pick a backup, read what restoring would change, then apply that exact plan. */
@@ -41,7 +41,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
     setError('');
     try {
       await hooksApi.restore(selected, preview.data.revision);
-      onRestored();
+      onRestored(selected);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -108,7 +108,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
         <div className="ss-fld">
           <span className="text-[13px] font-semibold">{t('mcp.restorePreview')}</span>
           {preview.isPending ? (
-            <Spinner size="sm" />
+            <CodeSkeleton />
           ) : preview.error || error ? (
             <div className="ss-note bad" role="alert">
               <span className="flex-1 whitespace-pre-wrap">{error || preview.error?.message}</span>

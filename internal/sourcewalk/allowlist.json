@@ -536,6 +536,14 @@
     "note": "Inspect unmanaged hook files"
   },
   {
+    "file": "internal/hooks/runs.go",
+    "function": "(*RunCache).scan",
+    "callee": "filepath.WalkDir",
+    "root": "dir",
+    "reason": "hooks",
+    "note": "Find an Agent's session logs to count hook runs; never a source folder"
+  },
+  {
     "file": "internal/hub/drafts.go",
     "function": "(DraftStore).List",
     "callee": "os.ReadDir",
