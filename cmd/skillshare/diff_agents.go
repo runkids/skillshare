@@ -22,6 +22,7 @@ func diffProjectAgents(root, targetName string, opts diffRenderOpts, start time.
 		return err
 	}
 
+	targetName = rt.config.ResolveTargetKey(targetName)
 	agentsSource := rt.agentsSourcePath
 	agents, _ := resource.AgentKind{}.Discover(agentsSource)
 

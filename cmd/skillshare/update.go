@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -137,7 +138,7 @@ func parseUpdateArgs(args []string) (*updateOptions, bool, error) {
 	return opts, false, nil
 }
 
-func cmdUpdate(args []string) error {
+func cmdUpdate(args []string) (cmdErr error) {
 	start := time.Now()
 
 	mode, rest, err := parseModeArgs(args, "--audit-threshold", "--threshold", "-T", "--group", "-G")
@@ -232,11 +233,36 @@ func cmdUpdate(args []string) error {
 		return err
 	}
 
+	uc := &updateContext{sourcePath: sourcePath, registryDir: cfg.RegistryDir, opts: opts, parseOpts: parseOptsFromConfig(cfg), follow: walk.Follow}
+	uc.reconcile = func(...string) error {
+		store, err := install.LoadMetadataWithMigration(sourcePath, "")
+		if err != nil {
+			return err
+		}
+		return config.ReconcileGlobalSkills(cfg, store)
+	}
+	defer func() {
+		uc.commands.Close()
+		if uc.setUpErr != nil && !errors.Is(cmdErr, uc.setUpErr) {
+			cmdErr = errors.Join(uc.setUpErr, cmdErr)
+		}
+	}()
+
 	// --- Resolve targets ---
 	var targets []updateTarget
 	var refused refusedFolders
 	seen := map[string]bool{}
-	var resolveWarnings []string
+	changed, resolveWarnings, err := setUpCLISkills(uc, metaStore, walk)
+	if err == nil && changed {
+		metaStore, err = install.LoadMetadataWithMigration(sourcePath, "")
+	}
+	if err != nil {
+		logUpdateOp(config.ConfigPath(), opts.names, opts, "global", start, err, nil)
+		if opts.jsonOutput {
+			return jsonWriteError(err)
+		}
+		return err
+	}
 
 	if opts.all {
 		// Recursive discovery for --all
@@ -290,7 +316,7 @@ func cmdUpdate(args []string) error {
 		}
 	} else {
 		bundleNames := configuredBundleNames("", &resolveWarnings)
-		items := newUpdatableItems(sourcePath, walk)
+		items := &updatableItems{sourceDir: sourcePath, walks: []sourcewalk.Options{walk}, store: metaStore}
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
 			if bErr := install.BundleSkillError(name, metaStore.GetByPath(name)); bErr != nil {
@@ -310,7 +336,7 @@ func cmdUpdate(args []string) error {
 			}
 
 			if isGroupDir(name, sourcePath, metaStore, walk.Follow) {
-				groupMatches, groupErr := resolveGroupUpdatable(name, sourcePath, walk)
+				groupMatches, groupErr := resolveGroupWithStore(name, sourcePath, metaStore, walk)
 				if groupErr != nil {
 					resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
 					continue
@@ -341,7 +367,7 @@ func cmdUpdate(args []string) error {
 		}
 
 		for _, group := range opts.groups {
-			groupMatches, err := resolveGroupUpdatable(group, sourcePath, walk)
+			groupMatches, err := resolveGroupWithStore(group, sourcePath, metaStore, walk)
 			if err != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 				continue
@@ -383,15 +409,6 @@ func cmdUpdate(args []string) error {
 	}
 
 	// --- Execute ---
-	uc := &updateContext{sourcePath: sourcePath, registryDir: cfg.RegistryDir, opts: opts, parseOpts: parseOptsFromConfig(cfg), follow: walk.Follow}
-	uc.reconcile = func(...string) error {
-		store, err := install.LoadMetadataWithMigration(sourcePath, "")
-		if err != nil {
-			return err
-		}
-		return config.ReconcileGlobalSkills(cfg, store)
-	}
-
 	if len(targets) == 1 {
 		// Single target: verbose path
 		t := targets[0]
@@ -399,7 +416,7 @@ func cmdUpdate(args []string) error {
 		var r updateResult
 		var updateErr error
 		if t.isRepo {
-			if mr, missing := missingTrackedRepoResult(t); opts.all && missing {
+			if mr, missing := missingTrackedRepoResult(t); missing {
 				r = mr
 			} else {
 				r, updateErr = updateTrackedRepo(uc, t.name)
@@ -415,12 +432,12 @@ func cmdUpdate(args []string) error {
 		} else {
 			opNames = opts.names
 		}
-		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, updateErr, &r)
+		logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, cmp.Or(updateErr, uc.setUpErr), &r)
 		if opts.jsonOutput {
 			r.resolveWarnings = append(resolveWarnings, r.resolveWarnings...)
 			return jsonWriteResult(&r, updateErr)
 		}
-		displayMissingTrackedReposWarning(r.missingTrackedRepos, false)
+		displayMissingTrackedReposWarning(sourcePath, r.missingTrackedRepos, false)
 		return updateErr
 	}
 
@@ -437,7 +454,7 @@ func cmdUpdate(args []string) error {
 			opNames = append(opNames, "--group="+g)
 		}
 	}
-	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, batchErr, &batchResult)
+	logUpdateOp(config.ConfigPath(), opNames, opts, "global", start, cmp.Or(batchErr, uc.setUpErr), &batchResult)
 
 	if opts.jsonOutput {
 		batchResult.resolveWarnings = append(resolveWarnings, batchResult.resolveWarnings...)

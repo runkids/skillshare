@@ -129,9 +129,44 @@ func TestParseSince_AbsoluteDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	expected, _ := time.Parse("2006-01-02", "2026-01-15")
+	expected, _ := time.ParseInLocation("2006-01-02", "2026-01-15", time.Local)
 	if !got.Equal(expected) {
 		t.Errorf("expected %v, got %v", expected, got)
+	}
+}
+
+// Regression for #1871: an absolute date was read as UTC midnight, so east of
+// UTC the entries from the first hours of that local day were filtered out.
+func TestParseSince_AbsoluteDateIsLocalMidnight(t *testing.T) {
+	old := time.Local
+	t.Cleanup(func() { time.Local = old })
+
+	for _, zone := range []*time.Location{time.FixedZone("east", 9*3600), time.UTC, time.FixedZone("west", -8*3600)} {
+		t.Run(zone.String(), func(t *testing.T) {
+			time.Local = zone
+
+			got, err := ParseSince("2026-12-23")
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			want := time.Date(2026, 12, 23, 0, 0, 0, 0, zone)
+			if !got.Equal(want) || got.Location() != time.Local {
+				t.Fatalf("expected local midnight %v, got %v", want, got)
+			}
+
+			// An entry written early on that local day, at the same offset the
+			// CLI writes with time.Now().Format(time.RFC3339), is kept.
+			entry := Entry{Timestamp: time.Date(2026, 12, 23, 1, 27, 0, 0, zone).Format(time.RFC3339), Command: "disable", Status: "ok"}
+			if kept := FilterEntries([]Entry{entry}, Filter{Since: got}); len(kept) != 1 {
+				t.Fatalf("entry from 01:27 local on the since date was excluded: %+v", kept)
+			}
+
+			// An entry from the last minute of the previous local day is still excluded.
+			prev := Entry{Timestamp: time.Date(2026, 12, 22, 23, 59, 0, 0, zone).Format(time.RFC3339), Command: "disable", Status: "ok"}
+			if kept := FilterEntries([]Entry{prev}, Filter{Since: got}); len(kept) != 0 {
+				t.Fatalf("entry from the previous local day was kept: %+v", kept)
+			}
+		})
 	}
 }
 

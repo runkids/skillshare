@@ -198,31 +198,35 @@ Skillshare 不会移除旧 npx lock 条目。交接后不要对已迁移的 skil
 
 ### 第 1 步：导出 submodule 内容
 
+从每个已初始化的子模块的 Git 索引导出文件。请先暂存要保留的修改，并在同一个终端会话中完成导入。
+
 ```bash
 # 在你现有的 Skill 仓库中
-git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$name'
+export_dir=$(mktemp -d) && export export_dir &&
+git submodule foreach 'git checkout-index --all --prefix="${export_dir:?}/$sm_path/"'
 ```
 
 ### 第 2 步：初始化 skillshare
 
 ```bash
-skillshare init
+skillshare init -g
 ```
 
 ### 第 3 步：导入 Skill
 
 ```bash
 # 复制到 Source
-cp -r ~/temp-skills/* ~/.config/skillshare/skills/
+source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/skills"
+cp -Rn "${export_dir:?}/." "$source_dir/"
 
 # 或以 tracked repo 形式安装
-skillshare install github.com/org/skill-repo --track
+skillshare install github.com/org/skill-repo --track -g
 ```
 
 ### 第 4 步：Sync
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
 ---

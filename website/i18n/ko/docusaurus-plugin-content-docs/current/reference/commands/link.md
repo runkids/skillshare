@@ -37,6 +37,12 @@ Next
 4. 폴더에 `.git` 항목이 없으면 경고가 표시됩니다. 링크는 동작하지만 `skillshare update`로 pull할 수는 없습니다.
 5. `follow_source_links`가 꺼져 있으면 `--enable`을 주지 않는 한 config를 바꾸지 않습니다. 주지 않으면 `skillshare doctor`와 같은 안내를 출력합니다. `--enable`로 config를 저장하지 못하면 새 링크를 다시 제거하고 명령이 실패하므로, 따라가지 않는 링크가 남지 않습니다. 대시보드의 **Link folder** 체크박스도 같습니다.
 
+소스가 프로젝트 안에 있으면 `link -p`는 `.skillshare/.gitignore`에 `/skills/_team` 같은 관리 규칙을 추가합니다. 기록할 수 없으면 링크를 유지하고 경고합니다.
+
+이미 커밋한 링크는 Git에서 계속 추적합니다. 규칙을 확인하고 프로젝트 루트에서 `git rm --cached -- .skillshare/skills/_team`을 실행하면 예시 링크를 로컬에 유지하면서 Git에서 삭제하도록 스테이징합니다.
+
+Git은 빈 디렉터리를 저장하지 않습니다. 소스에 로컬 링크만 있었다면 복제 후 각 팀원이 자신의 경로로 `skillshare link ../team --name _team -p`를 먼저 실행하세요.
+
 ## 옵션
 
 | Flag | Description |

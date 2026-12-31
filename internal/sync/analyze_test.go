@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"skillshare/internal/config"
@@ -203,6 +204,24 @@ func TestTargetSkills_CopyModeCountsEditedCopies(t *testing.T) {
 		writeAnalyzeSkill(t, src, "notes", "source")
 		syncCopy(t, target, src)
 		writeAnalyzeSkill(t, dst, "notes", "edited")
+		want(t, analyze(), "notes", true)
+	})
+	t.Run("permission conflict holds older content", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("no executable bits")
+		}
+		src, dst, target, analyze := setup(t, "flat")
+		writeAnalyzeSkill(t, src, "notes", "source")
+		if err := os.WriteFile(filepath.Join(src, "notes", "run.sh"), []byte("run"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		syncCopy(t, target, src)
+		if err := os.Chmod(filepath.Join(dst, "notes", "run.sh"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		writeAnalyzeSkill(t, src, "notes", "updated source")
+		want(t, analyze(), "notes", true)
+		syncCopy(t, target, src)
 		want(t, analyze(), "notes", true)
 	})
 	t.Run("source changed, copy unedited", func(t *testing.T) {
@@ -883,5 +902,157 @@ func TestTargetSkills_SkillsOffKnowsARenamedCopy(t *testing.T) {
 		if s.Local {
 			t.Errorf("%s: an unedited copy should not be local", s.FlatName)
 		}
+	}
+}
+
+func TestTargetSkills_PrefixedCopyCountsRewrittenName(t *testing.T) {
+	src := t.TempDir()
+	repo := filepath.Join(src, "_editorial-production-library")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeAnalyzeSkill(t, repo, "notes", "body")
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	target := skillTarget(t.TempDir(), "")
+	target.Skills.TargetNaming = "prefixed"
+	// An unreadable manifest must not hide the target from analyze.
+	if err := os.Mkdir(filepath.Join(target.Skills.Path, ManifestFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := TargetSkills("claude", target, "copy", src, discovered)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("prefixed copy: got %+v, err %v", got, err)
+	}
+	const listing = "editorial-production-library-notes about notes"
+	if got[0].DescChars != len(listing) || got[0].DescTokens != EstimateTokens(listing) {
+		t.Errorf("prefixed copy: got %d chars, %d tokens", got[0].DescChars, got[0].DescTokens)
+	}
+	if discovered[0].DescChars != len("notes about notes") {
+		t.Error("copy changed the source estimate for other targets")
+	}
+}
+
+func TestTargetSkills_PrefixedCopyMatchesFile(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields, legacy string
+	}{
+		{"alias", "name: &n notes\ndescription: *n", ""},
+		{"manual alias", "name: &n 'true'\ndescription: about notes\ndisable-model-invocation: *n", ""},
+		{"malformed", "name: notes\ndescription: Use when: writing notes", ""},
+		{"empty", "name: notes\ndescription: about notes", "notes"},
+		{"file", "name: notes\ndescription: about notes", "notes"},
+		{"link", "name: notes\ndescription: about notes", "notes"},
+		{"pending", "name: notes\ndescription: about notes", "notes"},
+		{"occupied", "name: notes\ndescription: about notes", "notes"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, dst := t.TempDir(), t.TempDir()
+			repo := filepath.Join(src, "_library")
+			if err := os.MkdirAll(filepath.Join(repo, ".git"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			writeSkillMD(t, filepath.Join(repo, "notes"), "---\n"+tc.fields+"\n---\nbody")
+			target := skillTarget(dst, "copy")
+			folder := "library-notes"
+			if tc.name == "manual alias" {
+				folder = "library-true"
+			}
+			want := 1
+			if tc.legacy != "" {
+				target.Skills.TargetNaming = "standard"
+				if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(dst, folder)
+				var err error
+				switch tc.name {
+				case "occupied":
+					writeAnalyzeSkill(t, dst, folder, "local")
+					want++
+				case "empty":
+					err = os.Mkdir(path, 0755)
+				case "file":
+					err = os.WriteFile(path, nil, 0644)
+				case "link":
+					err = os.Symlink(t.TempDir(), path)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				folder = tc.legacy
+			}
+			target.Skills.TargetNaming = "prefixed"
+			if tc.name != "pending" {
+				if _, err := SyncTargetCopy("claude", target, src, false, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			content, err := os.ReadFile(filepath.Join(dst, folder, "SKILL.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cost, _ := calcContextFromContent(content)
+			discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := TargetSkills("claude", target, "copy", src, discovered)
+			if err != nil || len(got) != want || got[0].Local {
+				t.Fatalf("skills: %+v, err %v", got, err)
+			}
+			if got[0].Description != cost.Description || got[0].ManualOnly != cost.ManualOnly {
+				t.Errorf("description/manual = %q/%v, generated file %q/%v", got[0].Description, got[0].ManualOnly, cost.Description, cost.ManualOnly)
+			}
+			if got[0].BodyChars != cost.BodyChars || got[0].BodyTokens != cost.BodyTokens {
+				t.Errorf("body = %d/%d, generated file %d/%d", got[0].BodyChars, got[0].BodyTokens, cost.BodyChars, cost.BodyTokens)
+			}
+			if got[0].DescChars != cost.DescChars || got[0].DescTokens != cost.DescTokens {
+				t.Errorf("got %d/%d, generated file %d/%d", got[0].DescChars, got[0].DescTokens, cost.DescChars, cost.DescTokens)
+			}
+		})
+	}
+}
+
+func TestTargetSkills_PrefixedCopyExcludesRejectedNames(t *testing.T) {
+	src := t.TempDir()
+	writeAnalyzeSkill(t, src, "INVALID", "body")
+	discovered, err := DiscoverSourceSkillsForAnalyze(src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := skillTarget(t.TempDir(), "copy")
+	target.Skills.TargetNaming = "prefixed"
+	got, err := TargetSkills("claude", target, "copy", src, discovered)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("skills: %+v, err %v", got, err)
+	}
+}
+
+func TestTargetSkills_WholeLinkExposesDependencies(t *testing.T) {
+	src := t.TempDir()
+	writeAnalyzeSkill(t, src, "parent", "body")
+	writeAnalyzeSkill(t, src, "parent/lib/node_modules/nested", "body")
+	linked := skillTarget(t.TempDir(), "symlink")
+	all, err := DiscoverSkillsForTargetAnalysis(src, nil, map[string]config.TargetConfig{"claude": linked}, "merge", sourcewalk.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := TargetSkills("claude", linked, "merge", src, all)
+	if err != nil || len(got) != 2 {
+		t.Errorf("whole folder: %+v %v", got, err)
+	}
+	for _, mode := range []string{"copy", "merge"} {
+		items, err := TargetSkills("claude", skillTarget(t.TempDir(), mode), "merge", src, all)
+		if err != nil || len(items) != 1 {
+			t.Errorf("%s: %+v %v", mode, items, err)
+		}
+	}
+	enabled, cost, stats, err := DiscoverSkillsForSync(src, map[string]config.TargetConfig{"claude": linked}, "merge", sourcewalk.Options{})
+	if err != nil || len(enabled) != 1 || len(cost) != 2 || len(stats.IgnoredSkills) != 0 {
+		t.Errorf("enabled=%d cost=%d stats=%+v err=%v", len(enabled), len(cost), stats, err)
 	}
 }

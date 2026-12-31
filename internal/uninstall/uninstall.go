@@ -15,6 +15,7 @@ import (
 	"strings"
 	gosync "sync"
 
+	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/sourcefs"
@@ -117,6 +118,7 @@ type Outcome struct {
 	AdoptErr     error
 	GitignoreErr error
 	SaveErr      error
+	CommandErr   error // an unused install command may still be approved
 }
 
 // Preflight reports why each item cannot be uninstalled, without changing
@@ -189,6 +191,7 @@ func Run(items []Item, o Options) Outcome {
 	names := map[string]bool{}
 	var gitignore []string
 	forgot := false
+	commands := o.Store.Commands()
 	for i, item := range items {
 		if item.MetadataOnly {
 			out.Results[i] = Result{Item: item}
@@ -251,7 +254,9 @@ func Run(items []Item, o Options) Outcome {
 				out.Results[i].Err = out.SaveErr
 			}
 		}
+		return out
 	}
+	out.CommandErr = config.ForgetUnusedCommands(commands, o.SourceDir)
 	return out
 }
 

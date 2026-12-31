@@ -309,6 +309,7 @@ export interface PluginCopies {
 }
 
 export interface PluginDiscovery {
+  roamSource?: string;
   warnings?: string[];
   source: string;
   sourceRef?: string;
@@ -449,7 +450,56 @@ const hostOf = (h: PluginHost): PluginHost => ({
 });
 const inventoryOf = (inv: PluginInventory) => ({ ...inv, hosts: inv.hosts.map(hostOf) });
 
+export interface RoamReview {
+  version: string;
+  previewID: string;
+  preview: {
+    source: string;
+    artifact: { version?: string; commit?: string };
+    warnings: string[];
+    plugins: {
+      name: string;
+      title: string;
+      description: string;
+      version: string;
+      requires: { name: string; state: string }[];
+    }[];
+  };
+}
+
+export interface RoamInventory {
+  revision?: string;
+  instance: string;
+  version: string;
+  sources: {
+    source: string;
+    managed: boolean;
+    changes?: string[];
+    state: { kind: string };
+    plugins: string[];
+    running?: { version?: string; commit?: string };
+    listing: { layer: string; shadows?: boolean[] };
+    pinned?: boolean;
+    update?: { result: { kind: string; to?: { version?: string; commit?: string } } };
+  }[];
+  plugins: {
+    name: string;
+    origin: string;
+    state: string;
+    switch: { kind: string; on: boolean; by?: { kind: string } } | null;
+  }[];
+  plans: { action: string; argument: string; source: string; affected: string[] }[];
+}
+
 export const pluginsApi = {
+  roamCheck: () => http.post<RoamInventory>('/plugins/pi-roam', { action: 'check' }),
+  roamPreview: (source: string) =>
+    http.post<RoamReview>('/plugins/pi-roam', { action: 'preview', source }),
+  roamConfirm: (action: 'install' | 'cancel', previewID: string, selected?: string[]) =>
+    http.post('/plugins/pi-roam', { action, previewID, selected }),
+  roamChange: (action: 'import' | 'update', source: string, revision: string) =>
+    http.post('/plugins/pi-roam', { action, source, revision }),
+  roam: () => http.get<RoamInventory>('/plugins/pi-roam'),
   /** `hosts: false` answers from config alone, without waiting on any Agent's CLI; `hosts` comes back empty. */
   list: (hosts = true) =>
     http.get<PluginInventory>(hosts ? '/plugins' : '/plugins?hosts=false').then(inventoryOf),
@@ -477,8 +527,14 @@ export const pluginsApi = {
       );
     }),
   /** `name` is a plugin already managed here: its reviewed copy answers instead of downloading the source again. */
-  discover: (source: string, sourceRef?: string, entry?: string, name?: string) =>
-    http.post<PluginDiscovery>('/plugins/discover', { source, sourceRef, entry, name }),
+  discover: (
+    source: string,
+    sourceRef?: string,
+    entry?: string,
+    name?: string,
+    detectRoam?: boolean,
+  ) =>
+    http.post<PluginDiscovery>('/plugins/discover', { source, sourceRef, entry, name, detectRoam }),
   /** The reviewed local copy of the plugin's source; empty for an imported plugin, which has none. */
   files: (name: string) =>
     http.get<{ files: string[] }>(`/plugins/${encodeURIComponent(name)}/files`),

@@ -28,7 +28,7 @@ cursor
 Extras
 ✓ commands  ~/.claude/commands · in sync
 ✓ rules     ~/.claude/rules · in sync
-✓ rules     ~/.cursor/rules · in sync
+✓ rules     ~/shared/rules · in sync
 ✓ team      ~/.codex · in sync
 ✓ team      ~/.claude · in sync
 ✓ team      ~/.gemini · in sync
@@ -106,6 +106,8 @@ Targets with different results (e.g. due to `include`/`exclude` filters) are sti
 | Orphan | In manifest but not in source. A link of your own that replaced the entry is not one. Not listed while a followed source link is unavailable, since sync then prunes nothing | `sync` will prune it. In copy mode, it first waits until every skill left out for [a link that cannot be followed](/docs/understand/sync-modes#how-updates-work) is fixed |
 | Local only | A skill folder (with `SKILL.md`) only in the target, not in source | `collect` to import |
 | From another tool | A link to a skill outside the source that skillshare did not make, such as one another tool installed | None: sync and `collect` leave it alone |
+
+In copy mode, if you removed execute permission from a target script, a timestamp change or upgrade alone will not grant it again. Resolve any conflicting permission edits before syncing. If a source link is broken, the preview marks the affected skill and any copies kept from pruning as skipped.
 
 ## File-Level Details
 

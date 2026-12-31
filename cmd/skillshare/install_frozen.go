@@ -82,6 +82,9 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 	for _, f := range agentFailures {
 		agentReasons[f.Name] = f.Err.Error()
 	}
+	if n := len(missingProjectSkills(runtime)); n > 0 {
+		return summary, fmt.Errorf("config.yaml has no skills list, but .metadata.json names %d remote skill(s): run skillshare install -p to write the list, then commit it", n)
+	}
 	if len(checks) == 0 {
 		if agents.Any() {
 			ui.Done(ui.MarkOK, "Nothing to verify: the project's agent files are here, and Git has their version", 0)
@@ -108,6 +111,7 @@ func installFromProjectConfigFrozen(runtime *projectRuntime, opts install.Instal
 		}
 	}
 	opts.Quiet = true // the rows below report each skill and agent
+	opts.KeepUnrecorded = true
 	spinner := ui.StartSpinner(fmt.Sprintf("Installing %s from config...", frozenCount(checks, nil)))
 	result, err := install.InstallFromConfig(ctx, opts)
 	spinner.Stop()

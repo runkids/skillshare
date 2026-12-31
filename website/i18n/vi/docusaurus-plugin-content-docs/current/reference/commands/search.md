@@ -58,6 +58,10 @@ làm nổi bật bên cạnh danh sách. Chọn nhiều skill để cài đặt 
 được chọn, `Enter` cài đặt skill được làm nổi bật. Các phím được liệt kê ở cuối
 màn hình.
 
+Khi một kết quả là cả repository hoặc tệp ZIP có nhiều skill, `search` sẽ hỏi tiếp
+bạn muốn cài những skill nào. Sau này chọn lại kết quả đó để thêm các skill khác. Các agent
+trong đó không được cài; `search` in ra lệnh để thêm chúng.
+
 ## Tùy chọn {#options}
 
 | Flag | Mô tả |

@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Folders, Plug, RefreshCw, Webhook } from 'lucide-react';
 import { hooksApi, type HookInventory } from '../api/hooks';
 import { api, ApiError, type ProjectList, type ProjectResource } from '../api/client';
-import { mcpApi, mcpTargets } from '../api/mcp';
+import { mcpApi, mcpTargets, projectMCPClients } from '../api/mcp';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
@@ -255,7 +255,7 @@ function ProjectEditor({
   const manageMCP = async () => {
     setBusy(true);
     try {
-      const clients = mcpTargets.filter((x) => project.targets.includes(x));
+      const clients = projectMCPClients(project.targets);
       await mcpApi.save({
         project: project.path,
         settings: { targets: clients.length > 0 ? clients : undefined },
@@ -286,7 +286,7 @@ function ProjectEditor({
   );
 
   return (
-    <div className="animate-page-in">
+    <div className="ss-map-host animate-page-in">
       <PageHeader
         crumbs={[{ label: t('projects.title'), to: '/projects' }, { label: project.name }]}
         title={project.name}

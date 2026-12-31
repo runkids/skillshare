@@ -74,8 +74,6 @@ targets:
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Source 目录（你编辑 Skill 的地方）
-source: ~/.config/skillshare/skills
 
 # 跟随 Skill Source 根目录下第一层的目录链接（需显式开启）
 # follow_source_links: true
@@ -106,25 +104,16 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# 远程 Skill —— 由 install/uninstall 自动管理
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # 保存时将 $HOME 折叠为 ~（对 dotfiles 友好）
 # preserve_tilde_on_save: true
 
 # commit/push/pull 所使用的目录（skills 为默认值，此外还有 agents、extras、root）
 # git_root: skills
 
-# 自定义 agents Source（可选，覆盖默认位置）
-agents_source: ~/my-agents
-
-# 自定义 extras Source（可选，覆盖默认位置）
-extras_source: ~/my-extras
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # 需要 sync 的非 Skill 资源
 extras:
@@ -132,7 +121,7 @@ extras:
     source: ~/company-shared/rules   # 可选，针对该 extra 的覆盖设置
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Sync 时要忽略的文件
@@ -634,11 +623,11 @@ Source Skills
 | 在 Target 中创建的本地非符号链接目录 | 被保留 |
 | 无关的本地内容 | 被保留 |
 
-### `skills`
+### `skills` {#skills}
 
-追踪远程安装的 Skill。由 `skillshare install` 和 `skillshare uninstall` 自动管理。
+全局安装会读取 skills 源目录中的 `.metadata.json`，默认路径为 `~/.config/skillshare/skills/.metadata.json`。每台电脑的目标、路径和筛选规则由各自的 `config.yaml` 管理。
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -653,29 +642,25 @@ skills:
 | `source` | 是 | GitHub URL 或本地路径 |
 | `tracked` | 否 | 若以 `--track` 安装则为 `true`（默认：`false`） |
 
-当你不带任何参数运行 `skillshare install` 时，所有列出但尚未安装的 Skill 都会被安装。这使得 `config.yaml` 成为一份可移植的 Skill 清单——将其复制到另一台机器上，运行 `skillshare install && skillshare sync` 即可重现相同设置。
+### `sources.agents` {#agents-source}
 
-`skills:` 列表会在每次 `install` 和 `uninstall` 操作后自动更新。你不需要手动编辑它。
+要更改默认目录 `~/.config/skillshare/agents/`，请修改全局 `config.yaml` 中的 `sources.agents`。该值优先于 `agents_source`。 项目默认使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
 
-:::note 已迁移到 .metadata.json
-从 v0.16.2 开始，已安装的 Skill 条目从 `config.yaml` 移动到了一个独立文件。在当前版本中，所有安装元数据都集中存储在 `skills/` 目录内的 `.metadata.json` 中。从旧格式（`registry.yaml`、逐 Skill 的 `.skillshare-meta.json`）迁移是首次运行时自动完成的。
-:::
+从 v0.19.16 起，全局配置按来源分别判断。左列的值非空时优先使用，未设置或为空时仍读取右列的旧字段。已有配置无需迁移。
 
-### `agents_source` {#agents-source}
+| 优先字段 | 旧字段 |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
 
-Agent 的自定义 Source 目录。覆盖默认的 `~/.config/skillshare/agents/`。
+例如，要迁移 `agents_source: ~/my-agents`，请直接编辑 `skillshare init` 创建的 `sources` 区块，保留其他设置，按下例修改 `agents`，再删除顶层的 `agents_source`。两者都有值时，`skillshare doctor` 会提示旧字段已被忽略。
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
 ```
-
-设置后，所有 Agent 都会从此目录读取，而不是默认位置。支持 `~` 展开。
-
-默认值：`~/.config/skillshare/agents/`（自动检测，除非需要自定义位置，否则无需显式设置）。
-
-:::note 仅限 Global mode
-Project mode 始终使用 `.skillshare/agents/`，不支持 `agents_source`。
-:::
 
 关于 Agent 文件格式、Sync 行为和支持的 Target 的详情，参见 [Agents](/docs/understand/agents)。
 
@@ -776,7 +761,7 @@ extras:
     source: ~/company-shared/rules    # 可选，针对该 extra 的覆盖设置
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -852,7 +837,7 @@ bundles:
 
 ### `ignore`
 
-发现技能时，即使未设置 `ignore`，也会跳过技能内的 `node_modules`，避免将依赖包的 `SKILL.md` 当作独立技能。如需避免复制依赖文件，请在 `ignore` 中保留 `**/node_modules/**`。通过链接仍可读取原始文件，因此 `audit` 会继续检查它们。
+发现技能时，即使未设置 `ignore`，也会跳过技能内的 `node_modules`，避免将依赖包的 `SKILL.md` 当作独立技能。如需避免复制依赖文件，请在 `ignore` 中保留 `**/node_modules/**`。通过链接仍可读取原始文件，因此 `audit` 会继续检查它们。 当 symlink 目标链接整个来源时，`analyze` 和同步摘要会计入这些嵌套技能，但不会单独安装它们。
 
 Sync 时要跳过的文件 glob pattern。`diff` 比较 copy 模式的 target 时也会排除相同的文件。
 
@@ -1202,11 +1187,9 @@ follow_source_links: true
 
 ### `skills`（项目）
 
-与[全局 `skills` 字段](#skills)相同的 schema。由 `skillshare install -p` 和 `skillshare uninstall -p` 自动管理。
+在项目中，`skillshare install -p` 和 `skillshare uninstall -p` 会维护 `.skillshare/config.yaml` 中的 `skills:` 清单。提交此文件后，在新克隆的项目中运行 `skillshare install -p && skillshare sync -p`。
 
-:::tip 可移植清单
-`config.yaml` 在 Global mode 和 Project mode 下都是一份可移植的 Skill 清单——在新机器上运行 `skillshare install && skillshare sync`（在项目中运行 `skillshare install -p`）即可重现相同设置。
-:::
+[`skills:`](#skills) · [从安装清单重新安装](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 

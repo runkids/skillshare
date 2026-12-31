@@ -50,8 +50,9 @@ export default function TrashPage({ kind }: { kind: Skill['kind'] }) {
   const restore = async (item: TrashedSkill) => {
     setRestoring(itemKey(item));
     try {
-      await api.restoreTrash(item.name, kind, item.timestamp);
-      toast(t('trash.toast.restored', { name: label(item) }), 'success');
+      const result = await api.restoreTrash(item.name, kind, item.timestamp);
+      if (result.warning) toast(result.warning, 'warning');
+      else toast(t('trash.toast.restored', { name: label(item) }), 'success');
       refresh();
     } catch (e) {
       toast((e as Error).message, 'error');

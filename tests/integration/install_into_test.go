@@ -370,3 +370,110 @@ func TestInstall_Into_TrackedDryRunDoesNotCreateGroup(t *testing.T) {
 		t.Fatalf("tracked preview left a group or could not check it: %v", err)
 	}
 }
+
+func TestInstall_Into_SourceLink(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb, checkout := linkSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			root := sb.SetupProjectDir("claude")
+			diary := writeDiary(t, sb)
+			sb.RunCLIInDir(root, "link", checkout, "--enable", mode).AssertSuccess(t)
+
+			for _, dest := range []string{"_missing", "_dev-skills/_invalid"} {
+				sb.RunCLIInDir(root, "install", diary, "--into", dest, mode).AssertFailure(t)
+			}
+			sb.RunCLIInDir(root, "install", diary, "--into", "_dev-skills", mode).AssertSuccess(t)
+			if !sb.FileExists(filepath.Join(checkout, "diary", "SKILL.md")) {
+				t.Fatal("missing diary in linked folder")
+			}
+		})
+	}
+}
+
+func TestInstall_Into_CustomSourceLink(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	diary := writeDiary(t, sb)
+	sb.RunCLI("link", checkout, "--name", " team.notes", "--enable").AssertSuccess(t)
+	sb.RunCLI("install", diary, "--into", " team.notes/archive").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(checkout, "archive", "diary", "SKILL.md")) {
+		t.Fatal("missing diary under custom link")
+	}
+}
+
+func writeDiary(t *testing.T, sb *testutil.Sandbox) string {
+	t.Helper()
+	writeSkill(t, sb.Root, "diary", "diary", "Notes")
+	return filepath.Join(sb.Root, "diary")
+}
+
+func TestInstallProject_Into_InvalidBeforeInit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := filepath.Join(sb.Root, "fresh")
+	if err := os.Mkdir(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(root, "install", writeDiary(t, sb), "--into", "_missing", "-p").AssertFailure(t)
+	if sb.FileExists(filepath.Join(root, ".skillshare")) {
+		t.Fatal("invalid --into initialized the project")
+	}
+}
+
+func TestInstall_Into_MixedRepoSkillsLink(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("link", checkout, "--enable", "-g").AssertSuccess(t)
+
+	repo := filepath.Join(sb.Home, "mixed")
+	writeSkill(t, repo, "skills/notes", "notes", "Notes")
+	sb.WriteFile(filepath.Join(repo, "agents", "tutor.md"), "# Tutor")
+	initGitRepo(t, repo)
+
+	sb.RunCLI("install", "file://"+repo, "--into", "_dev-skills", "--yes", "-g").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(checkout, "notes", "SKILL.md")) {
+		t.Error("expected notes in the linked folder")
+	}
+	if !sb.FileExists(filepath.Join(filepath.Dir(sb.SourcePath), "agents", "_dev-skills", "tutor.md")) {
+		t.Error("expected tutor under the agents source")
+	}
+	if sb.FileExists(filepath.Join(checkout, "tutor.md")) {
+		t.Error("agent installed in the linked skills folder")
+	}
+}
+
+func TestInstallProject_Into_MixedRepoSkillsLink(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	root := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(root, "link", checkout, "--enable", "-p").AssertSuccess(t)
+
+	repo := filepath.Join(sb.Home, "mixed")
+	writeSkill(t, repo, "skills/notes", "notes", "Notes")
+	sb.WriteFile(filepath.Join(repo, "agents", "tutor.md"), "# Tutor")
+	initGitRepo(t, repo)
+	sb.SetEnv("GIT_CONFIG_COUNT", "2")
+	sb.SetEnv("GIT_CONFIG_KEY_0", "url.file://"+filepath.ToSlash(repo)+".insteadOf")
+	sb.SetEnv("GIT_CONFIG_VALUE_0", "https://github.com/test/mixed.git")
+	sb.SetEnv("GIT_CONFIG_KEY_1", "protocol.file.allow")
+	sb.SetEnv("GIT_CONFIG_VALUE_1", "always")
+	sb.RunCLIInDir(root, "install", "test/mixed", "--into", "_dev-skills", "--yes", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(root, "install", "-p", "--dry-run").AssertSuccess(t)
+}
+
+func TestInstall_Into_HiddenAgentGroup(t *testing.T) {
+	sb, checkout := linkSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	sb.RunCLI("link", checkout, "--name", ".team", "--enable", "-g").AssertSuccess(t)
+	repo := filepath.Join(sb.Home, "agent-only")
+	sb.WriteFile(filepath.Join(repo, "agents", "tutor.md"), "# Tutor")
+	initGitRepo(t, repo)
+	sb.RunCLI("install", "file://"+repo, "--into", ".team", "--yes", "-g").AssertFailure(t)
+	sb.RunCLI("install", "file://"+repo, "--into", ".team", "--kind", "agent", "--track", "-g").AssertFailure(t)
+}

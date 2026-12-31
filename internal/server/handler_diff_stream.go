@@ -156,9 +156,20 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 	entries, _ := os.ReadDir(sc.Path)
 
 	if mode == "copy" {
+		hold := false
 		for _, resolved := range resolution.Skills {
 			skill := resolved.Skill
 			oldChecksum, isManaged := manifest.Managed[resolved.TargetName]
+			currentStamp, validStamp, linkErr := ssync.CopyDiffStamp(skill.SourcePath, ignorePatterns)
+			if linkErr != nil {
+				if !ssync.IsLinkError(linkErr) {
+					dt.Items = []diffItem{{Skill: resolved.TargetName, Action: "skip", Reason: "cannot sync target: " + linkErr.Error(), Kind: kindSkill}}
+					return dt
+				}
+				hold = true
+				dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "skip", Reason: linkErr.Error(), Kind: kindSkill})
+				continue
+			}
 			targetSkillPath := filepath.Join(sc.Path, resolved.TargetName)
 			// Another tool's link on the skill's name: sync keeps it, like a local copy.
 			if utils.IsSymlinkOrJunction(targetSkillPath) && !manifest.OwnsLink(resolved.TargetName, targetSkillPath, source) {
@@ -191,12 +202,19 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "target entry is not a directory", Kind: kindSkill})
 				} else if manifest.KeepCopy(resolved.TargetName, targetSkillPath, ignorePatterns) {
 					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "skip", Reason: ssync.EditedCopyReason, Kind: kindSkill})
-				} else if recorded := manifest.Naming[resolved.TargetName]; recorded != "" && recorded != resolved.Naming {
-					// A copy made under another naming carries another name:, so sync re-copies it.
-					dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.NamingChangedReason, Kind: kindSkill})
 				} else {
-					currentStamp, stampErr := ssync.DirStampWithIgnore(skill.SourcePath, ignorePatterns)
-					if stampErr == nil && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
+					recorded := manifest.Naming[resolved.TargetName]
+					namingChanged := recorded != "" && recorded != resolved.Naming
+					if !namingChanged && validStamp && manifest.CopyUnchanged(resolved.TargetName, skill.RelPath, currentStamp) {
+						continue
+					}
+					modeChanged, localMode := manifest.CopyModeChanges(skill.SourcePath, sc.Path, resolved.TargetName, ignorePatterns, validStamp)
+					if localMode {
+						dt.Items = append(dt.Items, diffItem{Action: "skip", Skill: resolved.TargetName, Reason: ssync.EditedCopyReason, Kind: kindSkill})
+						continue
+					}
+					if namingChanged {
+						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.NamingChangedReason, Kind: kindSkill})
 						continue
 					}
 					srcChecksum, checksumErr := ssync.DirChecksumWithIgnore(skill.SourcePath, ignorePatterns)
@@ -204,7 +222,7 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: "cannot compute checksum", Kind: kindSkill})
 					} else if srcChecksum != oldChecksum {
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: contentChangedReason, Kind: kindSkill})
-					} else if stampErr == nil && ssync.ExecutableChanged(skill.SourcePath, sc.Path, resolved.TargetName, ignorePatterns) {
+					} else if modeChanged {
 						dt.Items = append(dt.Items, diffItem{Skill: resolved.TargetName, Action: "update", Reason: ssync.ExecutableChangedReason, Kind: kindSkill})
 					}
 				}
@@ -216,6 +234,10 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 				continue
 			}
 			if !validNames[managedName] && !manifest.ForgetReplacedCopy(managedName, filepath.Join(sc.Path, managedName), source) && !empty.Keeps(managedName) {
+				if ssync.HoldCopy(hold, filepath.Join(sc.Path, managedName)) {
+					dt.Items = append(dt.Items, diffItem{Skill: managedName, Action: "skip", Reason: ssync.HeldCopyReason, Kind: kindSkill})
+					continue
+				}
 				if manifest.KeepOrphanCopy(managedName, filepath.Join(sc.Path, managedName)) {
 					dt.Items = append(dt.Items, diffItem{Skill: managedName, Action: "skip", Reason: ssync.EditedRemovalReason, Kind: kindSkill})
 					continue
@@ -228,9 +250,7 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 			if _, keepLegacy := legacyNames[entry.Name()]; keepLegacy || validNames[entry.Name()] {
 				continue
 			}
-			if item, ok := localDiffItem(sc.Path, entry.Name(), source, mode, manifest, ignorePatterns); ok {
-				dt.Items = append(dt.Items, item)
-			}
+			dt.Items = append(dt.Items, localDiffItems(sc.Path, entry.Name(), source, mode, manifest, ignorePatterns)...)
 		}
 		return dt
 	}
@@ -293,8 +313,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 					if !empty.Keeps(eName) {
 						dt.Items = append(dt.Items, diffItem{Skill: eName, Action: "prune", Reason: "orphan symlink", Kind: kindSkill})
 					}
-				} else if item, ok := localDiffItem(sc.Path, eName, source, mode, manifest, ignorePatterns); ok {
-					dt.Items = append(dt.Items, item)
+				} else {
+					dt.Items = append(dt.Items, localDiffItems(sc.Path, eName, source, mode, manifest, ignorePatterns)...)
 				}
 			} else if info.IsDir() {
 				if _, inManifest := manifest.Managed[eName]; inManifest {
@@ -305,9 +325,8 @@ func (s *Server) computeTargetDiff(name string, target config.TargetConfig, disc
 						}
 						dt.Items = append(dt.Items, diffItem{Skill: eName, Action: "prune", Reason: "orphan managed directory (manifest)", Kind: kindSkill})
 					}
-				} else if item, ok := localDiffItem(sc.Path, eName, source, mode, manifest, ignorePatterns); ok {
-					// Sync keeps a folder the manifest does not record; it is listed when it holds a skill.
-					dt.Items = append(dt.Items, item)
+				} else {
+					dt.Items = append(dt.Items, localDiffItems(sc.Path, eName, source, mode, manifest, ignorePatterns)...)
 				}
 			}
 		}
@@ -327,14 +346,13 @@ func emptySourceItems(empty *ssync.EmptySources, kind string) []diffItem {
 	return items
 }
 
-// localDiffItem lists a target entry no source skill maps to: a skill collect
-// can take, or another tool's skill, which sync and collect leave alone.
-func localDiffItem(targetPath, name, source, mode string, manifest *ssync.Manifest, ignorePatterns []string) (diffItem, bool) {
-	switch ssync.ClassifyLocal(targetPath, name, source, mode, manifest, ignorePatterns...) {
-	case ssync.LocalSkill:
-		return diffItem{Skill: name, Action: "local", Reason: "local only", Kind: kindSkill}, true
-	case ssync.ForeignSkill:
-		return diffItem{Skill: name, Action: "local", Reason: ssync.ForeignSkillReason, Kind: kindSkill, Foreign: true}, true
+func localDiffItems(targetPath, name, source, mode string, manifest *ssync.Manifest, ignorePatterns []string) []diffItem {
+	if utils.IsSymlinkOrJunction(filepath.Join(targetPath, name)) && ssync.ClassifyLocal(targetPath, name, source, mode, manifest, ignorePatterns...) == ssync.ForeignSkill {
+		return []diffItem{{Skill: name, Action: "local", Reason: ssync.ForeignSkillReason, Kind: kindSkill, Foreign: true}}
 	}
-	return diffItem{}, false
+	var items []diffItem
+	for _, skill := range ssync.LocalSkillsInEntry(targetPath, name, source, mode, manifest, ignorePatterns) {
+		items = append(items, diffItem{Skill: skill.Name, Action: "local", Reason: "local only", Kind: kindSkill})
+	}
+	return items
 }

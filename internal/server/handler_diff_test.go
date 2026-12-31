@@ -162,7 +162,7 @@ func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
 	for _, mode := range []string{"merge", "copy", "replaced copy"} {
 		t.Run(mode, func(t *testing.T) {
 			source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
-			for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(other, "ext")} {
+			for _, dir := range []string{filepath.Join(source, "alpha"), filepath.Join(other, "ext"), filepath.Join(target, "mlops", "axolotl")} {
 				if err := os.MkdirAll(dir, 0o755); err != nil {
 					t.Fatal(err)
 				}
@@ -195,7 +195,10 @@ func TestComputeTargetDiff_ListsAnotherToolsSkill(t *testing.T) {
 					local = append(local, item)
 				}
 			}
-			want := []diffItem{{Skill: "ext", Action: "local", Reason: sync.ForeignSkillReason, Kind: kindSkill, Foreign: true}}
+			want := []diffItem{
+				{Skill: "ext", Action: "local", Reason: sync.ForeignSkillReason, Kind: kindSkill, Foreign: true},
+				{Skill: "mlops__axolotl", Action: "local", Reason: "local only", Kind: kindSkill},
+			}
 			if !slices.Equal(local, want) {
 				t.Fatalf("local items = %+v, want %+v", local, want)
 			}

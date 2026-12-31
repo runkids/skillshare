@@ -1075,7 +1075,8 @@ func TestUpdate_BatchGitStatusErrorFailsRepo(t *testing.T) {
 	jsonResult.AssertFailure(t)
 	jsonResult.AssertOutputContains(t, `"status": "failed"`)
 	jsonResult.AssertOutputContains(t, "failed to check git status")
-	jsonResult.AssertOutputContains(t, `"skipped": 2`)
+	jsonResult.AssertOutputContains(t, `"skipped": 1`)
+	jsonResult.AssertOutputContains(t, `"up_to_date": 1`)
 }
 
 func TestUpdate_TrackedRepo_DirtySkippedUnlessForced(t *testing.T) {

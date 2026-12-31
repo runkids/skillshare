@@ -262,11 +262,11 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		// Only a skill named on purpose fails; --all and --group skip it as the batch path does.
 		if uc.opts.all || len(uc.opts.groups) > 0 {
 			printUpdateRow(ui.MarkWarn, skillName, modifiedSkillReason, 0)
-			printModifiedSkillNext(skillName, meta.IsLocalSource())
+			printModifiedSkillNext(skillName, meta.IsLocalSource() || meta.IsCommand())
 			return skipped, nil
 		}
 		printUpdateRow(ui.MarkFail, skillName, modifiedSkillReason, 0)
-		printModifiedSkillNext(skillName, meta.IsLocalSource())
+		printModifiedSkillNext(skillName, meta.IsLocalSource() || meta.IsCommand())
 		return skipped, fmt.Errorf("local changes in skill")
 	}
 
@@ -362,8 +362,14 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		if isSecurityError(err) {
 			return updateResult{securityFailed: 1, items: []updateJSONItem{securityBlockedItem(skillName, "skill", err)}}, err
 		}
+		if errors.Is(err, install.ErrCommandNotApproved) {
+			warning := notApprovedWarning(skillName, err)
+			printWarningLines([]string{warning}, uc.opts.jsonOutput)
+			return updateResult{skipped: 1, resolveWarnings: []string{warning}, items: []updateJSONItem{{Name: skillName, Type: "skill", Status: "skipped", Error: err.Error()}}}, nil
+		}
 
 		printUpdateRow(ui.MarkFail, skillName, err.Error(), 0)
+		printCommandFailed(filepath.ToSlash(skillName), meta.Source, err)
 		return updateResult{skipped: 1}, fmt.Errorf("update failed: %w", err)
 	}
 

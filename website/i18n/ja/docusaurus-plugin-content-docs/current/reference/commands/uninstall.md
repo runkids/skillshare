@@ -46,6 +46,8 @@ flowchart TD
 
 この結果 source 内で空になったフォルダーも削除されます。source フォルダー自体は常に残ります。
 
+[CLI のインストールコマンド](./install.md#cli-skills)を使う最後の skill を削除すると、このコンピューターでのそのコマンドの承認も取り消されます。skill を復元した場合、`update` はコマンドを再び実行する前に確認します。
+
 ## オプション
 
 | フラグ | 説明 |
@@ -216,7 +218,7 @@ skillshare uninstall devops/team-skills  # 同じリポジトリ（このパス�
 
 - Global mode では、checkout のない tracked 宣言（パスが存在しない、通常フォルダ、Git checkout ではないリンク）を名前で明示して削除できます。ソースへの接続は不要で、アクセスできない場合も使えます。記録と監査の承認記録だけを削除し、その場所の内容と `.gitignore` は変更しません。Git の確認も trash への移動もなく、`trash restore` では元に戻せません。`skillshare uninstall devops/_team-skills -g` のように `_` を含む正式名または記録された完全なパスを指定してください。省略名は既存の Skill やフォルダを選択することがあります。glob、`--all`、`--group` は checkout のない宣言を選択しません。 project mode については[フォルダーのない Skill](#skills-without-a-folder)を参照してください。
 
-checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
+checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いているか、[`.git` のないリポジトリのファイル](/docs/understand/tracked-repositories#files-without-git)がある状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスにある追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。通常フォルダ、存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
 ファイルを手動で削除した agent や tracked agent repo の記録も残り、`install -g` で元に戻ります。`skillshare uninstall agents <name>`、`--group`、`--all` はこの記録も削除し、trash には何も移動しません。名前が同じだけの別の agent はそのまま残ります。`--all` は `.agentignore` で無効化された agent の記録を残します。
 

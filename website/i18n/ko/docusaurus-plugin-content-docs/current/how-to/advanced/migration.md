@@ -198,31 +198,35 @@ git submodule을 사용해왔다면:
 
 ### 1단계: submodule 콘텐츠 내보내기
 
+초기화한 각 서브모듈의 Git 인덱스에서 파일을 내보냅니다. 포함할 변경 사항은 먼저 스테이징하고 같은 셸에서 가져오기까지 진행하세요.
+
 ```bash
 # 기존 skill repo에서
-git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$name'
+export_dir=$(mktemp -d) && export export_dir &&
+git submodule foreach 'git checkout-index --all --prefix="${export_dir:?}/$sm_path/"'
 ```
 
 ### 2단계: skillshare 초기화
 
 ```bash
-skillshare init
+skillshare init -g
 ```
 
 ### 3단계: skill 가져오기
 
 ```bash
 # source로 복사
-cp -r ~/temp-skills/* ~/.config/skillshare/skills/
+source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/skills"
+cp -Rn "${export_dir:?}/." "$source_dir/"
 
 # 또는 tracked repo로 install
-skillshare install github.com/org/skill-repo --track
+skillshare install github.com/org/skill-repo --track -g
 ```
 
 ### 4단계: Sync
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
 ---

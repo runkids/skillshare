@@ -26,6 +26,10 @@ const team = (path: string, installedAt: string) =>
   });
 
 describe('sourceSuggestions', () => {
+  it('leaves out the commands CLIs install with, which are not sources to type', () => {
+    expect(sourceSuggestions([skill({ source: 'command:rex skill setup#skill=rex' })])).toEqual([]);
+  });
+
   it('merges skills from one repo and branch into one suggestion', () => {
     const [s] = sourceSuggestions([team('a', '2026-01-01'), team('b', '2026-01-02')]);
     expect(s).toMatchObject({ value: 'github.com/acme/team', branch: 'dev', count: 2 });

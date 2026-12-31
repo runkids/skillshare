@@ -84,7 +84,7 @@ If you remove the account `work`, check the warnings for plugin bindings and MCP
 
 ### target remove
 
-Remove a target and restore its skills to regular directories.
+Remove a target and restore its skills and agents to regular files.
 
 ```bash
 skillshare target remove cursor           # Remove single target
@@ -109,7 +109,11 @@ If another target writes to the same skills folder, such as `codex` and `univers
 
 If the skills folder is another tool's link (a dotfiles manager), the link stays and step 2 runs in the directory it leads to. A target whose folder leads to the same directory as another target's counts as sharing it.
 
-A target with [skills off](#skills-off) has nothing synced, so step 2 is skipped for it too and its folder is left as is.
+A target with [skills off](#skills-off) has no skills synced, so step 2 is skipped for it too and its skills folder is left as is.
+
+Agent links become plain copies, decided separately from skills: they are left as is only if another target syncs agents to the same folder, or that folder is the agents source. Sharing a skills folder or having skills off does not keep them linked.
+
+If a target's skills cannot be detached or its agents cannot be copied, it stays in the config and the command exits with an error. If an agent link cannot be replaced after that, the command also exits with an error, but the target is already removed. If the agents source is unavailable or empty, reconnect it or use `--force` to remove the links without copies.
 
 If another target's tool also reads the folder, such as goose reading a project's `.claude/skills`, it keeps loading the skills step 2 leaves there, which no longer follow your source. `target remove` warns which targets read them, and `--dry-run` shows the same warning first; delete them if those tools should not load them.
 

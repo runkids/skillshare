@@ -625,6 +625,9 @@ func TestHandleInstall_TrackOtherSubdirIsCoded(t *testing.T) {
 // refused with move's codes before anything is created, on both endpoints.
 func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 	s, src := newTestServer(t)
+	if err := os.Symlink(t.TempDir(), filepath.Join(src, "_g-dev")); err != nil {
+		t.Fatal(err)
+	}
 	addSkill(t, src, "holder")
 	addTrackedRepo(t, src, "_team")
 
@@ -636,6 +639,7 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 		}{
 			{"holder/sub", http.StatusConflict, "dest_is_skill"},
 			{"_team/sub", http.StatusConflict, "dest_inside_tracked_repo"},
+			{" _g-dev", http.StatusBadRequest, "invalid_dest"},
 			{"../out", http.StatusBadRequest, "invalid_dest"},
 		} {
 			t.Run(endpoint+" "+tc.into, func(t *testing.T) {
@@ -656,7 +660,7 @@ func TestHandleInstall_RefusesUnsafeInto(t *testing.T) {
 			})
 		}
 	}
-	for _, rel := range []string{"holder/sub", "_team/sub"} {
+	for _, rel := range []string{"holder/sub", "_team/sub", " _g-dev"} {
 		if _, err := os.Stat(filepath.Join(src, filepath.FromSlash(rel))); !os.IsNotExist(err) {
 			t.Errorf("%s was created by a refused install", rel)
 		}
@@ -787,5 +791,27 @@ func TestHandleInstall_ProjectSaysWhatToCommit(t *testing.T) {
 		if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "commit .skillshare/skills/") {
 			t.Errorf("%s = %d %s, want the folder to commit", path, rr.Code, rr.Body)
 		}
+	}
+}
+
+// The record of a skill in a folder belongs to the source, where the next
+// install looks for it.
+func TestHandleInstall_IntoRecordsAtTheSource(t *testing.T) {
+	s, src := newTestServer(t)
+	for i, want := range []int{http.StatusOK, http.StatusInternalServerError} {
+		from := filepath.Join(t.TempDir(), "one")
+		writeSizedSkill(t, filepath.Dir(from), "one", 10)
+		body, _ := json.Marshal(map[string]any{"source": from, "into": "team"})
+		rr := httptest.NewRecorder()
+		s.handleInstall(rr, httptest.NewRequest(http.MethodPost, "/api/install", bytes.NewReader(body)))
+		if rr.Code != want {
+			t.Errorf("install %d = %d: %s, want %d", i+1, rr.Code, rr.Body.String(), want)
+		}
+	}
+	if !install.LoadMetadataOrNew(src).Has("team/one") {
+		t.Error("no record in the source")
+	}
+	if _, err := os.Stat(filepath.Join(src, "team", install.MetadataFileName)); !os.IsNotExist(err) {
+		t.Errorf("records inside the folder: %v", err)
 	}
 }

@@ -46,6 +46,8 @@ flowchart TD
 
 source 中因此变空的文件夹也会一并移除，但 source 文件夹本身保留。
 
+移除最后一个使用某个 [CLI 安装命令](./install.md#cli-skills)的 skill 时，这台电脑对该命令的同意也会一起撤回。恢复该 skill 后，`update` 会先询问，再运行命令。
+
 ## 选项
 
 | Flag | Description |
@@ -222,7 +224,7 @@ skillshare uninstall devops/team-skills  # 同一个 repo（除非此路径已�
 
 - 在 global mode 中，可以按名称明确移除没有 checkout 的追踪声明（路径不存在、普通文件夹或非 checkout 链接）。不会连接源，因此源不可访问时也适用。只移除记录及其审计接受记录，占用路径的内容和 `.gitignore` 不变，不检查 Git，也不移到回收站，无法通过 `trash restore` 撤销。请使用带 `_` 的规范名称或记录的完整路径，如 `skillshare uninstall devops/_team-skills -g`；简写可能选中现有 Skill 或文件夹。glob、`--all` 和 `--group` 不会选中没有 checkout 的声明。project mode 请参见[没有文件夹的 Skill](#skills-without-a-folder)。
 
-手动删除 checkout 会保留 global 声明。若想恢复而非移除声明，请在源可访问且目标路径空闲时运行 `skillshare install -g`。后续 `install` 或 reconcile 若遍历了声明路径的普通文件夹或被跟随的非 checkout 链接，会将其规范化为普通记录（`Tracked=false`），此后普通卸载会把占用路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样规范化。
+手动删除 checkout 会保留 global 声明。若想恢复而非移除声明，请在源可访问，且目标路径空闲或存有[缺少 `.git` 的仓库文件](/docs/understand/tracked-repositories#files-without-git)时运行 `skillshare install -g`。后续 `install` 或 reconcile 若遍历了声明路径上被跟随的非 checkout 链接，会将其规范化为普通记录（`Tracked=false`），此后普通卸载会把占用路径的内容移到回收站。普通文件夹、不存在的路径、未跟随或不可用的链接不会被这样规范化。
 
 手动删除文件的 agent 或 tracked agent repo 也会保留记录，`install -g` 会把它装回来。`skillshare uninstall agents <name>`、`--group` 和 `--all` 也会移除这种记录，不会有任何内容移到 trash。只是同名的其他 agent 会保留。`--all` 会保留被 `.agentignore` 禁用的 agents 的记录。
 

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 )
@@ -30,7 +31,7 @@ func runGitCommandWithProgress(args []string, dir string, extraEnv []string, onP
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		if err := cmd.Run(); err != nil {
-			return WrapGitError(stderr.String(), err, UsedTokenAuth(extraEnv))
+			return WrapGitError(stderr.String(), gitTimeoutError(ctx, err), UsedTokenAuth(extraEnv))
 		}
 		return nil
 	}
@@ -47,13 +48,22 @@ func runGitCommandWithProgress(args []string, dir string, extraEnv []string, onP
 	waitErr := cmd.Wait()
 
 	if waitErr != nil {
-		return WrapGitError(stderrText, waitErr, UsedTokenAuth(extraEnv))
+		return WrapGitError(stderrText, gitTimeoutError(ctx, waitErr), UsedTokenAuth(extraEnv))
 	}
 	if scanErr != nil {
 		return scanErr
 	}
 
 	return nil
+}
+
+// gitTimeoutError names the time limit when it ended git, whose own error is
+// then only an exit code of -1.
+func gitTimeoutError(ctx context.Context, err error) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("git did not finish within %.0f minutes — check the network connection, then try again", gitCommandTimeout.Minutes())
+	}
+	return err
 }
 
 func streamGitProgress(stderr io.Reader, onProgress ProgressCallback) (string, error) {

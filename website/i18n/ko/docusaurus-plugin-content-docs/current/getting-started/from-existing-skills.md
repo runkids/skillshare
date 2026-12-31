@@ -114,6 +114,8 @@ skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
 
+리포지터리에는 `config.yaml`이 포함되지 않으므로, 이전 머신의 Target, 경로, `include` / `exclude` 필터는 함께 오지 않습니다. [새 머신의 Target과 필터](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)를 참고하세요.
+
 Tracked 의존성은 gitignore되어 있으므로 클론할 때 함께 내려오지 않습니다. init 이후에 다시 설치하세요.
 
 ```bash

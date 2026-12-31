@@ -57,6 +57,7 @@ Truyền `--exit-code` để cũng thoát với mã `1` khi mọi mục đều k
 7. **Kiểm tra `targets` ở cấp skill** — Cảnh báo về tên target không xác định trong trường frontmatter `targets` của SKILL.md
 8. **Skill mới ở thượng nguồn** — Liệt kê skill được thêm vào một source repo kể từ lần gần nhất bạn cài đặt hoặc cập nhật từ đó (xem [Skill mới ở thượng nguồn](#new-skills-upstream))
 9. **Skill từ kho lưu trữ HTTPS** — Tải xuống mỗi URL đã ghi nhận một lần và so sánh các file mỗi skill đã được cài đặt cùng với các file của thành viên của nó hiện tại, để một kho lưu trữ được đóng gói lại hoặc thay đổi ở thành viên khác không bị báo cáo; một thành viên bị thiếu khỏi kho lưu trữ là lỗi; `check <name> --diff` liệt kê các file đã thay đổi mà không có diff từng dòng. Một skill cài đặt từ URL có query không có URL đã ghi nhận và không được kiểm tra
+10. **Skill đi kèm một CLI** — Không được kiểm tra, vì chỉ [`update`](./update.md#cli-skills) mới chạy lệnh; hàng đó cho biết là lệnh nào
 
 Khác với `update`, `check` không bao giờ sửa đổi bất kỳ file nào.
 

@@ -68,6 +68,24 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### CLI에 포함된 skill {#cli-skills}
+
+[`install --from-command`](./install.md#cli-skills)로 설치한 skill은 그 명령을 다시 실행해 업데이트합니다. CLI가 없거나 명령이 실패하거나 감사가 결과를 차단하면, 설치된 복사본은 그대로 두고 CLI의 메시지를 보여 줍니다. 이 컴퓨터에서 승인하지 않은 명령은 먼저 보여 줍니다. 터미널이 없거나 `--json`을 사용하면 그 skill을 건너뜁니다.
+
+직접 복사했거나 [`collect`](./collect.md)로 source에 넣은 skill이라도, Skillshare는 다음 CLI를 알고 있습니다.
+
+| CLI | 업데이트 출처 |
+|-----|---------------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+이런 skill에 설치 기록이 없고 해당 CLI가 이 컴퓨터에 있으면, `update <name>`과 `update --all`이 업데이트 출처를 보여 주고 한 번 묻습니다. 동의하면 기존 복사본은 휴지통으로 가고 CLI의 버전으로 바뀌며, 이후 업데이트에 포함됩니다. `--dry-run`, `--json`, 터미널 없는 실행은 skill 이름만 알려 줍니다. GitHub에서 받은 skill은 설치된 CLI 버전보다 조금 더 새것일 수 있습니다.
+
 ## 옵션
 
 | Flag | 설명 |
@@ -118,15 +136,15 @@ skillshare update --all --json
 
 가능한 `status` 값: `updated`, `merged`, `conflict`, `skipped`, `failed`, `security_blocked`, 그리고 `--discover`가 설치한 새 skill은 `installed`입니다. 항목이 실패하면 `error` 필드가 포함됩니다. 로컬 변경 때문에 건너뛴 원격 skill은 `"error": "local changes since install"`이 있는 `skipped` 항목입니다. `--merge`를 사용하면 upstream 변경 사항이 편집 내용에 병합된 skill은 `merged` 항목이 되며 업데이트된 것으로 집계됩니다. 병합하지 못한 skill은 `conflict` 항목이 되고, 그 `error`에 충돌한 파일이 표시되며 건너뜀으로 집계됩니다. 직접 만든 커밋이 upstream과 충돌한 tracked 저장소도 `--force` 여부와 관계없이 `conflict` 항목이 됩니다.
 
-배치 업데이트에서 원격 skill이 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
+배치 업데이트에서 원격 skill이나 tracked repo가 이미 upstream commit에 있으면 그대로 두고 `up_to_date` 필드에 집계합니다. 개수가 0이면 이 필드는 생략됩니다.
 
 `up_to_date` 또는 `pruned`로 집계된 skill은 `items`에 포함되지 않습니다.
 
 선택적 `warnings` 배열에는 지정한 이름을 찾지 못하거나 소스 링크가 끊어진 경우처럼 스킬 선택 중 발견한 문제가 표시됩니다. `--all`이 설치된 폴더를 건너뛴 이유도 여기에 표시됩니다. 이런 폴더는 `skipped`에 집계되고 자체 항목이 있습니다. 그 밖의 경고는 `skipped` 값을 늘리지 않으며, 어떤 경고도 성공한 업데이트를 실패로 처리하지 않습니다. 지정한 이름이나 그룹이 모두 거부되면 이유를 담은 `error`만 출력됩니다.
 
-`new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나 설치에 실패한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
+`new_skills`에는 update가 설치하지 않고 확인한 것으로 기록한 [upstream에 추가된 skills](/docs/reference/commands/check#new-skills-upstream)가 `check --json`과 같은 형식으로 들어갑니다. `--discover` 없이는 찾은 새 skill 전부, `--discover`가 있으면 감사에서 차단되었거나, 설치에 실패했거나, 실행이 중단되어 설치하지 못한 것입니다. 해당이 없거나 `--dry-run`일 때는 `[]`입니다. 이후의 `update`나 `check`는 이를 다시 보고하지 않으므로, `update --json`을 실행하는 스크립트는 이 목록으로 처리하세요.
 
-tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없는 경우, 각각은 간결한 `error`(`clone directory absent`)와 함께 skipped `repo` 항목으로 보고되며, 집계된 `missing_tracked_repos` 요약에는 이름과 일회성 재수화(rehydration) 힌트가 포함됩니다:
+tracked 저장소가 메타데이터에 선언되어 있지만 디스크에 없는 경우, 각각은 간결한 `error`(`clone directory absent` 또는 `files are here, Git data (.git) is missing`)와 함께 skipped `repo` 항목으로 보고되며, 집계된 `missing_tracked_repos` 요약에는 이름과 일회성 재수화(rehydration) 힌트가 포함됩니다:
 
 ```json
 {
@@ -289,12 +307,14 @@ Next
 `.metadata.json`이 tracked 저장소(`tracked: true`)를 선언했지만 클론 디렉터리가 디스크에 없는 경우 — 클론 디렉터리가 관리되는 `.gitignore` 블록에 있기 때문에 새 머신에서 흔히 발생합니다 — `update --all`은 더 이상 이를 조용히 건너뛰지 않습니다. 누락된 각 저장소를 보고하고 재수화 방법을 안내합니다:
 
 ```
-! 1 tracked repo declared in metadata but missing on disk
+! 1 tracked repo with Git data missing on disk
 ! _team-skills  clone directory absent
   Run 'skillshare install -g' to rehydrate tracked repositories, or 'skillshare uninstall <name> -g' to remove an unwanted declaration
 ```
 
 이는 global mode와 project(`-p`) mode 모두에 적용됩니다. metadata로부터 클론을 다시 생성하려면 인수 없이 [install](/docs/reference/commands/install)을 실행하세요([Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) 참고).
+
+폴더는 있지만 `.git`이 없는 repo도 `files are here, Git data (.git) is missing`이라는 이유와 함께 같은 방식으로 보고되며, 인수 없는 `install`이 [Git 데이터를 추가](/docs/understand/tracked-repositories#files-without-git)합니다.
 
 global mode에서는 checkout이 없는 불필요한 선언을 `skillshare uninstall <name> -g`로 제거할 수도 있습니다. trash로 이동하지 않으므로 trash에서 복원할 수 없습니다. project mode에서는 `skillshare uninstall <name> -p`로 공유 `config.yaml`에서도 제거할 수 있습니다.
 
@@ -344,7 +364,7 @@ New upstream
 - **설치 위치.** 각 skill은 같은 소스에서 이미 설치된 skill 옆에 들어갑니다. 그 skill들이 한 폴더를 공유하면 그곳에, 아니면 skills source의 최상위에 들어갑니다.
 - **보안.** 모든 skill은 `skillshare install`과 같은 설치와 audit을 거칩니다. 터미널에서는 임계값 이상의 발견이 있으면 그래도 설치할지 묻습니다. 터미널이 없거나 `--json`이면 해당 skill을 차단하고 첫 번째 발견과 함께 `✗`로 표시하며(`--audit-verbose`를 쓰면 모든 발견), 명령은 0이 아닌 코드로 종료합니다. 임계값 미만의 발견은 skill 이름과 함께 행 아래에 나열됩니다. `--skip-audit`과 `-T`는 업데이트와 같게 동작합니다. `--force`는 이 skill들의 audit을 건너뛰게 하지 않습니다. Next는 차단된 skill마다 `skillshare install`을 알려 주며, 이 명령은 발견을 보여 주고 터미널에서는 다시 묻습니다. 발견을 읽은 뒤 `--force`로 설치할 수도 있습니다.
 - **이미 사용 중인 이름.** 이미 가진 skill과 이름이 같은 skill은 건너뛰고 나열하며, 아무것도 덮어쓰지 않습니다.
-- **한 번만.** 업데이트가 저장소의 기록을 앞으로 옮기므로, 설치되었거나 건너뛰었거나 차단된 skill은 다음 `check`나 `update --discover`에서 다시 제안되지 않습니다. Next는 차단된 skill이나 설치에 실패한 skill의 설치 명령을 알려 줍니다. 건너뛴 skill은 `skillshare install`로 직접 설치하세요.
+- **한 번만.** 업데이트가 저장소의 기록을 앞으로 옮기므로, 설치되었거나 건너뛰었거나 차단된 skill은 다음 `check`나 `update --discover`에서 다시 제안되지 않습니다. Next는 차단된 skill, 설치에 실패한 skill, 실행이 중단되어 설치하지 못한 skill의 설치 명령을 알려 줍니다. 건너뛴 skill은 `skillshare install`로 직접 설치하세요.
 
 `--discover`는 `--dry-run`과 함께 쓸 수 없습니다. skill에만 적용되며 agent와 tracked 저장소는 스캔하지 않습니다.
 

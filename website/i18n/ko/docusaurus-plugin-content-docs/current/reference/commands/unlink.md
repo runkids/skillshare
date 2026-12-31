@@ -46,6 +46,8 @@ $ skillshare unlink my-skill
 | `<name> is not a link` | 항목이 일반 디렉터리나 파일입니다. [`uninstall`](./uninstall.md)을 사용하세요 |
 | `"<name>" is not a first-level name` | 이름에 경로 구분자가 있거나 `.` / `..`입니다 |
 
+프로젝트 모드에서는 같은 이름의 스킬이나 추적 저장소가 설정에 남아 있지 않으면 링크를 해제할 때 관리되는 `.gitignore` 규칙도 삭제합니다. 링크를 복원하면 규칙도 다시 추가됩니다.
+
 ## 옵션
 
 | Flag | Description |

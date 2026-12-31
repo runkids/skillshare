@@ -263,6 +263,16 @@ func (s *Service) renderScope(d *desired, root string, entries map[string]Entry)
 					continue
 				}
 			}
+			if agent == "pi-roam" {
+				if err := sc.renderRoam(root, target, name, b, addFile); err != nil {
+					return err
+				}
+				continue
+			}
+			events, err := sc.renderedEvents(agent, name, b)
+			if err != nil {
+				return err
+			}
 			if def.Kind == KindCode || agent == "copilot" {
 				path, err := sc.codePath(agent, name)
 				if err != nil {
@@ -270,7 +280,7 @@ func (s *Service) renderScope(d *desired, root string, entries map[string]Entry)
 				}
 				content := []byte(b.Code)
 				if agent == "copilot" {
-					data, err := json.MarshalIndent(map[string]any{"version": 1, "hooks": b.Events}, "", "  ")
+					data, err := json.MarshalIndent(map[string]any{"version": 1, "hooks": events}, "", "  ")
 					if err != nil {
 						return err
 					}
@@ -287,12 +297,12 @@ func (s *Service) renderScope(d *desired, root string, entries map[string]Entry)
 				d.targets[path], d.roots[path] = target, root
 				if agent == "antigravity" {
 					// One named block per hook, holding its whole event map.
-					d.elements[path] = append(d.elements[path], wantElement{target: target, path: path, root: root, entry: name, event: name, value: b.Events})
-					continue
-				}
-				for _, event := range sortedKeys(b.Events) {
-					for i, value := range b.Events[event].([]any) {
-						d.elements[path] = append(d.elements[path], wantElement{target: target, path: path, root: root, entry: name, event: event, ordinal: i, value: value})
+					d.elements[path] = append(d.elements[path], wantElement{target: target, path: path, root: root, entry: name, event: name, value: events})
+				} else {
+					for _, event := range sortedKeys(events) {
+						for i, value := range events[event].([]any) {
+							d.elements[path] = append(d.elements[path], wantElement{target: target, path: path, root: root, entry: name, event: event, ordinal: i, value: value})
+						}
 					}
 				}
 			}
@@ -638,7 +648,9 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		Adopt        []string
 		AdoptSources map[string]string
 		NativeImport bool
-	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources, source.nativeImport})
+		Blocked      []External
+		ReplaceItems []string
+	}{source.Entries, source.Projects, sortedKeys(replace), sortedKeys(adopt), source.adoptSources, source.nativeImport, source.Blocked, sortedKeys(source.replaceItems)})
 	revision := digest(source.bytes) + digest(stateBytes) + digest(proposal)
 	owned, _ := json.Marshal(state)
 	fingerprint := digest(proposal) + digest(owned)
@@ -674,6 +686,10 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 		p.files = append(p.files, files...)
 	}
 	pl.warnGitLeftover()
+	blocked, err := pl.blockedFiles(d, state)
+	if err != nil {
+		return nil, err
+	}
 	for _, path := range sortedKeys(d.targets) {
 		f, err := pl.planShared(path, d.targets[path], d.roots[path], d.elements[path], state)
 		if err != nil {
@@ -688,6 +704,10 @@ func (s *Service) previewSource(source *Source, replace, adopt map[string]bool) 
 			return nil, err
 		}
 		revision += path + f.section
+		p.files = append(p.files, f)
+	}
+	for _, f := range blocked {
+		revision += f.path + f.section
 		p.files = append(p.files, f)
 	}
 	slices.SortStableFunc(p.files, func(a, b *filePlan) int { return gitWritePriority(a) - gitWritePriority(b) })
@@ -753,7 +773,7 @@ func (pl *planner) adoptSourceFiles(d *desired, state ledger) error {
 			continue
 		}
 		def, _ := targetDef(agent)
-		if !((def.Kind == KindCode && b.Package == nil) || agent == "copilot") {
+		if !((def.Kind == KindCode && b.Package == nil && agent != "pi-roam") || agent == "copilot") {
 			return fmt.Errorf("hook %s: adoptSource applies only to code or Copilot file bindings", name)
 		}
 		rendered := false
@@ -1016,6 +1036,15 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 				pl.note(target, path, w.root, w.entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it")
 				continue
 			}
+			if agent != "antigravity" && i < 0 {
+				// The user picked this element as the edited copy, so nobody guesses.
+				for at, item := range items {
+					if taken[w.event][at] == "" && pl.source.replaceItems[itemKey(path, w.event, item)] {
+						i = at
+						break
+					}
+				}
+			}
 			op := elementOp{Key: key, Event: w.event, Index: -1, Value: w.value}
 			message := "adding a registration removed outside Skillshare"
 			if agent != "antigravity" && i < 0 && r.Index < len(items) && taken[w.event][r.Index] == "" {
@@ -1135,6 +1164,7 @@ func (pl *planner) planShared(path, target, root string, want []wantElement, sta
 		}
 		pl.note(target, path, r.Root, r.Entry, "conflict", "a hook Skillshare wrote was changed or removed outside Skillshare, so it is not removed; explicitly replace to stop managing it")
 	}
+	pl.blockShared(f, doc, taken)
 	f.created = p.state.Created[path] || !doc.hasSection && slices.ContainsFunc(f.ops, func(op elementOp) bool { return op.Value != nil })
 	after, positions, err := doc.edit(path, f.ops, track, f.created)
 	if err != nil {
@@ -1278,7 +1308,7 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		p.adopted[key] = adopted
 		set("adopt", "")
 	case has && !replace:
-		pl.note(w.target, w.path, w.root, w.entry, "conflict", "file changed or removed outside Skillshare; import it or explicitly replace it")
+		pl.note(w.target, w.path, w.root, w.entry, "conflict", roamAdvice(s.agentOf(w.target), "file changed or removed outside Skillshare; import it or explicitly replace it"))
 	case !has && !exists:
 		f.write = w.content
 		set("add", "")
@@ -1293,7 +1323,7 @@ func (pl *planner) planFile(w wantFile, state ledger) (*filePlan, error) {
 		}
 		set("adopt", "")
 	case !has && !replace:
-		pl.note(w.target, w.path, w.root, w.entry, "conflict", "a file Skillshare does not manage already exists here; import it or explicitly replace it")
+		pl.note(w.target, w.path, w.root, w.entry, "conflict", roamAdvice(s.agentOf(w.target), "a file Skillshare does not manage already exists here; import it or explicitly replace it"))
 	default:
 		f.write = w.content
 		set("update", "replacing a file Skillshare did not write")

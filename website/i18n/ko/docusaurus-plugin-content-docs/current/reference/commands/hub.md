@@ -30,7 +30,7 @@ skillshare hub add <url> [options]
 
 hub URL은 HTTP(S) URL, 로컬 파일 경로, 또는 SSH URL(scp 스타일 `git@host:org/repo.git` 또는 scheme 스타일 `ssh://git@host/org/repo.git`)이 될 수 있습니다. SSH 소스의 경우 index 파일은 `//path` 접미사를 통해 저장소에서 읽어오며, 기본값은 저장소 루트의 `skillshare-hub.json`입니다. SSH 소스는 사용자의 SSH agent/키를 사용하여 클론되므로 비공개 저장소와 GitHub Enterprise 호스트에서도 작동합니다.
 
-SSH hub에 동일 호스트의 GitHub 또는 GitHub Enterprise 도메인 접두사 항목이 포함된 경우, Skillshare는 해당 hub의 SSH identity를 통해 설치합니다. 예를 들어 `acme@acme.ghe.com:Org/skills.git//hubs/team.json`으로 추가된 hub에 `acme.ghe.com/Org/skills/skills/reviewer`가 포함될 수 있으며, 검색 결과는 이를 `acme@acme.ghe.com:Org/skills.git//skills/reviewer`로 설치합니다. SSH hub 외부에서는 도메인 접두사 소스가 여전히 HTTPS를 의미합니다.
+SSH hub에 동일 호스트의 GitHub 또는 GitHub Enterprise 도메인 접두사 항목이 포함된 경우, Skillshare는 해당 hub의 SSH identity를 통해 설치합니다. 예를 들어 `acme@acme.ghe.com:Org/skills.git//hubs/team.json`으로 추가된 hub에 `acme.ghe.com/Org/skills/skills/reviewer`가 포함될 수 있으며, 검색 결과는 이를 `acme@acme.ghe.com:Org/skills.git//skills/reviewer`로 설치합니다. SSH hub 외부에서는 도메인 접두사 소스가 여전히 HTTPS를 의미합니다. `github.com/Org/skills/tree/v1.2.0/skills/reviewer`처럼 브랜치, tag 또는 commit에 고정된 `github.com` 항목은 HTTPS URL을 유지합니다. SSH URL에는 ref를 지정할 수 없기 때문입니다. SSH 접근 권한만 있다면 대신 `--branch`를 사용해 설치하세요: `skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`
 
 `hub add`는 global config에 상대 경로를 절대 경로로 저장하므로 어느 폴더에서든 그 hub를 사용할 수 있습니다. 대시보드에서 hub를 추가할 때도 마찬가지이며, 대시보드 서버를 시작한 폴더를 기준으로 합니다. project hub는 입력한 경로를 그대로 유지합니다.
 

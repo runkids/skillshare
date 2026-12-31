@@ -144,6 +144,7 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 	}
 	batch := s.newSkillBatch(skillNames, force, skipAudit, merge, walk.Follow)
 	batch.all = all
+	defer batch.commands.Close()
 
 	// As in handleUpdate. It also runs when the client left: what was updated
 	// until then keeps its pin.
@@ -185,6 +186,11 @@ func (s *Server) handleUpdateStream(w http.ResponseWriter, r *http.Request) {
 			result = updateResultItem{Name: item.name, Action: "skipped", Message: item.skip}
 		case item.invalid:
 			result = updateResultItem{Name: item.name, Action: "error", Message: "invalid skill name: " + item.name}
+		case s.stopping.Load() && (item.agent || item.isRepo):
+			result = notAttempted(item.name)
+			if item.agent {
+				result.Kind = "agent"
+			}
 		case item.agent:
 			result = s.updateSingleByKind(item.name, "agent", force, skipAudit, merge)
 		case item.isRepo:

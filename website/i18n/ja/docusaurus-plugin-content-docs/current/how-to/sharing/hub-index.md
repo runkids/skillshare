@@ -147,6 +147,10 @@ Source は、その Hub の SSH アイデンティティを継承します。例
 という Hub URL があれば、`acme.ghe.com/Org/skills/skills/reviewer` というエントリの Source は
 SSH 経由でインストールできます。Hub が HTTP、ローカルファイル、または別のホスト経由で読み込まれた
 場合、ドメインプレフィックス付き Source は HTTPS の Source のままです。
+`github.com/Org/skills/tree/v1.2.0/skills/reviewer` のようにブランチ、タグ、またはコミットに固定した
+`github.com` のエントリは、HTTPS URL のままです。SSH URL では ref を指定できないためです。SSH でしか
+アクセスできない場合は、代わりに `--branch` を使ってインストールしてください:
+`skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`
 :::
 
 ## Web ダッシュボード
@@ -249,7 +253,7 @@ Hub Source は有効な skillshare 設定に保存され、CLI と共有され�
 | `name` | はい | Skill の表示名 |
 | `source` | はい | インストール Source（GitHub の省略形、URL、またはローカルパス） |
 | `description` | 推奨 | 検索マッチング用の短い説明 |
-| `skill` | いいえ | 複数の Skill を含むリポジトリ内の 1 つの Skill。名前、または `skills/pdf` のような `source` からの相対パスで指定します。その Skill だけがインストールされます。同じ名前の Skill が複数ある場合は、パスがその値と完全に一致するものを指します。一致するものがなければ、`search` は中止してパスを一覧表示し、ダッシュボードでは選択を求められます |
+| `skill` | いいえ | 複数の Skill を含むリポジトリ内の 1 つの Skill。名前、または `skills/pdf` のような `source` からの相対パスで指定します。その Skill だけがインストールされます。同じ名前の Skill が複数ある場合は、パスがその値と完全に一致するものを指します。一致するものがなければ、`search` は中止してパスを一覧表示し、ダッシュボードでは選択を求められます。`skill` がなく、`source` が複数の Skill を含むリポジトリや ZIP の場合は、どちらもインストールする Skill をたずねます |
 | `tags` | いいえ | フィルタリングとグループ化のための分類タグ |
 
 ### ドキュメントレベルのフィールド
