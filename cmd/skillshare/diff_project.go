@@ -123,7 +123,7 @@ func cmdDiffProject(root, targetName string, kind resourceKindFilter, opts diffR
 	if len(runtime.config.Extras) > 0 {
 		extrasResults = collectExtrasDiff(runtime.config.Extras, projectExtensionsDir(root), func(extra config.ExtraConfig) string {
 			return config.ResolveExtrasSourceDirProject(extra, runtime.config.EffectiveExtrasSource(root), root)
-		})
+		}, func(path string) string { return resolveProjectPath(root, path) })
 	}
 
 	// Merge agent diffs into skill results so they appear together

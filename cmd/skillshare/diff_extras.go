@@ -52,26 +52,30 @@ type extraDiffJSONItem struct {
 	Reason string `json:"reason"`
 }
 
-// collectExtrasDiff computes diff for all configured extras.
-func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string) []extraDiffResult {
+// collectExtrasDiff computes diff for all configured extras. resolveTarget turns
+// a configured target path into the one sync writes to; results name the target
+// as configured.
+func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string, resolveTarget func(string) string) []extraDiffResult {
 	var results []extraDiffResult
 
 	for _, extra := range extras {
 		sourceDir := sourceResolver(extra)
 
 		if extra.File != "" {
-			results = append(results, collectExtraFileDiff(extra, sourceDir)...)
+			results = append(results, collectExtraFileDiff(extra, sourceDir, resolveTarget)...)
 			continue
 		}
 
 		for _, t := range extra.Targets {
+			configured := t.Path
+			t.Path = resolveTarget(t.Path)
 			mode := sync.ExtraTargetMode(t.EffectiveMode(), false)
 			files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", t)
 			if err != nil {
 				// Source doesn't exist
 				results = append(results, extraDiffResult{
 					extraName:  extra.Name,
-					targetPath: t.Path,
+					targetPath: configured,
 					mode:       mode,
 					errMsg:     "source directory not found",
 				})
@@ -79,7 +83,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 			}
 			r := extraDiffResult{
 				extraName:  extra.Name,
-				targetPath: t.Path,
+				targetPath: configured,
 				mode:       mode,
 			}
 
@@ -225,10 +229,10 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 }
 
 // collectExtraFileDiff reports each target of a single-file extra as one item.
-func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string) []extraDiffResult {
+func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string, resolveTarget func(string) string) []extraDiffResult {
 	var results []extraDiffResult
 	for _, t := range extra.Targets {
-		f := sync.NewExtraFile(sourceDir, extra.File, t.Path, t.As, t.Mode)
+		f := sync.NewExtraFile(sourceDir, extra.File, resolveTarget(t.Path), t.As, t.Mode)
 		r := extraDiffResult{extraName: extra.Name, targetPath: t.Path, mode: f.Mode}
 		switch status := sync.ExtraFileStatus(f); status {
 		case "synced":
