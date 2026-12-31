@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -200,5 +201,26 @@ func TestUnknownKeyPathsAcceptsMergeKeys(t *testing.T) {
 		if paths := unknownKeyPaths([]byte(data)); len(paths) != 0 {
 			t.Errorf("unexpected warnings for YAML merge: %v", paths)
 		}
+	}
+}
+
+func TestConfigFieldEmbeddedPointerAndNonStruct(t *testing.T) {
+	type Embedded struct {
+		Foo string `yaml:"foo"`
+	}
+	type EmbeddedInt int
+	type Outer struct {
+		*Embedded
+		EmbeddedInt
+		Bar int `yaml:"bar"`
+	}
+	if _, ok := configField(reflect.TypeOf(Outer{}), "foo"); !ok {
+		t.Fatalf("expected embedded pointer struct field foo to be found")
+	}
+	if _, ok := configField(reflect.TypeOf(Outer{}), "bar"); !ok {
+		t.Fatalf("expected field bar to be found without panicking on embedded non-struct")
+	}
+	if _, ok := configField(reflect.TypeOf(Outer{}), "missing"); ok {
+		t.Fatalf("expected missing field to return false")
 	}
 }

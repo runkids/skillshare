@@ -112,8 +112,14 @@ func configField(typ reflect.Type, key string) (reflect.Type, bool) {
 		}
 		name, _, _ := strings.Cut(field.Tag.Get("yaml"), ",")
 		if field.Anonymous && name == "" {
-			if fieldType, ok := configField(field.Type, key); ok {
-				return fieldType, true
+			ft := field.Type
+			for ft.Kind() == reflect.Pointer {
+				ft = ft.Elem()
+			}
+			if ft.Kind() == reflect.Struct {
+				if fieldType, ok := configField(ft, key); ok {
+					return fieldType, true
+				}
 			}
 			continue
 		}
