@@ -844,3 +844,144 @@ func TestHandlePatchSkillSource_ProjectKeepsTheLoginOut(t *testing.T) {
 		t.Errorf("recorded source = %q, want it as typed", got)
 	}
 }
+
+// A skill installed from a folder of a repository keeps that folder when the
+// source URL is edited to an address that names the repository alone (a fork
+// copied from the browser). Without it the record points at the repository
+// root, and `update <name>` reports the skill as deleted upstream.
+func TestHandlePatchSkillSource_KeepsTheFolderOfARepositorySkill(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "pdf")
+	const oldRepo = "https://github.com/old/skills"
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("pdf", &install.MetadataEntry{
+		Source:  oldRepo + "/skills/pdf",
+		Type:    "github-subdir",
+		RepoURL: oldRepo + ".git",
+		Subdir:  "skills/pdf",
+	})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatalf("save metadata: %v", err)
+	}
+
+	requestOK(t, s, http.MethodPatch, "/api/resources/pdf/source", `{"source":"https://github.com/fork/skills"}`)
+
+	store, err := install.LoadMetadata(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := store.GetExact("pdf")
+	if entry == nil {
+		t.Fatal("metadata entry missing")
+	}
+	const wantSource = "https://github.com/fork/skills/skills/pdf"
+	if entry.Source != wantSource {
+		t.Errorf("Source = %q, want %q", entry.Source, wantSource)
+	}
+	if entry.RepoURL != "https://github.com/fork/skills.git" || entry.Subdir != "skills/pdf" {
+		t.Errorf("record = %+v, want fork repo and subdir skills/pdf", entry)
+	}
+	source, err := install.RecordedSource(entry, install.ParseOptions{})
+	if err != nil {
+		t.Fatalf("recorded source no longer parses: %v", err)
+	}
+	if source.Subdir != "skills/pdf" {
+		t.Errorf("RecordedSource subdir = %q, want skills/pdf", source.Subdir)
+	}
+}
+
+// A tracked repository whose skills have no records of their own: editing a
+// skill's source URL updates the repository's record and its origin. It does
+// not add a member record, which used to leave the repo on the old address.
+func TestHandlePatchSkillSource_TrackedRepoWithoutMemberRecords(t *testing.T) {
+	s, src := newTestServer(t)
+	repoDir := filepath.Join(src, "_team-repo")
+	addSkill(t, repoDir, "skill-a")
+	initGitRepo(t, repoDir)
+	if out, err := exec.Command("git", "-C", repoDir, "remote", "add", "origin", "https://github.com/old/team").CombinedOutput(); err != nil {
+		t.Fatalf("git remote add: %v\n%s", err, out)
+	}
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("_team-repo", &install.MetadataEntry{
+		Source:  "https://github.com/old/team",
+		Tracked: true,
+	})
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+
+	requestOK(t, s, http.MethodPatch, "/api/resources/_team-repo__skill-a/source", `{"source":"https://github.com/new/team"}`)
+
+	store, err := install.LoadMetadata(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if member := store.GetExact("_team-repo/skill-a"); member != nil {
+		t.Errorf("a member record was created: %+v", member)
+	}
+	repoEntry := store.GetExact("_team-repo")
+	if repoEntry == nil || !repoEntry.Tracked {
+		t.Fatalf("repository record missing: %+v", repoEntry)
+	}
+	if repoEntry.Source != "https://github.com/new/team" {
+		t.Errorf("repository Source = %q, want the new address", repoEntry.Source)
+	}
+	if out, err := exec.Command("git", "-C", repoDir, "remote", "get-url", "origin").Output(); err != nil || strings.TrimSpace(string(out)) != "https://github.com/new/team.git" {
+		t.Errorf("origin = %q (%v), want https://github.com/new/team.git", out, err)
+	}
+}
+
+// Editing a tracked repo's source URL leaves records that merely share the
+// repository alone: a skill installed from the same repo by another URL
+// spelling keeps its source, folder and RepoURL as they were.
+func TestHandlePatchSkillSource_LeavesAnotherInstallOfTheRepoAlone(t *testing.T) {
+	s, src := newTestServer(t)
+	repoDir := filepath.Join(src, "_team")
+	addSkill(t, repoDir, "skill-a")
+	initGitRepo(t, repoDir)
+	if out, err := exec.Command("git", "-C", repoDir, "remote", "add", "origin", "https://github.com/old/team.git").CombinedOutput(); err != nil {
+		t.Fatalf("git remote add: %v\n%s", err, out)
+	}
+	addSkill(t, src, "pdf")
+	s.skillsStore = install.NewMetadataStore()
+	s.skillsStore.Set("_team", &install.MetadataEntry{
+		Source:  "https://github.com/old/team.git",
+		Tracked: true,
+	})
+	other := &install.MetadataEntry{
+		Source:  "github.com/old/team/skills/pdf",
+		RepoURL: "github.com/old/team",
+		Subdir:  "skills/pdf",
+	}
+	s.skillsStore.Set("pdf", other)
+	if err := s.skillsStore.Save(src); err != nil {
+		t.Fatal(err)
+	}
+	// Snapshot the record from disk: the server mutates the entry it holds.
+	before, err := install.LoadMetadata(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := *before.GetExact("pdf")
+
+	raw, _ := json.Marshal(patchSourceRequest{Source: "https://github.com/new/team"})
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources/_team__skill-a/source", bytes.NewReader(raw))
+	req.SetPathValue("name", "_team__skill-a")
+	rr := httptest.NewRecorder()
+	s.handlePatchSkillSource(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("PATCH = %d: %s", rr.Code, rr.Body.String())
+	}
+
+	store, err := install.LoadMetadata(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := store.GetExact("pdf")
+	if got == nil || got.Source != want.Source || got.RepoURL != want.RepoURL || got.Subdir != want.Subdir {
+		t.Errorf("unrelated record changed: got %+v, want %+v", got, &want)
+	}
+	if repo := store.GetExact("_team"); repo == nil || repo.Source != "https://github.com/new/team.git" {
+		t.Errorf("tracked record = %+v, want the new address", repo)
+	}
+}

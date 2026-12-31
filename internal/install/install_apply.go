@@ -114,6 +114,24 @@ func recordedSource(entry *MetadataEntry, opts ParseOptions) (source *Source, re
 	return rebuilt, true, nil
 }
 
+// WithSubdir returns repoSource pointing at subdir of the same repository, in
+// the string form that parses back to that repository and path. A source that
+// already names a subdirectory, or an empty subdir, is returned as is.
+func WithSubdir(repoSource *Source, subdir string, opts ParseOptions) (*Source, error) {
+	subdir = strings.ReplaceAll(subdir, "\\", "/")
+	if subdir == "" || repoSource.HasSubdir() {
+		return repoSource, nil
+	}
+	rebuilt, err := ParseSourceWithOptions(buildDiscoverySkillSource(repoSource, subdir), opts)
+	if err != nil {
+		return nil, err
+	}
+	if rebuilt.Subdir != subdir {
+		return nil, fmt.Errorf("cannot address %q inside %s", subdir, repoSource.Raw)
+	}
+	return rebuilt, nil
+}
+
 func discoverySourceRoot(discovery *DiscoveryResult) string {
 	if discovery.Source != nil && discovery.Source.Type == SourceTypeLocalPath {
 		return discovery.RepoPath

@@ -213,6 +213,19 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// A skill picked out of a repository folder keeps that folder when the new
+	// address names the repository alone; resolve it before anything changes,
+	// so a folder that cannot be addressed is refused with nothing written.
+	keptSource := parsed
+	if !entry.IsPackage() && parsed.IsGit() && entry.Subdir != "" {
+		var keepErr error
+		keptSource, keepErr = install.WithSubdir(parsed, entry.Subdir, s.parseOpts())
+		if keepErr != nil {
+			writeError(w, http.StatusBadRequest, keepErr.Error())
+			return
+		}
+	}
+
 	// For tracked repos with missing metadata, infer RepoURL from git remote.
 	oldRepoURL := entry.RepoURL
 	if oldRepoURL == "" && isTracked {
@@ -257,6 +270,16 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 	}
+	// A skill inside a tracked repo belongs to the repo's own record (the
+	// checkout's origin); editing its source must not mint a member record.
+	if !repoAgent && isTracked && m.Entry == nil {
+		if rel, err := filepath.Rel(m.StoreDir, repoRoot); err == nil {
+			repoRel := filepath.ToSlash(rel)
+			if repoEntry := m.Store.GetExact(repoRel); repoEntry != nil && repoEntry.Tracked {
+				m.RelPath, entry, m.Entry = repoRel, repoEntry, repoEntry
+			}
+		}
+	}
 	if m.Entry == nil {
 		m.Store.Set(m.RelPath, entry)
 	}
@@ -269,16 +292,37 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		entry.RepoURL = newRepoURL
 		updated = 1
 	} else if oldRepoURL != "" && isTracked {
+		// Update the records of the skills sharing this git repo and the tracked
+		// repo's own record, which holds the checkout's origin as its source.
+		// Records of other skills of the repo (another URL spelling, or another
+		// install from it) are left alone.
+		repoKey := trackedRepoKey(m.StoreDir, repoRoot)
 		oldBase := strings.TrimSuffix(oldRepoURL, ".git")
 		newBase := strings.TrimSuffix(newRepoURL, ".git")
 		for _, key := range m.Store.List() {
 			e := m.Store.Get(key)
-			if e == nil || e.Bundle != "" || e.RepoURL != oldRepoURL {
+			if e == nil || e.Bundle != "" {
 				continue
 			}
-			e.RepoURL = newRepoURL
-			if oldBase != newBase {
-				e.Source = strings.Replace(e.Source, oldBase, newBase, 1)
+			switch {
+			case e.Tracked && key == repoKey:
+				// The tracked repo's own record holds the checkout's origin, which
+				// names the repository alone; an origin in another spelling is
+				// replaced by the new one.
+				if moved := strings.Replace(e.Source, oldBase, newBase, 1); moved != e.Source {
+					e.Source = moved
+				} else {
+					e.Source = newBase
+				}
+				e.RepoURL = newRepoURL
+			case e.RepoURL == oldRepoURL:
+				// A member's record names its repository in RepoURL.
+				e.RepoURL = newRepoURL
+				if oldBase != newBase {
+					e.Source = strings.Replace(e.Source, oldBase, newBase, 1)
+				}
+			default:
+				continue
 			}
 			updatedSources[filepath.ToSlash(install.KeyToRelPath(key, e))] = e.Source
 			updated++
@@ -295,8 +339,21 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	} else {
-		entry.Source = req.Source
-		entry.RepoURL = newRepoURL
+		// A skill picked out of a repository folder keeps that folder when the
+		// new address names the repository alone (resolved as keptSource above);
+		// otherwise the record would point at the repo root and `update <name>`
+		// could no longer find it.
+		if keptSource != parsed {
+			entry.Source = keptSource.Raw
+			entry.RepoURL = keptSource.CloneURL
+			entry.Subdir = keptSource.Subdir
+		} else {
+			entry.Source = req.Source
+			entry.RepoURL = newRepoURL
+			if parsed.IsGit() {
+				entry.Subdir = parsed.Subdir
+			}
+		}
 		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	}
@@ -342,6 +399,16 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		"repoUrl": entry.RepoURL,
 		"updated": updated,
 	})
+}
+
+// trackedRepoKey returns the store key of the tracked repo at repoRoot: its
+// path relative to storeDir, in slash form.
+func trackedRepoKey(storeDir, repoRoot string) string {
+	rel, err := filepath.Rel(storeDir, repoRoot)
+	if err != nil {
+		return ""
+	}
+	return filepath.ToSlash(rel)
 }
 
 // syncProjectSourceURL keeps .skillshare/config.yaml and skills.lock.json in sync
