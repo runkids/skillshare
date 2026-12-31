@@ -162,7 +162,7 @@ Target 同时支持已知名称与自定义路径：
 # .skillshare/config.yaml
 targets:
   - claude                    # 已知名称 → .claude/skills/
-  - cursor                         # 已知名称 → .cursor/skills/
+  - cursor                         # 已知名称 → .agents/skills/
   - name: custom-tool              # 自定义路径
     path: ./tools/ai/skills        # 相对于专案根目录
   - name: another-tool
@@ -239,10 +239,10 @@ Alice 同时负责一个金融应用与一个营销仪表板。她有：
 
 ```bash
 cd ~/finance-app
-skillshare status     # 显示 finance 专案 Skill + 系统全局 Target 中的 org Skill
+skillshare status     # 只显示 finance 专案的 Skill
 
 cd ~/marketing-dash
-skillshare status     # 显示 marketing 专案 Skill + 同样的 org Skill
+skillshare status     # 只显示 marketing 专案的 Skill
 ```
 
 每个专案都有自己的上下文，同时 organization 标准会全局套用。

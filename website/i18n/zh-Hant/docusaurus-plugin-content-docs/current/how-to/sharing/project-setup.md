@@ -162,7 +162,7 @@ Targets 同時支援已知名稱與自訂路徑：
 # .skillshare/config.yaml
 targets:
   - claude                    # 已知名稱 → .claude/skills/
-  - cursor                         # 已知名稱 → .cursor/skills/
+  - cursor                         # 已知名稱 → .agents/skills/
   - name: custom-tool              # 自訂路徑
     path: ./tools/ai/skills        # 相對於專案根目錄
   - name: another-tool
@@ -239,10 +239,10 @@ Alice 同時負責一個金融 app 與一個行銷 dashboard。她擁有：
 
 ```bash
 cd ~/finance-app
-skillshare status     # 顯示 finance project skills + 系統全域 targets 中的 org skills
+skillshare status     # 只顯示 finance 專案的 Skill
 
 cd ~/marketing-dash
-skillshare status     # 顯示 marketing project skills + 相同的 org skills
+skillshare status     # 只顯示 marketing 專案的 Skill
 ```
 
 每個專案都有自己的脈絡，而 organization 標準則全域套用。

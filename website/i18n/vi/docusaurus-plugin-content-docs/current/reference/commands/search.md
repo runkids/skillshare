@@ -71,7 +71,7 @@ trong đó không được cài; `search` in ra lệnh để thêm chúng.
 | `--hub [URL]` | Tìm từ một chỉ mục hub (mặc định: [skillshare-hub](https://github.com/runkids/skillshare-hub); hoặc URL/đường dẫn tùy chỉnh) |
 | `--list`, `-l` | Chỉ liệt kê kết quả, không hỏi cài đặt |
 | `--json` | Đầu ra dạng JSON (để viết script) |
-| `--limit N`, `-n N` | Số kết quả tối đa (mặc định: 20, tối đa: 100) |
+| `--limit N`, `-n N` | Số kết quả tối đa (mặc định: 20, tối đa: 100; với `--hub` thì không giới hạn trừ khi bạn đặt) |
 | `--help`, `-h` | Hiển thị trợ giúp |
 
 :::tip Tự động phát hiện

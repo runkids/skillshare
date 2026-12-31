@@ -163,7 +163,7 @@ Targets support both known names and custom paths:
 # .skillshare/config.yaml
 targets:
   - claude                    # Known name → .claude/skills/
-  - cursor                         # Known name → .cursor/skills/
+  - cursor                         # Known name → .agents/skills/
   - name: custom-tool              # Custom path
     path: ./tools/ai/skills        # Relative to project root
   - name: another-tool
@@ -240,7 +240,7 @@ Alice works on a finance app and a marketing dashboard. She has:
 
 ```bash
 cd ~/finance-app
-skillshare status     # Shows finance project skills + org skills in system-wide targets
+skillshare status     # Shows the finance project's skills only
 
 cd ~/marketing-dash
 skillshare status     # Shows marketing project skills + same org skills

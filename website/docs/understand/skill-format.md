@@ -66,7 +66,7 @@ name: my-skill
 
 **Rules:**
 - Lowercase letters, numbers, hyphens, underscores
-- Must start with a letter or number
+- Must start with a letter or an underscore (`skillshare new` rejects a name that starts with a number)
 - Should be unique across all skills
 
 **Examples:**
