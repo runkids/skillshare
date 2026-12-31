@@ -246,6 +246,8 @@ spec:
           emptyDir: {}
 ```
 
+`home` 볼륨은 `emptyDir`이므로 Pod가 교체되면 설정과 설치된 skill이 사라집니다. 유지하려면 대신 UID 10001이 쓸 수 있는 PersistentVolumeClaim을 사용하세요.
+
 ---
 
 ## Dev Profile {#dev-profile}
