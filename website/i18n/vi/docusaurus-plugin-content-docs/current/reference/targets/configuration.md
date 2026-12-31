@@ -105,14 +105,6 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# Skill từ xa — tự động quản lý bởi install/uninstall
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # Gấp $HOME → ~ khi lưu (thân thiện với dotfiles)
 # preserve_tilde_on_save: true
 
@@ -130,7 +122,7 @@ extras:
     source: ~/company-shared/rules   # tùy chọn ghi đè riêng cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # File cần bỏ qua khi sync
@@ -643,9 +635,9 @@ Khi bạn thêm hoặc thay đổi bộ lọc, rồi chạy `skillshare sync`:
 
 ### `skills` {#skills}
 
-Theo dõi các skill đã cài từ xa. Được tự động quản lý bởi `skillshare install` và `skillshare uninstall`.
+Khi cài đặt toàn cục, Skillshare đọc `.metadata.json` trong thư mục nguồn skill, mặc định là `~/.config/skillshare/skills/.metadata.json`. Mỗi máy quản lý đích, đường dẫn và bộ lọc trong `config.yaml` riêng.
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -659,14 +651,6 @@ skills:
 | `name` | Có | Tên thư mục skill |
 | `source` | Có | URL GitHub hoặc đường dẫn cục bộ |
 | `tracked` | Không | `true` nếu cài bằng `--track` (mặc định: `false`) |
-
-Khi bạn chạy `skillshare install` không kèm đối số, mọi skill đã liệt kê chưa có mặt sẽ được cài. Điều này biến `config.yaml` thành một bản kê khai skill di động — sao chép nó sang máy khác và chạy `skillshare install && skillshare sync`.
-
-Danh sách `skills:` được tự động cập nhật sau mỗi thao tác `install` và `uninstall`. Bạn không cần chỉnh sửa nó thủ công.
-
-:::note Đã chuyển sang .metadata.json
-Kể từ v0.16.2, các mục skill đã cài chuyển từ `config.yaml` sang một file riêng. Trong phiên bản hiện tại, mọi siêu dữ liệu cài đặt được lưu trong một `.metadata.json` tập trung bên trong thư mục `skills/`. Việc chuyển đổi từ các định dạng cũ hơn (`registry.yaml`, `.skillshare-meta.json` theo từng skill) diễn ra tự động ở lần chạy đầu tiên.
-:::
 
 ### `sources.agents` {#agents-source}
 
@@ -787,7 +771,7 @@ extras:
     source: ~/company-shared/rules    # tùy chọn ghi đè riêng cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -1214,11 +1198,9 @@ tương đối so với thư mục gốc dự án.
 
 ### `skills` (dự án)
 
-Cùng schema như [trường `skills` toàn cục](#skills). Được tự động quản lý bởi `skillshare install -p` và `skillshare uninstall -p`.
+Trong dự án, `skillshare install -p` và `skillshare uninstall -p` quản lý danh sách `skills:` trong `.skillshare/config.yaml`. Commit tệp này rồi chạy `skillshare install -p && skillshare sync -p` trong bản sao mới.
 
-:::tip Bản kê khai di động
-`config.yaml` là một bản kê khai skill di động — ở cả chế độ toàn cục và dự án. Chạy `skillshare install && skillshare sync` trên một máy mới (hoặc `skillshare install -p` trong một dự án) để tái tạo cùng thiết lập.
-:::
+[`skills:`](#skills) · [Cài lại từ danh sách skill](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 

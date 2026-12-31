@@ -217,7 +217,7 @@ This is the same path used by the [npx skills CLI](https://github.com/vercel-lab
 
 ## Pi Roam
 
-[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam) · [Pi Roam hooks](../commands/hooks.md#pi-roam)
 
 Choose `pi-roam` in Targets or Projects. On macOS, Skillshare also detects Pi Roam.app in ~/Applications or /Applications. Pi CLI and Roam share `.pi/skills` in a project. Both can read skills placed there. Global Roam skills stay in `~/.config/pi/skills` even when `PI_CODING_AGENT_DIR` is set. Manage Roam plugins and MCP separately. To share a prompt with Extras, use an existing Markdown file.
 

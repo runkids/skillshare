@@ -45,11 +45,7 @@ export default function HooksAgentsDialog({
       maxWidth="3xl"
       ariaLabel={t('hooks.board.allTargets')}
     >
-      <DialogHeader
-        title={t('hooks.board.allTargets')}
-        subtitle={t(project ? 'projects.hooks.targetsInfo' : 'hooks.targetsInfo')}
-        onClose={onClose}
-      />
+      <DialogHeader title={t('hooks.board.allTargets')} onClose={onClose} />
       <div className="db">
         <ul className="ss-list hw-list">
           {sorted.map((tg) => {

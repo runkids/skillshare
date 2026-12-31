@@ -1,7 +1,7 @@
 /** The side of the composer that is only read: the hook in an example conversation, or its files. */
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Play, RotateCcw, Square, SquareTerminal, Webhook } from 'lucide-react';
+import { Play, RotateCcw, Square, SquareTerminal, WandSparkles, Webhook } from 'lucide-react';
 import { hooksApi } from '../../api/hooks';
 import type { HookMutation } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
@@ -12,6 +12,7 @@ import AgentIcon from '../AgentIcon';
 import AgentSelect from '../AgentSelect';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
+import IconButton from '../IconButton';
 import SegmentedControl from '../SegmentedControl';
 import HookCode, { pretty } from './HookCode';
 import { MATCH, TOOLS } from './hookMoments';
@@ -383,14 +384,13 @@ export default function HookComposerPreview({ d, accounts, taken, hint, runsAt, 
         ) : (
           <>
             {d.kind === 'talk' && shownAgent && d.command.trim() && taken.length > 0 && (
-              <button
-                type="button"
+              <IconButton
+                icon={<WandSparkles size={15} />}
+                label={t('hooks.format')}
                 aria-pressed={neat}
-                className="hc-pick tool"
+                className="aria-pressed:bg-link-bg aria-pressed:text-ink"
                 onClick={() => setNeat(!neat)}
-              >
-                {t('hooks.compose.paste.tidy')}
-              </button>
+              />
             )}
             {agents.length > 1 && (
               <AgentSelect

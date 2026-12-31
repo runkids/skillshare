@@ -206,7 +206,7 @@ export const fieldDocs: Record<string, FieldDoc> = {
   },
   'hooks.entries.bindings.code': {
     description:
-      'For Agents whose hooks are code (Pi, Amp, OpenCode): one TypeScript or JavaScript extension or plugin. For a whole OpenCode v2 directory, use package instead.',
+      'For Agents whose hooks are code (Pi, Pi Roam, Oh My Pi, Amp, OpenCode): one TypeScript or JavaScript extension or plugin. For a whole OpenCode v2 directory, use package instead.',
     type: 'string',
     example: 'code: |\n  export default function (pi) {}',
   },

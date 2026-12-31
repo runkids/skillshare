@@ -70,26 +70,21 @@ export default function HookFixDialog({
         padding="none"
         ariaLabel={t('hooks.fix.title', { name })}
       >
-        <DialogHeader
-          title={t('hooks.fix.title', { name })}
-          subtitle={
-            fix ? (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="ss-tag !font-sans">
-                  <AgentIcon target={agentOfKey(accounts, fix.binding)} size={13} />
-                  {agent}
-                </span>
-                {events.map((e) => (
-                  <span key={e} className="ss-tag">
-                    {e}
-                  </span>
-                ))}
-              </span>
-            ) : null
-          }
-          onClose={onClose}
-        />
+        <DialogHeader title={t('hooks.fix.title', { name })} onClose={onClose} />
         <div className="db flex flex-col gap-4 overflow-y-auto">
+          {fix && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="ss-tag !font-sans">
+                <AgentIcon target={agentOfKey(accounts, fix.binding)} size={13} />
+                {agent}
+              </span>
+              {events.map((e) => (
+                <span key={e} className="ss-tag">
+                  {e}
+                </span>
+              ))}
+            </span>
+          )}
           {fix ? (
             <>
               <div className="flex flex-col gap-1.5 text-ink-2">

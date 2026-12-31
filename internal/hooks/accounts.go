@@ -130,10 +130,13 @@ func (s *Service) parkReason(r record) string {
 	return ""
 }
 
+// packaged reports whether an Agent's hook can be a folder of files in its plugins folder.
+func packaged(agent string) bool { return agent == "opencode" || agent == "pi-roam" }
+
 // recordHome recognizes package files from their exact owned entry and current
 // native home, never from folder names inside a package payload.
 func recordHome(r record, current, agent string) string {
-	if agent == "opencode" && r.Event == "" && r.Entry != "" {
+	if packaged(agent) && r.Event == "" && r.Entry != "" {
 		packageDir := filepath.Join(current, "plugins", "skillshare-"+r.Entry)
 		if rel, err := filepath.Rel(packageDir, r.Path); err == nil && rel != "." && filepath.IsLocal(rel) {
 			return current
@@ -151,7 +154,7 @@ func recordDir(r record, agent string) string {
 	if agent == "opencode" && r.Event == "" && r.Entry != "" && filepath.Base(dir) == "plugins" && filepath.Base(r.Path) == "skillshare-"+r.Entry+".ts" {
 		return filepath.Dir(dir)
 	}
-	if agent == "opencode" && r.Event == "" && r.Entry != "" {
+	if packaged(agent) && r.Event == "" && r.Entry != "" {
 		home := ""
 		for parent := dir; filepath.Dir(parent) != parent; parent = filepath.Dir(parent) {
 			if filepath.Base(filepath.Dir(parent)) == "plugins" && filepath.Base(parent) == "skillshare-"+r.Entry {

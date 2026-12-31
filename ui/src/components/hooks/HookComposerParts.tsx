@@ -1,16 +1,17 @@
 /** The composer's numbered sections and its "when" section. */
 import { Fragment, useState, type ReactNode } from 'react';
-import { GitBranch, GitCommitHorizontal, GitMerge, PenLine, Upload, X } from 'lucide-react';
+import { Check, GitBranch, GitCommitHorizontal, GitMerge, PenLine, Upload, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useT } from '../../i18n';
+import AgentIcon from '../AgentIcon';
 import IconButton from '../IconButton';
 import Tooltip from '../Tooltip';
 import { COLS, TOOLS } from './hookMoments';
 import type { Tool } from './hookMoments';
 import { ICON } from './hooksBoardData';
 import { GIT_EVENTS, badMatcher, toolSlot } from './hookDraft';
-import type { Draft } from './hookDraft';
-import { TOOL_ICON, momentName } from './hookText';
+import type { Draft, NameProblem } from './hookDraft';
+import { TOOL_ICON, momentName, rich } from './hookText';
 
 const SLOT_ICON: Record<string, LucideIcon> = {
   ...ICON,
@@ -171,6 +172,128 @@ export function When({ d, set, taken, onToggle, offered, missing, bad, setHint }
           )}
         </div>
       )}
+    </Block>
+  );
+}
+
+/** One Agent to tick, or to pick where only one can be; `why` says what keeps it from being ticked. */
+export function AgentToggle({
+  agent,
+  label,
+  on,
+  one,
+  why,
+  onToggle,
+}: {
+  agent: string;
+  label: string;
+  on: boolean;
+  one?: boolean;
+  why?: string;
+  onToggle: () => void;
+}) {
+  const t = useT();
+  const button = (
+    <button
+      type="button"
+      role={one ? 'radio' : 'checkbox'}
+      aria-checked={on}
+      aria-disabled={why ? true : undefined}
+      aria-label={why ? `${label}${t('hooks.compose.sep')}${why}` : label}
+      className={`ss-tgl hc-ag ${on ? 'on' : ''}`}
+      onClick={() => !why && onToggle()}
+    >
+      <span className="ic">
+        <AgentIcon target={agent} size={20} />
+        <i>
+          <Check size={9} strokeWidth={3.5} />
+        </i>
+      </span>
+      <span className="flex min-w-0 flex-col">
+        {label}
+        {why && <small>{why}</small>}
+      </span>
+    </button>
+  );
+  return why ? <Tooltip content={why}>{button}</Tooltip> : button;
+}
+
+/** What the hook is called: the line people read, and its name in the config file. */
+export function Naming({
+  n,
+  note,
+  onNote,
+  placeholder,
+  name,
+  problem,
+  typing,
+  autoFocus,
+  onName,
+  onRename,
+  children,
+}: {
+  n?: number;
+  note: string;
+  onNote: (note: string) => void;
+  placeholder: string;
+  name: string;
+  problem?: NameProblem;
+  /** The name is being typed; otherwise it is only said. */
+  typing: boolean;
+  autoFocus?: boolean;
+  onName: (name: string) => void;
+  /** Absent for a saved hook, whose name stays. */
+  onRename?: () => void;
+  children?: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <Block n={n} title={t('hooks.compose.naming')}>
+      <input
+        aria-label={t('hooks.compose.note')}
+        className="ss-inp"
+        value={note}
+        placeholder={placeholder}
+        onChange={(e) => onNote(e.target.value)}
+      />
+      {typing ? (
+        <div className="ss-fld">
+          <span>{t('hooks.compose.nameInFile')}</span>
+          <input
+            autoFocus={autoFocus}
+            data-f="name"
+            aria-label={t('hooks.compose.nameLabel')}
+            aria-invalid={Boolean(problem)}
+            className={`ss-inp font-mono ${problem ? 'err' : ''}`}
+            value={name}
+            placeholder="run-tests"
+            onChange={(e) => onName(e.target.value)}
+          />
+          {problem && (
+            <span className="text-[13px] text-bad">{t(`hooks.compose.name.${problem}`)}</span>
+          )}
+        </div>
+      ) : (
+        name && (
+          <p className="-my-1 flex flex-wrap items-baseline gap-x-2 text-[13px] text-ink-2">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {rich(t('hooks.compose.calledInFile'), {
+                name: <code className="font-mono text-[12.5px] text-ink">{name}</code>,
+              })}
+            </span>
+            {onRename && (
+              <button
+                type="button"
+                className="hc-other underline underline-offset-2"
+                onClick={onRename}
+              >
+                {t('hooks.compose.rename')}
+              </button>
+            )}
+          </p>
+        )
+      )}
+      {children}
     </Block>
   );
 }

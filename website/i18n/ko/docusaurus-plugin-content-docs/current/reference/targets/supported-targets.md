@@ -216,7 +216,7 @@ skillshare는 공유 Universal target을 포함해 **88개의 내장 target**을
 
 ## Pi Roam
 
-[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam) · [Pi Roam hooks](../commands/hooks.md#pi-roam)
 
 대상 또는 프로젝트에서 `pi-roam`을 선택하세요. macOS에서는 ~/Applications 및 /Applications의 Pi Roam.app도 감지합니다. Pi CLI와 Roam은 프로젝트의 `.pi/skills`를 공유하며 둘 다 그 안의 스킬을 읽을 수 있습니다. `PI_CODING_AGENT_DIR`을 설정해도 Roam 전역 스킬은 `~/.config/pi/skills`에 유지됩니다. Roam 플러그인과 MCP는 별도로 관리하세요. 다음은 Extras로 기존 Markdown 프롬프트를 공유하는 예입니다.
 

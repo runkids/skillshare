@@ -12,6 +12,7 @@ export const hookAgents = [
   'antigravity',
   'muse',
   'pi',
+  'pi-roam',
   'omp',
   'amp',
   'opencode',
@@ -19,7 +20,7 @@ export const hookAgents = [
 ] as const;
 export type HookAgent = (typeof hookAgents)[number];
 /** Agents whose hooks are one standalone native TypeScript/JavaScript file, not a command event map. */
-export const hookCodeAgents: readonly string[] = ['pi', 'omp', 'amp', 'opencode'];
+export const hookCodeAgents: readonly string[] = ['pi', 'pi-roam', 'omp', 'amp', 'opencode'];
 
 /** One Agent's part of a hook. Command Agents fill `events`, code Agents fill `code`. */
 export interface HookBinding {

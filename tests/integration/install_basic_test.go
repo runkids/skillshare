@@ -360,6 +360,55 @@ func TestInstall_Help_ShowsUsage(t *testing.T) {
 	result.AssertOutputContains(t, "--name")
 }
 
+func TestInstallProject_RebuildsAMissingSkillsListFromMetadata(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source := filepath.Join(sb.Root, "team-skill")
+	sb.WriteFile(filepath.Join(source, "SKILL.md"), "---\nname: sub\n---\n# sub")
+
+	project := sb.SetupProjectDir("claude")
+	skills := filepath.Join(project, ".skillshare", "skills")
+	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
+		Source: source,
+		Type:   "local",
+	})
+	// An absolute path is this machine's folder, not a remote skill.
+	plainLocal := sb.RunCLIInDir(project, "install", "-p")
+	plainLocal.AssertSuccess(t)
+	plainLocal.AssertAnyOutputContains(t, "No remote skills defined")
+
+	repo := filepath.Join(sb.Root, "remote")
+	sb.WriteFile(filepath.Join(repo, "sub", "SKILL.md"), "---\nname: sub\n---\n# sub")
+	initGitRepo(t, repo)
+	remote := "file://" + repo + "//sub"
+	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
+		Source: remote,
+		Type:   "git",
+		Group:  "team",
+	})
+	configPath := filepath.Join(project, ".skillshare", "config.yaml")
+	before := sb.ReadFile(configPath)
+	preview := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	if sb.ReadFile(configPath) != before {
+		t.Fatal("--dry-run changed config.yaml")
+	}
+	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	frozen.AssertFailure(t)
+	frozen.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
+	if sb.ReadFile(configPath) != before {
+		t.Fatal("--frozen wrote the skills list into config.yaml")
+	}
+
+	plain := sb.RunCLIInDir(project, "install", "-p")
+	plain.AssertSuccess(t)
+	plain.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
+	if cfg := sb.ReadFile(configPath); !strings.Contains(cfg, remote) {
+		t.Fatalf("config.yaml was not rebuilt:\n%s", cfg)
+	}
+	sb.ReadFile(filepath.Join(skills, "team", "sub", "SKILL.md"))
+}
+
 func TestInstall_NoArgs_InstallsFromConfig(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

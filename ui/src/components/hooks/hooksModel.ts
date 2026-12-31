@@ -193,7 +193,9 @@ export function hooksModel(
                 (sync === 'none' && native && agent !== 'git')
               ? 'wait'
               : 'live';
-        const path = change?.path || paths[agent] || '';
+        // A Pi Roam hook is a folder of files; the one with the user's code stands for it.
+        const code = changes.find((c) => c.target === key && fileName(c.path) === 'worker.ts');
+        const path = code?.path || change?.path || paths[agent] || '';
         return sourceHooks(entry, key, agent, catalog).map((h, i) => ({
           ...h,
           event: h.event || fileName(path) || name,

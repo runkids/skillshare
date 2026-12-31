@@ -344,7 +344,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules          # merge (mặc định): symlink theo từng file
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy                     # copy: bản sao file thật
 ```
 
