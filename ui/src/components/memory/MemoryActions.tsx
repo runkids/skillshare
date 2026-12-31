@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, Workflow } from 'lucide-react';
 import { api } from '../../api/client';
 import { plural, useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
@@ -31,6 +31,12 @@ export default function MemoryActions({ onOpen }: { onOpen: (dialog: MemoryDialo
                 ? t(plural('memory.check.count', count), { count })
                 : t('memory.check.ok')}
           </span>
+        </Button>
+      )}
+      {!!data?.notes.length && (
+        <Button variant="secondary" onClick={() => onOpen({ kind: 'graph' })}>
+          <Workflow size={15} />
+          {t('memory.graph.title')}
         </Button>
       )}
       {/* Before there is any memory it does what the empty tab offers. */}

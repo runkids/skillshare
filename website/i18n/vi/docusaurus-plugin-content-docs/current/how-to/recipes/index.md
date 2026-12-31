@@ -1,6 +1,6 @@
 ---
 sidebar_position: 1
-description: Liệt kê các công thức skillshare sao chép-dán cho xác thực CI, hook Git, repo doanh nghiệp riêng, chế độ dự án, sync giữa các máy, giới thiệu thành viên đội và lệnh bắt đầu phiên.
+description: Liệt kê các công thức skillshare sao chép-dán cho xác thực CI, hook Git, repo doanh nghiệp riêng, chế độ dự án, sync giữa các máy, giới thiệu thành viên đội, lệnh bắt đầu phiên và skill thương mại WhatsApp.
 ---
 
 # Công thức
@@ -22,3 +22,4 @@ Mỗi công thức tuân theo cùng một cấu trúc: **Tình huống** (khi n�
 | [Repo skill tập trung](centralized-skills-repo) | Một repo cho skill, các target trong cấu hình của từng nhà phát triển |
 | [Nhiều dự án, một cấu hình](many-projects-one-config) | Gửi skill và máy chủ MCP vào nhiều thư mục dự án từ cấu hình toàn cục |
 | [Lệnh bắt đầu phiên](session-start-command) | Chạy một script dự án khi bắt đầu phiên trong Claude Code, Codex, Pi và OpenCode |
+| [Skill thương mại WhatsApp](whatsapp-commerce-skill) | Một skill trả lời với giá chính xác, đồng bộ tới mọi công cụ AI |

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { autocompletion } from '@codemirror/autocomplete';
 import type { CompletionSource } from '@codemirror/autocomplete';
@@ -147,6 +147,20 @@ function markLines(markLine: (text: string) => boolean) {
   return EditorView.decorations.compute(['doc'], build);
 }
 
+/** Brings the editor into view with the focus in it, the cursor on `line` if the text has it. */
+function showPlace(view: EditorView, line?: number) {
+  // The page first, then the line inside the editor: a long note scrolls by itself.
+  view.dom.scrollIntoView({ block: 'nearest' });
+  if (line && line <= view.state.doc.lines) {
+    const at = view.state.doc.line(line).from;
+    view.dispatch({
+      selection: { anchor: at },
+      effects: EditorView.scrollIntoView(at, { y: 'center' }),
+    });
+  }
+  view.focus();
+}
+
 interface Props {
   value: string;
   onChange: (value: string) => void;
@@ -170,6 +184,11 @@ interface Props {
   lint?: (text: string) => Diagnostic[];
   /** Offers completions as you type. Keep it stable between renders. */
   completions?: CompletionSource;
+  /**
+   * Brings the editor into view and takes the focus, with the cursor on `line` (counted from 1) when
+   * there is one. Once per object: keep it the same between renders, and pass a new one to ask again.
+   */
+  reveal?: { id: number; line?: number };
 }
 
 export default function CodeEditor({
@@ -188,7 +207,24 @@ export default function CodeEditor({
   fill = false,
   lint,
   completions,
+  reveal,
 }: Props) {
+  // Kept from its creation without a render: a place may be asked for long after.
+  const view = useRef<EditorView | null>(null);
+  /** Asked for before the view existed. */
+  const waiting = useRef<Props['reveal']>(undefined);
+  useEffect(() => {
+    if (!reveal) return;
+    // After the layout settles, and after a closing dialog has given the focus back to its opener.
+    const frame = requestAnimationFrame(() => {
+      if (view.current) showPlace(view.current, reveal.line);
+      else waiting.current = reveal;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      waiting.current = undefined;
+    };
+  }, [reveal]);
   const extensions = useMemo(
     () => [
       chrome,
@@ -217,6 +253,13 @@ export default function CodeEditor({
         className={`bg-inherit ${fill ? 'h-full' : ''}`}
         value={value}
         onChange={onChange}
+        onCreateEditor={(created) => {
+          view.current = created;
+          if (!waiting.current) return;
+          const { line } = waiting.current;
+          waiting.current = undefined;
+          requestAnimationFrame(() => showPlace(created, line));
+        }}
         extensions={extensions}
         theme="none"
         placeholder={placeholder}

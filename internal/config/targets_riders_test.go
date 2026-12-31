@@ -7,6 +7,13 @@ import (
 	"testing"
 )
 
+func setRiderHome(t *testing.T, home string) {
+	t.Helper()
+	setHome(t, home)
+	t.Setenv("PATH", home)
+	t.Setenv("GEMINI_CLI_HOME", "")
+}
+
 func riderNames(riders []InstructionsRider) string {
 	names := make([]string, len(riders))
 	for i, r := range riders {
@@ -17,7 +24,7 @@ func riderNames(riders []InstructionsRider) string {
 
 func TestInstructionRiders_CodexDetected(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".codex"), 0755)
 
 	riders := InstructionRiders("universal", map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}})
@@ -27,7 +34,7 @@ func TestInstructionRiders_CodexDetected(t *testing.T) {
 }
 
 func TestInstructionRiders_CodexNotInstalled(t *testing.T) {
-	setHome(t, t.TempDir())
+	setRiderHome(t, t.TempDir())
 	if riders := InstructionRiders("universal", map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}}); len(riders) != 0 {
 		t.Errorf("riders = %+v, want none", riders)
 	}
@@ -35,7 +42,7 @@ func TestInstructionRiders_CodexNotInstalled(t *testing.T) {
 
 func TestInstructionRiders_CodexConfigured(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".codex"), 0755)
 
 	targets := map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}, "codex": {Path: "~/.agents/skills"}}
@@ -46,7 +53,7 @@ func TestInstructionRiders_CodexConfigured(t *testing.T) {
 
 func TestInstructionRiders_SortedByName(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".codex"), 0755)
 	os.MkdirAll(filepath.Join(home, ".config", "goose"), 0755)
 
@@ -56,11 +63,14 @@ func TestInstructionRiders_SortedByName(t *testing.T) {
 }
 
 // A tool that also scans the shared folder (Gemini, Pi) reads its skills too,
-// and counts as installed when its own folder exists.
+// and counts as installed when its own install signal exists.
 func TestInstructionRiders_AlsoScansTools(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".gemini"), 0755)
+	if err := os.WriteFile(filepath.Join(home, ".gemini", "installation_id"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 	os.MkdirAll(filepath.Join(home, ".pi", "agent"), 0755)
 
 	riders := InstructionRiders("universal", map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}})
@@ -73,7 +83,7 @@ func TestInstructionRiders_AlsoScansTools(t *testing.T) {
 // folder of its instruction file tells whether it is installed.
 func TestInstructionRiders_DetectedByInstructionFolder(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".agents", "skills"), 0755)
 	os.MkdirAll(filepath.Join(home, ".config", "zed"), 0755)
 
@@ -86,10 +96,17 @@ func TestInstructionRiders_DetectedByInstructionFolder(t *testing.T) {
 // once, under the tool that owns it.
 func TestInstructionRiders_OneEntryPerFile(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".gemini", "config"), 0755)
 
-	if got := riderNames(InstructionRiders("universal", map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}})); got != "gemini" {
+	targets := map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}}
+	if got := riderNames(InstructionRiders("universal", targets)); got != "" {
+		t.Errorf("Antigravity alone should not add Gemini, got %s", got)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".gemini", "installation_id"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := riderNames(InstructionRiders("universal", targets)); got != "gemini" {
 		t.Errorf("riders = %s, want gemini", got)
 	}
 }
@@ -98,7 +115,7 @@ func TestInstructionRiders_OneEntryPerFile(t *testing.T) {
 // Antigravity, which reads that same file, is not listed under universal.
 func TestInstructionRiders_FileOfConfiguredTarget(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".gemini", "config"), 0755)
 
 	targets := map[string]TargetConfig{"universal": {Path: "~/.agents/skills"}, "gemini": {Path: "~/.gemini/skills"}}
@@ -111,7 +128,7 @@ func TestInstructionRiders_FileOfConfiguredTarget(t *testing.T) {
 // with universal not configured, codex's page lists none.
 func TestInstructionRiders_OnlyUniversal(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".agents", "skills"), 0755)
 	os.MkdirAll(filepath.Join(home, ".config", "zed"), 0755)
 	targets := map[string]TargetConfig{"codex": {Path: "~/.agents/skills"}}
@@ -132,7 +149,7 @@ func TestInstructionReaders_Universal(t *testing.T) {
 // Pi does not read @import lines, so the entry must not offer them.
 func TestInstructionRiders_FileOfPiAndOMP(t *testing.T) {
 	home := t.TempDir()
-	setHome(t, home)
+	setRiderHome(t, home)
 	os.MkdirAll(filepath.Join(home, ".omp", "agent"), 0755)
 	os.MkdirAll(filepath.Join(home, ".pi", "agent"), 0755)
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "agent"))

@@ -19,10 +19,14 @@ function recordRequests() {
 it('escapes the recall query and sends only the options that are set', async () => {
   const requests = recordRequests();
   await memoryApi.recallMemory('C++ & 測試');
-  await memoryApi.recallMemory('docker', { limit: 20, includeSuperseded: true });
+  await memoryApi.recallMemory('docker', {
+    limit: 20,
+    includeSuperseded: true,
+    includeSkipped: true,
+  });
   expect(requests.map(([, url]) => url)).toEqual([
     '/api/extras/memory/recall?query=C%2B%2B+%26+%E6%B8%AC%E8%A9%A6',
-    '/api/extras/memory/recall?query=docker&limit=20&include_superseded=true',
+    '/api/extras/memory/recall?query=docker&limit=20&include_superseded=true&include_skipped=true',
   ]);
 });
 

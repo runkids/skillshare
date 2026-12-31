@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +18,11 @@ func TestDetectCLIDirectories_SkillsFirstThenByName(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	for _, dir := range []string{".cursor", ".claude/skills/a", ".claude/skills/b", ".gemini/skills/c"} {
 		os.MkdirAll(filepath.Join(home, dir), 0o755)
+	}
+
+	t.Setenv("GEMINI_CLI_HOME", "")
+	if err := os.WriteFile(filepath.Join(home, ".gemini", "installation_id"), nil, 0600); err != nil {
+		t.Fatal(err)
 	}
 
 	var names []string
@@ -398,6 +404,68 @@ func TestDiscover_OMPAccountAndPiOnly(t *testing.T) {
 	target := cfg.Targets["omp"]
 	if target.SkillsConfig().Path != want {
 		t.Fatalf("saved default = %q; want %q", target.SkillsConfig().Path, want)
+	}
+}
+
+func TestDiscover_GeminiCLI(t *testing.T) {
+	for _, tc := range []struct {
+		name                                              string
+		antigravity, skills, marker, binary, custom, want bool
+	}{
+		{name: "Antigravity only", antigravity: true},
+		{name: "shared skills", antigravity: true, skills: true},
+		{name: "skills alone", skills: true},
+		{name: "Gemini before first run", binary: true, want: true},
+		{name: "Gemini without skills or PATH", marker: true, want: true},
+		{name: "different Gemini home", binary: true, custom: true},
+		{name: "both tools", antigravity: true, skills: true, marker: true, want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			t.Setenv("GEMINI_CLI_HOME", "")
+			t.Setenv("PATH", home)
+			if tc.custom {
+				t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+			}
+			mkdir := func(dir string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Join(home, ".gemini", dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.antigravity {
+				for _, dir := range []string{"config/skills", "antigravity", "antigravity-cli"} {
+					mkdir(dir)
+				}
+			}
+			if tc.skills {
+				mkdir("skills")
+			}
+			if tc.marker {
+				mkdir("")
+				if err := os.WriteFile(filepath.Join(home, ".gemini", "installation_id"), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.binary {
+				name := "gemini"
+				if runtime.GOOS == "windows" {
+					name += ".exe"
+				}
+				if err := os.WriteFile(filepath.Join(home, name), nil, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cfg := &config.Config{Targets: map[string]config.TargetConfig{}}
+			if got := sliceHasName(detectNewAgents(cfg), "gemini", func(a agentInfo) string { return a.name }); got != tc.want {
+				t.Errorf("discover gemini = %v, want %v", got, tc.want)
+			}
+			if got := sliceHasName(detectCLIDirectories(), "gemini", func(d detectedDir) string { return d.name }); got != tc.want {
+				t.Errorf("init gemini = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

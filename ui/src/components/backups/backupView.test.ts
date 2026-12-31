@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FileBackupVersion } from '../../api/client';
 import type { BackupItem } from './backupView';
-import { filterItems, handoffName, reasonKey } from './backupView';
+import { cleanupByFile, filterItems, handoffName, reasonKey } from './backupView';
 
 const version = (v: Partial<FileBackupVersion>): FileBackupVersion => ({
   id: 'x',
@@ -41,5 +41,36 @@ describe('backupView', () => {
 
   it('describes an origin that was no file as no file', () => {
     expect(reasonKey(version({ kind: 'origin', none: true }))).toBe('backup.files.origin.none');
+  });
+
+  it('adds up what goes from each file, from its oldest to its newest', () => {
+    const item = (path: string, time: string, size: number) => ({ path, id: time, size, time });
+    expect(
+      cleanupByFile([
+        item('/a', '2026-10-25T02:30:00+02:00', 10),
+        item('/b', '2026-01-01T00:00:00Z', 5),
+        // Later, though it reads earlier: the clock went back.
+        item('/a', '2026-10-25T02:10:00+01:00', 1),
+      ]),
+    ).toEqual([
+      {
+        path: '/a',
+        // The newest first.
+        versions: [
+          item('/a', '2026-10-25T02:10:00+01:00', 1),
+          item('/a', '2026-10-25T02:30:00+02:00', 10),
+        ],
+        bytes: 11,
+        oldest: '2026-10-25T02:30:00+02:00',
+        newest: '2026-10-25T02:10:00+01:00',
+      },
+      {
+        path: '/b',
+        versions: [item('/b', '2026-01-01T00:00:00Z', 5)],
+        bytes: 5,
+        oldest: '2026-01-01T00:00:00Z',
+        newest: '2026-01-01T00:00:00Z',
+      },
+    ]);
   });
 });

@@ -73,6 +73,7 @@
   .ss-seg > *:focus-visible,
   .ss-tabs > *:focus-visible,
   .ss-menu > :is(a, button):focus-visible,
+  .ss-cal button:focus-visible,
   .ss-sw:focus-visible,
   .ss-preset:focus-visible,
   .ss-tint:focus-visible,

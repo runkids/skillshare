@@ -6,6 +6,7 @@ import (
 
 	"skillshare/internal/git"
 	"skillshare/internal/install"
+	"skillshare/internal/memory"
 	"skillshare/internal/resource"
 	"skillshare/internal/sourcewalk"
 	"skillshare/internal/sync"
@@ -105,6 +106,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	if isProjectMode {
 		resp["projectRoot"] = projectRoot
+		resp["projectLabel"] = memory.ProjectLabel(projectRoot)
 	}
 
 	writeJSON(w, resp)

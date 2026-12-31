@@ -1,9 +1,11 @@
 package memory
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	syncpkg "skillshare/internal/sync"
 )
@@ -16,6 +18,9 @@ func Move(root, rel, newRel, version string) (Note, error) {
 		return Note{}, err
 	}
 	defer lock.Close()
+	if err := refuseSecret(rel, newRel); err != nil {
+		return Note{}, err
+	}
 	source, err := notePath(root, rel)
 	if err != nil {
 		return Note{}, err
@@ -38,6 +43,12 @@ func Move(root, rel, newRel, version string) (Note, error) {
 		return Note{}, fmt.Errorf("destination already exists: %w", os.ErrExist)
 	} else if !os.IsNotExist(err) {
 		return Note{}, err
+	}
+	// A new spelling of the same file adds no second index.
+	if filepath.Dir(source) != filepath.Dir(destination) || !strings.EqualFold(rel, newRel) {
+		if err := errors.Join(refuseSecondIndex(root, newRel), refuseLogName(root, newRel, current.Content)); err != nil {
+			return Note{}, err
+		}
 	}
 	info, err := os.Stat(source)
 	if err != nil {
@@ -83,5 +94,10 @@ func Move(root, rel, newRel, version string) (Note, error) {
 		return Note{}, err
 	}
 	committed = true
-	return Read(root, newRel)
+	moved, err := Read(root, newRel)
+	if err != nil {
+		return Note{}, err
+	}
+	moved.LogFailure = logChange(root, logEvent{kind: eventMove, path: newRel, from: rel})
+	return moved, nil
 }

@@ -4,13 +4,14 @@ import { LocateFixed, Maximize, Minimize, Minus, Pencil, Plus } from 'lucide-rea
 import { useT } from '../../i18n';
 import IconButton from '../IconButton';
 
-/** A map's two groups of buttons: zoom on one side, the config and full screen on the other. */
+/** A map's two groups of buttons: zoom on one side, the config and full screen on the other. A map in
+ *  a dialog, which has neither, leaves `toggleFull` out. */
 export default function MapFoot({
   percent,
   zoomIn,
   zoomOut,
   fit,
-  full,
+  full = false,
   toggleFull,
   start,
   section,
@@ -20,8 +21,8 @@ export default function MapFoot({
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
-  full: boolean;
-  toggleFull: () => void;
+  full?: boolean;
+  toggleFull?: () => void;
   /** Stands beside the zoom buttons. */
   start?: ReactNode;
   /** The config section the page is about, which the editor then opens at. */
@@ -46,16 +47,23 @@ export default function MapFoot({
         {start}
       </div>
       {children}
-      <div className="ss-map-tools" data-still>
-        <Link to={section ? `/config?section=${section}` : '/config'} className="ss-btn ghost sm">
-          <Pencil size={14} />
-          {t('relationMap.editConfig')}
-        </Link>
-        <button type="button" className="ss-btn ghost sm" aria-pressed={full} onClick={toggleFull}>
-          {full ? <Minimize size={14} /> : <Maximize size={14} />}
-          {t(full ? 'relationMap.exitFull' : 'relationMap.full')}
-        </button>
-      </div>
+      {toggleFull && (
+        <div className="ss-map-tools" data-still>
+          <Link to={section ? `/config?section=${section}` : '/config'} className="ss-btn ghost sm">
+            <Pencil size={14} />
+            {t('relationMap.editConfig')}
+          </Link>
+          <button
+            type="button"
+            className="ss-btn ghost sm"
+            aria-pressed={full}
+            onClick={toggleFull}
+          >
+            {full ? <Minimize size={14} /> : <Maximize size={14} />}
+            {t(full ? 'relationMap.exitFull' : 'relationMap.full')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

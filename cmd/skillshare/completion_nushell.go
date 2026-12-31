@@ -314,6 +314,10 @@ def "nu-complete skillshare backup-files" [] {
         { value: "list", description: "List files with saved versions" }
         { value: "show", description: "Show versions of one file" }
         { value: "restore", description: "Restore a saved version" }
+        { value: "cleanup", description: "Preview file history cleanup" }
+        { value: "delete", description: "Preview deleting one version" }
+        { value: "purge", description: "Preview deleting a file history" }
+        { value: "retention", description: "View or set local file limits" }
     ]
 }
 
@@ -557,7 +561,52 @@ export extern "skillshare backup files" [
     command?: string@"nu-complete skillshare backup-files"
     path?: string
     id?: string
-    --unlink                 # restore: replace a symlink
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files retention" [
+    --keep: int
+    --days: int
+    --max-mb: int
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files cleanup" [
+    --missing
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files delete" [
+    path: string
+    id: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files purge" [
+    path: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files restore" [
+    path: string
+    id: string
+    --unlink
     --dry-run(-n)            # Preview changes
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
@@ -847,7 +896,7 @@ export extern "skillshare extras" [
 ]
 
 export extern "skillshare extras memory" [
-    command?: string@[init list show write delete instructions recall doctor brief handoff resume]
+    command?: string@[init list show write delete instructions recall doctor brief handoff resume archive restore recap]
     argument?: string        # Relative Markdown path, search query or handoff ID
     --from: string           # Input file or - for stdin
     --version: string        # Last read hash for updates
@@ -855,6 +904,16 @@ export extern "skillshare extras memory" [
     --update-mode: string    # instructions: passive or active
     --limit: int             # recall: maximum hits
     --include-superseded     # recall: include old decisions
+    --include-archived       # recall: include archived notes
+    --related                # recall and brief: follow links and backlinks
+    --compact                # brief: only selected sections in JSON
+    --include-skipped        # recall: include indexes, logs, drafts and deprecated notes
+    --log                    # init: record note changes in log.md
+    --lines: string          # show/write: inclusive lines A:B
+    --suggest                # doctor: suggest notes to compare or review
+    --preview                # write: check a draft without saving
+    --reason: string         # archive: why the note no longer applies
+    --days: int              # recap: days to look back
     --query: string          # brief: search terms
     --budget: int            # brief: character budget
     --handoffs               # brief: include local handoffs

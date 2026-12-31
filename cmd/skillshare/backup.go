@@ -22,7 +22,7 @@ import (
 )
 
 func cmdBackup(args []string) error {
-	mode, args, err := parseModeArgs(args, "--target", "-t", "--delete")
+	mode, args, err := parseModeArgs(args, "--target", "-t", "--delete", "--confirm", "--keep", "--days", "--max-mb")
 	if err != nil {
 		return err
 	}
@@ -871,7 +871,7 @@ func previewRestoreInDir(backupDir string, entry backup.Entry, targetPath, times
 }
 
 func printBackupHelp() {
-	printHelp("skillshare backup [agents] [target] [options]\n       skillshare backup files [list|show|restore] ...", "Create a snapshot of target skill directories.\nWithout arguments, backs up all targets.",
+	printHelp("skillshare backup [agents] [target] [options]\n       skillshare backup files [list|show|restore|retention|cleanup|delete|purge] ...", "Create a snapshot of target skill directories.\nWithout arguments, backs up all targets.",
 		helpGroup{title: "Arguments", rows: []helpRow{
 			{"target", "Target name to backup (optional; backs up all if omitted)"},
 		}},

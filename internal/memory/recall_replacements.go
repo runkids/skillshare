@@ -4,25 +4,35 @@ import (
 	"net/url"
 	"path"
 	"strings"
-
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/text"
 )
 
 // ListWithReplacements resolves the full graph even when the dashboard
 // filters the visible list. The legacy CLI list keeps its original shape.
 func ListWithReplacements(root, query string) (visible, all []Note, err error) {
+	if holdsSecret(query) {
+		return nil, nil, ErrSecret
+	}
 	visible = []Note{}
-	query = strings.ToLower(strings.TrimSpace(query))
-	catalog, err := scanCatalog(root, func(note Note) {
+	query = fold(strings.TrimSpace(query))
+	// An index that cannot be read is reported beside the list.
+	lib, _ := openLibrary(root)
+	catalog, err := scanCatalog(root, lib, func(note Note) {
+		note, ok := listingNote(note, query)
+		if !ok {
+			return
+		}
+		// The log names every note, so its text would match each search for a path.
+		if lib.isLog(note.Path) {
+			note.Content = ""
+		}
 		match := matchesNote(note, query)
 		note.Content = ""
+		note.Kept = archiveKept(lib, note.Path)
 		all = append(all, note)
 		if match {
 			visible = append(visible, note)
 		}
-	})
+	}, nil)
 	for i := range visible {
 		visible[i].SupersededBy = catalog.targets[visible[i].Path]
 	}
@@ -30,26 +40,50 @@ func ListWithReplacements(root, query string) (visible, all []Note, err error) {
 	return visible, all, err
 }
 
-// A catalog lives for one request. Visitors consume bodies during the walk;
-// only relative paths and replacement metadata survive the scan.
+// A catalog holds only paths and replacement metadata. Search can reuse
+// it while the files and library policy still agree.
 type noteCatalog struct {
 	readable map[string]string
 	targets  map[string]string
 	issues   map[string]string
+	archived map[string]bool
+	// skipped says why a folder that declares the format leaves a note out.
+	skipped map[string]string
 }
 
-func scanCatalog(root string, visit func(Note)) (noteCatalog, error) {
+// A folder that cannot be read ends the scan, or is named in unreadable when the
+// caller only looks for something.
+func scanCatalog(root string, lib library, visit func(Note), unreadable *[]string) (noteCatalog, error) {
+	return scanIndexed(root, lib, nil, visit, unreadable)
+}
+
+func scanIndexed(root string, lib library, idx *searchIndex, visit func(Note), unreadable *[]string) (noteCatalog, error) {
+	if idx != nil && idx.warm {
+		return idx.current.catalog, nil
+	}
+	skipped := map[string]string{}
 	next := map[string]string{}
 	issues := map[string]string{}
-	err := visitNotes(root, func(note Note) {
+	archived := map[string]bool{}
+	err := visitIndexed(root, unreadable, idx, func(note Note) {
 		if visit != nil {
 			visit(note)
+		}
+		if note.Sensitive {
+			skipped[note.Path] = SkipSensitive
+			return
+		}
+		if note.Archived != "" {
+			archived[note.Path] = true
+		}
+		if reason := lib.skips(note); reason != "" {
+			skipped[note.Path] = reason
 		}
 		if note.Invalid != "" || strings.TrimSpace(note.Content) == "" {
 			return
 		}
 		rel := note.Path
-		target, warning := replacementMarker(note)
+		target, warning := replacementTarget(note)
 		next[rel] = target
 		if warning != "" {
 			issues[rel] = warning
@@ -85,6 +119,13 @@ func scanCatalog(root string, visit func(Note)) (noteCatalog, error) {
 				break
 			}
 			if next[current] == "" {
+				switch skipped[current] {
+				case SkipIndex, SkipLog:
+					warning = "replacement_invalid"
+				case SkipDraft, SkipStatus:
+					// It cannot answer yet. Hiding the old note too would leave nothing.
+					warning = "replacement_skipped"
+				}
 				break
 			}
 			seen[current] = true
@@ -98,54 +139,42 @@ func scanCatalog(root string, visit func(Note)) (noteCatalog, error) {
 			}
 		}
 	}
-	return noteCatalog{readable: next, targets: valid, issues: issues}, nil
+	return noteCatalog{readable: next, targets: valid, issues: issues, archived: archived, skipped: skipped}, nil
 }
 
-// Only explicit top-level quote lines near the start can redirect a note.
-// Parsing the document keeps examples in code blocks inert.
-func replacementMarker(note Note) (string, string) {
-	const prefix = "Superseded by "
-	if !strings.Contains(note.Content, prefix) {
+// replacementTarget resolves the superseded_by of a deprecated note: a path from
+// the note, or from the notes folder when it starts with a slash.
+func replacementTarget(note Note) (target, warning string) {
+	m := note.Metadata
+	if m == nil || m.Status != StatusDeprecated || m.supersededBy == "" {
 		return "", ""
 	}
-	source := []byte(note.Content)
-	doc := goldmark.DefaultParser().Parse(text.NewReader(source))
-	target := ""
-	for block := doc.FirstChild(); block != nil; block = block.NextSibling() {
-		if block.Kind() != ast.KindBlockquote {
-			continue
-		}
-		for p := block.FirstChild(); p != nil; p = p.NextSibling() {
-			if p.Kind() != ast.KindParagraph {
-				continue
-			}
-			for i := 0; i < p.Lines().Len(); i++ {
-				line := p.Lines().At(i)
-				if strings.Count(note.Content[:line.Start], "\n") >= 20 {
-					return target, ""
-				}
-				value := strings.TrimSpace(string(line.Value(source)))
-				if !strings.HasPrefix(value, prefix+"[") || !strings.HasSuffix(value, ")") {
-					continue
-				}
-				_, dest, ok := strings.Cut(value, "](")
-				if !ok {
-					continue
-				}
-				u, err := url.Parse(strings.TrimSuffix(dest, ")"))
-				if err != nil || u.Scheme != "" || u.Host != "" || strings.HasPrefix(u.Path, "/") || !strings.EqualFold(path.Ext(u.Path), ".md") {
-					return "", "replacement_invalid"
-				}
-				rel := path.Join(path.Dir(note.Path), u.Path)
-				if strings.HasPrefix(rel, "../") || strings.ContainsAny(rel, "\\:") {
-					return "", "replacement_invalid"
-				}
-				if target != "" && target != rel {
-					return "", "replacement_conflict"
-				}
-				target = rel
-			}
-		}
+	rel, ok := linkedPath(note.Path, m.supersededBy)
+	if !ok || !strings.EqualFold(path.Ext(rel), ".md") {
+		return "", "replacement_invalid"
 	}
-	return target, ""
+	return rel, ""
+}
+
+// linkedPath resolves a link written in the file from against the notes folder.
+// It refuses other sites and paths that leave the folder.
+func linkedPath(from, dest string) (string, bool) {
+	u, err := url.Parse(dest)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.Path == "" || strings.ContainsAny(u.Path, "\\:") {
+		return "", false
+	}
+	base := path.Dir(from)
+	if strings.HasPrefix(u.Path, "/") {
+		base = "."
+	}
+	rel := path.Join(base, strings.TrimPrefix(u.Path, "/"))
+	return rel, rel != ".." && !strings.HasPrefix(rel, "../")
+}
+
+func (c noteCatalog) skipCounts() map[string]int {
+	counts := map[string]int{}
+	for _, reason := range c.skipped {
+		counts[reason]++
+	}
+	return counts
 }
