@@ -4,9 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
-	"time"
+	"testing/synctest"
 )
 
 func TestFileCleanupPolicyAndExplicitPurge(t *testing.T) {
@@ -112,13 +113,64 @@ func TestFileRetentionAgeAndSpace(t *testing.T) {
 	if err := SaveFileRetention(FileRetention{}); err != nil {
 		t.Fatal(err)
 	}
-	for range 12 {
-		if err := storeTestBackup(file, time.Now().String()); err != nil {
+	for i := range 12 {
+		if err := storeTestBackup(file, strconv.Itoa(i)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if n := len(extraBackupNames(dir)); n != 13 {
 		t.Fatal(n)
+	}
+}
+
+func TestFileBackupsSameClockTick(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	file := filepath.Join(t.TempDir(), "note.md")
+	synctest.Test(t, func(t *testing.T) {
+		for i, reason := range []string{BackupReasonEdit, BackupReasonEdit, BackupReasonDelete} {
+			content := []byte(strconv.Itoa(i))
+			if err := os.WriteFile(file, content, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := backupExtraFile(file, reason); err != nil {
+				t.Fatal(err)
+			}
+			if err := backupExtraDrift(file, DriftReasonOverwrite); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	dir := extraBackupDir(file)
+	for _, folder := range []string{dir, filepath.Join(dir, "drift")} {
+		names := extraBackupNames(folder)
+		if len(names) != 3 {
+			t.Errorf("expected three versions, got %v", names)
+			continue
+		}
+		for i, name := range names {
+			if data, err := os.ReadFile(filepath.Join(folder, name)); err != nil || string(data) != strconv.Itoa(i) {
+				t.Errorf("version %d: got %q, %v", i, data, err)
+			}
+		}
+	}
+}
+
+func TestFileBackupCollisionAfterDirectoryScan(t *testing.T) {
+	dir := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		// Both writers saw the same empty directory before the first write.
+		for _, content := range []string{"first", "second"} {
+			if _, err := writeExtraVersion(dir, nil, BackupReasonEdit, []byte(content), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	names := extraBackupNames(dir)
+	if len(names) != 2 {
+		t.Fatalf("expected both versions, got %v", names)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, names[0])); err != nil || string(data) != "first" {
+		t.Fatalf("first version overwritten: %q, %v", data, err)
 	}
 }
 

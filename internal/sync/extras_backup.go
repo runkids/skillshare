@@ -3,11 +3,13 @@ package sync
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,12 +57,39 @@ const (
 	DriftReasonRestore   = "restore"   // the edit was replaced by restoring the target
 )
 
-// extraBackupName returns a new backup file name recording reason.
-func extraBackupName(reason string) string {
-	if reason == "" {
-		return fmt.Sprintf("%019d.bak", time.Now().UnixNano())
+// A clock tick can cover several writes. Advance past the latest timestamp
+// even when the reason changes, since retention sorts by the numeric prefix.
+// Exclusive creation also protects a version created after the directory scan.
+func writeExtraVersion(dir string, names []string, reason string, data []byte, perm os.FileMode) (string, error) {
+	stamp := time.Now().UnixNano()
+	if len(names) != 0 {
+		last, err := strconv.ParseInt(extraBackupStamp(names[len(names)-1]), 10, 64)
+		if err == nil && stamp <= last {
+			stamp = last + 1
+		}
 	}
-	return fmt.Sprintf("%019d.%s.bak", time.Now().UnixNano(), reason)
+	suffix := ".bak"
+	if reason != "" {
+		suffix = "." + reason + suffix
+	}
+	for ; stamp > 0; stamp++ {
+		name := fmt.Sprintf("%019d%s", stamp, suffix)
+		dst := filepath.Join(dir, name)
+		f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, writeErr := f.Write(data)
+		if err := errors.Join(writeErr, f.Close()); err != nil {
+			_ = os.Remove(dst)
+			return "", err
+		}
+		return name, nil
+	}
+	return "", errors.New("no available backup timestamp")
 }
 
 // backupExtraFile saves the current content of path before skillshare replaces
@@ -82,24 +111,25 @@ func storeExtraBackup(path, reason string) (string, error) {
 
 // storeExtraBackupData stores data, already read from path, as its backup.
 func storeExtraBackupData(path string, data []byte, reason string) (string, error) {
-	if latest, ok, _ := latestExtraBackup(path); ok && bytes.Equal(latest, data) {
+	dir := extraBackupDir(path)
+	names := extraBackupNames(dir)
+	if latest, ok, _ := latestBackupData(dir, names); ok && bytes.Equal(latest, data) {
 		return "", nil
 	}
-	dir := extraBackupDir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "path"), []byte(filepath.Clean(path)), 0644); err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
-	name := extraBackupName(reason)
 	perm := os.FileMode(0600)
 	if reason == BackupReasonDelete {
 		if info, err := os.Stat(path); err == nil {
 			perm &= info.Mode().Perm()
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, name), data, perm); err != nil {
+	name, err := writeExtraVersion(dir, names, reason, data, perm)
+	if err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
 	// A restore might still fail. Keep its input until the write succeeds.
@@ -141,8 +171,7 @@ func saveExtraDrift(path, reason string) error {
 	if err := os.WriteFile(filepath.Join(extraBackupDir(path), "path"), []byte(filepath.Clean(path)), 0644); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
-	name := extraBackupName(reason)
-	if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+	if _, err := writeExtraVersion(dir, extraBackupNames(dir), reason, data, 0600); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
 	return nil
@@ -191,7 +220,10 @@ func extraBackupNames(dir string) []string {
 
 func latestExtraBackup(path string) ([]byte, bool, error) {
 	dir := extraBackupDir(path)
-	names := extraBackupNames(dir)
+	return latestBackupData(dir, extraBackupNames(dir))
+}
+
+func latestBackupData(dir string, names []string) ([]byte, bool, error) {
 	if len(names) == 0 {
 		return nil, false, nil
 	}

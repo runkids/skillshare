@@ -476,7 +476,6 @@ internal/sync/extras.go	syncOneExtraFile	os.MkdirAll	filepath.Dir(tgtFile)	targe
 internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
 internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
 internal/sync/extras_backup.go	saveExtraDrift	os.MkdirAll	dir	backup
-internal/sync/extras_backup.go	saveExtraDrift	os.WriteFile	filepath.Join(dir, name)	backup
 internal/sync/extras_backup.go	saveExtraDrift	os.WriteFile	filepath.Join(extraBackupDir(path), "path")	backup
 internal/sync/extras_backup.go	clearExtraAttach	os.Remove	filepath.Join(dir, name)	backup
 internal/sync/extras_backup.go	clearExtraImportBase	os.Remove	filepath.Join(extraBackupDir(path), extraImportBase)	backup
@@ -491,7 +490,8 @@ internal/sync/extras_backup.go	recordExtraImportBase	os.WriteFile	filepath.Join(
 internal/sync/extras_backup.go	recordExtraWritten	os.WriteFile	filepath.Join(extraBackupDir(path), extraWritten)	backup
 internal/sync/extras_backup.go	storeExtraBackupData	os.MkdirAll	dir	backup
 internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, "path")	backup
-internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, name)	backup
+internal/sync/extras_backup.go	writeExtraVersion	os.OpenFile	dst	backup
+internal/sync/extras_backup.go	writeExtraVersion	os.Remove	dst	backup
 internal/sync/extras_block.go	applyExtraBlock	os.Remove	f.Target	target
 internal/sync/extras_block.go	applyExtraBlock	os.WriteFile	f.Target	target
 internal/sync/extras_block.go	collectExtraBlock	os.WriteFile	f.Source	extras
