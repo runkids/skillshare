@@ -71,6 +71,7 @@ skillshare が把握しているファイルは次のとおりです。
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | はい |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | いいえ |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | いいえ |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | いいえ |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | いいえ |
 | qoder | `~/.qoder/AGENTS.md` と `~/.qoder/rules/` | `AGENTS.md` と `.qoder/rules/` | はい |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | はい |

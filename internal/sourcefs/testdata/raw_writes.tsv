@@ -442,6 +442,9 @@ internal/sync/copy.go	copySkillToTarget	os.RemoveAll	staged	target
 internal/sync/copy.go	copySkillToTarget	os.Rename	staged, dst	target
 internal/sync/copy.go	setCopiedName	os.Chmod	skillFile	target
 internal/sync/copy.go	setCopiedName	os.Chmod	skillFile	target
+internal/sync/detach_target.go	(*AgentDetach).Apply	os.Rename	filepath.Join(d.staging, filepath.Base(link)), link	target
+internal/sync/detach_target.go	(*AgentDetach).Discard	os.RemoveAll	d.staging	target
+internal/sync/detach_target.go	PrepareAgentDetach	os.MkdirTemp	dir	target
 internal/sync/detach_target.go	<package>	os.Remove	<ref>	target
 internal/sync/detach_target.go	RestoreFolderLink	os.MkdirTemp	filepath.Dir(targetPath)	tmp
 internal/sync/detach_target.go	RestoreFolderLink	os.RemoveAll	stage	tmp

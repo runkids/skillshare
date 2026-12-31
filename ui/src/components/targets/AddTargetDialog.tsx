@@ -1,3 +1,4 @@
+import { targetDisplay } from '../../lib/targetDisplay';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -107,7 +108,11 @@ export default function AddTargetDialog({
   const [error, setError] = useState('');
 
   const q = query.trim().toLowerCase();
-  const matches = q ? pool.filter((a) => a.name.toLowerCase().includes(q)) : pool;
+  const matches = q
+    ? pool.filter(
+        (a) => a.name.toLowerCase().includes(q) || targetDisplay(a.name).toLowerCase().includes(q),
+      )
+    : pool;
   // universal is one folder many tools read; until it is a target it leads the list with who reads it.
   const shared = matches.find((a) => a.name === 'universal');
   const found = matches.filter((a) => a.detected && a !== shared);
@@ -226,7 +231,7 @@ export default function AddTargetDialog({
           <AgentTile target={a.name} />
           <span className="flex min-w-0 flex-col">
             <span className="flex items-center gap-2">
-              <span className="font-semibold">{a.name}</span>
+              <span className="font-semibold">{targetDisplay(a.name)}</span>
               {reads && (
                 <span className="ss-tag">{t('targets.add.readsTag', { target: reads[0] })}</span>
               )}
@@ -496,7 +501,7 @@ export default function AddTargetDialog({
           {!busy && <Plus size={15} />}
           {mode === 'custom' || !draft.name.trim()
             ? t('targets.addTarget')
-            : t('targets.add.addNamed', { name: draft.name.trim() })}
+            : t('targets.add.addNamed', { name: targetDisplay(draft.name.trim()) })}
         </Button>
       </div>
     </DialogShell>

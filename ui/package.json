@@ -30,6 +30,7 @@
     "@uiw/react-codemirror": "^4.25.4",
     "lucide-react": "^0.563.0",
     "mdast-util-from-markdown": "^2.0.2",
+    "prettier": "3.10.3",
     "react": "^19.3.0",
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.0",

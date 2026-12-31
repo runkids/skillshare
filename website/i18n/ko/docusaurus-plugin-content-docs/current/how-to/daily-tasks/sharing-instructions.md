@@ -73,6 +73,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | No |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | No |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | No |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | No |
 | qoder | `~/.qoder/AGENTS.md`, 그리고 `~/.qoder/rules/` | `AGENTS.md`, 그리고 `.qoder/rules/` | Yes |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Yes |

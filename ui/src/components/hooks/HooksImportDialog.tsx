@@ -1,19 +1,17 @@
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Download, EyeOff, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { hookAgents, hooksApi } from '../../api/hooks';
+import { Download, EyeOff, Pencil, Trash2, TriangleAlert } from 'lucide-react';
+import { hooksApi } from '../../api/hooks';
 import { ApiError } from '../../api/http';
-import type { HookCandidate, HookInventory, HookPreview } from '../../api/hooks';
+import type { HookInventory, HookPreview } from '../../api/hooks';
 import { plural, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
 import AgentIcon from '../AgentIcon';
 import Button from '../Button';
 import { Checkbox } from '../Checkbox';
-import CodeEditor from '../CodeEditor';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import { Select } from '../Input';
 import Spinner from '../Spinner';
 import { bindingLines, defaultImportNames } from './hookCatalog';
 import { ruleFile, ruleKind, scopeHooks } from './hooksExternal';
@@ -24,6 +22,7 @@ import HooksImportRow from './HooksImportRow';
 import { nativeEdits, rowEvents, rowPath, rowTitle, sameEvents } from './hooksImport';
 import type { ImportRow, NativeChange } from './hooksImport';
 import HooksPreview from './HooksPreview';
+import { useScopeAgents } from './useScopeAgents';
 import {
   HOOK_NAME,
   hookAccounts,
@@ -40,6 +39,8 @@ interface Props {
   data: HookInventory;
   /** A root under hooks.projects: read that folder's target files and save into that project. */
   project?: string;
+  /** The target to open on, when one hook of its file is to be taken over. */
+  from?: string;
   onClose: () => void;
   /** How many hooks were imported, and how many were changed or removed in their target files instead. */
   onImported: (count: number, changed: number) => void;
@@ -47,11 +48,10 @@ interface Props {
   onChanged: () => void;
 }
 
-const PASTE = 'paste';
 const EXTERNAL = 'external';
 
 /**
- * Reads the hooks each target has that Skillshare does not manage yet, or pasted text, one target at a
+ * Reads the hooks each target has that Skillshare does not manage yet, one target at a
  * time. Checked hooks are saved into the source, one hook each, as the owner of the registrations they
  * came from. A hook can also be edited or removed in its target file without importing it: that stays a
  * pending change until the review step, which shows the file diff and writes on confirmation.
@@ -63,6 +63,7 @@ export default function HooksImportDialog({
   onClose,
   onImported,
   onChanged,
+  from,
 }: Props) {
   const t = useT();
   const existing = scopeEntries(data, project);
@@ -71,7 +72,8 @@ export default function HooksImportDialog({
   const accounts = project ? {} : hookAccounts(data.targets);
   const agentOf = (key: string) => agentOfKey(accounts, key);
   const labelOf = (key: string) => keyLabel(accounts, key);
-  const available = [...hookAgents.filter((a) => a !== 'git'), ...Object.keys(accounts).sort()];
+  const offered = useScopeAgents(project);
+  const available = [...offered.filter((a) => a !== 'git'), ...Object.keys(accounts).sort()];
   const targets = available.filter((a) => unmanaged.some((u) => u.target === a && u.importable));
   const reads = useQueries({
     queries: targets.map((from) => ({
@@ -81,11 +83,9 @@ export default function HooksImportDialog({
       retry: false,
     })),
   });
-  const [picked, setPicked] = useState(targets[0] ?? PASTE);
-  const [pasteFrom, setPasteFrom] = useState<string>(hookAgents[0]);
-  const [content, setContent] = useState('');
-  const [pasted, setPasted] = useState<HookCandidate[] | null>(null);
-  const [reading, setReading] = useState(false);
+  const [picked, setPicked] = useState(
+    from && targets.includes(from) ? from : (targets[0] ?? EXTERNAL),
+  );
   const [names, setNames] = useState<Record<string, string>>({});
   // Nothing is picked until the user picks it: the dialog is also where hooks are only edited or removed.
   const [selected, setSelected] = useState<string[]>([]);
@@ -100,26 +100,16 @@ export default function HooksImportDialog({
   const [plan, setPlan] = useState<HookPreview | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const busy = saving || reading;
 
-  const rows: ImportRow[] = [
-    ...targets.flatMap((target, i) =>
-      (reads[i].data ?? []).map((candidate) => ({
-        id: `${target}:${candidate.source ?? candidate.name}`,
-        target,
-        candidate,
-        adopt: true,
-      })),
-    ),
-    ...(pasted ?? []).map((candidate) => ({
-      id: `${PASTE}:${candidate.name}`,
-      target: pasteFrom,
+  const rows: ImportRow[] = targets.flatMap((target, i) =>
+    (reads[i].data ?? []).map((candidate) => ({
+      id: `${target}:${candidate.source ?? candidate.name}`,
+      target,
       candidate,
-      adopt: false,
     })),
-  ];
+  );
   // An Antigravity hook is the block of that name, so taking one over keeps the block's name.
-  const fixedName = (row: ImportRow) => row.adopt && row.target === 'antigravity';
+  const fixedName = (row: ImportRow) => row.target === 'antigravity';
   // Prefilled names never repeat a saved hook or each other; shared dispatchers keep <target>-<event>.
   const defaults = defaultImportNames(
     rows.map((row) => ({
@@ -158,7 +148,7 @@ export default function HooksImportDialog({
     importable(row) &&
     !changeOf(row) &&
     selected.includes(row.id) &&
-    (!row.adopt || !kept[row.target] || kept[row.target].includes(row.id));
+    (!kept[row.target] || kept[row.target].includes(row.id));
   const check = (ids: string[], on: boolean) => {
     setSelected((prev) =>
       on ? [...new Set([...prev, ...ids])] : prev.filter((x) => !ids.includes(x)),
@@ -193,20 +183,6 @@ export default function HooksImportDialog({
   const undo = (id: string) =>
     setChanges((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id)));
 
-  const read = async () => {
-    setReading(true);
-    setError('');
-    try {
-      setPasted(
-        await hooksApi.import({ from: pasteFrom, content, ...(project && { root: project }) }),
-      );
-    } catch (e) {
-      setError(hookMessage(t, (e as Error).message));
-    } finally {
-      setReading(false);
-    }
-  };
-
   const review = async () => {
     setSaving(true);
     setError('');
@@ -237,10 +213,8 @@ export default function HooksImportDialog({
           ...(project && { project }),
           name: nameOf(row).trim(),
           entry: row.candidate.entry,
-          ...(row.adopt && {
-            adopt: true,
-            ...(row.candidate.source && { adoptSource: row.candidate.source }),
-          }),
+          adopt: true,
+          ...(row.candidate.source && { adoptSource: row.candidate.source }),
         });
       }
       onImported(chosen.length, edits.length);
@@ -319,13 +293,7 @@ export default function HooksImportDialog({
         ariaLabel={title}
         className="!max-w-[720px] !bg-bg"
       >
-        <DialogHeader
-          className="sep"
-          title={title}
-          subtitle={t('hooks.importReviewHint')}
-          onClose={onClose}
-          closeDisabled={busy}
-        />
+        <DialogHeader className="sep" title={title} onClose={onClose} closeDisabled={saving} />
         <div className="db !gap-5">
           <div className="ss-list">
             {chosen.length > 0 && (
@@ -389,7 +357,7 @@ export default function HooksImportDialog({
           {failure}
         </div>
         <div className="df">
-          <Button variant="ghost" onClick={() => setPlan(null)} disabled={busy}>
+          <Button variant="ghost" onClick={() => setPlan(null)} disabled={saving}>
             {t('common.back')}
           </Button>
           <Button variant="primary" loading={saving} onClick={() => void save()}>
@@ -413,7 +381,7 @@ export default function HooksImportDialog({
           checked={checked(row)}
           importable={importable(row)}
           open={opened === row.id}
-          busy={busy}
+          busy={saving}
           name={nameOf(row)}
           nameFixed={fixedName(row)}
           nameError={checked(row) ? nameError(row) : ''}
@@ -433,9 +401,7 @@ export default function HooksImportDialog({
           onUndo={() => undo(row.id)}
           onExternal={
             // A file-based hook without a file name (a file that did not parse) gives a rule nothing.
-            row.adopt &&
-            !changeOf(row) &&
-            (ruleKind(agentOf(row.target)) === 'command' || ruleFile(row) !== '')
+            !changeOf(row) && (ruleKind(agentOf(row.target)) === 'command' || ruleFile(row) !== '')
               ? () => setMarking(row.id)
               : undefined
           }
@@ -444,15 +410,16 @@ export default function HooksImportDialog({
     });
 
   const pending = changed.length;
-  const sources = new Set(chosen.map((r) => (r.adopt ? r.target : PASTE))).size;
+  const sources = new Set(chosen.map((r) => r.target)).size;
   // A target whose last hook became another tool's is gone: show the next one.
-  const active =
-    picked === PASTE || picked === EXTERNAL || targets.includes(picked)
-      ? picked
-      : (targets[0] ?? PASTE);
+  const active = targets.includes(picked)
+    ? picked
+    : picked === EXTERNAL
+      ? EXTERNAL
+      : (targets[0] ?? EXTERNAL);
   const externalCount = scopeHooks(data, data.external ?? [], project).length;
   const at = targets.indexOf(active);
-  const found = rows.filter((r) => r.adopt && r.target === active);
+  const found = rows.filter((r) => r.target === active);
   const ready = found.filter((r) => importable(r) && !changeOf(r));
   const title = t('hooks.importTitle');
   return (
@@ -460,16 +427,11 @@ export default function HooksImportDialog({
       open
       onClose={onClose}
       padding="none"
-      preventClose={busy || pending > 0 || Boolean(row)}
+      preventClose={saving || pending > 0 || Boolean(row)}
       ariaLabel={title}
       className="!max-w-[1120px] !bg-bg"
     >
-      <DialogHeader
-        title={title}
-        subtitle={t('hooks.importHint')}
-        onClose={onClose}
-        closeDisabled={busy}
-      />
+      <DialogHeader title={title} onClose={onClose} closeDisabled={saving} />
       <div className="flex h-[620px] max-h-[calc(100vh-240px)] min-h-0 gap-5 px-[22px] pt-[18px]">
         <nav
           aria-label={t('hooks.importTargets')}
@@ -479,7 +441,7 @@ export default function HooksImportDialog({
             {t('hooks.importTargets')}
           </span>
           {targets.map((target, i) => {
-            const mine = rows.filter((r) => r.adopt && r.target === target);
+            const mine = rows.filter((r) => r.target === target);
             return (
               <button
                 key={target}
@@ -520,20 +482,6 @@ export default function HooksImportDialog({
             <span className="min-w-0 flex-1 truncate">{t('hooks.external.title')}</span>
             <span className="shrink-0 font-mono text-xs text-ink-3">{externalCount}</span>
           </button>
-          {!row && (
-            <>
-              <span className="flex-1" />
-              <button
-                type="button"
-                className={`ss-nv !h-auto shrink-0 items-start py-2 text-left text-[13px] transition-colors duration-150 ${active === PASTE ? 'on' : ''}`}
-                aria-current={active === PASTE || undefined}
-                onClick={() => setPicked(PASTE)}
-              >
-                <Plus size={14} className="mt-0.5 shrink-0" />
-                <span className="min-w-0 flex-1">{t('hooks.importPasteOpen')}</span>
-              </button>
-            </>
-          )}
         </nav>
         {row ? (
           <HooksImportEditor
@@ -576,61 +524,6 @@ export default function HooksImportDialog({
             pending={changed.length > 0}
             onChanged={onChanged}
           />
-        ) : active === PASTE ? (
-          <section
-            aria-label={t('hooks.importPaste')}
-            className="ss-list flex min-w-0 flex-1 flex-col"
-          >
-            <div className="flex h-[50px] shrink-0 items-center px-4 font-semibold">
-              {t('hooks.importPaste')}
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-              <div className="flex flex-col gap-2.5 p-4">
-                <Select
-                  ariaLabel={t('hooks.importFrom')}
-                  value={pasteFrom}
-                  onChange={(v) => {
-                    setPasteFrom(v);
-                    setPasted(null);
-                  }}
-                  disabled={busy}
-                  options={available.map((a) => ({
-                    value: a,
-                    label: labelOf(a),
-                    icon: <AgentIcon target={agentOf(a)} size={16} />,
-                  }))}
-                />
-                <CodeEditor
-                  value={content}
-                  onChange={(v) => {
-                    setContent(v);
-                    setPasted(null);
-                  }}
-                  lang={isCodeAgent(agentOf(pasteFrom)) ? 'typescript' : 'json'}
-                  ariaLabel={t('hooks.importPaste')}
-                  placeholder={t('hooks.importPastePlaceholder')}
-                  disabled={busy}
-                  minHeight="96px"
-                />
-                <span className="flex items-center gap-2">
-                  <span className="hp flex-1">{t('hooks.importPasteHint')}</span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    loading={reading}
-                    disabled={!content.trim()}
-                    onClick={() => void read()}
-                  >
-                    {t('hooks.importRead')}
-                  </Button>
-                </span>
-                {pasted && pasted.length === 0 && (
-                  <p className="text-[13px] text-ink-2">{t('hooks.importNone')}</p>
-                )}
-              </div>
-              {pasted && pasted.length > 0 && <div>{list(rows.filter((r) => !r.adopt))}</div>}
-            </div>
-          </section>
         ) : (
           <section aria-label={labelOf(active)} className="ss-list flex min-w-0 flex-1 flex-col">
             <div className="flex h-[50px] shrink-0 items-center gap-3 px-4">
@@ -639,7 +532,7 @@ export default function HooksImportDialog({
                 label={t('hooks.importSelectAll', { target: labelOf(active) })}
                 checked={ready.length > 0 && ready.every(checked)}
                 indeterminate={ready.some(checked) && !ready.every(checked)}
-                disabled={ready.length === 0 || busy}
+                disabled={ready.length === 0 || saving}
                 onChange={(on) =>
                   check(
                     ready.map((r) => r.id),
@@ -706,11 +599,11 @@ export default function HooksImportDialog({
                       targets: String(sources),
                     })}
             </span>
-            <Button variant="ghost" onClick={onClose} disabled={busy}>
+            <Button variant="ghost" onClick={onClose} disabled={saving}>
               {t('common.cancel')}
             </Button>
             {pending > 0 && (
-              <Button variant="ghost" onClick={() => setChanges({})} disabled={busy}>
+              <Button variant="ghost" onClick={() => setChanges({})} disabled={saving}>
                 {t('hooks.importDiscard')}
               </Button>
             )}
@@ -718,7 +611,7 @@ export default function HooksImportDialog({
               <Button
                 variant="primary"
                 loading={saving}
-                disabled={blocked || reading}
+                disabled={blocked}
                 onClick={() => void review()}
               >
                 {t('hooks.importReview')}
@@ -727,7 +620,7 @@ export default function HooksImportDialog({
               <Button
                 variant="primary"
                 loading={saving}
-                disabled={chosen.length === 0 || blocked || reading}
+                disabled={chosen.length === 0 || blocked}
                 onClick={() => void save()}
               >
                 <Download size={15} />

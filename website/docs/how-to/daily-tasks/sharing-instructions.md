@@ -78,6 +78,7 @@ skillshare knows these instruction files:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | No |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | No |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | No |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | No |
 | qoder | `~/.qoder/AGENTS.md`, plus `~/.qoder/rules/` | `AGENTS.md`, plus `.qoder/rules/` | Yes |
 | qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Yes |

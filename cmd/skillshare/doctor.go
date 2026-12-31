@@ -359,6 +359,7 @@ func runDoctorChecks(cfg *config.Config, result *doctorResult, isProject bool, p
 		checkProjectLockfile(projectRoot, result)
 		checkSourceLogins(projectRoot, result)
 		checkProjectAgents(projectRoot, result)
+		checkHermesProjectSkills(cfg, projectRoot, result)
 	}
 	checkSkillReferences(result, discovered, projectRoot, walk.Follow)
 	checkSkillTargetsField(result, discovered, targetNamesFromConfig(cfg.Targets))
@@ -721,11 +722,10 @@ func envOrDefault(name, def string) string {
 	return def
 }
 
-// cachedTargetStatus stores CheckStatusMerge/Copy results so checkSyncDrift
-// can reuse them without a second call.
+// cachedTargetStatus stores how a target was checked so checkSyncDrift can
+// reuse the mode it resolved without inspecting the target again.
 type cachedTargetStatus struct {
 	mode      string
-	status    sync.TargetStatus
 	needsSync bool
 }
 
@@ -915,7 +915,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 	switch mode {
 	case "merge":
 		status, linkedCount, localCount := sync.CheckStatusMerge(sc.Path, source, ignorePatterns...)
-		cached.status = status
 		switch status {
 		case sync.StatusMerged:
 			statusWord = "merged"
@@ -929,7 +928,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 		}
 	case "copy":
 		status, managedCount, localCount := sync.CheckStatusCopy(sc.Path, source)
-		cached.status = status
 		switch status {
 		case sync.StatusCopied:
 			statusWord = "copied"
@@ -943,7 +941,6 @@ func displayTargetStatus(target config.TargetConfig, source, mode string, row fu
 		}
 	default:
 		status := sync.CheckStatus(sc.Path, source)
-		cached.status = status
 		statusWord = status.String()
 		if status == sync.StatusMerged {
 			statusWord = "merged"
@@ -994,12 +991,7 @@ func checkSyncDrift(cfg *config.Config, result *doctorResult, discovered []sync.
 		}
 		verb := "linked"
 		if cached.mode == "copy" {
-			if cached.status != sync.StatusCopied {
-				continue
-			}
 			verb = "copied"
-		} else if cached.status != sync.StatusMerged {
-			continue
 		}
 		expected := len(resolution.Skills)
 		synced := resolution.SyncedSkillCount(cached.mode, sc.Path, sync.EffectiveFileIgnorePatterns(cfg.Ignore))

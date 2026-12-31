@@ -431,6 +431,12 @@ targets:
     skills:
       global: "~/.hermes/skills"
       project: ".hermes/skills"
+    # Since 0.20.3 (v2026.8.16.2) Hermes loads <git root>/.hermes/skills and
+    # <git root>/.agents/skills once the repo is trusted (`hermes skills trust`);
+    # earlier releases read no project folder. PROJECT_SKILLS_SUBDIRS in
+    # agent/skill_utils.py at NousResearch/hermes-agent v1.1.2 (ran 1.1.2, 2026-12-31).
+    also_scans:
+      - {project: ".agents/skills"}
     aliases: [hermes-agent]
   - name: iflow
     skills:
@@ -655,6 +661,16 @@ targets:
       global: "~/.pi/agent/AGENTS.md"
       project: "AGENTS.md"
     files: [APPEND_SYSTEM.md]
+  - name: pi-roam
+    detect: "~/.config/pi/server"
+    skills:
+      global: "~/.config/pi/skills"
+      project: ".pi/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+    instructions:
+      global: "~/.config/pi/AGENTS.md"
+      project: "AGENTS.md"
   - name: pochi
     skills:
       global: "~/.pochi/skills"

@@ -88,7 +88,6 @@ export default function HooksImportRow({
   const edited = change && 'events' in change ? describeChange(before, change.events) : undefined;
   const trimmedName = name.trim() || row.candidate.name;
   const renamedFromInPlace =
-    row.adopt &&
     Boolean(row.candidate.source) &&
     row.target !== 'antigravity' &&
     trimmedName !== row.candidate.name &&
@@ -285,9 +284,7 @@ export default function HooksImportRow({
             </span>
             {nameError && <span className="text-xs text-bad">{nameError}</span>}
           </label>
-          {row.adopt && !onEdit && (
-            <span className="text-xs text-ink-3">{t('hooks.importNotEditable')}</span>
-          )}
+          {!onEdit && <span className="text-xs text-ink-3">{t('hooks.importNotEditable')}</span>}
         </div>
       </Reveal>
     </div>

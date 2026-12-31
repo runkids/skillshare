@@ -176,7 +176,7 @@ const events = {
   // Turning an Agent on or off moves no source or version, so the update check (also under `plugins`) stands.
   pluginTargetsToggled: () => pluginReads(),
   // The Tools panel asks the Agents again; checking for updates is the header button's job.
-  pluginAgentsRefreshed: () => pluginReads(),
+  pluginAgentsRefreshed: () => [...pluginReads(), ...keys(k.targets.available)],
   piExtensionsStale: (target: string) => keys(k.piExtensions(target)),
   piExtensionsChanged: (target: string) => keys(k.piExtensions(target), k.plugins),
   ompExtensionsStale: (target: string) => keys(k.ompExtensions(target)),

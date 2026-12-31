@@ -3,11 +3,17 @@
 Manage hooks with `skillshare hooks`; use `-g` or `-p` explicitly. Declarations
 live in `hooks.entries` in the selected config. Entries contain `description`,
 optional `enabled` (default true), and `bindings` keyed by receiving Agent.
-Command bindings keep native `events`; Pi, OMP, Amp and OpenCode bindings keep native
+Command bindings keep native `events`; Pi, Pi Roam, OMP, Amp and OpenCode bindings keep native
 `code`, or `codeFile`: a path relative to the config's folder (no symlinks)
 whose contents are used as `code`; edit that file, then `hooks sync`. Optional command scripts use `files`;
 a value is the contents or `{from: path}`, resolved like `codeFile`. Do not translate native event
 names, matchers, handler types or timeout units across Agents.
+
+Pi Roam (`pi-roam`, global only) takes `code` as a plugin's `worker.ts`: sync writes the folder
+`~/.config/pi/plugins/skillshare-NAME/` (Linux: under `$XDG_CONFIG_HOME` when set) with `plugin.json` and a `plugin.ts` whose `hookPlugin`
+gives the ids (`import { hookPlugin } from "./plugin.ts"`, `hookPlugin.id("hooks")`). The user then
+presses Apply in Pi Roam or runs `pi-roam apply`. Its other plugin folders with a hook are listed, never
+imported. A plugin with more than a worker goes through `plugin add`.
 
 OMP writes verbatim `code` to `~/.omp/agent/extensions/skillshare-NAME.ts`,
 `.omp/extensions/skillshare-NAME.ts` in a project, or an explicit account's
@@ -25,7 +31,17 @@ as `external` (JSON `external`, not `unmanaged`; settings-file entries add `comm
 the import name is the file's, or an event's (such as `claude-stop`) whose
 unmanaged hooks all match a rule. `hooks external [list|add|remove] --command '<pattern>' | --file <name>` (`-n`, `--json`)
 and the dashboard's Hooks in targets dialog add
-and remove these rules (Ignore this hook on a row, Ignored hooks).
+and remove these rules (Ignore this hook on a row, Ignored hooks), as does **Hide on this
+page** on the Hooks page. That page draws every native hook, managed or not, from the moment
+that starts it to the Agent that runs it, and can block or remove another program's hooks.
+`hooks.blocked` takes the same rules and does the opposite: every sync removes the
+unmanaged hooks they match, with a backup (`hooks blocked [list|add|remove]`, same flags).
+`add` only saves the rule and lists what goes; preview with `hooks sync --dry-run` and get
+the user's approval before syncing. `remove` does not bring hooks back: use `hooks restore`.
+v0.38.10 and earlier reject a config with `hooks.blocked`. `hooks blocked` gives a `reason`
+for a hook sync leaves in place (linked files, folders, Codex `config.toml`).
+Give a command Agent's script to `files` and write `{files}/<name>` in the command
+(`sh {files}/check.sh`); sync puts in the real folder, without a machine path in a project.
 Pi and OMP share `PI_CODING_AGENT_DIR`; colliding output paths block before writes.
 An invalid entry still lists (exit 0): check `source.problems` in `hooks list --json`;
 each names the entry, its error and, for an Antigravity hooks group, a `fix`. Sync
@@ -48,6 +64,7 @@ skillshare hooks restore BACKUP_ID --dry-run --json
 skillshare hooks restore BACKUP_ID
 skillshare hooks external --json
 skillshare hooks external add --command '*/tool-hook *' --dry-run --json
+skillshare hooks blocked add --command '*/tool-hook *' --dry-run --json
 ```
 
 The file for add/edit is an Entry, without the `hooks.entries` wrapper. Import
@@ -73,10 +90,10 @@ conflict even with `--replace`; move that command into a group of its own.
 Never add it to bypass a conflict automatically. A stale preview requires refresh (`--revision` can
 require a specific one). Unrelated native settings and unowned hooks survive.
 `remove --keep-files` stops managing an entry: its native entries stay as they
-are, sync no longer touches them, and import offers them again (not with `--sync`).
+are, sync no longer touches them, and import offers them again, except a Pi Roam plugin folder (not with `--sync`).
 
 Agent IDs: `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`,
-`antigravity`, `muse`, `pi`, `omp`, `amp`, `opencode`, `git`; `factory` aliases `droid`, and
+`antigravity`, `muse`, `pi`, `pi-roam`, `omp`, `amp`, `opencode`, `git`; `factory` aliases `droid`, and
 `antigravity-cli`/`agy` alias `antigravity`. Muse writes `settings.json` globally
 (adding `schema_version`) and `.muse/hooks.json` in a project; its handlers take
 only the fields Muse documents, and `UserPromptSubmit`/`Stop` take no matcher.

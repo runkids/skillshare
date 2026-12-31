@@ -8,6 +8,17 @@ description: Reference for skillshare mcp, which manages portable MCP server def
 Manage portable MCP connection definitions and synchronize native Agent settings.
 Start with [Set up MCP once](/docs/how-to/daily-tasks/sharing-mcp).
 
+## Pi Roam {#pi-roam}
+
+`~/.config/pi/mcp.json` · `.pi/mcp.json`
+
+Use one writer for the project file shared with Pi CLI. Roam supports stdio and HTTP. A project may disable a machine server but cannot redefine its connection. Keep credentials in Roam. Headers, inline authentication, native options and variable expansion are unsupported. An environment variable may inherit its own name.
+
+```bash
+skillshare mcp add docs --target pi-roam --url https://example.org/mcp -g
+skillshare sync mcp -g --dry-run
+```
+
 ## Commands
 
 ```bash

@@ -19,6 +19,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/gitexclude"
+	"skillshare/internal/hooks"
 	"skillshare/internal/install"
 	"skillshare/internal/plugin"
 	"skillshare/internal/sourcewalk"
@@ -27,6 +28,7 @@ import (
 
 // Server holds the HTTP server state
 type Server struct {
+	roamTickets sync.Map // one-use preview IDs to *plugin.RoamPreview
 	cfg         *config.Config
 	skillsStore *install.MetadataStore
 	agentsStore *install.MetadataStore
@@ -54,6 +56,9 @@ type Server struct {
 	pluginStop atomic.Bool
 	// pluginReads lets the dashboard's Agent list and update check share each Agent's CLI run.
 	pluginReads plugin.HostReads
+
+	// hookRuns keeps the hook runs read from Claude's session files.
+	hookRuns hooks.RunCache
 
 	// discoveries keeps the clone a skill listing made for the install that follows.
 	discoveries discoveryCache
@@ -707,6 +712,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/trash/empty", s.handleEmptyTrash)
 
 	// Extras
+	s.mux.HandleFunc("POST /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamAction))
+	s.mux.HandleFunc("GET /api/plugins/pi-roam", s.requireLocalPlugin(s.handleRoamInventory))
 	s.mux.HandleFunc("GET /api/plugins", s.requireLocalPlugin(s.handlePluginList))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files", s.requireLocalPlugin(s.handlePluginFiles))
 	s.mux.HandleFunc("GET /api/plugins/{name}/files/{filepath...}", s.requireLocalPlugin(s.handlePluginFile))
@@ -744,6 +751,10 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/hooks/changes", s.requireLocalHooks(s.handleHooksChanges))
 	s.mux.HandleFunc("POST /api/hooks/render", s.requireLocalHooks(s.handleHooksRender))
 	s.mux.HandleFunc("POST /api/hooks/import", s.requireLocalHooks(s.handleHooksImport))
+	s.mux.HandleFunc("GET /api/hooks/native", s.requireLocalHooks(s.handleHooksNativeList))
+	s.mux.HandleFunc("POST /api/hooks/native/seen", s.requireLocalHooks(s.handleHooksNativeSeen))
+	s.mux.HandleFunc("POST /api/hooks/native/file", s.requireLocalHooks(s.handleHooksNativeFile))
+	s.mux.HandleFunc("GET /api/hooks/runs", withLongWriteDeadline(s.requireLocalHooks(s.handleHooksRuns)))
 	s.mux.HandleFunc("POST /api/hooks/native", s.requireLocalHooks(s.handleHooksNativeApply))
 	s.mux.HandleFunc("POST /api/hooks/native/preview", s.requireLocalHooks(s.handleHooksNativePreview))
 	s.mux.HandleFunc("POST /api/hooks/restore", s.requireLocalHooks(s.handleHooksRestore))
