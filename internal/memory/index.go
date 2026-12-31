@@ -176,12 +176,19 @@ func inspectIndex(root string, notes []Note) (IndexStatus, []folderIndex) {
 }
 
 // LinkFromIndex appends one explicit link without interpreting user-owned sections.
-func LinkFromIndex(root, rel, version string) (Note, error) {
-	plan, err := PlanIndexLink(root, rel, version)
+func LinkFromIndex(root, rel, version, token string) (Note, error) {
+	// Archiving a note does not change the index version. Recheck both
+	// files under the same lock used by Archive before publishing the link.
+	lock, err := lockWrites()
 	if err != nil {
 		return Note{}, err
 	}
-	return Write(root, plan.Path, plan.After, version)
+	defer lock.Close()
+	plan, err := PlanIndexLink(root, rel, version, token)
+	if err != nil {
+		return Note{}, err
+	}
+	return writeLocked(root, plan.Path, plan.After, version)
 }
 
 type IndexLink struct {
@@ -191,10 +198,21 @@ type IndexLink struct {
 	Token  string `json:"token"`
 }
 
-func PlanIndexLink(root, rel, version string) (IndexLink, error) {
+func PlanIndexLink(root, rel, version, token string) (IndexLink, error) {
+	plan, err := planIndexLink(root, rel, version)
+	if err == nil && token != "" && token != plan.Token {
+		return IndexLink{}, ErrConflict
+	}
+	return plan, err
+}
+
+func planIndexLink(root, rel, version string) (IndexLink, error) {
 	note, err := Read(root, rel)
 	if err != nil {
 		return IndexLink{}, err
+	}
+	if note.Archived != "" {
+		return IndexLink{}, ErrAlreadyArchived
 	}
 	name, err := indexFile(root)
 	if err != nil {

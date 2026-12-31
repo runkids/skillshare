@@ -171,7 +171,9 @@ func TestNoteMutationsTimeOutOnHeldLock(t *testing.T) {
 		_, writeErr := Write(root, note.Path, "edited", note.Version)
 		_, deleteErr := Delete(root, note.Path, note.Version)
 		_, moveErr := Move(root, note.Path, "moved.md", note.Version)
-		for op, err := range map[string]error{"write": writeErr, "delete": deleteErr, "move": moveErr} {
+		// Even with no index, linking must take the lock before reading the target.
+		_, linkErr := LinkFromIndex(root, note.Path, "stale", "")
+		for op, err := range map[string]error{"write": writeErr, "delete": deleteErr, "move": moveErr, "link": linkErr} {
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Errorf("%s: expected lock timeout, got %v", op, err)
 			}

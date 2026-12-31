@@ -217,6 +217,10 @@ func Write(root, rel, content, version string) (Note, error) {
 		return Note{}, err
 	}
 	defer lock.Close()
+	return writeLocked(root, rel, content, version)
+}
+
+func writeLocked(root, rel, content, version string) (Note, error) {
 	abs, current, err := prepareWrite(root, rel, content, version)
 	if err != nil {
 		return Note{}, err

@@ -119,11 +119,8 @@ func (s *Server) handleMemoryIndex(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	plan, err := memory.PlanIndexLink(root, body.Path, body.Version)
-	if err == nil && body.Token != "" && body.Token != plan.Token {
-		err = memory.ErrConflict
-	}
 	if body.DryRun {
+		plan, err := memory.PlanIndexLink(root, body.Path, body.Version, body.Token)
 		if err != nil {
 			writeMemoryError(w, err)
 			return
@@ -131,10 +128,7 @@ func (s *Server) handleMemoryIndex(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, plan)
 		return
 	}
-	var note memory.Note
-	if err == nil {
-		note, err = memory.Write(root, plan.Path, plan.After, body.Version)
-	}
+	note, err := memory.LinkFromIndex(root, body.Path, body.Version, body.Token)
 	if err != nil {
 		s.writeMemoryLog("memory-index", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
 		writeMemoryError(w, err)

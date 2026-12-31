@@ -298,7 +298,7 @@ internal/memory/move.go	Move	os.MkdirAll	filepath.Dir(destination)	extras
 internal/memory/move.go	Move	os.OpenFile	destination	extras
 internal/memory/move.go	Move	os.Remove	destination	extras
 internal/memory/store.go	publish	os.CreateTemp	dir	extras
-internal/memory/store.go	Write	os.MkdirAll	filepath.Dir(abs)	extras
+internal/memory/store.go	writeLocked	os.MkdirAll	filepath.Dir(abs)	extras
 internal/memory/store.go	publish	os.Remove	tmp.Name()	extras
 internal/oplog/oplog.go	Clear	os.Truncate	path	config
 internal/oplog/oplog.go	WriteWithLimit	os.MkdirAll	dir	config

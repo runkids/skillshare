@@ -107,7 +107,7 @@ func TestFolderWithoutAnIndexWorks(t *testing.T) {
 	if findings, err := Doctor(root, ""); err != nil || len(findings) != 0 {
 		t.Errorf("doctor: %+v %v", findings, err)
 	}
-	if _, err := PlanIndexLink(root, "a.md", "x"); !errors.Is(err, ErrNoIndex) {
+	if _, err := PlanIndexLink(root, "a.md", "x", ""); !errors.Is(err, ErrNoIndex) {
 		t.Errorf("index link: %v", err)
 	}
 	if text := Instructions(root, "", ModeActive); strings.Contains(text, "index.md") || !strings.Contains(text, "has no index") {
@@ -136,7 +136,7 @@ func TestIndexNameComesFromTheDisk(t *testing.T) {
 		if status.Path != name || len(status.Conflict) != 0 {
 			t.Fatalf("status: %+v", status)
 		}
-		if _, err := LinkFromIndex(root, "a.md", status.Version); err != nil {
+		if _, err := LinkFromIndex(root, "a.md", status.Version, ""); err != nil {
 			t.Fatal(err)
 		}
 		brief, err := Brief(root, "", "", 2000, false)
@@ -170,7 +170,7 @@ func TestTwoIndexesAreReportedAndNotEdited(t *testing.T) {
 	if len(status.Conflict) != 2 || len(status.Unindexed) != 0 {
 		t.Fatalf("status: %+v", status)
 	}
-	if _, err := PlanIndexLink(root, "a.md", status.Version); !errors.Is(err, ErrIndexConflict) {
+	if _, err := PlanIndexLink(root, "a.md", status.Version, ""); !errors.Is(err, ErrIndexConflict) {
 		t.Errorf("index link: %v", err)
 	}
 	brief, err := Brief(root, "", "", 2000, false)

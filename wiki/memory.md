@@ -15,8 +15,8 @@ file to merge them. A new second index is refused at the root, and in subfolders
 declared library. No index is not a finding. Only an empty folder gets `okf_version: "0.3"` in its new index; it alone
 makes Recall and Brief leave out indexes, logs, drafts, unknown and bare
 `deprecated` statuses, counted in `skipped`. Unsupported
-notes remain listed and do not block valid notes. `PlanIndexLink` previews the exact append. Applying checks the index
-version and optional preview token, backs up the file and preserves a created
+notes remain listed and do not block valid notes. `PlanIndexLink` previews the exact append. Applying rechecks the target's archive state,
+index version and optional preview token under the write lock, backs up the index and preserves a created
 note if linking fails. Broken and archived links are reported for the index that holds them (subfolders only when
 declared); taking one out keeps the text beside it.
 The CLI and `handler_memory_tools.go` share request-scoped operations in

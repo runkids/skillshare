@@ -19,10 +19,10 @@ func TestIndexAssistancePreservesCustomContentAndChecksVersion(t *testing.T) {
 	if len(status.Unindexed) != 1 || status.Unindexed[0] != "wiki/my note.md" || len(status.BrokenLinks) != 1 || status.BrokenLinks[0] != "wiki/missing.md" {
 		t.Fatalf("index status: %+v", status)
 	}
-	if _, err := LinkFromIndex(root, "wiki/my note.md", "stale"); !errors.Is(err, ErrConflict) {
+	if _, err := LinkFromIndex(root, "wiki/my note.md", "stale", ""); !errors.Is(err, ErrConflict) {
 		t.Fatalf("stale index: %v", err)
 	}
-	updated, err := LinkFromIndex(root, "wiki/my note.md", index.Version)
+	updated, err := LinkFromIndex(root, "wiki/my note.md", index.Version, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestIndexAssistancePreservesCustomContentAndChecksVersion(t *testing.T) {
 	if len(status.Unindexed) != 0 {
 		t.Fatalf("link not recognized: %+v", status)
 	}
-	unchanged, err := LinkFromIndex(root, "wiki/my note.md", updated.Version)
+	unchanged, err := LinkFromIndex(root, "wiki/my note.md", updated.Version, "")
 	if err != nil || unchanged.Content != updated.Content {
 		t.Fatalf("duplicate link: %+v %v", unchanged, err)
 	}
