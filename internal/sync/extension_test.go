@@ -622,8 +622,8 @@ func TestBundledOpencodeAgentExtension_ConvertsClaudeAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opencode-agents convert failed: %v\n%s", err, out)
 	}
-	// name and a non provider/model-id model are dropped; mode defaults to subagent.
-	want := "---\ndescription: Reviews code\ncolor: blue\nmode: subagent\n---\nReview carefully.\n"
+	// name, a non provider/model-id model and a Claude color are dropped; mode defaults to subagent.
+	want := "---\ndescription: Reviews code\nmode: subagent\n---\nReview carefully.\n"
 	if out != want {
 		t.Errorf("output =\n%s\nwant\n%s", out, want)
 	}
@@ -637,6 +637,39 @@ func TestBundledOpencodeAgentExtension_KeepsOpencodeFields(t *testing.T) {
 	}
 	if out != input {
 		t.Errorf("output =\n%s\nwant unchanged\n%s", out, input)
+	}
+}
+
+// OpenCode refuses to start when an agent has a color it does not accept (#1900).
+func TestBundledOpencodeAgentExtension_KeepsOnlyOpencodeColors(t *testing.T) {
+	for _, tc := range []struct {
+		color string
+		keep  bool
+	}{
+		{`primary`, true},
+		{`"accent"`, true},
+		{`info # theme color`, true},
+		{`"#FF5733"`, true},
+		{`'#ff6b6b'`, true},
+		{`blue`, false},
+		{`"purple"`, false},
+		{`"#FFF"`, false},
+		{`#FF5733`, false}, // a YAML comment, so OpenCode reads null
+	} {
+		t.Run(tc.color, func(t *testing.T) {
+			line := "color: " + tc.color + "\n"
+			out, err := runBundledExtension(t, "opencode-agents", "---\ndescription: d\nmode: subagent\n"+line+"---\nbody\n")
+			if err != nil {
+				t.Fatalf("opencode-agents convert failed: %v\n%s", err, out)
+			}
+			want := "---\ndescription: d\nmode: subagent\n---\nbody\n"
+			if tc.keep {
+				want = "---\ndescription: d\nmode: subagent\n" + line + "---\nbody\n"
+			}
+			if out != want {
+				t.Errorf("output =\n%s\nwant\n%s", out, want)
+			}
+		})
 	}
 }
 
