@@ -2055,6 +2055,7 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 		broken = 0
 	}
 	const deadLink, liveLink, tracked = "a dead link", "a live link", "a copy in place of a link"
+	const sharedSource = "a link into the source of both"
 	for _, tt := range []struct {
 		target config.ExtraTargetConfig // of the earlier extra
 		file   bool                     // the earlier extra is a single-file one
@@ -2068,6 +2069,8 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 		{mode("merge"), false, "file", liveLink, false, 1},
 		{mode("merge"), false, "file", liveLink, true, 0},
 		{mode("merge"), false, "file", tracked, false, 0},
+		{mode("merge"), false, "file", sharedSource, false, 1},
+		{mode("copy"), false, "file", sharedSource, false, 0},
 		{mode("copy"), false, "dead", deadLink, false, 0},
 		{mode("copy"), false, "folder", deadLink, false, 1},
 		{mode("copy"), false, "file", tracked, false, 1},
@@ -2077,6 +2080,8 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 		{extension, false, "folder", deadLink, false, 1},
 		{mode("merge"), true, "file", deadLink, false, 0},
 		{mode("merge"), true, "file", tracked, false, 0},
+		{mode("merge"), true, "file", sharedSource, false, 1},
+		{mode("copy"), true, "file", sharedSource, false, 0},
 		{mode("copy"), true, "file", deadLink, false, 0},
 		{mode("copy"), true, "file", tracked, false, 0},
 		{mode("copy"), true, "same", tracked, false, 1},
@@ -2096,7 +2101,10 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 			restore := SetFileLinksForTest(tt.there != tracked)
 			RunExtraTargets(laterExtra, later, opts)
 			restore()
-			if tt.there == liveLink {
+			if tt.there == sharedSource {
+				first = later
+			}
+			if tt.there == liveLink || tt.there == sharedSource {
 				laterExtra.Targets[0].Exclude = []string{"x.md"}
 			} else if err := os.Remove(filepath.Join(later, "x.md")); err != nil {
 				t.Fatal(err)

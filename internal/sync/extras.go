@@ -802,7 +802,10 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 		replaced := force
 		switch {
 		case utils.IsLinkMode(path, info.Mode()):
-			replaced = force || !KeepsLink(path, sourcePath, src)
+			// A link that is already right stays, and a later extra with the same
+			// source can still remove it.
+			current := mode == "merge" && ExtraLinkCurrent(path, sourcePath, src)
+			replaced = !current && (force || !KeepsLink(path, sourcePath, src))
 		case info.IsDir():
 			replaced = false
 		case mode == "merge":
@@ -847,8 +850,13 @@ func claimPreviewedFile(f ExtraFile, result *ExtraResult, seen map[string]bool) 
 		return
 	}
 	link := utils.IsLinkMode(f.Target, info.Mode())
-	replaced := link || f.Mode != "copy" || !contentEqual(f.Source, f.Target)
-	if f.Mode == "import" || isContentBlockMode(f.Mode) {
+	var replaced bool
+	switch {
+	case f.Mode == "copy":
+		replaced = link || !contentEqual(f.Source, f.Target)
+	case f.Mode != "import" && !isContentBlockMode(f.Mode):
+		replaced = !f.isOurLink() || !fileLinkUsable(f.Target)
+	default:
 		// These write through a link, so one that works is still there after.
 		_, statErr := os.Stat(f.Target)
 		replaced = result.planned != nil && (!link || statErr != nil)
