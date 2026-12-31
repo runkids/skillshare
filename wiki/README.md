@@ -27,7 +27,7 @@ python3 scripts/ai-context.py <topic>
 | `pull-requests` | Opening a pull request or handling its review comments, including Codex review | `pull-requests.md` |
 | `ai-context` | Maintaining router topics, budgets, and orphan checks | `ai-context.md` |
 
-Run `python3 scripts/ai-context.py check` after changing topics. This table is the human entry point; the JSON configuration controls what the loader renders.
+Run `make docs-check` after changing topics. See [router maintenance](ai-context.md) for search, packing and review commands. This table is the human entry point; the JSON configuration controls what the loader renders.
 
 ## History (Milestone Logs; Read on Demand)
 

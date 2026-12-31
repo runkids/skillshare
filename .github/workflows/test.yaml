@@ -45,8 +45,8 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      - name: Check AI context routes
-        run: python3 scripts/ai-context.py check
+      - name: Check AI context routes and local links
+        run: make docs-check
 
       - name: Herdr mod tests
         run: make test-herdr

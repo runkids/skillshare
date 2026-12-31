@@ -139,7 +139,7 @@ python3 scripts/release/release.py check
 
 The helper normalizes the generated version heading, replaces or prepends only the newest website entry, and synchronizes the built-in skill metadata to the already proposed manifest version. It preserves website frontmatter, intro and historical entries. It does not choose or bump a version.
 
-For historical corrections, edit the matching entry in both files directly; the helper handles only the current manifest release. Review the diff and run `python3 scripts/ai-context.py check`.
+For historical corrections, edit the matching entry in both files directly; the helper handles only the current manifest release. Review the diff and run `make docs-check`.
 
 ## Rules
 
