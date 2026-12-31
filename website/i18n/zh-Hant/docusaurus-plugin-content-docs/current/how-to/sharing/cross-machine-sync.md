@@ -459,27 +459,29 @@ skillshare pull 2>/dev/null
 
 ---
 
-## 替代方案：從 Config 安裝 {#alternative-install-from-config}
+## 從安裝清單重新安裝 {#alternative-install-from-config}
 
-如果你不想設定 git remote，`config.yaml` 也可以當作可攜的 skill 清單。每次 `install` / `uninstall` 都會自動更新 `skills:` 區塊，而 `skillshare install`（不帶參數）會重新安裝清單中列出的所有項目：
+全域安裝會讀取 skills 來源目錄中的 `.metadata.json`，預設路徑為 `~/.config/skillshare/skills/.metadata.json`。每台電腦的目標、路徑和篩選規則都由各自的 `config.yaml` 管理。
+
+紀錄可能含登入資訊和指令。請勿公開或覆蓋既有紀錄。只有仍能存取來源的缺少項目才能重新安裝，本機檔案和修改請另行備份。
+
+在新電腦的專案目錄外執行 `skillshare init`，透過安全管道將紀錄傳到新的 skills 來源目錄。同步前先檢查目標和篩選規則。
 
 ```bash
-# 機器 A — config.yaml 會記錄你安裝了什麼
-skillshare install anthropics/skills -s pdf
-# config.yaml now has: skills: [{name: pdf, source: "..."}]
-
-# 機器 B — 複製 config.yaml，然後：
-skillshare install      # Installs all listed skills
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
+
+在專案中，`skillshare install -p` 和 `skillshare uninstall -p` 會維護 `.skillshare/config.yaml` 的 `skills:` 清單。提交這份檔案後，在新複製的專案中執行 `skillshare install -p && skillshare sync -p`。
 
 ### 該用哪一種
 
 | | `push` / `pull` | `install`（不帶參數） |
 |---|---|---|
-| Sync 了什麼 | 實際的 skill 檔案（完整內容） | 僅 source URL — 安裝時重新下載 |
+| Sync 了什麼 | 實際的 skill 檔案（完整內容） | 從紀錄中的來源重新安裝 |
 | 本機/手寫的 skills | 包含 | 不包含（沒有 source URL） |
-| 需要的設定 | source 目錄要有 Git remote | 只需要 `config.yaml` |
+| 需要的設定 | source 目錄要有 Git remote | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Project mode | 僅限 Global | 可搭配 `-p`（`.skillshare/config.yaml`） |
 | 維護方式 | 變更後需手動 `push` | install/uninstall 時自動同步 |
 
