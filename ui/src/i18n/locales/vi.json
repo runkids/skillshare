@@ -417,7 +417,7 @@
   "bundle.add.leaveSkills": "Chỉ các skill được tick ở đây. Bạn tự chọn từng skill mới.",
   "bundle.add.addSkills": "Mọi skill trừ những skill bỏ tick ở đây. Skill mới đến cùng bản cập nhật tiếp theo.",
   "bundle.add.leaveServers": "Chỉ các máy chủ được tick ở đây.",
-  "bundle.add.addServers": "Mọi máy chủ trừ những máy chủ bỏ tick ở đây.",
+  "bundle.add.addServers": "Mọi máy chủ trừ những máy chủ bỏ tick ở đây. Khi cập nhật, máy chủ mới chờ bạn xác nhận.",
   "bundle.add.skippedHint": "Chỉ skill và máy chủ MCP được chuyển qua. Cài đặt {plugin} như một plugin để lấy phần còn lại.",
   "bundle.add.skippedNone": "Mọi thứ trong plugin này đều được thêm.",
   "bundle.add.skipped.runs": "Chạy mã trong Agent. Không được chuyển đổi; hãy cài đặt plugin để có nó.",

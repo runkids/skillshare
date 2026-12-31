@@ -373,7 +373,7 @@
   "bundle.add.leaveSkills": "ここでチェックしたスキルだけが対象です。新しいスキルは自分で選びます。",
   "bundle.add.addSkills": "ここでチェックを外したもの以外のすべてのスキルが対象です。新しいスキルは次回の更新で届きます。",
   "bundle.add.leaveServers": "ここでチェックしたサーバーだけが対象です。",
-  "bundle.add.addServers": "ここでチェックを外したもの以外のすべてのサーバーが対象です。",
+  "bundle.add.addServers": "ここでチェックを外したもの以外のすべてのサーバーが対象です。更新で新しいサーバーが加わるときは、先に確認を求めます。",
   "bundle.add.skippedHint": "取り込まれるのはスキルと MCP サーバーだけです。残りが必要な場合は、{plugin} をプラグインとしてインストールしてください。",
   "bundle.add.skippedNone": "このプラグインの内容はすべて追加されます。",
   "bundle.add.skipped.runs": "Agent でコードを実行します。変換されません。使うにはプラグインをインストールしてください。",
