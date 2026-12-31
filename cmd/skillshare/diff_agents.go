@@ -230,7 +230,8 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 	empty := sync.NewEmptyAgentSources(targetDir, sourceDir)
 	if ac.Extension != "" {
 		spec, err := sync.ResolveExtensionSpec(ac.Extension, extensionsDir)
-		if err != nil {
+		// Without an agents folder, sync leaves the target alone and does not fail.
+		if err != nil && dirExists(sourceDir) {
 			r.synced = false
 			r.items = []copyDiffEntry{{action: "skip", name: "(agent extension)", kind: "agent", reason: "extension unavailable: " + err.Error()}}
 			return r

@@ -530,4 +530,8 @@ func TestComputeAgentTargetDiff_ExtensionUnavailable(t *testing.T) {
 			t.Errorf("expected one kept agent, got %+v", items)
 		}
 	}
+	noAgentsFolder := filepath.Join(t.TempDir(), "agents")
+	if items := computeAgentTargetDiff("codex", t.TempDir(), noAgentsFolder, dir, config.ResourceTargetConfig{Extension: "x"}, nil); len(items) != 0 {
+		t.Errorf("without an agents folder: %+v; want none", items)
+	}
 }

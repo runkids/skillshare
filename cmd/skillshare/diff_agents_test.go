@@ -420,4 +420,8 @@ func TestComputeAgentDiff_ExtensionUnavailable(t *testing.T) {
 			t.Errorf("unexpected skip: %+v", item)
 		}
 	}
+	noAgentsFolder := filepath.Join(t.TempDir(), "agents")
+	if r := computeAgentDiff("codex", t.TempDir(), noAgentsFolder, dir, config.ResourceTargetConfig{Extension: "x"}, nil); !r.inSync() {
+		t.Errorf("without an agents folder: %+v; want in sync", r.items)
+	}
 }
