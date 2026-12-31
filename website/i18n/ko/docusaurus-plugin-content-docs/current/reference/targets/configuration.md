@@ -523,7 +523,7 @@ Target이 알려진 일부를 제외한 거의 모든 것을 받아야 할 때 `
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [*-experimental, codex-*]
+    exclude: ["*-experimental", "codex-*"]
 ```
 
 Use case:
@@ -539,7 +539,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, team__*]
-    exclude: [*-deprecated, team__legacy__*]
+    exclude: ["*-deprecated", "team__legacy__*"]
 ```
 
 Evaluation order:
@@ -1345,10 +1345,10 @@ symlink를 사용합니다.
 ### Windows
 
 ```yaml
-source: %AppData%\skillshare\skills
+source: ~/AppData/Roaming/skillshare/skills
 targets:
   claude:
-    path: %USERPROFILE%\.claude\skills
+    path: ~/.claude/skills
 ```
 
 폴더는 NTFS junction으로 링크됩니다 (관리자 권한 불필요). 단일 파일 — `merge` 모드의 agents와 디렉터리 extras, 그리고 single-file extras — 은 파일 symlink가 필요하며, 이는 Developer Mode가 있어야 합니다. 없으면 대신 복사됩니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요.

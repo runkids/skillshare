@@ -518,7 +518,7 @@ targets:
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [*-experimental, codex-*]
+    exclude: ["*-experimental", "codex-*"]
 ```
 
 使用案例：
@@ -534,7 +534,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, team__*]
-    exclude: [*-deprecated, team__legacy__*]
+    exclude: ["*-deprecated", "team__legacy__*"]
 ```
 
 評估順序：
@@ -1340,10 +1340,10 @@ targets:
 ### Windows
 
 ```yaml
-source: %AppData%\skillshare\skills
+source: ~/AppData/Roaming/skillshare/skills
 targets:
   claude:
-    path: %USERPROFILE%\.claude\skills
+    path: ~/.claude/skills
 ```
 
 資料夾以 NTFS junction 連結（不需要系統管理員權限）。單一檔案（`merge` 模式的 agents 與目錄型 extras，以及單一檔案 extras）需要檔案 symlink，而這需要開發人員模式；沒有開啟時會改為複製。請參閱 [Windows 疑難排解](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
