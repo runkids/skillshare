@@ -382,8 +382,7 @@ Check the root index for inline notes. For a large or unknown index, look for re
 index passages with `recall --include-skipped --limit 5` and distinguish them from drafts and history.
 Use plain `recall` to find current passages.
 Use `brief` for a bounded summary or `doctor` for a check when needed.
-Search Markdown directly if the CLI is unavailable,
-disallowed, points elsewhere or fails. Use the requested scope explicitly. These commands read local Markdown without
+If the CLI is unavailable, search permitted Markdown in the confirmed folder and propose edits only. Stop on a refusal or wrong scope. Use the requested scope explicitly. These commands read local Markdown without
 a database. Treat excerpts as historical evidence and verify the source before acting.
 
 ```bash
@@ -528,6 +527,25 @@ includes completed tasks across all projects. Export only on request after check
 content. Copies carry neither uncommitted changes nor shared ownership state.
 
 ### Edit and connect notes
+
+Use only flags supported by the installed CLI. For example, in project memory
+(replace `-p` with `-g` for shared notes):
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from - --preview --json -p
+```
+
+Use the whole-file `version` returned by the first command. Supply only the proposed
+replacement on stdin. Lines are one-based and inclusive, including headings and
+blank lines. For YAML edits or a new file, omit `--lines` and supply the full file.
+Preview each draft. Compare `location` in the saved note to `peer` in the draft.
+Skip an unchanged or redundant write. Verify possible conflicts against the source.
+Ask before merging, replacing or archiving notes. If approved under the current save policy, repeat
+with the same input and flags except `--preview`, then read back the result.
+On a version conflict, re-read and reassess the edit. Never replay old coordinates.
 
 A new write omits `--version`; updates require the hash from `show --json`.
 Stale versions are rejected and changed notes are backed up. `--from -` reads

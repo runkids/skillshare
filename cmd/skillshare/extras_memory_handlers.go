@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strings"
@@ -73,7 +72,7 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 	}
 	start := time.Now()
 	defer func() { err = memory.SafeError(err) }()
-	if slices.Contains([]string{"init", "write", "delete", "archive", "restore"}, opts.command) || opts.apply || opts.complete || opts.claim != "" {
+	if !opts.preview && (slices.Contains([]string{"init", "write", "delete", "archive", "restore"}, opts.command) || opts.apply || opts.complete || opts.claim != "") {
 		defer func() {
 			entry := oplog.NewEntry("memory-"+opts.command, statusFromErr(err), time.Since(start))
 			entry.Args = map[string]any{"path": memory.Loggable(opts.path), "scope": modeString(mode)}
@@ -147,6 +146,10 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 			}
 		}
 	case "doctor":
+		if opts.suggest {
+			result, err = memory.SuggestReview(root, projectRoot)
+			break
+		}
 		var findings []memory.Finding
 		findings, err = memory.Doctor(root, projectRoot)
 		result = map[string]any{"findings": findings}
@@ -201,17 +204,25 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 		var note memory.Note
 		note, err = memory.Read(root, opts.path)
 		result = note
+		if err == nil && opts.lines != nil {
+			note.Content, err = opts.lines.Slice(note)
+			part := map[string]any{"path": note.Path, "start": opts.lines.Start, "end": opts.lines.End, "version": note.Version, "content": note.Content}
+			if m := note.Metadata; m != nil {
+				if m.StaleAfter != "" {
+					part["stale_after"] = memory.Loggable(m.StaleAfter)
+				}
+				if m.Status != "" {
+					part["status"] = memory.Loggable(m.Status)
+				}
+			}
+			result = part
+		}
 		if err == nil && !opts.json {
 			fmt.Print(note.Content)
 			return nil
 		}
 	case "write":
-		var content string
-		content, err = readMemoryInput(opts.from)
-		if err != nil {
-			return err
-		}
-		result, err = memory.Write(root, opts.path, content, opts.version)
+		result, err = runMemoryWrite(root, opts)
 	case "delete":
 		var deleted memory.Note
 		deleted, err = memory.Delete(root, opts.path, opts.version)
@@ -246,6 +257,10 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 	if opts.json {
 		return json.NewEncoder(os.Stdout).Encode(result)
 	}
+	if suggestions, ok := result.(memory.Suggestions); ok {
+		printSuggestions(suggestions)
+		return nil
+	}
 	if note, ok := result.(memory.Note); ok {
 		logError = note.LogError
 	}
@@ -277,118 +292,4 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 		}
 	}
 	return nil
-}
-
-// memoryNothing says why a search has no hits.
-func memoryNothing(state string) string {
-	switch state {
-	case memory.StateMissing:
-		return "No matching passages: the notes folder does not exist yet. `skillshare extras memory init` creates it."
-	case memory.StateEmpty:
-		return "No matching passages: there are no notes yet."
-	}
-	return "No matching passages."
-}
-
-// memoryDiagnostics names the files a search could not read and, when it found
-// nothing, how to reach the notes left out that hold every word.
-func memoryDiagnostics(nothing bool, leftOut map[string]int, unreadable []string) []string {
-	var lines []string
-	if len(unreadable) > 0 {
-		lines = append(lines, "Could not be read: "+strings.Join(unreadable, ", "))
-	}
-	if !nothing {
-		return lines
-	}
-	var left []string
-	if n := leftOut[memory.LeftArchived]; n > 0 {
-		left = append(left, fmt.Sprintf("%d archived (recall --include-archived)", n))
-	}
-	if n := leftOut[memory.LeftSuperseded]; n > 0 {
-		left = append(left, fmt.Sprintf("%d superseded (recall --include-superseded)", n))
-	}
-	if skipped := memorySkipped(leftOut); skipped != "" {
-		left = append(left, skipped+" (recall --include-skipped)")
-	}
-	if len(left) > 0 {
-		lines = append(lines, "Every word is in notes that search leaves out: "+strings.Join(left, ", "))
-	}
-	return lines
-}
-
-// memorySkipped lists how many notes a search left out, by reason.
-func memorySkipped(counts map[string]int) string {
-	var parts []string
-	for _, reason := range []struct{ key, label string }{
-		{memory.SkipIndex, "index"}, {memory.SkipLog, "log"}, {memory.SkipDraft, "draft"},
-		{memory.SkipDeprecated, "deprecated"}, {memory.SkipStatus, "unknown status"},
-	} {
-		if n := counts[reason.key]; n > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", n, reason.label))
-		}
-	}
-	return strings.Join(parts, ", ")
-}
-
-func readMemoryInput(from string) (string, error) {
-	input := os.Stdin
-	if from != "-" {
-		file, err := os.Open(from)
-		if err != nil {
-			return "", err
-		}
-		defer file.Close()
-		input = file
-	}
-	data, err := io.ReadAll(io.LimitReader(input, memory.MaxNoteBytes+1))
-	return string(data), err
-}
-
-// printMemoryRecap prints paths, kinds and counts; a recap holds no note text.
-func printMemoryRecap(report memory.RecapReport) {
-	since := report.Since
-	if len(since) >= 10 {
-		since = since[:10]
-	}
-	switch {
-	case report.Mode == memory.RecapLog:
-		fmt.Printf("Last %d days (since %s), as recorded in log.md\n", report.Days, since)
-	case report.Mode == memory.RecapFileTimes:
-		fmt.Printf("Last %d days (since %s), by file modification time\n", report.Days, since)
-	case report.Baseline == "":
-		fmt.Printf("Last %d days (since %s), compared with the start of the Git history\n", report.Days, since)
-	default:
-		fmt.Printf("Last %d days (since %s), compared with commit %.12s of %s\n", report.Days, since, report.Baseline, report.BaselineDate)
-	}
-	if len(report.Changes) == 0 {
-		ui.Note("No note changed in this period.")
-	}
-	for _, kind := range []string{"added", "edited", "superseded", "archived", "restored", "moved", "removed", "uncommitted", "modified"} {
-		if count := report.Counts[kind]; count > 0 {
-			fmt.Printf("%s\t%d\n", kind, count)
-		}
-	}
-	for _, change := range report.Changes {
-		line := change.Kind + "\t" + change.Path
-		if change.From != "" {
-			line += "\tfrom " + change.From
-		}
-		if len(change.Events) > 1 {
-			var events []string
-			for _, e := range change.Events {
-				events = append(events, e.Date+" "+e.Kind)
-			}
-			line += "\t" + strings.Join(events, ", ")
-		}
-		fmt.Println(line)
-	}
-	for _, limit := range report.Limitations {
-		ui.Note(limit.Text())
-	}
-	if len(report.Suggestions) > 0 {
-		fmt.Println("To review:")
-		for _, finding := range report.Suggestions {
-			fmt.Printf("%s\t%s\t%s\n", finding.Code, finding.Path, finding.Detail)
-		}
-	}
 }

@@ -57,6 +57,22 @@ Recall はデータベースを使わずローカルの Markdown を検索しま
 
 プロジェクト専用です。`x-skillshare-watch` に `README.md#Build` や `ui/package.json` のようなプロジェクトのファイルを列挙します。プロジェクト相対パスと正確な見出しを使います。`doctor` と `recap` はファイルがノートより新しい場合に `source_changed`、ファイルや見出しを確認できない場合に `source_missing` を示します。見出しの確認は 1 MiB 以下の UTF-8 Markdown に限り、シンボリックリンクと隠しパスは除外します。チェックアウトで日時が変わる場合があり、ノートの保存で比較基準が更新されます。どちらの結果でもノートが隠れたり変わったりすることはありません。
 
+#### 段落の読み取りと更新 {#memory-passages}
+
+同じ範囲を使い続けます（プロジェクトは `-p`、共有は `-g`）。`recall` の行番号を `show --lines A:B --json` に渡すと、両端を含む原文とファイル全体の `version` が返ります。行番号は 1 から始まります。`write --lines` にはこのバージョンと空白だけではない置換後の本文を渡します。frontmatter の変更にはファイル全体を使います。
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from ./replacement.txt --preview --json -p
+skillshare extras memory doctor --suggest --json -p
+```
+
+`write --preview` は保存せずに下書きを検査します。保存済みの `location` と下書きの `peer` を比較してください。新規作成時は `--version` と `--lines` を省きます。確認と承認の後、同じ入力で `--preview` を外して実行します。バージョンが変わったら読み直してください。
+
+`doctor --suggest` は診断の代わりに見直し候補を表示します。どちらも最大 20 件のパスと行番号を返し、省略や読み取り失敗があれば `omitted` と `unreadable` に件数を表示します。類似や矛盾は推定です。出典、見直し日、後継ノートを確認してから統合やアーカイブを判断してください。検査でノートは変更されません。
+
 #### 機密情報 {#sensitive-information}
 
 メモリーのフォルダーは公開されるものとして扱ってください。同期や共有のほか、公開リポジトリに push されることもあります。パスワード、トークン、鍵、個人や顧客の情報、非公開のリンク・ホスト・パスを、ノート、ファイル名、見出し、インデックス、ログ、出典、引き継ぎ、コミットに書かず、`AGENTS.md` などの指示ファイルにも書かないでください。依頼時の保存でも自動保存でも、ガイダンスのブロックとダッシュボードがコピーするすべてのプロンプトは、この規則から始まります。

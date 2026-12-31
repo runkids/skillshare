@@ -696,7 +696,7 @@
     "note": "Finds the root index and lessons file under the names on disk"
   },
   {
-    "file": "internal/memory/store.go",
+    "file": "internal/memory/discovery.go",
     "function": "walkReadable",
     "callee": "filepath.WalkDir",
     "root": "walkRoot",

@@ -909,6 +909,9 @@ export extern "skillshare extras memory" [
     --compact                # brief: only selected sections in JSON
     --include-skipped        # recall: include indexes, logs, drafts and deprecated notes
     --log                    # init: record note changes in log.md
+    --lines: string          # show/write: inclusive lines A:B
+    --suggest                # doctor: suggest notes to compare or review
+    --preview                # write: check a draft without saving
     --reason: string         # archive: why the note no longer applies
     --days: int              # recap: days to look back
     --query: string          # brief: search terms

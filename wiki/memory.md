@@ -28,7 +28,11 @@ ancestry with a matched-word fallback. `fold` (NFC, lower case) makes text and q
 comparable. Without the full term, `task.go` tries at most 32 adjacent Han pairs and the
 longest shared stretch of Katakana, Hangul, Thai, Lao, Khmer and Burmese runs. The
 server sends `terms`, `missing` and `where`; the UI never splits a query itself.
-Only a search passes over a folder it cannot read; checks and lists fail.
+Search and advisory scans count unreadable entries. Lists and regular checks fail on unreadable folders.
+CLI `show --lines A:B` keeps the whole-file version. `write --lines` splices body lines
+in `lines.go` before the locked write. `write --preview` checks the draft without
+saving. It and `doctor --suggest` compare Markdown prose locally (`suggestions.go`,
+`similarity.go`). Matches are review candidates only.
 Search rechecks files on every request. `search_index.go` can reuse the last notebook's parsed passages.
 `signature.go` caches content hashes and trigram bit sets locally. See `BenchmarkMemoryIndex` in
 `proposals/memory-lifecycle.md`. CLI `--related` follows local links and backlinks once. A queried

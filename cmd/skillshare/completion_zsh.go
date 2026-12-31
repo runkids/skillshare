@@ -790,7 +790,9 @@ _skillshare() {
                                     resume) extras_sub_flags=('--claim[Claim task]:owner:' '--complete[Complete task]' '--version[Last read hash]:hash:') ;;
                                     list) extras_sub_flags=('--search[Search names and content]:text:') ;;
                                     delete) extras_sub_flags=('--version[Last read hash]:hash:') ;;
-                                    write) extras_sub_flags=('--from[Input file or stdin]:file:_files' '--version[Last read hash]:hash:') ;;
+                                    show) extras_sub_flags=('--lines[Read source lines]:start-end:') ;;
+                                    doctor) extras_sub_flags=('--suggest[Suggest notes to compare or review]') ;;
+                                    write) extras_sub_flags=('--lines[Replace body lines]:start-end:' '--preview[Check draft without writing]' '--from[Input file or stdin]:file:_files' '--version[Last read hash]:hash:') ;;
                                     instructions) extras_sub_flags=('--update-mode[How agents update notes]:mode:(passive active)') ;;
                                 esac
                                 shift words; (( CURRENT-- ))

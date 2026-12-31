@@ -179,6 +179,8 @@ func TestInstructionsMemoryTools(t *testing.T) {
 		for flag, project := range map[string]string{"-g": "", "-p": "/repo"} {
 			got := Instructions("/repo/notes", project, mode)
 			for _, want := range []string{
+				"show <path> --lines A:B --json " + flag, "write <path> --from - --preview --json " + flag,
+				"--version", "Never bypass", "before merging or archiving", "approval before replacing",
 				"Read `index.md` at the start", "skillshare extras memory recall \"keywords\" " + flag,
 				"Read a project's handoff with `-p` from that project's folder.", "`-g`",
 				"Never invent a date or source.", "only after the write succeeded.",

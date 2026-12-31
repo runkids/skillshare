@@ -35,6 +35,16 @@ to inspect history. A note whose frontmatter says `status: deprecated` is histor
 even when linked from the index. Check the original files. A warning or duplicate match alone does
 not authorize an edit.
 
+For Tidy and Dreaming, also run `extras memory doctor --suggest --json` in the
+selected scope if supported. Read both cited ranges with `show <path> --lines A:B --json`.
+Check whether `same_text` or `similar` repeats a single event. Repetition is not
+independent evidence. For `possible_conflict`, compare contexts, dates and sources
+before suggesting which claim to keep. Verify `review_due`, `check_replacement`,
+`source_changed` and `source_missing` against current evidence. Propose an archive
+only if the advice no longer applies and has no successor. Report any `omitted`
+or `unreadable` counts. Review other notes in batches, even if there were no matches.
+Show a safe before/after summary with each affected path. Wait for explicit approval.
+
 ## Optional session evidence
 
 Start with the current conversation, saved notes and excerpts the user supplies.
@@ -135,9 +145,12 @@ including one scheduled by the host, returns proposals only.
 
 Read [extras.md](extras.md) for the installed CLI's memory commands. Re-read each
 affected note with `extras memory show <path> --json -p` (or `-g`) immediately before
-editing. Preserve intervening changes. Use its `version` with
-`extras memory write <path> --from - --version <version> -p`; pipe the exact approved
-content to stdin. A new note omits `--version`. Use the versioned delete command
+editing. Preserve intervening changes. [Preview each draft](extras.md#edit-and-connect-notes)
+with `write --preview`. Prefer a versioned `--lines A:B` edit for a body passage,
+with only its replacement on stdin. Once approved, repeat the preview command
+with identical input, removing only `--preview`. A partial update must retain
+`--lines A:B --version <version>`. A whole-file edit takes the complete file
+and its version. A new note omits both the range and the version. Use the versioned delete command
 only when that specific deletion was approved. Do not use `--force` or silently
 overwrite conflicts; show the changed content and revise the proposal instead.
 

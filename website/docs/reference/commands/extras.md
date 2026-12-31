@@ -71,6 +71,22 @@ In brief JSON, `budget` and `used` count Unicode code points in the allowance an
 
 In project memory only, list project files in `x-skillshare-watch`, such as `README.md#Build` or `ui/package.json`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. Neither result hides or changes the note.
 
+#### Read and update a passage {#memory-passages}
+
+Use the same scope throughout (`-p` for a project, `-g` for shared notes). Use the lines from `recall`. `show --lines A:B --json` returns those original lines, numbered from 1 and including both ends, and the whole file’s `version`. Pass that version and just the nonempty replacement text to `write --lines`. Use a whole-file edit for frontmatter.
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from ./replacement.txt --preview --json -p
+skillshare extras memory doctor --suggest --json -p
+```
+
+`write --preview` checks proposed changes without saving. Compare `location` in the saved file with `peer` in the draft. To create a file, omit `--version` and `--lines`. After checking the matches and getting approval, repeat with the same input without `--preview`. If the version changed, read again.
+
+`doctor --suggest` lists review candidates in place of diagnostics. Both scans return up to 20 suggestions with paths and lines, plus `omitted` and `unreadable` counts when nonzero. Wording matches and possible conflicts are approximate. Verify sources, review dates and replacements before deciding whether to merge or archive. Neither scan changes notes.
+
 #### Sensitive information {#sensitive-information}
 
 Treat a memory folder as public: it can be synced, shared or pushed to a public repository. Keep passwords, tokens, keys, personal or customer data, private links, hosts and paths out of notes, file names, titles, indexes, logs, sources, handoffs and commits, and out of instruction files such as `AGENTS.md`. The guidance block and every prompt the dashboard copies start with this rule, whether notes are saved on request or automatically.

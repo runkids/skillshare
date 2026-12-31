@@ -57,6 +57,22 @@ Recall 直接搜尋本機 Markdown，無需資料庫。查詢不分大小寫，�
 
 僅限專案記憶。在 `x-skillshare-watch` 列出專案檔案，例如 `README.md#Build` 或 `ui/package.json`。使用相對於專案根目錄的路徑和完整標題。若檔案比筆記新，`doctor` 和 `recap` 會顯示 `source_changed`。無法確認檔案或章節時顯示 `source_missing`。章節檢查只讀取 1 MiB 以內的 UTF-8 Markdown，略過符號連結和隱藏路徑。切換版本可能改變時間戳，儲存筆記會重設比較基準。這兩種結果都不會隱藏或變更筆記。
 
+#### 讀取與修改段落 {#memory-passages}
+
+請全程使用同一個範圍（專案用 `-p`，全域用 `-g`）。把 `recall` 的行號交給 `show --lines A:B --json`，即可取得原文和整份檔案的 `version`。行號從 1 開始，包含首尾兩行。用 `write --lines` 時帶上版本，只提供要換上的非空白內文。要修改 frontmatter 請編輯整份檔案。
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from ./replacement.txt --preview --json -p
+skillshare extras memory doctor --suggest --json -p
+```
+
+`write --preview` 會先檢查草稿，不會儲存。比對原檔的 `location` 和草稿的 `peer`。新增檔案時省略 `--version` 和 `--lines`。確認內容並取得同意後，用同一份輸入移除 `--preview` 再執行。若版本已變動，請重新讀取。
+
+`doctor --suggest` 改列待確認的筆記。兩種檢查最多列出 20 項建議，附路徑和行號。若有省略或無法讀取的項目，會顯示 `omitted` 和 `unreadable` 數量。相似文字和潛在衝突只供參考，請核對來源、確認日期與取代關係，再決定是否合併或封存。兩種檢查都不會改動筆記。
+
 #### 敏感資訊 {#sensitive-information}
 
 請把記憶資料夾當成公開的：它可能被同步、分享，或推送到公開的儲存庫。密碼、token、金鑰、個人或客戶資料、私有連結、主機和路徑，都不要寫進筆記、檔名、標題、索引、變更紀錄、來源、交接和 commit，也不要寫進 `AGENTS.md` 等指令檔。無論筆記是依要求儲存還是自動儲存，指引區塊和儀表板複製的每段 prompt 開頭都是這條規則。

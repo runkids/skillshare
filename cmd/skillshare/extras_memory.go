@@ -10,6 +10,8 @@ import (
 )
 
 type memoryOptions struct {
+	lines                                                        *memory.LineRange
+	preview, suggest                                             bool
 	related, compact                                             bool
 	command, path, from, version, search, mode                   string
 	json                                                         bool
@@ -28,14 +30,14 @@ func memoryTextOutput(args []string) bool {
 		case "-p", "--project", "-g", "--global":
 			continue
 		default:
-			return arg == "brief" || arg == "resume"
+			return arg == "brief" || arg == "resume" || arg == "show" && slices.Contains(args, "--lines")
 		}
 	}
 	return false
 }
 
 func cmdExtrasMemory(args []string) error {
-	mode, rest, err := parseModeArgs(args, "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim", "--reason", "--days")
+	mode, rest, err := parseModeArgs(args, "--lines", "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim", "--reason", "--days")
 	if err != nil {
 		return err
 	}
@@ -49,7 +51,7 @@ func cmdExtrasMemory(args []string) error {
 	}
 	opts := memoryOptions{command: rest[0], limit: memory.DefaultRecallLimit, budget: memory.DefaultBriefBudget, days: memory.DefaultRecapDays}
 	allowed := map[string]string{
-		"--log": "init", "--search": "list", "--update-mode": "instructions",
+		"--preview": "write", "--suggest": "doctor", "--log": "init", "--search": "list", "--update-mode": "instructions",
 		"--limit": "recall", "--include-superseded": "recall", "--include-archived": "recall", "--include-skipped": "recall",
 		"--reason": "archive", "--days": "recap",
 		"--compact": "brief", "--query": "brief", "--budget": "brief", "--handoffs": "brief",
@@ -81,6 +83,10 @@ func cmdExtrasMemory(args []string) error {
 				return fmt.Errorf("--related is only supported by recall and brief")
 			}
 			opts.related = true
+		case "--preview":
+			opts.preview = true
+		case "--suggest":
+			opts.suggest = true
 		case "--compact":
 			opts.compact = true
 		case "--handoffs":
@@ -93,13 +99,22 @@ func cmdExtrasMemory(args []string) error {
 			opts.apply = true
 		case "--complete":
 			opts.complete = true
-		case "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim", "--reason", "--days":
+		case "--lines", "--from", "--version", "--search", "--update-mode", "--limit", "--query", "--budget", "--claim", "--reason", "--days":
 			flag := rest[i]
 			if i+1 == len(rest) {
 				return fmt.Errorf("%s requires a value", flag)
 			}
 			i++
 			switch flag {
+			case "--lines":
+				if opts.command != "show" && opts.command != "write" || opts.lines != nil {
+					return fmt.Errorf("--lines is only supported once for show or write")
+				}
+				lines, err := memory.ParseLineRange(rest[i])
+				if err != nil {
+					return err
+				}
+				opts.lines = &lines
 			case "--from":
 				opts.from = rest[i]
 			case "--version":
@@ -180,6 +195,9 @@ func cmdExtrasMemory(args []string) error {
 			return fmt.Errorf("show requires a note path")
 		}
 	case "write":
+		if opts.lines != nil && opts.version == "" {
+			return fmt.Errorf("write --lines requires --version")
+		}
 		if opts.path == "" || opts.from == "" {
 			return fmt.Errorf("write requires a note path and --from <file|->")
 		}
@@ -215,7 +233,8 @@ func printMemoryHelp() {
 			{"", "Archived and superseded notes are left out unless their flag is given."},
 			{"", "An index with okf_version also leaves out indexes, logs, drafts and deprecated notes; --include-skipped adds them."},
 			{"recap [--days <n>]", "Summarize which notes changed (1–365 days, default 7). Read-only."},
-			{"doctor", "Check notes, frontmatter, index and watched project files without editing"},
+			{"doctor [--suggest]", "Check notes, frontmatter, index and watched project files without editing"},
+			{"", "--suggest lists possible duplicates, conflicts and notes to review instead of diagnostics."},
 			{"brief [--query <text>] [--budget <n>] [--handoffs] [--related] [--compact]", ""},
 			{"", "Prepare context (1–20000 characters, default 2000). Use --json for budget use and match reasons."},
 			{"handoff [--completed]", "List active or completed tasks (-g includes projects)."},
@@ -225,9 +244,10 @@ func printMemoryHelp() {
 			{"", "Preview a local handoff. Use --apply to save."},
 			{"resume <id> [--claim <owner> | --complete] [--version <hash>]", ""},
 			{"", "Read a snapshot in the selected scope. Claiming or completing requires its version."},
-			{"show <note.md>", "Read a note; --json includes its version"},
-			{"write <note.md> --from <file|-> [--version <hash>]", ""},
-			{"", "Create a note or update the last read version"},
+			{"show <note.md> [--lines A:B]", "Read a note; --json includes its version"},
+			{"write <note.md> --from <file|-> [--version <hash>] [--lines A:B] [--preview]", ""},
+			{"", "Create or update. --preview checks the draft for similar passages without saving."},
+			{"", "--lines selects inclusive source lines (1-based). Replace body lines with --version."},
 			{"instructions [--update-mode passive|active]", ""},
 			{"", "Print guidance to add to your agent instructions"},
 			{"delete <note.md> --version <hash>", ""},

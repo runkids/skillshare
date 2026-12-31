@@ -48,7 +48,9 @@ including notes, handoffs, `AGENTS.md` and other instruction files.
   flattening/content transformation is required; `extension:` works only on extras targets.
 - Shared memory notes live in the `memory` extra. Use `extras memory` to manage Markdown
   notes and reading guidance; nested paths such as `wiki/architecture.md` are supported.
-  Use `recall` for passages, `brief` for bounded context and `doctor` for read-only checks.
+  Use `recall` and `show --lines` for passages, `brief` for bounded context and
+  `doctor --suggest` for review candidates. Preview writes with `write --preview`.
+  Replace body lines with `--lines` and the last read `--version`. Ask before merging or archiving.
   For handoffs use `-p` in the project root or `-g` for work outside one project.
   For the latest, list `skillshare extras memory handoff -p --json` (or `-g` and
   exclude entries with `project`), compare `updated_at` and read `resume <id>`

@@ -71,6 +71,22 @@ Trong JSON tóm tắt, `budget` và `used` là giới hạn và số ký tự Un
 
 Chỉ trong bộ nhớ dự án, liệt kê các file dự án trong `x-skillshare-watch`, chẳng hạn `README.md#Build` hoặc `ui/package.json`. Dùng đường dẫn tương đối từ gốc dự án và tiêu đề chính xác. `doctor` và `recap` báo `source_changed` khi tệp mới hơn ghi chú và `source_missing` nếu không xác minh được tệp hoặc tiêu đề. Kiểm tra tiêu đề chỉ đọc Markdown UTF-8 tối đa 1 MiB, bỏ qua liên kết tượng trưng và đường dẫn ẩn. Checkout có thể đổi thời gian tệp và việc lưu ghi chú đặt lại mốc so sánh. Cả hai kết quả đều không ẩn hay thay đổi ghi chú.
 
+#### Đọc và sửa một đoạn {#memory-passages}
+
+Giữ cùng phạm vi (`-p` cho dự án, `-g` cho ghi chú chung). Dùng số dòng từ `recall` với `show --lines A:B --json` để lấy nguyên văn và `version` của cả tệp. Dòng bắt đầu từ 1 và bao gồm cả hai đầu. Truyền phiên bản này và phần nội dung thay thế không trống cho `write --lines`. Để sửa frontmatter, hãy sửa toàn bộ tệp.
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from ./replacement.txt --preview --json -p
+skillshare extras memory doctor --suggest --json -p
+```
+
+`write --preview` kiểm tra bản nháp mà không lưu. So sánh `location` trong tệp đã lưu với `peer` trong bản nháp. Bỏ `--version` và `--lines` khi tạo tệp mới. Sau khi kiểm tra và được chấp thuận, chạy lại với cùng dữ liệu, bỏ `--preview`. Nếu phiên bản thay đổi, hãy đọc lại.
+
+`doctor --suggest` liệt kê các mục cần xem xét thay cho chẩn đoán. Cả hai lần kiểm tra trả về tối đa 20 gợi ý kèm đường dẫn và số dòng. `omitted` và `unreadable` cho biết số mục bị bỏ qua và không đọc được nếu có. Độ giống và xung đột chỉ là ước tính. Kiểm tra nguồn, ngày xem lại và ghi chú thay thế trước khi hợp nhất hoặc lưu trữ. Các lệnh kiểm tra không thay đổi ghi chú.
+
 #### Thông tin nhạy cảm {#sensitive-information}
 
 Hãy coi thư mục bộ nhớ là công khai: nó có thể được đồng bộ, chia sẻ hoặc đẩy lên một repository công khai. Đừng ghi mật khẩu, token, khóa, dữ liệu cá nhân hay khách hàng, liên kết, máy chủ và đường dẫn riêng tư vào ghi chú, tên file, tiêu đề, chỉ mục, nhật ký, nguồn, bàn giao và commit, cũng như vào file chỉ dẫn như `AGENTS.md`. Dù ghi chú được lưu theo yêu cầu hay tự động, khối hướng dẫn và mọi prompt mà dashboard sao chép đều bắt đầu bằng quy tắc này.

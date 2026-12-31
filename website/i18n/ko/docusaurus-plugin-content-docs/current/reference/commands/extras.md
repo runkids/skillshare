@@ -57,6 +57,22 @@ Recall은 데이터베이스 없이 로컬 Markdown을 검색합니다. 공백�
 
 프로젝트 메모리에서만 `x-skillshare-watch`에 `README.md#Build`나 `ui/package.json` 같은 프로젝트 파일을 나열합니다. 프로젝트 상대 경로와 정확한 제목을 사용하세요. `doctor`와 `recap`은 파일이 노트보다 최신이면 `source_changed`, 파일이나 제목을 확인할 수 없으면 `source_missing`을 표시합니다. 제목 검사는 1 MiB 이하 UTF-8 Markdown만 읽고 심볼릭 링크와 숨김 경로를 제외합니다. 체크아웃으로 시간이 달라질 수 있고 노트를 저장하면 기준 시각이 바뀝니다. 어느 결과든 노트를 숨기거나 바꾸지 않습니다.
 
+#### 문단 읽기와 수정 {#memory-passages}
+
+같은 범위를 유지하세요(프로젝트 `-p`, 공유 `-g`). `recall`의 줄 번호를 `show --lines A:B --json`에 전달하면 양 끝을 포함한 원문과 파일 전체의 `version`을 얻습니다. 줄 번호는 1부터 시작합니다. `write --lines`에는 해당 버전과 비어 있지 않은 대체 본문만 전달하세요. frontmatter를 바꾸려면 파일 전체를 편집하세요.
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from ./replacement.txt --preview --json -p
+skillshare extras memory doctor --suggest --json -p
+```
+
+`write --preview`는 저장하지 않고 초안을 검사합니다. 저장된 파일의 `location`과 초안의 `peer`를 비교하세요. 새 파일에서는 `--version`과 `--lines`를 생략합니다. 확인과 승인 후 같은 입력에서 `--preview`를 빼고 실행하세요. 버전이 바뀌면 다시 읽으세요.
+
+`doctor --suggest`는 진단 대신 검토 후보를 보여 줍니다. 두 검사 모두 경로와 줄 번호를 최대 20개까지 보여 주며 생략하거나 읽지 못한 수는 `omitted`와 `unreadable`로 표시합니다. 유사점과 충돌은 추정입니다. 출처, 검토 날짜와 대체 노트를 확인한 뒤 병합이나 보관을 결정하세요. 검사로 노트가 변경되지는 않습니다.
+
 #### 민감한 정보 {#sensitive-information}
 
 메모리 폴더는 공개된다고 생각하세요. 동기화되거나 공유되거나 공개 저장소에 푸시될 수 있습니다. 비밀번호, 토큰, 키, 개인 또는 고객 정보, 비공개 링크·호스트·경로를 노트, 파일 이름, 제목, 색인, 로그, 출처, 인계, 커밋에 쓰지 말고, `AGENTS.md` 같은 지침 파일에도 쓰지 마세요. 요청할 때 저장하든 자동으로 저장하든, 지침 블록과 대시보드가 복사하는 모든 프롬프트는 이 규칙으로 시작합니다.

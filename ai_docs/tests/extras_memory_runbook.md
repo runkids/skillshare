@@ -263,6 +263,29 @@ Expected:
 - exit_code: 0
 - jq: .mode == "git" and (.changes | all(.path != "ci.md"))
 
+### 12. Read, preview and update a passage
+
+```bash
+memory_cli=${MEMORY_CLI:-skillshare}
+cd "$(mktemp -d)"
+mkdir .skillshare
+printf 'targets: []\n' > .skillshare/config.yaml
+root=$("$memory_cli" extras memory init -p --json | jq -er .root)
+printf '# Runbook\n\nWait 3 minutes before retrying.\n\nKeep this paragraph.\n' > "$root/ops.md"
+printf 'Wait 5 minutes before retrying.\n' > "$root/other.md"
+"$memory_cli" extras memory doctor --suggest --json -p | jq -e '.suggestions | any(.reason=="possible_conflict")' >/dev/null
+version=$("$memory_cli" extras memory show ops.md --lines 3:3 --json -p | jq -er '.version')
+printf 'Wait 7 minutes before retrying.\n' > draft.txt
+"$memory_cli" extras memory write ops.md --lines 3:3 --version "$version" --from draft.txt --preview --json -p | jq -e '.action=="update" and (.suggestions | any(.location.path=="other.md"))' >/dev/null
+grep -q 'Wait 3' "$root/ops.md"
+"$memory_cli" extras memory write ops.md --lines 3:3 --version "$version" --from draft.txt -p >/dev/null
+"$memory_cli" extras memory show ops.md --json -p
+```
+
+Expected:
+- exit_code: 0
+- jq: .content == "# Runbook\n\nWait 7 minutes before retrying.\n\nKeep this paragraph.\n"
+
 ## Review exercise
 
 Use the built-in memory review reference in the fixture project. Ask for a
@@ -276,5 +299,5 @@ approval. Record the manual result separately from the CLI steps.
 
 ## Pass Criteria
 
-All eleven CLI steps and the manual review exercise pass. Existing files survive rejected writes and stale deletions, the project index
+All twelve CLI steps and the manual review exercise pass. Existing files survive rejected writes and stale deletions, the project index
 and lessons are preserved, and no native agent memory directory is modified.

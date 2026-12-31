@@ -287,7 +287,9 @@ _skillshare() {
                                 resume) memory_flags="${memory_flags} --claim --complete --version" ;;
                                 list) memory_flags="${memory_flags} --search" ;;
                                 delete) memory_flags="${memory_flags} --version" ;;
-                                write) memory_flags="${memory_flags} --from --version" ;;
+                                show) memory_flags="${memory_flags} --lines" ;;
+                                doctor) memory_flags="${memory_flags} --suggest" ;;
+                                write) memory_flags="${memory_flags} --from --version --lines --preview" ;;
                                 instructions) memory_flags="${memory_flags} --update-mode" ;;
                             esac
                             COMPREPLY=($(compgen -W "${memory_flags} ${global_flags}" -- "${cur}"))

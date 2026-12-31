@@ -7,11 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -179,108 +177,37 @@ func Read(root, rel string) (Note, error) {
 	return note, nil
 }
 
-func walkNotes(root string, visit func(string, fs.DirEntry) error) error {
-	return walkReadable(root, nil, nil, visit)
-}
-
-func walkReadable(root string, unreadable *[]string, idx *searchIndex, visit func(string, fs.DirEntry) error) error {
-	walkRoot, err := filepath.EvalSymlinks(root)
-	if os.IsNotExist(err) {
-		return nil
+// prepareWrite is shared by advisory previews and the locked write. A preview
+// never grants permission to write against a later revision.
+func prepareWrite(root, rel, content, version string) (string, Note, error) {
+	if len(content) > MaxNoteBytes || !utf8.ValidString(content) {
+		return "", Note{}, errNoteSize
 	}
+	if version == "" {
+		if err := refuseSecret("", rel); err != nil {
+			return "", Note{}, err
+		}
+	}
+	abs, err := notePath(root, rel)
 	if err != nil {
-		return err
+		return "", Note{}, err
 	}
-	return filepath.WalkDir(walkRoot, func(path string, entry fs.DirEntry, err error) error {
-		if os.IsNotExist(err) && path == walkRoot {
-			return nil
+	current, err := Read(root, rel)
+	if err != nil && !os.IsNotExist(err) {
+		return "", Note{}, err
+	}
+	if err := refuseSecret(current.Content, content); err != nil {
+		return "", Note{}, err
+	}
+	if err == nil && current.Version != version || os.IsNotExist(err) && version != "" {
+		return "", Note{}, ErrConflict
+	}
+	if version == "" {
+		if err := errors.Join(refuseSecondIndex(root, rel), refuseLogName(root, rel, content)); err != nil {
+			return "", Note{}, err
 		}
-		if err != nil {
-			rel, relErr := filepath.Rel(walkRoot, path)
-			if unreadable == nil || path == walkRoot || relErr != nil || !entry.IsDir() {
-				return err
-			}
-			*unreadable = append(*unreadable, filepath.ToSlash(rel)+"/")
-			return fs.SkipDir
-		}
-		if path == walkRoot {
-			if idx != nil {
-				idx.directory(path)
-			}
-			return nil
-		}
-		if strings.HasPrefix(entry.Name(), ".") {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if utils.IsSymlinkOrJunction(path) {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if entry.IsDir() {
-			if idx != nil {
-				idx.directory(path)
-			}
-			return nil
-		}
-		if !strings.EqualFold(filepath.Ext(path), ".md") {
-			return nil
-		}
-		rel, err := filepath.Rel(walkRoot, path)
-		if err != nil {
-			return err
-		}
-		return visit(filepath.ToSlash(rel), entry)
-	})
-}
-
-func visitNotes(root string, unreadable *[]string, visit func(Note)) error {
-	return visitIndexed(root, unreadable, nil, visit)
-}
-
-func visitIndexed(root string, unreadable *[]string, idx *searchIndex, visit func(Note)) error {
-	return walkReadable(root, unreadable, idx, func(rel string, entry fs.DirEntry) error {
-		note, err := idx.read(root, rel)
-		if err != nil {
-			if os.IsNotExist(err) {
-				return nil
-			}
-			note = Note{Path: rel, Title: strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())), Invalid: err.Error()}
-		}
-		visit(note)
-		return nil
-	})
-}
-
-func matchesNote(note Note, query string) bool {
-	return query == "" || strings.Contains(fold(note.Path+"\n"+note.Content), query)
-}
-
-func sortNotes(notes []Note) {
-	sort.Slice(notes, func(i, j int) bool { return notes[i].Path < notes[j].Path })
-}
-
-func List(root, query string) ([]Note, error) {
-	notes := []Note{}
-	query = fold(strings.TrimSpace(query))
-	// An index that cannot be read is listed as such; it turns no log on.
-	lib, _ := openLibrary(root)
-	err := visitNotes(root, nil, func(note Note) {
-		// The log names every note, so its text would match each search for a path.
-		if lib.isLog(note.Path) {
-			note.Content = ""
-		}
-		if matchesNote(note, query) {
-			note.Content = ""
-			notes = append(notes, note)
-		}
-	})
-	sortNotes(notes)
-	return notes, err
+	}
+	return abs, current, nil
 }
 
 // Write requires the last read version; an empty version creates a new note.
@@ -290,35 +217,12 @@ func Write(root, rel, content, version string) (Note, error) {
 		return Note{}, err
 	}
 	defer lock.Close()
-	if len(content) > MaxNoteBytes || !utf8.ValidString(content) {
-		return Note{}, errNoteSize
-	}
-	if version == "" {
-		if err := refuseSecret("", rel); err != nil {
-			return Note{}, err
-		}
-	}
-	abs, err := notePath(root, rel)
+	abs, current, err := prepareWrite(root, rel, content, version)
 	if err != nil {
 		return Note{}, err
 	}
-	current, err := Read(root, rel)
-	if err != nil && !os.IsNotExist(err) {
-		return Note{}, err
-	}
-	if err := refuseSecret(current.Content, content); err != nil {
-		return Note{}, err
-	}
-	if err == nil && current.Version != version || os.IsNotExist(err) && version != "" {
-		return Note{}, ErrConflict
-	}
-	if version == "" {
-		if err := errors.Join(refuseSecondIndex(root, rel), refuseLogName(root, rel, content)); err != nil {
-			return Note{}, err
-		}
-	}
 	perm := os.FileMode(0644)
-	if err == nil {
+	if current.Version != "" {
 		if current.Content == content {
 			return current, nil
 		}

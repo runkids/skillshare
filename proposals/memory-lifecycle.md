@@ -516,3 +516,26 @@ volume. The SQLite table including the external-content FTS5 index occupied
 12.99 MB. File allocation and query time vary by storage and corpus.
 The advantage of the folder is that an editor or Git can change a single
 source file and the next search sees it without an import step.
+
+## Agent reads, edits and review
+
+Keep the request in one library. Use ranked hits and `show --lines A:B --json`
+to inspect the original lines and obtain the whole note's version. Read the
+whole note for context or frontmatter changes. For a body update send only
+replacement lines. Recheck the entire version when saving, even if a different
+line changed. Preserve the existing backup, credential check and change log.
+
+`write --preview` validates the proposed note without saving it and compares new
+paragraphs against retained prose. `doctor --suggest` instead compares saved
+paragraphs and flags expired review dates, replacements and project watch findings.
+Both return up to 20 locations with reasons, plus omitted and unreadable counts.
+No note text or persistent similarity index is needed in the result. Candidate
+selection uses normalized exact text, changed numbers or selected negations,
+and at least 75% Dice overlap on unique character trigrams for similar wording.
+For fuzzy matches, sample four bucket keys per paragraph with at most 16
+candidates per key. Short or long paragraphs still get exact checks. A match
+can be incidental and a paraphrase may be missed. Verify the cited evidence.
+
+Generate the same workflow for both memory scopes and save policies. Keep
+Dreaming and cleanup on request only. Require approval before merging or
+retiring notes. Without the CLI, search authorized Markdown and propose edits.
