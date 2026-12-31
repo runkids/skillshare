@@ -253,8 +253,7 @@ In `.py` files, a CRITICAL credential match on a line that holds only a comment,
 
 **What the audit detects:**
 - Zero-width Unicode characters (U+200B, U+200C, U+200D, U+2060, U+FEFF), except a byte order mark at the very start of a file (Windows editors write one) and a zero-width joiner whose neighbours both have the Unicode Emoji property (other than `#`, `*`, the digits 0–9, © and ®, which count as ordinary text), which is how emoji such as a family or a person with a skin tone are built (the pair is not checked against Unicode's list of emoji sequences)
-- Base64 decode piped to shell execution (`base64 -d | bash`)
-- Base64 that is decoded, or piped to a shell
+- Base64 decoding or piping Base64 output to a shell (for example, `base64 -d | bash`)
 - Compressed data that is unpacked and run as JavaScript
 - Consecutive hex/unicode escape sequences
 

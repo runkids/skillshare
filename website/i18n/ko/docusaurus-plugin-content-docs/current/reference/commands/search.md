@@ -65,7 +65,7 @@ Interactive selector → Install selected skill
 | `--hub [URL]` | hub 인덱스에서 검색(기본값: [skillshare-hub](https://github.com/runkids/skillshare-hub); 또는 커스텀 URL/경로) |
 | `--list`, `-l` | 결과만 나열, 설치 프롬프트 없음 |
 | `--json` | JSON으로 출력(스크립팅용) |
-| `--limit N`, `-n N` | 최대 결과 수(기본값: 20, 최대: 100. `--hub`에서는 직접 지정하지 않으면 제한 없음) |
+| `--limit N`, `-n N` | GitHub는 기본 20개, 최대 100개까지 반환합니다. `--hub`는 제한을 지정하지 않으면 모든 결과를 반환합니다. |
 | `--help`, `-h` | 도움말 표시 |
 
 :::tip 자동 감지

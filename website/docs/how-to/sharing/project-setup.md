@@ -243,7 +243,7 @@ cd ~/finance-app
 skillshare status     # Shows the finance project's skills only
 
 cd ~/marketing-dash
-skillshare status     # Shows marketing project skills + same org skills
+skillshare status     # Shows the marketing project's skills only
 ```
 
 Each project gets its own context, while organization standards apply globally.

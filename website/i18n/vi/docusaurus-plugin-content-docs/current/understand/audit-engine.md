@@ -253,8 +253,7 @@ Trong file `.py`, lần khớp thông tin xác thực CRITICAL trên dòng chỉ
 
 **Audit phát hiện điều gì:**
 - Ký tự Unicode độ rộng bằng không (U+200B, U+200C, U+200D, U+2060, U+FEFF), ngoại trừ dấu thứ tự byte ở ngay đầu file (trình soạn thảo Windows ghi một cái) và ký tự nối độ rộng bằng không mà cả hai hàng xóm đều có thuộc tính Emoji của Unicode (ngoài `#`, `*`, chữ số 0–9, © và ®, vốn tính là văn bản thông thường), cách emoji như gia đình hoặc người có tông da được dựng (cặp này không được đối chiếu với danh sách chuỗi emoji của Unicode)
-- Giải mã Base64 đưa qua ống tới thực thi shell (`base64 -d | bash`)
-- Base64 được giải mã, hoặc đưa qua ống tới shell
+- Giải mã Base64 hoặc chuyển đầu ra của Base64 qua đường ống đến shell (ví dụ: `base64 -d | bash`)
 - Dữ liệu nén được giải nén rồi chạy như JavaScript
 - Chuỗi escape hex/unicode liên tiếp
 

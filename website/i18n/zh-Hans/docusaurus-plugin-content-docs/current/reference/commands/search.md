@@ -65,7 +65,7 @@ Interactive selector → Install selected skill
 | `--hub [URL]` | 从 hub 索引中搜索（默认：[skillshare-hub](https://github.com/runkids/skillshare-hub)；或自定义 URL/路径） |
 | `--list`, `-l` | 仅列出结果，不提示安装 |
 | `--json` | 以 JSON 输出（用于脚本化） |
-| `--limit N`, `-n N` | 最大结果数（默认：20，最大：100；配合 `--hub` 时，除非你指定，否则不限制） |
+| `--limit N`, `-n N` | GitHub 默认返回 20 条结果，最多 100 条。使用 `--hub` 时，未指定上限则返回所有匹配项。 |
 | `--help`, `-h` | 显示帮助 |
 
 :::tip 自动检测

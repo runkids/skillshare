@@ -253,8 +253,7 @@ Output suppression은 Markdown 문맥과 별개로 일치한 근거에 따라 �
 
 **audit이 탐지하는 것:**
 - Zero-width 유니코드 문자 (U+200B, U+200C, U+200D, U+2060, U+FEFF). 파일 맨 앞의 바이트 순서 표시(BOM, Windows 편집기가 기록)와 앞뒤 문자가 모두 Unicode Emoji 속성을 가진(일반 문자로 취급하는 `#`, `*`, 숫자 0–9, ©, ®는 제외) zero-width joiner(가족이나 피부색을 지정한 사람 같은 이모지를 조합할 때 쓰임. 그 조합이 Unicode 이모지 시퀀스 목록에 있는지는 확인하지 않음)는 제외
-- 셸 실행으로 파이프되는 Base64 decode (`base64 -d | bash`)
-- 디코딩되거나 셸로 파이프되는 Base64
+- Base64 디코딩 또는 Base64 출력을 셸로 전달하는 파이프(예: `base64 -d | bash`)
 - 압축을 풀어 JavaScript로 실행하는 압축 데이터
 - 연속된 hex/유니코드 이스케이프 시퀀스
 

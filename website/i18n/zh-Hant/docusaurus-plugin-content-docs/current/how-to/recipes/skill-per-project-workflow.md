@@ -39,7 +39,7 @@ Skills 會放置於 `.skillshare/skills/`。
 skillshare sync -p
 ```
 
-這會從 `.skillshare/skills/` 建立 symlinks 到 project 層級的 target 目錄（例如 `.claude/skills/`、`.cursor/skills/`）。
+這會從 `.skillshare/skills/` 建立 symlinks 到 project 層級的 target 目錄（例如 `.claude/skills/`、`.agents/skills/`）。
 
 ### 步驟 4：Commit 到版本控管
 

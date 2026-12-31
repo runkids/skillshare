@@ -253,8 +253,7 @@ Output suppression 按匹配的证据分级，不取决于 Markdown 上下文：
 
 **audit 检测的内容：**
 - 零宽 Unicode 字符（U+200B、U+200C、U+200D、U+2060、U+FEFF）；文件开头的字节顺序标记（Windows 编辑器会写入 BOM）以及前后字符都具有 Unicode Emoji 属性（视为普通文本的 `#`、`*`、数字 0–9、©、® 除外）的零宽连接符（用于组合表情符号，例如家庭或带肤色的人物；不检查该组合是否在 Unicode 的表情符号序列列表中）除外
-- 通过管道传给 shell 执行的 Base64 解码（`base64 -d | bash`）
-- 被解码，或通过管道传给 shell 的 Base64
+- 解码 Base64，或通过管道将 Base64 输出传给 shell（例如 `base64 -d | bash`）
 - 解压后作为 JavaScript 执行的压缩数据
 - 连续的十六进制/Unicode 转义序列
 
