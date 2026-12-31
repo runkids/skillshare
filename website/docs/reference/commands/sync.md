@@ -447,7 +447,7 @@ Use this when a target should receive only a curated subset.
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [codex-*, *-experimental]
+    exclude: ["codex-*", "*-experimental"]
 ```
 
 After `sync`, claude receives:
@@ -464,7 +464,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, codex-*]
-    exclude: [*-experimental]
+    exclude: ["*-experimental"]
 ```
 
 After `sync`, cursor receives:

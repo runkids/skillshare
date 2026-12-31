@@ -430,7 +430,7 @@ target이 엄선된 subset만 받아야 할 때 사용합니다.
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [codex-*, *-experimental]
+    exclude: ["codex-*", "*-experimental"]
 ```
 
 `sync` 후, claude는 다음을 받습니다.
@@ -447,7 +447,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, codex-*]
-    exclude: [*-experimental]
+    exclude: ["*-experimental"]
 ```
 
 `sync` 후, cursor는 다음을 받습니다.
