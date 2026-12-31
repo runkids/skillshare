@@ -99,6 +99,64 @@ func TestInspectRemote_FindsSkillsFolder(t *testing.T) {
 	}
 }
 
+func TestInspectRemote_FindsSkillsFolderInDotfilesRepo(t *testing.T) {
+	repo := t.TempDir()
+	for _, rel := range []string{
+		"README.md",
+		filepath.Join("skills", "one", "SKILL.md"),
+		filepath.Join("zsh", "rc"),
+	} {
+		full := filepath.Join(repo, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "dotfiles")
+
+	r := inspectRemote(repo)
+
+	if r.subdir != "skills" || !slices.Equal(r.names, []string{"one"}) || r.skills != 1 {
+		t.Errorf("subdir = %q, names = %v, skills = %d; want subdir=skills, names=[one], skills=1", r.subdir, r.names, r.skills)
+	}
+
+	// A directory named skills can itself be the skill, even in a dotfiles repo.
+	runGit(t, repo, "mv", "skills/one/SKILL.md", "skills/SKILL.md")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "single skill")
+	if r := inspectRemote(repo); r.subdir != "" || r.skills != 1 {
+		t.Fatalf("want one skill at the repository root, got subdir=%q skills=%d", r.subdir, r.skills)
+	}
+}
+
+func TestInspectRemote_RootUsedWhenSkillsExistOutsideSkillsFolder(t *testing.T) {
+	repo := t.TempDir()
+	for _, rel := range []string{
+		filepath.Join("skills", "one", "SKILL.md"),
+		filepath.Join("other", "two", "SKILL.md"),
+	} {
+		full := filepath.Join(repo, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "mixed skills")
+
+	r := inspectRemote(repo)
+
+	if r.subdir != "" || r.skills != 2 {
+		t.Errorf("subdir = %q, skills = %d; want subdir=\"\" and skills=2 when skills exist outside skills/", r.subdir, r.skills)
+	}
+}
+
 func TestInspectRemote_AnchoredConfigRuleMeansRootScope(t *testing.T) {
 	repo := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(repo, "skills", "pdf"), 0o755); err != nil {
@@ -340,5 +398,27 @@ func TestDiscover_OMPAccountAndPiOnly(t *testing.T) {
 	target := cfg.Targets["omp"]
 	if target.SkillsConfig().Path != want {
 		t.Fatalf("saved default = %q; want %q", target.SkillsConfig().Path, want)
+	}
+}
+
+func TestInspectRemote_PreservesRootIgnore(t *testing.T) {
+	repo := t.TempDir()
+	for _, name := range []string{"skills/public", "skills/private", "other/demo"} {
+		dir := filepath.Join(repo, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".skillignore"), []byte("other/\nskills/private/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "init")
+	runGit(t, repo, "add", ".")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "ignored skills")
+	if r := inspectRemote(repo); r.subdir != "" || r.skills != 1 {
+		t.Fatalf("want root with only public skill, got subdir=%q skills=%d", r.subdir, r.skills)
 	}
 }

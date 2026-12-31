@@ -264,9 +264,11 @@ location /skillshare/ {
 ### Caddy
 
 ```
-handle_path /skillshare/* {
+handle /skillshare/* {
     reverse_proxy 127.0.0.1:19420
 }
+
+redir /skillshare /skillshare/
 ```
 
 両方の例のように、ブラウザの `Host` ヘッダーをポートも含めてそのまま渡してください。ダッシュボードは `Host` を trusted origin と照合し、リクエストの `Origin` が `Host` と一致しない場合、ダッシュボードは変更を拒否します。これにより、他の Web サイトがブラウザ経由で変更を行うことを防ぎます。Caddy はデフォルトで `Host` を保持します。`header_up Host` で書き換えないでください。

@@ -57,4 +57,6 @@ The user decides whether a fourth fixing round happens; do not start one on your
 
 ## Contributor Pull Requests
 
-The steps above for opening a pull request and following Codex are for the maintainer's own pull requests. On a pull request an outside contributor opened, do not comment `@codex review` or otherwise request a Codex review: Codex runs on the maintainer's quota, and the maintainer starts it. A reply an agent drafts for the maintainer that gives the agent's assessment of an issue or pull request ends with `<sub>Assisted-by: <agent></sub>`, naming the tool; other replies the maintainer posts carry no such line. The `skillshare-contribution-check` skill reviews these pull requests against `CONTRIBUTING.md`.
+The steps above for opening a pull request and following Codex are for the maintainer's own pull requests. Contributors can request a Codex review on their own pull requests by commenting `@codex review`. An agent acting on the maintainer's behalf must have the maintainer's explicit authorization before requesting a review on a contributor's pull request.
+
+A reply an agent drafts for the maintainer that gives the agent's assessment of an issue or pull request ends with `<sub>Assisted-by: <agent></sub>`, naming the tool; other replies the maintainer posts carry no such line. The `skillshare-contribution-check` skill reviews these pull requests against `CONTRIBUTING.md`.
