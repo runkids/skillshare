@@ -73,6 +73,8 @@ export const queryKeys = {
   updateCheck: ['update-check'] as const,
   // Skills the last full check found added upstream, kept client-side (see UpdatePage).
   updateNewSkills: ['update-new-skills'] as const,
+  // Skills that CLIs provide, and the CLIs installed on this computer.
+  cliSkills: ['cli-skills'] as const,
   // The default branch of each remote a check reached, kept client-side (see UpdatePage).
   defaultBranches: ['default-branches'] as const,
   syncMatrix: (target?: string) => ['sync-matrix', target ?? '__all'] as const,
@@ -150,12 +152,18 @@ export const queryKeys = {
     ['omp-extensions-preview', name, revision, changes] as const,
   hooks: ['hooks'] as const,
   hooksCatalog: ['hooks', 'catalog'] as const,
+  hooksNative: ['hooks', 'native'] as const,
+  hooksNativeFile: (id: string, path: string) => ['hooks', 'native-file', id, path] as const,
+  hooksDropPreview: (ids: readonly string[]) => ['hooks-drop-preview', ids] as const,
+  hooksBlockPreview: (rule: string) => ['hooks-block-preview', rule] as const,
+  // Outside the hooks root: reading session logs is slow, and saving a hook does not change them.
+  hooksRuns: ['hooks-runs'] as const,
   hooksImport: (project: string, from: string) => ['hooks', 'import', project, from] as const,
   hooksRender: (mutation: string) => ['hooks', 'render', mutation] as const,
   hooksExternalMatch: (rules: string) => ['hooks', 'external', rules] as const,
   hooksCodexTrustPreview: () => ['hooks-codex-trust-preview'] as const,
-  hooksSyncPreview: (project: string, replacing: readonly string[]) =>
-    ['hooks-sync-preview', project, replacing] as const,
+  hooksSyncPreview: (project: string, replacing: readonly string[], rows: readonly string[] = []) =>
+    ['hooks-sync-preview', project, replacing, rows] as const,
   hooksRemovePreview: (project: string | undefined, name: string) =>
     ['hooks-remove-preview', project, name] as const,
   hooksRestorePreview: (id: string) => ['hooks-restore-preview', id] as const,

@@ -115,7 +115,7 @@ func parsePluginUnpackOptions(args []string) (pluginUnpackOptions, error) {
 				o.excludeMCP = append(o.excludeMCP, splitCSV(v)...)
 			case "--target", "--mcp-target":
 				for _, t := range splitCSV(v) {
-					o.mcpTargets = append(o.mcpTargets, mcp.CanonicalTarget(t))
+					o.mcpTargets = append(o.mcpTargets, mcpClientName(t))
 				}
 			case "--audit-threshold", "--threshold", "-T":
 				t, err := normalizeInstallAuditThreshold(v)

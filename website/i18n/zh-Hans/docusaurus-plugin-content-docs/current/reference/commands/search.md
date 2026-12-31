@@ -54,6 +54,8 @@ Interactive selector → Install selected skill
 
 在终端中，结果会在选择器里打开，当前所在 skill 的详情显示在列表旁。可以选中多个一起安装；没有选中时，`Enter` 会安装当前所在的那一个。按键列在屏幕底部。
 
+如果结果是含有多个 skill 的整个仓库或 ZIP，`search` 会接着问你要安装其中哪些。之后再选同一个结果，就能补装其他的。里面的 agent 不会安装，`search` 会显示安装它们的命令。
+
 ## 选项
 
 | 标志 | 说明 |

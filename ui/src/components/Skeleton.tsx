@@ -1,3 +1,5 @@
+import { useT } from '../i18n';
+
 interface SkeletonProps {
   className?: string;
   variant?: 'text' | 'card' | 'circle';
@@ -18,6 +20,31 @@ export default function Skeleton({ className = '', variant = 'text', style }: Sk
   }
 
   return <div className={`${base} h-4 rounded-[5px] ${className}`} style={style} />;
+}
+
+const INDENT = [0, 1, 2, 3, 4, 4, 3, 2, 1];
+
+/** A file or a preview on its way, in the box it will stand in */
+export function CodeSkeleton({ lines = 5 }: { lines?: number }) {
+  const t = useT();
+  return (
+    <div
+      className="ss-code flex flex-col gap-2.5 !px-3.5 !py-3"
+      role="status"
+      aria-label={t('common.loading')}
+    >
+      {Array.from({ length: lines }, (_, i) => (
+        <Skeleton
+          key={i}
+          className="!h-2.5"
+          style={{
+            width: `${[18, 34, 46, 28, 52][i % 5]}%`,
+            marginInlineStart: INDENT[i % INDENT.length] * 14,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 /** A full loading skeleton for a page */

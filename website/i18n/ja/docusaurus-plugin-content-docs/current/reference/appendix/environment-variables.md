@@ -57,6 +57,7 @@ OpenCode や Crush など一部の Target も、skills をこのディレクト�
 :::note
 初期セットアップの後で `XDG_CONFIG_HOME` を設定した場合、既存の `~/.config/skillshare/` ディレクトリを
 手動で新しい場所に移動してください。
+`config.yaml` の `sources:` で旧ディレクトリを指すパスだけを変更し、`skillshare sync -g` でグローバルのリンクを更新してください。
 :::
 
 ---

@@ -68,6 +68,24 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
+### CLI に付属する Skill の場合 {#cli-skills}
+
+[`install --from-command`](./install.md#cli-skills) でインストールした Skill は、そのコマンドを再実行して更新します。CLI が見つからない、コマンドが失敗した、または結果が監査でブロックされた場合、インストール済みのコピーは変わらず、CLI のメッセージが表示されます。このコンピューターで未承認のコマンドは先に表示されます。ターミナルがない場合や `--json` を使う場合、その Skill はスキップされます。
+
+手作業や [`collect`](./collect.md) でソースにコピーした Skill についても、Skillshare は次の CLI を認識します。
+
+| CLI | 更新元 |
+|-----|--------|
+| Orca | `github.com/stablyai/orca/skills` |
+| Herdr | `github.com/herdrdev/herdr/skills` |
+| Herdr Core (`hc`) | `github.com/herdrdev/herdr-core/skills` |
+| Rex | `rex skill setup --agent claude --autostart=false` |
+| Yaak | `yaak agent install` |
+| msgvault | `msgvault skills install` |
+| roborev | `roborev agent skills install` |
+
+このような Skill にインストール記録がなく、その CLI がこのコンピューターにある場合、`update <name>` と `update --all` は更新元を表示して一度だけ確認します。同意すると、手元のコピーはゴミ箱に移り、CLI の版に置き換わり、以後の更新に含まれます。`--dry-run`、`--json`、ターミナルなしの実行では Skill 名を示すだけです。GitHub から取得した Skill は、インストール済みの CLI より少し新しいことがあります。
+
 ## オプション
 
 | フラグ | 説明 |
@@ -118,15 +136,15 @@ skillshare update --all --json
 
 取りうる `status` の値: `updated`、`merged`、`conflict`、`skipped`、`failed`、`security_blocked`。`--discover` がインストールした新しい skill は `installed` です。項目が失敗した場合、`error` フィールドが含まれます。リモート skill がローカルの変更のためスキップされた場合は、`"error": "local changes since install"` を持つ `skipped` 項目になります。`--merge` を使うと、upstream の変更が編集内容にマージされた skill は `merged` 項目となり、更新済みとして数えられます。マージできなかった skill は `conflict` 項目となり、その `error` に競合したファイルが示され、スキップとして数えられます。自分のコミットが upstream と競合した tracked repo も、`--force` の有無にかかわらず `conflict` 項目になります。
 
-バッチ更新でリモート skill がすでに upstream の commit にある場合、その skill はそのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
+バッチ更新でリモート skill や tracked repo がすでに upstream の commit にある場合、そのままにして `up_to_date` フィールドに数えます。件数が 0 のときはこのフィールドを省略します。
 
 `up_to_date` と `pruned` にカウントされた skill は `items` に含まれません。
 
 省略可能な `warnings` 配列には、指定したスキルが見つからない、ソースのリンクが切れているなど、スキルの選択時に検出した問題が入ります。`--all` がインストール済みフォルダをスキップした理由もここに入ります。そのフォルダは `skipped` に数えられ、専用の項目もあります。それ以外の警告で `skipped` の値が増えることはなく、どの警告でも正常な更新が失敗扱いになることはありません。指定した名前やグループがすべて拒否された場合、出力は理由を含む `error` だけになります。
 
-`new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたものとインストールに失敗したものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
+`new_skills` には、update がインストールせずに確認済みとして記録した[upstream に追加された skills](/docs/reference/commands/check#new-skills-upstream)が `check --json` と同じ形式で入ります。`--discover` なしでは見つかった新しい skill すべて、`--discover` ありでは監査でブロックされたもの、インストールに失敗したもの、中断によりインストールされなかったものです。該当がない場合と `--dry-run` では `[]` です。以後の `update` や `check` はこれらを報告しないため、`update --json` を実行するスクリプトはこのリストで対応してください。
 
-tracked repos が metadata に宣言されているがディスク上に存在しない場合、それぞれがスキップされた `repo` 項目として簡潔な `error`（`clone directory absent`）と共に報告され、集計された `missing_tracked_repos` サマリーに名前と再水和（rehydration）のヒントがまとめて含まれます。
+tracked repos が metadata に宣言されているがディスク上に存在しない場合、それぞれがスキップされた `repo` 項目として簡潔な `error`（`clone directory absent` または `files are here, Git data (.git) is missing`）と共に報告され、集計された `missing_tracked_repos` サマリーに名前と再水和（rehydration）のヒントがまとめて含まれます。
 
 ```json
 {
@@ -289,12 +307,14 @@ Next
 `.metadata.json` が tracked repo（`tracked: true`）を宣言しているが、そのクローンディレクトリがディスク上に存在しない場合 — クローンディレクトリは管理された `.gitignore` ブロック内にあるため、新しいマシンでよく発生します — `update --all` はもはや黙ってスキップしません。欠落している各リポジトリを報告し、再水和（rehydrate）の方法を案内します。
 
 ```
-! 1 tracked repo declared in metadata but missing on disk
+! 1 tracked repo with Git data missing on disk
 ! _team-skills  clone directory absent
   Run 'skillshare install -g' to rehydrate tracked repositories, or 'skillshare uninstall <name> -g' to remove an unwanted declaration
 ```
 
 これは global mode と project mode（`-p`）の両方に適用されます。metadata からクローンを再作成するには、引数なしの [install](/docs/reference/commands/install) を実行してください（[Rehydrating After a Fresh Clone](/docs/understand/tracked-repositories#rehydrating-after-a-fresh-clone) を参照）。
+
+フォルダはあるが `.git` がない tracked repo も、`files are here, Git data (.git) is missing` という理由とともに同じように報告されます。引数なしの `install` で [Git データを追加](/docs/understand/tracked-repositories#files-without-git)できます。
 
 global mode では、checkout のない不要な宣言を `skillshare uninstall <name> -g` で削除することもできます。trash への移動はなく、trash からの復元もできません。project mode では、`skillshare uninstall <name> -p` で共有の `config.yaml` からも削除できます。
 
@@ -344,7 +364,7 @@ New upstream
 - **インストール先。** 各 skill は同じソースから既にインストールされている skill の隣に入ります。それらが 1 つのフォルダを共有していればそこへ、そうでなければ skills source の最上位に入ります。
 - **セキュリティ。** どの skill も `skillshare install` と同じインストールと audit を通ります。ターミナルでは、しきい値以上の検出があるとインストールを続けるか確認します。ターミナルがない場合や `--json` ではその skill をブロックし、最初の検出内容とともに `✗` と表示し（`--audit-verbose` ではすべての検出内容）、コマンドは 0 以外で終了します。しきい値未満の検出内容は、skill 名を付けて各行の下に一覧表示されます。`--skip-audit` と `-T` は更新と同じように使えます。 `--force` では、これらの skill の audit は省略されません。Next には、ブロックされた skill ごとに `skillshare install` が示されます。これは検出内容を表示し、ターミナルでは再度確認を求めます。検出内容を読んだうえで `--force` を付けてインストールすることもできます。
 - **名前が使用済み。** 既にある skill と名前が同じ skill はスキップして一覧に出し、何も上書きしません。
-- **一度だけ。** 更新はリポジトリの記録を進めるため、インストール済み・スキップ・ブロックされた skill は、次の `check` や `update --discover` では再び提示されません。Next には、ブロックされた skill やインストールに失敗した skill のインストールコマンドが示されます。スキップされたものは `skillshare install` で手動インストールできます。
+- **一度だけ。** 更新はリポジトリの記録を進めるため、インストール済み・スキップ・ブロックされた skill は、次の `check` や `update --discover` では再び提示されません。Next には、ブロックされた skill、インストールに失敗した skill、中断によりインストールされなかった skill のインストールコマンドが示されます。スキップされたものは `skillshare install` で手動インストールできます。
 
 `--discover` は `--dry-run` と併用できません。対象は skill で、agent とトラック対象リポジトリはスキャンされません。
 

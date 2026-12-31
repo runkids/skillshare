@@ -88,6 +88,7 @@ export const CHAPTERS: Chapter[] = [
       hub: skills.hub,
       newSkill: skills.newSkill,
       tracked: skills.tracked,
+      cliSkill: skills.cliSkill,
       edit: skills.edit,
       skillTargets: skills.skillTargets,
       disable: skills.disable,
@@ -131,6 +132,7 @@ export const CHAPTERS: Chapter[] = [
       addProject: projects.addProject,
       scanProjects: projects.scanProjects,
       projectPick: projects.projectPick,
+      projectSwitch: projects.projectSwitch,
       projectMcp: projects.projectMcp,
       projectLocal: projects.projectLocal,
       gitExclude: projects.gitExclude,
@@ -217,6 +219,7 @@ export const CHAPTERS: Chapter[] = [
       ...stories({
         hookFormats: connect.hookFormats,
         hookImport: connect.hookImport,
+        hookBlock: connect.hookBlock,
         hookGit: connect.hookGit,
       }),
     ],

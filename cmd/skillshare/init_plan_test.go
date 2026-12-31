@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -230,6 +231,24 @@ func TestSameNameAsRemote_ListsImportsTheRepoAlsoHas(t *testing.T) {
 
 	if got := p.sameNameAsRemote(); !slices.Equal(got, []string{"pdf"}) {
 		t.Errorf("same = %v, want [pdf]", got)
+	}
+}
+
+// The summary is redrawn in place by line count, so the note must also fit
+// one 80-column row instead of wrapping.
+func TestSummaryLines_PulledRepoSaysConfigIsNotPulled(t *testing.T) {
+	has := func(p *initPlan) bool {
+		return strings.Contains(strings.Join(summaryLines(p, "Ready to set up", ""), "\n"), notPulledNote)
+	}
+	remote := &remoteRepo{reachable: true, skills: 2}
+	if !has(&initPlan{mode: "merge", git: true, remoteURL: "u", remote: remote, pull: true}) {
+		t.Error("a pulled repo should say config.yaml is not pulled")
+	}
+	if has(&initPlan{mode: "merge", git: true, remoteURL: "u", remote: remote}) {
+		t.Error("a linked-only remote brings nothing here, so there is nothing to say")
+	}
+	if row := fmt.Sprintf("  %-8s %s", "", notPulledNote); len(row) > 80 {
+		t.Errorf("note row is %d columns, want at most 80", len(row))
 	}
 }
 

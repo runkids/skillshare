@@ -32,6 +32,32 @@ Codex`"]
 
 ---
 
+## 머신 간에 이동하는 것 {#what-moves}
+
+`push`와 `pull`은 git root 디렉터리 안의 파일만 버전 관리합니다. `config.yaml`은 이 repository에 절대 포함되지 않습니다. 기본 `skills` scope에서는 repo 밖에 있고, `root` scope에서는 ignore됩니다. 각 머신은 자신만의 `config.yaml`을 유지하므로, 새 머신은 `init`이 그 머신에서 감지한 도구와 기본 경로로, Target 필터 없이 시작합니다.
+
+| 리소스 | 저장 위치 | `push` / `pull`로 이동 여부 |
+|---|---|---|
+| Skills | Skills source | `git_root: skills`(기본값) 또는 `root`일 때 |
+| Agents | Agents source | `git_root: agents` 또는 `root`일 때 |
+| Extras | Extras source | `git_root: extras` 또는 `root`일 때 |
+| `.skillignore`와 각 Skill의 `targets` 필드 | Skills source | Skill과 함께 이동 |
+| Targets, 그 경로, sync mode, `include` / `exclude` 필터, `extras:` 정의 | `config.yaml` | 아니요 |
+| MCP 서버 | `config.yaml`, 또는 `sources.mcp`가 지정한 파일 | 그 파일이 repository 안에 있을 때만 |
+| Plugins | `config.yaml`의 `plugins:` | 아니요 |
+| Hooks | `config.yaml`의 `hooks:` | 아니요 |
+
+### 필터 {#filters}
+
+어떤 Skill이 어떤 도구에 도달할지를 정하는 규칙은 두 곳에 있으며, 첫 번째만 이동합니다:
+
+- **저장소 안:** `.skillignore`와 Skill의 `SKILL.md`에 있는 `targets` 필드. 저장소를 pull하는 모든 머신이 이를 따릅니다.
+- **각 머신:** `config.yaml`에 있는 각 Target의 `include` / `exclude` 패턴과 `.skillignore.local`. 설정한 머신에서만 적용되므로, 필요한 머신마다 다시 설정하세요. [새 머신의 Target과 필터](#second-machine-filters)를 참고하세요.
+
+문법과 규칙이 적용되는 순서는 [필터링 레퍼런스](/docs/reference/filtering)에 있습니다.
+
+---
+
 ## 첫 번째 머신 설정
 
 ### 대화형 (안내 프롬프트)
@@ -72,7 +98,7 @@ skillshare push
 ```bash
 skillshare init --remote git@github.com:you/my-skills.git
 ```
-초기 설정 이후에도 동작합니다 — 단순히 Remote를 추가할 뿐입니다.
+초기 설정 이후에도 동작합니다. Remote를 추가하고, 이 머신에 아직 Skill이 없으면 저장소의 Skill을 pull합니다.
 :::
 
 ---
@@ -97,7 +123,7 @@ Init은 아무것도 쓰지 않고 먼저 저장소를 확인한 뒤 pull합니�
 1. 저장소를 임시 폴더에 clone해 Skill 수를 세고 구조를 판단합니다: `--git-root root`로 push한 폴더 전체인지, `skills/` 폴더 안의 Skill인지
 2. 이 머신에서 저장소와 이름이 같은 Skill은 저장소 버전을 사용합니다. 이 머신에만 있는 Skill은 유지되고 다음 `skillshare push` 때 저장소에 추가됩니다
 3. 확인 후: source를 만들고 git을 초기화하고 Remote를 추가한 뒤 원격 브랜치로 재설정하고 추적을 설정합니다
-4. 감지된 로컬 Target을 설정하고 첫 sync를 제안합니다
+4. 이 머신에서 감지된 도구를 설정하고 첫 sync를 제안합니다. 터미널이 없으면 묻지 않고 그 sync를 실행합니다
 :::
 
 수동 제어를 선호한다면:
@@ -108,6 +134,41 @@ git clone git@github.com:you/my-skills.git ~/.config/skillshare/skills
 skillshare init --source ~/.config/skillshare/skills
 skillshare sync
 ```
+
+### 새 머신의 Target과 필터 {#second-machine-filters}
+
+저장소에는 `config.yaml`이 포함되지 않으므로, `init`은 이 머신에서 감지한 도구를 `include` / `exclude` 필터 없이 설정합니다. 그러면 첫 sync는 모든 Skill을 각 도구로 보냅니다. 단, `.skillignore`나 Skill의 `targets` 필드에서 달리 지정한 경우는 제외됩니다. 아직 설정이 없는 머신에서는 `init --remote`가 pull하기 전에 이를 알려 줍니다:
+
+```text
+Remote   git@github.com:you/my-skills.git (12 skills → this machine)
+         config.yaml is not pulled: targets, paths, include/exclude filters
+```
+
+위의 수동 `git clone` 방법도 이 줄이 표시되지 않을 뿐 같은 상태로 시작합니다.
+
+다른 머신에서 도구가 받는 Skill을 제한하고 있다면, 여기에도 같은 필터를 설정하세요. 가장 간단한 방법은 첫 sync 후에 하는 것입니다. 필터를 하나씩 추가하고 `skillshare sync`를 다시 실행하세요.
+
+```bash
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+```
+
+merge와 copy 모드에서는 `sync`가 필터에서 제외되는 Skill에 대해 그 도구에 넣었던 것을 제거합니다. 도구 안에서 편집한 복사본은 유지되고 목록에 표시됩니다. symlink 모드는 폴더 전체를 연결하므로 target 필터가 효과가 없습니다.
+
+처음부터 그 Skill들이 도구에 들어가지 않게 하려면, 첫 sync 전에 필터를 설정하세요:
+
+- **프롬프트가 있는 경우:** "Sync to N tools now?"에 **No**로 답하고, 필터를 추가한 뒤 `skillshare sync`를 실행하세요.
+- **터미널이 없는 경우:** 첫 sync 전에 아무것도 묻지 않습니다. Target 없이 시작한 다음, Target과 필터를 직접 추가하세요:
+
+```bash
+skillshare init --remote git@github.com:you/my-skills.git --no-targets
+skillshare init --discover --select claude,cursor
+skillshare target claude --add-exclude "work-*"
+skillshare sync
+skillshare sync agents   # 저장소에 agent가 있는 경우
+```
+
+직접 실행하는 첫 sync는 `init`이 실행하는 것보다 하는 일이 적습니다. agent는 `skillshare sync agents`에 맡기고, 도구에 이미 있는 Skill 폴더는 저장소의 복사본과 동일하더라도 그대로 둡니다. `sync`가 그런 폴더를 목록으로 보여 주며, `skillshare sync --force`를 실행하면 도구의 폴더를 백업한 뒤 저장소 버전으로 바꿉니다.
 
 ---
 
@@ -148,16 +209,7 @@ skillshare push --pull -m "Update my-skill"
 
 ## Plugins, MCP, Hooks {#plugins-mcp-hooks}
 
-`push`와 `pull`은 git root 디렉터리 안의 파일만 버전 관리합니다. Plugins, hooks, MCP 서버는 `config.yaml`의 설정이며, `config.yaml`은 이 repository에 절대 포함되지 않습니다. 기본 `skills` scope에서는 repo 밖에 있고, `root` scope에서는 ignore됩니다. 각 머신은 자신만의 `config.yaml`과 targets, 경로를 유지합니다.
-
-| 리소스 | 저장 위치 | `push` / `pull`로 이동 여부 |
-|---|---|---|
-| Skills | Skills source | 예 |
-| Agents | Agents source | `git_root: agents` 또는 `root`일 때 |
-| Extras | Extras source | `git_root: extras` 또는 `root`일 때 |
-| MCP 서버 | `config.yaml`, 또는 `sources.mcp`가 지정한 파일 | 그 파일이 repository 안에 있을 때만 |
-| Plugins | `config.yaml`의 `plugins:` | 아니요 |
-| Hooks | `config.yaml`의 `hooks:` | 아니요 |
+Plugins, hooks, MCP 서버는 `config.yaml`의 설정이며, `push`와 `pull`은 `config.yaml`을 옮기지 않습니다. [머신 간에 이동하는 것](#what-moves)을 참고하세요.
 
 다른 머신에서 pull한 뒤 나머지는 직접 적용합니다:
 
@@ -204,6 +256,7 @@ Hooks에는 별도 파일이 없습니다. `config.yaml`의 `hooks:` 섹션을 �
 
 ### 각 머신에 남는 것 {#per-machine}
 
+- Targets, 그 경로, sync mode, `include` / `exclude` 필터는 모두 `config.yaml`에 있습니다. [새 머신의 Target과 필터](#second-machine-filters)를 참고하세요.
 - plugin을 설치하는 native CLI(`claude`, `codex` 등)는 Skillshare가 실행되는 곳에 설치되어 있고 `PATH`에 있어야 합니다. 예약 작업의 `PATH`는 터미널보다 짧은 경우가 많습니다. Codex는 Codex 데스크톱 app과 Homebrew 폴더에서도 찾습니다. 다른 위치에 있는 머신에서는 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli)를 설정하세요.
 - 로그인, OAuth 토큰, native 신뢰 확인, 활성화/비활성화 상태는 각 Agent에 남습니다.
 - MCP 서버가 참조하는 환경 변수의 값.
@@ -406,27 +459,29 @@ skillshare pull 2>/dev/null
 
 ---
 
-## 대안: Config에서 설치하기 {#alternative-install-from-config}
+## 목록에서 Skill 다시 설치하기 {#alternative-install-from-config}
 
-git remote를 설정하고 싶지 않다면, `config.yaml`이 이식 가능한 Skill 매니페스트 역할을 합니다. `install` / `uninstall`을 실행할 때마다 `skills:` 섹션이 자동으로 갱신되며, `skillshare install` (인자 없음)을 실행하면 나열된 모든 항목을 다시 설치합니다:
+전역 설치는 Skill 소스의 `.metadata.json`을 읽습니다. 기본 경로는 `~/.config/skillshare/skills/.metadata.json`입니다. 대상, 경로, 필터는 컴퓨터마다 별도의 `config.yaml`에서 관리합니다.
+
+기록에는 로그인 정보와 명령이 포함될 수 있습니다. 공개하거나 기존 기록을 덮어쓰지 마세요. 원본에 접근할 수 있는 누락된 Skill만 다시 설치할 수 있습니다. 로컬 파일과 변경 사항은 별도로 백업하세요.
+
+새 컴퓨터에서 프로젝트 폴더 밖에서 `skillshare init`을 실행한 뒤 기록을 새 소스 폴더로 안전하게 전송하세요. 동기화 전에 대상과 필터를 확인하세요.
 
 ```bash
-# Machine A — config.yaml이 설치한 항목을 기록합니다
-skillshare install anthropics/skills -s pdf
-# config.yaml에 이제 다음이 포함됩니다: skills: [{name: pdf, source: "..."}]
-
-# Machine B — config.yaml을 복사한 다음:
-skillshare install      # 나열된 모든 Skill을 설치합니다
-skillshare sync
+skillshare install -g
+skillshare sync -g --dry-run
+skillshare sync -g
 ```
+
+프로젝트에서는 `skillshare install -p`와 `skillshare uninstall -p`가 `.skillshare/config.yaml`의 `skills:` 목록을 관리합니다. 이 파일을 커밋하고 새로 복제한 프로젝트에서 `skillshare install -p && skillshare sync -p`를 실행하세요.
 
 ### 어떤 방법을 사용해야 할까요
 
 | | `push` / `pull` | `install` (인자 없음) |
 |---|---|---|
-| 동기화되는 것 | 실제 Skill 파일 (전체 내용) | Source URL만 — 설치 시 다시 다운로드 |
+| 동기화되는 것 | 실제 Skill 파일 (전체 내용) | 기록된 소스에서 다시 설치 |
 | 로컬/수동 작성 Skill | 포함됨 | 포함되지 않음 (Source URL 없음) |
-| 필요한 설정 | Source 디렉터리의 git remote | `config.yaml`만 있으면 됨 |
+| 필요한 설정 | Source 디렉터리의 git remote | `skills/.metadata.json` (global) · `.skillshare/config.yaml` (-p) |
 | Project mode | Global만 가능 | `-p`(`.skillshare/config.yaml`)와 함께 동작 |
 | 유지 관리 | 변경 후 수동 `push` | install/uninstall 시 자동 조정 |
 

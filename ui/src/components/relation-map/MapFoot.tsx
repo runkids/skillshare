@@ -12,6 +12,8 @@ export default function MapFoot({
   fit,
   full,
   toggleFull,
+  start,
+  section,
   children,
 }: {
   percent: RefObject<HTMLSpanElement | null>;
@@ -20,21 +22,32 @@ export default function MapFoot({
   fit: () => void;
   full: boolean;
   toggleFull: () => void;
+  /** Stands beside the zoom buttons. */
+  start?: ReactNode;
+  /** The config section the page is about, which the editor then opens at. */
+  section?: string;
   /** What stands between the two groups. */
   children?: ReactNode;
 }) {
   const t = useT();
   return (
     <div className="ss-map-foot">
-      <div className="ss-map-tools" data-still>
-        <IconButton icon={<Minus size={15} />} label={t('relationMap.zoomOut')} onClick={zoomOut} />
-        <span ref={percent} />
-        <IconButton icon={<Plus size={15} />} label={t('relationMap.zoomIn')} onClick={zoomIn} />
-        <IconButton icon={<LocateFixed size={15} />} label={t('relationMap.fit')} onClick={fit} />
+      <div className="flex gap-2">
+        <div className="ss-map-tools" data-still>
+          <IconButton
+            icon={<Minus size={15} />}
+            label={t('relationMap.zoomOut')}
+            onClick={zoomOut}
+          />
+          <span ref={percent} />
+          <IconButton icon={<Plus size={15} />} label={t('relationMap.zoomIn')} onClick={zoomIn} />
+          <IconButton icon={<LocateFixed size={15} />} label={t('relationMap.fit')} onClick={fit} />
+        </div>
+        {start}
       </div>
       {children}
       <div className="ss-map-tools" data-still>
-        <Link to="/config" className="ss-btn ghost sm">
+        <Link to={section ? `/config?section=${section}` : '/config'} className="ss-btn ghost sm">
           <Pencil size={14} />
           {t('relationMap.editConfig')}
         </Link>

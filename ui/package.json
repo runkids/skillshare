@@ -29,6 +29,7 @@
     "@tanstack/react-query": "^5.90.21",
     "@uiw/react-codemirror": "^4.25.4",
     "lucide-react": "^0.563.0",
+    "prettier": "3.10.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-markdown": "^10.1.0",

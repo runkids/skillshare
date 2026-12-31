@@ -37,6 +37,12 @@ Next
 4. フォルダに `.git` エントリがない場合は警告が表示されます。リンクは機能しますが、`skillshare update` で pull することはできません。
 5. `follow_source_links` が無効の場合、`--enable` を付けない限り config は変更されません。付けない場合、`skillshare doctor` と同じヒントが表示されます。`--enable` で config を保存できない場合、作成したリンクは削除されてコマンドは失敗するため、たどられないリンクは残りません。ダッシュボードの **Link folder** のチェックボックスも同じです。
 
+プロジェクト内のソースでは、`link -p` が `.skillshare/.gitignore` に `/skills/_team` などの管理ルールを追加します。書き込めない場合はリンクを残して警告します。
+
+コミット済みのリンクは引き続き Git の追跡対象です。ルールを確認した後、プロジェクトのルートで `git rm --cached -- .skillshare/skills/_team` を実行すると、この例のリンクを手元に残して Git からの削除をステージできます。
+
+Git は空のディレクトリを保存しません。ソースがローカルリンクのみの場合は、クローン後に各自のパスで `skillshare link ../team --name _team -p` を実行してください。
+
 ## オプション
 
 | フラグ | 説明 |

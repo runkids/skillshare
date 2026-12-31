@@ -38,6 +38,12 @@ Next
 4. Khi thư mục không có mục `.git`, cảnh báo sẽ cho biết điều đó: liên kết vẫn hoạt động, nhưng `skillshare update` không thể pull nó.
 5. Khi `follow_source_links` tắt, cấu hình không thay đổi trừ khi bạn truyền `--enable`. Không có nó, lệnh in cùng gợi ý như `skillshare doctor`. Nếu `--enable` không thể lưu cấu hình, liên kết mới sẽ bị gỡ lại và lệnh thất bại, để không còn liên kết không được đi theo nào bị bỏ lại. Hộp kiểm **Link folder** của dashboard hoạt động theo cùng cách.
 
+Nếu thư mục nguồn nằm trong dự án, `link -p` thêm quy tắc như `/skills/_team` vào phần được quản lý của `.skillshare/.gitignore`. Nếu không ghi được, liên kết vẫn được giữ và bạn sẽ nhận được cảnh báo.
+
+Git vẫn theo dõi các liên kết đã commit. Sau khi kiểm tra quy tắc, chạy `git rm --cached -- .skillshare/skills/_team` từ thư mục gốc của dự án để giữ liên kết ví dụ trên máy và đưa thao tác xóa khỏi Git vào vùng chờ commit.
+
+Git không lưu thư mục trống. Nếu nguồn chỉ chứa liên kết cục bộ, sau khi clone mỗi thành viên cần chạy `skillshare link ../team --name _team -p` với đường dẫn riêng trước khi đồng bộ.
+
 ## Tùy chọn {#options}
 
 | Cờ | Mô tả |

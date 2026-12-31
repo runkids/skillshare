@@ -61,6 +61,7 @@ $_skillshareCompleter = {
         )
         'hooks' = @(
             @{ Name = 'add'; Desc = 'Hooks add' }
+            @{ Name = 'blocked'; Desc = 'Hooks skillshare removes on sync (hooks.blocked)' }
             @{ Name = 'disable'; Desc = 'Hooks disable' }
             @{ Name = 'edit'; Desc = 'Hooks edit' }
             @{ Name = 'enable'; Desc = 'Hooks enable' }
@@ -75,6 +76,11 @@ $_skillshareCompleter = {
             @{ Name = 'list'; Desc = 'List ignore rules' }
             @{ Name = 'add'; Desc = 'Ignore hooks a rule matches' }
             @{ Name = 'remove'; Desc = 'Stop ignoring them' }
+        )
+        'hooks blocked' = @(
+            @{ Name = 'list'; Desc = 'List block rules' }
+            @{ Name = 'add'; Desc = 'Block hooks a rule matches' }
+            @{ Name = 'remove'; Desc = 'Stop blocking them' }
         )
         'plugin' = @(
             @{ Name = 'add'; Desc = 'Plugin add' }
@@ -206,7 +212,7 @@ $_skillshareCompleter = {
 
     $flags = @{
         'init' = '--source', '-s', '--remote', '--copy-from', '-c', '--no-copy', '--targets', '-t', '--all-targets', '--no-targets', '--mode', '-m', '--git', '--no-git', '--git-root', '--skill', '--no-skill', '--discover', '-d', '--select', '--subdir', '--visible', '--config', '--dry-run', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
-        'install' = '--name', '--force', '-f', '--update', '-u', '--dry-run', '-n', '--skip-audit', '--audit-verbose', '--audit-threshold', '--threshold', '-T', '--branch', '-b', '--track', '-t', '--kind', '--agent', '-a', '--skill', '--exclude', '--into', '--all', '--yes', '-y', '--frozen', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'install' = '--name', '--force', '-f', '--update', '-u', '--dry-run', '-n', '--skip-audit', '--audit-verbose', '--audit-threshold', '--threshold', '-T', '--branch', '-b', '--track', '-t', '--kind', '--agent', '-a', '--skill', '--exclude', '--into', '--all', '--yes', '-y', '--frozen', '--from-command', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'uninstall' = '--all', '--force', '-f', '--dry-run', '-n', '--json', '--group', '-G', '--help', '-h', '--project', '-p', '--global', '-g'
         'link' = '--name', '--enable', '--help', '-h', '--project', '-p', '--global', '-g'
         'unlink' = '--help', '-h', '--project', '-p', '--global', '-g'
@@ -244,6 +250,7 @@ $_skillshareCompleter = {
         'tui' = '--help', '-h'
         'hooks' = '--file', '--from', '--sync', '--replace', '--keep-files', '--trust', '--yes', '-y', '--revision', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'hooks external' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
+        'hooks blocked' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'completion' = '--install', '--help', '-h'
     }
 
@@ -254,7 +261,7 @@ $_skillshareCompleter = {
     $previousIndex = $elements.Count - 1
     if ($wordToComplete -ne '') { $previousIndex-- }
     if ($cmd -eq 'mcp' -and $previousIndex -ge 0 -and $elements[$previousIndex] -in @('--target', '--from')) {
-        @('claude', 'codex', 'cursor', 'vscode', 'opencode', 'kilocode', 'grok', 'antigravity', 'amp', 'claude-desktop', 'cline', 'copilot', 'factory', 'gemini', 'goose', 'hermes', 'junie', 'kiro', 'lmstudio', 'muse', 'openclaw', 'warp', 'windsurf', 'pi', 'omp') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+        @('claude', 'codex', 'cursor', 'vscode', 'opencode', 'kilocode', 'grok', 'antigravity', 'amp', 'claude-desktop', 'cline', 'copilot', 'factory', 'gemini', 'goose', 'hermes', 'junie', 'kiro', 'lmstudio', 'muse', 'openclaw', 'warp', 'windsurf', 'pi', 'pi-roam', 'omp') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
         return
@@ -272,7 +279,7 @@ $_skillshareCompleter = {
         return
     }
     if ($cmd -eq 'plugin' -and $previousIndex -ge 0 -and $elements[$previousIndex] -eq '--target') {
-        @('claude', 'codex', 'cursor', 'antigravity', 'agy', 'antigravity-cli', 'copilot', 'grok', 'muse', 'kimi', 'hermes', 'devin', 'pi', 'opencode', 'omp', 'herdr-app') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+        @('claude', 'codex', 'cursor', 'antigravity', 'agy', 'antigravity-cli', 'copilot', 'grok', 'muse', 'kimi', 'hermes', 'devin', 'pi', 'pi-roam', 'opencode', 'omp', 'herdr-app') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
         return
@@ -295,7 +302,7 @@ $_skillshareCompleter = {
             '--skills-mode' { @('merge', 'symlink', 'copy') }
             '--agents-mode' { @('merge', 'symlink', 'copy') }
             '--skills-naming' { @('flat', 'standard', 'prefixed') }
-            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claw', 'claw-code', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crow', 'crush', 'cuga', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'jcode', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'muse', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'workbuddy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
+            '--target' { @('adal', 'aiderdesk', 'amp', 'antigravity', 'antigravity-cli', 'astrbot', 'augment', 'autohand-code', 'bob', 'claw', 'claw-code', 'claude', 'cline', 'codearts', 'codebuddy', 'codestudio', 'codex', 'comate', 'commandcode', 'continue', 'copilot', 'cortex', 'crow', 'crush', 'cuga', 'cursor', 'deepagents', 'deepseek-harness', 'devin', 'dexto', 'droid', 'firebender', 'forgecode', 'freebuff', 'fx', 'gemini', 'gitlab-duo', 'goose', 'grok', 'hermes', 'iflow', 'jazz', 'jcode', 'junie', 'kilocode', 'kimchi', 'kimi', 'kimi-code', 'kiro', 'kode', 'letta', 'lingma', 'mcpjam', 'minimax-code', 'muse', 'mux', 'neovate', 'omp', 'ona', 'openclaw', 'opencode', 'openhands', 'pi', 'pi-roam', 'pochi', 'posit-assistant', 'purecode', 'qoder', 'qoder-cn', 'qwen', 'reasonix', 'replit', 'roo', 'rovodev', 'tabnine', 'trae', 'trae-cn', 'universal', 'verdent', 'vibe', 'warp', 'windsurf', 'witsy', 'workbuddy', 'xcode-claude', 'xcode-codex', 'zcode', 'zed', 'zencoder') }
         }
         if ($values) {
             $values | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {

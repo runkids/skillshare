@@ -74,7 +74,9 @@ func (s *Service) renderGit(d *desired, root string, entries map[string]Entry) e
 			return fmt.Errorf("two hooks define hook.%s in %s", c.name, dest.hooksFile)
 		}
 		seen[c.name] = true
-		command := strings.ReplaceAll(c.command.Command, "{files}", shellQuote(filepath.Join(dest.base, "skillshare", "files", c.entry)))
+		// Git runs the command in sh on every system, and shellQuote takes a Windows path.
+		files := scriptRef{dir: filepath.Join(dest.base, "skillshare", "files", c.entry)}
+		command := replaceFilesToken(c.command.Command, func(before, file string) string { return files.shellIn(before, "") + file })
 		fmt.Fprintf(&out, "[hook %s]\n\tcommand = %s\n", gitQuote(c.name), gitQuote(command))
 		for _, event := range c.command.Events {
 			fmt.Fprintf(&out, "\tevent = %s\n", gitQuote(event))

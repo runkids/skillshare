@@ -222,7 +222,7 @@ func (s *MetadataStore) MovedEntryKey(sourcePath, relPath, dir string, follow *s
 // and the folder still counts as a separate skill.
 func (e *MetadataEntry) Release() {
 	e.Bundle = ""
-	if e.RepoURL == "" && !e.IsArchive() {
+	if e.RepoURL == "" && !e.IsPackage() {
 		*e = MetadataEntry{Group: e.Group, Into: e.Into}
 	}
 }
@@ -262,6 +262,14 @@ func (e *MetadataEntry) IsArchive() bool {
 	return e != nil && (e.Type == "archive" || e.Type == "archive-subdir")
 }
 
+// IsCommand reports whether the entry was installed by a CLI's own command.
+func (e *MetadataEntry) IsCommand() bool {
+	return e != nil && (e.Type == "command" || e.Type == "command-subdir")
+}
+
+// IsPackage reports whether the entry came from a SourceType.IsPackage source.
+func (e *MetadataEntry) IsPackage() bool { return e.IsArchive() || e.IsCommand() }
+
 // Local collections use the folder update checks instead. Check the recorded
 // root so deleting SKILL.md cannot turn an edited skill into a collection.
 func (e *MetadataEntry) hasSkillBaseline() bool {
@@ -281,7 +289,7 @@ func (e *MetadataEntry) hasSkillBaseline() bool {
 }
 
 func (e *MetadataEntry) hasRemoteFileHashes() bool {
-	return e != nil && !e.Tracked && (e.RepoURL != "" || e.IsArchive()) && len(e.FileHashes) > 0
+	return e != nil && !e.Tracked && (e.RepoURL != "" || e.IsPackage()) && len(e.FileHashes) > 0
 }
 
 // MatchesDeclaration reports whether this plain-skill record still installs
@@ -668,7 +676,17 @@ type metadataWrite struct {
 	meta     *SkillMeta
 }
 
+type upstreamBaseline struct {
+	repoURL string
+	branch  string
+	paths   []string
+}
+
 func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
+	return writeMetadataBatchWithBaseline(sourceDir, writes, nil)
+}
+
+func writeMetadataBatchWithBaseline(sourceDir string, writes []metadataWrite, baseline *upstreamBaseline) error {
 	if len(writes) == 0 {
 		return nil
 	}
@@ -678,12 +696,27 @@ func writeMetadataBatch(sourceDir string, writes []metadataWrite) error {
 		return err
 	}
 	changed := false
+	updatedRepos := make(map[string]bool)
 	for _, w := range writes {
 		applied, err := applyMetadata(store, sourceDir, w.destPath, w.meta)
 		if err != nil {
 			return err
 		}
 		changed = changed || applied
+		if applied && w.meta.Kind != MetadataKindAgent && w.meta.RepoURL != "" {
+			updatedRepos[w.meta.RepoURL] = true
+		}
+	}
+	// The last skill using a replaced URL can be in a later chunk.
+	for repoURL := range updatedRepos {
+		if store.dropReplacedBaselines(repoURL) {
+			changed = true
+		}
+	}
+	if baseline != nil && baseline.repoURL != "" {
+		if store.SetBaseline(baseline.repoURL, baseline.branch, baseline.paths) {
+			changed = true
+		}
 	}
 	if changed {
 		return store.Save(sourceDir)
@@ -822,6 +855,12 @@ func loadMetadataFile(dir string) (*MetadataStore, error) {
 	}
 	store.dropOSMetadataHashes()
 	store.releaseLocalPluginSkills()
+	// Older reconciles cleared Tracked when file sync omitted .git.
+	for key, entry := range store.Entries {
+		if entry != nil && !entry.Tracked && entry.Type == "" && entry.Source != "" && CanRestoreGit(filepath.Join(dir, KeyToRelPath(key, entry))) {
+			entry.Tracked = true
+		}
+	}
 	return &store, nil
 }
 

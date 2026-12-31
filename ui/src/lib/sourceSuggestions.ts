@@ -44,7 +44,8 @@ export function sourceSuggestions(items: Skill[]): SourceSuggestion[] {
   const groups = new Map<string, SourceSuggestion & { latest: string }>();
   for (const item of items) {
     const recorded = item.source?.trim();
-    if (!recorded) continue;
+    // A CLI's command is typed as it is, not as the source it is recorded as.
+    if (!recorded || recorded.startsWith('command:')) continue;
     const local = !item.repoUrl && Boolean(item.type?.startsWith('local'));
     const source = local ? localFolder(recorded) : recorded;
     // A tracked repo records its clone URL as the source, with no repoUrl.

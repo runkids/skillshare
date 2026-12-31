@@ -94,4 +94,56 @@ describe('CollectDialog', () => {
     expect(screen.getByText(duplicate)).toBeInTheDocument();
     expect(screen.getByText(duplicate.replace('claude', 'cursor'))).toBeInTheDocument();
   });
+
+  it('promises updates only for the skills their CLI was set up for', async () => {
+    const item = (name: string) => ({
+      name,
+      kind: 'skill' as const,
+      targetName: 'claude',
+      path: '',
+      size: 1,
+      modTime: '',
+    });
+    const rex = {
+      id: 'rex',
+      label: 'Rex',
+      bin: 'rex',
+      command: 'rex skill setup',
+      skills: ['rex', 'rex-two'],
+    };
+    vi.mocked(api.collectScan).mockResolvedValueOnce({
+      targets: [{ targetName: 'claude', skills: [item('rex'), item('rex-two')] }],
+      totalCount: 2,
+    });
+    vi.mocked(api.collect).mockResolvedValueOnce({
+      pulled: ['rex', 'rex-two'],
+      skipped: [],
+      failed: {},
+    });
+    vi.spyOn(api, 'listCliSkills').mockResolvedValue({
+      setup: [
+        { path: 'rex', provider: 'rex', label: 'Rex' }, // rex-two is not offered
+        { path: 'team/rex', provider: 'rex', label: 'Rex' }, // was in the source before
+      ],
+      recorded: [],
+      providers: [rex],
+      canEnterCommand: true,
+    });
+    const update = vi.spyOn(api, 'updateCliSkills').mockResolvedValue({
+      results: [{ name: 'rex', action: 'updated' }] as never,
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <CollectDialog onClose={() => {}} />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /^Agree and collect 2/ }));
+
+    await screen.findByRole('dialog', { name: 'Collect results' });
+    expect(update).toHaveBeenCalledExactlyOnceWith(['rex'], 'rex skill setup');
+    expect(screen.getByText('rex').closest('.ss-r')).toHaveTextContent('updates from Rex');
+    expect(screen.getByText('rex-two').closest('.ss-r')).not.toHaveTextContent('updates from Rex');
+  });
 });

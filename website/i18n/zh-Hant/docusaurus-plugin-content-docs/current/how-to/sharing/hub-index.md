@@ -133,7 +133,7 @@ skillshare search --hub ./skillshare-hub.json
 :::tip 私有與 GitHub Enterprise repos
 SSH hub source 會使用你的 SSH agent/金鑰進行 clone，因此適用於私有 repo，以及 raw HTTPS URL 會被重新導向到登入頁面的 GitHub Enterprise（GHE）主機。repo 內的索引路徑來自 `//path` 後綴，預設為 repo 根目錄下的 `skillshare-hub.json`。scp 風格（`git@host:org/repo.git`）與 scheme 風格（`ssh://git@host/org/repo.git`）的 URL 都可以使用。使用 [`hub add`](/docs/reference/commands/hub#hub-add) 儲存一次，之後就能用標籤搜尋。
 
-當一個 GitHub/GHE hub 是透過 SSH 載入時，同一 host、帶有網域前綴的 skill source 會繼承該 hub 的 SSH 身分。舉例來說，hub URL 為 `acme@acme.ghe.com:Org/skills.git//hubs/team.json` 時，項目 source `acme.ghe.com/Org/skills/skills/reviewer` 就能透過 SSH 安裝。如果 hub 是透過 HTTP、本機檔案，或不同的 host 載入，帶有網域前綴的 source 仍會維持 HTTPS source。
+當一個 GitHub/GHE hub 是透過 SSH 載入時，同一 host、帶有網域前綴的 skill source 會繼承該 hub 的 SSH 身分。舉例來說，hub URL 為 `acme@acme.ghe.com:Org/skills.git//hubs/team.json` 時，項目 source `acme.ghe.com/Org/skills/skills/reviewer` 就能透過 SSH 安裝。如果 hub 是透過 HTTP、本機檔案，或不同的 host 載入，帶有網域前綴的 source 仍會維持 HTTPS source。釘選到 branch、tag 或 commit 的 `github.com` 項目（例如 `github.com/Org/skills/tree/v1.2.0/skills/reviewer`）會保留其 HTTPS URL，因為 SSH URL 無法指定 ref。如果你只有 SSH 存取權限，請改用 `--branch` 安裝：`skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`。
 :::
 
 ## Web Dashboard
@@ -202,7 +202,7 @@ SSH hub source 會使用你的 SSH agent/金鑰進行 clone，因此適用於私
 | `name` | 是 | Skill 顯示名稱 |
 | `source` | 是 | 安裝 source（GitHub 簡寫、URL，或本機路徑） |
 | `description` | 建議 | 用於搜尋比對的簡短描述 |
-| `skill` | 否 | 多 skill repo 中的一個 skill，可用名稱或它相對於 `source` 的路徑，如 `skills/pdf`。只會安裝這個 skill。有多個 skill 同名時，指的是路徑和這個值完全相同的那一個；沒有的話，`search` 會停止並列出它們的路徑，dashboard 則會請你選 |
+| `skill` | 否 | 多 skill repo 中的一個 skill，可用名稱或它相對於 `source` 的路徑，如 `skills/pdf`。只會安裝這個 skill。有多個 skill 同名時，指的是路徑和這個值完全相同的那一個；沒有的話，`search` 會停止並列出它們的路徑，dashboard 則會請你選。沒寫 `skill`，而 `source` 是含有多個 skill 的 repo 或 ZIP 時，兩者都會問你要安裝哪些 |
 | `tags` | 否 | 用於篩選與分組的分類標籤 |
 
 ### 文件層級欄位

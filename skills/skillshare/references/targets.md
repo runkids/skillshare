@@ -3,9 +3,21 @@
 Manage AI CLI tool targets (Claude, Cursor, Windsurf, Firebender, etc.). Use `skillshare target list --json` to inspect configured targets; avoid assuming skill
 and MCP client support are identical.
 
+## Removing a target
+
+`target remove` turns managed agent links into local copies independently of skills.
+Links stay if another target uses the same agents folder or the folder is the source.
+If the agents source is unavailable or empty, reconnect it before retrying.
+Use `--force` only to discard unavailable links without copies.
+
 ## Global Targets
 
 The global CLI resolves relative target paths from the current directory. Use absolute or `~/` paths in the dashboard and global YAML.
+
+Pi Roam (`pi-roam`) uses `~/.config/pi/skills` and optionally `~/.config/pi/AGENTS.md`.
+Use `skillshare project add ~/work/shop --target pi-roam` for a registered project
+or `skillshare init -p --targets pi-roam` for repository mode. Both use `.pi/skills`,
+which Pi CLI can also read. Manage Roam plugins and MCP separately.
 
 Global `pi` and `omp` skills, `AGENTS.md` and `APPEND_SYSTEM.md` follow
 `PI_CODING_AGENT_DIR`, after trimming whitespace; empty or relative values are ignored.
@@ -191,7 +203,7 @@ projects:
 - Shows up in `sync`/`status`/`diff` as `<name>@<target>` (e.g. `shop-web@claude`). Tools sharing a folder (`.agents/skills`) are one target.
 - A missing folder is skipped with a warning, never recreated.
 - With agents on, a tool with no project agents folder (e.g. `codex`) gets none; when no tool of the project has one, `project add`/`edit`/`sync` warn `No agents folder: <tools>`.
-- `skillshare target` and `collect` ignore these; use `skillshare project` or the dashboard's Projects page.
+- `skillshare target` and `collect` ignore these; use `skillshare project` or the dashboard's Projects page. The Skills page's **Set targets** menu also switches skills on or off per project.
 - MCP for the same folders lives under `mcp.projects` (see [mcp.md](mcp.md)).
 
 ### Manage projects with `project`

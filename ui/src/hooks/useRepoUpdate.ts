@@ -6,6 +6,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { clearAuditCache } from '../lib/auditCache';
 import { useToast } from '../components/Toast';
 import { useT } from '../i18n';
+import { stoppedItemMessage } from '../lib/batchStop';
 import { invalidate } from '../lib/queryEvents';
 
 /** Pulls one tracked repo and reports the outcome as a toast. Used by the Dashboard and the Skills page. */
@@ -30,7 +31,10 @@ export function useRepoUpdate() {
       else if (item?.action === 'blocked')
         toast(item.message ?? t('dashboard.toast.updateBlockedFor', { name }), 'error');
       else if (item?.action === 'error')
-        toast(item.message ?? t('dashboard.toast.updateFailedFor', { name }), 'error');
+        toast(
+          stoppedItemMessage(item.message, t) ?? t('dashboard.toast.updateFailedFor', { name }),
+          'error',
+        );
       else toast(item?.message ?? t('dashboard.toast.repoSkipped', { name }), 'warning');
       // A pulled repo is no longer behind, so the Dashboard's last check stops offering it.
       if (item?.action === 'updated' || item?.action === 'up-to-date') {

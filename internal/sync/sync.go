@@ -39,6 +39,7 @@ type DiscoveredSkill struct {
 	Description    string      // Frontmatter description text (populated when collectContext)
 	ManualOnly     bool        // disable-model-invocation: true (populated when collectContext)
 	LintIssues     []LintIssue // Lint issues (populated when collectContext)
+	dependency     bool        // Only a whole-source link exposes a skill inside another skill’s node_modules.
 	Disabled       bool        // Whether this skill is ignored by .skillignore
 	Local          bool        // Found in a target folder rather than the source; see TargetSkills
 }
@@ -116,12 +117,19 @@ func DiscoverSourceSkills(sourcePath string, walk ...sourcewalk.Options) ([]Disc
 // copy-sync file ignores (EffectiveFileIgnorePatterns); the hidden-files rule
 // skips what they match, since sync never copies it.
 func DiscoverSourceSkillsForAnalyze(sourcePath string, ignorePatterns []string, walk ...sourcewalk.Options) ([]DiscoveredSkill, error) {
+	return DiscoverSkillsForTargetAnalysis(sourcePath, ignorePatterns, nil, "", walkOptions(walk))
+}
+
+// DiscoverSkillsForTargetAnalysis includes dependencies in the cost inventory
+// only when an enabled target links the whole source.
+func DiscoverSkillsForTargetAnalysis(sourcePath string, ignorePatterns []string, targets map[string]config.TargetConfig, defaultMode string, walk sourcewalk.Options) ([]DiscoveredSkill, error) {
 	skills, _, _, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
-		walk:             walkOptions(walk),
-		parseFrontmatter: true,
-		collectContext:   true,
-		includeIgnored:   true,
-		fileIgnore:       compileFileIgnore(ignorePatterns),
+		walk:                walk,
+		parseFrontmatter:    true,
+		collectContext:      true,
+		includeDependencies: hasWholeSourceLink(targets, defaultMode),
+		includeIgnored:      true,
+		fileIgnore:          compileFileIgnore(ignorePatterns),
 	})
 	return skills, err
 }
@@ -149,28 +157,32 @@ func DiscoverSourceSkillsWithStatsAndContext(sourcePath string, walk ...sourcewa
 // DiscoverSkillsForSync keeps ignored skills in the cost inventory only when
 // a whole-folder link exposes them. Delivery and diagnostics stay enabled-only.
 func DiscoverSkillsForSync(sourcePath string, targets map[string]config.TargetConfig, defaultMode string, walk sourcewalk.Options) (enabled, cost []DiscoveredSkill, stats *skillignore.IgnoreStats, err error) {
-	includeIgnored := false
-	for _, target := range targets {
-		if target.SkillsConfig().IsEnabled() && isSymlinkMode(target, defaultMode) {
-			includeIgnored = true
-			break
-		}
-	}
+	includeIgnored := hasWholeSourceLink(targets, defaultMode)
 	cost, stats, err = discoverSkillsWithStatsAndContext(sourcePath, includeIgnored, walk)
 	enabled = cost
-	if includeIgnored && err == nil && len(stats.IgnoredSkills) > 0 {
+	if includeIgnored && err == nil {
 		enabled = enabledSkills(cost)
 	}
 	return
 }
 
+func hasWholeSourceLink(targets map[string]config.TargetConfig, defaultMode string) bool {
+	for _, target := range targets {
+		if target.SkillsConfig().IsEnabled() && isSymlinkMode(target, defaultMode) {
+			return true
+		}
+	}
+	return false
+}
+
 func discoverSkillsWithStatsAndContext(sourcePath string, includeIgnored bool, walk ...sourcewalk.Options) ([]DiscoveredSkill, *skillignore.IgnoreStats, error) {
 	skills, _, stats, err := discoverSourceSkillsInternal(sourcePath, discoverOptions{
-		walk:             walkOptions(walk),
-		parseFrontmatter: true,
-		collectIgnored:   true,
-		collectContext:   true,
-		includeIgnored:   includeIgnored,
+		walk:                walkOptions(walk),
+		parseFrontmatter:    true,
+		collectIgnored:      true,
+		collectContext:      true,
+		includeIgnored:      includeIgnored,
+		includeDependencies: includeIgnored,
 	})
 	return skills, stats, err
 }
@@ -248,6 +260,9 @@ func CheckStatus(targetPath, sourcePath string) TargetStatus {
 				return StatusBroken
 			}
 			return StatusLinked
+		}
+		if brokenFormerLink(absSource, targetPath) {
+			return StatusBroken
 		}
 		// The user's own link to a folder that links to the source gives the same files.
 		if IsSymlinkToSource(targetPath, sourcePath) && !goesThrough(sourcePath, targetPath) {
@@ -1309,8 +1324,9 @@ func CheckStatusMerge(targetPath, sourcePath string, ignorePatterns ...string) (
 			if linksIntoSource(skillPath, absSource) {
 				linkedCount++
 			}
-		} else if scan.classify(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns...) == LocalSkill {
-			localCount++
+		} else {
+			items, _ := scan.localSkillsInEntry(targetPath, entry.Name(), sourcePath, "merge", manifest, ignorePatterns)
+			localCount += len(items)
 		}
 	}
 

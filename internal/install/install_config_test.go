@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"skillshare/internal/audit"
 )
@@ -414,7 +415,8 @@ func TestInstallFromConfig_ReportsFailedSave(t *testing.T) {
 }
 
 func TestInstallFromConfig_BoundsPendingRecords(t *testing.T) {
-	names := make([]string, maxPendingRecords+1)
+	setSaveInterval(t, time.Hour)
+	names := make([]string, maxPendingRecords+2)
 	var local []SkillEntryDTO
 	for i := range names {
 		names[i] = fmt.Sprintf("s%02d", i)
@@ -426,7 +428,7 @@ func TestInstallFromConfig_BoundsPendingRecords(t *testing.T) {
 			if _, err := InstallFromConfig(ctx, InstallOptions{Quiet: true}); err != nil {
 				t.Fatal(err)
 			}
-			if len(ctx.batches) != 2 || len(ctx.batches[0]) != maxPendingRecords || len(ctx.batches[1]) != 1 {
+			if len(ctx.batches) != 3 || len(ctx.batches[0]) != 1 || len(ctx.batches[1]) != maxPendingRecords || len(ctx.batches[2]) != 1 {
 				t.Errorf("batches = %v", ctx.batches)
 			}
 			if got := len(LoadMetadataOrNew(ctx.dir).Entries); got != len(names) {
@@ -437,11 +439,12 @@ func TestInstallFromConfig_BoundsPendingRecords(t *testing.T) {
 }
 
 func TestInstallFromConfig_FlushesBeforeDownload(t *testing.T) {
+	setSaveInterval(t, time.Hour)
 	for _, tc := range []struct {
 		name          string
 		first, second []SkillEntryDTO
 	}{
-		{"single", []SkillEntryDTO{localConfigSkill(t, "local", cleanSkill)}, remoteConfigSkills(t, "remote")},
+		{"single", []SkillEntryDTO{localConfigSkill(t, "local", cleanSkill), localConfigSkill(t, "local2", cleanSkill)}, remoteConfigSkills(t, "remote")},
 		{"groups", remoteConfigSkills(t, "a", "b"), remoteConfigSkills(t, "c", "d")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

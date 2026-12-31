@@ -128,6 +128,7 @@ Version
 | Lockfile | 僅限 project 模式：只在無法讀取 `.skillshare/skills.lock.json` 時顯示，例如合併衝突之後，並視為錯誤。在 `--json` 中，這項檢查是 `lockfile` |
 | Source logins | 僅限 project 模式：只在 `config.yaml` 或 `.skillshare/skills.lock.json` 的來源 URL 含有登入資料時顯示，v0.38.10 及更早的版本會這樣寫入。這是警告，會列出相關項目：請從各檔案的 URL 中移除登入資料；若密碼或 token 已經 commit，請一併撤銷。在 `--json` 中，這項檢查是 `source_logins` |
 | Agents | 僅限 project 模式，只在有問題時顯示：無法讀取 `.skillshare/agents.lock.json` 時為錯誤；`.skillshare/agents/.gitignore` 中有列出但 `config.yaml` 中沒有的 tracked agent repo，如果本機未安裝則為警告。在 `--json` 中，這項檢查是 `project_agents` |
+| Hermes | 僅限設定了位於 `.hermes/skills` 的 `hermes` target 的 project 模式，只在有問題時顯示：project 資料夾不含 `.git`、Hermes 關閉了 `skills.project_discovery`，或 project 不在 Hermes 的 `skills.trusted_project_dirs` 中時為警告。在上述任一情況下，Hermes 都不會從該資料夾載入 project 的 skills。在 `--json` 中，這項檢查是 `hermes_project_skills` |
 | Links | 系統可以建立 symlinks |
 | Git | [`git_root`](./commit.md#git-root-scope) 所選資料夾的 repository 狀態與 remote 設定。遇到 `commit` 與 `push` 會拒絕的情況時會警告：`git_root` 的值無效、repository 在其他資料夾，或有自己的 `.git` 的子資料夾既未被 ignore 也不是 submodule |
 
@@ -224,6 +225,13 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 與 `.cl
 ```
 
 解決方式：如果該檔案不應 commit，就停止追蹤它（`git rm --cached`）；如果要保留，就接受它的變更會顯示在 `git status` 中。
+
+**`hermes_project_skills`**——當 project 有開啟 skills 的 `hermes` target 時，在 project 模式下執行。[Hermes](../targets/supported-targets.md#hermes) 只會從含有 `.git` 的資料夾載入 project 的 skills，而且要在該資料夾受信任之後，因此即使同步回報 `linked`，Hermes 仍可能什麼都拿不到。此檢查會讀取 Hermes home 資料夾（`HERMES_HOME` 或 `~/.hermes`）中的 `config.yaml`。不含 `.git` 的 project 資料夾一律會提出警告。另外兩種警告在 skillshare 無法判斷 Hermes 讀取什麼的情況下不輸出任何內容：該資料夾不存在或檔案無法讀取時、啟用中的 Hermes profile 不是 `default` 或設定了 `HERMES_DATA_DIR_SUFFIX` 時、在未設定 `HERMES_HOME` 的 Windows 上，以及信任清單中含有相對路徑時。當 target 有自己的 skills 路徑，或 project 就是你的 home 資料夾時，會略過整項檢查。
+
+```text
+! hermes: this project is not in skills.trusted_project_dirs of ~/.hermes/config.yaml, so Hermes does not load its skills
+  suggestion: Run `hermes skills trust` in this project (Hermes 0.20.3 or later; earlier releases read no project skills).
+```
 
 ### Version
 
@@ -428,6 +436,8 @@ Next
 ## JSON 輸出
 
 全域模式會警告 `config.yaml` 中無法辨識的鍵。例如，請將 `targets.claude.skills.excludes` 改成 `targets.claude.skills.exclude`。拼錯的鍵不會生效，同步時仍可能複製或連結原本要排除的技能。JSON 檢查項目為 `config_unknown_keys`。
+
+在全域模式下，如果 `sources` 覆蓋舊欄位，`skillshare doctor` 會發出警告。請更新巢狀設定值並移除多餘的舊欄位。 `sources.skills` → `source`, `sources.agents` → `agents_source`, `sources.extras` → `extras_source`. (`--json` → `shadowed_source_settings`)
 
 在 CI pipelines 與自動化中使用 `--json` 取得機器可讀輸出：
 

@@ -465,6 +465,9 @@ func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
 		}
 		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	default:
+		if syncpkg.CanRepairExtraDirLink(sourceDir, targetDir) {
+			state = "linked to previous project folder"
+		}
 		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	}
 }

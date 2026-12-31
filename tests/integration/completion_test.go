@@ -238,6 +238,23 @@ func TestCompletion_InstallFrozen_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_InstallFromCommand_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	for shell, flag := range map[string]string{
+		"bash":       "--json --from-command",
+		"zsh":        "'--from-command[Install the skills a CLI ships by running its command]:command:'",
+		"fish":       "install' -l from-command -r",
+		"powershell": "'--from-command'",
+		"nushell":    "--from-command: string",
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, flag)
+	}
+}
+
 func TestCompletion_PluginAcceptAuditAndYes_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -422,11 +439,11 @@ func TestCompletion_Hooks_AllShells(t *testing.T) {
 	defer sb.Cleanup()
 
 	for shell, want := range map[string][2]string{
-		"bash":       {"add disable edit enable external import list remove restore sync", "--keep-files --trust --yes -y"},
-		"zsh":        {"(add disable edit enable external import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
-		"fish":       {"-a 'add disable edit enable external import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
+		"bash":       {"add blocked disable edit enable external import list remove restore sync", "--keep-files --trust --yes -y"},
+		"zsh":        {"(add blocked disable edit enable external import list remove restore sync)", "'(-y --yes)'{-y,--yes}'[sync --trust: record trust without asking]'"},
+		"fish":       {"-a 'add blocked disable edit enable external import list remove restore sync'", "-s y -l yes -d 'sync --trust: record trust without asking'"},
 		"powershell": {"@{ Name = 'sync'; Desc = 'Hooks sync' }", "'--keep-files', '--trust', '--yes', '-y'"},
-		"nushell":    {"[add disable edit enable external import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
+		"nushell":    {"[add blocked disable edit enable external import list remove restore sync]", "--yes(-y) # sync --trust: record trust without asking"},
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)
@@ -663,6 +680,24 @@ func TestCompletion_HooksExternal_AllShells(t *testing.T) {
 		"fish":       {"enable external import", "-a 'list add remove'", "hooks external' -l command"},
 		"powershell": {"Name = 'external'", "'hooks external' = @(", "'hooks external' = '--command'"},
 		"nushell":    {"enable external import", `export extern "skillshare hooks external"`, "--command: string"},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, s := range want {
+			result.AssertOutputContains(t, s)
+		}
+	}
+}
+
+func TestCompletion_HooksBlocked_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {"add blocked disable", `== external || "${subcmd}" == blocked`},
+		"zsh":        {"add blocked disable", "== (external|blocked)"},
+		"fish":       {"add blocked disable", "hooks blocked' -l command"},
+		"powershell": {"Name = 'blocked'", "'hooks blocked' = @(", "'hooks blocked' = '--command'"},
+		"nushell":    {"add blocked disable", `export extern "skillshare hooks blocked"`},
 	} {
 		result := sb.RunCLI("completion", shell)
 		result.AssertSuccess(t)

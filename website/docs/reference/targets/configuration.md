@@ -75,8 +75,6 @@ Or simply re-run `skillshare init --force` (global) or `skillshare init -p --for
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-# Source directory (where you edit skills)
-source: ~/.config/skillshare/skills
 
 # Follow directory links directly under the skills source (opt-in)
 # follow_source_links: true
@@ -107,25 +105,17 @@ targets:
   myapp:
     path: ~/apps/myapp/skills
 
-# Remote skills — auto-managed by install/uninstall
-skills:
-  - name: pdf
-    source: anthropics/skills/skills/pdf
-  - name: _team-skills
-    source: github.com/team/skills
-    tracked: true
-
 # Fold $HOME → ~ on save (dotfiles-friendly)
 # preserve_tilde_on_save: true
 
 # Directory for commit/push/pull (skills default, agents, extras, root)
 # git_root: skills
 
-# Custom agents source (optional, overrides default location)
-agents_source: ~/my-agents
-
-# Custom extras source (optional, overrides default location)
-extras_source: ~/my-extras
+# Custom source directories (preferred over legacy source / agents_source / extras_source)
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
+  extras: ~/my-extras
 
 # Non-skill resources to sync
 extras:
@@ -133,7 +123,7 @@ extras:
     source: ~/company-shared/rules   # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Files to ignore during sync
@@ -645,11 +635,11 @@ When you add or change filters, then run `skillshare sync`:
 | Local non-symlink directory created in target | Preserved |
 | Unrelated local content | Preserved |
 
-### `skills`
+### `skills` {#skills}
 
-Tracks remotely-installed skills. Auto-managed by `skillshare install` and `skillshare uninstall`.
+Global installs use `.metadata.json` in your skills source, usually `~/.config/skillshare/skills/.metadata.json`. Keep targets, paths and filters in each machine’s own `config.yaml`.
 
-```yaml
+```yaml title=".skillshare/config.yaml"
 skills:
   - name: pdf
     source: anthropics/skills/skills/pdf
@@ -664,29 +654,25 @@ skills:
 | `source` | Yes | GitHub URL or local path |
 | `tracked` | No | `true` if installed with `--track` (default: `false`) |
 
-When you run `skillshare install` with no arguments, all listed skills that aren't already present are installed. This makes `config.yaml` a portable skill manifest — copy it to another machine and run `skillshare install && skillshare sync`.
+### `sources.agents` (legacy: `agents_source`) {#agents-source}
 
-The `skills:` list is automatically updated after each `install` and `uninstall` operation. You don't need to edit it manually.
+Global setup writes `sources.agents` in `config.yaml`. Change that value to move the source from its usual location, `~/.config/skillshare/agents/`. It takes precedence over `agents_source`. Projects default to `.skillshare/agents/`. Set `sources.agents` in `.skillshare/config.yaml` to change it.
 
-:::note Migrated to .metadata.json
-Starting from v0.16.2, installed skill entries moved from `config.yaml` to a separate file. In the current version, all installation metadata is stored in a centralized `.metadata.json` inside the `skills/` directory. Migration from older formats (`registry.yaml`, per-skill `.skillshare-meta.json`) is automatic on first run.
-:::
+Since v0.19.16, global settings are resolved separately for each source. A nonempty value in the left column wins. The legacy key on the right still works if the matching value on the left is absent or empty. Existing configs need no migration.
 
-### `agents_source` {#agents-source}
+| Preferred | Legacy |
+|---|---|
+| `sources.skills` | `source` |
+| `sources.agents` | `agents_source` |
+| `sources.extras` | `extras_source` |
 
-Custom source directory for agents. Overrides the default `~/.config/skillshare/agents/`.
+For example, to migrate `agents_source: ~/my-agents`, edit the existing `sources` block created by `skillshare init`. Keep its other entries, set `agents` as shown, and remove the top-level `agents_source`. If both are set, `skillshare doctor` warns that the old key is ignored.
 
 ```yaml
-agents_source: ~/my-agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/my-agents
 ```
-
-When set, all agents are read from this directory instead of the default. Supports `~` expansion.
-
-Default: `~/.config/skillshare/agents/` (auto-detected, no need to set explicitly unless you want a custom location).
-
-:::note Global mode only
-Project mode always uses `.skillshare/agents/` and does not support `agents_source`.
-:::
 
 See [Agents](/docs/understand/agents) for details on agent file format, sync behavior, and supported targets.
 
@@ -787,7 +773,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -863,7 +849,7 @@ What each bundle wrote (ownership, commit, hashes) is kept in machine-local stat
 
 ### `ignore`
 
-Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them.
+Skill discovery skips `node_modules` inside a skill, even without an `ignore` pattern. A dependency's `SKILL.md` won't become a separate skill. Keep `**/node_modules/**` in `ignore` to exclude the dependency files from copies. Links still expose the original files, so `audit` continues to check them. When a symlink target exposes the whole source, `analyze` and the sync summary count these nested skills without installing them separately.
 
 Glob patterns for files to skip during sync. `diff` leaves the same files out when it compares a copy-mode target.
 
@@ -1214,11 +1200,9 @@ relative to the project root.
 
 ### `skills` (project)
 
-Same schema as the [global `skills` field](#skills). Auto-managed by `skillshare install -p` and `skillshare uninstall -p`.
+In a project, `skillshare install -p` and `skillshare uninstall -p` maintain the `skills:` list in `.skillshare/config.yaml`. Commit this file and run `skillshare install -p && skillshare sync -p` in the new checkout.
 
-:::tip Portable Manifest
-`config.yaml` is a portable skill manifest — in both global and project mode. Run `skillshare install && skillshare sync` on a new machine (or `skillshare install -p` in a project) to reproduce the same setup.
-:::
+[`skills:`](#skills) · [Reinstall from the skill list](/docs/how-to/sharing/cross-machine-sync#alternative-install-from-config)
 
 ---
 

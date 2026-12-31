@@ -199,31 +199,35 @@ If you've been using git submodules:
 
 ### Step 1: Export submodule contents
 
+Export the files in each initialized submodule’s Git index. Stage local edits you want to include first. Keep the same shell open for the import.
+
 ```bash
 # In your existing skills repo
-git submodule foreach 'cp -r $toplevel/$sm_path ~/temp-skills/$name'
+export_dir=$(mktemp -d) && export export_dir &&
+git submodule foreach 'git checkout-index --all --prefix="${export_dir:?}/$sm_path/"'
 ```
 
 ### Step 2: Initialize skillshare
 
 ```bash
-skillshare init
+skillshare init -g
 ```
 
 ### Step 3: Import skills
 
 ```bash
 # Copy to source
-cp -r ~/temp-skills/* ~/.config/skillshare/skills/
+source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/skills"
+cp -Rn "${export_dir:?}/." "$source_dir/"
 
 # Or install as tracked repos
-skillshare install github.com/org/skill-repo --track
+skillshare install github.com/org/skill-repo --track -g
 ```
 
 ### Step 4: Sync
 
 ```bash
-skillshare sync
+skillshare sync -g
 ```
 
 ---

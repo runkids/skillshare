@@ -45,7 +45,7 @@ func formatLogDetailPairs(e oplog.Entry) []logDetailPair {
 		return formatUpgradeLogPairs(e.Args)
 	case "project":
 		return formatProjectLogPairs(e.Args)
-	case "hooks external":
+	case "hooks external", "hooks blocked":
 		return formatHooksExternalLogPairs(e.Args)
 	default:
 		return formatGenericLogPairs(e.Args)
@@ -488,6 +488,12 @@ func formatProjectLogPairs(args map[string]any) []logDetailPair {
 	if root, ok := logArgString(args, "root"); ok && root != "" {
 		pairs = append(pairs, logDetailPair{key: "root", value: root})
 	}
+	if roots, ok := logArgStringSlice(args, "roots"); ok && len(roots) > 0 {
+		pairs = append(pairs, logDetailPair{key: "projects", isList: true, listValues: roots})
+	}
+	if skills, ok := logArgInt(args, "skills"); ok {
+		pairs = append(pairs, logDetailPair{key: "skills", value: strconv.Itoa(skills)})
+	}
 	if targets, ok := logArgStringSlice(args, "targets"); ok && len(targets) > 0 {
 		pairs = append(pairs, logDetailPair{key: "targets", isList: true, listValues: targets})
 	}
@@ -512,6 +518,12 @@ func formatProjectLogDetail(args map[string]any) string {
 	if head := strings.TrimSpace(action + " " + root); head != "" {
 		parts = append(parts, head)
 	}
+	if roots, ok := logArgStringSlice(args, "roots"); ok && len(roots) > 0 {
+		parts = append(parts, "projects="+strings.Join(roots, ", "))
+	}
+	if skills, ok := logArgInt(args, "skills"); ok {
+		parts = append(parts, "skills="+strconv.Itoa(skills))
+	}
 	if targets, ok := logArgStringSlice(args, "targets"); ok && len(targets) > 0 {
 		parts = append(parts, "targets="+strings.Join(targets, ", "))
 	}
@@ -528,7 +540,7 @@ func formatProjectLogDetail(args map[string]any) string {
 	return strings.Join(parts, ", ")
 }
 
-// hooks external logs the action and the rule, a command or a file pattern.
+// hooks external and hooks blocked log the action and the rule, a command or a file pattern.
 func formatHooksExternalLogPairs(args map[string]any) []logDetailPair {
 	var pairs []logDetailPair
 	for _, key := range []string{"action", "command", "file", "scope"} {
@@ -616,7 +628,7 @@ func formatLogDetail(e oplog.Entry, truncate bool) string {
 			detail = formatUpgradeLogDetail(e.Args)
 		case "project":
 			detail = formatProjectLogDetail(e.Args)
-		case "hooks external":
+		case "hooks external", "hooks blocked":
 			detail = formatHooksExternalLogDetail(e.Args)
 		default:
 			detail = formatGenericLogDetail(e.Args)

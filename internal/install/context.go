@@ -77,6 +77,7 @@ type ConfigInstallResult struct {
 	// Tracked repos counted within Installed/Skipped, so the summary can tell
 	// a whole repo apart from a single skill.
 	InstalledRepos      int
+	RestoredRepos       int // subset of InstalledRepos that only regained .git
 	InstalledRepoSkills int // skills inside InstalledRepos
 	SkippedRepos        int
 	InstalledSkills     []string

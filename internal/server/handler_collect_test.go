@@ -498,3 +498,35 @@ func TestHandleCollectScan_UnreadableAgentManifest(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleCollect_NestedSkill(t *testing.T) {
+	target := t.TempDir()
+	s, source := newTestServerWithTargets(t, map[string]string{"hermes": target})
+	write := func(dir, content string) {
+		t.Helper()
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(target, "mlops", "axolotl"), "nested")
+	collect := func(want int) {
+		t.Helper()
+		body := "{\"skills\":[{\"name\":\"mlops__axolotl\",\"targetName\":\"hermes\"}],\"force\":true}"
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/collect", strings.NewReader(body)))
+		if rr.Code != want {
+			t.Fatalf("got %d, want %d: %s", rr.Code, want, rr.Body.String())
+		}
+		got, err := os.ReadFile(filepath.Join(source, "mlops__axolotl", "SKILL.md"))
+		if err != nil || string(got) != "nested" {
+			t.Fatalf("collected %q, err %v", got, err)
+		}
+	}
+	collect(http.StatusOK)
+	// A second path with the same display name must not silently win.
+	write(filepath.Join(target, "mlops__axolotl"), "flat")
+	collect(http.StatusBadRequest)
+}

@@ -54,6 +54,8 @@ Interactive selector → Install selected skill
 
 在終端機中，結果會開在選擇器裡，目前所在 skill 的詳情顯示在列表旁。可以選取多個一起安裝；沒有選取時，`Enter` 會安裝目前所在的那一個。按鍵列在畫面底部。
 
+如果結果是含有多個 skill 的整個 repo 或 ZIP，`search` 會接著問你要安裝其中哪些。之後再選同一個結果，就能補裝其他的。裡面的 agent 不會安裝，`search` 會顯示安裝它們的指令。
+
 ## 選項
 
 | 旗標 | 說明 |

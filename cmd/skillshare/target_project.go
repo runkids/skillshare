@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,6 +40,7 @@ func targetAddProject(args []string, root string) error {
 		return err
 	}
 
+	name = config.TargetKey(name)
 	knownPath := ""
 	if known, ok := config.LookupProjectTarget(name); ok {
 		knownPath = filepath.ToSlash(known.Path)
@@ -88,7 +90,7 @@ func targetAddProject(args []string, root string) error {
 	}
 
 	for _, entry := range cfg.Targets {
-		if entry.Name == name {
+		if config.TargetKey(entry.Name) == name {
 			return fmt.Errorf("target '%s' already exists", name)
 		}
 	}
@@ -160,7 +162,7 @@ func targetRemoveProject(args []string, root string) error {
 	sourcePath := cfg.EffectiveSkillsSource(root)
 
 	if opts.dryRun {
-		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, root, opts.force)
+		return targetRemoveProjectDryRun(toRemove, targets, sourcePath, cfg.EffectiveAgentsSource(root), root, opts.force)
 	}
 
 	width := ui.RowWidth(toRemove...)
@@ -170,8 +172,10 @@ func targetRemoveProject(args []string, root string) error {
 	}
 	var copiedFolders []string
 	var removed []string
-	failed := 0
-	for _, name := range toRemove {
+	agents := removeAgents(targets, toRemove, leaving, cfg.EffectiveAgentsSource(root), true, opts.force)
+	defer agents.discard()
+	failed := len(toRemove) - len(agents.names)
+	for _, name := range agents.names {
 		if target, ok := targets[name]; ok && target.SkillsConfig().IsEnabled() {
 			if keeper := sync.SkillsFolderKeptBy(targets, name, leaving, sourcePath); keeper != "" {
 				ui.Row(ui.MarkNone, name, fmt.Sprintf("skills kept, %s uses the same folder", keeper), width)
@@ -202,6 +206,7 @@ func targetRemoveProject(args []string, root string) error {
 			return err
 		}
 	}
+	err = agents.finish(targets)
 	for _, path := range copiedFolders {
 		if warning := sync.CopiesAlsoReadWarning(targets, path, root, nil); warning != "" {
 			ui.Warning("%s", warning)
@@ -213,18 +218,21 @@ func targetRemoveProject(args []string, root string) error {
 		scopedNext("skillshare sync", "update target links")
 	}
 	if failed > 0 {
-		return fmt.Errorf("failed to remove %s", plural(failed, "target"))
+		return errors.Join(err, fmt.Errorf("failed to remove %s", plural(failed, "target")))
 	}
-	return nil
+	return err
 }
 
-func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, root string, force bool) error {
+func targetRemoveProjectDryRun(toRemove []string, targets map[string]config.TargetConfig, sourcePath, agentsSource, root string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	leaving := make(map[string]bool, len(toRemove))
 	for _, name := range toRemove {
 		leaving[name] = true
 	}
 	var warnings []string
+	if err := previewAgentRemoval(targets, toRemove, leaving, agentsSource, true, force, width); err != nil {
+		return err
+	}
 	for _, name := range toRemove {
 		target, ok := targets[name]
 		if !ok {
@@ -286,6 +294,7 @@ func resolveProjectTargetsToRemove(cfg *config.ProjectConfig, opts *targetRemove
 		return toRemove, nil
 	}
 
+	opts.name = cfg.ResolveTargetKey(opts.name)
 	for _, entry := range cfg.Targets {
 		if entry.Name == opts.name {
 			return []string{opts.name}, nil
@@ -372,6 +381,7 @@ func targetInfoProject(name string, args []string, root string) error {
 		return err
 	}
 
+	name = cfg.ResolveTargetKey(name)
 	var targetIdx int = -1
 	for i := range cfg.Targets {
 		if cfg.Targets[i].Name == name {

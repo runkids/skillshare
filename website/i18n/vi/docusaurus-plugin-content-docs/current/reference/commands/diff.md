@@ -28,7 +28,7 @@ cursor
 Extras
 ✓ commands  ~/.claude/commands · in sync
 ✓ rules     ~/.claude/rules · in sync
-✓ rules     ~/.cursor/rules · in sync
+✓ rules     ~/shared/rules · in sync
 ✓ team      ~/.codex · in sync
 ✓ team      ~/.claude · in sync
 ✓ team      ~/.gemini · in sync
@@ -106,6 +106,8 @@ Các target có kết quả khác nhau (ví dụ do bộ lọc `include`/`exclud
 | Orphan | Trong manifest nhưng không trong source. Một liên kết của riêng bạn đã thay thế mục đó thì không phải. Không được liệt kê trong khi một followed source link không khả dụng, vì khi đó sync không dọn dẹp gì | `sync` sẽ dọn dẹp nó. Ở copy mode, sync chờ đến khi mọi skill bị bỏ qua vì một liên kết không thể đi theo được sửa xong |
 | Local only | Một thư mục skill (có `SKILL.md`) chỉ trong target, không trong source | `collect` để nhập |
 | From another tool | Một liên kết tới một skill bên ngoài source mà skillshare không tạo, chẳng hạn liên kết do một công cụ khác cài đặt | Không có: sync và `collect` để yên nó |
+
+Ở chế độ copy, nếu bạn đã bỏ quyền thực thi của tập lệnh ở đích, việc đổi dấu thời gian hoặc nâng cấp sẽ không tự cấp lại quyền đó. Hãy giải quyết xung đột về quyền trước khi sync. Khi liên kết ở nguồn bị hỏng, bản xem trước đánh dấu kỹ năng bị ảnh hưởng và các bản sao tạm giữ lại là đã bỏ qua.
 
 ## Chi tiết ở cấp file {#file-level-details}
 

@@ -282,7 +282,7 @@ func TestDiffListsOrphanLinkThatSyncPrunes(t *testing.T) {
 // A folder without SKILL.md and a plain file are not skills.
 func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
-	for _, dir := range []string{filepath.Join(target, "mine"), filepath.Join(other, "ext")} {
+	for _, dir := range []string{filepath.Join(target, "mine"), filepath.Join(target, "mlops", "axolotl"), filepath.Join(other, "ext")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -314,8 +314,9 @@ func TestDiffListsLocalSkillsAndAnotherToolsSkill(t *testing.T) {
 		for _, cat := range categorizeItems(r.items) {
 			got[cat.kind] = cat.names
 		}
-		if r.syncCount != 0 || len(got) != 2 || strings.Join(got["local"], ",") != "mine" || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 1 {
-			t.Errorf("%s: categories %v, local count %d; want local [mine], foreign [ext], count 1", mode, got, r.localCount)
+		slices.Sort(got["local"])
+		if r.syncCount != 0 || len(got) != 2 || !slices.Equal(got["local"], []string{"mine", "mlops__axolotl"}) || strings.Join(got["foreign"], ",") != "ext" || r.localCount != 2 {
+			t.Errorf("%s: categories %v, local count %d; want local [mine mlops__axolotl], foreign [ext], count 2", mode, got, r.localCount)
 		}
 	}
 }
@@ -376,5 +377,42 @@ func TestDiffPrefixedCopy(t *testing.T) {
 		if dir == src && len(got.files) != 1 {
 			t.Fatalf("source link: expected only SKILL.md: %+v", got)
 		}
+	}
+}
+
+func TestCopyDiffBrokenLinkHoldsOrphans(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	writeTestFile(t, src, "broken/SKILL.md", "# Broken")
+	writeTestFile(t, dst, "old/SKILL.md", "# Old")
+	if err := os.Symlink("missing", filepath.Join(src, "broken", "link")); err != nil {
+		t.Skip(err)
+	}
+	sum, err := sync.DirChecksum(filepath.Join(dst, "old"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &sync.Manifest{Managed: map[string]string{"old": sum}}
+	resolved := []sync.ResolvedTargetSkill{{TargetName: "broken", Skill: sync.DiscoveredSkill{SourcePath: filepath.Join(src, "broken"), FlatName: "broken"}}}
+	var r targetDiffResult
+	collectCopyDiff(&r, "claude", dst, src, resolved, map[string]bool{"broken": true}, nil, m, nil, nil)
+	if len(r.items) != 2 {
+		t.Fatalf("want skipped skill and held orphan: %+v", r.items)
+	}
+	for _, i := range r.items {
+		if i.isSync || i.action != "skip" {
+			t.Errorf("unexpected change: %+v", i)
+		}
+	}
+	link := filepath.Join(src, "broken", "link")
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".", link); err != nil {
+		t.Fatal(err)
+	}
+	r = targetDiffResult{}
+	collectCopyDiff(&r, "claude", dst, src, resolved, map[string]bool{"broken": true}, nil, m, nil, nil)
+	if r.errMsg == "" || len(r.items) != 0 {
+		t.Fatalf("want target error for cycle: %+v", r)
 	}
 }

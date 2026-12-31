@@ -23,9 +23,13 @@ The global CLI resolves relative target paths from the current directory. Use ab
 Create a new extra resource type. Without arguments, asks for each setting interactively.
 
 ```bash
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 skillshare extras init commands --target ~/.claude/commands --mode copy
 skillshare extras init prompts --target .claude/prompts -p
+
+# Cursor project rules: put .mdc files in .skillshare/extras/cursor-rules/ before syncing.
+skillshare extras init cursor-rules --target .cursor/rules -p
+skillshare sync extras -p
 skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md --source ~/dotfiles/prompts --target ~/.pi/agent
 skillshare extras init                    # Interactive prompts
 skillshare extras init rules --no-tui ... # Skip prompts
@@ -190,7 +194,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -275,7 +279,7 @@ For project agents, prefer native target `agents:` config; it also accepts `exte
 
 ```bash
 # 1. Create an extra
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 2. Add files to source
 cp my-rule.md ~/.config/skillshare/extras/rules/

@@ -182,6 +182,7 @@ func targetAdd(args []string) error {
 		return targetAddAgentConfigDir(name, args[1:], noSkills)
 	}
 
+	name = config.TargetKey(name)
 	path, err := storedExtraTargetPath(modeGlobal, path)
 	if err != nil {
 		return fmt.Errorf("resolve target path: %w", err)
@@ -222,7 +223,7 @@ func targetAdd(args []string) error {
 		return err
 	}
 
-	if _, exists := cfg.Targets[name]; exists {
+	if _, exists := cfg.Targets[config.ResolveTargetKey(cfg.Targets, name)]; exists {
 		return fmt.Errorf("target '%s' already exists", name)
 	}
 
@@ -267,7 +268,7 @@ func targetAddAgentConfigDir(name string, args []string, noSkills bool) error {
 		}
 		switch args[i] {
 		case "--agent":
-			agent = args[i+1]
+			agent = config.TargetKey(args[i+1])
 		case "--config-dir":
 			dir = args[i+1]
 		case "--data-dir":
@@ -348,6 +349,7 @@ func resolveTargetsToRemove(cfg *config.Config, opts *targetRemoveOptions) ([]st
 		return toRemove, nil
 	}
 
+	opts.name = config.ResolveTargetKey(cfg.Targets, opts.name)
 	if _, exists := cfg.Targets[opts.name]; !exists {
 		return nil, fmt.Errorf("target '%s' not found", opts.name)
 	}
@@ -498,18 +500,20 @@ func targetRemove(args []string) error {
 		return err
 	}
 
-	cfg, err := config.LoadWithoutProjects()
+	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
 
+	all := cfg.Targets
+	cfg.Targets = cfg.OwnTargets()
 	toRemove, err := resolveTargetsToRemove(cfg, opts)
 	if err != nil {
 		return err
 	}
 
 	if opts.dryRun {
-		return targetRemoveDryRun(cfg, toRemove, opts.force)
+		return targetRemoveDryRun(cfg, all, toRemove, opts.force)
 	}
 
 	width := ui.RowWidth(toRemove...)
@@ -522,8 +526,10 @@ func targetRemove(args []string) error {
 	var warnings []string
 	var copiedFolders []string
 	removed := 0
-	failed := 0
-	for _, targetName := range toRemove {
+	agents := removeAgents(all, toRemove, leaving, cfg.EffectiveAgentsSource(), false, opts.force)
+	defer agents.discard()
+	failed := len(toRemove) - len(agents.names)
+	for _, targetName := range agents.names {
 		target := cfg.Targets[targetName]
 		// Another target writing the same folder (codex and universal) still owns its links.
 		if !target.SkillsConfig().IsEnabled() {
@@ -560,6 +566,7 @@ func targetRemove(args []string) error {
 			return err
 		}
 	}
+	err = agents.finish(cfg.Targets)
 	for _, path := range copiedFolders {
 		if warning := sync.CopiesAlsoReadWarning(cfg.Targets, path, "", nil); warning != "" {
 			warnings = append(warnings, warning)
@@ -573,9 +580,9 @@ func targetRemove(args []string) error {
 		ui.Done(ui.MarkOK, "Removed "+plural(removed, "target"), 0)
 	}
 	if failed > 0 {
-		return fmt.Errorf("failed to remove %s", plural(failed, "target"))
+		return errors.Join(err, fmt.Errorf("failed to remove %s", plural(failed, "target")))
 	}
-	return nil
+	return err
 }
 
 // previewUnavailable says what removing a target does when its links lead into
@@ -602,12 +609,15 @@ func accountRemovalWarnings(name string) []string {
 	return warnings
 }
 
-func targetRemoveDryRun(cfg *config.Config, toRemove []string, force bool) error {
+func targetRemoveDryRun(cfg *config.Config, all map[string]config.TargetConfig, toRemove []string, force bool) error {
 	width := ui.RowWidth(toRemove...)
 	var warnings []string
 	leaving := make(map[string]bool, len(toRemove))
 	for _, targetName := range toRemove {
 		leaving[targetName] = true
+	}
+	if err := previewAgentRemoval(all, toRemove, leaving, cfg.EffectiveAgentsSource(), false, force, width); err != nil {
+		return err
 	}
 	for _, targetName := range toRemove {
 		target := cfg.Targets[targetName]
@@ -734,6 +744,7 @@ func targetInfo(name string, args []string) error {
 		return err
 	}
 
+	name = config.ResolveTargetKey(cfg.Targets, name)
 	target, exists := cfg.Targets[name]
 	if !exists {
 		return fmt.Errorf("target '%s' not found. Use 'skillshare target list%s' to see available targets", name, hintFlag)

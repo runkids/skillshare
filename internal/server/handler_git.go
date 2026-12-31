@@ -320,8 +320,8 @@ func (s *Server) handleGitCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fetch before checkout to ensure remote refs are up to date
-	if git.HasRemote(src) {
+	// Fetch before checkout only when the branch is not local yet.
+	if !git.HasLocalBranch(src, body.Branch) && git.HasRemote(src) {
 		if err := git.FetchWithEnv(src, git.AuthEnvForRepo(src, s.parseOpts())); err != nil {
 			s.writeOpsLog("checkout", "error", start, map[string]any{
 				"branch": body.Branch,
