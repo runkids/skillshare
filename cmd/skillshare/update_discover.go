@@ -7,10 +7,14 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"skillshare/internal/check"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
+	ssync "skillshare/internal/sync"
 	"skillshare/internal/ui"
+	"skillshare/internal/utils"
 )
 
 // noteNewUpstream remembers skills an update found added upstream, once each.
@@ -277,6 +281,11 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 	if groups := install.LoadMetadataOrNew(uc.sourcePath).InstalledGroups(repoURL, branch); len(groups) == 1 {
 		opts.Into = groups[0]
 	}
+	taken, err := installedSkillNames(uc.sourcePath, uc.follow)
+	if err != nil {
+		err = fmt.Errorf("cannot check installed skill names: %w", err)
+		return failAll(err.Error()), err
+	}
 
 	var out []upstreamResult
 	saved := 0
@@ -303,7 +312,9 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		}
 		dest := destWithInto(uc.sourcePath, opts, skill.Name)
 		where := ui.DimText(label + " · " + p)
-		if _, err := os.Lstat(dest); err == nil {
+		rel := path.Join(filepath.ToSlash(opts.Into), skill.Name)
+		name, err := utils.ParseSkillName(discovery.SkillDir(skill))
+		if _, err := os.Lstat(dest); err == nil || taken.contains(rel, name) {
 			out = append(out, upstreamResult{
 				mark: ui.MarkWarn, name: skill.Name, detail: where + " " + ui.DimText("· name already in use"),
 				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "skipped", Error: "name already in use"},
@@ -311,7 +322,10 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 			continue
 		}
 		left := &install.NewUpstreamSkill{RepoURL: repoURL, Branch: branch, Path: p}
-		if err := ensureIntoDirExists(uc.sourcePath, opts); err != nil {
+		if err == nil {
+			err = ensureIntoDirExists(uc.sourcePath, opts)
+		}
+		if err != nil {
 			out = append(out, upstreamResult{
 				mark: ui.MarkFail, name: skill.Name, detail: where + " " + ui.DimText("· "+err.Error()),
 				item: updateJSONItem{Name: skill.Name, Type: "skill", Status: "failed", Error: err.Error()},
@@ -331,9 +345,11 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 			out = append(out, upstreamResult{
 				mark: ui.MarkOK, name: skill.Name, detail: where,
 				item:     updateJSONItem{Name: skill.Name, Type: "skill", Status: "installed"},
-				path:     path.Join(filepath.ToSlash(opts.Into), skill.Name),
+				path:     rel,
 				warnings: res.Warnings, result: res,
 			})
+			// The names this skill took stay taken for the rest of the batch.
+			taken.add(rel, name)
 			_ = batch.FlushIfFull()
 		case isSecurityError(err):
 			// The same digest a batch install shows for a blocked skill.
@@ -363,6 +379,42 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 		}
 	}
 	return out, err
+}
+
+// Compare flat destinations only with other flat destinations. For example,
+// other/team__taken and team/taken produce different paths in flat mode.
+type upstreamNames struct {
+	names map[string]bool
+	flat  map[string]bool
+}
+
+func (n upstreamNames) contains(rel, name string) bool {
+	return n.names[strings.ToLower(path.Base(rel))] || n.names[strings.ToLower(name)] ||
+		n.flat[strings.ToLower(utils.PathToFlatName(rel))]
+}
+
+func (n upstreamNames) add(rel, name string) {
+	n.names[strings.ToLower(path.Base(rel))] = true
+	if name != "" {
+		n.names[strings.ToLower(name)] = true
+	}
+	n.flat[strings.ToLower(utils.PathToFlatName(rel))] = true
+}
+
+func installedSkillNames(sourcePath string, follow *sourcewalk.Follow) (upstreamNames, error) {
+	skills, err := ssync.DiscoverSourceSkillsForNameCheck(sourcePath, sourcewalk.Options{Follow: follow})
+	if err != nil {
+		return upstreamNames{}, err
+	}
+	taken := upstreamNames{names: make(map[string]bool), flat: make(map[string]bool)}
+	for _, skill := range skills {
+		name, err := utils.ParseSkillName(skill.SourcePath)
+		if err != nil {
+			return upstreamNames{}, err
+		}
+		taken.add(skill.RelPath, name)
+	}
+	return taken, nil
 }
 
 // skillNameOf names a skill that was not found again: its folder, or the

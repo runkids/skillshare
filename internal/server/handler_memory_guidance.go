@@ -29,15 +29,11 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 	}
 	in := memory.GuidanceInput{Root: root, ProjectRoot: s.projectRoot, Texts: s.memoryInstructionsByMode(root), Config: []any{s.extrasConfig(), s.cfg.Targets}}
 	if s.IsProjectMode() {
-		agents := filepath.Join(s.projectRoot, instructions.AgentsFile)
 		for _, reach := range s.projectReaches() {
 			it, _ := config.TargetInstructions(reach.Target, s.cfg.Targets[reach.Target], true)
 			reader := memory.GuidanceReader{Name: reach.Target, MaxChars: it.MaxChars}
-			if reach.Reads {
-				reader.Sources = append(reader.Sources, memory.GuidanceSource{Read: agents, Live: true})
-			}
-			if reach.How != instructions.ReachDirect && reach.How != instructions.ReachLink {
-				reader.Sources = append(reader.Sources, memory.GuidanceSource{Read: filepath.Join(s.projectRoot, it.Path), Live: true})
+			for _, path := range instructions.ProjectSources(s.projectRoot, it, reach) {
+				reader.Sources = append(reader.Sources, memory.GuidanceSource{Read: path, Live: true})
 			}
 			in.Readers = append(in.Readers, reader)
 		}

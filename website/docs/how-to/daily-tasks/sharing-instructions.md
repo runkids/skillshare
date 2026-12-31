@@ -54,12 +54,12 @@ skillshare knows these instruction files:
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | No |
 | antigravity | `~/.gemini/GEMINI.md` (the same file as gemini) | `AGENTS.md` | No |
 | antigravity-cli | `~/.gemini/GEMINI.md` (the same file as gemini) | `AGENTS.md` | No |
-| claude | `~/.claude/CLAUDE.md`, plus `~/.claude/rules/` | `CLAUDE.md`, or `AGENTS.md` when there is no `CLAUDE.md`, plus `.claude/rules/` | Yes |
+| claude | `~/.claude/CLAUDE.md`, plus `~/.claude/rules/` | `CLAUDE.md`, or `AGENTS.md` when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`, plus `.claude/rules/` | Yes |
 | cline | `~/.agents/AGENTS.md` (the same file as universal), plus `~/Documents/Cline/Rules/` | `AGENTS.md`, plus `.clinerules/` | No |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`, plus `~/.codebuddy/rules/` | `CODEBUDDY.md`, or `AGENTS.md` when there is no `CODEBUDDY.md`, plus `.codebuddy/rules/` | Yes |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | No |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md`, or `AGENTS.md` when there is no `AGENTS.override.md` | No |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | Yes |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | No |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` and `AGENTS.md` | No |
 | crow | `~/.agents/AGENTS.md` (the same file as universal) | `AGENTS.md` | No |
 | cursor | None: user rules live in Cursor's settings | `AGENTS.md` | No |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | No |
@@ -81,7 +81,7 @@ skillshare knows these instruction files:
 | pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | No |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | No |
 | qoder | `~/.qoder/AGENTS.md`, plus `~/.qoder/rules/` | `AGENTS.md`, plus `.qoder/rules/` | Yes |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Yes |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` and `AGENTS.md` | Yes |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | No |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | No |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | No |
@@ -131,7 +131,7 @@ file it changes or removes is backed up first.
 | Method | Result | Available |
 |--------|--------|-----------|
 | **Move to AGENTS.md, CLAUDE.md imports it** (recommended) | The content moves to `AGENTS.md`. `CLAUDE.md` keeps only an `@AGENTS.md` line and the lines only claude understands | Tools that follow `@` imports (claude) |
-| **Rename CLAUDE.md to AGENTS.md** | `CLAUDE.md` is removed and claude reads `AGENTS.md` in its place | Projects only, for a tool that reads `AGENTS.md` when its own file is missing. Refused while a `CLAUDE.local.md` exists, or while `CLAUDE.md` uses a shared `AGENTS.md` (the next sync would bring `CLAUDE.md` back) |
+| **Rename CLAUDE.md to AGENTS.md** | `CLAUDE.md` is removed and claude reads `AGENTS.md` in its place | Projects only, for a tool that reads `AGENTS.md` when its own file is missing. Refused while `.claude/CLAUDE.md` or `CLAUDE.local.md` exists, or while `CLAUDE.md` uses a shared `AGENTS.md` (the next sync would bring `CLAUDE.md` back) |
 | **Copy to AGENTS.md** | Both files stay and are edited separately, so they will drift apart | Always |
 
 The file names follow the target: for gemini the dialog offers **Copy to
@@ -462,15 +462,15 @@ whether each target can read it:
 
 | How it gets there | Meaning |
 |-------------------|---------|
-| Reads it directly | The tool's project file is `AGENTS.md` |
+| Reads it directly | The tool's project file is `AGENTS.md`, or the tool reads `AGENTS.md` as well as its own file (copilot, qwen) |
 | Reads it because there is no `CLAUDE.md` | claude falls back to `AGENTS.md` |
 | `CLAUDE.md` imports it | The tool's own file has an `@AGENTS.md` line |
 | `GEMINI.md` links to it | The tool's own file is a symlink to `AGENTS.md` |
-| `CLAUDE.md` exists, so claude doesn't read `AGENTS.md` | The tool's own file hides `AGENTS.md` |
+| `CLAUDE.md` exists, so claude doesn't read `AGENTS.md` | The tool's own file hides `AGENTS.md`. For claude, `.claude/CLAUDE.md` and `CLAUDE.local.md` do too; for codex, `AGENTS.override.md` does |
 | Reads only `GEMINI.md` by default | The tool reads its own file, which doesn't exist |
 
-Tools that only read their own file get a one-click fix: **Add @AGENTS.md** adds the
-import line at the top of `CLAUDE.md` (backing it up first), and **Add GEMINI.md**
+Codex has no one-click fix for `AGENTS.override.md`. For Claude, **Add @AGENTS.md** adds the
+import line at the top of `CLAUDE.md` (backing it up first, or creating it). For Gemini, **Add GEMINI.md**
 creates `GEMINI.md` as a link to `AGENTS.md`.
 
 A project has one `AGENTS.md`, so it can't be split into groups. To keep personal and

@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, FileText, NotebookText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import type { MemoryGuidanceTarget } from '../api/memory';
 import { useAppContext } from '../context/AppContext';
 import { useMeasure } from '../hooks/useMeasure';
 import { plural, useT } from '../i18n';
@@ -24,9 +23,7 @@ const CLOSED_KEY = 'skillshare:reading-path-closed';
 const DIRECT = 'direct';
 
 /** Every target's instruction file and the shared files it reads, in this scope. */
-function useSources(
-  guidance: MemoryGuidanceTarget[],
-): { sources: PathSource[]; hubs: PathHub[] } | undefined {
+function useSources(): { sources: PathSource[]; hubs: PathHub[] } | undefined {
   const { isProjectMode } = useAppContext();
   const shared = useQuery({
     queryKey: queryKeys.instructions.shared,
@@ -39,13 +36,14 @@ function useSources(
     enabled: isProjectMode,
   });
   if (isProjectMode) {
-    // AGENTS.md may be a link; the guidance then names the file behind it.
-    const direct = project.data?.targets.filter(({ how }) => how === 'direct' || how === 'link');
-    const real = guidance.find((g) => direct?.some(({ target }) => target === g.name))?.file;
     return (
       project.data && {
         hubs: [
-          { key: 'project', name: fileName(project.data.path), path: real || project.data.path },
+          {
+            key: 'project',
+            name: fileName(project.data.path),
+            path: project.data.resolved ?? project.data.path,
+          },
         ],
         sources: project.data.targets.map(({ target, file, how, reads }) => ({
           target,
@@ -307,7 +305,7 @@ export default function ReadingPath({ page }: { page: 'instructions' | 'memory' 
     queryFn: api.getMemoryGuidance,
     staleTime: staleTimes.extras,
   });
-  const found = useSources(guidance?.targets ?? []);
+  const found = useSources();
   const { data: memory, isLoading: reading } = useQuery({
     queryKey: queryKeys.memory.list,
     queryFn: () => api.listMemoryNotes(),

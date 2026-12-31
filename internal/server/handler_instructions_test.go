@@ -557,3 +557,50 @@ func TestTargetInstructionsRefuseCredential(t *testing.T) {
 		t.Fatal("wrote instructions")
 	}
 }
+
+func TestProjectInstructions_ResolvedSharedPath(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "qwen"}, {Name: "copilot"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(root, "shared.md")
+	if err := os.WriteFile(shared, []byte("rules"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "AGENTS.md")
+	if err := os.Symlink("shared.md", path); err != nil {
+		t.Fatal(err)
+	}
+	got := decodeBody[struct {
+		Path     string
+		Resolved string
+	}](t, instructionsRequest(t, s, http.MethodGet, "/api/instructions/project", ""))
+	if got.Path != path || got.Resolved != shared {
+		t.Fatalf("paths = %+v", got)
+	}
+}
+
+func TestProjectInstructions_RenameBlockedByNestedClaude(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "claude"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"CLAUDE.md", ".claude/CLAUDE.md"} {
+		if err := os.WriteFile(filepath.Join(root, file), []byte("rules\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := "/api/targets/claude/instructions"
+	got := decodeBody[instructionsFileResponse](t, instructionsRequest(t, s, http.MethodGet, path, ""))
+	if got.Blocked["rename"] == "" {
+		t.Errorf("rename offered: %v", got.Convert)
+	}
+	if rr := instructionsRequest(t, s, http.MethodPost, path+"/convert", `{"method":"rename","apply":false}`); rr.Code == http.StatusOK {
+		t.Error("rename allowed")
+	}
+}

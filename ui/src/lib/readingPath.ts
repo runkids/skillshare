@@ -1,4 +1,5 @@
 import type { MemoryGuidanceTarget } from '../api/memory';
+import { fileName } from './paths';
 import { lightLags, wire } from './wires';
 
 type PathTone = 'ok' | 'warn' | 'none';
@@ -163,11 +164,6 @@ export function readingPath(
     const said = guidance.filter((g) => g.file === path).map(says);
     return SAYS.find((word) => said.includes(word)) ?? 'none';
   };
-  const own = (source: PathSource) => {
-    const g = guidance.find((item) => item.name === source.target);
-    return hubs.some((hub) => hub.path === g?.file) ? 'none' : says(g);
-  };
-
   const found: PathFile[] = [];
   const fileFor = (key: string, make: Pick<PathFile, 'says'> & Partial<PathFile>) => {
     let file = found.find((item) => item.key === key);
@@ -180,7 +176,8 @@ export function readingPath(
   const grouped = sources.length > MAX_ROWS;
   const paths: Row[] = [];
   for (const source of sources) {
-    const mine = own(source);
+    const g = guidance.find((item) => item.name === source.target);
+    const mine = hubs.some((hub) => hub.path === g?.file) ? 'none' : says(g);
     const key = grouped
       ? JSON.stringify([source.reads, mine, source.missing ?? false])
       : `target:${source.target}`;
@@ -193,12 +190,15 @@ export function readingPath(
     // Its own file is a stop too when it reads no shared one, or when it carries the guidance itself.
     // Only a shared file, or one that targets have in common, takes lines from several rows.
     if (to.length === 0 || mine !== 'none') {
-      const where = source.path ?? source.target;
+      // A project's link and its memory guidance can live in different files.
+      const guidancePath = !source.path && mine !== 'none' ? g?.file : undefined;
+      const where = source.path ?? guidancePath ?? source.target;
+      const name = guidancePath ? fileName(guidancePath) : source.file;
       const file = fileFor(`own:${grouped ? key : JSON.stringify([where, mine])}`, {
         says: mine,
         missing: source.missing ?? false,
       });
-      if (!file.names.includes(source.file)) file.names.push(source.file);
+      if (!file.names.includes(name)) file.names.push(name);
       if (!file.paths.includes(where)) file.paths.push(where);
       to.push({ file });
     }
