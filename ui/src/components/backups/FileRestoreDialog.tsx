@@ -13,6 +13,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import { lineDiff } from '../instructions/instructionsView';
 import { fileBackupErrorMessage, fileLabel, reasonKey } from './backupView';
 import Tabs, { TabButton } from '../Tabs';
+import { useLogWarning } from '../memory/useLogWarning';
 
 /** Shows what a file goes back to, then restores that version. */
 export default function FileRestoreDialog({
@@ -39,10 +40,14 @@ export default function FileRestoreDialog({
     gcTime: 0,
   });
   const unlink = Boolean(current.link_to);
+  const warnLog = useLogWarning();
   const run = useMutation({
     mutationFn: () =>
       api.restoreFileBackup({ path, id: version.id, ...(unlink ? { unlink: true } : {}) }),
-    onSuccess: onDone,
+    onSuccess: (restored) => {
+      warnLog(restored);
+      onDone();
+    },
   });
 
   const short = fileLabel(path);

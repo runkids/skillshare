@@ -6,8 +6,9 @@ import OptionList from '../OptionList';
 import ProblemDialog from '../ProblemDialog';
 import Spinner from '../Spinner';
 import { useToast } from '../Toast';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
+import { memoryErrorMessage } from './memoryView';
 import { findingText } from './findingText';
+import type { EditReason } from './memoryView';
 import { useNoteFix } from './useNoteFix';
 
 /** Says what is wrong with a note and why it matters, and fixes it only after a yes. */
@@ -19,7 +20,8 @@ export default function NoteFixDialog({
 }: {
   finding: MemoryFinding;
   notes: MemoryNote[];
-  onEdit: (path: string) => void;
+  /** Opens the note to edit by hand, at the place the finding is about. */
+  onEdit: (path: string, reason: EditReason) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -34,9 +36,11 @@ export default function NoteFixDialog({
   };
   return (
     <ProblemDialog
+      quiet
       title={text.title}
       problem={text.problem}
       reason={text.reason}
+      reasonTitle={text.reasonTitle}
       confirmText={fix && text.action(fix)}
       onConfirm={() => void save()}
       onClose={onClose}
@@ -45,10 +49,11 @@ export default function NoteFixDialog({
       extra={
         <Button
           variant="ghost"
-          disabled={busy}
+          // Which note the fix changes is known only once it is read.
+          disabled={busy || loading}
           onClick={() => {
             onClose();
-            onEdit(changes[0]?.path ?? finding.path);
+            onEdit(changes[0]?.path ?? finding.path, { finding, change: changes[0] });
           }}
         >
           {t('problem.selfEdit')}
@@ -56,15 +61,15 @@ export default function NoteFixDialog({
       }
     >
       {error ? (
-        <div className="ss-note bad">{instructionsErrorMessage(error, t)}</div>
+        <div className="ss-note bad">{memoryErrorMessage(error, t)}</div>
       ) : loading ? (
         <Spinner className="self-center" />
       ) : (
         <>
-          {fixes.length > 1 && fix && (
+          {fixes.length > 1 && (
             <OptionList
               label={t('problem.how')}
-              value={fix.id}
+              value={fix?.id ?? ''}
               onChange={pick}
               disabled={busy}
               options={fixes.map((item) => ({ value: item.id, ...text.option(item) }))}

@@ -72,6 +72,28 @@ export interface FileBackupVersion {
   none?: boolean;
 }
 
+/** Limits on this computer's file backups, applied when a file is next backed up; 0 means no limit. */
+export interface FileBackupRetention {
+  /** Backups of each kind kept for one file. */
+  keep: number;
+  days: number;
+  /** All files together, in MiB. */
+  max_mb: number;
+}
+
+/** `prune`: past the limits; `missing`: of files that are gone; `delete`: one; `purge`: all of one file. */
+export type FileCleanupRequest =
+  | { action: 'prune' | 'missing' }
+  | { action: 'delete'; path: string; id: string }
+  | { action: 'purge'; path: string };
+
+export interface FileCleanup {
+  items: { path: string; id: string; size: number; time: string }[];
+  bytes: number;
+  /** Names exactly these items; the server deletes nothing else for it. */
+  token: string;
+}
+
 export interface FileBackupVersions {
   path: string;
   current: { exists: boolean; link_to?: string };

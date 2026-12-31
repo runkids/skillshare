@@ -28,7 +28,15 @@ import { backupItems, filterItems, retentionSummary } from '../components/backup
 import type { BackupItem } from '../components/backups/backupView';
 import { TargetAgents } from '../components/targetAgents';
 import { useAppContext } from '../context/AppContext';
-import { formatDateTime, formatRelativeTime, formatSize, useI18n, useT, plural } from '../i18n';
+import {
+  formatDateTime,
+  formatNumber,
+  formatRelativeTime,
+  formatSize,
+  useI18n,
+  useT,
+  plural,
+} from '../i18n';
 import type { Locale } from '../i18n/locales';
 import { copyText } from '../lib/copyText';
 import { shortenHome } from '../lib/paths';
@@ -298,7 +306,7 @@ function FolderBackups({ creating }: { creating: boolean }) {
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex flex-wrap items-center gap-2">
             {(targets.length > 1 || bothKinds) && (
               <Select
                 className="self-start"
@@ -322,11 +330,39 @@ function FolderBackups({ creating }: { creating: boolean }) {
             <span className="flex-1" />
             {data?.retention && (
               <RetentionPopover
-                retention={data.retention}
+                summary={retentionSummary(t, data.retention, locale)}
+                title={t('backup.retention.title')}
+                hint={t('backup.retention.hint')}
+                applies={t('backup.retention.applies')}
+                fields={[
+                  {
+                    key: 'maxCount',
+                    label: t('backup.retention.maxCount'),
+                    value: data.retention.maxCount,
+                    choices: [5, 10, 20, 50, 0],
+                    text: (n) => formatNumber(n, locale),
+                  },
+                  {
+                    key: 'maxSizeMB',
+                    label: `${t('backup.retention.maxSize')} (MB)`,
+                    value: data.retention.maxSizeMB,
+                    choices: [100, 500, 1000, 5000, 0],
+                    text: (n) => formatNumber(n, locale),
+                  },
+                ]}
                 editable={!isProjectMode}
                 saving={limits.isPending}
                 onSave={(l) => limits.mutateAsync(l)}
-              />
+              >
+                <div className="flex items-center justify-between text-[13px] text-ink-2">
+                  <span>{t('backup.retention.maxAge')}</span>
+                  <span>
+                    {t('backup.retention.days', {
+                      days: formatNumber(data.retention.maxAgeDays, locale),
+                    })}
+                  </span>
+                </div>
+              </RetentionPopover>
             )}
             <button type="button" className="ss-btn sm ghost" onClick={() => setCleanupOpen(true)}>
               <Trash2 size={14} />

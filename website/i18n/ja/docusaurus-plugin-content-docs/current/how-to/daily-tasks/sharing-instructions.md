@@ -47,12 +47,12 @@ skillshare が把握しているファイルは次のとおりです。
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | いいえ |
 | antigravity | `~/.gemini/GEMINI.md`（gemini と同じファイル） | `AGENTS.md` | いいえ |
 | antigravity-cli | `~/.gemini/GEMINI.md`（gemini と同じファイル） | `AGENTS.md` | いいえ |
-| claude | `~/.claude/CLAUDE.md` と `~/.claude/rules/` | `CLAUDE.md`（`CLAUDE.md` がなければ `AGENTS.md`）と `.claude/rules/` | はい |
+| claude | `~/.claude/CLAUDE.md` と `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`がすべてない場合のみ `AGENTS.md` (常に `.claude/rules/`) | はい |
 | cline | `~/.agents/AGENTS.md`（universal と同じファイル）と `~/Documents/Cline/Rules/` | `AGENTS.md` と `.clinerules/` | いいえ |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md` と `~/.codebuddy/rules/` | `CODEBUDDY.md`（`CODEBUDDY.md` がなければ `AGENTS.md`）と `.codebuddy/rules/` | はい |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | いいえ |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md`を優先し、なければ `AGENTS.md` | いいえ |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | はい |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | いいえ |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` と `AGENTS.md` | いいえ |
 | crow | `~/.agents/AGENTS.md`（universal と同じファイル） | `AGENTS.md` | いいえ |
 | cursor | なし: ユーザールールは Cursor の設定内に保存される | `AGENTS.md` | いいえ |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | いいえ |
@@ -74,7 +74,7 @@ skillshare が把握しているファイルは次のとおりです。
 | pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | いいえ |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | いいえ |
 | qoder | `~/.qoder/AGENTS.md` と `~/.qoder/rules/` | `AGENTS.md` と `.qoder/rules/` | はい |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | はい |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` と `AGENTS.md` | はい |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | いいえ |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | いいえ |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | いいえ |
@@ -120,7 +120,7 @@ Target のタブで **変換…** をクリックすると、その内容を他�
 | 方法 | 結果 | 使える場面 |
 |--------|--------|-----------|
 | **AGENTS.md に移動し、CLAUDE.md からインポート**（推奨） | 内容は `AGENTS.md` に移動します。`CLAUDE.md` には `@AGENTS.md` の行と、claude だけが解釈できる行だけが残ります | `@` import に従うツール（claude） |
-| **CLAUDE.md を AGENTS.md に名前変更** | `CLAUDE.md` は削除され、claude は代わりに `AGENTS.md` を読みます | プロジェクトのみ。自身のファイルがないときに `AGENTS.md` を読むツールが対象です。`CLAUDE.local.md` がある間や、`CLAUDE.md` が共有 `AGENTS.md` を使っている間は拒否されます（次の sync で `CLAUDE.md` が再作成されるため） |
+| **CLAUDE.md を AGENTS.md に名前変更** | `CLAUDE.md` は削除され、claude は代わりに `AGENTS.md` を読みます | プロジェクトのみ。自身のファイルがないときに `AGENTS.md` を読むツールが対象です。`.claude/CLAUDE.md` または `CLAUDE.local.md` がある間や、`CLAUDE.md` が共有 `AGENTS.md` を使っている間は拒否されます（次の sync で `CLAUDE.md` が再作成されるため） |
 | **AGENTS.md にコピー** | 両方のファイルが残り別々に編集されるため、内容がずれていきます | 常に |
 
 ファイル名は Target に合わせて変わります。gemini の場合、ダイアログは **AGENTS.md にコピー** だけを
@@ -386,15 +386,15 @@ Target に表示されるファイルのタブは、Target が読むファイル
 
 | 読み込み方法 | 意味 |
 |-------------------|---------|
-| 直接読み込む | ツールのプロジェクトのファイルが `AGENTS.md` |
+| 直接読み込む | ツールのプロジェクトのファイルが `AGENTS.md`。copilot と qwen は自身のファイルに加えて `AGENTS.md` も読みます |
 | CLAUDE.md がないため AGENTS.md を読み込む | claude が `AGENTS.md` にフォールバックする |
 | CLAUDE.md がインポート | ツール自身のファイルに `@AGENTS.md` の行がある |
 | GEMINI.md がリンク | ツール自身のファイルが `AGENTS.md` へのシンボリックリンク |
-| CLAUDE.md があるため、claude は AGENTS.md を読み込みません | ツール自身のファイルが `AGENTS.md` を隠している |
+| CLAUDE.md があるため、claude は AGENTS.md を読み込みません | ツール自身のファイルが `AGENTS.md` を隠している。claude では `.claude/CLAUDE.md` と `CLAUDE.local.md` も、codex では `AGENTS.override.md` も同様です |
 | デフォルトでは GEMINI.md だけを読み込む | ツールは自身のファイルを読むが、そのファイルが存在しない |
 
-自身のファイルしか読まないツールには、ワンクリックの修正が用意されています。**@AGENTS.md を追加** は
-`CLAUDE.md` の先頭に import 行を追加し（先にバックアップします）、**GEMINI.md を追加** は `AGENTS.md` への
+codex の `AGENTS.override.md` には自動修正がありません。 **@AGENTS.md を追加** は
+`CLAUDE.md` の先頭に import 行を追加し（既存なら先にバックアップし、なければ作成します）、**GEMINI.md を追加** は `AGENTS.md` への
 リンクとして `GEMINI.md` を作成します。
 
 プロジェクトの `AGENTS.md` は 1 つなので、グループに分けられません。個人用と仕事用の指示を分けるには、
@@ -426,7 +426,7 @@ project モードの import は Target ファイルからの相対パスを使�
 ## バックアップ {#backups}
 
 skillshare は、ファイルを置き換える、削除する、またはあなたが書いた内容を変更する前に、そのファイルを
-バックアップします。自身の import 行の追加や削除にはバックアップは不要です。各ファイルの最新 10 バージョンが
+バックアップします。自身の import 行の追加や削除にはバックアップは不要です。既定では各ファイルの最新 10 バージョンが
 skillshare の state ディレクトリ（macOS と Linux では `~/.local/state/skillshare/extras/backups/`、
 `$XDG_STATE_HOME` が設定されている場合は `$XDG_STATE_HOME/skillshare/extras/backups/`）に保存されます。
 

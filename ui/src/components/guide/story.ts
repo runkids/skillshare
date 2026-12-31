@@ -72,7 +72,7 @@ export interface Button extends Base {
   press?: number;
   /** Goes into a name that has a number in it */
   count?: number;
-  /** The same for one that counts skills or agents, and for one that names a tool */
+  /** The same for one that counts skills or agents, and for one that names a tool or a file */
   what?: 'skill' | 'agent';
   who?: string;
   /** Another button in its place later on */

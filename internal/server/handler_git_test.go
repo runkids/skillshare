@@ -1230,3 +1230,49 @@ func TestHandleGitStatus_UnicodePaths(t *testing.T) {
 		t.Errorf("expected readable skill name, got %q", resp.Files)
 	}
 }
+
+// The dashboard checks both previews and writes, even with a clean tree
+// after a local commit removed a credential.
+func TestGitMemoryGuard(t *testing.T) {
+	s, src := newTestServer(t)
+	setServerGitRoot(t, "root", src)
+	base := config.BaseDir()
+	if err := os.MkdirAll(base, 0755); err != nil {
+		t.Fatal(err)
+	}
+	initServerGitRepo(t, base)
+	remote := testutil.SetupBareRemoteRepo(t, t.TempDir())
+	testutil.RunGit(t, base, "remote", "add", "origin", remote)
+	testutil.RunGit(t, base, "push", "-u", "origin", "HEAD")
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	sensitivePath := filepath.Join(base, token+".md")
+	if err := os.WriteFile(sensitivePath, []byte("text"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	status := serveJSON(t, s, http.MethodGet, "/api/git/status", "")
+	if status.Code != 200 || strings.Contains(status.Body.String(), token) || !strings.Contains(status.Body.String(), "[hidden]") {
+		t.Errorf("unsafe status %d", status.Code)
+	}
+	if err := os.Remove(sensitivePath); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(base, "AGENTS.md")
+	if err := os.WriteFile(name, []byte(token), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(endpoint string) {
+		for _, dry := range []bool{true, false} {
+			rr := serveJSON(t, s, http.MethodPost, endpoint, fmt.Sprintf(`{"message":"save","dryRun":%t}`, dry))
+			if rr.Code != 409 || !strings.Contains(rr.Body.String(), "memory_secret_git") || !strings.Contains(rr.Body.String(), `"paths":["AGENTS.md"]`) || strings.Contains(rr.Body.String(), token) {
+				t.Fatalf("unsafe response %s dry=%t status=%d", endpoint, dry, rr.Code)
+			}
+		}
+	}
+	check("/api/git/commit")
+	check("/api/push")
+	testutil.RunGit(t, base, "add", "AGENTS.md")
+	testutil.RunGit(t, base, "commit", "-m", "external edit")
+	testutil.RunGit(t, base, "rm", "AGENTS.md")
+	testutil.RunGit(t, base, "commit", "-m", "removed")
+	check("/api/push")
+}

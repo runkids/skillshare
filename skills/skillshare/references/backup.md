@@ -34,7 +34,34 @@ skillshare backup files show <path>                           # Versions, newest
 skillshare backup files restore <path> <id> [--unlink] [--dry-run]
 ```
 
-IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `delete`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. Project mode covers its files, skills and agents sources and its own handoff backups. Use `-g` to restore a deleted handoff when the checkout is gone. A target named `files` needs `backup -t files`.
+IDs: `<time>[.<reason>]` (saved before a write; reason `convert`, `shim`, `edit`, `collect`, `attach`, `delete`, `restore`), `drift:<time>[.<reason>]` (a user edit skillshare replaced; `overwrite`, `mode`, `restore`), `origin` (the file before a shared file was first attached). Restore saves the current content first; a symlinked path needs `--unlink`. Project mode covers its files, skills, agents and configured memory sources and its own handoff backups. Use `-g` to restore a deleted handoff when the checkout is gone. A target named `files` needs `backup -t files`.
+
+### File history cleanup
+
+Use the selected scope explicitly. A request to tidy notes, forget one fact or
+remove a secret from a note does not authorize deleting backups.
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete "$path" "$id" -p
+skillshare backup files purge "$path" -p
+```
+
+The second command changes machine-wide limits immediately, so use it only with
+explicit approval. Defaults are 10 versions per path and kind, unlimited days and
+unlimited total MiB. Zero disables a limit. Automatic pruning runs on new backups,
+preserving the newest history and drift copies even above budget.
+
+The last four commands preview. Report safe paths, version IDs, total bytes and
+what recovery will be lost. `--missing` skips handoffs and unavailable parents.
+It can remove the last copy, as can `delete` and `purge`. Only after the user
+approves that exact list, repeat the same command with `--confirm <token>` from
+its preview. On conflict, preview again and ask again. Verify with `show` or
+`list`. Never promise complete erasure. The current file, attach-time `origin`,
+other machines and Git history are outside this cleanup. Revoke exposed credentials.
 
 The dashboard's **Settings › Backup** has the same in three tabs: **Target folders**, **Files**, **MCP** (also in project mode, scoped to the project).
 

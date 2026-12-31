@@ -1,45 +1,58 @@
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import type { BackupRetention } from '../../api/client';
 import Button from '../Button';
-import { useI18n, useT } from '../../i18n';
-import { retentionSummary } from './backupView';
+import { useT } from '../../i18n';
 import { segSlide } from '../../lib/segSlide';
 import { useMenuPresence } from '../../hooks/usePresence';
 import { useDismiss } from '../../hooks/useDismiss';
 
-const COUNTS = [5, 10, 20, 50, 0];
-const SIZES = [100, 500, 1000, 5000, 0];
+/** One limit: the choices end with 0, no limit. */
+export interface RetentionField<K extends string> {
+  key: K;
+  label: string;
+  value: number;
+  choices: number[];
+  text: (n: number) => string;
+}
 
-/** The choices, with a value set by hand in config.yaml kept in its place. */
+/** The choices, with a value set by hand kept in its place. */
 const choices = (list: number[], current: number) =>
   list.includes(current) ? list : [...list.slice(0, -1), current].sort((a, b) => a - b).concat(0);
 
-/** The retention summary in the backup footer; in global mode it opens a panel to change the count and size limits. */
-export default function RetentionPopover({
-  retention,
+/** The limits in a few words; in global mode they open a panel to change them. */
+export default function RetentionPopover<K extends string>({
+  summary,
+  title,
+  hint,
+  applies,
+  fields,
+  children,
   editable,
+  readOnlyHint,
   saving,
   onSave,
 }: {
-  retention: BackupRetention;
+  summary: string;
+  title: string;
+  hint: ReactNode;
+  /** What is always kept, and when a change takes effect. */
+  applies: string;
+  fields: RetentionField<K>[];
+  /** A limit that is shown but not changed here. */
+  children?: ReactNode;
   editable: boolean;
+  /** What the summary alone does not say, where there is no panel to say it. */
+  readOnlyHint?: ReactNode;
   saving: boolean;
-  onSave: (limits: { maxCount: number; maxSizeMB: number }) => Promise<unknown>;
+  onSave: (limits: Record<K, number>) => Promise<unknown>;
 }) {
   const t = useT();
-  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
   const menu = useMenuPresence(open);
-  const [count, setCount] = useState(retention.maxCount);
-  const [size, setSize] = useState(retention.maxSizeMB);
+  const [chosen, setChosen] = useState<Partial<Record<K, number>>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-
-  const num = (n: number) => new Intl.NumberFormat(locale).format(n);
-  const countLabel = (n: number) => (n === 0 ? t('backup.retention.unlimited') : num(n));
-  const sizeLabel = (n: number) => (n === 0 ? t('backup.retention.unlimited') : `${num(n)} MB`);
-  const summary = retentionSummary(t, retention, locale);
 
   const close = () => {
     setOpen(false);
@@ -50,46 +63,24 @@ export default function RetentionPopover({
     if (e instanceof KeyboardEvent) triggerRef.current?.focus();
   });
 
-  if (!editable) return <span>{summary}</span>;
-
-  const group = (
-    label: string,
-    values: number[],
-    value: number,
-    set: (n: number) => void,
-    text: (n: number) => string,
-  ) => (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold text-ink-3">{label}</span>
-      <div ref={segSlide} role="radiogroup" aria-label={label} className="ss-seg !flex">
-        {values.map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            className={`flex-1 justify-center whitespace-nowrap ${value === n ? 'on' : ''}`}
-            onClick={() => set(n)}
-          >
-            {text(n)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  if (!editable)
+    return (
+      <span className="text-[13px] text-ink-3">
+        {summary}
+        {readOnlyHint && <span className="block text-xs">{readOnlyHint}</span>}
+      </span>
+    );
 
   return (
-    <div ref={containerRef} className="relative">
+    // On a phone the panel is as wide as the toolbar, which is what it is placed in then.
+    <div ref={containerRef} className="sm:relative">
       <button
         ref={triggerRef}
         type="button"
         className="ss-btn sm secondary"
         aria-expanded={open}
         onClick={() => {
-          if (!open) {
-            setCount(retention.maxCount);
-            setSize(retention.maxSizeMB);
-          }
+          if (!open) setChosen({});
           setOpen(!open);
         }}
       >
@@ -99,33 +90,38 @@ export default function RetentionPopover({
       {menu.shown && (
         <div
           role="dialog"
-          aria-label={t('backup.retention.title')}
+          aria-label={title}
           {...menu.exitProps}
-          className={`ss-menu absolute right-0 top-full z-50 mt-2 !w-[480px] gap-4 !p-4 origin-top-right ${menu.motion}`}
+          className={`ss-menu absolute inset-x-0 top-full z-50 mt-2 !w-auto sm:left-auto sm:!w-[480px] gap-4 !p-4 origin-top-right ${menu.motion}`}
         >
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-ink">{t('backup.retention.title')}</span>
-            <span className="text-xs text-ink-3">{t('backup.retention.hint')}</span>
+            <span className="text-sm font-semibold text-ink">{title}</span>
+            <span className="text-xs text-ink-3">{hint}</span>
           </div>
-          {group(
-            t('backup.retention.maxCount'),
-            choices(COUNTS, retention.maxCount),
-            count,
-            setCount,
-            countLabel,
-          )}
-          {group(
-            t('backup.retention.maxSize'),
-            choices(SIZES, retention.maxSizeMB),
-            size,
-            setSize,
-            sizeLabel,
-          )}
-          <div className="flex items-center justify-between text-[13px] text-ink-2">
-            <span>{t('backup.retention.maxAge')}</span>
-            <span>{t('backup.retention.days', { days: num(retention.maxAgeDays) })}</span>
-          </div>
-          <div className="ss-note !py-2 text-xs">{t('backup.retention.applies')}</div>
+          {fields.map(({ key, label, value: saved, choices: list, text }) => {
+            const value = chosen[key] ?? saved;
+            return (
+              <div key={key} className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-ink-3">{label}</span>
+                <div ref={segSlide} role="radiogroup" aria-label={label} className="ss-seg !flex">
+                  {choices(list, saved).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={value === n}
+                      className={`flex-1 justify-center whitespace-nowrap ${value === n ? 'on' : ''}`}
+                      onClick={() => setChosen({ ...chosen, [key]: n })}
+                    >
+                      {n === 0 ? t('backup.retention.unlimited') : text(n)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          {children}
+          <div className="ss-note !py-2 text-xs">{applies}</div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={close} disabled={saving}>
               {t('common.cancel')}
@@ -135,7 +131,10 @@ export default function RetentionPopover({
               size="sm"
               loading={saving}
               onClick={() => {
-                void onSave({ maxCount: count, maxSizeMB: size }).then(close, () => undefined);
+                const limits = Object.fromEntries(
+                  fields.map((f) => [f.key, chosen[f.key] ?? f.value]),
+                ) as Record<K, number>;
+                void onSave(limits).then(close, () => undefined);
               }}
             >
               {t('common.save')}

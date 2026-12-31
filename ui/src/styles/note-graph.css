@@ -1,0 +1,370 @@
+@layer components {
+  /* The graph of the memory notes: a canvas over most of the window, with the map's groups of buttons
+     and a panel about one note. What is on the canvas is drawn in graphView.ts. */
+  .ss-graph-dlg .dh {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding-block: 12px;
+    padding-inline: 20px 12px;
+  }
+  .ss-graph-dlg .dh > h2 {
+    flex: 1;
+  }
+  .ss-graph-find {
+    flex: 0 1 220px;
+    min-width: 150px;
+  }
+  .ss-graph {
+    --stage: color-mix(in srgb, var(--sunken) 50%, var(--surface));
+    --wire: color-mix(in srgb, var(--line-2) 85%, var(--ink-3));
+    --other: color-mix(in srgb, var(--ink-3) 75%, var(--surface));
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ss-graph > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    outline: none;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .ss-graph > canvas:active {
+    cursor: grabbing;
+  }
+  .ss-graph > canvas:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+  /* A colour is read from here for the canvas. */
+  .ss-graph-ink {
+    position: absolute;
+    visibility: hidden;
+  }
+  .ss-graph-note {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .ss-graph :is(.ss-graph-folders, .ss-graph-row) i {
+    flex: none;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot);
+  }
+  .ss-graph-row i.lost {
+    background: none;
+    border: 1.5px dashed var(--dot);
+  }
+  .ss-graph-row i.past {
+    opacity: 0.55;
+  }
+  .ss-graph-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 34px;
+    padding: 5px 10px;
+    border-radius: var(--r-in);
+    font-size: 13px;
+    text-align: start;
+  }
+  .ss-graph-row[aria-pressed='true'] {
+    background: var(--sel);
+    font-weight: 600;
+  }
+  .ss-graph :is(.ss-graph-folders, .ss-graph-row) small {
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+  }
+
+  .ss-graph-folders {
+    position: absolute;
+    inset-block-start: 16px;
+    inset-inline-start: 20px;
+    z-index: 2;
+    max-width: calc(100% - 40px);
+  }
+  .ss-graph-folders.compact {
+    inset-block-start: 12px;
+    inset-inline-start: 12px;
+    max-width: calc(100% - 24px);
+  }
+  .ss-graph-folders.compact > .ss-btn {
+    gap: 5px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .ss-graph-folders > .ss-btn {
+    min-width: 0;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .ss-graph-folders > .ss-btn:is([aria-pressed='true'], [aria-expanded='true']) {
+    background: var(--sel);
+    color: var(--ink);
+  }
+  .ss-graph-menu {
+    position: absolute;
+    inset-block-start: calc(100% + 6px);
+    inset-inline-start: -1px;
+    width: min(290px, calc(100vw - 58px));
+    padding: 6px;
+    background: var(--surface);
+    border: var(--frame);
+    border-radius: var(--r-float);
+    box-shadow: var(--sh-float);
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.97);
+    transform-origin: 0 0;
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s cubic-bezier(0.23, 1, 0.32, 1),
+      visibility 0.15s;
+  }
+  [dir='rtl'] .ss-graph-menu {
+    transform-origin: 100% 0;
+  }
+  .ss-graph-menu.on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    /* At once, so that the search field in it can take the focus. */
+    transition-duration: 0.15s, 0.15s, 0s;
+  }
+  .ss-graph-menu > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    margin-bottom: 4px;
+    padding: 0 10px;
+    border-bottom: var(--sep);
+    color: var(--ink-3);
+  }
+  .ss-graph-menu > label:focus-within {
+    border-bottom-color: var(--accent);
+  }
+  .ss-graph-menu input {
+    width: 100%;
+    min-width: 0;
+    background: none;
+    border: 0;
+    outline: none;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .ss-graph-menu .list {
+    max-height: min(304px, 45vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ss-graph-menu p {
+    padding: 10px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  .ss-graph-foot,
+  .ss-graph-folders {
+    transition:
+      opacity 0.2s ease,
+      visibility 0.2s;
+  }
+  /* On a phone the panel takes their place. */
+  .ss-graph :is(.ss-graph-foot, .ss-graph-folders).away {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .ss-graph-bar {
+    --side: 0px;
+    --rise: 0px;
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    max-width: min(420px, calc(100% - 24px));
+    min-height: 46px;
+    padding: 8px 8px 8px 16px;
+    background: var(--surface);
+    border: var(--frame);
+    border-radius: var(--r-float);
+    box-shadow: var(--sh-box);
+    font-size: 13px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(calc(-50% + var(--side)), calc(8px - var(--rise)));
+    transition:
+      opacity 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+      transform 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+      visibility 0.2s;
+  }
+  [dir='rtl'] .ss-graph-bar {
+    padding: 8px 16px 8px 8px;
+  }
+  .ss-graph-bar:not(:has(button)) {
+    padding-inline: 16px;
+  }
+  .ss-graph-bar.on {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(calc(-50% + var(--side)), calc(-1 * var(--rise)));
+  }
+  /* Clear of the panel, and above the buttons where both do not fit in one line. */
+  .ss-graph.open .ss-graph-bar {
+    --side: -167px;
+    --rise: 52px;
+  }
+  [dir='rtl'] .ss-graph.open .ss-graph-bar {
+    --side: 167px;
+  }
+
+  .ss-graph-panel {
+    position: absolute;
+    inset-block-start: 14px;
+    inset-inline-end: 14px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    width: 320px;
+    max-height: calc(100% - 28px);
+    overflow: hidden;
+    background: var(--surface);
+    border: var(--frame);
+    border-radius: var(--r-float);
+    box-shadow: var(--sh-float);
+    outline: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(24px);
+    transition:
+      transform 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 0.2s ease,
+      visibility 0.32s;
+  }
+  [dir='rtl'] .ss-graph-panel {
+    transform: translateX(-24px);
+  }
+  .ss-graph .ss-graph-panel.on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+  /* A long description scrolls with the links, so the buttons below are always there. */
+  .ss-graph-about {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ss-graph-links {
+    margin-top: 4px;
+    padding: 4px 8px 8px;
+    border-top: var(--sep);
+  }
+  .ss-graph-links > p {
+    padding: 8px 10px 4px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .ss-graph-acts {
+    flex: none;
+    padding: 6px 8px;
+    border-top: var(--sep);
+  }
+  .ss-graph-panel .ss-graph-row {
+    gap: 8px;
+  }
+  /* In line with the icons of the actions. */
+  .ss-graph-links i {
+    margin-inline: 4px;
+  }
+  .ss-graph-acts .ss-graph-row {
+    font-weight: 600;
+  }
+  .ss-graph-acts svg {
+    flex: none;
+    color: var(--ink-3);
+  }
+  .ss-graph-links h4 {
+    padding: 12px 10px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .ss-graph-links span {
+    overflow-wrap: anywhere;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-graph-row:hover {
+      background: var(--sel);
+    }
+  }
+
+  @media (max-width: 1040px) {
+    .ss-graph-bar {
+      --rise: 52px;
+    }
+  }
+  @media (max-width: 760px) {
+    .ss-graph-find {
+      flex: 1 1 100%;
+      order: 1;
+      height: 40px;
+    }
+    .ss-graph .ss-map-foot {
+      right: 12px;
+      bottom: 12px;
+      left: 12px;
+    }
+    .ss-graph-bar {
+      bottom: 12px;
+      width: calc(100% - 24px);
+      max-width: none;
+      justify-content: space-between;
+    }
+    .ss-graph.open .ss-graph-bar {
+      --side: 0px !important;
+    }
+    .ss-graph-row {
+      min-height: 40px;
+    }
+    .ss-graph .ss-graph-panel {
+      inset: auto 8px 8px;
+      width: auto;
+      max-height: max(52%, min(300px, 100% - 16px));
+      transform: translateY(calc(100% + 8px));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-graph :is(.ss-graph-panel, .ss-graph-menu) {
+      transform: none;
+    }
+    .ss-graph :is(.ss-graph-panel, .ss-graph-menu, .ss-graph-bar) {
+      transition:
+        opacity 0.15s ease,
+        visibility 0.15s;
+    }
+    .ss-graph .ss-graph-menu.on {
+      transition-duration: 0.15s, 0s;
+    }
+  }
+}

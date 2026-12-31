@@ -62,6 +62,8 @@ Nếu `git_root` đã thay đổi nhưng repo git vẫn nằm trong thư mục c
 
 Nếu bạn đã di chuyển một source (skill, agent, extras, hoặc `mcp.yaml` mà `sources.mcp` nêu tên) ra khỏi repo Git này, `commit` dừng lại trước khi stage bất cứ thứ gì khi việc commit sẽ xóa các file của source khỏi repo. Điều này cũng áp dụng cho `--dry-run`. Xem [cách tiếp tục](/docs/troubleshooting/common-errors#source-moved-out-of-git).
 
+Khi `git_root` là `extras` hoặc `root`, `commit` cũng dừng lại, kể cả với `--dry-run`, nếu một ghi chú bộ nhớ hoặc file chỉ dẫn trông như chứa thông tin xác thực. Nó nêu tên file nhưng không hiện giá trị. Hãy bỏ giá trị đó và thu hồi nó. Các lệnh Git bạn tự chạy không được kiểm tra. Xem [Thông tin nhạy cảm](./extras.md#sensitive-information).
+
 ## Điều kiện tiên quyết {#prerequisites}
 
 Thư mục source skill của bạn phải là một repo git:

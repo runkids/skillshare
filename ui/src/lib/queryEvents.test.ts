@@ -40,7 +40,7 @@ const cached = {
   extrasDiff: k.extrasDiff(),
   memory: k.memory.list,
   memoryOverview: k.memory.overview,
-  memoryRecall: k.memory.recall('docker', false),
+  memoryRecall: k.memory.recall('docker', false, false, false),
   memoryDoctor: k.memory.doctor,
   memoryBrief: k.memory.brief('docker', 2000, true, []),
   memoryHandoffs: k.memory.handoffs,
@@ -204,6 +204,7 @@ const stale: Record<QueryEvent, Label[] | { args: string[]; stale: Label[] }> = 
   ompExtensionsChanged: { args: ['omp'], stale: ['omp', ...P] },
 
   backupsChanged: ['backups'],
+  fileBackupsChanged: ['fileBackups'],
   backupLimitsSaved: ['backups', 'config'],
   backupRestored: ['backups', ...T],
   logsCleared: ['log', 'logStats'],

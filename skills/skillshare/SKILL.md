@@ -4,11 +4,12 @@ description: |
   Manage skills, agents, extras, hooks, plugins, and MCP connection settings with the Skillshare CLI.
   Use when the user asks to configure or run Skillshare, install or sync resources
   across AI tools, manage shared memory notes, hand off project work, review a
-  session for lessons or dream over saved memories,
+  session for lessons, tidy past notes, dream over saved memories, find decisions,
+  recover deleted notes, handle /skillshare memory requests (整理記憶、做夢、回顧、交接),
   import MCP settings, manage targets and project folders, audit skills, recover backups,
   or troubleshoot Skillshare configuration and sync. Covers global and project modes,
   noninteractive automation, and guidance for the terminal UI.
-argument-hint: "[command] [target] [--json] [--dry-run] [-p|-g]"
+argument-hint: "memory <request> | [command] [target] [--json] [--dry-run] [-p|-g]"
 metadata:
   version: v0.38.10
 ---
@@ -18,6 +19,15 @@ metadata:
 Use Skillshare to maintain a source and distribute resources to configured targets.
 Read only the reference relevant to the requested operation; the routing table is below.
 Check `skillshare <command> --help` if the installed version differs from these examples.
+
+## Memory requests
+
+For `/skillshare memory 幫我整理過去記憶`, `/skillshare memory 幫我做夢`,
+or any memory request in the user's language, **read [memory.md](references/memory.md)
+first**. Interpret the request in the host agent. Use `skillshare extras memory`
+for CLI operations. Tidy and Dream start with read-only evidence and end with
+proposals for approval. Keep secrets and identifying details out of every output,
+including notes, handoffs, `AGENTS.md` and other instruction files.
 
 ## Scope and resource selection
 
@@ -38,14 +48,16 @@ Check `skillshare <command> --help` if the installed version differs from these 
   flattening/content transformation is required; `extension:` works only on extras targets.
 - Shared memory notes live in the `memory` extra. Use `extras memory` to manage Markdown
   notes and reading guidance; nested paths such as `wiki/architecture.md` are supported.
-  Use `recall` for passages, `brief` for bounded context and `doctor` for read-only checks.
+  Use `recall` and `show --lines` for passages, `brief` for bounded context and
+  `doctor --suggest` for review candidates. Preview writes with `write --preview`.
+  Replace body lines with `--lines` and the last read `--version`. Ask before merging or archiving.
   For handoffs use `-p` in the project root or `-g` for work outside one project.
   For the latest, list `skillshare extras memory handoff -p --json` (or `-g` and
   exclude entries with `project`), compare `updated_at` and read `resume <id>`
   in the same scope. Explain the next step before acting.
   Preview deletion of completed handoffs with `--delete --version <hash>`. Apply only with approval.
   Read [extras.md](references/extras.md) for scope, version checks, and agent setup.
-  For a session retrospective or Dreaming across saved notes, read
+  For retrospectives, Dreaming or reviews with optional session evidence, read
   [memory-review.md](references/memory-review.md). The host agent performs the review;
   Skillshare never launches or schedules an agent.
 - MCP uses its own receiving targets and source definitions. Read [mcp.md](references/mcp.md)
@@ -247,6 +259,7 @@ references for a single task.
 | Operation log | [log.md](references/log.md) |
 | Targets | [targets.md](references/targets.md) |
 | Extras (rules/commands/prompts) | [extras.md](references/extras.md) |
+| Natural-language memory requests, recall, cleanup and recovery | [memory.md](references/memory.md) |
 | Session retrospectives and Dreaming over saved notes | [memory-review.md](references/memory-review.md) |
 | Backup/restore | [backup.md](references/backup.md) |
 | Troubleshooting | [TROUBLESHOOTING.md](references/TROUBLESHOOTING.md) |
