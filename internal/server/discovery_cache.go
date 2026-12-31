@@ -9,11 +9,11 @@ import (
 )
 
 // The dashboard lists a repository's skills and then installs the ones picked.
-// The listing's clone is kept for a while so the install copies from it
-// instead of downloading the repository again.
+// The listing's clone is kept for a while so the install copies from it. It
+// may hold only what the listing read; the install then adds the picked skills.
 const (
 	discoveryKeepFor = 10 * time.Minute
-	// Clones can be hundreds of MB, and some listings are never installed.
+	// A whole clone can be hundreds of MB, and some listings are never installed.
 	discoveryKeepMax = 3
 )
 

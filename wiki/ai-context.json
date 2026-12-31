@@ -14,7 +14,7 @@
       ]
     },
     "install-sources": {
-      "description": "Change installs, checks or updates from HTTPS archives or a CLI's own install command.",
+      "description": "Change installs, checks or updates from HTTPS archives or a CLI's own install command, or how the dashboard lists a Git repository.",
       "sources": [
         {
           "path": "wiki/install-sources.md"
