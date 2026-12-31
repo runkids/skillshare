@@ -121,16 +121,14 @@ func discoverInstallSource(source *install.Source) (*install.DiscoveryResult, er
 		return install.DiscoverPackage(source, nil, nil) // runs no command; see handler_cli_skills.go
 	}
 	if source.IsGit() {
-		if source.HasSubdir() {
-			return install.DiscoverFromGitSubdir(source)
-		}
-		return install.DiscoverFromGit(source)
+		return install.ListFromGit(source)
 	}
 	return install.DiscoverLocal(source)
 }
 
 // handleDiscover clones a git repo to a temp dir and discovers skills. The
-// clone is kept for the install that follows; see discoveryCache.
+// clone may hold only what discovery reads; the install that follows takes it
+// from discoveryCache and downloads the files of the picked skills.
 // Returns whether the caller needs to present a selection UI.
 func (s *Server) handleDiscover(w http.ResponseWriter, r *http.Request) {
 	// Snapshot config under RLock, then release before I/O.
@@ -244,17 +242,27 @@ func (s *Server) handleInstallBatch(w http.ResponseWriter, r *http.Request) {
 		source.Raw = source.Path
 	}
 
-	discovery, giveBack := s.discoveries.take(discoveryKey(source))
-	if discovery != nil {
-		defer giveBack()
-	} else {
-		discovery, err = discoverInstallSource(source)
+	listed, giveBack := s.discoveries.take(discoveryKey(source))
+	if listed == nil {
+		listed, err = discoverInstallSource(source)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "discovery failed: "+err.Error())
 			return
 		}
-		defer install.CleanupDiscovery(discovery)
+		giveBack = func() { install.CleanupDiscovery(listed) }
 	}
+	paths := make([]string, len(body.Skills))
+	for i, sel := range body.Skills {
+		paths[i] = sel.Path
+	}
+	discovery, err := install.FetchSelected(listed, paths)
+	if err != nil {
+		// Not given back: the commit may be gone upstream, so a retry clones again.
+		install.CleanupDiscovery(listed)
+		writeError(w, http.StatusInternalServerError, "download failed: "+err.Error())
+		return
+	}
+	defer giveBack()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()

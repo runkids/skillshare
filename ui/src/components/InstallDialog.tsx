@@ -55,6 +55,7 @@ import EmptyState from './EmptyState';
 import { useInstallAuditViews, type BlockedInstall } from './useInstallAuditViews';
 import FolderPicker from './FolderPicker';
 import SourceSuggestInput from './SourceSuggestInput';
+import { sourceRepo } from '../lib/sourceRepo';
 import { sourceKey, sourceSuggestions } from '../lib/sourceSuggestions';
 import { useNewFolderStep } from './useNewFolderStep';
 import { Select } from './Select';
@@ -62,6 +63,7 @@ import Reveal from './Reveal';
 import Spinner from './Spinner';
 import { useToast } from './Toast';
 import { useSkillsQuery } from '../hooks/useSharedQueries';
+import { useSlow } from '../hooks/useSlow';
 import { invalidate } from '../lib/queryEvents';
 import Tabs, { TabButton } from './Tabs';
 
@@ -87,6 +89,8 @@ const COMMUNITY_HUB: HubSavedEntry = {
 const STEP = 10;
 /** Past this many found items, a filter box shows. */
 const FOUND_PREVIEW = 5;
+/** How long a download runs before the dialog says that it may take a while. */
+const SLOW_AFTER = 4000;
 /** Backend error code for a mixed-track-repo ambiguity (see internal/server/handler_install.go). */
 const TRACK_KIND_AMBIGUOUS = 'install.track_kind_ambiguous';
 /** Backend error code for tracking a part of a repo its sparse tracked checkout lacks (#1262). */
@@ -335,7 +339,11 @@ export default function InstallDialog({
   });
   const folderExit = useDraftClose(newFolder.back, { name: newFolder.name });
   const canTrack = !cli && (!src || isGitSource(src));
+  // A first word with no slash yet may still become a repo, so the choice does not blink while typing.
+  const showTrack = canTrack || (!cli && /^[^\s/\\~.][^\s/\\]*$/.test(src));
   const tracking = track && canTrack;
+  const downloading = busy === 'primary' && canTrack;
+  const slow = useSlow(downloading, SLOW_AFTER);
 
   const withBusy = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -1184,105 +1192,108 @@ export default function InstallDialog({
           </div>
         )}
 
-        {found && !tracking && (
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="flex items-center gap-3">
-                <span className="text-[13px] font-semibold">
-                  {t('install.url.found', {
-                    items: countLabel(agents ? 'agent' : 'skill', found.items.length),
-                  })}
-                </span>
-                <button
-                  type="button"
-                  className="ss-more"
-                  onClick={() =>
-                    setSelected(allSelected ? new Set() : new Set(found.items.map((i) => i.path)))
-                  }
-                >
-                  {t(allSelected ? 'install.url.deselectAll' : 'install.url.selectAll')}
-                </button>
-              </span>
-              <span className="flex items-center gap-3">
-                <span className="text-[13px] text-ink-2">
-                  {t('install.url.selected', { count })}
-                </span>
-                {found.items.length > FOUND_PREVIEW && (
-                  <label className="ss-inp !h-[30px] w-[180px]">
-                    <Search size={14} className="shrink-0 text-ink-3" />
-                    <input
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                      placeholder={t(
-                        agents ? 'install.url.filterAgents' : 'install.url.filterSkills',
-                      )}
-                      aria-label={t(
-                        agents ? 'install.url.filterAgents' : 'install.url.filterSkills',
-                      )}
-                    />
-                  </label>
-                )}
-              </span>
-            </div>
-            {agents !== isAgent && (
-              <div className="ss-note inf mb-2.5">
-                <Info size={16} />
-                <div className="flex-1">
-                  {t(agents ? 'install.url.onlyAgents' : 'install.url.onlySkills')}
-                </div>
-              </div>
-            )}
-            {asked && asked.shared.length > 0 && (
-              <div className="ss-note inf mb-2.5">
-                <Info size={16} />
-                <div className="flex-1">
-                  {t('install.url.sharedName', { names: asked.shared.join(', ') })}
-                </div>
-              </div>
-            )}
-            {asked && asked.missing.length > 0 && (
-              <div className="ss-note inf mb-2.5">
-                <Info size={16} />
-                <div className="flex-1">
-                  {t('install.url.notInSource', { names: asked.missing.join(', ') })}
-                </div>
-              </div>
-            )}
-            {/* Rows scroll inside the list frame, so the dialog keeps its height */}
-            <div className="ss-list !shadow-none flex flex-col">
-              <div className="max-h-[264px] overflow-y-auto">
-                {filtered.map((item) => (
-                  <div
-                    key={item.path}
-                    className={`ss-r !min-h-11 cursor-pointer ${selected.has(item.path) ? 'sel' : ''}`}
-                    onClick={(e) => {
-                      if (!(e.target as HTMLElement).closest('label')) toggle(item.path);
-                    }}
+        {/* The dialog's gap below is inside, so nothing jumps once the closed list is gone. */}
+        <Reveal open={found !== null && !tracking} className="-mx-1 -mt-1 -mb-3">
+          {found && (
+            <div className="px-1 pt-1 pb-3">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="flex items-center gap-3">
+                  <span className="text-[13px] font-semibold">
+                    {t('install.url.found', {
+                      items: countLabel(agents ? 'agent' : 'skill', found.items.length),
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    className="ss-more"
+                    onClick={() =>
+                      setSelected(allSelected ? new Set() : new Set(found.items.map((i) => i.path)))
+                    }
                   >
-                    <Checkbox
-                      label={sharesName(item) ? `${item.name} (${item.path})` : item.name}
-                      hideLabel
-                      checked={selected.has(item.path)}
-                      onChange={() => toggle(item.path)}
-                    />
-                    <span className="nm m w-[170px] shrink-0 truncate">{item.name}</span>
-                    <span className="flex min-w-0 flex-1 flex-col text-[13px] text-ink-2">
-                      {sharesName(item) && (
-                        <span className="font-mono [overflow-wrap:anywhere]">{item.path}</span>
-                      )}
-                      <span className="truncate">{item.description}</span>
-                    </span>
-                    {isDiscoveredInstalled(found.source, item) && (
-                      <span className="ss-st ok shrink-0 text-ok">Installed</span>
-                    )}
+                    {t(allSelected ? 'install.url.deselectAll' : 'install.url.selectAll')}
+                  </button>
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="text-[13px] text-ink-2">
+                    {t('install.url.selected', { count })}
+                  </span>
+                  {found.items.length > FOUND_PREVIEW && (
+                    <label className="ss-inp !h-[30px] w-[180px]">
+                      <Search size={14} className="shrink-0 text-ink-3" />
+                      <input
+                        value={filter}
+                        onChange={(e) => setFilter(e.target.value)}
+                        placeholder={t(
+                          agents ? 'install.url.filterAgents' : 'install.url.filterSkills',
+                        )}
+                        aria-label={t(
+                          agents ? 'install.url.filterAgents' : 'install.url.filterSkills',
+                        )}
+                      />
+                    </label>
+                  )}
+                </span>
+              </div>
+              {agents !== isAgent && (
+                <div className="ss-note inf mb-2.5">
+                  <Info size={16} />
+                  <div className="flex-1">
+                    {t(agents ? 'install.url.onlyAgents' : 'install.url.onlySkills')}
                   </div>
-                ))}
+                </div>
+              )}
+              {asked && asked.shared.length > 0 && (
+                <div className="ss-note inf mb-2.5">
+                  <Info size={16} />
+                  <div className="flex-1">
+                    {t('install.url.sharedName', { names: asked.shared.join(', ') })}
+                  </div>
+                </div>
+              )}
+              {asked && asked.missing.length > 0 && (
+                <div className="ss-note inf mb-2.5">
+                  <Info size={16} />
+                  <div className="flex-1">
+                    {t('install.url.notInSource', { names: asked.missing.join(', ') })}
+                  </div>
+                </div>
+              )}
+              {/* Rows scroll inside the list frame, so the dialog keeps its height */}
+              <div className="ss-list !shadow-none flex flex-col">
+                <div className="max-h-[264px] overflow-y-auto">
+                  {filtered.map((item) => (
+                    <div
+                      key={item.path}
+                      className={`ss-r !min-h-11 cursor-pointer ${selected.has(item.path) ? 'sel' : ''}`}
+                      onClick={(e) => {
+                        if (!(e.target as HTMLElement).closest('label')) toggle(item.path);
+                      }}
+                    >
+                      <Checkbox
+                        label={sharesName(item) ? `${item.name} (${item.path})` : item.name}
+                        hideLabel
+                        checked={selected.has(item.path)}
+                        onChange={() => toggle(item.path)}
+                      />
+                      <span className="nm m w-[170px] shrink-0 truncate">{item.name}</span>
+                      <span className="flex min-w-0 flex-1 flex-col text-[13px] text-ink-2">
+                        {sharesName(item) && (
+                          <span className="font-mono [overflow-wrap:anywhere]">{item.path}</span>
+                        )}
+                        <span className="truncate">{item.description}</span>
+                      </span>
+                      {isDiscoveredInstalled(found.source, item) && (
+                        <span className="ss-st ok shrink-0 text-ok">Installed</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </Reveal>
 
-        {canTrack && (
+        {showTrack && (
           <div className="flex flex-col gap-3">
             <div className="flex items-start gap-3.5">
               <Switch
@@ -1298,7 +1309,16 @@ export default function InstallDialog({
                 <span className="text-[13px] text-ink-2">{t('install.url.trackHint')}</span>
               </div>
             </div>
-            <TrackScene track={track} agents={isAgent} />
+            <TrackScene
+              track={track}
+              agents={found ? agents : isAgent}
+              repo={sourceRepo(src)}
+              found={found?.items ?? (nothing === src ? [] : null)}
+              picked={picked}
+              finding={busy === 'primary' && !found && !tracking}
+              into={into}
+              name={name.trim()}
+            />
           </div>
         )}
 
@@ -1367,6 +1387,9 @@ export default function InstallDialog({
     );
     foot = (
       <>
+        <span role="status" className="flex-1 text-[13px] text-ink-2">
+          {slow && t('install.url.slow')}
+        </span>
         <Button variant="ghost" onClick={requestClose} disabled={locked}>
           {t('common.cancel')}
         </Button>
