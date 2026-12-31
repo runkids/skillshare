@@ -108,6 +108,45 @@ func TestDetachSkillsTarget_CopyFailureKeepsLinks(t *testing.T) {
 	}
 }
 
+// The source entry is a symlink to a directory. Copying it has to follow the
+// link: opening the link itself fails with "is a directory".
+func TestDetachSkillsTarget_FollowsLinkedSourceDirectory(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "real", "ego-browser")
+	writeDetachFile(t, filepath.Join(real, "SKILL.md"), "notes")
+	source := filepath.Join(root, "source")
+	linked := filepath.Join(source, "ego-browser")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, linked); err != nil {
+		t.Skipf("symlinks not supported: %v", err)
+	}
+	target := filepath.Join(root, "target")
+	entry := filepath.Join(target, "ego-browser")
+	if err := os.Symlink(linked, entry); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := DetachSkillsTarget(target, DetachOptions{Source: source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(entry); err != nil {
+		t.Fatalf("copied entry: %v", err)
+	}
+	if info, err := os.Lstat(filepath.Join(entry, "SKILL.md")); err != nil || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("copied SKILL.md = %v, %v; want a regular file", info, err)
+	}
+	assertDetachContent(t, filepath.Join(entry, "SKILL.md"), "notes")
+	if !reflect.DeepEqual(report.CopiedBack, []string{entry}) {
+		t.Errorf("copied back = %v, want %v", report.CopiedBack, []string{entry})
+	}
+	if _, err := os.Lstat(linked); err != nil {
+		t.Fatalf("source link removed: %v", err)
+	}
+}
+
 func TestRestoreFolderLink_MissingSourceRemovesLink(t *testing.T) {
 	root := t.TempDir()
 	source, target := filepath.Join(root, "source"), filepath.Join(root, "target")

@@ -461,7 +461,8 @@ func mergeDirectories(plan *migrationPlan) error {
 	return nil
 }
 
-// copyDirectory copies a directory recursively
+// copyDirectory copies a directory recursively. A source that is itself a
+// symlink to a directory is copied as that directory, not opened as a file.
 func copyDirectory(src, dst string) error {
 	return copyDirectoryWithState(src, dst, map[string]bool{}, nil)
 }
@@ -605,6 +606,13 @@ func createPendingDirs(dir string, pending map[string]os.FileMode) error {
 
 // copyFile copies a single file
 func copyFile(src, dst string) error {
+	// The walk reports a symlink as the link itself. Opening one that leads to a
+	// directory fails with "is a directory", so copy what it leads to instead.
+	if info, err := os.Lstat(src); err == nil && utils.IsLinkMode(src, info.Mode()) {
+		if target, statErr := os.Stat(src); statErr == nil && target.IsDir() {
+			return copyDirectory(src, dst)
+		}
+	}
 	srcFile, err := os.Open(src)
 	if err != nil {
 		return err
