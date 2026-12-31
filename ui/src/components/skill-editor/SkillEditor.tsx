@@ -11,12 +11,8 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { api, ApiError, type Skill } from '../../api/client';
-import {
-  composeSkillMarkdown,
-  parseSkillMarkdown,
-  withBody,
-  type Frontmatter,
-} from '../../lib/frontmatter';
+import { parseSkillMarkdown, type Frontmatter } from '../../lib/frontmatter';
+import { applyEdits, sameValue } from '../../lib/frontmatterEdit';
 import { highlightLines } from '../../lib/highlight';
 import { parseRemoteURL } from '../../lib/parseRemoteURL';
 import { folderOf, formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
@@ -30,11 +26,15 @@ import PageHeader from '../PageHeader';
 import SegmentedControl from '../SegmentedControl';
 import { useToast } from '../Toast';
 import DiffView from './DiffView';
-import FrontmatterEditor, { DESC_BUDGET } from './FrontmatterEditor';
+import FrontmatterEditor, { DESC_BUDGET, MANUAL_ONLY } from './FrontmatterEditor';
 
 type Pane = 'edit' | 'split' | 'preview';
 
 const TOKEN_BUDGET = 5000;
+
+// The file as it was before the saves made in this page session. It counts only while the file is
+// still the one the last save wrote, so undoing an edit after a save gives the first text back.
+const beforeSaves = new Map<string, { saved: string; original: string }>();
 
 /** ATX headings outside code fences, with their level and line index in the body. */
 function outline(body: string) {
@@ -114,8 +114,15 @@ export default function SkillEditor({
   const [initialContent] = useState(content);
   const [version] = useState(contentVersion);
   const initial = useMemo(() => parseSkillMarkdown(initialContent), [initialContent]);
-  const [fm, setFm] = useState<Frontmatter>(() => migrateRootTargets({ ...initial.frontmatter }));
-  const [fmDirty, setFmDirty] = useState(false);
+  const opened = useMemo(() => migrateRootTargets(initial.frontmatter), [initial]);
+  const [fm, setFm] = useState<Frontmatter>(opened);
+  const [original] = useState(() => {
+    const last = beforeSaves.get(resourceId(resource));
+    const text = last?.saved === initialContent ? last.original : initialContent;
+    const parsed = parseSkillMarkdown(text);
+    return { text, body: parsed.body, frontmatter: migrateRootTargets(parsed.frontmatter) };
+  });
+  const manualOnly = original.frontmatter[MANUAL_ONLY];
   const [body, setBody] = useState(initial.body);
   const [source, setSource] = useState(resource.source ?? '');
   const [pane, setPane] = useState<Pane>('edit');
@@ -132,19 +139,18 @@ export default function SkillEditor({
 
   const kindName = resource.kind === 'agent' ? 'agent' : 'skill';
   const listPath = resource.kind === 'agent' ? '/agents' : '/skills';
-  const dirty = fmDirty || body !== initial.body;
+  // Moving a root `targets` is part of the user's edit, never a change of its own
+  const next =
+    body === original.body && sameValue(fm, original.frontmatter)
+      ? original.text
+      : applyEdits(
+          initial,
+          sameValue(fm, opened) ? initial.frontmatter : migrateRootTargets(fm),
+          body,
+        );
+  const dirty = next !== initialContent;
   const sourceChanged = source !== (resource.source ?? '');
   const pending = dirty || sourceChanged;
-  const next = fmDirty
-    ? composeSkillMarkdown(
-        migrateRootTargets(fm),
-        body,
-        undefined,
-        undefined,
-        initial.bom,
-        initial.rawFrontmatter,
-      )
-    : withBody(initial, body);
 
   const save = async () => {
     setSaving(true);
@@ -154,6 +160,7 @@ export default function SkillEditor({
       const saved = dirty
         ? await api.saveSkillContent(resourceId(resource), next, resource.kind, version)
         : undefined;
+      beforeSaves.set(resourceId(resource), { saved: next, original: original.text });
       setReviewing(false);
       toast(t('skillEditor.toast.saved', { name: resource.name }), 'success');
       onSaved(next, saved?.contentVersion ?? version);
@@ -300,10 +307,9 @@ export default function SkillEditor({
         <section>
           <FrontmatterEditor
             frontmatter={fm}
-            onChange={(v) => {
-              setFm(v);
-              setFmDirty(true);
-            }}
+            onChange={setFm}
+            manualOnlyOff={manualOnly === true ? null : (manualOnly ?? null)}
+            fileText={next}
             yaml={yaml}
             onYaml={setYaml}
           />
