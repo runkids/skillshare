@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
 import { hooksApi, type HookChange, type HookPlan } from '../../api/hooks';
 import { ToastProvider } from '../Toast';
 import HooksScope from './HooksScope';
-import HookDialog from './HookDialog';
+import HookEditor from './HookEditor';
+import { HookWindow } from './HookWindow';
 import HooksRemoveDialog from './HooksRemoveDialog';
 import HooksSyncDialog from './HooksSyncDialog';
 
@@ -79,13 +81,22 @@ const pickEvent = async (user: ReturnType<typeof userEvent.setup>, row: number, 
   await user.click(await screen.findByRole('option', { name: new RegExp(`^${event}`) }));
 };
 
-// Ticking stays in Targets; the target's own section is opened from the list.
+// A new hook starts with its first Agent ticked; ticking another opens it.
 const tickTarget = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
-  const nav = screen.getByRole('navigation', { name: 'Hook sections' });
-  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
-  await user.click(screen.getByRole('checkbox', { name: label }));
-  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
+  const box = screen.getByRole('checkbox', { name: label });
+  if (box.getAttribute('aria-checked') !== 'true') await user.click(box);
 };
+
+// What a sync would write is shown over the page, which has a button of the same name.
+const confirmation = async () =>
+  within((await screen.findByText('Preview changes')).closest<HTMLElement>('[role="dialog"]')!);
+
+// The page as the window shows it.
+const Editor = (props: Omit<ComponentProps<typeof HookEditor>, 'depth' | 'move'>) => (
+  <HookWindow>
+    <HookEditor {...props} depth={4} move="" />
+  </HookWindow>
+);
 
 const wrap = (ui: React.ReactNode) =>
   render(
@@ -114,18 +125,18 @@ describe('project scope in hooks dialogs', () => {
     vi.mocked(hooksApi.preview).mockResolvedValue(plan([mine('add')]));
     vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
     const onSaved = vi.fn();
-    wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
+    wrap(<Editor existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
     await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'PostToolUse');
     await user.type(screen.getByLabelText('Command 1'), './lint.sh');
-    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(screen.getByRole('button', { name: 'Save and sync' }));
     // Neither the global pending change nor the other project's conflict is shown or blocks this root.
-    const save = await screen.findByRole('button', { name: 'Save and sync' });
+    const save = (await confirmation()).getByRole('button', { name: 'Save and sync' });
     expect(screen.queryByText('o')).not.toBeInTheDocument();
     expect(save).toBeEnabled();
     await user.click(save);
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(true, 'lint', APP));
     expect(hooksApi.configure).toHaveBeenCalledTimes(1);
     expect(hooksApi.configure).toHaveBeenCalledWith(
       expect.objectContaining({ project: APP, name: 'lint' }),
@@ -137,15 +148,18 @@ describe('project scope in hooks dialogs', () => {
 
   it('keeps an extra command that has no command text and blocks saving', async () => {
     const user = userEvent.setup();
-    wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
+    wrap(<Editor existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
     await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
     await user.click(screen.getByRole('button', { name: 'Add command' }));
     expect(screen.getByLabelText('Command 2')).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save and sync' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Fix Claude before saving');
+    expect(hooksApi.save).not.toHaveBeenCalled();
+    expect(hooksApi.preview).not.toHaveBeenCalled();
   });
 
   it('keeps the preview current while its Save and sync is in flight', async () => {
@@ -158,16 +172,15 @@ describe('project scope in hooks dialogs', () => {
       }),
     );
     const onSaved = vi.fn();
-    wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
+    wrap(<Editor existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
     await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
-    await user.click(screen.getByRole('button', { name: 'Preview' }));
-    await user.click(await screen.findByRole('button', { name: 'Save and sync' }));
+    await user.click(screen.getByRole('button', { name: 'Save and sync' }));
+    await user.click((await confirmation()).getByRole('button', { name: 'Save and sync' }));
     await waitFor(() => expect(hooksApi.configure).toHaveBeenCalled());
-    expect(screen.queryByText(/changed since this preview/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save and sync' })).toBeDisabled();
+    expect((await confirmation()).getByRole('button', { name: 'Save and sync' })).toBeDisabled();
     finish();
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
@@ -178,16 +191,16 @@ describe('project scope in hooks dialogs', () => {
       .mockResolvedValueOnce({ ...plan([mine('add')]), revision: 'rev-1' })
       .mockResolvedValueOnce({ ...plan([mine('add')]), revision: 'rev-2' });
     vi.mocked(hooksApi.configure).mockResolvedValue({ applied: [], backupIds: [] });
-    wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
+    wrap(<Editor existingNames={[]} project={APP} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
     await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'Stop');
     await user.type(screen.getByLabelText('Command 1'), 'true');
-    await user.click(screen.getByRole('button', { name: 'Preview' }));
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Save and sync' }));
+    await user.click((await confirmation()).getByRole('button', { name: 'Back' }));
     await user.type(screen.getByLabelText('Command 1'), ' --x');
-    await user.click(screen.getByRole('button', { name: 'Preview' }));
-    await user.click(await screen.findByRole('button', { name: 'Save and sync' }));
+    await user.click(screen.getByRole('button', { name: 'Save and sync' }));
+    await user.click((await confirmation()).getByRole('button', { name: 'Save and sync' }));
     await waitFor(() =>
       expect(hooksApi.configure).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'lint' }),
@@ -257,16 +270,16 @@ describe('project scope in hooks dialogs', () => {
     vi.mocked(hooksApi.configure).mockRejectedValueOnce(new Error('preview is stale'));
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     const onSaved = vi.fn();
-    wrap(<HookDialog existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
+    wrap(<Editor existingNames={[]} project={APP} onClose={vi.fn()} onSaved={onSaved} />);
     await user.type(screen.getByLabelText('Name'), 'lint');
     await tickTarget(user, 'Claude');
     await pickEvent(user, 1, 'PostToolUse');
     await user.type(screen.getByLabelText('Command 1'), './lint.sh');
-    await user.click(screen.getByRole('button', { name: 'Preview' }));
-    await user.click(await screen.findByRole('button', { name: 'Save and sync' }));
+    await user.click(screen.getByRole('button', { name: 'Save and sync' }));
+    await user.click((await confirmation()).getByRole('button', { name: 'Save and sync' }));
     expect(await screen.findByText('preview is stale')).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click((await confirmation()).getByRole('button', { name: 'Back' }));
     expect(screen.getByLabelText('Command 1')).toHaveValue('./lint.sh');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>

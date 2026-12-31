@@ -4,7 +4,7 @@ import AgentIcon from './AgentIcon';
 import { Select, type SelectOption } from './Select';
 
 interface Props extends Omit<ComponentProps<typeof Select>, 'options' | 'search'> {
-  /** What to list: the value is the tool's name, which also picks its logo. */
+  /** What to list: the value is the tool's name, which also picks its logo unless it has one. */
   agents: SelectOption[];
 }
 
@@ -17,7 +17,7 @@ export default function AgentSelect({ agents, ...rest }: Props) {
       options={agents.map((a) => ({
         ...a,
         // An entry for every tool at once has no logo of its own.
-        icon: a.value && <AgentIcon target={a.value} size={rest.values ? 13 : 16} />,
+        icon: a.icon ?? (a.value && <AgentIcon target={a.value} size={rest.values ? 13 : 16} />),
       }))}
       search={{
         placeholder: t('projects.tools.search'),

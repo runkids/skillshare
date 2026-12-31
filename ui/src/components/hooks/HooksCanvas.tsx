@@ -37,7 +37,7 @@ import { brokenHooks, type HookOwner, type ModelHook } from './hooksModel';
 import { agentOfKey, isCodeAgent, keyLabel, rootName } from './hooksView';
 
 /** Said under an Agent's name when it needs something before its hooks run. */
-const NOTES = ['claude', 'codex', 'git', 'opencode', 'pi', 'omp', 'amp'];
+const NOTES = ['claude', 'codex', 'git', 'opencode', 'pi', 'pi-roam', 'omp', 'amp'];
 /** Whether an Agent has moments on the conversation line. */
 const talks = (agent: string) => agent !== 'git' && !isCodeAgent(agent);
 

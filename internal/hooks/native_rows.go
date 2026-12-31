@@ -159,7 +159,7 @@ func (s *Service) nativeSources(state ledger) []nativeSource {
 			}
 		}
 		if agent == "copilot" || t.Kind == KindCode {
-			out = append(out, nativeSource{target: t.Name, agent: agent, path: path, names: sc.unownedFiles(agent, path, state), importable: true, native: true})
+			out = append(out, nativeSource{target: t.Name, agent: agent, path: path, names: sc.unownedFiles(agent, path, state), importable: agent != "pi-roam", native: true})
 			continue
 		}
 		if doc, _, err := sc.readDoc(agent, path); err == nil && doc != nil {
@@ -346,6 +346,9 @@ func (b *rowBuilder) add(s *Service, root string) {
 				row := base
 				row.Source, row.Path = name, filepath.Join(src.path, name)
 				row.Rule = &External{File: name}
+				if src.agent == "pi-roam" {
+					row.Files = []HookFile{{Path: roamWorkerPath(row.Path)}}
+				}
 				if info, err := os.Stat(row.Path); err == nil && info.Mode().IsRegular() {
 					row.Files = []HookFile{{Path: row.Path}}
 				}
@@ -361,6 +364,9 @@ func (b *rowBuilder) add(s *Service, root string) {
 		r := b.state.Records[key]
 		def, _ := targetDef(s.agentOf(r.Target))
 		if r.Root != root || r.Event != "" || def.Kind != KindCode || filepath.Ext(r.Path) != ".ts" || !exists(r.Path) || r.Owner != b.source.ConfigPath {
+			continue
+		}
+		if s.agentOf(r.Target) == "pi-roam" && filepath.Base(r.Path) != roamWorker {
 			continue
 		}
 		b.push(NativeHook{Target: r.Target, Path: r.Path, Project: root, Entry: r.Entry, Source: filepath.Base(r.Path), Files: []HookFile{{Path: r.Path}}}, r.Path)

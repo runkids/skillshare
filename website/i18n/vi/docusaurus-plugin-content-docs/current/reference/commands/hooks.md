@@ -31,11 +31,10 @@ khi trình duyệt mở dashboard bằng `localhost`, một địa chỉ IP ho�
 và ở những Agent nào, kèm bản xem trước cuộc trò chuyện và nội dung mà sync sẽ ghi.
 **Nhờ AI viết** đưa cho bạn một prompt để dán vào bất kỳ AI nào, rồi đọc câu trả lời của nó vào
 form; không có gì chạy cho tới khi bạn lưu và sync. **Dán cấu hình có sẵn** đọc các hook
-sao chép từ nơi khác.
+sao chép từ nơi khác, dù là cấu hình hay code.
 
-**Trình sửa đầy đủ** có mọi trường. Nó liệt kê các phần ở bên trái, mỗi phần kèm những gì nó đang chứa:
-**Tên và mô tả**, **Targets**, rồi một phần cho mỗi target đã chọn về những gì nó
-chạy. Khi một target dạng lệnh đang trống và một target đã chọn khác có lệnh,
+**Trình sửa đầy đủ** có mọi trường. Chọn các target ở bên phải; bên trái cho thấy mỗi target
+chạy gì, và mỗi target có một tab khi bạn chọn nhiều hơn một. Khi một target dạng lệnh đang trống và một target đã chọn khác có lệnh,
 nó đề nghị sao chép chúng. Nếu một bộ lọc `matcher` không thể chuyển sang target
 nhận, hộp thoại nêu tên các sự kiện bị ảnh hưởng và đề nghị sao chép mà không có các bộ lọc đó.
 Bộ lọc `Interrupt` của Claude Code khớp với source (`user`, `session`, hoặc
@@ -94,16 +93,17 @@ loại bỏ nó. Nhập chỉ đọc cấu hình hoặc mã và không bao giờ
 `hooks list` cũng hiển thị các source mà một Agent tải nhưng nhập không bao giờ đọc: các bảng
 `[hooks]` nội tuyến của Codex trong `config.toml`, `hooks/pre` và `hooks/post` của OMP,
 `hooks/hooks.json` cũ của Droid, `settings.local.json` của Claude trong một dự án,
-file được quản lý mà `managed_hooks_path` của Muse nêu tên, và hook cấu hình Git. Chúng hiển thị là `left as is` thay vì `not managed`, mang
+file được quản lý mà `managed_hooks_path` của Muse nêu tên, các thư mục plugin Pi Roam có hook trong
+`worker.ts` hoặc `src/worker.ts` (cả `.tsx`), và hook cấu hình Git. Chúng hiển thị là `left as is` thay vì `not managed`, mang
 `"importable": false` trong `--json`, và xuất hiện trong dashboard mà không có nút Review.
 
-Hộp thoại **Hooks trong các target** của dashboard, nằm dưới **Ai ghi hook**, mở mà không có hook nào được chọn; chọn những hook
+Hộp thoại **Hooks trong các target** của dashboard, nằm dưới **Ai ghi hook** khi có hook hoặc rule bỏ qua để liệt kê, mở mà không có hook nào được chọn; chọn những hook
 cần nhập. Nó cũng có thể chỉnh sửa hoặc gỡ bỏ một hook trong file cài đặt của Agent của nó
 mà không nhập nó. Điều này hoạt động với mọi Agent mà hook của chúng là
 cấu hình: các sự kiện trong một file cài đặt (Claude, Codex, Gemini, Cursor, Qwen,
 Muse, và `hooks.json` của Droid), một khối có tên của Antigravity, hoặc một file hook Copilot,
 nơi việc gỡ bỏ hook sẽ xóa file đó. Hook là mã (Pi, Oh My Pi,
-Amp, OpenCode) phải được nhập trước. Hộp thoại hiển thị diff của file trước khi
+Amp, OpenCode) phải được nhập trước; thư mục plugin Pi Roam chỉ được hiển thị. Hộp thoại hiển thị diff của file trước khi
 bất cứ thứ gì được ghi và backup file; hook vẫn không được quản lý.
 
 Thêm, chỉnh sửa, nhập, bật, tắt và gỡ bỏ chỉ lưu source trừ khi `--sync`
@@ -147,7 +147,7 @@ skillshare hooks remove check --keep-files
 Điều này gỡ `check` khỏi source và quên những đăng ký gốc và
 file nào Skillshare đã ghi cho nó. Không có file Agent nào thay đổi. Từ đó trở đi những mục đó
 là của bạn: sync không gỡ bỏ cũng không cập nhật chúng, và `hooks import` đề nghị chúng
-lại. `--keep-files` không thể kết hợp với `--sync`. Hộp thoại gỡ bỏ của dashboard
+lại, trừ thư mục plugin Pi Roam. `--keep-files` không thể kết hợp với `--sync`. Hộp thoại gỡ bỏ của dashboard
 đề nghị nó dưới dạng **Stop managing**, trên trang Hooks và trong tab **Hooks** của một dự án.
 **Remove from source only** thì khác: lần sync tiếp theo xóa
 các mục của hook khỏi các file Agent.
@@ -190,7 +190,7 @@ mà rule khớp; một hook còn có handler prompt hoặc HTTP vẫn không đ�
 Với Copilot, cả `bash` và `powershell` phải khớp, và một file hook chỉ được tính
 khi mọi hook trong đó khớp, vì nó được nhập toàn bộ. Một rule `file` khớp với
 tên của một file mã (Pi, Oh My Pi, Amp, OpenCode), một thư mục gói OpenCode v2,
-hoặc một file hook Copilot, không phải đường dẫn. `moshi-hooks*.ts` chỉ khớp file `.ts`;
+một thư mục plugin Pi Roam hoặc một file hook Copilot, không phải đường dẫn. `moshi-hooks*.ts` chỉ khớp file `.ts`;
 `moshi-hooks*` còn khớp một thư mục như `moshi-hooks-tui`.
 
 Hook khớp hiển thị là `external` trong `hooks list`, không có `!`. `--json` liệt kê
@@ -296,13 +296,13 @@ vẫn ở trên một dòng.
 | `enabled` | Mặc định là true; false giữ lại source và gỡ bỏ các đầu ra thuộc sở hữu không thay đổi ở lần sync tiếp theo |
 | `bindings` | Map từ ID Agent gốc tới binding |
 | `bindings.AGENT.events` | Map sự kiện gốc cho Agent dạng lệnh/cấu hình |
-| `bindings.AGENT.code` | Source extension/plugin gốc được cung cấp cho Pi, OMP, Amp hoặc OpenCode |
+| `bindings.AGENT.code` | Source extension/plugin gốc được cung cấp cho Pi, Pi Roam, OMP, Amp hoặc OpenCode |
 | `bindings.AGENT.codeFile` | Thay cho `code`: một đường dẫn, tương đối với thư mục của cấu hình, mà nội dung của nó được dùng làm `code` |
 | `bindings.git.commands` | Hook cấu hình Git có tên: `events`, `command`, `parallel` tùy chọn |
 | `bindings.AGENT.files` | File script UTF-8 tùy chọn cho binding lệnh, khóa theo tên file tương đối; một giá trị là nội dung hoặc `{from: path}`, được đọc như `codeFile` |
 
 ID Agent là `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`,
-`antigravity`, `muse`, `pi`, `omp`, `amp`, `opencode` và `git`. `factory` được chấp nhận làm bí danh cho
+`antigravity`, `muse`, `pi`, `pi-roam`, `omp`, `amp`, `opencode` và `git`. `factory` được chấp nhận làm bí danh cho
 `droid`, và `antigravity-cli` cùng `agy` cho `antigravity`. Một binding cũng có thể
 nêu tên một target tài khoản được khai báo dưới `targets` trong chế độ toàn cục.
 Giữ tên sự kiện, matcher, loại handler, lệnh, đơn vị thời gian chờ và payload
@@ -310,11 +310,11 @@ theo định dạng gốc của từng Agent. Skillshare không dịch hành vi 
 sang của Agent khác. Tên sự kiện được kiểm tra đối chiếu với các sự kiện được tài liệu hóa của từng Agent dạng lệnh:
 một tên không xác định, như `Stopp` viết sai, là một
 cảnh báo trong bản xem trước và trong `warnings` của kế hoạch, không bao giờ là yếu tố chặn sync, vì
-Agent bổ sung sự kiện theo thời gian. Mã Pi, OMP, Amp và OpenCode không được kiểm tra.
+Agent bổ sung sự kiện theo thời gian. Mã Pi, Pi Roam, OMP, Amp và OpenCode không được kiểm tra.
 
-Pi, OMP, Amp và OpenCode dùng API extension/plugin riêng của chúng. Cung cấp mã khớp với
+Pi, Pi Roam, OMP, Amp và OpenCode dùng API extension/plugin riêng của chúng. Cung cấp mã khớp với
 phiên bản Agent đã cài đặt, bao gồm các import của nó. Skillshare ghi nó vào một
-file `skillshare-NAME.ts` chuyên dụng (OpenCode v1), hoặc một gói thư mục OpenCode v2, mà không sinh ra một môi trường chạy hook phổ quát.
+file `skillshare-NAME.ts` chuyên dụng (OpenCode v1), một gói thư mục OpenCode v2 hoặc một [thư mục plugin Pi Roam](#pi-roam), mà không sinh ra một môi trường chạy hook phổ quát.
 
 Mã và script dài hơn có thể nằm trong file riêng, mà tsconfig, shellcheck hoặc
 một trình chỉnh sửa có thể kiểm tra. Dùng `codeFile` thay cho `code`, và `{from: path}` thay cho một
@@ -379,6 +379,70 @@ tự nêu tên thư mục vẫn hoạt động. Với Git, xem [Git hooks](#git-
 v0.38.10 trở về trước chỉ thay `{files}` cho Git. Các máy dùng chung một cấu hình nhưng chạy
 phiên bản khác nhau sẽ lần lượt ghi đè lệnh như vậy, vì vậy hãy cập nhật tất cả trước.
 
+### Binding mã Pi Roam {#pi-roam}
+
+Pi Roam (1.12 trở lên) chạy hook từ plugin: một thư mục có `plugin.json` và một
+`worker.ts` thêm một harness extension. Cung cấp `worker.ts` dưới dạng `bindings.pi-roam.code`
+và Skillshare ghi toàn bộ thư mục `~/.config/pi/plugins/skillshare-NAME/`
+(`$XDG_CONFIG_HOME/pi/plugins/` trên Linux khi biến đó được đặt):
+
+| File | Nội dung |
+|---|---|
+| `worker.ts` | Mã của bạn, giữ nguyên |
+| `plugin.json` | name, title và description của plugin |
+| `plugin.ts` | Export `hookPlugin`, tên riêng của plugin, để `worker.ts` import |
+
+```yaml
+hooks:
+  entries:
+    no-rm-rf:
+      bindings:
+        pi-roam:
+          code: |
+            import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
+            import { defineExtension, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+            import { HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
+            import { hookPlugin } from "./plugin.ts";
+
+            const id = hookPlugin.id("hooks");
+
+            export default defineFacet((host) => {
+              contribute(host, id, (self) => {
+                self.contribute(HarnessPlugins, [
+                  defineExtension({
+                    name: id,
+                    hooks: [
+                      hook(ToolTask, {
+                        beforeTool: (call) =>
+                          call.name === "bash" && String(call.arguments.command).includes("rm -rf")
+                            ? { block: "rm -rf is not allowed" }
+                            : undefined,
+                      }),
+                    ],
+                  }),
+                ]);
+              });
+            });
+```
+
+Lấy id từ `hookPlugin`, như ở trên: Pi Roam bỏ qua plugin có id mà plugin khác đã dùng.
+Xem [hướng dẫn harness](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md)
+để biết các hook khác.
+
+Pi Roam đang chạy giữ các plugin đã tải. Sau khi sync, nhấn **Apply** trong Pi Roam hoặc chạy
+`pi-roam apply`; Skillshare không khởi động lại nó và cũng không kiểm tra mã có biên dịch được không. Pi Roam tải các
+plugin này cho toàn bộ máy và không có plugin riêng cho từng dự án, nên binding bị từ chối trong chế độ dự án,
+dưới `hooks.projects` và trên một tài khoản.
+
+Mọi máy dùng chung cấu hình này cần một bản phát hành Skillshare biết `pi-roam`: bản cũ hơn
+báo Agent không được hỗ trợ và không sync hook nào. Để đưa lại một hook đã gỡ, hãy thêm nó lần nữa;
+mỗi bản sao lưu khôi phục một file của thư mục, không phải toàn bộ plugin.
+
+Skillshare chỉ ghi `worker.ts` của một hook. Plugin còn có trang, dữ liệu lưu trữ hoặc
+lời nhắc phê duyệt là một plugin hoàn chỉnh: cài đặt nó bằng
+[`plugin add`](./plugin.md#pi-roam). Thư mục plugin bạn tự tạo xuất hiện trong `hooks list` khi
+file worker của chúng thêm một hook, và không bao giờ bị nhập hay gỡ bỏ.
+
 ### Binding mã Oh My Pi {#omp}
 
 Dùng `bindings.omp.code` với API extension của phiên bản OMP đã cài đặt của bạn.
@@ -416,6 +480,7 @@ bạn cung cấp. Kiểm tra các đường dẫn chính xác trong bản xem tr
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | Khối hook có tên, mỗi hook một khối |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json` (mặc định `~/.config/muse/…`) | `.muse/hooks.json` | Map sự kiện `hooks` với các nhóm matcher |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Mã extension gốc |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` (Linux: `$XDG_CONFIG_HOME/pi/plugins/…` khi được đặt) | không có | Thư mục plugin có `worker.ts` (xem ở trên) |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Mã extension OMP gốc |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Mã plugin gốc |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | File v1; gói thư mục v2 (xem bên dưới) |

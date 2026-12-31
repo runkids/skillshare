@@ -217,7 +217,7 @@ Target **universal** (`&#126;/.agents/skills`) là thư mục agent dùng chung 
 
 ## Pi Roam
 
-[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam)
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam) · [Pi Roam hooks](../commands/hooks.md#pi-roam)
 
 Chọn `pi-roam` trong mục tiêu hoặc dự án. Trên macOS, Skillshare cũng phát hiện Pi Roam.app trong ~/Applications hoặc /Applications. Pi CLI và Roam dùng chung `.pi/skills` của dự án và cả hai đều đọc được các kỹ năng ở đó. Kỹ năng toàn cục của Roam vẫn ở `~/.config/pi/skills` khi đặt `PI_CODING_AGENT_DIR`. Quản lý plugin Roam và MCP riêng. Dùng Extras để chia sẻ một tệp Markdown có sẵn làm lời nhắc.
 

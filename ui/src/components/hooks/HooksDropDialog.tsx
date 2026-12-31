@@ -93,7 +93,7 @@ export default function HooksDropDialog({
       preventClose={running}
       ariaLabel={title}
     >
-      <DialogHeader title={title} subtitle={t('hooks.board.drop.subtitle')} />
+      <DialogHeader title={title} />
       <div className="db">
         {files.map((path) => {
           const own = hooks.filter((h) => h.path === path);

@@ -136,9 +136,9 @@ export function HooksConfigView({
           <span className="flex-1">{t('hooks.viewConfigNoAgents')}</span>
         </div>
       )}
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-4 max-sm:flex-col max-sm:items-stretch">
         <div
-          className="mt-2 flex max-h-[420px] w-[212px] shrink-0 flex-col gap-0.5 overflow-y-auto"
+          className="mt-2 flex max-h-[420px] w-[212px] shrink-0 max-sm:w-auto flex-col gap-0.5 overflow-y-auto"
           onKeyDown={move}
         >
           {item(
@@ -216,9 +216,13 @@ export function HooksConfigDialog({
       className="!max-w-[880px]"
     >
       <DialogHeader
-        title={t('hooks.viewConfig')}
-        subtitle={mutation.name}
-        subtitleProps={{ className: 'truncate font-mono text-xs text-ink-3' }}
+        titleClassName="min-w-0 truncate"
+        title={
+          <>
+            {t('hooks.viewConfig')}{' '}
+            <span className="font-mono text-[13px] font-normal text-ink-2">{mutation.name}</span>
+          </>
+        }
         onClose={onClose}
       />
       <div className="db">

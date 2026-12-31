@@ -106,17 +106,11 @@ export default function HooksSyncDialog({
       preventClose={running}
       ariaLabel={title}
     >
-      <DialogHeader
-        title={done ? t('syncPreview.titleComplete') : title}
-        subtitle={
-          !done
-            ? replacing.length > 0
-              ? t('hooks.takeoverMessage')
-              : t(project ? 'hooks.syncDialog.subtitle' : 'hooks.syncDialog.globalSubtitle')
-            : null
-        }
-      />
+      <DialogHeader title={done ? t('syncPreview.titleComplete') : title} />
       <div className="db">
+        {!done && replacing.length > 0 && (
+          <p className="text-[13px] text-ink-2">{t('hooks.takeoverMessage')}</p>
+        )}
         {done ? (
           <div className="ss-note inf">
             <CircleCheck size={16} />

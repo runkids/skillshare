@@ -146,7 +146,8 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 			plain, owned := ext.copilotFiles(path, sc.unownedFiles(agent, path, state))
 			add(t.Name, path, plain, owned, true)
 		case t.Kind == KindCode:
-			addFiles(t.Name, path, sc.unownedFiles(agent, path, state), true)
+			// A Pi Roam plugin can hold more than hooks, so it is listed and never taken over.
+			addFiles(t.Name, path, sc.unownedFiles(agent, path, state), agent != "pi-roam")
 		default:
 			doc, _, err := sc.readDoc(agent, path)
 			if err != nil || doc == nil {
@@ -282,6 +283,14 @@ func (s *Service) unownedFiles(target, dir string, state ledger) []string {
 	for _, e := range entries {
 		name := e.Name()
 		ext := filepath.Ext(name)
+		if target == "pi-roam" {
+			worker := roamWorkerPath(filepath.Join(dir, name))
+			owned := func(key string) bool { return sameExistingFile(state.Records[key].Path, worker) }
+			if worker != "" && !slices.ContainsFunc(sortedKeys(state.Records), owned) {
+				names = append(names, name)
+			}
+			continue
+		}
 		if target == "opencode" && e.IsDir() {
 			// Only OpenCode v2 loads a directory as a plugin.
 			if packages == nil {
@@ -705,6 +714,9 @@ func (s *Service) importCode(target string, req ImportRequest, state ledger, ext
 		return nil, err
 	}
 	out := []Candidate{}
+	if target == "pi-roam" {
+		return out, nil
+	}
 	files, _ := ext.files(s.unownedFiles(target, dir, state))
 	for _, file := range files {
 		path := filepath.Join(dir, file)

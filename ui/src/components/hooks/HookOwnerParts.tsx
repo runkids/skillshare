@@ -82,11 +82,7 @@ export function HookCommand({ text, whole }: { text: string; whole?: boolean }) 
         maxWidth="4xl"
         ariaLabel={t('hooks.board.command')}
       >
-        <DialogHeader
-          title={t('hooks.board.command')}
-          className="!items-center"
-          onClose={() => setAll(false)}
-        />
+        <DialogHeader title={t('hooks.board.command')} onClose={() => setAll(false)} />
         <div className="db">
           <div className="flex justify-end">{copy}</div>
           <div className="ss-pre whitespace-pre-wrap font-mono text-[12.5px] leading-[1.7] [overflow-wrap:anywhere]">

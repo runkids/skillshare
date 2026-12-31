@@ -45,7 +45,7 @@ export default function HooksImportEditor({
   const t = useT();
   const { data: catalog } = useQuery(catalogQuery);
   const [draft, setDraft] = useState(() => bindingToDraft(agent, { events }));
-  const [tabsHost, setTabsHost] = useState<HTMLElement | null>(null);
+  const [modeHost, setModeHost] = useState<HTMLElement | null>(null);
   const check = checkBinding(agent, draft);
   const done = () => {
     const edited = draftToBinding(agent, draft).events ?? {};
@@ -65,12 +65,12 @@ export default function HooksImportEditor({
           <span className="text-ink-2">{label} / </span>
           <span className="font-mono text-[13px] font-semibold">{title}</span>
         </span>
-        <span ref={setTabsHost} className="shrink-0" />
+        <span ref={setModeHost} className="shrink-0" />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <HookBindingEditor
           cards
-          tabsHost={tabsHost}
+          modeHost={modeHost}
           agent={agent}
           name={title}
           draft={draft}
