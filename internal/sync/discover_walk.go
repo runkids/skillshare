@@ -17,14 +17,17 @@ import (
 
 // discoverOptions controls the behavior of discoverSourceSkillsInternal.
 type discoverOptions struct {
-	parseFrontmatter bool                   // parse SKILL.md frontmatter for targets
-	collectIgnored   bool                   // collect ignored skill paths into IgnoreStats
-	collectTracked   bool                   // collect tracked repo paths (for Lite mode)
-	collectContext   bool                   // compute DescChars/BodyChars during walk (for analyze)
-	includeIgnored   bool                   // include ignored skills in results with Disabled=true
-	fileIgnore       *skillignore.Matcher   // copy-sync file ignores; hidden-files skips what they match
-	pruneDir         func(path string) bool // skips a folder below the root it returns true for
-	walk             sourcewalk.Options
+	failOnWalkError     bool
+	parseFrontmatter    bool                   // parse SKILL.md frontmatter for targets
+	collectIgnored      bool                   // collect ignored skill paths into IgnoreStats
+	collectTracked      bool                   // collect tracked repo paths (for Lite mode)
+	collectContext      bool                   // compute DescChars/BodyChars during walk (for analyze)
+	includeIgnored      bool                   // include ignored skills in results with Disabled=true
+	includeDependencies bool                   // count what a whole-source link exposes, without delivering it separately
+	forAudit            bool                   // also inspect staging folders and skill dependencies
+	fileIgnore          *skillignore.Matcher   // copy-sync file ignores; hidden-files skips what they match
+	pruneDir            func(path string) bool // skips a folder below the root it returns true for
+	walk                sourcewalk.Options
 }
 
 var (
@@ -185,8 +188,12 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 		}
 	}
 
+	var dependencyRoot string
 	visit := func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			if opts.failOnWalkError {
+				return err
+			}
 			return nil // Skip inaccessible paths
 		}
 
@@ -203,8 +210,18 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 		// Skip .git and nested target dotdirs (.claude, .cursor, ...) so a skill
 		// that ships its own target copies is not re-discovered as nested skills.
-		if (info.IsDir() && info.Name() == ".git") || sourcewalk.SkipTargetDotDir(walkRoot, path, info) {
+		if (info.IsDir() && info.Name() == ".git") || sourcewalk.SkipTargetDotDir(walkRoot, path, info) ||
+			(!opts.forAudit && sourcewalk.SkipStagingDir(walkRoot, path, info)) {
 			return filepath.SkipDir
+		}
+		if !opts.forAudit && sourcewalk.SkipSkillDependencies(walkRoot, path, info) {
+			if !opts.includeDependencies {
+				return filepath.SkipDir
+			}
+			// The walk is depth first. Keep the outer root across nested packages.
+			if dependencyRoot == "" || !strings.HasPrefix(path, dependencyRoot) {
+				dependencyRoot = path + string(filepath.Separator)
+			}
 		}
 		if opts.pruneDir != nil && info.IsDir() && path != walkRoot && opts.pruneDir(path) {
 			return filepath.SkipDir
@@ -346,7 +363,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 			}
 
 			variantRouting := false
-			if len(targets) == 0 && (opts.parseFrontmatter || opts.collectContext) {
+			if targets == nil && (opts.parseFrontmatter || opts.collectContext) {
 				if variantAgent != "" {
 					targets = []string{variantAgent}
 					variantRouting = true
@@ -374,6 +391,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 				Description:    ctx.Description,
 				ManualOnly:     ctx.ManualOnly,
 				LintIssues:     lintIssues,
+				dependency:     dependencyRoot != "" && strings.HasPrefix(path, dependencyRoot),
 				Disabled:       disabled,
 			})
 		}
@@ -462,20 +480,22 @@ func walkRepoAgentsSkills(walkRoot string, repoRoots map[string]bool, skills []D
 	return nil
 }
 
-// applyTargetOverrides replaces the frontmatter targets of tracked-repo skills
-// with the overrides stored in the source's .metadata.json, so every consumer
-// of discovery sees the same effective targets. An empty override means all
-// targets.
+// applyTargetOverrides replaces the frontmatter targets of tracked-repo and
+// installed skills with the overrides stored in the source's .metadata.json,
+// so every consumer of discovery sees the same effective targets. An empty
+// override means all targets.
 func applyTargetOverrides(skills []DiscoveredSkill, sourceDir string) {
-	var overrides map[string][]string
-	loaded := false
+	if len(skills) == 0 {
+		return
+	}
+	repos, installed := install.LoadEffectiveTargetOverrides(sourceDir)
+	if len(repos) == 0 && len(installed) == 0 {
+		return
+	}
 	for i := range skills {
-		if !skills[i].IsInRepo {
-			continue
-		}
-		if !loaded {
-			overrides = install.LoadTargetOverrides(sourceDir)
-			loaded = true
+		overrides := installed
+		if skills[i].IsInRepo {
+			overrides = repos
 		}
 		targets, ok := overrides[skills[i].RelPath]
 		if !ok {

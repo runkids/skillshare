@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"time"
 
 	ghclient "skillshare/internal/github"
 )
@@ -60,7 +61,7 @@ func BuildChecksumsURL(ver string) string {
 // FetchLatestRelease fetches the latest release from GitHub with full asset info.
 // Uses the centralized github client which supports GITHUB_TOKEN, GH_TOKEN,
 // and `gh auth token` fallback.
-func FetchLatestRelease() (*Release, error) {
+func FetchLatestRelease(timeout time.Duration) (*Release, error) {
 	url := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", githubRepo)
 
 	req, err := ghclient.NewRequest(url)
@@ -69,6 +70,7 @@ func FetchLatestRelease() (*Release, error) {
 	}
 
 	client := ghclient.NewClient()
+	client.Timeout = timeout
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("network error: %w", err)
@@ -93,8 +95,8 @@ func FetchLatestRelease() (*Release, error) {
 }
 
 // FetchLatestVersionOnly fetches just the version string (for background checks)
-func FetchLatestVersionOnly() (string, error) {
-	release, err := FetchLatestRelease()
+func FetchLatestVersionOnly(timeout time.Duration) (string, error) {
+	release, err := FetchLatestRelease(timeout)
 	if err != nil {
 		return "", err
 	}

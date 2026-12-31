@@ -13,6 +13,14 @@
         }
       ]
     },
+    "install-sources": {
+      "description": "Change installs, checks or updates from HTTPS archives or a CLI's own install command, or how the dashboard lists a Git repository.",
+      "sources": [
+        {
+          "path": "wiki/install-sources.md"
+        }
+      ]
+    },
     "cli-development": {
       "description": "Add or change Go CLI commands, flags, handlers, TUIs, or mutating behavior.",
       "sources": [
@@ -49,6 +57,30 @@
         },
         {
           "path": "website/AGENTS.md"
+        }
+      ]
+    },
+    "motion": {
+      "description": "Design or build an animation that explains what a dashboard feature does.",
+      "sources": [
+        {
+          "path": "wiki/motion.md"
+        }
+      ]
+    },
+    "feature-guide": {
+      "description": "Add or change a film in the dashboard's feature guide; check it with every new feature or harder screen.",
+      "sources": [
+        {
+          "path": "wiki/feature-guide.md"
+        }
+      ]
+    },
+    "memory": {
+      "description": "Change shared memory notes: internal/memory, extras memory, reading guidance, or the dashboard Memory tab.",
+      "sources": [
+        {
+          "path": "wiki/memory.md"
         }
       ]
     },

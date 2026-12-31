@@ -43,6 +43,7 @@ skillshare 的目錄配置與檔案位置。
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # claude 的 skills 備份
 │   │   ├── claude-agents/   # claude 的 agents 備份
+│   │   ├── .claude.origin.json # claude/ 的來源（每個備份一個）
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
@@ -53,15 +54,25 @@ skillshare 的目錄配置與檔案位置。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # 在這台電腦同意過的指令
+├── handoffs/                # 依範圍分開的本機交接
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 原始檔與還原點
+├── hooks/                   # Hook 狀態與鎖定
+├── bundles/                 # 依設定分開的套件組狀態
 ├── projects/                # 本機專案註冊及鎖定
 │   ├── <config-identity>.yaml # 本機專案註冊表
 │   └── <config-identity>.lock # 序列化專案修改
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # 已安裝 plugin 的副本；`plugin prune` 會把沒人使用的移到垃圾桶
+│   ├── pi-projects/         # Skillshare 改過 Pi 設定的 project；`plugin prune` 會檢查它們
 │   ├── state.json           # 本機 plugin 回執、遷移提示與選擇
 │   └── .operation.lock
 ├── logs/                    # 操作記錄（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全性 audit 掃描
+├── log-locks/               # 變更記錄時使用的鎖定
 ├── listing/
 │   ├── state.json           # sync 寫入的 Agent skill 清單鍵（skills.listing_budget）
 │   ├── operation.lock       # 確保同一時間只有一個 sync 寫入這些鍵
@@ -84,6 +95,8 @@ skillshare 的目錄配置與檔案位置。
 ```
 
 Windows 上的專案註冊及鎖定預設存放在 `%LOCALAPPDATA%\skillshare\state\projects\`。明確設定 `XDG_STATE_HOME` 後，所有平台均使用 `$XDG_STATE_HOME/skillshare/projects/`。請將此目錄保留在本機；參閱[本機與共用註冊](../commands/project.md#local-registrations)。
+
+未設定 `XDG_STATE_HOME` 時，Windows 預設將交接存放在 `%LOCALAPPDATA%\skillshare\state\handoffs\`。
 
 ---
 
@@ -109,8 +122,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # 選用；預設為 <source 上層目錄>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -136,7 +150,7 @@ ignore:
 ~/.config/skillshare/skills/.metadata.json
 ```
 
-儲存已安裝與 tracked skills 的 metadata。存放在 source 目錄內，方便透過 git 同步以支援多機器設定。Agents source 也有一份同格式的 `.metadata.json`。在 project 模式下，`.skillshare/skills/.metadata.json` 與 `.skillshare/agents/.metadata.json` 會被加入 `.gitignore`：它們記錄的是本機的安裝狀態，團隊成員之間改以 `config.yaml` 與 `skills.lock.json` 共享。由 `install`、`uninstall` 與 `update` **自動管理** — 請勿手動編輯。
+儲存已安裝與 tracked skills 的 metadata。存放在 source 目錄內，方便透過 git 同步以支援多機器設定。Agents source 也有一份同格式的 `.metadata.json`。在 project 模式下，`.skillshare/skills/.metadata.json` 與 `.skillshare/agents/.metadata.json` 會被加入 `.gitignore`：它們記錄的是本機的安裝狀態，團隊成員之間改以 `config.yaml`、`skills.lock.json` 與 `agents.lock.json` 共享。由 `install`、`uninstall` 與 `update` **自動管理** — 請勿手動編輯。
 
 ### 內容
 
@@ -175,9 +189,11 @@ ignore:
 | `kind`、`tracked`、`group` | `kind` 在 agent 項目中為 `agent`，skill 項目則省略；`tracked` 標示 tracked repo（以 `_` 為前綴）；`group` 是項目安裝到的資料夾 |
 | `version`、`commit`、`tree_hash` | 已安裝的版本；`commit` 是完整 SHA，project 模式會把它鎖定在 `skills.lock.json` |
 | `file_hashes` | 各檔案的 hash，`audit` 用來偵測檔案是否被修改 |
-| `content_hash` | HTTPS 封存檔 skills：從封存檔安裝的檔案整體的 hash，`check` 和 `update` 用它與封存檔現在的檔案比對 |
-| `installed_at`、`layout` | 安裝時間，以及 local install 是單一檔案還是目錄 |
-| `audit_accepted` | 透過 `--force` 接受的 audit findings，項目被改寫時仍會保留 |
+| `content_hash` | HTTPS 封存檔 skills，以及 [CLI 指令](/docs/reference/commands/install#cli-skills)產生的 skills：已安裝檔案整體的 hash，`update`（封存檔還包括 `check`）用它與現在的檔案比對 |
+| `not_installed` | `skillshare install` 無法安裝該 skill 時會設定此欄位，讓沒有資料夾的項目保留下來，直到安裝成功，或你將它解除安裝或拒絕安裝 |
+| `installed_at`、`layout` | 安裝時間，以及本機或 Git 安裝時複製的範圍（僅 `SKILL.md`、整個目錄，或排除巢狀技能的目錄） |
+| `audit_accepted` | 透過 `--force` 或在儀表板的 Audit 頁面接受的 audit findings，項目被改寫時仍會保留 |
+| `installed_targets` | 已安裝技能的 dashboard target 設定，包含整包安裝的子技能。空清單代表允許所有 target。 |
 | `target_overrides` | tracked repo 內 skill 的 targets，存放在這裡以讓該 repo 的 `SKILL.md` 保持不變；空清單表示所有 target。早期的 dashboard 會設定它們，Skills 頁面的 **Remove the targets limit** 會把覆寫設為空清單 |
 | `source_baselines` | 每個來源儲存庫在你上次安裝或更新時有哪些 skills，讓 `check` 判斷之後新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
@@ -293,7 +309,7 @@ Agents 是與 skills 不同的另一種資源類型。它們存放在一個相�
 .skillshare/agents/               # Project mode
 ```
 
-Agent source 會由第一個新增 agent 的指令建立，而非 `skillshare init`。你可以透過 `agents_source` 設定欄位覆寫 global 模式下的位置；project mode 一律使用 `.skillshare/agents/`。
+第一次新增 agent 時會建立目錄。 要變更預設目錄 `~/.config/skillshare/agents/`，請修改全域 `config.yaml` 裡的 `sources.agents`。這個值優先於 `agents_source`。 專案預設使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
 
 ### Agent 檔案格式
 
@@ -388,6 +404,7 @@ trash/
 - 由 `skillshare uninstall` 建立
 - 保留 7 天，之後自動清除
 - 以原本的 skill 名稱加上時間戳記命名
+- 若原本屬於某個群組，則保存在以該群組命名的資料夾中；群組名稱本身以同樣格式的時間戳記結尾時，該資料夾名稱結尾會加上 `.skillshare-group`
 
 ---
 

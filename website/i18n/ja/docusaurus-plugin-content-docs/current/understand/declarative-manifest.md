@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-すでに存在する skill は自動的にスキップされます。Project mode では、インストール済みのコミットがロックファイルと異なる skill は、代わりに固定されたコミットへ移動します。
+すでに存在する skill は自動的にスキップされます。Project mode では、インストール済みのコミットがロックファイルと異なる skill は、代わりに固定されたコミットへ移動します。手元で変更した skill と、インストール記録のないフォルダー（自分で書いた skill など）はそのまま残ります。[ロックファイル](./project-skills.md#lockfile)を参照してください。
 
 ### 自動的な整合性維持
 
@@ -78,13 +78,13 @@ skillshare install --dry-run
 
 Project mode では `config.yaml` と `skills.lock.json` が更新されます。Global mode では `.metadata.json` が更新されます。マニフェストを手動で編集する必要は（可能ではありますが）ありません。
 
-Global の tracked 宣言と監査の承認記録は checkout がなくても残り、手動で checkout を削除しても消えません。復元するには、ソースにアクセスでき、復元先が空いている状態で `skillshare install` を実行します。別のフォルダがある場合は先に移動してください。復元先を空けるために `unlink` を使うと、対応する global の tracked 記録も削除されます。
+Global の tracked 宣言と監査の承認記録は checkout がなくても残り、手動で checkout を削除しても消えません。復元するには、ソースにアクセスでき、復元先が空いている状態で `skillshare install` を実行します。別のフォルダがある場合は先に移動してください。ただし、[`.git` のないリポジトリのファイル](/docs/understand/tracked-repositories#files-without-git)であれば移動は不要です。復元先を空けるために `unlink` を使うと、対応する global の tracked 記録も削除されます。
 
 宣言を削除する場合は `skillshare uninstall _team-skills -g`（または `devops/_team-skills` などの記録された完全なパス）を実行します。checkout やソースへのアクセスは不要です。checkout のない tracked 宣言のままであれば、記録と監査の承認記録だけを削除します。そのパスにある通常のフォルダや Git checkout ではないリンク先は変更せず、リンクと `.gitignore` もそのままです。trash に移動しないため `trash restore` では元に戻せません。パスが使用中の場合は `_` を含む正式名を指定してください。省略名は既存の Skill やフォルダを選択することがあります。
 
-その後の `install` や reconcile がそのパスの通常フォルダ、または追跡対象のリンク先（Git checkout ではないもの）を走査すると、通常の記録（`Tracked=false`）に正規化されます。その後は通常の uninstall が適用され、その場所の内容が trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの走査の対象外です。
+その後の `install` や reconcile がそのパスにある追跡対象のリンク先（Git checkout ではないもの）を走査すると、通常の記録（`Tracked=false`）に正規化されます。その後は通常の uninstall が適用され、その場所の内容が trash に移動します。通常フォルダ、存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
-Project mode では、ローカルのインストール記録がない config の宣言は、fresh clone で `skillshare install -p` を実行できるように残ります。
+Project mode では、ローカルのインストール記録がない config の宣言は、fresh clone で `skillshare install -p` を実行できるように残ります。`skillshare uninstall <name> -p` で[削除できます](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 ## Skill エントリのフィールド
 
@@ -181,7 +181,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 ```
 

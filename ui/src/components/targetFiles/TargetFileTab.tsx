@@ -23,7 +23,7 @@ import { invalidate } from '../../lib/queryEvents';
 const PAGE_BOTTOM = 40;
 const MIN_TAB = 480;
 
-type Content = TargetFile & { content: string };
+type Content = TargetFile & { content: string; contentVersion?: string };
 
 /** The folder holding a file, keeping the separator it uses. */
 const dirOf = (abs: string) => abs.replace(/[\\/][^\\/]*$/, '');
@@ -56,7 +56,7 @@ export default function TargetFileTab({
       ) : (
         // Remount on a new file version so the draft starts from it.
         <Editor
-          key={`${data.abs}:${data.content}`}
+          key={`${data.abs}:${data.contentVersion ?? data.content}`}
           target={target}
           data={data}
           project={project}
@@ -117,7 +117,7 @@ function Editor({
   const save = async () => {
     setSaving(true);
     try {
-      await api.putTargetFile(target, data.path, draft);
+      await api.putTargetFile(target, data.path, draft, data.contentVersion);
       void invalidate(queryClient, 'targetFilesChanged', target);
       toast(t('instructions.saved', { path: shortenHome(data.abs) }), 'success');
     } catch (err) {

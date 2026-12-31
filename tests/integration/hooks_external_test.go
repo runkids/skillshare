@@ -225,3 +225,31 @@ func TestHooksExternal_JSONReportsChangeAndLogs(t *testing.T) {
 		t.Fatalf("logged %v", logged)
 	}
 }
+
+// Blocking a tool's hooks saves a rule; only a sync takes them out, and a backup holds them.
+func TestHooksBlocked_SyncRemovesWhatTheRuleMatches(t *testing.T) {
+	sb := newExternalSandbox(t)
+	defer sb.Cleanup()
+	settings := filepath.Join(sb.Home, ".claude", "settings.json")
+
+	add := sb.RunCLI("hooks", "blocked", "add", "--command", "*/moshi-hook *", "-g")
+	add.AssertSuccess(t)
+	add.AssertOutputContains(t, "settings.json: Stop")
+	if sb.ReadFile(settings) != moshiSettings {
+		t.Fatal("adding a rule changed the Agent's file")
+	}
+	preview := sb.RunCLI("hooks", "sync", "--dry-run", "-g")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "moshi-hook")
+	if sb.ReadFile(settings) != moshiSettings {
+		t.Fatal("a dry run changed the Agent's file")
+	}
+	sb.RunCLI("hooks", "sync", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(settings); strings.Contains(got, "moshi-hook") || !strings.Contains(got, "echo mine") {
+		t.Fatalf("after sync:\n%s", got)
+	}
+	sb.RunCLI("hooks", "blocked", "remove", "--command", "*/moshi-hook *", "-g").AssertSuccess(t)
+	if got := sb.ReadFile(sb.ConfigPath); strings.Contains(got, "blocked") {
+		t.Fatalf("rule kept:\n%s", got)
+	}
+}

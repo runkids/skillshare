@@ -157,7 +157,7 @@ PowerShell 프로필(`$PROFILE`)에 추가하세요.
 ```powershell
 Set-Alias -Name ss -Value skillshare
 function sss { skillshare sync }
-function ssp { param($m) skillshare push -m $m }
+function ssp { param($m = "Update skills") skillshare push -m $m }
 function ssl { skillshare pull }
 ```
 

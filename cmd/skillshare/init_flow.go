@@ -111,7 +111,11 @@ func askConnect(p *initPlan, opts *initOptions, detected []detectedDir) error {
 			ui.Warning("Can't reach %s: %s", url, r.reason)
 			continue
 		}
-		p.remoteURL, p.remote, p.git, p.pull = url, r, true, r.skills > 0
+		p.remoteURL, p.remote, p.git = url, r, true
+		if opts.gitRootScope == "" {
+			p.gitScope = p.defaultGitScope()
+		}
+		p.pull = p.canPullRemote()
 		ui.Answered("Repo", url+" "+theme.Dim().Render("· "+describeRemote(r)))
 		break
 	}
@@ -240,8 +244,7 @@ func askImport(p *initPlan, opts *initOptions, detected []detectedDir) error {
 	return nil
 }
 
-// askRemote asks for an optional remote; when the repo already has skills,
-// it asks before bringing them here.
+// askRemote asks before bringing an existing remote checkout here.
 func askRemote(p *initPlan, opts *initOptions) error {
 	url := opts.remoteURL
 	for url == "" {
@@ -279,8 +282,11 @@ func askRemote(p *initPlan, opts *initOptions) error {
 	if p.remote == nil {
 		p.remote = checkRemote(url)
 	}
-	if p.remote.hasSkills() {
-		pull, err := ui.Confirm(fmt.Sprintf("This repo already has %s. Bring them to this machine? (same name: repo version wins)", plural(p.remote.skills, "skill")), true)
+	if opts.gitRootScope == "" {
+		p.gitScope = p.defaultGitScope()
+	}
+	if p.canPullRemote() {
+		pull, err := ui.Confirm(fmt.Sprintf("This repo already has %s. Bring the repo to this machine? (same name: repo version wins)", describeRemote(p.remote)), true)
 		if err != nil {
 			return err
 		}
@@ -288,7 +294,7 @@ func askRemote(p *initPlan, opts *initOptions) error {
 	}
 	if p.pull {
 		applyRemoteLayout(p, opts)
-		ui.Answered("Remote", url+" "+theme.Dim().Render(fmt.Sprintf("· bring %s here", plural(p.remote.skills, "skill"))))
+		ui.Answered("Remote", url+" "+theme.Dim().Render(fmt.Sprintf("· bring %s here", describeRemote(p.remote))))
 	} else {
 		ui.Answered("Remote", url)
 	}
@@ -311,6 +317,8 @@ func applyRemoteLayout(p *initPlan, opts *initOptions) {
 		return
 	}
 	switch {
+	case p.remote.skills == 0:
+		return // Keep the chosen scope when there is no skills layout to infer.
 	case p.remote.rootScope:
 		p.gitScope = "root"
 	case p.remote.subdir != "" && opts.subdir == "":
@@ -323,14 +331,13 @@ func applyRemoteLayout(p *initPlan, opts *initOptions) {
 	}
 }
 
-// resolveHeadlessRemote checks --remote without prompting: a repo with
-// skills is pulled (same name: repo version wins).
+// resolveHeadlessRemote checks --remote without prompting (repo version wins).
 func resolveHeadlessRemote(p *initPlan, opts *initOptions) {
 	if p.remoteURL == "" || !p.git {
 		return
 	}
 	p.remote = checkRemote(p.remoteURL)
-	p.pull = p.remote.hasSkills()
+	p.pull = p.canPullRemote()
 	if p.pull {
 		applyRemoteLayout(p, opts)
 	}
@@ -350,12 +357,20 @@ func printHeadlessPlan(p *initPlan) {
 		case p.remote != nil && !p.remote.reachable:
 			remote += " · unreachable: " + p.remote.reason
 		case p.pull:
-			remote += fmt.Sprintf(" · bring %s here", plural(p.remote.skills, "skill"))
+			remote += fmt.Sprintf(" · bring %s here", describeRemote(p.remote))
 		}
 	}
 	ui.Answered("Remote", remote+" "+hint("--remote <url>"))
 	if same := p.sameNameAsRemote(); len(same) > 0 {
 		fmt.Printf("  repo version used for %s\n", strings.Join(same, ", "))
+	}
+	if p.pull {
+		note := "  " + notPulledNote
+		// Nothing asks before the first sync here, so name the flag that skips it.
+		if len(p.targets) > 0 {
+			note += " " + hint("--no-targets skips the first sync")
+		}
+		fmt.Println(note)
 	}
 	skill := "install skillshare"
 	if !p.skill {
@@ -365,6 +380,12 @@ func printHeadlessPlan(p *initPlan) {
 	ui.Answered("Sync", p.mode+" "+hint("--mode"))
 	fmt.Println()
 }
+
+// notPulledNote is shown when init brings a repo to this machine: the repo
+// never holds config.yaml, so the other machine's targets, paths and target
+// filters do not come with it. It fits an 80-column summary row: the summary
+// is redrawn in place by line count, and a wrapped line breaks that.
+const notPulledNote = "config.yaml is not pulled: targets, paths, include/exclude filters"
 
 var syncModeNotes = map[string]string{
 	"merge":   "link each skill",
@@ -403,7 +424,8 @@ func summaryLines(p *initPlan, title, changed string) []string {
 	}
 	if p.remoteURL != "" {
 		if p.pull {
-			row("Remote", p.remoteURL+" "+dim.Render(fmt.Sprintf("(%s → this machine)", plural(p.remote.skills, "skill"))), "")
+			row("Remote", p.remoteURL+" "+dim.Render(fmt.Sprintf("(%s → this machine)", describeRemote(p.remote))), "")
+			lines = append(lines, fmt.Sprintf("  %-8s %s", "", dim.Render(notPulledNote)))
 		} else {
 			row("Remote", p.remoteURL+" "+dim.Render("(link only)"), "")
 		}
@@ -464,7 +486,7 @@ func changeSetting(p *initPlan, home string) (string, error) {
 			if utils.HasTildePrefix(v) {
 				v = filepath.Join(home, v[1:])
 			}
-			if abs, err := filepath.Abs(v); err == nil {
+			if abs, err := absFromWorkingDir(v); err == nil {
 				p.base, p.subdir = abs, ""
 			}
 		}
@@ -558,12 +580,21 @@ func describeGit(p *initPlan) string {
 }
 
 func describeRemote(r *remoteRepo) string {
-	parts := []string{plural(r.skills, "skill")}
+	var parts []string
+	if r.skills > 0 {
+		parts = append(parts, plural(r.skills, "skill"))
+	}
 	if r.agents > 0 {
 		parts = append(parts, plural(r.agents, "agent"))
 	}
 	if r.extras > 0 {
 		parts = append(parts, plural(r.extras, "extra"))
+	}
+	if len(parts) == 0 {
+		if r.branch != "" {
+			return "repository history"
+		}
+		return "empty repository"
 	}
 	s := strings.Join(parts, ", ")
 	if r.subdir != "" {

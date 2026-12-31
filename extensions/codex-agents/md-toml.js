@@ -50,11 +50,31 @@ function splitFrontmatter(input) {
 
 function parseFrontmatter(text) {
   const frontmatter = {};
-  for (const line of text.split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
-    if (match) frontmatter[match[1]] = stripQuotes(match[2]);
+  const lines = text.split(/\r?\n/);
+  while (lines.length) {
+    const match = lines.shift().match(/^(\s*)([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
+    if (!match) continue;
+    const [, indent, key, value] = match;
+    const header = value.match(/^([|>])[-+]?([1-9]?)[-+]?(?:\s+#.*)?$/);
+    frontmatter[key] = header
+      ? readBlockScalar(header[1], Number(header[2]), indent.length, lines)
+      : stripQuotes(value);
   }
   return frontmatter;
+}
+
+// readBlockScalar takes the lines of a YAML `|` or `>` block off lines: the blank
+// ones and those indented deeper than the key. Trailing newlines are dropped.
+// extraIndent is the digit of a header such as `|2`, or 0 to use the first line's.
+function readBlockScalar(style, extraIndent, keyIndent, lines) {
+  const end = lines.findIndex((line) => line.trim() && line.search(/\S/) <= keyIndent);
+  const taken = lines.splice(0, end < 0 ? lines.length : end);
+  const spaces = (line) => line.length - line.trimStart().length;
+  const indent = extraIndent ? keyIndent + extraIndent : spaces(taken.find((line) => line.trim()) || "");
+  const text = taken.map((line) => line.slice(Math.min(indent, spaces(line)))).join("\n").trimEnd();
+  if (style === "|") return text;
+  // `>` joins lines with a space, except around blank and more indented lines.
+  return text.replace(/^(\S.*)\n(\n*)(?=\S)/gm, (_, line, blank) => line + (blank || " "));
 }
 
 function stripQuotes(value) {
@@ -76,9 +96,10 @@ function tomlString(value) {
 
 function tomlBlock(value) {
   const text = String(value).replace(/\n+$/, "");
-  if (!text.includes(`"""`)) return `"""\n${text}\n"""`;
+  // ''' strings have no escapes, so text with \ or """ needs none there.
+  if (!/\\|"""/.test(text)) return `"""\n${text}\n"""`;
   if (!text.includes(`'''`)) return `'''\n${text}\n'''`;
-  return `"""\n${text.replace(/"""/g, `\\"""`)}\n"""`;
+  return `"""\n${text.replace(/\\/g, "\\\\").replace(/"""/g, `""\\"`)}\n"""`;
 }
 
 function readStdin() {

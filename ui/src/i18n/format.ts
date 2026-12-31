@@ -33,3 +33,15 @@ export function formatSize(bytes: number, locale: Locale): string {
   const mb = kb / 1024;
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(mb)} MB`;
 }
+
+type WeekInfo = { firstDay: number };
+
+/** The day a week starts on, 0 for Sunday. Monday where the browser does not say. */
+export function firstWeekday(locale: Locale): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
+  const of = new Intl.Locale(locale) as Intl.Locale & {
+    getWeekInfo?: () => WeekInfo;
+    weekInfo?: WeekInfo;
+  };
+  const first = (of.getWeekInfo?.() ?? of.weekInfo)?.firstDay ?? 1;
+  return (first % 7) as 0;
+}

@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
 	"skillshare/internal/mcp"
+	"skillshare/internal/plugin"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 )
@@ -29,6 +31,7 @@ type targetItem struct {
 	LocalCount                  int      `json:"localCount"`
 	Include                     []string `json:"include"`
 	Exclude                     []string `json:"exclude"`
+	MissingSkillCount           int      `json:"missingSkillCount"`
 	ExpectedSkillCount          int      `json:"expectedSkillCount"`
 	SkippedSkillCount           int      `json:"skippedSkillCount,omitempty"`
 	NamingSkippedSkillCount     int      `json:"namingSkippedSkillCount,omitempty"`
@@ -69,6 +72,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 	projectRoot := s.projectRoot
 	agentsSourcePath := s.agentsSource()
 	cfgSnapshot := *s.cfg
+	ignorePatterns := ssync.EffectiveFileIgnorePatterns(cfgSnapshot.Ignore)
 	var projectEntries []config.ProjectTargetEntry
 	if isProjectMode && s.projectCfg != nil {
 		projectEntries = append([]config.ProjectTargetEntry(nil), s.projectCfg.Targets...)
@@ -152,6 +156,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				item.ExpectedSkillCount = len(resolution.Skills)
+				item.MissingSkillCount = item.ExpectedSkillCount - resolution.SyncedSkillCount(mode, sc.Path, ignorePatterns)
 				item.SkippedSkillCount = resolution.SkippedCount
 				item.NamingSkippedSkillCount = resolution.NamingSkippedCount
 				item.SelectionSkippedSkillCount = len(resolution.SelectionWarnings)
@@ -159,7 +164,7 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 				item.Warnings = append(resolution.Warnings, resolution.SelectionWarnings...)
 			}
 			if mode == "merge" {
-				status, linked, local := ssync.CheckStatusMerge(sc.Path, source)
+				status, linked, local := ssync.CheckStatusMerge(sc.Path, source, ignorePatterns...)
 				item.Status = status.String()
 				item.LinkedCount = linked
 				item.LocalCount = local
@@ -214,6 +219,17 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 
 func intPtr(v int) *int {
 	return &v
+}
+
+func (s *Server) requireAbsoluteGlobalPath(w http.ResponseWriter, path string) bool {
+	if s.IsProjectMode() {
+		return true
+	}
+	if err := config.GlobalPathError(path); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
@@ -302,6 +318,9 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !s.requireAbsoluteGlobalPath(w, body.Path) || !s.requireAbsoluteGlobalPath(w, body.AgentPath) {
+		return
+	}
 	skillsOff := body.SkillsEnabled != nil && !*body.SkillsEnabled
 	tc := config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: body.Path}, Instructions: body.Instructions}
 	if !s.IsProjectMode() {
@@ -316,6 +335,12 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 	// In project mode, also update the project config
 	if s.IsProjectMode() {
 		entry := config.ProjectTargetEntry{Name: body.Name, Instructions: body.Instructions}
+		if known, ok := config.LookupProjectTarget(body.Name); !ok || filepath.ToSlash(filepath.Clean(body.Path)) != filepath.ToSlash(filepath.Clean(known.Path)) {
+			entry.EnsureSkills().Path = body.Path
+		}
+		if known, ok := config.LookupProjectAgentTarget(body.Name); body.AgentPath != "" && (!ok || body.AgentPath != known.Path) {
+			entry.Agents = &config.ResourceTargetConfig{Path: body.AgentPath}
+		}
 		if skillsOff {
 			entry.EnsureSkills().SetEnabled(false)
 		}
@@ -359,10 +384,27 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, name+" belongs to a project; remove the project instead")
 		return
 	}
+	agents, err := s.prepareAgentDetach(name)
+	// The dashboard force prompt only covers missing skills.
+	if errors.Is(err, ssync.ErrAgentsUnavailable) {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer agents.Discard() // the links stay unless the removal gets saved
+
 	// Another target writing the same folder (codex and universal) still owns its
 	// links; a target with skills off no longer manages its folder.
 	var warnings []string
 	if sc.IsEnabled() && ssync.SkillsFolderKeptBy(s.cfg.Targets, name, nil, s.skillsSource()) == "" {
+		source := s.skillsSource()
+		if missing := strings.Join(ssync.UnavailableSources(sc.Path, source), ", "); missing != "" && r.URL.Query().Get("force") != "true" {
+			writeCodedError(w, http.StatusConflict, "source_unavailable", ssync.ErrSourceUnavailable.Error()+": "+missing, map[string]string{"path": missing})
+			return
+		}
 		kept := ssync.ManagedCopies(sc.Path)
 		report, status, err := s.detachSkillsTarget(sc.Path)
 		if err != nil {
@@ -380,6 +422,9 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	// name no longer resolves, so the config no longer loads.
 	if target.Agent != "" {
 		if warning := mcp.ReferenceWarning(s.configPath(), name); warning != "" {
+			warnings = append(warnings, warning)
+		}
+		if warning := plugin.ReferenceWarning(s.configPath(), name); warning != "" {
 			warnings = append(warnings, warning)
 		}
 		if warning := hooks.ReferenceWarning(s.configPath(), name); warning != "" {
@@ -405,6 +450,10 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, err := agents.Apply(); err != nil {
+		warnings = append(warnings, "agents are still linked: "+err.Error())
+	}
+
 	s.writeOpsLog("target", "ok", start, map[string]any{
 		"action": "remove",
 		"name":   name,
@@ -413,6 +462,17 @@ func (s *Server) handleRemoveTarget(w http.ResponseWriter, r *http.Request) {
 	}, "")
 
 	writeJSON(w, map[string]any{"success": true, "name": name, "warnings": warnings})
+}
+
+// prepareAgentDetach copies name's agents ahead of its removal, with nothing to
+// apply when it has no agents folder or another user of the folder keeps it.
+func (s *Server) prepareAgentDetach(name string) (*ssync.AgentDetach, error) {
+	source := s.agentsSource()
+	path, keeper := ssync.AgentsFolderKeptBy(s.cfg.Targets, name, nil, source, s.IsProjectMode())
+	if path == "" || keeper != "" {
+		return &ssync.AgentDetach{}, nil
+	}
+	return ssync.PrepareAgentDetach(path, ssync.DetachOptions{Source: source})
 }
 
 func (s *Server) handleUpdateTarget(w http.ResponseWriter, r *http.Request) {
@@ -707,7 +767,18 @@ func (s *Server) handleSkillsOffPreview(w http.ResponseWriter, r *http.Request) 
 
 // detachSkillsTarget keeps HTTP error translation at the server boundary.
 func (s *Server) detachSkillsTarget(path string) (ssync.DetachReport, int, error) {
-	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: s.cfg.EffectiveSkillsSource()})
+	source := s.cfg.EffectiveSkillsSource()
+	if ssync.ClassifyTargetRoot(path, source) == ssync.TargetRootSourceLink {
+		if err := ssync.RestoreFolderLink(path, source); err != nil {
+			return ssync.DetachReport{}, http.StatusInternalServerError, err
+		}
+		report := ssync.DetachReport{Removed: []string{path}}
+		if ssync.HasNonDotEntries(path) {
+			report.CopiedBack = []string{path}
+		}
+		return report, 0, nil
+	}
+	report, err := detachSkillsTarget(path, ssync.DetachOptions{Source: source})
 	if err != nil {
 		return report, http.StatusInternalServerError, err
 	}

@@ -244,6 +244,157 @@ func TestCodexTrustFollowsMovesAndLeavesOldTrust(t *testing.T) {
 	}
 }
 
+// Regression for #1546: a hook that moved is one Codex no longer trusts, and the
+// sync reported only success.
+func TestWritesWarnAboutCodexHooksThatMove(t *testing.T) {
+	const own = `{"hooks":[{"type":"command","command":"mine"}]}`
+	group := func(command string) string {
+		return fmt.Sprintf(`{"hooks":[{"type":"command","command":%q}]}`, command)
+	}
+	bind := func(groups ...string) *Entry {
+		return entry(t, `{"bindings":{"codex":{"events":{"SessionStart":[`+strings.Join(groups, ",")+`]}}}}`)
+	}
+	two := `{"hooks":[{"type":"command","command":"one"},{"type":"command","command":"two"}]}`
+	for name, tt := range map[string]struct {
+		file   string // the user's own hooks, before Skillshare's
+		start  map[string]*Entry
+		change Mutation
+		want   string // "" for no warning
+		how    string
+	}{
+		"remove the last":           {"", map[string]*Entry{"a": bind(group("one")), "b": bind(group("two"))}, Mutation{Name: "b", Remove: true}, "", ""},
+		"add at the end":            {"", map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "b", Entry: bind(group("two"))}, "", ""},
+		"change one in place":       {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(group("new"), group("two"))}, "", ""},
+		"remove the first":          {"", map[string]*Entry{"a": bind(group("one")), "b": bind(group("two"))}, Mutation{Name: "a", Remove: true}, "1 SessionStart hook ", "hooks sync --trust -g"},
+		"swap two groups":           {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(group("two"), group("one"))}, "2 SessionStart hooks ", "hooks sync --trust -g"},
+		"drop a first handler":      {"", map[string]*Entry{"a": bind(two)}, Mutation{Name: "a", Entry: bind(group("two"))}, "1 SessionStart hook ", "hooks sync --trust -g"},
+		"change a matcher":          {"", map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "a", Entry: bind(`{"matcher":"resume","hooks":[{"type":"command","command":"one"}]}`)}, "", ""},
+		"move and change a matcher": {"", map[string]*Entry{"a": bind(group("one"), group("two"))}, Mutation{Name: "a", Entry: bind(`{"matcher":"resume","hooks":[{"type":"command","command":"two"}]}`)}, "", ""},
+		"move only the user's":      {own, map[string]*Entry{"a": bind(group("one"))}, Mutation{Name: "a", Remove: true}, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, _ := trustEnv(t)
+			if tt.file != "" {
+				write(t, filepath.Join(e.home, ".codex", "hooks.json"), `{"hooks":{"SessionStart":[`+tt.file+`]}}`)
+			}
+			for _, k := range sortedKeys(tt.start) {
+				save(t, e.service, Mutation{Name: k, Entry: tt.start[k]})
+			}
+			p, err := e.service.PreviewMutation(tt.change)
+			must(t, err)
+			if tt.want == "" {
+				if len(p.Warnings) != 0 {
+					t.Errorf("nothing moves, got %v", p.Warnings)
+				}
+				return
+			}
+			if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], tt.want) || !strings.Contains(p.Warnings[0], tt.how) {
+				t.Errorf("warnings = %v, want %q and %q", p.Warnings, tt.want, tt.how)
+			}
+		})
+	}
+}
+
+// Syncing one hooks.projects root writes only its files, so it warns only about them.
+func TestProjectSyncWarnsOnlyAboutItsOwnMovedCodexHooks(t *testing.T) {
+	e, _ := trustEnv(t)
+	root := t.TempDir()
+	write(t, e.config, trustProjectConfig(root, "one", "two"))
+	sync(t, e.service)
+	write(t, e.config, trustProjectConfig(root, "two"))
+	p, err := e.service.Preview()
+	must(t, err)
+	if len(p.Warnings) != 2 {
+		t.Fatalf("warnings = %v, want the global file and the project's", p.Warnings)
+	}
+	r, err := e.service.ApplyProject(p.Revision, root)
+	must(t, err)
+	if len(r.Plan.Warnings) != 1 || !strings.Contains(r.Plan.Warnings[0], root) || strings.Contains(r.Plan.Warnings[0], "--trust") {
+		t.Errorf("warnings = %v, want only the project's, reviewed in Codex", r.Plan.Warnings)
+	}
+}
+
+// trustProjectConfig has the same Codex hooks globally and under root.
+func trustProjectConfig(root string, commands ...string) string {
+	var groups []string
+	for _, c := range commands {
+		groups = append(groups, fmt.Sprintf(`{hooks: [{type: command, command: %q}]}`, c))
+	}
+	hook := `{bindings: {codex: {events: {SessionStart: [` + strings.Join(groups, ", ") + `]}}}}`
+	return fmt.Sprintf("hooks:\n  entries:\n    a: %s\n  projects:\n    %q:\n      entries:\n        a: %s\n", hook, root, hook)
+}
+
+// hooks sync --trust leaves out hooks Skillshare does not manage, so the warning
+// must not send the user there for them.
+func TestMovedCodexHooksOfTheUserAreReviewedInCodex(t *testing.T) {
+	e, _ := trustEnv(t)
+	path := filepath.Join(e.home, ".codex", "hooks.json")
+	save(t, e.service, Mutation{Name: "a", Entry: codexTrustEntry(t, "one")})
+	groups := append(events(t, path, true)["SessionStart"],
+		map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "mine"}}},
+		map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "mine too"}}})
+	data, err := json.Marshal(map[string]any{"hooks": map[string]any{"SessionStart": groups}})
+	must(t, err)
+	write(t, path, string(data))
+
+	p, err := e.service.PreviewMutation(Mutation{Name: "a", Remove: true})
+	must(t, err)
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "2 SessionStart hooks ") || strings.Contains(p.Warnings[0], "--trust") {
+		t.Errorf("warnings = %v, want the user's two hooks to be reviewed in Codex", p.Warnings)
+	}
+	p, err = e.service.PreviewNativeEdits([]NativeEdit{{Target: "codex", Before: map[string]any{"SessionStart": []any{groups[1]}}}})
+	must(t, err)
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "1 SessionStart hook ") {
+		t.Errorf("native edit warnings = %v, want the hook that moves", p.Warnings)
+	}
+}
+
+// A plan with a conflict writes nothing, so nothing moves.
+func TestBlockedPlanDoesNotWarnAboutMovedCodexHooks(t *testing.T) {
+	e, _ := trustEnv(t)
+	path := filepath.Join(e.home, ".codex", "hooks.json")
+	save(t, e.service, Mutation{Name: "a", Entry: codexTrustEntry(t, "one")})
+	save(t, e.service, Mutation{Name: "b", Entry: codexTrustEntry(t, "two")})
+	write(t, path, strings.Replace(read(t, path), `"two"`, `"two", "timeout": 5`, 1))
+	write(t, e.config, "hooks:\n  entries:\n    b: {bindings: {codex: {events: {SessionStart: [{hooks: [{type: command, command: two}]}]}}}}\n")
+	p, err := e.service.Preview()
+	must(t, err)
+	if !p.Blocked || strings.Contains(strings.Join(p.Warnings, "\n"), "Codex trusts a hook") {
+		t.Errorf("blocked = %v, warnings = %v; want a conflict and no moved hooks", p.Blocked, p.Warnings)
+	}
+}
+
+// Undoing the write that added a hook moves the ones added after it.
+func TestRestoreWarnsAboutCodexHooksThatMove(t *testing.T) {
+	e, _ := trustEnv(t)
+	added := save(t, e.service, Mutation{Name: "a", Entry: codexTrustEntry(t, "one")})
+	save(t, e.service, Mutation{Name: "b", Entry: codexTrustEntry(t, "two")})
+	p, err := e.service.PreviewRestore(added.BackupIDs[0])
+	must(t, err)
+	if p.Blocked || len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "1 SessionStart hook ") || !strings.Contains(p.Warnings[0], "--trust -g") {
+		t.Errorf("blocked = %v, warnings = %v; want the hook that moves", p.Blocked, p.Warnings)
+	}
+}
+
+// Skillshare's own hook and the user's move together, so each gets its own way back.
+func TestMovedCodexHooksOfBothKindsAreNamedApart(t *testing.T) {
+	e, _ := trustEnv(t)
+	s := e.project(t.TempDir())
+	s.CodexAppServer = e.service.CodexAppServer
+	path := filepath.Join(s.ProjectRoot, ".codex", "hooks.json")
+	save(t, s, Mutation{Name: "a", Entry: codexTrustEntry(t, "one")})
+	save(t, s, Mutation{Name: "b", Entry: codexTrustEntry(t, "two")})
+	groups := append(events(t, path, true)["SessionStart"], map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "mine"}}})
+	data, err := json.Marshal(map[string]any{"hooks": map[string]any{"SessionStart": groups}})
+	must(t, err)
+	write(t, path, string(data))
+	p, err := s.PreviewMutation(Mutation{Name: "a", Remove: true})
+	must(t, err)
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "2 SessionStart hooks ") || !strings.Contains(p.Warnings[0], "--trust -p' for the ones Skillshare manages") {
+		t.Errorf("warnings = %v, want both ways to trust them", p.Warnings)
+	}
+}
+
 func TestCodexTrustReportsDisabled(t *testing.T) {
 	e, f := trustEnv(t)
 	save(t, e.service, Mutation{Name: "k", Entry: accountEntry(t, "codex")})

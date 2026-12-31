@@ -24,6 +24,7 @@ skillshare plugin check review --json
 skillshare plugin update review --target claude --no-tui
 skillshare plugin update --all --no-tui
 skillshare plugin remove review --no-tui
+skillshare plugin prune --dry-run
 skillshare plugin prune --target omp --dry-run
 skillshare plugin unpack owner/repo --skills review,lint --mcp docs   # 只取部分 skills 和服务器
 ```
@@ -43,6 +44,22 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 
 `--machine-local` 会把选择保存到这台机器的 plugin 状态，而不是共享配置，因此其他机器仍沿用共享配置的选择。在这台机器上，`sync plugins`、`update --all` 和 `check` 都会遵循它，`list` 与 `inspect` 会把该 target 标为 `enabled on this machine only` 或 `disabled on this machine only`。选择共享配置已经选定的状态（例如对已启用的 target 执行 `enable --machine-local`）会清除这项覆盖；不带该选项的 `enable` 或 `disable` 也会清除，同时还会更改共享配置。移除该 target 或 package 同样会清除它；其他机器从共享配置中移除时，这台机器会在下次 sync 或其他变更时清除。
 
+## Pi Roam {#pi-roam}
+
+在全局模式的 **Plugins → 添加 plugin** 中粘贴 Git 仓库或本地文件夹。Skillshare 会识别 Pi Roam 的 manifest schema 或 `@earendil-works/pi-roam` 对等依赖。如果来源仅支持 Pi Roam，会自动显示原生安装预览。使用 `npm:` 时，请从目标列表选择 Pi Roam，或直接粘贴 `pi-roam plugin install npm:@scope/package`。
+
+仅限本机运行中的 Pi Roam 1.12.x 默认实例所有者管理来源。在 macOS 和 Linux 上，确认警告、勾选要启用的插件，再点击“安装并交由 Skillshare 管理”。Pi Roam 会安装整个来源，默认启用的插件可能在 Skillshare 关闭未勾选项之前运行。独立的 Pi Roam 区域会列出已安装的来源。通过网页成功安装后会自动纳管。其他来源可展开后选择“交由 Skillshare 管理”并确认。此操作仅在本机记录当前状态，不会重新安装或更改开关。页面会一并检查远程来源的更新。更新前请确认版本或 commit 和受影响的所有插件。Windows 请使用 CLI 安装。若旧 Pi 账号名为 `pi-roam`，请先重命名并更新引用。
+
+```bash
+skillshare plugin list --target pi-roam -g --json
+skillshare plugin add /absolute/path/to/plugins --target pi-roam -g
+skillshare plugin import dir:/absolute/path/to/plugins --target pi-roam -g
+skillshare plugin disable demo.one --target pi-roam -g --dry-run
+skillshare plugin remove dir:/absolute/path/to/plugins --target pi-roam -g --dry-run
+```
+
+`enable` 和 `disable` 使用插件名称。`inspect`、`update`、`retry`（失败后重试）、`unimport`（解除绑定）与 `remove` 使用来源键。移除会影响所有插件，包括已停用的项目。请在 Roam 确认依赖和锁定状态。`check` 会联网检查更新。
+
 ## 命令
 
 | Command | Behavior |
@@ -59,11 +76,16 @@ skillshare plugin disable review --target codex --machine-local --no-tui
 | `enable / disable [NAME]` | Include/exclude a target in the next sync |
 | `remove [NAME]` | Uninstall managed bindings and remove their definitions |
 | `unpack SOURCE` | [解包 Agent Plugin](#unpack)，把你选的 skills 和 MCP 服务器作为独立资源取出，而不是把它安装为 plugin |
-| `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses |
+| `prune` | 把更新与移除后留下、已没有任何地方使用的 [plugin 旧副本](#prune-copies)移到回收站 |
+| `prune --target omp` | Remove [OMP marketplaces and cache that earlier updates left behind](#omp-prune) and nothing uses（OMP 账号的 store 请改用账号名称） |
 
 裸命令会在终端中提示缺失的输入。非交互式的变更命令需要显式输入。
 `sync` 和 `check` 可以对所有 packages 进行操作；`update` 传入 `--all`（`-a`）时会更新所有受管理的 packages。为多个 Agent 更新单个 package 时（不带 `--target`，或指定多个），各个 Agent 也按同样的方式处理：失败的 Agent 会连同原因报告，其他 Agent 照常更新，命令以非零状态退出。没有其他 Agent 需要更新，或只指定一个 `--target` 时，更新会被阻止。`sync --all` **不**包含 plugins；请显式使用
 `sync plugins`，或加上 `--plugins`（`sync --all --plugins`），让 plugin sync 作为最后一步运行。
+
+如果某个插件来源无法访问，未指定包名的 `plugin check` 和 `plugin sync` 会列出失败的插件，继续处理其他插件，最后返回非零退出码。无法获取替换来源时，原来安装的版本会保留。
+
+`check` 和更新预览会列出每个 plugin 包含的内容。新版本如果带来已安装版本没有的内容（例如 hooks），它们和完成后的更新结果都会列在 `new since the installed version` 之后（在 `check` 和 `update --dry-run` 的 `--json` 中为 `addedComponents`）。
 
 `sync` 会跳过 CLI 未安装在本机的 Agent，因此共享配置可以把 package 绑定到只有部分机器才有的 Agent。每个被跳过的 Agent 输出一行，例如 `skipped: omp (not installed here)`，其余照常应用，退出码仍为 0；`--json` 会把它们列在 `skippedTargets` 中。被跳过的绑定保留其声明、回执和待处理的移除，安装 CLI 后下一次 sync 会完成它们。它的 source 不会被获取，所以本机上不需要有。在这样的机器上用 `sync --target omp` 指定它、CLI 已安装但运行失败，以及其他所有操作，仍会被阻止。
 
@@ -94,7 +116,7 @@ Claude marketplace 的 `git-subdir` 可指向同一 GitHub 仓库内的目录。
 | `--into DIR` | skills source 中接收解包后 skills 的子目录（`unpack`） |
 | `--force`, `-f` | `unpack`：替换该 plugin 并不拥有的 skills 和服务器，并覆盖本地编辑。对已解包 plugin 的 `update` 与 `remove`：同样覆盖或移除本地编辑。被替换或移除的 skill 会进入 trash。参见[所有权](#unpack-ownership) |
 | `--accept-audit`, `--skip-audit`, `--audit-threshold LEVEL`（`--threshold`, `-T`） | 解包后 skills 的 audit 选项（`unpack`；对已解包 plugin 的 `update`）。参见 [audit](#unpack-audit) |
-| `--yes`, `-y` | 不再询问，直接应用 command、args 或 URL 已变化的 MCP 服务器（`unpack`；对已解包 plugin 的 `update`） |
+| `--yes`, `-y` | 不再询问，直接新增或更改 MCP 服务器（`unpack`；对已解包 plugin 的 `update`） |
 | `--json` | 机器可读输出；停用 TUI。失败时以非零状态退出：已输出的计划或结果会说明失败，其他失败（例如无效配置）输出 `{"error": "..."}` |
 | `--no-tui` | Disable interactive menus; also respects `tui: false` |
 | `--global`, `-g` | Global Skillshare config and native user scope |
@@ -127,13 +149,13 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 | 标志 | 含义 | plugin 之后新增的项目 |
 |---|---|---|
 | `--skills a,b` / `--mcp a,b` | 只取指定的项目（include 列表） | 报告为 `new upstream ... (not selected)`；不会添加 |
-| `--exclude-skills a,b` / `--exclude-mcp a,b` | 除指定项目之外的全部 | 下一次 `update` 时添加 |
-| `--all-skills` / `--all-mcp` | 全部（空的 exclude 列表） | 下一次 `update` 时添加 |
+| `--exclude-skills a,b` / `--exclude-mcp a,b` | 除指定项目之外的全部 | 下一次 `update` 时添加；服务器需要先[确认](#unpack-ownership) |
+| `--all-skills` / `--all-mcp` | 全部（空的 exclude 列表） | 下一次 `update` 时添加；服务器需要先[确认](#unpack-ownership) |
 | `--no-skills` / `--no-mcp` | 这一类一个都不要 | 不会添加 |
 
 两类中至少要选择一类，且 include 中的名称若不在 plugin 里会报错。用不同的选择再次运行 `unpack`，会添加新项目，并移除不再选中的项目。
 
-`--target AGENT`（可重复或以逗号分隔）设置解包后的 MCP 服务器写入哪些 Agent；`--target none` 表示不写入任何 Agent。不指定时，服务器遵循 MCP 默认值。Skills 与 source 中的其他 skill 一样，总是交付给所有 target。`--into DIR` 会把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不会与你已有的 skills 冲突。
+`--target AGENT`（可重复或以逗号分隔）设置解包后的 MCP 服务器写入哪些 Agent；`--target none` 表示不写入任何 Agent。不指定时，服务器遵循 MCP 默认值。Skills 与 source 中的其他 skill 一样，总是交付给所有 target。`--into DIR` 会把 skills 放在 skills source 的 `DIR/<skill>` 下，因此不会与你已有的 skills 冲突。如果 `DIR` 本身就是 skill 或 tracked repo，或位于其中，则会被拒绝，使用 `--force` 或 `--dry-run` 时也一样。
 
 ### 所有权与本地编辑 {#unpack-ownership}
 
@@ -141,12 +163,13 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 
 - 与 plugin 并不拥有的 skill 或服务器同名时，`unpack` 会停止。`--force` 会替换它；被替换的 skill 会先进入 trash，因此可以恢复。
 - 自 plugin 写入后被编辑过的 skill 或服务器，会被 `update` 跳过并报告为 `modified`。`update --force` 会覆盖它；被编辑过的 skill 会先进入 trash。
-- 改变服务器运行内容（command、args 或 URL）的更新会停下来，直到你确认。在终端中 Skillshare 会询问；否则请加上 `--yes` 重新运行。确认只对所显示的 commit 有效，因此 source 若已前进，会被拒绝。
+- 新增服务器，或改变服务器运行或接收的内容（command、args、URL、`env`、headers 或 bearer token）的更新会停下来，直到你确认。`unpack` 会直接加入你选择的服务器，不会询问；但上次解包之后 plugin 才新增的服务器除外，除非你用 `--mcp` 指名。在终端中 Skillshare 会询问；否则请加上 `--yes` 重新运行。确认只对所显示的 commit 有效，因此 source 若已前进，会被拒绝。
+- 没有终端时（例如 CI 或定时脚本），或使用 `--json` 时，Skillshare 无法询问。此时需要确认的 `update` 或 `unpack` 会以非零状态退出，且不会为该 plugin 写入任何内容；`update --all` 仍会更新其他 plugin。`skillshare plugin update --all --yes` 会在没有人看过的情况下接受更改，因此请先用 `skillshare plugin update --all --dry-run` 列出它们。
 - `skillshare uninstall`、`move`、单个 skill 的 `update` 和 dashboard 的 SKILL.md 编辑器会拒绝处理已解包的 skill，并指回这里。要移除其中之一，请用 `unpack` 更改选择。
 
 ### Audit {#unpack-audit}
 
-每个 skill 在写入前都会经过 audit。只要有 finding 达到或超过阻止阈值，整个 unpack（或 update）会在写入任何内容之前停止。阈值取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否则取 config 中的 `audit.block_threshold`，再否则取默认值。`--accept-audit` 会继续执行，并把这些 finding 记录为对所审阅的 commit 已接受，之后的 update 不会再因它们停下。`--skip-audit` 会跳过扫描。两者是不同的标志：接受会留下记录，跳过不会。
+每个 skill 在写入前都会经过 audit。只要有 finding 达到或超过阻止阈值，整个 unpack（或 update）会在写入任何内容之前停止。阈值取自 `--audit-threshold`（`critical`、`high`、`medium`、`low`、`info`，或 `c|h|m|l|i`），否则与 `install` 相同：先取 `audit.block_threshold`，再取 `audit.profile` 对应的级别，最后取默认值。项目中未设置的项取自全局 config。`--accept-audit` 会继续执行，并把这些 finding 记录为对所审阅的 commit 已接受，之后的 update 不会再因它们停下。`--skip-audit` 会跳过扫描。两者是不同的标志：接受会留下记录，跳过不会。
 
 ### 范围与 `bundles` 记录 {#unpack-bundles}
 
@@ -157,9 +180,9 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 | 命令 | 对已解包 plugin 的作用 |
 |---|---|
 | `plugin list`、`plugin inspect NAME` | 列在 **Unpacked plugins (bundles)** 下，并附上它添加的 skills 和服务器；`--json` 有 `bundles` 键。若 plugin 同时以原生方式安装在 `plugins:` 下，会加上标记，因为 Agent 可能加载重复内容 |
-| `plugin check [NAME]` | 报告 `up_to_date`、`update_available`、`conflict` 或 `modified`，以及 upstream 的新增项目；不做任何更改 |
-| `plugin update NAME` 或 `--all` | 重新读取 source、audit 并写入变更；接受 `--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold`。`--all` 会连同原生 plugin 一起更新已解包的 plugin |
-| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的服务器和 `bundles:` 条目。你编辑过的 skill 或服务器会保留（变成你的）；`--force` 会连它们一起移除。`--dry-run` 可预览 |
+| `plugin check [NAME]` | 报告 `up_to_date`、`update_available`、`conflict` 或 `modified`，以及 upstream 的新增项目；不做任何更改。如有同名的原生 plugin，`NAME --target` 会检查原生 plugin |
+| `plugin update NAME` 或 `--all` | 重新读取 source、audit 并写入变更；接受 `--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold`。`--all` 会连同原生 plugin 一起更新已解包的 plugin。如有同名的原生 plugin，`NAME --target` 会更新原生 plugin |
+| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的服务器和 `bundles:` 条目。你编辑过的 skill 或服务器会保留（变成你的；来自 git 或归档 source 的 skill 仍可从那里更新）；`--force` 会连它们一起移除。`--dry-run` 可预览。加上 `--target` 时只会移除原生 plugin 的绑定，保留同名的解包 plugin。 |
 | `sync`、`sync plugins` | `sync plugins` 只处理原生 plugin。要交付已解包的 skills 和服务器，请运行 `skillshare sync`（或 `sync --all`） |
 
 `skillshare update` 和 `skillshare check` 不会动已解包的 skills；在其中指定该 plugin 的名称会失败，并提示改用 `plugin update` 或 `plugin check`。dashboard 在 [Plugins 页面](./ui.md)管理它们。
@@ -168,7 +191,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 
 | Target | Format | Global | Project | Update |
 |---|---|:---:|:---:|---|
-| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update |
+| Claude Code | `.claude-plugin/plugin.json` | Yes | Yes | Native update。受管理的插件内容有变、版本相同或留空时，使用 `--keep-data` 重新安装。跳过已停用的插件，CLI 不支持此选项时阻止重装。 |
 | Codex | `.codex-plugin/plugin.json`, Agent Plugins root manifest, or Claude manifest | Yes | No | 刷新经审核的来源后再次 add，仅限在 Codex 中为启用状态 |
 | Cursor | `.cursor-plugin/plugin.json` or Agent Plugins root manifest | Yes | No | Replace reviewed local copy |
 | Antigravity Desktop | `.antigravity-plugin/plugin.json`、`.gemini-plugin/plugin.json` 或根目录下的 `plugin.json`（须明确指定名称） | Yes | Yes | Replace reviewed local copy |
@@ -196,7 +219,7 @@ Claude Code 的 [mod](https://code.claude.com/docs/en/plugins/mods/overview) 只
 
 ### 某个 Agent 的另一个账号 {#accounts}
 
-声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 plugin target，适用于 `claude`、`codex`、`opencode` 和 `pi`，以及设置了 `data_dir` 的 `muse`（见下文）。Skillshare 会通过 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`，针对该账号的配置目录运行该 Agent 自己的 CLI：
+声明为[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)的 target 同样是一个 plugin target，适用于 `claude`、`codex`、`opencode` 和 `pi`、设置了 `data_dir` 的 `muse`（见下文），以及 `config_dir` 为命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 的 OMP 账号（见下文）。Skillshare 会通过 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`OPENCODE_CONFIG_DIR` 或 `PI_CODING_AGENT_DIR`（OMP profile 账号使用 `OMP_PROFILE=<name>`），针对该账号的配置目录运行该 Agent 自己的 CLI：
 
 ```yaml
 targets:
@@ -225,6 +248,8 @@ targets:
 如果你用 `XDG_CONFIG_HOME=~/muse-config` 和 `XDG_DATA_HOME=~/muse-data` 启动那个 Muse，就设置 `config_dir: ~/muse-config/muse` 和 `data_dir: ~/muse-data/muse`。
 
 当运行 Skillshare 的 shell 中的 `XDG_DATA_HOME` 指向某个账号的 store 时，`muse` target 会被阻止，因为它会把该账号的 plugin 当作你自己的来管理。要管理你自己的 Muse plugin，请在没有该变量的 shell 中运行 Skillshare。
+
+当 OMP 账号的 `config_dir` 是命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 时，它也是 plugin target。Skillshare 会以 `OMP_PROFILE=<name>`（或账号的 `cli`）运行 `omp`，并且只管理该 profile 的 plugin store、marketplace 注册表和 cache。其他 OMP `config_dir` 不会重定向 OMP 的 plugin store，也不会成为 plugin target。如果 shell 中的 `OMP_PROFILE` 或 `PI_PROFILE` 选中了同一 profile，普通 `omp` target 会在该 profile 上被阻止。
 
 这个账号会沿用它所属 Agent 的各项操作，并以自己的名称保存自己的绑定，因此一个 plugin 可以只安装在其中一个账号而不装在另一个账号。账号只存在于 global 作用域：项目的 plugins 属于该项目，而不属于某一个账号。`--target` 和 `--from` 都接受账号名称，终端选择器和仪表盘的 Plugins 页面也会把它列在各个 Agent 旁边。
 
@@ -348,9 +373,21 @@ Skillshare 绑定；另一个 plugin 的 `node_modules` 目录不会阻止它。
 `update --all` 会报告失败及原因，并继续处理其他目标。没有经审核的来源，导入的代码永远不会被升级。
 
 项目操作要求所选的根目录与 OMP 原生的项目锚点相符；它们绝不会悄悄地安装到 global 或某个上层项目中。
-原生 profile/config-root 覆盖（`PI_CONFIG_DIR`、`PI_CODING_AGENT_DIR`、`OMP_PROFILE` 或
-`PI_PROFILE`）会阻止 plugin 管理。迁移过的原生 cache 会使现有预览失效。任意账号的 `config_dir`
-不会重定向 OMP 的 plugin store，因此不支持 OMP 账号 plugin target。
+命名 profile 通过 `OMP_PROFILE` 或 `PI_PROFILE` 选择（只要定义了 `OMP_PROFILE` 就以它为准；
+`default` 或空值选择默认 profile）。每个命名 profile 都有自己独立的 plugin store、marketplace
+注册表和 cache，位于 `~/.omp/profiles/<name>/`（若该 profile 目录存在于 XDG 数据根目录下，则位于
+该处），Skillshare 只操作选中的 profile。使用 `agent: omp` 和
+`config_dir: ~/.omp/profiles/<name>/agent` 声明的 OMP 账号会作为固定到该 profile 的 plugin target
+提供；其他 config 目录不会重定向 OMP 的 plugin store，也不会成为 plugin target。当选中的 profile
+已由某个 OMP 账号 target 管理时，普通 `omp` target 在该 profile 上会被阻止，避免两者管理同一个
+store；请改用该账号 target 或选择其他 profile。声明账号之前由普通 target 安装在那里的
+plugin 仍归普通 target 管理：请在选中该 profile 时用 `--target omp` 移除，再添加到账号。账号只存在于
+global，因此 project 模式始终跟随选中的 profile。由于普通 `omp` target 每个 plugin 只保留一份本地
+receipt，把 `OMP_PROFILE`/`PI_PROFILE` 切换到另一个 profile 后，该 plugin 的 sync、import 和 remove
+会被阻止并提示 `Native account or scope changed`；如果要在多个 profile 中管理同一个 plugin，请为每个
+profile 声明一个 OMP 账号 target。plugin 管理跟随选中的 profile，而普通 `omp` target 的 skills 和 MCP
+仍使用默认的 `~/.omp/agent`（除非设置了 `PI_CODING_AGENT_DIR`）。`PI_CONFIG_DIR`，
+以及默认 profile 中的 `PI_CODING_AGENT_DIR`，仍会阻止 plugin 管理。迁移过的原生 cache 会使现有预览失效。
 
 原生的 npm/Git/link package 会出现在清单中，但不会作为 marketplace plugin 导入。请在 OMP 中管理
 这些 package，或按下文所述用 Skillshare 添加 npm 包。不要另外把 plugin 的 extension、hook、
@@ -364,6 +401,8 @@ OMP 每次更新都会安装到新的 marketplace 和 cache 身份，并保留�
 skillshare plugin prune --target omp --dry-run -g   # 列出将被移除的内容
 skillshare plugin prune --target omp -g             # 移除
 ```
+
+每次运行只处理一个 plugin store。对于 [OMP 账号](#accounts)，请传入它的名称，例如 `--target omp-work`。
 
 只有此配置创建的 marketplace 才是候选：从此配置的快照文件夹注册的 `skillshare-*` marketplace，或其快照仍然存在的 cache 文件夹。若此配置的 plugin 状态仍指向它、OMP 将它列为已安装，或下列任一来源通过注册表条目或 `node_modules` 链接引用其 cache，则会保留：
 
@@ -521,7 +560,7 @@ Muse Code 用 `muse plugins install` 安装经审核的快照，用 `muse plugin
   不会被自动批准。
 - 完整的 source 快照会保留 plugin 脚本、资源和安全的相对
   symlinks（包括 `AGENTS.md → CLAUDE.md`）。绝对路径、逃逸路径、悬挂、
-  循环以及引用 `.git` 的链接和特殊文件会被拒绝；sources 限制为 20,000 个文件和 100 MiB。
+  循环以及引用 `.git` 的链接和特殊文件会被拒绝；sources 限制为 20,000 个文件和 100 MiB。 若市场超过上限，仅复制目录清单、选中的插件文件夹和链接所需的文件。单个包和所有选中项的总和都必须符合上限。
 - 原生安装并不能证明运行时已激活。请重启/重新加载
   该 Agent，并在该 Agent 中完成认证或 hook trust。
 - Codex 会从 `PATH` 运行 `codex`。不在 `PATH` 上时，Skillshare 会依次尝试 Homebrew 的
@@ -535,6 +574,7 @@ Muse Code 用 `muse plugins install` 安装经审核的快照，用 `muse plugin
   plugin 会用 `codex plugin marketplace upgrade NAME` 更新，这会重新安装 Codex
   从该 marketplace 安装的所有 plugin，Codex 启动时也会这样做。
 - 更新会报告失败的 target 及其原因，同时继续处理正常的 target；有意跳过的目标仍待后续 sync 处理。预演会输出完整计划，失败时以非零状态退出；隔离的失败在 JSON 中包含 `failed: true`。
+- 更新已导入的 Claude plugin 时，Skillshare 会先刷新 marketplace。如果已安装的版本没有变化，结果为 `unchanged`。
 - 已导入的 plugins 保留其原始的 marketplace 身份。`check` 无法为没有 source 的
   已导入 plugin 推断发布可用性，但 Pi 的 npm 包会向 npm 检查。若已导入的 Claude 或 Codex plugin 的原生
   marketplace 已经不在，sync 和 update 会跳过该 target 并说明原因。新机器即使有同名 marketplace，仍需要明确在本机导入，除非 binding 声明了 [native ID](#native-ids)。请在 Agent
@@ -567,6 +607,31 @@ capabilities 和清单 schemas 会在运行时检查；不受支持的操作会�
 - [Pi packages](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
 - [OpenCode v1 plugins](https://opencode.ai/docs/plugins/)
 - [OpenCode v2 plugins](https://opencode.ai/v2/docs/plugins)
+
+## 清理 plugin 旧副本 {#prune-copies}
+
+Skillshare 会为它安装的每个 plugin 在 `<StateDir>/plugins/<config-path-hash>/` 保存一份副本，Agent 就从那里加载 plugin。更新或移除 plugin 后，旧副本可能会留下来。不指定 target 的 `plugin prune` 会把没有任何地方使用的副本移到[回收站](./trash.md)：
+
+```bash
+skillshare plugin prune --dry-run -g   # 列出将被移走的副本
+skillshare plugin prune -g             # 移到回收站
+```
+
+在仪表板中，打开**设置 → 存储空间**，点击**检查**。
+
+以下情况的副本会保留，并显示原因：
+
+- 此配置的 plugin 状态仍指向它；
+- Claude Code、Codex、Pi、OpenCode 或 OMP 的设置提到它，包括主目录中它们的任何配置文件夹、已配置的[账号](#accounts)，以及项目：project 模式是当前项目，global 模式是 [`projects`](../targets/configuration.md#projects) 列出的项目、Pi 的 `trust.json` 列出的项目，以及你在 dashboard 改过 Pi 扩展的项目；
+- Copilot、Grok、Muse 或 Antigravity CLI 将该 plugin 列为已安装；
+- 上述任一文件无法读取，或任一工具没有响应；
+- 它的更新没有完成，或文件被改过。
+
+OMP 自己也会记录旧副本。[`plugin prune --target omp`](#omp-prune) 会移除在那里已没人使用的记录，连同副本一起移除；它需要 `omp` CLI。
+
+只会检查此配置自己的副本。在 global 模式下，其他项目，或文件夹当前不在的项目不会被检查；该项目需要时恢复副本即可。
+
+在终端中，prune 会列出副本并先询问；使用 `--no-tui` 或 `--json` 时不询问直接移动。副本会在回收站至少保留 7 天，之后下一次在终端运行的 `sync` 会删除它们并释放空间；从 dashboard 或用 `--json` 同步则不会。要立即释放空间，运行 [`trash empty`](./trash.md)。[`trash restore`](./trash.md#restore) 会把副本放回原位。Skillshare 不会自动运行 prune。
 
 ## 共享声明与本机安装 {#host-state}
 

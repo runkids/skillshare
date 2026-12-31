@@ -1,9 +1,11 @@
 package memory
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	syncpkg "skillshare/internal/sync"
 )
@@ -11,8 +13,14 @@ import (
 // Move preserves content and permissions, and never replaces an existing destination.
 // Markdown links and the source path's backup history are left unchanged.
 func Move(root, rel, newRel, version string) (Note, error) {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+	lock, err := lockWrites()
+	if err != nil {
+		return Note{}, err
+	}
+	defer lock.Close()
+	if err := refuseSecret(rel, newRel); err != nil {
+		return Note{}, err
+	}
 	source, err := notePath(root, rel)
 	if err != nil {
 		return Note{}, err
@@ -35,6 +43,12 @@ func Move(root, rel, newRel, version string) (Note, error) {
 		return Note{}, fmt.Errorf("destination already exists: %w", os.ErrExist)
 	} else if !os.IsNotExist(err) {
 		return Note{}, err
+	}
+	// A new spelling of the same file adds no second index.
+	if filepath.Dir(source) != filepath.Dir(destination) || !strings.EqualFold(rel, newRel) {
+		if err := errors.Join(refuseSecondIndex(root, newRel), refuseLogName(root, newRel, current.Content)); err != nil {
+			return Note{}, err
+		}
 	}
 	info, err := os.Stat(source)
 	if err != nil {
@@ -76,9 +90,14 @@ func Move(root, rel, newRel, version string) (Note, error) {
 	if latest.Version != version {
 		return Note{}, ErrConflict
 	}
-	if err := os.Remove(source); err != nil {
+	if err := removeFile(root, source); err != nil {
 		return Note{}, err
 	}
 	committed = true
-	return Read(root, newRel)
+	moved, err := Read(root, newRel)
+	if err != nil {
+		return Note{}, err
+	}
+	moved.LogFailure = logChange(root, logEvent{kind: eventMove, path: newRel, from: rel})
+	return moved, nil
 }

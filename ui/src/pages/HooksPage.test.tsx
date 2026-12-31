@@ -104,17 +104,9 @@ const renderPage = () =>
     </MemoryRouter>,
   );
 
-// Ticking stays in Targets; the target's own section is opened from the list.
-const tickTarget = async (
-  user: ReturnType<typeof userEvent.setup>,
-  dialog: HTMLElement,
-  label: string,
-) => {
-  const nav = within(dialog).getByRole('navigation', { name: 'Hook sections' });
-  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
-  await user.click(within(dialog).getByRole('checkbox', { name: label }));
-  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
-};
+// The switch is on the hook's own page; it has a card under each moment it runs at.
+const openHook = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click((await screen.findAllByRole('button', { name: /Block force pushes/ }))[0]);
 
 describe('Hooks page', () => {
   beforeEach(() => {
@@ -136,7 +128,8 @@ describe('Hooks page', () => {
     const user = userEvent.setup();
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     renderPage();
-    await user.click(await screen.findByRole('switch', { name: 'Enable guard' }));
+    await openHook(user);
+    await user.click(screen.getByRole('switch', { name: 'Enable guard' }));
     await waitFor(() =>
       expect(hooksApi.save).toHaveBeenCalledWith({
         name: 'guard',
@@ -153,12 +146,15 @@ describe('Hooks page', () => {
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     renderPage();
     await user.click((await screen.findAllByRole('button', { name: 'Add hook' }))[0]);
-    const dialog = await screen.findByRole('dialog', { name: 'Add hook' });
+    await user.click(await screen.findByRole('button', { name: /^Full editor/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Full editor' });
     await user.type(within(dialog).getByLabelText('Name'), 'audit');
-    await tickTarget(user, dialog, 'OpenCode');
     // An untouched target is not filled yet, so the hook cannot be saved.
-    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
-    await user.click(within(dialog).getByRole('button', { name: 'Start from scratch' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter the command to run');
+    expect(hooksApi.save).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Claude' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'OpenCode' }));
     expect(within(dialog).queryByLabelText('Event 1')).not.toBeInTheDocument();
     expect(
       within(dialog).getByText(/not converted or checked against your OpenCode version/),
@@ -173,9 +169,9 @@ describe('Hooks page', () => {
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     renderPage();
     await user.click((await screen.findAllByRole('button', { name: 'Add hook' }))[0]);
-    const dialog = await screen.findByRole('dialog', { name: 'Add hook' });
+    await user.click(await screen.findByRole('button', { name: /^Full editor/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Full editor' });
     await user.type(within(dialog).getByLabelText('Name'), 'lint');
-    await tickTarget(user, dialog, 'Claude');
     await user.click(within(dialog).getByRole('combobox', { name: 'Event 1' }));
     await user.click(await screen.findByRole('option', { name: /^PostToolUse/ }));
     await user.type(within(dialog).getByLabelText('Tool filter 1'), 'Edit');
@@ -235,7 +231,8 @@ describe('Hooks page', () => {
     });
     renderPage();
     // A blocked plan does not stop source-only saves, and the toggle never replaces.
-    await user.click(await screen.findByRole('switch', { name: 'Enable guard' }));
+    await openHook(user);
+    await user.click(screen.getByRole('switch', { name: 'Enable guard' }));
     await waitFor(() =>
       expect(hooksApi.save).toHaveBeenCalledWith(expect.not.objectContaining({ replace: true })),
     );

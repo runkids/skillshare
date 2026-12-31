@@ -12,6 +12,7 @@ export const hookAgents = [
   'antigravity',
   'muse',
   'pi',
+  'pi-roam',
   'omp',
   'amp',
   'opencode',
@@ -19,7 +20,7 @@ export const hookAgents = [
 ] as const;
 export type HookAgent = (typeof hookAgents)[number];
 /** Agents whose hooks are one standalone native TypeScript/JavaScript file, not a command event map. */
-export const hookCodeAgents: readonly string[] = ['pi', 'omp', 'amp', 'opencode'];
+export const hookCodeAgents: readonly string[] = ['pi', 'pi-roam', 'omp', 'amp', 'opencode'];
 
 /** One Agent's part of a hook. Command Agents fill `events`, code Agents fill `code`. */
 export interface HookBinding {
@@ -52,10 +53,16 @@ export interface HookMutation {
   unmanage?: boolean;
   replace?: boolean;
   replaceNames?: string[];
+  /** With replace: native hooks (NativeHook ids) picked as edited copies, replaced in place. */
+  replaceRows?: string[];
   /** Save an imported entry as the owner of the native registrations it was read from, so sync adopts them instead of reporting a conflict. */
   adopt?: boolean;
   /** Unmanaged filename being adopted so sync writes Skillshare's file and deletes the original after taking a backup. */
   adoptSource?: string;
+  /** hooks.blocked rules to add: sync removes the native hooks they match. */
+  block?: HookExternalRule[];
+  /** hooks.blocked rules to drop. The hooks they removed stay removed; a backup brings them back. */
+  unblock?: HookExternalRule[];
 }
 /** `root`: the hooks.projects root a native file belongs to; left out for the global files. */
 /** Events a change adds to, updates in, or removes from a shared hooks file. */
@@ -75,6 +82,8 @@ export interface HookChange {
   events?: HookEventChanges;
   /** Commands per native event: those the change writes, or, for an entry leaving the file, those it removes. */
   commands?: Record<string, string[]>;
+  /** The hooks.blocked rule this removal comes from. */
+  blocked?: HookExternalRule;
 }
 /** `fingerprint` covers the hook content the plan proposes, which `changes` cannot show in full: equal shape, different command, different fingerprint. */
 /** `warnings`: advisory only, such as event names an Agent does not document; they never block. */
@@ -95,6 +104,8 @@ export interface HookCatalogEvent {
 export interface HookAgentCatalog {
   events: HookCatalogEvent[];
   timeoutUnit: 'seconds' | 'milliseconds' | '';
+  /** Other spellings the Agent takes for its events: the same event in another case. */
+  aliases?: string[];
 }
 /** A native file the preview would change: full text now (`""` when missing) and exactly what sync writes (`""` when removed). */
 export interface HookFileDiff {
@@ -124,6 +135,8 @@ export interface HookUnmanaged {
   names: string[];
   /** Per event of an ignored hooks list, the commands a hooks.external rule matched there. */
   commands?: Record<string, string[]>;
+  /** What each named hook of a Git config file runs, and at which events. */
+  git?: Record<string, { command: string; events: string[] | null }>;
   project?: string;
   /** False for sources Skillshare only lists, such as Codex inline TOML or Git config: import cannot take them over. */
   importable: boolean;
@@ -198,6 +211,8 @@ export interface HookInventory {
     problems?: HookProblem[];
     /** hooks.external rules, in config order. */
     external?: HookExternalRule[];
+    /** hooks.blocked rules, in config order. */
+    blocked?: HookExternalRule[];
   };
   /** Project roots that also have their own .skillshare/config.yaml. */
   projectConfigs?: string[];
@@ -211,6 +226,64 @@ export interface HookInventory {
   unmanaged: HookUnmanaged[];
   /** Native hooks another tool owns, by hooks.external: never counted or offered for import. */
   external?: HookUnmanaged[];
+}
+
+/** A script or hook file a native hook runs. */
+export interface HookFile {
+  path: string;
+  missing?: boolean;
+}
+/** One hook as it is written in an Agent's own file, whoever wrote it. */
+export interface NativeHook {
+  id: string;
+  target: string;
+  path: string;
+  /** The project root the file belongs to; left out for the global files. */
+  project?: string;
+  /** Left out for a code Agent's hook file. */
+  event?: string;
+  matcher?: string;
+  /** The command's own `if`. */
+  condition?: string;
+  /** The handler's type when it is not a command. */
+  type?: string;
+  commands?: string[];
+  source?: string;
+  /** The Skillshare hook that owns it; `other` when another Skillshare config does. */
+  entry?: string;
+  other?: boolean;
+  /** The program that wrote it, as its commands name it, and the rule that matches that program. */
+  program?: string;
+  rule?: HookExternalRule;
+  hidden?: HookExternalRule;
+  blocked?: HookExternalRule;
+  /** Same for every hook one owner wrote in one scope. */
+  group: string;
+  firstSeen?: string;
+  new?: boolean;
+  files?: HookFile[];
+  editable?: boolean;
+  removable?: boolean;
+  importable?: boolean;
+}
+export interface NativeList {
+  hooks: NativeHook[];
+  /** False until the hooks have been marked as seen once; nothing counts as new before that. */
+  recorded: boolean;
+  /** Native file → when it was last changed. */
+  modified: Record<string, string>;
+}
+/** `days` lines up with HookRuns.dates; `p50` and `p95` are milliseconds. */
+export interface HookRunStats {
+  days: number[];
+  p50: number;
+  p95: number;
+}
+/** How often hooks ran, by NativeHook id and group. A missing key means no record, not zero runs. */
+export interface HookRuns {
+  dates: string[];
+  hooks: Record<string, HookRunStats>;
+  groups: Record<string, HookRunStats>;
 }
 
 export interface HookGitInfo {
@@ -286,6 +359,20 @@ export const hooksApi = {
   /** Writes previewed edits, with a backup per file. The hooks stay unmanaged. */
   applyNative: (edits: HookNativeEdit[], revision: string) =>
     http.post<HookResult>('/hooks/native', { edits, revision }),
+  /** Every hook in the Agents' own files, whoever wrote it. */
+  native: () => http.get<NativeList>('/hooks/native'),
+  /** Counts the last seven days in the Agents' session logs. Slow the first time. */
+  runs: () => http.get<HookRuns>('/hooks/runs'),
+  /** Records the hooks as they are now, so that only later ones count as new. */
+  markSeen: () => http.post<{ ok: boolean }>('/hooks/native/seen', {}),
+  /** Contents of a script a listed hook runs. */
+  nativeFile: (id: string, path: string) =>
+    http.post<{ content: string; binary: boolean }>('/hooks/native/file', { id, path }),
+  /** What removing these native hooks would write. Writes nothing. */
+  previewDrop: (ids: string[]) => http.post<HookPreview>('/hooks/native/preview', { drop: ids }),
+  /** Removes previewed native hooks, with a backup per file. */
+  applyDrop: (ids: string[], revision: string) =>
+    http.post<HookResult>('/hooks/native', { drop: ids, revision }),
   /** Starts a Codex process to list the hooks, so call it only when the user asks. Global scope only. */
   previewCodexTrust: () => http.post<CodexTrustPlan>('/hooks/codex-trust/preview', {}),
   /** Records trust for the previewed hooks. Refused (409) when they changed since the preview. */

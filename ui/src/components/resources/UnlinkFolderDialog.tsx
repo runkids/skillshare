@@ -29,7 +29,8 @@ export default function UnlinkFolderDialog({
     try {
       const result = await api.removeSourceLink(link.name);
       await invalidate(queryClient, 'sourceUnlinked');
-      if (result.warning) toast(t('sourceLinks.metadataWarning'), 'warning');
+      if (result.gitignoreWarning && result.warning) toast(result.warning, 'warning');
+      else if (result.warning) toast(t('sourceLinks.metadataWarning'), 'warning');
       else toast(t('sourceLinks.unlinked', { name: link.name }), 'success');
       onClose();
     } catch (err) {

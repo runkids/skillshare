@@ -138,7 +138,7 @@ Targets                     skills       agents
 
 ダッシュボード（`skillshare ui`）でも同じ状態をひと目で確認できます。
 
-![初回同期後の Dashboard：1 つの Source がすべての Target につながり、すべて同期済み](/img/web-dashboard-demo.png)
+![初回同期後の Dashboard の「関連図」タブ：7 つの Target がすべて同期済みで、claude が Source から受け取る項目を強調表示](/img/web-dashboard-demo.png)
 
 ---
 
@@ -166,7 +166,7 @@ skillshare sync
 
 ## バリエーション: 別マシンでの復元
 
-すでに他の環境で skillshare を使っていて、GitHub に個人の Skill リポジトリがある場合です。新しいノート PC、devcontainer、VM では 4 つのコマンドですべてが復元できます。プロンプトも選択もなく、再実行しても冪等です:
+すでに他の環境で skillshare を使っていて、GitHub に個人の Skill リポジトリがある場合です。新しいノート PC、devcontainer、VM では 4 つのコマンドで Skill が戻ります。プロンプトも選択もなく、再実行しても冪等です:
 
 ```bash
 # 1. CLI をインストール（Homebrew または curl|sh — 上のステップ 1 と同じ）
@@ -187,6 +187,8 @@ skillshare sync
 ```
 
 `--no-skill` は Built-in skill をスキップします。このマシンでも使いたくなったら、あとから `skillshare upgrade --skill` で追加できます。
+
+`config.yaml` はリポジトリに含まれないため、このマシンは `init` が検出したツールと、`include` / `exclude` フィルターなしの状態から始まります。[新しいマシンの Target とフィルター](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)を参照してください。
 
 ---
 

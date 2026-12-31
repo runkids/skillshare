@@ -79,7 +79,8 @@ skillshare push --pull
   Source ディレクトリ内で git を使って解決してください
 - **ホスト型 Git なし**: リポジトリを自分のマシンの 1 台に置いて SSH 経由で接続し、別のマシンは `ssh <host> skillshare pull` で更新する。[プライベートネットワーク上のマシン](/docs/how-to/sharing/private-network) を参照
 - **選択的な Sync**: `config.yaml` の Target ごとの `include` / `exclude` フィルターを使い、
-  各マシンに Sync される Skill を制御する
+  各ツールが受け取る Skill を制御する。`config.yaml` はプッシュされないため、必要なマシンごとに設定してください。
+  [新しいマシンの Target とフィルター](/docs/how-to/sharing/cross-machine-sync#second-machine-filters) を参照してください
 - **Plugins、MCP、hooks**: これらは `config.yaml` にあり、`push` / `pull` では移動しません。[Plugins、MCP、Hooks](/docs/how-to/sharing/cross-machine-sync#plugins-mcp-hooks) を参照してください
 
 ## 関連項目

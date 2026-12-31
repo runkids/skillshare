@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"skillshare/internal/config"
@@ -79,10 +80,11 @@ func (s *Server) handleCreateSourceLink(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "path is required")
 		return
 	}
+	target := config.ExpandPath(body.Path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	res, err := sourcelink.Create(s.skillsSource(), config.SkillsTargetPaths(s.cfg.Targets), body.Path, body.Name)
-	args := map[string]any{"name": body.Name, "target": body.Path, "enable": body.Enable, "scope": "ui"}
+	res, err := sourcelink.Create(s.skillsSource(), config.SkillsTargetPaths(s.cfg.Targets), target, body.Name)
+	args := map[string]any{"name": body.Name, "target": target, "enable": body.Enable, "scope": "ui"}
 	if err != nil {
 		s.writeOpsLog("link", "error", start, args, err.Error())
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -112,8 +114,23 @@ func (s *Server) handleCreateSourceLink(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	s.writeOpsLog("link", "ok", start, args, "")
-	writeJSON(w, map[string]any{"path": res.Path, "target": res.Target, "kind": res.Kind, "warning": res.Warning})
+	var warnings []string
+	if res.Warning != "" {
+		warnings = append(warnings, res.Warning)
+	}
+	status := "ok"
+	var logMsg string
+	if s.IsProjectMode() {
+		if _, igErr := config.IgnoreProjectSourceLink(s.projectRoot, s.skillsSource(), filepath.Base(res.Path)); igErr != nil {
+			msg := fmt.Sprintf("Linked, but .gitignore may not protect this link: %v", igErr)
+			log.Printf("warning: %s", msg)
+			warnings = append(warnings, msg)
+			status = "partial"
+			logMsg = msg
+		}
+	}
+	s.writeOpsLog("link", status, start, args, logMsg)
+	writeJSON(w, map[string]any{"path": res.Path, "target": res.Target, "kind": res.Kind, "warning": strings.Join(warnings, "; ")})
 }
 
 func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) {
@@ -122,23 +139,36 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 	defer s.mu.Unlock()
 	name := r.PathValue("name")
 	args := map[string]any{"name": name, "scope": "ui"}
-	res, err := uninstall.Unlink(s.skillsSource(), s.trashBase(), name, !s.IsProjectMode())
+	res, err := uninstall.UnlinkExact(s.skillsSource(), s.trashBase(), name)
 	if err != nil {
 		s.writeOpsLog("unlink", "error", start, args, err.Error())
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	var warning string
+	name = res.Name
+	args["name"] = name
+	var warnings []string
 	if res.Store != nil {
 		s.skillsStore = res.Store
 	}
 	if res.MetadataErr != nil {
-		warning = fmt.Sprintf("Unlinked, but could not update metadata: %v", res.MetadataErr)
-		log.Printf("warning: %s", warning)
+		msg := fmt.Sprintf("Unlinked, but could not update metadata: %v", res.MetadataErr)
+		warnings = append(warnings, msg)
+		log.Printf("warning: %s", msg)
 	}
 	if res.ReloadErr != nil {
 		log.Printf("warning: failed to reload skills metadata: %v", res.ReloadErr)
 	}
+	gitignoreWarning := false
+	if s.IsProjectMode() {
+		if igErr := config.UnignoreProjectSourceLink(s.projectRoot, s.skillsSource(), name, s.projectCfg); igErr != nil {
+			gitignoreWarning = true
+			msg := fmt.Sprintf("Unlinked, but could not update .gitignore: %v", igErr)
+			warnings = append(warnings, msg)
+			log.Printf("warning: %s", msg)
+		}
+	}
+	warning := strings.Join(warnings, "; ")
 
 	s.snapshotFollow()
 	status := "ok"
@@ -146,5 +176,5 @@ func (s *Server) handleRemoveSourceLink(w http.ResponseWriter, r *http.Request) 
 		status = "partial"
 	}
 	s.writeOpsLog("unlink", status, start, args, warning)
-	writeJSON(w, map[string]any{"success": true, "name": name, "warning": warning})
+	writeJSON(w, map[string]any{"success": true, "name": name, "warning": warning, "gitignoreWarning": gitignoreWarning})
 }

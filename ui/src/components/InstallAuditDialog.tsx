@@ -19,7 +19,7 @@ export default function InstallAuditDialog({
       padding="none"
       preventClose={locked}
       ariaLabel={view.title}
-      className="!max-w-[600px]"
+      className="!max-w-[860px]"
     >
       <DialogHeader
         title={view.title}

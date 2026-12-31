@@ -1,8 +1,14 @@
 package main
 
 import (
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+
+	"skillshare/internal/server"
 )
 
 func TestSplitUIModeRecognizesBackgroundSubcommands(t *testing.T) {
@@ -69,5 +75,52 @@ func TestParseUIBackgroundOptionsIgnoresAMistypedTrustedOrigin(t *testing.T) {
 	t.Setenv("SKILLSHARE_UI_TRUSTED_ORIGINS", "skills.example.com")
 	if _, err := parseUIBackgroundOptions(modeGlobal, []string{"--port", "19420"}); err != nil {
 		t.Fatalf("parseUIBackgroundOptions: %v", err)
+	}
+}
+
+func TestValidateUIPort(t *testing.T) {
+	for _, port := range []string{"1", "8080", "19420", "65535"} {
+		if err := validateUIPort(port); err != nil {
+			t.Errorf("validateUIPort(%q) unexpected error: %v", port, err)
+		}
+	}
+	for _, port := range []string{"", "0", "-1", "65536", "+8080", "abc"} {
+		if err := validateUIPort(port); err == nil {
+			t.Errorf("validateUIPort(%q) expected error, got nil", port)
+		}
+	}
+}
+
+func TestUIStartChecksDashboardScope(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	t.Setenv("SKILLSHARE_UI_TRUSTED_ORIGINS", "")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	for name, active := range map[string]string{
+		"same":          server.DashboardScope(root, nil),
+		"unknown":       "",
+		"other project": server.DashboardScope(t.TempDir(), nil),
+		"global":        server.DashboardScope("", nil),
+		"other origins": server.DashboardScope(root, []string{"https://example.com"}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("X-Skillshare-Scope", active)
+			}))
+			defer srv.Close()
+			host, port, err := net.SplitHostPort(srv.Listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts := uiBackgroundOptions{mode: modeProject, host: host, port: port, noOpen: true}
+			err = startUIInBackground(opts)
+			if name == "same" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "--port") {
+				t.Fatalf("unexpected start result: %v", err)
+			}
+		})
 	}
 }

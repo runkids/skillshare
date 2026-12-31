@@ -33,7 +33,10 @@ curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh 
 export PATH="$HOME/.local/bin:$PATH"
 
 echo "Initializing..."
-skillshare init -g
+config="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+if [ ! -f "$config" ]; then
+  skillshare init -g
+fi
 
 echo "Installing organization skills..."
 skillshare install github.com/your-org/org-skills --track -g

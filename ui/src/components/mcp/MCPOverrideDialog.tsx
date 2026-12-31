@@ -18,7 +18,7 @@ import {
   describeError,
   globalOverrideReachesPi,
   hasToolPolicy,
-  piExposures,
+  piExposureOptions,
   targetLabel,
   toolSummary,
 } from './mcpView';
@@ -61,7 +61,8 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
   const loaded = targets ?? inherited;
   // Agents saved earlier but not offered here, such as ones picked on the other page, stay listed and saved.
   const shown = [...offered, ...(targets ?? []).filter((x) => !offered.includes(x))];
-  const sharedExposure = scalarText(server.piOptions?.exposure ?? 'codemode');
+  const sharedValue = scalarText(server.piOptions?.exposure ?? 'codemode');
+  const sharedExposure = t(`mcp.piExposureShort.${sharedValue}`, undefined, sharedValue);
   // Pi refuses a tool policy next to toolExposure, and an override cannot take a key away.
   const toolsLocked =
     (saved.piOptions?.toolExposure ?? server.piOptions?.toolExposure) !== undefined;
@@ -192,7 +193,7 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
           )}
           {(global || loaded.includes('pi') || exposure) && (
             <Field
-              label={t('mcp.override.piExposure')}
+              label={t('mcp.piExposure')}
               tip={{ label: t('mcp.piExposureInfo'), content: t('mcp.override.piExposureTip') }}
               set={Boolean(exposure)}
               onReset={() => setExposure('')}
@@ -202,17 +203,13 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
               }
             >
               <Select
-                ariaLabel={t('mcp.override.piExposure')}
+                ariaLabel={t('mcp.piExposure')}
                 value={exposure}
                 disabled={busy}
                 onChange={setExposure}
                 options={[
                   { value: '', label: t('mcp.override.follow', { value: sharedExposure }) },
-                  ...piExposures.map((value) => ({
-                    value,
-                    label: value,
-                    note: `· ${t(`mcp.piExposure.${value}`)}`,
-                  })),
+                  ...piExposureOptions(t, exposure),
                 ]}
               />
             </Field>

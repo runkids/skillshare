@@ -1,6 +1,6 @@
 # Pull Requests
 
-Use when opening a pull request or handling its review comments, including Codex's automated review.
+Use when opening a pull request or handling its review comments, including Codex's review.
 
 ## Opening a Pull Request
 
@@ -11,11 +11,11 @@ Open a pull request only when explicitly asked; a push alone does not authorize 
 - Before each commit, run `git diff --cached --name-only` and stage only task-owned files. Changes another session left in the tree stay unstaged unless the user asks to include them; name any you do include in the PR body.
 - Fill `.github/PULL_REQUEST_TEMPLATE.md`. Leave a checklist box unticked when it is not true, and say why next to it.
 - List the checks actually run, such as `make check`, UI tests and build, website build, or E2E runbooks. Name any check that was not run.
-- Right after opening, start following Codex's first review yourself, as described below. Do not end the turn asking the user to report findings.
+- Right after opening, comment `@codex review` yourself, because Codex does not start on its own, and follow the review as described below. Do not end the turn asking the user to request it or to report findings.
 
 ## Codex Review
 
-Codex reviews a pull request when it is opened, and again for each `@codex review` comment. Findings arrive as inline review comments with a priority badge, such as P2. A summary comment, marked `codex-pull-request-review-summary`, shows the commit last reviewed.
+Codex reviews a pull request only when a comment says `@codex review`. Opening the pull request or pushing to it does not start a review. Findings arrive as inline review comments with a priority badge, such as P2. A summary comment, marked `codex-pull-request-review-summary`, shows the commit last reviewed.
 
 Handle each finding as a bug report:
 
@@ -25,7 +25,7 @@ Handle each finding as a bug report:
 4. Reply in each thread in English: the fix commit, what changed, every other instance of the class that was fixed, and the covering test. For a finding that does not hold, reply with the evidence instead. Do not resolve threads; the maintainer does.
 5. Comment `@codex review` on the pull request to request a review of the new commit.
 
-After opening the pull request, and after each `@codex review` comment, follow up until Codex answers. Poll in the background (for example every 30 seconds, up to 30 minutes). A 👀 reaction on the comment, or **Running** in the summary, means the review is still in progress. Codex has answered when any of these appears:
+After each `@codex review` comment, the first one included, follow up until Codex answers. Poll in the background (for example every 30 seconds, up to 30 minutes). A 👀 reaction on the comment, or **Running** in the summary, means the review is still in progress. Codex has answered when any of these appears:
 
 - a review submitted after the `@codex review` comment;
 - the summary row showing **Completed** for the new commit;
@@ -43,7 +43,7 @@ When new findings arrive, repeat from step 1 within the limits below. Report eac
 
 ## Review Rounds
 
-A pull request should settle in one or two Codex rounds. Before opening it, and before every further `@codex review`, sweep every consumer of each concept the change adds or alters (CLI text, `--json`, TUI, server handlers, dashboard, status and doctor, docs, translations), run the realistic end-to-end scenarios, and fix everything found in one commit. For a change that mutates records or reconciles state, first list the state dimensions it crosses (global and project mode, plain and tracked installs, followed links, legacy keys, lock pins, audit acceptances, ambiguous matches) and cover each with a test before the first review; Codex finding them one per round means the matrix was never written down. One fix per round wastes the maintainer's time.
+A pull request should settle in one or two Codex rounds. Before opening it, and before every `@codex review`, sweep every consumer of each concept the change adds or alters (CLI text, `--json`, TUI, server handlers, dashboard, status and doctor, docs, translations), run the realistic end-to-end scenarios, and fix everything found in one commit. For a change that mutates records or reconciles state, first list the state dimensions it crosses (global and project mode, plain and tracked installs, followed links, legacy keys, lock pins, audit acceptances, ambiguous matches) and cover each with a test before the first review; Codex finding them one per round means the matrix was never written down. One fix per round wastes the maintainer's time.
 
 Not every finding deserves code. Fix a finding when a user can hit it through a supported workflow. When it needs an unrealistic combination (hand-edited metadata, a manifest pointed at another source while a byte-identical copy exists elsewhere, YAML syntax no real file uses), reply in the thread with the supported scope and why the case is outside it, add the case to the pull request's "Not covered" section, and do not request another review for it.
 
@@ -57,4 +57,6 @@ The user decides whether a fourth fixing round happens; do not start one on your
 
 ## Contributor Pull Requests
 
-The steps above for opening a pull request and following Codex are for the maintainer's own pull requests. On a pull request an outside contributor opened, do not comment `@codex review` or otherwise request a Codex review: Codex runs on the maintainer's quota, and the maintainer starts it. A reply an agent drafts for the maintainer that gives the agent's assessment of an issue or pull request ends with `<sub>Assisted-by: <agent></sub>`, naming the tool; other replies the maintainer posts carry no such line. The `skillshare-contribution-check` skill reviews these pull requests against `CONTRIBUTING.md`.
+The steps above for opening a pull request and following Codex are for the maintainer's own pull requests. Contributors can request a Codex review on their own pull requests by commenting `@codex review`. An agent acting on the maintainer's behalf must have the maintainer's explicit authorization before requesting a review on a contributor's pull request.
+
+A reply an agent drafts for the maintainer that gives the agent's assessment of an issue or pull request ends with `<sub>Assisted-by: <agent></sub>`, naming the tool; other replies the maintainer posts carry no such line. The `skillshare-contribution-check` skill reviews these pull requests against `CONTRIBUTING.md`.

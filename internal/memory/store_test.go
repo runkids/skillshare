@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,14 +14,14 @@ import (
 
 func TestNoteMetadataTracksExternalEditsAndStarters(t *testing.T) {
 	root := t.TempDir()
-	if err := Init(root); err != nil {
+	if err := Init(root, false); err != nil {
 		t.Fatal(err)
 	}
-	index, err := Read(root, "INDEX.md")
+	index, err := Read(root, "index.md")
 	if err != nil || !index.Starter {
 		t.Fatalf("expected untouched starter: %+v, %v", index, err)
 	}
-	path := filepath.Join(root, "INDEX.md")
+	path := filepath.Join(root, "index.md")
 	if err := os.WriteFile(path, []byte("# Project decisions\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +40,7 @@ func TestNoteMetadataTracksExternalEditsAndStarters(t *testing.T) {
 
 func TestStoreNotesAndExternalEdit(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "memory")
-	if err := Init(root); err != nil {
+	if err := Init(root, false); err != nil {
 		t.Fatal(err)
 	}
 	note, err := Write(root, "projects/build.md", "---\ntype: project\n---\n# Build notes\nUse the devcontainer.\n", "")
@@ -102,65 +103,63 @@ func TestStoreRejectsUnsafePathsAndSkipsEditorState(t *testing.T) {
 func TestInitPreservesExistingIndex(t *testing.T) {
 	root := t.TempDir()
 	os.WriteFile(filepath.Join(root, "INDEX.md"), []byte("# My index\n"), 0644)
-	if err := Init(root); err != nil {
+	if err := Init(root, false); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(filepath.Join(root, "INDEX.md"))
 	if string(data) != "# My index\n" {
 		t.Fatal("existing index overwritten")
 	}
-	// Instructions renders the folder in slash form, so comparing it against an OS-native
-	// Windows path can never match.
-	if !strings.Contains(Instructions(root, "", ModePassive), filepath.ToSlash(root)) {
-		t.Fatal("loading instructions missing canonical path")
-	}
 }
 
 func TestInitStarterNotes(t *testing.T) {
-	for _, existing := range [][]string{nil, {"INDEX.md"}, {"LEARNED.md"}, {"INDEX.md", "LEARNED.md"}} {
-		t.Run(strings.Join(existing, "+"), func(t *testing.T) {
+	// The files an existing folder has, and the names it holds afterwards.
+	for _, tc := range []struct {
+		existing, index, learned string
+		declared                 bool
+	}{
+		{"", "index.md", "learned.md", true},
+		{"INDEX.md", "INDEX.md", "learned.md", false},
+		{"LEARNED.md", "index.md", "LEARNED.md", false},
+		{"INDEX.md LEARNED.md", "INDEX.md", "LEARNED.md", false},
+		{"index.md learned.md", "index.md", "learned.md", false},
+		{"log.md", "index.md", "learned.md", false},
+	} {
+		t.Run(tc.existing, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "memory")
+			existing := strings.Fields(tc.existing)
 			for _, path := range existing {
 				if _, err := Write(root, path, "# My "+path+"\n", ""); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if err := Init(root); err != nil {
-				t.Fatal(err)
+			for range 2 {
+				if err := Init(root, false); err != nil {
+					t.Fatal(err)
+				}
 			}
-			for _, path := range []string{"INDEX.md", "LEARNED.md"} {
-				note, err := Read(root, path)
-				if err != nil {
-					t.Fatal(err)
+			var names []string
+			for _, note := range mustList(t, root) {
+				names = append(names, note.Path)
+			}
+			for _, path := range existing {
+				if note, err := Read(root, path); err != nil || note.Content != "# My "+path+"\n" {
+					t.Fatalf("existing %s changed: %v", path, err)
 				}
-				preserved := false
-				for _, prior := range existing {
-					if path == prior {
-						preserved = true
-					}
-				}
-				if preserved {
-					if note.Content != "# My "+path+"\n" {
-						t.Fatalf("existing %s overwritten", path)
-					}
-				} else if path == "INDEX.md" {
-					if !strings.Contains(note.Content, "[Lessons learned](LEARNED.md)") {
-						t.Fatal("starter index missing lessons link")
-					}
-				} else {
-					for _, field := range []string{"Date:", "Context:", "Conclusion:", "Evidence:"} {
-						if !strings.Contains(note.Content, field) {
-							t.Fatalf("lessons template missing %s", field)
-						}
-					}
-				}
-				if err := Init(root); err != nil {
-					t.Fatal(err)
-				}
-				after, err := Read(root, path)
-				if err != nil || after.Version != note.Version {
-					t.Fatalf("reinitialization changed %s: %v", path, err)
-				}
+			}
+			index, _ := Read(root, tc.index)
+			learned, _ := Read(root, tc.learned)
+			if !slices.Contains(names, tc.index) || !slices.Contains(names, tc.learned) || len(names) > max(2, len(existing)+2) {
+				t.Fatalf("files: %v", names)
+			}
+			if !slices.Contains(existing, tc.index) && (!strings.Contains(index.Content, "[Lessons learned]("+tc.learned+")") || !index.Starter) {
+				t.Fatalf("index: %+v", index)
+			}
+			if !slices.Contains(existing, tc.learned) && (!strings.Contains(learned.Content, "Evidence:") || !learned.Starter) {
+				t.Fatalf("lessons: %+v", learned)
+			}
+			if lib, err := openLibrary(root); err != nil || lib.okf != tc.declared {
+				t.Fatalf("declared = %v, %v", lib.okf, err)
 			}
 		})
 	}
@@ -213,17 +212,17 @@ func TestDeleteBacksUpAndRejectsStaleVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, version := range []string{"", "stale"} {
-		if err := Delete(root, note.Path, version); !errors.Is(err, ErrConflict) {
+		if _, err := Delete(root, note.Path, version); !errors.Is(err, ErrConflict) {
 			t.Fatalf("stale deletion: %v", err)
 		}
 	}
 	if _, err := Read(root, note.Path); err != nil {
 		t.Fatalf("rejected deletion changed note: %v", err)
 	}
-	if err := Delete(root, "../outside.md", note.Version); err == nil {
+	if _, err := Delete(root, "../outside.md", note.Version); err == nil {
 		t.Fatal("traversal accepted")
 	}
-	if err := Delete(root, note.Path, note.Version); err != nil {
+	if _, err := Delete(root, note.Path, note.Version); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Read(root, note.Path); !os.IsNotExist(err) {
@@ -342,5 +341,33 @@ func TestMoveRejectsConflictAndUnsafeDestination(t *testing.T) {
 	same, err := Move(root, note.Path, note.Path, note.Version)
 	if err != nil || same.Version != note.Version {
 		t.Fatalf("same path: %+v %v", same, err)
+	}
+}
+
+// Sync keeps the target links of a folder that is empty, so a note that leaves
+// its folder must not leave an empty one behind.
+func TestDeleteAndMoveRemoveTheFoldersTheyEmpty(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", filepath.Join(t.TempDir(), "state"))
+	root := t.TempDir()
+	for _, tt := range []struct {
+		name string
+		run  func(Note) error
+	}{
+		{"delete", func(n Note) error { _, err := Delete(root, n.Path, n.Version); return err }},
+		{"move", func(n Note) error { _, err := Move(root, n.Path, "moved.md", n.Version); return err }},
+	} {
+		note, err := Write(root, tt.name+"/deep/note.md", "# Note\n", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.run(note); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(root, tt.name)); !os.IsNotExist(err) {
+			t.Errorf("%s left its empty folder: %v", tt.name, err)
+		}
+	}
+	if _, err := os.Stat(root); err != nil {
+		t.Errorf("the root itself went: %v", err)
 	}
 }

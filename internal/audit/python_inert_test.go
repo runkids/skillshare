@@ -112,7 +112,7 @@ func TestPythonInertCredentialOverrides(t *testing.T) {
 				t.Fatalf("want %s, got %+v", tc.severity, found)
 			}
 			for layer, layers := range map[string][2][]yamlRule{"global": {overlay, nil}, "project": {nil, overlay}} {
-				listed, err := buildCompiledList(base, layers[0], layers[1])
+				listed, err := buildCompiledList(base, layerFile(layers[0]), layerFile(layers[1]))
 				if err != nil {
 					t.Fatal(err)
 				}

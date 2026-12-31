@@ -48,6 +48,7 @@ func postJSON(t *testing.T, s *Server, path string, body any) *httptest.Response
 
 // The dashboard lists a repository's skills and then installs some of them.
 // The install must copy from the listing's clone, not download the repository again.
+// This server sends every file with the clone; see the next test for GitHub.
 func TestHandleInstallBatch_InstallsFromTheDiscoverClone(t *testing.T) {
 	s, skillsDir := newTestServer(t)
 	t.Cleanup(s.discoveries.close)
@@ -68,6 +69,42 @@ func TestHandleInstallBatch_InstallsFromTheDiscoverClone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(skillsDir, "demo", "SKILL.md")); err != nil {
 		t.Fatalf("demo was not installed from the kept clone (%s): %v", rr.Body.String(), err)
+	}
+}
+
+// GitHub sends file contents only on request, so the listing's clone lacks them.
+// Each install must still copy every file of the skill it picked.
+func TestHandleInstallBatch_DownloadsThePickedSkills(t *testing.T) {
+	s, skillsDir := newTestServer(t)
+	t.Cleanup(s.discoveries.close)
+	repoDir, source := gitSkillRepo(t)
+	if err := os.MkdirAll(filepath.Join(repoDir, "other", "ref"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"demo/run.sh": "run", "other/SKILL.md": "# Other\n", "other/ref/deep.md": "deep"} {
+		if err := os.WriteFile(filepath.Join(repoDir, filepath.FromSlash(name)), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"add", "."}, {"commit", "-m", "more"}, {"config", "uploadpack.allowFilter", "true"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repoDir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v failed: %s %v", args, out, err)
+		}
+	}
+
+	if rr := postJSON(t, s, "/api/discover", map[string]any{"source": source}); rr.Code != http.StatusOK {
+		t.Fatalf("discover: %d %s", rr.Code, rr.Body.String())
+	}
+	for name, file := range map[string]string{"demo": "run.sh", "other": "ref/deep.md"} {
+		rr := postJSON(t, s, "/api/install/batch", map[string]any{
+			"source": source,
+			"skills": []map[string]string{{"name": name, "path": name}},
+		})
+		if _, err := os.Stat(filepath.Join(skillsDir, name, filepath.FromSlash(file))); err != nil {
+			t.Errorf("%s was installed without %s (%d %s)", name, file, rr.Code, rr.Body.String())
+		}
 	}
 }
 
