@@ -199,9 +199,11 @@ flowchart LR
 ```
 
 The tab lists the shared files on the left, each with the targets connected to it.
-Click one to show it on the right: its path, its content (a rendered **Preview** by default; switch to
-**Source** for the raw text), and every
-target with a switch. The selected file is part of the URL
+Click one to show it on the right: its path, one line that says how many targets read it, and
+its content (a rendered **Preview** by default; switch to **Source** for the raw text).
+Open **Details** on that line for every target with a switch. A target whose file needs you, for
+example one that has to be synced, shows up under the line by itself; when there are more than three,
+they stay in **Details**. **Reading path** at the top right draws how the targets get to the file. The selected file is part of the URL
 (`/extras?tab=instructions&file=<name>`), so a link opens that file directly.
 
 - Turn a target on to connect it. Imports and managed blocks can coexist. Only a link or copy requires exclusive use of the file.
@@ -326,7 +328,7 @@ When a junction you made is replaced, the warning shows where it pointed.
 
 ## Other locations
 
-Below the targets, **Other locations** lists the places a shared file is written that
+Below the targets in **Details**, **Other locations** lists the places a shared file is written that
 aren't a tool in the list: a folder that isn't a target, such as notes or a dotfiles
 repo, or a different file name, such as `instructions.md`. It does the same as
 `skillshare extras <name> --add-target <dir> --as <file>`, and locations added with

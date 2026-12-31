@@ -177,9 +177,11 @@ other folders start with `~/`, and one outside home is
 described by the command that prints it (`folderName`), so a committed file holds no private path. GET reports file-based configuration state,
 never agent reads. Fresh-session read events provide manual verification only.
 
-The Memory tab opens with a manual save/read/cleanup check, a task preview with
-2,000, 6,000 and 20,000 character budgets, review prompts and a read-only recap. Guidance copy is
-in the connection settings, refresh beside the note search.
+The Memory tab puts the notes first. One line above them says how many targets
+read them; only files that need a decision show under it. Its **Details** hold
+the reading path, connected targets and the manual read check. The task preview
+(2,000, 6,000 and 20,000 character budgets), review prompts and read-only recap
+sit beside the **Notes** heading, guidance copy in the connection settings.
 The dashboard links to Memory. The recent endpoint includes the source root
 without extra note reads. Retrospectives review available session evidence
 for durable lessons and separate memory proposals from project-check advice.

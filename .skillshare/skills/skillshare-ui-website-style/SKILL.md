@@ -197,6 +197,8 @@ Shared components in `ui/src/components/` wrap the `ss-*` classes. Use the compo
 | `AgentIcon` | real agent logo | For targets and agents. Do not substitute a generic lucide icon |
 | `AgentTile` | `.ss-at` + `AgentIcon` | `target?`, `size="sm\|md\|lg"` (frame/logo: 20/11, 24/14, 30/17; a plain `lg` tile in a stack is 24px), `iconSize?`, `fallback?` (drawn without a target) + span props |
 | `AgentStack` | `.ss-stack` of `AgentTile` | `targets`, `max?`, `showRest?` (ends with `+N`; one logo past `max` is drawn instead of a `+1`), `size?`, `iconSize?` (default 13 without a `size`), `tileClassName?` + span props. When tiles differ from each other, write the `.ss-stack` span with `AgentTile` children |
+| `DetailsLine` | first `.ss-r` of an `.ss-list` | `open`, `onToggle`, `ready?` (empty until then), `targets`, `title`, `status?` (`tone`, `text`), `action?` (a button beside the toggle). Settings that rarely change, in one line |
+| `RevealList` | rows, each in a `Reveal` | `items`, `keyOf`, `still?` (no motion), `children(item)`. New rows grow in, gone rows shrink away in place |
 | `CopyButton`, `CodeView`, `CodeEditor`, `MarkdownView` | `.ss-code` `.ss-prose` | Code and markdown display |
 
 Feature folders (`audit/`, `config/`, `git/`, `hub/`, `mcp/`, `plugins/`, `skill-editor/`, `sync/`, `targets/`, `tour/`) hold page-specific pieces.

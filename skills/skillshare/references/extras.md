@@ -581,20 +581,20 @@ shows links in both directions. **Walk from index.md** follows outgoing links
 from the index. Inspect unreachable notes before choosing **Add to index.md**.
 The map cannot tell you which notes an agent actually read.
 
-Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
+At the top of the Memory tab, choose **Connect** on a file that is not connected, or **Settings** to change several. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading one file switch modes together. The dashboard appends or
 updates a scope/hash-marked block in the existing instruction file or shared
 source without changing other content, assignments, or connection modes.
 Existing files are backed up and a stale review must be repeated. Intact outdated
 blocks can be updated after review; modified or malformed blocks are preserved
 for manual repair. Unsynced or unreadable instructions are skipped.
-To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** at the top of the Memory tab, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 CLI `instructions [--update-mode passive|active]` only prints the same block. Project sources inside the repo
 are relative to the project root, regardless of the instruction file's location;
 any other folder is written from `~`. One outside the home folder is given only
 as the command that finds it, because its path is private.
 
 A configured tool has the current guidance; this does not prove a read. At
-the top of the Memory tab, open **Check that they can read** and copy the save,
+the top of the Memory tab, open **Details**, choose **Check that they can read** and copy the save,
 fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect
 the actual read event, full path, and returned value manually. There is no
 guaranteed read telemetry. For session retrospectives or Dreaming over saved

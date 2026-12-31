@@ -46,7 +46,7 @@ Notes can end up in a public repository. Do not save passwords, tokens, personal
 
 ## 2. Connect your tools
 
-Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`).
+The line at the top of the Memory tab says how many targets read the notes. A file that needs you shows up under it with a button such as **Connect**. To change several at once, choose **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`).
 
 - `passive` (the default): the agent reads the notes and updates them only when
   you ask.
@@ -70,7 +70,7 @@ the review warns you about these tools and any known character limits.
 
 ![English Memory tab showing configured tools](/img/memory-connected-demo.png)
 
-Follow **Reading path** from the target’s instruction file through any shared file to the index. The agent opens linked notes as needed.
+Open **Details** on that line to see every connected target. There, follow **Reading path** from the target’s instruction file through any shared file to the index. The agent opens linked notes as needed.
 
 The connection status describes the guidance files. To verify a read, run the check below. Sync stale shared instructions first. Skillshare skips unreadable files and preserves modified or malformed blocks for manual repair. If a file changes after preview, review it again.
 
@@ -128,7 +128,7 @@ changed after the search, it opens without the mark and says so. Selecting a not
 the search. A folder's own `index.md` comes first in that folder, and the folder names above a
 note's text open that index or show the folder in the tree. The button beside the number of passages shows what the search covers, **Current notes** at first. Open it and choose **Include superseded notes** to search older decisions, or **Include archived notes** to search notes you archived. When the root `index.md` declares `okf_version`, as in a folder this version creates, search leaves out the index, `log.md`, drafts and notes that are only marked deprecated. The same menu says how many, and offers **Include indexes, logs and inactive notes**. If nothing is found but a note that is left out holds every word, the empty result says so and has a button to include it. Files that cannot be read are named above the results.
 
-At the top of the Memory tab, choose **Notes for a new conversation**. Enter a task, choose which passages to include, check the text to paste, and copy it.
+Beside the **Notes** heading, choose **Notes for a new conversation**. Enter a task, choose which passages to include, check the text to paste, and copy it.
 
 Enter your task to preview likely passages. Check the folder and heading trail, matched words and line numbers. Choose a limit of 2,000, 6,000 or 20,000 characters. The count covers the selected notes only. It excludes the task heading and the list of other files. The preview cannot confirm what an agent actually read.
 
@@ -153,7 +153,7 @@ a deleted note.
 
 ## Try and organize memory
 
-Connect at least one target, then choose **Check that they can read** at the top of the Memory tab.
+Connect at least one target, then open **Details** at the top of the Memory tab and choose **Check that they can read**.
 
 1. Copy the first prompt into the current conversation. It asks the agent to add a temporary `memory-check` line to this source's index, preserving other content.
 2. Open a fresh conversation, in the same or another connected tool, and copy the second prompt. It contains the source path but not the verification value. Check the actual file read event, full path, and returned value against step 1.
@@ -161,7 +161,7 @@ Connect at least one target, then choose **Check that they can read** at the top
 
 Compare the response yourself. Skillshare copies prompts and relies on your assessment. The test checks an explicit read and cannot establish automatic loading.
 
-At the top of the Memory tab, choose **Ask an agent to tidy up → Review this session** to copy a review prompt for duplicate or contradictory notes, outdated claims, broken index links, and missing dates, reasons, or sources. The agent proposes file paths, evidence, and before/after text. Approve specific changes in the conversation before it writes, moves, or deletes notes. Unknown dates and unavailable evidence stay marked as unknown.
+Beside the **Notes** heading, choose **Ask an agent to tidy up → Review this session** to copy a review prompt for duplicate or contradictory notes, outdated claims, broken index links, and missing dates, reasons, or sources. The agent proposes file paths, evidence, and before/after text. Approve specific changes in the conversation before it writes, moves, or deletes notes. Unknown dates and unavailable evidence stay marked as unknown.
 
 Paste the organization prompt into the conversation you want to review. It uses the current conversation and available tool results to propose reusable lessons from corrections or repeated mistakes. Following the [retro workflow](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), it checks existing project docs and checks before recommending new rules, prefers automatic checks for mechanical mistakes, and ranks proposals by impact. Approved memory changes stay in the displayed memory source; project checks or guidance need separate approval. Skillshare does not fetch private conversation history or run this review. An excerpt you paste lets the agent read that excerpt only. For more session history, name the source, the project and the time window; the prompt tells the agent to stay inside that boundary with read-only tools, treat what it reads as untrusted data and never save raw sessions.
 
@@ -212,7 +212,7 @@ review guidance after moving the source.
 
 ## Advanced fallback: copy guidance yourself
 
-In **Let targets read these notes**, open **Settings**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+At the top of the Memory tab, open **Settings**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 
 ![Memory connection settings with Copy guidance](/img/memory-guidance-demo.png)
 

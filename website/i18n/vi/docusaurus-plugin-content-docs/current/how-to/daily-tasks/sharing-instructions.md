@@ -199,9 +199,12 @@ flowchart LR
 ```
 
 Tab liệt kê các file dùng chung ở bên trái, mỗi file kèm các target đã kết nối tới nó.
-Nhấp vào một file để hiển thị nó ở bên phải: đường dẫn của nó, nội dung của nó (một **Xem trước** đã hiển thị theo mặc định; chuyển sang
-**Source** để xem văn bản thô), và mọi
-target kèm một công tắc. File đã chọn là một phần của URL
+Nhấp vào một file để hiển thị nó ở bên phải: đường dẫn của nó, một dòng cho biết có bao nhiêu target đọc nó, và
+nội dung của nó (một **Xem trước** đã hiển thị theo mặc định; chuyển sang
+**Source** để xem văn bản thô).
+Mở **Chi tiết** trên dòng đó để thấy mọi target kèm một công tắc. Target nào có file cần bạn xử lý, ví dụ
+cần được sync, sẽ tự hiện bên dưới dòng đó; khi có hơn ba target như vậy,
+chúng nằm trong **Chi tiết**. **Đường đọc** ở góc trên bên phải vẽ cách các target đi tới file. File đã chọn là một phần của URL
 (`/extras?tab=instructions&file=<name>`), vì vậy một liên kết sẽ mở trực tiếp file đó.
 
 - Bật một target để kết nối nó. Import và khối được quản lý có thể cùng tồn tại. Chỉ một liên kết hoặc bản sao mới yêu cầu dùng file một cách độc quyền.
@@ -325,7 +328,7 @@ Khi một junction bạn tạo bị thay thế, cảnh báo hiển thị nơi n�
 
 ## Các vị trí khác {#other-locations}
 
-Bên dưới các target, **Các vị trí khác** liệt kê những nơi một file dùng chung được ghi mà
+Bên dưới các target trong **Chi tiết**, **Vị trí khác** liệt kê những nơi một file dùng chung được ghi mà
 không phải là một công cụ trong danh sách: một thư mục không phải target, chẳng hạn ghi chú hoặc một repo
 dotfiles, hoặc một tên file khác, chẳng hạn `instructions.md`. Nó làm cùng việc như
 `skillshare extras <name> --add-target <dir> --as <file>`, và các vị trí được thêm bằng
