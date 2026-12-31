@@ -272,7 +272,7 @@ Saves check the last-read version. A conflict preserves your draft and displays
 the latest saved content for comparison. **Save my draft** requires confirmation,
 uses the refreshed version, and backs up the saved file before replacement.
 Deletion also checks the saved version, requires confirmation, and backs up the
-note. **History** and the post-deletion restore link open **Backup Files** filtered
+note. **History** and the post-deletion restore link open the Backup page's **Files** tab filtered
 to the note's absolute path.
 
 **New note** offers **Link from index.md** (or the name your index has), checked by default when the index is
@@ -294,7 +294,8 @@ Check a connected target in a fresh session. At the top of the Memory tab, open 
 To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
-global source uses an absolute path; regenerate guidance after relocating it.
+global source is written from `~`, or as the command that finds it when it is
+outside your home folder; regenerate guidance after relocating it.
 This does not enable native automatic memory, automatic learning, or Obsidian
 integration. Connection and index actions above are dashboard workflows.
 

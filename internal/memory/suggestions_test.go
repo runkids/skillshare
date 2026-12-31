@@ -48,6 +48,12 @@ func TestReviewEvidence(t *testing.T) {
 		"draft.md":   "---\nstatus: draft\n---\nConfirm releases.\n",
 		"example.md": "> Confirm releases.\n\n~~~md\nConfirm releases.\n~~~\n\n[A](a.md)\n",
 	})
+	// An external edit can introduce a credential. Skip the entire note even
+	// when it would otherwise trigger both a duplicate and a review reminder.
+	secret := "---\nstale_after: 2020-01-01\n---\nConfirm releases.\n\n" + fakeToken
+	if err := os.WriteFile(filepath.Join(root, "secret.md"), []byte(secret), 0600); err != nil {
+		t.Fatal(err)
+	}
 	before := snapshot(t, root)
 	got, err := SuggestReview(root, t.TempDir())
 	if err != nil {

@@ -229,7 +229,7 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 ノートは相対 `.md` パスの UTF-8 ファイルで、最大 1 MiB。隠しファイル、隠しフォルダー、内部のシンボリックリンクは除外します。大きすぎるファイルや非 UTF-8 ファイルは未対応として一覧に残り、他の有効なノートは使えます。`wiki/architecture.md` は不足するフォルダーを自動作成します。Dashboard はツリー、**その他の操作 → ソースを表示** / **プレビューを表示**、**ファイルパスをコピー**、**Edit**、**Delete note**、**History** を提供します。**Move or rename** は新しい相対 `.md` パスを指定し、不足するフォルダーを作成します。内容と権限を保持し、既存の移動先や古い version は拒否します。移動前に元のパスをバックアップします。Markdown リンクは手動で修正してください。Agent のガイダンスが参照する source 直下のインデックスはその場所に維持してください。
 
-保存は最後に読んだ version を確認します。競合時は下書きを保持し、最新の保存内容を比較用に表示します。**Save my draft** は確認後に更新された version を使い、保存済み内容をバックアップして置換します。削除も確認、version 検証、バックアップを行います。**History** と削除後の復元リンクは、ノートの絶対パスで絞り込んだ **Backup Files** を開きます。CLI では `backup files show <absolute-path>` と `backup files restore <absolute-path> <id>` を使います。
+保存は最後に読んだ version を確認します。競合時は下書きを保持し、最新の保存内容を比較用に表示します。**Save my draft** は確認後に更新された version を使い、保存済み内容をバックアップして置換します。削除も確認、version 検証、バックアップを行います。**History** と削除後の復元リンクは、ノートの絶対パスで絞り込んだ Backup ページの **ファイル** タブを開きます。CLI では `backup files show <absolute-path>` と `backup files restore <absolute-path> <id>` を使います。
 
 **New note** の **index.md からリンク**（または実際のインデックスの名前）はインデックスが読み取り可能な場合に表示され、既定でオンです。末尾にリンクを追加し、version を確認してバックアップします。失敗しても新しいノートは残ります。未登録のノートで **追加 → index.md に追加** を選び、確定前にリンクを確認します。リンク切れは **メモリーチェック → これを修正** で提案された変更や削除を適用できます。適切な候補がなければ手動で編集します。 CLI の書き込みはリンクを追加しません。
 
@@ -237,7 +237,7 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 少なくとも 1 つ接続してから Memory タブの一番上にある **読めるか確認** を選びます。 読み取り用には一時的な検証値を含めません。実際の読み取りイベント、完全なパス、返された値を手動で確認してください。読み取り telemetry は保証しません。
 
-**ターゲットがこのノートを読めるようにする** の **設定** を開き、ノートを保存するタイミングを選んで **ガイドをコピー** を押し、**Extras → AGENTS.md** で Agent が読むファイルに貼り付けます。 Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は絶対パスです。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
+**ターゲットがこのノートを読めるようにする** の **設定** を開き、ノートを保存するタイミングを選んで **ガイドをコピー** を押し、**Extras → AGENTS.md** で Agent が読むファイルに貼り付けます。 Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は `~` から始まる形で、ホームフォルダーの外なら場所を調べるコマンドで示します。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
 
 ### `extras init`
 

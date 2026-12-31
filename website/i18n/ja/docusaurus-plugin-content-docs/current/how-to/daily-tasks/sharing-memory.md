@@ -101,7 +101,7 @@ Memory タブの一番上にある **新しい会話に渡すノート** でタ�
 
 ![最新の保存内容と下書きを並べて表示する英語のエディター](/img/memory-conflict-demo.png)
 
-**History** はノートの絶対パスで絞り込んだ **Backup Files** を開きます。保存バージョンをプレビュー・復元し、Memory を再読み込みしてください。削除したノートも同じページで復元できます。
+**History** はノートの絶対パスで絞り込んだ Backup ページの **ファイル** タブを開きます。保存バージョンをプレビュー・復元し、Memory を再読み込みしてください。削除したノートも同じページで復元できます。
 
 ![バックアップの復元画面で wiki/workflow-check.md と現在の版を比較](/img/memory-restore-demo.png)
 
@@ -147,7 +147,7 @@ skillshare extras memory init -p
 skillshare ui -p
 ```
 
-既定の source は `.skillshare/extras/memory/`、可視設定ディレクトリなら `skillshare/extras/memory/` です。既存の extras source override も適用します。同じ接続、インデックス、編集、復元の機能を使えます。リポジトリ内の source は **project root** からの相対パスで示します。指示ファイルがサブフォルダーにある場合も同じです。Project のガイダンスは、このプロジェクトに関するメモはここに、あなた自身やツール、他のプロジェクトに関するメモはここには属さないとエージェントに伝えるので、shared memory のガイダンスも読むエージェントは各事実の置き場所が分かります。Project 外の override は絶対パスです。絶対 source の移動や配置変更後はガイダンスを再生成し、レビューしてください。
+既定の source は `.skillshare/extras/memory/`、可視設定ディレクトリなら `skillshare/extras/memory/` です。既存の extras source override も適用します。同じ接続、インデックス、編集、復元の機能を使えます。リポジトリ内の source は **project root** からの相対パスで示します。指示ファイルがサブフォルダーにある場合も同じです。Project のガイダンスは、このプロジェクトに関するメモはここに、あなた自身やツール、他のプロジェクトに関するメモはここには属さないとエージェントに伝えるので、shared memory のガイダンスも読むエージェントは各事実の置き場所が分かります。Project 外の override は `~` から始まる形で書きます。ホームフォルダーの外なら、場所を調べるコマンドを書きます。source の移動後はガイダンスを再生成し、レビューしてください。
 
 ## 高度な代替手段：ガイダンスを手動でコピーする
 

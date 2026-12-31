@@ -229,7 +229,7 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**更多操作 → 看原始碼** / **看預覽**、**複製檔案路徑**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請將供 agent 指引讀取的入口（索引）保留在來源根目錄。
 
-儲存檢查最近讀取的 version。衝突會保留草稿，顯示最新儲存內容供比較。**Save my draft** 須確認，使用更新後的 version，備份已儲存內容後再取代。刪除也須確認、檢查版本並備份。**History** 與刪除後的還原連結會開啟 **Backup Files**，以筆記的絕對路徑篩選。CLI 可用 `backup files show <absolute-path>` 與 `backup files restore <absolute-path> <id>`。
+儲存檢查最近讀取的 version。衝突會保留草稿，顯示最新儲存內容供比較。**Save my draft** 須確認，使用更新後的 version，備份已儲存內容後再取代。刪除也須確認、檢查版本並備份。**History** 與刪除後的還原連結會開啟 Backup 頁面的 **檔案** 分頁，以筆記的絕對路徑篩選。CLI 可用 `backup files show <absolute-path>` 與 `backup files restore <absolute-path> <id>`。
 
 **New note** 的 **Link from index.md**（或你的索引實際使用的名稱）在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。在未索引的筆記上選 **加進去 → 加進 index.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 CLI 寫入不會新增索引連結。
 
@@ -237,7 +237,7 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 先接上至少一個目標，再選 Memory 分頁最上方的 **確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
 
-在 **讓目標讀這些筆記** 開啟 **設定**，選好什麼時候存筆記，按 **複製指引**，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源用絕對路徑，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
+在 **讓目標讀這些筆記** 開啟 **設定**，選好什麼時候存筆記，按 **複製指引**，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源以 `~` 開頭表示，在家目錄之外時改寫成找出它的指令，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
 
 ### `extras init`
 

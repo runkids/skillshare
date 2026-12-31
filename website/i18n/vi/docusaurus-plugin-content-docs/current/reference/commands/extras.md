@@ -262,7 +262,7 @@ Việc lưu kiểm tra phiên bản đã đọc gần nhất. Một xung đột 
 nội dung đã lưu mới nhất để so sánh. **Lưu bản nháp của tôi** yêu cầu xác nhận,
 dùng phiên bản đã làm mới, và backup file đã lưu trước khi thay thế.
 Việc xóa cũng kiểm tra phiên bản đã lưu, yêu cầu xác nhận, và backup
-ghi chú. **Lịch sử** và liên kết restore sau khi xóa mở **Backup Files** được lọc
+ghi chú. **Lịch sử** và liên kết restore sau khi xóa mở tab **File** của trang Backup, được lọc
 theo đường dẫn tuyệt đối của ghi chú.
 
 **Ghi chú mới** cung cấp **Liên kết từ index.md** (hoặc tên chỉ mục của bạn), được chọn theo mặc định khi chỉ mục
@@ -284,7 +284,7 @@ Kiểm tra một target đã kết nối trong một phiên mới. Ở đầu ta
 Để tự dán hướng dẫn, hãy mở **Cài đặt** trong **Cho phép các target đọc các ghi chú này**, chọn thời điểm ghi chú được lưu, và chọn **Sao chép hướng dẫn**. Dán khối vào một file hướng dẫn mà agent đọc trong **Extras → AGENTS.md**.
 Trong chế độ dự án, một source bên trong repo là tương đối với **thư mục gốc dự án**,
 bất kể vị trí của file hướng dẫn. Một ghi đè bên ngoài hoặc
-source toàn cục dùng đường dẫn tuyệt đối; hãy tạo lại hướng dẫn sau khi di chuyển nó.
+source toàn cục được ghi bắt đầu bằng `~`, hoặc bằng lệnh tìm ra nó khi nó nằm ngoài thư mục home; hãy tạo lại hướng dẫn sau khi di chuyển nó.
 Điều này không kích hoạt bộ nhớ tự động gốc, học tự động, hoặc tích hợp Obsidian.
 Các thao tác kết nối và chỉ mục ở trên là quy trình làm việc của dashboard.
 

@@ -145,7 +145,7 @@ up the saved content; another intervening change causes another conflict.
 
 ![English editor preserving the draft beside the latest saved version](/img/memory-conflict-demo.png)
 
-**History** opens **Backup Files** filtered to the note's absolute path. Preview
+**History** opens the Backup page's **Files** tab filtered to the note's absolute path. Preview
 and restore a saved version there, then reload Memory. The same page can restore
 a deleted note.
 
@@ -206,8 +206,9 @@ path relative to the **project root**, even when the instruction file lives in a
 subfolder. Project guidance tells agents to keep notes about the project there
 and that notes about you, your tools, or other projects do not belong in it,
 so an agent that also reads shared-memory guidance knows where each fact goes. An override
-outside the project uses an absolute path. Regenerate and
-review guidance after moving an absolute source or changing its location.
+outside the project is written from `~`, or as the command that finds it when it
+is outside your home folder. Regenerate and
+review guidance after moving the source.
 
 ## Advanced fallback: copy guidance yourself
 

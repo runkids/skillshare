@@ -42,7 +42,7 @@ export default function OrganizeDialog({
           projectRoot: overview.isProjectMode
             ? overview.projectLabel || t('memory.projectHidden')
             : '—',
-        })}\n${reading}\n\n${t(`memory.${mode}Prompt`, { root: folder })}\n\n${t('memory.evidenceRules')}`,
+        })}\n${reading}\n\n${t(`memory.${mode}Prompt`, { root: folder })}\n\n${t('memory.evidenceRules', { scope: overview.isProjectMode ? '-p' : '-g' })}`,
         t,
         overview.isProjectMode,
       )

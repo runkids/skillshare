@@ -229,7 +229,7 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 笔记须为相对 `.md` 路径、UTF-8，最多 1 MiB；排除隐藏文件、隐藏目录和内部符号链接。过大或非 UTF-8 文件仍列出并标为不支持，其他正常笔记仍可使用。`wiki/architecture.md` 会自动创建目录。Dashboard 提供目录树、**更多操作 → 查看源代码** / **查看预览**、**复制文件路径**、**Edit**、**Delete note** 和 **History**。**Move or rename** 可输入新的相对 `.md` 路径，创建缺少的文件夹，保留内容和权限，并拒绝同名目标或过期版本。移动前会在旧路径备份；Markdown 链接需自行修复。请将供 agent 指引读取的入口（索引）保留在来源根目录。
 
-保存检查最近读取的 version。冲突会保留草稿，显示最新保存内容供比较。**Save my draft** 须确认，使用更新后的 version，备份已保存内容后再替换。删除也须确认、检查版本并备份。**History** 和删除后的恢复链接会打开 **Backup Files**，以笔记的绝对路径筛选。CLI 可用 `backup files show <absolute-path>` 和 `backup files restore <absolute-path> <id>`。
+保存检查最近读取的 version。冲突会保留草稿，显示最新保存内容供比较。**Save my draft** 须确认，使用更新后的 version，备份已保存内容后再替换。删除也须确认、检查版本并备份。**History** 和删除后的恢复链接会打开 Backup 页面的 **文件** 标签页，以笔记的绝对路径筛选。CLI 可用 `backup files show <absolute-path>` 和 `backup files restore <absolute-path> <id>`。
 
 **New note** 的 **Link from index.md**（或你的索引实际使用的名称）在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。在未索引的笔记上选择 **添加 → 添加到 index.md**，确认前先核对链接。失效链接可用 **记忆检查 → 修复此项** 应用建议的替换或移除操作，没有合适建议时请手动编辑。 CLI 写入不会新增索引链接。
 
@@ -237,7 +237,7 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 先连接至少一个目标，再选择 Memory 标签页最上方的 **检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
 
-在 **让目标读取这些笔记** 打开 **设置**，选好什么时候保存笔记，点击 **复制指引**，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源用绝对路径，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
+在 **让目标读取这些笔记** 打开 **设置**，选好什么时候保存笔记，点击 **复制指引**，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源以 `~` 开头表示，在主文件夹之外时改写成找出它的命令，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
 
 ### `extras init`
 

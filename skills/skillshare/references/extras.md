@@ -590,7 +590,8 @@ for manual repair. Unsynced or unreadable instructions are skipped.
 To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 CLI `instructions [--update-mode passive|active]` only prints the same block. Project sources inside the repo
 are relative to the project root, regardless of the instruction file's location;
-external overrides and global sources use absolute paths.
+any other folder is written from `~`. One outside the home folder is given only
+as the command that finds it, because its path is private.
 
 A configured tool has the current guidance; this does not prove a read. At
 the top of the Memory tab, open **Check that they can read** and copy the save,
@@ -607,14 +608,14 @@ are not removed automatically. CLI writes do not add links.
 
 A stale editor save keeps the draft and displays the latest saved content for
 comparison. Confirm **Save my draft** to replace it using the refreshed version
-and a backup. **History** and the post-delete restore link open **Backup Files**
-filtered to the absolute note path. Unsupported notes remain listed without
-blocking valid notes.
+and a backup. **History** and the post-delete restore link open the
+**Files** tab of the Backup page, filtered to the absolute note path. Unsupported
+notes remain listed without blocking valid notes.
 
 **Move or rename** accepts a new relative Markdown path, creates missing folders,
 and preserves content and permissions. It requires the last-read version, rejects
 existing destinations, and backs up the source before removal. Markdown links and
 path-keyed backup history are not rewritten; keep the root index in place
-because reading guidance references it. CLI commands and flags are unchanged.
+because reading guidance references it. The CLI has no command to move a note.
 Automatic learning, native automatic memory, and Obsidian integration are not
 implemented.

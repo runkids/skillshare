@@ -101,7 +101,7 @@ Update notes when the user asks you to remember a decision.
 
 ![英文編輯器保留草稿並顯示最新儲存版本](/img/memory-conflict-demo.png)
 
-**History** 會開啟 **Backup Files**，以筆記的絕對路徑篩選。可預覽、還原版本，再重新載入 Memory。已刪除的筆記也能在同一頁還原。
+**History** 會開啟 Backup 頁面的 **檔案** 分頁，以筆記的絕對路徑篩選。可預覽、還原版本，再重新載入 Memory。已刪除的筆記也能在同一頁還原。
 
 ![備份還原確認視窗中 wiki/workflow-check.md 與目前版本的差異](/img/memory-restore-demo.png)
 
@@ -147,7 +147,7 @@ skillshare extras memory init -p
 skillshare ui -p
 ```
 
-預設來源為 `.skillshare/extras/memory/`；使用可見設定目錄時為 `skillshare/extras/memory/`。既有 extras source overrides 仍適用。Project mode 提供相同的連接、索引、編輯與還原流程。Repo 內來源的指引使用相對於 **project root** 的路徑，即使 instructions 檔案在子資料夾中也一樣。Project 指引會告訴 agent 把這個專案的筆記放在這裡，關於你、你的工具或其他專案的筆記不屬於這裡，因此同時讀到 shared memory 指引的 agent 知道每個事實該存哪裡。Project 外的 override 使用絕對路徑。移動絕對來源或變更位置後，請重新產生並檢查指引。
+預設來源為 `.skillshare/extras/memory/`；使用可見設定目錄時為 `skillshare/extras/memory/`。既有 extras source overrides 仍適用。Project mode 提供相同的連接、索引、編輯與還原流程。Repo 內來源的指引使用相對於 **project root** 的路徑，即使 instructions 檔案在子資料夾中也一樣。Project 指引會告訴 agent 把這個專案的筆記放在這裡，關於你、你的工具或其他專案的筆記不屬於這裡，因此同時讀到 shared memory 指引的 agent 知道每個事實該存哪裡。Project 外的 override 以 `~` 開頭表示；在家目錄之外時，改寫成找出它的指令。移動來源後，請重新產生並檢查指引。
 
 ## 進階替代方式：自行複製指引
 

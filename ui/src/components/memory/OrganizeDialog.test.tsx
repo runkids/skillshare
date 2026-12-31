@@ -85,6 +85,10 @@ it.each(['Review this session', 'Dream'])(
     // Old marks and credentials are found by the check, and the value is never repeated.
     expect(prompt).toContain('legacy_replacement marks');
     expect(prompt).toContain('Never repeat the value or quote its line');
+    // Without the flag, a check reads whichever memory the current folder leads to.
+    expect(prompt).toContain('extras memory doctor --json -p');
+    expect(prompt).toContain('extras memory doctor --suggest --json -p');
+    expect(prompt).toContain('--version <hash> -p');
     expect(prompt).not.toMatch(/> (?:Archived|Superseded|Verified|Watch)/);
     expect(screen.getByRole('region').textContent).toBe(prompt);
   },
@@ -135,6 +139,9 @@ it.each([
   await user.click(copyButton());
   expect(write.mock.calls[0][0]).toContain(told);
   expect(write.mock.calls[0][0]).not.toContain('start with');
+  expect(write.mock.calls[0][0]).toContain('extras memory doctor --json -g');
+  expect(write.mock.calls[0][0]).toContain('extras memory doctor --suggest --json -g');
+  expect(write.mock.calls[0][0]).toContain('--version <hash> -g');
 });
 
 it('copies no folder name that the server holds back, and says how to tell the project', async () => {

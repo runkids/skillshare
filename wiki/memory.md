@@ -200,7 +200,7 @@ agents or provide read telemetry.
 
 The Memory tab uses the shared tree/Markdown editor. Conflicts retain drafts,
 display latest saved content, and require confirmation before a version-checked,
-backed-up replacement. History/restore links filter Backup Files by absolute
+backed-up replacement. History/restore links open Backup → Files filtered by absolute
 note path, and a requested path without backups shows an empty state.
 Windows history links compare normalized separators while backup API calls retain
 the native path; POSIX names retain literal backslashes. Project

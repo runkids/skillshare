@@ -137,7 +137,7 @@ tôi** và xác nhận thay thế. Việc lưu dùng phiên bản đã làm mớ
 
 ![Trình chỉnh sửa tiếng Anh giữ bản nháp bên cạnh phiên bản đã lưu mới nhất](/img/memory-conflict-demo.png)
 
-**Lịch sử** mở **Backup Files** được lọc theo đường dẫn tuyệt đối của ghi chú. Xem trước
+**Lịch sử** mở tab **File** của trang Backup, được lọc theo đường dẫn tuyệt đối của ghi chú. Xem trước
 và restore một phiên bản đã lưu ở đó, rồi nạp lại Bộ nhớ. Cùng trang đó có thể restore
 một ghi chú đã xóa.
 
@@ -198,8 +198,9 @@ khả dụng ở chế độ dự án. Hướng dẫn cho một source bên tron
 thư mục con. Hướng dẫn dự án cho các agent biết giữ các ghi chú về dự án ở đó
 và rằng các ghi chú về bạn, các công cụ của bạn hoặc các dự án khác không thuộc về nó,
 vì vậy một agent cũng đọc hướng dẫn bộ nhớ dùng chung biết mỗi sự thật đi đâu. Một ghi đè
-bên ngoài dự án dùng một đường dẫn tuyệt đối. Tạo lại và
-xem lại hướng dẫn sau khi di chuyển một source có đường dẫn tuyệt đối hoặc thay đổi vị trí của nó.
+bên ngoài dự án được ghi bắt đầu bằng `~`, hoặc bằng lệnh tìm ra nó khi nó nằm
+ngoài thư mục home của bạn. Tạo lại và
+xem lại hướng dẫn sau khi di chuyển source.
 
 ## Phương án dự phòng nâng cao: tự sao chép hướng dẫn {#advanced-fallback-copy-guidance-yourself}
 
