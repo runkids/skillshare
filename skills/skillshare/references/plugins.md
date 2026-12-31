@@ -39,6 +39,9 @@ skillshare plugin update demo -g --no-tui
 skillshare plugin update --all -g --no-tui
 ```
 
+Before updating, tell the user what `addedComponents` in the `check` or `update --dry-run`
+JSON lists: components the installed version did not have, such as hooks.
+
 For a marketplace, pass the discovered candidate with `--plugin NAME` on both
 preview and apply. Repeat `--target` to select several supported clients. Use
 `--source-ref REF` on discover/add/update for a branch, tag or commit; it is
@@ -141,7 +144,7 @@ skillshare sync --all
 
 Select each kind with one of `--skills`/`--mcp` (include list; new upstream items are not
 added), `--exclude-skills`/`--exclude-mcp`, `--all-skills`/`--all-mcp` (later additions
-arrive on update) or `--no-skills`/`--no-mcp`. `--target` limits where the servers go
+arrive on update; a new server waits for `--yes`) or `--no-skills`/`--no-mcp`. `--target` limits where the servers go
 (`none` for no Agent); `--into DIR` namespaces the skills (a `DIR` that is, or sits inside, a skill or a
 tracked repo is refused, also with `--force` and `--dry-run`); `--name` and `--plugin` name
 the record and pick one plugin from a multi-plugin source. The record lives under
@@ -149,8 +152,8 @@ the record and pick one plugin from a multi-plugin source. The record lives unde
 
 A same-named skill or server the plugin does not own stops `unpack` unless `--force`,
 which trashes a replaced skill. `update` skips skills and servers edited since the plugin
-wrote them (`--force` overwrites; the edited skill goes to the trash) and stops when a
-server's command, args or URL changes until `--yes`. A skill audit finding at or above
+wrote them (`--force` overwrites; the edited skill goes to the trash) and stops until
+`--yes` when it adds a server or changes a server's command, args, URL, env, headers or token. A skill audit finding at or above
 the threshold blocks the whole run: `--accept-audit` records it as accepted,
 `--skip-audit` skips the scan, `--audit-threshold` sets the level. `plugin remove`
 trashes the skills and removes the servers; edited ones are kept. If a native plugin shares

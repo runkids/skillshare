@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"skillshare/internal/audit"
 	"skillshare/internal/install"
@@ -426,8 +427,8 @@ type plannedMCP struct {
 	server mcp.Server
 	action string // "install", "update", "up_to_date"
 	detail string
-	// runs lists how an update changes what the server runs ("command: a → b"),
-	// which applies only once confirmed.
+	// runs lists what the server would newly run or receive ("command: a → b"),
+	// which applies only once confirmed. A server the user asked for has none.
 	runs []string
 }
 
@@ -478,7 +479,7 @@ func (s *Service) applyPluginToWorkspace(
 		items = s.appendDryRunItems(store, opts.force, items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
 		return prev, items, warnings, nil
 	}
-	// A server that would run something else is a change the user reviews first:
+	// A server that is new or would run something else is the user's to review first:
 	// stop before anything is written, with the plan listing what changes.
 	if unconfirmed := unconfirmedMCPs(plannedMCPs, opts); len(unconfirmed) > 0 {
 		items = s.appendDryRunItems(store, opts.force, items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
@@ -726,12 +727,17 @@ func (s *Service) planBundleMCPs(
 				runs: mcpRunChanges(existing, srv, curHash == prevHash),
 			})
 		} else {
-			planned = append(planned, plannedMCP{
-				name:   mi.Name,
-				server: srv,
-				action: "install",
-				detail: describeMCPServer(srv),
-			})
+			pm := plannedMCP{name: mi.Name, server: srv, action: "install"}
+			// Only unpack checks collisions; it adds the servers the user chose, by
+			// name or from those the plugin had then. The recorded hash is a server
+			// confirmed before and removed from mcp.servers since, so not new either.
+			chosen := opts.checkCollision && (b.MCP.Include != nil || len(prev.KnownMCPs)+len(prev.KnownSkills) == 0 || slices.Contains(prev.KnownMCPs, mi.Name))
+			if chosen || prevHash == hashMCPServer(srv) {
+				pm.detail = describeMCPServer(srv)
+			} else {
+				pm.runs = append([]string{describeMCPServer(srv)}, mcpRunChanges(mcp.Server{Command: srv.Command, Args: srv.Args, URL: srv.URL}, srv, false)...)
+			}
+			planned = append(planned, pm)
 		}
 	}
 
@@ -762,7 +768,7 @@ func (s *Service) appendDryRunItems(store *install.MetadataStore, force bool, it
 
 // plannedMCPItem reports a planned server: its summary, then each change to what it runs.
 func plannedMCPItem(pm plannedMCP) ItemAction {
-	act := ItemAction{Kind: "mcp", Name: pm.name, Action: pm.action}
+	act := ItemAction{Kind: "mcp", Name: pm.name, Action: pm.action, Confirm: len(pm.runs) > 0}
 	if pm.detail != "" {
 		act.Details = []string{pm.detail}
 	}
@@ -770,9 +776,9 @@ func plannedMCPItem(pm plannedMCP) ItemAction {
 	return act
 }
 
-// ErrMCPChangeUnconfirmed reports servers whose update changes what they run,
-// which needs ConfirmMCP; nothing was written.
-var ErrMCPChangeUnconfirmed = errors.New("MCP servers would run something else; review the change and confirm it")
+// ErrMCPChangeUnconfirmed reports servers an update adds, or changes in what they
+// run or receive, which needs ConfirmMCP; nothing was written.
+var ErrMCPChangeUnconfirmed = errors.New("MCP servers would be added or changed; review and confirm them")
 
 func unconfirmedMCPs(planned []plannedMCP, opts applyBundleOptions) []string {
 	if opts.confirmMCP {
@@ -780,46 +786,90 @@ func unconfirmedMCPs(planned []plannedMCP, opts applyBundleOptions) []string {
 	}
 	var names []string
 	for _, pm := range planned {
-		if pm.action == "update" && len(pm.runs) > 0 {
+		if len(pm.runs) > 0 {
 			names = append(names, pm.name)
 		}
 	}
 	return names
 }
 
-// mcpRunChanges lists the fields that decide what a server runs or connects to,
-// for each one an update changes: old → new, or only the new value when the old
+// mcpRunChanges lists what a server runs, connects to and receives, for each
+// field an update changes: old → new, or only the new value when the old
 // one is not the bundle's to show.
 func mcpRunChanges(old, cur mcp.Server, showOld bool) []string {
-	var out []string
-	add := func(field, a, b string) {
-		switch {
-		case a == b:
-		case showOld:
-			out = append(out, fmt.Sprintf("%s: %s → %s", field, orNone(a), orNone(b)))
-		default:
-			out = append(out, fmt.Sprintf("%s: now %s", field, orNone(b)))
+	display := func(s string) string { // unset, not an empty value
+		if s == "" {
+			return ""
 		}
+		return displayText(s)
 	}
-	add("command", old.Command, cur.Command)
-	if !slices.Equal(old.Args, cur.Args) {
-		add("args", displayArgs(old.Args), displayArgs(cur.Args))
+	out := appendMCPChange(nil, "command", display(old.Command), display(cur.Command), showOld)
+	out = appendMCPChange(out, "args", displayArgs(old.Args), displayArgs(cur.Args), showOld)
+	out = appendMCPChange(out, "url", display(old.URL), display(cur.URL), showOld)
+	before, after := mcpReceives(old), mcpReceives(cur)
+	fields := maps.Clone(before)
+	maps.Copy(fields, after)
+	for _, field := range slices.Sorted(maps.Keys(fields)) {
+		out = appendMCPChange(out, field, before[field], after[field], showOld)
 	}
-	add("url", old.URL, cur.URL)
 	return out
 }
 
-// displayArgs joins args for display, quoting an argument that is empty or holds
-// a space or quote, so lists that differ only in where an argument ends differ.
+// mcpReceives is what a server gets from the user's side, for display: its bearer
+// token, environment and headers. They can load other code into the same command,
+// or send the same URL another of the user's variables.
+func mcpReceives(s mcp.Server) map[string]string {
+	out := map[string]string{}
+	if s.BearerToken != nil {
+		out["bearerToken"] = displayValue(*s.BearerToken)
+	}
+	for name, v := range s.Env {
+		out["env."+displayText(name)] = displayValue(v)
+	}
+	for name, v := range s.Headers {
+		out["headers."+displayText(name)] = displayValue(v)
+	}
+	return out
+}
+
+func appendMCPChange(out []string, field, old, cur string, showOld bool) []string {
+	switch {
+	case old == cur:
+		return out
+	case showOld:
+		return append(out, fmt.Sprintf("%s: %s → %s", field, orNone(old), orNone(cur)))
+	default:
+		return append(out, fmt.Sprintf("%s: now %s", field, orNone(cur)))
+	}
+}
+
+func displayValue(v mcp.Value) string {
+	if v.FromEnv != "" {
+		return "${" + v.FromEnv + "}"
+	}
+	return displayText(v.Literal)
+}
+
 func displayArgs(args []string) string {
 	out := make([]string, len(args))
 	for i, a := range args {
-		if a == "" || strings.ContainsAny(a, " \t\n\"'") {
-			a = strconv.Quote(a)
-		}
-		out[i] = a
+		out[i] = displayText(a)
 	}
 	return strings.Join(out, " ")
+}
+
+// displayText quotes plugin text the user confirms when it could show as something
+// else: where it ends is unclear, it holds characters that do not print, or it
+// reads like part of appendMCPChange's own format.
+func displayText(s string) string {
+	switch {
+	case strings.Contains(s, "→"):
+		return strconv.QuoteToASCII(s)
+	case s == "", s == "now", s == "(none)", strings.ContainsAny(s, " \"'"),
+		strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }):
+		return strconv.Quote(s)
+	}
+	return s
 }
 
 func orNone(s string) string {
@@ -1723,12 +1773,9 @@ func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore,
 
 func describeMCPServer(s mcp.Server) string {
 	if s.Command != "" {
-		if len(s.Args) > 0 {
-			return s.Command + " " + strings.Join(s.Args, " ")
-		}
-		return s.Command
+		return strings.TrimSuffix(displayText(s.Command)+" "+displayArgs(s.Args), " ")
 	}
-	return s.URL
+	return displayText(s.URL)
 }
 
 // describeMCPDiff names the fields that differ between the existing server and

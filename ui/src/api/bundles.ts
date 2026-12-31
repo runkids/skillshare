@@ -84,6 +84,8 @@ export interface BundleItem {
   action: BundleItemAction;
   reason?: string;
   details?: string[];
+  /** A server that changes, or that an update adds, which waits for confirmMcp. */
+  confirm?: boolean;
 }
 
 export interface BundleState {
@@ -136,7 +138,7 @@ export interface BundleUnpackResult {
 }
 export interface BundleUpdateResult {
   name: string;
-  /** needs_confirm: a server would run something else; nothing was written. */
+  /** needs_confirm: servers would be added or changed; nothing was written. */
   status: 'updated' | 'up_to_date' | 'skipped' | 'needs_confirm' | 'security_blocked' | 'failed';
   version?: string;
   /** The commit this update fetched: what accepting its findings is bound to. */
