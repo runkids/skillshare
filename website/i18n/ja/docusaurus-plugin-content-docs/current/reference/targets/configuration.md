@@ -131,7 +131,7 @@ extras:
     source: ~/company-shared/rules   # オプションの extra 単位の上書き
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Sync 時に無視するファイル
@@ -807,7 +807,7 @@ extras:
     source: ~/company-shared/rules    # オプションの extra 単位の上書き
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:

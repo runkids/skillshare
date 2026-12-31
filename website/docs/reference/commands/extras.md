@@ -178,14 +178,14 @@ In global mode, `extras init` resolves a relative `--source` from the current di
 **Examples:**
 
 ```bash
-# Sync rules to Claude and Codex
-skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
+# Sync rules to Claude Code and a second folder
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # Use a custom source directory
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # Overwrite an existing extra with new targets
-skillshare extras init rules --target ~/.codex/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # Project-scoped extra with copy mode
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -198,7 +198,13 @@ skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
 ```
 
-Cursor does not read a markdown file copied into `~/.cursor/rules`. Its user rules live in the app's settings. For a Cursor project, point the extra at `.cursor/rules` and use `.mdc` files. See [Sharing instructions](/docs/how-to/daily-tasks/sharing-instructions).
+`~/shared/rules` is an ordinary folder. For Cursor, configure user rules in Settings. To sync project rules, run the following from the project root and put your `.mdc` files in `.skillshare/extras/cursor-rules/` before syncing.
+
+```bash
+skillshare extras init cursor-rules --target .cursor/rules -p
+# .skillshare/extras/cursor-rules/*.mdc
+skillshare sync extras -p
+```
 
 `extras init` saves the configuration and creates the source directory if needed. It does not create the source file or run sync. For a folder extra, it shows the resolved source directory. For a single-file extra, it prints the full source and target file paths:
 
@@ -245,7 +251,7 @@ When TUI is disabled (via `--no-tui`, `skillshare tui off`, or piped output):
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.codex/rules  copy
+✓ ~/shared/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -340,15 +346,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # Add a new target to an existing extra (then sync)
-skillshare extras rules --add-target ~/.codex/rules
+skillshare extras rules --add-target ~/shared/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # Remove a target (leaves synced files in place)
-skillshare extras rules --remove-target ~/.codex/rules
+skillshare extras rules --remove-target ~/shared/rules
 
 # Remove a target and delete its synced files
-skillshare extras rules --remove-target ~/.codex/rules --prune
+skillshare extras rules --remove-target ~/shared/rules --prune
 ```
 
 Also available via the TUI (`e` key) and the Web UI target menu. In the Web UI, **Edit target…** also
@@ -856,7 +862,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.codex/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -900,13 +906,13 @@ See [sync extras](/docs/reference/commands/sync#sync-extras) for full sync docum
 
 ```bash
 # 1. Create a new extra
-skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 1b. Or with a custom source directory
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. Reconfigure an existing extra (overwrite)
-skillshare extras init rules --target ~/.codex/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # 2. Add files to the source directory
 # (edit the resolved source dir — check with: skillshare extras list --json)

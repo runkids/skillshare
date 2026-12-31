@@ -39,7 +39,7 @@ Targets                        skills                 agents
 
 Extras
   rules     ~/.claude/rules     2 files · merge
-  rules     ~/.cursor/rules     2 files · merge
+  rules     ~/shared/rules     2 files · merge
   commands  ~/.claude/commands  1 file · merge
   team      ~/.codex            1 file · symlink
   team      ~/.claude           1 file · import

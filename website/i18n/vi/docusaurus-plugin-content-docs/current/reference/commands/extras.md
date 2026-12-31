@@ -178,14 +178,14 @@ Trình hướng dẫn hỏi **Bạn muốn sync gì?** sau tên: **Thư mục** 
 **Ví dụ:**
 
 ```bash
-# Sync rules tới Claude và Cursor
-skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
+# Đồng bộ quy tắc vào Claude Code và một thư mục khác
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # Dùng thư mục source tùy chỉnh
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # Ghi đè một extra hiện có bằng các target mới
-skillshare extras init rules --target ~/.codex/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # Extra phạm vi dự án với copy mode
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -196,6 +196,14 @@ skillshare extras init agents --target ~/.claude/agents --flatten
 # Sync một file, đổi tên tại target
 skillshare extras init pi-prompt --file system.md --as APPEND_SYSTEM.md \
   --source ~/dotfiles/prompts --target ~/.pi/agent
+```
+
+`~/shared/rules` là một thư mục thông thường. Hãy quản lý quy tắc người dùng trong phần cài đặt của Cursor. Để đồng bộ quy tắc dự án, chạy các lệnh sau từ thư mục gốc của dự án và đặt các tệp `.mdc` vào `.skillshare/extras/cursor-rules/` trước khi đồng bộ.
+
+```bash
+skillshare extras init cursor-rules --target .cursor/rules -p
+# .skillshare/extras/cursor-rules/*.mdc
+skillshare sync extras -p
 ```
 
 `extras init` lưu cấu hình và tạo thư mục nguồn nếu cần. Lệnh này không tạo file nguồn hay chạy sync. Với thư mục, lệnh hiển thị đường dẫn nguồn thực tế. Với một file, lệnh in đường dẫn đầy đủ của file nguồn và file đích.
@@ -243,7 +251,7 @@ Khi TUI bị tắt (qua `--no-tui`, `skillshare tui off`, hoặc đầu ra đư�
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.codex/rules  copy
+✓ ~/shared/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -338,15 +346,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # Thêm một target mới vào một extra hiện có (rồi sync)
-skillshare extras rules --add-target ~/.codex/rules
+skillshare extras rules --add-target ~/shared/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # Xóa một target (để các file đã sync nguyên vị trí)
-skillshare extras rules --remove-target ~/.codex/rules
+skillshare extras rules --remove-target ~/shared/rules
 
 # Xóa một target và xóa các file đã sync của nó
-skillshare extras rules --remove-target ~/.codex/rules --prune
+skillshare extras rules --remove-target ~/shared/rules --prune
 ```
 
 Cũng có sẵn qua TUI (phím `e`) và menu target của Web UI. Trong Web UI, **Chỉnh sửa target…** cũng
@@ -850,7 +858,7 @@ extras:
     source: ~/company-shared/rules    # ghi đè tùy chọn cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.codex/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
@@ -894,13 +902,13 @@ Xem [sync extras](/docs/reference/commands/sync#sync-extras) để biết tài l
 
 ```bash
 # 1. Tạo một extra mới
-skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules
 
 # 1b. Hoặc với một thư mục source tùy chỉnh
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. Cấu hình lại một extra hiện có (ghi đè)
-skillshare extras init rules --target ~/.codex/rules --force
+skillshare extras init rules --target ~/.claude/rules --target ~/shared/rules --force
 
 # 2. Thêm file vào thư mục source
 # (chỉnh sửa thư mục source đã phân giải — kiểm tra bằng: skillshare extras list --json)

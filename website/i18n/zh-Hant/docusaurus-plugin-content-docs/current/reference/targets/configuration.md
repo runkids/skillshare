@@ -129,7 +129,7 @@ extras:
     source: ~/company-shared/rules   # 選用的個別 Extra 覆寫
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Sync 時要忽略的檔案
@@ -777,7 +777,7 @@ extras:
     source: ~/company-shared/rules    # 選用的個別 Extra 覆寫
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:

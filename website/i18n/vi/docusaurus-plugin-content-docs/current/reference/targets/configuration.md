@@ -130,7 +130,7 @@ extras:
     source: ~/company-shared/rules   # tùy chọn ghi đè riêng cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # File cần bỏ qua khi sync
@@ -787,7 +787,7 @@ extras:
     source: ~/company-shared/rules    # tùy chọn ghi đè riêng cho từng extra
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:

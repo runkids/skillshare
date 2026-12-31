@@ -27,7 +27,7 @@ cursor
 Extras
 ✓ commands  ~/.claude/commands · in sync
 ✓ rules     ~/.claude/rules · in sync
-✓ rules     ~/.cursor/rules · in sync
+✓ rules     ~/shared/rules · in sync
 ✓ team      ~/.codex · in sync
 ✓ team      ~/.claude · in sync
 ✓ team      ~/.gemini · in sync

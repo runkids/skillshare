@@ -129,7 +129,7 @@ extras:
     source: ~/company-shared/rules   # extra별 선택적 재정의
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 
 # Sync 중 무시할 파일
@@ -782,7 +782,7 @@ extras:
     source: ~/company-shared/rules    # extra별 선택적 재정의
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
   - name: agents
     targets:
