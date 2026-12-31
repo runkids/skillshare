@@ -204,6 +204,17 @@ func TestSkillsReadFrom_SameFolderIsNotAnotherSource(t *testing.T) {
 	}
 }
 
+// A draft can turn universal on and codex off before either is saved.
+func TestSkillsReadFromOff_NamesASourceInTheSameFolder(t *testing.T) {
+	targets := map[string]TargetConfig{
+		"universal": disabledAt("~/.agents/skills"),
+		"codex":     {Skills: &ResourceTargetConfig{Path: "~/.agents/skills"}},
+	}
+	if got := SkillsReadFromOff(targets, "codex", ""); !slices.Equal(got, []string{"universal"}) {
+		t.Errorf("SkillsReadFromOff(codex) = %v, want [universal]", got)
+	}
+}
+
 func TestSkillsReaders_Project(t *testing.T) {
 	root := t.TempDir()
 	targets := map[string]TargetConfig{
@@ -228,6 +239,9 @@ func TestSkillsReadFrom_UnconfiguredTool(t *testing.T) {
 	targets["universal"] = disabledAt("~/.agents/skills")
 	if got := SkillsReadFrom(targets, "gemini", ""); len(got) != 0 {
 		t.Errorf("disabled universal is not a source, got %v", got)
+	}
+	if got := SkillsReadFromOff(targets, "gemini", ""); !slices.Equal(got, []string{"universal"}) {
+		t.Errorf("SkillsReadFromOff(gemini) = %v, want [universal]", got)
 	}
 }
 

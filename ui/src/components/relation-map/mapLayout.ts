@@ -71,6 +71,23 @@ function curve(x0: number, y0: number, x1: number, y1: number, bend: number) {
   };
 }
 
+/**
+ * An arrow from one card to another in the same column, beside their outer edge. They all run along
+ * one upright, so many of them read as one line with branches.
+ */
+export function besideCards(from: number, to: number, cardH: number) {
+  const x = MAP.dest.x + MAP.dest.w;
+  const [y0, y1] = [from + cardH / 2, to + cardH / 2];
+  const [up, r] = [x + 20, 8];
+  const turn = y1 > y0 ? r : -r;
+  // The tip stays clear of a card's shadow.
+  const tip = x + 5;
+  return (
+    `M ${x} ${y0} H ${up - r} Q ${up} ${y0} ${up} ${y0 + turn} V ${y1 - turn} ` +
+    `Q ${up} ${y1} ${up - r} ${y1} H ${tip} M ${tip + 5} ${y1 - 4} L ${tip} ${y1} L ${tip + 5} ${y1 + 4}`
+  );
+}
+
 /** The middle of a card's edge, shifted so lines at one card stay 8px apart, or as far as they fit. */
 const port = (i: number, count: number, y: number, h: number) =>
   y + h / 2 + (i - (count - 1) / 2) * Math.min(8, (h - 16) / Math.max(1, count - 1));

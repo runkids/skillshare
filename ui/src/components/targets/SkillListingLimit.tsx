@@ -52,7 +52,7 @@ export default function SkillListingLimit({
     queryFn: () => api.analyze({ cachedUsage: true }),
     staleTime: staleTimes.analyze,
   });
-  const usage = cardUsage(analyze.data?.targets, target.name, l, target.skillsReadFrom);
+  const usage = cardUsage(analyze.data?.targets, target, l);
 
   const amount = (n: number, unit: string) =>
     t(

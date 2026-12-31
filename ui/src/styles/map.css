@@ -261,6 +261,10 @@
     content: '·';
     color: var(--ink-3);
   }
+  /* The dot alone, where the words would not fit. */
+  .ss-map-card .state b:has(.sr-only)::after {
+    content: none;
+  }
   .ss-map-card .logo {
     display: grid;
     flex: none;

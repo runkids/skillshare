@@ -52,6 +52,7 @@ import {
   MAP,
   anchorIn,
   besideCard,
+  besideCards,
   chipSpots,
   mapLayout,
   type Anchor,
@@ -67,6 +68,7 @@ import {
   groupDests,
   isFiltered,
   modeOf,
+  readsOf,
   reposOf,
   skillsOn,
   spread,
@@ -75,6 +77,7 @@ import {
   type Draft,
   type Fate,
   type Kind,
+  type Read,
   type RelationMap as Model,
   type Source,
 } from './mapModel';
@@ -94,6 +97,8 @@ type Menu =
 const SOURCE_ICON = { repos: GitBranch, local: Folder, config: FileCode } as const;
 /** Logos a shared card shows before it counts the rest. */
 const LOGOS = 7;
+/** And of whose folders a card reads, beside the words. */
+const SOURCE_LOGOS = 3;
 /** The kinds a sync covers besides skills. */
 const SYNCED = ['agent', 'extra', 'mcp', 'hooks'] as const;
 
@@ -243,13 +248,24 @@ function LoadedMap({
           const got = Object.fromEntries(
             KINDS.map((k) => [k, taken(map, who[0], k, draft).length]),
           ) as Record<Kind, number>;
-          return [g.id, { group: g, who, apart: out ? [] : apart, solo: !!out, got }] as const;
+          const reads = readsOf(map, who, draft);
+          return [
+            g.id,
+            { group: g, who, apart: out ? [] : apart, solo: !!out, got, reads },
+          ] as const;
         }),
       ),
     [groups, alone, draft, solo, base, map],
   );
   const label = (who: Dest[]) =>
     who.length > 1 ? t('relationMap.targets.other', { count: who.length }) : who[0].name;
+  /** The targets whose folders are read, under the names the folders go by. */
+  const sourcesOf = (reads: Read[]) => reads.map((read) => read.from[0]);
+  /** A draft can leave a shared card with targets that read a folder and targets that do not. */
+  const share = (reads: Read[], who: Dest[]) => {
+    const by = new Set(reads.flatMap((read) => read.by)).size;
+    return by < who.length ? ` (${by}/${who.length})` : '';
+  };
   const warnings = useOffWarnings(map, draft);
 
   /* What is lit. */
@@ -279,6 +295,30 @@ function LoadedMap({
       if (act[0] === 'd') shown.filter((x) => x.to === e.from).forEach(take);
     }
   }
+  /** What a card finds in other targets' folders: of the one skill that is picked, or of them all. */
+  const readsFor = (card: { who: Dest[]; reads: Read[] }) => {
+    if (!one) return card.reads;
+    return one.kind === 'skill' ? readsOf(map, card.who, draft, one.key) : [];
+  };
+  // Skills also reach a card through the card whose folder it reads.
+  const links = [...cards].flatMap(([id, card]) => {
+    const by = new Map<string, Set<Dest>>();
+    for (const read of readsFor(card)) {
+      const from = groupOf.get(read.from[0].id)?.id;
+      // A card can stand for others of its group, while the one that is read is set apart.
+      if (!from || from === id || !cards.get(from)?.who.includes(read.from[0])) continue;
+      by.set(from, new Set([...(by.get(from) ?? []), ...read.by]));
+    }
+    return [...by].map(([from, readers]) => {
+      const on = !!one || act === `d:${id}` || act === `d:${from}`;
+      return { from, to: id, on, readers: [...readers] };
+    });
+  });
+  for (const { from, to, on } of links)
+    if (on) {
+      nodes.add(`d:${from}`);
+      nodes.add(`d:${to}`);
+    }
   const crowded = act?.[0] === 's' && layout.feeds[act.slice(2) as Source].length > 1;
   // An MCP server that could be connected shows its line only while a card on it is picked.
   const offered = (e: Edge) =>
@@ -450,10 +490,13 @@ function LoadedMap({
     const f =
       card && one?.kind === edge.kind ? fate(map, card.who[0], one.kind, one.key, draft) : null;
     const off = card && edge.kind === 'skill' && !skillsOn(card.who[0], draft);
-    const absent = f?.why === 'none' && edge.kind !== 'mcp';
+    // Not synced there, and still found there: in a folder the tool reads as well.
+    const reads = card && edge.kind === 'skill' ? readsFor(card) : [];
+    const absent = f?.why === 'none' && edge.kind !== 'mcp' && reads.length === 0;
     // It can go there, and nothing does yet.
-    const bare = !!card && on && !f && card.got[edge.kind] === 0;
-    const dashed = offer || off || bare || (f && !f.on);
+    const none = !!card && on && !f && card.got[edge.kind] === 0;
+    const bare = none && reads.length === 0;
+    const dashed = offer || off || none || (f && !f.on);
     const opacity = absent
       ? 0.1
       : offer
@@ -473,7 +516,17 @@ function LoadedMap({
                 : 0.1;
     const labelled =
       card && !absent && !crowded && (offer || (on && lit.has(edge.id))) ? card : null;
-    return { edge, dashed: !!dashed, opacity, label: labelled, f, offer, card, shown: on && !off };
+    return {
+      edge,
+      dashed: !!dashed,
+      opacity,
+      label: labelled,
+      f,
+      offer,
+      card,
+      reads,
+      shown: on && !off,
+    };
   });
   /* At rest a line that a filter holds something back from says how many get through; the cards say
      how many each target takes. They stay in place while a card is lit, out of sight, so coming back
@@ -509,7 +562,7 @@ function LoadedMap({
     );
   };
 
-  const lineLabel = ({ edge, label: card, f, offer }: (typeof lines)[number]) => {
+  const lineLabel = ({ edge, label: card, f, offer, reads }: (typeof lines)[number]) => {
     if (!card) return null;
     const { who, got } = card;
     const dest = who[0];
@@ -534,6 +587,9 @@ function LoadedMap({
           ? t(plural('relationMap.items', got[kind]), { count: got[kind] })
           : t('relationMap.label.connect');
     }
+    // The card says it for a whole kind; one skill is said here, in place of why it is not synced.
+    if (f && !f.on && reads.length > 0)
+      text = t('relationMap.reads.this', { from: label(sourcesOf(reads)) }) + share(reads, who);
     const [x, y] = edge.to === act ? edge.near : edge.far;
     const id = { type: 'line', edge: edge.id } as const;
     const where = label(who);
@@ -682,18 +738,27 @@ function LoadedMap({
       </div>
     );
     if (group.id !== dest.id) return node(null);
-    const { who, apart, solo: out, got } = cards.get(group.id)!;
+    const { who, apart, solo: out, got, reads } = cards.get(group.id)!;
     const id = `d:${group.id}`;
     const first = who[0];
     const onlyOff =
-      one && fits(map, one.kind, first) && !fate(map, first, one.kind, one.key, draft).on;
+      one &&
+      fits(map, one.kind, first) &&
+      !fate(map, first, one.kind, one.key, draft).on &&
+      !links.some((link) => link.on && link.to === group.id);
     const opacity = onlyOff ? 0.6 : dim(id);
+    // Only on the card that is picked: the arrows say it for the others, however many there are.
+    const readers = links
+      .filter((link) => picked === id && link.from === group.id)
+      .flatMap((link) => link.readers);
     const flag =
       !saving && who.some((d) => isChanged(d, draft))
         ? t('relationMap.flag.unsaved')
         : apart.length > 0
           ? t('relationMap.flag.apart', { name: label(apart) })
-          : '';
+          : readers.length > 0
+            ? t('relationMap.flag.readBy', { name: label(readers) })
+            : '';
     const gets = KINDS.flatMap((k) => {
       if (k === 'skill' && first.targets.length > 0 && !skillsOn(first, draft))
         return [t('targets.skillsOff')];
@@ -703,6 +768,7 @@ function LoadedMap({
       if (got[k] === 0 && !held) return [];
       return [`${held ? `${got[k]}/${all}` : got[k]} ${KIND_LABEL[k]}`];
     });
+    const only = out ? [t('relationMap.only')] : [];
     // A sync does not cover plugins: a card with only those has no state. The rest is the rule every
     // page that lists targets uses.
     const judged =
@@ -716,14 +782,50 @@ function LoadedMap({
       sync.ready,
     );
     const state = !judged || mark === 'unknown' ? '' : mark === 'late' ? 'warn' : 'ok';
+    // What is read besides them follows the skills, which come first, with the logos of whose it is.
+    // A card that waits for a sync has no room for both: it says this first, and the mark is a dot.
+    const found = new Set(reads.flatMap((read) => read.items)).size;
+    const from = sourcesOf(reads);
+    const lead =
+      found > 0 &&
+      [
+        ...only,
+        ...(state === 'warn' ? [] : gets.splice(0, 1)),
+        t(skillsOn(first, draft) ? 'relationMap.reads.also' : 'relationMap.reads.still', {
+          count: found,
+        }) + share(reads, who),
+      ].join(' · ');
     const status = (
       <small className={`state ${state}`}>
         {/* Only what waits is marked: a card with no mark is in step. */}
-        {state === 'warn' && <b>{t('relationMap.flag.waiting')}</b>}
-        <span className="truncate">
-          {[...(out ? [t('relationMap.only')] : []), ...gets].join(' · ') ||
-            t('projects.content.none')}
-        </span>
+        {state === 'warn' && (
+          <b title={t('relationMap.flag.waiting')}>
+            <span className={lead ? 'sr-only' : ''}>{t('relationMap.flag.waiting')}</span>
+          </b>
+        )}
+        {lead ? (
+          <>
+            <span className="truncate">{lead}</span>
+            <span
+              role="img"
+              aria-label={from.map((d) => d.name).join(', ')}
+              title={from.map((d) => d.name).join(', ')}
+              className="flex flex-none items-center gap-1"
+            >
+              {from.slice(0, SOURCE_LOGOS).map((d) => (
+                <AgentIcon key={d.id} target={d.id} size={13} />
+              ))}
+              {from.length > SOURCE_LOGOS && `+${from.length - SOURCE_LOGOS}`}
+            </span>
+            {gets.length > 0 && (
+              <span className="min-w-0 flex-1 basis-0 truncate">· {gets.join(' · ')}</span>
+            )}
+          </>
+        ) : (
+          <span className="truncate">
+            {[...only, ...gets].join(' · ') || t('projects.content.none')}
+          </span>
+        )}
       </small>
     );
     return node(
@@ -862,6 +964,13 @@ function LoadedMap({
                   { stroke: kindColor(edge.kind), opacity, d: `path("${edge.d}")` } as CSSProperties
                 }
                 strokeDasharray={dashed ? '5 5' : undefined}
+              />
+            ))}
+            {links.map(({ from, to, on }) => (
+              <path
+                key={`${from}>${to}`}
+                d={besideCards(layout.destY.get(from)!, layout.destY.get(to)!, layout.cardH)}
+                style={{ stroke: kindColor('skill'), opacity: on ? 1 : 0 }}
               />
             ))}
           </svg>
