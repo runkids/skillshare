@@ -84,14 +84,15 @@ func SkillsReadFrom(targets map[string]TargetConfig, name, projectRoot string) [
 }
 
 // SkillsReadFromOff names the configured targets with skills off whose skills
-// folder the tool name reads: SkillsReadFrom would list them with skills on.
+// folder the tool name reads. Unlike SkillsReadFrom it keeps one in the folder
+// name syncs into: that is another source once name's own skills go off.
 func SkillsReadFromOff(targets map[string]TargetConfig, name, projectRoot string) []string {
 	return skillsReadFrom(targets, name, projectRoot, false)
 }
 
 func skillsReadFrom(targets map[string]TargetConfig, name, projectRoot string, enabled bool) []string {
 	var own string
-	if tc, ok := targets[name]; ok && tc.SkillsConfig().IsEnabled() {
+	if tc, ok := targets[name]; ok && enabled && tc.SkillsConfig().IsEnabled() {
 		own = skillsFolder(tc)
 	}
 	var names []string

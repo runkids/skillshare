@@ -51,7 +51,8 @@ type targetItem struct {
 	// tool reads, with its own skills on or off; SkillsAlsoReadBy (skills on) names the targets with
 	// skills off whose tool reads this target's folder.
 	SkillsReadFrom []string `json:"skillsReadFrom,omitempty"`
-	// SkillsReadFromOff names the ones it would read too, were their skills on.
+	// SkillsReadFromOff names the targets with skills off whose folder it reads,
+	// its own folder included.
 	SkillsReadFromOff []string `json:"skillsReadFromOff,omitempty"`
 	SkillsAlsoReadBy  []string `json:"skillsAlsoReadBy,omitempty"`
 	// SkillsSharedWith names the other targets with skills on that write to this

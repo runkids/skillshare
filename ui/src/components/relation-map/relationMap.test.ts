@@ -137,6 +137,21 @@ describe('skills a tool reads from another target’s folder', () => {
     expect(found(on, 'opencode', setSkills(NO_DRAFT, [at(on, 'opencode')], true))).toEqual([]);
   });
 
+  it('come when the draft hands the shared folder from the tool to that target', () => {
+    const path = '/h/.universal/skills';
+    const same = build({
+      targets: [
+        target('universal', { skillsEnabled: false, mode: 'symlink' }),
+        target('codex', { path, skillsReadFromOff: ['universal'] }),
+      ],
+      matrix: [entry('pdf', 'codex')],
+    });
+    const on = setSkills(NO_DRAFT, [at(same, 'universal')], true);
+    expect(found(same, 'codex', on)).toEqual([]);
+    const handed = setSkills(on, [at(same, 'codex')], false);
+    expect(found(same, 'codex', handed)).toEqual([[path, ['pdf']]]);
+  });
+
   it('come from one folder when two targets write it, named after universal', () => {
     const codex = target('codex', { path: '/h/.universal/skills' });
     const both = build({

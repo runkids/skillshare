@@ -162,7 +162,7 @@ export interface Target {
   skillsEnabled: boolean;
   /** Other enabled targets whose skills folder this tool reads, with its own skills on or off. */
   skillsReadFrom?: string[];
-  /** Targets with skills off whose folder it would read too, once their skills are on. */
+  /** Targets with skills off whose folder this tool reads, even when it is the tool's own folder. */
   skillsReadFromOff?: string[];
   /** Targets with skills off that read this target's skills folder. */
   skillsAlsoReadBy?: string[];
