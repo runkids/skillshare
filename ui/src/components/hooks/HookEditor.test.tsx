@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
 import { hooksApi } from '../../api/hooks';
 import { ApiError } from '../../api/http';
 import type { HookCandidate, HookInventory } from '../../api/hooks';
-import HookDialog from './HookDialog';
+import HookComposer from './HookComposer';
+import HookEditor from './HookEditor';
+import { HookWindow } from './HookWindow';
 import HooksImportDialog from './HooksImportDialog';
 import HooksRemoveDialog from './HooksRemoveDialog';
 
@@ -27,6 +30,7 @@ vi.mock('../CodeEditor', () => ({
 vi.mock('../../api/hooks', async (load) => ({
   ...(await load<typeof import('../../api/hooks')>()),
   hooksApi: {
+    list: vi.fn(),
     catalog: vi.fn(),
     preview: vi.fn(),
     save: vi.fn(),
@@ -52,13 +56,18 @@ const catalog = {
   },
 };
 
-// Ticking stays in Targets; the target's own section is opened from the list.
+// A new hook starts with its first Agent ticked; ticking another opens it.
 const tickTarget = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
-  const nav = screen.getByRole('navigation', { name: 'Hook sections' });
-  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith('Targets') }));
-  await user.click(screen.getByRole('checkbox', { name: label }));
-  await user.click(within(nav).getByRole('button', { name: (n) => n.startsWith(label) }));
+  const box = screen.getByRole('checkbox', { name: label });
+  if (box.getAttribute('aria-checked') !== 'true') await user.click(box);
 };
+
+// The page as the window shows it.
+const Editor = (props: Omit<ComponentProps<typeof HookEditor>, 'depth' | 'move'>) => (
+  <HookWindow>
+    <HookEditor {...props} depth={4} move="" />
+  </HookWindow>
+);
 
 const wrap = (ui: React.ReactNode) =>
   render(
@@ -72,7 +81,7 @@ const wrap = (ui: React.ReactNode) =>
   );
 
 const openClaude = async (user: ReturnType<typeof userEvent.setup>) => {
-  wrap(<HookDialog existingNames={[]} onClose={vi.fn()} onSaved={vi.fn()} />);
+  wrap(<Editor existingNames={[]} onClose={vi.fn()} onSaved={vi.fn()} />);
   await user.type(screen.getByLabelText('Name'), 'lint');
   await tickTarget(user, 'Claude');
 };
@@ -83,6 +92,111 @@ describe('Git raw YAML dialog', () => {
     vi.mocked(hooksApi.catalog).mockResolvedValue(catalog);
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
   });
+  it('adds a pasted hook edited after a failed save beside the one already saved', async () => {
+    const user = userEvent.setup();
+    const entry = (command: string) => ({
+      bindings: { claude: { events: { Stop: [{ hooks: [{ type: 'command', command }] }] } } },
+    });
+    // The pasted text here is just the command of the first hook.
+    vi.mocked(hooksApi.import).mockImplementation(async ({ content }) => [
+      { name: 'a', entry: entry(content!), problems: [], warnings: [] },
+      { name: 'b', entry: entry('echo b'), problems: [], warnings: [] },
+    ]);
+    vi.mocked(hooksApi.save)
+      .mockResolvedValueOnce({ applied: [], backupIds: [] })
+      .mockRejectedValueOnce(new Error('disk full'));
+    wrap(<HookComposer existingNames={[]} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: /^Paste/ }));
+    const text = screen.getByRole('textbox');
+    await user.click(text);
+    await user.paste('echo v1');
+    await user.click(await screen.findByRole('button', { name: 'Add these 2' }));
+    await screen.findByText('disk full');
+    await user.clear(text);
+    await user.click(text);
+    await user.paste('echo v2');
+    await user.click(await screen.findByRole('button', { name: 'Add these 2' }));
+    await waitFor(() => expect(hooksApi.save).toHaveBeenCalledTimes(4));
+    expect(vi.mocked(hooksApi.save).mock.calls.map(([x]) => x.name)).toEqual([
+      'a',
+      'b',
+      'a-2',
+      'b',
+    ]);
+  });
+  it('stays open with what was typed when the event list fails and then loads', async () => {
+    const user = userEvent.setup();
+    let load!: (value: typeof catalog) => void;
+    vi.mocked(hooksApi.catalog)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockReturnValueOnce(new Promise((resolve) => (load = resolve)));
+    wrap(<HookComposer existingNames={[]} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.type(await screen.findByLabelText('Description'), 'Lint it');
+    load(catalog);
+    await user.click(await screen.findByRole('combobox', { name: 'Event 1' }));
+    expect(await screen.findByRole('option', { name: /PostToolUse/ })).toBeVisible();
+    expect(screen.getByLabelText('Description')).toHaveValue('Lint it');
+  });
+  it('asks before half-written native JSON is thrown away', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    wrap(<Editor existingNames={[]} onClose={onClose} onSaved={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Native JSON' }));
+    await user.click(screen.getByLabelText('Claude Native JSON'));
+    await user.paste('{ "Stop": [');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('button', { name: 'Keep editing' })).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+  it('asks before a filled Agent that was unticked again is thrown away', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    wrap(
+      <Editor
+        initial={{ name: 'lint', entry: { bindings: { claude: { events: {} } } } }}
+        existingNames={['lint']}
+        onClose={onClose}
+        onSaved={vi.fn()}
+      />,
+    );
+    await user.click(await screen.findByRole('checkbox', { name: 'Codex' }));
+    await user.click(screen.getByLabelText('Command 1'));
+    await user.paste('echo codex');
+    await user.click(screen.getByRole('checkbox', { name: 'Codex' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('button', { name: 'Keep editing' })).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+  it('removes the binding of an account that is no longer set up only once it is unticked', async () => {
+    const user = userEvent.setup();
+    const events = { Stop: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] };
+    wrap(
+      <Editor
+        initial={{
+          name: 'lint',
+          entry: { bindings: { claude: { events }, 'claude-old': { events } } },
+        }}
+        existingNames={['lint']}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    await user.type(await screen.findByLabelText('Description'), 'Lint');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('claude-old');
+    expect(hooksApi.save).not.toHaveBeenCalled();
+    // Unticking it is a change by itself.
+    await user.clear(screen.getByLabelText('Description'));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'claude-old' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(hooksApi.save).toHaveBeenLastCalledWith({
+        name: 'lint',
+        entry: { bindings: { claude: { events } } },
+      }),
+    );
+  });
   it('edits and saves commands and files together without Agent event fields', async () => {
     const user = userEvent.setup();
     const binding = {
@@ -92,7 +206,7 @@ describe('Git raw YAML dialog', () => {
       files: { 'check.sh': '#!/bin/sh\nexit 0\n' },
     };
     wrap(
-      <HookDialog
+      <Editor
         initial={{ name: 'guard', entry: { bindings: { git: binding } } }}
         existingNames={['guard']}
         onClose={vi.fn()}
@@ -102,12 +216,14 @@ describe('Git raw YAML dialog', () => {
     const editor = screen.getByLabelText('Git Binding YAML');
     expect((editor as HTMLTextAreaElement).value).toContain('commands:');
     expect(screen.queryByLabelText('Event 1')).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Fields' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fields' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Description'), 'Guard');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(hooksApi.save).toHaveBeenCalledWith({
         name: 'guard',
-        entry: { bindings: { git: binding } },
+        entry: { description: 'Guard', bindings: { git: binding } },
       }),
     );
   });
@@ -124,16 +240,14 @@ describe('hook dialog', () => {
   it('keeps invalid JSON and says why when switching back to fields', async () => {
     const user = userEvent.setup();
     await openClaude(user);
-    await user.click(screen.getByRole('tab', { name: 'Native JSON' }));
+    await user.click(screen.getByRole('button', { name: 'Native JSON' }));
     const editor = screen.getByLabelText('Claude Native JSON');
     const broken = '{\n  "Stop": [\n    { "hooks": [] }\n    { "hooks": [] }\n  ]\n}';
     await user.clear(editor);
     await user.click(editor);
     await user.paste(broken);
-    expect(screen.getByRole('tab', { name: /Native JSON/ })).toContainElement(
-      screen.getByLabelText('1 errors'),
-    );
-    await user.click(screen.getByRole('tab', { name: 'Fields' }));
+    expect(screen.getByRole('button', { name: /Native JSON/ })).toHaveTextContent('1');
+    await user.click(screen.getByRole('button', { name: 'Fields' }));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Fix the JSON before switching to fields. Line 4:',
     );
@@ -148,7 +262,7 @@ describe('hook dialog', () => {
     const hooks = [{ type: 'command', command: 'echo done' }];
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     wrap(
-      <HookDialog
+      <Editor
         initial={{
           name: 'notify',
           entry: { bindings: { claude: { events: { [from]: [{ matcher, hooks }] } } } },
@@ -181,7 +295,7 @@ describe('hook dialog', () => {
     );
     vi.mocked(hooksApi.save).mockResolvedValue({ applied: [], backupIds: [] });
     wrap(
-      <HookDialog
+      <Editor
         initial={{ name: 'notify', entry: { bindings: { claude } } }}
         existingNames={['notify']}
         onClose={vi.fn()}
@@ -742,7 +856,7 @@ describe('account hook bindings', () => {
   it('offers the account with its Agent catalog and saves under the account key', async () => {
     const user = userEvent.setup();
     wrap(
-      <HookDialog
+      <Editor
         accounts={{ 'codex-2': 'codex' }}
         existingNames={[]}
         onClose={vi.fn()}
@@ -751,6 +865,7 @@ describe('account hook bindings', () => {
     );
     await user.type(screen.getByLabelText('Name'), 'account');
     await tickTarget(user, 'codex-2 (Codex)');
+    await user.click(screen.getByRole('checkbox', { name: 'Claude' }));
     await user.click(screen.getByRole('combobox', { name: 'Event 1' }));
     await user.click(await screen.findByRole('option', { name: /^SessionStart/ }));
     await user.type(screen.getByLabelText('Command 1'), 'echo account');

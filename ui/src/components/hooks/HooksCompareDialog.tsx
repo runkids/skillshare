@@ -126,20 +126,19 @@ export default function HooksCompareDialog({
       ariaLabel={ownerTitle(owner)}
     >
       <DialogHeader
-        className="sep !items-center"
+        className="sep"
+        titleClassName="min-w-0"
         onClose={onClose}
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex min-w-0 items-center gap-x-3 gap-y-1 max-sm:flex-wrap">
             <Mark owner={owner} />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span>{ownerTitle(owner)}</span>
-              <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-normal text-ink-2">
-                <AgentIcon target={agentOfKey(accounts, key)} size={14} />
-                {keyLabel(accounts, key)}
-                <code className="font-mono text-xs text-ink-3 [overflow-wrap:anywhere]">
-                  {shortenHome(change.path)}
-                </code>
-              </span>
+            <span>{ownerTitle(owner)}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-ink-2">
+              <AgentIcon target={agentOfKey(accounts, key)} size={14} />
+              {keyLabel(accounts, key)}
+              <code className="truncate font-mono text-xs text-ink-3" title={change.path}>
+                {shortenHome(change.path)}
+              </code>
             </span>
           </span>
         }

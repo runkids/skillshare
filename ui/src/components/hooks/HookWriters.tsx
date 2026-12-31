@@ -50,7 +50,8 @@ export default function HookWriters({
   onUnblockRules: (rules: HookExternalRule[], name: string) => void;
   onOpen: (owner: HookOwner) => void;
   onRead: (hooks: ModelHook[]) => void;
-  onImport: () => void;
+  /** Absent when no hook can be taken over. */
+  onImport?: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -144,11 +145,7 @@ export default function HookWriters({
       maxWidth="3xl"
       ariaLabel={t('hooks.board.writers.title')}
     >
-      <DialogHeader
-        title={t('hooks.board.writers.title')}
-        subtitle={t('hooks.board.writers.subtitle')}
-        onClose={onClose}
-      />
+      <DialogHeader title={t('hooks.board.writers.title')} onClose={onClose} />
       <div className="db">
         <SegmentedControl<'who' | 'log'>
           value={tab}
@@ -191,12 +188,14 @@ export default function HookWriters({
           <p className="text-[13px] text-ink-2">{t('hooks.board.writers.noHistory')}</p>
         )}
       </div>
-      <div className="df !justify-start">
-        <Button variant="secondary" onClick={onImport}>
-          <Target size={14} />
-          {t('hooks.import')}
-        </Button>
-      </div>
+      {onImport && (
+        <div className="df !justify-start">
+          <Button variant="secondary" onClick={onImport}>
+            <Target size={14} />
+            {t('hooks.import')}
+          </Button>
+        </div>
+      )}
     </DialogShell>
   );
 }

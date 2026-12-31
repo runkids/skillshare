@@ -8,30 +8,12 @@
     }
   }
   /* Commands and paths keep their own direction on a right-to-left page. */
-  [dir='rtl'] :is(.hc, .hb-side, .hw-list) :is(code, pre, .font-mono) {
+  [dir='rtl'] :is(.hc, .hb-side, .hw-list) :is(code, pre, .font-mono, .cm-editor) {
     direction: ltr;
     unicode-bidi: isolate;
   }
   [dir='rtl'] :is(.hc, .hb-side, .hw-list) code {
     text-align: match-parent;
-  }
-  /* ---- The hook in one sentence ---- */
-  .hc-line {
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--ink-2);
-    overflow-wrap: anywhere;
-  }
-  .hc-line b {
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .hc-title .hc-line::first-letter {
-    text-transform: uppercase;
-  }
-  .hc-line code {
-    font: 500 0.93em var(--fm);
-    color: var(--ink);
   }
   /* ---- The conversation ---- */
   /* The shared split view: each side scrolls by itself. */
@@ -613,7 +595,16 @@
     flex-direction: column;
   }
   .hc-dlg .dh {
+    align-items: center;
     gap: 10px;
+    padding-top: 12px;
+  }
+  /* As much above the title as below it, down to the line the body draws. */
+  .hc-dlg:has(.hc-body) .dh {
+    padding-top: 8px;
+  }
+  .hc-dlg .hc-body {
+    margin-top: 8px;
   }
   .hc-dlg .db {
     flex: 1;

@@ -391,12 +391,18 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
     </>
   );
 
+  // Without a hook to take over or an ignore rule, the dialog has nothing to list.
+  const importable =
+    scopeUnmanaged(data, project).some((u) => u.importable) ||
+    Boolean(data.source.external?.length);
   const addButtons = (
     <div className="flex gap-2">
-      <Button variant="secondary" onClick={() => setImporting({})}>
-        <Target size={15} />
-        {t('hooks.import')}
-      </Button>
+      {importable && (
+        <Button variant="secondary" onClick={() => setImporting({})}>
+          <Target size={15} />
+          {t('hooks.import')}
+        </Button>
+      )}
       <Button variant="primary" onClick={() => add({ agent: selAgent ?? undefined })}>
         <Plus size={15} />
         {t('hooks.add')}
@@ -438,7 +444,7 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
           {t('hooks.backupsButton')}
         </Button>
       )}
-      {project && !empty && (
+      {project && !empty && importable && (
         <Button variant="ghost" onClick={() => setImporting({})}>
           <Target size={15} />
           {t('hooks.import')}
@@ -860,10 +866,14 @@ export default function HooksScope({ data, project, header, tools = [], onRemove
             select({ owner: owner.id });
           }}
           onRead={setReading}
-          onImport={() => {
-            setPanel(null);
-            setImporting({});
-          }}
+          onImport={
+            importable
+              ? () => {
+                  setPanel(null);
+                  setImporting({});
+                }
+              : undefined
+          }
           onClose={() => setPanel(null)}
         />
       )}

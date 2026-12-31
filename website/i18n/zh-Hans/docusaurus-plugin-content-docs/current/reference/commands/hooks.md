@@ -13,9 +13,9 @@ sidebar_position: 4
 
 运行次数统计最近 7 天，数据来自 Claude 自己的会话记录（只有这些记录包含 hook 的运行情况），而且仅限部分时间点。窗口较窄时改为按时间点列出 hooks。Hooks 在“目标”、“项目”、“同步”及“设置 → 备份”也有对应入口。**Hooks** 页面只有在浏览器通过 `localhost`、IP 地址或 trusted origin 打开 dashboard 时才能工作，参见 [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy)。
 
-**添加 hook** 从示例或空白表单开始，询问它何时运行、运行什么、在哪些 Agent 中运行，并预览对话过程和同步将写入的文本。**让 AI 帮你写** 会给你一段可粘贴到任意 AI 的提示词，再把它的回答读入表单；在你保存并同步之前，什么都不会运行。**粘贴现有设置** 用于读入从别处复制来的 hook。
+**添加 hook** 从示例或空白表单开始，询问它何时运行、运行什么、在哪些 Agent 中运行，并预览对话过程和同步将写入的文本。**让 AI 帮你写** 会给你一段可粘贴到任意 AI 的提示词，再把它的回答读入表单；在你保存并同步之前，什么都不会运行。**粘贴现有设置** 用于读入从别处复制来的 hook，设置或代码都可以。
 
-**完整编辑器** 包含所有字段。它在左侧列出各区块，每个区块显示其当前内容：**名称与描述**、**目标**，以及每个已勾选目标各一个区块，填写它要执行的内容。命令型目标还是空的、而另一个已勾选目标已有命令时，可以复制过来。如果 `matcher` 筛选条件无法沿用到接收目标，对话框会列出受影响的事件，并提供不带这些条件的复制选项。Claude Code 的 `Interrupt` 按中断来源（`user`、`session` 或 `system`）筛选，而不是按工具名称。Codex 的 `Interrupt` 不使用筛选条件。
+**完整编辑器** 包含所有字段。在右侧勾选目标，左侧就显示该目标要执行的内容；勾选多个目标时，每个目标各有一个分页。命令型目标还是空的、而另一个已勾选目标已有命令时，可以复制过来。如果 `matcher` 筛选条件无法沿用到接收目标，对话框会列出受影响的事件，并提供不带这些条件的复制选项。Claude Code 的 `Interrupt` 按中断来源（`user`、`session` 或 `system`）筛选，而不是按工具名称。Codex 的 `Interrupt` 不使用筛选条件。
 
 从 hook 每行的菜单可查看各目标的原生配置或代码，包括脚本文件与目标路径。此只读预览仅显示该 hook 的内容，共享文件会保留其他配置。停用的 hook 仍可查看，但不会发布。
 
@@ -51,7 +51,7 @@ skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
 skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
-没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 文件，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 中位于 **谁在写入 hook** 下的「目标里的 hook」对话框打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入）。写入前会显示文件差异并备份，该 hook 保持不受管理。
+没有子命令时列出 entries。`add`／`edit` 从 `--file` 读取 Entry JSON 或 YAML；导入不指定名称时列出候选项（每个 Agent event 或文件各一项），指定名称才保存。保存导入即原地接管读到的注册：下次同步直接 adopt，无需 `--replace`；未导入的 event 保持不受管理。直接从目标的原生目录导入（不带 `--file`）时，扁平代码文件（Pi、Oh My Pi、Amp、OpenCode）和 Copilot hook 文件会在同步时写入 `skillshare-NAME`，并在备份后移除导入的原始文件（同名的现有 `skillshare-NAME` 则原地接管，但输出为目录包的 OpenCode v2 除外）；可通过 `hooks restore` 恢复被移除的原始文件，`--file` 导入则只读取指定文件，不会移除。导入只读取配置或代码，不执行。`hooks list` 也会列出 Agent 会加载、但导入不会读取的来源：Codex `config.toml` 里的 inline `[hooks]`、OMP 的 `hooks/pre` 与 `hooks/post`、Droid 旧版的 `hooks/hooks.json`、项目里 Claude 的 `settings.local.json`、Muse 的 `managed_hooks_path` 指向的 managed 文件，以及 Git config 的 hook。这些来源显示为 `left as is` 而不是 `not managed`，在 `--json` 中带有 `"importable": false`，Dashboard 也只列出、不提供「查看」按钮。新增、编辑、导入、启用、停用与移除默认只保存来源，加上 `--sync` 才同步。同步与恢复会重新预览。Dashboard 中位于 **谁在写入 hook** 下的「目标里的 hook」对话框（有可列出的 hook 或忽略规则时才会出现）打开时不会预先勾选任何 hook，要导入的自己勾选；它也能直接修改或移除 Agent 配置文件里还没导入的 hook（hook 是配置的 Agent 都可以：存在同一个配置文件的 event（Claude、Codex、Gemini、Cursor、Qwen、Muse，以及 Droid 的 `hooks.json`）、Antigravity 的具名区块，或 Copilot 的 hook 文件，移除时会删除该文件；代码形式的 hook（Pi、Oh My Pi、Amp、OpenCode）要先导入）。写入前会显示文件差异并备份，该 hook 保持不受管理。
 
 | Option | Meaning |
 |---|---|

@@ -30,11 +30,10 @@ origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 and in which Agents, with a preview of the conversation and of the text sync writes.
 **Let an AI write it** gives you a prompt to paste into any AI, then reads its answer into
 the form; nothing runs until you save and sync. **Paste existing settings** reads hooks
-copied from elsewhere.
+copied from elsewhere, settings or code.
 
-**Full editor** has every field. It lists its sections on the left, each with what it holds now:
-**Name and description**, **Targets**, then one per ticked target for what it
-runs. While a command target is empty and another ticked target has commands,
+**Full editor** has every field. Tick the targets on the right; the left shows what each one
+runs, with a tab per target once more than one is ticked. While a command target is empty and another ticked target has commands,
 it offers to copy them. If a `matcher` filter cannot carry over to the receiving
 target, the dialog names the affected events and offers to copy without those filters.
 Claude Code's `Interrupt` filter matches the source (`user`, `session`, or
@@ -97,8 +96,8 @@ the managed file Muse's `managed_hooks_path` names, and Git config hooks. They s
 `"importable": false` in `--json`, and appear in the dashboard without a Review
 button.
 
-The dashboard's **Hooks in targets** dialog, under **Who writes hooks**, opens with no hook selected; tick the ones to
-import. It can also edit or remove a hook in its Agent's
+The dashboard's **Hooks in targets** dialog, under **Who writes hooks** when there are hooks or
+ignore rules to list, opens with no hook selected; tick the ones to import. It can also edit or remove a hook in its Agent's
 settings file without importing it. This works for every Agent whose hooks are
 configuration: events in one settings file (Claude, Codex, Gemini, Cursor, Qwen,
 Muse, and Droid's `hooks.json`), an Antigravity named block, or a Copilot hooks file,

@@ -95,20 +95,19 @@ export default function HooksReadDialog({
   return (
     <DialogShell open onClose={onClose} padding="none" maxWidth="3xl" ariaLabel={ownerTitle(owner)}>
       <DialogHeader
-        className="sep !items-center"
+        className="sep"
+        titleClassName="min-w-0"
         onClose={onClose}
         title={
-          <span className="flex items-center gap-3">
+          <span className="flex min-w-0 items-center gap-x-3 gap-y-1 max-sm:flex-wrap">
             <Mark owner={owner} />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span>{ownerTitle(owner)}</span>
-              <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-normal text-ink-2">
-                <AgentIcon target={first.agent} size={14} />
-                {keyLabel(accounts, first.key)}
-                <code className="font-mono text-xs text-ink-3 [overflow-wrap:anywhere]">
-                  {shortenHome(first.path)}
-                </code>
-              </span>
+            <span>{ownerTitle(owner)}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-ink-2">
+              <AgentIcon target={first.agent} size={14} />
+              {keyLabel(accounts, first.key)}
+              <code className="truncate font-mono text-xs text-ink-3" title={first.path}>
+                {shortenHome(first.path)}
+              </code>
             </span>
           </span>
         }

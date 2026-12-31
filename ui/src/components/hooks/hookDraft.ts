@@ -476,7 +476,10 @@ export const badFile = (d: Draft, f: DraftFile) =>
   d.files.filter((x) => x.name.trim() === f.name.trim()).length > 1;
 
 export type NameProblem = 'invalid' | 'taken' | 'git';
-export function nameProblem(d: Draft, taken: readonly string[]): NameProblem | undefined {
+export function nameProblem(
+  d: Pick<Draft, 'kind' | 'name'>,
+  taken: readonly string[],
+): NameProblem | undefined {
   if (!HOOK_NAME.test(d.name)) return 'invalid';
   if (taken.includes(d.name)) return 'taken';
   // Git reads the name as `hook.<name>`, which may not be one of its own events.

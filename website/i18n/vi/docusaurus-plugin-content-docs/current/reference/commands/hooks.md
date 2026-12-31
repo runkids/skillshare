@@ -31,11 +31,10 @@ khi trình duyệt mở dashboard bằng `localhost`, một địa chỉ IP ho�
 và ở những Agent nào, kèm bản xem trước cuộc trò chuyện và nội dung mà sync sẽ ghi.
 **Nhờ AI viết** đưa cho bạn một prompt để dán vào bất kỳ AI nào, rồi đọc câu trả lời của nó vào
 form; không có gì chạy cho tới khi bạn lưu và sync. **Dán cấu hình có sẵn** đọc các hook
-sao chép từ nơi khác.
+sao chép từ nơi khác, dù là cấu hình hay code.
 
-**Trình sửa đầy đủ** có mọi trường. Nó liệt kê các phần ở bên trái, mỗi phần kèm những gì nó đang chứa:
-**Tên và mô tả**, **Targets**, rồi một phần cho mỗi target đã chọn về những gì nó
-chạy. Khi một target dạng lệnh đang trống và một target đã chọn khác có lệnh,
+**Trình sửa đầy đủ** có mọi trường. Chọn các target ở bên phải; bên trái cho thấy mỗi target
+chạy gì, và mỗi target có một tab khi bạn chọn nhiều hơn một. Khi một target dạng lệnh đang trống và một target đã chọn khác có lệnh,
 nó đề nghị sao chép chúng. Nếu một bộ lọc `matcher` không thể chuyển sang target
 nhận, hộp thoại nêu tên các sự kiện bị ảnh hưởng và đề nghị sao chép mà không có các bộ lọc đó.
 Bộ lọc `Interrupt` của Claude Code khớp với source (`user`, `session`, hoặc
@@ -97,7 +96,7 @@ loại bỏ nó. Nhập chỉ đọc cấu hình hoặc mã và không bao giờ
 file được quản lý mà `managed_hooks_path` của Muse nêu tên, và hook cấu hình Git. Chúng hiển thị là `left as is` thay vì `not managed`, mang
 `"importable": false` trong `--json`, và xuất hiện trong dashboard mà không có nút Review.
 
-Hộp thoại **Hooks trong các target** của dashboard, nằm dưới **Ai ghi hook**, mở mà không có hook nào được chọn; chọn những hook
+Hộp thoại **Hooks trong các target** của dashboard, nằm dưới **Ai ghi hook** khi có hook hoặc rule bỏ qua để liệt kê, mở mà không có hook nào được chọn; chọn những hook
 cần nhập. Nó cũng có thể chỉnh sửa hoặc gỡ bỏ một hook trong file cài đặt của Agent của nó
 mà không nhập nó. Điều này hoạt động với mọi Agent mà hook của chúng là
 cấu hình: các sự kiện trong một file cài đặt (Claude, Codex, Gemini, Cursor, Qwen,

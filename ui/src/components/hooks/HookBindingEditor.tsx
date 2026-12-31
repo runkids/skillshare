@@ -21,6 +21,7 @@ import SegmentedControl from '../SegmentedControl';
 import { Select } from '../Select';
 import {
   eventSuggestions,
+  fileNameBad,
   hookLabel,
   isCodeAgent,
   newFileRow,
@@ -49,7 +50,6 @@ import {
 import type { HookCatalog, HookDiagnostic } from './hookCatalog';
 import { dialogGhost } from '../../lib/exitGhost';
 import { commandSummary, formatCommand } from './hooksImport';
-import Tabs, { TabButton } from '../Tabs';
 
 interface Props {
   agent: string;
@@ -61,8 +61,8 @@ interface Props {
   catalog?: HookCatalog;
   /** The command cards edge to edge, and no script files: for a hook edited in its target file. */
   cards?: boolean;
-  /** With `cards`: where the fields / native JSON switch is rendered, outside the editor's own body. */
-  tabsHost?: HTMLElement | null;
+  /** Where the fields / native JSON switch is rendered, outside the editor's own body. */
+  modeHost: HTMLElement | null;
 }
 
 type T = ReturnType<typeof useT>;
@@ -242,10 +242,10 @@ function CommandCards({
                   className={
                     interruptSource
                       ? 'grid grid-cols-2 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_130px]'
-                      : 'flex items-end gap-2.5'
+                      : 'flex items-end gap-2.5 max-sm:flex-wrap'
                   }
                 >
-                  <div className="ss-fld min-w-0 flex-1">
+                  <div className="ss-fld min-w-0 flex-1 max-sm:basis-full">
                     <span className="text-xs font-semibold text-ink-2">{t('hooks.event')}</span>
                     <Select
                       columns
@@ -300,11 +300,13 @@ function CommandCards({
                   tools={(expanded) => (
                     <>
                       {!expanded && (
-                        <span className="shrink-0 text-xs font-semibold text-ink-2">
+                        <span className="shrink-0 text-xs font-semibold text-ink-2 max-sm:mr-auto">
                           {t('hooks.command')}
                         </span>
                       )}
-                      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 text-xs text-ink-3">
+                      <span
+                        className={`flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 text-xs text-ink-3 ${variables.length ? 'max-sm:order-last max-sm:basis-full max-sm:justify-start' : ''}`}
+                      >
                         {variables.length > 0 && t('hooks.insertVariable')}
                         {variables.map((v) => (
                           <button
@@ -385,8 +387,12 @@ function ScriptFiles({
           {draft.files.map((f, i) => (
             <div key={f.id} className="ss-r !flex-col !items-stretch gap-2 !py-2.5">
               <div className="flex items-center gap-2">
-                <span className="ss-inp min-w-0 flex-1 font-mono">
+                <span
+                  className={`ss-inp min-w-0 flex-1 font-mono ${f.name.trim() && fileNameBad(draft.files, i) ? 'err' : ''}`}
+                >
                   <input
+                    data-f="file"
+                    aria-invalid={fileNameBad(draft.files, i) || undefined}
                     value={f.name}
                     onChange={(e) => patch(f.id, { name: e.target.value })}
                     placeholder="check.sh"
@@ -444,10 +450,13 @@ const hasTopLayer = () => 'showPopover' in HTMLElement.prototype;
  */
 function Expandable({
   title,
+  grow,
   tools,
   children,
 }: {
   title: string;
+  /** Takes the height its column has left. */
+  grow?: boolean;
   tools: (expanded: boolean) => ReactNode;
   children: (expanded: boolean) => ReactNode;
 }) {
@@ -489,7 +498,7 @@ function Expandable({
         className={
           expanded
             ? `fixed inset-6 z-[71] flex flex-col gap-2.5 rounded-[var(--r-float)] border border-line bg-surface p-4 text-ink shadow-[var(--sh-dialog)] ${popover}`
-            : 'ss-fld'
+            : `ss-fld ${grow ? 'min-h-0 !shrink-0 grow' : ''}`
         }
         onKeyDown={(e) => {
           if (!expanded || e.key !== 'Escape' || e.defaultPrevented) return;
@@ -497,7 +506,7 @@ function Expandable({
           setExpanded(false);
         }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-sm:flex-wrap max-sm:gap-y-1.5">
           {expanded && <span className="shrink-0 text-[13px] font-semibold">{title}</span>}
           {tools(expanded)}
           <button
@@ -526,7 +535,7 @@ export default function HookBindingEditor({
   disabled,
   catalog,
   cards = false,
-  tabsHost,
+  modeHost,
 }: Props) {
   const t = useT();
   const lint = useNativeLint(agent, catalog);
@@ -536,10 +545,11 @@ export default function HookBindingEditor({
   if (agent === 'git') {
     return (
       <Expandable
+        grow
         title={`Git ${t('hooks.gitYAML')}`}
         tools={() => <span className="flex-1 text-[13px] font-semibold">{t('hooks.gitYAML')}</span>}
       >
-        {(expanded) => (
+        {() => (
           <>
             <CodeEditor
               value={draft.native}
@@ -550,10 +560,8 @@ export default function HookBindingEditor({
                 'commands:\n  tool.check:\n    events: [pre-commit]\n    command: echo check\n'
               }
               disabled={disabled}
-              minHeight="240px"
-              maxHeight="480px"
-              fill={expanded}
-              className={expanded ? 'min-h-0 flex-1' : ''}
+              fill
+              className="min-h-[240px] flex-1"
             />
             <span className={`hp ${check.nativeError ? '!text-bad' : ''}`}>
               {t(check.nativeError ? 'hooks.gitYAMLError' : 'hooks.gitYAMLHint')}
@@ -565,14 +573,15 @@ export default function HookBindingEditor({
   }
   if (isCodeAgent(agent)) {
     return (
-      <div className="flex flex-col gap-3.5">
+      <div className="flex shrink-0 grow flex-col gap-3.5">
         <Expandable
+          grow
           title={`${hookLabel(agent)} ${t('hooks.code')}`}
           tools={(expanded) => (
             <span className="flex-1 text-[13px] font-semibold">{!expanded && t('hooks.code')}</span>
           )}
         >
-          {(expanded) => (
+          {() => (
             <>
               <CodeEditor
                 value={draft.code}
@@ -581,10 +590,8 @@ export default function HookBindingEditor({
                 ariaLabel={`${hookLabel(agent)} ${t('hooks.code')}`}
                 placeholder={t('hooks.codePlaceholder')}
                 disabled={disabled}
-                minHeight="240px"
-                maxHeight="480px"
-                fill={expanded}
-                className={expanded ? 'min-h-0 flex-1' : ''}
+                fill
+                className="min-h-[240px] flex-1"
               />
               {check.codeMissing ? (
                 <span className="hp !text-bad">{t('hooks.codeRequired')}</span>
@@ -640,11 +647,10 @@ export default function HookBindingEditor({
           ? native
             ? 'flex flex-col gap-3.5 px-4 pb-4'
             : 'flex flex-col'
-          : 'flex flex-col gap-3.5'
+          : 'flex shrink-0 grow flex-col gap-3.5'
       }
     >
-      {cards ? (
-        tabsHost &&
+      {modeHost &&
         createPortal(
           <SegmentedControl
             value={draft.mode}
@@ -658,26 +664,8 @@ export default function HookBindingEditor({
               },
             ]}
           />,
-          tabsHost,
-        )
-      ) : (
-        <Tabs role="tablist">
-          <TabButton on={!native} onClick={() => pick('simple')}>
-            {t('hooks.mode.simple')}
-          </TabButton>
-          <TabButton on={native} onClick={() => pick('native')}>
-            {t('hooks.mode.native')}
-            {errors.length > 0 && (
-              <span
-                className="ss-cnt !bg-bad !text-surface"
-                aria-label={t('hooks.errorCount', { count: String(errors.length) })}
-              >
-                {errors.length}
-              </span>
-            )}
-          </TabButton>
-        </Tabs>
-      )}
+          modeHost,
+        )}
       {native && stuck && (
         <div className="ss-note bad" role="alert">
           <span className="flex-1">{stuck}</span>
@@ -685,6 +673,7 @@ export default function HookBindingEditor({
       )}
       {native ? (
         <Expandable
+          grow={!cards}
           title={`${hookLabel(agent)} ${t('hooks.mode.native')}`}
           tools={(expanded) => (
             <>
@@ -726,8 +715,8 @@ export default function HookBindingEditor({
                 disabled={disabled}
                 minHeight="180px"
                 maxHeight="420px"
-                fill={expanded}
-                className={expanded ? 'min-h-0 flex-1' : ''}
+                fill={expanded || !cards}
+                className={!cards ? 'min-h-[240px] flex-1' : expanded ? 'min-h-0 flex-1' : ''}
               />
               {!stuck &&
                 problems.slice(0, 3).map((d) => (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  asSaved,
   hookAccounts,
   keyLabel,
   agentOfKey,
@@ -230,6 +231,15 @@ describe('binding validation', () => {
     const draft = bindingToDraft('opencode', { code });
     expect(draftToBinding('opencode', draft)).toEqual({ code });
     expect(checkBinding('opencode', bindingToDraft('opencode', undefined)).codeMissing).toBe(true);
+  });
+});
+
+describe('asSaved', () => {
+  it('reads an empty event map as no events, and a filled one as an edit', () => {
+    expect(asSaved({ bindings: { claude: { events: {} } } })).toBe(
+      asSaved({ bindings: { claude: {} } }),
+    );
+    expect(asSaved({ events: { Stop: [] } })).not.toBe(asSaved({}));
   });
 });
 
