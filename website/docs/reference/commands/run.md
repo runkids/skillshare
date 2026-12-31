@@ -14,7 +14,7 @@ skillshare run codex                  # Codex on its default folder
 skillshare run                        # list the targets that can be started here
 ```
 
-`run` is for people who use more than one account of an Agent. It reads the folder from the [account target](/docs/reference/targets/configuration#agent-config-dir) you already sync to, so you do not have to remember which variable each Agent needs. The Agent takes the place of the `skillshare` process, so the terminal, Ctrl+C and the exit code are the Agent's own.
+`run` is for people who use more than one account of an Agent. It reads the folder from the [account target](/docs/reference/targets/configuration#agent-config-dir) you already sync to, so you do not have to remember which variable each Agent needs or write a shell alias for each account. The Agent takes the place of the `skillshare` process, so the terminal, Ctrl+C and the exit code are the Agent's own.
 
 :::note macOS and Linux
 On Windows, `run` stops with a message instead of starting the Agent. The list, `--dry-run` and [`target list --json`](/docs/reference/commands/target#json-output) work there.

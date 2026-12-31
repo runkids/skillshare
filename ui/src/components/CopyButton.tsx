@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useSizeMotion } from '../hooks/useSizeMotion';
 import { copyText } from '../lib/copyText';
@@ -20,8 +20,6 @@ interface CopyButtonProps {
   disabled?: boolean;
   /** Glide to the width of the other label, where the two differ in length. */
   animateWidth?: boolean;
-  /** A visible label shown before the icon, and kept while it says copied. */
-  children?: ReactNode;
 }
 
 const baseClassName =
@@ -40,7 +38,6 @@ export default function CopyButton({
   strokeWidth = 2.5,
   disabled,
   animateWidth = false,
-  children,
 }: CopyButtonProps) {
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
@@ -86,14 +83,13 @@ export default function CopyButton({
       disabled={disabled}
       className={unstyled ? className : className ? `${baseClassName} ${className}` : baseClassName}
       // A visible label says what the button does, so a hover tooltip would only repeat it
-      title={label || children ? undefined : title}
+      title={label ? undefined : title}
       aria-label={title}
     >
-      {children}
       {copied ? (
         <>
           <Check size={size} strokeWidth={strokeWidth} />
-          {copiedLabel && <span className={copiedLabelClassName}>{copiedLabel}</span>}
+          <span className={copiedLabelClassName}>{copiedLabel}</span>
         </>
       ) : (
         <>

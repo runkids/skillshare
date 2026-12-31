@@ -14,7 +14,7 @@ skillshare run codex                  # 기본 폴더로 Codex 실행
 skillshare run                        # 여기서 시작할 수 있는 target 나열
 ```
 
-`run`은 한 Agent의 계정을 두 개 이상 사용하는 사람을 위한 명령입니다. 이미 sync하고 있는 [계정 target](/docs/reference/targets/configuration#agent-config-dir)에서 폴더를 읽으므로, Agent마다 어떤 변수가 필요한지 기억할 필요가 없습니다. Agent가 `skillshare` 프로세스를 대체하므로 터미널, Ctrl+C, 종료 코드는 Agent 자체의 것입니다.
+`run`은 한 Agent의 계정을 두 개 이상 사용하는 사람을 위한 명령입니다. 이미 sync하고 있는 [계정 target](/docs/reference/targets/configuration#agent-config-dir)에서 폴더를 읽으므로, Agent마다 어떤 변수가 필요한지 기억하거나 계정마다 셸 alias를 만들 필요가 없습니다. Agent가 `skillshare` 프로세스를 대체하므로 터미널, Ctrl+C, 종료 코드는 Agent 자체의 것입니다.
 
 :::note macOS와 Linux
 Windows에서 `run`은 Agent를 시작하지 않고 메시지를 출력한 뒤 멈춥니다. 목록, `--dry-run`, [`target list --json`](/docs/reference/commands/target#json-output)은 Windows에서도 동작합니다.

@@ -14,7 +14,7 @@ skillshare run codex                  # デフォルトのフォルダで Codex 
 skillshare run                        # ここで起動できる Target を一覧表示
 ```
 
-`run` は、ある Agent のアカウントを 2 つ以上使う人のためのコマンドです。すでに sync している[アカウントの Target](/docs/reference/targets/configuration#agent-config-dir) からフォルダを読み取るため、Agent ごとにどの変数が必要かを覚えておく必要はありません。Agent は `skillshare` プロセスと置き換わるので、ターミナル、Ctrl+C、終了コードは Agent 自身のものになります。
+`run` は、ある Agent のアカウントを 2 つ以上使う人のためのコマンドです。すでに sync している[アカウントの Target](/docs/reference/targets/configuration#agent-config-dir) からフォルダを読み取るため、Agent ごとにどの変数が必要かを覚えたり、アカウントごとにシェルの alias を書いたりする必要はありません。Agent は `skillshare` プロセスと置き換わるので、ターミナル、Ctrl+C、終了コードは Agent 自身のものになります。
 
 :::note macOS と Linux
 Windows では、`run` は Agent を起動せず、メッセージを表示して終了します。一覧、`--dry-run`、[`target list --json`](/docs/reference/commands/target#json-output) は Windows でも使えます。

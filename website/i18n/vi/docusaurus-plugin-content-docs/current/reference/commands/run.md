@@ -14,7 +14,7 @@ skillshare run codex                  # Codex trên thư mục mặc định c�
 skillshare run                        # liệt kê các target có thể khởi động ở đây
 ```
 
-`run` dành cho người dùng nhiều hơn một tài khoản của một Agent. Lệnh đọc thư mục từ [target tài khoản](/docs/reference/targets/configuration#agent-config-dir) mà bạn đã sync tới, nên bạn không cần nhớ mỗi Agent cần biến nào. Agent thế chỗ tiến trình `skillshare`, nên terminal, Ctrl+C và mã thoát là của chính Agent.
+`run` dành cho người dùng nhiều hơn một tài khoản của một Agent. Lệnh đọc thư mục từ [target tài khoản](/docs/reference/targets/configuration#agent-config-dir) mà bạn đã sync tới, nên bạn không cần nhớ mỗi Agent cần biến nào hay viết một shell alias cho từng tài khoản. Agent thế chỗ tiến trình `skillshare`, nên terminal, Ctrl+C và mã thoát là của chính Agent.
 
 :::note macOS và Linux
 Trên Windows, `run` dừng lại với một thông báo thay vì khởi động Agent. Danh sách, `--dry-run` và [`target list --json`](/docs/reference/commands/target#json-output) hoạt động trên đó.

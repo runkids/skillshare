@@ -14,7 +14,7 @@ skillshare run codex                  # 用默认文件夹启动 Codex
 skillshare run                        # 列出这里可以启动的 target
 ```
 
-`run` 适合同一个 Agent 使用多个账号的人。它从你已经在同步的[账号 target](/docs/reference/targets/configuration#agent-config-dir) 读取文件夹，因此你不必记住每个 Agent 需要哪个变量。Agent 会取代 `skillshare` 进程，所以终端、Ctrl+C 和退出码都是 Agent 自己的。
+`run` 适合同一个 Agent 使用多个账号的人。它从你已经在同步的[账号 target](/docs/reference/targets/configuration#agent-config-dir) 读取文件夹，因此你不必记住每个 Agent 需要哪个变量，也不必为每个账号写 shell alias。Agent 会取代 `skillshare` 进程，所以终端、Ctrl+C 和退出码都是 Agent 自己的。
 
 :::note macOS 和 Linux
 在 Windows 上，`run` 会显示一条消息后停止，不会启动 Agent。列表、`--dry-run` 和 [`target list --json`](/docs/reference/commands/target#json-output) 在 Windows 上可以使用。
