@@ -529,7 +529,7 @@ Use `exclude` when a target should receive almost everything except a known subs
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [*-experimental, codex-*]
+    exclude: ["*-experimental", "codex-*"]
 ```
 
 Use case:
@@ -545,7 +545,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, team__*]
-    exclude: [*-deprecated, team__legacy__*]
+    exclude: ["*-deprecated", "team__legacy__*"]
 ```
 
 Evaluation order:
@@ -1353,10 +1353,10 @@ Uses symlinks.
 ### Windows
 
 ```yaml
-source: %AppData%\skillshare\skills
+source: ~/AppData/Roaming/skillshare/skills
 targets:
   claude:
-    path: %USERPROFILE%\.claude\skills
+    path: ~/.claude/skills
 ```
 
 Folders are linked with NTFS junctions (no admin required). Single files — agents and directory extras in `merge` mode, and single-file extras — need file symlinks, which require Developer Mode; without it they are copied instead. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).

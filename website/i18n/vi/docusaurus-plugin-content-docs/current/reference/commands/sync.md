@@ -436,7 +436,7 @@ Dùng cách này khi một target chỉ nên nhận một tập con được ch�
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [codex-*, *-experimental]
+    exclude: ["codex-*", "*-experimental"]
 ```
 
 Sau `sync`, claude nhận:
@@ -453,7 +453,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, codex-*]
-    exclude: [*-experimental]
+    exclude: ["*-experimental"]
 ```
 
 Sau `sync`, cursor nhận:

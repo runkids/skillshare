@@ -429,7 +429,7 @@ target が厳選されたサブセットのみを受け取るべき場合に使�
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [codex-*, *-experimental]
+    exclude: ["codex-*", "*-experimental"]
 ```
 
 `sync` 後、claude は以下を受け取ります。
@@ -446,7 +446,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, codex-*]
-    exclude: [*-experimental]
+    exclude: ["*-experimental"]
 ```
 
 `sync` 後、cursor は以下を受け取ります。

@@ -865,6 +865,7 @@ func (s *Service) preview(ctx context.Context, r Request, cleanup *ompRemoval) (
 						return nil, err
 					}
 					if len(changes) == 2 {
+						changes[1].AddedComponents = s.addedComponents(old, target, changes[1].Components)
 						replacement := s.prepareChange(ctx, r, d, host, changes[1], removal.ompRemoval)
 						if replacement.Action != "blocked" && replacement.Action != "skip" {
 							appendPrepared(changes[0])
@@ -1488,7 +1489,36 @@ func (s *Service) checkOrUpdate(ctx context.Context, r Request, c Change, action
 			c.Action = "install"
 		}
 	}
+	if exists && c.Action != "noop" {
+		c.AddedComponents = s.addedComponents(b, target, c.Components)
+	}
 	return c, nil
+}
+
+// addedComponents are those of components the copy installed for b does not have. Without a
+// digest Skillshare did not install that copy, so what it has is unknown.
+func (s *Service) addedComponents(b Binding, target string, components []string) []string {
+	if b.Digest == "" {
+		return nil
+	}
+	in := func(had []string) func(string) bool {
+		return func(component string) bool { return slices.Contains(had, component) }
+	}
+	added := slices.DeleteFunc(slices.Clone(components), in(b.Components))
+	if len(added) == 0 || !s.ownedSnapshot(b, target) {
+		return added
+	}
+	// The record holds what was detected at install time; the copy itself answers for
+	// components an older Skillshare did not detect.
+	agent := s.agentOf(target)
+	disc, err := discoverRoot(filepath.Join(s.snapshotPath(b, target), "content"), b.Source, b.Entry)
+	if err != nil {
+		return added
+	}
+	if candidate, err := updateCandidate(disc, b.Plugin, agent); err == nil {
+		added = slices.DeleteFunc(added, in(candidate.TargetInfo[agent].Components))
+	}
+	return added
 }
 
 // addBindingCommand is the plugin add command that gives name a binding for target, from the

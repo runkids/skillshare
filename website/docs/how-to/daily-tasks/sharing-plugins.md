@@ -165,7 +165,8 @@ asked separately, so the check does not wait on its plugin catalog. A plugin tha
 one whose Agent's CLI does not answer within 3 minutes; hover it for the reason. A row whose source has a newer version shows `old → new`, and
 the header button reads **Update N**. It opens one dialog that lists every plugin
 with an update, ticked by default, with the Agents it is installed on; untick a
-plugin or an Agent to leave it out. **Update N plugins** runs the picks one at a
+plugin or an Agent to leave it out. **New in this version** names what an update adds
+to a plugin, such as hooks. **Update N plugins** runs the picks one at a
 time and shows each row as waiting, updating, updated, failed or skipped.
 **Stop after this one** finishes the running plugin and leaves the rest. A failed
 row names the Agents that updated and the ones that failed, with the error, and
