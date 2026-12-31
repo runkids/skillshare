@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -58,6 +59,11 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 	root := filepath.Join(repo, "docs", "team memory")
 	marker := "> Archived: 2026-12-30\n> Reason: Fixed upstream\n\n"
 	body := "# Note\nSECRET-BODY-TEXT stays out of the recap.\n"
+	// Git quotes this name in its output. Windows does not allow the quotes themselves.
+	unusual := "發版 \"q\".md"
+	if runtime.GOOS == "windows" {
+		unusual = "發版 q.md"
+	}
 	recapGit(t, repo, recapNow, "init", "-q")
 	recapFiles(t, repo, map[string]string{
 		"README.md":                       "# Outside the notes\n",
@@ -71,7 +77,7 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 		"docs/team memory/gone.md":        body,
 		"docs/team memory/flip.md":        body,
 		"docs/team memory/eol.md":         body,
-		"docs/team memory/發版 \"q\".md":    body,
+		"docs/team memory/" + unusual:     body,
 		"docs/team memory/.hidden/x.md":   body,
 		"docs/team memory/deep/nested.md": body,
 	})
@@ -93,7 +99,7 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 		"docs/team memory/flip.md":       body,
 		"docs/team memory/revive.md":     body,
 		"docs/team memory/replace.md":    "> Superseded by [new](new.md)\n\n" + body,
-		"docs/team memory/發版 \"q\".md":   body + "更多。\n",
+		"docs/team memory/" + unusual:    body + "更多。\n",
 		"docs/team memory/eol.md":        strings.ReplaceAll(body, "\n", "\r\n"),
 		"docs/team memory/draft.md":      body,
 		"docs/team memory/deep/extra.md": body,
@@ -110,7 +116,7 @@ func TestRecapComparesWithGitBaseline(t *testing.T) {
 	}
 	want := map[string]string{
 		"edit.md": "edited", "retire.md": "archived", "revive.md": "restored", "replace.md": "superseded",
-		"gone.md": "removed", "new.md": "added", "deep/extra.md": "added", "發版 \"q\".md": "edited", "draft.md": "uncommitted",
+		"gone.md": "removed", "new.md": "added", "deep/extra.md": "added", unusual: "edited", "draft.md": "uncommitted",
 	}
 	if got := recapKinds(report); len(got) != len(want) {
 		t.Fatalf("changes: %v", got)
