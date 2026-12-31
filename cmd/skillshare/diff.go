@@ -1025,6 +1025,10 @@ func diffFingerprint(items []copyDiffEntry) string {
 	})
 	var b strings.Builder
 	for _, item := range sorted {
+		// Agent copies can have different local edits under the same name.
+		if item.kind == "agent" && item.dstDir != "" && item.action != "add" {
+			fmt.Fprintf(&b, "%q|", item.dstDir)
+		}
 		fmt.Fprintf(&b, "%s|%s|%s\n", item.action, item.name, item.reason)
 	}
 	return b.String()

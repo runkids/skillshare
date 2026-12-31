@@ -336,3 +336,38 @@ func TestRenderGroupedDiffs_AgentPatchAndStat(t *testing.T) {
 		t.Errorf("TUI expandDiffCmd missing diff lines:\n%s", msg.diff)
 	}
 }
+
+func TestAgentPatchPerTarget(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "guide.md")
+	if err := os.WriteFile(src, []byte("source\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var results []targetDiffResult
+	for _, name := range []string{"claude", "codex"} {
+		dst := filepath.Join(t.TempDir(), "guide.md")
+		if err := os.WriteFile(dst, []byte(name+" copy\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		results = append(results, targetDiffResult{name: name, syncCount: 1, items: []copyDiffEntry{{
+			action: "modify", kind: "agent", name: "guide.md", reason: "content changed", isSync: true, srcDir: src, dstDir: dst,
+		}}})
+	}
+	out := captureStdout(t, func() {
+		renderGroupedDiffs(results, nil, diffRenderOpts{showPatch: true, noTUI: true})
+	})
+	if !strings.Contains(out, "- claude copy") || !strings.Contains(out, "- codex copy") {
+		t.Fatalf("missing target-specific patch:\n%s", out)
+	}
+
+	for i := range results {
+		item := &results[i].items[0]
+		item.action, item.reason, item.srcDir = "remove", "orphan copy", ""
+		item.files = nil
+	}
+	out = captureStdout(t, func() {
+		renderGroupedDiffs(results, nil, diffRenderOpts{showStat: true, noTUI: true})
+	})
+	if !strings.Contains(out, "(12 bytes)") || !strings.Contains(out, "(11 bytes)") {
+		t.Fatalf("missing target-specific sizes:\n%s", out)
+	}
+}

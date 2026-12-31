@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"errors"
 	"os"
 	"path"
 	"path/filepath"
@@ -104,10 +105,18 @@ func DiffFile(srcFile, dstFile, displayName string) ([]FileDiff, error) {
 		srcInfo, srcErr = os.Stat(srcFile)
 	}
 	if dstFile != "" {
-		dstInfo, dstErr = os.Stat(dstFile)
+		dstInfo, dstErr = os.Lstat(dstFile)
 	}
-	hasSrc := srcFile != "" && srcErr == nil && !srcInfo.IsDir()
-	hasDst := dstFile != "" && dstErr == nil && !dstInfo.IsDir()
+	for _, err := range []error{srcErr, dstErr} {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	}
+	// A target link can point outside the managed tree. Never read through it.
+	if (srcInfo != nil && !srcInfo.Mode().IsRegular()) || (dstInfo != nil && !dstInfo.Mode().IsRegular()) {
+		return nil, nil
+	}
+	hasSrc, hasDst := srcInfo != nil, dstInfo != nil
 
 	switch {
 	case hasSrc && hasDst:

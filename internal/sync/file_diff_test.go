@@ -222,3 +222,17 @@ func TestDiffFile(t *testing.T) {
 		t.Fatalf("delete: got %+v", diffs)
 	}
 }
+
+func TestDiffFileDoesNotFollowTargetLink(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "agent.md"), filepath.Join(dir, "link.md")
+	external := filepath.Join(t.TempDir(), "outside.md")
+	mustWrite(t, src, "source")
+	mustWrite(t, external, "outside")
+	if err := os.Symlink(external, dst); err != nil {
+		t.Fatal(err)
+	}
+	if diffs, err := DiffFile(src, dst, "agent.md"); err != nil || len(diffs) != 0 {
+		t.Fatalf("unexpected diff for link: %+v, %v", diffs, err)
+	}
+}
