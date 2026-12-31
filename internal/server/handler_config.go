@@ -330,7 +330,13 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 		// else the parent of the skills path.
 		detected := false
 		if !installed && name == "gemini" {
-			detected = config.GeminiCLIInstalled()
+			if isProjectMode {
+				// Match project init even when the dashboard runs outside the project.
+				info, err := os.Stat(filepath.Join(projectRoot, filepath.Dir(tc.Path)))
+				detected = err == nil && info.IsDir()
+			} else {
+				detected = config.GeminiCLIInstalled()
+			}
 		} else if !installed {
 			probe := config.DetectDir(name)
 			if probe == "" {

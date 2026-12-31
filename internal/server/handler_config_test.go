@@ -614,3 +614,29 @@ func TestHandlePutConfig_RelativeGlobalTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestHandleAvailableTargets_ProjectGeminiUsesProjectRoot(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+	if err := os.Mkdir(filepath.Join(root, ".gemini"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, s, "gemini") {
+		t.Error("a custom global home should not hide the project's Gemini directory")
+	}
+
+	other, _ := newTestProjectServerWithExtras(t, nil)
+	t.Setenv("GEMINI_CLI_HOME", "")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.Mkdir(filepath.Join(home, ".gemini"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".gemini", "installation_id"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if availableTargetDetected(t, other, "gemini") {
+		t.Error("global installation should not mark an empty project as using Gemini")
+	}
+}
