@@ -84,6 +84,8 @@
   }
   .ss-inp:focus-within {
     border-color: var(--accent);
+    /* A textarea is its own box, so the browser would draw its ring over this one. */
+    outline: none;
     box-shadow: 0 0 0 3px var(--accent-bg);
   }
   .ss-inp.err {

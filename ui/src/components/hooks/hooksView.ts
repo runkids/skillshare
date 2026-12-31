@@ -63,38 +63,6 @@ const order = (agent: string) => {
 export const writes = (change: { action: string }) =>
   ['add', 'adopt', 'update', 'remove', 'restore'].includes(change.action);
 
-/**
- * How many global changes a sync still has to make: what the timeline draws and its targets lack.
- * A project's change is not on that drawing, and a registration taken over as it stands is already
- * in its target.
- */
-export const unsyncedCount = (changes: readonly { action: string; root?: string }[] = []) =>
-  changes.filter((c) => !c.root && c.action !== 'adopt' && (writes(c) || c.action === 'conflict'))
-    .length;
-
-/** The changes of one hook and one action together, in plan order. Two projects can each have a hook of the same name, so the project is part of which hook it is. */
-export function groupChanges<C extends { name: string; action: string; root?: string }>(
-  changes: readonly C[],
-) {
-  const groups = new Map<
-    string,
-    { key: string; name: string; action: string; root?: string; changes: C[] }
-  >();
-  for (const c of changes) {
-    const key = `${c.root ?? ''}\0${c.name}\0${c.action}`;
-    const group = groups.get(key) ?? {
-      key,
-      name: c.name,
-      action: c.action,
-      root: c.root,
-      changes: [],
-    };
-    group.changes.push(c);
-    groups.set(key, group);
-  }
-  return [...groups.values()];
-}
-
 /** The synchronized state of one entry in one Agent, from the plan. `none` when the plan says nothing (not published). */
 export type SyncState = 'synced' | 'pending' | 'conflict' | 'inactive' | 'none';
 export function syncState(
@@ -146,6 +114,22 @@ const messageKeys: Record<string, string> = {
     'hooks.message.opencodeExports',
   'OpenCode v2 package requires name and exports, or a root server/index .ts, .tsx or .js file; --entry cannot override the directory loader':
     'hooks.message.opencodeEntry',
+  'blocked by hooks.blocked': 'hooks.message.blocked',
+  'a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it':
+    'hooks.message.changedOutside',
+  'file changed or removed outside Skillshare; import it or explicitly replace it':
+    'hooks.message.changedOutside',
+  'a file Skillshare does not manage already exists here; import it or explicitly replace it':
+    'hooks.message.fileExists',
+  'adding a registration removed outside Skillshare': 'hooks.message.addedBack',
+  'adding a registration removed outside Skillshare; the hook now in its place runs something else and stays, so remove it if it is an edited copy':
+    'hooks.message.addedBackBeside',
+  'replacing a registration changed outside Skillshare': 'hooks.message.replaced',
+  'blocked by hooks.blocked, but reached through a link; remove it from the linked file yourself':
+    'hooks.message.blockedLink',
+  'blocked by hooks.blocked, but it is a folder; remove it yourself': 'hooks.message.blockedFolder',
+  'blocked by hooks.blocked, but Skillshare does not edit this file; remove it there yourself':
+    'hooks.message.blockedReadOnly',
 };
 const UNKNOWN_EVENT = /^hook (.+): (\S+) does not document the event "(.+)"; check its spelling$/;
 export const hookMessage = (
@@ -153,6 +137,14 @@ export const hookMessage = (
   message: string,
 ): string => {
   if (messageKeys[message]) return t(messageKeys[message]);
+  const replaced = /^replacing a registration changed outside Skillshare; removes ([\s\S]+)$/.exec(
+    message,
+  );
+  if (replaced) return t('hooks.message.replacedRemoves', { commands: replaced[1] });
+  const oldGit = /^Git (\S+) cannot run config hooks; Git 2\.54 or later is required$/.exec(
+    message,
+  );
+  if (oldGit) return t('hooks.message.gitTooOld', { version: oldGit[1] });
   const importedPackage =
     /^(.+) keeps loading; remove its original files and directory registration after syncing so the plugin does not run twice$/.exec(
       message,

@@ -17,7 +17,7 @@
         },
         "files": {
           "type": "object",
-          "description": "Script files written to <Agent config dir>/hooks/skillshare/<entry>/. Commands must reference them by path themselves.",
+          "description": "Script files written to <Agent config dir>/hooks/skillshare/<entry>/. A command that writes {files}/<name> runs that file wherever sync puts it.",
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {"$ref": "#/$defs/fileContent"}
         }
@@ -145,7 +145,7 @@
         },
         "files": {
           "type": "object",
-          "description": "Executable Git helpers under <git config dir>/skillshare/files/<entry>/ (project: <git-common-dir>/skillshare/files/<entry>/); reference with {files}/<name>. Commands must reference them by path themselves.",
+          "description": "Executable Git helpers under <git config dir>/skillshare/files/<entry>/ (project: <git-common-dir>/skillshare/files/<entry>/); reference with {files}/<name>.",
           "propertyNames": {
             "$ref": "#/$defs/name"
           },
@@ -227,6 +227,11 @@
       }
     },
     "entries": {"type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"$ref": "#/$defs/entry"}},
+    "blocked": {
+      "type": "array",
+      "description": "Native hooks a sync removes from the Agents' own files, with a backup, whenever a program writes them. Hooks a Skillshare config owns are never removed. * matches any run of characters.",
+      "items": {"$ref": "#/$defs/external/items"}
+    },
     "external": {
       "type": "array",
       "description": "Native hooks another tool owns. They are listed as external, never counted as unmanaged or offered for import. * matches any run of characters.",
@@ -241,13 +246,14 @@
     },
     "configuration": {
       "type": "object", "additionalProperties": false,
-      "properties": {"entries": {"$ref": "#/$defs/entries"}, "external": {"$ref": "#/$defs/external"}}
+      "properties": {"entries": {"$ref": "#/$defs/entries"}, "external": {"$ref": "#/$defs/external"}, "blocked": {"$ref": "#/$defs/blocked"}}
     },
     "globalConfiguration": {
       "type": "object", "additionalProperties": false,
       "properties": {
         "entries": {"$ref": "#/$defs/globalEntries"},
         "external": {"$ref": "#/$defs/external"},
+        "blocked": {"$ref": "#/$defs/blocked"},
         "projects": {
           "type": "object",
           "description": "Project roots this global config publishes hooks into, keyed by absolute path or ~ path. A root with its own Skillshare config is managed there instead.",
