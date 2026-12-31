@@ -656,7 +656,7 @@ skillshare install https://github.com/org/private-skills.git --track
 
 平台專屬的變數優先於 `SKILLSHARE_GIT_TOKEN`。
 
-token 會透過限定於該主機的 credential helper 傳給 git，因此不會出現在 `ps` 輸出等行程參數中。token 套用於某個主機期間，git 不會向你自己的 credential helper 或鑰匙圈查詢該主機，也不會在其中儲存任何內容。
+token 會透過限定於 URL 主機與連接埠的 credential helper 傳給 git，因此不會出現在 `ps` 輸出等行程參數中。token 套用於某個主機與連接埠期間，git 不會向你自己的 credential helper 或鑰匙圈查詢該位址，也不會在其中儲存任何內容。
 
 不要把 token 寫在 URL 裡。專案的 `config.yaml` 與 `skills.lock.json`，以及 [`hub index`](./hub.md) 產生的索引，都不會寫入來源 URL 的登入資料，因此隊友需要自己有該 repo 的存取權限。用登入資料安裝的那台機器會保留它供更新使用：存在安裝記錄（`.metadata.json`），以及 tracked repo 的 clone 裡；`skillshare push` 會攜帶 global 的記錄。v0.38.10 及更早的版本也會把登入資料寫進專案檔案和索引。重新執行 `hub index` 即可得到乾淨的索引。更新與 `install -p` 不會改動專案中已含有登入資料的項目，因為隊友可能靠它安裝：[`skillshare doctor -p`](./doctor.md) 會列出這些項目。請從兩個檔案的 URL 中移除；已經 commit 的 token 請一併撤銷。用它安裝過的機器會繼續使用它，直到你以不含登入資料的 URL，加上與原本相同的選項（例如 `--track`、`--into`）和 `--force`，重新安裝一次；`--force` 會捨棄本機修改。
 

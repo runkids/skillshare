@@ -665,7 +665,7 @@ Provider tokens are sent only over HTTPS on the default port (or 443): `github.c
 
 Platform-specific variables take priority over `SKILLSHARE_GIT_TOKEN`.
 
-The token reaches git through a credential helper scoped to the host, so it never appears in process arguments such as `ps` output. While a token applies to a host, git does not ask your own credential helper or keychain for that host and stores nothing there.
+The token reaches git through a credential helper scoped to the host and port of the URL, so it never appears in process arguments such as `ps` output. While a token applies to a host and port, git does not ask your own credential helper or keychain for that address and stores nothing there.
 
 Keep the token out of the URL itself. A project's `config.yaml` and `skills.lock.json`, and the index that [`hub index`](./hub.md) writes, leave out the login of a source URL, so teammates need their own access to the repository. The machine that installed with the login keeps it for updates, in the install record (`.metadata.json`) and in the clone of a tracked repo; `skillshare push` carries the global record. Up to v0.38.10 the project files and the index held the login too. Run `hub index` again for a clean index. Updates and `install -p` leave project entries that already hold a login as they are, since teammates may install with it: [`skillshare doctor -p`](./doctor.md) lists them. Take the login out of the URL in both files, and revoke a token that was committed. A machine that installed with it keeps using it until you install again from the URL without the login, with the same options, such as `--track` or `--into`, and `--force`, which discards local changes.
 
