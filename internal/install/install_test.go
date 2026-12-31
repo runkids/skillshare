@@ -568,6 +568,20 @@ func TestWrapGitError(t *testing.T) {
 			wantSubstr: "token rejected",
 		},
 		{
+			name:       "git asked for another address — token not sent",
+			stderr:     "fatal: could not read Username for 'https://git.example.com': terminal prompts disabled",
+			err:        errors.New("exit status 128"),
+			tokenAuth:  true,
+			wantSubstr: "token was not sent to https://git.example.com\n",
+		},
+		{
+			name:       "git asked for another address, user in URL — token not sent",
+			stderr:     "fatal: could not read Password for 'https://bob@git.example.com:8443': terminal prompts disabled",
+			err:        errors.New("exit status 128"),
+			tokenAuth:  true,
+			wantSubstr: "token was not sent to https://bob@git.example.com:8443\n",
+		},
+		{
 			name:       "auth failed with unrelated token in env — still auth required",
 			stderr:     "fatal: Authentication failed for 'https://bitbucket.org/team/repo.git/'",
 			err:        errors.New("exit status 128"),

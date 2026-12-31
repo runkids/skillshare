@@ -3,6 +3,8 @@
 package integration
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,6 +98,50 @@ targets: {}
 
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "nothing to commit")
+}
+
+// The token is for origin's address; a push URL elsewhere never receives it. Only
+// someone without a token should be told to set one.
+func TestPushPull_LoginAdviceFitsTheToken(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	initGitWithRemote(t, sb)
+	commitAll(t, sb.SourcePath, "initial")
+	bare := filepath.Join(sb.Home, "remote.git")
+	testutil.RunGit(t, sb.SourcePath, "init", "--bare", bare)
+	testutil.RunGit(t, sb.SourcePath, "remote", "set-url", "origin", bare)
+	testutil.RunGit(t, sb.SourcePath, "push", "-u", "origin", "HEAD") // so pull is not the first one
+	testutil.RunGit(t, sb.SourcePath, "commit", "--allow-empty", "-m", "unpushed")
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="test"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	testutil.RunGit(t, sb.SourcePath, "remote", "set-url", "origin", "https://git.example.com/team/kit.git")
+	testutil.RunGit(t, sb.SourcePath, "remote", "set-url", "--push", "origin", server.URL+"/team/kit.git")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_SSL_NO_VERIFY", "true")
+	t.Setenv("GIT_TERMINAL_PROMPT", "0")
+	t.Setenv("GIT_ASKPASS", "")
+	t.Setenv("SSH_ASKPASS", "")
+	t.Setenv("SKILLSHARE_GIT_TOKEN", "tok")
+
+	unsent := sb.RunCLI("push")
+	unsent.AssertFailure(t)
+	unsent.AssertOutputContains(t, "the token was not sent to "+server.URL)
+	unsent.AssertOutputNotContains(t, "Token env var")
+
+	testutil.RunGit(t, sb.SourcePath, "remote", "set-url", "origin", server.URL+"/team/kit.git")
+	refused := sb.RunCLI("pull")
+	refused.AssertFailure(t)
+	refused.AssertOutputContains(t, "token rejected")
+	refused.AssertOutputNotContains(t, "Token env var")
+
+	t.Setenv("SKILLSHARE_GIT_TOKEN", "")
+	none := sb.RunCLI("push")
+	none.AssertFailure(t)
+	none.AssertOutputContains(t, "Token env var")
 }
 
 func TestPush_CustomMessage(t *testing.T) {

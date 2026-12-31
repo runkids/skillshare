@@ -172,7 +172,9 @@ func integrateRemote(source string, force, keepConfig bool, spinner *ui.Spinner,
 	if info, err = gitops.PullWithEnv(source, gitops.AuthEnvForRepo(source, opts)); err != nil {
 		spinner.Fail("git pull failed")
 		fmt.Println(err.Error())
-		hintGitRemoteError(err.Error())
+		if !isAuthError(err.Error()) {
+			hintGitRemoteError(err.Error()) // auth guidance is already part of err
+		}
 		return nil, false, fmt.Errorf("git pull failed: %w", err)
 	}
 	return info, false, nil
