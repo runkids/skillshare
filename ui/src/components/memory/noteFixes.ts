@@ -1,3 +1,4 @@
+import { fromMarkdown } from 'mdast-util-from-markdown';
 import type { MemoryFinding, MemoryNote } from '../../api/memory';
 
 /** A note as it was read, and as a fix leaves it. The version keeps it from replacing newer text. */
@@ -13,6 +14,8 @@ export interface NoteFix {
   id: string;
   /** What `id` stands for: the note a link should open, or the one that keeps the passage. */
   path?: string;
+  /** The next review this would set, as YYYY-MM-DD. */
+  date?: string;
   changes: NoteChange[];
   /** The note a pointer leads to, as it was read: it must still hold the passage. */
   keeps?: { path: string; version: string };
@@ -22,26 +25,87 @@ export interface NoteFix {
 
 type ReadNote = Pick<MemoryNote, 'path' | 'version' | 'content'>;
 
-const LINK = /\[((?:\\.|[^\]\\])*)\]\((<[^<>\n]*>|[^()\s]+)((?:\s+(?:"[^"\n]*"|'[^'\n]*'))?)\)/g;
-
-/** Where a link in INDEX.md leads, as the server resolves it. */
-export function linkPath(destination: string): string {
+/** Where a link in the note `from` leads, as the server resolves it: a leading slash is the folder.
+ *  Empty when it leads to a website or another program, whose address can hold the path of a note. */
+export function linkPath(destination: string, from = ''): string {
   const bare = destination.replace(/^<|>$/g, '').split(/[?#]/)[0];
+  if (/^\/\/(?!\/)/.test(bare)) return '';
   let path: string;
   try {
     path = decodeURIComponent(bare);
   } catch {
     return '';
   }
-  const parts: string[] = [];
+  // A colon stands after a scheme, and no note has either of these in its path.
+  if (/[:\\]/.test(path)) return '';
+  const parts = path.startsWith('/') ? [] : from.split('/').slice(0, -1);
   for (const part of path.split('/')) {
-    if (part === '..' && parts.length > 0) parts.pop();
+    if (part === '..' && parts.length > 0 && parts.at(-1) !== '..') parts.pop();
     else if (part && part !== '.') parts.push(part);
   }
   return parts.join('/');
 }
 
-/** For each line, whether it stands in a fenced code block, where a link is only an example. */
+type Markdown =
+  | ReturnType<typeof fromMarkdown>
+  | ReturnType<typeof fromMarkdown>['children'][number];
+
+/** Every link of a text and where it stands, as a Markdown reader sees it: none in code, a comment or
+ *  a picture. */
+function linksIn(content: string, from: string) {
+  // The frontmatter is no Markdown; blank lines in its place keep every offset. The mark a file can
+  // start with would count as an indent, so the text starts after it.
+  const bom = content.startsWith('\uFEFF') ? 1 : 0;
+  const text = content
+    .slice(bom)
+    .replace(/^---\r?\n(?:[^\n]*\n)*?---\r?\n/, (head) => head.replace(/[^\r\n]/g, ' '));
+  type Placed = { position?: { start: { offset?: number }; end: { offset?: number } } };
+  const start = (node: Placed) => bom + node.position!.start.offset!;
+  const end = (node: Placed) => bom + node.position!.end.offset!;
+  // Taking a line out would take the picture in the link with it.
+  const pictured = (node: Markdown): boolean =>
+    node.type === 'image' ||
+    node.type === 'imageReference' ||
+    ('children' in node && node.children.some(pictured));
+  const found: {
+    to: string;
+    /** Whether it starts with a slash, so it may mean the disk. */
+    rooted: boolean;
+    title?: string | null;
+    start: number;
+    end: number;
+    label: string;
+    item?: [number, number];
+  }[] = [];
+  const visit = (node: Markdown, parents: Markdown[]) => {
+    if (node.type === 'link') {
+      const inner = node.children;
+      const [paragraph, item] = parents;
+      // A list item that is nothing but the link and its words.
+      const alone =
+        item?.type === 'listItem' &&
+        item.children.length === 1 &&
+        'children' in paragraph &&
+        paragraph.children.length === 1 &&
+        !pictured(node);
+      found.push({
+        to: linkPath(node.url, from),
+        rooted: node.url.startsWith('/'),
+        title: node.title,
+        start: start(node),
+        end: end(node),
+        label: inner.length > 0 ? content.slice(start(inner[0]), end(inner.at(-1)!)) : '',
+        item: alone ? [start(item), end(item)] : undefined,
+      });
+    } else if ('children' in node) {
+      for (const child of node.children) visit(child, [node, ...parents]);
+    }
+  };
+  visit(fromMarkdown(text), []);
+  return found;
+}
+
+/** For each line, whether it stands in a fenced code block, where a heading is only an example. */
 function fenced(lines: string[]): boolean[] {
   let fence = '';
   return lines.map((line) => {
@@ -76,82 +140,86 @@ export function nearestNote(missing: string, paths: string[]): string | undefine
     .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))[0]?.path;
 }
 
-export function hasReviewSchedule(draft: string) {
-  if (!draft.includes('> Verified:') && !draft.includes('> Review after:')) return false;
-  const lines = draft.split('\n');
-  const inFence = fenced(lines);
-  return lines.some((line, i) => !inFence[i] && /^> (?:Verified|Review after):/.test(line));
+/** Notes a broken link may be pointed at: an archived one no longer applies, and the change log is
+ *  no note. The server keeps only the log it writes itself, so a log.md of the user's own stays. */
+export const linkTargets = (notes: Pick<MemoryNote, 'path' | 'archived' | 'kept'>[]): string[] =>
+  notes
+    .filter((note) => !note.archived && !(note.kept && /^log\.md$/i.test(note.path)))
+    .map((note) => note.path);
+
+/** Ways to mend a link in an index: lead it to the one of `paths` it most likely meant, or take it
+ *  out and keep the text beside it. None when the link is not written on the page as a plain one, so
+ *  only its author can tell. */
+export function brokenLinkFixes(index: ReadNote, missing: string, paths: string[]): NoteFix[] {
+  return linkFixes(index, (link) => link.to === missing && !link.rooted, missing, paths);
 }
 
-/** Ways to mend a link in INDEX.md: lead it to the note it most likely meant, or drop its line.
- *  None when the link is not written on the page as a plain one, so only its author can tell. */
-export function brokenLinkFixes(
+/** Takes out the links to a note that is there but retired, so they are not led to another one. */
+export function archivedLinkFixes(index: ReadNote, archived: string): NoteFix[] {
+  return linkFixes(index, (link) => link.to === archived, archived, []);
+}
+
+type Link = ReturnType<typeof linksIn>[number];
+
+function linkFixes(
   index: ReadNote,
+  matches: (link: Link) => boolean,
   missing: string,
   paths: string[],
-  kind: 'broken' | 'archived' = 'broken',
 ): NoteFix[] {
   const before = index.content ?? '';
-  const lines = before.split('\n');
-  const inFence = fenced(lines);
-  const links = (line: string) => Array.from(line.matchAll(LINK));
-  const broken = (link: RegExpMatchArray) => linkPath(link[2]) === missing;
-  const at = lines.flatMap((line, i) => (!inFence[i] && links(line).some(broken) ? [i] : []));
-  if (at.length === 0) return [];
-  const change = (after: string): NoteChange[] => [
-    { path: index.path, before, after, version: index.version },
-  ];
-  // Retiring a note does not retire independent advice beside its link.
-  if (kind === 'archived') {
-    const remove = new Set(at);
-    const after = lines
-      .flatMap((line, i) => {
-        if (!remove.has(i)) return [line];
-        const item = line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '');
-        if (item !== line && item.trim() === links(line)[0][0]) return [];
-        return [
-          line.replace(LINK, (whole, label: string, to: string) =>
-            linkPath(to) === missing ? label : whole,
-          ),
-        ];
-      })
-      .join('\n');
-    return [{ id: 'drop', changes: change(after) }];
-  }
+  const links = linksIn(before, index.path);
+  const broken = links.filter(matches);
+  if (broken.length === 0) return [];
+  /** The index with each of these links written anew. */
+  const change = (write: (link: Link) => [start: number, end: number, text: string]) => {
+    let after = before;
+    for (const link of [...broken].reverse()) {
+      const [start, end, text] = write(link);
+      after = after.slice(0, start) + text + after.slice(end);
+    }
+    return [{ path: index.path, before, after, version: index.version }];
+  };
+  const drop: NoteFix = {
+    id: 'drop',
+    changes: change(({ start, end, label, item }) => {
+      // The mark a file can start with is no part of its first line.
+      const line =
+        item && Math.max(before.lastIndexOf('\n', item[0] - 1) + 1, before.search(/[^\uFEFF]/));
+      if (!item || before.slice(line, item[0]).trim()) return [start, end, label];
+      // Only a list item that is nothing but the link goes as a line.
+      const next = before.indexOf('\n', item[1]);
+      return [line!, next < 0 ? before.length : next + 1, ''];
+    }),
+  };
   const fixes: NoteFix[] = [];
-  const linked = new Set(
-    lines.flatMap((line, i) => (inFence[i] ? [] : links(line).map((link) => linkPath(link[2])))),
-  );
+  const linked = new Set(links.map((link) => link.to));
   // A note the index already lists is not what this link lost.
   const near = nearestNote(
     missing,
     paths.filter((path) => path !== index.path && !linked.has(path)),
   );
   if (near) {
-    const dest = `<${near.split('/').map(encodeURIComponent).join('/')}>`;
+    // Links are written from the folder the index is in.
+    const folder = index.path.split('/').slice(0, -1).join('/');
+    const inside = !folder || near.startsWith(`${folder}/`);
+    const to = inside ? near.slice(folder ? folder.length + 1 : 0) : near;
+    const up = inside ? '' : '../'.repeat(folder.split('/').length);
+    const dest = `<${up}${to.split('/').map(encodeURIComponent).join('/')}>`;
     fixes.push({
       id: 'relink',
       path: near,
-      changes: change(
-        lines
-          .map((line, i) =>
-            at.includes(i)
-              ? line.replace(LINK, (whole, text: string, to: string, title: string) =>
-                  linkPath(to) === missing ? `[${text}](${dest}${title})` : whole,
-                )
-              : line,
-          )
-          .join('\n'),
-      ),
+      changes: change(({ start, end, label, title }) => [
+        start,
+        end,
+        `[${label}](${dest}${title ? ` "${title.replace(/["\\]/g, '\\$&')}"` : ''})`,
+      ]),
     });
   }
-  // Only a list item with this one link goes as a line. Anything else holds more than the link.
-  if (at.every((i) => /^\s*(?:[-*+]|\d+[.)])\s/.test(lines[i]) && links(lines[i]).length === 1))
-    fixes.push({ id: 'drop', changes: change(lines.filter((_, i) => !at.includes(i)).join('\n')) });
-  return fixes;
+  return [...fixes, drop];
 }
 
-/** Adds every note INDEX.md leaves out, as the server adds one: a list item after the last line. */
+/** Adds every note the index leaves out, as the server adds one: a list item after the last line. */
 export function listAllFix(
   index: ReadNote,
   notes: Pick<MemoryNote, 'path' | 'title'>[],

@@ -11,14 +11,13 @@ import { FilePane } from '../FileChange';
 import OptionList from '../OptionList';
 import Spinner from '../Spinner';
 import SplitDialog from '../SplitDialog';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { findingText } from './findingText';
 import {
-  archiveKept,
   findingKey,
   bundleUnlisted,
   groupFindings,
   isSourceFinding,
+  memoryErrorMessage,
   mergeFindings,
   watchLine,
 } from './memoryView';
@@ -95,7 +94,6 @@ export default function ChecksDialog({
     200,
   );
   const left = list.filter((f) => live.has(findingKey(f))).length;
-  // INDEX.md is also reported when it is missing.
   const there = current && notes.find((note) => note.path === current.path && !note.invalid);
 
   const apply = async () => {
@@ -151,7 +149,7 @@ export default function ChecksDialog({
         {(open && work.loading) || (source && noted.isPending) ? (
           <Spinner />
         ) : open ? (
-          t('memory.check.byHand')
+          t(fixes.length > 0 ? 'memory.review.choose' : 'memory.check.byHand')
         ) : (
           <span className="ss-st ok">{t('memory.check.fixed')}</span>
         )}
@@ -195,10 +193,10 @@ export default function ChecksDialog({
             </>
           ) : current ? (
             <>
-              {current.code === 'review_due' && there && !archiveKept(there.path) && (
+              {current.code === 'review_due' && there && !there.kept && (
                 <Button
                   variant="ghost"
-                  disabled={work.busy || !work.ready || there.version !== current.review?.version}
+                  disabled={work.busy || work.loading || there.version !== current.review?.version}
                   onClick={() => onArchive(there)}
                 >
                   {t('memory.archive.confirm')}
@@ -249,7 +247,7 @@ export default function ChecksDialog({
       }
     >
       {error ? (
-        <div className="ss-note bad">{instructionsErrorMessage(error, t)}</div>
+        <div className="ss-note bad">{memoryErrorMessage(error, t)}</div>
       ) : list.length === 0 ? (
         <EmptyState icon={CircleCheck} title={t('memory.check.clear')} />
       ) : (
@@ -287,7 +285,7 @@ export default function ChecksDialog({
                     >
                       {fixed
                         ? t('memory.check.fixed')
-                        : f.path === 'INDEX.md'
+                        : f.path === f.target
                           ? f.path
                           : f.paths.join(t('instructions.shared.listSep'))}
                     </span>
@@ -310,13 +308,11 @@ export default function ChecksDialog({
             </h3>
             <p className="text-[13px] leading-[1.6] text-ink-2">{text.reason}</p>
           </div>
-          {work.error && (
-            <div className="ss-note bad">{instructionsErrorMessage(work.error, t)}</div>
-          )}
-          {fixes.length > 1 && fix && (
+          {work.error && <div className="ss-note bad">{memoryErrorMessage(work.error, t)}</div>}
+          {fixes.length > 1 && (
             <OptionList
               label={t('problem.how')}
-              value={fix.id}
+              value={fix?.id ?? ''}
               onChange={work.pick}
               disabled={work.busy}
               options={fixes.map((item) => ({ value: item.id, ...text.option(item) }))}

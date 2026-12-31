@@ -219,6 +219,28 @@ function rehypeLocalLinks() {
   return visit;
 }
 
+type Placed = HNode & { position?: { start: { line: number }; end: { line: number } } };
+
+/** Puts the blocks that hold any of the lines `from` to `to` in one marked box, so a page can show
+ *  and scroll to them. */
+function rehypePassage({ from, to }: { from: number; to: number }) {
+  return (tree: Placed) => {
+    const kids = (tree.children ?? []) as Placed[];
+    const holds = ({ type, position: at }: Placed) =>
+      type === 'element' && !!at && at.end.line >= from && at.start.line <= to;
+    const found = kids.filter(holds);
+    if (found.length === 0) return;
+    const first = kids.indexOf(found[0]);
+    const count = kids.indexOf(found[found.length - 1]) - first + 1;
+    kids.splice(first, count, {
+      type: 'element',
+      tagName: 'div',
+      properties: { dataPassage: '' },
+      children: kids.slice(first, first + count),
+    });
+  };
+}
+
 /** A leading --- block is frontmatter only when it is a YAML map; otherwise it is a rule and text. */
 function isYamlMap(text: string) {
   try {
@@ -246,6 +268,11 @@ interface Props {
   /** Keep single line breaks, for files a tool reads as written. */
   breaks?: boolean;
   className?: string;
+  /** The frontmatter in the page's own words, as a compact list in place of the table. Each fact
+   *  stands for the row or rows of its `key`, and the others stay as they are written. */
+  facts?: { key: string; label: string; value: ReactNode; wide?: boolean }[];
+  /** The lines of `children`, counted from 1, whose blocks go in a `data-passage` box. */
+  passage?: { start: number; end: number };
 }
 
 // Raw HTML such as <details> renders, but sanitized: shown files can come from anyone's skills.
@@ -268,7 +295,9 @@ const remarkWithBreaks = [...remarkPlugins, remarkBreaks];
 const remarkRehypeOptions = { clobberPrefix: '' };
 
 /** A leading frontmatter block as table rows, and the markdown after it. */
-function splitFrontmatter(md: string): { rows: string[][]; body: string } {
+function splitFrontmatter(text: string): { rows: string[][]; body: string } {
+  // Some editors start a file with a byte order mark.
+  const md = text.replace(/^\uFEFF/, '');
   if (!/^---\r?\n/.test(md)) return { rows: [], body: md };
   const parsed = parseSkillMarkdown(md);
   if (!parsed.hasFrontmatter || !isYamlMap(parsed.rawFrontmatter)) return { rows: [], body: md };
@@ -287,28 +316,56 @@ export default function MarkdownView({
   size,
   breaks,
   className = '',
+  facts,
+  passage,
 }: Props) {
   const { rows, body } = useMemo(() => splitFrontmatter(children), [children]);
+  const { start = 0, end = 0 } = passage ?? {};
+  const plugins = useMemo(() => {
+    if (!end) return rehypePlugins;
+    // The body is the end of the text, so what stands above it is the difference in lines.
+    const above = children.split('\n').length - body.split('\n').length;
+    return [...rehypePlugins, [rehypePassage, { from: start - above, to: end - above }]];
+  }, [children, body, start, end]) as PluggableList;
+  const told = new Set(facts?.map((fact) => fact.key));
+  const others = rows.filter(([key]) => !told.has(key) && !told.has(key.split('.')[0]));
 
   return (
     <div className={`ss-prose ${size ?? ''} ${className}`}>
-      {rows.length > 0 && (
-        <div className="ss-tbl fm">
-          <table>
-            <tbody>
-              {rows.map(([k, v]) => (
-                <tr key={k}>
-                  <th>{k}</th>
-                  <td>{v}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {facts && facts.length + others.length > 0 ? (
+        <dl className="ss-facts">
+          {facts.map((fact) => (
+            <div key={fact.key} className={fact.wide ? 'wide' : undefined}>
+              <dt>{fact.label}</dt>
+              <dd>{fact.value}</dd>
+            </div>
+          ))}
+          {others.map(([k, v]) => (
+            <div key={k} className={String(v).length > 40 ? 'wide' : undefined}>
+              <dt className="k">{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        rows.length > 0 && (
+          <div className="ss-tbl fm">
+            <table>
+              <tbody>
+                {rows.map(([k, v]) => (
+                  <tr key={k}>
+                    <th>{k}</th>
+                    <td>{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
       <Markdown
         remarkPlugins={breaks ? remarkWithBreaks : remarkPlugins}
-        rehypePlugins={rehypePlugins}
+        rehypePlugins={plugins}
         remarkRehypeOptions={remarkRehypeOptions}
         components={{ ...base, ...components }}
       >

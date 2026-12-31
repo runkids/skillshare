@@ -8,7 +8,8 @@
     line-height: 1.7;
     overflow-wrap: anywhere;
   }
-  .ss-prose > * {
+  .ss-prose > *,
+  .ss-prose > :where([data-passage]) > * {
     margin: 0;
   }
   .ss-prose :is(h1, h2, h3, h4, h5, h6) {
@@ -242,6 +243,58 @@
   .ss-prose p > img {
     display: inline-block;
     vertical-align: top;
+  }
+  /* What a search led to. The bar stands in the margin, so no text moves. */
+  .ss-prose > [data-passage] {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-margin-block: 56px;
+  }
+  .ss-prose > [data-passage]::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -13px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    transition: opacity 0.2s ease;
+  }
+  @starting-style {
+    .ss-prose > [data-passage]::before {
+      opacity: 0;
+    }
+  }
+  /* What a note says about itself, above its text: two to a line, so the text stays in sight. */
+  .ss-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 7px 24px;
+    padding-bottom: 14px;
+    border-bottom: var(--sep);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .ss-facts > div {
+    display: grid;
+    grid-template-columns: minmax(84px, max-content) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ss-facts > .wide {
+    grid-column: 1 / -1;
+  }
+  .ss-facts dt {
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .ss-facts dt.k {
+    font: 500 12px/1.625 var(--fm);
+  }
+  .ss-facts dd {
+    margin: 0;
+    color: var(--ink);
   }
   .ss-prose mark {
     padding: 0 3px;

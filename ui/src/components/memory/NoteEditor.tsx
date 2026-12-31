@@ -6,14 +6,13 @@ import type { MemoryNote } from '../../api/memory';
 import { topDialog } from '../../lib/topDialog';
 import { useT } from '../../i18n';
 import Button from '../Button';
-import { hasReviewSchedule } from './noteFixes';
-import { Select } from '../Select';
 import CodeEditor from '../CodeEditor';
 import CodeView from '../CodeView';
 import ConfirmDialog from '../ConfirmDialog';
 import CopyButton from '../CopyButton';
 import { useToast } from '../Toast';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
+import { memoryErrorMessage } from './memoryView';
+import { useLogWarning } from './useLogWarning';
 import { useSaveShortcut } from '../instructions/useSaveShortcut';
 
 /** Edits a whole note where it is read. An unsaved draft is never dropped without a question. */
@@ -22,6 +21,7 @@ export default function NoteEditor({
   hint,
   preview,
   locate,
+  properties,
   onSaved,
   onClose,
 }: {
@@ -32,6 +32,8 @@ export default function NoteEditor({
   preview?: (draft: string) => ReactNode;
   /** Asked to show a place in the note, once per `id`. `text` is that line as it was read on disk. */
   locate?: { id: number; line?: number; text?: string };
+  /** Edits the draft's frontmatter in fields. Left out for a file that has none of its own. */
+  properties?: (draft: string, apply: (content: string) => void, close: () => void) => ReactNode;
   onSaved: (note: MemoryNote) => void;
   onClose: () => void;
 }) {
@@ -47,6 +49,7 @@ export default function NoteEditor({
   const [saving, setSaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [overwriting, setOverwriting] = useState(false);
+  const [describing, setDescribing] = useState(false);
   const dirty = draft !== start;
   // Decided once, against the draft as it is when asked: a line that moved or changed in the draft is
   // not guessed at, and typing afterwards never takes the cursor back.
@@ -61,6 +64,7 @@ export default function NoteEditor({
   // Set once the note is saved: it may be left now, though this render still has the old text.
   const leaving = useRef(false);
 
+  const warnLog = useLogWarning();
   const save = async () => {
     if (saving || !dirty) return;
     setSaving(true);
@@ -68,6 +72,7 @@ export default function NoteEditor({
       const saved = await api.writeMemoryNote(note.path, draft, base.version);
       leaving.current = true;
       toast(t('memory.saved'), 'success');
+      warnLog(saved);
       onSaved({ ...saved, content: draft });
       onClose();
     } catch (err) {
@@ -86,11 +91,11 @@ export default function NoteEditor({
             setGone(true);
           } else {
             toast(t('memory.conflict'), 'error');
-            toast(instructionsErrorMessage(reloadError, t), 'error');
+            toast(memoryErrorMessage(reloadError, t), 'error');
           }
         }
       } else {
-        toast(instructionsErrorMessage(err, t), 'error');
+        toast(memoryErrorMessage(err, t), 'error');
       }
     }
   };
@@ -187,23 +192,15 @@ export default function NoteEditor({
         <span className="min-w-[140px] flex-1 text-[12.5px] text-ink-3">
           {hint || t('instructions.editor.saveHint')}
         </span>
-        {!note.archived && !note.superseded_by && !hasReviewSchedule(draft) && (
-          <Select
+        {properties && (
+          <Button
+            variant="secondary"
             size="sm"
-            ariaLabel={t('memory.review.schedule')}
-            placeholder={t('memory.review.schedule')}
             disabled={saving}
-            options={[30, 60, 90, 180].map((count) => ({
-              value: String(count),
-              label: t('memory.recap.days', { count }),
-            }))}
-            onChange={(days) => {
-              const today = new Date().toLocaleDateString('sv-SE');
-              const eol = draft.includes('\r\n') ? '\r\n' : '\n';
-              const pair = `> Verified: ${today}${eol}> Review after: ${days}d`;
-              setDraft(`${draft}${eol}${eol}${pair}${eol}`);
-            }}
-          />
+            onClick={() => setDescribing(true)}
+          >
+            {t('memory.properties')}
+          </Button>
         )}
         <Button variant="ghost" size="sm" disabled={saving} onClick={cancel}>
           {t('common.cancel')}
@@ -218,6 +215,7 @@ export default function NoteEditor({
           {t(latest !== null ? 'memory.saveDraft' : 'common.save')}
         </Button>
       </div>
+      {describing && properties?.(draft, setDraft, () => setDescribing(false))}
       <ConfirmDialog
         open={overwriting}
         title={t('memory.saveDraft')}

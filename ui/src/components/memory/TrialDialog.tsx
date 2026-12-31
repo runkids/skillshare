@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Check, Plug } from 'lucide-react';
+import { Check, FileWarning, Plug } from 'lucide-react';
+import { useAppContext } from '../../context/AppContext';
 import { useT } from '../../i18n';
+import { shortenHome } from '../../lib/paths';
 import Button from '../Button';
 import EmptyState from '../EmptyState';
 import Reveal from '../Reveal';
 import PasteDialog, { PasteText } from './PasteDialog';
+import { agentPrompt } from './memoryView';
 import { useDialogStep } from './useDialogStep';
 
 const STEPS = ['save', 'read', 'cleanup'] as const;
 
-/** The value the trial writes into INDEX.md. The same one until this tab is closed. */
+/** The value the trial writes into a note. The same one until this tab is closed. */
 function trialMarker(root: string) {
   let value = `ss-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`;
   try {
@@ -25,12 +28,21 @@ function trialMarker(root: string) {
 /** Asks a new conversation to read the notes: a set-up file does not prove that it does. */
 export default function TrialDialog({
   root,
+  rootLabel,
+  file: found,
+  conflict,
   connected,
   hasStale,
   onConnect,
   onClose,
 }: {
   root: string;
+  /** That folder as a copied text may name it. */
+  rootLabel?: string;
+  /** The note the value goes into, when there is one that may be changed. */
+  file?: string;
+  /** Two indexes stand side by side, and neither may be changed until they are merged. */
+  conflict: boolean;
   /** Targets whose files say where the notes are. */
   connected: string[];
   /** One of them holds an old copy of its file. */
@@ -40,6 +52,8 @@ export default function TrialDialog({
 }) {
   const t = useT();
   const [marker] = useState(() => trialMarker(root));
+  // The value is looked for, and removed, where it was left, also when the notes change meanwhile.
+  const [file] = useState(found);
   const { step, go, confirm, body } = useDialogStep<'save' | 'read' | 'cleanup' | 'done'>('save');
   const [failed, setFailed] = useState(false);
   const none = connected.length === 0;
@@ -54,11 +68,20 @@ export default function TrialDialog({
       (document.activeElement as HTMLElement | null)?.blur();
       move(next);
     });
+  const app = useAppContext();
   // The fresh conversation's prompt must not disclose the value it is asked to find.
   const prompt =
     step === 'done'
       ? ''
-      : t(`memory.trial.${step}.prompt`, step === 'read' ? { root } : { root, marker });
+      : agentPrompt(
+          t(`memory.trial.${step}.prompt`, {
+            root: rootLabel || '<root>',
+            file: file ?? '',
+            ...(step === 'read' ? {} : { marker }),
+          }),
+          t,
+          app.isProjectMode,
+        );
 
   if (none)
     return (
@@ -72,6 +95,17 @@ export default function TrialDialog({
               {t('memory.trial.connect')}
             </Button>
           }
+        />
+      </PasteDialog>
+    );
+
+  if (!file)
+    return (
+      <PasteDialog title={t('memory.trial.dialog')} onClose={onClose}>
+        <EmptyState
+          icon={FileWarning}
+          title={t(conflict ? 'memory.fix.index_conflict.title' : 'memory.trial.noNoteTitle')}
+          description={t(conflict ? 'memory.trial.mergeHint' : 'memory.trial.noNoteHint')}
         />
       </PasteDialog>
     );
@@ -107,11 +141,13 @@ export default function TrialDialog({
                     title={t(`memory.trial.${name}.where`)}
                     copyLabel={t('memory.trial.copy')}
                     value={prompt}
+                    // The text may name the scope.
+                    ready={!!app.version}
                   />
                   <div className="flex flex-col gap-0.5 text-[13px] leading-relaxed">
                     <h4 className="text-ink-3">{t('memory.trial.expect')}</h4>
                     <p className="[overflow-wrap:anywhere]">
-                      {t(`memory.trial.${name}.answer`, { root, marker })}
+                      {t(`memory.trial.${name}.answer`, { file, marker })}
                     </p>
                   </div>
                   {failed && (
@@ -122,7 +158,7 @@ export default function TrialDialog({
                           <li>{t('memory.trial.tryFresh')}</li>
                           {hasStale && <li>{t('memory.trial.trySync')}</li>}
                         </ol>
-                        <p>{t('memory.trial.tryPath')}</p>
+                        <p>{t('memory.trial.tryPath', { root: shortenHome(root) })}</p>
                       </div>
                     </div>
                   )}

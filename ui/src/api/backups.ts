@@ -1,4 +1,5 @@
 import { http, kindQuery } from './http';
+import type { LogFailure } from './memory';
 import type {
   BackupListResponse,
   FileBackup,
@@ -28,7 +29,7 @@ export const backupsApi = {
       `/file-backups/version?path=${encodeURIComponent(path)}&id=${encodeURIComponent(id)}`,
     ),
   restoreFileBackup: (body: { path: string; id: string; unlink?: boolean }) =>
-    http.post<{ success: boolean; backup_id?: string }>('/file-backups/restore', body),
+    http.post<{ success: boolean; backup_id?: string } & LogFailure>('/file-backups/restore', body),
   listTrash: () => http.get<TrashListResponse>('/trash'),
   restoreTrash: (name: string, kind: 'skill' | 'agent', timestamp: string) =>
     http.post<{ success: boolean; warning?: string }>(

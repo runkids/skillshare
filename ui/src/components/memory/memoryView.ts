@@ -1,33 +1,15 @@
 import { ApiError } from '../../api/client';
-import type { MemoryBrief, MemoryFinding, MemoryNote } from '../../api/memory';
+import type { MemoryBrief, MemoryFinding, MemoryIndex, MemoryNote } from '../../api/memory';
 import type { useT } from '../../i18n';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
+import { isCurrent } from './noteProperties';
 
-// Letter by letter, as Go does it. A whole word at once gives other text for "İ" and a final "Σ".
-const lower = (text: string) =>
-  Array.from(text, (letter) => String.fromCodePoint(letter.toLowerCase().codePointAt(0)!)).join('');
-
-/** A search box's text as the server splits it: lower case, each word once, cut at spaces and at
- *  the punctuation of a sentence. */
-export const searchTerms = (query: string) =>
-  Array.from(
-    new Set(
-      lower(query)
-        .split(/[\s\u0085，。、！？；,!?;]+/u)
-        .filter(Boolean),
-    ),
-  );
-
-/**
- * The terms asked for that a hit does not hold. A long Han phrase found by some of its two-character
- * pieces is not among them: part of it is there, and the hit still counts as a partial one.
- */
-export const missingTerms = (terms: string[], matched: string[] | null) =>
-  terms.filter(
-    (term) =>
-      !matched?.includes(term) &&
-      !matched?.some((piece) => /^\p{Script=Han}{2}$/u.test(piece) && term.includes(piece)),
-  );
+/** How many notes hold every word and are left out, by the switch that adds them. */
+export function leftOut(counts: Record<string, number> = {}) {
+  const { archived = 0, superseded = 0, ...others } = counts;
+  const inactive = Object.values(others).reduce((sum, count) => sum + count, 0);
+  return { archived, superseded, inactive, all: archived + superseded + inactive };
+}
 
 /** Text cut into runs, the ones that match a term marked. Joined, they give the text back. */
 export function markTerms(text: string, terms: string[]): { text: string; hit: boolean }[] {
@@ -45,12 +27,14 @@ export function markTerms(text: string, terms: string[]): { text: string; hit: b
 }
 
 const FINDING_GROUPS: { code: MemoryFinding['code']; tone: 'warn' | 'off' }[] = [
+  { code: 'index_conflict', tone: 'warn' },
   { code: 'index_error', tone: 'warn' },
   { code: 'unreadable', tone: 'warn' },
   { code: 'broken_link', tone: 'warn' },
   { code: 'source_missing', tone: 'warn' },
   { code: 'archived_link', tone: 'warn' },
   { code: 'replacement', tone: 'warn' },
+  { code: 'metadata', tone: 'warn' },
   { code: 'unindexed', tone: 'off' },
   { code: 'duplicate', tone: 'off' },
   { code: 'large_index', tone: 'off' },
@@ -67,11 +51,15 @@ export function groupFindings(findings: MemoryFinding[]) {
     .filter((group) => group.findings.length > 0);
 }
 
-/** Every unlisted note as one finding: they are all mended by the same edit of INDEX.md. */
+/** Every unlisted note as one finding: they are all mended by the same edit of the index. */
 export function bundleUnlisted(findings: MemoryFinding[]): MemoryFinding[] {
   const unlisted = findings.filter((f) => f.code === 'unindexed');
   if (unlisted.length < 2) return findings;
-  const all = { ...unlisted[0], path: 'INDEX.md', paths: unlisted.map((f) => f.path) };
+  const all = {
+    ...unlisted[0],
+    path: unlisted[0].target ?? '',
+    paths: unlisted.map((f) => f.path),
+  };
   return findings.flatMap((f) => (f === unlisted[0] ? [all] : f.code === 'unindexed' ? [] : [f]));
 }
 
@@ -85,9 +73,11 @@ export const isSourceFinding = (f: MemoryFinding) =>
 /** The line of a note that names the source of such a finding, if it is still where it was found. */
 export function watchLine(content: string, f: MemoryFinding) {
   const line = f.start ? content.split('\n')[f.start - 1] : undefined;
-  // As the check reads it: a top-level quote, and the whole target, blanks around it aside. A line that
-  // now names another file, or a heading of the same one, is another source.
-  const named = line?.startsWith('> Watch: ') ? line.slice('> Watch: '.length).trim() : undefined;
+  // The value of the key, or one item under it, quotes and blanks around it aside. A line that now
+  // names another file, or a heading of the same one, is another source.
+  const named = line
+    ?.match(/^(?:x-skillshare-watch:|\s*-)\s+(.*?)\s*$/)?.[1]
+    .replace(/^(["'])(.*)\1$/, '$2');
   return named && named === f.target ? f.start : undefined;
 }
 
@@ -116,10 +106,16 @@ export function editLine(content: string, path: string, { finding, change }: Edi
     : undefined;
 }
 
-/** The findings on screen plus the new ones: a fixed one stays, for its row to close. */
+/** The findings on screen plus the new ones: a fixed one stays, for its row to close. One about an
+ *  index goes once that folder has two: it is no longer checked, not fixed. */
 export function mergeFindings(shown: MemoryFinding[], current: MemoryFinding[]) {
   const live = new Map(current.map((f) => [findingKey(f), f]));
-  const kept = shown.map((f) => live.get(findingKey(f)) ?? f);
+  const twice = new Set(current.flatMap((f) => (f.code === 'index_conflict' ? f.paths : [])));
+  const kept = shown
+    .map((f) => live.get(findingKey(f)) ?? f)
+    .filter(
+      (f) => live.has(findingKey(f)) || ![...f.paths, f.target ?? ''].some((at) => twice.has(at)),
+    );
   const seen = new Set(shown.map(findingKey));
   return [...kept, ...current.filter((f) => !seen.has(findingKey(f)))];
 }
@@ -134,52 +130,86 @@ export const checkoutLabel = (branch = '', commit = '') =>
 /** A folder of notes, or a note, in the list. `count` is every note inside a folder. */
 export type NoteRow =
   | { folder: string; label: string; depth: number; count: number }
-  | { note: MemoryNote; depth: number };
+  | { note: MemoryNote; depth: number; index?: boolean };
 
 /** Up to this many notes, every folder starts open. */
 export const FEW_NOTES = 25;
 
 /** The list of notes: folders first by name, then notes with the latest change on top, because an
- *  agent writes them and what it wrote last is what gets looked for. The index is always first and
- *  replaced and archived notes are kept apart. */
-export function noteList(notes: MemoryNote[]) {
+ *  agent writes them and what it wrote last is what gets looked for. The index at `indexPath` is always
+ *  first, one of `folders` leads its own folder, and replaced and archived notes are kept apart. */
+export function noteList(notes: MemoryNote[], indexPath = '', folders: string[] = []) {
+  const indexes = new Set(folders);
   const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const latest = [...notes].sort(
     (a, b) =>
       (b.modified_at ?? '').localeCompare(a.modified_at ?? '') || byName.compare(a.path, b.path),
   );
-  const past = latest.filter((note) => note.path !== 'INDEX.md');
+  const past = latest.filter((note) => note.path !== indexPath);
   const live = past.filter((note) => !note.superseded_by && !note.archived);
   const rows = (prefix: string, depth: number): NoteRow[] => {
     const inside = live.filter((note) => note.path.startsWith(prefix));
     const names = inside.map((note) => note.path.slice(prefix.length).split('/'));
-    const folders = [...new Set(names.filter((parts) => parts.length > 1).map(([name]) => name))];
+    const subs = [...new Set(names.filter((parts) => parts.length > 1).map(([name]) => name))];
+    const here = inside.filter((_, i) => names[i].length === 1);
     return [
-      ...folders.sort(byName.compare).flatMap((label) => {
+      ...here
+        .filter((note) => indexes.has(note.path))
+        .map((note) => ({ note, depth, index: true })),
+      ...subs.sort(byName.compare).flatMap((label) => {
         const folder = `${prefix}${label}`;
         const count = inside.filter((note) => note.path.startsWith(`${folder}/`)).length;
         return [{ folder, label, depth, count }, ...rows(`${folder}/`, depth + 1)];
       }),
-      ...inside.filter((_, i) => names[i].length === 1).map((note) => ({ note, depth })),
+      ...here.filter((note) => !indexes.has(note.path)).map((note) => ({ note, depth })),
     ];
   };
   return {
-    index: notes.find((note) => note.path === 'INDEX.md'),
+    index: notes.find((note) => note.path === indexPath),
     rows: rows('', 0),
     old: past.filter((note) => note.superseded_by && !note.archived),
     archived: past.filter((note) => note.archived),
   };
 }
 
-/** A note's text without the two lines that archive it, as the server cuts them. */
-export const withoutArchiveMark = (content: string) =>
-  content.replace(
-    /^> Archived: \d{4}-\d{2}-\d{2}\r?\n> Reason: [^\r\n]+(?:\r?\n\r?\n|\r?\n?$)/,
-    '',
-  );
+/** An index goes by its file name, in both spellings: two in one folder have to be told apart. */
+export const titleOf = (note: MemoryNote) =>
+  /^index\.md$/i.test(note.path) ? note.path : note.title || note.path;
 
-/** Notes that cannot be archived, as the server refuses them. */
-export const archiveKept = (path: string) => /^(?:index|learned)\.md$/i.test(path);
+/** The page already shows the title, so the note's own first heading is not drawn again. */
+export function withoutTitle(content: string, title: string) {
+  // The frontmatter above it is shown as a table.
+  const head = /^\uFEFF?---\r?\n(?:[^\n]*\n)*?---\r?\n\s*/.exec(content)?.[0] ?? '';
+  const [first, ...rest] = content.slice(head.length).split('\n');
+  return /^#\s/.test(first) && first.replace(/^#\s+/, '').trim() === title.trim()
+    ? head + rest.join('\n')
+    : content;
+}
+
+/**
+ * The note the reading check may leave its test line in: the index, or else an ordinary note that
+ * targets still read. None is offered in two spellings of an index, which Skillshare never has
+ * changed, nor in a file that is not there.
+ */
+export function trialFile(index: MemoryIndex | undefined, notes: MemoryNote[]) {
+  const own = !index?.conflict && notes.find(({ path }) => path === index?.path);
+  return own && !own.invalid ? own.path : notes.find(isCurrent(index))?.path;
+}
+
+/** What turning on the change log writes: the files it makes, and the index that gets the key. */
+export function logFiles(index: MemoryIndex | undefined, notes: MemoryNote[]) {
+  const missing = (name: string) => !notes.some(({ path }) => path.toLowerCase() === name);
+  return {
+    index: index?.path || 'index.md',
+    creates: ['index.md', 'learned.md'].filter(
+      (name) => missing(name) && !(name === 'index.md' && index?.path),
+    ),
+  };
+}
+
+/** What to call a status that is not a current one. A value of the user's own is shown as written. */
+export const statusText = (status: string, t: ReturnType<typeof useT>) =>
+  status === 'draft' || status === 'deprecated' ? t(`memory.status.${status}`) : status;
 
 /**
  * The notes in a brief without the list of other files it ends with: a tool that needs the
@@ -232,11 +262,48 @@ export function topicAbove(topic = '', heading = '') {
   return heading && topic.endsWith(` / ${heading}`) ? topic.slice(0, -heading.length - 3) : topic;
 }
 
+/** Every text offered for pasting into an agent starts with what must never be written down. A
+ *  folder the server gives no label for stands as <root> or <project>, explained here. */
+export const agentPrompt = (text: string, t: ReturnType<typeof useT>, inProject = false) =>
+  [
+    t('memory.privacyRule'),
+    text.includes('<root>') && t('memory.promptRoot', { scope: inProject ? '-p' : '-g' }),
+    text.includes('<project>') && t('memory.promptProject'),
+    text,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+const ERRORS: Record<string, string> = {
+  memory_conflict: 'memory.conflict',
+  memory_destination_exists: 'memory.destinationExists',
+  memory_archive_state: 'memory.archive.state',
+  memory_archive_kept: 'memory.archive.kept',
+  memory_frontmatter: 'memory.error.frontmatter',
+  memory_index_conflict: 'memory.error.indexConflict',
+  memory_review_later: 'memory.error.reviewLater',
+  memory_retired: 'memory.error.retired',
+  memory_replacement: 'memory.error.replacement',
+  memory_no_properties: 'memory.error.noProperties',
+  memory_secret: 'memory.error.secret',
+  memory_secret_project: 'memory.error.secretProject',
+};
+
+/** What a refused change to a note says. */
+export function memoryErrorMessage(error: unknown, t: ReturnType<typeof useT>): string {
+  const key = error instanceof ApiError && error.code ? ERRORS[error.code] : undefined;
+  // The reasons a change log cannot be kept are the ones a saved note can meet too.
+  const log = error instanceof ApiError && /^memory_log_(.+)$/.exec(error.code ?? '')?.[1];
+  if (log) return t('memory.log.refused', { reason: t(`memory.log.failed.${log}`) });
+  return key ? t(key) : instructionsErrorMessage(error, t);
+}
+
 /** What a refused change to a handoff says: someone else changed it, or it is gone. */
 export function handoffErrorMessage(error: unknown, t: ReturnType<typeof useT>): string {
   const code = error instanceof ApiError ? error.code : undefined;
   if (code === 'memory_conflict') return t('memory.handoff.changed');
   if (code === 'memory_not_found') return t('memory.handoff.gone');
+  if (code?.startsWith('memory_secret')) return memoryErrorMessage(error, t);
   return instructionsErrorMessage(error, t);
 }
 
@@ -246,6 +313,7 @@ const RECAP_KINDS = [
   'superseded',
   'archived',
   'restored',
+  'moved',
   'removed',
   'uncommitted',
   'modified',

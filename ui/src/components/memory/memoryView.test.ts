@@ -1,43 +1,43 @@
 import { expect, it } from 'vitest';
-import type { MemoryBrief, MemoryFinding } from '../../api/memory';
+import { ApiError } from '../../api/client';
+import type { MemoryBrief, MemoryFinding, MemoryNote } from '../../api/memory';
+import { translate, type TranslationParams } from '../../i18n';
 import {
+  agentPrompt,
   editLine,
-  archiveKept,
   briefNotes,
   briefParts,
   bundleUnlisted,
   checkoutLabel,
   groupFindings,
   markTerms,
+  memoryErrorMessage,
   mergeFindings,
   noteList,
   recapKinds,
-  missingTerms,
+  leftOut,
+  logFiles,
   watchLine,
   briefOmission,
   charCount,
   topicAbove,
   recapGroups,
   recallExcerpt,
-  searchTerms,
+  statusText,
+  titleOf,
+  trialFile,
   validHandoffId,
-  withoutArchiveMark,
+  withoutTitle,
 } from './memoryView';
 
-it('splits a query like the server: lower case, each word once', () => {
-  expect(searchTerms('  pnpm Docker\u3000PNPM 測試 ')).toEqual(['pnpm', 'docker', '測試']);
-  expect(searchTerms('修正 deploy，再跑測試。 a.b?c;--dry-run!')).toEqual([
-    '修正',
-    'deploy',
-    '再跑測試',
-    'a.b',
-    'c',
-    '--dry-run',
-  ]);
-});
-
-it('lowers letters one by one, like Go, so a full match is not listed as missing', () => {
-  expect(searchTerms('İstanbul ΟΔΟΣ')).toEqual(['istanbul', 'οδοσ']);
+it('counts the matching notes that are left out by the switch that adds them', () => {
+  expect(leftOut({ archived: 1, superseded: 2, draft: 3, index: 1 })).toEqual({
+    archived: 1,
+    superseded: 2,
+    inactive: 4,
+    all: 7,
+  });
+  expect(leftOut(undefined).all).toBe(0);
 });
 
 it('marks terms whatever their case, prefers the longer one and takes symbols literally', () => {
@@ -82,11 +82,21 @@ it('keeps a fixed finding in its place and adds new ones after the rest', () => 
   expect(mergeFindings([x, y], [y, z]).map((f) => f.target)).toEqual(['x.md', 'y.md', 'z.md']);
 });
 
+it('does not call a finding fixed because its index is no longer checked', () => {
+  const [link, listed, other] = [
+    finding('archived_link', 'ci/index.md', { target: 'ci/runner.md' }),
+    finding('unindexed', 'new.md', { target: 'ci/index.md' }),
+    finding('broken_link', 'index.md', { target: 'x.md' }),
+  ];
+  const two = finding('index_conflict', 'ci/INDEX.md', { paths: ['ci/INDEX.md', 'ci/index.md'] });
+  expect(mergeFindings([link, listed, other], [two])).toEqual([other, two]);
+});
+
 it('counts unlisted notes as one finding, in the place of the first', () => {
-  const [a, b] = ['a.md', 'b.md'].map((path) => finding('unindexed', path));
+  const [a, b] = ['a.md', 'b.md'].map((path) => finding('unindexed', path, { target: 'index.md' }));
   const link = finding('broken_link', 'INDEX.md', { target: 'x.md' });
   expect(bundleUnlisted([a, link, b])).toEqual([
-    { ...a, path: 'INDEX.md', paths: ['a.md', 'b.md'] },
+    { ...a, path: 'index.md', paths: ['a.md', 'b.md'] },
     link,
   ]);
   expect(bundleUnlisted([a, link])).toEqual([a, link]);
@@ -111,22 +121,55 @@ it('lists folders first, then the latest notes, and keeps replaced notes apart',
     modified_at,
     ...more,
   });
-  const list = noteList([
+  const notes = [
     note('INDEX.md', '2026-12-09'),
     note('a.md', '2026-12-01'),
     note('b.md', '2026-12-03'),
     note('old.md', '2026-12-04', { superseded_by: 'b.md' }),
     note('api/x.md', '2026-12-01'),
     note('api/v2/y.md', '2026-12-02'),
-  ]);
+  ];
+  const list = noteList(notes, 'INDEX.md');
   expect(list.index?.path).toBe('INDEX.md');
   expect(list.rows.map((row) => ('note' in row ? row.note.path : [row.folder, row.count]))).toEqual(
     [['api', 2], ['api/v2', 1], 'api/v2/y.md', 'api/x.md', 'b.md', 'a.md'],
   );
   expect(list.old.map(({ path }) => path)).toEqual(['old.md']);
+  // Without an index, a file is not taken for one by its name.
+  expect(noteList(notes).index).toBeUndefined();
 });
 
-it('keeps archived notes apart, replaced ones too, and cuts only the generated mark', () => {
+it('puts the index of a folder first in it, and marks it as one', () => {
+  const note = (path: string) => ({ path, title: path, version: 'v' });
+  const notes = ['ops/a.md', 'ops/index.md', 'ops/sub/index.md', 'index.md'].map(note);
+  const rows = (folders: string[]) =>
+    noteList(notes, 'index.md', folders).rows.map((row) =>
+      'folder' in row ? row.folder : [row.note.path, !!row.index],
+    );
+  expect(rows(['ops/index.md'])).toEqual([
+    'ops',
+    ['ops/index.md', true],
+    'ops/sub',
+    ['ops/sub/index.md', false],
+    ['ops/a.md', false],
+  ]);
+  expect(rows([])[1]).toBe('ops/sub');
+});
+
+it('says what turning on the change log writes', () => {
+  const index = (path: string) => ({ path, version: 'v', unindexed: [], broken_links: [] });
+  const note = (path: string) => ({ path, title: path, version: 'v' });
+  expect(logFiles(index('INDEX.md'), [note('INDEX.md'), note('LEARNED.md')])).toEqual({
+    index: 'INDEX.md',
+    creates: [],
+  });
+  expect(logFiles(index(''), [note('a.md')])).toEqual({
+    index: 'index.md',
+    creates: ['index.md', 'learned.md'],
+  });
+});
+
+it('keeps archived notes apart, replaced ones too', () => {
   const note = (path: string, more = {}) => ({ path, title: path, version: 'v', ...more });
   const list = noteList([
     note('a.md'),
@@ -137,14 +180,6 @@ it('keeps archived notes apart, replaced ones too, and cuts only the generated m
   expect(list.rows.map((row) => 'note' in row && row.note.path)).toEqual(['a.md']);
   expect(list.old.map(({ path }) => path)).toEqual(['old.md']);
   expect(list.archived.map(({ path }) => path)).toEqual(['both.md', 'gone.md']);
-
-  const mark = '> Archived: 2026-12-30\n> Reason: Fixed upstream\n\n';
-  expect(withoutArchiveMark(`${mark}# Note\n`)).toBe('# Note\n');
-  expect(withoutArchiveMark(mark.replace(/\n/g, '\r\n') + 'Body')).toBe('Body');
-  for (const kept of [`# Note\n\n${mark}`, '> Archived: soon\n> Reason: x\n\nBody', `\n${mark}`])
-    expect(withoutArchiveMark(kept)).toBe(kept);
-  expect(['INDEX.md', 'learned.md'].every(archiveKept)).toBe(true);
-  expect(['notes/INDEX.md', 'index.mdx', 'a.md'].some(archiveKept)).toBe(false);
 });
 
 it('orders recap counts by kind, unknown kinds last', () => {
@@ -276,7 +311,7 @@ it('keeps a pinned note that ends in … when the brief is full and nothing was 
 });
 
 it('points at the line that names a watched source only while it is still there', () => {
-  const note = '# CI\r\n\r\n> Watch: docs/ci.md#Runner\r\nUse the new runner.\r\n';
+  const note = '---\r\ntype: note\r\nx-skillshare-watch: docs/ci.md#Runner\r\n---\r\n# CI\r\n';
   const watch = (start?: number, target = 'docs/ci.md#Runner') =>
     watchLine(note, finding('source_changed', 'ci.md', { start, target }));
   expect(watch(3)).toBe(3);
@@ -287,21 +322,13 @@ it('points at the line that names a watched source only while it is still there'
   // The whole target, as the check reads it: a line that now names a heading of the same file is
   // another source.
   const line = (text: string, target = 'README.md') =>
-    watchLine(`# CI\n${text}\n`, finding('source_changed', 'ci.md', { start: 2, target }));
-  expect(line('> Watch: README.md#Build')).toBeUndefined();
-  expect(line('> Watch: docs/README.md')).toBeUndefined();
-  expect(line('> Watch: README.md')).toBe(2);
-  expect(line('> Watch:   README.md  \r')).toBe(2);
-  expect(line('Watch: README.md')).toBeUndefined();
-});
-
-it('does not call a long Han phrase missing when pieces of it were found, and keeps the other terms', () => {
-  const terms = searchTerms('Dashboard 修正搜尋渲染問題 docker');
-  expect(missingTerms(terms, ['dashboard', '搜尋', '渲染'])).toEqual(['docker']);
-  expect(missingTerms(terms, ['dashboard'])).toEqual(['修正搜尋渲染問題', 'docker']);
-  // Only a two-character Han piece stands for its phrase, not any other term that is part of a word.
-  expect(missingTerms(['pnpm', 'npm'], ['npm'])).toEqual(['pnpm']);
-  expect(missingTerms(terms, null)).toEqual(terms);
+    watchLine(`---\n${text}\n---\n`, finding('source_changed', 'ci.md', { start: 2, target }));
+  expect(line('x-skillshare-watch: README.md#Build')).toBeUndefined();
+  expect(line('x-skillshare-watch: docs/README.md')).toBeUndefined();
+  expect(line('x-skillshare-watch: README.md')).toBe(2);
+  expect(line('x-skillshare-watch:   "README.md"  \r')).toBe(2);
+  expect(line('  - README.md')).toBe(2);
+  expect(line('README.md')).toBeUndefined();
 });
 
 it('finds the line an edit starts at only in the note opened, as it was read', () => {
@@ -318,10 +345,105 @@ it('finds the line an edit starts at only in the note opened, as it was read', (
   expect(editLine(before, 'a.md', { change })).toBeUndefined();
   expect(editLine(`intro\n${before}`, 'INDEX.md', { change })).toBeUndefined();
   const watch = finding('source_changed', 'ci.md', { start: 2, target: 'docs/ci.md' });
-  expect(editLine('# CI\n> Watch: docs/ci.md\n', 'ci.md', { finding: watch })).toBe(2);
-  expect(editLine('# CI\n> Watch: docs/ci.md\n', 'INDEX.md', { finding: watch })).toBeUndefined();
+  expect(editLine('---\nx-skillshare-watch: docs/ci.md\n---\n', 'ci.md', { finding: watch })).toBe(
+    2,
+  );
+  expect(
+    editLine('---\nx-skillshare-watch: docs/ci.md\n---\n', 'INDEX.md', { finding: watch }),
+  ).toBeUndefined();
   // A finding with a line of another kind says nothing reliable about where to edit.
   expect(
     editLine('a\nb\n', 'ci.md', { finding: finding('replacement', 'ci.md', { start: 2 }) }),
   ).toBeUndefined();
+});
+
+const en = (key: string, params?: TranslationParams, fallback?: string) =>
+  translate('en', key, params, fallback);
+
+it('names an index by its file, so two in one folder can be told apart', () => {
+  const titles = ['INDEX.md', 'index.md', 'ci/index.md'].map((path) =>
+    titleOf({ path, title: 'Notes', version: 'v' }),
+  );
+  expect(titles).toEqual(['INDEX.md', 'index.md', 'Notes']);
+});
+
+it('leaves out the title below the frontmatter, also after a byte order mark', () => {
+  for (const head of ['', '---\nstatus: draft\n---\n', '\uFEFF---\r\nstatus: draft\r\n---\r\n\r\n'])
+    expect(withoutTitle(`${head}# Build notes\n\nUse pnpm.\n`, 'Build notes')).toBe(
+      `${head}\nUse pnpm.\n`,
+    );
+  expect(withoutTitle('# Another\n', 'Build notes')).toBe('# Another\n');
+});
+
+it('calls a known status by its name and shows any other as written', () => {
+  expect(statusText('draft', en)).toBe('draft');
+  expect(statusText('deprecated', (key) => translate('zh-TW', key))).toBe('已棄用');
+  expect(statusText('wip', en)).toBe('wip');
+});
+
+it('says why a note was not changed instead of the server text', () => {
+  const told = (code: string) => memoryErrorMessage(new ApiError(409, 'raw text', { code }), en);
+  expect(told('memory_frontmatter')).toMatch(/cannot be changed safely/);
+  expect(told('memory_index_conflict')).toMatch(/keeps one index/);
+});
+
+it('tests reading only with a file that is there, in use and may be changed', () => {
+  const note = (path: string, more: Partial<MemoryNote> = {}): MemoryNote => ({
+    path,
+    title: path,
+    version: 'v',
+    ...more,
+  });
+  const index = { path: 'INDEX.md', version: 'v', unindexed: [], broken_links: [] };
+  const conflict = { ...index, conflict: ['INDEX.md', 'index.md'] };
+  const unfit = [
+    note('INDEX.md'),
+    note('index.md'),
+    note('ci/index.md'),
+    note('log.md'),
+    note('a.md', { invalid: 'too large' }),
+    note('b.md', { archived: '2026-01-01' }),
+    note('c.md', { superseded_by: 'd.md' }),
+    note('d.md', { metadata: { status: 'draft' } }),
+    note('e.md', { metadata: { status: 'deprecated' } }),
+  ];
+  const fit = note('z.md', { metadata: { status: 'stable' } });
+  expect(trialFile(index, [...unfit, fit])).toBe('INDEX.md');
+  expect(trialFile(conflict, [...unfit, fit])).toBe('z.md');
+  expect(trialFile(conflict, unfit)).toBeUndefined();
+  expect(trialFile({ ...index, path: '' }, [note('log.md'), fit])).toBe('z.md');
+  expect(trialFile({ ...index, path: '' }, [])).toBeUndefined();
+  expect(trialFile(undefined, [])).toBeUndefined();
+  // A status of the user's own hides a note only where the format is declared.
+  const own = note('own.md', { metadata: { status: 'active' } });
+  expect(trialFile({ ...index, path: '' }, [own])).toBe('own.md');
+  expect(trialFile({ ...index, path: '', declared: true }, [own])).toBeUndefined();
+  // An index that cannot be read, and one that went away since.
+  expect(trialFile(index, [note('INDEX.md', { invalid: 'not UTF-8' }), fit])).toBe('z.md');
+  expect(trialFile(index, [fit])).toBe('z.md');
+});
+
+const LOCALES = import.meta.glob<Record<string, string>>('../../i18n/locales/*.json', {
+  eager: true,
+  import: 'default',
+});
+
+it('puts what must never be written down first in every text for an agent, in every language', () => {
+  expect(Object.keys(LOCALES)).toHaveLength(12);
+  for (const [file, words] of Object.entries(LOCALES)) {
+    const text = agentPrompt('Do it.', (key) => words[key]);
+    expect(text, file).toBe(`${words['memory.privacyRule']}\n\nDo it.`);
+    expect(text, file).toMatch(/AGENTS\.md.*CLAUDE\.md/);
+    // A brief is the user's own words and notes, so one line has to do.
+    expect(words['memory.brief.head'], file).toMatch(/AGENTS\.md[^\n]*$/);
+    // What the agent answers never needs the folder.
+    expect(words['memory.trial.read.answer'], file).not.toContain('{root}');
+  }
+});
+
+it('tells an agent how to find a folder that is not named', () => {
+  expect(agentPrompt('Read <root>/a.md.', en, true)).toMatch(/list --json -p`[^]*\n\nRead <root>/);
+  expect(agentPrompt('Read <root>/a.md.', en)).toContain('list --json -g`');
+  expect(agentPrompt('In <project>.', en)).toContain('handoff -g --json`');
+  expect(agentPrompt('Read ~/a.md.', en)).not.toMatch(/<root>|<project>/);
 });

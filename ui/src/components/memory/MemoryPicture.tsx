@@ -9,7 +9,7 @@ import { useSteps } from '../explain/useSteps';
 // 1: what was said leaves for the notes  2: it is a note  3: another day, another tool is asked
 // 4: that one reads the index  5: and opens the one note it needs  6: and does as it says
 const WAITS = [620, 900, 700, 650, 650, 0];
-const FILES = ['INDEX.md', 'design.md', 'release.md'];
+const FILES = ['index.md', 'design.md', 'release.md'];
 const TOP = 50;
 const ROW = 27;
 const INDEX = TOP;

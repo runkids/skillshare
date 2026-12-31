@@ -40,7 +40,7 @@ const cached = {
   extrasDiff: k.extrasDiff(),
   memory: k.memory.list,
   memoryOverview: k.memory.overview,
-  memoryRecall: k.memory.recall('docker', false, false),
+  memoryRecall: k.memory.recall('docker', false, false, false),
   memoryDoctor: k.memory.doctor,
   memoryBrief: k.memory.brief('docker', 2000, true, []),
   memoryHandoffs: k.memory.handoffs,

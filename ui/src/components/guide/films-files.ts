@@ -201,7 +201,7 @@ export const memoryConnect: Story = {
   gap: 200,
   cols: [
     [
-      holder('notes', NOTES, [file('INDEX.md'), file('release.md')], { icon: Brain }),
+      holder('notes', NOTES, [file('index.md'), file('release.md')], { icon: Brain }),
       button('go', 'memory.reads.connect', 2, {
         next: [{ from: 3, name: 'memory.connect.apply.other', count: 2, press: 4 }],
       }),
@@ -239,7 +239,7 @@ export const memoryCheck: Story = {
         'notes',
         NOTES,
         [
-          file('INDEX.md'),
+          file('index.md'),
           swap({
             text: 'ss-4f2a',
             icon: Check,
@@ -417,7 +417,7 @@ export const memoryArchive: Story = {
         'release.md',
         [
           swap(
-            { text: 'memory.review.schedule', words: true, until: 12 },
+            { text: 'memory.properties.interval', words: true, until: 12 },
             {
               text: 'memory.fix.review_due.notice',
               words: true,
@@ -425,10 +425,10 @@ export const memoryArchive: Story = {
               until: 13,
               tone: 'warn',
             },
-            { text: '> Watch: docs/ci.md', from: 13 },
+            { text: 'x-skillshare-watch: docs/ci.md', from: 13 },
           ),
           swap(
-            { text: '> Review after: 90d', until: 12 },
+            { text: 'x-skillshare-review-interval: 90d', until: 12 },
             { text: 'memory.fix.review_due.action', words: true, from: 12, until: 13, icon: Check },
             // A reminder the note asked for itself, in a project: the file it names has changed.
             { text: 'guide.demo.sourceChanged', words: true, from: 13, tone: 'warn' },

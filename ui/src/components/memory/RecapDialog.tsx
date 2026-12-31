@@ -1,29 +1,35 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, TriangleAlert } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
-import type { MemoryNote } from '../../api/memory';
+import type { MemoryIndex, MemoryNote } from '../../api/memory';
 import { formatDateTime, plural, useI18n, useT } from '../../i18n';
+import { invalidate } from '../../lib/queryEvents';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
+import ConfirmDialog from '../ConfirmDialog';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
 import Spinner from '../Spinner';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { findingText } from './findingText';
-import { recapGroups, recapKinds } from './memoryView';
+import { logFiles, memoryErrorMessage, recapGroups, recapKinds } from './memoryView';
 
 const PERIODS = ['7', '30', '90'] as const;
 
-/** Which notes changed lately, and what the check says about them now. It reads only. */
+/** Which notes changed lately, and what the check says about them now. It reads only, unless the change
+ *  log is turned on here. */
 export default function RecapDialog({
   notes,
+  index,
   onOpen,
   onChecks,
   onClose,
 }: {
   notes: MemoryNote[];
+  /** Left out until the folder is set up, when there is nothing to turn on. */
+  index?: MemoryIndex;
   onOpen: (path: string) => void;
   onChecks: () => void;
   onClose: () => void;
@@ -41,7 +47,26 @@ export default function RecapDialog({
   const { groups, hidden } = recapGroups(data?.suggestions ?? []);
   const kinds = recapKinds(data?.counts ?? {});
   // How the period was read and what that leaves out, in one quiet place under the list.
-  const limits = data?.limitations.filter(({ code }) => code !== 'file_times') ?? [];
+  const limits = data?.limitations.filter(({ code }) => code !== data.mode) ?? [];
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [refused, setRefused] = useState('');
+  const logLine = useRef<HTMLParagraphElement>(null);
+  const files = logFiles(index, notes);
+  const startLog = async () => {
+    setStarting(true);
+    setRefused('');
+    try {
+      await api.initMemory(true);
+      await invalidate(queryClient, 'memoryNotesChanged');
+    } catch (err) {
+      setRefused(memoryErrorMessage(err, t));
+    } finally {
+      setStarting(false);
+      setAsking(false);
+    }
+  };
   return (
     <DialogShell
       open
@@ -66,8 +91,9 @@ export default function RecapDialog({
               label: t('memory.recap.days', { count: value }),
             }))}
           />
-          {kinds.length > 0 && (
+          {data && (
             <div className="ms-auto flex flex-wrap gap-1.5">
+              <span className="ss-tag inf">{t(`memory.recap.source.${data.mode}`)}</span>
               {kinds.map(([kind, count]) => (
                 <span key={kind} className="ss-tag tabular-nums">
                   {t(`memory.recap.kind.${kind}`, undefined, kind)} {count}
@@ -93,16 +119,31 @@ export default function RecapDialog({
               </p>
             ) : (
               <div className="ss-list max-h-[min(38dvh,20rem)] !overflow-y-auto !shadow-none [&>.ss-r]:min-h-10">
-                {data.changes.map((change) => {
+                {data.changes.map((change, at) => {
                   const kind = t(`memory.recap.kind.${change.kind}`, undefined, change.kind);
                   const row = (
                     <>
                       <FileText size={15} aria-hidden="true" className="shrink-0 text-ink-3" />
                       <span className="min-w-0 flex-1 font-mono text-[12.5px] [overflow-wrap:anywhere]">
                         <bdi>{change.path}</bdi>
+                        {change.from && (
+                          <span className="block font-sans text-[12px] text-ink-3">
+                            {t('memory.recap.from', { path: change.from })}
+                          </span>
+                        )}
+                        {(change.events?.length ?? 0) > 1 && (
+                          <span className="block font-sans text-[12px] text-ink-3 tabular-nums">
+                            {change.events
+                              ?.map(
+                                (event) =>
+                                  `${event.date.slice(5)} ${t(`memory.recap.kind.${event.kind}`, undefined, event.kind)}`,
+                              )
+                              .join(' · ')}
+                          </span>
+                        )}
                       </span>
                       {/* File times say only "modified", which the count above already does. */}
-                      {(data.mode === 'git' || !change.modified_at) && (
+                      {(data.mode !== 'file_times' || !change.modified_at) && (
                         <span className="shrink-0 text-[12px] text-ink-2">{kind}</span>
                       )}
                       {change.modified_at && (
@@ -112,10 +153,10 @@ export default function RecapDialog({
                       )}
                     </>
                   );
-                  // A removed note has nothing to open.
-                  return there.has(change.path) ? (
+                  // A removed note has nothing to open, even if another one took its path.
+                  return there.has(change.path) && change.kind !== 'removed' ? (
                     <button
-                      key={change.path}
+                      key={at}
                       type="button"
                       className="ss-r link w-full text-start"
                       onClick={() => onOpen(change.path)}
@@ -123,7 +164,7 @@ export default function RecapDialog({
                       {row}
                     </button>
                   ) : (
-                    <div key={change.path} className="ss-r">
+                    <div key={at} className="ss-r">
                       {row}
                     </div>
                   );
@@ -167,12 +208,14 @@ export default function RecapDialog({
               <p>
                 {data.mode === 'file_times'
                   ? t('memory.recap.fileTimes')
-                  : data.baseline
-                    ? t('memory.recap.git', {
-                        commit: data.baseline.slice(0, 7),
-                        date: formatDateTime(data.baseline_date ?? '', locale),
-                      })
-                    : t('memory.recap.gitStart')}
+                  : data.mode === 'log'
+                    ? t('memory.recap.log')
+                    : data.baseline
+                      ? t('memory.recap.git', {
+                          commit: data.baseline.slice(0, 7),
+                          date: formatDateTime(data.baseline_date ?? '', locale),
+                        })
+                      : t('memory.recap.gitStart')}
               </p>
               {limits.map(({ code, paths = [] }) => (
                 <p key={code}>
@@ -185,6 +228,36 @@ export default function RecapDialog({
                   )}
                 </p>
               ))}
+              {index && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <p
+                    ref={logLine}
+                    tabIndex={-1}
+                    role="status"
+                    className="min-w-0 flex-1 basis-[240px] outline-none"
+                  >
+                    {refused ||
+                      t(
+                        index.log
+                          ? 'memory.log.on'
+                          : index.conflict
+                            ? 'memory.log.conflict'
+                            : 'memory.log.off',
+                      )}
+                  </p>
+                  {!index.log && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="shrink-0"
+                      disabled={!!index.conflict}
+                      onClick={() => setAsking(true)}
+                    >
+                      {t('memory.log.start')}
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -194,6 +267,25 @@ export default function RecapDialog({
           {t('common.close')}
         </Button>
       </div>
+      <ConfirmDialog
+        open={asking}
+        title={t('memory.log.start')}
+        message={
+          <>
+            <p>{t('memory.log.what')}</p>
+            <p>
+              {files.creates.length > 0 &&
+                `${t('memory.log.creates', { files: files.creates.join(', ') })} `}
+              {t('memory.log.adds', { index: files.index })}
+            </p>
+          </>
+        }
+        confirmText={t('memory.log.start')}
+        loading={starting}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => void startLog()}
+        focusNext={() => logLine.current}
+      />
     </DialogShell>
   );
 }

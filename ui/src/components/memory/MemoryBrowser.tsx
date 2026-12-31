@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -13,12 +13,13 @@ import {
   Eye,
   FolderInput,
   History,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import type { Components } from 'react-markdown';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
-import type { MemoryFinding, MemoryNote } from '../../api/memory';
+import type { MemoryFinding, MemoryIndex, MemoryNote } from '../../api/memory';
 import { formatDateTime, formatRelativeTime, useI18n, useT } from '../../i18n';
 import { copyText } from '../../lib/copyText';
 import { shortenHome } from '../../lib/paths';
@@ -31,29 +32,101 @@ import Spinner from '../Spinner';
 import { SkillContextMenu } from '../TargetMenu';
 import { useToast } from '../Toast';
 import NoteEditor from './NoteEditor';
+import PropertiesDialog from './PropertiesDialog';
 import { findingNotice } from './findingText';
-import { FEW_NOTES, archiveKept, groupFindings, noteList, withoutArchiveMark } from './memoryView';
+import {
+  FEW_NOTES,
+  groupFindings,
+  noteList,
+  statusText,
+  titleOf,
+  withoutTitle,
+} from './memoryView';
 import { linkPath } from './noteFixes';
-
-const titleOf = (note: MemoryNote) =>
-  note.path === 'INDEX.md' ? note.path : note.title || note.path;
+import { day, dayAfter, hasProperties, noteFacts } from './noteProperties';
+import type { FactName } from './noteProperties';
 
 // The folds of replaced and of archived notes. No folder is called either: a note's path has no
 // empty part.
 const OLD = '';
 const ARCHIVED = '/';
 
+const NO_FOLDERS: string[] = [];
+
+type Lines = { start: number; end: number };
+
+/** A fact of the note's frontmatter in the reader's words. */
+function factValue(
+  name: FactName,
+  meta: NonNullable<MemoryNote['metadata']>,
+  from: string,
+  paths: Set<string>,
+  link: (path: string) => ReactNode,
+  t: ReturnType<typeof useT>,
+): ReactNode {
+  switch (name) {
+    case 'status':
+      return meta.status === 'stable' ? t('memory.status.stable') : statusText(meta.status!, t);
+    case 'tags':
+      return (
+        <span className="flex flex-wrap gap-1.5">
+          {meta.tags!.map((tag) => (
+            <bdi
+              key={tag}
+              className="ss-tag max-w-full !h-auto min-h-[20px] [overflow-wrap:anywhere]"
+            >
+              {tag}
+            </bdi>
+          ))}
+        </span>
+      );
+    case 'interval':
+      return t('memory.recap.days', { count: meta.review_days! });
+    case 'next':
+      return (
+        <span className={day(meta.stale_after) < dayAfter(1) ? 'font-medium text-warn' : undefined}>
+          {day(meta.stale_after)}
+        </span>
+      );
+    case 'verified':
+      return `${day(meta.verified_at)} · ${meta.verified_by}`;
+    case 'sources':
+      return meta.sources!.map(({ resource, title }, at) => {
+        const to = linkPath(resource, from);
+        return (
+          <span key={at} className="block [overflow-wrap:anywhere]">
+            {title && <>{title} · </>}
+            {/^https?:\/\//i.test(resource) ? (
+              <a href={resource} target="_blank" rel="noopener noreferrer">
+                {resource}
+              </a>
+            ) : paths.has(to) ? (
+              link(to)
+            ) : (
+              resource
+            )}
+          </span>
+        );
+      });
+    default:
+      return meta[name as 'type' | 'description'];
+  }
+}
+
 /** The notes on the left, the latest first, and the picked one on the right, to read or to edit. A search shows its results on the right instead. */
 export default function MemoryBrowser({
   notes,
+  index,
   held,
   root,
   busy,
   findings,
   locate,
+  passage,
   onEdit,
   onEditEnd,
   onSaved,
+  onDescribe,
   onMove,
   onDelete,
   onArchive,
@@ -64,6 +137,7 @@ export default function MemoryBrowser({
   onOpen,
 }: {
   notes: MemoryNote[];
+  index?: MemoryIndex;
   /** The note being edited, which stays when it leaves the list. */
   held?: MemoryNote;
   root: string;
@@ -72,10 +146,14 @@ export default function MemoryBrowser({
   findings: MemoryFinding[];
   /** A place to show in the editor of one note, once per `id`. */
   locate?: { id: number; path: string; line?: number; text?: string } | null;
+  /** The lines a search found, marked while the note is still the text that was searched. */
+  passage?: { id: number; path: string; start: number; end: number; version: string } | null;
   /** Opens a note's editor, which `?edit` keeps in the address. */
   onEdit: (path: string) => void;
   onEditEnd: () => void;
   onSaved: (note: MemoryNote) => void;
+  /** Saves new frontmatter over the version it was worked out from. */
+  onDescribe: (note: MemoryNote, content: string) => Promise<void>;
   onMove: (note: MemoryNote) => void;
   onDelete: (note: MemoryNote) => void;
   onArchive: (note: MemoryNote) => void;
@@ -99,7 +177,23 @@ export default function MemoryBrowser({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const list = useMemo(() => noteList(notes), [notes]);
+  // Named as the disk spells it; empty when the folder has none.
+  const indexPath = index?.path ?? '';
+  const folderIndexes = index?.folders ?? NO_FOLDERS;
+  const list = useMemo(
+    () => noteList(notes, indexPath, folderIndexes),
+    [notes, indexPath, folderIndexes],
+  );
+  const [describing, setDescribing] = useState<MemoryNote | null>(null);
+  /** A folder a link asked for. It has no index to open, so its row in the list gets the focus. */
+  const [showFolder, setShowFolder] = useState<{ folder: string } | null>(null);
+  useEffect(() => {
+    if (!showFolder) return;
+    const row = nav.current?.querySelector<HTMLElement>(
+      `[data-folder="${CSS.escape(showFolder.folder)}"]`,
+    );
+    row?.focus();
+  }, [showFolder]);
   const editing = params.has('edit');
   const listedNote = notes.find((note) => note.path === picked);
   const selected =
@@ -165,8 +259,22 @@ export default function MemoryBrowser({
     };
   }, [path]);
   const paths = useMemo(() => new Set(notes.map((note) => note.path)), [notes]);
+  /** Where a link to a folder leads: its index, or its row in the list. */
+  const folders = useMemo(() => {
+    const found = new Map<string, string>();
+    for (const row of list.rows) if ('folder' in row) found.set(row.folder, '');
+    for (const path of folderIndexes) found.set(path.slice(0, path.lastIndexOf('/')), path);
+    if (indexPath) found.set('', indexPath);
+    return found;
+  }, [list, folderIndexes, indexPath]);
+  const openFolder = useCallback((folder: string) => {
+    const parts = folder.split('/');
+    const above = parts.map((_, i) => [parts.slice(0, i + 1).join('/'), true]);
+    setFolds((prev) => ({ ...prev, ...Object.fromEntries(above) }));
+    setShowFolder({ folder });
+  }, []);
   // Searching keeps the editor mounted. Reuse the rendered note too, especially
-  // a long INDEX.md with hundreds of links behind the results.
+  // a long index with hundreds of links behind the results.
   const title = selected && titleOf(selected);
   const render = useMemo(() => {
     const noteLink = (to: string) => {
@@ -179,8 +287,23 @@ export default function MemoryBrowser({
     const markdown: Components = {
       a: ({ href, id, children }) => {
         if (href && !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(href)) {
-          const to = linkPath([...path.split('/').slice(0, -1), href].join('/'));
+          const to = linkPath(href, path);
           if (paths.has(to)) return <Link to={noteLink(to)}>{children}</Link>;
+          // Only dots and slashes lead to the folder of notes itself; an empty path is a bad address.
+          const folder = to || /^[./]+$/.test(href.split(/[?#]/)[0]) ? folders.get(to) : undefined;
+          if (folder) return <Link to={noteLink(folder)}>{children}</Link>;
+          if (folder === '')
+            return (
+              <a
+                href={`?${params}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  openFolder(to);
+                }}
+              >
+                {children}
+              </a>
+            );
           if (/\.md$/i.test(to))
             return (
               <span className="text-warn">
@@ -200,17 +323,52 @@ export default function MemoryBrowser({
         );
       },
     };
-    return (content: string) => (
-      <MarkdownView size="lg" components={markdown}>
-        {withoutTitle(withoutArchiveMark(content), title ?? '')}
-      </MarkdownView>
-    );
-  }, [title, params, path, paths, t]);
+    return (content: string, meta?: MemoryNote['metadata'], lines?: Lines) => {
+      const text = withoutTitle(content, title ?? '');
+      // The heading left out stands above every line that can be marked.
+      const gone = content.split('\n').length - text.split('\n').length;
+      const link = (to: string) => <Link to={noteLink(to)}>{to}</Link>;
+      return (
+        <MarkdownView
+          size="lg"
+          components={markdown}
+          facts={noteFacts(meta).map(({ name, key }) => ({
+            key,
+            label: t(`memory.properties.${name}`),
+            value: factValue(name, meta!, path, paths, link, t),
+            wide: ['description', 'tags', 'sources'].includes(name),
+          }))}
+          passage={lines && { start: lines.start - gone, end: lines.end - gone }}
+        >
+          {text}
+        </MarkdownView>
+      );
+    };
+  }, [title, params, path, paths, folders, openFolder, t]);
+  // The lines still hold what was found only while the file is the one that was searched.
+  const asked = passage?.path === path && file.data ? passage : undefined;
+  const found = asked && asked.version === file.data?.version ? asked : undefined;
   const preview = useMemo(
     () =>
-      !file.data || source || (editing && path === picked) ? null : render(file.data.content ?? ''),
-    [file.data, source, editing, picked, path, render],
+      !file.data || source || (editing && path === picked)
+        ? null
+        : render(file.data.content ?? '', file.data.metadata, found),
+    [file.data, source, editing, picked, path, render, found],
   );
+  const reading = useRef<HTMLDivElement>(null);
+  const shownPassage = asked && !file.isFetching ? asked.id : 0;
+  useEffect(() => {
+    const box = reading.current;
+    if (!shownPassage || !box) return;
+    // The result that was pressed is gone, so the focus goes to the text it led to.
+    box.focus({ preventScroll: true });
+    const first = box.querySelector<HTMLElement>('[data-passage]');
+    if (!first) return;
+    const top = first.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    box.scrollTop += top - box.clientHeight / 4;
+    // On a narrow page the box is as long as the note, and the page scrolls instead.
+    first.scrollIntoView({ block: 'nearest' });
+  }, [shownPassage]);
   const unavailable = busy || !!invalid || !file.data || file.isFetching;
   const notePath = `${root}/${path}`;
   const copyPath = async () => {
@@ -224,11 +382,15 @@ export default function MemoryBrowser({
   const newer = notes.find((note) => note.path === selected?.superseded_by);
   const unlisted = findings.some((f) => f.code === 'unindexed' && f.path === path);
   const archived = selected?.archived;
+  const status =
+    archived || selected?.superseded_by || selected?.metadata?.status === 'stable'
+      ? ''
+      : selected?.metadata?.status;
   const when = archived
     ? 'memory.when.archived'
     : newer
       ? 'memory.when.old'
-      : path === 'INDEX.md'
+      : path === indexPath
         ? 'memory.when.always'
         : unlisted
           ? 'memory.when.unlisted'
@@ -256,6 +418,8 @@ export default function MemoryBrowser({
     setDraftShown(false);
   }
 
+  // The two files of a conflict say so themselves.
+  const conflicts = findings.filter((f) => f.code === 'index_conflict' && !f.paths.includes(path));
   const searching = !!results;
   const navigation = useMemo(() => {
     const titles = new Map<string, number>();
@@ -263,7 +427,7 @@ export default function MemoryBrowser({
     // Folders opened or closed by hand; the others go by how many notes there are.
     const isOpen = (folder: string) =>
       folds[folder] ?? (notes.length <= FEW_NOTES || path.startsWith(`${folder}/`));
-    const row = (note: MemoryNote, depth = 0) => {
+    const row = (note: MemoryNote, depth = 0, ofFolder = false) => {
       const on = !searching && note.path === path;
       // Two notes of one name are told apart by their files.
       const twin = (titles.get(note.title) ?? 0) > 1;
@@ -289,7 +453,9 @@ export default function MemoryBrowser({
             <span className="shrink-0 text-[11.5px] text-ink-3">
               {note === list.index
                 ? t('memory.group.always')
-                : note.modified_at && formatRelativeTime(note.modified_at, locale)}
+                : ofFolder
+                  ? t('memory.group.folderIndex')
+                  : note.modified_at && formatRelativeTime(note.modified_at, locale)}
             </span>
           )}
         </button>
@@ -302,6 +468,7 @@ export default function MemoryBrowser({
         className="ss-tn w-full shrink-0 text-start focus-visible:!-outline-offset-2"
         style={{ '--d': depth } as CSSProperties}
         aria-expanded={open}
+        data-folder={key}
         onClick={() => setFolds((prev) => ({ ...prev, [key]: !open }))}
       >
         <ChevronRight
@@ -336,7 +503,7 @@ export default function MemoryBrowser({
       for (let i = from; i < to; i++) {
         const item = rows[i];
         if ('note' in item) {
-          out.push(row(item.note, item.depth));
+          out.push(row(item.note, item.depth, item.index));
           continue;
         }
         let end = i + 1;
@@ -371,208 +538,303 @@ export default function MemoryBrowser({
     );
   }, [busy, folds, list, locale, notes, onOpen, path, searching, t]);
   return (
-    <div
-      className={`grid grid-cols-1 @min-[700px]:grid-cols-[272px_minmax(0,1fr)] @min-[700px]:grid-rows-[minmax(0,1fr)] gap-6 ${searching ? '@min-[700px]:max-h-[clamp(400px,calc(100dvh-180px),600px)]' : '@min-[700px]:h-[clamp(400px,calc(100dvh-180px),600px)]'}`}
-    >
-      <div className="flex max-h-[280px] @min-[700px]:max-h-none min-h-0 min-w-0 flex-col gap-2.5">
-        {search}
-        {navigation}
-      </div>
-      <div className="flex min-h-0 min-w-0 flex-col">
-        {results}
-        {selected && (
-          // Kept while a search covers it, so a draft survives the search.
-          <section
-            className={`min-h-0 min-w-0 flex-1 flex-col gap-3.5 ${results ? 'hidden' : 'flex'}`}
-            aria-label={titleOf(selected)}
+    <>
+      {conflicts.map((conflict) => (
+        <div key={conflict.path} role="status" className="ss-note warn items-center">
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            {t('memory.fix.index_conflict.problem', { names: conflict.paths.join(', ') })}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            disabled={busy}
+            onClick={() => onFix(conflict)}
           >
-            <div className="flex items-end gap-3">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h2 className="text-[20px] font-bold [overflow-wrap:anywhere]">
-                  {titleOf(selected)}
-                </h2>
-                <p
-                  className="text-[13px] text-ink-3 [overflow-wrap:anywhere]"
-                  title={[
-                    shortenHome(notePath),
-                    selected.modified_at && formatDateTime(selected.modified_at, locale),
-                  ]
-                    .filter(Boolean)
-                    .join('\n')}
-                >
-                  {t(when)}
-                  {titleOf(selected) !== path && (
-                    <>
-                      {' · '}
-                      <span className="font-mono">{path}</span>
-                    </>
-                  )}
-                </p>
-              </div>
-              {!edits && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={unavailable}
-                  onClick={() => onEdit(path)}
-                >
-                  {t('instructions.edit')}
-                </Button>
-              )}
-              <button
-                type="button"
-                className="ss-ib"
-                aria-label={t('instructions.shared.more')}
-                aria-haspopup="menu"
-                aria-expanded={menu !== null}
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  setMenu({ x: r.right, y: r.bottom + 4 });
-                }}
-              >
-                <Ellipsis size={16} />
-              </button>
-            </div>
-            {notice && !edits && (
-              <div className={`ss-note items-center ${archived || newer ? 'inf' : 'warn'}`}>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <bdi>{notice}</bdi>
-                </span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="shrink-0"
-                  disabled={archived ? unavailable : busy}
-                  onClick={() =>
-                    archived
-                      ? file.data && onRestore(file.data)
-                      : onFix(newer ? { superseded: selected } : problem)
-                  }
-                >
-                  {t(
-                    archived
-                      ? 'memory.archive.restore'
-                      : newer
-                        ? 'memory.fix.superseded.action'
-                        : `memory.fix.button.${problem.code}`,
-                  )}
-                </Button>
-              </div>
-            )}
-            {edits ? (
-              <NoteEditor
-                key={path}
-                note={{ ...file.data!, superseded_by: selected.superseded_by }}
-                hint={notice}
-                preview={draftShown ? render : undefined}
-                locate={here}
-                onSaved={onSaved}
-                onClose={onEditEnd}
-              />
-            ) : (
-              // Another note starts at its top.
-              <div key={path} className="ss-list min-h-0 flex-1 !overflow-y-auto">
-                <div className="px-6 py-5">
-                  {invalid ? (
-                    <div className="ss-note warn">
-                      <span>
-                        {invalid}
-                        <br />
-                        {t('memory.invalidHint')}
-                      </span>
-                    </div>
-                  ) : file.error ? (
-                    <div className="ss-note bad">{file.error.message}</div>
-                  ) : !file.data ? (
-                    <div className="grid min-h-[200px] place-items-center">
-                      <Spinner />
-                    </div>
-                  ) : source ? (
-                    <CodeView content={file.data.content ?? ''} lang={path} />
-                  ) : (
-                    preview
-                  )}
+            {t('memory.fix.button.index_conflict')}
+          </Button>
+        </div>
+      ))}
+      <div
+        className={`grid grid-cols-1 @min-[700px]:grid-cols-[272px_minmax(0,1fr)] @min-[700px]:grid-rows-[minmax(0,1fr)] gap-6 ${searching ? '@min-[700px]:max-h-[clamp(400px,calc(100dvh-180px),600px)]' : '@min-[700px]:h-[clamp(400px,calc(100dvh-180px),600px)]'}`}
+      >
+        <div className="flex max-h-[280px] @min-[700px]:max-h-none min-h-0 min-w-0 flex-col gap-2.5">
+          {search}
+          {navigation}
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          {results}
+          {selected && (
+            // Kept while a search covers it, so a draft survives the search.
+            <section
+              className={`min-h-0 min-w-0 flex-1 flex-col gap-3.5 ${results ? 'hidden' : 'flex'}`}
+              aria-label={titleOf(selected)}
+            >
+              <div className="flex items-end gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <h2 className="text-[20px] font-bold [overflow-wrap:anywhere]">
+                    {titleOf(selected)}
+                  </h2>
+                  <p
+                    className="text-[13px] text-ink-3 [overflow-wrap:anywhere]"
+                    title={[
+                      shortenHome(notePath),
+                      selected.modified_at && formatDateTime(selected.modified_at, locale),
+                    ]
+                      .filter(Boolean)
+                      .join('\n')}
+                  >
+                    {t(when, { index: indexPath })}
+                    {status && ` · ${statusText(status, t)}`}
+                    {(titleOf(selected) !== path || path.includes('/')) && (
+                      <>
+                        {' · '}
+                        <bdi className="font-mono">
+                          {path
+                            .split('/')
+                            .slice(0, -1)
+                            .map((name, i, all) => {
+                              const folder = all.slice(0, i + 1).join('/');
+                              const at = folders.get(folder);
+                              return (
+                                <Fragment key={folder}>
+                                  {at === undefined || at === path ? (
+                                    name
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="text-link hover:underline"
+                                      title={at || folder}
+                                      onClick={() => (at ? onOpen(at) : openFolder(folder))}
+                                    >
+                                      {name}
+                                    </button>
+                                  )}
+                                  /
+                                </Fragment>
+                              );
+                            })}
+                          {path.slice(path.lastIndexOf('/') + 1)}
+                        </bdi>
+                      </>
+                    )}
+                  </p>
                 </div>
+                {!edits && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={unavailable}
+                    onClick={() => onEdit(path)}
+                  >
+                    {t('instructions.edit')}
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  className="ss-ib"
+                  aria-label={t('instructions.shared.more')}
+                  aria-haspopup="menu"
+                  aria-expanded={menu !== null}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setMenu({ x: r.right, y: r.bottom + 4 });
+                  }}
+                >
+                  <Ellipsis size={16} />
+                </button>
               </div>
-            )}
-            <SkillContextMenu
-              open={menu !== null}
-              anchorPoint={menu ?? undefined}
-              align="end"
-              onClose={() => setMenu(null)}
-              items={[
-                {
-                  key: 'source',
-                  // While editing, the source is the editor and the preview shows the draft.
-                  label: t(
-                    (edits ? !draftShown : source) ? 'memory.viewPreview' : 'memory.viewSource',
-                  ),
-                  icon: (edits ? !draftShown : source) ? <Eye size={14} /> : <Code size={14} />,
-                  onSelect: () => (edits ? setDraftShown(!draftShown) : setSource(!source)),
-                },
-                {
-                  key: 'copy',
-                  label: t('instructions.shared.copyPath'),
-                  icon: <Copy size={14} />,
-                  onSelect: () => void copyPath(),
-                },
-                {
-                  key: 'history',
-                  label: t('memory.history'),
-                  icon: <History size={14} />,
-                  onSelect: () =>
-                    navigate(`/backup?tab=files&path=${encodeURIComponent(notePath)}`),
-                },
-                // A draft would be left behind under the old name.
-                ...(unavailable || edits
-                  ? []
-                  : [
-                      {
-                        key: 'move',
-                        label: t('memory.move'),
-                        icon: <FolderInput size={14} />,
-                        onSelect: () => file.data && onMove(file.data),
-                      },
-                      ...(archived
-                        ? [
-                            {
-                              key: 'restore',
-                              label: t('memory.archive.restore'),
-                              icon: <ArchiveRestore size={14} />,
-                              onSelect: () => file.data && onRestore(file.data),
-                            },
-                          ]
-                        : archiveKept(path)
-                          ? []
-                          : [
+              {notice && !edits && (
+                <div className={`ss-note items-center ${archived || newer ? 'inf' : 'warn'}`}>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <bdi>{notice}</bdi>
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0"
+                    disabled={archived ? unavailable : busy}
+                    onClick={() =>
+                      archived
+                        ? file.data && onRestore(file.data)
+                        : onFix(newer ? { superseded: selected } : problem)
+                    }
+                  >
+                    {t(
+                      archived
+                        ? 'memory.archive.restore'
+                        : newer
+                          ? 'memory.fix.superseded.action'
+                          : `memory.fix.button.${problem.code}`,
+                    )}
+                  </Button>
+                </div>
+              )}
+              {asked && !found && !edits && !file.isFetching && (
+                <div role="status" className="ss-note inf">
+                  {t('memory.recall.changed')}
+                </div>
+              )}
+              {edits ? (
+                <NoteEditor
+                  key={path}
+                  note={{ ...file.data!, superseded_by: selected.superseded_by }}
+                  hint={notice}
+                  preview={draftShown ? render : undefined}
+                  properties={
+                    hasProperties(selected)
+                      ? (draft, apply, close) => (
+                          <PropertiesDialog
+                            note={selected}
+                            content={draft}
+                            notes={notes}
+                            index={index}
+                            draft
+                            onApply={apply}
+                            onClose={close}
+                          />
+                        )
+                      : undefined
+                  }
+                  locate={here}
+                  onSaved={onSaved}
+                  onClose={onEditEnd}
+                />
+              ) : (
+                // Another note starts at its top.
+                <div
+                  key={path}
+                  ref={reading}
+                  tabIndex={-1}
+                  role="group"
+                  aria-label={titleOf(selected)}
+                  className="ss-list relative min-h-0 flex-1 !overflow-y-auto outline-none"
+                >
+                  <div className="px-6 py-5">
+                    {invalid ? (
+                      <div className="ss-note warn">
+                        <span>
+                          {invalid}
+                          <br />
+                          {t('memory.invalidHint')}
+                        </span>
+                      </div>
+                    ) : file.error ? (
+                      <div className="ss-note bad">{file.error.message}</div>
+                    ) : !file.data ? (
+                      <div className="grid min-h-[200px] place-items-center">
+                        <Spinner />
+                      </div>
+                    ) : source ? (
+                      <CodeView
+                        content={file.data.content ?? ''}
+                        lang={path}
+                        line={found?.start}
+                        tints={
+                          found &&
+                          Array.from(
+                            { length: found.end - found.start + 1 },
+                            (_, i) => found.start + i,
+                          )
+                        }
+                      />
+                    ) : (
+                      preview
+                    )}
+                  </div>
+                </div>
+              )}
+              <SkillContextMenu
+                open={menu !== null}
+                anchorPoint={menu ?? undefined}
+                align="end"
+                onClose={() => setMenu(null)}
+                items={[
+                  {
+                    key: 'source',
+                    // While editing, the source is the editor and the preview shows the draft.
+                    label: t(
+                      (edits ? !draftShown : source) ? 'memory.viewPreview' : 'memory.viewSource',
+                    ),
+                    icon: (edits ? !draftShown : source) ? <Eye size={14} /> : <Code size={14} />,
+                    onSelect: () => (edits ? setDraftShown(!draftShown) : setSource(!source)),
+                  },
+                  {
+                    key: 'copy',
+                    label: t('instructions.shared.copyPath'),
+                    icon: <Copy size={14} />,
+                    onSelect: () => void copyPath(),
+                  },
+                  {
+                    key: 'history',
+                    label: t('memory.history'),
+                    icon: <History size={14} />,
+                    onSelect: () =>
+                      navigate(`/backup?tab=files&path=${encodeURIComponent(notePath)}`),
+                  },
+                  // A draft would be left behind under the old name.
+                  ...(unavailable || edits
+                    ? []
+                    : [
+                        ...(hasProperties(selected)
+                          ? [
                               {
-                                key: 'archive',
-                                label: t('memory.archive'),
-                                icon: <Archive size={14} />,
-                                onSelect: () => file.data && onArchive(file.data),
+                                key: 'properties',
+                                label: t('memory.properties'),
+                                icon: <SlidersHorizontal size={14} />,
+                                onSelect: () => setDescribing(file.data ?? null),
                               },
-                            ]),
-                      {
-                        key: 'delete',
-                        label: t('memory.delete'),
-                        icon: <Trash2 size={14} />,
-                        danger: true,
-                        onSelect: () => file.data && onDelete(file.data),
-                      },
-                    ]),
-              ]}
-            />
-          </section>
+                            ]
+                          : []),
+                        {
+                          key: 'move',
+                          label: t('memory.move'),
+                          icon: <FolderInput size={14} />,
+                          onSelect: () => file.data && onMove(file.data),
+                        },
+                        ...(archived
+                          ? [
+                              {
+                                key: 'restore',
+                                label: t('memory.archive.restore'),
+                                icon: <ArchiveRestore size={14} />,
+                                onSelect: () => file.data && onRestore(file.data),
+                              },
+                            ]
+                          : selected.kept
+                            ? []
+                            : [
+                                {
+                                  key: 'archive',
+                                  label: t('memory.archive'),
+                                  icon: <Archive size={14} />,
+                                  onSelect: () => file.data && onArchive(file.data),
+                                },
+                              ]),
+                        {
+                          key: 'delete',
+                          label: t('memory.delete'),
+                          icon: <Trash2 size={14} />,
+                          danger: true,
+                          onSelect: () => file.data && onDelete(file.data),
+                        },
+                      ]),
+                ]}
+              />
+            </section>
+          )}
+        </div>
+        {describing && (
+          <PropertiesDialog
+            note={describing}
+            content={describing.content ?? ''}
+            notes={notes}
+            index={index}
+            onApply={(content) => onDescribe(describing, content)}
+            onClose={() => setDescribing(null)}
+          />
         )}
       </div>
-    </div>
+    </>
   );
-}
-
-/** The page already shows the title, so the note's own first heading is not drawn again. */
-function withoutTitle(content: string, title: string) {
-  const [first, ...rest] = content.split('\n');
-  return /^#\s/.test(first) && first.replace(/^#\s+/, '').trim() === title.trim()
-    ? rest.join('\n')
-    : content;
 }

@@ -6,7 +6,7 @@ import OptionList from '../OptionList';
 import ProblemDialog from '../ProblemDialog';
 import Spinner from '../Spinner';
 import { useToast } from '../Toast';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
+import { memoryErrorMessage } from './memoryView';
 import { findingText } from './findingText';
 import type { EditReason } from './memoryView';
 import { useNoteFix } from './useNoteFix';
@@ -61,15 +61,15 @@ export default function NoteFixDialog({
       }
     >
       {error ? (
-        <div className="ss-note bad">{instructionsErrorMessage(error, t)}</div>
+        <div className="ss-note bad">{memoryErrorMessage(error, t)}</div>
       ) : loading ? (
         <Spinner className="self-center" />
       ) : (
         <>
-          {fixes.length > 1 && fix && (
+          {fixes.length > 1 && (
             <OptionList
               label={t('problem.how')}
-              value={fix.id}
+              value={fix?.id ?? ''}
               onChange={pick}
               disabled={busy}
               options={fixes.map((item) => ({ value: item.id, ...text.option(item) }))}

@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Search } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
-import type { MemoryFinding, MemoryNote } from '../../api/memory';
+import type { MemoryFinding, MemoryNote, MemoryRecallHit } from '../../api/memory';
 import { useT } from '../../i18n';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
@@ -14,7 +14,6 @@ import IconButton from '../IconButton';
 import { Input } from '../Input';
 import { PageSkeleton } from '../Skeleton';
 import { useToast } from '../Toast';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
 import ProblemDialog from '../ProblemDialog';
 import ChecksDialog from './ChecksDialog';
 import ConnectDialog from './ConnectDialog';
@@ -32,10 +31,11 @@ import type { MemoryDialog } from './memoryDialog';
 import { useMemoryChecks } from './useMemoryChecks';
 import { Checkbox } from '../Checkbox';
 import { invalidate } from '../../lib/queryEvents';
-import { editLine, findingKey } from './memoryView';
+import { editLine, findingKey, memoryErrorMessage, trialFile } from './memoryView';
 import type { EditReason } from './memoryView';
 import { needsFileSync } from './guidanceFiles';
 import { useHandoffDraft } from './useHandoffDraft';
+import { useLogWarning } from './useLogWarning';
 
 const NO_FINDINGS: MemoryFinding[] = [];
 
@@ -74,6 +74,10 @@ export default function MemoryNotes({
     text?: string;
   } | null>(null);
   const asked = useRef(0);
+  /** What a search result led to. Never in the address: the lines belong to one version. */
+  const [passage, setPassage] = useState<
+    ({ id: number } & Pick<MemoryRecallHit, 'path' | 'start' | 'end' | 'version'>) | null
+  >(null);
   const query = search.trim();
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.memory.list,
@@ -94,27 +98,32 @@ export default function MemoryNotes({
     enabled: !!data?.initialized,
     staleTime: staleTimes.extras,
   });
+  /** Whose turn it is to change the page. A note is read before it opens, and an answer that comes
+   *  after the user went elsewhere, or searched for something else, must not take them back. */
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current++;
+    },
+    [params, search],
+  );
   const closeDialog = () => setDialog(null);
-  const errorMessage = (error: unknown) =>
-    error instanceof ApiError && error.code === 'memory_conflict'
-      ? t('memory.conflict')
-      : error instanceof ApiError && error.code === 'memory_destination_exists'
-        ? t('memory.destinationExists')
-        : error instanceof ApiError && error.code === 'memory_archive_state'
-          ? t('memory.archive.state')
-          : error instanceof ApiError && error.code === 'memory_archive_kept'
-            ? t('memory.archive.kept')
-            : instructionsErrorMessage(error, t);
+  const errorMessage = (error: unknown) => memoryErrorMessage(error, t);
+  // Named as the disk spells it. Texts about an index that is not there use the usual name.
+  const indexPath = data?.index?.path ?? '';
+  const index = indexPath || 'index.md';
   const refresh = () => invalidate(queryClient, 'memoryNotesChanged');
+  const warnLog = useLogWarning();
   const remove = async () => {
     if (!deleting || busy) return;
     setBusy(true);
     try {
-      await api.deleteMemoryNote(deleting.path, deleting.version);
+      const deleted = await api.deleteMemoryNote(deleting.path, deleting.version);
       setBackupPath(`${data?.root}/${deleting.path}`);
       setDeleting(null);
       void refresh();
       toast(t('memory.deleted'), 'success');
+      warnLog(deleted);
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -127,6 +136,7 @@ export default function MemoryNotes({
       setSearch('');
       // A place asked for earlier and never reached, such as behind a draft that was kept.
       setLocate(null);
+      setPassage(null);
       setParams((prev) => {
         const next = new URLSearchParams(prev);
         next.set('note', path);
@@ -150,11 +160,42 @@ export default function MemoryNotes({
   };
   const keepContent = (note: MemoryNote) =>
     queryClient.setQueryData(queryKeys.memory.content(note.path), note);
+  /** Opens the note a search found, at the lines it found, as the file reads now. */
+  const openHit = async ({ path, start, end, version }: MemoryRecallHit) => {
+    const mine = ++turn.current;
+    try {
+      const note = await api.readMemoryNote(path);
+      if (turn.current !== mine) return;
+      keepContent(note);
+      openNote(path);
+      setPassage({ id: ++asked.current, path, start, end, version });
+    } catch (err) {
+      if (turn.current !== mine) return;
+      const gone = err instanceof ApiError && err.code === 'memory_not_found';
+      if (gone) void refresh();
+      toast(gone ? t('memory.recall.gone') : errorMessage(err), 'error');
+    }
+  };
+  /** Writes a note's new frontmatter. The dialog shows a refusal, so it is not caught here. */
+  const describe = async (note: MemoryNote, content: string) => {
+    try {
+      const saved = await api.writeMemoryNote(note.path, content, note.version);
+      setPassage(null);
+      keepContent({ ...saved, content });
+      toast(t('memory.properties.saved'), 'success');
+      warnLog(saved);
+    } finally {
+      // A refused note is a stale one, too.
+      void refresh();
+    }
+  };
   /** With a reason, the editor comes into view at the line the reason is about, if that is certain. */
   const editNote = async (path: string, reason?: EditReason) => {
+    const mine = ++turn.current;
     try {
       // An edit starts from what is on disk now, not from a cached copy.
       const note = await api.readMemoryNote(path);
+      if (turn.current !== mine) return;
       keepContent(note);
       openNote(path, true);
       if (!reason) return;
@@ -163,7 +204,7 @@ export default function MemoryNotes({
       const text = line ? content.split('\n')[line - 1]?.replace(/\r$/, '') : undefined;
       setLocate({ id: ++asked.current, path, line, text });
     } catch (err) {
-      toast(errorMessage(err), 'error');
+      if (turn.current === mine) toast(errorMessage(err), 'error');
     }
   };
   const move = async () => {
@@ -176,6 +217,7 @@ export default function MemoryNotes({
       void refresh();
       openNote(note.path);
       toast(t('memory.moved'), 'success');
+      warnLog(note);
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -195,6 +237,7 @@ export default function MemoryNotes({
       setArchiving(null);
       void refresh();
       toast(t(why === undefined ? 'memory.archive.restored' : 'memory.archive.done'), 'success');
+      warnLog(saved);
     } catch (err) {
       // The note on screen may be the stale one that was refused.
       void refresh();
@@ -215,12 +258,13 @@ export default function MemoryNotes({
       const path = name.trim();
       const title = path.split('/').at(-1)?.replace(/\.md$/i, '') ?? path;
       const note = await api.writeMemoryNote(path, `# ${title}\n`, '');
-      if (linkIndex && index?.version && path !== 'INDEX.md') {
+      warnLog(note);
+      if (linkIndex && index?.version && !index.conflict && path !== index.path) {
         try {
           await api.linkMemoryIndex(path, index.version);
           setNotice('');
         } catch (err) {
-          setNotice(`${t('memory.indexPartial')}: ${errorMessage(err)}`);
+          setNotice(`${t('memory.indexPartial', { index: index.path })}: ${errorMessage(err)}`);
         }
       }
       closeDialog();
@@ -287,14 +331,18 @@ export default function MemoryNotes({
       ) : (
         <MemoryBrowser
           notes={data.notes}
+          index={data.index}
           held={held}
           root={data.root}
           busy={busy}
           findings={findings}
           locate={locate}
+          passage={passage}
           onEdit={(path) => void editNote(path)}
           onEditEnd={endEdit}
+          onDescribe={describe}
           onSaved={(note) => {
+            setPassage(null);
             keepContent(note);
             void refresh();
           }}
@@ -344,7 +392,9 @@ export default function MemoryNotes({
             </div>
           }
           results={
-            query ? <MemoryRecall query={query} notes={data.notes} onOpen={openNote} /> : undefined
+            query ? (
+              <MemoryRecall query={query} notes={data.notes} onOpen={(hit) => void openHit(hit)} />
+            ) : undefined
           }
           onOpen={openNote}
         />
@@ -378,6 +428,9 @@ export default function MemoryNotes({
       {dialog?.kind === 'trial' && guidance && (
         <TrialDialog
           root={data.root}
+          rootLabel={data.root_label}
+          file={trialFile(data.index, data.notes)}
+          conflict={!!data.index?.conflict}
           connected={guidance.targets
             .filter(({ state }) => state === 'configured' || state === 'outdated')
             .map(({ name }) => name)}
@@ -386,10 +439,13 @@ export default function MemoryNotes({
           onClose={closeDialog}
         />
       )}
-      {dialog?.kind === 'organize' && <OrganizeDialog root={data.root} onClose={closeDialog} />}
+      {dialog?.kind === 'organize' && (
+        <OrganizeDialog rootLabel={data.root_label} index={data.index} onClose={closeDialog} />
+      )}
       {dialog?.kind === 'recap' && (
         <RecapDialog
           notes={data.notes}
+          index={data.initialized ? data.index : undefined}
           onOpen={(path) => {
             closeDialog();
             openNote(path);
@@ -426,7 +482,7 @@ export default function MemoryNotes({
       <ConfirmDialog
         open={!!deleting}
         title={t('memory.deleteTitle', { path: deleting?.path ?? '' })}
-        message={t('memory.deleteMessage')}
+        message={t('memory.deleteMessage', { index })}
         confirmText={t('memory.delete')}
         variant="danger"
         loading={busy}
@@ -457,7 +513,7 @@ export default function MemoryNotes({
                 void setArchived(archiving, reason.trim());
             }}
           />
-          <p className="text-[12px] text-ink-3">{t('memory.archive.hint')}</p>
+          <p className="text-[12px] text-ink-3">{t('memory.archive.hint', { index })}</p>
         </div>
         <div className="df">
           <Button variant="ghost" onClick={() => setArchiving(null)} disabled={busy}>
@@ -496,7 +552,7 @@ export default function MemoryNotes({
               if (e.key === 'Enter' && canMove) void move();
             }}
           />
-          <p className="text-[12px] text-ink-3">{t('memory.moveHint')}</p>
+          <p className="text-[12px] text-ink-3">{t('memory.moveHint', { index })}</p>
         </div>
         <div className="df">
           <Button variant="ghost" onClick={() => setMoving(null)} disabled={busy}>
@@ -533,9 +589,9 @@ export default function MemoryNotes({
             disabled={busy}
           />
           <p className="text-[12px] text-ink-3">{t('memory.fileHint')}</p>
-          {data.index?.version && (
+          {data.index?.version && !data.index.conflict && (
             <Checkbox
-              label={t('memory.linkFromIndex')}
+              label={t('memory.linkFromIndex', { index })}
               checked={linkIndex}
               onChange={setLinkIndex}
               disabled={busy}

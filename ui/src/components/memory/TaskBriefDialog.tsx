@@ -20,6 +20,7 @@ import {
   BRIEF_BUDGETS,
   briefNotes,
   briefOmission,
+  leftOut,
   briefParts,
   charCount,
   topicAbove,
@@ -116,6 +117,7 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
   const used = charCount(notes);
   const usage = t('memory.brief.usage', { used: COUNT, budget: n(data?.budget ?? 0) }).split(COUNT);
   const noRoom = matches.filter((section) => briefOmission(section) === 'noRoom').length;
+  const skipped = Object.values(data?.skipped ?? {}).reduce((sum, count) => sum + count, 0);
   // Notes a brief never holds, whatever the task says.
   const retired = data
     ? [
@@ -123,10 +125,12 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
           t(plural('memory.brief.archivedOut', data.archived), { count: n(data.archived) }),
         data.superseded > 0 &&
           t(plural('memory.brief.supersededOut', data.superseded), { count: n(data.superseded) }),
+        skipped > 0 && t(plural('memory.brief.skippedOut', skipped), { count: n(skipped) }),
       ]
         .filter(Boolean)
         .join(' ')
     : '';
+  const left = leftOut(data?.left_out).all;
   // The answer for another task starts at its top: its notes and its text, wherever the last ones
   // were left. Checking a note or changing the size keeps the task, and so the place.
   const rest = useRef<HTMLDivElement>(null);
@@ -151,6 +155,7 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
         ? // A larger size may hold them; the largest cannot.
           t(budget < LARGEST ? 'memory.brief.pinsOverSize' : 'memory.brief.pinsOver', {
             count: error.params?.chars as string,
+            index: error.params?.index as string,
           })
         : instructionsErrorMessage(error, t)
       : '';
@@ -248,6 +253,11 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
                     </>
                   )}
                 </p>
+                {left > 0 && (
+                  <p className="text-ink-2">
+                    {t(plural('memory.recall.leftOut', left), { count: n(left) })}
+                  </p>
+                )}
                 <p className="text-ink-2">
                   {t(pinned ? 'memory.brief.noMatchPinned' : 'memory.brief.noMatchNothing')}
                 </p>
