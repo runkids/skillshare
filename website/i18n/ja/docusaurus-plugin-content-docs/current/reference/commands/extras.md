@@ -458,7 +458,7 @@ skillshare extras rules --remove-target ~/shared/rules
 skillshare extras rules --remove-target ~/shared/rules --prune
 ```
 
-TUI（`e` キー）と Web UI の Target メニューからも操作できます。Web UI の **Edit target…** では Target のフォルダ、ファイル名、ファイルフィルターも変更でき、**Edit extra…** では Extras の名前変更や別の Source フォルダへの切り替えができます。Target フォルダや Source フォルダの変更はすぐに反映されます。skillshare は古い場所に作ったリンクを削除し（コピーしたファイルは残ります）、sync します。名前を変更しても Source フォルダは移動せず、その Extras の `source` として記録されます。`agents` と `memory` という名前の Extras は名前を変更できません。
+TUI（`e` キー）と Web UI の Target メニューからも操作できます。Web UI の **Edit target…** では Target のフォルダ、ファイル名、ファイルフィルターも変更でき、**Edit extra…** では Extras の名前変更や別の Source フォルダへの切り替えができます。Target フォルダや Source フォルダの変更はすぐに反映されます。skillshare は古い場所に作ったリンク（ファイルリンクを使えない環境では代わりに作ったコピー）を削除し、sync します。`copy` モードのコピーは残ります。名前を変更しても Source フォルダは移動せず、その Extras の `source` として記録されます。`agents` と `memory` という名前の Extras は名前を変更できません。
 
 ### `extras remove`
 

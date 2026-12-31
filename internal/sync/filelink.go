@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/resource"
@@ -63,6 +64,8 @@ type copyTracker struct {
 	dir     string
 	m       *Manifest
 	changed bool
+
+	sourceFiles map[string][]string // files of other extras' source folders, for heldByOther
 }
 
 func loadCopyTracker(dir string) *copyTracker {
@@ -168,7 +171,7 @@ func (t *copyTracker) owns(rel string) bool {
 }
 
 // record tracks rel as copied. sourceDir is the source folder of the extra
-// that converted it, or "" for any other copy.
+// that converted or copied it, or "" for an agent.
 func (t *copyTracker) record(rel, sourceDir string) {
 	key := filepath.ToSlash(rel)
 	if t.m.SourceDirs[key] != sourceDir {
@@ -198,8 +201,8 @@ func (t *copyTracker) recordSource(rel, srcPath string) {
 	t.changed = true
 }
 
-// recordSourceDir remembers which extra's source folder an output was
-// converted from, so a merge extra sharing the folder can tell it from its own.
+// recordSourceDir remembers which extra's source folder an output came from, so
+// a merge extra sharing the folder can tell it from its own.
 func (t *copyTracker) recordSourceDir(key, sourceDir string) {
 	t.changed = true
 	if sourceDir == "" {
@@ -288,14 +291,98 @@ func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, output
 	}
 }
 
-// keepOtherExtraOutputs protects converted extras in a shared target.
+// keepOtherExtraOutputs protects what other extras put in a shared target.
 // Agents pass an empty sourceDir because they own no extra outputs.
 func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir string) {
+	own := map[string]bool{sourceDir: true}
 	for key, dir := range t.m.SourceDirs {
-		if dir != sourceDir {
+		same, known := own[dir]
+		if !known {
+			// A project opened through a link spells its source another way.
+			same = sourceDir != "" && utils.SameDir(dir, sourceDir)
+			own[dir] = same
+		}
+		if !same {
 			expected[filepath.FromSlash(key)] = true
 		}
 	}
+}
+
+// heldByOther reports whether rel is an agent's copy, was converted by another
+// extra, or was copied from another extra's source that still has it. Such a copy stays with
+// its maker, as a link would, when this extra has the same content for it.
+func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
+	key := filepath.ToSlash(rel)
+	if t.m.Origins[key] != "" {
+		return true
+	}
+	dir := t.m.SourceDirs[key]
+	if dir == "" || dir == sourceDir {
+		return false
+	}
+	if utils.SameDir(dir, sourceDir) {
+		return false
+	}
+	if _, converted := t.m.Sources[key]; converted {
+		return true
+	}
+	if _, err := os.Stat(filepath.Join(dir, rel)); err == nil {
+		return true
+	}
+	if filepath.Base(rel) != rel {
+		return false
+	}
+	// With flatten, the file is in a subfolder of its source.
+	files, known := t.sourceFiles[dir]
+	if !known {
+		files, _ = DiscoverExtraFiles(dir)
+		if t.sourceFiles == nil {
+			t.sourceFiles = make(map[string][]string)
+		}
+		t.sourceFiles[dir] = files
+	}
+	return slices.ContainsFunc(files, func(file string) bool {
+		return filepath.Base(file) == rel && contentEqual(filepath.Join(dir, file), filepath.Join(t.dir, rel))
+	})
+}
+
+// linkCopiesFrom returns the copies made in place of links into sourceDir. One
+// whose folder is now a link is left out: the file it leads to is not a copy.
+func (t *copyTracker) linkCopiesFrom(sourceDir string) map[string]bool {
+	copies := make(map[string]bool)
+	root := utils.ResolveExisting(t.dir)
+	for key, dir := range t.m.SourceDirs {
+		if _, converted := t.m.Sources[key]; converted || !utils.SameDir(dir, sourceDir) {
+			continue
+		}
+		rel := filepath.FromSlash(key)
+		if parent := filepath.Dir(rel); utils.PathsEqual(utils.ResolveExisting(filepath.Join(t.dir, parent)), filepath.Join(root, parent)) {
+			copies[rel] = true
+		}
+	}
+	return copies
+}
+
+// pruneLinkCopies removes the copies made in place of links into sourcePath.
+// Edited ones stay and are the user's from then on.
+func pruneLinkCopies(targetPath, sourcePath string) (int, error) {
+	copies := loadCopyTracker(targetPath)
+	ours := copies.linkCopiesFrom(sourcePath)
+	if len(ours) == 0 {
+		return 0, nil
+	}
+	ours = withoutLinkedSources(ours, sourcePath, targetPath)
+	keep := make(map[string]bool)
+	for key := range copies.m.Managed {
+		if rel := filepath.FromSlash(key); !ours[rel] {
+			keep[rel] = true
+		}
+	}
+	removed, err := copies.pruneOrphans(keep, nil, false)
+	for _, rel := range removed {
+		cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
+	}
+	return len(removed), errors.Join(err, copies.save())
 }
 
 // pruneOrphans removes tracked copies whose name is not in expected, keeping

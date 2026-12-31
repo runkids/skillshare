@@ -513,8 +513,8 @@ skillshare extras rules --remove-target ~/shared/rules --prune
 Cũng có sẵn qua TUI (phím `e`) và menu target của Web UI. Trong Web UI, **Chỉnh sửa target…** cũng
 thay đổi thư mục, tên file, và bộ lọc file của một target, và **Chỉnh sửa extra…** đổi tên một extra hoặc trỏ
 nó tới một thư mục source khác. Một thư mục target hoặc thư mục source mới có hiệu lực ngay lập tức: skillshare
-xóa các liên kết nó đã tạo ở vị trí cũ (bản sao ở lại) và sync. Việc đổi tên giữ nguyên thư mục source
-và ghi lại nó dưới dạng `source` của extra. Các extras có tên `agents` và `memory` không thể đổi tên.
+xóa các liên kết nó đã tạo ở vị trí cũ, hoặc các bản sao được tạo thay cho liên kết khi không dùng được
+liên kết file, rồi sync. Bản sao của chế độ `copy` ở lại. Việc đổi tên giữ nguyên thư mục source và ghi lại nó dưới dạng `source` của extra. Các extras có tên `agents` và `memory` không thể đổi tên.
 
 ### `extras remove`
 

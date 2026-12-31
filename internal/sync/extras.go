@@ -710,9 +710,9 @@ func pruneExtraMerge(sourcePath, targetPath string, files []string, flatten, lin
 			removed = append(removed, replacedParents(targetPath, sourcePath, expected, copies)...)
 		}
 	}
-	// Outputs another extra's extension converted share this manifest,
-	// and this extra does not own them. Its own earlier outputs, from
-	// before it stopped using an extension, are pruned.
+	// What another extra converted or copied shares this manifest, and this
+	// extra does not own it. Its own earlier outputs, from before it stopped
+	// using an extension, are pruned.
 	copies.keepOtherExtraOutputs(expected, sourcePath)
 	for key := range copies.m.Origins {
 		expected[filepath.FromSlash(key)] = true
@@ -783,10 +783,13 @@ func ExtraRemovals(name, sourcePath string, target config.ExtraTargetConfig, fil
 // them. outputExt is what its extension, if any, names the files. An output that
 // a conversion would find unchanged is not known without running the extension.
 func claimPreviewed(seen map[string]bool, sourcePath string, target config.ExtraTargetConfig, mode, outputExt string, force bool, files []string) {
-	if seen == nil || mode != "copy" && (mode != "merge" || !canCreateFileLink()) {
+	if seen == nil || mode != "copy" && mode != "merge" {
 		return
 	}
-	converted := target.Extension != ""
+	merge, converted := mode == "merge", target.Extension != ""
+	if !canCreateFileLink() {
+		mode = "copy"
+	}
 	copies := loadCopyTracker(target.Path)
 	outputs := map[string]string{}
 	for _, rel := range files {
@@ -808,8 +811,9 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 			replaced = !current && (force || !KeepsLink(path, sourcePath, src))
 		case info.IsDir():
 			replaced = false
-		case mode == "merge":
-			replaced = copies.owns(out)
+		case merge:
+			// A copy that is already right stays with the extra that made it.
+			replaced = copies.owns(out) && (canCreateFileLink() || !copies.heldByOther(out, sourcePath) || !contentEqual(src, path))
 		case !converted:
 			replaced = force && !contentEqual(src, path)
 		}
@@ -952,6 +956,9 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 				if copies != nil && !copies.owns(tgtRel) {
 					return 0, 1, nil
 				}
+				if copies != nil && !dryRun && !copies.heldByOther(tgtRel, sourceDir) {
+					copies.record(tgtRel, sourceDir) // older versions did not record the source folder
+				}
 				return 1, 0, nil
 			}
 		}
@@ -995,7 +1002,7 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
-			copies.record(tgtRel, "")
+			copies.record(tgtRel, sourceDir)
 		}
 	}
 
@@ -1145,8 +1152,9 @@ func PruneExtraTarget(targetPath, sourcePath, mode string) (pruned int, errors [
 
 // PruneExtraTargetFiles removes the files known to be managed in a removed
 // target. Copy targets use the managed file set so local files in the same
-// directory survive. Merge targets keep the existing symlink-only pruning
-// behavior. Symlink targets remove only the target symlink itself.
+// directory survive. Merge targets lose the links into sourcePath and the
+// unedited copies made in place of such links. Symlink targets remove only the
+// target symlink itself.
 func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map[string]bool) (pruned int, errors []string) {
 	if mode == "" {
 		mode = "merge"
@@ -1154,7 +1162,15 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 
 	switch mode {
 	case "merge":
-		return PruneExtraTarget(targetPath, sourcePath, mode)
+		pruned, errors = PruneExtraTarget(targetPath, sourcePath, mode)
+		if utils.SameDir(targetPath, sourcePath) || checkExtraOverlap(targetPath, sourcePath) != nil {
+			return pruned, errors // PruneExtraTarget reported the overlap
+		}
+		n, err := pruneLinkCopies(targetPath, sourcePath)
+		if err != nil {
+			errors = append(errors, err.Error())
+		}
+		return pruned + n, errors
 	case "copy":
 		if utils.SameDir(targetPath, sourcePath) {
 			return 0, nil
@@ -1171,10 +1187,11 @@ func PruneExtraTargetFiles(targetPath, sourcePath, mode string, managedFiles map
 }
 
 // ClearExtraTarget removes what skillshare put at one target: a single-file
-// target goes back to how it was, links into sourceDir go in merge mode, the
-// managedFiles go in copy mode, and in symlink mode the target goes only when
-// it is a link to sourceDir. kept reports a symlink-mode target left in place
-// because it is something else, or a target that is the source folder.
+// target goes back to how it was, links into sourceDir and copies made in place
+// of them go in merge mode, the managedFiles go in copy mode, and in symlink
+// mode the target goes only when it is a link to sourceDir. kept reports a
+// symlink-mode target left in place because it is something else, or a target
+// that is the source folder.
 func ClearExtraTarget(extra config.ExtraConfig, sourceDir, targetPath, as, mode string, managedFiles map[string]bool, resolve func(string) string) (pruned int, kept bool, errors []string) {
 	if extra.File != "" {
 		changed, err := RestoreExtraTarget(NewExtraFile(sourceDir, extra.File, targetPath, as, mode).WithSiblings(extra, resolve))
