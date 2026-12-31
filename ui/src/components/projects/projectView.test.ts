@@ -157,6 +157,12 @@ describe('projects and hooks', () => {
         diff('ab@instructions', [{ action: 'create', file: 'AGENTS.md', reason: 'missing' }]),
       ]),
     ).toEqual({ state: 'pending', count: 1 });
+    const blocked = 'a folder is in its place; move it out first';
+    expect(
+      projectHealth(a, [], undefined, undefined, [
+        diff('a@instructions', [{ action: 'update', file: 'AGENTS.md', reason: blocked }]),
+      ]),
+    ).toEqual({ state: 'conflict', count: 1 });
   });
 
   it('reports a conflict in the projects hook files', () => {

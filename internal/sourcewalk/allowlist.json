@@ -1304,6 +1304,14 @@
     "note": "Tracked repository's .agents/skills when the repository has no other skills; links are not followed"
   },
   {
+    "file": "internal/sync/target_root.go",
+    "function": "removableFolder",
+    "callee": "os.ReadDir",
+    "root": "path",
+    "reason": "extras",
+    "note": "Tell whether a folder where an extra's file belongs is empty"
+  },
+  {
     "file": "internal/targetsummary/agents.go",
     "function": "countHealthyAgentLinks",
     "callee": "os.ReadDir",

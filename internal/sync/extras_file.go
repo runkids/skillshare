@@ -127,6 +127,12 @@ func (f ExtraFile) isOurLink() bool {
 	return err == nil && filepath.Clean(resolveReadlink(dest, f.Target)) == filepath.Clean(f.Source)
 }
 
+// isOwnSource reports whether sync refuses the target because it is the source
+// file itself. A copy of it is up to date.
+func (f ExtraFile) isOwnSource() bool {
+	return f.Mode != "copy" && HoldsSource(f.Target, f.Source)
+}
+
 func (f ExtraFile) ownsFileLink() bool {
 	return f.isOurLink() || brokenFormerLink(f.Source, f.Target)
 }
@@ -151,7 +157,7 @@ func SyncExtraFile(f ExtraFile, dryRun bool, projectRoot string) (*ExtraResult, 
 	if !f.sourceExists() {
 		return nil, fmt.Errorf("extras source file does not exist: %s", f.Source)
 	}
-	if f.Mode != "copy" && HoldsSource(f.Target, f.Source) {
+	if f.isOwnSource() {
 		return nil, fmt.Errorf("target file %s is the same file as the source %s: %s", f.Target, f.Source, apartAdvice)
 	}
 	if err := BrokenTargetLinkError(filepath.Dir(f.Target)); err != nil {
@@ -269,6 +275,7 @@ func syncExtraFileReplace(f ExtraFile, dryRun bool, projectRoot string) (*ExtraR
 		}
 	case info.IsDir():
 		result.Skipped = 1
+		result.Explained = 1
 		result.addFileWarning("target_directory", fmt.Sprintf("%s is a directory; not replaced", f.Target), map[string]string{"path": f.Target})
 		return result, nil
 	default:

@@ -529,7 +529,7 @@ func (m extrasListTUIModel) renderExtrasDetail(e extrasListEntry) string {
 				style.Render(icon), shortenPath(extrasTargetDisplayPath(e.File, t)), modeLabel, theme.Dim().Render(statusText))
 		}
 		if hasDrift {
-			b.WriteString("\n" + theme.Warning().Render("hint:") + " press s to sync, or use --force to overwrite conflicts\n")
+			b.WriteString("\n" + theme.Warning().Render("hint:") + " press s to sync, or run skillshare diff to see what differs\n")
 		}
 		if holdsOwn {
 			b.WriteString("\n" + theme.Warning().Render("hint:") + " move your files out of the folder, then sync; --force does not replace them\n")

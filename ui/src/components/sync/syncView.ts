@@ -249,12 +249,13 @@ const FOLDER_IN_PLACE = 'a folder is in its place';
 /** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reasons for a file no sync writes, even with force, and what the row says. */
-const EXTRA_BLOCKED = {
+export const EXTRA_BLOCKED: Record<string, string | undefined> = {
   [HOLDS_OWN_FILES]: 'sync.row.extraHoldsOwnFiles',
   'a folder is in its place; move it out first': 'sync.row.extraFolderInPlace',
-  'is its own source; use a different source or target folder': 'sync.row.extraOwnSource',
-} as const;
-const blockedText = (reason: string) => EXTRA_BLOCKED[reason as keyof typeof EXTRA_BLOCKED];
+  'overlaps its own source; use a different source or target folder': 'sync.row.extraOwnSource',
+  'a link to a folder is not copied; use merge mode, or a real folder in the source':
+    'sync.row.extraFolderLink',
+};
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';
 const linksElsewhere = (reason: string) => reason === LINKED_ELSEWHERE || FOREIGN_LINK.test(reason);
@@ -293,24 +294,29 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               part: 'extra',
               name: i.file,
               ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
-              ...(blockedText(i.reason)
-                ? ({
-                    icon: 'kept',
-                    text: blockedText(i.reason),
-                    counts: false,
-                  } as const)
-                : linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason) || i.reason === UNREADABLE || i.reason === FOLDER_IN_PLACE
-                  ? editedRow(force, linksElsewhere(i.reason))
-                  : {
-                      icon: i.action === 'update' ? 'update' : 'add',
-                      text:
-                        i.reason === FOLDER_LINK
-                          ? 'sync.row.folderUnlink'
-                          : i.action === 'update'
-                            ? 'sync.row.extraUpdate'
-                            : 'sync.row.extraCreate',
-                      counts: true,
-                    }),
+              ...(EXTRA_BLOCKED[i.reason]
+                ? ({ icon: 'kept', text: EXTRA_BLOCKED[i.reason] ?? null, counts: false } as const)
+                : i.reason === FOLDER_IN_PLACE
+                  ? ({
+                      icon: force ? 'update' : 'kept',
+                      text: force ? 'sync.row.extraUpdate' : 'sync.row.extraFolderInPlace',
+                      counts: force,
+                      edited: true,
+                    } as const)
+                  : linksElsewhere(i.reason) ||
+                      EXTRA_EDITED.has(i.reason) ||
+                      i.reason === UNREADABLE
+                    ? editedRow(force, linksElsewhere(i.reason))
+                    : {
+                        icon: i.action === 'update' ? 'update' : 'add',
+                        text:
+                          i.reason === FOLDER_LINK
+                            ? 'sync.row.folderUnlink'
+                            : i.action === 'update'
+                              ? 'sync.row.extraUpdate'
+                              : 'sync.row.extraCreate',
+                        counts: true,
+                      }),
             },
       ),
     }));

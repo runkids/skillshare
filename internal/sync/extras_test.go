@@ -1822,3 +1822,26 @@ func TestExtraDeliveries_TransformCollision(t *testing.T) {
 		t.Errorf("deliveries: %v", got)
 	}
 }
+
+func TestSyncExtraDir_FullFolderInPlaceIsNotOfferedForce(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		src, tgt := setupExtrasTest(t, map[string]string{"a.md": "new"})
+		if err := os.MkdirAll(filepath.Join(tgt, "a.md", "mine"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		got, err := syncExtraDir(src, tgt, mode, config.ExtraTargetConfig{Path: tgt}, nil, ExtraSyncOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Skipped != 1 || got.Explained != 1 || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], FolderBlocksReason) {
+			t.Errorf("%s: want one skip that says to move the folder out, got %+v", mode, got)
+		}
+	}
+}
+
+func TestCheckSyncStatus_SourceFolderIsTheTarget(t *testing.T) {
+	src, _ := setupExtrasTest(t, map[string]string{"a.md": "mine"})
+	if got := CheckSyncStatus([]string{"a.md"}, src, src, "merge", false, nil); got != "drift" {
+		t.Errorf("status = %q, want drift, as sync refuses this folder", got)
+	}
+}

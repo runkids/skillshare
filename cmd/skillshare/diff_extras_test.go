@@ -324,3 +324,73 @@ func TestCollectExtrasDiff_SourceThatLinksToTheTargetFile(t *testing.T) {
 		t.Errorf("suggested sync %v, --force %v: %+v", plain, force, single)
 	}
 }
+
+// No sync solves these, not even with --force, so diff must not suggest one.
+func TestCollectExtrasDiff_SuggestsNoSyncThatCannotHelp(t *testing.T) {
+	if !sync.CanCreateFileLink() {
+		t.Skip("file links unavailable")
+	}
+	ext := t.TempDir()
+	writeTestFile(t, ext, "extension.yaml", "run: [sed, s/x/y/]\noutput_ext: md\n")
+	mkdir := func(t *testing.T, path string) {
+		if err := os.MkdirAll(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(t *testing.T, to, at string) {
+		if err := os.Symlink(to, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, tt := range map[string]struct {
+		file   string
+		target config.ExtraTargetConfig
+		setup  func(t *testing.T, src, target string)
+		reason string
+	}{
+		"source folder is the target folder": {setup: func(t *testing.T, src, target string) {
+			writeTestFile(t, target, "a.md", "mine")
+			if err := os.Remove(src); err != nil {
+				t.Fatal(err)
+			}
+			link(t, target, src)
+		}, reason: sync.OwnSourceReason},
+		"copy of a link to a folder": {target: config.ExtraTargetConfig{Mode: "copy"}, setup: func(t *testing.T, src, target string) {
+			link(t, t.TempDir(), filepath.Join(src, "a"))
+			mkdir(t, filepath.Join(target, "a"))
+		}, reason: sync.FolderLinkCopiedReason},
+		"converted file is the source": {target: config.ExtraTargetConfig{Mode: "copy", Extension: ext}, setup: func(t *testing.T, src, target string) {
+			writeTestFile(t, target, "a.md", "x")
+			link(t, filepath.Join(target, "a.md"), filepath.Join(src, "a.md"))
+		}, reason: sync.OwnSourceReason},
+		"converted folder holds the source": {target: config.ExtraTargetConfig{Mode: "copy", Extension: ext}, setup: func(t *testing.T, src, target string) {
+			mkdir(t, filepath.Join(target, "a.md"))
+			writeTestFile(t, filepath.Join(target, "a.md"), "in.md", "x")
+			link(t, filepath.Join(target, "a.md", "in.md"), filepath.Join(src, "a.md"))
+		}, reason: sync.OwnSourceReason},
+		"flattened onto a full folder": {target: config.ExtraTargetConfig{Flatten: true}, setup: func(t *testing.T, src, target string) {
+			mkdir(t, filepath.Join(src, "sub"))
+			writeTestFile(t, filepath.Join(src, "sub"), "a.md", "new")
+			mkdir(t, filepath.Join(target, "a.md", "mine"))
+		}, reason: sync.FolderBlocksReason},
+		"import into a linked folder": {file: "a.md", target: config.ExtraTargetConfig{Mode: "import"}, setup: func(t *testing.T, src, target string) {
+			writeTestFile(t, src, "a.md", "new")
+			link(t, t.TempDir(), filepath.Join(target, "a.md"))
+		}, reason: sync.FolderBlocksReason},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			src, target := t.TempDir(), t.TempDir()
+			tt.setup(t, src, target)
+			tt.target.Path = target
+			extra := config.ExtraConfig{Name: "rules", File: tt.file, Targets: []config.ExtraTargetConfig{tt.target}}
+			for _, when := range []string{"before", "after --force"} {
+				got := collectExtrasDiff([]config.ExtraConfig{extra}, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
+				if plain, force := extrasDiffNext(got); plain || force || got[0].synced || len(got[0].items) != 1 || got[0].items[0].reason != tt.reason {
+					t.Errorf("%s: suggested sync %v, --force %v, want none for %q: %+v", when, plain, force, tt.reason, got)
+				}
+				sync.RunExtraTargets(extra, src, sync.ExtraRunOptions{Force: true, ResolvePath: config.ExpandPath, ResolveExtension: func(e string) (*sync.ExtensionSpec, error) { return resolveExtension(e, "") }})
+			}
+		})
+	}
+}

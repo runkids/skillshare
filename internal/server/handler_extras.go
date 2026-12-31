@@ -378,6 +378,9 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	if syncpkg.LeftSymlinkMode(mode, targetDir, sourceDir) {
 		return []extrasDiffItem{{Action: "update", File: filepath.Base(targetDir), Reason: syncpkg.FolderLinkReason}}
 	}
+	if syncpkg.ExtraOverlapsSource(targetDir, sourceDir) {
+		return []extrasDiffItem{{Action: "update", File: filepath.Base(targetDir), Reason: syncpkg.OwnSourceReason}}
+	}
 	var items []extrasDiffItem
 	seen := make(map[string]string)
 	outputExt := ""
@@ -394,6 +397,14 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 		}
 		sourceFile := filepath.Join(sourceDir, rel)
 		targetFile := filepath.Join(targetDir, tgtRel)
+		inPlace, reason := syncpkg.ExtraFilePlace(sourceFile, targetFile, mode, spec != nil)
+		if inPlace {
+			continue
+		}
+		if reason != "" {
+			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: reason})
+			continue
+		}
 
 		info, err := os.Lstat(targetFile)
 		if err != nil {
@@ -403,13 +414,6 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 				File:   rel,
 				Reason: "missing in target",
 			})
-			continue
-		}
-		if spec == nil && syncpkg.HoldsSource(targetFile, sourceFile) {
-			continue // sync leaves the source itself as it is
-		}
-		if reason := syncpkg.ExtraFolderInPlace(targetFile, spec != nil); reason != "" {
-			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: reason})
 			continue
 		}
 

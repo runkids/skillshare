@@ -34,6 +34,15 @@ const (
 	extraFolderHoldsOwnFilesReason = sync.ExtraFolderHoldsOwnFiles + " (move them out first)"
 )
 
+// extraNeedsUser holds the reasons that no sync solves, not even with --force.
+var extraNeedsUser = map[string]bool{
+	extraFolderHoldsOwnFilesReason: true,
+	sync.UnreadableExtraReason:     true,
+	sync.FolderBlocksReason:        true,
+	sync.OwnSourceReason:           true,
+	sync.FolderLinkCopiedReason:    true,
+}
+
 type extraDiffItem struct {
 	action string // "add", "remove", "modify"
 	file   string // relative path
@@ -104,6 +113,12 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				continue
 			}
 
+			if sync.ExtraOverlapsSource(t.Path, sourceDir) {
+				r.items = []extraDiffItem{{action: "modify", file: filepath.Base(t.Path), reason: sync.OwnSourceReason}}
+				results = append(results, r)
+				continue
+			}
+
 			spec, err := resolveExtension(t.Extension, extensionsDir)
 			if err != nil {
 				r.errMsg = err.Error()
@@ -125,13 +140,25 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				if prev != "" {
 					continue
 				}
+				sourceFile := filepath.Join(sourceDir, rel)
+				targetFile := filepath.Join(t.Path, tgtRel)
+				current, reason := sync.ExtraFilePlace(sourceFile, targetFile, mode, spec != nil)
+				if current {
+					continue
+				}
+				if reason != "" {
+					if reason == sync.FolderInPlaceReason {
+						reason += " (sync extras --force to replace)"
+					}
+					r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: reason})
+					allSynced = false
+					continue
+				}
 				if os.IsNotExist(dirErr) {
 					r.items = append(r.items, extraDiffItem{action: "add", file: tgtRel, reason: "target directory missing"})
 					allSynced = false
 					continue
 				}
-				sourceFile := filepath.Join(sourceDir, rel)
-				targetFile := filepath.Join(t.Path, tgtRel)
 
 				tInfo, statErr := os.Lstat(targetFile)
 				if statErr != nil {
@@ -140,17 +167,6 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 						file:   tgtRel,
 						reason: "missing in target",
 					})
-					allSynced = false
-					continue
-				}
-				if spec == nil && sync.HoldsSource(targetFile, sourceFile) {
-					continue // sync leaves the source itself as it is
-				}
-				if reason := sync.ExtraFolderInPlace(targetFile, spec != nil); reason != "" {
-					if reason == sync.FolderInPlaceReason {
-						reason += " (sync extras --force to replace)"
-					}
-					r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: reason})
 					allSynced = false
 					continue
 				}
@@ -303,8 +319,7 @@ func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
 			switch {
 			case strings.Contains(item.reason, "--force"):
 				force = true
-			case item.reason == sync.UnreadableExtraReason, item.reason == sync.FolderBlocksReason, item.reason == sync.OwnSourceReason, item.reason == extraFolderHoldsOwnFilesReason:
-			default:
+			case !extraNeedsUser[item.reason]:
 				plain = true
 			}
 		}

@@ -659,14 +659,14 @@ describe('extraGroups', () => {
   });
 
   it.each([
-    ['a folder is in its place', ['sync.row.kept', 0], ['sync.row.forceReplace', 1]],
+    ['a folder is in its place', ['sync.row.extraFolderInPlace', 0], ['sync.row.extraUpdate', 1]],
     [
       'a folder is in its place; move it out first',
       ['sync.row.extraFolderInPlace', 0],
       ['sync.row.extraFolderInPlace', 0],
     ],
     [
-      'is its own source; use a different source or target folder',
+      'overlaps its own source; use a different source or target folder',
       ['sync.row.extraOwnSource', 0],
       ['sync.row.extraOwnSource', 0],
     ],
