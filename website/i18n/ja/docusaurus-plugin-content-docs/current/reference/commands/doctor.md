@@ -279,7 +279,7 @@ Extras が設定されている場合、以下を検証します。
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md
-!           → ~/.claude/rules: 1 file out of sync (a.md missing in target)
+!           → ~/.claude/rules: 1 file out of sync: a.md missing in target
 ```
 
 ### MCP

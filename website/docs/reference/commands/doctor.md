@@ -280,7 +280,7 @@ When extras are configured, verifies:
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md
-!           → ~/.claude/rules: 1 file out of sync (a.md missing in target)
+!           → ~/.claude/rules: 1 file out of sync: a.md missing in target
 ```
 
 ### MCP

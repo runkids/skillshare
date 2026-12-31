@@ -102,14 +102,17 @@ func TestExtrasDiffNext_SuggestsTheSyncThatReplacesTheFile(t *testing.T) {
 		folderSource bool
 		plain, force bool
 	}{
-		"copy mode":                  {mode: "copy", links: true, force: true},
+		"copy mode":                  {mode: "copy", force: true},
 		"local file in merge mode":   {mode: "merge", links: true, force: true},
 		"leftover copy, links again": {mode: "merge", links: true, recorded: true, plain: true},
 		"copy in place of a link":    {mode: "merge", recorded: true, plain: true},
 		"local file, no links":       {mode: "merge", force: true},
-		"cannot be compared":         {mode: "copy", links: true, folderSource: true},
+		"cannot be compared":         {mode: "copy", folderSource: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			if tt.links && !sync.CanCreateFileLink() {
+				t.Skip("file links unavailable")
+			}
 			defer sync.SetFileLinksForTest(tt.links)()
 			src, target := t.TempDir(), t.TempDir()
 			writeTestFile(t, target, "a.md", "old")
