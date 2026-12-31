@@ -12,8 +12,8 @@ skillshare is a Go CLI with a React dashboard and a Docusaurus documentation sit
 
 - **Use executable evidence.** Verify facts that affect conclusions or implementation against current source, configuration, installed versions, or actual command output. Distinguish facts, assumptions, and uncertainty.
 - **Preserve user changes and keep scope minimal.** Inspect the working tree before editing, then trace relevant definitions, callers, tests, and existing patterns. Never overwrite unrelated changes or perform opportunistic cleanup.
-- **Keep the docs true.** When documentation disagrees with code, verify the code and fix the stale documentation in the same task. Update a topic whenever a change alters behavior it describes. Put completed milestone logs in `wiki/history/` and add them to the index. Run `python3 scripts/ai-context.py check` after documentation changes. The maintenance procedure is in the `ai-context` topic.
-- **Run commands in the correct environment.** Execute the skillshare CLI, Go builds/tests, UI tooling, and website tooling inside the devcontainer. The host is only for file edits, read-only searches, Git inspection, the context-router check and the read-only disk report. Load `testing` before execution or debugging.
+- **Keep the docs true.** When documentation disagrees with code, verify the code and fix the stale documentation in the same task. Update a topic whenever a change alters behavior it describes. Put completed milestone logs in `wiki/history/` and add them to the index. Run `make docs-check` after documentation changes. The maintenance procedure is in the `ai-context` topic.
+- **Run commands in the correct environment.** Execute the skillshare CLI, Go builds/tests, UI tooling, and website tooling inside the devcontainer. The host is only for file edits, read-only searches, Git inspection, documentation checks and the read-only disk report. Load `testing` before execution or debugging.
 - **Isolate parallel work.** Use a separate branch and worktree per writer. Prefer the `cow-worktree` skill when installed. Reuse your assigned worktree or create one with `git worktree add` if none is assigned. When disk space runs low, run `make devc-disk` on the host to inspect usage before considering cleanup.
 - **Protect local data.** Before authorized worktree removal, confirm work is finished, saved and merged. Stop all writers, check Git status and inventory every ignored file, even inside caches. Keep the worktree if dirty, the inventory is incomplete or any ignored files remain. Never force removal.
 - **Verify in proportion to risk.** Start with the narrowest check that proves the change. Reproduce bugs and add regression tests when practical. Never skip, disable, or weaken validation to obtain a passing result.
@@ -43,7 +43,10 @@ These apply to automated pull request review, including Codex.
 ## Load Context Per Task
 
 ```sh
-python3 scripts/ai-context.py list      # list topics and selection guidance
+python3 scripts/ai-context.py list
+python3 scripts/ai-context.py --find <symbol>
+python3 scripts/ai-context.py --suggest "<task>"
+python3 scripts/ai-context.py --pack <topic> <topic> --budget <bytes>
 python3 scripts/ai-context.py <topic>   # print only that topic's sources
 python3 scripts/ai-context.py check     # validate paths, headings, orphans, and byte budgets
 ```
@@ -68,21 +71,21 @@ The router runs on the host and needs only Python 3.8+. On Windows, use `py` or 
 | `pull-requests` | Opening a pull request or handling its review comments, including Codex review |
 | `ai-context` | Adding, moving, or splitting wiki topics, or fixing router checks |
 
-Pick the single closest topic by default. Load a second only when a task genuinely crosses two seams. If no topic fits, read `wiki/README.md`.
+Pick the single closest topic by default. Load a second only when a task genuinely crosses two seams. For ambiguous tasks, verify `--suggest` against the table. If no topic fits, read `wiki/README.md`.
 
 To add a topic:
 
 1. Put its content in `wiki/`.
 2. Map it in `wiki/ai-context.json`.
 3. Add it to this table and `wiki/README.md`.
-4. Run `check`.
+4. Run `make docs-check`.
 
 Split an over-budget topic instead of raising its cap. Skills are workflow adapters that load topics; they are not the sole source of repository rules.
 
 ## Verification
 
 ```sh
-python3 scripts/ai-context.py check
+make docs-check  # router check and local Markdown links
 
 # Code changes: run inside the devcontainer after loading `testing`
 make check

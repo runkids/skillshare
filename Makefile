@@ -30,7 +30,7 @@ help:
 	@echo "  make verify-reset   # delete the throwaway HOME"
 	@echo "  make lint           # go vet"
 	@echo "  make fmt            # format Go files"
-	@echo "  make docs-check     # validate AI context routes and budgets"
+	@echo "  make docs-check     # validate AI context routes, budgets and local links"
 	@echo "  make check          # fmt-check + lint + test"
 	@echo "  make ui-dev         # Go API server + Vite dev server (requires local Go)"
 	@echo "  make dev-docker     # Go API in Docker + auto-rebuild (pair with: cd ui && pnpm run dev)"
@@ -153,6 +153,7 @@ fmt-check:
 
 docs-check:
 	python3 scripts/ai-context.py check
+	python3 scripts/docs/check-links.py
 
 test-herdr:
 	node --test herdr/tests/*.test.mjs
