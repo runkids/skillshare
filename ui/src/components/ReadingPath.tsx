@@ -15,6 +15,7 @@ import AgentStack from './AgentStack';
 import AgentTile from './AgentTile';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
+import { instructionsErrorMessage } from './instructions/instructionsView';
 import Pile from './Pile';
 import Tooltip from './Tooltip';
 import Wire from './Wire';
@@ -22,7 +23,7 @@ import Wire from './Wire';
 const DIRECT = 'direct';
 
 /** Every target's instruction file and the shared files it reads, in this scope. */
-function useSources(): { sources: PathSource[]; hubs: PathHub[] } | undefined {
+function useSources(): { found?: { sources: PathSource[]; hubs: PathHub[] }; error: Error | null } {
   const { isProjectMode } = useAppContext();
   const shared = useQuery({
     queryKey: queryKeys.instructions.shared,
@@ -35,8 +36,9 @@ function useSources(): { sources: PathSource[]; hubs: PathHub[] } | undefined {
     enabled: isProjectMode,
   });
   if (isProjectMode) {
-    return (
-      project.data && {
+    return {
+      error: project.error,
+      found: project.data && {
         hubs: [
           {
             key: 'project',
@@ -58,11 +60,12 @@ function useSources(): { sources: PathSource[]; hubs: PathHub[] } | undefined {
               ]
             : [],
         })),
-      }
-    );
+      },
+    };
   }
-  return (
-    shared.data && {
+  return {
+    error: shared.error,
+    found: shared.data && {
       hubs: shared.data.files.map(({ name, path }) => ({ key: name, name, path })),
       sources: shared.data.targets.map((target) => ({
         target: target.name,
@@ -75,8 +78,8 @@ function useSources(): { sources: PathSource[]; hubs: PathHub[] } | undefined {
           stale: status !== 'synced',
         })),
       })),
-    }
-  );
+    },
+  };
 }
 
 /** The drawing itself, in reading order: targets, the file each reads, the notes. */
@@ -312,9 +315,14 @@ export default function ReadingPath({
     queryFn: api.getMemoryGuidance,
     staleTime: staleTimes.extras,
   });
-  const found = useSources();
+  const { found, error } = useSources();
   const [measure, width] = useMeasure<HTMLDivElement>('clientWidth');
   // Drawn once both are here, so nothing moves after it is drawn.
+  // The dialog has nothing else to show; the Memory tab says what is wrong itself.
+  if (!found && error && page === 'instructions')
+    return (
+      <p className="px-[22px] py-5 text-[13px] text-bad">{instructionsErrorMessage(error, t)}</p>
+    );
   if (isPending || !found) return null;
   if (found.sources.length === 0) return empty;
   const picture =
@@ -374,7 +382,7 @@ export function ReadingPathDialog({ onClose }: { onClose: () => void }) {
           page="instructions"
           empty={
             <p className="px-[22px] py-5 text-[13px] text-ink-2">
-              {t(isProjectMode ? 'instructions.project.noTargets' : 'targets.emptyTitle')}
+              {t(isProjectMode ? 'instructions.project.noTargets' : 'memory.noTargets')}
             </p>
           }
         />

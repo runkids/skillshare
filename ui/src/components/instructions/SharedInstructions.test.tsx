@@ -465,6 +465,28 @@ describe('Turning a target on or off', () => {
     expect(api.removeInstructionLocation).toHaveBeenCalledWith('personal', '/h/notes');
   });
 
+  it('leaves the focus alone while a dialog is still open', async () => {
+    const at = (...targets: SharedInstructionsTarget[]) =>
+      vi.mocked(api.listSharedInstructions).mockResolvedValue({
+        files: [shared('personal')],
+        targets,
+        file_links: true,
+      });
+    const reads = [{ name: 'personal', mode: 'symlink' as const, status: 'synced' }];
+    at(target('gemini', { assigned: reads }), target('amp', { assigned: reads }));
+    vi.mocked(api.previewSharedAssign).mockResolvedValue({ changes: [], token: 't' } as never);
+    renderAt('/extras?tab=instructions');
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Restore all' }));
+    await modal();
+    (document.activeElement as HTMLElement).blur();
+    at(target('gemini'), target('amp', { assigned: reads }));
+    await client.refetchQueries({ queryKey: ['instructions'] });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^gemini/ })).toBeNull());
+    await new Promise((done) => setTimeout(done, 400));
+    expect(document.body).toHaveFocus();
+  });
+
   it('says in the list why a target was refused', async () => {
     vi.mocked(api.assignSharedInstructions).mockRejectedValue(
       new ApiError(409, 'held', {

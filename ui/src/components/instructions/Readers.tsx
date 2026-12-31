@@ -134,6 +134,7 @@ export default function Readers({
       const at = document.activeElement;
       if (
         gone &&
+        !topDialog() &&
         (at === document.body ||
           (at instanceof HTMLElement && at.dataset.key && !now.has(at.dataset.key)))
       )

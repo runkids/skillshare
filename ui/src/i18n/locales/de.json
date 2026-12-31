@@ -3907,7 +3907,7 @@
   "instructions.readers.addOne": "{target} soll {name} lesen",
   "instructions.readers.addAll": "Alle hinzufügen",
   "instructions.readers.addFolder": "In einen anderen Ordner legen",
-  "instructions.readers.behind.one": "{name} liest nicht die neueste Fassung",
+  "instructions.readers.behind.one": "Synchronisierung nötig: {name}",
   "instructions.readers.behind.other": "{count} davon müssen synchronisiert werden",
   "instructions.search.targets": "Ziele suchen",
   "instructions.search.none": "Keine passenden Ziele",

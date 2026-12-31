@@ -3907,7 +3907,7 @@
   "instructions.readers.addOne": "Hacer que {target} lea {name}",
   "instructions.readers.addAll": "Añadir todos",
   "instructions.readers.addFolder": "Ponerlo en otra carpeta",
-  "instructions.readers.behind.one": "{name} no lee la última versión",
+  "instructions.readers.behind.one": "Falta sincronizar: {name}",
   "instructions.readers.behind.other": "{count} de ellos necesitan sincronizarse",
   "instructions.search.targets": "Buscar destinos",
   "instructions.search.none": "No hay destinos que coincidan",

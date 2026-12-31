@@ -3907,7 +3907,7 @@
   "instructions.readers.addOne": "{target} فایل {name} را بخواند",
   "instructions.readers.addAll": "افزودن همه",
   "instructions.readers.addFolder": "گذاشتن در پوشه‌ای دیگر",
-  "instructions.readers.behind.one": "{name} آخرین نسخه را نمی‌خواند",
+  "instructions.readers.behind.one": "نیاز به همگام‌سازی: {name}",
   "instructions.readers.behind.other": "{count} مورد نیاز به همگام‌سازی دارند",
   "instructions.search.targets": "جستجوی هدف‌ها",
   "instructions.search.none": "هدفی مطابقت ندارد",
