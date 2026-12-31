@@ -330,6 +330,9 @@ func writeDiscoveredAgentMetadata(discovery *DiscoveryResult, agent AgentInfo, d
 }
 
 func installAgentFromDiscoveryInternal(discovery *DiscoveryResult, agent AgentInfo, destFile string, opts InstallOptions, update bool) (*InstallResult, error) {
+	if discovery.listing {
+		return nil, errNotFetched
+	}
 	if err := checkRecordable(opts.SourceDir, opts); err != nil {
 		return nil, err
 	}
@@ -846,6 +849,9 @@ func discoveredSkillSourceParts(discovery *DiscoveryResult, skill SkillInfo) (st
 }
 
 func installFromDiscoveryInternal(discovery *DiscoveryResult, skill SkillInfo, destPath string, opts InstallOptions, writeMeta bool) (*InstallResult, error) {
+	if discovery.listing {
+		return nil, errNotFetched
+	}
 	// Same derivation as Install: without it the metadata of an --into install
 	// lands in the group folder and the skill never reaches the config.
 	opts.SourceDir = skillsRootFor(destPath, opts)

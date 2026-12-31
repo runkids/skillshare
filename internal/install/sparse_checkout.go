@@ -173,6 +173,10 @@ func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visit
 	if err != nil {
 		return err
 	}
+	if len(entries) == 0 {
+		// The path leads through another link, which ls-tree does not follow.
+		return fmt.Errorf("cannot tell whether %s, which %s links to, was fetched whole", filepath.ToSlash(rel), linkPath)
+	}
 	for _, e := range entries {
 		if _, err := os.Lstat(filepath.Join(repoPath, filepath.FromSlash(e.path))); err != nil {
 			return fmt.Errorf("%s links to %s, which the sparse checkout only fetched in part", linkPath, filepath.ToSlash(rel))

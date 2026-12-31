@@ -163,6 +163,7 @@ Skills 與 MCP 伺服器分別選擇。每一類最多指定下列其中之一�
 - 與 plugin 並不擁有的 skill 或伺服器同名時，`unpack` 會停止。`--force` 會取代它；被取代的 skill 會先進入 trash，因此可以還原。
 - 自 plugin 寫入後被編輯過的 skill 或伺服器，會被 `update` 略過並回報為 `modified`。`update --force` 會覆寫它；被編輯過的 skill 會先進入 trash。
 - 會新增伺服器，或改變伺服器執行或接收的內容（command、args、URL、`env`、headers 或 bearer token）的更新會停下來，直到你確認。`unpack` 會直接加入你選的伺服器，不會詢問；但上次解開之後 plugin 才新增的伺服器除外，除非你用 `--mcp` 指名。在終端機中 Skillshare 會詢問；否則請加上 `--yes` 重新執行。確認只對所顯示的 commit 有效，因此 source 若已前進，會被拒絕。
+- 沒有終端機時（例如 CI 或排程腳本），或使用 `--json` 時，Skillshare 無法詢問。此時需要確認的 `update` 或 `unpack` 會以非零狀態結束，且不會為該 plugin 寫入任何內容；`update --all` 仍會更新其他 plugin。`skillshare plugin update --all --yes` 會在沒有人看過的情況下接受變更，因此請先用 `skillshare plugin update --all --dry-run` 列出它們。
 - `skillshare uninstall`、`move`、單一 skill 的 `update` 與 dashboard 的 SKILL.md 編輯器會拒絕處理已解開的 skill，並指回這裡。要移除其中之一，請用 `unpack` 變更選擇。
 
 ### Audit {#unpack-audit}
