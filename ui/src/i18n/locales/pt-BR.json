@@ -2559,6 +2559,7 @@
   "sync.row.extraFolderInPlace": "Há uma pasta no lugar dele. Mova-a para fora e sincronize de novo",
   "sync.row.extraOwnSource": "O destino se sobrepõe à própria origem. Use outra pasta de origem ou de destino",
   "sync.row.extraFolderLink": "Um link para uma pasta não é copiado. Use o modo merge ou uma pasta real na origem",
+  "sync.row.extraSourceFile": "A origem não é um arquivo que possa ser lido. Verifique as permissões ou para onde ela aponta",
   "sync.row.mcp.add": "Nova entrada de MCP",
   "sync.row.mcp.update": "A entrada do MCP será atualizada",
   "sync.row.mcp.adopt": "A mesma entrada já existe; o Skillshare passará a gerenciá-la",

@@ -2559,6 +2559,7 @@
   "sync.row.extraFolderInPlace": "Có một thư mục ở vị trí này. Di chuyển nó ra, rồi sync lại",
   "sync.row.extraOwnSource": "Target trùng với chính source của nó. Hãy dùng thư mục source hoặc target khác",
   "sync.row.extraFolderLink": "Link tới thư mục không được copy. Hãy dùng chế độ merge, hoặc một thư mục thật trong source",
+  "sync.row.extraSourceFile": "Source không phải là file đọc được. Hãy kiểm tra quyền, hoặc nơi nó liên kết tới",
   "sync.row.mcp.add": "Mục MCP mới",
   "sync.row.mcp.update": "Mục MCP sẽ được cập nhật",
   "sync.row.mcp.adopt": "Mục giống vậy đã có; Skillshare sẽ quản lý nó",

@@ -70,6 +70,7 @@ const (
 	FolderBlocksReason     = "a folder is in its place; move it out first"
 	OwnSourceReason        = "overlaps its own source; use a different source or target folder"
 	FolderLinkCopiedReason = "a link to a folder is not copied; use merge mode, or a real folder in the source"
+	SourceFileReason       = "its source is not a file that can be read"
 )
 
 // ExtraFilePlace judges the place of one file of a directory extra, before its
@@ -84,9 +85,11 @@ func ExtraFilePlace(srcFile, tgtFile, mode string, converted bool) (current bool
 	switch {
 	case own && !converted:
 		return true, ""
-	case own:
+	case own && folder:
 		return false, OwnSourceReason
-	case mode == "copy" && !converted && srcErr == nil && src.IsDir():
+	case mode != "merge" && srcErr != nil, converted && src.IsDir():
+		return false, SourceFileReason
+	case mode == "copy" && src != nil && src.IsDir():
 		return false, FolderLinkCopiedReason
 	case !folder:
 		return false, ""

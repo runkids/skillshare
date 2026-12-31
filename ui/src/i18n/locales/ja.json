@@ -2559,6 +2559,7 @@
   "sync.row.extraFolderInPlace": "この場所にフォルダーがあります。移動してから再度同期してください",
   "sync.row.extraOwnSource": "ターゲットが自身のソースと重なっています。別のソースまたはターゲットフォルダーを使ってください",
   "sync.row.extraFolderLink": "フォルダーへのリンクはコピーされません。merge モードを使うか、ソースに実際のフォルダーを置いてください",
+  "sync.row.extraSourceFile": "ソースは読み取れるファイルではありません。権限またはリンク先を確認してください",
   "sync.row.mcp.add": "新しい MCP エントリ",
   "sync.row.mcp.update": "MCP エントリが更新されます",
   "sync.row.mcp.adopt": "同じエントリがあるため、Skillshare の管理に切り替えます",

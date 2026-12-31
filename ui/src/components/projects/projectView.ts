@@ -121,7 +121,7 @@ export function projectHealth(
     brokenHooks.length +
     // No sync writes these extras files until the user moves something.
     projectExtrasDiff(project, extras)
-      .flatMap((d) => d.items)
+      .flatMap((d) => d.items ?? []) // the API sends null for an extra in sync
       .filter((i) => EXTRA_BLOCKED[i.reason]).length +
     mine.filter((h) => h.state === 'problem').length;
   if (conflicts > 0) return { state: 'conflict', count: conflicts };

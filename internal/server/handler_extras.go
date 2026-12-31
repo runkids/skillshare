@@ -384,7 +384,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	var items []extrasDiffItem
 	seen := make(map[string]string)
 	outputExt := ""
-	var converted func(rel, srcPath string) bool
+	var converted func(rel, srcPath string) (current, recorded bool)
 	if spec != nil {
 		outputExt = spec.OutputExt
 		converted = syncpkg.ConvertedFileMatches(targetDir)
@@ -449,8 +449,12 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 					Reason: "not a regular file",
 				})
 			} else if spec != nil {
-				if !converted(tgtRel, sourceFile) {
-					items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: "content differs"})
+				if current, _ := converted(tgtRel, sourceFile); !current {
+					reason := "content differs"
+					if syncpkg.HoldsSource(targetFile, sourceFile) {
+						reason = syncpkg.OwnSourceReason
+					}
+					items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: reason})
 				}
 			} else if equal, err := syncpkg.CompareContent(sourceFile, targetFile); err != nil {
 				items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.UnreadableExtraReason})

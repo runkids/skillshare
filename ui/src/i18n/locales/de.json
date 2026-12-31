@@ -2559,6 +2559,7 @@
   "sync.row.extraFolderInPlace": "An dieser Stelle liegt ein Ordner. Verschiebe ihn und synchronisiere erneut",
   "sync.row.extraOwnSource": "Das Ziel überschneidet sich mit seiner eigenen Quelle. Verwende einen anderen Quell- oder Zielordner",
   "sync.row.extraFolderLink": "Ein Link auf einen Ordner wird nicht kopiert. Verwende den Modus merge oder einen echten Ordner in der Quelle",
+  "sync.row.extraSourceFile": "Die Quelle ist keine lesbare Datei. Prüfe ihre Berechtigungen oder wohin sie verlinkt",
   "sync.row.mcp.add": "Neuer MCP-Eintrag",
   "sync.row.mcp.update": "MCP-Eintrag wird aktualisiert",
   "sync.row.mcp.adopt": "Gleicher Eintrag vorhanden; Skillshare verwaltet ihn",

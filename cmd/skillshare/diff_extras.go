@@ -41,6 +41,7 @@ var extraNeedsUser = map[string]bool{
 	sync.FolderBlocksReason:        true,
 	sync.OwnSourceReason:           true,
 	sync.FolderLinkCopiedReason:    true,
+	sync.SourceFileReason:          true,
 }
 
 type extraDiffItem struct {
@@ -126,7 +127,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				continue
 			}
 			outputExt := ""
-			var converted func(string, string) bool
+			var converted func(rel, srcPath string) (current, recorded bool)
 			if spec != nil {
 				outputExt = spec.OutputExt
 				converted = sync.ConvertedFileMatches(t.Path)
@@ -211,10 +212,18 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 							reason: reason,
 						})
 						allSynced = false
-					} else if converted != nil && !converted(tgtRel, sourceFile) {
-						r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: extraCopyDiffersReason})
-						allSynced = false
-					} else if converted == nil {
+					} else if converted != nil {
+						if current, recorded := converted(tgtRel, sourceFile); !current {
+							reason := extraCopyDiffersReason
+							if sync.HoldsSource(targetFile, sourceFile) {
+								reason = sync.OwnSourceReason
+							} else if recorded {
+								reason = extraCopyKeptReason
+							}
+							r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: reason})
+							allSynced = false
+						}
+					} else {
 						if equal, err := sync.CompareContent(sourceFile, targetFile); !equal {
 							reason := extraCopyDiffersReason
 							if err != nil {

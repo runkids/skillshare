@@ -2559,6 +2559,7 @@
   "sync.row.extraFolderInPlace": "这个位置有一个文件夹，请先移走再重新同步",
   "sync.row.extraOwnSource": "目标与自己的来源重叠，请改用不同的来源或目标文件夹",
   "sync.row.extraFolderLink": "指向文件夹的链接不会被复制，请改用 merge 模式，或在来源放真正的文件夹",
+  "sync.row.extraSourceFile": "来源不是可读取的文件，请检查权限，或它链接到哪里",
   "sync.row.mcp.add": "新增 MCP 条目",
   "sync.row.mcp.update": "MCP 条目将被更新",
   "sync.row.mcp.adopt": "已有相同条目，改由 Skillshare 管理",

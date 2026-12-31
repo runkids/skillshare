@@ -225,10 +225,15 @@ func (t *copyTracker) convertedMatches(rel, srcPath string) bool {
 }
 
 // ConvertedFileMatches returns a func that tells whether the converted file rel
-// in targetDir and its source are both unchanged since sync. The manifest is
-// read once, here.
-func ConvertedFileMatches(targetDir string) func(rel, srcPath string) bool {
-	return loadCopyTracker(targetDir).convertedMatches
+// in targetDir and its source are both unchanged since sync. When they are not,
+// recorded says that sync wrote or found the output before, so only --force
+// writes it; otherwise a sync may find it current. The manifest is read once, here.
+func ConvertedFileMatches(targetDir string) func(rel, srcPath string) (current, recorded bool) {
+	copies := loadCopyTracker(targetDir)
+	return func(rel, srcPath string) (current, recorded bool) {
+		_, recorded = copies.m.Sources[filepath.ToSlash(rel)]
+		return copies.convertedMatches(rel, srcPath), recorded
+	}
 }
 
 // ReplacesExtraCopy returns a func that tells whether sync replaces the regular

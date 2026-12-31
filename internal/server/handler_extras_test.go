@@ -1108,7 +1108,7 @@ func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 	}
 }
 
-func TestBuildExtrasDiffItems_CopyThatCannotBeCompared(t *testing.T) {
+func TestBuildExtrasDiffItems_CopyOfABrokenLink(t *testing.T) {
 	sourceDir, targetDir := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(targetDir, "rule.md"), []byte("copy"), 0644); err != nil {
 		t.Fatal(err)
@@ -1118,8 +1118,8 @@ func TestBuildExtrasDiffItems_CopyThatCannotBeCompared(t *testing.T) {
 	}
 
 	items := buildExtrasDiffItems([]string{"rule.md"}, sourceDir, targetDir, "copy", false, nil)
-	if len(items) != 1 || items[0].Reason != syncpkg.UnreadableExtraReason {
-		t.Fatalf("expected a copy that cannot be compared, got %+v", items)
+	if len(items) != 1 || items[0].Reason != syncpkg.SourceFileReason {
+		t.Fatalf("expected a source that cannot be read, got %+v", items)
 	}
 }
 

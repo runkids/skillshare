@@ -368,6 +368,13 @@ func TestCollectExtrasDiff_SuggestsNoSyncThatCannotHelp(t *testing.T) {
 			writeTestFile(t, filepath.Join(target, "a.md"), "in.md", "x")
 			link(t, filepath.Join(target, "a.md", "in.md"), filepath.Join(src, "a.md"))
 		}, reason: sync.OwnSourceReason},
+		"converted from a broken link": {target: config.ExtraTargetConfig{Mode: "copy", Extension: ext}, setup: func(t *testing.T, src, target string) {
+			link(t, filepath.Join(src, "gone.md"), filepath.Join(src, "a.md"))
+			mkdir(t, filepath.Join(target, "a.md", "mine"))
+		}, reason: sync.SourceFileReason},
+		"copy of a broken link": {target: config.ExtraTargetConfig{Mode: "copy"}, setup: func(t *testing.T, src, target string) {
+			link(t, filepath.Join(src, "gone.md"), filepath.Join(src, "a.md"))
+		}, reason: sync.SourceFileReason},
 		"flattened onto a full folder": {target: config.ExtraTargetConfig{Flatten: true}, setup: func(t *testing.T, src, target string) {
 			mkdir(t, filepath.Join(src, "sub"))
 			writeTestFile(t, filepath.Join(src, "sub"), "a.md", "new")
@@ -392,5 +399,30 @@ func TestCollectExtrasDiff_SuggestsNoSyncThatCannotHelp(t *testing.T) {
 				sync.RunExtraTargets(extra, src, sync.ExtraRunOptions{Force: true, ResolvePath: config.ExpandPath, ResolveExtension: func(e string) (*sync.ExtensionSpec, error) { return resolveExtension(e, "") }})
 			}
 		})
+	}
+}
+
+// Plain sync keeps an output it wrote before, so only --force brings in the change.
+func TestCollectExtrasDiff_ChangedConvertedFileNeedsForce(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	ext, src, target := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, ext, "extension.yaml", "run: [cat]\noutput_ext: md\n")
+	writeTestFile(t, src, "a.md", "old")
+	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy", Extension: ext}}}
+	run := func(force bool) {
+		sync.RunExtraTargets(extra, src, sync.ExtraRunOptions{Force: force, ResolvePath: config.ExpandPath, ResolveExtension: func(e string) (*sync.ExtensionSpec, error) { return resolveExtension(e, "") }})
+	}
+	diff := func() []extraDiffResult {
+		return collectExtrasDiff([]config.ExtraConfig{extra}, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
+	}
+	run(false)
+	writeTestFile(t, src, "a.md", "new")
+	run(false)
+	if plain, force := extrasDiffNext(diff()); plain || !force {
+		t.Errorf("suggested sync %v, --force %v; want only --force", plain, force)
+	}
+	run(true)
+	if got := diff(); !got[0].synced {
+		t.Errorf("after --force: %+v", got)
 	}
 }

@@ -255,6 +255,7 @@ export const EXTRA_BLOCKED: Record<string, string | undefined> = {
   'overlaps its own source; use a different source or target folder': 'sync.row.extraOwnSource',
   'a link to a folder is not copied; use merge mode, or a real folder in the source':
     'sync.row.extraFolderLink',
+  'its source is not a file that can be read': 'sync.row.extraSourceFile',
 };
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';

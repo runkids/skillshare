@@ -2559,6 +2559,7 @@
   "sync.row.extraFolderInPlace": "Ada folder di tempatnya. Pindahkan dulu, lalu sinkronkan lagi",
   "sync.row.extraOwnSource": "Target tumpang tindih dengan sumbernya sendiri. Gunakan folder sumber atau target yang lain",
   "sync.row.extraFolderLink": "Tautan ke folder tidak disalin. Gunakan mode merge, atau folder asli di sumber",
+  "sync.row.extraSourceFile": "Sumber bukan file yang dapat dibaca. Periksa izinnya, atau ke mana tautannya mengarah",
   "sync.row.mcp.add": "Entri MCP baru",
   "sync.row.mcp.update": "Entri MCP akan diperbarui",
   "sync.row.mcp.adopt": "Entri yang sama sudah ada; Skillshare akan mengelolanya",
