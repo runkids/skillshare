@@ -79,6 +79,14 @@
   :root[data-theme='playful'] .ss-inp.err {
     box-shadow: 3px 3px 0 var(--bad);
   }
+  /* Keep Reveal's clipping during collapse, with room for the Sync list shadow. */
+  :root[data-theme='playful'] .ss-collapse > :has(> .ss-srows) {
+    overflow: clip;
+    overflow-clip-margin: 3px;
+  }
+  :root[data-theme='playful'] .ss-cost-table .ss-lh button {
+    text-transform: inherit;
+  }
   :root[data-theme='playful'] .ss-lh {
     background: transparent;
     border-bottom: 2px solid var(--line);
