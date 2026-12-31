@@ -176,8 +176,9 @@ type UnpackRequest struct {
 	// AcceptAudit unpacks skills whose audit findings would block, and records
 	// those findings as accepted so a later update does not stop on them.
 	AcceptAudit bool
-	// ConfirmMCP applies a change to what a server runs (its command, args or
-	// URL); without it the unpack fails with ErrMCPChangeUnconfirmed.
+	// ConfirmMCP applies a change to what a server runs or receives (its command,
+	// args, URL, env, headers or bearer token); without it the unpack fails with
+	// ErrMCPChangeUnconfirmed.
 	ConfirmMCP     bool
 	AuditThreshold string
 	// Commit, when set, is the commit the caller reviewed: the unpack fails with
@@ -195,6 +196,9 @@ type ItemAction struct {
 	Action  string   `json:"action"` // "install", "update", "remove", "up_to_date", "skipped", "blocked", "modified", "conflict"
 	Reason  string   `json:"reason,omitempty"`
 	Details []string `json:"details,omitempty"`
+	// Confirm marks a server that changes, or that an update adds, which applies
+	// only once confirmed.
+	Confirm bool `json:"confirm,omitempty"`
 }
 
 // UnpackResult summarizes an unpack (or dry-run unpack) operation.
@@ -244,8 +248,9 @@ type UpdateOptions struct {
 	Force       bool
 	SkipAudit   bool
 	AcceptAudit bool
-	// ConfirmMCP applies a change to what a server runs; without it such a
-	// bundle ends "needs_confirm" with nothing written.
+	// ConfirmMCP applies a change to what a server runs or receives, and adds
+	// servers new in the plugin; without it such a bundle ends "needs_confirm"
+	// with nothing written.
 	ConfirmMCP     bool
 	AuditThreshold string
 	// Commit, when set, is the commit the caller reviewed: a bundle whose source

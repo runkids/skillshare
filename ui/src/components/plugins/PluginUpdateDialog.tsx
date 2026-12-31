@@ -13,7 +13,7 @@ import ProgressBar from '../ProgressBar';
 import { plural, useT } from '../../i18n';
 import { shortenPath } from '../../lib/paths';
 import { keyedMessage } from './outcomeText';
-import { PluginTile, Toggle, VersionChange } from './PluginList';
+import { AddedComponents, PluginTile, Toggle, VersionChange } from './PluginList';
 import {
   herdrPackageTest,
   installedVersion,
@@ -127,6 +127,7 @@ export default function PluginUpdateDialog({
             version: c.binding?.version,
             commit: c.binding?.commit,
             note: keyedMessage(t, c),
+            added: c.addedComponents ?? [],
           }))}
         >
           {others.map((g) => (
@@ -203,6 +204,8 @@ type Found = {
   version?: string;
   commit?: string;
   note: string;
+  /** What the plugin includes now and did not in the installed version. */
+  added: string[];
 };
 
 /** The dialog's header as on the Skills update page: a tile for the state, then what is happening. */
@@ -337,6 +340,7 @@ function Picking({
               const on = pickedOf(name).length > 0;
               const { moves, shared } = versionMoves(inventory, name, rows);
               const note = rows.find((c) => c.note)?.note;
+              const added = [...new Set(rows.flatMap((c) => c.added))];
               return (
                 <div key={name} className="ss-r items-start py-3">
                   <span className="flex h-[34px] flex-none items-center gap-3">
@@ -395,6 +399,7 @@ function Picking({
                         </span>
                       ))}
                     {note && <span className="text-xs text-ink-3">{note}</span>}
+                    <AddedComponents names={added} />
                   </span>
                 </div>
               );

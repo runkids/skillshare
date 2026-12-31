@@ -216,6 +216,11 @@ function Group({ members, ...props }: Props & { members: string[] }) {
                 members.join(', ')
               )}
             </span>
+            {!expanded && (
+              <AddedComponents
+                names={[...new Set(members.flatMap((m) => addedIn(props.updates?.[m] ?? {})))]}
+              />
+            )}
           </span>
         </span>
         <button
@@ -424,6 +429,8 @@ function Row({
                 {source && !nested && <span className="font-mono">{shortenPath(source)}</span>}
               </span>
             )}
+            {/* Here too, as the selection bar updates without opening the review. */}
+            <AddedComponents names={addedIn(checked)} />
           </span>
         </span>
         {only && (
@@ -568,6 +575,21 @@ function Row({
         </div>
       </Reveal>
     </>
+  );
+}
+
+const addedIn = (updates: Record<PluginTarget, PluginUpdate>) => [
+  ...new Set(Object.values(updates).flatMap((u) => u.addedComponents ?? [])),
+];
+
+/** What a new version includes that the installed one did not, such as hooks, which run commands. */
+export function AddedComponents({ names }: { names: string[] }) {
+  const t = useT();
+  if (names.length === 0) return null;
+  return (
+    <span className="text-xs text-warn">
+      {t('plugins.addedComponents')} {names.join(' · ')}
+    </span>
   );
 }
 
