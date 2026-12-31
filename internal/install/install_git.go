@@ -115,6 +115,21 @@ func UsedTokenAuth(extraEnv []string) bool {
 	return false
 }
 
+// gitAskedForLogin matches git finding no login for an address. After a refused
+// one it says "Authentication failed" instead.
+var gitAskedForLogin = regexp.MustCompile(`could not read (?:Username|Password) for '([^']+)'`)
+
+// UnsentTokenHint explains why git never sent the token it was given (see
+// authEnv), or returns "" when stderr does not say so.
+func UnsentTokenHint(stderr string) string {
+	m := gitAskedForLogin.FindStringSubmatch(stderr)
+	if m == nil {
+		return ""
+	}
+	return "the token was not sent to " + m[1] + "\n" +
+		"It goes only to the address in the repository URL: if a redirect or an insteadOf rule changed it, put the new one in the URL. Git must be 2.31 or later."
+}
+
 // Git translates progress labels, but keeps the percentage and object counts.
 // The remote also emits two summaries without percentages.
 var gitProgressLine = regexp.MustCompile(`(?m)^((remote: )?[^:\n]+: +[0-9]{1,3}% \([0-9]+/[0-9]+\)|` +
@@ -132,6 +147,9 @@ func WrapGitError(stderr string, err error, tokenAuthAttempted bool) error {
 	}
 	if IsAuthError(s) {
 		if tokenAuthAttempted {
+			if hint := UnsentTokenHint(s); hint != "" {
+				return fmt.Errorf("authentication failed — %s\n       %s", strings.ReplaceAll(hint, "\n", "\n       "), s)
+			}
 			return fmt.Errorf("authentication failed — token rejected, check permissions and expiry\n       %s", s)
 		}
 		return fmt.Errorf("authentication required — options:\n"+

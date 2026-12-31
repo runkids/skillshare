@@ -81,9 +81,7 @@ func Fetch(repoPath string) error {
 func FetchWithEnv(repoPath string, extraEnv []string) error {
 	cmd := gitenv.Command("fetch")
 	cmd.Dir = repoPath
-	if len(extraEnv) > 0 {
-		cmd.Env = append(cmd.Env, extraEnv...)
-	}
+	cmd.Env = append(append(cmd.Env, "LC_ALL=C"), extraEnv...) // WrapGitError reads English
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		// Resolve the default fetch remote locally, including a non-origin upstream.
@@ -176,9 +174,7 @@ func extractNumber(s string) int {
 func runGitWithProgress(repoPath string, args []string, extraEnv []string, onProgress func(string)) error {
 	cmd := gitenv.Command(args...)
 	cmd.Dir = repoPath
-	if len(extraEnv) > 0 {
-		cmd.Env = append(cmd.Env, extraEnv...)
-	}
+	cmd.Env = append(append(cmd.Env, "LC_ALL=C"), extraEnv...) // WrapGitError reads English
 
 	tokenAuth := install.UsedTokenAuth(extraEnv)
 
@@ -1161,6 +1157,7 @@ func runRemoteLsRemote(args []string, extraEnv []string) (string, error) {
 
 	cmd := gitenv.CommandContext(ctx, append([]string{"ls-remote"}, args...)...)
 	cmd.Env = append(cmd.Env,
+		"LC_ALL=C", // WrapGitError reads English
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"SSH_ASKPASS=",
