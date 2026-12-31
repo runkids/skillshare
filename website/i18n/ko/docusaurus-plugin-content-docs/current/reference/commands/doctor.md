@@ -275,7 +275,7 @@ extras가 구성된 경우 다음을 검증합니다:
 - 각 extra에 대한 source 디렉터리 존재 여부
 - target 디렉터리 접근 가능 여부
 - 디렉터리 target 안의 깨진 심볼릭 링크(error)
-- source와 다른 파일. `skillshare diff`와 같은 방식으로 판단합니다. `flatten` 또는 `extension`을 설정한 target은 비교하지 않습니다.
+- source와 다른 파일. `skillshare diff`와 같은 방식으로 판단합니다. `flatten` 또는 `extension`을 설정한 target은 `skillshare extras list`처럼 전체 상태만 표시합니다.
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md

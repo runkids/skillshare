@@ -275,7 +275,7 @@ Khi extras được cấu hình, xác minh:
 - Thư mục source tồn tại cho mỗi extra
 - Thư mục target truy cập được
 - Symlink bị hỏng trong mỗi directory target (lỗi)
-- File khác với source, như `skillshare diff` báo cáo chúng. Các target có `flatten` hoặc `extension` không được so sánh.
+- File khác với source, như `skillshare diff` báo cáo chúng. Với target có `flatten` hoặc `extension`, doctor chỉ hiển thị trạng thái chung, giống như `skillshare extras list`.
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md

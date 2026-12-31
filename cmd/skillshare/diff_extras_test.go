@@ -8,6 +8,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/sync"
+	"skillshare/internal/utils"
 )
 
 func TestCollectExtrasDiff_SymlinkModeChecksTheFolderLink(t *testing.T) {
@@ -90,6 +91,65 @@ func TestCollectExtrasDiff_SaysALinkElsewhereNeedsForce(t *testing.T) {
 		if plain, force := extrasDiffNext(got); plain || !force {
 			t.Errorf("%s: plain sync suggested %v, --force %v; only --force replaces the link", mode, plain, force)
 		}
+	}
+}
+
+func TestExtrasDiffNext_SuggestsTheSyncThatReplacesTheFile(t *testing.T) {
+	for name, tt := range map[string]struct {
+		mode         string
+		links        bool // whether file links are available
+		recorded     bool // whether sync recorded the target file as its copy
+		folderSource bool
+		plain, force bool
+	}{
+		"copy mode":                  {mode: "copy", links: true, force: true},
+		"local file in merge mode":   {mode: "merge", links: true, force: true},
+		"leftover copy, links again": {mode: "merge", links: true, recorded: true, plain: true},
+		"copy in place of a link":    {mode: "merge", recorded: true, plain: true},
+		"local file, no links":       {mode: "merge", force: true},
+		"cannot be compared":         {mode: "copy", links: true, folderSource: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer sync.SetFileLinksForTest(tt.links)()
+			src, target := t.TempDir(), t.TempDir()
+			writeTestFile(t, target, "a.md", "old")
+			if tt.folderSource {
+				if err := os.Symlink(t.TempDir(), filepath.Join(src, "a.md")); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			} else {
+				writeTestFile(t, src, "a.md", "new")
+			}
+			if tt.recorded {
+				sum, err := utils.FileHash(filepath.Join(target, "a.md"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := sync.WriteManifest(target, &sync.Manifest{Managed: map[string]string{"a.md": sum}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: tt.mode}}}}
+
+			got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+			if len(got) != 1 || len(got[0].items) != 1 {
+				t.Fatalf("want one difference, got %+v", got)
+			}
+			if plain, force := extrasDiffNext(got); plain != tt.plain || force != tt.force {
+				t.Errorf("suggested sync %v, --force %v; want %v, %v (%s)", plain, force, tt.plain, tt.force, got[0].items[0].reason)
+			}
+			// The suggestion holds only if that sync resolves the difference.
+			if tt.plain || tt.force {
+				sync.RunExtraTargets(extras[0], src, sync.ExtraRunOptions{Force: tt.force, ResolvePath: config.ExpandPath})
+				if got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }); !got[0].synced {
+					t.Errorf("still out of sync after the suggested command: %+v", got[0].items)
+				}
+			}
+			detail := diffTUIModel{}.buildExtraDetail(diffExtraItem{result: got[0]})
+			if strings.Contains(detail, "skillshare sync extras\n") != tt.plain || strings.Contains(detail, "skillshare sync extras --force\n") != tt.force {
+				t.Errorf("details suggest another command:\n%s", detail)
+			}
+		})
 	}
 }
 

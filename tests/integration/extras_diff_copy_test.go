@@ -51,13 +51,15 @@ func TestExtras_DiffExtrasCopy(t *testing.T) {
 	rules := readRules(t)
 	if rules.Synced || len(rules.Items) != 1 ||
 		rules.Items[0].Action != "modify" || rules.Items[0].File != "a.md" ||
-		rules.Items[0].Reason != "content differs" {
+		rules.Items[0].Reason != "content differs (sync extras --force -g to replace)" {
 		t.Errorf("expected modified copy: %+v", rules)
 	}
 
 	plain := sb.RunCLI("diff", "--no-tui", "-g")
 	plain.AssertSuccess(t)
 	plain.AssertAnyOutputContains(t, "a.md  content differs")
+	plain.AssertAnyOutputContains(t, "skillshare sync extras --force -g")
+	plain.AssertOutputNotContains(t, "skillshare sync extras -g")
 	sb.RunCLI("doctor", "--json", "-g").AssertAnyOutputContains(t, "a.md content differs")
 
 	sb.WriteFile(rule, "first")

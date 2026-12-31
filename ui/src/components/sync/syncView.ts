@@ -242,6 +242,8 @@ export function resourceGroups(
 
 // A regular file where a link belongs, or a copy that differs, is only overwritten with force (syncOneExtraFile).
 const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
+/** The server's reason for a copy it could not read or compare: kept like an edited one, with no file to compare. */
+const UNREADABLE = 'cannot compare contents';
 /** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reason for a symlink-mode folder that links elsewhere. */
@@ -288,7 +290,7 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
                     text: 'sync.row.extraHoldsOwnFiles',
                     counts: false,
                   } as const)
-                : linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason)
+                : linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason) || i.reason === UNREADABLE
                   ? editedRow(force, linksElsewhere(i.reason))
                   : {
                       icon: i.action === 'update' ? 'update' : 'add',

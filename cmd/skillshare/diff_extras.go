@@ -22,6 +22,15 @@ type extraDiffResult struct {
 	items      []extraDiffItem
 }
 
+// Diff reasons for a file in the place of a link or a copy. The Kept ones are
+// for files that a plain sync leaves alone.
+const (
+	localExtraFileReason     = "not a symlink (local file)"
+	localExtraFileKeptReason = "not a symlink (local file; sync extras --force to replace)"
+	extraCopyDiffersReason   = "content differs"
+	extraCopyKeptReason      = "content differs (sync extras --force to replace)"
+)
+
 type extraDiffItem struct {
 	action string // "add", "remove", "modify"
 	file   string // relative path
@@ -100,6 +109,7 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				outputExt = spec.OutputExt
 				converted = sync.ConvertedFileMatches(t.Path)
 			}
+			replaces := sync.ReplacesExtraCopy(t.Path, t.EffectiveMode())
 			_, dirErr := os.Stat(t.Path)
 			seen := make(map[string]string)
 			allSynced := true
@@ -144,30 +154,18 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 							allSynced = false
 						}
 					} else {
+						reason := localExtraFileReason
+						if !replaces(tgtRel) {
+							reason = localExtraFileKeptReason
+						}
 						r.items = append(r.items, extraDiffItem{
 							action: "modify",
 							file:   tgtRel,
-							reason: "not a symlink (local file)",
+							reason: reason,
 						})
 						allSynced = false
 					}
 				case "copy":
-					if tInfo.Mode().IsRegular() && t.Extension == "" {
-						equal, err := sync.CompareContent(sourceFile, targetFile)
-						if err != nil || !equal {
-							reason := "content differs"
-							if err != nil {
-								reason = "cannot compare contents"
-							}
-							file := rel
-							if t.Flatten {
-								file = filepath.Base(rel)
-							}
-							r.items = append(r.items, extraDiffItem{action: "modify", file: file, reason: reason})
-							allSynced = false
-						}
-						continue
-					}
 					if !tInfo.Mode().IsRegular() {
 						reason := "not a regular file"
 						if utils.IsLinkMode(targetFile, tInfo.Mode()) && sync.KeepsLink(targetFile, sourceDir, sourceFile) {
@@ -180,8 +178,19 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 						})
 						allSynced = false
 					} else if converted != nil && !converted(tgtRel, sourceFile) {
-						r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: "content differs"})
+						r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: extraCopyDiffersReason})
 						allSynced = false
+					} else if converted == nil {
+						if equal, err := sync.CompareContent(sourceFile, targetFile); !equal {
+							reason := extraCopyDiffersReason
+							if err != nil {
+								reason = sync.UnreadableExtraReason
+							} else if !replaces(tgtRel) {
+								reason = extraCopyKeptReason
+							}
+							r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: reason})
+							allSynced = false
+						}
 					}
 				}
 			}
@@ -266,14 +275,16 @@ func renderExtrasDiffPlain(results []extraDiffResult, scopeFlag string) int {
 }
 
 // extrasDiffNext reports whether a plain sync has something to do for results,
-// and whether something waits for --force, which its reason then names.
+// and whether something waits for --force, which its reason then names. Neither
+// helps with files that cannot be compared.
 func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
 	for _, r := range results {
 		plain = plain || r.errMsg != ""
 		for _, item := range r.items {
-			if strings.Contains(item.reason, "--force") {
+			switch {
+			case strings.Contains(item.reason, "--force"):
 				force = true
-			} else {
+			case item.reason != sync.UnreadableExtraReason:
 				plain = true
 			}
 		}

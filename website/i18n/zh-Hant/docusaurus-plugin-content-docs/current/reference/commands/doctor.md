@@ -275,7 +275,7 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 與 `.cl
 - 每個 extra 的 source 目錄存在
 - Target 目錄可以連通
 - 目錄型 target 裡的失效符號連結（error）
-- 與 source 不一致的檔案，判斷方式同 `skillshare diff`。設定了 `flatten` 或 `extension` 的 target 不做比對。
+- 與 source 不一致的檔案，判斷方式同 `skillshare diff`。設定了 `flatten` 或 `extension` 的 target 只顯示整體狀態，與 `skillshare extras list` 相同。
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md

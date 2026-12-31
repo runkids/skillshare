@@ -231,6 +231,17 @@ func ConvertedFileMatches(targetDir string) func(rel, srcPath string) bool {
 	return loadCopyTracker(targetDir).convertedMatches
 }
 
+// ReplacesExtraCopy returns a func that tells whether sync replaces the regular
+// file rel in targetDir without --force. Only merge mode, given as configured,
+// records the copies it makes where file links are unavailable; in copy mode a
+// file that differs may be the user's own. The manifest is read once, here.
+func ReplacesExtraCopy(targetDir, mode string) func(rel string) bool {
+	if EffectiveMode(mode) != "merge" {
+		return func(string) bool { return false }
+	}
+	return loadCopyTracker(targetDir).owns
+}
+
 func (t *copyTracker) forget(rel string) {
 	key := filepath.ToSlash(rel)
 	if _, ok := t.m.Managed[key]; ok {

@@ -629,7 +629,7 @@ func (m diffTUIModel) buildExtraDetail(selected diffExtraItem) string {
 			prefix, style = "- ", theme.Danger()
 		case "modify":
 			prefix, style = "~ ", theme.Accent()
-			if item.reason == "not a symlink (local file)" {
+			if item.reason == localExtraFileReason || item.reason == localExtraFileKeptReason {
 				hasLocal = true
 			}
 		default:
@@ -640,11 +640,21 @@ func (m diffTUIModel) buildExtraDetail(selected diffExtraItem) string {
 	}
 
 	// Next Steps
+	plain, force := extrasDiffNext([]extraDiffResult{r})
+	if !plain && !force {
+		return b.String()
+	}
 	b.WriteString("\n")
 	b.WriteString(theme.Primary().Bold(true).Render("Next"))
 	b.WriteString("\n")
-	b.WriteString("skillshare sync extras" + m.scopeFlag)
-	b.WriteString("\n")
+	if plain {
+		b.WriteString("skillshare sync extras" + m.scopeFlag)
+		b.WriteString("\n")
+	}
+	if force {
+		b.WriteString("skillshare sync extras --force" + m.scopeFlag)
+		b.WriteString("\n")
+	}
 	if hasLocal {
 		b.WriteString("skillshare extras collect " + r.extraName + m.scopeFlag)
 		b.WriteString("\n")

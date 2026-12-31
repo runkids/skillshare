@@ -9,6 +9,16 @@ import (
 	"testing"
 )
 
+func TestCompareContentReadsDevNullAsEmpty(t *testing.T) {
+	empty := filepath.Join(t.TempDir(), "empty")
+	if err := os.WriteFile(empty, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if equal, err := CompareContent(os.DevNull, empty); err != nil || !equal {
+		t.Fatalf("got %v, %v; want an empty copy of %s in sync", equal, err, os.DevNull)
+	}
+}
+
 func TestCompareContentRejectsPipe(t *testing.T) {
 	dir := t.TempDir()
 	source, target := filepath.Join(dir, "pipe"), filepath.Join(dir, "copy")
