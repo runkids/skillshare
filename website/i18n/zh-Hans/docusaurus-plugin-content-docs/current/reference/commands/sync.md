@@ -457,7 +457,7 @@ targets:
 targets:
   claude:
     path: ~/.claude/skills
-    exclude: [codex-*, *-experimental]
+    exclude: ["codex-*", "*-experimental"]
 ```
 
 `sync` 之后，claude 会收到：
@@ -474,7 +474,7 @@ targets:
   cursor:
     path: ~/.cursor/skills
     include: [core-*, codex-*]
-    exclude: [*-experimental]
+    exclude: ["*-experimental"]
 ```
 
 `sync` 之后，cursor 会收到：
