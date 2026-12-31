@@ -25,6 +25,8 @@ export interface ChangeRow {
   key: string;
   part: Part;
   name: string;
+  /** The agent's file in the source, when `name` is its converted file */
+  source?: string;
   icon: RowIcon;
   /** i18n key, or null when `detail` is backend text shown as is */
   text: string | null;
@@ -120,6 +122,7 @@ export function resourceGroups(
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
         name: part === 'agent' ? formatAgentDisplayName(item.skill) : item.skill,
+        ...(item.source && { source: item.source }),
       } as const;
       // A kept item: a local folder holds the new name, so sync keeps the old entry, with or without force.
       if (item.skill === '(skill selection)')

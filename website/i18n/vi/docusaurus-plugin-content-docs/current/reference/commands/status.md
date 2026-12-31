@@ -183,6 +183,8 @@ Một target có thể có một chuỗi `warning` cho một lỗi cấu hình, 
 
 Một target trong `targets` hoặc `agents.targets` có thể có `filter_warnings`, các vấn đề include/exclude mà `sync` báo cho nó: một bộ lọc include không khớp gì trong source, hoặc một bộ lọc exclude loại bỏ mọi thứ bộ lọc include chọn. Đầu ra văn bản in chúng dưới bảng target. Chúng bị bỏ qua ở chế độ symlink, vốn bỏ qua bộ lọc, và khi source không đọc được đầy đủ. Một danh sách `include` với một `exclude` chỉ gồm `*` là cấu hình không hợp lệ mà sync bỏ qua; nó được báo ở đây trong mọi chế độ, dưới dạng `invalid config, sync skips this target: ...`.
 
+Một target trong `agents.targets` có thể có `extension_error`, lý do không tải được extension cho agent của nó. `sync` thất bại với các agent đó cho đến khi tải được. Đầu ra văn bản in lý do này dưới bảng target.
+
 Một tracked repo mà trạng thái git không đọc được có `"status": "unknown"` và `message` chứa lỗi; `dirty` khi đó là false và không có ý nghĩa.
 
 Trường `source.skillignore` chỉ hiện diện khi ít nhất một file `.skillignore` hoặc `.skillignore.local` tồn tại. Khi vắng mặt: `"skillignore": { "active": false }`. Mảng `files` bao gồm các đường dẫn `.skillignore.local` khi hiện diện. Ở chế độ văn bản, dòng `.skillignore` hiển thị `(.local active)` khi bất kỳ `.skillignore.local` nào đang hiệu lực.

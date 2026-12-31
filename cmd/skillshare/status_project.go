@@ -158,6 +158,7 @@ func buildProjectAgentStatusJSON(rt *projectRuntime) *statusJSONAgents {
 			Drift:    linked != len(expected) && len(expected) > 0,
 
 			FilterWarnings: agentFilterWarnings(ac, agents, discoverErr == nil),
+			ExtensionError: agentExtensionError(ac, projectExtensionsDir(rt.root)),
 		})
 	}
 
@@ -246,6 +247,9 @@ func printProjectTargetsStatus(runtime *projectRuntime, discovered []sync.Discov
 				row.agents = agentsCell(linked, len(expected), preserved)
 				for _, w := range agentFilterWarnings(ac, agents, agentsRead) {
 					warnings = append(warnings, entry.Name+": agents "+w)
+				}
+				if reason := agentExtensionError(ac, projectExtensionsDir(runtime.root)); reason != "" {
+					warnings = append(warnings, entry.Name+": agents extension unavailable: "+reason)
 				}
 			}
 		}

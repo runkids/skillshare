@@ -24,6 +24,9 @@ type statusJSONAgentTarget struct {
 	// FilterWarnings are the include/exclude problems sync agents reports
 	// for the target.
 	FilterWarnings []string `json:"filter_warnings,omitempty"`
+	// ExtensionError is why the agents extension cannot be loaded; sync fails
+	// for the target until it can.
+	ExtensionError string `json:"extension_error,omitempty"`
 }
 
 // buildAgentStatusJSON builds the agents section for status --json output.
@@ -65,6 +68,7 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 			Drift:    linked != len(expected) && len(expected) > 0,
 
 			FilterWarnings: agentFilterWarnings(ac, agents, discoverErr == nil),
+			ExtensionError: agentExtensionError(ac, globalExtensionsDir()),
 		})
 	}
 
@@ -82,6 +86,17 @@ func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, 
 	}
 	expected, _ := sync.SelectTargetAgents(filtered, targetName, ac)
 	return expected, nil
+}
+
+// agentExtensionError is why a target's agents extension cannot be loaded, or "".
+func agentExtensionError(ac config.ResourceTargetConfig, extensionsDir string) string {
+	if ac.Extension == "" {
+		return ""
+	}
+	if _, err := resolveExtension(ac.Extension, extensionsDir); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // countLinkedAgents counts healthy .md symlinks in the target agent directory,

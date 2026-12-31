@@ -1137,7 +1137,7 @@ export function ProjectsList({
     const action = diffs
       ?.find((d) => d.target === target.name)
       ?.items.find(
-        (i) => i.skill === resource.flatName && (i.kind ?? 'skill') === resource.kind,
+        (i) => (i.source ?? i.skill) === resource.flatName && (i.kind ?? 'skill') === resource.kind,
       )?.action;
     const project = byProject.get(target.project) ?? {
       name: target.name.slice(0, target.name.lastIndexOf('@')),

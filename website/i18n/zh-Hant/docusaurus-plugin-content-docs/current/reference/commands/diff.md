@@ -44,6 +44,8 @@ Next
 
 `(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill 或 agent，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。`(unreadable source folder)` 行則針對無法讀取的資料夾（例如因為權限）提供同樣的資訊。
 
+`(agent extension)` 略過行表示無法載入該 target 的 agent [extension](./extras.md#extension-transforms)，例如它的資料夾已被刪除。在能夠載入之前，這些 agent 的 `sync` 會失敗，因此不會列出它們的變更。由 extension 轉換的 agent 以轉換後的檔名列出。
+
 ## 互動式 TUI
 
 在 TTY 中，`diff` 會開啟互動式畫面：左側是 targets，右側是選取 target 的差異，可以一路看到檔案層級的 diff。按鍵列在畫面底部。使用 `--no-tui` 或把輸出 pipe 出去，就會改印純文字。

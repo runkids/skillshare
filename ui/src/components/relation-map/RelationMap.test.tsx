@@ -167,3 +167,27 @@ it('does not ask for projects when no extra belongs to one', async () => {
   await screen.findByRole('button', { name: /^claude/ });
   expect(api.listProjects).not.toHaveBeenCalled();
 });
+
+it('finds a converted agent on the map by its source file', async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.listSkills).mockResolvedValue({
+    resources: [{ name: 'guide', kind: 'agent', flatName: 'guide.md', relPath: 'guide.md' }],
+  } as never);
+  vi.mocked(api.getSyncMatrix).mockResolvedValue({
+    entries: [{ skill: 'guide.md', target: 'claude', status: 'synced', reason: '', kind: 'agent' }],
+  } as never);
+  vi.mocked(api.diff).mockResolvedValue({
+    diffs: [
+      {
+        target: 'claude',
+        items: [
+          { skill: 'guide.txt', source: 'guide.md', action: 'link', reason: 'x', kind: 'agent' },
+        ],
+      },
+    ],
+  } as never);
+  open();
+  await user.click(await screen.findByRole('button', { name: 'See the list' }));
+  await user.click(await screen.findByRole('button', { name: /guide\.txt/ }));
+  expect(await screen.findByRole('button', { name: /^guide.*goes to/ })).toBeInTheDocument();
+});

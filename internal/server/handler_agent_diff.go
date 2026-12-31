@@ -74,6 +74,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 			}
 			items = append(items, diffItem{
 				Skill:  sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
+				Source: a.FlatName,
 				Action: "link",
 				Reason: "output missing or outdated",
 				Kind:   kindAgent,

@@ -45,6 +45,8 @@ Ambiguous agent variants appear as `(skill selection)` skip rows with a diagnost
 
 An `(empty source folder)` skip row names a source folder with nothing in it and how many of its skills or agents `sync` keeps in the target, for example because the folder's drive is not connected. See [Empty source folders](../targets/configuration.md#empty-source-folders). An `(unreadable source folder)` row does the same for a folder that cannot be read, for example because of its permissions.
 
+An `(agent extension)` skip row means the target's agents [extension](./extras.md#extension-transforms) cannot be loaded, for example because its folder was deleted. `sync` fails for these agents until it can, so no changes are listed for them. Agents that an extension converts are listed by the name of the converted file.
+
 ## Interactive TUI
 
 On a TTY, `diff` opens an interactive view: targets on the left, and what differs for the selected target on the right, down to file-level diffs. The keys are listed at the bottom of the screen. Use `--no-tui`, or pipe the output, for plain text.

@@ -499,6 +499,8 @@ type diffItem struct {
 	Action string `json:"action"` // "link", "update", "skip", "prune", "local", "kept" (the skill stays at a legacy entry; force changes nothing)
 	Reason string `json:"reason"` // human-readable description
 	Kind   string `json:"kind,omitempty"`
+	// Source is the agent's file in the source, when Skill names its converted file instead.
+	Source string `json:"source,omitempty"`
 	// Foreign marks a "local" item that is another tool's skill: listed, but not collected.
 	Foreign bool `json:"foreign,omitempty"`
 }

@@ -63,6 +63,14 @@ func checkAgentTargetInline(name, extensionsDir string, target config.TargetConf
 		details = append(details, fmt.Sprintf("exclude: %s", strings.Join(ac.Exclude, ", ")))
 	}
 
+	if ac.Extension != "" {
+		if _, err := resolveExtension(ac.Extension, extensionsDir); err != nil {
+			row(ui.MarkFail, "agents", err.Error()+ui.DimText(" · "+mode))
+			result.addError()
+			result.addCheck("agent_target_"+name, checkError, fmt.Sprintf("Agent target %s: %v", name, err), details)
+			return
+		}
+	}
 	if conflicts := sync.AgentTargetCollisions(expected, ac, extensionsDir); len(conflicts) > 0 {
 		row(ui.MarkFail, "agents", conflicts[0].Error())
 		result.addError()
@@ -97,14 +105,6 @@ func checkAgentTargetInline(name, extensionsDir string, target config.TargetConf
 	}
 
 	preserved := 0
-	if ac.Extension != "" {
-		if _, err := resolveExtension(ac.Extension, extensionsDir); err != nil {
-			row(ui.MarkFail, "agents", err.Error()+ui.DimText(" · "+mode))
-			result.addError()
-			result.addCheck("agent_target_"+name, checkError, fmt.Sprintf("Agent target %s: %v", name, err), details)
-			return
-		}
-	}
 	linked := countLinkedAgents(ac, agentPath, agentsSource, extensionsDir, expected, &preserved)
 	// An extension's outputs are converted copies; a leftover link still counts as broken.
 	var empty *sync.EmptySources
