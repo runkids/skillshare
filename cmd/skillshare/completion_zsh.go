@@ -338,11 +338,18 @@ _skillshare() {
                 backup)
                     if (( CURRENT > 2 )) && [[ ${words[2]} == files ]]; then
                         shift words; (( CURRENT-- ))
+                        local -a file_flags
+                        case "${words[2]}" in
+                            retention) file_flags=('--keep[Versions per kind]:count:' '--days[Age in days]:days:' '--max-mb[Total size in MiB]:size:') ;;
+                            cleanup|delete|purge)
+                                file_flags=('--confirm[Apply preview token]:token:' '--dry-run[Preview changes]' '-n[Preview changes]')
+                                [[ ${words[2]} == cleanup ]] && file_flags+=('--missing[Include missing files only]')
+                                ;;
+                            restore) file_flags=('--unlink[Replace a symlink]' '--dry-run[Preview changes]' '-n[Preview changes]') ;;
+                        esac
                         _arguments \
-                            '1:files command:(list show restore)' \
-                            '--unlink[restore: replace a symlink]' \
-                            '--dry-run[Preview changes]' \
-                            '-n[Preview changes]' \
+                            '1:files command:(list show restore cleanup delete purge retention)' \
+                            $file_flags \
                             $global_flags \
                             '--help[Show help]' \
                             '-h[Show help]'

@@ -92,7 +92,9 @@ committed, under the same lock; a failure goes into `Note.LogError` (`log_error`
 never undoes the note. Only `x-skillshare-log: true` in a root index turns it on
 (`library.log`): new folders have it, `Init(root, true)` adds it after `checkLog`. Entries
 hold a date, an event and paths. Index, log and starter writes are not events. `addToLog` parses the
-file before and after and refuses anything but "the same entries plus this one". `RestoreBackup` wraps
+file before and after each append. At 1 MiB, `nextLog` trims old generated entries
+only after planning a rotation. Publishing requires a verified local backup. Recap
+uses the active log only. The same `backup files` retention applies to rotated logs. `RestoreBackup` wraps
 every **Backup → Files** restore (CLI and API) and logs it when `noteAt` places the file in a
 memory folder. A new way to change a note must go through these functions, or the log misses
 it; `extras collect` and Git pulls do.

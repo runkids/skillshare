@@ -356,6 +356,8 @@ skillshare extras memory instructions -g
 skillshare extras memory instructions --update-mode active -g
 ```
 
+For natural-language requests such as `/skillshare memory`, start with [memory.md](memory.md).
+
 ### Keep sensitive information out
 
 Treat every note, handoff and instruction file as public; any of them can reach a
@@ -473,6 +475,10 @@ changes made through the CLI. In a folder without the key, turn it on with
 has `log_error` (and `log_code` for a known reason), the note was saved and only
 the log was not: report it, do not repeat the write. Several updates of one note
 on one day are one entry unless another event of that note came in between.
+
+Before an append would exceed 1 MiB, Skillshare saves and verifies a local
+[backup](backup.md#backup-files) of the log, then trims old generated entries.
+Recap reads the active log only. Report any gap in coverage.
 
 Recap suggestions describe current issues. They do not authorize edits.
 

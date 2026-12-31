@@ -23,6 +23,8 @@ Extras 是 skillshare 管理的额外资源类型 —— 可以把它们理解�
 
 ### `extras memory` {#extras-memory}
 
+在支持斜杠命令的工具中，试试 `/skillshare memory 帮我整理过去的记忆` 或 `/skillshare memory 帮我做梦`。前者查找重复笔记和失效链接，后者比较不同事件中的经验。Agent 会先提出建议，等你同意才修改。
+
 管理 `memory` extra 中的共享 Markdown 笔记，可用任意文本编辑器编辑。
 [记忆共享教程（英文截图）](../../how-to/daily-tasks/sharing-memory)演示创建、目录浏览与跨 Agent 使用。
 
@@ -187,6 +189,8 @@ skillshare extras memory init --log -g
 这个命令会在根索引中添加 `x-skillshare-log: true`，不会改动你的笔记。和不带选项的 `init` 一样，缺少索引或经验文件时会创建。如果索引或日志以两种拼写同时存在、索引的 frontmatter 无效、日志是链接，或文件夹中已有 `log.md`，但索引没有用这个键或 `okf_version` 表明它是日志，命令会在更改任何内容之前停止。遇到最后一种情况，请先重命名该笔记。要停止记录，把这个键设为 `false`；`init --log` 会重新开启。
 
 日志开启期间，根目录的新笔记不能命名为 `log.md`。搜索、`list --search`、Brief、索引建议和 recap 计数都不包含根目录的 `log.md`。在没有声明此格式的文件夹中，其他 `log.md` 仍是普通笔记。
+
+`log.md` 即将超过 1 MiB 时，Skillshare 会先在本机的 [`backup files`](./backup.md#file-history) 备份并验证完整日志，再移除较早的自动记录。含手写文字的段落会保留。“近期更改”仅读取当前日志。
 
 即使无法更新日志，笔记仍会保存。这时 CLI 和仪表板会说明，JSON 中会有 `log_error` 说明原因；原因已知时还有 `log_code`：`format`、`full`、`conflict`、`kind`、`index`、`busy` 或 `secret`（笔记的文件名看起来像凭据）。如果两台电脑在同一天添加条目，Git 可能报告 `log.md` 冲突；像处理其他笔记一样解决即可。
 
@@ -828,7 +832,7 @@ skillshare extras init plan -p --source .skillshare/extras/prompts \
 填入另一个 extra 的文件夹，即可把两个文件放在同一个文件夹中。
 
 备份保存在 skillshare 的 state 目录中（macOS 和 Linux 上为
-`~/.local/state/skillshare/extras/backups/`），每个文件保留最近 10 份。drift 备份位于该处的
+`~/.local/state/skillshare/extras/backups/`），默认每个文件保留最近 10 份。drift 备份位于该处的
 `extras/backups/<id>/drift/`，其中 `<id>` 由 target 文件的路径推导而来；还原时从不使用它们。要列出或还原任何已保存的
 版本，请使用 [`backup files`](./backup.md#file-history)。
 

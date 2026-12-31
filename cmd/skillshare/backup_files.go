@@ -51,6 +51,10 @@ func cmdBackupFiles(mode runMode, args []string) error {
 			return fmt.Errorf("usage: skillshare backup files show <path>")
 		}
 		return backupFilesShow(scope, args[0])
+	case "retention":
+		return memory.SafeError(backupFilesRetention(scope, args))
+	case "cleanup", "purge", "delete":
+		return memory.SafeError(backupFilesCleanup(scope, sub, args))
 	case "restore":
 		var positional []string
 		unlink, dryRun := false, false
@@ -69,7 +73,7 @@ func cmdBackupFiles(mode runMode, args []string) error {
 		}
 		return backupFilesRestore(scope, positional[0], positional[1], unlink, dryRun)
 	default:
-		return fmt.Errorf("unknown backup files command %q (use list, show, or restore)", sub)
+		return fmt.Errorf("unknown backup files command %q (see --help)", sub)
 	}
 }
 
@@ -84,6 +88,11 @@ func projectFileScope(root string) ([]string, error) {
 	cfg, err := config.LoadProject(root)
 	if err != nil {
 		return nil, err
+	}
+	if _, found, err := memory.Extra(cfg.Extras); found && err == nil {
+		if dir, err := memory.ProjectRoot(cfg, root); err == nil {
+			scope = append(scope, dir)
+		}
 	}
 	return append(scope, cfg.EffectiveSkillsSource(root), cfg.EffectiveAgentsSource(root)), nil
 }
@@ -236,13 +245,18 @@ func printBackupFilesHelp() {
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"list", "List files with saved versions (default)"},
 			{"show <path>", "List the versions of one file, newest first"},
+			{"retention [--keep N] [--days N] [--max-mb N]", "Local limits, 0 disables a limit. Change in global mode"},
+			{"cleanup [--missing]", "Preview pruning, or all versions of missing files"},
+			{"delete <path> <id>", "Preview deleting one version (except origin)"},
+			{"purge <path>", "Preview removing history and drift, keeping origin"},
 			{"restore <path> <id>", "Put a version back; the current content is saved first"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"-p, --project", "Only project files, skills and agents sources, and this checkout’s handoffs"},
+			{"-p, --project", "Only project files, skills, agents and memory sources, and this checkout’s handoffs"},
 			{"-g, --global", "All files (default outside a project)"},
+			{"--confirm <token>", "Apply exactly the previewed cleanup, delete or purge"},
 			{"--unlink", "Replace a symlink at <path>"},
-			{"-n, --dry-run", "Preview the restore without changing anything"},
+			{"-n, --dry-run", "Preview restore or cleanup without changes"},
 		}},
 		helpGroup{title: "Version IDs", rows: []helpRow{
 			{"<time>[.<reason>]", "Saved before skillshare rewrote the file"},

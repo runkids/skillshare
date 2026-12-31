@@ -502,7 +502,7 @@ file trong `.skillshare/extras/` được giữ lại.
 ## Backups {#backups}
 
 skillshare backup một file trước khi nó thay thế, xóa, hoặc thay đổi nội dung
-bạn đã viết. Thêm hoặc loại bỏ dòng import của chính nó không cần backup. 10
+bạn đã viết. Thêm hoặc loại bỏ dòng import của chính nó không cần backup. Theo mặc định, 10
 phiên bản gần nhất của mỗi file được giữ trong thư mục trạng thái của skillshare, dưới
 `~/.local/state/skillshare/extras/backups/` trên macOS và Linux
 (`$XDG_STATE_HOME/skillshare/extras/backups/` khi biến đó được đặt).

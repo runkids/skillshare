@@ -24,6 +24,8 @@ Trong dashboard, **Extras → Thư mục & file** liệt kê từng extra cùng 
 
 ### `extras memory`
 
+Trong công cụ hỗ trợ lệnh gạch chéo, hãy thử `/skillshare memory sắp xếp ghi chú cũ` hoặc `/skillshare memory hãy mơ`. Lệnh đầu tìm ghi chú trùng và liên kết hỏng. Lệnh sau so sánh bài học từ các sự kiện độc lập. Agent đề xuất thay đổi và chờ bạn duyệt.
+
 Quản lý các ghi chú Markdown dùng chung, thuộc sở hữu của người dùng, trong một extra có tên `memory`. Các file
 hoạt động với mọi trình chỉnh sửa văn bản. Bộ nhớ tự động gốc của agent vẫn tách biệt.
 
@@ -193,6 +195,8 @@ skillshare extras memory init --log -g
 Lệnh này thêm `x-skillshare-log: true` vào chỉ mục gốc và giữ nguyên các ghi chú của bạn. Giống như `init` không có tùy chọn, nó tạo chỉ mục hoặc file bài học nếu còn thiếu. Nó dừng lại trước khi thay đổi bất cứ thứ gì nếu chỉ mục hoặc nhật ký tồn tại dưới hai cách viết, nếu frontmatter của chỉ mục không hợp lệ, nếu nhật ký là một liên kết, hoặc nếu thư mục có `log.md` mà chỉ mục không xác nhận đó là nhật ký bằng khóa này hoặc `okf_version`. Trong trường hợp cuối, hãy đổi tên ghi chú đó trước. Để ngừng ghi, đặt khóa này thành `false`; `init --log` sẽ bật lại.
 
 Khi nhật ký đang bật, ghi chú mới ở gốc không thể có tên `log.md`. Tìm kiếm, `list --search`, Brief, gợi ý chỉ mục và số đếm của recap bỏ qua `log.md` ở gốc. Mọi `log.md` khác vẫn là ghi chú bình thường trong thư mục không khai báo định dạng này.
+
+Trước khi `log.md` vượt 1 MiB, Skillshare lưu và kiểm tra bản sao đầy đủ trong [`backup files`](./backup.md#file-history) trên máy rồi bỏ các mục tự động cũ. Các phần có văn bản viết tay được giữ nguyên. Báo cáo chỉ đọc nhật ký hiện tại.
 
 Ghi chú vẫn được lưu ngay cả khi không cập nhật được nhật ký. Khi đó CLI và dashboard sẽ thông báo, và JSON có `log_error` nêu lý do; nếu lý do đã biết thì có thêm `log_code`: `format`, `full`, `conflict`, `kind`, `index`, `busy` hoặc `secret` (tên ghi chú trông giống thông tin xác thực). Nếu hai máy tính thêm mục trong cùng một ngày, Git có thể báo xung đột ở `log.md`; hãy giải quyết như với mọi ghi chú khác.
 
@@ -941,7 +945,7 @@ Nó mặc định là tên của extra; hãy nhập thư mục của một extra
 file trong một thư mục.
 
 Backups được giữ trong thư mục trạng thái của skillshare
-(`~/.local/state/skillshare/extras/backups/` trên macOS và Linux), 10 backup gần nhất cho mỗi
+(`~/.local/state/skillshare/extras/backups/` trên macOS và Linux), mặc định là 10 backup gần nhất cho mỗi
 file. Drift backup đi tới `extras/backups/<id>/drift/` ở đó, trong đó `<id>` được suy ra
 từ đường dẫn của file target; restore không bao giờ dùng chúng. Để liệt kê hoặc restore bất kỳ phiên bản đã lưu nào, hãy dùng [`backup files`](./backup.md#file-history).
 

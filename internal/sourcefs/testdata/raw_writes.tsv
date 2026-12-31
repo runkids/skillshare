@@ -469,13 +469,12 @@ internal/sync/extras.go	syncExtraTransform	os.WriteFile	tgtFile	target
 internal/sync/extras.go	syncOneExtraFile	os.MkdirAll	filepath.Dir(tgtFile)	target
 internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
 internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
-internal/sync/extras_backup.go	backupExtraDrift	os.MkdirAll	dir	backup
-internal/sync/extras_backup.go	backupExtraDrift	os.WriteFile	filepath.Join(dir, name)	backup
-internal/sync/extras_backup.go	backupExtraDrift	os.WriteFile	filepath.Join(extraBackupDir(path), "path")	backup
+internal/sync/extras_backup.go	saveExtraDrift	os.MkdirAll	dir	backup
+internal/sync/extras_backup.go	saveExtraDrift	os.WriteFile	filepath.Join(dir, name)	backup
+internal/sync/extras_backup.go	saveExtraDrift	os.WriteFile	filepath.Join(extraBackupDir(path), "path")	backup
 internal/sync/extras_backup.go	clearExtraAttach	os.Remove	filepath.Join(dir, name)	backup
 internal/sync/extras_backup.go	clearExtraImportBase	os.Remove	filepath.Join(extraBackupDir(path), extraImportBase)	backup
 internal/sync/extras_backup.go	clearExtraWritten	os.Remove	filepath.Join(extraBackupDir(path), extraWritten)	backup
-internal/sync/extras_backup.go	pruneExtraBackups	os.Remove	filepath.Join(dir, names[0])	backup
 internal/sync/extras_backup.go	putBackExtraRestorePoint	os.Symlink	string(dest), path	backup
 internal/sync/extras_backup.go	putBackExtraRestorePoint	os.WriteFile	path	backup
 internal/sync/extras_backup.go	recordExtraAttach	os.MkdirAll	dir	backup

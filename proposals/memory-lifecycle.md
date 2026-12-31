@@ -10,7 +10,8 @@ to address all three cases and show users what changed.
 Keep ordinary Markdown as the source of truth. Existing folders work offline
 without migration, mandatory metadata, a database, background tasks, another
 service to run or a model service. The dashboard finds links with the Markdown
-parser its preview already uses, so nothing new is installed. Git is optional. Apply the same behavior to project and global
+parser its preview already uses; its date field adds one UI package,
+`react-day-picker`. Git is optional. Apply the same behavior to project and global
 roots. Never merge scopes implicitly. Use the existing scoped reader, Markdown
 parser, version checks, backups and operation logging. CLI examples use project
 scope. Dashboard actions use the selected root and the same domain functions.
@@ -292,11 +293,33 @@ Only updates of one note in a row on one day are merged.
 - Putting a note back from a backup is a Restore. Git pulls, `extras collect` and
   edits in other tools are not recorded, and the recap never guesses at them.
 - An entry is added after the note is saved, under the same lock, with a version
-  check and an atomic replacement. The rest of the file is kept byte for byte.
+  check and an atomic replacement. Ordinary appends preserve existing bytes.
   A failure never undoes the note; it is reported as `log_error`.
-- An entry makes no backup of its own.
+- Ordinary appends make no backup. At 1 MiB, verify a local file backup of
+  the full log before trimming older generated entries. Preserve mixed sections.
+  Recap reads only the active file. If rotation fails, keep the original log.
 - Two computers that add entries on the same day meet as an ordinary Git
   conflict. Merging them automatically is a separate plan.
+
+### Local file recovery and cleanup
+
+Use one policy for Memory and other file histories. Store it in local state
+(`file-retention.json`), outside shared configuration. Keep ten versions per path
+and kind by default. Zero disables the count, age or total MiB limit. Only global
+mode can change the policy. Saving limits never deletes data immediately.
+On a new backup, prune that path or scan all histories for a shared size budget.
+Keep the latest history and drift copies even if they exceed the limit.
+
+`backup files cleanup` and the dashboard preview the same scoped plan with version
+IDs and bytes. Verify the token against the request, candidate metadata and content
+before removal. `--missing` excludes handoffs, links and paths with an unavailable
+parent. Missing cleanup, single-version deletion and per-file purge can remove
+the final recovery copy. Preserve attach-time records, source files and Git history.
+Log totals without file contents, tokens or paths.
+
+The built-in skill routes natural-language memory requests to host-agent workflows.
+Tidying checks the inventory. Dreaming compares independent incidents. Neither
+authorizes writes, private transcript access or cleanup of file history.
 
 ## 6. Optional session evidence
 

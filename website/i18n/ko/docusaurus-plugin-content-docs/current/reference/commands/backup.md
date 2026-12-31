@@ -144,11 +144,24 @@ reason은 skillshare가 하려던 작업을 나타냅니다.
 | `drift` | `mode` | 위치의 mode를 바꾸기 전 |
 | `drift` | `restore` | 위치를 복원하기 전 |
 
-이전 릴리스에서 저장된 버전에는 reason이 없습니다. 파일마다 kind별로 최근 10개가 보관됩니다.
+이전 릴리스에서 저장된 버전에는 reason이 없습니다. 기본적으로 파일별로 각 종류의 최신 버전 10개를 보관합니다.
 
 `restore`는 먼저 현재 내용을 reason이 `restore`인 새 버전으로 저장한 뒤, 선택한 버전을 씁니다. 경로가 symlink이면 `--unlink`를 추가하지 않는 한 거부하며, `--unlink`는 링크를 교체하며 링크가 가리키는 파일은 변경하지 않습니다.
 
-`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents source(다른 위치에 있을 수 있음) 안의 파일과 해당 프로젝트의 인계 백업을 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
+`backup files`는 mode를 따릅니다. 프로젝트 안에서(또는 `-p`와 함께) 실행하면 그 프로젝트 안과 그 skills·agents 및 설정한 memory source(다른 위치에 있을 수 있음) 안의 파일과 해당 프로젝트의 인계 백업을 나열하고, `show` / `restore`는 그 밖의 경로를 거부합니다. `-g`는 모든 파일을 대상으로 합니다. `files`는 하위 명령이므로, 이름이 정확히 `files`인 target을 백업하려면 `skillshare backup -t files`를 사용하세요.
+
+`retention`으로 이 기기의 설정을 확인합니다. 전역 모드 `-g`에서만 변경할 수 있습니다. `--keep`은 파일별 종류별 개수, `--days`는 보관 일수, `--max-mb`는 전체 용량(MiB)입니다. 0은 무제한입니다. 설정을 저장할 때는 삭제하지 않습니다. 다음 백업 때 해당 파일을 정리하며 용량 제한이 있으면 기기 전체를 검사합니다. 한도를 초과해도 종류별 최신 사본은 남습니다.
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+`cleanup`으로 현재 범위의 정리 대상을 미리 봅니다. `--missing`을 붙이면 상위 폴더가 남아 있으나 원본이 없는 파일의 전체 버전을 표시하며 인계와 링크는 제외합니다. `delete`는 특정 버전, `purge`는 한 파일의 전체 버전을 대상으로 합니다. 이 세 작업은 마지막 사본까지 삭제할 수 있습니다. 경로와 ID, 용량을 확인한 후 표시된 `--confirm <token>`을 붙여 다시 실행합니다. 충돌이나 일부 실패 시 다시 미리 보세요. 원본, `origin`, Git 이력은 유지됩니다.
 
 ## 대시보드 {#dashboard}
 
@@ -175,7 +188,16 @@ project mode에서는 이 페이지가 프로젝트만 다룹니다. `.skillshar
 | `--target, -t <name>` | 특정 백업 대상 지정(위치 인자의 대안) |
 | `--dry-run, -n` | 변경 없이 미리보기 |
 
-`backup files`에는 자체 옵션이 있습니다: `--project, -p`, `--global, -g`, 그리고 `restore`용 `--unlink`와 `--dry-run, -n`. [파일 이력](#file-history)을 참고하세요.
+[파일 이력](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup`은 위치 인자로 kind도 받습니다: `skillshare backup agents`는 백업 범위를 agent target으로 한정합니다.
 

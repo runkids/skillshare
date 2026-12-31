@@ -102,13 +102,24 @@ func storeExtraBackupData(path string, data []byte, reason string) (string, erro
 	if err := os.WriteFile(filepath.Join(dir, name), data, perm); err != nil {
 		return "", fmt.Errorf("back up %s: %w", path, err)
 	}
-	pruneExtraBackups(dir)
+	// A restore might still fail. Keep its input until the write succeeds.
+	if reason != BackupReasonRestore {
+		pruneExtraBackups(path)
+	}
 	return name, nil
 }
 
 // backupExtraDrift saves an edited target that skillshare is about to relink.
 // It lives apart from the regular backups so restore never picks it.
 func backupExtraDrift(path, reason string) error {
+	if err := saveExtraDrift(path, reason); err != nil {
+		return err
+	}
+	pruneExtraBackups(path)
+	return nil
+}
+
+func saveExtraDrift(path, reason string) error {
 	data, err := os.ReadFile(path)
 	// Preserve link identity even for a dangling link; never read its destination
 	// as if it were an edited regular file.
@@ -134,22 +145,35 @@ func backupExtraDrift(path, reason string) error {
 	if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
-	pruneExtraBackups(dir)
 	return nil
 }
 
 // backupExtraFolder saves every file and link in a folder that skillshare is
 // about to replace, each in its own file history.
 func backupExtraFolder(dir string) error {
-	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	policy, policyErr := ReadFileRetention()
+	saved := false
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("back up %s: %w", path, err)
 		}
 		if d.IsDir() {
 			return nil
 		}
-		return backupExtraDrift(path, "")
+		if err := saveExtraDrift(path, ""); err != nil {
+			return err
+		}
+		saved = true
+		if policyErr == nil && policy.MaxMB == 0 {
+			pruneWithPolicy(path, policy)
+		}
+		return nil
 	})
+	// A size budget requires just one scan for the whole folder.
+	if saved && policyErr == nil && policy.MaxMB > 0 {
+		pruneWithPolicy("", policy)
+	}
+	return err
 }
 
 // extraBackupNames returns the backup file names of dir, oldest first.
@@ -180,11 +204,26 @@ func latestExtraBackup(path string) ([]byte, bool, error) {
 
 // pruneExtraBackups is best effort: a backup that fails to delete only costs
 // disk space.
-func pruneExtraBackups(dir string) {
-	names := extraBackupNames(dir)
-	for len(names) > keepExtraBackups {
-		_ = os.Remove(filepath.Join(dir, names[0]))
-		names = names[1:]
+func pruneExtraBackups(path string) {
+	policy, err := ReadFileRetention()
+	if err == nil {
+		pruneWithPolicy(path, policy)
+	}
+}
+func pruneWithPolicy(path string, policy FileRetention) {
+	if policy == (FileRetention{}) {
+		return
+	}
+	// Only a shared size budget needs a scan of unrelated histories.
+	if policy.MaxMB > 0 {
+		path = ""
+	}
+	items, err := cleanupCandidates(CleanupRequest{Action: "prune", Path: path}, policy, nil)
+	if err != nil {
+		return
+	}
+	for _, item := range items {
+		_ = item.visit(nil)
 	}
 }
 

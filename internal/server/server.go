@@ -695,6 +695,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/file-backups", s.handleListFileBackups)
 	s.mux.HandleFunc("GET /api/file-backups/versions", s.handleFileBackupVersions)
 	s.mux.HandleFunc("GET /api/file-backups/version", s.handleFileBackupVersion)
+	s.mux.HandleFunc("GET /api/file-backups/retention", s.handleFileRetention)
+	s.mux.HandleFunc("PUT /api/file-backups/retention", s.handleFileRetention)
+	s.mux.HandleFunc("POST /api/file-backups/cleanup", s.handleFileCleanup)
 	s.mux.HandleFunc("POST /api/file-backups/restore", s.handleRestoreFileBackup)
 
 	// Trash

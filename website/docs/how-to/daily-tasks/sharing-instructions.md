@@ -503,7 +503,7 @@ the file in `.skillshare/extras/` is kept.
 ## Backups
 
 skillshare backs up a file before it replaces it, removes it, or changes content
-you wrote. Adding or removing its own import line needs no backup. The last 10
+you wrote. Adding or removing its own import line needs no backup. By default the last 10
 versions of each file are kept in skillshare's state directory, under
 `~/.local/state/skillshare/extras/backups/` on macOS and Linux
 (`$XDG_STATE_HOME/skillshare/extras/backups/` when that variable is set).

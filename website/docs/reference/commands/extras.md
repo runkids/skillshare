@@ -24,6 +24,8 @@ In the dashboard, **Extras → Folders & files** lists each extra with its targe
 
 ### `extras memory`
 
+On hosts with slash commands, try `/skillshare memory tidy my notes` or `/skillshare memory dream over my notes`. The agent checks duplicates and broken links or compares independent experiences, then proposes edits for approval.
+
 Manage shared, user-owned Markdown notes in an extra named `memory`. The files
 work with any text editor. Native agent automatic memory remains separate.
 
@@ -201,6 +203,8 @@ skillshare extras memory init --log -g
 This adds `x-skillshare-log: true` to the root index and leaves your notes as they are. Like `init` without the option, it creates a missing index or lessons file. It stops before changing anything if the index or the log exists in two spellings, if the index frontmatter is not valid, if the log is a link, or if the folder has a `log.md` that its index does not call a log, with this key or `okf_version`. Rename such a note first. To stop recording, set the key to `false`; `init --log` turns it on again.
 
 While the log is on, a new note cannot be named `log.md` at the root. Search, `list --search`, Brief, index suggestions and recap counts leave that file out. Any other `log.md` stays an ordinary note in a folder that does not declare the format.
+
+Before `log.md` would exceed 1 MiB, Skillshare verifies a local backup of the full log in [`backup files`](./backup.md#file-history) and trims old generated entries. Sections with handwritten text stay intact. Recap reads only the active log.
 
 A note is saved even when the log cannot be updated. The CLI and dashboard then say so, and JSON has `log_error` with the reason and, for a known reason, `log_code`: `format`, `full`, `conflict`, `kind`, `index`, `busy` or `secret` (the note's name looks like a credential). If two computers add entries on the same day, Git can report a conflict in `log.md`; resolve it like any other note.
 
@@ -954,7 +958,7 @@ field. It defaults to the extra's name; enter another extra's folder to keep bot
 files in one folder.
 
 Backups are kept in skillshare's state directory
-(`~/.local/state/skillshare/extras/backups/` on macOS and Linux), the last 10 per
+(`~/.local/state/skillshare/extras/backups/` on macOS and Linux), by default the last 10 per
 file. Drift backups go to `extras/backups/<id>/drift/` there, where `<id>` is derived
 from the target file's path; restore never uses them. To list or restore any saved
 version, use [`backup files`](./backup.md#file-history).

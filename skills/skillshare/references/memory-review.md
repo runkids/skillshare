@@ -1,7 +1,7 @@
 # Memory review
 
-Use this workflow when the user asks to review the current session for reusable
-lessons, or to dream over saved memories. The host agent reads evidence, proposes
+Use this workflow for tidying saved notes, reviewing a session for reusable
+lessons, or dreaming over saved memories. See [memory.md](memory.md) for intent and scope. The host agent reads evidence, proposes
 changes, and applies approved edits. Skillshare manages files and reading guidance;
 it does not execute agents, fetch private conversation history, or schedule reviews.
 
@@ -50,6 +50,8 @@ gap and continue with the available material. Mark unsupported claims unverified
 
 ## Choose the review
 
+- **Tidy:** follow the [inventory review](memory.md#tidy). Compare duplicate facts,
+  references and conflicting decisions. Keep unrelated topics separate.
 - **Session retrospective:** use the current conversation, available tool results,
   and any scoped evidence above. Look for user corrections and durable
   decisions. For a failure, identify the symptom, attempted remedies, the fix

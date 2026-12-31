@@ -363,6 +363,9 @@ func TestFileBackupsHandoffScopes(t *testing.T) {
 			}
 		}
 	}
+	if result := reviewCall(t, global, "POST", "file-backups/cleanup", `{"action":"missing"}`, 200); !strings.Contains(result, `"items":[]`) {
+		t.Fatal("missing selected handoffs", result)
+	}
 	files := reviewCall(t, project, "GET", "file-backups", "", 200)
 	var history struct{ Files []fileBackupJSON }
 	if err := json.Unmarshal([]byte(files), &history); err != nil || len(history.Files) != 1 || history.Files[0].Path != tasks[1].Path || history.Files[0].Project != tasks[1].Project {
@@ -402,4 +405,53 @@ func TestFileBackupsHandoffScopes(t *testing.T) {
 		}
 	}
 	list(3)
+}
+func TestFileCleanupAPI(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	inside, outside := filepath.Join(root, "note.md"), filepath.Join(t.TempDir(), "other.md")
+	for _, p := range []string{inside, outside} {
+		seedFileHistory(t, p, "old", "edit", "now")
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const endpoint = "/api/file-backups/cleanup"
+	preview := serveJSON(t, s, "POST", endpoint, `{"action":"missing"}`)
+	var plan struct {
+		Items []struct{ Path string }
+		Token string
+		Bytes int
+	}
+	if preview.Code != 200 || json.Unmarshal(preview.Body.Bytes(), &plan) != nil || len(plan.Items) != 1 || plan.Items[0].Path != inside || plan.Token == "" || plan.Bytes != 3 {
+		t.Fatal(preview.Code, preview.Body)
+	}
+	assertKeptVersion(t, inside, "old")
+	payload, _ := json.Marshal(map[string]string{"action": "purge", "path": outside})
+	if rr := serveJSON(t, s, "POST", endpoint, string(payload)); rr.Code != 403 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	payload, _ = json.Marshal(map[string]string{"action": "missing", "token": plan.Token})
+	if rr := serveJSON(t, s, "POST", endpoint, string(payload)); rr.Code != 200 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	assertKeptVersion(t, outside, "old")
+	if rr := serveJSON(t, s, "POST", endpoint, string(payload)); rr.Code != 409 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	const policy = "/api/file-backups/retention"
+	if rr := serveJSON(t, s, "PUT", policy, `{"keep":1,"days":0,"max_mb":0}`); rr.Code != 403 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	global, _ := newTestServer(t)
+	for _, bad := range []string{`{}`, `{"keep":-1,"days":0,"max_mb":0}`, `{"keep":1,"days":1}`} {
+		if rr := serveJSON(t, global, "PUT", policy, bad); rr.Code != 400 {
+			t.Fatal(rr.Code, rr.Body)
+		}
+	}
+	if rr := serveJSON(t, global, "PUT", policy, `{"keep":2,"days":10,"max_mb":100}`); rr.Code != 200 {
+		t.Fatal(rr.Code, rr.Body)
+	}
+	if rr := serveJSON(t, global, "GET", policy, ""); rr.Code != 200 || !strings.Contains(rr.Body.String(), `"keep":2`) {
+		t.Fatal(rr.Code, rr.Body)
+	}
 }

@@ -23,6 +23,8 @@ Extras は skillshare が管理する追加のリソースタイプです — �
 
 ### `extras memory` {#extras-memory}
 
+スラッシュコマンドに対応したツールでは `/skillshare memory 過去のメモを整理して` や `/skillshare memory 夢を見て` を試せます。前者は重複やリンク切れを調べ、後者は別々の出来事から教訓を探します。エージェントは変更案を示し、承認を待ちます。
+
 `memory` extra の共有 Markdown ノートを管理します。任意のテキストエディターを使えます。
 [スクリーンショット付きガイド](../../how-to/daily-tasks/sharing-memory)で作成から Agent への接続まで確認できます。
 
@@ -187,6 +189,8 @@ skillshare extras memory init --log -g
 このコマンドはルートのインデックスに `x-skillshare-log: true` を追加し、ノートはそのまま残します。オプションなしの `init` と同じく、インデックスや教訓のファイルがなければ作成します。インデックスかログが 2 通りのつづりで存在する場合、インデックスの frontmatter が無効な場合、ログがリンクの場合、またはフォルダーに `log.md` があり、インデックスがこのキーか `okf_version` でそれをログと示していない場合は、何も変更せずに停止します。最後の場合は、先にそのノートの名前を変えてください。記録を止めるには、このキーを `false` にします。`init --log` で再び有効になります。
 
 ログが有効な間、ルートの新しいノートに `log.md` という名前は付けられません。検索、`list --search`、Brief、インデックスの提案、recap の件数はルートの `log.md` を除外します。それ以外の `log.md` は、この形式を宣言していないフォルダーでは通常のノートのままです。
+
+`log.md` が 1 MiB を超える前に、Skillshare は完全なログをローカルの [`backup files`](./backup.md#file-history) に保存して検証し、古い自動記録を整理します。手書きの文章を含むセクションは残ります。最近の変更には現在のログのみを使います。
 
 ログを更新できなくても、ノートは保存されます。その場合は CLI とダッシュボードがそのことを知らせ、JSON には理由を示す `log_error` が含まれます。既知の理由なら `log_code` も付きます：`format`、`full`、`conflict`、`kind`、`index`、`busy`、`secret`（ノートの名前が認証情報のように見える）。2 台のコンピューターが同じ日に項目を追加すると、Git が `log.md` で競合を報告することがあります。ほかのノートと同じように解決してください。
 
@@ -829,7 +833,7 @@ skillshare extras init plan -p --source .skillshare/extras/prompts \
 ダッシュボードでは、共有 Extras フォルダー内の単一ファイルに **Source folder** 欄があります。デフォルトは Extras の名前です。別の Extras のフォルダーを入力すると、両方のファイルを 1 つのフォルダーにまとめられます。
 
 バックアップは skillshare の state ディレクトリ（macOS と Linux では
-`~/.local/state/skillshare/extras/backups/`）に、ファイルごとに最新 10 件まで保存されます。
+`~/.local/state/skillshare/extras/backups/`）に、既定ではファイルごとに最新 10 件まで保存されます。
 drift バックアップはその中の `extras/backups/<id>/drift/` に保存されます。`<id>` は Target の
 ファイルのパスから導出されます。復元でこれらが使われることはありません。保存された任意のバージョンを
 一覧表示または復元するには、[`backup files`](./backup.md#file-history) を使います。

@@ -155,6 +155,10 @@ $_skillshareCompleter = {
             @{ Name = 'list'; Desc = 'List files with saved versions' }
             @{ Name = 'show'; Desc = 'Show versions of one file' }
             @{ Name = 'restore'; Desc = 'Restore a saved version' }
+            @{ Name = 'cleanup'; Desc = 'Preview file history cleanup' }
+            @{ Name = 'delete'; Desc = 'Preview deleting one version' }
+            @{ Name = 'purge'; Desc = 'Preview deleting a file history' }
+            @{ Name = 'retention'; Desc = 'View or set local file limits' }
         )
         'audit rules' = @(
             @{ Name = 'disable'; Desc = 'Disable a rule' }
@@ -217,7 +221,13 @@ $_skillshareCompleter = {
         'list' = '--verbose', '-v', '--json', '-j', '--no-tui', '--type', '-t', '--status', '--sort', '-s', '--all', '--help', '-h', '--project', '-p', '--global', '-g'
         'sync' = '--all', '--plugins', '--dry-run', '-n', '--force', '-f', '--json', '--quiet', '-q', '--replace-entry', '--help', '-h', '--project', '-p', '--global', '-g'
         'diff' = '--no-tui', '--patch', '--stat', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
-        'backup' = '--list', '-l', '--cleanup', '-c', '--delete', '--all', '--unlink', '--dry-run', '-n', '--target', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
+        'backup files' = '--help', '-h', '--project', '-p', '--global', '-g'
+        'backup files restore' = '--unlink', '--dry-run', '-n'
+        'backup files cleanup' = '--missing', '--confirm', '--dry-run', '-n'
+        'backup files delete' = '--confirm', '--dry-run', '-n'
+        'backup files purge' = '--confirm', '--dry-run', '-n'
+        'backup files retention' = '--keep', '--days', '--max-mb'
+        'backup' = '--list', '-l', '--cleanup', '-c', '--delete', '--all', '--dry-run', '-n', '--target', '-t', '--help', '-h', '--project', '-p', '--global', '-g'
         'restore' = '--from', '-f', '--force', '--yes', '-y', '--all', '--dry-run', '-n', '--no-tui', '--help', '-h', '--project', '-p', '--global', '-g'
         'collect' = '--all', '-a', '--dry-run', '-n', '--force', '-f', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'pull' = '--dry-run', '-n', '--force', '-f', '--help', '-h'
@@ -341,7 +351,11 @@ $_skillshareCompleter = {
     if ($wordToComplete.StartsWith('-')) {
         $flagKey = if ($flags.ContainsKey($nested)) { $nested } elseif ($flags.ContainsKey($cmd)) { $cmd } else { '' }
         if ($flags.ContainsKey($flagKey)) {
-            $flags[$flagKey] | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+            $choices = $flags[$flagKey]
+            if ($nested -eq 'backup files' -and $elements.Count -gt 3) {
+                $choices += $flags["$nested $($elements[3])"]
+            }
+            $choices | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
                 [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)
             }
         }

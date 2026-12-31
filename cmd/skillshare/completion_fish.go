@@ -297,8 +297,13 @@ complete -c skillshare -n '__fish_skillshare_using_command backup' -l target -s 
 complete -c skillshare -n '__fish_skillshare_using_command backup' -l help -s h -d 'Show help'
 
 # backup files
-complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -a 'list show restore' -d 'Backup files command'
-complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -l unlink -d 'restore: replace a symlink'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -a 'list show restore cleanup delete purge retention' -d 'Backup files command'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] cleanup' -l missing -d 'Include missing files only'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] cleanup delete purge' -l confirm -r -d 'Apply preview token'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] retention' -l keep -r -d 'Versions per file'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] retention' -l days -r -d 'Age in days'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] retention' -l max-mb -r -d 'Total size in MiB'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] restore' -l unlink -d 'restore: replace a symlink'
 
 # restore
 complete -c skillshare -n '__fish_skillshare_using_command restore' -a agents -d 'Restore agents'

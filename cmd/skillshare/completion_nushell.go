@@ -303,6 +303,10 @@ def "nu-complete skillshare backup-files" [] {
         { value: "list", description: "List files with saved versions" }
         { value: "show", description: "Show versions of one file" }
         { value: "restore", description: "Restore a saved version" }
+        { value: "cleanup", description: "Preview file history cleanup" }
+        { value: "delete", description: "Preview deleting one version" }
+        { value: "purge", description: "Preview deleting a file history" }
+        { value: "retention", description: "View or set local file limits" }
     ]
 }
 
@@ -546,7 +550,52 @@ export extern "skillshare backup files" [
     command?: string@"nu-complete skillshare backup-files"
     path?: string
     id?: string
-    --unlink                 # restore: replace a symlink
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files retention" [
+    --keep: int
+    --days: int
+    --max-mb: int
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files cleanup" [
+    --missing
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files delete" [
+    path: string
+    id: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files purge" [
+    path: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files restore" [
+    path: string
+    id: string
+    --unlink
     --dry-run(-n)            # Preview changes
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config

@@ -337,7 +337,10 @@ func RestoreFileBackupIf(path, id string, unlink bool, allow func(content []byte
 		}
 	default:
 		if store != nil {
-			return saved, store.WriteFileAtomic(filepath.Base(path), data, 0600)
+			if err := store.WriteFileAtomic(filepath.Base(path), data, 0600); err != nil {
+				return saved, err
+			}
+			break
 		}
 		perm := os.FileMode(0644)
 		if exists && !isLink {
@@ -354,6 +357,9 @@ func RestoreFileBackupIf(path, id string, unlink bool, allow func(content []byte
 		if err := os.WriteFile(path, data, perm); err != nil {
 			return saved, err
 		}
+	}
+	if saved != "" {
+		pruneExtraBackups(path)
 	}
 	return saved, nil
 }

@@ -823,3 +823,51 @@ func TestALogEntryShowsAndLeadsToItsNote(t *testing.T) {
 		t.Errorf("an ordinary name is escaped: %s", got)
 	}
 }
+func TestLogRotationSavesHistory(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	now := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	event := logEvent{kind: eventUpdate, path: "note.md"}
+	line := "- " + (logEvent{kind: eventCreation, path: strings.Repeat("a", 120) + ".md"}).String() + "\n"
+	header := logHeader + "\nKeep this introduction.\n\n## 2026-12-31\n\n"
+	full := header + strings.Repeat(line, (MaxNoteBytes-len(header))/len(line))
+	full += strings.Repeat(" ", MaxNoteBytes-len(full)-1)
+	root := notesFolder(t, map[string]string{"index.md": "---\nx-skillshare-log: true\n---\n", "log.md": full})
+	t.Run("unavailable backup store", func(t *testing.T) {
+		blocked := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(blocked, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("XDG_STATE_HOME", blocked)
+		if err := appendLog(root, event, now); err == nil {
+			t.Fatal("rotated without backup")
+		}
+		if log, err := Read(root, "log.md"); err != nil || log.Content != full {
+			t.Fatal("changed log after backup failure", err)
+		}
+	})
+	if err := appendLog(root, event, now); err != nil {
+		t.Fatal(err)
+	}
+	log, err := Read(root, "log.md")
+	if err != nil || !strings.HasPrefix(log.Content, header) || !strings.Contains(log.Content, event.String()) || len(log.Content) >= MaxNoteBytes {
+		t.Fatal(len(log.Content), err)
+	}
+	versions, err := syncpkg.FileBackupVersions(filepath.Join(root, "log.md"))
+	if err != nil || len(versions) != 1 {
+		t.Fatal(versions, err)
+	}
+	data, _, err := syncpkg.ReadFileBackupVersion(filepath.Join(root, "log.md"), versions[0].ID)
+	if err != nil || string(data) != full {
+		t.Fatal("lost log", err)
+	}
+}
+
+func TestTrimLogPreservesCustomSectionsAndLaterSameDay(t *testing.T) {
+	mixed := "## 2026-12-30\n\n- **Review**: [a.md](a.md)\n- **Update**: [b.md](b.md)\n\n"
+	first := "## 2026-12-31\n\n" + strings.Repeat("- **Update**: [c.md](c.md)\n", 11000)
+	later := "## 2026-12-31\n\n- **Creation**: [d.md](d.md)\n"
+	got := trimLog(logHeader + "\n" + first + "\n" + later + "\n" + mixed)
+	if !strings.HasSuffix(got, later+"\n"+mixed) || len(got) >= len(first) {
+		t.Fatal("removed newer entries or custom events")
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
 
+	syncpkg "skillshare/internal/sync"
 	"skillshare/internal/utils"
 )
 
@@ -311,8 +312,78 @@ func askedForLog(root string) error {
 	return nil
 }
 
-// appendLog only adds a line, so it makes no backup: one per saved note would
-// push older backups of the notes out.
+// trimLog removes old generated entries in batches. Mixed sections with
+// comments, examples or handwritten text stay byte for byte intact.
+func trimLog(content string) string {
+	remaining := MaxNoteBytes / 4
+	var cuts [][2]int
+	days := readLog(content)
+	slices.SortStableFunc(days, func(a, b logDay) int { return strings.Compare(a.date, b.date) })
+	for _, day := range days {
+		if remaining <= 0 {
+			break
+		}
+		if len(day.events) == 0 {
+			continue
+		}
+		header, body, _ := strings.Cut(content[day.start:day.end], "\n")
+		if strings.TrimSuffix(header, "\r") != "## "+day.date {
+			continue
+		}
+		// Dates run newest first but within a day the oldest entry comes first.
+		start, cut, n := -1, 0, 0
+		offset := day.end - len(body)
+		for line := range strings.SplitAfterSeq(body, "\n") {
+			offset += len(line)
+			text := strings.TrimRight(line, "\r\n")
+			if strings.TrimSpace(text) == "" {
+				continue
+			}
+			if n >= len(day.events) || eventKinds[day.events[n].kind] == "" || text != "- "+day.events[n].String() {
+				n = -1
+				break
+			}
+			n++
+			if start < 0 {
+				start = offset - len(line)
+			}
+			if cut-start < remaining {
+				cut = offset
+			}
+		}
+		if n != len(day.events) {
+			continue
+		}
+		if strings.TrimSpace(content[cut:day.end]) == "" {
+			start, cut = day.start, day.end
+		}
+		remaining -= cut - start
+		cuts = append(cuts, [2]int{start, cut})
+	}
+	var out strings.Builder
+	pos := 0
+	slices.SortFunc(cuts, func(a, b [2]int) int { return a[0] - b[0] })
+	for _, cut := range cuts {
+		out.WriteString(content[pos:cut[0]])
+		pos = cut[1]
+	}
+	out.WriteString(content[pos:])
+	return out.String()
+}
+
+func nextLog(content, date string, e logEvent) (string, bool, error) {
+	next, err := addToLog(content, date, e)
+	if err != nil || len(next) <= MaxNoteBytes {
+		return next, false, err
+	}
+	next, err = addToLog(trimLog(content), date, e)
+	if len(next) > MaxNoteBytes {
+		return "", false, errLogFull
+	}
+	return next, true, err
+}
+
+// Only rotation needs a backup. Ordinary additions never displace history.
 func appendLog(root string, e logEvent, now time.Time) error {
 	name, err := logFile(root)
 	if err != nil {
@@ -322,16 +393,21 @@ func appendLog(root string, e logEvent, now time.Time) error {
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	content, err := addToLog(log.Content, now.Format(time.DateOnly), e)
+	content, rotate, err := nextLog(log.Content, now.Format(time.DateOnly), e)
 	if err != nil || content == log.Content {
 		return err
-	}
-	if len(content) > MaxNoteBytes {
-		return errLogFull
 	}
 	abs, err := notePath(root, name)
 	if err != nil {
 		return err
+	}
+	if rotate {
+		if err := syncpkg.BackupContent(abs, []byte(log.Content), syncpkg.BackupReasonEdit); err != nil {
+			return err
+		}
+		if _, err := syncpkg.VerifiedFileBackupID(abs, log.Version); err != nil {
+			return err
+		}
 	}
 	perm := os.FileMode(0644)
 	if log.Version != "" {
@@ -393,9 +469,6 @@ func checkLog(root string, lib library) error {
 	if !lib.okf && !lib.logKey {
 		return errLogExists
 	}
-	content, err := addToLog(log.Content, time.Now().Format(time.DateOnly), logEvent{kind: eventCreation, path: learnedName})
-	if err == nil && len(content) > MaxNoteBytes {
-		err = errLogFull
-	}
+	_, _, err = nextLog(log.Content, time.Now().Format(time.DateOnly), logEvent{kind: eventCreation, path: learnedName})
 	return err
 }

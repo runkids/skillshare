@@ -144,11 +144,24 @@ reason 说明 skillshare 当时要做什么：
 | `drift` | `mode` | 切换该位置的模式之前 |
 | `drift` | `restore` | 还原该位置之前 |
 
-旧版本保存的版本没有 reason。每个文件的每种类型保留最近 10 个版本。
+旧版本保存的版本没有 reason。默认每个文件的每种类型保留最近 10 个版本。
 
 `restore` 会先把当前内容保存为一个 reason 为 `restore` 的新版本，然后写入所选版本。如果路径是 symlink，除非加上 `--unlink`（替换链接，但不改动它指向的文件），否则会拒绝执行。
 
-`backup files` 跟随当前模式：在项目内（或使用 `-p`）时只列出该项目中，以及它的 skills 和 agents source（可能位于其他位置）中的文件，另含这个项目自己的交接备份，`show` / `restore` 会拒绝其他路径；`-g` 涵盖所有文件。由于 `files` 是一个子命令，要备份名称恰好为 `files` 的 target，请使用 `skillshare backup -t files`。
+`backup files` 跟随当前模式：在项目内（或使用 `-p`）时只列出该项目中，以及它的 skills、agents 和已配置的 memory source（可能位于其他位置）中的文件，另含这个项目自己的交接备份，`show` / `restore` 会拒绝其他路径；`-g` 涵盖所有文件。由于 `files` 是一个子命令，要备份名称恰好为 `files` 的 target，请使用 `skillshare backup -t files`。
+
+用 `retention` 查看本机设置，只有全局模式 `-g` 能修改。`--keep` 限制每个文件各类备份的数量，`--days` 限制天数，`--max-mb` 限制总容量（MiB）。设为 0 表示不限。保存设置时不会删除备份。下次备份时会清理该文件，若有容量上限则会检查整台机器。即使超出上限，各类最新一份仍会保留。
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+`cleanup` 预览当前范围内超出上限的备份。加上 `--missing` 则改列原文件消失、父目录仍在的全部版本，跳过交接与链接。`delete` 删除指定版本，`purge` 清除单个文件的所有版本。这三种操作都可能删掉最后一份。核对路径、版本 ID 和容量后，在原命令加上预览提供的 `--confirm <token>` 才会执行。遇到冲突或部分失败请重新预览。原文件、`origin` 和 Git 历史会保留。
 
 ## Dashboard {#dashboard}
 
@@ -175,7 +188,16 @@ reason 说明 skillshare 当时要做什么：
 | `--target, -t <name>` | 针对指定 target 备份（作为位置参数的替代方式） |
 | `--dry-run, -n` | 预览而不做任何变更 |
 
-`backup files` 有自己的选项：`--project, -p`、`--global, -g`，以及 `restore` 专用的 `--unlink` 和 `--dry-run, -n`。参见[文件历史](#file-history)。
+[文件历史](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup` 还接受一个位置形式的 kind 参数：`skillshare backup agents` 会把备份范围限定为仅 agent target。
 

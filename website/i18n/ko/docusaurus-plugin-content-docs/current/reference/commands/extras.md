@@ -23,6 +23,8 @@ Extras는 skillshare가 관리하는 추가 리소스 유형입니다 — "skill
 
 ### `extras memory` {#extras-memory}
 
+슬래시 명령을 지원하는 도구에서 `/skillshare memory 지난 메모 정리해 줘` 또는 `/skillshare memory 꿈을 꿔 줘`를 사용해 보세요. 전자는 중복 및 깨진 링크를 찾고 후자는 서로 다른 사건의 교훈을 비교합니다. 에이전트가 변경을 제안하고 승인을 기다립니다.
+
 `memory` extra의 공유 Markdown 노트를 관리합니다. 원하는 텍스트 편집기를 사용할 수 있습니다.
 [스크린샷 가이드](../../how-to/daily-tasks/sharing-memory)에서 생성부터 Agent 연결까지 확인하세요.
 
@@ -187,6 +189,8 @@ skillshare extras memory init --log -g
 이 명령은 루트 색인에 `x-skillshare-log: true`를 추가하고 노트는 그대로 둡니다. 옵션 없는 `init`처럼 색인이나 교훈 파일이 없으면 만듭니다. 색인이나 로그가 두 가지 철자로 존재하거나, 색인의 frontmatter가 올바르지 않거나, 로그가 링크이거나, 폴더에 `log.md`가 있는데 색인이 이 키나 `okf_version`으로 그것이 로그임을 밝히지 않았으면 아무것도 바꾸지 않고 중단합니다. 마지막 경우에는 먼저 해당 노트의 이름을 바꾸세요. 기록을 멈추려면 이 키를 `false`로 설정하세요. `init --log`를 실행하면 다시 켜집니다.
 
 로그가 켜져 있는 동안 루트의 새 노트에는 `log.md`라는 이름을 쓸 수 없습니다. 검색, `list --search`, Brief, 색인 제안, recap 개수는 루트 `log.md`를 제외합니다. 그 밖의 `log.md`는 이 형식을 선언하지 않은 폴더에서 일반 노트로 남습니다.
+
+`log.md`가 1 MiB를 넘기 전에 Skillshare는 전체 로그를 로컬 [`backup files`](./backup.md#file-history)에 저장하고 검증한 후 오래된 자동 기록을 정리합니다. 직접 쓴 글이 있는 섹션은 유지됩니다. 최근 변경 내역은 현재 로그만 읽습니다.
 
 로그를 갱신할 수 없어도 노트는 저장됩니다. 이때 CLI와 대시보드가 그 사실을 알려 주며, JSON에는 이유를 담은 `log_error`가 있고, 알려진 이유라면 `log_code`도 있습니다: `format`, `full`, `conflict`, `kind`, `index`, `busy`, `secret`(노트 이름이 자격 증명처럼 보임). 두 컴퓨터가 같은 날 항목을 추가하면 Git이 `log.md`에서 충돌을 보고할 수 있습니다. 다른 노트처럼 해결하세요.
 
@@ -850,7 +854,7 @@ skillshare extras init plan -p --source .skillshare/extras/prompts \
 extra 이름이며, 다른 extra의 폴더를 입력하면 두 파일을 한 폴더에 둘 수 있습니다.
 
 백업은 skillshare의 state 디렉터리(macOS와 Linux에서는
-`~/.local/state/skillshare/extras/backups/`)에 파일당 최근 10개까지 보관됩니다.
+`~/.local/state/skillshare/extras/backups/`)에 기본적으로 파일당 최근 10개까지 보관됩니다.
 drift 백업은 그 안의 `extras/backups/<id>/drift/`에 저장되며, `<id>`는 target 파일
 경로에서 만들어집니다. 복원에는 절대 사용되지 않습니다. 저장된 버전을 조회하거나
 복원하려면 [`backup files`](./backup.md#file-history)를 사용하세요.
