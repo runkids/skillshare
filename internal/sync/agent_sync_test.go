@@ -1952,6 +1952,21 @@ func TestPruneOrphanAgents_KeepsConvertedExtra(t *testing.T) {
 	}
 }
 
+// A copy that stands in for an extra's link is the extra's too.
+func TestPruneOrphanAgents_KeepsCopyOfAnExtra(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	src, target := setupExtrasTest(t, map[string]string{"guide.md": "guide"})
+	if _, err := syncExtraDir(src, target, "merge", config.ExtraTargetConfig{}, nil, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if removed, err := PruneOrphanAgentCopies(target, nil, "", nil, false); err != nil || len(removed) != 0 {
+		t.Errorf("removed %v, err %v", removed, err)
+	}
+	if removed, err := PruneOrphanAgentLinks(target, t.TempDir(), nil, nil, false); err != nil || len(removed) != 0 {
+		t.Errorf("merge: removed %v, err %v", removed, err)
+	}
+}
+
 func TestPruneOrphanAgents_AfterExtraTakeover(t *testing.T) {
 	for _, tc := range []struct{ name, mode, content string }{
 		{"copy", "copy", "Agent"},
