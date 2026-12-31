@@ -2056,6 +2056,7 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 	}
 	const deadLink, liveLink, tracked = "a dead link", "a live link", "a copy in place of a link"
 	const sharedSource = "a link into the source of both"
+	const noLinks = "a copy while links are still unavailable"
 	for _, tt := range []struct {
 		target config.ExtraTargetConfig // of the earlier extra
 		file   bool                     // the earlier extra is a single-file one
@@ -2071,6 +2072,10 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 		{mode("merge"), false, "file", tracked, false, 0},
 		{mode("merge"), false, "file", sharedSource, false, 1},
 		{mode("copy"), false, "file", sharedSource, false, 0},
+		{mode("merge"), false, "file", noLinks, false, 0},
+		{mode("merge"), false, "same", noLinks, false, 0},
+		{mode("merge"), false, "folder", noLinks, false, 1},
+		{mode("copy"), false, "file", noLinks, false, 1},
 		{mode("copy"), false, "dead", deadLink, false, 0},
 		{mode("copy"), false, "folder", deadLink, false, 1},
 		{mode("copy"), false, "file", tracked, false, 1},
@@ -2098,9 +2103,12 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 				ResolveExtension: func(string) (*ExtensionSpec, error) { return &ExtensionSpec{Run: []string{"cat"}}, nil },
 			}
 			laterExtra := config.ExtraConfig{Name: "later", Targets: []config.ExtraTargetConfig{{Path: tgt}}}
-			restore := SetFileLinksForTest(tt.there != tracked)
+			restore := SetFileLinksForTest(tt.there != tracked && tt.there != noLinks)
+			defer restore()
 			RunExtraTargets(laterExtra, later, opts)
-			restore()
+			if tt.there == tracked {
+				restore()
+			}
 			if tt.there == sharedSource {
 				first = later
 			}
@@ -2137,6 +2145,55 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 			}
 			if preview, pruned := run(true), run(false); preview != tt.want || pruned != tt.want {
 				t.Errorf("dry run counted %d, sync removed %d, want %d", preview, pruned, tt.want)
+			}
+		})
+	}
+}
+
+// Without file links the extras of one folder share a manifest, and each sync
+// removed the copies of the other.
+func TestRunExtraTargets_KeepsCopiesOfAnotherExtra(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	for _, older := range []bool{false, true} {
+		t.Run(fmt.Sprintf("manifest of an older version %v", older), func(t *testing.T) {
+			a, tgt := setupExtrasTest(t, map[string]string{"a.md": "a", "drop.md": "drop"})
+			src := map[string]string{"a": a, "b": t.TempDir()}
+			if err := os.WriteFile(filepath.Join(src["b"], "b.md"), []byte("b"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			run := func(dryRun bool) (n int) {
+				opts := ExtraRunOptions{DryRun: dryRun, ResolvePath: config.ExpandPath, Previewed: map[string]bool{}}
+				for _, name := range []string{"a", "b"} {
+					n += RunExtraTargets(config.ExtraConfig{Name: name, Targets: []config.ExtraTargetConfig{{Path: tgt}}}, src[name], opts).Targets[0].Result.Pruned
+				}
+				return n
+			}
+			run(false)
+			if older {
+				m, err := ReadManifest(tgt)
+				if err != nil {
+					t.Fatal(err)
+				}
+				m.SourceDirs = nil
+				if err := WriteManifest(tgt, m); err != nil {
+					t.Fatal(err)
+				}
+				run(false) // records the folders
+			}
+			for _, name := range []string{"a.md", "b.md", "drop.md"} {
+				if _, err := os.Stat(filepath.Join(tgt, name)); err != nil {
+					t.Error(err)
+				}
+			}
+			if preview, pruned := run(true), run(false); preview != 0 || pruned != 0 {
+				t.Errorf("dry run counted %d, sync removed %d, want none", preview, pruned)
+			}
+			// Its own copy still goes when the source file does.
+			if err := os.Remove(filepath.Join(a, "drop.md")); err != nil {
+				t.Fatal(err)
+			}
+			if preview, pruned := run(true), run(false); preview != 1 || pruned != 1 {
+				t.Errorf("dry run counted %d, sync removed %d, want drop.md", preview, pruned)
 			}
 		})
 	}

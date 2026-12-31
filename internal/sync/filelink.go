@@ -168,7 +168,7 @@ func (t *copyTracker) owns(rel string) bool {
 }
 
 // record tracks rel as copied. sourceDir is the source folder of the extra
-// that converted it, or "" for any other copy.
+// that converted or copied it, or "" for an agent.
 func (t *copyTracker) record(rel, sourceDir string) {
 	key := filepath.ToSlash(rel)
 	if t.m.SourceDirs[key] != sourceDir {
@@ -198,8 +198,8 @@ func (t *copyTracker) recordSource(rel, srcPath string) {
 	t.changed = true
 }
 
-// recordSourceDir remembers which extra's source folder an output was
-// converted from, so a merge extra sharing the folder can tell it from its own.
+// recordSourceDir remembers which extra's source folder an output came from, so
+// a merge extra sharing the folder can tell it from its own.
 func (t *copyTracker) recordSourceDir(key, sourceDir string) {
 	t.changed = true
 	if sourceDir == "" {
@@ -288,7 +288,7 @@ func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, output
 	}
 }
 
-// keepOtherExtraOutputs protects converted extras in a shared target.
+// keepOtherExtraOutputs protects what other extras put in a shared target.
 // Agents pass an empty sourceDir because they own no extra outputs.
 func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir string) {
 	for key, dir := range t.m.SourceDirs {

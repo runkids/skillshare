@@ -710,9 +710,9 @@ func pruneExtraMerge(sourcePath, targetPath string, files []string, flatten, lin
 			removed = append(removed, replacedParents(targetPath, sourcePath, expected, copies)...)
 		}
 	}
-	// Outputs another extra's extension converted share this manifest,
-	// and this extra does not own them. Its own earlier outputs, from
-	// before it stopped using an extension, are pruned.
+	// What another extra converted or copied shares this manifest, and this
+	// extra does not own it. Its own earlier outputs, from before it stopped
+	// using an extension, are pruned.
 	copies.keepOtherExtraOutputs(expected, sourcePath)
 	for key := range copies.m.Origins {
 		expected[filepath.FromSlash(key)] = true
@@ -783,10 +783,13 @@ func ExtraRemovals(name, sourcePath string, target config.ExtraTargetConfig, fil
 // them. outputExt is what its extension, if any, names the files. An output that
 // a conversion would find unchanged is not known without running the extension.
 func claimPreviewed(seen map[string]bool, sourcePath string, target config.ExtraTargetConfig, mode, outputExt string, force bool, files []string) {
-	if seen == nil || mode != "copy" && (mode != "merge" || !canCreateFileLink()) {
+	if seen == nil || mode != "copy" && mode != "merge" {
 		return
 	}
-	converted := target.Extension != ""
+	merge, converted := mode == "merge", target.Extension != ""
+	if !canCreateFileLink() {
+		mode = "copy"
+	}
 	copies := loadCopyTracker(target.Path)
 	outputs := map[string]string{}
 	for _, rel := range files {
@@ -808,7 +811,7 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 			replaced = !current && (force || !KeepsLink(path, sourcePath, src))
 		case info.IsDir():
 			replaced = false
-		case mode == "merge":
+		case merge:
 			replaced = copies.owns(out)
 		case !converted:
 			replaced = force && !contentEqual(src, path)
@@ -952,6 +955,9 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 				if copies != nil && !copies.owns(tgtRel) {
 					return 0, 1, nil
 				}
+				if copies != nil && !dryRun {
+					copies.record(tgtRel, sourceDir) // older versions did not record the source folder
+				}
 				return 1, 0, nil
 			}
 		}
@@ -995,7 +1001,7 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 			return 0, 0, fmt.Errorf("failed to copy file: %w", err)
 		}
 		if copies != nil {
-			copies.record(tgtRel, "")
+			copies.record(tgtRel, sourceDir)
 		}
 	}
 
