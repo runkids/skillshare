@@ -247,6 +247,8 @@ spec:
           emptyDir: {}
 ```
 
+Volume `home` là `emptyDir`, nên cấu hình và các skill đã cài sẽ mất khi Pod bị thay thế. Để giữ lại chúng, hãy dùng một PersistentVolumeClaim mà UID 10001 có quyền ghi.
+
 ---
 
 ## Profile Dev {#dev-profile}
