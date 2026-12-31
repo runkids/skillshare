@@ -171,7 +171,7 @@ skillshare sync --all               # Skills + agents + extras + MCP
 ```
 
 Sync modes (per-target):
-- `merge` (default): per-file symlinks, preserves local files in target
+- `merge` (default): per-file symlinks, preserves local files in target; removes the links of deleted source files, which `--dry-run` counts and `skillshare diff` lists first
 - `copy`: real-file copies
   - for folder extras, both keep a file of the user's, or a link that leads outside the source, under a synced name (reported as skipped) unless `--force`; after `extras source <new>` with the old folder still there, run `sync extras --force`
 - `symlink`: entire directory symlinked; `--force` replaces a folder already there only when it holds nothing but what sync placed

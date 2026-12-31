@@ -993,6 +993,49 @@ func TestHandleExtrasDiff_TransformOutputExt(t *testing.T) {
 	}
 }
 
+func TestHandleExtrasDiff_ListsWhatSyncRemoves(t *testing.T) {
+	targetDir := filepath.Join(t.TempDir(), "rules")
+	extras := []config.ExtraConfig{
+		{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+		{Name: "shared", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+	}
+	s, sourceDir := newTestServerWithExtras(t, extras, "")
+	srcDir := config.ResolveExtrasSourceDir(extras[0], "", sourceDir)
+	for _, name := range []string{"keep.md", "drop.md"} {
+		if err := os.WriteFile(filepath.Join(srcDir, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync := func(body string) string {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/extras/sync", strings.NewReader(body)))
+		return rr.Body.String()
+	}
+	sync(`{"name":"rules"}`)
+	if err := os.Remove(filepath.Join(srcDir, "drop.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff", nil))
+	var resp struct {
+		Extras []extrasDiffEntry `json:"extras"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Extras) != 2 {
+		t.Fatalf("decode %d: %v %s", rr.Code, err, rr.Body.String())
+	}
+	if got := resp.Extras[1]; !got.Synced {
+		t.Errorf("drop.md is listed again for the extra that shares the folder: %+v", got)
+	}
+	want := []extrasDiffItem{{Action: "prune", File: "drop.md", Reason: "orphaned file"}}
+	if got := resp.Extras[0]; got.Synced || !reflect.DeepEqual(got.Items, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if body := sync(`{"name":"rules","dry_run":true}`); !strings.Contains(body, `"pruned":1`) {
+		t.Errorf("dry run counts no removal: %s", body)
+	}
+}
+
 func TestHandleExtrasDiff_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
 	targetDir := filepath.Join(t.TempDir(), "rules")
 	extras := []config.ExtraConfig{{

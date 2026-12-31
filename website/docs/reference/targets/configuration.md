@@ -241,7 +241,7 @@ A drive can also be mounted on the source folder itself or on a folder inside it
 ! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
 ```
 
-- Everything else syncs as usual, and other orphans are still pruned. For skills and agents, `diff` and the dashboard's Sync page name the folder too. `doctor` lists such links, but not copies, as a warning; for an extra, only links directly in its target folder.
+- Everything else syncs as usual, and other orphans are still pruned. `diff` and the dashboard's Sync page name the folder too. `doctor` lists such links, but not copies, as a warning; for an extra, only links directly in its target folder.
 - Install metadata, and a project's `skills:` entries, also stay for the skills that were in an empty folder inside the source.
 - `skillshare uninstall`, `skillshare move` and `skillshare update --prune` remove the folders they empty, so the next `sync` prunes as usual. They cannot remove a linked folder or a real mount point that they leave empty; use `sync --force` after that, as the output of `uninstall` says. `skillshare uninstall agents`, and deleting or moving a memory note, remove the folders they empty too. After you delete the last memory note, run `sync extras --force`. After you delete the last file of a folder by hand, delete that folder too.
 - `sync --force` covers skills only. Use `sync agents --force` for agents, `sync extras --force` for extras, or `sync --all --force` for everything. Each also replaces files in a target that were edited or added there under the name of a source one.

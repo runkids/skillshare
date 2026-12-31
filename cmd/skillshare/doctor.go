@@ -1704,6 +1704,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 	var details []string
 	hasIssue, hasError := false, false
 	sourceMissing := false // apart from hasError, which skips validate below
+	previewed := map[string]bool{}
 
 	for _, extra := range extras {
 		if err := config.ValidateExtraConfig(extra); err != nil {
@@ -1740,7 +1741,7 @@ func checkExtras(extras []config.ExtraConfig, result *doctorResult, isProject bo
 				targetErrors = append(targetErrors, extra.Name+" → "+shortenPath(t.Path)+": "+err.Error())
 			} else if _, err := os.Stat(filepath.Dir(targetPath)); err == nil {
 				reachable++
-				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath, extensionsDir)
+				errs, warns := extraTargetFindings(extra, t, sourceDir, targetPath, extensionsDir, previewed)
 				targetErrors = append(targetErrors, errs...)
 				targetWarnings = append(targetWarnings, warns...)
 			} else {

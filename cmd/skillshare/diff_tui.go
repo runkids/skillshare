@@ -52,7 +52,7 @@ func (i diffExtraItem) row() (string, string) {
 	case r.synced:
 		return theme.Success().Render("✓") + " " + r.extraName, theme.Dim().Render("in sync")
 	}
-	return theme.Warning().Render("!") + " " + r.extraName, theme.Dim().Render(countNoun(len(r.items), "difference"))
+	return theme.Warning().Render("!") + " " + r.extraName, theme.Dim().Render(countNoun(r.differences(), "difference"))
 }
 
 func (i diffExtraItem) FilterValue() string { return i.result.extraName }
@@ -612,11 +612,9 @@ func (m diffTUIModel) buildExtraDetail(selected diffExtraItem) string {
 	}
 	if r.synced {
 		b.WriteString(theme.Success().Render("✓") + " In sync")
-		b.WriteString("\n")
-		return b.String()
+	} else {
+		b.WriteString(theme.Primary().Bold(true).Render(countNoun(r.differences(), "difference")))
 	}
-
-	b.WriteString(theme.Primary().Bold(true).Render(countNoun(len(r.items), "difference")))
 	b.WriteString("\n")
 	hasLocal := false
 	for _, item := range r.items {

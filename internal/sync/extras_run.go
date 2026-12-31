@@ -24,6 +24,10 @@ type ExtraRunOptions struct {
 	// AgentTargetPaths holds cleaned agents sync target paths. Targets of the
 	// extra named "agents" at these paths are skipped. Nil skips nothing.
 	AgentTargetPaths map[string]bool
+	// Previewed holds the files that a preview named as removed or that an extra
+	// takes over, so that extras sharing a folder name each once, as the real run
+	// removes them. Nil names all.
+	Previewed map[string]bool
 }
 
 // AgentTargetPaths returns the cleaned agentPaths, the folders the agents sync
@@ -88,10 +92,16 @@ func RunExtraTargets(extra config.ExtraConfig, sourceDir string, opts ExtraRunOp
 	return run
 }
 
+// leavesToAgents reports whether the agents sync manages the folder at path, so
+// that the extra named "agents" is left out there.
+func (o ExtraRunOptions) leavesToAgents(extra, path string) bool {
+	return extra == config.AgentsExtraName && o.AgentTargetPaths[filepath.Clean(path)]
+}
+
 func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, sourceDir string, opts ExtraRunOptions) ExtraTargetRun {
 	tr := ExtraTargetRun{Target: t, Path: opts.ResolvePath(t.Path), Mode: EffectiveMode(t.Mode)}
 
-	if extra.Name == config.AgentsExtraName && opts.AgentTargetPaths[filepath.Clean(tr.Path)] {
+	if opts.leavesToAgents(extra.Name, tr.Path) {
 		tr.SkippedBy = config.AgentsExtraName
 		return tr
 	}
@@ -109,7 +119,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 		}
 	}
 
-	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{CheckDir: opts.CheckDir, DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, ResolvePath: opts.ResolvePath})
+	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{CheckDir: opts.CheckDir, DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, ResolvePath: opts.ResolvePath, previewed: opts.Previewed})
 	tr.Mode = ExtraTargetMode(tr.Mode, extra.File != "")
 	return tr
 }

@@ -658,6 +658,28 @@ describe('extraGroups', () => {
     ]);
   });
 
+  it('lists what sync removes, and what only force removes', () => {
+    const kept = 'kept 1 file from /s/rules/nas, which is empty: if its drive is not connected';
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'merge',
+        items: [
+          { action: 'prune', file: 'gone.md', reason: 'orphaned file' },
+          { action: 'skip', file: '(empty source folder)', reason: kept },
+        ],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    const rows = (force: boolean) =>
+      extraGroups(extras, force)[0].rows.map((r) => [r.name, r.icon, r.text, r.counts]);
+    expect(rows(false)).toEqual([
+      ['gone.md', 'remove', 'sync.row.prune', true],
+      ['nas', 'kept', 'sync.row.emptyFolder', false],
+    ]);
+    expect(rows(true)[1]).toEqual(['nas', 'remove', 'sync.row.forceEmptyFolder', true]);
+  });
+
   it.each([
     ['a folder is in its place', ['sync.row.extraFolderInPlace', 0], ['sync.row.extraUpdate', 1]],
     [
