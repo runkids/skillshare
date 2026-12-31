@@ -394,7 +394,7 @@ func prepareHandoff(project, root string, req HandoffRequest) (Handoff, []byte, 
 		}
 		// A reused ID with identical text must reject stale claims and deletions.
 		h = Handoff{
-			Instance: rand.Text(), Project: project, ID: req.ID, Status: "pending", Content: req.Content, Path: path,
+			Instance: rand.Text(), Project: project, ProjectLabel: PathLabel(project, ""), ID: req.ID, Status: "pending", Content: req.Content, Path: path,
 			Branch: info.branch, Commit: info.commit, CurrentBranch: info.branch, CurrentCommit: info.commit, Warnings: []string{},
 		}
 	} else {
