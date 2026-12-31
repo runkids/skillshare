@@ -123,6 +123,13 @@ func TestInspectRemote_FindsSkillsFolderInDotfilesRepo(t *testing.T) {
 	if r.subdir != "skills" || !slices.Equal(r.names, []string{"one"}) || r.skills != 1 {
 		t.Errorf("subdir = %q, names = %v, skills = %d; want subdir=skills, names=[one], skills=1", r.subdir, r.names, r.skills)
 	}
+
+	// A directory named skills can itself be the skill, even in a dotfiles repo.
+	runGit(t, repo, "mv", "skills/one/SKILL.md", "skills/SKILL.md")
+	runGit(t, repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "single skill")
+	if r := inspectRemote(repo); r.subdir != "" || r.skills != 1 {
+		t.Fatalf("want one skill at the repository root, got subdir=%q skills=%d", r.subdir, r.skills)
+	}
 }
 
 func TestInspectRemote_RootUsedWhenSkillsExistOutsideSkillsFolder(t *testing.T) {

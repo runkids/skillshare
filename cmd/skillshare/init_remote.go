@@ -393,7 +393,8 @@ func hasSkillDirsBesides(dir, skip string) bool {
 	}
 	prefix := skip + "/"
 	for _, s := range skills {
-		if s.RelPath != skip && !strings.HasPrefix(s.RelPath, prefix) {
+		// Only descendants belong to a collection. The folder itself may be a skill.
+		if !strings.HasPrefix(s.RelPath, prefix) {
 			return true
 		}
 	}
