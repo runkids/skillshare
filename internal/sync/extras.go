@@ -598,7 +598,7 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 			result.Skipped++
 			result.Explained++
 			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("%s skipped: a link to a folder is not copied; use merge mode, or a real folder in the source", rel))
+				fmt.Sprintf("%s skipped: %s", rel, FolderLinkCopiedReason))
 			continue
 		}
 		if left && dryRun {
@@ -642,6 +642,9 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		if skipped > 0 {
 			if info, err := os.Lstat(tgtFile); err == nil && info.Mode().IsRegular() && contentEqual(srcFile, tgtFile) {
 				result.Preserved += skipped
+			} else if _, reason := ExtraFilePlace(srcFile, tgtFile, mode, false); reason == FolderBlocksReason {
+				result.Explained += skipped
+				result.Warnings = append(result.Warnings, fmt.Sprintf("%s skipped: %s", rel, reason))
 			}
 		}
 	}
@@ -1287,7 +1290,7 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 		}
 		return "drift"
 	}
-	if LeftSymlinkMode(mode, targetDir, sourceDir) {
+	if LeftSymlinkMode(mode, targetDir, sourceDir) || ExtraOverlapsSource(targetDir, sourceDir) {
 		return "drift"
 	}
 	if mode == "merge" && !canCreateFileLink() {
@@ -1307,6 +1310,9 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 		}
 		sourceFile := filepath.Join(sourceDir, rel)
 		targetFile := filepath.Join(targetDir, tgtRel)
+		if current, _ := ExtraFilePlace(sourceFile, targetFile, mode, spec != nil); current {
+			continue
+		}
 
 		tInfo, err := os.Lstat(targetFile)
 		if err != nil {

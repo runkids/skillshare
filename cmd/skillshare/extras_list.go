@@ -286,7 +286,8 @@ func cmdExtrasList(args []string) error {
 	fmt.Println()
 	ui.Done(ui.MarkNone, plural(len(entries), "extra"), 0)
 	if pending {
-		ui.Next("skillshare sync extras"+projectSuffix(mode), "bring the targets up to date")
+		ui.Next("skillshare diff"+projectSuffix(mode), "see what differs, and what sync cannot solve",
+			"skillshare sync extras"+projectSuffix(mode), "bring the targets up to date")
 	}
 	return nil
 }

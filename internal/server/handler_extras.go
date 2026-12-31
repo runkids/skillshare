@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -359,7 +360,7 @@ func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot strin
 		case "not synced":
 			entry.Items = append(entry.Items, extrasDiffItem{Action: "create", File: filepath.Base(f.Target), Reason: "missing in target"})
 		default:
-			entry.Items = append(entry.Items, extrasDiffItem{Action: "update", File: filepath.Base(f.Target), Reason: status})
+			entry.Items = append(entry.Items, extrasDiffItem{Action: "update", File: filepath.Base(f.Target), Reason: cmp.Or(syncpkg.ExtraFileBlocked(f), status)})
 		}
 		out = append(out, entry)
 	}
@@ -377,10 +378,13 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	if syncpkg.LeftSymlinkMode(mode, targetDir, sourceDir) {
 		return []extrasDiffItem{{Action: "update", File: filepath.Base(targetDir), Reason: syncpkg.FolderLinkReason}}
 	}
+	if syncpkg.ExtraOverlapsSource(targetDir, sourceDir) {
+		return []extrasDiffItem{{Action: "update", File: filepath.Base(targetDir), Reason: syncpkg.OwnSourceReason}}
+	}
 	var items []extrasDiffItem
 	seen := make(map[string]string)
 	outputExt := ""
-	var converted func(rel, srcPath string) bool
+	var converted func(rel, srcPath string) (current, recorded bool)
 	if spec != nil {
 		outputExt = spec.OutputExt
 		converted = syncpkg.ConvertedFileMatches(targetDir)
@@ -393,6 +397,14 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 		}
 		sourceFile := filepath.Join(sourceDir, rel)
 		targetFile := filepath.Join(targetDir, tgtRel)
+		inPlace, reason := syncpkg.ExtraFilePlace(sourceFile, targetFile, mode, spec != nil)
+		if inPlace {
+			continue
+		}
+		if reason != "" {
+			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: reason})
+			continue
+		}
 
 		info, err := os.Lstat(targetFile)
 		if err != nil {
@@ -437,8 +449,12 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 					Reason: "not a regular file",
 				})
 			} else if spec != nil {
-				if !converted(tgtRel, sourceFile) {
-					items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: "content differs"})
+				if current, _ := converted(tgtRel, sourceFile); !current {
+					reason := "content differs"
+					if syncpkg.HoldsSource(targetFile, sourceFile) {
+						reason = syncpkg.OwnSourceReason
+					}
+					items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: reason})
 				}
 			} else if equal, err := syncpkg.CompareContent(sourceFile, targetFile); err != nil {
 				items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.UnreadableExtraReason})

@@ -63,6 +63,72 @@ const ForeignExtraLinkReason = "link that leads elsewhere (sync extras --force t
 // with its source, such as when either file is unreadable.
 const UnreadableExtraReason = "cannot compare contents"
 
+// Diff reasons for an extra's file that sync cannot simply write. Only
+// FolderInPlaceReason is one that sync --force solves.
+const (
+	FolderInPlaceReason    = "a folder is in its place"
+	FolderBlocksReason     = "a folder is in its place; move it out first"
+	OwnSourceReason        = "overlaps its own source; use a different source or target folder"
+	FolderLinkCopiedReason = "a link to a folder is not copied; use merge mode, or a real folder in the source"
+	SourceFileReason       = "its source is not a file that can be read"
+)
+
+// ExtraFilePlace judges the place of one file of a directory extra, before its
+// content matters: current says that sync leaves it as it is, and reason is the
+// diff reason when sync cannot simply write it, or "". converted is for a file
+// that an extension writes. Every display of extras calls this.
+func ExtraFilePlace(srcFile, tgtFile, mode string, converted bool) (current bool, reason string) {
+	src, srcErr := os.Stat(srcFile)
+	info, err := os.Lstat(tgtFile)
+	folder := err == nil && info.IsDir() && !utils.IsLinkMode(tgtFile, info.Mode())
+	own := (folder || err == nil && srcErr == nil && os.SameFile(info, src)) && HoldsSource(tgtFile, srcFile)
+	switch {
+	case own && !converted:
+		return true, ""
+	case own && folder:
+		return false, OwnSourceReason
+	case mode != "merge" && srcErr != nil, converted && src.IsDir():
+		return false, SourceFileReason
+	case mode == "copy" && src != nil && src.IsDir():
+		return false, FolderLinkCopiedReason
+	case !folder:
+		return false, ""
+	case converted || removableFolder(tgtFile):
+		return false, FolderInPlaceReason
+	}
+	return false, FolderBlocksReason
+}
+
+// removableFolder reports whether --force can replace the folder at path with a
+// file: os.Remove takes only an empty one.
+func removableFolder(path string) bool {
+	entries, err := os.ReadDir(path)
+	return err == nil && len(entries) == 0
+}
+
+// ExtraOverlapsSource reports whether sync refuses a directory extra, in any
+// mode but symlink, because its target and source folders overlap.
+func ExtraOverlapsSource(targetPath, sourcePath string) bool {
+	return checkSourceApart(targetPath, sourcePath, false) != nil || checkExtraOverlap(targetPath, sourcePath) != nil
+}
+
+// ExtraFileBlocked returns the diff reason why no sync writes a single-file
+// extra, or "" when one can.
+func ExtraFileBlocked(f ExtraFile) string {
+	if f.isOwnSource() {
+		return OwnSourceReason
+	}
+	// The other modes replace a link, also one to a folder.
+	info, err := os.Lstat(f.Target)
+	if f.Mode == "import" || isContentBlockMode(f.Mode) {
+		info, err = os.Stat(f.Target)
+	}
+	if err == nil && info.IsDir() && (f.Mode == "import" || isContentBlockMode(f.Mode) || !utils.IsLinkMode(f.Target, info.Mode())) {
+		return FolderBlocksReason
+	}
+	return ""
+}
+
 // LeftSymlinkMode reports whether an agents or extras target of another mode is
 // still symlink mode's folder link, which the next sync replaces. Its entries
 // are the source's own, so a diff must not list them as local files.

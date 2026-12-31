@@ -498,12 +498,13 @@ func reportExtraTarget(extraName string, tr sync.ExtraTargetRun, jsonOutput bool
 	// An explained skip has its own warning below.
 	skipped := countPart{result.Skipped - result.Preserved - result.Explained, "files skipped (use --force to override)"}
 	preserved := countPart{result.Preserved, "local preserved"}
+	explained := countPart{result.Explained, "files skipped"}
 	mark := ui.MarkOK
-	if skipped.n > 0 {
+	if skipped.n > 0 || explained.n > 0 {
 		mark = ui.MarkWarn
 	}
 	ui.Row(mark, extraName, shortTarget+"  "+syncCounts("up to date",
-		synced, skipped, countPart{result.Pruned, "pruned"}, preserved), totals.width)
+		synced, skipped, explained, countPart{result.Pruned, "pruned"}, preserved), totals.width)
 
 	for _, e := range result.Errors {
 		fmt.Printf("  %s %s\n", theme.Warning().Render(ui.MarkWarn), e)

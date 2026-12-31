@@ -1624,6 +1624,22 @@ func TestCheckSyncStatus_MergeRelativeSymlinkSynced(t *testing.T) {
 	}
 }
 
+func TestCheckSyncStatus_SourceThatLinksToTheTargetFile(t *testing.T) {
+	src, tgt := setupExtrasTest(t, nil)
+	if err := os.MkdirAll(tgt, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tgt, "a.md"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(tgt, "a.md"), filepath.Join(src, "a.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if got := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, nil); got != "synced" {
+		t.Errorf("status = %q, want synced, as sync leaves the file as it is", got)
+	}
+}
+
 func TestCheckSyncStatus_Drift(t *testing.T) {
 	src, _ := setupExtrasTest(t, map[string]string{"rule.md": "# Rule"})
 	tgt := filepath.Join(t.TempDir(), "empty")
@@ -1804,5 +1820,28 @@ func TestExtraDeliveries_TransformCollision(t *testing.T) {
 	}
 	if got := extraDeliveries(config.ExtraConfig{}, target, src, tgt, ""); len(got) != 1 || got[0] != out {
 		t.Errorf("deliveries: %v", got)
+	}
+}
+
+func TestSyncExtraDir_FullFolderInPlaceIsNotOfferedForce(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		src, tgt := setupExtrasTest(t, map[string]string{"a.md": "new"})
+		if err := os.MkdirAll(filepath.Join(tgt, "a.md", "mine"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		got, err := syncExtraDir(src, tgt, mode, config.ExtraTargetConfig{Path: tgt}, nil, ExtraSyncOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Skipped != 1 || got.Explained != 1 || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], FolderBlocksReason) {
+			t.Errorf("%s: want one skip that says to move the folder out, got %+v", mode, got)
+		}
+	}
+}
+
+func TestCheckSyncStatus_SourceFolderIsTheTarget(t *testing.T) {
+	src, _ := setupExtrasTest(t, map[string]string{"a.md": "mine"})
+	if got := CheckSyncStatus([]string{"a.md"}, src, src, "merge", false, nil); got != "drift" {
+		t.Errorf("status = %q, want drift, as sync refuses this folder", got)
 	}
 }

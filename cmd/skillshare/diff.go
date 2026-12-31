@@ -1254,7 +1254,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		} else {
 			text += " · "
 		}
-		ui.Done(ui.MarkWarn, text+plural(extrasNeed, "extra")+" to sync", 0)
+		ui.Done(ui.MarkWarn, text+plural(extrasNeed, "extra")+" out of sync", 0)
 		ui.Next(next.pairs(opts.scopeFlag)...)
 		return
 	}
@@ -1285,7 +1285,7 @@ func renderGroupedDiffs(results []targetDiffResult, extras []extraDiffResult, op
 		text += ": " + strings.Join(parts, ", ")
 	}
 	if extrasNeed > 0 {
-		text += " · " + plural(extrasNeed, "extra") + " to sync"
+		text += " · " + plural(extrasNeed, "extra") + " out of sync"
 	}
 	mark := ui.MarkWarn
 	if len(errorResults) > 0 {

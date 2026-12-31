@@ -658,6 +658,35 @@ describe('extraGroups', () => {
     ]);
   });
 
+  it.each([
+    ['a folder is in its place', ['sync.row.extraFolderInPlace', 0], ['sync.row.extraUpdate', 1]],
+    [
+      'a folder is in its place; move it out first',
+      ['sync.row.extraFolderInPlace', 0],
+      ['sync.row.extraFolderInPlace', 0],
+    ],
+    [
+      'overlaps its own source; use a different source or target folder',
+      ['sync.row.extraOwnSource', 0],
+      ['sync.row.extraOwnSource', 0],
+    ],
+  ])('counts "%s" only when force writes the file', (reason, plain, forced) => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'copy',
+        items: [{ action: 'update', file: 'a.md', reason }],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    expect(
+      [false, true].map((force) => {
+        const groups = extraGroups(extras, force);
+        return [groups[0].rows[0].text, countChanges(groups)];
+      }),
+    ).toEqual([plain, forced]);
+  });
+
   it('offers no changes where sync writes no file: a wrong link, a block edited by hand', () => {
     const extras = [
       { mode: 'symlink', reason: 'drift' },

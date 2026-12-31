@@ -1108,18 +1108,71 @@ func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 	}
 }
 
-func TestBuildExtrasDiffItems_CopyThatCannotBeCompared(t *testing.T) {
+func TestBuildExtrasDiffItems_CopyOfABrokenLink(t *testing.T) {
 	sourceDir, targetDir := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(targetDir, "rule.md"), []byte("copy"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(sourceDir, "rule.md"), 0755); err != nil {
-		t.Fatal(err)
+	if err := os.Symlink(filepath.Join(sourceDir, "gone.md"), filepath.Join(sourceDir, "rule.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
 	}
 
 	items := buildExtrasDiffItems([]string{"rule.md"}, sourceDir, targetDir, "copy", false, nil)
-	if len(items) != 1 || items[0].Reason != syncpkg.UnreadableExtraReason {
-		t.Fatalf("expected a copy that cannot be compared, got %+v", items)
+	if len(items) != 1 || items[0].Reason != syncpkg.SourceFileReason {
+		t.Fatalf("expected a source that cannot be read, got %+v", items)
+	}
+}
+
+func TestBuildExtrasDiffItems_FolderInPlace(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	for _, p := range []string{"empty.md", "full.md"} {
+		if err := os.WriteFile(filepath.Join(src, p), []byte("new"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(target, "empty.md"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(target, "full.md", "mine"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	want := []extrasDiffItem{
+		{Action: "update", File: "empty.md", Reason: "a folder is in its place"},
+		{Action: "update", File: "full.md", Reason: "a folder is in its place; move it out first"},
+	}
+	for _, mode := range []string{"merge", "copy"} {
+		if got := buildExtrasDiffItems([]string{"empty.md", "full.md"}, src, target, mode, false, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: got %+v, want %+v", mode, got, want)
+		}
+	}
+}
+
+func TestBuildExtrasDiffItems_SourceFolderIsTheTarget(t *testing.T) {
+	target := t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "a.md"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	want := []extrasDiffItem{{Action: "update", File: filepath.Base(target), Reason: syncpkg.OwnSourceReason}}
+	if got := buildExtrasDiffItems([]string{"a.md"}, target, target, "merge", false, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestExtrasDiff_SourceThatLinksToTheTargetFile(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "a.md"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(target, "a.md"), filepath.Join(src, "a.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if got := buildExtrasDiffItems([]string{"a.md"}, src, target, "merge", false, nil); len(got) != 0 {
+		t.Errorf("sync leaves the file as it is, but the diff lists %+v", got)
+	}
+	extra := config.ExtraConfig{Name: "rules", File: "a.md", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "symlink"}}}
+	got := extraFileDiffEntries(extra, src, "")
+	if len(got) != 1 || len(got[0].Items) != 1 || got[0].Items[0].Reason != syncpkg.OwnSourceReason {
+		t.Errorf("single-file extra: got %+v", got)
 	}
 }
 
