@@ -145,18 +145,31 @@ The reason says what skillshare was about to do:
 | `drift` | `mode` | Switching the location's mode |
 | `drift` | `restore` | Restoring the location |
 
-Versions saved by older releases have no reason. The last 10 of each kind are kept per file.
+Versions saved by older releases have no reason. By default, each file keeps its last 10 versions of each kind.
 
 `restore` saves the current content first as a new version with reason `restore`, then writes the chosen one. If the path is a symlink, it refuses unless you add `--unlink`, which replaces the link and leaves the file it leads to unchanged.
 
-`backup files` follows the mode: inside a project (or with `-p`) it lists project files, its skills and agents sources and its own handoff backups, and `show` / `restore` refuse other paths; `-g` covers every file. Because `files` is a subcommand, back up a target that is literally named `files` with `skillshare backup -t files`.
+`backup files` follows the mode: inside a project (or with `-p`) it lists project files, its skills, agents and configured memory sources and its own handoff backups, and `show` / `restore` refuse other paths; `-g` covers every file. Because `files` is a subcommand, back up a target that is literally named `files` with `skillshare backup -t files`.
+
+Use `retention` to read this machine’s limits. Only `-g` can change them. `--keep` counts each kind per file, `--days` sets age and `--max-mb` sets a total MiB budget. Zero disables a limit. Saving settings keeps existing copies. The next backup prunes that file, or all files when a size budget is set. The newest copy of each kind survives even above budget.
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+Preview the selected scope with `cleanup`. `--missing` instead selects all versions of missing files with an available parent, excluding handoffs and links. `delete` targets one version and `purge` targets all versions of one file. These three actions can remove the last copy. Review the paths, IDs and bytes, then repeat with `--confirm <token>` from that preview. Preview again after a conflict or partial failure. Source files, `origin` and Git history stay intact.
 
 ## Dashboard {#dashboard}
 
 **Settings › Backup** in [`skillshare ui`](/docs/reference/commands/ui) has three tabs:
 
 - **Target folders** — the snapshots above, grouped by day. Filter by target or **Agents only**. Open a snapshot to see each folder's file count and size, **Restore** any one of them (skill and agent entries alike), **Copy path**, or **Delete this backup**. **Back up now** and **Clean up old backups** match `backup` and `--cleanup`. The retention summary next to them opens a panel to change the count and size limits, and **Delete all** removes every snapshot after you confirm. Files, MCP and Hooks backups are not affected.
-- **Files** — the file history above. Pick a file to see its versions with their reason, then **Preview and restore** shows the diff with the current file or the full version. A link is replaced only after you confirm **Restore and cut the link**.
+- **Files** — the file history above. Pick a file to see its versions with their reason, then **Preview and restore** shows the diff with the current file or the full version. A link is replaced only after you confirm **Restore and cut the link**. In global mode, select the summary above the list to change retention limits. In project mode the limits are read-only. **Clean up old backups** previews versions beyond those limits. **Remove leftovers** previews backups of missing files only when the parent folder is available. It skips handoffs and links. Use the trash button for one version or **Delete all** for one file’s history. Expand a file to check IDs, times and sizes before confirming. The attach-time `origin` stays.
 - **MCP** — the backups taken before each MCP config write, grouped by Agent config, with the servers each one added, changed or removed. **Preview and restore** opens the same restore dialog as the **MCP** page (or [`mcp restore`](/docs/reference/commands/mcp) on the command line).
 
 ![Settings › Backup › Files: preview an earlier CLAUDE.md version before restoring](/img/backup-files-preview.png)
@@ -176,7 +189,16 @@ In project mode the page covers only the project: its agent snapshots in `.skill
 | `--target, -t <name>` | Target specific backup (alternative to positional arg) |
 | `--dry-run, -n` | Preview without making changes |
 
-`backup files` has its own options: `--project, -p`, `--global, -g`, and for `restore`, `--unlink` and `--dry-run, -n`. See [File History](#file-history).
+[File History](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup` also accepts a positional kind argument: `skillshare backup agents` scopes the backup to agent targets only.
 

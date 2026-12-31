@@ -22,11 +22,15 @@ skillshare ui -g
 
 ![英文 Memory 分頁的初始狀態](/img/memory-empty-demo.png)
 
-這會註冊名為 `memory` 的 source-only extra，並建立缺少的起始筆記：`INDEX.md` 是簡短入口；`LEARNED.md` 記錄經驗的日期、背景、結論與證據。既有筆記與設定會保留。
+這會註冊名為 `memory` 的 source-only extra，並建立缺少的起始筆記：`index.md` 是簡短入口；`learned.md` 記錄經驗的日期、背景、結論與證據。既有筆記與設定會保留。已經有 `INDEX.md` 或 `LEARNED.md` 的資料夾會繼續使用那些檔案。如果同時有 `index.md` 和 `INDEX.md`，**記憶檢查** 會請你合併，在那之前 Skillshare 不會編輯任何一個。
 
-![包含 INDEX.md 與 LEARNED.md 的 Memory](/img/memory-starters-demo.png)
+![Memory 與它的索引和經驗筆記](/img/memory-starters-demo.png)
 
 預設 global 資料夾為 `~/.config/skillshare/extras/memory/`，也會顯示在 **Extras → Folders & files**，起初沒有 targets。本機的 Agent 直接讀取此來源，不必把筆記副本 sync 到各工具。
+
+### 不要存入敏感資訊
+
+筆記可能進到公開的儲存庫。不要把密碼、token、個人資料或私有連結存進筆記或 `AGENTS.md` 等指令檔，也不要貼上未整理的指令輸出。指引和複製的 prompt 也會這樣告訴 Agent。Skillshare 也會拒絕儲存看起來像憑證的內容，但無法檢查 Agent 直接編輯的檔案。詳見[敏感資訊](../../reference/commands/extras.md#sensitive-information)。如果筆記裡已經有憑證，「記憶檢查」會指出來，搜尋和簡報也會略過那份筆記。
 
 ## 2. 連接工具
 
@@ -43,7 +47,7 @@ skillshare ui -g
 
 ![英文 Memory 分頁顯示已設定的工具](/img/memory-connected-demo.png)
 
-展開 **讀取路徑**，從目標的指令檔追到 `INDEX.md`。若有經過共用檔案，圖上也會列出。Agent 只在需要時開啟相關筆記。
+展開 **讀取路徑**，從目標的指令檔追到索引。若有經過共用檔案，圖上也會列出。Agent 只在需要時開啟相關筆記。
 
 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。
 
@@ -51,11 +55,11 @@ skillshare ui -g
 
 ## 3. 新增筆記與索引連結
 
-點擊 **New note**，在 **File name** 輸入 `wiki/architecture.md`，保留 **Link from INDEX.md** 勾選，再點擊 **Create**。當 `INDEX.md` 可讀取時才顯示此選項，且預設勾選。
+點擊 **New note**，在 **File name** 輸入 `wiki/architecture.md`，保留 **Link from index.md** 勾選，再點擊 **Create**。當索引可讀取時才顯示此選項，且預設勾選。它顯示的是你的索引實際使用的名稱。
 
 ![英文新增筆記對話框中的巢狀路徑與索引選項](/img/memory-folder-demo.png)
 
-Skillshare 自動建立缺少的子資料夾，並在 `INDEX.md` 檔案末尾附加相對 Markdown 連結。索引更新會檢查 version 並備份。若加入連結失敗，筆記仍保留，並顯示部分完成的警告。
+Skillshare 自動建立缺少的子資料夾，並在索引末尾附加相對 Markdown 連結。索引更新會檢查 version 並備份。若加入連結失敗，筆記仍保留，並顯示部分完成的警告。
 
 筆記須為 UTF-8 `.md` 檔案，大小不超過 1 MiB。不支援的筆記仍列出並標示 **Unsupported file**，其他正常筆記仍可使用。來源內的隱藏檔案、隱藏資料夾與符號連結不包含在內。
 
@@ -71,23 +75,25 @@ Keep durable decisions here and verify facts that may have changed.
 
 ## Retrieval
 
-Read INDEX.md first, then only the notes relevant to the current task.
+Read index.md first, then only the notes relevant to the current task.
 Update notes when the user asks you to remember a decision.
 ```
 
 ![英文筆記的 Markdown 預覽](/img/memory-note-demo.png)
 
-在未索引的筆記上選 **加進去 → 加進 INDEX.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。
+在未索引的筆記上選 **加進去 → 加進 index.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，移除時會保留連結旁的文字；沒有合適建議時請手動編輯。
 
-清單按資料夾列出筆記標題。外部修改後，按搜尋框旁的 **重新整理**，重新讀取清單和目前筆記。可切換 在 **更多操作 → 看原始碼** 和 **看預覽** 間切換。同一選單也能複製路徑、查看歷史、移動、重新命名或刪除筆記。
+清單按資料夾列出筆記標題。長筆記可以用 **編輯** 旁的 **放大檢視** 在大視窗閱讀。外部修改後，按搜尋框旁的 **重新整理**，重新讀取清單和目前筆記。可切換 在 **更多操作 → 看原始碼** 和 **看預覽** 間切換。同一選單也能複製路徑、查看歷史、移動、重新命名或刪除筆記。
 
 ![展開 wiki 的英文雙欄 Memory 檢視器](/img/memory-tree-demo.png)
 
 ## 4. 搜尋、編輯與還原
 
-在搜尋框輸入 `Retrieval`。閱讀區會依相關性列出段落、檔案路徑與行號。筆記樹保留所有筆記，窄螢幕上會先收合。點選段落或樹中的筆記即可開啟並清除搜尋。勾選「包含已被取代的筆記」可查找舊決策。
+在搜尋框輸入 `Retrieval`。閱讀區會依相關性列出段落、檔案路徑與行號。筆記樹保留所有筆記，窄螢幕上會先收合。點選段落會開啟所屬筆記並跳到該處，段落會加上標記。如果筆記在搜尋之後有變動，開啟時不帶標記，並會說明這一點。點選樹中的筆記也會清除搜尋。資料夾自己的 `index.md` 排在該資料夾的最前面，筆記內容上方的資料夾名稱可以開啟這份索引，或在樹中顯示該資料夾。段落數量旁的按鈕會顯示搜尋範圍，一開始是「目前的筆記」。打開它，選擇「包含已被取代的筆記」可查找舊決策，選擇「包含已封存的筆記」可搜尋已封存的筆記。根目錄的 `index.md` 宣告了 `okf_version` 時（例如這個版本建立的資料夾），搜尋會略過索引、`log.md`、草稿和只標示 deprecated 的筆記，同一個選單會顯示略過幾項，並提供「包含索引、紀錄和未啟用的筆記」。
 
 在 Memory 分頁最上方開啟 **挑筆記貼到新對話**，輸入任務、勾選段落，看過要貼上的內容後複製。全域和專案都可選 **新增交接**，儲存前請確認內容與位置。按 **複製給 Agent** 貼到新對話，工作完成後按 **結案**。
+
+輸入任務即可預覽可能用到的段落，查看目錄、標題層級、命中詞與行號。可選 2,000、6,000 或 20,000 字。用量只計入所選筆記，不含任務標題和其他檔案清單。預覽無法證明 Agent 實際讀過哪些內容。
 
 ![英文搜尋顯示巢狀筆記](/img/memory-search-demo.png)
 
@@ -95,7 +101,7 @@ Update notes when the user asks you to remember a decision.
 
 ![英文編輯器保留草稿並顯示最新儲存版本](/img/memory-conflict-demo.png)
 
-**History** 會開啟 **Backup Files**，以筆記的絕對路徑篩選。可預覽、還原版本，再重新載入 Memory。已刪除的筆記也能在同一頁還原。
+**History** 會開啟 Backup 頁面的 **檔案** 分頁，以筆記的絕對路徑篩選。可預覽、還原版本，再重新載入 Memory。已刪除的筆記也能在同一頁還原。
 
 ![備份還原確認視窗中 wiki/workflow-check.md 與目前版本的差異](/img/memory-restore-demo.png)
 
@@ -103,7 +109,7 @@ Update notes when the user asks you to remember a decision.
 
 先接上至少一個目標，再選 Memory 分頁最上方的 **確認讀得到**。
 
-1. 將第一段提示貼到目前對話，請 Agent 在這個來源的 `INDEX.md` 加入臨時 `memory-check` 行，保留其他內容。
+1. 將第一段提示貼到目前對話，請 Agent 在這個來源的索引加入臨時 `memory-check` 行，保留其他內容。
 2. 在同一個或另一個已連線工具開新對話，貼上第二段提示。它只有來源路徑，不包含驗證值。檢查實際檔案讀取事件、完整路徑，並將回傳值與步驟 1 比對。
 3. 貼上清理提示，只移除該測試行。此瀏覽器分頁會在重新開啟對話框或重新整理時保留測試值。若瀏覽器儲存空間無法使用，請保留此頁直到清理完成。
 
@@ -111,9 +117,9 @@ Update notes when the user asks you to remember a decision.
 
 在 Memory 分頁最上方按 **請 Agent 整理**，選擇 **回顧本次** 可複製檢視提示，尋找重複、矛盾、過期資訊、失效索引連結與缺少日期、原因或來源的決策。Agent 先提出檔案路徑、證據與修改前後內容。你在對話中確認具體修改後，才寫入、移動或刪除筆記。不明日期與無法取得的證據會明確標示。
 
-將整理提示貼到你想回顧的對話；Agent 只使用目前對話、可取得的工具結果及你提供的 session 紀錄，從糾正與反覆錯誤中提取可重用的教訓。參考 [retro 流程](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md)，先檢查既有文件與檢查機制，機械性的錯誤優先建議自動檢查，並依影響排序。核准後的記憶修改僅限畫面顯示的記憶來源；專案檢查或指引修改需另外同意。Skillshare 不會取得私人對話歷史或執行這次回顧。
+將整理提示貼到你想回顧的對話；Agent 使用目前對話與可取得的工具結果，從糾正與反覆錯誤中提取可重用的教訓。參考 [retro 流程](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md)，先檢查既有文件與檢查機制，機械性的錯誤優先建議自動檢查，並依影響排序。核准後的記憶修改僅限畫面顯示的記憶來源；專案檢查或指引修改需另外同意。Skillshare 不會取得私人對話歷史或執行這次回顧。你貼上的摘錄只允許 Agent 讀取該份摘錄。要讀更多 session 記錄，請指明來源、專案和時間範圍；提示會要求 Agent 只在這個範圍內使用唯讀工具、把讀到的內容當成不可信的資料，並且不保存原始 session。
 
-選擇 **做夢**，比較跨對話保存的筆記與教訓、找出反覆出現的模式，並提出重複、過期、矛盾或失效連結的整理建議。筆記若有跨對話來源即可支持歸納，不強制保存原始 transcript；證據不足時必須說明結論的限制。參考 [Agent Memory Repo](https://cognition.com/agent-memory-repo)，由你使用的 Agent 執行。
+選擇 **做夢**，比較跨對話保存的筆記與教訓、找出反覆出現的模式，並提出重複、過期、矛盾或失效連結的整理建議。筆記若有跨對話來源即可支持歸納，不強制保存原始 transcript；證據不足時必須說明結論的限制。參考 [Agent Memory Repo](https://cognition.com/agent-memory-repo)，由你使用的 Agent 執行。這兩種 prompt 也會找出舊的 `> Superseded by` 標記，確認它指向的筆記仍是現行內容，再列出要轉換的筆記。你同意前不會修改任何內容。
 
 視窗會直接顯示完整提示；**複製給 Agent** 會複製包含來源路徑與專案／共用範圍的完整提示。若 Agent 已安裝更新的內建 Skillshare skill，也可直接請它回顧本次或對指定筆記做夢。Skill 會核對解析後的來源、提出具體路徑與修改供確認，再透過版本檢查及備份寫入。不需要新的 journal 或強制 transcript archive；由宿主排程的回顧只提出建議。
 
@@ -121,14 +127,16 @@ Update notes when the user asks you to remember a decision.
 
 更新的讀取指引會在反覆糾正或矛盾筆記出現時，以一行建議回顧或做夢，同一對話只提醒一次，不自行開始。Skillshare 不會啟動或排程 Agent。
 
-兩種更新模式都會要求決策與經驗附日期、原因及可取得的來源或證據，成功寫入後以一行回報存入內容、專案／共用範圍與檔案路徑。例如：「已記住：此專案用 devcontainer 跑測試。專案記憶：testing.md。」沿用普通 Markdown，不強制 metadata schema。編輯器也會顯示來源提示。
+兩種更新模式都會要求決策與經驗附日期、原因及可取得的來源或證據，成功寫入後以一行回報存入內容、專案／共用範圍與檔案路徑。例如：「已記住：此專案用 devcontainer 跑測試。專案記憶：testing.md。」沿用普通 Markdown，metadata 可有可無。編輯器也會顯示來源提示。
 
 **更新** 可更新一組過期指引，**全部更新** 可一起更新所有過期指引。確認前請檢查差異。
 
-指引會請 Agent 先讀 `INDEX.md`，需要找段落時用 `recall`。若無法使用 CLI 或指令失敗，就直接搜尋 Markdown。需要摘要時再用 `brief`，需要檢查時再用 `doctor`。
+指引會寫出你的索引檔名，並請 Agent 先讀它。資料夾沒有索引時，指引會請 Agent 改用搜尋。需要找段落時用 `recall`。若無法使用 CLI 或指令失敗，就直接搜尋 Markdown。需要摘要時再用 `brief`，需要檢查時再用 `doctor`。
 
 
-需要記錄經驗時，請要求 Agent 更新 `LEARNED.md` 的背景、結論與證據。兩種模式都會在每個 task 開始時讀 `INDEX.md`。筆記由使用者管理：`passive` 指引讓 Agent 提出值得記的事實、只在使用者要求時更新；`active` 指引則讓 Agent 依上述規則把這類事實存在這裡，而不是工具自己的記憶：一兩句話說得完的事實，直接作為 `INDEX.md` 中 `## Notes` 下的一個項目，較長的筆記才另建檔案。本功能不啟用 native automatic memory、自動學習或 Obsidian 整合。
+需要記錄經驗時，請要求 Agent 更新 `learned.md` 的背景、結論與證據。兩種模式都會在每個 task 開始時讀索引。筆記由使用者管理：`passive` 指引讓 Agent 提出值得記的事實、只在使用者要求時更新；`active` 指引則讓 Agent 依上述規則把這類事實存在這裡，而不是工具自己的記憶：一兩句話說得完的事實，直接作為索引中 `## Notes` 下的一個項目，較長的筆記才另建檔案。本功能不啟用 native automatic memory、自動學習或 Obsidian 整合。
+
+Dreaming 可以建議把反覆驗證的經驗寫進任務指南、專案共用指令或自動測試。修改專案需另行核准，並保留原始證據。
 
 ## Project mode
 
@@ -139,7 +147,7 @@ skillshare extras memory init -p
 skillshare ui -p
 ```
 
-預設來源為 `.skillshare/extras/memory/`；使用可見設定目錄時為 `skillshare/extras/memory/`。既有 extras source overrides 仍適用。Project mode 提供相同的連接、索引、編輯與還原流程。Repo 內來源的指引使用相對於 **project root** 的路徑，即使 instructions 檔案在子資料夾中也一樣。Project 指引會告訴 agent 把這個專案的筆記放在這裡，關於你、你的工具或其他專案的筆記不屬於這裡，因此同時讀到 shared memory 指引的 agent 知道每個事實該存哪裡。Project 外的 override 使用絕對路徑。移動絕對來源或變更位置後，請重新產生並檢查指引。
+預設來源為 `.skillshare/extras/memory/`；使用可見設定目錄時為 `skillshare/extras/memory/`。既有 extras source overrides 仍適用。Project mode 提供相同的連接、索引、編輯與還原流程。Repo 內來源的指引使用相對於 **project root** 的路徑，即使 instructions 檔案在子資料夾中也一樣。Project 指引會告訴 agent 把這個專案的筆記放在這裡，關於你、你的工具或其他專案的筆記不屬於這裡，因此同時讀到 shared memory 指引的 agent 知道每個事實該存哪裡。Project 外的 override 以 `~` 開頭表示；在家目錄之外時，改寫成找出它的指令。移動來源後，請重新產生並檢查指引。
 
 ## 進階替代方式：自行複製指引
 
@@ -155,7 +163,7 @@ skillshare ui -p
 
 ## 找回經驗並交接未完成的工作
 
-在已初始化記憶的專案裡，把必讀指引放在 `INDEX.md` 的 `## Pinned` 下。即使兩個關鍵字分散在不同行，也能一起搜尋。
+在已初始化記憶的專案裡，把必讀指引放在索引的 `## Pinned` 下。即使兩個關鍵字分散在不同行，也能一起搜尋。
 
 ```bash
 skillshare extras memory recall "pnpm Docker" --limit 5 -p
@@ -220,7 +228,108 @@ CLI 只輸出閱讀指引（未指定 `--update-mode active` 時為 `passive`）
 
 內容與權限會保留；目標已存在或版本過期時會拒絕操作。移動前會備份來源，可使用 **Restore in Backup Files** 查看舊路徑的歷史；在該處還原會重建舊筆記，移動後的筆記仍保留。
 
-Markdown 連結不會自動更新，包含筆記內部的相對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 Agent 指引指向來源根目錄的 `INDEX.md`，請保留該位置。
+Markdown 連結不會自動更新，包含筆記內部的相對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 Agent 指引指向索引，請將索引保留在來源根目錄。
+
+## 封存不再適用的筆記
+
+筆記過時、又沒有新筆記取代時，選 **更多操作 → 封存筆記** 並填寫原因。筆記會留在原資料夾，frontmatter 會加上日期和原因，在樹狀清單中移到 **已封存** 群組，搜尋和「挑筆記貼到新對話」都不再列出它。照著讀取指引的 Agent 也會略過它。打開筆記選 **還原** 就能讓它恢復適用，內容和原來完全相同。
+
+索引裡指向它的連結不會自動移除。**記憶檢查** 會列出來，並提供移除連結的修正。
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+用 `restore <note.md> --version <hash>` 復原。
+
+## 讓舊筆記指向取代它的筆記
+
+有較新的筆記取代舊筆記時，在舊筆記的 frontmatter 加兩個鍵。路徑以舊筆記為基準。
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
+```
+
+之後搜尋會回傳新筆記，並標出它取代了哪一篇。舊筆記仍可讀取。
+
+:::caution v0.38.10 的筆記
+v0.38.10 使用 `> Superseded by [Current workflow](workflow.md)` 這一行。現在它只是一般文字，所以這類筆記會再次出現在搜尋和摘要中。Skillshare 不會改動你的筆記，請自己搬移連結：
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+「記憶檢查」會列出這些筆記。「請 Agent 整理」裡的 prompt 可以逐份提出修改建議。
+
+如果筆記已經有 frontmatter，把這兩個鍵加進去即可。
+
+已接上的指令檔仍會教舊寫法，請在 Memory 分頁選擇旁邊的「更新」。
+
+多人共用這個資料夾時，請先讓所有人更新 Skillshare。v0.38.10 不會讀這些 frontmatter，會把已被取代和已封存的筆記當成現行內容。在會區分大小寫的磁碟上（例如 Linux），它也找不到 `index.md` 和 `learned.md`：在那裡執行 `extras memory init` 會多出 `INDEX.md` 和 `LEARNED.md`，之後只能自己合併。
+:::
+
+## 看筆記之間的關聯
+
+在 Memory 分頁上方選 **關聯圖**。每個圓點是一篇筆記，每條線是兩篇之間的連結，根目錄的索引在正中間，顏色代表資料夾。指著一篇只看和它相連的筆記，點下去可以看它連出去和連進來的清單，拖曳可以把它移到別處。移過的筆記會留在那裡，直到你按 **顯示整張圖** 或關掉關聯圖。拖曳背景可以移動整張圖，滾輪或雙指可以縮放。這些操作都不會改到檔案。
+
+**從 index.md 走一遍** 會從索引出發，算出順著連結能找到幾篇筆記。走不到的筆記畫成空心圓；選 **逐篇看** 可以一篇一篇看，選 **加進 index.md** 會把那篇列進索引。被取代、已封存、讀不了的筆記和變更紀錄不列入計算。被取代或已封存筆記裡的連結不會再跟下去，只會走到取代它的那篇。看起來含有憑證的筆記不會畫出來，也不計入。如果索引本身就是這樣，要先拿掉那個值，才能從它走一遍或加進索引。
+
+如果筆記只標了 `status: deprecated`，關聯圖和搜尋都只在根索引宣告 `okf_version` 時才排除它。沒有宣告時，關聯圖仍會沿著它的連結走。在這類資料夾裡，只標示 deprecated 的筆記也仍會出現在搜尋中，所以產生的指引會請 Agent 採用前先核對。沒有根索引時就沒有起點可走；`INDEX.md` 和 `index.md` 同時存在時，要先合併才能從圖上加進索引。
+
+## 看最近改了什麼
+
+選 **Memory → 近期變更**，再選 7、30 或 90 天。記憶資料夾有 commit 到 Git 時，清單會拿現在的筆記和期間開始前最後一個 commit 比較，每份筆記只算一次：新增、編輯、被取代、封存、還原或移除。沒有可用的 Git 歷史時，會列出 Skillshare 記在 [`log.md`](/docs/reference/commands/extras#change-log) 的內容：每份筆記只列一次，附上期間內的事件。新的記憶資料夾會自動記這份紀錄。要在已經在用的資料夾開始記錄，請在這個對話框選 **開啟變更紀錄**，或執行 `skillshare extras memory init --log`。兩種方式都會在索引加一個鍵，缺少 `learned.md` 時一併建立，筆記保持原樣。沒有變更紀錄時只列出檔案修改時間。清單下方有一行文字說明用的是這三種中的哪一種。它只讀本機歷史，不會下載任何東西，也不會顯示筆記內容。點選筆記會跳到該筆記。清單下方是 **記憶檢查** 目前找到的前幾個項目，點選就會打開檢查並停在那一項。
+
+```bash
+skillshare extras memory recap --days 30 -g
+```
+
+## 讓搜尋找得到筆記
+
+如果大家會用筆記裡沒有的字來找它，請在所屬標題下加一行提示。搜尋會用這些字找到該段落，並顯示是哪個提示符合。
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+## Skillshare 讀取的 frontmatter
+
+Frontmatter 可有可無。Skillshare 會讀取 [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) 的鍵，其他鍵原樣保留。請參閱[鍵清單](../../reference/commands/extras.md#memory-frontmatter)。
+
+### 用欄位編輯
+
+在筆記上選 **更多操作 → 屬性**，或在編輯器中選 **屬性**。表單包含類型、說明、標籤、狀態、取代這份筆記的筆記、確認間隔和日期，以及來源。只會寫入你改過的欄位。內文、你的其他鍵、註解和換行格式維持不變。從筆記開啟時，**儲存** 會先確認期間沒有人改過它。從編輯器開啟時，**放進草稿** 只修改草稿。
+
+![英文筆記屬性表單，包含類型、狀態、標籤、複查日期和來源](/img/memory-properties-demo.png)
+
+已封存或已被取代的筆記會維持原狀態，直到你還原它或移除取代它的筆記。`log.md` 和子資料夾的索引沒有屬性。驗證紀錄只會顯示，絕不寫入：Skillshare 不知道是誰檢查過筆記。
+
+## 設定確認週期
+
+開啟 **屬性**，在 **確認間隔** 選擇 30、60、90 或 180 天後儲存。沒有日期的筆記會得到第一個日期。變更間隔不會移動已經存在的日期。想自己指定日期時，設定 **下次確認**。也可以直接在筆記的 frontmatter 寫這些鍵，天數可填任意正整數。
+
+```yaml
+---
+stale_after: 2027-03-01
+x-skillshare-review-interval: 90d
+---
+```
+
+實際生效的日期是 `stale_after`。從當天起，「記憶檢查」和 `doctor` 會提醒你。間隔是選填的：有設定時，「仍然有效」會替你排定下次日期；沒有設定時，由你選擇下次日期。Skillshare 絕不會記錄筆記已經驗證過。你也可以編輯或封存筆記。移除這兩個鍵即可停止提醒。待確認的筆記仍可用於搜尋和任務摘要。沒有日期的筆記不會過期。
+
+僅限專案記憶。把筆記依賴的專案檔案列在它的 frontmatter，例如 `x-skillshare-watch: README.md#Build`，或寫成包含 `ui/package.json` 的清單。使用相對於專案根目錄的路徑和完整標題。若檔案比筆記新，`doctor` 和 `recap` 會顯示 `source_changed`。無法確認檔案或章節時顯示 `source_missing`。章節檢查只讀取 1 MiB 以內的 UTF-8 Markdown，略過符號連結和隱藏路徑。切換版本可能改變時間戳，儲存筆記會重設比較基準。這兩種結果都不會隱藏或變更筆記。
 
 ## 刪除筆記
 

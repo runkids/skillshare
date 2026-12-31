@@ -41,10 +41,13 @@ export const queryKeys = {
   backups: ['backups'] as const,
   restoreValidate: (timestamp: string, target: string) =>
     ['restore-validate', timestamp, target] as const,
+  /** Not under `file-backups`: what a dialog shows must not change because something else did. */
+  fileCleanup: (request: object) => ['file-cleanup', request] as const,
   fileBackups: {
     all: ['file-backups'] as const,
     versions: (path: string) => ['file-backups', 'versions', path] as const,
     version: (path: string, id: string) => ['file-backups', 'version', path, id] as const,
+    retention: ['file-backups', 'retention'] as const,
   },
   trash: ['trash'] as const,
   gitStatus: ['git-status'] as const,
@@ -95,10 +98,13 @@ export const queryKeys = {
     all: ['memory'] as const,
     overview: ['memory', 'overview'] as const,
     list: ['memory', 'notes'] as const,
+    graph: ['memory', 'graph'] as const,
     content: (path: string) => ['memory', 'content', path] as const,
+    properties: (path: string, content: string) => ['memory', 'properties', path, content] as const,
     guidance: ['memory', 'guidance'] as const,
-    recall: (query: string, includeSuperseded: boolean) =>
-      ['memory', 'recall', query, includeSuperseded] as const,
+    recall: (query: string, superseded: boolean, archived: boolean, skipped: boolean) =>
+      ['memory', 'recall', query, superseded, archived, skipped] as const,
+    recap: (days: number) => ['memory', 'recap', days] as const,
     doctor: ['memory', 'doctor'] as const,
     briefs: ['memory', 'brief'] as const,
     brief: (query: string, budget: number, handoffs: boolean, exclude: string[]) =>

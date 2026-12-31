@@ -24,6 +24,8 @@ export interface Overview {
   trackedRepos: TrackedRepo[];
   isProjectMode: boolean;
   projectRoot?: string;
+  /** That folder for a text that is copied. Empty when its name looks like a credential. */
+  projectLabel?: string;
   /** Folder holding config.yaml */
   configDir: string;
 }

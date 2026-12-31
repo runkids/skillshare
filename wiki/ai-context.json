@@ -76,6 +76,14 @@
         }
       ]
     },
+    "memory": {
+      "description": "Change shared memory notes: internal/memory, extras memory, reading guidance, or the dashboard Memory tab.",
+      "sources": [
+        {
+          "path": "wiki/memory.md"
+        }
+      ]
+    },
     "herdr": {
       "description": "Change the native Herdr panel, its gallery packages, or layout integration.",
       "sources": [

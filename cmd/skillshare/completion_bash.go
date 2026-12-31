@@ -24,7 +24,7 @@ _skillshare() {
     local hub_subcmds="add list remove default index help"
     local extras_subcmds="init list remove collect source memory"
     local backup_subcmds="files agents"
-    local backup_files_subcmds="list show restore"
+    local backup_files_subcmds="list show restore cleanup delete purge retention"
     local audit_subcmds="rules agents"
     local audit_rules_subcmds="disable enable severity reset init builtin"
     local ui_subcmds="start stop"
@@ -216,6 +216,12 @@ _skillshare() {
                     files)
                         if [[ ${cword} -eq 3 ]]; then
                             COMPREPLY=($(compgen -W "${backup_files_subcmds} ${global_flags}" -- "${cur}"))
+                        elif [[ "${words[3]}" == retention ]]; then
+                            COMPREPLY=($(compgen -W "--keep --days --max-mb ${global_flags}" -- "${cur}"))
+                        elif [[ "${words[3]}" == cleanup ]]; then
+                            COMPREPLY=($(compgen -W "--missing --confirm --dry-run -n ${global_flags}" -- "${cur}"))
+                        elif [[ "${words[3]}" == delete || "${words[3]}" == purge ]]; then
+                            COMPREPLY=($(compgen -W "--confirm --dry-run -n ${global_flags}" -- "${cur}"))
                         elif [[ "${words[3]}" == restore ]]; then
                             COMPREPLY=($(compgen -W "${backup_files_restore_flags} ${global_flags}" -- "${cur}"))
                         fi
@@ -267,17 +273,23 @@ _skillshare() {
                 case "${subcmd}" in
                     memory)
                         if [[ ${cword} -eq 3 ]]; then
-                            COMPREPLY=($(compgen -W "init list show write delete instructions recall doctor brief handoff resume --help -h ${global_flags}" -- "${cur}"))
+                            COMPREPLY=($(compgen -W "init list show write delete instructions recall doctor brief handoff resume archive restore recap --help -h ${global_flags}" -- "${cur}"))
                         else
                             local memory_flags="--json --help -h"
                             case "${words[3]}" in
-                                recall) memory_flags="${memory_flags} --limit --include-superseded" ;;
-                                brief) memory_flags="${memory_flags} --query --budget --handoffs" ;;
+                                recall) memory_flags="${memory_flags} --limit --include-superseded --include-archived --include-skipped --related" ;;
+                                archive) memory_flags="${memory_flags} --reason --version" ;;
+                                init) memory_flags="${memory_flags} --log" ;;
+                                restore) memory_flags="${memory_flags} --version" ;;
+                                recap) memory_flags="${memory_flags} --days" ;;
+                                brief) memory_flags="${memory_flags} --query --budget --handoffs --related --compact" ;;
                                 handoff) memory_flags="${memory_flags} --from --apply --completed --delete --version" ;;
                                 resume) memory_flags="${memory_flags} --claim --complete --version" ;;
                                 list) memory_flags="${memory_flags} --search" ;;
                                 delete) memory_flags="${memory_flags} --version" ;;
-                                write) memory_flags="${memory_flags} --from --version" ;;
+                                show) memory_flags="${memory_flags} --lines" ;;
+                                doctor) memory_flags="${memory_flags} --suggest" ;;
+                                write) memory_flags="${memory_flags} --from --version --lines --preview" ;;
                                 instructions) memory_flags="${memory_flags} --update-mode" ;;
                             esac
                             COMPREPLY=($(compgen -W "${memory_flags} ${global_flags}" -- "${cur}"))

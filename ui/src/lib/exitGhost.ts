@@ -22,6 +22,11 @@ export function exitGhost(leave: Leave) {
         if (!parent?.isConnected) return;
         if (typeof node.animate !== 'function') return; // nothing could play the exit (jsdom)
         const ghost = node.cloneNode(true) as HTMLElement;
+        // A copied canvas is empty.
+        const drawn = node.querySelectorAll('canvas');
+        ghost.querySelectorAll('canvas').forEach((copy, i) => {
+          if (drawn[i].width && drawn[i].height) copy.getContext('2d')?.drawImage(drawn[i], 0, 0);
+        });
         ghost.inert = true;
         ghost.setAttribute('aria-hidden', 'true');
         ghost.removeAttribute('aria-modal'); // so code looking for the open dialog skips the copy

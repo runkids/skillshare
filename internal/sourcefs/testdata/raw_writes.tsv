@@ -123,10 +123,10 @@ internal/config/extras_migrate.go	moveExtrasDir	os.Symlink	filepath.Join(utils.R
 internal/config/migrate.go	migrateDir	os.MkdirAll	filepath.Dir(newPath)	source-root
 internal/config/migrate.go	migrateDir	os.Rename	oldPath, newPath	source-root
 internal/config/project.go	(*ProjectConfig).SaveIn	os.MkdirAll	dir	config
-internal/config/project.go	LoadProject	os.Chmod	f.Name()	config
-internal/config/project.go	LoadProject	os.CreateTemp	filepath.Dir(dest)	config
-internal/config/project.go	LoadProject	os.Remove	f.Name()	config
-internal/config/project.go	LoadProject	os.Rename	f.Name(), dest	config
+internal/config/project.go	loadProject	os.Chmod	f.Name()	config
+internal/config/project.go	loadProject	os.CreateTemp	filepath.Dir(dest)	config
+internal/config/project.go	loadProject	os.Remove	f.Name()	config
+internal/config/project.go	loadProject	os.Rename	f.Name(), dest	config
 internal/config/registry.go	(*Registry).Save	os.MkdirAll	dir	source-unmigrated
 internal/config/registry.go	(*Registry).Save	os.WriteFile	path	source-unmigrated
 internal/config/registry.go	MigrateRegistryToSource	os.Remove	oldPath	source-unmigrated
@@ -300,9 +300,9 @@ internal/memory/guidance_plan.go	commitGuidanceChange	os.MkdirAll	filepath.Dir(c
 internal/memory/move.go	Move	os.MkdirAll	filepath.Dir(destination)	extras
 internal/memory/move.go	Move	os.OpenFile	destination	extras
 internal/memory/move.go	Move	os.Remove	destination	extras
-internal/memory/store.go	Write	os.CreateTemp	filepath.Dir(abs)	extras
-internal/memory/store.go	Write	os.MkdirAll	filepath.Dir(abs)	extras
-internal/memory/store.go	Write	os.Remove	tmp.Name()	extras
+internal/memory/store.go	publish	os.CreateTemp	dir	extras
+internal/memory/store.go	writeLocked	os.MkdirAll	filepath.Dir(abs)	extras
+internal/memory/store.go	publish	os.Remove	tmp.Name()	extras
 internal/oplog/oplog.go	Clear	os.Truncate	path	config
 internal/oplog/oplog.go	WriteWithLimit	os.MkdirAll	dir	config
 internal/oplog/oplog.go	appendEntry	os.OpenFile	path	config
@@ -475,13 +475,11 @@ internal/sync/extras.go	syncExtraTransform	os.WriteFile	tgtFile	target
 internal/sync/extras.go	syncOneExtraFile	os.MkdirAll	filepath.Dir(tgtFile)	target
 internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
 internal/sync/extras.go	syncOneExtraFile	os.Remove	tgtFile	target
-internal/sync/extras_backup.go	backupExtraDrift	os.MkdirAll	dir	backup
-internal/sync/extras_backup.go	backupExtraDrift	os.WriteFile	filepath.Join(dir, name)	backup
-internal/sync/extras_backup.go	backupExtraDrift	os.WriteFile	filepath.Join(extraBackupDir(path), "path")	backup
+internal/sync/extras_backup.go	saveExtraDrift	os.MkdirAll	dir	backup
+internal/sync/extras_backup.go	saveExtraDrift	os.WriteFile	filepath.Join(extraBackupDir(path), "path")	backup
 internal/sync/extras_backup.go	clearExtraAttach	os.Remove	filepath.Join(dir, name)	backup
 internal/sync/extras_backup.go	clearExtraImportBase	os.Remove	filepath.Join(extraBackupDir(path), extraImportBase)	backup
 internal/sync/extras_backup.go	clearExtraWritten	os.Remove	filepath.Join(extraBackupDir(path), extraWritten)	backup
-internal/sync/extras_backup.go	pruneExtraBackups	os.Remove	filepath.Join(dir, names[0])	backup
 internal/sync/extras_backup.go	putBackExtraRestorePoint	os.Symlink	string(dest), path	backup
 internal/sync/extras_backup.go	putBackExtraRestorePoint	os.WriteFile	path	backup
 internal/sync/extras_backup.go	recordExtraAttach	os.MkdirAll	dir	backup
@@ -492,7 +490,8 @@ internal/sync/extras_backup.go	recordExtraImportBase	os.WriteFile	filepath.Join(
 internal/sync/extras_backup.go	recordExtraWritten	os.WriteFile	filepath.Join(extraBackupDir(path), extraWritten)	backup
 internal/sync/extras_backup.go	storeExtraBackupData	os.MkdirAll	dir	backup
 internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, "path")	backup
-internal/sync/extras_backup.go	storeExtraBackupData	os.WriteFile	filepath.Join(dir, name)	backup
+internal/sync/extras_backup.go	writeExtraVersion	os.OpenFile	dst	backup
+internal/sync/extras_backup.go	writeExtraVersion	os.Remove	dst	backup
 internal/sync/extras_block.go	applyExtraBlock	os.Remove	f.Target	target
 internal/sync/extras_block.go	applyExtraBlock	os.WriteFile	f.Target	target
 internal/sync/extras_block.go	collectExtraBlock	os.WriteFile	f.Source	extras
@@ -511,13 +510,13 @@ internal/sync/extras_file.go	syncExtraFileReplace	os.Remove	f.Target	target
 internal/sync/extras_file.go	syncExtraFileReplace	os.WriteFile	f.Target	target
 internal/sync/extras_file.go	syncExtraImport	os.Remove	f.Target	target
 internal/sync/extras_file.go	syncExtraImport	os.WriteFile	f.Target	target
-internal/sync/file_backups.go	RestoreFileBackup	os.MkdirAll	filepath.Dir(path)	target
-internal/sync/file_backups.go	RestoreFileBackup	os.MkdirAll	filepath.Dir(path)	target
-internal/sync/file_backups.go	RestoreFileBackup	os.Remove	path	target
-internal/sync/file_backups.go	RestoreFileBackup	os.Remove	path	target
-internal/sync/file_backups.go	RestoreFileBackup	os.Remove	path	target
-internal/sync/file_backups.go	RestoreFileBackup	os.Symlink	v.LinkTo, path	target
-internal/sync/file_backups.go	RestoreFileBackup	os.WriteFile	path	target
+internal/sync/file_backups.go	RestoreFileBackupIf	os.MkdirAll	filepath.Dir(path)	target
+internal/sync/file_backups.go	RestoreFileBackupIf	os.MkdirAll	filepath.Dir(path)	target
+internal/sync/file_backups.go	RestoreFileBackupIf	os.Remove	path	target
+internal/sync/file_backups.go	RestoreFileBackupIf	os.Remove	path	target
+internal/sync/file_backups.go	RestoreFileBackupIf	os.Remove	path	target
+internal/sync/file_backups.go	RestoreFileBackupIf	os.Symlink	v.LinkTo, path	target
+internal/sync/file_backups.go	RestoreFileBackupIf	os.WriteFile	path	target
 internal/sync/filelink.go	(*copyTracker).followCaseRenames	os.Rename	filepath.Join(t.dir, key), filepath.Join(t.dir, name)	target
 internal/sync/filelink.go	(*copyTracker).pruneOrphans	os.Remove	filepath.Join(t.dir, rel)	target
 internal/sync/manifest.go	RemoveManifest	os.Remove	filepath.Join(targetPath, ManifestFile)	target

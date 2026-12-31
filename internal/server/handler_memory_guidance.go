@@ -18,7 +18,7 @@ import (
 // memoryInstructionsByMode returns the guidance block of the current scope in
 // every update mode, for copying. Callers hold s.mu.
 func (s *Server) memoryInstructionsByMode(root string) map[string]string {
-	return map[string]string{memory.ModePassive: memory.Instructions(root, s.projectRoot, memory.ModePassive), memory.ModeActive: memory.Instructions(root, s.projectRoot, memory.ModeActive)}
+	return memory.InstructionsByMode(root, s.projectRoot)
 }
 
 // guidanceInput resolves every target's read chain. Callers hold s.mu.
@@ -27,7 +27,7 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 	if err != nil {
 		return memory.GuidanceInput{}, err
 	}
-	in := memory.GuidanceInput{Root: root, ProjectRoot: s.projectRoot, Config: []any{s.extrasConfig(), s.cfg.Targets}}
+	in := memory.GuidanceInput{Root: root, ProjectRoot: s.projectRoot, Texts: s.memoryInstructionsByMode(root), Config: []any{s.extrasConfig(), s.cfg.Targets}}
 	if s.IsProjectMode() {
 		agents := filepath.Join(s.projectRoot, instructions.AgentsFile)
 		for _, reach := range s.projectReaches() {
@@ -94,7 +94,7 @@ func (s *Server) handleMemoryGuidance(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{"scope": in.Scope(), "instructions": s.memoryInstructionsByMode(in.Root), "targets": memory.GuidanceStatus(in)})
+	writeJSON(w, map[string]any{"scope": in.Scope(), "instructions": in.Texts, "targets": memory.GuidanceStatus(in)})
 }
 
 type guidanceRequest struct {
@@ -191,7 +191,7 @@ func (s *Server) handleMemoryGuidanceApply(w http.ResponseWriter, r *http.Reques
 	if len(failures) > 0 {
 		status, msg = "partial", failures[0].Path+": "+failures[0].Error
 	}
-	s.writeOpsLog("memory-guidance", status, start, map[string]any{"targets": body.Targets, "remove": body.Remove, "modes": body.Modes, "files": applied, "scope": "ui"}, msg)
+	s.writeMemoryLog("memory-guidance", status, start, map[string]any{"targets": body.Targets, "remove": body.Remove, "modes": body.Modes, "files": applied, "scope": "ui"}, msg)
 	// Syncing copies changes what the chains show, so resolve them again.
 	in, _ = s.guidanceInput()
 	writeJSON(w, map[string]any{"success": len(failures) == 0, "applied": applied, "errors": failures, "targets": memory.GuidanceStatus(in)})

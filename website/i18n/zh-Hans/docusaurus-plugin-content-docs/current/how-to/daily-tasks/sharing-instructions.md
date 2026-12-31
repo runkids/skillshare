@@ -405,7 +405,7 @@ project mode 的 import 使用相对于 target 文件的路径，因此移动 re
 ## 备份 {#backups}
 
 skillshare 在替换、移除文件，或修改你写的内容之前，都会先备份该文件。添加或移除它自己的
-import 行则不需要备份。每个文件最近的 10 个版本保存在 skillshare 的 state 目录中，在
+import 行则不需要备份。默认每个文件最近的 10 个版本保存在 skillshare 的 state 目录中，在
 macOS 和 Linux 上位于 `~/.local/state/skillshare/extras/backups/`（设置了
 `$XDG_STATE_HOME` 时为 `$XDG_STATE_HOME/skillshare/extras/backups/`）。
 

@@ -398,8 +398,19 @@ func ProjectConfigPath(projectRoot string) string {
 	return projectdir.ConfigPath(projectRoot)
 }
 
-// LoadProject loads the project config from the given root.
+// LoadProject loads the project config from the given root. A config in an older
+// format is rewritten in the current one.
 func LoadProject(projectRoot string) (*ProjectConfig, error) {
+	return loadProject(projectRoot, true)
+}
+
+// LoadProjectReadOnly reads the same view without writing files, for a caller
+// that only looks at a project the user did not ask to change.
+func LoadProjectReadOnly(projectRoot string) (*ProjectConfig, error) {
+	return loadProject(projectRoot, false)
+}
+
+func loadProject(projectRoot string, persist bool) (*ProjectConfig, error) {
 	path := ProjectConfigPath(projectRoot)
 
 	data, err := os.ReadFile(path)
@@ -469,7 +480,7 @@ func LoadProject(projectRoot string) (*ProjectConfig, error) {
 			break
 		}
 	}
-	if migrated {
+	if migrated && persist {
 		if mdata, merr := marshalConfig(&cfg, projectSchemaComment, data); merr == nil {
 			// Write a symlinked config's target so the link survives. A link out of
 			// the project is left alone; the next save reports it.

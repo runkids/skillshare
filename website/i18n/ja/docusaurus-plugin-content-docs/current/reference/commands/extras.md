@@ -23,22 +23,27 @@ Extras は skillshare が管理する追加のリソースタイプです — �
 
 ### `extras memory` {#extras-memory}
 
+スラッシュコマンドに対応したツールでは `/skillshare memory 過去のメモを整理して` や `/skillshare memory 夢を見て` を試せます。前者は重複やリンク切れを調べ、後者は別々の出来事から教訓を探します。エージェントは変更案を示し、承認を待ちます。
+
 `memory` extra の共有 Markdown ノートを管理します。任意のテキストエディターを使えます。
 [スクリーンショット付きガイド](../../how-to/daily-tasks/sharing-memory)で作成から Agent への接続まで確認できます。
 
 | サブコマンド | 動作 |
 |---|---|
-| `init` | Target のない memory extra を登録し、不足する `INDEX.md` と `LEARNED.md` を作成。既存のファイルと設定は保持 |
+| `init` | Target のない memory extra を登録し、不足する `index.md` と `learned.md` を作成。既存のファイルと設定は保持。`INDEX.md` と `LEARNED.md` は既存のファイルとして扱います。`--log` は、すでに使っているフォルダーで[変更ログ](#change-log)を有効にします |
 | `list` | ノート一覧。`--search <text>` でサブフォルダーを含むパスと内容を大文字小文字を区別せず検索 |
-| `recall <query>` | 関連度順にセクションのパス、行範囲、抜粋を返します。`--limit <n>` は 1～50（既定 5）。過去の内容も直接検索するには `--include-superseded` を付けます。 |
-| `doctor` | 読めないノート、索引のリンク切れ、未掲載ノート、無効な置き換えを読み取り専用で調べます。`INDEX.md` が Unicode コードポイントで 4,000 を超えた場合や、空白を正規化した後で 80 文字以上の段落が重複する場合も報告します。 |
-| `brief` | `INDEX.md` の `## Pinned`、任意の進行中タスク ID と状態（`--handoffs`）、`--query <text>` の検索結果、残りのリンク先パスの順に収録します。`--budget <n>` は Unicode コードポイント数（1～20,000、既定 2,000）です。固定項目だけで上限を超えるとエラーになります。JSON には `omitted` と `truncated` が含まれます。 |
+| `recall <query>` | 関連度順にセクションのパス、行範囲、抜粋を返します。`--limit <n>` は 1～50（既定 5）。過去の内容も直接検索するには `--include-superseded` を、アーカイブ済みのノートを検索するには `--include-archived` を付けます。`--include-skipped` は[宣言済みフォルダー](#memory-frontmatter)が除外するノートを追加します。 |
+| `doctor` | 読めないノート、索引のリンク切れ、未掲載ノート、無効な置き換え、使用できない frontmatter を読み取り専用で調べます。どの階層のフォルダーでも `INDEX.md` と `index.md` が並んでいる場合は `index_conflict` として報告し、統合するまでどちらにもほかの修正を提案しません。インデックスが Unicode コードポイントで 4,000 を超えた場合や、空白を正規化した後で 80 文字以上の段落が重複する場合も報告します。 |
+| `recap` | 直近 `--days <n>` 日（1～365、既定 7）に変わったノートをまとめ、現在の `doctor` の検出項目を一覧します。読み取り専用で、ノート本文は出力せず、fetch もしません。 |
+| `brief` | インデックスの `## Pinned`、任意の進行中タスク ID と状態（`--handoffs`）、`--query <text>` の検索結果、残りのリンク先パスの順に収録します。`--budget <n>` は Unicode コードポイント数（1～20,000、既定 2,000）です。固定項目だけで上限を超えるとエラーになります。JSON には `omitted` と `truncated` が含まれます。 |
 | `handoff` | 進行中のタスクを一覧表示します。`<id> --from <file>` または `<id> --from -` で新規のローカル引き継ぎをプレビューし、`--apply` を追加して保存します。 |
 | `resume <id>` | 読むだけでは担当になりません。`--claim <owner>` で未担当タスクを引き受け、`--complete` で進行中のタスクを完了します。どちらも直近の `resume <id> --json` から取得した `--version <hash>` が必要です。 |
 | `show <note.md>` | ノートを読む。`--json` は `version` hash を含む |
 | `write <note.md> --from <file\|->` | ファイルまたは stdin から書き込む。新規作成では `--version` を省略し、更新には最後に読んだ version が必要 |
+| `archive <note.md> --reason <text> --version <hash>` | ノートを「もう当てはまらない」と記録します。理由は 1 行。ファイルは元の場所に残ります |
+| `restore <note.md> --version <hash>` | アーカイブのキーだけを取り除きます |
 | `delete <note.md> --version <hash>` | バックアップ後に指定 version を削除。古い version や未指定の version は拒否 |
-| `instructions` | 実際の source フォルダーを指す読み込み指示を出力。どちらのモードも各タスクの開始時に `INDEX.md` を読みます。`--update-mode passive`（既定）は残す価値のある事実を指摘させ、更新は依頼時だけ行わせます。`--update-mode active` はそうした事実をツール自身のメモリではなくここに保存させ、迷うときは提案させます |
+| `instructions` | 実際の source フォルダーを指す読み込み指示を出力。指示には実際にディスク上にあるインデックスの名前が入り、インデックスがなければ検索するようエージェントに指示します。`--update-mode passive`（既定）は残す価値のある事実を指摘させ、更新は依頼時だけ行わせます。`--update-mode active` はそうした事実をツール自身のメモリではなくここに保存させ、迷うときは提案させます |
 
 各サブコマンドは `--json` と `--help` / `-h` に対応します。`--global` / `-g` または `--project` / `-p` で範囲を指定します。
 
@@ -46,15 +51,173 @@ Extras は skillshare が管理する追加のリソースタイプです — �
 Scope は未指定なら自動検出。既定の global パスは `~/.config/skillshare/extras/memory/`、
 Project は `.skillshare/extras/memory/` です。既存の extras source 設定が適用されます。
 
-Recall はデータベースを使わずローカルの Markdown をセクションごとに検索します。空白区切りで大文字と小文字を区別せず、全語一致を部分一致より優先します。同点なら見出しとパスの一致、次にパスと行番号で並べます。検索品質は開発時に合成ノートでテストするため、個別の評価コマンドはありません。
+Recall はデータベースを使わずローカルの Markdown を検索します。空白や一般的な句読点で区切り、大文字と小文字を区別しません。親見出しも小節の一致を補えます。語の一致は連続する漢字 2 文字の部分一致より優先されます。同点なら見出し、ヒント、パス、行順で比較します。開発時に合成ノートで評価します。
 
-ノート全体の置き換えを示すには、先頭 20 行以内のコードブロック外に次の行を単独で記入します。
+要約 JSON の `budget` と `used` は上限と出力の Unicode 文字数です。`archived` と `superseded` は現在のフォルダで保管済み、置換済みのノート数で、`skipped` はそのほかに除外したノートの件数を理由ごとに示します。一致した節には `topic` と `matched` が付きます。
 
-```md
-> Superseded by [Current workflow](workflow.md)
+プロジェクト専用です。`x-skillshare-watch` に `README.md#Build` や `ui/package.json` のようなプロジェクトのファイルを列挙します。プロジェクト相対パスと正確な見出しを使います。`doctor` と `recap` はファイルがノートより新しい場合に `source_changed`、ファイルや見出しを確認できない場合に `source_missing` を示します。見出しの確認は 1 MiB 以下の UTF-8 Markdown に限り、シンボリックリンクと隠しパスは除外します。チェックアウトで日時が変わる場合があり、ノートの保存で比較基準が更新されます。どちらの結果でもノートが隠れたり変わったりすることはありません。
+
+#### 段落の読み取りと更新 {#memory-passages}
+
+同じ範囲を使い続けます（プロジェクトは `-p`、共有は `-g`）。`recall` の行番号を `show --lines A:B --json` に渡すと、両端を含む原文とファイル全体の `version` が返ります。行番号は 1 から始まります。`write --lines` にはこのバージョンと空白だけではない置換後の本文を渡します。frontmatter の変更にはファイル全体を使います。
+
+```bash
+part=$(skillshare extras memory show ci.md --lines 5:7 --json -p)
+printf '%s\n' "$part" | jq -r .content
+version=$(printf '%s\n' "$part" | jq -er .version)
+skillshare extras memory write ci.md --lines 5:7 --version "$version" --from ./replacement.txt --preview --json -p
+skillshare extras memory doctor --suggest --json -p
 ```
 
-リンクは元のノートからの相対パスで、同じメモリーフォルダー内を指定します。Recall と brief の索引リンクは有効な置き換えをたどります。リンク切れ、循環、指定の競合があると元のノートと警告が表示されます。`show` は常に指定ファイルを読みます。
+`write --preview` は保存せずに下書きを検査します。保存済みの `location` と下書きの `peer` を比較してください。新規作成時は `--version` と `--lines` を省きます。確認と承認の後、同じ入力で `--preview` を外して実行します。バージョンが変わったら読み直してください。
+
+`doctor --suggest` は診断の代わりに見直し候補を表示します。どちらも最大 20 件のパスと行番号を返し、省略や読み取り失敗があれば `omitted` と `unreadable` に件数を表示します。類似や矛盾は推定です。出典、見直し日、後継ノートを確認してから統合やアーカイブを判断してください。検査でノートは変更されません。
+
+#### 機密情報 {#sensitive-information}
+
+メモリーのフォルダーは公開されるものとして扱ってください。同期や共有のほか、公開リポジトリに push されることもあります。パスワード、トークン、鍵、個人や顧客の情報、非公開のリンク・ホスト・パスを、ノート、ファイル名、見出し、インデックス、ログ、出典、引き継ぎ、コミットに書かず、`AGENTS.md` などの指示ファイルにも書かないでください。依頼時の保存でも自動保存でも、ガイダンスのブロックとダッシュボードがコピーするすべてのプロンプトは、この規則から始まります。
+
+2 つ目の確認として、変更によってトークン、秘密鍵、`password: <値>`、`Authorization: Bearer <値>`、ログイン情報を含む URL のように見えるものが加わる場合、CLI とダッシュボードはそのノート、名前、アーカイブの理由、引き継ぎを保存しません。メッセージ、`log.md`、操作ログにその値は現れません。`$TOKEN` や `${VAR}` のような参照と、`your_password_goes_here` のような明らかなプレースホルダーは通ります。引き継ぎはプロジェクトのパスを記録するため、パスが認証情報のように見える場合も保存しません。すでに値を含むノートも編集でき、値を取り除くこともできます。その値をノートに戻すことになるバックアップの復元は拒否され、バックアップは残ります。
+
+すでに認証情報を含んでいるように見えるノートは、`## Pinned` の項目も含めて `recall` と `brief` から除外され、フラグで加えることもできません。`skipped.sensitive` がその件数です。検索語やタスク自体に認証情報が含まれる場合は拒否されます。`doctor` は `sensitive_note` としてパスだけを報告し、名前に問題がある場合は `[hidden]` と表示します。`git_root` が `extras` または `root` の場合、共有されるメモリーノートや指示ファイルに認証情報が含まれているように見えると、`commit` と `push` は `--dry-run` でも中止します。
+
+この確認には限界があります。
+
+- エージェントやエディターがファイルを直接変更した場合は、この確認を通りません。
+- 自分で実行する Git コマンドは、この確認を通りません。
+- すべての秘密を見分けられるわけではなく、個人情報は確認しません。
+- 取り除いた値は、ローカルのバックアップと Git の履歴に残っています。失効させるか、新しい値に替えてください。
+
+#### メモリーノートの frontmatter {#memory-frontmatter}
+
+Frontmatter は任意です。Skillshare は [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) の次のキーと、独自の `x-skillshare-*` キーを読み取ります。編集で変わるのは対象のキーだけです。ほかのキー、コメント、改行コードはそのまま残ります。
+
+| キー | 効果 |
+|---|---|
+| `status` | `draft`、`stable`、`deprecated` のいずれか |
+| `superseded_by` | `status: deprecated` と併用し、このノートを置き換えるノートを指定 |
+| `stale_after` | この日以降、`doctor` が `review_due` を報告 |
+| `verified`、`generated`、`sources` | 読み手のために保持。Skillshare は書き込まず、source を開くこともありません |
+| `x-skillshare-review-interval` | `90d` など。確認を確定したときに次の `stale_after` を決めます |
+| `x-skillshare-watch` | プロジェクトのファイル 1 つ、またはリスト。`README.md#Build` など |
+| `x-skillshare-log` | ルートのインデックス内：`true` で変更を `log.md` に記録します |
+| `x-skillshare-archived-at`、`x-skillshare-archive-reason` | `archive` が書き込み、`restore` が削除 |
+
+空のフォルダーで `init` を実行すると、新しい `index.md` に `okf_version: "0.3"` と `x-skillshare-log: true` を書き込みます。ルートにこのキーがあるフォルダーでは、`recall` と `brief` はすべての `index.md` と `log.md`、下書き、不明な status、置き換え先もアーカイブ日もない `deprecated` のノートを除外します。件数は `skipped` で報告し、`recall --include-skipped` で検索できます。キーのないフォルダーは、これらもすべて検索し続けます。`init` は、すでにノートがあるフォルダーに `okf_version` を追加することはありません。
+
+`doctor` は使用できない frontmatter を `reason` 付きの `metadata` として報告します。frontmatter が有効な YAML でないノートも検索対象のままです。
+
+ノート全体を引退させるには、置き換え先を指定します。
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
+```
+
+パスは古いノートからの相対パスです。`/` で始まる場合はメモリーフォルダーからの相対パスです。Recall と brief の索引リンクは有効な置き換えをたどります。リンク切れや循環がある場合、または置き換え先が下書きなど検索から除外されるノートの場合は、元のノートと警告が表示されます。この形式を宣言したフォルダーでは、置き換えの連鎖が `deprecated` だけのノートで終わることもあります。その場合は有効なノートが 1 つもないため検索から除外され、`doctor` が `replacement_deprecated` を報告します。最後のノートの `superseded_by` を新しいノートに向けるか、そのノートをアーカイブしてください。`show` は常に指定ファイルを読みます。
+
+:::caution v0.38.10 からのアップグレード
+v0.38.10 は `> Superseded by [Current workflow](workflow.md)` という行を読み取っていました。この行は今では通常のテキストなので、これを使うノートは `recall` と `brief` に再び表示されます。Skillshare は変換しません。そのようなノートは自分で変更してください。
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+`doctor` は該当するノートを `legacy_replacement` として行番号付きで報告します。ノートは変更しません。先に、リンク先のノートが今も現行かを確認してください。`skillshare extras memory list --search "> Superseded by"` でも探せます。
+
+複数人でフォルダーを共有している場合は、先に全員を更新してください。v0.38.10 は置き換え済みやアーカイブ済みのノートを現在の内容として表示し、そこで `init` を実行すると 2 つ目のインデックス `INDEX.md` が追加されます。
+:::
+
+置き換え先のないノートを引退させるには、直前に読んだ version を指定してアーカイブします。
+
+```bash
+version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version')
+skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
+```
+
+アーカイブはノートの frontmatter に次のキーを追加します。本文は 1 バイトも変わらず、以前の版は他の書き込みと同じくバックアップされます。
+
+```yaml
+status: deprecated
+x-skillshare-archived-at: "2026-12-31"
+x-skillshare-archive-reason: "Runner retired"
+```
+
+`recall` と `brief` はアーカイブ済みのノートを除外し、`list` は日付と理由を付けて表示します。`show` はそのままファイルを出力します。`restore` はこれらのキーを取り除き、以前の `status` を戻すので、ノートはアーカイブ前と同じ内容になります。`deprecated` なだけのノートはアーカイブされていないため、`restore` は拒否します。インデックスと教訓ファイルはアーカイブできません。この形式を宣言したフォルダーでは、ほかの `index.md` と `log.md` も同様です。アーカイブ済みノートへのリンクは自動では削除されず、`doctor` がリンクの書かれたインデックスごとに `archived_link` として報告します。サブフォルダーのインデックスを調べるのは、この形式を宣言したフォルダーだけです。JSON ではノートに `archived`（日付）と `archive_reason`、recall の結果に `archived` が加わります。
+
+`doctor` は `stale_after` の日付から `review_due` を報告します。この通知でノートが隠れたり変わったりすることはありません。日付を指定しないメモに期限はありません。この形式を宣言したフォルダーでは、`deprecated` だけのノートに `stale_after` や `x-skillshare-watch` の通知は出ません。
+
+セクションに書かれていない言葉でも見つかるようにするには、そのセクション内にヒント行を追加します。
+
+```md
+## Release checklist
+
+> Keywords: publishing, ship, 發版
+```
+
+検索語がヒントだけに一致した場合もそのセクションが見つかり、JSON では `keywords` に一覧されます。一致した語数と見出しの一致数が同じなら、ヒントで見つかったセクションが本文で見つかったものより上位になります。同じ行がコードブロック内にある場合は通常のテキストです。
+
+メモリーフォルダーが Git にコミットされていれば、`recap` はノートを期間開始前の最後のローカルコミットと比較します。各ノートは追加、編集、置き換え、アーカイブ、復元、削除のいずれかとして 1 回だけ数えられ、一度もコミットされていないノートは未コミットとして一覧されます。使える履歴がない場合は、[変更ログ](#change-log)に記録された内容を一覧します。各ノートは 1 回だけ、最後の状態と記録されたすべてのイベントとともに表示されます。これは行われた操作であり、2 つの時点の比較ではありません。ログに名前がないノートは、ファイルの時刻とともに変更ありとして一覧されます。ログがない場合はファイルの更新時刻だけを一覧します。この時刻は checkout、コピー、同期で変わることがあります。JSON は `mode`（`git`、`log`、`file_times` のいずれか）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations`、`suggestions` を返します。`log` モードでは、変更が `moved` になることもあり、`from` と `events` が含まれることがあります。削除と記録されていても、ファイルが再び存在するノートは変更ありとして数えます。別のノートが削除されたノートのパスを使った場合、同じパスが 2 回現れることがあります。各制限には `code` があります：`log`、`log_starts_in_period`、`log_empty`、`log_unreadable`、`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted`、`unreadable`。shallow clone や partial clone を深くしたりダウンロードしたりすることはありません。
+
+#### 検索結果 {#search-results}
+
+`recall` または `brief --query` に `--related` を付けると、同じフォルダー内の Markdown リンクと被リンクを 1 段だけたどります。直接一致した結果を優先し、`recall` は `--limit` の残り枠に、要約は文字数の範囲で最大 5 件の関連ノートを追加します。`related_to` は置き換えを反映した後の基準ノート、`relation` は `link` または `backlink` です。
+
+エージェントには `brief --query release --related --compact --json` を使えます。`--compact` は採用したセクションだけを返し、検索時はインデックスのパス一覧も省きます。固定ルールが最優先です。文字数制限は本文だけに適用され、JSON 全体には適用されません。
+
+`recall` と `brief` は毎回ローカルの Markdown ファイルを確認し、変更のない段落をメモリから再利用できます。ノートが多い場合は、内容のハッシュとビット集合だけを含む再生成可能な検索フィルターもローカルにキャッシュします。より多くの語を含むセクションが先に並び、次に、単語全体として一致するもの、見出し、キーワード、パスで一致するものが続きます。一致の度合いが同じ場合は、各ノートから 1 つずつ並べてから 2 つ目を並べます。合成済みと分解済みのアクセント文字は同じ文字として扱います。語全体が見つからないときは、中国語、カタカナ、韓国語、タイ語、ラオ語、クメール語、ビルマ語では語の一部を探し、その結果は `partial` になります。
+
+| JSON | 意味 |
+|---|---|
+| `version` | ファイルのバージョン。`write` と `archive` で使います |
+| `matched`, `missing`, `partial` | 見つかった内容と、まったく見つからなかった語 |
+| `where` | `heading`、`path`、`keywords`（タグ、タイトル、説明を含む）、`frontmatter`、`text`、または上位の見出しを表す `context` |
+| `replaces`, `via` | このノートが置き換えた古いノート。`via` は古いノートだけが一致したときに付き、その場合 `matched` と `where` は古いノートの内容です |
+| `state` | 結果がないとき：`missing`（フォルダーがない）、`empty`（ノートがまだない）、`no_match` |
+| `skipped`, `left_out` | 除外したすべてのノートと、そのうちすべての語を含むノートの件数を理由別に示します：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated`、`status`、`sensitive`。`skipped` にはアーカイブ済みと置き換え済みのノートは含まれず、`left_out` には `sensitive` のノートは含まれません |
+| `unreadable` | 読み取れなかったファイル。フォルダーは末尾が `/` です。残りは検索されます |
+
+テキスト出力でも同じ内容を文章で示します。`brief` はこれらの通知を標準エラーに書くため、出力はそのまま貼り付けられます。
+
+#### 変更ログ {#change-log}
+
+`init` が作成するフォルダーには `log.md` が置かれるため、Git がなくても履歴が残ります。CLI またはダッシュボードがノートを変更すると、Skillshare は 1 行を追加します。新しい日付が先頭です：
+
+```markdown
+# Memory Update Log
+
+## 2026-12-31
+
+- **Creation**: [deployment.md](deployment.md)
+- **Archive**: [deployment.md](deployment.md)
+- **Move**: [old.md](old.md) → [new.md](new.md)
+```
+
+イベントは Creation、Update、Deprecation（置き換え先が指定された）、Archive、Restore、Deletion、Move です。各項目には日付、イベント、パスが入り、タイトル、本文、アーカイブの理由は入りません。同じ日の同じノートの Update は、間にほかのノートの変更があっても 1 項目にまとめます。それ以外のイベントはすべて残り、その後の更新は改めて記録されます。最初のイベントでファイルが作成されます。**Settings → Backup → Files** からノートを戻すと Restore として記録されます。インデックスやログ自体の変更は記録されず、`extras collect`、Git の pull、ほかのツールで行った編集も記録されません。
+
+すでに使っているフォルダーには、指定しない限りログは作られません：
+
+```bash
+skillshare extras memory init --log -g
+```
+
+このコマンドはルートのインデックスに `x-skillshare-log: true` を追加し、ノートはそのまま残します。オプションなしの `init` と同じく、インデックスや教訓のファイルがなければ作成します。インデックスかログが 2 通りのつづりで存在する場合、インデックスの frontmatter が無効な場合、ログがリンクの場合、またはフォルダーに `log.md` があり、インデックスがこのキーか `okf_version` でそれをログと示していない場合は、何も変更せずに停止します。最後の場合は、先にそのノートの名前を変えてください。記録を止めるには、このキーを `false` にします。`init --log` で再び有効になります。
+
+ログが有効な間、ルートの新しいノートに `log.md` という名前は付けられません。検索、`list --search`、Brief、インデックスの提案、recap の件数はルートの `log.md` を除外します。それ以外の `log.md` は、この形式を宣言していないフォルダーでは通常のノートのままです。
+
+`log.md` が 1 MiB を超える前に、Skillshare は完全なログをローカルの [`backup files`](./backup.md#file-history) に保存して検証し、古い自動記録を整理します。手書きの文章を含むセクションは残ります。最近の変更には現在のログのみを使います。
+
+ログを更新できなくても、ノートは保存されます。その場合は CLI とダッシュボードがそのことを知らせ、JSON には理由を示す `log_error` が含まれます。既知の理由なら `log_code` も付きます：`format`、`full`、`conflict`、`kind`、`index`、`busy`、`secret`（ノートの名前が認証情報のように見える）。2 台のコンピューターが同じ日に項目を追加すると、Git が `log.md` で競合を報告することがあります。ほかのノートと同じように解決してください。
+
+ダッシュボードでは **その他の操作 → ノートをアーカイブ** と **元に戻す**、検索の **アーカイブ済みのノートを含める** スイッチ、**Memory → 最近の変更** を使います。
 
 タスク ID は ASCII 英数字で始まり、英数字、`_`、`-` のみで最大 64 文字です。引き継ぎは端末内に保存されます。グローバルではブランチやコミットを記録しません。プロジェクトのフォルダーがなくなってもグローバル画面で完了にできます。完了後もファイルは残り、ID で読めます。完了した引き継ぎを削除すると ID を再利用できます。グローバル画面の一括削除には全プロジェクトの完了分が含まれます。一覧から消えても端末の `extras/backups/` にバックアップが残るため、ディスク容量は解放されません。「バックアップ → ファイル」から復元できます。書き出す前に機密情報を確認してください。
 
@@ -64,17 +227,17 @@ Recall はデータベースを使わずローカルの Markdown をセクショ
 skillshare backup files restore "$path" "$backup_id" -g
 ```
 
-ノートは相対 `.md` パスの UTF-8 ファイルで、最大 1 MiB。隠しファイル、隠しフォルダー、内部のシンボリックリンクは除外します。大きすぎるファイルや非 UTF-8 ファイルは未対応として一覧に残り、他の有効なノートは使えます。`wiki/architecture.md` は不足するフォルダーを自動作成します。Dashboard はツリー、**その他の操作 → ソースを表示** / **プレビューを表示**、**ファイルパスをコピー**、**Edit**、**Delete note**、**History** を提供します。**Move or rename** は新しい相対 `.md` パスを指定し、不足するフォルダーを作成します。内容と権限を保持し、既存の移動先や古い version は拒否します。移動前に元のパスをバックアップします。Markdown リンクは手動で修正してください。Agent のガイダンスが参照する source 直下の `INDEX.md` はその場所に維持してください。
+ノートは相対 `.md` パスの UTF-8 ファイルで、最大 1 MiB。隠しファイル、隠しフォルダー、内部のシンボリックリンクは除外します。大きすぎるファイルや非 UTF-8 ファイルは未対応として一覧に残り、他の有効なノートは使えます。`wiki/architecture.md` は不足するフォルダーを自動作成します。Dashboard はツリー、**その他の操作 → ソースを表示** / **プレビューを表示**、**ファイルパスをコピー**、**Edit**、**Delete note**、**History** を提供します。**Move or rename** は新しい相対 `.md` パスを指定し、不足するフォルダーを作成します。内容と権限を保持し、既存の移動先や古い version は拒否します。移動前に元のパスをバックアップします。Markdown リンクは手動で修正してください。Agent のガイダンスが参照する source 直下のインデックスはその場所に維持してください。
 
-保存は最後に読んだ version を確認します。競合時は下書きを保持し、最新の保存内容を比較用に表示します。**Save my draft** は確認後に更新された version を使い、保存済み内容をバックアップして置換します。削除も確認、version 検証、バックアップを行います。**History** と削除後の復元リンクは、ノートの絶対パスで絞り込んだ **Backup Files** を開きます。CLI では `backup files show <absolute-path>` と `backup files restore <absolute-path> <id>` を使います。
+保存は最後に読んだ version を確認します。競合時は下書きを保持し、最新の保存内容を比較用に表示します。**Save my draft** は確認後に更新された version を使い、保存済み内容をバックアップして置換します。削除も確認、version 検証、バックアップを行います。**History** と削除後の復元リンクは、ノートの絶対パスで絞り込んだ Backup ページの **ファイル** タブを開きます。CLI では `backup files show <absolute-path>` と `backup files restore <absolute-path> <id>` を使います。
 
-**New note** の **Link from INDEX.md** はインデックスが読み取り可能な場合に表示され、既定でオンです。末尾にリンクを追加し、version を確認してバックアップします。失敗しても新しいノートは残ります。未登録のノートで **追加 → INDEX.md に追加** を選び、確定前にリンクを確認します。リンク切れは **メモリーチェック → これを修正** で提案された変更や削除を適用できます。適切な候補がなければ手動で編集します。 CLI の書き込みはリンクを追加しません。
+**New note** の **index.md からリンク**（または実際のインデックスの名前）はインデックスが読み取り可能な場合に表示され、既定でオンです。末尾にリンクを追加し、version を確認してバックアップします。失敗しても新しいノートは残ります。未登録のノートで **追加 → index.md に追加** を選び、確定前にリンクを確認します。リンク切れは **メモリーチェック → これを修正** で提案された変更や削除を適用できます。適切な候補がなければ手動で編集します。 CLI の書き込みはリンクを追加しません。
 
 **ターゲットがこのノートを読めるようにする** で **接続** または **設定** を開き、ターゲットと保存方法を選びます。 **保存前に確認** (`passive`) / **自動で保存** (`active`). プレビューを確認して押すボタンは **N ファイルを変更** です。 同じファイルを読むターゲットは一緒に変わります。**設定** からモードを切り替えるか、**ガイダンスを削除** を選びます。 設定状態はファイルの内容を示します。未同期の共有ファイルは先に同期します。読めないファイルはスキップされ、手動編集済みのブロックや形式が不正なブロックは保持されます。プレビュー後に変更があれば再確認してください。 両方のモードが検出された場合（`mixed_modes`）、**Extras → AGENTS.md** で片方のファイルから `skillshare:memory` ブロックを開始・終了マーカーごと削除し、1 ファイルだけに残してください。 ほかの内容と割り当てを維持し、変更前にバックアップします。
 
 少なくとも 1 つ接続してから Memory タブの一番上にある **読めるか確認** を選びます。 読み取り用には一時的な検証値を含めません。実際の読み取りイベント、完全なパス、返された値を手動で確認してください。読み取り telemetry は保証しません。
 
-**ターゲットがこのノートを読めるようにする** の **設定** を開き、ノートを保存するタイミングを選んで **ガイドをコピー** を押し、**Extras → AGENTS.md** で Agent が読むファイルに貼り付けます。 Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は絶対パスです。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
+**ターゲットがこのノートを読めるようにする** の **設定** を開き、ノートを保存するタイミングを選んで **ガイドをコピー** を押し、**Extras → AGENTS.md** で Agent が読むファイルに貼り付けます。 Project 内の source は指示ファイルの場所に関係なく **project root** からの相対パス、Project 外や global の source は `~` から始まる形で、ホームフォルダーの外なら場所を調べるコマンドで示します。移動後は再生成してください。CLI の `instructions` も同じ scope/hash ブロックを出力します。Native automatic memory、自動学習、Obsidian 連携は有効になりません。
 
 ### `extras init`
 
@@ -701,7 +864,7 @@ skillshare extras init plan -p --source .skillshare/extras/prompts \
 ダッシュボードでは、共有 Extras フォルダー内の単一ファイルに **Source folder** 欄があります。デフォルトは Extras の名前です。別の Extras のフォルダーを入力すると、両方のファイルを 1 つのフォルダーにまとめられます。
 
 バックアップは skillshare の state ディレクトリ（macOS と Linux では
-`~/.local/state/skillshare/extras/backups/`）に、ファイルごとに最新 10 件まで保存されます。
+`~/.local/state/skillshare/extras/backups/`）に、既定ではファイルごとに最新 10 件まで保存されます。
 drift バックアップはその中の `extras/backups/<id>/drift/` に保存されます。`<id>` は Target の
 ファイルのパスから導出されます。復元でこれらが使われることはありません。保存された任意のバージョンを
 一覧表示または復元するには、[`backup files`](./backup.md#file-history) を使います。

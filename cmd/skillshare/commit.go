@@ -69,6 +69,10 @@ func cmdCommit(args []string) error {
 		spinner.Stop()
 		return err
 	}
+	if err := gitops.CheckMemoryChanges(source, cfg); err != nil {
+		spinner.Stop()
+		return err
+	}
 	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun, spinner)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
@@ -98,7 +102,7 @@ func cmdCommit(args []string) error {
 		return nil
 	}
 
-	if err := stageAndCommit(source, cfg.EffectiveSkillsSource(), "commit", opts.message, spinner); err != nil {
+	if err := stageAndCommit(cfg, source, "commit", opts.message, spinner); err != nil {
 		return err
 	}
 

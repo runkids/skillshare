@@ -219,9 +219,7 @@ export default function HandoffDialog({
                 {t('memory.handoff.delete')}
               </Button>
             ) : (
-              !handoff.project_missing && (
-                <CopyForAgent handoff={handoff} primary={!handoff.owner} />
-              )
+              !handoff.project_missing && <CopyForAgent handoff={handoff} animateWidth />
             )}
           </>
         ) : (
@@ -231,7 +229,7 @@ export default function HandoffDialog({
             </Button>
             <span className="flex-1" />
             <Button
-              variant={step === 'delete' ? 'danger' : 'primary'}
+              variant={step === 'delete' ? 'danger' : 'secondary'}
               size="sm"
               loading={busy}
               onClick={() => confirm(apply)}

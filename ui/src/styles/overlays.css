@@ -401,3 +401,104 @@
     background: repeating-linear-gradient(-45deg, var(--warn) 0 5px, transparent 5px 8px);
   }
 }
+
+/* The Memory tab's task, recap and check dialogs: a short header ruled off from the body, its title
+   centred beside the close button, and a footer of the same weight. Only dialogs that ask for it. */
+@layer components {
+  .ss-dlg.ss-mem > .dh {
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 10px 8px 20px;
+    border-bottom: var(--sep);
+  }
+  .ss-dlg.ss-mem > .ss-pair {
+    margin-top: 0;
+    border-top: 0;
+  }
+  .ss-dlg.ss-mem > .ss-pair > .l {
+    padding: 18px 20px;
+  }
+  /* The task brief: the field, the size and the count stay in place. Beside the text, only the notes
+     under them scroll; in one column the notes and the text scroll together under them, so the
+     text's copy bar stops below the field and not over it. In a very short window the top part
+     gives way and scrolls by itself, so the rest keeps a strip to read in. */
+  .ss-pair.ss-brief {
+    grid-template-rows: minmax(0, auto) minmax(100px, 1fr);
+    overflow: hidden;
+  }
+  .ss-brief > .top,
+  .ss-brief .res,
+  .ss-brief .r {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ss-brief > .top > *,
+  .ss-brief .res > *,
+  .ss-brief .r > * {
+    flex-shrink: 0;
+  }
+  .ss-brief > .top {
+    gap: 20px;
+    padding: 18px 20px;
+    overflow-y: auto;
+  }
+  /* Each block brings the space around it, so with nothing found the part is empty */
+  .ss-brief .res {
+    padding-inline: 20px;
+  }
+  .ss-brief .r {
+    background: var(--sunken);
+  }
+  @media (min-width: 768px) {
+    .ss-brief > .rest {
+      display: contents;
+    }
+    .ss-brief .res {
+      grid-area: 2 / 1;
+      overflow-y: auto;
+    }
+    .ss-brief .r {
+      grid-area: 1 / 2 / -1;
+      border-left: var(--sep);
+      overflow-y: auto;
+    }
+  }
+  @media (max-width: 767px) {
+    .ss-brief > .rest {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .ss-brief .res {
+      flex-shrink: 0;
+    }
+    /* The text takes what the notes leave, so an empty one fills the dialog */
+    .ss-brief .r {
+      flex: 1 0 auto;
+      border-top: var(--sep);
+    }
+  }
+  /* A note that joins the list while it is on screen: short, and only that row */
+  .ss-brief .ss-r.new {
+    animation: ss-brief-new 0.2s ease-out;
+  }
+  @keyframes ss-brief-new {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-brief .ss-r.new {
+      animation: none;
+    }
+  }
+  .ss-dlg.ss-mem > .db {
+    padding: 16px 20px 18px;
+  }
+  .ss-dlg.ss-mem > .df {
+    padding: 10px 14px 10px 20px;
+  }
+}

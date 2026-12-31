@@ -144,18 +144,31 @@ reason 說明 skillshare 當時正要做什麼：
 | `drift` | `mode` | 切換該位置的模式 |
 | `drift` | `restore` | 還原該位置 |
 
-舊版本保存的版本沒有 reason。每個檔案的每一種 kind 保留最近 10 份。
+舊版本保存的版本沒有 reason。預設每個檔案的每一種 kind 保留最近 10 份。
 
 `restore` 會先把目前的內容保存為一個 reason 為 `restore` 的新版本，再寫入選擇的版本。如果路徑是 symlink，除非加上 `--unlink`，否則會拒絕執行；`--unlink` 會取代連結，但不會改動它指向的檔案。
 
-`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內，以及它的 skills 與 agents source（可能位於其他地方）中的檔案，另含這個專案自己的交接備份，`show` / `restore` 也會拒絕其他路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
+`backup files` 會依照模式運作：在專案內（或加上 `-p`）只會列出該專案內，以及它的 skills、agents 與已設定的 memory source（可能位於其他地方）中的檔案，另含這個專案自己的交接備份，`show` / `restore` 也會拒絕其他路徑；`-g` 則涵蓋所有檔案。因為 `files` 是子指令，若要備份名稱剛好是 `files` 的 target，請使用 `skillshare backup -t files`。
+
+用 `retention` 查看本機設定，只有全域模式 `-g` 能修改。`--keep` 限制每個檔案各類備份的份數，`--days` 限制天數，`--max-mb` 限制合計容量（MiB）。設為 0 代表不限。儲存設定時不會刪除備份。下次備份時會清理該檔案，若有容量上限則會檢查全機。即使超過上限，各類最新一份仍會保留。
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+`cleanup` 預覽目前範圍內超出上限的備份。加上 `--missing` 則改列原檔消失、上層資料夾仍在的全部版本，略過交接與連結。`delete` 刪除指定版本，`purge` 清除單一檔案的所有版本。這三種操作都可能刪掉最後一份。核對路徑、版本 ID 和容量後，在原指令加上預覽提供的 `--confirm <token>` 才會執行。遇到衝突或部分失敗請重新預覽。原檔、`origin` 和 Git 歷史會保留。
 
 ## Dashboard {#dashboard}
 
 [`skillshare ui`](/docs/reference/commands/ui) 中的 **設定 › 備份** 有三個分頁：
 
 - **目標資料夾** — 上面說明的快照，依日期分組。可依 target 或 **只看 agents** 篩選。展開某個快照可看到每個資料夾的檔案數與大小，並可 **還原** 其中任一個（skill 與 agent 項目都可以）、**複製路徑** 或 **刪除這份備份**。**立即備份** 與 **清理舊備份** 分別對應 `backup` 與 `--cleanup`。旁邊的保留摘要可以開啟面板調整份數和大小上限，**全部刪除** 會在你確認後刪除所有快照，檔案、MCP 和 Hooks 的備份不受影響。
-- **檔案** — 上面說明的檔案歷史。選擇一個檔案即可看到它的各個版本與 reason，接著 **預覽並還原** 會顯示與目前檔案的差異或完整版本。連結只有在你確認 **還原並切斷連結** 之後才會被取代。
+- **檔案** — 上面說明的檔案歷史。選擇一個檔案即可看到它的各個版本與 reason，接著 **預覽並還原** 會顯示與目前檔案的差異或完整版本。連結只有在你確認 **還原並切斷連結** 之後才會被取代。在全域模式下，點選清單上方的摘要即可調整保留上限。專案模式只能查看設定。**清理舊備份**會列出超過上限的備份。**清除遺留備份**只列出原檔已不存在、上層資料夾仍可讀取的備份，並略過交接檔和連結。垃圾桶按鈕刪除一個版本，**全部刪除**刪除一個檔案的所有版本。每種刪除都會先列出內容，展開檔案可以看到版本 ID、時間和大小。首次連接時留下的 `origin` 會保留。
 - **MCP** — 每次寫入 MCP 設定前建立的備份，依 Agent 設定分組，並列出每份備份新增、變更或移除的 server。**預覽並還原** 會開啟與 **MCP** 頁面相同的還原對話框（命令列上則是 [`mcp restore`](/docs/reference/commands/mcp)）。
 
 ![設定 › 備份 › 檔案：還原前預覽較早的 CLAUDE.md 版本](/img/backup-files-preview.png)
@@ -175,7 +188,16 @@ reason 說明 skillshare 當時正要做什麼：
 | `--target, -t <name>` | Target specific backup (alternative to positional arg) |
 | `--dry-run, -n` | Preview without making changes |
 
-`backup files` 有自己的選項：`--project, -p`、`--global, -g`，以及 `restore` 專用的 `--unlink` 與 `--dry-run, -n`。參見[檔案歷史](#file-history)。
+[檔案歷史](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup` 也接受一個位置參數（positional kind argument）：`skillshare backup agents` 會把備份範圍限定在 agent targets。
 

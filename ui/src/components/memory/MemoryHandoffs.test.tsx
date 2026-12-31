@@ -101,7 +101,7 @@ it('copies for any agent how to read, take over and close a handoff, from the ro
   renderHandoffs();
   await user.click(await button('Copy for an agent: search'));
   const copied = await navigator.clipboard.readText();
-  expect(copied).toContain('the project in /project');
+  expect(copied).toContain('the project in <project>');
   expect(copied).toContain('skillshare extras memory resume search -p --json');
   expect(copied).toContain('--claim');
   expect(copied).toContain('--complete');
@@ -233,15 +233,24 @@ it('deletes every closed handoff that was listed, and says which part failed', a
 });
 
 it('sends an agent to the folder of a project, and to the global ones for the rest', async () => {
-  list(handoff({ id: 'tidy' }), handoff({ project: '/work/web' }));
+  list(
+    handoff({ id: 'tidy' }),
+    handoff({ project: '/home/me/web', project_label: '~/web' }),
+    handoff({ id: 'far', project: '/work/web' }),
+  );
   const user = userEvent.setup();
   renderHandoffs('');
   await user.click(await button('Copy for an agent: tidy'));
   expect(await navigator.clipboard.readText()).toContain('resume tidy -g --json');
   await user.click(await button('Copy for an agent: search'));
   const copied = await navigator.clipboard.readText();
-  expect(copied).toContain('the project in /work/web');
+  expect(copied).toContain('the project in ~/web');
   expect(copied).toContain('resume search -p --json');
+  // A folder without a label is one the agent finds itself.
+  await user.click(await button('Copy for an agent: far'));
+  const far = await navigator.clipboard.readText();
+  expect(far).toContain('handoff -g --json');
+  expect(far).not.toContain('/work/web');
 });
 
 const fillNew = async (user: ReturnType<typeof userEvent.setup>) => {

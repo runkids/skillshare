@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '../../api/client';
 import type { MemoryUpdateMode } from '../../api/memory';
+import { useSizeMotion } from '../../hooks/useSizeMotion';
 import { plural, useT } from '../../i18n';
 import { fileName, shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
@@ -83,8 +84,14 @@ export default function ConnectDialog({
   // The token must be the one for what is picked now, never for the picks before.
   const ready = !!plan.data && !plan.isPlaceholderData && !plan.isFetching && !plan.error;
   const changes = changing.length > 0 ? (plan.data?.changes ?? []) : [];
-  const shown = files.find((file) => file.file === focus) ?? changing[0]?.file ?? files[0];
-  const change = changes.find((c) => c.path === shown?.file);
+  const firstPicked = files.find(picked);
+  const shown =
+    files.find((file) => file.file === focus) ?? changing[0]?.file ?? firstPicked ?? files[0];
+  const unchanged =
+    shown?.state === 'configured' && shown.mode && !changing.some(({ file }) => file === shown)
+      ? guidance.data?.instructions[shown.mode]
+      : undefined;
+  const change = plan.isPlaceholderData ? undefined : changes.find((c) => c.path === shown?.file);
   const warnings = changing.length > 0 ? (plan.data?.warnings ?? []) : [];
   const affected = affectedTargets(changing, warnings);
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
@@ -176,12 +183,33 @@ export default function ConnectDialog({
       after={change.after}
       note={t(change.created ? 'memory.connect.creates' : 'problem.after')}
     />
+  ) : unchanged ? (
+    <FilePane
+      path={shown.file}
+      before={unchanged}
+      after={unchanged}
+      note={t('memory.connect.step.same')}
+    />
   ) : (
     <div className="grid flex-1 place-items-center p-10 text-center text-[13px] text-ink-3">
       {changing.length > 0 && plan.isFetching ? <Spinner /> : t('memory.connect.pickHint')}
     </div>
   );
   const title = t(fresh ? 'memory.init' : 'memory.connect.title');
+  const applyLabel =
+    changing.length === 0
+      ? t(
+          fresh
+            ? 'memory.connect.folderOnly'
+            : firstPicked
+              ? 'memory.connect.step.same'
+              : 'memory.connect.pickFirst',
+        )
+      : t(plural(fresh ? 'memory.connect.create' : 'memory.connect.apply', changing.length), {
+          count: changing.length,
+        });
+  // The button says what it will do, and waits with a spinner: it glides to each width.
+  const applyButton = useSizeMotion<HTMLButtonElement>('width', `${applyLabel}\n${busy}`, 200);
   return (
     <SplitDialog
       title={title}
@@ -208,19 +236,13 @@ export default function ConnectDialog({
             {t('common.cancel')}
           </Button>
           <Button
-            variant="primary"
+            ref={applyButton}
+            variant="secondary"
             onClick={() => void apply()}
             loading={busy}
             disabled={changing.length === 0 ? !fresh : !ready || changes.length === 0}
           >
-            {changing.length === 0
-              ? t(fresh ? 'memory.connect.folderOnly' : 'memory.connect.pickFirst')
-              : t(
-                  plural(fresh ? 'memory.connect.create' : 'memory.connect.apply', changing.length),
-                  {
-                    count: changing.length,
-                  },
-                )}
+            {applyLabel}
           </Button>
         </>
       }
@@ -376,6 +398,7 @@ export default function ConnectDialog({
             copiedLabel={t('memory.copied')}
             errorMessage={t('memory.copyFailed')}
             unstyled
+            animateWidth
             className="ss-btn ghost sm"
           />
         )}

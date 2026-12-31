@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const SETTLE_MS = 180;
+const SETTLE_MS = 120;
 
 /** `value` once it stops changing, for a request that should not go out on every key press. `initial` until then. */
 export function useSettled<T>(value: T, initial: T = value): T {

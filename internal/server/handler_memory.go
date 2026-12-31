@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"slices"
@@ -23,16 +24,42 @@ func (s *Server) memoryRoot() (string, error) {
 func writeMemoryError(w http.ResponseWriter, err error) {
 	status, code := http.StatusBadRequest, "memory_invalid"
 	switch {
+	case errors.Is(err, memory.ErrSecret):
+		code = "memory_secret"
+	case errors.Is(err, memory.ErrSecretProject):
+		code = "memory_secret_project"
 	case errors.Is(err, context.DeadlineExceeded):
 		status, code = http.StatusServiceUnavailable, "memory_busy"
 	case errors.Is(err, memory.ErrConflict):
 		status, code = http.StatusConflict, "memory_conflict"
+	case errors.Is(err, memory.ErrAlreadyArchived), errors.Is(err, memory.ErrNotArchived):
+		status, code = http.StatusConflict, "memory_archive_state"
+	case errors.Is(err, memory.ErrArchiveKept):
+		code = "memory_archive_kept"
+	case errors.Is(err, memory.ErrFrontmatter):
+		status, code = http.StatusConflict, "memory_frontmatter"
+	case errors.Is(err, memory.ErrIndexConflict):
+		status, code = http.StatusConflict, "memory_index_conflict"
+	case errors.Is(err, memory.ErrNoIndex):
+		code = "memory_no_index"
+	case errors.Is(err, memory.ErrReviewDate):
+		code = "memory_review_date"
+	case errors.Is(err, memory.ErrReviewLater):
+		code = "memory_review_later"
+	case errors.Is(err, memory.ErrRetired):
+		status, code = http.StatusConflict, "memory_retired"
+	case errors.Is(err, memory.ErrNoProperties):
+		code = "memory_no_properties"
+	case errors.Is(err, memory.ErrReplacement):
+		code = "memory_replacement"
+	case memory.LogCode(err) != "":
+		status, code = http.StatusConflict, "memory_log_"+memory.LogCode(err)
 	case errors.Is(err, os.ErrExist):
 		status, code = http.StatusConflict, "memory_destination_exists"
 	case os.IsNotExist(err):
 		status, code = http.StatusNotFound, "memory_not_found"
 	}
-	writeCodedError(w, status, code, err.Error(), map[string]string{})
+	writeCodedError(w, status, code, memory.SafeError(err).Error(), map[string]string{})
 }
 
 func (s *Server) handleMemoryNotes(w http.ResponseWriter, r *http.Request) {
@@ -49,12 +76,8 @@ func (s *Server) handleMemoryNotes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, initialized, _ := memory.Extra(s.extrasConfig())
-	for _, path := range []string{"INDEX.md", "LEARNED.md"} {
-		initialized = initialized && slices.ContainsFunc(all, func(note memory.Note) bool {
-			return note.Path == path && note.Invalid == ""
-		})
-	}
-	writeJSON(w, map[string]any{"root": root, "initialized": initialized, "notes": notes, "instructions": s.memoryInstructionsByMode(root), "index": memory.InspectIndex(root, all)})
+	initialized = initialized && memory.Ready(all)
+	writeJSON(w, map[string]any{"root": root, "root_label": memory.PathLabel(root, s.projectRoot), "initialized": initialized, "notes": notes, "instructions": s.memoryInstructionsByMode(root), "index": memory.InspectIndex(root, all)})
 }
 
 func (s *Server) handleMemoryRecent(w http.ResponseWriter, r *http.Request) {
@@ -96,11 +119,8 @@ func (s *Server) handleMemoryIndex(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	plan, err := memory.PlanIndexLink(root, body.Path, body.Version)
-	if err == nil && body.Token != "" && body.Token != plan.Token {
-		err = memory.ErrConflict
-	}
 	if body.DryRun {
+		plan, err := memory.PlanIndexLink(root, body.Path, body.Version, body.Token)
 		if err != nil {
 			writeMemoryError(w, err)
 			return
@@ -108,21 +128,28 @@ func (s *Server) handleMemoryIndex(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, plan)
 		return
 	}
-	var note memory.Note
-	if err == nil {
-		note, err = memory.Write(root, "INDEX.md", plan.After, body.Version)
-	}
+	note, err := memory.LinkFromIndex(root, body.Path, body.Version, body.Token)
 	if err != nil {
-		s.writeOpsLog("memory-index", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
+		s.writeMemoryLog("memory-index", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
 		writeMemoryError(w, err)
 		return
 	}
-	s.writeOpsLog("memory-index", "ok", start, map[string]any{"path": body.Path, "scope": "ui"}, "")
+	s.writeMemoryLog("memory-index", "ok", start, map[string]any{"path": body.Path, "scope": "ui"}, "")
 	writeJSON(w, note)
 }
 
 func (s *Server) handleMemoryInit(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
+	var body struct {
+		// Log also starts log.md in a folder that is in use, as init --log does.
+		Log bool `json:"log"`
+	}
+	if err := decodeJSON(w, r, &body, 4096); err != nil && !errors.Is(err, io.EOF) {
+		if !errors.Is(err, errBodyTooLarge) {
+			writeError(w, http.StatusBadRequest, "invalid JSON body")
+		}
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	root, err := s.memoryRoot()
@@ -131,13 +158,13 @@ func (s *Server) handleMemoryInit(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			status, msg = "error", err.Error()
 		}
-		s.writeOpsLog("memory-init", status, start, map[string]any{"scope": "ui"}, msg)
+		s.writeMemoryLog("memory-init", status, start, map[string]any{"scope": "ui"}, msg)
 	}()
 	if err != nil {
 		writeMemoryError(w, err)
 		return
 	}
-	if err = memory.Init(root); err != nil {
+	if err = memory.Init(root, body.Log); err != nil {
 		writeMemoryError(w, err)
 		return
 	}
@@ -181,6 +208,8 @@ func (s *Server) handleMemoryWrite(w http.ResponseWriter, r *http.Request) {
 		Path    string `json:"path"`
 		Content string `json:"content"`
 		Version string `json:"version"`
+		// Repair marks a change the dashboard worked out, not one the user wrote.
+		Repair bool `json:"repair"`
 	}
 	if err := decodeJSON(w, r, &body, 6*memory.MaxNoteBytes+4096); err != nil {
 		if !errors.Is(err, errBodyTooLarge) {
@@ -195,13 +224,19 @@ func (s *Server) handleMemoryWrite(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	note, err := memory.Write(root, body.Path, body.Content, body.Version)
+	var note memory.Note
+	if body.Repair {
+		err = memory.RefuseRepair(root, body.Path)
+	}
+	if err == nil {
+		note, err = memory.Write(root, body.Path, body.Content, body.Version)
+	}
 	if err != nil {
-		s.writeOpsLog("memory-write", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
+		s.writeMemoryLog("memory-write", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
 		writeMemoryError(w, err)
 		return
 	}
-	s.writeOpsLog("memory-write", "ok", start, map[string]any{"path": body.Path, "scope": "ui"}, "")
+	s.writeMemoryLog("memory-write", "ok", start, map[string]any{"path": body.Path, "scope": "ui"}, "")
 	writeJSON(w, note)
 }
 
@@ -224,11 +259,16 @@ func (s *Server) handleMemoryDelete(w http.ResponseWriter, r *http.Request) {
 		writeMemoryError(w, err)
 		return
 	}
-	if err := memory.Delete(root, body.Path, body.Version); err != nil {
-		s.writeOpsLog("memory-delete", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
+	deleted, err := memory.Delete(root, body.Path, body.Version)
+	if err != nil {
+		s.writeMemoryLog("memory-delete", "error", start, map[string]any{"path": body.Path, "scope": "ui"}, err.Error())
 		writeMemoryError(w, err)
 		return
 	}
-	s.writeOpsLog("memory-delete", "ok", start, map[string]any{"path": body.Path, "scope": "ui"}, "")
-	writeJSON(w, map[string]any{"success": true, "path": body.Path})
+	s.writeMemoryLog("memory-delete", "ok", start, map[string]any{"path": body.Path, "scope": "ui"}, "")
+	answer := map[string]any{"success": true, "path": body.Path}
+	if deleted.LogError != "" {
+		answer["log_error"], answer["log_code"] = deleted.LogError, deleted.LogCode
+	}
+	writeJSON(w, answer)
 }
