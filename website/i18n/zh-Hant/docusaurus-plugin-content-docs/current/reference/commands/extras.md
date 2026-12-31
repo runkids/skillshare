@@ -120,13 +120,13 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 
 ```bash
 # 將 rules 同步到 Claude 與 Cursor
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
 
 # 使用自訂的 source 目錄
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # 用新的 target 覆寫既有的 extra
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.codex/rules --force
 
 # 使用 copy 模式的 project 範圍 extra
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -184,7 +184,7 @@ skillshare extras list [--json] [--no-tui] [-p|-g]
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.cursor/rules  copy
+✓ ~/.codex/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -276,15 +276,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # 為既有的 extra 新增一個 target（之後再 sync）
-skillshare extras rules --add-target ~/.cursor/rules
+skillshare extras rules --add-target ~/.codex/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # 移除一個 target（保留已同步的檔案）
-skillshare extras rules --remove-target ~/.cursor/rules
+skillshare extras rules --remove-target ~/.codex/rules
 
 # 移除一個 target 並刪除其已同步的檔案
-skillshare extras rules --remove-target ~/.cursor/rules --prune
+skillshare extras rules --remove-target ~/.codex/rules --prune
 ```
 
 也可以透過 TUI（`e` 鍵）以及 Web UI 的 target 選單操作。在 Web UI 中，**Edit target…** 還能改 target 的資料夾、檔名與檔案篩選，**Edit extra…** 可以重新命名 extra 或改用另一個 source 資料夾。改 target 資料夾或 source 資料夾會立即生效：skillshare 會移除它在舊位置建立的連結（複製的檔案會留著），然後同步。重新命名不會搬動 source 資料夾，而是把它記成這個 extra 的 `source`。名為 `agents` 與 `memory` 的 extra 不能重新命名。
@@ -723,7 +723,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/.codex/rules
         mode: copy
   - name: agents
     targets:
@@ -767,13 +767,13 @@ skillshare sync --all         # 同時同步 skills 與 extras
 
 ```bash
 # 1. 建立新的 extra
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
 
 # 1b. 或使用自訂的 source 目錄
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. 重新設定既有的 extra（覆寫）
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.codex/rules --force
 
 # 2. 把檔案加入 source 目錄
 # （編輯解析出來的 source 目錄——可用 skillshare extras list --json 檢查）

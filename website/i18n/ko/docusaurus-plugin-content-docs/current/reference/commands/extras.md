@@ -119,14 +119,14 @@ wizard는 이름 다음에 **What do you want to sync?**를 묻습니다: **Fold
 **Examples:**
 
 ```bash
-# Sync rules to Claude and Cursor
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+# Sync rules to Claude and Codex
+skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
 
 # Use a custom source directory
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # Overwrite an existing extra with new targets
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.codex/rules --force
 
 # Project-scoped extra with copy mode
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -184,7 +184,7 @@ TUI가 비활성화된 경우 (`--no-tui`, `skillshare tui off`, 또는 파이�
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.cursor/rules  copy
+✓ ~/.codex/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -276,15 +276,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # Add a new target to an existing extra (then sync)
-skillshare extras rules --add-target ~/.cursor/rules
+skillshare extras rules --add-target ~/.codex/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # Remove a target (leaves synced files in place)
-skillshare extras rules --remove-target ~/.cursor/rules
+skillshare extras rules --remove-target ~/.codex/rules
 
 # Remove a target and delete its synced files
-skillshare extras rules --remove-target ~/.cursor/rules --prune
+skillshare extras rules --remove-target ~/.codex/rules --prune
 ```
 
 TUI(`e` 키)와 Web UI의 target 메뉴에서도 사용할 수 있습니다. Web UI의 **Edit target…**에서는 target의 폴더, 파일 이름, 파일 필터도 바꿀 수 있고, **Edit extra…**에서는 extra 이름을 바꾸거나 다른 source 폴더를 지정할 수 있습니다. target 폴더나 source 폴더 변경은 바로 적용됩니다. skillshare가 이전 위치에 만든 링크를 제거하고(복사된 파일은 남음) 동기화합니다. 이름을 바꿔도 source 폴더는 그대로이며, extra의 `source`로 기록됩니다. 이름이 `agents`와 `memory`인 extra는 이름을 바꿀 수 없습니다.
@@ -750,7 +750,7 @@ extras:
     source: ~/company-shared/rules    # optional per-extra override
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/.codex/rules
         mode: copy
   - name: agents
     targets:
@@ -798,13 +798,13 @@ skillshare sync --all         # sync skills + extras together
 
 ```bash
 # 1. Create a new extra
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
 
 # 1b. Or with a custom source directory
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. Reconfigure an existing extra (overwrite)
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.codex/rules --force
 
 # 2. Add files to the source directory
 # (edit the resolved source dir — check with: skillshare extras list --json)

@@ -120,13 +120,13 @@ skillshare extras init <name> --file <filename> [--as <filename>] --target <path
 
 ```bash
 # rules を Claude と Cursor に sync
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
 
 # カスタムの Source ディレクトリを使う
 skillshare extras init rules --target ~/.claude/rules --source ~/company-shared/rules
 
 # 既存の Extras を新しい Target で上書きする
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.codex/rules --force
 
 # copy モードの Project スコープ Extras
 skillshare extras init prompts --target .claude/prompts --mode copy -p
@@ -184,7 +184,7 @@ TUI が無効な場合（`--no-tui`、`skillshare tui off`、またはパイプ�
 $ skillshare extras list --no-tui
 rules  ~/.config/skillshare/extras/rules · 2 files
 ✓ ~/.claude/rules  merge
-✓ ~/.cursor/rules  copy
+✓ ~/.codex/rules  copy
 
 codex-agents  ~/.config/skillshare/agents · 3 files
 ✓ ~/.codex/agents  extension: codex-agents
@@ -276,15 +276,15 @@ skillshare extras docs --target ~/.claude/docs --add-include index.md --add-incl
 skillshare extras docs --target ~/.cursor/docs --add-exclude "draft*"
 
 # 既存の Extras に新しい Target を追加する（その後 sync）
-skillshare extras rules --add-target ~/.cursor/rules
+skillshare extras rules --add-target ~/.codex/rules
 skillshare extras commands --add-target ~/.config/opencode/commands --mode copy
 skillshare extras personal --add-target ~/.claude --as CLAUDE.md --mode import
 
 # Target を削除する（sync 済みファイルはそのまま残す）
-skillshare extras rules --remove-target ~/.cursor/rules
+skillshare extras rules --remove-target ~/.codex/rules
 
 # Target を削除し、その sync 済みファイルも削除する
-skillshare extras rules --remove-target ~/.cursor/rules --prune
+skillshare extras rules --remove-target ~/.codex/rules --prune
 ```
 
 TUI（`e` キー）と Web UI の Target メニューからも操作できます。Web UI の **Edit target…** では Target のフォルダ、ファイル名、ファイルフィルターも変更でき、**Edit extra…** では Extras の名前変更や別の Source フォルダへの切り替えができます。Target フォルダや Source フォルダの変更はすぐに反映されます。skillshare は古い場所に作ったリンクを削除し（コピーしたファイルは残ります）、sync します。名前を変更しても Source フォルダは移動せず、その Extras の `source` として記録されます。`agents` と `memory` という名前の Extras は名前を変更できません。
@@ -729,7 +729,7 @@ extras:
     source: ~/company-shared/rules    # extras ごとの任意の上書き
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/.codex/rules
         mode: copy
   - name: agents
     targets:
@@ -773,13 +773,13 @@ skillshare sync --all         # skills + extras を一緒に sync
 
 ```bash
 # 1. 新しい extras を作成
-skillshare extras init rules --target ~/.claude/rules --target ~/.cursor/rules
+skillshare extras init rules --target ~/.claude/rules --target ~/.codex/rules
 
 # 1b. またはカスタムの source ディレクトリを指定
 skillshare extras init rules --target ~/.claude/rules --source ~/my-rules
 
 # 1c. 既存の extras を再構成する（上書き）
-skillshare extras init rules --target ~/.cursor/rules --force
+skillshare extras init rules --target ~/.codex/rules --force
 
 # 2. source ディレクトリにファイルを追加する
 # （解決済みの source ディレクトリを編集: skillshare extras list --json で確認）
