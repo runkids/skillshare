@@ -313,8 +313,8 @@ client 还没写入文件时，打开最近一个已存在的文件夹。这样�
   文件而不是 `.github/mcp.json`；请先合并这些文件。
   在 project mode 下同时选择 Claude Code 和 Copilot CLI 也会在写入任一文件之前
   被阻止。请为其中一个 client 使用 global mode。
-- Gemini 使用 `httpUrl` 表示 Streamable HTTP。它的 `url` 字段代表旧版 SSE，
-  在导入时会被拒绝。Cline 使用 `type: streamableHttp`；Goose 使用
+- Gemini 使用 `httpUrl` 表示 Streamable HTTP。导入时也接受明确指定 `type: http` 的 `url`。为避免导入旧版 SSE，其他 `url` 写法会被拒绝。
+  Cline 使用 `type: streamableHttp`；Goose 使用
   `type: streamable_http` 和 `uri`。Skillshare 会自动转换这些格式。
 - Goose 在 Windows 上使用 `%APPDATA%/Block/goose/config/config.yaml`。YAML 编辑
   会保留不相关的设置、注释和内置 extension，但可能会改变
