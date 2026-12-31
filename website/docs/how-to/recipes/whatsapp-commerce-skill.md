@@ -108,10 +108,10 @@ Review any findings, then sync:
 skillshare sync
 ```
 
-Finally, verify the updated price: ask two different tools for the
-price of the blue bag. Both should now answer 9,000 FCFA, with the same
-1,000 FCFA delivery fee. If one tool still says 8,500 FCFA, it is a
-copy-mode target that has not synced yet — see below.
+If a tool still quotes the old price, check the catalogue in that
+target's `SKILL.md`. If the file still shows the old price, check
+`skillshare status` and review the sync output. If the file is up to
+date, reload the skill or restart the tool and ask again.
 
 How fast each tool sees the change depends on its sync mode:
 
@@ -129,8 +129,9 @@ it is the only way copy-mode tools catch up.
 - `skillshare audit whatsapp-commerce` passes, or its findings are
   reviewed before syncing
 - `skillshare status` shows the configured targets are synced
-- Ask two different tools for the price of the blue bag: both answer
-  8,500 FCFA, with the same delivery fee
+- Ask two tools for the blue bag's price and delivery fee. Both should
+  match the current catalogue. After the example change in Step 4, that
+  means 9,000 FCFA for the bag and 1,000 FCFA for delivery.
 
 ## Variations
 
