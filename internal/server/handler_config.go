@@ -329,7 +329,9 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 		// Check if the tool's config directory exists: its declared detect dir,
 		// else the parent of the skills path.
 		detected := false
-		if !installed {
+		if !installed && name == "gemini" {
+			detected = config.GeminiCLIInstalled()
+		} else if !installed {
 			probe := config.DetectDir(name)
 			if probe == "" {
 				probe = filepath.Dir(tc.Path)

@@ -156,10 +156,13 @@ func specReadsSkills(spec targetSpec, folder string) bool {
 }
 
 // specInstalled guesses whether a tool is on this machine, like init does: its
-// detect folder, else the folder above its own skills folder (~/.gemini). A
+// install probe, else the folder above its own skills folder. A
 // tool whose own skills folder is the shared one (Zed) has nothing of its own
 // there, so the folder of its instruction file (~/.config/zed) stands in.
 func specInstalled(spec targetSpec, shared, instructions string) bool {
+	if spec.Name == "gemini" {
+		return GeminiCLIInstalled()
+	}
 	dir := filepath.Dir(instructions)
 	if own := filepath.Clean(normalizeTargetPath(spec.Skills.Global)); spec.Skills.Global != "" && own != shared {
 		dir = filepath.Dir(own)

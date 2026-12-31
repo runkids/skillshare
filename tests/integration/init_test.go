@@ -812,6 +812,8 @@ targets:
     path: ` + claudeSkillsPath + `
 `)
 
+	// Keep a Gemini executable on the test machine out of discovery.
+	sb.SetEnv("PATH", sb.Home)
 	// Run discover - no new agents should be found since only claude exists and is already configured
 	result := sb.RunCLI("init", "--discover")
 
@@ -835,9 +837,15 @@ func TestInit_Discover_DoesNotExpandSharedDirectoryTargets(t *testing.T) {
 	os.MkdirAll(codexSkillsPath, 0755)
 	os.MkdirAll(cursorSkillsPath, 0755)
 	os.MkdirAll(copilotSkillsPath, 0755)
-	// gemini has a path of its own, so discover has at least one genuinely new
+	sb.SetEnv("GEMINI_CLI_HOME", "")
+	// Give Gemini CLI an install marker so discover has at least one new
 	// agent to offer — codex resolves to the already-configured universal target.
-	os.MkdirAll(filepath.Join(sb.Home, ".gemini", "skills"), 0755)
+	if err := os.MkdirAll(filepath.Join(sb.Home, ".gemini"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sb.Home, ".gemini", "installation_id"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 
 	sb.WriteConfig(`source: ` + sb.SourcePath + `
 targets:
