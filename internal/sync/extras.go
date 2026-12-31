@@ -1312,6 +1312,9 @@ func CheckSyncStatus(sourceFiles []string, sourceDir, targetDir, mode string, fl
 		if err != nil {
 			return "drift"
 		}
+		if spec == nil && HoldsSource(targetFile, sourceFile) {
+			continue // sync leaves the source itself as it is
+		}
 
 		switch mode {
 		case "merge":

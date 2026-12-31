@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "با منبع متفاوت است. جایگزین می‌شود",
   "sync.row.extraNoSource": "پوشه منبع وجود ندارد، پس چیزی نوشته نمی‌شود",
   "sync.row.extraHoldsOwnFiles": "شامل فایل‌های خودتان است. آن‌ها را بیرون ببرید و دوباره همگام‌سازی کنید",
+  "sync.row.extraFolderInPlace": "یک پوشه در جای آن است. آن را بیرون ببرید و دوباره همگام‌سازی کنید",
+  "sync.row.extraOwnSource": "هدف همان فایل منبع است. از پوشهٔ منبع یا هدف دیگری استفاده کنید",
   "sync.row.mcp.add": "ورودی MCP جدید",
   "sync.row.mcp.update": "ورودی MCP به‌روزرسانی می‌شود",
   "sync.row.mcp.adopt": "ورودی یکسان از قبل وجود دارد؛ Skillshare آن را مدیریت می‌کند",

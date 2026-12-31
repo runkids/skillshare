@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,6 +30,8 @@ const (
 	localExtraFileKeptReason = "not a symlink (local file; sync extras --force to replace)"
 	extraCopyDiffersReason   = "content differs"
 	extraCopyKeptReason      = "content differs (sync extras --force to replace)"
+
+	extraFolderHoldsOwnFilesReason = sync.ExtraFolderHoldsOwnFiles + " (move them out first)"
 )
 
 type extraDiffItem struct {
@@ -140,6 +143,17 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 					allSynced = false
 					continue
 				}
+				if spec == nil && sync.HoldsSource(targetFile, sourceFile) {
+					continue // sync leaves the source itself as it is
+				}
+				if reason := sync.ExtraFolderInPlace(targetFile, spec != nil); reason != "" {
+					if reason == sync.FolderInPlaceReason {
+						reason += " (sync extras --force to replace)"
+					}
+					r.items = append(r.items, extraDiffItem{action: "modify", file: tgtRel, reason: reason})
+					allSynced = false
+					continue
+				}
 
 				switch mode {
 				case "merge":
@@ -221,7 +235,7 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 		return []extraDiffItem{{action: "modify", file: name, reason: reason}}
 	case sync.ExtraLinkNotLink:
 		if own, _ := sync.OwnExtraFiles(targetPath, sourceDir, 1); len(own) > 0 {
-			return []extraDiffItem{{action: "modify", file: name, reason: sync.ExtraFolderHoldsOwnFiles + " (move them out first)"}}
+			return []extraDiffItem{{action: "modify", file: name, reason: extraFolderHoldsOwnFilesReason}}
 		}
 		return []extraDiffItem{{action: "modify", file: name, reason: "not a symlink (local folder, use --force)"}}
 	}
@@ -242,7 +256,8 @@ func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string, resolveTar
 		case "not synced":
 			r.items = append(r.items, extraDiffItem{action: "add", file: filepath.Base(f.Target), reason: "missing in target"})
 		default:
-			r.items = append(r.items, extraDiffItem{action: "modify", file: filepath.Base(f.Target), reason: status})
+			reason := cmp.Or(sync.ExtraFileBlocked(f), status)
+			r.items = append(r.items, extraDiffItem{action: "modify", file: filepath.Base(f.Target), reason: reason})
 		}
 		results = append(results, r)
 	}
@@ -280,7 +295,7 @@ func renderExtrasDiffPlain(results []extraDiffResult, scopeFlag string) int {
 
 // extrasDiffNext reports whether a plain sync has something to do for results,
 // and whether something waits for --force, which its reason then names. Neither
-// helps with files that cannot be compared.
+// helps with what the user has to sort out first.
 func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
 	for _, r := range results {
 		plain = plain || r.errMsg != ""
@@ -288,7 +303,8 @@ func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
 			switch {
 			case strings.Contains(item.reason, "--force"):
 				force = true
-			case item.reason != sync.UnreadableExtraReason:
+			case item.reason == sync.UnreadableExtraReason, item.reason == sync.FolderBlocksReason, item.reason == sync.OwnSourceReason, item.reason == extraFolderHoldsOwnFilesReason:
+			default:
 				plain = true
 			}
 		}

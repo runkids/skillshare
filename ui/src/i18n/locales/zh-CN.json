@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "与来源不同，将被替换",
   "sync.row.extraNoSource": "来源文件夹不存在，因此不会写入任何内容",
   "sync.row.extraHoldsOwnFiles": "里面有你自己的文件，请先移出再重新同步",
+  "sync.row.extraFolderInPlace": "这个位置有一个文件夹，请先移走再重新同步",
+  "sync.row.extraOwnSource": "目标就是源文件本身，请改用不同的来源或目标文件夹",
   "sync.row.mcp.add": "新增 MCP 条目",
   "sync.row.mcp.update": "MCP 条目将被更新",
   "sync.row.mcp.adopt": "已有相同条目，改由 Skillshare 管理",

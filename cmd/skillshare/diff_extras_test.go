@@ -258,3 +258,69 @@ func TestCollectExtrasDiff_TransformCollision(t *testing.T) {
 		t.Fatalf("expected one converted file, got %+v", got)
 	}
 }
+
+func TestCollectExtrasDiff_FolderInPlaceSuggestsOnlyWhatHelps(t *testing.T) {
+	ext := t.TempDir()
+	writeTestFile(t, ext, "extension.yaml", "run: [cat]\noutput_ext: md\n")
+	for name, tt := range map[string]struct {
+		extra config.ExtraConfig
+		full  bool // whether the folder holds a file
+		force bool // whether sync --force solves it
+	}{
+		"empty, merge":       {extra: config.ExtraConfig{Targets: []config.ExtraTargetConfig{{Mode: "merge"}}}, force: true},
+		"empty, copy":        {extra: config.ExtraConfig{Targets: []config.ExtraTargetConfig{{Mode: "copy"}}}, force: true},
+		"full, merge":        {extra: config.ExtraConfig{Targets: []config.ExtraTargetConfig{{Mode: "merge"}}}, full: true},
+		"full, copy":         {extra: config.ExtraConfig{Targets: []config.ExtraTargetConfig{{Mode: "copy"}}}, full: true},
+		"full, extension":    {extra: config.ExtraConfig{Targets: []config.ExtraTargetConfig{{Mode: "copy", Extension: ext}}}, full: true, force: true},
+		"empty, single file": {extra: config.ExtraConfig{File: "a.md", Targets: []config.ExtraTargetConfig{{Mode: "copy"}}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if tt.extra.Targets[0].Mode == "merge" && !sync.CanCreateFileLink() {
+				t.Skip("file links unavailable")
+			}
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			src, target := t.TempDir(), t.TempDir()
+			writeTestFile(t, src, "a.md", "new")
+			if err := os.Mkdir(filepath.Join(target, "a.md"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if tt.full {
+				writeTestFile(t, filepath.Join(target, "a.md"), "mine.md", "mine")
+			}
+			tt.extra.Name = "rules"
+			tt.extra.Targets[0].Path = target
+			diff := func() []extraDiffResult {
+				return collectExtrasDiff([]config.ExtraConfig{tt.extra}, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
+			}
+
+			got := diff()
+			if plain, force := extrasDiffNext(got); len(got[0].items) != 1 || plain || force != tt.force {
+				t.Errorf("suggested sync %v, --force %v; want only --force %v: %+v", plain, force, tt.force, got)
+			}
+			sync.RunExtraTargets(tt.extra, src, sync.ExtraRunOptions{Force: true, ResolvePath: config.ExpandPath, ResolveExtension: func(e string) (*sync.ExtensionSpec, error) { return resolveExtension(e, "") }})
+			if got := diff(); got[0].synced != tt.force {
+				t.Errorf("after --force: synced = %v, want %v: %+v", got[0].synced, tt.force, got[0].items)
+			}
+		})
+	}
+}
+
+func TestCollectExtrasDiff_SourceThatLinksToTheTargetFile(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, target, "a.md", "mine")
+	if err := os.Symlink(filepath.Join(target, "a.md"), filepath.Join(src, "a.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	targets := []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}
+	diff := func(file string) extraDiffResult {
+		return collectExtrasDiff([]config.ExtraConfig{{Name: "rules", File: file, Targets: targets}}, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)[0]
+	}
+	if got := diff(""); !got.synced {
+		t.Errorf("sync leaves the file as it is, but diff lists %+v", got.items)
+	}
+	// A single-file extra refuses such a source, with --force too.
+	single := diff("a.md")
+	if plain, force := extrasDiffNext([]extraDiffResult{single}); plain || force || len(single.items) != 1 || single.items[0].reason != sync.OwnSourceReason {
+		t.Errorf("suggested sync %v, --force %v: %+v", plain, force, single)
+	}
+}

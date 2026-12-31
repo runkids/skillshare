@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "Differs from source. Will be replaced",
   "sync.row.extraNoSource": "Source folder is missing, so nothing is written",
   "sync.row.extraHoldsOwnFiles": "Holds your own files. Move them out, then sync again",
+  "sync.row.extraFolderInPlace": "A folder is in its place. Move it out, then sync again",
+  "sync.row.extraOwnSource": "The target is the source file itself. Use a different source or target folder",
   "sync.row.mcp.add": "New MCP entry",
   "sync.row.mcp.update": "MCP entry will be updated",
   "sync.row.mcp.adopt": "Same entry already there; Skillshare will manage it",

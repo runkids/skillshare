@@ -1624,6 +1624,22 @@ func TestCheckSyncStatus_MergeRelativeSymlinkSynced(t *testing.T) {
 	}
 }
 
+func TestCheckSyncStatus_SourceThatLinksToTheTargetFile(t *testing.T) {
+	src, tgt := setupExtrasTest(t, nil)
+	if err := os.MkdirAll(tgt, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tgt, "a.md"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(tgt, "a.md"), filepath.Join(src, "a.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if got := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, nil); got != "synced" {
+		t.Errorf("status = %q, want synced, as sync leaves the file as it is", got)
+	}
+}
+
 func TestCheckSyncStatus_Drift(t *testing.T) {
 	src, _ := setupExtrasTest(t, map[string]string{"rule.md": "# Rule"})
 	tgt := filepath.Join(t.TempDir(), "empty")

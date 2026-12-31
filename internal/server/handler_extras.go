@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -359,7 +360,7 @@ func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot strin
 		case "not synced":
 			entry.Items = append(entry.Items, extrasDiffItem{Action: "create", File: filepath.Base(f.Target), Reason: "missing in target"})
 		default:
-			entry.Items = append(entry.Items, extrasDiffItem{Action: "update", File: filepath.Base(f.Target), Reason: status})
+			entry.Items = append(entry.Items, extrasDiffItem{Action: "update", File: filepath.Base(f.Target), Reason: cmp.Or(syncpkg.ExtraFileBlocked(f), status)})
 		}
 		out = append(out, entry)
 	}
@@ -402,6 +403,13 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 				File:   rel,
 				Reason: "missing in target",
 			})
+			continue
+		}
+		if spec == nil && syncpkg.HoldsSource(targetFile, sourceFile) {
+			continue // sync leaves the source itself as it is
+		}
+		if reason := syncpkg.ExtraFolderInPlace(targetFile, spec != nil); reason != "" {
+			items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: reason})
 			continue
 		}
 

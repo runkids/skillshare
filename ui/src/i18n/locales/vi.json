@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "Khác source. Sẽ bị thay thế",
   "sync.row.extraNoSource": "Thiếu thư mục source, nên không ghi gì",
   "sync.row.extraHoldsOwnFiles": "Chứa file của riêng bạn. Di chuyển chúng ra, rồi sync lại",
+  "sync.row.extraFolderInPlace": "Có một thư mục ở vị trí này. Di chuyển nó ra, rồi sync lại",
+  "sync.row.extraOwnSource": "Target chính là file nguồn. Hãy dùng thư mục nguồn hoặc target khác",
   "sync.row.mcp.add": "Mục MCP mới",
   "sync.row.mcp.update": "Mục MCP sẽ được cập nhật",
   "sync.row.mcp.adopt": "Mục giống vậy đã có; Skillshare sẽ quản lý nó",

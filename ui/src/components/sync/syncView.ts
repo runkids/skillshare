@@ -244,8 +244,17 @@ export function resourceGroups(
 const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
 /** The server's reason for a copy it could not read or compare: kept like an edited one, with no file to compare. */
 const UNREADABLE = 'cannot compare contents';
+/** The server's reason for an empty folder where a file belongs: only force replaces it. */
+const FOLDER_IN_PLACE = 'a folder is in its place';
 /** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
+/** The server's reasons for a file no sync writes, even with force, and what the row says. */
+const EXTRA_BLOCKED = {
+  [HOLDS_OWN_FILES]: 'sync.row.extraHoldsOwnFiles',
+  'a folder is in its place; move it out first': 'sync.row.extraFolderInPlace',
+  'is its own source; use a different source or target folder': 'sync.row.extraOwnSource',
+} as const;
+const blockedText = (reason: string) => EXTRA_BLOCKED[reason as keyof typeof EXTRA_BLOCKED];
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';
 const linksElsewhere = (reason: string) => reason === LINKED_ELSEWHERE || FOREIGN_LINK.test(reason);
@@ -284,13 +293,13 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               part: 'extra',
               name: i.file,
               ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
-              ...(i.reason === HOLDS_OWN_FILES
+              ...(blockedText(i.reason)
                 ? ({
                     icon: 'kept',
-                    text: 'sync.row.extraHoldsOwnFiles',
+                    text: blockedText(i.reason),
                     counts: false,
                   } as const)
-                : linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason) || i.reason === UNREADABLE
+                : linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason) || i.reason === UNREADABLE || i.reason === FOLDER_IN_PLACE
                   ? editedRow(force, linksElsewhere(i.reason))
                   : {
                       icon: i.action === 'update' ? 'update' : 'add',

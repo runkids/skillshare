@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "Berbeda dari sumber. Akan diganti",
   "sync.row.extraNoSource": "Folder sumber tidak ada, jadi tidak ada yang ditulis",
   "sync.row.extraHoldsOwnFiles": "Berisi file milik Anda sendiri. Pindahkan dulu, lalu sinkronkan lagi",
+  "sync.row.extraFolderInPlace": "Ada folder di tempatnya. Pindahkan dulu, lalu sinkronkan lagi",
+  "sync.row.extraOwnSource": "Target adalah file sumber itu sendiri. Gunakan folder sumber atau target yang lain",
   "sync.row.mcp.add": "Entri MCP baru",
   "sync.row.mcp.update": "Entri MCP akan diperbarui",
   "sync.row.mcp.adopt": "Entri yang sama sudah ada; Skillshare akan mengelolanya",

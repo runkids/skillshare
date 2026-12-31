@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "ソースと異なります。置き換えられます",
   "sync.row.extraNoSource": "ソースフォルダがないため、何も書き込まれません",
   "sync.row.extraHoldsOwnFiles": "自分のファイルが入っています。移動してから再度同期してください",
+  "sync.row.extraFolderInPlace": "この場所にフォルダーがあります。移動してから再度同期してください",
+  "sync.row.extraOwnSource": "ターゲットがソースファイルそのものです。別のソースまたはターゲットフォルダーを使ってください",
   "sync.row.mcp.add": "新しい MCP エントリ",
   "sync.row.mcp.update": "MCP エントリが更新されます",
   "sync.row.mcp.adopt": "同じエントリがあるため、Skillshare の管理に切り替えます",

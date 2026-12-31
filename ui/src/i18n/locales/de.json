@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "Weicht von der Quelle ab. Wird ersetzt",
   "sync.row.extraNoSource": "Quellordner fehlt, daher wird nichts geschrieben",
   "sync.row.extraHoldsOwnFiles": "Enthält deine eigenen Dateien. Verschiebe sie und synchronisiere erneut",
+  "sync.row.extraFolderInPlace": "An dieser Stelle liegt ein Ordner. Verschiebe ihn und synchronisiere erneut",
+  "sync.row.extraOwnSource": "Das Ziel ist die Quelldatei selbst. Verwende einen anderen Quell- oder Zielordner",
   "sync.row.mcp.add": "Neuer MCP-Eintrag",
   "sync.row.mcp.update": "MCP-Eintrag wird aktualisiert",
   "sync.row.mcp.adopt": "Gleicher Eintrag vorhanden; Skillshare verwaltet ihn",

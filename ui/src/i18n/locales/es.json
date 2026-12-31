@@ -2556,6 +2556,8 @@
   "sync.row.extraUpdate": "Difiere del origen. Se reemplazará",
   "sync.row.extraNoSource": "Falta la carpeta de origen, así que no se escribe nada",
   "sync.row.extraHoldsOwnFiles": "Contiene tus propios archivos. Muévelos fuera y vuelve a sincronizar",
+  "sync.row.extraFolderInPlace": "Hay una carpeta en su lugar. Muévela fuera y vuelve a sincronizar",
+  "sync.row.extraOwnSource": "El destino es el propio archivo de origen. Usa otra carpeta de origen o de destino",
   "sync.row.mcp.add": "Nueva entrada de MCP",
   "sync.row.mcp.update": "Se actualizará la entrada del MCP",
   "sync.row.mcp.adopt": "Ya existe la misma entrada; Skillshare la gestionará",
