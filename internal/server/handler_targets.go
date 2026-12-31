@@ -21,7 +21,7 @@ type targetItem struct {
 	Project                     string   `json:"project,omitempty"` // root of the project this target belongs to
 	Agent                       string   `json:"agent,omitempty"`   // the built-in Agent this is another config directory of
 	ConfigDir                   string   `json:"configDir,omitempty"`
-	CLI                         string   `json:"cli,omitempty"`     // the executable that runs its plugin commands, when not the Agent's own
+	CLI                         string   `json:"cli,omitempty"`     // the executable for its plugin commands and skillshare run, when not the Agent's own
 	DataDir                     string   `json:"dataDir,omitempty"` // what a Muse account reads as $XDG_DATA_HOME/muse
 	Path                        string   `json:"path"`
 	Mode                        string   `json:"mode"`

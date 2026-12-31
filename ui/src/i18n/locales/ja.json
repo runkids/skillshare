@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "設定フォルダー",
   "targets.add.accountFolderHint": "この {name} アカウントが設定を保存する場所です",
   "targets.add.accountCli": "実行ファイル",
-  "targets.add.accountCliHint": "plugin のインストールに使います。空欄なら {name} を使います。PATH 上の名前やフルパスも入力できます",
+  "targets.add.accountCliHint": "plugin のインストールに使い、skillshare run が起動するプログラムでもあります。空欄なら {name} を使います。PATH 上の名前やフルパスも入力できます",
   "targets.add.accountCliInvalid": "PATH 上の名前（例: omo）か、/ または ~ で始まるフルパスを入力してください。",
   "targets.add.accountDataDir": "プラグインのデータフォルダ",
   "targets.add.accountDataDirHint": "Muse が $XDG_DATA_HOME/muse として読むフォルダーです。空欄にすると、このアカウントには plugin が入りません",

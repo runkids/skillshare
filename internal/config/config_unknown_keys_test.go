@@ -78,6 +78,7 @@ targets:
     config_dir: ~/.claude
     cli: claude
     data_dir: ~/.local/share/claude
+    unset_env: [ANTHROPIC_API_KEY]
     files: [extra.md]
     skills:
       path: ~/.claude/skills

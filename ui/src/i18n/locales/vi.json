@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "Thư mục cấu hình",
   "targets.add.accountFolderHint": "Nơi tài khoản {name} này lưu cài đặt",
   "targets.add.accountCli": "File thực thi",
-  "targets.add.accountCliHint": "Dùng để cài plugin. Để trống thì dùng {name}; hoặc nhập tên trên PATH hay đường dẫn đầy đủ",
+  "targets.add.accountCliHint": "Dùng để cài plugin và là chương trình mà skillshare run khởi chạy. Để trống thì dùng {name}; hoặc nhập tên trên PATH hay đường dẫn đầy đủ",
   "targets.add.accountCliInvalid": "Nhập tên trên PATH, như omo, hoặc đường dẫn đầy đủ bắt đầu bằng / hoặc ~.",
   "targets.add.accountDataDir": "Thư mục dữ liệu plugin",
   "targets.add.accountDataDirHint": "Thư mục Muse đọc làm $XDG_DATA_HOME/muse. Để trống thì tài khoản này không có plugin",

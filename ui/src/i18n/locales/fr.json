@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "Dossier de configuration",
   "targets.add.accountFolderHint": "Là où ce compte {name} garde ses réglages",
   "targets.add.accountCli": "Exécutable",
-  "targets.add.accountCliHint": "Installe les plugins. Vide : {name} est utilisé ; sinon, saisissez un nom présent dans le PATH ou un chemin complet",
+  "targets.add.accountCliHint": "Installe les plugins et c’est le programme que skillshare run lance. Vide : {name} est utilisé ; sinon, saisissez un nom présent dans le PATH ou un chemin complet",
   "targets.add.accountCliInvalid": "Indiquez un nom présent dans le PATH, comme omo, ou un chemin complet commençant par / ou ~.",
   "targets.add.accountDataDir": "Dossier de données des plugins",
   "targets.add.accountDataDirHint": "Ce que Muse lit comme $XDG_DATA_HOME/muse. Vide : aucun plugin pour ce compte",

@@ -15,6 +15,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | GitHub から Skill をインストールする | [`install`](./install.md) |
 | 自分の Skill を作成する | [`new`](./new.md) |
 | すべての AI CLI に Skill を sync する | [`sync`](./sync.md) |
+| Agent をアカウントの 1 つで起動する | [`run`](/docs/reference/commands/run) |
 | 何が同期されていないか確認する | [`status`](./status.md) / [`diff`](./diff.md) |
 | コミュニティの Skill を検索する | [`search`](./search.md) |
 | インストール済みの Skill を更新する | [`check`](./check.md) の後に [`update`](./update.md) |
@@ -39,7 +40,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | **Skill 管理** | `new`, `check`, `update`, `upgrade`, `enable`, `disable` |
 | **MCP 接続** | `mcp`（`add`, `edit`, `import`, `list`, `remove`, `restore`）, `sync mcp` |
 | **Plugin 管理** | `plugin`（`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`） |
-| **ターゲット管理** | `target`, `project`, `diff` |
+| **ターゲット管理** | `target`, `run`, `project`, `diff` |
 | **Extras 管理** | `extras`（`init`, `list`, `remove`, `collect`） |
 | **Sync 操作** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **セキュリティ & ユーティリティ** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
@@ -76,6 +77,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | コマンド | 説明 |
 |---------|-------------|
 | [target](./target.md) | ターゲットを管理 |
+| [run](/docs/reference/commands/run) | ターゲットの Agent をそのアカウントで起動 |
 | [project](/docs/reference/commands/project) | プロジェクトフォルダーと Skill・Agent・extras の同期を管理 |
 | [diff](./diff.md) | ソースとターゲットの差分を表示 |
 

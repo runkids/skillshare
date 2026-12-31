@@ -353,8 +353,9 @@ Codex는 공유되는 `~/.agents/skills`도 읽지만, 계정은 자기 디렉�
 |-------|-------------|
 | `agent` | 내장 Agent. `claude`(`CLAUDE_CONFIG_DIR`), `codex`(`CODEX_HOME`), `opencode`(`OPENCODE_CONFIG_DIR`), `pi` 또는 `omp`(둘 다 `PI_CODING_AGENT_DIR`), `muse`(Muse가 `$XDG_CONFIG_HOME/muse`로 읽는 디렉터리이므로 `~/.muse-work/muse`처럼 이름이 `muse`인 폴더) |
 | `config_dir` | 해당 계정의 config 디렉터리. 절대 경로이거나 `~`로 시작해야 하고, Agent의 기본 디렉터리가 아니어야 하며, 하나의 target만 사용 |
-| `cli` | 선택 사항. 이 계정의 [plugin 명령](/docs/reference/commands/plugin#accounts)을 Agent 자체 대신 호환 CLI로 실행합니다(예: Pi의 `omo`). `PATH`에 있는 이름이나 절대 경로(`~`로 시작 가능). 인수 없는 실행 파일 하나만 가능하며, shell alias는 인식되지 않음 |
+| `cli` | 선택 사항. 이 계정의 [plugin 명령](/docs/reference/commands/plugin#accounts)을 Agent 자체 대신 호환 CLI로 실행하고, [`skillshare run`](/docs/reference/commands/run)으로 시작할 때도 그 CLI를 사용합니다(예: Pi의 `omo`). `PATH`에 있는 이름이나 절대 경로(`~`로 시작 가능). 인수 없는 실행 파일 하나만 가능하며, shell alias는 인식되지 않음 |
 | `data_dir` | Muse 계정 전용, 선택 사항. 그 계정의 Muse가 `$XDG_DATA_HOME/muse`로 읽는 폴더로, [plugin](/docs/reference/commands/plugin#accounts)이 설치되는 곳입니다. 이름이 `muse`인 폴더(예: `~/.local/share/muse-work/muse`, `~/.local/share/muse`는 불가)이며 하나의 target만 사용할 수 있습니다. 없으면 그 계정에는 plugin이 없습니다 |
+| `unset_env` | 선택 사항, 모든 target에서 사용 가능. [`skillshare run`](/docs/reference/commands/run#unset-env)이 Agent를 시작하기 전에 제거하는 환경 변수의 이름입니다(예: `[ANTHROPIC_API_KEY]`) |
 
 Agent의 명령을 그대로 따르는 호환 CLI라면 이 계정의 plugin을 실행할 수 있습니다. 예를 들어 omo는 Pi를 기반으로 합니다.
 
@@ -366,7 +367,9 @@ targets:
     cli: omo
 ```
 
-`cli`는 plugin을 설치하고 제거하는 프로그램만 바꿉니다. Skill, agent, MCP 서버는 이전처럼 `config_dir`에 기록됩니다.
+`cli`는 plugin을 설치하고 제거하는 프로그램, [`skillshare run`](/docs/reference/commands/run)이 시작하는 프로그램, hooks를 어느 OpenCode 버전에 맞춰 기록할지를 바꿉니다. Skill, agent, MCP 서버는 이전처럼 `config_dir`에 기록됩니다.
+
+`skillshare run claude-work`로 계정에서 Agent를 시작하세요. [`run`](/docs/reference/commands/run)을 참고하세요.
 
 `mode`, `include`, `exclude` 및 그 밖의 target 설정은 다른 target과 동일하게 동작합니다. 직접 작성한 `skills.path`나 `agents.path`는 파생된 경로보다 우선합니다. target 이름은 [MCP target](/docs/reference/commands/mcp#accounts)으로도 사용할 수 있습니다. 해당 리소스를 지원하는 Agent라면 [plugin target](/docs/reference/commands/plugin#accounts)이나 [hooks target](/docs/reference/commands/hooks#accounts)으로도 사용할 수 있습니다. OMP 계정은 skills, instructions, files, MCP, 네이티브 코드 hooks를 지원하며, `config_dir`이 이름 있는 profile의 agent 디렉터리 `~/.omp/profiles/<name>/agent`이면 plugin target이기도 합니다. Extensions 탭은 네이티브 모듈 목록을 보여 주며, 네이티브 버전, 파일 식별 정보, 설정 scope가 검증된 경우에만 [선택 편집](/docs/reference/commands/plugin#omp)을 제공합니다. 런타임 상태 모니터는 아닙니다.
 

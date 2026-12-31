@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "設定資料夾",
   "targets.add.accountFolderHint": "這個 {name} 帳號放設定的資料夾",
   "targets.add.accountCli": "執行檔",
-  "targets.add.accountCliHint": "用來安裝 plugin。留空就用 {name}，也可以填 PATH 上的名稱或完整路徑",
+  "targets.add.accountCliHint": "用來安裝 plugin，也是 skillshare run 啟動的程式。留空就用 {name}，也可以填 PATH 上的名稱或完整路徑",
   "targets.add.accountCliInvalid": "填 PATH 上的名稱，例如 omo；或以 / 或 ~ 開頭的完整路徑。",
   "targets.add.accountDataDir": "Plugin 資料夾",
   "targets.add.accountDataDirHint": "Muse 當作 $XDG_DATA_HOME/muse 讀取的資料夾。留空的話，這個帳號不會有 plugin",

@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "Folder konfigurasi",
   "targets.add.accountFolderHint": "Tempat akun {name} ini menyimpan pengaturannya",
   "targets.add.accountCli": "File eksekusi",
-  "targets.add.accountCliHint": "Untuk memasang plugin. Jika kosong memakai {name}; atau isi nama di PATH atau path lengkap",
+  "targets.add.accountCliHint": "Untuk memasang plugin dan merupakan program yang dijalankan skillshare run. Jika kosong memakai {name}; atau isi nama di PATH atau path lengkap",
   "targets.add.accountCliInvalid": "Isi nama di PATH, misalnya omo, atau path lengkap yang diawali / atau ~.",
   "targets.add.accountDataDir": "Folder data plugin",
   "targets.add.accountDataDirHint": "Yang dibaca Muse sebagai $XDG_DATA_HOME/muse. Jika kosong, akun ini tidak punya plugin",

@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "پوشهٔ تنظیمات",
   "targets.add.accountFolderHint": "جایی که این حساب {name} تنظیماتش را نگه می‌دارد",
   "targets.add.accountCli": "فایل اجرایی",
-  "targets.add.accountCliHint": "برای نصب افزونه‌ها. اگر خالی باشد {name} استفاده می‌شود؛ یا نامی در PATH یا مسیر کامل را وارد کنید",
+  "targets.add.accountCliHint": "برای نصب افزونه‌ها و همان برنامه‌ای است که skillshare run اجرا می‌کند. اگر خالی باشد {name} استفاده می‌شود؛ یا نامی در PATH یا مسیر کامل را وارد کنید",
   "targets.add.accountCliInvalid": "نامی در PATH مانند omo، یا مسیر کاملی که با / یا ~ شروع می‌شود وارد کنید.",
   "targets.add.accountDataDir": "پوشه داده افزونه",
   "targets.add.accountDataDirHint": "پوشه‌ای که Muse به‌عنوان $XDG_DATA_HOME/muse می‌خواند. اگر خالی باشد این حساب افزونه ندارد",

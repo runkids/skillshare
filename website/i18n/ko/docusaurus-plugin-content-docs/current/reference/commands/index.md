@@ -15,6 +15,7 @@ sidebar_position: 1
 | GitHub에서 skill 설치하기 | [`install`](./install.md) |
 | 나만의 skill 만들기 | [`new`](./new.md) |
 | 모든 AI CLI에 skill 동기화하기 | [`sync`](./sync.md) |
+| Agent를 계정 중 하나로 시작하기 | [`run`](/docs/reference/commands/run) |
 | 동기화되지 않은 항목 확인하기 | [`status`](./status.md) / [`diff`](./diff.md) |
 | 커뮤니티 skill 검색하기 | [`search`](./search.md) |
 | 설치된 skill 업데이트하기 | [`check`](./check.md) 후 [`update`](./update.md) |
@@ -39,7 +40,7 @@ sidebar_position: 1
 | **Skill Management** | `new`, `check`, `update`, `upgrade`, `enable`, `disable` |
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
 | **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
-| **Target Management** | `target`, `project`, `diff` |
+| **Target Management** | `target`, `run`, `project`, `diff` |
 | **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |
 | **Sync Operations** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **Security & Utilities** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
@@ -76,6 +77,7 @@ sidebar_position: 1
 | 명령어 | 설명 |
 |---------|-------------|
 | [target](./target.md) | target 관리 |
+| [run](/docs/reference/commands/run) | target의 Agent를 해당 계정으로 시작 |
 | [project](/docs/reference/commands/project) | 프로젝트 폴더와 skill, agent, extras 동기화 관리 |
 | [diff](./diff.md) | Source와 target 간 차이 표시 |
 

@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "Pasta de configuração",
   "targets.add.accountFolderHint": "Onde esta conta de {name} guarda as configurações",
   "targets.add.accountCli": "Executável",
-  "targets.add.accountCliHint": "Instala plugins. Vazio usa {name}; ou informe um nome no PATH ou um caminho completo",
+  "targets.add.accountCliHint": "Instala plugins e é o que o skillshare run inicia. Vazio usa {name}; ou informe um nome no PATH ou um caminho completo",
   "targets.add.accountCliInvalid": "Informe um nome no PATH, como omo, ou um caminho completo que comece com / ou ~.",
   "targets.add.accountDataDir": "Pasta de dados dos plugins",
   "targets.add.accountDataDirHint": "O que o Muse lê como $XDG_DATA_HOME/muse. Vazio significa sem plugins para esta conta",

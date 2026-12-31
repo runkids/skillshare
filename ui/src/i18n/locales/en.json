@@ -2228,7 +2228,7 @@
   "targets.add.accountFolder": "Config folder",
   "targets.add.accountFolderHint": "Where this {name} account keeps its settings",
   "targets.add.accountCli": "Executable",
-  "targets.add.accountCliHint": "Installs plugins. Empty uses {name}; or enter a name on PATH or a full path",
+  "targets.add.accountCliHint": "Installs plugins and is what skillshare run starts. Empty uses {name}; or enter a name on PATH or a full path",
   "targets.add.accountCliInvalid": "Enter a name on PATH, such as omo, or a full path that starts with / or ~.",
   "targets.add.accountDataDir": "Plugin data folder",
   "targets.add.accountDataDirHint": "What Muse reads as $XDG_DATA_HOME/muse. Empty means no plugins for this account",
