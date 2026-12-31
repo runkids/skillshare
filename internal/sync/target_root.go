@@ -59,6 +59,10 @@ const (
 // ForeignExtraLinkReason is the diff reason for a link that sync extras keeps.
 const ForeignExtraLinkReason = "link that leads elsewhere (sync extras --force to replace)"
 
+// UnreadableExtraReason is the diff reason for a copy that cannot be compared
+// with its source, such as when either file is unreadable.
+const UnreadableExtraReason = "cannot compare contents"
+
 // LeftSymlinkMode reports whether an agents or extras target of another mode is
 // still symlink mode's folder link, which the next sync replaces. Its entries
 // are the source's own, so a diff must not list them as local files.

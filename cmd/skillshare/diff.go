@@ -1314,7 +1314,7 @@ const keptSyncHint = "after renaming or removing the local folders kept under th
 type diffNext struct {
 	skills, agents, extras bool // something to sync
 	force, forceAgents     bool // local copies sync would only replace with --force
-	forceExtras            bool // the same for the user's own links and folders in extras targets
+	forceExtras            bool // the same for the user's own files, links and folders in extras targets
 	kept                   bool // local folders holding a skill's new name
 	collectSkills          bool // local-only skills
 	collectAgents          bool // local-only agents
@@ -1340,7 +1340,7 @@ func (n diffNext) pairs(scopeFlag string) []string {
 		pairs = append(pairs, "skillshare sync agents --force", "replace your own agent files and links too")
 	}
 	if n.forceExtras {
-		pairs = append(pairs, "skillshare sync extras --force", "replace your own links and folders in extras targets too")
+		pairs = append(pairs, "skillshare sync extras --force", "replace your own files, links and folders in extras targets too")
 	}
 	if n.kept {
 		pairs = append(pairs, "skillshare sync", keptSyncHint)

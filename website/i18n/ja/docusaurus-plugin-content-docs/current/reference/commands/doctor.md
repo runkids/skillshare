@@ -275,11 +275,11 @@ Extras が設定されている場合、以下を検証します。
 - 各 Extras の Source ディレクトリが存在すること
 - Target ディレクトリに到達可能であること
 - ディレクトリ Target 内の壊れたシンボリックリンク（error）
-- Source と一致しないファイル。判定は `skillshare diff` と同じです。`flatten` または `extension` を設定した Target は比較しません。
+- Source と一致しないファイル。判定は `skillshare diff` と同じです。`flatten` または `extension` を設定した Target は、`skillshare extras list` と同じ全体の状態だけを表示します。
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md
-!           → ~/.claude/rules: 1 file out of sync (a.md missing in target)
+!           → ~/.claude/rules: 1 file out of sync: a.md missing in target
 ```
 
 ### MCP

@@ -267,7 +267,7 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 	}
 	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, extensionsDir, func(config.ExtraConfig) string { return sourceDir }) {
 		if !d.synced && d.errMsg == "" && len(d.items) > 0 {
-			warnings = append(warnings, fmt.Sprintf("%s: %s out of sync (%s %s)", label, plural(len(d.items), "file"), d.items[0].file, d.items[0].reason))
+			warnings = append(warnings, fmt.Sprintf("%s: %s out of sync: %s %s", label, plural(len(d.items), "file"), d.items[0].file, d.items[0].reason))
 		}
 	}
 	return errors, warnings

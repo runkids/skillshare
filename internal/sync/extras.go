@@ -1180,15 +1180,32 @@ func pruneExtraSymlinkTarget(targetPath string) (pruned int, errors []string) {
 
 // contentEqual returns true if two files have identical content.
 func contentEqual(a, b string) bool {
+	equal, _ := CompareContent(a, b)
+	return equal
+}
+
+// CompareContent reports whether the files have identical contents. An error
+// means that they could not be compared.
+func CompareContent(a, b string) (bool, error) {
+	// Opening a named pipe would wait for a writer.
+	for _, path := range []string{a, b} {
+		info, err := os.Stat(path)
+		if err != nil {
+			return false, err
+		}
+		if info.Mode()&os.ModeNamedPipe != 0 {
+			return false, fmt.Errorf("%s is a named pipe", path)
+		}
+	}
 	fa, err := os.Open(a)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer fa.Close()
 
 	fb, err := os.Open(b)
 	if err != nil {
-		return false
+		return false, err
 	}
 	defer fb.Close()
 
@@ -1197,14 +1214,20 @@ func contentEqual(a, b string) bool {
 	for {
 		nA, errA := fa.Read(bufA)
 		nB, errB := fb.Read(bufB)
+		if errA != nil && errA != io.EOF {
+			return false, errA
+		}
+		if errB != nil && errB != io.EOF {
+			return false, errB
+		}
 		if !bytes.Equal(bufA[:nA], bufB[:nB]) {
-			return false
+			return false, nil
 		}
 		if errA == io.EOF && errB == io.EOF {
-			return true
+			return true, nil
 		}
 		if errA != nil || errB != nil {
-			return false
+			return false, nil
 		}
 	}
 }

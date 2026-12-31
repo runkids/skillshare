@@ -564,6 +564,19 @@ describe('extraGroups', () => {
     ]);
   });
 
+  it('keeps a copy that cannot be compared, with no file to compare', () => {
+    const extras = [
+      {
+        name: 'rules',
+        target: '/home/rules',
+        mode: 'copy',
+        items: [{ action: 'update', file: 'a.md', reason: 'cannot compare contents' }],
+      },
+    ] as Parameters<typeof extraGroups>[0];
+    const [row] = extraGroups(extras, false)[0].rows;
+    expect([row.text, row.edited, row.diff]).toEqual(['sync.row.kept', true, undefined]);
+  });
+
   it('keeps a symlink-mode folder linked elsewhere or replaced by a real one, with no file to compare', () => {
     const extras = ['linked elsewhere', 'not a symlink'].map((reason, n) => ({
       name: `e${n}`,

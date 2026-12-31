@@ -276,11 +276,11 @@ When extras are configured, verifies:
 - Source directory exists for each extra
 - Target directories are reachable
 - Broken symlinks in each directory target (error)
-- Files that differ from the source, as `skillshare diff` reports them. Targets with `flatten` or `extension` are not compared.
+- Files that differ from the source, as `skillshare diff` reports them. For a target with `flatten` or `extension`, doctor shows only the overall status, as `skillshare extras list` does.
 
 ```text
 ✗ rules     → ~/.claude/rules: broken symlink gone.md
-!           → ~/.claude/rules: 1 file out of sync (a.md missing in target)
+!           → ~/.claude/rules: 1 file out of sync: a.md missing in target
 ```
 
 ### MCP

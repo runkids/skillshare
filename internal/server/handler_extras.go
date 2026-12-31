@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"log"
@@ -437,12 +436,14 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 					File:   rel,
 					Reason: "not a regular file",
 				})
-			} else if spec != nil && !converted(tgtRel, sourceFile) || spec == nil && !filesEqual(sourceFile, targetFile) {
-				items = append(items, extrasDiffItem{
-					Action: "update",
-					File:   rel,
-					Reason: "content differs",
-				})
+			} else if spec != nil {
+				if !converted(tgtRel, sourceFile) {
+					items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: "content differs"})
+				}
+			} else if equal, err := syncpkg.CompareContent(sourceFile, targetFile); err != nil {
+				items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.UnreadableExtraReason})
+			} else if !equal {
+				items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: "content differs"})
 			}
 		}
 	}
@@ -470,18 +471,6 @@ func extraDirLinkItems(sourceDir, targetDir string) []extrasDiffItem {
 		}
 		return []extrasDiffItem{{Action: "update", File: name, Reason: state}}
 	}
-}
-
-func filesEqual(a, b string) bool {
-	left, err := os.ReadFile(a)
-	if err != nil {
-		return false
-	}
-	right, err := os.ReadFile(b)
-	if err != nil {
-		return false
-	}
-	return bytes.Equal(left, right)
 }
 
 // extraCreateBody is the request body of POST /api/extras. A name of the form
