@@ -39,6 +39,10 @@
           "path": "CONTRIBUTING.md",
           "heading": "Development Setup"
         }
+      ],
+      "required": [
+        "Run these inside the devcontainer:",
+        "Never substitute a different SHA or force removal."
       ]
     },
     "e2e-runbooks": {
@@ -137,8 +141,18 @@
         {
           "path": "wiki/ai-context.md"
         }
+      ],
+      "required": [
+        "make docs-check"
       ]
     }
   },
-  "unrouted": {}
+  "unrouted": {
+    "website/docs/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/ja/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/ko/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/vi/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/zh-Hant/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type."
+  }
 }

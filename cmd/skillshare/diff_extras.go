@@ -23,6 +23,17 @@ type extraDiffResult struct {
 	items      []extraDiffItem
 }
 
+// differences counts the files that sync would change or cannot write.
+func (r extraDiffResult) differences() int {
+	n := 0
+	for _, item := range r.items {
+		if item.action != "skip" {
+			n++
+		}
+	}
+	return n
+}
+
 // Diff reasons for a file in the place of a link or a copy. The Kept ones are
 // for files that a plain sync leaves alone.
 const (
@@ -45,7 +56,7 @@ var extraNeedsUser = map[string]bool{
 }
 
 type extraDiffItem struct {
-	action string // "add", "remove", "modify"
+	action string // "add", "remove", "modify", or "skip" for what sync keeps for an empty source folder
 	file   string // relative path
 	reason string
 }
@@ -67,15 +78,28 @@ type extraDiffJSONItem struct {
 
 // collectExtrasDiff computes diff for all configured extras. resolveTarget turns
 // a configured target path into the one sync writes to; results name the target
-// as configured.
-func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string, resolveTarget func(string) string) []extraDiffResult {
+// as configured. agentPaths holds the folders that agents sync manages, where
+// sync leaves the "agents" extra out.
+func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string, resolveTarget func(string) string, agentPaths map[string]bool) []extraDiffResult {
+	return previewExtrasDiff(extras, extensionsDir, sourceResolver, resolveTarget, agentPaths, map[string]bool{})
+}
+
+// previewExtrasDiff is collectExtrasDiff for a caller that goes through the
+// extras one by one and hands each call the same previewed, which is
+// sync.ExtraRunOptions.Previewed.
+func previewExtrasDiff(extras []config.ExtraConfig, extensionsDir string, sourceResolver func(config.ExtraConfig) string, resolveTarget func(string) string, agentPaths, previewed map[string]bool) []extraDiffResult {
 	var results []extraDiffResult
+	preview := sync.ExtraRunOptions{
+		AgentTargetPaths: agentPaths,
+		ResolveExtension: func(ext string) (*sync.ExtensionSpec, error) { return resolveExtension(ext, extensionsDir) },
+		Previewed:        previewed,
+	}
 
 	for _, extra := range extras {
 		sourceDir := sourceResolver(extra)
 
 		if extra.File != "" {
-			results = append(results, collectExtraFileDiff(extra, sourceDir, resolveTarget)...)
+			results = append(results, collectExtraFileDiff(extra, sourceDir, resolveTarget, previewed)...)
 			continue
 		}
 
@@ -238,6 +262,15 @@ func collectExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				}
 			}
 
+			removed, kept := sync.ExtraRemovals(extra.Name, sourceDir, t, files, preview)
+			for _, rel := range removed {
+				r.items = append(r.items, extraDiffItem{action: "remove", file: rel, reason: "orphaned file"})
+				allSynced = false
+			}
+			for _, k := range kept {
+				r.items = append(r.items, extraDiffItem{action: "skip", file: k.Row, reason: k.Warning})
+			}
+
 			r.synced = allSynced
 			results = append(results, r)
 		}
@@ -268,10 +301,11 @@ func extraDirLinkDiff(sourceDir, targetPath string) []extraDiffItem {
 }
 
 // collectExtraFileDiff reports each target of a single-file extra as one item.
-func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string, resolveTarget func(string) string) []extraDiffResult {
+func collectExtraFileDiff(extra config.ExtraConfig, sourceDir string, resolveTarget func(string) string, previewed map[string]bool) []extraDiffResult {
 	var results []extraDiffResult
 	for _, t := range extra.Targets {
 		f := sync.NewExtraFile(sourceDir, extra.File, resolveTarget(t.Path), t.As, t.Mode)
+		sync.ClaimExtraFile(f.WithSiblings(extra, resolveTarget), previewed)
 		r := extraDiffResult{extraName: extra.Name, targetPath: t.Path, mode: f.Mode}
 		switch status := sync.ExtraFileStatus(f); status {
 		case "synced":
@@ -308,11 +342,14 @@ func renderExtrasDiffPlain(results []extraDiffResult, scopeFlag string) int {
 			ui.Row(ui.MarkOK, r.extraName, dest+ui.DimText(" · in sync"), width)
 		default:
 			need++
-			ui.Row(ui.MarkWarn, r.extraName, dest+ui.DimText(" · "+plural(len(r.items), "difference")+" · "+r.mode), width)
-			for _, item := range r.items {
-				sign := map[string]string{"add": "+", "remove": "-", "modify": "~"}[item.action]
-				ui.Note(strings.Repeat(" ", width+2) + sign + " " + item.file + "  " + scopedDiffReason(item.reason, scopeFlag))
+			ui.Row(ui.MarkWarn, r.extraName, dest+ui.DimText(" · "+plural(r.differences(), "difference")+" · "+r.mode), width)
+		}
+		for _, item := range r.items {
+			line := scopedDiffReason(item.reason, scopeFlag)
+			if item.action != "skip" {
+				line = map[string]string{"add": "+", "remove": "-", "modify": "~"}[item.action] + " " + item.file + "  " + line
 			}
+			ui.Note(strings.Repeat(" ", width+2) + line)
 		}
 	}
 	return need
@@ -326,6 +363,7 @@ func extrasDiffNext(results []extraDiffResult) (plain, force bool) {
 		plain = plain || r.errMsg != ""
 		for _, item := range r.items {
 			switch {
+			case item.action == "skip": // the reason says what to do
 			case strings.Contains(item.reason, "--force"):
 				force = true
 			case !extraNeedsUser[item.reason]:

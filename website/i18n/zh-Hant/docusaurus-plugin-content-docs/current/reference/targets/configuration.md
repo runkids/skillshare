@@ -239,7 +239,7 @@ skillshare sync
 ! claude: kept 2 skills from /Users/me/skills/nas, which is empty: if its drive is not connected, connect it and sync again; if you deleted the skills on purpose, delete that folder too, or sync with --force
 ```
 
-- 其他內容照常同步，其他孤立項目仍會被 prune。對於 Skill 和 agent，`diff` 和 dashboard 的 Sync 頁面也會列出該資料夾。`doctor` 會把這些連結列為警告（不包括複本；extras 只包括直接位於 target 資料夾裡的連結）。
+- 其他內容照常同步，其他孤立項目仍會被 prune。`diff` 和 dashboard 的 Sync 頁面也會列出該資料夾。`doctor` 會把這些連結列為警告（不包括複本；extras 只包括直接位於 target 資料夾裡的連結）。
 - 原本在 source 內某個空資料夾裡的 Skill，其安裝中繼資料和專案的 `skills:` 項目也會保留。
 - `skillshare uninstall`、`skillshare move` 和 `skillshare update --prune` 會移除因此清空的資料夾，所以下一次 `sync` 會照常 prune。連結的資料夾或真正的掛載點清空後無法移除，這時請依 `uninstall` 輸出的提示使用 `sync --force`。`skillshare uninstall agents`，以及刪除或移動 memory 筆記，也會移除因此清空的資料夾。刪除最後一則 memory 筆記後，請執行 `sync extras --force`。如果你手動刪除了某個資料夾裡的最後一個檔案，請把那個資料夾也刪除。
 - `sync --force` 只處理 Skill。agents 請用 `sync agents --force`，extras 請用 `sync extras --force`，全部一起處理則用 `sync --all --force`。它們也都會取代在 target 中修改過的檔案，以及在 target 中新增、與 source 中項目同名的檔案。

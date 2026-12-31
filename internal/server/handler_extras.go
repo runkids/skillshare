@@ -210,7 +210,9 @@ func (s *Server) handleExtras(w http.ResponseWriter, r *http.Request) {
 						log.Printf("warning: extension %q for extra %q could not be resolved (%v); sync status may be inaccurate", t.Extension, extra.Name, serr)
 					}
 				}
-				ti.Status = syncpkg.CheckSyncStatus(targetFiles, sourceDir, targetPath, m, t.Flatten, spec)
+				resolved := t
+				resolved.Path = targetPath
+				ti.Status = syncpkg.ExtraFolderStatus(extra.Name, sourceDir, resolved, m, targetFiles, spec)
 			}
 
 			entry.Targets = append(entry.Targets, ti)
@@ -267,6 +269,10 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 	if s.IsProjectMode() {
 		projectExtrasParent = s.projectCfg.EffectiveExtrasSource(s.projectRoot)
 	}
+	preview := syncpkg.ExtraRunOptions{ResolveExtension: s.resolveExtensionSpec, Previewed: map[string]bool{}}
+	if slices.ContainsFunc(extras, func(e config.ExtraConfig) bool { return e.Name == config.AgentsExtraName }) {
+		preview.AgentTargetPaths = s.extrasAgentTargetPaths()
+	}
 	s.mu.RUnlock()
 
 	isProjectMode := projectRoot != ""
@@ -290,7 +296,7 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 			sourceDir = config.ResolveExtrasSourceDir(extra, extrasSource, source)
 		}
 		if extra.File != "" {
-			out = append(out, extraFileDiffEntries(extra, sourceDir, projectRoot)...)
+			out = append(out, extraFileDiffEntries(extra, sourceDir, projectRoot, preview.Previewed)...)
 			continue
 		}
 		for _, t := range extra.Targets {
@@ -332,6 +338,16 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 			targetPath := resolveExtrasTargetPath(projectRoot, t.Path)
 			items := buildExtrasDiffItems(files, sourceDir, targetPath, m, t.Flatten, spec)
 			synced := len(items) == 0
+			resolved := t
+			resolved.Path = targetPath
+			removed, kept := syncpkg.ExtraRemovals(extra.Name, sourceDir, resolved, files, preview)
+			for _, rel := range removed {
+				items = append(items, extrasDiffItem{Action: "prune", File: rel, Reason: "orphaned file"})
+				synced = false
+			}
+			for _, k := range kept {
+				items = append(items, extrasDiffItem{Action: "skip", File: k.Row, Reason: k.Warning})
+			}
 
 			out = append(out, extrasDiffEntry{
 				Name:   extra.Name,
@@ -347,10 +363,12 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 }
 
 // extraFileDiffEntries reports each target of a single-file extra as one item.
-func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot string) []extrasDiffEntry {
+func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot string, previewed map[string]bool) []extrasDiffEntry {
 	var out []extrasDiffEntry
 	for _, t := range extra.Targets {
-		f := syncpkg.NewExtraFile(sourceDir, extra.File, resolveExtrasTargetPath(projectRoot, t.Path), t.As, t.Mode)
+		resolve := func(path string) string { return resolveExtrasTargetPath(projectRoot, path) }
+		f := syncpkg.NewExtraFile(sourceDir, extra.File, resolve(t.Path), t.As, t.Mode)
+		syncpkg.ClaimExtraFile(f.WithSiblings(extra, resolve), previewed)
 		entry := extrasDiffEntry{Name: extra.Name, Target: t.Path, Mode: f.Mode, Items: []extrasDiffItem{}}
 		switch status := syncpkg.ExtraFileStatus(f); status {
 		case "synced":
@@ -792,6 +810,7 @@ func (s *Server) syncExtrasMatching(match func(name string) bool, dryRun, force 
 		ProjectRoot:      projectRoot,
 		ResolvePath:      func(path string) string { return resolveExtrasTargetPath(projectRoot, path) },
 		ResolveExtension: s.resolveExtensionSpec,
+		Previewed:        map[string]bool{},
 	}
 	// Global sync also covers the extras declared inside projects.
 	extras := s.syncedExtras()

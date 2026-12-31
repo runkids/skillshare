@@ -18,7 +18,7 @@ func TestDoctor_EmptySourceFolderByMode(t *testing.T) {
 		}
 	}
 	for mode, want := range map[string][2]int{"": {1, 1}, "copy": {2, 0}} {
-		errs, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Mode: mode}, source, target, "")
+		errs, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Mode: mode}, source, target, "", nil)
 		if got := [2]int{len(errs), len(warns)}; got != want {
 			t.Errorf("extras, mode %q: errors %q, warnings %q", mode, errs, warns)
 		}
@@ -46,7 +46,7 @@ func TestDoctor_FlattenedExtraWithTheUsersLinkIsNotOK(t *testing.T) {
 		if err := os.Symlink(dest, link); err != nil {
 			t.Skipf("symlinks unavailable: %v", err)
 		}
-		_, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Flatten: true}, source, target, "")
+		_, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, config.ExtraTargetConfig{Path: target, Flatten: true}, source, target, "", nil)
 		if len(warns) != want {
 			t.Errorf("link to %s: warnings %q, want %d", dest, warns, want)
 		}
@@ -56,7 +56,31 @@ func TestDoctor_FlattenedExtraWithTheUsersLinkIsNotOK(t *testing.T) {
 // Sync never makes the folder of a target with no files, so doctor must not ask for it.
 func TestDoctor_FlattenedExtraWithoutFilesIsOK(t *testing.T) {
 	target := config.ExtraTargetConfig{Path: filepath.Join(t.TempDir(), "missing"), Flatten: true}
-	if _, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, target, t.TempDir(), target.Path, ""); len(warns) != 0 {
+	if _, warns := extraTargetFindings(config.ExtraConfig{Name: "rules"}, target, t.TempDir(), target.Path, "", nil); len(warns) != 0 {
 		t.Errorf("warnings %q, want none", warns)
+	}
+}
+
+// Extras that share a folder see the same leftover, and only the first removes it.
+func TestDoctor_ExtrasSharingAFolderReportARemovalOnce(t *testing.T) {
+	target, previewed := t.TempDir(), map[string]bool{}
+	warnings := 0
+	for _, name := range []string{"a", "b"} {
+		source := t.TempDir()
+		writeTestFile(t, filepath.Join(source, "sub"), name+".md", name)
+		writeTestFile(t, filepath.Join(target, "sub"), "unrelated.md", "")
+		if err := os.Symlink(filepath.Join(source, "sub", name+".md"), filepath.Join(target, "sub", name+".md")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		if name == "a" {
+			if err := os.Symlink(filepath.Join(source, "sub", "drop.md"), filepath.Join(target, "sub", "drop.md")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, warns := extraTargetFindings(config.ExtraConfig{Name: name}, config.ExtraTargetConfig{Path: target}, source, target, "", previewed)
+		warnings += len(warns)
+	}
+	if warnings != 1 {
+		t.Errorf("got %d warnings, want 1", warnings)
 	}
 }

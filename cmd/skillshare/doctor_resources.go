@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"skillshare/internal/config"
@@ -229,15 +230,18 @@ func reportPluginPlan(result *doctorResult, count int, plan *plugin.Plan, err er
 }
 
 // extraTargetFindings checks one resolved extra target beyond reachability: links
-// that no longer resolve, and files that differ from the source.
-func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath, extensionsDir string) (errors, warnings []string) {
+// that no longer resolve, and files that differ from the source. Every call of one
+// run gets the same previewed, so that extras sharing a folder report a file once.
+func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath, extensionsDir string, previewed map[string]bool) (errors, warnings []string) {
 	label := extra.Name + " → " + shortenPath(target.Path)
+	var broken []string
 	if extra.File == "" {
 		var empty *sync.EmptySources
 		if sync.EffectiveMode(target.EffectiveMode()) == "merge" { // the only mode that prunes links
 			empty = sync.NewEmptyExtraSources(targetPath, sourceDir)
 		}
-		for _, name := range findBrokenSymlinks(targetPath) {
+		broken = findBrokenSymlinks(targetPath)
+		for _, name := range broken {
 			if !empty.Keeps(name) {
 				errors = append(errors, label+": broken symlink "+name)
 			}
@@ -254,9 +258,15 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 	// Use the list summary for flattened or transformed targets.
 	if target.Flatten || target.Extension != "" {
 		// Without files sync has nothing to do and leaves a missing folder missing.
-		if files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", resolved); err != nil || len(files) == 0 {
+		files, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", resolved)
+		if err != nil || len(files) == 0 {
 			return errors, warnings
 		}
+		// Only for previewed: the status below covers the removals.
+		sync.ExtraRemovals(extra.Name, sourceDir, resolved, files, sync.ExtraRunOptions{
+			ResolveExtension: func(ext string) (*sync.ExtensionSpec, error) { return resolveExtension(ext, extensionsDir) },
+			Previewed:        previewed,
+		})
 		one := []config.ExtraConfig{{Name: extra.Name, Targets: []config.ExtraTargetConfig{resolved}}}
 		for _, e := range buildExtrasListEntries(one, "", extensionsDir, func(config.ExtraConfig) string { return sourceDir }, "") {
 			if status := e.Targets[0].Status; status != "synced" {
@@ -265,7 +275,12 @@ func extraTargetFindings(extra config.ExtraConfig, target config.ExtraTargetConf
 		}
 		return errors, warnings
 	}
-	for _, d := range collectExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, extensionsDir, func(config.ExtraConfig) string { return sourceDir }, config.ExpandPath) {
+	for _, d := range previewExtrasDiff([]config.ExtraConfig{{Name: extra.Name, File: extra.File, Targets: []config.ExtraTargetConfig{resolved}}}, extensionsDir, func(config.ExtraConfig) string { return sourceDir }, config.ExpandPath, nil, previewed) {
+		// Reported above: broken links, and what an empty source folder keeps.
+		// Agents sync may manage the folder of an extra named "agents".
+		d.items = slices.DeleteFunc(d.items, func(i extraDiffItem) bool {
+			return i.action == "skip" || i.action == "remove" && (extra.Name == config.AgentsExtraName || slices.Contains(broken, i.file))
+		})
 		if !d.synced && d.errMsg == "" && len(d.items) > 0 {
 			warnings = append(warnings, fmt.Sprintf("%s: %s out of sync: %s %s", label, plural(len(d.items), "file"), d.items[0].file, d.items[0].reason))
 		}
