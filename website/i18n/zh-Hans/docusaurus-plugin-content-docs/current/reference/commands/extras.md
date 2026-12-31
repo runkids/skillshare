@@ -28,20 +28,20 @@ Extras 是 skillshare 管理的额外资源类型 —— 可以把它们理解�
 
 | 子命令 | 行为 |
 |---|---|
-| `init` | 创建没有 targets 的 memory extra，补上缺少的 `INDEX.md`、`LEARNED.md`，保留现有文件和设置 |
+| `init` | 创建没有 targets 的 memory extra，补上缺少的 `index.md`、`learned.md`，保留现有文件和设置。`INDEX.md` 和 `LEARNED.md` 视为已存在。`--log` 会在已在使用的文件夹中开启[变更日志](#change-log) |
 | `list` | 列出笔记；`--search <text>` 忽略大小写搜索路径和内容，包含子目录 |
-| `recall <query>` | 按相关性列出段落、路径、行号范围和摘要。`--limit <n>` 可设为 1–50（默认 5）。加上 `--include-superseded` 可直接搜索旧版内容，加上 `--include-archived` 可搜索已归档的笔记。 |
-| `doctor` | 只读检查无法读取的笔记、失效的索引链接、未列入索引的笔记及无效的替代关系。另标出超过 4,000 个 Unicode 码点的 `INDEX.md`，以及统一空白后达到 80 个码点的重复段落正文。 |
+| `recall <query>` | 按相关性列出段落、路径、行号范围和摘要。`--limit <n>` 可设为 1–50（默认 5）。加上 `--include-superseded` 可直接搜索旧版内容，加上 `--include-archived` 可搜索已归档的笔记。`--include-skipped` 会加入[已声明文件夹](#memory-frontmatter)跳过的笔记。 |
+| `doctor` | 只读检查无法读取的笔记、失效的索引链接、未列入索引的笔记、无效的替代关系及无法使用的 frontmatter。任何一层文件夹有 `index.md` 与 `INDEX.md` 并存时，报告为 `index_conflict`；合并之前不会对这两份提出其他修复。另标出超过 4,000 个 Unicode 码点的索引，以及统一空白后达到 80 个码点的重复段落正文。 |
 | `recap` | 汇总最近 `--days <n>` 天（1–365，默认 7）哪些笔记有变动，并列出当前 `doctor` 的检查结果。只读；不会输出笔记内容，也不会 fetch。 |
-| `brief` | 依次放入 `INDEX.md` 的 `## Pinned`、可选的进行中任务 ID 与状态（`--handoffs`）、`--query <text>` 的匹配段落和其余链接路径。`--budget <n>` 按 Unicode 码点计算（1–20,000，默认 2,000）。置顶内容超限时报错。JSON 包含 `omitted` 和 `truncated`。 |
+| `brief` | 依次放入索引的 `## Pinned`、可选的进行中任务 ID 与状态（`--handoffs`）、`--query <text>` 的匹配段落和其余链接路径。`--budget <n>` 按 Unicode 码点计算（1–20,000，默认 2,000）。置顶内容超限时报错。JSON 包含 `omitted` 和 `truncated`。 |
 | `handoff` | 列出进行中的任务。加上 `<id> --from <file>` 或 `<id> --from -` 预览新的本地交接记录，再加 `--apply` 保存。 |
 | `resume <id>` | 单纯读取不会接手。用 `--claim <owner>` 接手待处理任务，或用 `--complete` 完成任何进行中的任务。两者都要使用最近一次 `resume <id> --json` 获取的 `--version <hash>`。 |
 | `show <note.md>` | 读取笔记；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 从文件或 stdin 读取内容；创建时不指定 `--version`，更新须使用最近读取的 version |
 | `archive <note.md> --reason <text> --version <hash>` | 把笔记标为不再适用。原因只能一行。文件留在原位 |
-| `restore <note.md> --version <hash>` | 只移除归档标记，其他不变 |
+| `restore <note.md> --version <hash>` | 只移除归档用的键，其他不变 |
 | `delete <note.md> --version <hash>` | 备份后删除指定版本，拒绝过期或缺少的 version |
-| `instructions` | 输出指向实际 source 目录的读取指引；两种模式都会在每个 task 开始时读 `INDEX.md`；`--update-mode passive`（默认）让 Agent 提出值得记的事实、只在用户要求时更新笔记，`--update-mode active` 让 Agent 把这类事实保存在这里而不是工具自己的记忆、拿不准时先提议 |
+| `instructions` | 输出指向实际 source 目录的读取指引；块会写明磁盘上实际的索引文件名；没有索引时让 Agent 改用搜索；`--update-mode passive`（默认）让 Agent 提出值得记的事实、只在用户要求时更新笔记，`--update-mode active` 让 Agent 把这类事实保存在这里而不是工具自己的记忆、拿不准时先提议 |
 
 各子命令支持 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 选择范围。
 
@@ -51,17 +51,69 @@ project 为 `.skillshare/extras/memory/`；沿用现有 extras source 覆盖设�
 
 Recall 直接搜索本地 Markdown，无需数据库。查询不区分大小写，按空白和常见标点分词。子章节可通过上级标题补足关键词。完整词优先于相邻汉字的部分匹配。同分时按标题、关键词提示、路径和行号排序。开发测试用模拟笔记评估检索质量。
 
-摘要 JSON 的 `budget` 和 `used` 分别为上限与返回文本的 Unicode 字符数。`archived` 和 `superseded` 统计当前文件夹内已归档和已被替代的笔记。匹配段落包含主题 `topic` 和匹配词 `matched`。
+摘要 JSON 的 `budget` 和 `used` 分别为上限与返回文本的 Unicode 字符数。`archived` 和 `superseded` 统计当前文件夹内已归档和已被替代的笔记，`skipped` 按原因统计已声明文件夹跳过的内容。匹配段落包含主题 `topic` 和匹配词 `matched`。
 
-仅限项目记忆。另起一行写 `> Watch: ui/package.json` 或 `> Watch: README.md#Build`，使用相对于项目根目录的路径和完整标题。若文件比笔记新，`doctor` 和 `recap` 会显示 `source_changed`。无法确认文件或章节时显示 `source_missing`。章节检查仅读取 1 MiB 以内的 UTF-8 Markdown，跳过符号链接和隐藏路径。切换版本可能改变时间戳，保存笔记会重置比较基准。笔记仍有效。
+仅限项目记忆。在 `x-skillshare-watch` 中列出项目文件，例如 `README.md#Build` 或 `ui/package.json`。使用相对于项目根目录的路径和完整标题。若文件比笔记新，`doctor` 和 `recap` 会显示 `source_changed`。无法确认文件或章节时显示 `source_missing`。章节检查仅读取 1 MiB 以内的 UTF-8 Markdown，跳过符号链接和隐藏路径。切换版本可能改变时间戳，保存笔记会重置比较基准。这两种结果都不会隐藏或更改笔记。
 
-要标记整篇笔记已被替代，请在前 20 行内、代码块之外单独写一行。
+#### 敏感信息 {#sensitive-information}
 
-```md
-> Superseded by [Current workflow](workflow.md)
+请把记忆文件夹当成公开的：它可能被同步、分享，或推送到公开的仓库。密码、token、密钥、个人或客户数据、私有链接、主机和路径，都不要写进笔记、文件名、标题、索引、日志、来源、交接和 commit，也不要写进 `AGENTS.md` 等指令文件。无论笔记是按要求保存还是自动保存，指引区块和仪表板复制的每段 prompt 开头都是这条规则。
+
+第二道检查：如果变更加入了看起来像 token、私钥、`password: <值>`、`Authorization: Bearer <值>` 或带有登录信息的网址，CLI 和仪表板会拒绝保存这份笔记、文件名、归档原因或交接。错误信息、`log.md` 和操作日志都不会重复那个值。`$TOKEN`、`${VAR}` 这类引用，以及 `your_password_goes_here` 这类明确的占位文字可以通过。交接会记录项目的路径，因此路径看起来像凭据时也会拒绝保存。已经含有敏感值的笔记仍然可以编辑，你也可以把值去掉。如果恢复备份会把那个值带回笔记，恢复会被拒绝，备份则保留。
+
+这道检查有限制：
+
+- Agent 或编辑器直接修改文件时，不会经过这道检查。
+- 它无法认出所有秘密，也不会检查个人数据。
+- 已经去掉的值仍然在本机备份和 Git 历史里。请撤销或更换它。
+
+#### 记忆笔记的 Frontmatter {#memory-frontmatter}
+
+Frontmatter 是可选的。Skillshare 读取 [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) 的这些键，以及自己的 `x-skillshare-*` 键。编辑时只改动相关的键。其他键、注释和换行符保持原样。
+
+| 键 | 作用 |
+|---|---|
+| `status` | `draft`、`stable` 或 `deprecated` |
+| `superseded_by` | 配合 `status: deprecated`，指向替代这篇的笔记 |
+| `stale_after` | 从这个日期起 `doctor` 报告 `review_due` |
+| `verified`、`generated`、`sources` | 保留给读者。Skillshare 从不写入，也从不打开任何来源 |
+| `x-skillshare-review-interval` | 例如 `90d`。确认复核时据此给出下一个 `stale_after` |
+| `x-skillshare-watch` | 一个项目文件或列表，例如 `README.md#Build` |
+| `x-skillshare-log` | 在根索引中：`true` 会把变更记录到 `log.md` |
+| `x-skillshare-archived-at`、`x-skillshare-archive-reason` | 由 `archive` 写入，由 `restore` 移除 |
+
+在空文件夹中执行 `init` 会在新的 `index.md` 写入 `okf_version: "0.3"` 和 `x-skillshare-log: true`。根目录带有这个键的文件夹，`recall` 和 `brief` 会跳过所有 `index.md` 和 `log.md`、草稿、未知状态，以及 `deprecated` 但没有替代笔记也没有归档日期的笔记。跳过的数量在 `skipped` 中报告；`recall --include-skipped` 会搜索它们。没有这个键的文件夹仍会搜索以上全部内容。`init` 从不在已有笔记的文件夹中添加 `okf_version`。
+
+`doctor` 将无法使用的 frontmatter 报告为 `metadata`，并附带 `reason`。Frontmatter 不是有效 YAML 的笔记仍可被搜索到。
+
+要标记整篇笔记已被替代，请写明替代它的笔记。
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
 ```
 
-链接相对于旧笔记所在目录，须留在同一记忆文件夹内。Recall 和 brief 的索引链接会沿有效的替代关系找到最新笔记。目标缺失、循环或标记冲突时会保留旧笔记并警告。`show` 始终读取指定文件。
+路径相对于旧笔记；以 `/` 开头时则相对于记忆文件夹。Recall 和 brief 的索引链接会沿有效的替代关系找到最新笔记。目标缺失、出现循环，或替代它的笔记是草稿等不会进入搜索的笔记时，会保留旧笔记并警告。在声明此格式的文件夹里，替代关系也可能停在一篇只有 `deprecated` 的笔记。这时整串都没有当前版本，搜索会跳过它们，`doctor` 会报告 `replacement_deprecated`：请把最后那篇的 `superseded_by` 指向更新的笔记，或将它归档。`show` 始终读取指定文件。
+
+:::caution 从 v0.38.10 升级
+v0.38.10 会读取 `> Superseded by [Current workflow](workflow.md)` 这一行。现在它只是普通文字，所以使用它的笔记会重新出现在 `recall` 和 `brief` 中。Skillshare 不会转换，请自行修改这类笔记：
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+要找出这些笔记，执行 `skillshare extras memory list --search "> Superseded by"`。
+
+多人共用文件夹时，请先让所有人更新：v0.38.10 会把已被取代和已归档的笔记当成现行内容，在那里运行 `init` 还会多出第二份索引 `INDEX.md`。
+:::
 
 笔记不再适用、也没有新笔记替代时，用刚读到的 version 归档它。
 
@@ -70,16 +122,17 @@ version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version
 skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
 ```
 
-归档会在文件最前面加上这两行和一个空行。笔记其余内容逐字节不变，旧版本和其他写入一样会先备份。
+归档会在笔记的 frontmatter 中添加这些键。正文逐字节不变，旧版本和其他写入一样会先备份。
 
-```md
-> Archived: 2026-12-30
-> Reason: Runner retired
+```yaml
+status: deprecated
+x-skillshare-archived-at: "2026-12-31"
+x-skillshare-archive-reason: "Runner retired"
 ```
 
-`recall` 和 `brief` 会跳过已归档的笔记，`list` 会标出归档日期和原因。`show` 仍会输出文件。`restore` 只移除这段标记，所以笔记会和归档前完全相同。手动输入的标记必须是相同格式，并且从文件第一个字节开始才算数。`INDEX.md` 和 `LEARNED.md` 不能归档。`INDEX.md` 里指向已归档笔记的链接不会自动移除：`doctor` 会以 `archived_link` 列出。JSON 会在笔记上加 `archived`（日期）和 `archive_reason`，在 recall 结果上加 `archived`。
+`recall` 和 `brief` 会跳过已归档的笔记，`list` 会标出归档日期和原因。`show` 仍会输出文件。`restore` 会移除这些键并放回之前的 `status`，所以笔记会和归档前完全相同。仅为 `deprecated` 的笔记并未归档，因此 `restore` 会拒绝处理。索引和经验文件不能归档；在声明此格式的文件夹里，其他 `index.md` 和 `log.md` 也不能。指向已归档笔记的链接不会自动移除：`doctor` 会以 `archived_link` 列出，并指明链接写在哪一份索引。只有声明此格式的文件夹才会检查子文件夹的索引。JSON 会在笔记上加 `archived`（日期）和 `archive_reason`，在 recall 结果上加 `archived`。
 
-`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). 待复核的笔记仍可用于搜索和任务摘要。没有设置周期的笔记不会过期。
+`doctor` 根据 `stale_after` 中的日期报告 `review_due`。提醒本身不会隐藏或更改笔记。没有日期的笔记不会过期。在声明此格式的文件夹里，只有 `deprecated` 的笔记不会有 `stale_after` 或 `x-skillshare-watch` 的提醒。
 
 想让段落能用它没写到的词找到，请在该段落里加一行提示。
 
@@ -91,7 +144,51 @@ skillshare extras memory archive ci-runner.md --reason "Runner retired" --versio
 
 查询词只匹配提示时仍会找到该段落，JSON 结果会把它列在 `keywords`。匹配的词数和标题匹配数相同时，由提示找到的段落排在由正文找到的段落前面。同样的文字放在代码块里只算普通内容。
 
-记忆文件夹已 commit 到 Git 时，`recap` 会拿笔记和时间段开始前最后一个本地 commit 比较。每份笔记只算一次：新增、编辑、被替代、归档、恢复或移除；从未 commit 的笔记列为未 commit。没有可用的历史时只列出文件修改时间，而 checkout、复制或同步都可能改变这些时间。JSON 会返回 `mode`（`git` 或 `file_times`）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations` 和 `suggestions`。每项限制都有 `code`：`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted` 或 `unreadable`。shallow 或 partial clone 不会被加深或下载。
+记忆文件夹已 commit 到 Git 时，`recap` 会拿笔记和时间段开始前最后一个本地 commit 比较。每份笔记只算一次：新增、编辑、被替代、归档、恢复或移除；从未 commit 的笔记列为未 commit。没有可用的历史时，列出[变更日志](#change-log)记录的内容：每份笔记只列一次，附上最后的状态和所有记录到的事件。这是做过的操作，而不是两个时间点的比较。日志中没有提到的笔记会列为已修改，并附上文件时间。没有日志时只列出文件修改时间，而 checkout、复制或同步都可能改变这些时间。JSON 会返回 `mode`（`git`、`log` 或 `file_times`）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations` 和 `suggestions`。在 `log` 模式下，变更也可能是 `moved`，并带有 `from` 和 `events`。记录为已删除、但文件又出现的笔记会算作已修改。另一篇笔记用了已删除笔记的路径时，同一路径可能出现两次。每项限制都有 `code`：`log`、`log_starts_in_period`、`log_empty`、`log_unreadable`、`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted` 或 `unreadable`。shallow 或 partial clone 不会被加深或下载。
+
+#### 搜索结果 {#search-results}
+
+`recall` 和 `brief` 每次都直接读取磁盘上的笔记。匹配较多关键词的段落排在前面，其次是以完整单词匹配、出现在标题、属于关键词或出现在路径中的段落。匹配程度相同时，每篇笔记先各列一段，才会列出同一篇的第二段。组合式与分解式的重音字母视为相同。找不到完整的词时，中文、日文片假名、韩文、泰文、老挝文、高棉文和缅甸文会改找词的一部分，这类结果标为 `partial`。
+
+| JSON | 含义 |
+|---|---|
+| `version` | 文件版本，`write` 和 `archive` 需要它 |
+| `matched`, `missing`, `partial` | 找到的内容，以及完全没找到的词 |
+| `where` | `heading`、`path`、`keywords`（也包含标签、标题与描述）、`frontmatter`、`text`，或代表上层标题的 `context` |
+| `replaces`, `via` | 这篇笔记取代的旧笔记。只有旧笔记匹配时才有 `via`，此时 `matched` 和 `where` 描述的是旧笔记 |
+| `state` | 没有结果时：`missing`（没有文件夹）、`empty`（还没有笔记）或 `no_match` |
+| `skipped`, `left_out` | 按原因列出所有跳过的笔记，以及其中匹配所有关键词的笔记：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated` 或 `status`。`skipped` 不计入已归档或已取代的笔记 |
+| `unreadable` | 无法读取的文件，文件夹以 `/` 结尾。其余内容仍会搜索 |
+
+文本输出会用文字说明相同的信息。`brief` 把这些提示写到标准错误，因此输出可以直接粘贴。
+
+#### 变更日志 {#change-log}
+
+`init` 创建的文件夹带有 `log.md`，因此没有 Git 也有历史记录。CLI 或仪表板更改笔记时，Skillshare 会添加一行，最新的日期排在最前：
+
+```markdown
+# Memory Update Log
+
+## 2026-12-31
+
+- **Creation**: [deployment.md](deployment.md)
+- **Archive**: [deployment.md](deployment.md)
+- **Move**: [old.md](old.md) → [new.md](new.md)
+```
+
+事件包括 Creation、Update、Deprecation（指定了替代笔记）、Archive、Restore、Deletion 和 Move。每个条目记录日期、事件和路径，从不记录标题、内容或归档原因。同一天内同一份笔记的多次 Update 合并为一个条目，中间改过其他笔记也一样。其他事件都会保留，在这些事件之后的更新会再记录一次。第一个事件会创建这个文件。从 **Settings → Backup → Files** 恢复笔记会记为 Restore。索引或日志本身的变更不会记录，`extras collect`、Git pull 和在其他工具中做的编辑也不会。
+
+已在使用的文件夹，要你主动开启才会有日志：
+
+```bash
+skillshare extras memory init --log -g
+```
+
+这个命令会在根索引中添加 `x-skillshare-log: true`，不会改动你的笔记。和不带选项的 `init` 一样，缺少索引或经验文件时会创建。如果索引或日志以两种拼写同时存在、索引的 frontmatter 无效、日志是链接，或文件夹中已有 `log.md`，但索引没有用这个键或 `okf_version` 表明它是日志，命令会在更改任何内容之前停止。遇到最后一种情况，请先重命名该笔记。要停止记录，把这个键设为 `false`；`init --log` 会重新开启。
+
+日志开启期间，根目录的新笔记不能命名为 `log.md`。搜索、`list --search`、Brief、索引建议和 recap 计数都不包含根目录的 `log.md`。在没有声明此格式的文件夹中，其他 `log.md` 仍是普通笔记。
+
+即使无法更新日志，笔记仍会保存。这时 CLI 和仪表板会说明，JSON 中会有 `log_error` 说明原因；原因已知时还有 `log_code`：`format`、`full`、`conflict`、`kind`、`index`、`busy` 或 `secret`（笔记的文件名看起来像凭据）。如果两台电脑在同一天添加条目，Git 可能报告 `log.md` 冲突；像处理其他笔记一样解决即可。
 
 在仪表板中，请用 **更多操作 → 归档笔记** 和 **恢复**、搜索的 **包含已归档的笔记** 开关，以及 **Memory → 近期更改**。
 
@@ -103,11 +200,11 @@ skillshare extras memory archive ci-runner.md --reason "Runner retired" --versio
 skillshare backup files restore "$path" "$backup_id" -g
 ```
 
-笔记须为相对 `.md` 路径、UTF-8，最多 1 MiB；排除隐藏文件、隐藏目录和内部符号链接。过大或非 UTF-8 文件仍列出并标为不支持，其他正常笔记仍可使用。`wiki/architecture.md` 会自动创建目录。Dashboard 提供目录树、**更多操作 → 查看源代码** / **查看预览**、**复制文件路径**、**Edit**、**Delete note** 和 **History**。**Move or rename** 可输入新的相对 `.md` 路径，创建缺少的文件夹，保留内容和权限，并拒绝同名目标或过期版本。移动前会在旧路径备份；Markdown 链接需自行修复。请保留来源根目录的 `INDEX.md`，供 agent 指引读取。
+笔记须为相对 `.md` 路径、UTF-8，最多 1 MiB；排除隐藏文件、隐藏目录和内部符号链接。过大或非 UTF-8 文件仍列出并标为不支持，其他正常笔记仍可使用。`wiki/architecture.md` 会自动创建目录。Dashboard 提供目录树、**更多操作 → 查看源代码** / **查看预览**、**复制文件路径**、**Edit**、**Delete note** 和 **History**。**Move or rename** 可输入新的相对 `.md` 路径，创建缺少的文件夹，保留内容和权限，并拒绝同名目标或过期版本。移动前会在旧路径备份；Markdown 链接需自行修复。请将供 agent 指引读取的入口（索引）保留在来源根目录。
 
 保存检查最近读取的 version。冲突会保留草稿，显示最新保存内容供比较。**Save my draft** 须确认，使用更新后的 version，备份已保存内容后再替换。删除也须确认、检查版本并备份。**History** 和删除后的恢复链接会打开 **Backup Files**，以笔记的绝对路径筛选。CLI 可用 `backup files show <absolute-path>` 和 `backup files restore <absolute-path> <id>`。
 
-**New note** 的 **Link from INDEX.md** 在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。在未索引的笔记上选择 **添加 → 添加到 INDEX.md**，确认前先核对链接。失效链接可用 **记忆检查 → 修复此项** 应用建议的替换或移除操作，没有合适建议时请手动编辑。 CLI 写入不会新增索引链接。
+**New note** 的 **Link from index.md**（或你的索引实际使用的名称）在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。在未索引的笔记上选择 **添加 → 添加到 index.md**，确认前先核对链接。失效链接可用 **记忆检查 → 修复此项** 应用建议的替换或移除操作，没有合适建议时请手动编辑。 CLI 写入不会新增索引链接。
 
 在 **让目标读取这些笔记** 选择 **连接** 或 **设置**，选择目标和保存方式。 **保存前询问** (`passive`) / **自动保存** (`active`). 检查预览后点击 **修改 N 个文件**。 共用同一文件的目标会一起更改。可在 **设置** 切换模式或选择 **移除指引**。 设置状态只反映文件内容。共享文件未同步时请先同步。无法读取的文件会跳过，手动修改或格式错误的块会保留。预览后若文件变动，需重新确认。 如果同时读到两种模式（`mixed_modes`），请在 **Extras → AGENTS.md** 从其中一个文件移除整段 `skillshare:memory`（含首尾标记），只保留一份。 保留其他内容与指派，修改前会备份。
 

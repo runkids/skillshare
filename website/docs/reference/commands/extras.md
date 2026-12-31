@@ -40,19 +40,19 @@ skillshare extras memory instructions --update-mode active -g
 
 | Subcommand | Behavior |
 |---|---|
-| `init` | Register a folder extra without targets and create missing `INDEX.md` and `LEARNED.md` templates; preserve existing files and configuration |
+| `init` | Register a folder extra without targets and create missing `index.md` and `learned.md` templates; preserve existing files and configuration. `INDEX.md` and `LEARNED.md` count as existing. `--log` turns on the [change log](#change-log) in a folder you already use |
 | `list` | List notes; `--search <text>` searches filenames and content, case-insensitively |
-| `recall <query>` | Return ranked passages with paths, line ranges and excerpts. `--limit <n>` accepts 1–50 (default 5). Use `--include-superseded` to search historical text directly and `--include-archived` to search archived notes. |
-| `doctor` | Check unreadable notes, broken index links, unlisted notes and invalid replacements without editing. Flag `INDEX.md` over 4,000 Unicode code points and duplicate paragraphs of at least 80 code points after whitespace normalization. |
+| `recall <query>` | Return ranked passages with paths, line ranges and excerpts. `--limit <n>` accepts 1–50 (default 5). Use `--include-superseded` to search historical text directly and `--include-archived` to search archived notes. `--include-skipped` adds the notes a [declared folder](#memory-frontmatter) leaves out. |
+| `doctor` | Check unreadable notes, broken index links, unlisted notes, invalid replacements and frontmatter it cannot use, without editing. Report `index.md` beside `INDEX.md` in any folder as `index_conflict`, with no other fix for either until you merge them. Flag an index over 4,000 Unicode code points and duplicate paragraphs of at least 80 code points after whitespace normalization. |
 | `recap` | Summarize which notes changed in the last `--days <n>` days (1–365, default 7) and list the current `doctor` findings. Read-only; it never prints note text and never fetches. |
-| `brief` | Pack `## Pinned` from `INDEX.md` first, then optional active task IDs and states (`--handoffs`), matches for `--query <text>` and remaining linked paths. `--budget <n>` counts Unicode code points (1–20,000, default 2,000). If pins alone exceed it, the command fails. JSON includes `omitted` and `truncated`. |
+| `brief` | Pack `## Pinned` from the index first, then optional active task IDs and states (`--handoffs`), matches for `--query <text>` and remaining linked paths. `--budget <n>` counts Unicode code points (1–20,000, default 2,000). If pins alone exceed it, the command fails. JSON includes `omitted` and `truncated`. |
 | `handoff` | List active tasks. Add `<id> --from <file>` or `<id> --from -` to preview a new local snapshot. Add `--apply` to save it. |
 | `resume <id>` | Read without claiming. Use `--claim <owner>` for a pending task or `--complete` for any active task. Both changes require `--version <hash>` from the latest `resume <id> --json`. |
 | `show <note.md>` | Print a note; `--json` includes its `version` hash |
 | `write <note.md>` | Read UTF-8 content from `--from <file>` or `--from -` (stdin) |
-| `instructions` | Print a scope/hash-marked guidance block; project sources inside the repo use paths relative to the project root. Both modes read `INDEX.md` at the start of each task. `--update-mode passive` (default) asks agents to point out facts worth keeping and update notes only on request; `--update-mode active` has them save such facts here instead of in the tool's own memory and propose notes they are unsure of |
+| `instructions` | Print a scope/hash-marked guidance block; project sources inside the repo use paths relative to the project root. The block names the index as it is on disk; without one it tells agents to search. `--update-mode passive` (default) asks agents to point out facts worth keeping and update notes only on request; `--update-mode active` has them save such facts here instead of in the tool's own memory and propose notes they are unsure of |
 | `archive <note.md> --reason <text> --version <hash>` | Mark a note as no longer applying. The reason is one line. The file stays where it is |
-| `restore <note.md> --version <hash>` | Remove the archive marker and nothing else |
+| `restore <note.md> --version <hash>` | Remove the archive keys and nothing else |
 | `delete <note.md> --version <hash>` | Back up and delete the last read version; reject stale or missing versions |
 
 All subcommands accept `--json` and `--help` / `-h`. Use `--global` / `-g` or `--project` / `-p`.
@@ -65,17 +65,69 @@ in a project. Existing `sources.extras`, global `extras_source`, and per-extra
 
 Recall scans local Markdown without a database. It ignores case and separates terms at whitespace and common punctuation. A parent heading can complete a match in a subsection. Whole terms outrank partial matches from adjacent Han character pairs. Ties use headings, keyword hints, paths and line order. Retrieval tests use synthetic notes during development.
 
-In brief JSON, `budget` and `used` count Unicode code points in the allowance and returned text. `archived` and `superseded` count notes in the selected folder. Match sections include `topic` and `matched`.
+In brief JSON, `budget` and `used` count Unicode code points in the allowance and returned text. `archived` and `superseded` count notes in the selected folder, and `skipped` counts what a declared folder leaves out, by reason. Match sections include `topic` and `matched`.
 
-In project memory only, add a standalone quote such as `> Watch: ui/package.json` or `> Watch: README.md#Build`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. The note stays active.
+In project memory only, list project files in `x-skillshare-watch`, such as `README.md#Build` or `ui/package.json`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. Neither result hides or changes the note.
 
-To retire a whole note, place this standalone line in its first 20 lines, outside code blocks.
+#### Sensitive information {#sensitive-information}
 
-```md
-> Superseded by [Current workflow](workflow.md)
+Treat a memory folder as public: it can be synced, shared or pushed to a public repository. Keep passwords, tokens, keys, personal or customer data, private links, hosts and paths out of notes, file names, titles, indexes, logs, sources, handoffs and commits, and out of instruction files such as `AGENTS.md`. The guidance block and every prompt the dashboard copies start with this rule, whether notes are saved on request or automatically.
+
+As a second check, the CLI and dashboard refuse to save a note, name, archive reason or handoff when the change adds what looks like a token, a private key, `password: <value>`, `Authorization: Bearer <value>` or a URL with a login. The message, `log.md` and the operation log do not repeat the value. References such as `$TOKEN` and `${VAR}` and clear placeholders such as `your_password_goes_here` pass. A handoff records its project's path, so one is refused when that path looks like a credential. A note that already holds a value can still be edited, and you can take the value out. Restoring a backup that would bring it back into the note is refused, and the backup stays.
+
+This check has limits:
+
+- An agent or editor that changes the files directly does not pass through it.
+- It cannot recognize every secret, and it does not look for personal data.
+- A value you removed is still in the local backups and in Git history. Revoke or replace it.
+
+#### Frontmatter in memory notes {#memory-frontmatter}
+
+Frontmatter is optional. Skillshare reads these keys of the [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md), plus its own `x-skillshare-*` keys. An edit changes only the keys it is about. Other keys, comments and line endings stay as they are.
+
+| Key | Effect |
+|---|---|
+| `status` | `draft`, `stable` or `deprecated` |
+| `superseded_by` | With `status: deprecated`, the note that replaces this one |
+| `stale_after` | Date from which `doctor` reports `review_due` |
+| `verified`, `generated`, `sources` | Kept for the reader. Skillshare never writes them and never opens a source |
+| `x-skillshare-review-interval` | Such as `90d`. Gives the next `stale_after` when you confirm a review |
+| `x-skillshare-watch` | One project file or a list, such as `README.md#Build` |
+| `x-skillshare-log` | In the root index: `true` records changes in `log.md` |
+| `x-skillshare-archived-at`, `x-skillshare-archive-reason` | Written by `archive`, removed by `restore` |
+
+`init` in an empty folder writes `okf_version: "0.3"` and `x-skillshare-log: true` into the new `index.md`. In a folder with that key at the root, `recall` and `brief` leave out every `index.md` and `log.md`, drafts, unknown statuses and notes that are `deprecated` without a replacement or an archive date. They report the number in `skipped`; `recall --include-skipped` searches them. A folder without the key keeps searching all of these. `init` never adds `okf_version` to a folder that already holds notes.
+
+`doctor` reports frontmatter it cannot use as `metadata` with a `reason`. A note whose frontmatter is not valid YAML stays in search.
+
+To retire a whole note, name its replacement.
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
 ```
 
-Resolve the link relative to the old note in the same memory folder. Recall and briefing links follow valid chains. Missing targets, cycles and conflicting markers keep the original visible with a warning. `show` always reads the requested file.
+The path is relative to the old note, or to the memory folder when it starts with `/`. Recall and briefing links follow valid chains. Missing targets, cycles and a replacement that searches leave out, such as a draft, keep the original visible with a warning. In a folder that declares the format, a chain can also end at a note that is only `deprecated`. Nothing in it is current then, so searches leave it out and `doctor` reports `replacement_deprecated`: point `superseded_by` in that last note to newer advice, or archive it. `show` always reads the requested file.
+
+:::caution Upgrading from v0.38.10
+v0.38.10 read a `> Superseded by [Current workflow](workflow.md)` line. It is ordinary text now, so a note that uses it returns to `recall` and `brief`. Skillshare does not convert it. Change such a note yourself:
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+To find them, run `skillshare extras memory list --search "> Superseded by"`.
+
+When several people share the folder, update everyone first: v0.38.10 shows replaced and archived notes as current, and `init` there adds a second index, `INDEX.md`.
+:::
 
 To retire a note that has no replacement, archive it with the version you just read.
 
@@ -84,16 +136,17 @@ version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version
 skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
 ```
 
-Archiving puts these two lines and a blank line at the very start of the file. The rest of the note stays byte for byte, and the previous version is backed up like any other write.
+Archiving adds these keys to the note's frontmatter. The body stays byte for byte, and the previous version is backed up like any other write.
 
-```md
-> Archived: 2026-12-30
-> Reason: Runner retired
+```yaml
+status: deprecated
+x-skillshare-archived-at: "2026-12-31"
+x-skillshare-archive-reason: "Runner retired"
 ```
 
-`recall` and `brief` skip archived notes, and `list` labels them with the date and reason. `show` still prints the file. `restore` removes exactly that marker, so the note is the same as before archiving. A marker you type by hand counts only in the same form at the first byte of the file. `INDEX.md` and `LEARNED.md` cannot be archived. Links in `INDEX.md` to an archived note are not removed for you: `doctor` reports them as `archived_link`. JSON adds `archived` (the date) and `archive_reason` to a note, and `archived` to a recall hit.
+`recall` and `brief` skip archived notes, and `list` labels them with the date and reason. `show` still prints the file. `restore` removes these keys and puts an earlier `status` back, so the note is the same as before archiving. A note that is only `deprecated` was not archived, so `restore` refuses it. The index, the lessons file and, in a folder that declares the format, every other `index.md` and `log.md` cannot be archived. Links to an archived note are not removed for you: `doctor` reports them as `archived_link` for the index that holds them. It checks indexes in subfolders only when the folder declares the format. JSON adds `archived` (the date) and `archive_reason` to a note, and `archived` to a recall hit.
 
-`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). A due note remains available to search and briefs. Notes without a schedule never expire.
+`doctor` reports `review_due` from the date in `stale_after`. The reminder itself neither hides nor changes the note. Notes without a date never expire. A folder that declares the format gives no `stale_after` or `x-skillshare-watch` reminder for a note that is only `deprecated`.
 
 To let a section be found by words it does not contain, add a hint line inside that section.
 
@@ -105,11 +158,55 @@ To let a section be found by words it does not contain, add a hint line inside t
 
 A query word that matches only a hint still finds the section, and the hit lists it under `keywords` in JSON. With the same number of matched words and heading matches, a section found through a hint ranks above one found through prose. The same line inside a code block is ordinary text.
 
-`recap` compares the notes with the last local Git commit before the period when the memory folder is committed. Each note counts once as added, edited, superseded, archived, restored or removed; notes that were never committed are listed as uncommitted. Without usable history it lists file modification times only, which a checkout, copy or sync can change. JSON returns `mode` (`git` or `file_times`), `days`, `since`, `baseline`, `baseline_date`, `counts`, `changes`, `limitations` and `suggestions`. Each limitation has a `code`: `file_times`, `no_git`, `untracked_root`, `shallow_history`, `partial_clone`, `baseline_too_large`, `git_failed`, `history_starts_in_period`, `uncommitted` or `unreadable`. A shallow or partial clone is never deepened or downloaded.
+`recap` compares the notes with the last local Git commit before the period when the memory folder is committed. Each note counts once as added, edited, superseded, archived, restored or removed; notes that were never committed are listed as uncommitted. Without usable history it lists what the [change log](#change-log) recorded: each note once, with its last state and every recorded event. That is what was done, not a comparison of two points in time. A note the log does not name is listed as modified, with its file time. Without a log it lists file modification times only, which a checkout, copy or sync can change. JSON returns `mode` (`git`, `log` or `file_times`), `days`, `since`, `baseline`, `baseline_date`, `counts`, `changes`, `limitations` and `suggestions`. In `log` mode a change can also be `moved` and have `from` and `events`. A note recorded as deleted that is there again counts as modified. A path can appear twice when another note took a deleted one's place. Each limitation has a `code`: `log`, `log_starts_in_period`, `log_empty`, `log_unreadable`, `file_times`, `no_git`, `untracked_root`, `shallow_history`, `partial_clone`, `baseline_too_large`, `git_failed`, `history_starts_in_period`, `uncommitted` or `unreadable`. A shallow or partial clone is never deepened or downloaded.
+
+#### Search results {#search-results}
+
+`recall` and `brief` read the notes on disk each time. A passage that holds more of the words comes first, then one that holds them as whole words, in a heading, as a keyword or in the path. Where passages match equally well, each note gives one before any note gives a second. Composed and decomposed accents are the same letter. When a whole word is not there, parts of it count in Chinese, Japanese Katakana, Korean, Thai, Lao, Khmer and Burmese, and the hit is `partial`.
+
+| JSON | Meaning |
+|---|---|
+| `version` | The version of the file, as `write` and `archive` need it |
+| `matched`, `missing`, `partial` | What was found, and the words of which nothing was |
+| `where` | `heading`, `path`, `keywords` (a tag, title or description too), `frontmatter`, `text`, or `context` for a heading above |
+| `replaces`, `via` | The older note this one replaces. `via` appears when only that note matched; `matched` and `where` then describe the older note |
+| `state` | Without hits: `missing` (no folder), `empty` (no notes yet) or `no_match` |
+| `skipped`, `left_out` | All notes left out, and those that hold every word, by reason: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated` or `status`. `skipped` never counts archived or superseded notes |
+| `unreadable` | Files, and folders ending in `/`, that could not be read. The rest is still searched |
+
+The text output says the same in words. For `brief` these notices go to standard error, so its output stays ready to paste.
+
+#### Change log {#change-log}
+
+A folder that `init` creates keeps `log.md`, so its history is there without Git. Skillshare adds a line when the CLI or dashboard changes a note, newest day first:
+
+```markdown
+# Memory Update Log
+
+## 2026-12-31
+
+- **Creation**: [deployment.md](deployment.md)
+- **Archive**: [deployment.md](deployment.md)
+- **Move**: [old.md](old.md) → [new.md](new.md)
+```
+
+The events are Creation, Update, Deprecation (a replacement was named), Archive, Restore, Deletion and Move. An entry holds the date, the event and the path, never a title, text or archive reason. Several updates of one note on one day become one entry, even when other notes changed in between. Every other event stays, and an update after one of them is recorded again. The first event creates the file. Putting a note back from **Settings → Backup → Files** counts as Restore. Changes to an index or to the log are not recorded, and neither are `extras collect`, a Git pull or edits made in other tools.
+
+A folder you already use gets no log until you ask for it:
+
+```bash
+skillshare extras memory init --log -g
+```
+
+This adds `x-skillshare-log: true` to the root index and leaves your notes as they are. Like `init` without the option, it creates a missing index or lessons file. It stops before changing anything if the index or the log exists in two spellings, if the index frontmatter is not valid, if the log is a link, or if the folder has a `log.md` that its index does not call a log, with this key or `okf_version`. Rename such a note first. To stop recording, set the key to `false`; `init --log` turns it on again.
+
+While the log is on, a new note cannot be named `log.md` at the root. Search, `list --search`, Brief, index suggestions and recap counts leave that file out. Any other `log.md` stays an ordinary note in a folder that does not declare the format.
+
+A note is saved even when the log cannot be updated. The CLI and dashboard then say so, and JSON has `log_error` with the reason and, for a known reason, `log_code`: `format`, `full`, `conflict`, `kind`, `index`, `busy` or `secret` (the note's name looks like a credential). If two computers add entries on the same day, Git can report a conflict in `log.md`; resolve it like any other note.
 
 In the dashboard, use **More actions → Archive note** and **Restore**, the **Include archived notes** switch in search, and **Memory → Recent changes**.
 
-Task IDs start with an ASCII letter or digit and can contain letters, digits, `_` and `-` (64 characters total). Handoffs stay on this machine. Global tasks have no branch or commit. If a checkout disappears, you can still close its tasks in the global dashboard. Completed files remain readable by ID. Under **Closed**, delete a completed handoff to free its ID. **Delete all** in the global view includes closed handoffs from every project. Deletion removes the entry from the list and keeps a local backup in `extras/backups/`. It does not reclaim the storage used by the snapshot. Restore it from **Backup → Files**. Review content for sensitive data before exporting it.
+Task IDs start with an ASCII letter or digit and can contain letters, digits, `_` and `-` (64 characters total). Handoffs stay on this machine. Global tasks have no branch or commit. If a checkout disappears, you can still close its tasks in the global dashboard. Completed files remain readable by ID. Under **Closed**, delete a completed handoff to free its ID. **Delete all** in the global view includes closed handoffs from every project. Deletion removes the entry from the list and keeps a local backup in `extras/backups/`. It does not reclaim the storage used by the snapshot. Restore it from **Settings → Backup → Files**. Review content for sensitive data before exporting it.
 
 Use `handoff --completed` to list closed tasks. Read the current `version`, preview with `handoff <id> --delete --version <hash>` and add `--apply` to back up and delete it. Only completed tasks can be deleted. JSON returns `path` and `backup_id`. Use the backup ID for restore, even when the project folder is gone.
 
@@ -129,7 +226,7 @@ A changed or existing note is rejected when its version does not match.
 Changed files are backed up before replacement and can be inspected with
 [`backup files`](./backup.md). Notes must be UTF-8 Markdown files at most 1 MiB,
 with relative paths. Hidden files, hidden folders, and symbolic links inside
-the source are excluded. The starter `INDEX.md` links to `LEARNED.md`, whose template records
+the source are excluded. The starter `index.md` links to `learned.md`, whose template records
 the date, context, conclusion, and evidence for a lesson. Both are user-editable;
 re-running `init` only creates missing files and never regenerates existing ones.
 `SOUL.md` and `USER.md` are not created by default. These templates do not enable
@@ -142,7 +239,7 @@ unsupported; valid notes still work. **Move or rename** accepts a new relative
 `.md` path, creates missing folders, preserves content and permissions, and rejects
 existing destinations or stale versions. The source is backed up at its old path;
 Markdown links are not rewritten automatically. Keep the reading-guidance entry
-point `INDEX.md` at the source root.
+point, the index, at the source root.
 
 Saves check the last-read version. A conflict preserves your draft and displays
 the latest saved content for comparison. **Save my draft** requires confirmation,
@@ -151,9 +248,9 @@ Deletion also checks the saved version, requires confirmation, and backs up the
 note. **History** and the post-deletion restore link open **Backup Files** filtered
 to the note's absolute path.
 
-**New note** offers **Link from INDEX.md**, checked by default when the index is
+**New note** offers **Link from index.md** (or the name your index has), checked by default when the index is
 readable. It appends a link at EOF with a version check and backup. A failed index
-update leaves the new note intact. Choose **Add it**, review the link, and select **Add to INDEX.md**.
+update leaves the new note intact. Choose **Add it**, review the link, and select **Add to index.md**.
 Open **Memory check** to review suggested link repairs and confirm with **Fix this**. Edit other links manually. CLI
 writes do not add index links.
 

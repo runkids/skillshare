@@ -36,7 +36,7 @@ Operation hooks such as `useResourceToggle` and `useResourceMove` own requests a
 
 - Use `ss-wrap animate-page-in` on the page root and place `PageHeader` first.
 - Prefer `ss-list` and `ss-r` for lists, `ss-note bad` for errors, and `EmptyState` for empty states.
-- Use shared components such as `Button`, `IconButton`, `Card`, `DialogShell`, `ConfirmDialog`, `Input`, `Select`, `Checkbox`, `Pagination`, and `Tooltip`.
+- Reuse `Button`, `IconButton`, `Card`, `DialogShell`, `ConfirmDialog`, `Input`, `DateField`, `Select`, `Checkbox`, `Pagination`, and `Tooltip`.
 - Route destructive actions through `ConfirmDialog`; never use `window.confirm()`.
 - Use `lucide-react` icons. Use `AgentIcon` for real agents/tools rather than emoji or generic icons.
 - Icon-only controls require accessible names, and interactive targets must be at least 24 px.

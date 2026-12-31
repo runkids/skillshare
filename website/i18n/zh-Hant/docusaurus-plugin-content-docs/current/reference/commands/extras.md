@@ -28,20 +28,20 @@ Extras 是 skillshare 管理的額外資源類型——可以把它想成「給�
 
 | 子命令 | 行為 |
 |---|---|
-| `init` | 建立沒有 targets 的 memory extra，補上缺少的 `INDEX.md`、`LEARNED.md`，保留既有檔案與設定 |
+| `init` | 建立沒有 targets 的 memory extra，補上缺少的 `index.md`、`learned.md`，保留既有檔案與設定。`INDEX.md` 和 `LEARNED.md` 視為已存在。`--log` 會在已經在用的資料夾開啟[變更紀錄](#change-log) |
 | `list` | 列出筆記；`--search <text>` 不分大小寫搜尋路徑與內容，包含子資料夾 |
-| `recall <query>` | 依相關性列出段落、路徑、行號範圍和摘要。`--limit <n>` 可設 1–50（預設 5）。加上 `--include-superseded` 可直接搜尋舊版內容，加上 `--include-archived` 可搜尋已封存的筆記。 |
-| `doctor` | 唯讀檢查無法讀取的筆記、失效的索引連結、未列入索引的筆記及無效的取代關係。另標出超過 4,000 個 Unicode 碼位的 `INDEX.md`，以及統一空白後達 80 個碼位的重複段落內文。 |
+| `recall <query>` | 依相關性列出段落、路徑、行號範圍和摘要。`--limit <n>` 可設 1–50（預設 5）。加上 `--include-superseded` 可直接搜尋舊版內容，加上 `--include-archived` 可搜尋已封存的筆記。`--include-skipped` 會加入[已宣告資料夾](#memory-frontmatter)略過的筆記。 |
+| `doctor` | 唯讀檢查無法讀取的筆記、失效的索引連結、未列入索引的筆記、無效的取代關係及無法使用的 frontmatter。任何一層資料夾有 `index.md` 與 `INDEX.md` 並存時，回報為 `index_conflict`；合併之前不會對這兩份提出其他修正。另標出超過 4,000 個 Unicode 碼位的索引，以及統一空白後達 80 個碼位的重複段落內文。 |
 | `recap` | 整理最近 `--days <n>` 天（1–365，預設 7）哪些筆記有變動，並列出目前 `doctor` 的檢查結果。唯讀；不會印出筆記內容，也不會 fetch。 |
-| `brief` | 依序放入 `INDEX.md` 的 `## Pinned`、選用的進行中任務 ID 與狀態（`--handoffs`）、`--query <text>` 的命中段落和其餘連結路徑。`--budget <n>` 以 Unicode 碼位計算（1–20,000，預設 2,000）。置頂內容超量時會報錯。JSON 包含 `omitted` 和 `truncated`。 |
+| `brief` | 依序放入索引的 `## Pinned`、選用的進行中任務 ID 與狀態（`--handoffs`）、`--query <text>` 的命中段落和其餘連結路徑。`--budget <n>` 以 Unicode 碼位計算（1–20,000，預設 2,000）。置頂內容超量時會報錯。JSON 包含 `omitted` 和 `truncated`。 |
 | `handoff` | 列出進行中的任務。加上 `<id> --from <file>` 或 `<id> --from -` 預覽新的本機交接紀錄，再加 `--apply` 儲存。 |
 | `resume <id>` | 單純讀取不會接手。用 `--claim <owner>` 接手待處理任務，或用 `--complete` 完成任何進行中的任務。兩者都要使用最近一次 `resume <id> --json` 取得的 `--version <hash>`。 |
 | `show <note.md>` | 讀取筆記；`--json` 包含 `version` hash |
 | `write <note.md> --from <file\|->` | 從檔案或 stdin 讀取內容；新增時不指定 `--version`，更新須使用最近讀取的 version |
 | `archive <note.md> --reason <text> --version <hash>` | 把筆記標為不再適用。原因只能一行。檔案留在原位 |
-| `restore <note.md> --version <hash>` | 只移除封存標記，其他不變 |
+| `restore <note.md> --version <hash>` | 只移除封存用的鍵，其他不變 |
 | `delete <note.md> --version <hash>` | 備份後刪除指定版本，拒絕過期或缺少的 version |
-| `instructions` | 輸出指向實際 source 資料夾的讀取指引；兩種模式都會在每個 task 開始時讀 `INDEX.md`；`--update-mode passive`（預設）讓 Agent 提出值得記的事實、只在使用者要求時更新筆記，`--update-mode active` 讓 Agent 把這類事實存在這裡而不是工具自己的記憶、拿不準時先提議 |
+| `instructions` | 輸出指向實際 source 資料夾的讀取指引；區塊會寫出磁碟上實際的索引檔名；沒有索引時請 Agent 改用搜尋；`--update-mode passive`（預設）讓 Agent 提出值得記的事實、只在使用者要求時更新筆記，`--update-mode active` 讓 Agent 把這類事實存在這裡而不是工具自己的記憶、拿不準時先提議 |
 
 各子命令支援 `--json` 和 `--help` / `-h`。可用 `--global` / `-g` 或 `--project` / `-p` 選擇範圍。
 
@@ -51,17 +51,69 @@ project 為 `.skillshare/extras/memory/`；沿用既有 extras source 覆寫設�
 
 Recall 直接搜尋本機 Markdown，無需資料庫。查詢不分大小寫，依空白及常見標點分詞。子章節可透過上層標題補足關鍵字。完整詞優先於相鄰漢字的部分命中。同分時依標題、關鍵字提示、路徑和行號排序。開發測試以模擬筆記評估檢索品質。
 
-摘要 JSON 的 `budget` 和 `used` 分別是上限與回傳文字的 Unicode 字元數。`archived` 和 `superseded` 統計目前資料夾內已封存與已被取代的筆記。命中段落包含主題 `topic` 與命中詞 `matched`。
+摘要 JSON 的 `budget` 和 `used` 分別是上限與回傳文字的 Unicode 字元數。`archived` 和 `superseded` 統計目前資料夾內已封存與已被取代的筆記，`skipped` 依原因統計已宣告資料夾略過的項目。命中段落包含主題 `topic` 與命中詞 `matched`。
 
-僅限專案記憶。另起一行寫 `> Watch: ui/package.json` 或 `> Watch: README.md#Build`，使用相對於專案根目錄的路徑和完整標題。若檔案比筆記新，`doctor` 和 `recap` 會顯示 `source_changed`。無法確認檔案或章節時顯示 `source_missing`。章節檢查只讀取 1 MiB 以內的 UTF-8 Markdown，略過符號連結和隱藏路徑。切換版本可能改變時間戳，儲存筆記會重設比較基準。筆記仍有效。
+僅限專案記憶。在 `x-skillshare-watch` 列出專案檔案，例如 `README.md#Build` 或 `ui/package.json`。使用相對於專案根目錄的路徑和完整標題。若檔案比筆記新，`doctor` 和 `recap` 會顯示 `source_changed`。無法確認檔案或章節時顯示 `source_missing`。章節檢查只讀取 1 MiB 以內的 UTF-8 Markdown，略過符號連結和隱藏路徑。切換版本可能改變時間戳，儲存筆記會重設比較基準。這兩種結果都不會隱藏或變更筆記。
 
-要標示整篇筆記已被取代，請在前 20 行內、程式碼區塊之外單獨寫一行。
+#### 敏感資訊 {#sensitive-information}
 
-```md
-> Superseded by [Current workflow](workflow.md)
+請把記憶資料夾當成公開的：它可能被同步、分享，或推送到公開的儲存庫。密碼、token、金鑰、個人或客戶資料、私有連結、主機和路徑，都不要寫進筆記、檔名、標題、索引、變更紀錄、來源、交接和 commit，也不要寫進 `AGENTS.md` 等指令檔。無論筆記是依要求儲存還是自動儲存，指引區塊和儀表板複製的每段 prompt 開頭都是這條規則。
+
+第二道檢查：如果變更加入了看起來像 token、私密金鑰、`password: <值>`、`Authorization: Bearer <值>` 或帶有登入資訊的網址，CLI 和儀表板會拒絕儲存這份筆記、檔名、封存原因或交接。錯誤訊息、`log.md` 和操作紀錄都不會重複那個值。`$TOKEN`、`${VAR}` 這類引用，以及 `your_password_goes_here` 這類明確的佔位文字可以通過。交接會記錄專案的路徑，因此路徑看起來像憑證時也會拒絕儲存。已經含有敏感值的筆記仍然可以編輯，你也可以把值拿掉。如果還原備份會把那個值帶回筆記，還原會被拒絕，備份則保留。
+
+這道檢查有限制：
+
+- Agent 或編輯器直接修改檔案時，不會經過這道檢查。
+- 它無法認出所有祕密，也不會檢查個人資料。
+- 已經拿掉的值仍然在本機備份和 Git 歷史裡。請撤銷或更換它。
+
+#### 記憶筆記的 Frontmatter {#memory-frontmatter}
+
+Frontmatter 可有可無。Skillshare 會讀取 [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) 的這些鍵，以及自己的 `x-skillshare-*` 鍵。編輯時只改動相關的鍵。其他鍵、註解和換行字元維持原樣。
+
+| 鍵 | 作用 |
+|---|---|
+| `status` | `draft`、`stable` 或 `deprecated` |
+| `superseded_by` | 搭配 `status: deprecated`，指向取代這篇的筆記 |
+| `stale_after` | 從這個日期起 `doctor` 回報 `review_due` |
+| `verified`、`generated`、`sources` | 保留給讀者。Skillshare 絕不寫入，也不會開啟任何來源 |
+| `x-skillshare-review-interval` | 例如 `90d`。確認時用它算出下一個 `stale_after` |
+| `x-skillshare-watch` | 一個專案檔案或清單，例如 `README.md#Build` |
+| `x-skillshare-log` | 在根索引中：`true` 會把變更記到 `log.md` |
+| `x-skillshare-archived-at`、`x-skillshare-archive-reason` | 由 `archive` 寫入，由 `restore` 移除 |
+
+在空資料夾執行 `init` 會在新的 `index.md` 寫入 `okf_version: "0.3"` 和 `x-skillshare-log: true`。根目錄帶有這個鍵的資料夾，`recall` 和 `brief` 會略過所有 `index.md` 和 `log.md`、草稿、未知狀態，以及 `deprecated` 但沒有取代筆記也沒有封存日期的筆記。略過的數量回報在 `skipped`；`recall --include-skipped` 會搜尋它們。沒有這個鍵的資料夾會照常搜尋上述全部內容。`init` 絕不會在已有筆記的資料夾加上 `okf_version`。
+
+`doctor` 把無法使用的 frontmatter 回報為 `metadata`，並附上 `reason`。Frontmatter 不是有效 YAML 的筆記仍可搜尋到。
+
+要標示整篇筆記已被取代，請寫出取代它的筆記。
+
+```yaml
+---
+status: deprecated
+superseded_by: ./workflow.md
+---
 ```
 
-連結以舊筆記所在目錄為基準，須留在同一記憶資料夾內。Recall 和 brief 的索引連結會沿有效的取代關係找到最新筆記。目標缺失、循環或標記衝突時會保留舊筆記並警告。`show` 一律讀取指定檔案。
+路徑以舊筆記為基準；以 `/` 開頭時則以記憶資料夾為基準。Recall 和 brief 的索引連結會沿有效的取代關係找到最新筆記。目標缺失、出現循環，或取代它的筆記是草稿等不會進入搜尋的筆記時，會保留舊筆記並警告。在宣告這個格式的資料夾裡，取代關係也可能停在一份只有 `deprecated` 的筆記。這時整串都沒有現行版本，搜尋會略過它們，`doctor` 會回報 `replacement_deprecated`：請把最後那份的 `superseded_by` 指向更新的筆記，或把它封存。`show` 一律讀取指定檔案。
+
+:::caution 從 v0.38.10 升級
+v0.38.10 會讀取 `> Superseded by [Current workflow](workflow.md)` 這一行。現在它只是一般文字，所以使用它的筆記會重新出現在 `recall` 和 `brief`。Skillshare 不會轉換，請自己修改這類筆記：
+
+```diff
++---
++status: deprecated
++superseded_by: ./workflow.md
++---
++
+ # Old workflow
+-> Superseded by [Current workflow](workflow.md)
+```
+
+要找出這些筆記，執行 `skillshare extras memory list --search "> Superseded by"`。
+
+多人共用資料夾時，請先讓所有人更新：v0.38.10 會把已被取代和已封存的筆記當成現行內容，在那裡執行 `init` 還會多出第二份索引 `INDEX.md`。
+:::
 
 筆記不再適用、也沒有新筆記取代時，用剛讀到的 version 封存它。
 
@@ -70,16 +122,17 @@ version=$(skillshare extras memory show ci-runner.md --json -g | jq -r '.version
 skillshare extras memory archive ci-runner.md --reason "Runner retired" --version "$version" -g
 ```
 
-封存會在檔案最前面加上這兩行和一個空行。筆記其餘內容逐位元組不變，舊版本和其他寫入一樣會先備份。
+封存會在筆記的 frontmatter 加上這些鍵。內文逐位元組不變，舊版本和其他寫入一樣會先備份。
 
-```md
-> Archived: 2026-12-30
-> Reason: Runner retired
+```yaml
+status: deprecated
+x-skillshare-archived-at: "2026-12-31"
+x-skillshare-archive-reason: "Runner retired"
 ```
 
-`recall` 和 `brief` 會略過已封存的筆記，`list` 會標出封存日期和原因。`show` 仍會印出檔案。`restore` 只移除這段標記，所以筆記會和封存前完全相同。手動輸入的標記必須是相同格式，並且從檔案第一個位元組開始才算數。`INDEX.md` 和 `LEARNED.md` 不能封存。`INDEX.md` 裡指向已封存筆記的連結不會自動移除：`doctor` 會以 `archived_link` 列出。JSON 會在筆記加上 `archived`（日期）和 `archive_reason`，在 recall 結果加上 `archived`。
+`recall` 和 `brief` 會略過已封存的筆記，`list` 會標出封存日期和原因。`show` 仍會印出檔案。`restore` 會移除這些鍵並放回先前的 `status`，所以筆記會和封存前完全相同。只是 `deprecated` 的筆記並未封存，因此 `restore` 會拒絕處理。索引和經驗檔不能封存；在宣告這個格式的資料夾裡，其他 `index.md` 和 `log.md` 也不能。指向已封存筆記的連結不會自動移除：`doctor` 會以 `archived_link` 列出，並指明連結寫在哪一份索引。只有宣告這個格式的資料夾才會檢查子資料夾的索引。JSON 會在筆記加上 `archived`（日期）和 `archive_reason`，在 recall 結果加上 `archived`。
 
-`doctor` → `review_due` (`> Verified: 2026-12-01`, `> Review after: 90d`). 待確認的筆記仍可用於搜尋和任務摘要。沒有設定週期的筆記不會過期。
+`doctor` 依 `stale_after` 的日期回報 `review_due`。提醒本身不會隱藏或變更筆記。沒有日期的筆記不會過期。在宣告這個格式的資料夾裡，只有 `deprecated` 的筆記不會有 `stale_after` 或 `x-skillshare-watch` 的提醒。
 
 想讓段落能用它沒寫到的字找到，請在該段落裡加一行提示。
 
@@ -91,7 +144,51 @@ skillshare extras memory archive ci-runner.md --reason "Runner retired" --versio
 
 查詢字詞只符合提示時仍會找到該段落，JSON 結果會把它列在 `keywords`。符合的字詞數和標題符合數相同時，由提示找到的段落排在由內文找到的段落前面。同樣的文字放在程式碼區塊裡只算一般內容。
 
-記憶資料夾有 commit 到 Git 時，`recap` 會拿筆記和期間開始前最後一個本機 commit 比較。每份筆記只算一次：新增、編輯、被取代、封存、還原或移除；從未 commit 的筆記列為未 commit。沒有可用的歷史時只列出檔案修改時間，而 checkout、複製或同步都可能改變這些時間。JSON 會回傳 `mode`（`git` 或 `file_times`）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations` 和 `suggestions`。每項限制都有 `code`：`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted` 或 `unreadable`。shallow 或 partial clone 不會被加深或下載。
+記憶資料夾有 commit 到 Git 時，`recap` 會拿筆記和期間開始前最後一個本機 commit 比較。每份筆記只算一次：新增、編輯、被取代、封存、還原或移除；從未 commit 的筆記列為未 commit。沒有可用的歷史時，會列出[變更紀錄](#change-log)記下的內容：每份筆記只列一次，附上最後的狀態和所有記到的事件。這是做過的操作，不是兩個時間點的比較。紀錄中沒有提到的筆記會列為已修改，並附上檔案時間。沒有變更紀錄時只列出檔案修改時間，而 checkout、複製或同步都可能改變這些時間。JSON 會回傳 `mode`（`git`、`log` 或 `file_times`）、`days`、`since`、`baseline`、`baseline_date`、`counts`、`changes`、`limitations` 和 `suggestions`。在 `log` 模式下，變更也可能是 `moved`，並帶有 `from` 和 `events`。記錄為已刪除、但檔案又出現的筆記會算作已修改。另一篇筆記用了已刪除筆記的路徑時，同一路徑可能出現兩次。每項限制都有 `code`：`log`、`log_starts_in_period`、`log_empty`、`log_unreadable`、`file_times`、`no_git`、`untracked_root`、`shallow_history`、`partial_clone`、`baseline_too_large`、`git_failed`、`history_starts_in_period`、`uncommitted` 或 `unreadable`。shallow 或 partial clone 不會被加深或下載。
+
+#### 搜尋結果 {#search-results}
+
+`recall` 和 `brief` 每次都直接讀取磁碟上的筆記。符合較多關鍵字的段落排在前面，其次是以完整單字符合、出現在標題、屬於關鍵字或出現在路徑中的段落。符合程度相同時，每篇筆記先各列一段，才會列出同一篇的第二段。組合式與分解式的重音字母視為相同。找不到完整的詞時，中文、日文片假名、韓文、泰文、寮文、高棉文和緬甸文會改找詞的一部分，這類結果標為 `partial`。
+
+| JSON | 意義 |
+|---|---|
+| `version` | 檔案版本，`write` 和 `archive` 需要它 |
+| `matched`, `missing`, `partial` | 找到的內容，以及完全沒找到的詞 |
+| `where` | `heading`、`path`、`keywords`（也包含標籤、標題與描述）、`frontmatter`、`text`，或代表上層標題的 `context` |
+| `replaces`, `via` | 這篇筆記取代的舊筆記。只有舊筆記符合時才有 `via`，此時 `matched` 和 `where` 描述的是舊筆記 |
+| `state` | 沒有結果時：`missing`（沒有資料夾）、`empty`（還沒有筆記）或 `no_match` |
+| `skipped`, `left_out` | 依原因列出所有略過的筆記，以及其中符合所有關鍵字的筆記：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated` 或 `status`。`skipped` 不計入已封存或已取代的筆記 |
+| `unreadable` | 無法讀取的檔案，資料夾以 `/` 結尾。其餘內容仍會搜尋 |
+
+文字輸出會用文字說明相同的資訊。`brief` 把這些提示寫到標準錯誤，因此輸出可以直接貼上。
+
+#### 變更紀錄 {#change-log}
+
+`init` 建立的資料夾會有 `log.md`，所以沒有 Git 也查得到歷史。CLI 或儀表板變更筆記時，Skillshare 會加上一行，最新的日期排在最前面：
+
+```markdown
+# Memory Update Log
+
+## 2026-12-31
+
+- **Creation**: [deployment.md](deployment.md)
+- **Archive**: [deployment.md](deployment.md)
+- **Move**: [old.md](old.md) → [new.md](new.md)
+```
+
+事件有 Creation、Update、Deprecation（指定了取代筆記）、Archive、Restore、Deletion 和 Move。每個項目記錄日期、事件和路徑，絕不記錄標題、內容或封存原因。同一天內同一份筆記的多次 Update 會併成一個項目，中間改過其他筆記也一樣。其他事件都會保留，在這些事件之後的更新會再記錄一次。第一個事件會建立這個檔案。從 **Settings → Backup → Files** 還原筆記會記為 Restore。索引或變更紀錄本身的變更不會記錄，`extras collect`、Git pull 和用其他工具做的編輯也不會。
+
+已經在用的資料夾，要你主動開啟才會有變更紀錄：
+
+```bash
+skillshare extras memory init --log -g
+```
+
+這個指令會在根索引加上 `x-skillshare-log: true`，不會更動你的筆記。和不加選項的 `init` 一樣，缺少索引或經驗檔案時會建立。如果索引或 `log.md` 有兩種拼法並存、索引的 frontmatter 無效、`log.md` 是連結，或資料夾已有 `log.md`，但索引沒有用這個鍵或 `okf_version` 表明它是變更紀錄，指令會在變更任何內容之前停止。遇到最後一種情況，請先把那份筆記改名。要停止記錄，把這個鍵設為 `false`；`init --log` 會重新開啟。
+
+變更紀錄開啟時，根目錄的新筆記不能取名為 `log.md`。搜尋、`list --search`、Brief、索引建議和 recap 的計數都不包含根目錄的 `log.md`。在沒有宣告這個格式的資料夾裡，其他 `log.md` 仍是一般筆記。
+
+即使無法更新變更紀錄，筆記還是會儲存。這時 CLI 和儀表板會說明，JSON 會有 `log_error` 說明原因；原因已知時還有 `log_code`：`format`、`full`、`conflict`、`kind`、`index`、`busy` 或 `secret`（筆記的檔名看起來像憑證）。如果兩台電腦在同一天新增項目，Git 可能回報 `log.md` 衝突；像處理其他筆記一樣解決即可。
 
 在儀表板中，請用 **更多操作 → 封存筆記** 和 **還原**、搜尋的 **包含已封存的筆記** 開關，以及 **Memory → 近期變更**。
 
@@ -103,11 +200,11 @@ skillshare extras memory archive ci-runner.md --reason "Runner retired" --versio
 skillshare backup files restore "$path" "$backup_id" -g
 ```
 
-筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**更多操作 → 看原始碼** / **看預覽**、**複製檔案路徑**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請保留來源根目錄的 `INDEX.md`，供 agent 指引讀取。
+筆記須為相對 `.md` 路徑、UTF-8，最多 1 MiB；排除隱藏檔案、隱藏資料夾及內部符號連結。過大或非 UTF-8 檔案仍列出並標為不支援，其他正常筆記仍可使用。`wiki/architecture.md` 會自動建立資料夾。Dashboard 提供目錄樹、**更多操作 → 看原始碼** / **看預覽**、**複製檔案路徑**、**Edit**、**Delete note** 與 **History**。**Move or rename** 可輸入新的相對 `.md` 路徑，建立缺少的資料夾，保留內容與權限，並拒絕同名目標或過期版本。移動前會在舊路徑備份；Markdown 連結須自行修正。請將供 agent 指引讀取的入口（索引）保留在來源根目錄。
 
 儲存檢查最近讀取的 version。衝突會保留草稿，顯示最新儲存內容供比較。**Save my draft** 須確認，使用更新後的 version，備份已儲存內容後再取代。刪除也須確認、檢查版本並備份。**History** 與刪除後的還原連結會開啟 **Backup Files**，以筆記的絕對路徑篩選。CLI 可用 `backup files show <absolute-path>` 與 `backup files restore <absolute-path> <id>`。
 
-**New note** 的 **Link from INDEX.md** 在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。在未索引的筆記上選 **加進去 → 加進 INDEX.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 CLI 寫入不會新增索引連結。
+**New note** 的 **Link from index.md**（或你的索引實際使用的名稱）在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。在未索引的筆記上選 **加進去 → 加進 index.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 CLI 寫入不會新增索引連結。
 
 在 **讓目標讀這些筆記** 選 **接上** 或 **設定**，選擇目標和儲存方式。 **先問再存** (`passive`) / **自動存** (`active`). 檢查預覽後按 **改 N 個檔案**。 共用同一檔案的目標會一起變更。可在 **設定** 切換模式或選 **移除指引**。 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。 若同時讀到兩種模式（`mixed_modes`），請在 **Extras → AGENTS.md** 從其中一個檔案移除整段 `skillshare:memory`（含頭尾標記），只留一份。 保留其他內容與指派，修改前會備份。
 

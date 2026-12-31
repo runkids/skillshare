@@ -8,11 +8,158 @@ to address all three cases and show users what changed.
 ## Boundaries
 
 Keep ordinary Markdown as the source of truth. Existing folders work offline
-without migration, mandatory metadata, a database, background tasks, new
-dependencies or a model service. Apply the same behavior to project and global
+without migration, mandatory metadata, a database, background tasks, another
+service to run or a model service. The dashboard finds links with the Markdown
+parser its preview already uses, so nothing new is installed. Git is optional. Apply the same behavior to project and global
 roots. Never merge scopes implicitly. Use the existing scoped reader, Markdown
 parser, version checks, backups and operation logging. CLI examples use project
 scope. Dashboard actions use the selected root and the same domain functions.
+
+## Sensitive information
+
+Notes, handoffs and instruction files can reach a public repository, so nothing
+sensitive may be written to any of them, with or without approval, on request or
+automatically. The rule comes first in the generated guidance, the copied prompts
+and the built-in skill. It covers names, titles, indexes, logs, sources, evidence
+and commits as well as text.
+
+Writes through the CLI and dashboard also refuse what looks like a credential, using
+the audit's built-in patterns and a few plain forms. They compare before and after,
+so a value already there can be edited around, moved or taken out, but not added or
+restored from a backup. A new handoff is refused when the project path it would
+record looks like a credential. Errors and logs never repeat it. Direct edits bypass the
+check, personal data is not detected, and a removed value stays in local backups and
+Git history. Revoking it makes the credential useless, but does not remove it from there.
+
+Generated guidance and copied prompts name folders from the project or from `~`; any
+other folder, or one whose name looks like a credential, is given by the command that prints it.
+
+## Format
+
+New metadata uses the YAML frontmatter of the
+[Open Knowledge Format (OKF) v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md).
+Plain Markdown needs none of it.
+
+```yaml
+---
+type: guide
+title: Release checklist
+description: What to confirm before a release
+tags: [release, CI, 發版]
+status: stable
+stale_after: "2027-03-01"
+x-skillshare-review-interval: 90d
+x-skillshare-watch:
+  - README.md#Release
+  - package.json
+---
+```
+
+| Purpose | Key | Defined by |
+|---|---|---|
+| Kind, title, summary, keywords | `type`, `title`, `description`, `tags` | OKF |
+| Lifecycle | `status`: `draft`, `stable` or `deprecated` | OKF |
+| Replacement | `status: deprecated` with `superseded_by: ./new.md` | OKF |
+| Review date | `stale_after` | OKF |
+| Confirmation and origin | `verified`, `generated`, `sources` | OKF |
+| Archive | `status: deprecated` with `x-skillshare-archived-at` and `x-skillshare-archive-reason` | Skillshare |
+| Review interval | `x-skillshare-review-interval` | Skillshare |
+| Project files to compare | `x-skillshare-watch` | Skillshare |
+| Section search hints | `> Keywords:` | Skillshare, in the body |
+| Fixed brief content | `## Pinned` in the index | Skillshare, in the body |
+
+OKF has three status values. Superseded and archived are not among them: both
+are `deprecated`, so another OKF tool also knows the advice is retired.
+
+### Reading
+
+- One parser produces the metadata and the start of the body. Search, Brief,
+  Doctor, recap and the index use that result. Line numbers count from the top
+  of the file.
+- Frontmatter that is not valid YAML never hides a note. Doctor reports it.
+- A `stale_after` that cannot be read is reported, never treated as current.
+- A missing `verified` means unverified. An event before `generated.at` is
+  history and does not count.
+- `sources` is information for the reader. It never makes Skillshare open a
+  file. Only `x-skillshare-watch` does, and only inside the selected project.
+
+### Writing
+
+- Change only the lines of the affected keys. Unknown keys, comments, order,
+  line endings and the byte order mark stay as they are.
+- Read the result with the same parser before saving. Refuse the edit when the
+  state is not the expected one, for example with a one-line `{...}` block.
+- Never write `generated`, `verified`, an identity or a date nobody supplied.
+  Confirming a review moves `stale_after` only.
+- Never rewrite existing notes in bulk.
+
+### Replacements
+
+A new replacement is written in the old note's frontmatter:
+
+```yaml
+---
+type: guide
+status: deprecated
+superseded_by: ./new.md
+---
+```
+
+`type` is part of a complete OKF note. Skillshare adds only the two replacement
+keys and does not guess a type for a note that has none.
+
+This is the only replacement marker. A path is relative to the old note, or to
+the notes folder when it starts with `/`. Unsafe paths, missing notes, cycles
+and links to an index or log are reported and never redirect. Neither does a
+replacement that a declared folder leaves out as a draft: the old note stays
+visible with a warning until the new one can be found. A chain that ends at a note
+which is only `deprecated` has no current version: a declared folder leaves all of
+it out, and Doctor asks for newer advice or for an archive, not to revive the note. `superseded_by` without `status: deprecated`
+has no effect in OKF, so Doctor points it out and the note stays current.
+
+v0.38.10 read a `> Superseded by [new](new.md)` line instead. That line is now
+ordinary text: a note that uses it returns to search and Brief until its
+frontmatter says it is replaced. The release notes and the command reference
+must show the manual change:
+
+```diff
++---
++status: deprecated
++superseded_by: ./new.md
++---
++
+ # Old workflow
+-> Superseded by [New workflow](new.md)
+```
+
+### Folders that declare the format
+
+`index.md` with `okf_version` at the root is an explicit choice. There:
+
+- `index.md` and `log.md` at every level are navigation and history. Search and
+  Brief leave them out and report how many were skipped. A search includes them on request.
+- `draft` and unknown status values are left out in the same way.
+- `deprecated` alone, with no replacement and no archive date, is left out in the
+  same way. It is not an archive: restore refuses it, because Skillshare did not
+  retire it and cannot know what to put back.
+
+New notebooks declare it. A folder without the declaration keeps its behavior:
+file names alone never hide content, and `status: draft` in someone's own
+frontmatter is shown as a label only. Skillshare never adds the declaration to
+an existing index, and there is no setting to switch formats.
+
+## Index files
+
+- A new notebook gets `index.md` and `learned.md`. `INDEX.md` and `LEARNED.md`
+  keep working under their own names. Nothing is renamed.
+- Names come from the directory listing, so a disk that ignores case reports
+  the real one. When a folder holds both spellings, show both and refuse every
+  automatic index edit. Search keeps working, and the user can still write or
+  delete either file to merge them. A new second index is refused at the root, and
+  in subfolders of a folder that declares the format; elsewhere it can be a note.
+- A note linked from the `index.md` of its folder counts as listed.
+- Without an index, search and Brief work and Doctor does not ask for one. An
+  index that exists but cannot be read is still an error.
 
 ## 1. Archive and restore
 
@@ -25,17 +172,24 @@ skillshare extras memory recall "CI" --include-archived -p
 skillshare extras memory restore ci.md --version <hash> -p
 ```
 
-Store a recognizable top-level marker at the start of the file. Preserve the
-body and path. Require a nonempty single-line reason and record the date.
+Mark the note in its frontmatter and keep its body and path. Require a nonempty
+single-line reason and record the date.
 
-```md
-> Archived: 2026-12-31
-> Reason: Fixed upstream
+```yaml
+status: deprecated
+x-skillshare-archived-at: "2026-12-31"
+x-skillshare-archive-reason: "Fixed upstream"
 ```
 
-Protect INDEX.md and shared lesson collections from whole-file retirement.
+An earlier `status` value is kept in `x-skillshare-archived-status`, and restore
+puts it back. A note that had no frontmatter has none after restore.
+
+The frontmatter is the only archive marker. `> Archived:` and `> Reason:` lines
+from unreleased drafts of this feature are ordinary text.
+
+Protect the index and shared lesson collections from whole-file retirement.
 Reject stale versions, invalid transitions and unsafe paths without modifying
-the file. Restore removes only the generated prefix. A fenced example must
+the file. Restore removes only what archiving added. An example in the body must
 never change state. Keep archived notes inspectable in list, read and the
 dashboard with a clear status, reason, date, history filter and restore action.
 
@@ -81,7 +235,7 @@ Wait for the final job because the artifact upload can fail late.
 
 Distinguish explicit preference, observed result and inference. Prefer a stable
 link, command result or user statement. Use session references only when safe
-and available. Avoid private paths, credentials and transcript copies. Never
+and available. Avoid transcript copies. Never
 invent identifiers. Preserve evidence when consolidating older notes.
 
 ## 4. Evidence-aware retrospective and Dreaming
@@ -110,10 +264,39 @@ notes. Count net changes once, state the baseline and explain limitations such
 as untracked files or incomplete history. Never fetch or run repository hooks,
 external diff drivers or text conversion. Handle nested roots and unusual names.
 
-Without a reliable baseline report only observed recent file modification
-times, explicitly labelled. A checkout can change timestamps. Never fabricate
-creation, deletion or transition counts. Test both modes, empty periods,
+Without a reliable baseline use the change log when the folder keeps one, then
+file modification times. The log lists operations, not net changes, so the
+result carries its own mode. Each note appears once with its last state and its
+recorded events. A note no entry names is an observed file time only: the result
+does not say which tool changed it.
+
+With neither, report only observed recent file modification times, explicitly
+labelled. A checkout can change timestamps. Never fabricate
+creation, deletion or transition counts. Test all three modes, empty periods,
 invalid windows and scope isolation. Keep raw note bodies out of the recap.
+
+### Change log
+
+`log.md` at the root records what Skillshare did to a note: Creation, Update,
+Deprecation, Archive, Restore, Deletion and Move, with the date and the relative
+path. Link text is the path, so a deleted note's title does not stay behind.
+No text, reasons or absolute paths, and no entries about indexes or the log.
+Only updates of one note in a row on one day are merged.
+
+- `x-skillshare-log: true` in the root index turns it on. New notebooks have it.
+  `init --log` adds that key to an existing one, and never `okf_version`. It
+  checks the index and the log first and refuses an undeclared folder's own
+  `log.md`, two spellings, links and files it cannot add to. Set to `false`, the key
+  stops the log and still says whose file it is, so it can be turned on again.
+- While it is on, a new or moved note cannot take the name `log.md` at the root.
+- Putting a note back from a backup is a Restore. Git pulls, `extras collect` and
+  edits in other tools are not recorded, and the recap never guesses at them.
+- An entry is added after the note is saved, under the same lock, with a version
+  check and an atomic replacement. The rest of the file is kept byte for byte.
+  A failure never undoes the note; it is reported as `log_error`.
+- An entry makes no backup of its own.
+- Two computers that add entries on the same day meet as an ordinary Git
+  conflict. Merging them automatically is a separate plan.
 
 ## 6. Optional session evidence
 
@@ -131,21 +314,23 @@ session export I supplied." Two retries followed by a successful run support
 one incident. A copied summary adds no independent confirmation. With no
 export available, review saved notes only and label the fix unverified.
 
-## 7. Optional review intervals
+## 7. Optional review dates
 
 A reminder is a request for a human decision. Keep the note available to
 Recall and Brief until someone archives it or records a replacement.
 
-```markdown
-> Verified: 2026-12-01
-> Review after: 90d
+```yaml
+stale_after: "2027-03-01"
+x-skillshare-review-interval: 90d
 ```
 
-Use adjacent lines in a top-level quote. The editor offers 30, 60, 90 and
-180 days. On the due date, Doctor and the dashboard offer a review. Confirming
-updates only the date after a version check. The user may instead edit the
-advice or archive it with a reason. Ignore fenced examples and leave existing
-notes without a schedule alone.
+`stale_after` alone decides whether a review is due. The interval only gives the
+next date when the user confirms. The editor offers 30, 60, 90 and 180 days.
+From that date Doctor and the dashboard offer a review. Confirming moves the
+date after a version check: by the interval when the note has one, otherwise to
+the date the user picks. Skillshare does not guess a date. It leaves existing
+`verified` events alone and adds none, because nobody named who verified it. The user may instead edit the advice or archive it with a reason.
+Leave notes without a date alone.
 
 ## 8. Task reading preview and project evidence
 
@@ -157,20 +342,69 @@ notes without a schedule alone.
   Show the actual size of selected notes, the limit and omitted entries.
   The dashboard omits the trailing file list and keeps the task header separate.
   This is a preview, never evidence that an agent read a file.
-- A project note can opt in with `> Watch: README.md#Build` or
-  `> Watch: ui/package.json`. Doctor and recap check explicit project sources
+- A project note can opt in with `x-skillshare-watch`, a list of project files
+  such as `README.md#Build` or `ui/package.json`. Doctor and recap check those
   only. File times can change on checkout, so a reminder never retires advice.
 - During Dreaming, propose moving durable procedures to their task guide,
   universal constraints to project instructions and mechanical checks to tests.
   Preserve evidence. Get separate approval for project edits and any later
   note changes. No background process edits either source.
 
+## 9. Read-only folders
+
+Separate work, discussed in [#2161](https://github.com/runkids/skillshare/issues/2161).
+This proposal does not add the setting. It prepares for it: every write to the
+notes goes through `internal/memory`, reading never writes, and how notes are
+read does not depend on who may write them.
+
 ## Delivery and acceptance
 
-Ship these parts together. Exercise domain rules, CLI text and JSON, HTTP
-handlers, dashboard interactions and localized strings. Update command help,
-the built-in skill, review prompts, user documentation and matching translations.
-Include a runbook covering a bilingual note, archive and restore, both recap
-modes and a review with and without supplied evidence. Use synthetic fixtures.
-Verify the dashboard in a headless browser, run the repository checks and
-review the resulting diff. No real memory edits are needed for acceptance.
+Deliver in order, each stage reviewable on its own:
+
+1. Metadata parsing and editing, replacements, index names and folders, archive,
+   review dates and watched files, with their CLI, API, dashboard and docs.
+2. `log.md` and history without Git.
+3. Search quality, diagnostics, versions in results and performance baselines.
+   Acceptance covers more than Chinese and English. These queries miss today and
+   must find the note without a translation service or a third-party segmenter:
+
+   | Query | Note text |
+   |---|---|
+   | `デプロイを確認して` | `デプロイ` |
+   | `배포를 확인해 줘` | `배포` |
+   | `ค้นหาข้อมูล` | `ค้นหา` |
+   | `café` (composed) | `café` (decomposed), and the reverse |
+   | `جستجو،انتشار` | `جستجو` |
+
+   Whole words rank above parts, equal matches take turns between notes, and a
+   hit names where it matched and the older note it came through. These orders
+   apply to every folder; what a search leaves out still depends on the format.
+   There is no cache. One parser serves every note; making one per note took about
+   40% of what a search allocates. Medians for 10,000 notes in ms, with the range,
+   before and after this step:
+
+   | Benchmark | Before | After |
+   |---|---|---|
+   | Brief | 318 (284–682) | 265 (247–299) |
+   | Query `build` | 291 (246–389) | 236 (220–386) |
+   | Query `release` | 300 (240–357) | 248 (202–375) |
+   | Mixed-language query | 299 (236–406) | 268 (215–310) |
+   | Chinese query | 303 (260–379) | 261 (218–289) |
+
+   Allocations fell from 401–426 MB to 229–258 MB. One run on 2026-12-31: seven
+   interleaved rounds of three iterations, Go 1.26.10, linux/arm64 with 18 CPUs in
+   Docker on an Apple M5 Pro. The ranges overlap, so only the allocations show a
+   clear gain; other machines and disks will differ.
+4. Agent guidance, folder navigation and translations. The dashboard edits
+   frontmatter in fields through `PlanProperties`, so no YAML is written in
+   TypeScript; a form sends only what changed. A search result opens at its passage
+   and is not marked when the file changed since. The change log can be turned on
+   from Recent changes with the checks of `init --log`, without declaring the format.
+5. Compatibility, platforms and the full regression run.
+
+Existing notebooks are the main risk. Test each reader against notes written for
+v0.38.10, with and without frontmatter, in LF and CRLF, on disks that respect and
+ignore case. Exercise domain rules, CLI text and JSON, HTTP handlers, dashboard
+interactions and localized strings. Update command help, the built-in skill,
+review prompts, user documentation and matching translations. Use synthetic
+fixtures. No real memory edits are needed for acceptance.

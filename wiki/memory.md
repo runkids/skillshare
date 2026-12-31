@@ -6,24 +6,37 @@ Use when changing `internal/memory`, `extras memory`, memory reading guidance, o
 writes/deletes/moves, backups, index inspection/link append, and scope/hash-marked
 guidance. CLI `extras memory` and dashboard handlers share its store and existing
 extra source resolution. Initialization preserves notes and creates missing
-`INDEX.md`/`LEARNED.md`; the source-only extra requires no targets. Dashboard
-initialization requires both readable starters and the configured extra; note
-creation repairs missing starters before using the refreshed index. Unsupported
+`index.md`/`learned.md`; the source-only extra requires no targets. `library.go`
+finds root files by the name on disk, so `INDEX.md`/`LEARNED.md` keep working.
+Both spellings of an index, in any folder: report the conflict and offer no other
+fix for either (links, duplicates, review). Dashboard fixes send `repair: true`, which
+`RefuseRepair` rejects for them; undoing a fix is the user's own edit and is not refused; search works, and the user can write or delete either
+file to merge them. A new second index is refused at the root, and in subfolders of a
+declared library. No index is not a finding. Only an empty folder gets `okf_version: "0.3"` in its new index; it alone
+makes Recall and Brief leave out indexes, logs, drafts, unknown and bare
+`deprecated` statuses, counted in `skipped`. Unsupported
 notes remain listed and do not block valid notes. `PlanIndexLink` previews the exact append. Applying checks the index
 version and optional preview token, backs up the file and preserves a created
-note if linking fails. Broken links are reported without rewriting user-owned index sections.
+note if linking fails. Broken and archived links are reported for the index that holds them (subfolders only when
+declared); taking one out keeps the text beside it.
 The CLI and `handler_memory_tools.go` share request-scoped operations in
 `internal/memory`. `scanCatalog` visits readable and invalid notes once, resolves
 whole-note replacement chains, and discards bodies after each visitor. Recall
-ranks Markdown passages by task terms. Topics follow directory and heading
-ancestry with a matched-word fallback. For unspaced Han text, try at most
-32 adjacent pairs after full terms. Brief reuses that scan for ranked excerpts and current
+ranks Markdown passages by task terms, a whole word above a part of one, and
+gives equal matches one passage per note in turn. Topics follow directory and heading
+ancestry with a matched-word fallback. `fold` (NFC, lower case) makes text and query
+comparable. Without the full term, `task.go` tries at most 32 adjacent Han pairs and the
+longest shared stretch of Katakana, Hangul, Thai, Lao, Khmer and Burmese runs. The
+server sends `terms`, `missing` and `where`; the UI never splits a query itself.
+Only a search passes over a folder it cannot read; checks and lists fail.
+No cache: `BenchmarkMemorySearch` takes about 0.25 s and 230–260 MB of allocations for 10,000 notes (numbers and
+environment: `proposals/memory-lifecycle.md`, step 3). Requests share one Markdown parser, which keeps nothing of a note. Brief reuses that scan for ranked excerpts and current
 index links, reserving space for pinned guidance first. Brief sections
 report inclusion, topic, matched words and character counts. JSON also
-reports the budget, used characters and archived and superseded note counts. Repeated `exclude` keys skip optional
+reports the budget, used characters and archived, superseded and skipped note counts. Repeated `exclude` keys skip optional
 entries without counting them as budget omissions. Doctor groups normalized
 paragraphs by digest and reports index and replacement problems without writes.
-Project Doctor and recap check explicit `> Watch: file#Heading` quotes
+Project Doctor and recap check `x-skillshare-watch` entries (`file#Heading`)
 against the project root. A newer modification time or an unavailable source
 prompts manual review. A `source_missing` finding carries `reason: heading_missing`
 only after a successful read. Otherwise it reports `file_unavailable`.
@@ -41,38 +54,73 @@ Keep snapshot bodies and owner names out of operation logs.
 Prepared writes and deletions recheck the version after backup immediately before
 replacement/removal; new notes use exclusive creation to reject concurrent creates.
 
-A note is archived by an exact generated prefix at byte 0 (`> Archived:` date,
-`> Reason:` line, blank line, in the note's own line endings). `Archive` and
-`Restore` are versioned writes that add or strip only that prefix; `INDEX.md` and
-`LEARNED.md` are refused. Brief omits archived notes. Recall includes them only
+`parseMeta` is the only frontmatter reader; it returns the OKF v0.3 and flat
+`x-skillshare-*` keys, their problems and the body offset. `editMeta` changes whole
+lines of the named keys, reparses the result and refuses what it cannot edit safely.
+Unknown keys, comments, line endings and the BOM stay. Never write `verified`,
+`generated` or an unsupplied date, and never edit YAML in TypeScript. `PlanProperties` (`/api/extras/memory/metadata/plan`) does the same
+for the Properties form: a field left out keeps its lines, a new interval never moves an existing date, and
+removing a replacement names the status. There are no
+quote markers: `> Superseded by` from v0.38.10 is ordinary text.
+
+Superseded is `status: deprecated` with `superseded_by`. Archived is
+`status: deprecated` with `x-skillshare-archived-at`/`-archive-reason`. `Archive`
+and `Restore` are versioned writes of those keys only; an index and a lessons
+file are refused, and so is restoring a bare `deprecated`. Brief omits archived notes. Recall includes them only
 with `History.Archived`. Doctor skips their text comparison and reports index
 links to them as `archived_link`. `> Keywords:` quote lines in a section are
 retrieval hints parsed from the Markdown AST, so fenced examples stay prose.
-One top-level quote with adjacent `> Verified: YYYY-MM-DD` and `> Review after: 90d`
-lines opts a note into review. Doctor reports `review_due` starting on the verified
-date plus the positive interval in calendar days, using the host date. Archived
-notes and resolved replacements are skipped. No schedule, invalid dates, multiple
-schedules and fenced examples produce no reminder. The dashboard checks the
-revision and line before offering a versioned date-only edit. Due notes remain
-eligible for Recall and Brief. Search extracts keyword hints while splitting
+Doctor reports `review_due` once the moment in `stale_after` has passed: a plain date
+means midnight UTC, whatever the host's time zone. Archived notes, resolved replacements
+and notes that `skips` calls `deprecated` are left out, also of Watch; a note without a
+date is never stale. `x-skillshare-review-interval` only gives the next date. `PlanReview`
+(`/api/extras/memory/review/plan`) returns changed text for the dashboard to save
+with a version. Without an interval it asks for a date. The reminder does not
+change what Recall and Brief include. Search extracts keyword hints while splitting
 sections, leaving pinned Markdown unchanged.
 
 `Recap` reads note bodies locally but omits them from its report. It compares the tree
 with the last commit before the period through Git plumbing in `internal/gitenv`
 (no fetch, no prompt, blob sizes checked before reading). Partial clones,
-shallow history without a baseline, untracked folders and Git failures fall back to file modification
-times and name the reason as a limitation code.
+shallow history without a baseline, untracked folders and Git failures fall back to the
+change log (`log` mode: recorded operations, each note once with its events), then to file
+modification times, and name the reason as a limitation code. A note without an entry
+is `modified` with its file time only.
+
+`log.go` keeps the change log. `Write`, `Delete` and `Move` call `logChange` after the note is
+committed, under the same lock; a failure goes into `Note.LogError` (`log_error`) and
+never undoes the note. Only `x-skillshare-log: true` in a root index turns it on
+(`library.log`): new folders have it, `Init(root, true)` adds it after `checkLog`. Entries
+hold a date, an event and paths. Index, log and starter writes are not events. `addToLog` parses the
+file before and after and refuses anything but "the same entries plus this one". `RestoreBackup` wraps
+every **Backup → Files** restore (CLI and API) and logs it when `noteAt` places the file in a
+memory folder. A new way to change a note must go through these functions, or the log misses
+it; `extras collect` and Git pulls do.
+
+Sensitive information: `privacyRule` opens every guidance block, and `agentPrompt`
+(`ui/src/components/memory/memoryView.ts`) puts `memory.privacyRule` before every copied
+text; Brief has one line instead. A new prompt must go through it. A copied text names a folder
+only by the server's `root_label`, `project_label` or `projectLabel` (`memory.PathLabel`), which
+is empty for a private or credential-like path; the text then says how to find it. `audit.AddsSecret` compares the text before and after a write
+with the built-in `hardcoded-secret-*` rules, whatever the user's audit settings, and a few
+plain forms that audit scans do not use. Each line of a private key counts, so replacing a key
+is an addition. `refuseSecret` calls it in `Write`, `Move`, `Archive`
+and handoffs before anything is written, and `RestoreBackup` on the content it is about to
+write (`RestoreFileBackupIf`). Only what a write adds counts, so a value can be taken out.
+Errors go through `SafeError`, logged names and messages through `Loggable`/`LoggableArgs`. Agents that
+edit files directly bypass all of this, and personal data is not detected.
 
 `Note` includes the file's UTC `modified_at` and a `starter` flag for content that
-exactly matches an untouched built-in starter. The dashboard lists up to four
+exactly matches an untouched built-in starter, old or new. The dashboard lists up to four
 recently modified readable non-starter notes and links to the existing Memory
 browser; its summary uses the unfiltered notes even while searching.
 The dashboard uses `/api/extras/memory/recent`: it counts entries from metadata
-and reads at most the two starters and four recent candidates. The full list and
+and reads the root index and lessons file, each in every spelling found, plus at most four
+recent candidates. The full list and
 content APIs remain available to the Memory browser. More actions switches between source and preview.
 
 `memory.Instructions` generates CLI and dashboard guidance for both modes.
-It keeps the initial index read, scopes recall and explains both handoff scopes.
+It names the index as it is on disk (or says there is none, or two), scopes recall and explains both handoff scopes.
 Brief and doctor are optional. Agents can read Markdown
 directly without CLI access. Existing blocks go through the normal review flow.
 
@@ -107,7 +155,8 @@ Intact outdated blocks can be updated after review; modified/malformed blocks
 are protected. Non-UTF-8 instruction files are reported as broken/unsupported
 and skipped without rewriting their bytes; instruction files have no size
 cap, and known character limits are review warnings. Guidance paths inside a project are relative to the project root;
-external sources remain absolute. GET reports file-based configuration state,
+other folders start with `~/`, and one outside home is
+described by the command that prints it (`folderName`), so a committed file holds no private path. GET reports file-based configuration state,
 never agent reads. Fresh-session read events provide manual verification only.
 
 The Memory tab opens with a manual save/read/cleanup check, a task preview with
