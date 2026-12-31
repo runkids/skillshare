@@ -7,6 +7,10 @@ import (
 )
 
 func TestInstructionsProjectPathIsRelativeToProjectRoot(t *testing.T) {
+	// The sandbox uses /tmp as HOME. Keep the external notes outside both roots.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	project := filepath.Join(t.TempDir(), "repo")
 	got := Instructions(filepath.Join(project, ".skillshare", "extras", "memory"), project, ModePassive)
 	if !strings.Contains(got, "`.skillshare/extras/memory` (relative to the project root)") || strings.Contains(got, project) {
