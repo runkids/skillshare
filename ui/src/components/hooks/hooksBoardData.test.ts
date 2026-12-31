@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HookEntry } from '../../api/hooks';
 import type { HookCatalog } from './hookCatalog';
-import { wireBinding } from './hooksBoardData';
+import { shareRows, wireBinding } from './hooksBoardData';
 
 const ev = (name: string, matcher = false) => ({ name, description: '', matcher });
 const catalog: HookCatalog = {
@@ -40,5 +40,24 @@ describe('wireBinding', () => {
   it('refuses when a field would be dropped', () => {
     const e = entry('PostToolUse', { ...command, statusMessage: 'Formatting' });
     expect(wireBinding(catalog, e, {}, 'gemini')).toBeUndefined();
+  });
+});
+
+describe('shareRows', () => {
+  it('leaves groups that fit alone', () => {
+    expect(shareRows([6, 8], 14)).toEqual([6, 8]);
+  });
+
+  it('gives a large group what a small one does not need', () => {
+    expect(shareRows([4, 60], 14)).toEqual([4, 10]);
+    expect(shareRows([60, 4], 14)).toEqual([10, 4]);
+  });
+
+  it('splits the rows between two large groups', () => {
+    expect(shareRows([40, 60], 14)).toEqual([7, 7]);
+  });
+
+  it('keeps room for a hook and the row below it on a very low canvas', () => {
+    expect(shareRows([40, 60], 2)).toEqual([3, 3]);
   });
 });
