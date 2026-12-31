@@ -22,6 +22,8 @@ export interface MemoryNote extends LogFailure {
   archive_reason?: string;
   /** The server refuses to archive this file: an index, the lessons file or the log. */
   kept?: boolean;
+  /** The note seems to hold a credential. Its title is its path then, and searches and the map leave it out. */
+  sensitive?: boolean;
   /** What the note's frontmatter says. Left out when it has none. */
   metadata?: MemoryMetadata;
 }
@@ -193,7 +195,7 @@ export interface MemorySearch {
   hits: MemoryRecallHit[];
   /** Why there are no hits. */
   state?: 'missing' | 'empty' | 'no_match';
-  /** All notes left out, by reason. */
+  /** All notes left out, by reason. `sensitive` ones seem to hold a credential and are never searched. */
   skipped?: Record<string, number>;
   /** Those of them, and archived or superseded ones, that hold every term. */
   left_out?: Record<string, number>;
@@ -223,7 +225,12 @@ export interface MemoryFinding {
     | 'duplicate'
     | 'replacement'
     | 'source_changed'
-    | 'source_missing';
+    | 'source_missing'
+    /** An old `> Superseded by` line, which no longer means anything. `start` and `end` name it. */
+    | 'legacy_replacement'
+    /** The note seems to hold a credential, so searches leave it out. */
+    | 'sensitive_note';
+  /** `[hidden]` when the path itself seems to hold a credential. */
   path: string;
   /** `days` is the note's own interval; without one the next date is the reader's to choose. */
   review?: { due: string; days?: number; version: string };

@@ -380,6 +380,15 @@ one, tell the user, name the file only if its name is not sensitive, and offer t
 take it out. The value remains in local backups and Git history, so advise the user
 to revoke or replace it. A backup that would bring it back is not restored.
 
+`recall` and `brief` leave out notes that seem to hold a credential, pinned entries
+included; `skipped.sensitive` counts them and no flag adds them. Tell the user when
+it is not zero. A search or task that contains a credential is refused: rephrase it
+without the value. `doctor` reports `sensitive_note` with a path or `[hidden]`. With
+`git_root: extras` or `root`, `commit` and `push` stop, dry runs included, when a
+memory note or instruction file seems to hold one. `push` also checks commits that
+are not on the remote yet, so deleting the file in a later commit is not enough. Ask the user before rewriting any. Direct Git commands are not
+checked, so never use them to get past a refusal.
+
 ### Find and check notes
 
 Check the root index for inline notes. For a large or unknown index, look for relevant
@@ -448,7 +457,8 @@ Knowledge Format (OKF) v0.3 keys and keeps every key it does not know. Never inv
 | `x-skillshare-watch` | Project files or headings to compare with |
 
 Notes from v0.38.10 with a `> Superseded by [New](new.md)` line are current again:
-that line is ordinary text now. With approval, move it into the frontmatter.
+that line is ordinary text now, and `doctor` reports it as `legacy_replacement`.
+Convert it only as [the review steps](memory-review.md#old-replacement-lines-and-credentials) say.
 
 ### Retire and review notes
 

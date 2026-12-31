@@ -247,7 +247,8 @@ func (s *Server) handleRestoreFileBackup(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	saved, log, err := memory.RestoreBackup(path, body.ID, body.Unlink)
+	root, _ := s.memoryRoot()
+	saved, log, err := memory.RestoreBackupIn(root, path, body.ID, body.Unlink)
 	args := map[string]any{"action": "restore-file", "path": memory.Loggable(path), "id": memory.Loggable(body.ID), "scope": "ui"}
 	if err != nil {
 		var linkErr *syncpkg.FileBackupLinkError

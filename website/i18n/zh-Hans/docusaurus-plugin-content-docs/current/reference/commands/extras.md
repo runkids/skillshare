@@ -53,7 +53,7 @@ project 为 `.skillshare/extras/memory/`；沿用现有 extras source 覆盖设�
 
 Recall 直接搜索本地 Markdown，无需数据库。查询不区分大小写，按空白和常见标点分词。子章节可通过上级标题补足关键词。完整词优先于相邻汉字的部分匹配。同分时按标题、关键词提示、路径和行号排序。开发测试用模拟笔记评估检索质量。
 
-摘要 JSON 的 `budget` 和 `used` 分别为上限与返回文本的 Unicode 字符数。`archived` 和 `superseded` 统计当前文件夹内已归档和已被替代的笔记，`skipped` 按原因统计已声明文件夹跳过的内容。匹配段落包含主题 `topic` 和匹配词 `matched`。
+摘要 JSON 的 `budget` 和 `used` 分别为上限与返回文本的 Unicode 字符数。`archived` 和 `superseded` 统计当前文件夹内已归档和已被替代的笔记，`skipped` 按原因统计其他略过的笔记。匹配段落包含主题 `topic` 和匹配词 `matched`。
 
 仅限项目记忆。在 `x-skillshare-watch` 中列出项目文件，例如 `README.md#Build` 或 `ui/package.json`。使用相对于项目根目录的路径和完整标题。若文件比笔记新，`doctor` 和 `recap` 会显示 `source_changed`。无法确认文件或章节时显示 `source_missing`。章节检查仅读取 1 MiB 以内的 UTF-8 Markdown，跳过符号链接和隐藏路径。切换版本可能改变时间戳，保存笔记会重置比较基准。这两种结果都不会隐藏或更改笔记。
 
@@ -79,9 +79,12 @@ skillshare extras memory doctor --suggest --json -p
 
 第二道检查：如果变更加入了看起来像 token、私钥、`password: <值>`、`Authorization: Bearer <值>` 或带有登录信息的网址，CLI 和仪表板会拒绝保存这份笔记、文件名、归档原因或交接。错误信息、`log.md` 和操作日志都不会重复那个值。`$TOKEN`、`${VAR}` 这类引用，以及 `your_password_goes_here` 这类明确的占位文字可以通过。交接会记录项目的路径，因此路径看起来像凭据时也会拒绝保存。已经含有敏感值的笔记仍然可以编辑，你也可以把值去掉。如果恢复备份会把那个值带回笔记，恢复会被拒绝，备份则保留。
 
+已经看起来含有凭据的笔记，`recall` 和 `brief` 会整篇略过，包括 `## Pinned` 里的条目，没有标志可以加回来。`skipped.sensitive` 是这类笔记的数量。搜索词或任务本身含有凭据时会被拒绝。`doctor` 以 `sensitive_note` 报告，只列出路径；问题出在文件名时则显示 `[hidden]`。`git_root` 设为 `extras` 或 `root` 时，只要要分享的记忆笔记或指令文件看起来含有凭据，`commit` 和 `push` 就会停止，加上 `--dry-run` 也一样。
+
 这道检查有限制：
 
 - Agent 或编辑器直接修改文件时，不会经过这道检查。
+- 你自己运行的 Git 命令不会经过这道检查。
 - 它无法认出所有秘密，也不会检查个人数据。
 - 已经去掉的值仍然在本机备份和 Git 历史里。请撤销或更换它。
 
@@ -128,7 +131,7 @@ v0.38.10 会读取 `> Superseded by [Current workflow](workflow.md)` 这一行�
 -> Superseded by [Current workflow](workflow.md)
 ```
 
-要找出这些笔记，执行 `skillshare extras memory list --search "> Superseded by"`。
+`doctor` 会把这类笔记报告为 `legacy_replacement`，并附上行号。它不会改动笔记：请先确认指向的笔记仍是现行内容。你也可以执行 `skillshare extras memory list --search "> Superseded by"`。
 
 多人共用文件夹时，请先让所有人更新：v0.38.10 会把已被取代和已归档的笔记当成现行内容，在那里运行 `init` 还会多出第二份索引 `INDEX.md`。
 :::
@@ -179,7 +182,7 @@ x-skillshare-archive-reason: "Runner retired"
 | `where` | `heading`、`path`、`keywords`（也包含标签、标题与描述）、`frontmatter`、`text`，或代表上层标题的 `context` |
 | `replaces`, `via` | 这篇笔记取代的旧笔记。只有旧笔记匹配时才有 `via`，此时 `matched` 和 `where` 描述的是旧笔记 |
 | `state` | 没有结果时：`missing`（没有文件夹）、`empty`（还没有笔记）或 `no_match` |
-| `skipped`, `left_out` | 按原因列出所有跳过的笔记，以及其中匹配所有关键词的笔记：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated` 或 `status`。`skipped` 不计入已归档或已取代的笔记 |
+| `skipped`, `left_out` | 按原因列出所有跳过的笔记，以及其中匹配所有关键词的笔记：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated`、`status` 或 `sensitive`。`skipped` 不计入已归档或已取代的笔记，`left_out` 不计入 `sensitive` 笔记 |
 | `unreadable` | 无法读取的文件，文件夹以 `/` 结尾。其余内容仍会搜索 |
 
 文本输出会用文字说明相同的信息。`brief` 把这些提示写到标准错误，因此输出可以直接粘贴。

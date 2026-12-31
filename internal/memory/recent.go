@@ -38,6 +38,7 @@ func recent(root string, read func(string, string) (Note, error)) (Overview, err
 		note, err := read(root, name)
 		readable = readable && err == nil
 		if err == nil {
+			note.Sensitive = sensitiveNote(note)
 			note.Content = ""
 			starters[name] = note
 			keepsLog = keepsLog || note.Metadata != nil && note.Metadata.log == "true" && strings.EqualFold(name, indexName)
@@ -92,8 +93,14 @@ func recent(root string, read func(string, string) (Note, error)) (Overview, err
 				continue
 			}
 		}
-		note.Content = ""
-		result.Notes = append(result.Notes, note)
+		if !cached {
+			note.Sensitive = sensitiveNote(note)
+		}
+		safe, ok := listingNote(note, "")
+		if ok {
+			safe.Content = ""
+			result.Notes = append(result.Notes, safe)
+		}
 	}
 	return result, nil
 }

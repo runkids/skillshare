@@ -61,6 +61,8 @@ Skillshare 會略過 Python 快取（`__pycache__/` 和 `*.pyc`），不會顯�
 
 如果你把某個 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到這個 Git 儲存庫之外，而 commit 會從儲存庫中刪除它的檔案，`commit` 會在 stage 任何內容之前中止。`--dry-run` 同樣適用。請參閱[如何繼續](/docs/troubleshooting/common-errors#source-moved-out-of-git)。
 
+`git_root` 設為 `extras` 或 `root` 時，如果記憶筆記或指令檔看起來含有憑證，`commit` 也會停止，加上 `--dry-run` 也一樣。它會列出檔案，但不顯示那個值。請拿掉那個值並撤銷它。你自己執行的 Git 指令不會經過這道檢查。請參閱[敏感資訊](./extras.md#sensitive-information)。
+
 ## Prerequisites
 
 你的 skills source 目錄必須是一個 git repository：

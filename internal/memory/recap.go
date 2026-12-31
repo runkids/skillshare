@@ -202,8 +202,17 @@ func Recap(root, project string, days int, now time.Time) (RecapReport, error) {
 	}
 	// Two notes that had one path stay in the order of the log.
 	sort.SliceStable(report.Changes, func(i, j int) bool { return report.Changes[i].Path < report.Changes[j].Path })
-	for _, change := range report.Changes {
+	for i, change := range report.Changes {
+		report.Changes[i].Path = Loggable(change.Path)
+		if change.From != "" {
+			report.Changes[i].From = Loggable(change.From)
+		}
 		report.Counts[change.Kind]++
+	}
+	for _, limit := range report.Limitations {
+		for i, path := range limit.Paths {
+			limit.Paths[i] = Loggable(path)
+		}
 	}
 	if report.Suggestions, err = Doctor(root, project); err != nil {
 		return RecapReport{}, err

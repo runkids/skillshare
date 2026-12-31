@@ -15,6 +15,7 @@ import { findingText } from './findingText';
 import {
   findingKey,
   bundleUnlisted,
+  HIDDEN_PATH,
   groupFindings,
   isSourceFinding,
   memoryErrorMessage,
@@ -84,7 +85,13 @@ export default function ChecksDialog({
   const [undo, setUndo] = useState<Record<string, NoteChange[]>>({});
   // The same button fixes the next finding once this one is done.
   const { moved, confirm } = useSecondPress();
-  const work = useNoteFix(open ? current : undefined, notes);
+  // A fix is shown as the text it changes. While a note seems to hold a credential, none is.
+  const sensitive = new Set(findings.flatMap((f) => (f.code === 'sensitive_note' ? f.path : [])));
+  const held =
+    open &&
+    current.code !== 'sensitive_note' &&
+    [...current.paths, current.target ?? ''].some((path) => sensitive.has(path));
+  const work = useNoteFix(open && !held ? current : undefined, notes);
   const { fix, fixes } = work;
   const text = current && findingText(current, notes, t);
   // Its label names the fix and it waits with a spinner: it glides to each width.
@@ -111,7 +118,7 @@ export default function ChecksDialog({
   const change = open ? fix?.changes[0] : undefined;
   // A reminder about a project file has no fix. Its note is shown as it is, so the line that names
   // the file can be read here; the project file itself is never read.
-  const source = open && there && isSourceFinding(current) ? current : undefined;
+  const source = open && there && !held && isSourceFinding(current) ? current : undefined;
   const noted = useQuery({
     queryKey: queryKeys.memory.content(source?.path ?? ''),
     queryFn: () => api.readMemoryNote(source!.path),
@@ -148,6 +155,8 @@ export default function ChecksDialog({
       <div className="grid flex-1 place-items-center p-10 text-center text-[13px] text-ink-3">
         {(open && work.loading) || (source && noted.isPending) ? (
           <Spinner />
+        ) : held ? (
+          t('memory.fix.sensitive_note.first')
         ) : open ? (
           t(fixes.length > 0 ? 'memory.review.choose' : 'memory.check.byHand')
         ) : (
@@ -285,8 +294,10 @@ export default function ChecksDialog({
                     >
                       {fixed
                         ? t('memory.check.fixed')
-                        : f.path === f.target
-                          ? f.path
+                        : f.path === HIDDEN_PATH || f.path === f.target
+                          ? f.path === HIDDEN_PATH
+                            ? null
+                            : f.path
                           : f.paths.join(t('instructions.shared.listSep'))}
                     </span>
                   </span>

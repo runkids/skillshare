@@ -72,6 +72,9 @@ const isLog = (path: string, index?: MemoryIndex) =>
     ? !!(index?.log || index?.declared)
     : !!index?.declared && /\/log\.md$/i.test(path);
 
+/** The notes that are drawn. The links of a note that seems to hold a credential are not read. */
+export const mapNotes = (notes: MemoryNote[]) => notes.filter((note) => !note.sensitive);
+
 /** What links to what, how far each note is from the index, and what stands in the middle of each folder. */
 export function buildGraph(
   notes: MemoryNote[],
@@ -80,7 +83,7 @@ export function buildGraph(
   { due, retired }: { due?: ReadonlySet<string>; retired?: readonly string[] } = {},
 ): NoteGraph {
   const gone = new Set(retired);
-  const nodes = notes.map((note, at): GraphNode => ({
+  const nodes = mapNotes(notes).map((note, at): GraphNode => ({
     at,
     path: note.path,
     title: titleOf(note),
@@ -101,7 +104,7 @@ export function buildGraph(
   }));
   const at = new Map(nodes.map((n) => [n.path, n.at]));
   const middle = at.get(index?.path ?? '') ?? -1;
-  // What an unreadable index leads to is not known.
+  // What an unreadable index leads to is not known, nor one that seems to hold a credential.
   const root = nodes[middle]?.note.invalid ? -1 : middle;
 
   const edges: GraphEdge[] = [];

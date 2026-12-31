@@ -16,12 +16,12 @@ import DialogShell from '../../DialogShell';
 import Spinner from '../../Spinner';
 import { useToast } from '../../Toast';
 import MapFoot from '../../relation-map/MapFoot';
-import { memoryErrorMessage } from '../memoryView';
+import { memoryErrorMessage, takesLinks } from '../memoryView';
 import { useLogWarning } from '../useLogWarning';
 import GraphFolders from './GraphFolders';
 import GraphPanel from './GraphPanel';
 import { GraphView } from './graphView';
-import { buildGraph, reach } from './noteGraph';
+import { buildGraph, mapNotes, reach } from './noteGraph';
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
@@ -161,11 +161,12 @@ export default function MemoryGraphDialog({
     setWalk(walk ? '' : 'going');
   };
 
+  const count = mapNotes(notes).length;
   const canAdd =
     !!node &&
     !stale &&
     !!index?.version &&
-    !index.conflict &&
+    takesLinks(index, notes) &&
     !node.past &&
     node.path !== index.path &&
     (node.lost || index.unindexed.includes(node.path));
@@ -208,8 +209,8 @@ export default function MemoryGraphDialog({
             <>
               {t('memory.graph.title')}
               <small className="text-[13px] font-normal text-ink-2">
-                {t(plural('memory.noteCount', notes.length), {
-                  count: notes.length.toLocaleString(),
+                {t(plural('memory.noteCount', count), {
+                  count: count.toLocaleString(),
                 })}
               </small>
             </>

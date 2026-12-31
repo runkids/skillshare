@@ -23,6 +23,9 @@ import {
   topicAbove,
   recapGroups,
   recapLimits,
+  skippedNotes,
+  takesLinks,
+  searchErrorMessage,
   recallExcerpt,
   statusText,
   titleOf,
@@ -39,6 +42,9 @@ it('counts the matching notes that are left out by the switch that adds them', (
     all: 7,
   });
   expect(leftOut(undefined).all).toBe(0);
+  // Nothing can add a note that seems to hold a credential, so no switch counts it.
+  expect(leftOut({ sensitive: 2, draft: 1 })).toMatchObject({ inactive: 1, all: 1 });
+  expect(skippedNotes({ sensitive: 2, draft: 1, index: 1 })).toEqual({ sensitive: 2, inactive: 2 });
 });
 
 it('marks terms whatever their case, prefers the longer one and takes symbols literally', () => {
@@ -375,6 +381,12 @@ it('finds the line an edit starts at only in the note opened, as it was read', (
   expect(
     editLine('---\nx-skillshare-watch: docs/ci.md\n---\n', 'INDEX.md', { finding: watch }),
   ).toBeUndefined();
+  // An old replacement mark is shown only while that line still is one.
+  const legacy = finding('legacy_replacement', 'old.md', { start: 3 });
+  expect(editLine('# Old\n\n> Superseded by [New](new.md)\n', 'old.md', { finding: legacy })).toBe(
+    3,
+  );
+  expect(editLine('# Old\n\ntext\n', 'old.md', { finding: legacy })).toBeUndefined();
   // A finding with a line of another kind says nothing reliable about where to edit.
   expect(
     editLine('a\nb\n', 'ci.md', { finding: finding('replacement', 'ci.md', { start: 2 }) }),
@@ -470,4 +482,28 @@ it('tells an agent how to find a folder that is not named', () => {
   expect(agentPrompt('Read <root>/a.md.', en)).toContain('list --json -g`');
   expect(agentPrompt('In <project>.', en)).toContain('handoff -g --json`');
   expect(agentPrompt('Read ~/a.md.', en)).not.toMatch(/<root>|<project>/);
+});
+
+it('says that a search with a credential was refused, not that a save was', () => {
+  const secret = new ApiError(400, 'server text', { code: 'memory_secret' });
+  expect(searchErrorMessage(secret, en)).toBe(en('memory.error.secretSearch'));
+  expect(memoryErrorMessage(secret, en)).toBe(en('memory.error.secret'));
+});
+
+it('lists the notes whose names are kept back once', () => {
+  const nameless = finding('sensitive_note', '[hidden]');
+  const named = finding('sensitive_note', 'a.md');
+  expect(bundleUnlisted([nameless, named, { ...nameless }])).toEqual([nameless, named]);
+});
+
+it('adds nothing to an index that needs a repair first', () => {
+  const index = { path: 'index.md', version: 'v', unindexed: [], broken_links: [] };
+  const list = [{ path: 'index.md', title: 'index.md', version: 'v' }];
+  expect(takesLinks(index, list)).toBe(true);
+  expect(takesLinks(index, [{ ...list[0], sensitive: true }])).toBe(false);
+  // Another note with a credential does not stand in the way.
+  expect(takesLinks(index, [...list, { ...list[0], path: 'a.md', sensitive: true }])).toBe(true);
+  expect(takesLinks({ ...index, conflict: ['INDEX.md', 'index.md'] }, list)).toBe(false);
+  expect(takesLinks({ ...index, version: '' }, list)).toBe(false);
+  expect(takesLinks(undefined, list)).toBe(false);
 });

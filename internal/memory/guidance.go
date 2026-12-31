@@ -118,7 +118,7 @@ func toolGuidance(scope string) string {
 		"Before saving, pipe the draft to `skillshare extras memory write <path> --from - --preview --json %[1]s`. For edits add `--version <hash from show>` and, for a body excerpt, `--lines A:B` with just its replacement. "+
 		"Inspect matches. Ask before merging or archiving. Once authorized, repeat with identical input without `--preview`, then verify. On conflict re-read and reassess. "+
 		"If the CLI is unavailable, search permitted Markdown directly and propose edits. Never bypass a refusal or switch folders. "+
-		"Skip a note whose frontmatter says `status: deprecated`, even if linked; if it also has `superseded_by`, read that note instead. If its `stale_after` date has passed, verify it before relying on it.", flag)
+		"Always skip archived notes and follow valid replacements. If the root index declares `okf_version`, skip notes with `status: deprecated`, even if linked. Otherwise verify a bare deprecated status before using the note. Review `legacy_replacement` warnings before proposing migrations for approval. Never quote sensitive values. If its `stale_after` date has passed, verify it before relying on it.", flag)
 }
 
 // folderGuidance names the files as they are on disk, so an agent neither

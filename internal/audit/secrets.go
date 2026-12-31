@@ -77,6 +77,30 @@ func looksRandom(value string) bool {
 	return false
 }
 
+// The shortest token in the built-in rules is 15 characters (xox?- and ten
+// characters). Plain assignments and auth headers need at least 20. URL
+// credentials and private key headers have their own mandatory literals.
+// Only split on characters absent from all those token alphabets. In particular,
+// non-ASCII bytes may participate in Unicode case folding.
+func possibleCredential(text string) bool {
+	if strings.Contains(text, "-----BEGIN ") || (strings.Contains(text, "://") && strings.Contains(text, "@")) {
+		return true
+	}
+	run := 0
+	for _, ch := range text {
+		switch ch {
+		case ' ', '\n', '\t', '\r', '(', ')', '[', ']', '<', '>', '"', ':', ',':
+			run = 0
+		default:
+			run++
+			if run >= 15 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // credentials counts each value found in text.
 func credentials(rules []rule, text string) map[string]int {
 	found := map[string]int{}
@@ -124,6 +148,10 @@ func AddsSecret(before, after string) bool {
 	rules, err := secretRules()
 	if err != nil {
 		return true
+	}
+	// Fall back to the full scan if the set of shipped rules grows.
+	if len(rules) == 10 && len(plainForms) == 4 && !possibleCredential(after) {
+		return false
 	}
 	found := credentials(rules, after)
 	if len(found) == 0 {

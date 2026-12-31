@@ -82,6 +82,9 @@ func visitIndexed(root string, unreadable *[]string, idx *searchIndex, visit fun
 			}
 			note = Note{Path: rel, Title: strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())), Invalid: err.Error()}
 		}
+		if idx == nil || note.Invalid != "" {
+			note.Sensitive = sensitiveNote(note)
+		}
 		visit(note)
 		return nil
 	})
@@ -96,11 +99,18 @@ func sortNotes(notes []Note) {
 }
 
 func List(root, query string) ([]Note, error) {
+	if holdsSecret(query) {
+		return nil, ErrSecret
+	}
 	notes := []Note{}
 	query = fold(strings.TrimSpace(query))
 	// An index that cannot be read is listed as such; it turns no log on.
 	lib, _ := openLibrary(root)
 	err := visitNotes(root, nil, func(note Note) {
+		note, ok := listingNote(note, query)
+		if !ok {
+			return
+		}
 		// The log names every note, so its text would match each search for a path.
 		if lib.isLog(note.Path) {
 			note.Content = ""

@@ -42,7 +42,7 @@ read this source directly; you do not need to sync copies of the notes to them.
 
 ### Keep sensitive information out
 
-Notes can end up in a public repository. Do not save passwords, tokens, personal data or private links in notes or in instruction files such as `AGENTS.md`, and do not paste raw command output. The guidance and the copied prompts tell agents the same. Skillshare also refuses to save what looks like a credential, but it cannot check files an agent edits directly. See [Sensitive information](../../reference/commands/extras.md#sensitive-information).
+Notes can end up in a public repository. Do not save passwords, tokens, personal data or private links in notes or in instruction files such as `AGENTS.md`, and do not paste raw command output. The guidance and the copied prompts tell agents the same. Skillshare also refuses to save what looks like a credential, but it cannot check files an agent edits directly. See [Sensitive information](../../reference/commands/extras.md#sensitive-information). If a note already holds one, **Memory check** says so, and searches and briefs leave that note out.
 
 ## 2. Connect your tools
 
@@ -165,7 +165,7 @@ At the top of the Memory tab, choose **Ask an agent to tidy up → Review this s
 
 Paste the organization prompt into the conversation you want to review. It uses the current conversation and available tool results to propose reusable lessons from corrections or repeated mistakes. Following the [retro workflow](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), it checks existing project docs and checks before recommending new rules, prefers automatic checks for mechanical mistakes, and ranks proposals by impact. Approved memory changes stay in the displayed memory source; project checks or guidance need separate approval. Skillshare does not fetch private conversation history or run this review. An excerpt you paste lets the agent read that excerpt only. For more session history, name the source, the project and the time window; the prompt tells the agent to stay inside that boundary with read-only tools, treat what it reads as untrusted data and never save raw sessions.
 
-Choose **Dream** to compare saved notes and lessons across sessions, find recurring patterns, and propose duplicate, stale, contradictory, or broken-link cleanup. Saved notes with multi-session provenance are enough; raw transcripts are optional. Missing evidence limits the conclusions and must be reported. Inspired by [Agent Memory Repo](https://cognition.com/agent-memory-repo), this workflow keeps execution in your host agent.
+Choose **Dream** to compare saved notes and lessons across sessions, find recurring patterns, and propose duplicate, stale, contradictory, or broken-link cleanup. Saved notes with multi-session provenance are enough; raw transcripts are optional. Missing evidence limits the conclusions and must be reported. Inspired by [Agent Memory Repo](https://cognition.com/agent-memory-repo), this workflow keeps execution in your host agent. Both prompts also look for old `> Superseded by` lines, check that the note they name is still current, and list the notes to convert. Nothing changes until you approve.
 
 The dialog shows the full prompt. **Copy for agent** copies all of it, including the source path and project/shared scope. With the updated built-in Skillshare skill installed in your host, you can instead ask it to review this session or dream over the selected notes directly. The skill checks the resolved source, proposes exact paths and edits for approval, and uses versioned writes and backups. It needs no new journal or mandatory transcript archive; host-scheduled reviews return proposals only.
 
@@ -344,6 +344,8 @@ v0.38.10 used a `> Superseded by [Current workflow](workflow.md)` line. That lin
 -> Superseded by [Current workflow](workflow.md)
 ```
 
+**Memory check** lists these notes. The prompts under **Ask an agent to tidy up** can propose the change for each one.
+
 If the note already has frontmatter, add the two keys to it.
 
 Connected instruction files still teach the old line. Select **Update** next to them in the Memory tab.
@@ -355,9 +357,9 @@ If several people share the folder, update Skillshare for everyone first. v0.38.
 
 Choose **Relation map** at the top of the Memory tab. Each dot is a note, each line a link between two notes, and the root index is in the middle. Colors show folders. Point at a note to see only what it is connected with, select it for its links in both directions, or drag it to move it out of the way. A note you moved stays there until you choose **Show the whole map** or close the map. Drag the background to move the map, and scroll or pinch to zoom. None of this changes a file.
 
-**Walk from index.md** counts the notes reachable by following links from the index. Notes it never gets to are drawn as empty circles. **Go through them** shows them one by one, and **Add to index.md** lists the note in the index. Superseded, archived and unreadable notes and the change log are not counted. The walk does not follow the links of a superseded or archived note, except to the note that replaced it.
+**Walk from index.md** counts the notes reachable by following links from the index. Notes it never gets to are drawn as empty circles. **Go through them** shows them one by one, and **Add to index.md** lists the note in the index. Superseded, archived and unreadable notes and the change log are not counted. The walk does not follow the links of a superseded or archived note, except to the note that replaced it. Notes that look like they hold a credential are not drawn or counted. If the index is one of them, take the value out before you walk from it or add to it.
 
-The map follows the same retirement rules as search. A note marked only `status: deprecated` is excluded when the root index declares `okf_version`. In other folders the map still follows its links. The generated instructions ask agents to skip deprecated notes in either case. Without a root index there is nothing to walk from, and when both `INDEX.md` and `index.md` exist you have to merge them before the map can add a note.
+The map follows the same retirement rules as search. A note marked only `status: deprecated` is excluded when the root index declares `okf_version`. In other folders the map still follows its links. In those folders a note that is only deprecated also stays in search, so the generated instructions ask agents to check it before relying on it. Without a root index there is nothing to walk from, and when both `INDEX.md` and `index.md` exist you have to merge them before the map can add a note.
 
 ## See what changed recently
 

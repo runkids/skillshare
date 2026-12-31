@@ -62,6 +62,8 @@ If `git_root` was changed but the git repo still lives in another scope's direct
 
 If you moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp` names) out of this Git repository, `commit` stops before staging anything when committing would delete the source's files from the repository. This also applies to `--dry-run`. See [how to continue](/docs/troubleshooting/common-errors#source-moved-out-of-git).
 
+With `git_root` set to `extras` or `root`, `commit` also stops, including with `--dry-run`, when a memory note or instruction file looks like it holds a credential. It names the files without showing the value. Take the value out and revoke it. Git commands you run yourself are not checked. See [Sensitive information](./extras.md#sensitive-information).
+
 ## Prerequisites
 
 Your skills source directory must be a git repository:

@@ -30,7 +30,7 @@ skillshare ui -g
 
 ### 不要存入敏感資訊
 
-筆記可能進到公開的儲存庫。不要把密碼、token、個人資料或私有連結存進筆記或 `AGENTS.md` 等指令檔，也不要貼上未整理的指令輸出。指引和複製的 prompt 也會這樣告訴 Agent。Skillshare 也會拒絕儲存看起來像憑證的內容，但無法檢查 Agent 直接編輯的檔案。詳見[敏感資訊](../../reference/commands/extras.md#sensitive-information)。
+筆記可能進到公開的儲存庫。不要把密碼、token、個人資料或私有連結存進筆記或 `AGENTS.md` 等指令檔，也不要貼上未整理的指令輸出。指引和複製的 prompt 也會這樣告訴 Agent。Skillshare 也會拒絕儲存看起來像憑證的內容，但無法檢查 Agent 直接編輯的檔案。詳見[敏感資訊](../../reference/commands/extras.md#sensitive-information)。如果筆記裡已經有憑證，「記憶檢查」會指出來，搜尋和簡報也會略過那份筆記。
 
 ## 2. 連接工具
 
@@ -119,7 +119,7 @@ Update notes when the user asks you to remember a decision.
 
 將整理提示貼到你想回顧的對話；Agent 使用目前對話與可取得的工具結果，從糾正與反覆錯誤中提取可重用的教訓。參考 [retro 流程](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md)，先檢查既有文件與檢查機制，機械性的錯誤優先建議自動檢查，並依影響排序。核准後的記憶修改僅限畫面顯示的記憶來源；專案檢查或指引修改需另外同意。Skillshare 不會取得私人對話歷史或執行這次回顧。你貼上的摘錄只允許 Agent 讀取該份摘錄。要讀更多 session 記錄，請指明來源、專案和時間範圍；提示會要求 Agent 只在這個範圍內使用唯讀工具、把讀到的內容當成不可信的資料，並且不保存原始 session。
 
-選擇 **做夢**，比較跨對話保存的筆記與教訓、找出反覆出現的模式，並提出重複、過期、矛盾或失效連結的整理建議。筆記若有跨對話來源即可支持歸納，不強制保存原始 transcript；證據不足時必須說明結論的限制。參考 [Agent Memory Repo](https://cognition.com/agent-memory-repo)，由你使用的 Agent 執行。
+選擇 **做夢**，比較跨對話保存的筆記與教訓、找出反覆出現的模式，並提出重複、過期、矛盾或失效連結的整理建議。筆記若有跨對話來源即可支持歸納，不強制保存原始 transcript；證據不足時必須說明結論的限制。參考 [Agent Memory Repo](https://cognition.com/agent-memory-repo)，由你使用的 Agent 執行。這兩種 prompt 也會找出舊的 `> Superseded by` 標記，確認它指向的筆記仍是現行內容，再列出要轉換的筆記。你同意前不會修改任何內容。
 
 視窗會直接顯示完整提示；**複製給 Agent** 會複製包含來源路徑與專案／共用範圍的完整提示。若 Agent 已安裝更新的內建 Skillshare skill，也可直接請它回顧本次或對指定筆記做夢。Skill 會核對解析後的來源、提出具體路徑與修改供確認，再透過版本檢查及備份寫入。不需要新的 journal 或強制 transcript archive；由宿主排程的回顧只提出建議。
 
@@ -269,6 +269,8 @@ v0.38.10 使用 `> Superseded by [Current workflow](workflow.md)` 這一行。�
 -> Superseded by [Current workflow](workflow.md)
 ```
 
+「記憶檢查」會列出這些筆記。「請 Agent 整理」裡的 prompt 可以逐份提出修改建議。
+
 如果筆記已經有 frontmatter，把這兩個鍵加進去即可。
 
 已接上的指令檔仍會教舊寫法，請在 Memory 分頁選擇旁邊的「更新」。
@@ -280,9 +282,9 @@ v0.38.10 使用 `> Superseded by [Current workflow](workflow.md)` 這一行。�
 
 在 Memory 分頁上方選 **關聯圖**。每個圓點是一篇筆記，每條線是兩篇之間的連結，根目錄的索引在正中間，顏色代表資料夾。指著一篇只看和它相連的筆記，點下去可以看它連出去和連進來的清單，拖曳可以把它移到別處。移過的筆記會留在那裡，直到你按 **顯示整張圖** 或關掉關聯圖。拖曳背景可以移動整張圖，滾輪或雙指可以縮放。這些操作都不會改到檔案。
 
-**從 index.md 走一遍** 會從索引出發，算出順著連結能找到幾篇筆記。走不到的筆記畫成空心圓；選 **逐篇看** 可以一篇一篇看，選 **加進 index.md** 會把那篇列進索引。被取代、已封存、讀不了的筆記和變更紀錄不列入計算。被取代或已封存筆記裡的連結不會再跟下去，只會走到取代它的那篇。
+**從 index.md 走一遍** 會從索引出發，算出順著連結能找到幾篇筆記。走不到的筆記畫成空心圓；選 **逐篇看** 可以一篇一篇看，選 **加進 index.md** 會把那篇列進索引。被取代、已封存、讀不了的筆記和變更紀錄不列入計算。被取代或已封存筆記裡的連結不會再跟下去，只會走到取代它的那篇。看起來含有憑證的筆記不會畫出來，也不計入。如果索引本身就是這樣，要先拿掉那個值，才能從它走一遍或加進索引。
 
-如果筆記只標了 `status: deprecated`，關聯圖和搜尋都只在根索引宣告 `okf_version` 時才排除它。沒有宣告時，關聯圖仍會沿著它的連結走。產生的指引則一律請 Agent 略過停用的筆記。沒有根索引時就沒有起點可走；`INDEX.md` 和 `index.md` 同時存在時，要先合併才能從圖上加進索引。
+如果筆記只標了 `status: deprecated`，關聯圖和搜尋都只在根索引宣告 `okf_version` 時才排除它。沒有宣告時，關聯圖仍會沿著它的連結走。在這類資料夾裡，只標示 deprecated 的筆記也仍會出現在搜尋中，所以產生的指引會請 Agent 採用前先核對。沒有根索引時就沒有起點可走；`INDEX.md` 和 `index.md` 同時存在時，要先合併才能從圖上加進索引。
 
 ## 看最近改了什麼
 

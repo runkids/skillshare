@@ -61,6 +61,8 @@ Git이 스킬 폴더에서 추적하지 않는 파일을 무시하면 미리 보
 
 Source(skills, agents, extras 또는 `sources.mcp`가 가리키는 `mcp.yaml`)를 이 Git repo 밖으로 옮긴 경우, 커밋하면 그 파일이 repo에서 삭제될 때 `commit`는 아무것도 stage하지 않고 중단됩니다. `--dry-run`에도 적용됩니다. [해결 방법](/docs/troubleshooting/common-errors#source-moved-out-of-git)을 참고하세요.
 
+`git_root`가 `extras` 또는 `root`이면, 메모리 노트나 지침 파일에 자격 증명이 든 것으로 보일 때 `commit`는 `--dry-run`에서도 중단됩니다. 파일은 알려 주지만 값은 표시하지 않습니다. 값을 지우고 폐기하세요. 직접 실행하는 Git 명령은 확인하지 않습니다. [민감한 정보](./extras.md#sensitive-information)를 참고하세요.
+
 ## 사전 준비 사항
 
 skills source 디렉터리는 git repository여야 합니다.

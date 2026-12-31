@@ -15,7 +15,13 @@ import (
 // credential back into a note or a handoff is refused; any other file is not
 // looked at.
 func RestoreBackup(path, id string, unlink bool) (saved string, log LogFailure, err error) {
-	root, rel := noteAt(path)
+	return RestoreBackupIn("", path, id, unlink)
+}
+
+// RestoreBackupIn also checks the caller's configured memory folder. An external
+// extras source need not have a project config in any ancestor.
+func RestoreBackupIn(memoryRoot, path, id string, unlink bool) (saved string, log LogFailure, err error) {
+	root, rel := noteAtIn(memoryRoot, path)
 	if root == "" {
 		if !syncpkg.IsHandoffPath(path) {
 			saved, err = syncpkg.RestoreFileBackup(path, id, unlink)
@@ -62,6 +68,10 @@ func refuseSecretBackup(now, name string) func([]byte) error {
 // it, or the global one. Both are empty when the file is no note. It is asked about
 // any file and any project above it, so it must not write, not even a migration.
 func noteAt(file string) (root, rel string) {
+	return noteAtIn("", file)
+}
+
+func noteAtIn(memoryRoot, file string) (root, rel string) {
 	if !strings.EqualFold(filepath.Ext(file), ".md") {
 		return "", ""
 	}
@@ -76,6 +86,9 @@ func noteAt(file string) (root, rel string) {
 		root, rel = dir, filepath.ToSlash(r)
 		return true
 	}
+	if in(memoryRoot, nil) {
+		return root, rel
+	}
 	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
 		if _, err := os.Stat(config.ProjectConfigPath(dir)); err == nil {
 			if cfg, err := config.LoadProjectReadOnly(dir); err == nil && in(ProjectRoot(cfg, dir)) {
@@ -86,8 +99,39 @@ func noteAt(file string) (root, rel string) {
 			break
 		}
 	}
-	if cfg, err := config.LoadReadOnly(); err == nil {
-		in(GlobalRoot(cfg))
+	if cfg, err := config.LoadReadOnly(); err == nil && in(GlobalRoot(cfg)) {
+		return root, rel
 	}
-	return root, rel
+	// The global Files view can restore backups from detached project sources.
+	// Only a declared library or a Skillshare log opts into notebook handling.
+	for dir := filepath.Dir(file); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if _, err := os.Lstat(filepath.Join(dir, indexName)); err != nil {
+			if _, err := os.Lstat(filepath.Join(dir, "INDEX.md")); err != nil {
+				continue
+			}
+		}
+		lib, err := openLibrary(dir)
+		if err == nil && (lib.okf || lib.log) && in(dir, nil) {
+			return root, rel
+		}
+	}
+	return "", ""
+}
+
+// CheckBackupRestore previews the same credential check as a restore. The
+// restore checks again under the write lock against the bytes it will publish.
+func CheckBackupRestore(memoryRoot, path string, data []byte) error {
+	root, rel := noteAtIn(memoryRoot, path)
+	if root == "" {
+		if !syncpkg.IsHandoffPath(path) {
+			return nil
+		}
+		root, rel = filepath.Dir(path), filepath.Base(path)
+	}
+	before, err := Read(root, rel)
+	name := ""
+	if err != nil {
+		name = rel
+	}
+	return refuseSecretBackup(before.Content, name)(data)
 }

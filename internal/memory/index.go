@@ -105,6 +105,9 @@ func inspectIndex(root string, notes []Note) (IndexStatus, []folderIndex) {
 	// follow counts what an index lists and returns its links that lead nowhere
 	// or to an archived note.
 	follow := func(index Note) (broken, old []string) {
+		if sensitiveNote(index) {
+			return nil, nil
+		}
 		found := indexLinks(index)
 		for rel := range found.notes {
 			linked[rel] = true
@@ -114,7 +117,7 @@ func inspectIndex(root string, notes []Note) (IndexStatus, []folderIndex) {
 			}
 		}
 		for rel := range found.missing {
-			if !present[rel] {
+			if !present[rel] && !holdsSecret(rel) {
 				broken = append(broken, rel)
 			}
 		}
@@ -155,7 +158,7 @@ func inspectIndex(root string, notes []Note) (IndexStatus, []folderIndex) {
 	}
 	sort.Strings(status.Folders)
 	sort.Slice(below, func(i, j int) bool { return below[i].path < below[j].path })
-	if len(lib.indexes) != 1 {
+	if len(lib.indexes) != 1 || sensitiveNote(lib.indexes[0]) {
 		return status, below
 	}
 	broken, old := follow(lib.indexes[0])
@@ -167,7 +170,7 @@ func inspectIndex(root string, notes []Note) (IndexStatus, []folderIndex) {
 		if reason := lib.skips(note); reason == SkipLog || reason == SkipDeprecated || twice[note.Path] {
 			continue
 		}
-		if note.Archived == "" && !lib.isIndex(note.Path) && note.Invalid == "" && !linked[note.Path] {
+		if !note.Sensitive && note.Archived == "" && !lib.isIndex(note.Path) && note.Invalid == "" && !linked[note.Path] {
 			status.Unindexed = append(status.Unindexed, note.Path)
 		}
 	}
@@ -211,6 +214,9 @@ func planIndexLink(root, rel, version string) (IndexLink, error) {
 	if err != nil {
 		return IndexLink{}, err
 	}
+	if sensitiveNote(note) {
+		return IndexLink{}, ErrSecret
+	}
 	if note.Archived != "" {
 		return IndexLink{}, ErrAlreadyArchived
 	}
@@ -221,6 +227,9 @@ func planIndexLink(root, rel, version string) (IndexLink, error) {
 	index, err := Read(root, name)
 	if err != nil {
 		return IndexLink{}, err
+	}
+	if sensitiveNote(index) {
+		return IndexLink{}, ErrSecret
 	}
 	if version == "" || index.Version != version {
 		return IndexLink{}, ErrConflict

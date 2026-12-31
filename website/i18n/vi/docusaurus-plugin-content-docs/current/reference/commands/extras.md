@@ -67,7 +67,7 @@ trong một dự án. `sources.extras`, `extras_source` toàn cục và các ghi
 
 Recall tìm trong Markdown cục bộ mà không cần cơ sở dữ liệu. Truy vấn được tách theo khoảng trắng và dấu câu thông dụng, không phân biệt chữ hoa hay thường. Tiêu đề cha có thể bổ sung từ khớp cho mục con. Từ nguyên vẹn được ưu tiên hơn cặp chữ Hán liền nhau. Nếu bằng điểm, xét tiêu đề, gợi ý, đường dẫn rồi số dòng. Kiểm thử dùng ghi chú giả lập.
 
-Trong JSON tóm tắt, `budget` và `used` là giới hạn và số ký tự Unicode của văn bản trả về. `archived` và `superseded` đếm ghi chú đã lưu trữ và đã thay thế trong thư mục hiện tại, và `skipped` đếm theo lý do những gì một thư mục có khai báo bỏ qua. Mục khớp có `topic` và `matched`.
+Trong JSON tóm tắt, `budget` và `used` là giới hạn và số ký tự Unicode của văn bản trả về. `archived` và `superseded` đếm ghi chú đã lưu trữ và đã thay thế trong thư mục hiện tại, và `skipped` đếm theo lý do các ghi chú khác bị bỏ qua. Mục khớp có `topic` và `matched`.
 
 Chỉ trong bộ nhớ dự án, liệt kê các file dự án trong `x-skillshare-watch`, chẳng hạn `README.md#Build` hoặc `ui/package.json`. Dùng đường dẫn tương đối từ gốc dự án và tiêu đề chính xác. `doctor` và `recap` báo `source_changed` khi tệp mới hơn ghi chú và `source_missing` nếu không xác minh được tệp hoặc tiêu đề. Kiểm tra tiêu đề chỉ đọc Markdown UTF-8 tối đa 1 MiB, bỏ qua liên kết tượng trưng và đường dẫn ẩn. Checkout có thể đổi thời gian tệp và việc lưu ghi chú đặt lại mốc so sánh. Cả hai kết quả đều không ẩn hay thay đổi ghi chú.
 
@@ -93,9 +93,12 @@ Hãy coi thư mục bộ nhớ là công khai: nó có thể được đồng b�
 
 Ở lớp kiểm tra thứ hai, CLI và dashboard từ chối lưu ghi chú, tên, lý do lưu trữ hoặc bàn giao khi thay đổi thêm vào thứ trông giống token, khóa riêng tư, `password: <giá trị>`, `Authorization: Bearer <giá trị>` hoặc URL có thông tin đăng nhập. Thông báo, `log.md` và nhật ký thao tác không lặp lại giá trị đó. Các tham chiếu như `$TOKEN`, `${VAR}` và phần giữ chỗ rõ ràng như `your_password_goes_here` vẫn được chấp nhận. Bàn giao ghi lại đường dẫn của dự án, nên cũng bị từ chối khi đường dẫn đó trông giống thông tin xác thực. Ghi chú đã chứa một giá trị như vậy vẫn chỉnh sửa được, và bạn có thể gỡ giá trị đó ra. Việc khôi phục một bản sao lưu sẽ đưa giá trị đó trở lại ghi chú bị từ chối, còn bản sao lưu vẫn được giữ.
 
+Ghi chú trông như đã chứa thông tin xác thực bị loại khỏi `recall` và `brief`, kể cả các mục trong `## Pinned`, và không có cờ nào thêm lại. `skipped.sensitive` đếm những ghi chú này. Nội dung tìm kiếm hoặc tác vụ tự nó chứa thông tin xác thực sẽ bị từ chối. `doctor` báo `sensitive_note` chỉ kèm đường dẫn, hoặc `[hidden]` khi chính tên file có vấn đề. Khi `git_root` là `extras` hoặc `root`, `commit` và `push` dừng lại, kể cả với `--dry-run`, nếu một ghi chú bộ nhớ hoặc file chỉ dẫn sắp được chia sẻ trông như chứa thông tin xác thực.
+
 Lớp kiểm tra này có giới hạn:
 
 - Agent hoặc trình soạn thảo sửa file trực tiếp sẽ không đi qua nó.
+- Các lệnh Git bạn tự chạy không đi qua nó.
 - Nó không nhận ra được mọi bí mật và không kiểm tra dữ liệu cá nhân.
 - Giá trị bạn đã gỡ vẫn còn trong bản sao lưu trên máy và trong lịch sử Git. Hãy thu hồi hoặc thay thế nó.
 
@@ -142,7 +145,7 @@ v0.38.10 đọc một dòng `> Superseded by [Current workflow](workflow.md)`. G
 -> Superseded by [Current workflow](workflow.md)
 ```
 
-Để tìm chúng, chạy `skillshare extras memory list --search "> Superseded by"`.
+`doctor` báo mỗi ghi chú như vậy là `legacy_replacement` kèm số dòng. Nó không thay đổi ghi chú: hãy kiểm tra trước xem ghi chú được chỉ tới có còn hiện hành không. Bạn cũng có thể chạy `skillshare extras memory list --search "> Superseded by"`.
 
 Nếu nhiều người dùng chung thư mục, hãy cập nhật cho mọi người trước: v0.38.10 hiển thị các ghi chú đã bị thay thế và đã lưu trữ như nội dung hiện hành, và chạy `init` ở đó sẽ thêm chỉ mục thứ hai, `INDEX.md`.
 :::
@@ -185,7 +188,7 @@ Dùng `brief --query release --related --compact --json` cho tác nhân. `--comp
 | `where` | `heading`, `path`, `keywords` (gồm cả thẻ, tiêu đề và mô tả), `frontmatter`, `text`, hoặc `context` cho tiêu đề cấp trên |
 | `replaces`, `via` | Ghi chú cũ mà ghi chú này thay thế. `via` có mặt khi chỉ ghi chú cũ khớp; khi đó `matched` và `where` mô tả ghi chú cũ |
 | `state` | Khi không có kết quả: `missing` (không có thư mục), `empty` (chưa có ghi chú) hoặc `no_match` |
-| `skipped`, `left_out` | Mọi ghi chú bị bỏ qua, và những ghi chú trong số đó chứa đủ các từ, theo lý do: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated` hoặc `status`. `skipped` không tính ghi chú đã lưu trữ hoặc đã được thay thế |
+| `skipped`, `left_out` | Mọi ghi chú bị bỏ qua, và những ghi chú trong số đó chứa đủ các từ, theo lý do: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated`, `status` hoặc `sensitive`. `skipped` không tính ghi chú đã lưu trữ hoặc đã được thay thế, còn `left_out` không tính ghi chú `sensitive` |
 | `unreadable` | Các file không đọc được; thư mục kết thúc bằng `/`. Phần còn lại vẫn được tìm |
 
 Đầu ra dạng văn bản cũng nói những điều này. `brief` ghi các thông báo ra standard error, nên đầu ra của nó vẫn sẵn sàng để dán.

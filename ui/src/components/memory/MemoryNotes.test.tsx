@@ -139,6 +139,31 @@ it('keeps a newly created note when updating its index conflicts', async () => {
   expect(await screen.findByRole('textbox', { name: 'Build notes' })).toBeInTheDocument();
 });
 
+it('leaves an index that seems to hold a credential alone when creating a note', async () => {
+  vi.mocked(api.listMemoryNotes).mockImplementation(async () => ({
+    root: '/shared/extras/memory',
+    initialized: true,
+    notes: [
+      { path: 'index.md', title: 'index.md', version: 'index-v1', sensitive: true },
+      ...vi.mocked(api.writeMemoryNote).mock.calls.map(([path]) => ({
+        path,
+        title: 'decisions',
+        version: 'new',
+      })),
+    ],
+    instructions: noGuidance,
+    index: { path: 'index.md', version: 'index-v1', unindexed: [], broken_links: [] },
+  }));
+  const user = userEvent.setup();
+  renderNotes();
+  await user.click(await screen.findByRole('button', { name: 'New note' }));
+  await user.type(screen.getByLabelText('File name'), 'decisions.md');
+  await user.click(screen.getByRole('button', { name: 'Create' }));
+  await waitFor(() => expect(api.writeMemoryNote).toHaveBeenCalled());
+  expect(await screen.findByRole('textbox', { name: 'Build notes' })).toBeInTheDocument();
+  expect(api.linkMemoryIndex).not.toHaveBeenCalled();
+});
+
 const edit = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled());
   await user.click(screen.getByRole('button', { name: 'Edit' }));

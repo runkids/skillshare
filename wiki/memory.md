@@ -75,7 +75,8 @@ Unknown keys, comments, line endings and the BOM stay. Never write `verified`,
 `generated` or an unsupplied date, and never edit YAML in TypeScript. `PlanProperties` (`/api/extras/memory/metadata/plan`) does the same
 for the Properties form: a field left out keeps its lines, a new interval never moves an existing date, and
 removing a replacement names the status. There are no
-quote markers: `> Superseded by` from v0.38.10 is ordinary text.
+quote markers. Doctor flags v0.38.10 replacement quotes as `legacy_replacement`
+for approved migration during Dreaming. They never redirect.
 
 Superseded is `status: deprecated` with `superseded_by`. Archived is
 `status: deprecated` with `x-skillshare-archived-at`/`-archive-reason`. `Archive`
@@ -108,9 +109,8 @@ never undoes the note. Only `x-skillshare-log: true` in a root index turns it on
 hold a date, an event and paths. Index, log and starter writes are not events. `addToLog` parses the
 file before and after each append. At 1 MiB, `nextLog` trims old generated entries
 only after planning a rotation. Publishing requires a verified local backup. Recap
-uses the active log only. The same `backup files` retention applies to rotated logs. `RestoreBackup` wraps
-every **Backup → Files** restore (CLI and API) and logs it when `noteAt` places the file in a
-memory folder. A new way to change a note must go through these functions, or the log misses
+uses the active log only. The same `backup files` retention applies to rotated logs. `RestoreBackupIn` checks the caller's
+memory root first, including external sources, then looks for the owner on disk. A new way to change a note must go through these functions, or the log misses
 it; `extras collect` and Git pulls do.
 
 Sensitive information: `privacyRule` opens every guidance block, and `agentPrompt`
@@ -123,8 +123,10 @@ plain forms that audit scans do not use. Each line of a private key counts, so r
 is an addition. `refuseSecret` calls it in `Write`, `Move`, `Archive`
 and handoffs before anything is written, and `RestoreBackup` on the content it is about to
 write (`RestoreFileBackupIf`). Only what a write adds counts, so a value can be taken out.
-Errors go through `SafeError`, logged names and messages through `Loggable`/`LoggableArgs`. Agents that
-edit files directly bypass all of this, and personal data is not detected.
+Errors go through `SafeError`, logged names and messages through `Loggable`/`LoggableArgs`. Direct edits bypass write checks. Personal data can pass.
+Doctor flags `sensitive_note`. Recall and Brief always skip it (including Pinned)
+and count it in `skipped.sensitive`. For root/extras Git scopes, `internal/git/memory_guard.go`
+checks notes and instructions in the worktree, index and unpublished history.
 
 `Note` includes the file's UTC `modified_at` and a `starter` flag for content that
 exactly matches an untouched built-in starter, old or new. The dashboard lists up to four

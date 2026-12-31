@@ -149,7 +149,9 @@ func saveSignatures(root string, old map[string]signature, docs map[string]*sear
 	}
 	entries := make(map[string]signature, len(docs))
 	for _, d := range docs {
-		entries[d.note.Version] = d.filter
+		if !d.note.Sensitive {
+			entries[d.note.Version] = d.filter
+		}
 	}
 	if maps.Equal(entries, old) {
 		return

@@ -55,3 +55,47 @@ it('tells a chain that ends at a retired note apart, and does not ask to bring i
     expect(`${text.problem}${text.reason}`).not.toMatch(/stable|server text/);
   }
 });
+
+it('never repeats what a note with a credential is called, nor what the server says about it', () => {
+  // The title is text of the note, so it may be the value itself.
+  const list = [{ path: 'ops.md', title: 'TITLE-VALUE', version: 'v' }];
+  for (const { code } of supportedLocales) {
+    const t = (key: string, params?: TranslationParams, fallback?: string) =>
+      translate(code, key, params, fallback);
+    for (const path of ['ops.md', '[hidden]']) {
+      const finding: MemoryFinding = {
+        code: 'sensitive_note',
+        path,
+        paths: [path],
+        detail: 'server text',
+      };
+      const { title, problem, reason } = findingText(finding, list, t);
+      const notice = path === 'ops.md' ? findingNotice(finding, 1, path, list, t) : '';
+      const all = [title, problem, reason, notice].join('\n');
+      expect(all).not.toMatch(/TITLE-VALUE|server text|memory\.|\[hidden\]|\{/);
+      expect(title.includes('ops.md')).toBe(path === 'ops.md');
+    }
+  }
+});
+
+it('names the line of an old replacement mark in every language', () => {
+  const finding: MemoryFinding = {
+    code: 'legacy_replacement',
+    path: 'new.md',
+    paths: ['new.md'],
+    detail: 'server text',
+    start: 3,
+    end: 3,
+  };
+  for (const { code } of supportedLocales) {
+    const text = findingText(finding, notes, (key, params, fallback) =>
+      translate(code, key, params, fallback),
+    );
+    expect(text.title).toContain('New way');
+    expect(text.problem).toContain('3');
+    // The second part says what to do, so it is not headed as a reason.
+    expect(text.reasonTitle).toBeTruthy();
+    expect(text.reason).toContain('superseded_by');
+    expect(text.title + text.problem + text.reason).not.toMatch(/server text|memory\.fix/);
+  }
+});

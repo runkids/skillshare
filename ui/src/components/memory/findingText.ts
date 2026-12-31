@@ -1,6 +1,6 @@
 import type { MemoryFinding, MemoryNote } from '../../api/memory';
 import { plural, useT } from '../../i18n';
-import { isSourceFinding } from './memoryView';
+import { HIDDEN_PATH, isSourceFinding } from './memoryView';
 import type { NoteFix } from './noteFixes';
 
 type Translate = ReturnType<typeof useT>;
@@ -24,7 +24,8 @@ function findingCase(f: MemoryFinding) {
         : f.reason === 'file_unavailable'
           ? '.file_unavailable'
           : '';
-  const how = f.code === 'metadata' ? `.${f.reason}` : why;
+  const nameless = f.code === 'sensitive_note' && f.path === HIDDEN_PATH ? '.hidden' : '';
+  const how = f.code === 'metadata' ? `.${f.reason}` : why || nameless;
   return { key: `memory.fix.${f.code}${how}`, file, heading };
 }
 
@@ -33,7 +34,9 @@ const indexOf = (f: MemoryFinding) => (f.code === 'unindexed' ? (f.target ?? f.p
 
 /** How a finding is told: in one line, as a question to answer, and what each way out does. */
 export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate) {
-  const name = (path: string) => notes.find((note) => note.path === path)?.title || path;
+  // A title is text of the note, so it may be the very value to keep back.
+  const name = (path: string) =>
+    (f.code !== 'sensitive_note' && notes.find((note) => note.path === path)?.title) || path;
   const list = (paths: string[]) => paths.map(name).join(t('instructions.shared.listSep'));
   const others = f.paths.filter((path) => path !== f.path);
   const known = [
@@ -49,6 +52,8 @@ export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate)
     'unreadable',
     'source_changed',
     'source_missing',
+    'legacy_replacement',
+    'sensitive_note',
   ];
   // The reason of a watched source picks its strings below; it has no line of its own to look up.
   const source = isSourceFinding(f);
@@ -70,6 +75,7 @@ export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate)
       f.code === 'index_conflict'
         ? f.paths.join(t('instructions.shared.listSep'))
         : list(others.length > 0 ? f.paths : [f.path]),
+    line: f.start ?? '',
     chars: f.chars ?? 0,
     limit: f.limit ?? 0,
     count: f.paths.length,
@@ -98,8 +104,11 @@ export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate)
         f.reason === 'replacement_skipped'
         ? t('memory.fix.replacement.reasonSkipped')
         : t(`${key}.reason${ended}`, values, f.detail),
-    /** What the second part is called where it says what to do next: nothing here fixes a source. */
-    reasonTitle: source ? t('memory.fix.sourceAdvice') : undefined,
+    /** What the second part is called where it says what to do next: nothing here fixes these. */
+    reasonTitle:
+      source || f.code === 'legacy_replacement' || f.code === 'sensitive_note'
+        ? t('memory.fix.sourceAdvice')
+        : undefined,
     /** The button that goes ahead. */
     action: (fix: NoteFix) =>
       t(

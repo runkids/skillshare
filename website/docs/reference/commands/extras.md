@@ -67,7 +67,7 @@ in a project. Existing `sources.extras`, global `extras_source`, and per-extra
 
 Recall scans local Markdown without a database. It ignores case and separates terms at whitespace and common punctuation. A parent heading can complete a match in a subsection. Whole terms outrank partial matches from adjacent Han character pairs. Ties use headings, keyword hints, paths and line order. Retrieval tests use synthetic notes during development.
 
-In brief JSON, `budget` and `used` count Unicode code points in the allowance and returned text. `archived` and `superseded` count notes in the selected folder, and `skipped` counts what a declared folder leaves out, by reason. Match sections include `topic` and `matched`.
+In brief JSON, `budget` and `used` count Unicode code points in the allowance and returned text. `archived` and `superseded` count notes in the selected folder, and `skipped` counts the other notes left out, by reason. Match sections include `topic` and `matched`.
 
 In project memory only, list project files in `x-skillshare-watch`, such as `README.md#Build` or `ui/package.json`. Use a project-relative path and the exact heading. `doctor` and `recap` report `source_changed` if the file is newer than the note and `source_missing` if the file or heading cannot be verified. Heading checks read UTF-8 Markdown up to 1 MiB. Links on disk and hidden paths are excluded. A checkout can change timestamps and saving a note resets the comparison. Neither result hides or changes the note.
 
@@ -93,9 +93,12 @@ Treat a memory folder as public: it can be synced, shared or pushed to a public 
 
 As a second check, the CLI and dashboard refuse to save a note, name, archive reason or handoff when the change adds what looks like a token, a private key, `password: <value>`, `Authorization: Bearer <value>` or a URL with a login. The message, `log.md` and the operation log do not repeat the value. References such as `$TOKEN` and `${VAR}` and clear placeholders such as `your_password_goes_here` pass. A handoff records its project's path, so one is refused when that path looks like a credential. A note that already holds a value can still be edited, and you can take the value out. Restoring a backup that would bring it back into the note is refused, and the backup stays.
 
+A note that already looks like it holds a credential is left out of `recall` and `brief`, its `## Pinned` entries included, and no flag adds it. `skipped.sensitive` counts such notes. A search or task that itself contains one is refused. `doctor` reports `sensitive_note` with the path only, or `[hidden]` when the name is the problem. With `git_root` set to `extras` or `root`, `commit` and `push` stop, also with `--dry-run`, when a memory note or instruction file to be shared looks like it holds a credential.
+
 This check has limits:
 
 - An agent or editor that changes the files directly does not pass through it.
+- Git commands you run yourself are not checked.
 - It cannot recognize every secret, and it does not look for personal data.
 - A value you removed is still in the local backups and in Git history. Revoke or replace it.
 
@@ -142,7 +145,7 @@ v0.38.10 read a `> Superseded by [Current workflow](workflow.md)` line. It is or
 -> Superseded by [Current workflow](workflow.md)
 ```
 
-To find them, run `skillshare extras memory list --search "> Superseded by"`.
+`doctor` reports each such note as `legacy_replacement` with its line. It does not change the note: check that the named note is still current first. You can also run `skillshare extras memory list --search "> Superseded by"`.
 
 When several people share the folder, update everyone first: v0.38.10 shows replaced and archived notes as current, and `init` there adds a second index, `INDEX.md`.
 :::
@@ -193,7 +196,7 @@ Use `brief --query release --related --compact --json` for an agent. `--compact`
 | `where` | `heading`, `path`, `keywords` (a tag, title or description too), `frontmatter`, `text`, or `context` for a heading above |
 | `replaces`, `via` | The older note this one replaces. `via` appears when only that note matched; `matched` and `where` then describe the older note |
 | `state` | Without hits: `missing` (no folder), `empty` (no notes yet) or `no_match` |
-| `skipped`, `left_out` | All notes left out, and those that hold every word, by reason: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated` or `status`. `skipped` never counts archived or superseded notes |
+| `skipped`, `left_out` | All notes left out, and those that hold every word, by reason: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated`, `status` or `sensitive`. `skipped` never counts archived or superseded notes, and `left_out` never counts `sensitive` ones |
 | `unreadable` | Files, and folders ending in `/`, that could not be read. The rest is still searched |
 
 The text output says the same in words. For `brief` these notices go to standard error, so its output stays ready to paste.

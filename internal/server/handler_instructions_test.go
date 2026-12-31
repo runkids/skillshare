@@ -545,3 +545,15 @@ func TestSharedInstructions_OnlyAgentsFileExtras(t *testing.T) {
 		t.Errorf("assign prompt: %d %s, want 404", rr.Code, rr.Body.String())
 	}
 }
+
+func TestTargetInstructionsRefuseCredential(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	rr := instructionsRequest(t, s, http.MethodPut, "/api/targets/codex/instructions", `{"content":"`+token+`"}`)
+	if rr.Code != http.StatusBadRequest || strings.Contains(rr.Body.String(), token) {
+		t.Fatalf("unsafe instruction response %d", rr.Code)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".codex", "AGENTS.md")); !os.IsNotExist(err) {
+		t.Fatal("wrote instructions")
+	}
+}

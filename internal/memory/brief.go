@@ -66,6 +66,9 @@ func Brief(root, projectRoot, query string, budget int, handoffs bool, exclude .
 
 // TaskBrief supports a compact agent response without changing dashboard previews.
 func TaskBrief(root, projectRoot, query string, budget int, handoffs bool, opts BriefOptions, exclude ...string) (Briefing, error) {
+	if holdsSecret(query) {
+		return Briefing{}, ErrSecret
+	}
 	if budget < 1 || budget > 20000 {
 		return Briefing{}, errors.New("budget must be between 1 and 20000")
 	}
@@ -110,6 +113,9 @@ func TaskBrief(root, projectRoot, query string, budget int, handoffs bool, opts 
 	included := map[string]bool{}
 	links := map[string]bool{}
 	for _, index := range lib.indexes {
+		if index.Sensitive {
+			continue
+		}
 		included[index.Path] = true
 		if !opts.Compact || strings.TrimSpace(query) == "" {
 			for link := range indexLinks(index).notes {
@@ -135,6 +141,9 @@ func TaskBrief(root, projectRoot, query string, budget int, handoffs bool, opts 
 			return Briefing{}, err
 		}
 		for _, task := range tasks.Active {
+			if holdsSecret(task.ID) {
+				continue
+			}
 			appendEntry(BriefSection{Kind: "handoff", Path: task.ID, Heading: task.ID}, "Handoff: "+task.ID+" ("+task.Status+")")
 		}
 	}

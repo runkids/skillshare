@@ -14,7 +14,6 @@ import DialogShell from '../DialogShell';
 import { Textarea } from '../Input';
 import Reveal from '../Reveal';
 import SegmentedControl from '../SegmentedControl';
-import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { PasteText } from './PasteDialog';
 import {
   BRIEF_BUDGETS,
@@ -23,6 +22,8 @@ import {
   leftOut,
   briefParts,
   charCount,
+  searchErrorMessage,
+  skippedNotes,
   topicAbove,
 } from './memoryView';
 
@@ -117,7 +118,7 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
   const used = charCount(notes);
   const usage = t('memory.brief.usage', { used: COUNT, budget: n(data?.budget ?? 0) }).split(COUNT);
   const noRoom = matches.filter((section) => briefOmission(section) === 'noRoom').length;
-  const skipped = Object.values(data?.skipped ?? {}).reduce((sum, count) => sum + count, 0);
+  const { sensitive, inactive: skipped } = skippedNotes(data?.skipped);
   // Notes a brief never holds, whatever the task says.
   const retired = data
     ? [
@@ -157,7 +158,7 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
             count: error.params?.chars as string,
             index: error.params?.index as string,
           })
-        : instructionsErrorMessage(error, t)
+        : searchErrorMessage(error, t)
       : '';
 
   return (
@@ -232,6 +233,14 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
             <Reveal open={!!failure} className="!grow-0 shrink-0">
               <div className="ss-note bad mt-0.5 mb-[18px]" role="alert">
                 <span className="flex-1">{failure}</span>
+              </div>
+            </Reveal>
+            {/* In the open, not behind the mark: a pinned rule may be among them. */}
+            <Reveal open={!failure && sensitive > 0} className="!grow-0 shrink-0">
+              <div className="ss-note warn mt-0.5 mb-[18px]" role="status">
+                <span className="flex-1">
+                  {t(plural('memory.sensitiveOut', sensitive), { count: n(sensitive) })}
+                </span>
               </div>
             </Reveal>
             <Reveal

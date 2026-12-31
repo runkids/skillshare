@@ -24,13 +24,32 @@ automatically. The rule comes first in the generated guidance, the copied prompt
 and the built-in skill. It covers names, titles, indexes, logs, sources, evidence
 and commits as well as text.
 
-Writes through the CLI and dashboard also refuse what looks like a credential, using
+Memory writes through the CLI and dashboard also refuse what looks like a credential, using
 the audit's built-in patterns and a few plain forms. They compare before and after,
 so a value already there can be edited around, moved or taken out, but not added or
 restored from a backup. A new handoff is refused when the project path it would
 record looks like a credential. Errors and logs never repeat it. Direct edits bypass the
 check, personal data is not detected, and a removed value stays in local backups and
 Git history. Revoking it makes the credential useless, but does not remove it from there.
+
+A restore checks the calling project's configured memory folder before looking
+at the destination's ancestors. The global Files view can also recognize detached
+notebooks by their index declaring OKF or enabling the log. Use the project view
+for an external folder with no such index. Ordinary file backups carry no owner.
+
+Doctor flags `sensitive_note` without quoting values. A sensitive file name becomes
+`[hidden]`. A safe name stays available for manual editing. Recall and Brief always
+exclude the whole affected note, including Pinned, related passages and history,
+and report the count in `skipped.sensitive`. Queries containing a suspected credential
+are refused. The dashboard checks instruction edits before propagating them.
+
+For `git_root: extras` and `root`, Skillshare checks changes to memory and
+instruction files before staging, including previews, then checks staged objects
+before committing. Push checks unpublished versions before staging and again
+before upload. One remote lookup per destination and phase serves both the
+config and memory checks. A file over 8 MiB or an unreadable object blocks the
+check. A later deletion cannot remove a value from a previous commit. Skillshare
+does not rewrite history. Git commands run directly are outside these checks.
 
 Generated guidance and copied prompts name folders from the project or from `~`; any
 other folder, or one whose name looks like a credential, is given by the command that prints it.
@@ -120,8 +139,12 @@ has no effect in OKF, so Doctor points it out and the note stays current.
 
 v0.38.10 read a `> Superseded by [new](new.md)` line instead. That line is now
 ordinary text: a note that uses it returns to search and Brief until its
-frontmatter says it is replaced. The release notes and the command reference
-must show the manual change:
+frontmatter says it is replaced. Doctor reports `legacy_replacement` at the old
+quote. Tidy and Dreaming must verify the destination, skip missing, conflicting,
+inactive or cyclic replacements, and propose each migration for approval. Only
+approved edits may remove the old line and update the two keys. Preserve unrelated
+text and check the result with Doctor and Recall. Release notes and the command
+reference must show the manual change.
 
 ```diff
 +---
@@ -477,16 +500,18 @@ runs, five operations per run. The fixture has 10,000 notes and an index.
 One in 100 notes mentions release. Every note has a build keyword. Recall
 returns up to 20 hits. MB denotes cumulative allocations per operation in
 decimal units, excluding retained snapshots and operating system caches.
+These runs include credential checks. A new process scans each note, while
+warm searches reuse the result until a note changes.
 
 | Operation | ms | MB |
 |---|---:|---:|
-| Release, build filters and parse candidates | 124.8 | 88.2 |
-| Release, disk filters only, reset process snapshot | 82.4 | 84.2 |
-| Release, warm process | 4.4 | 0.82 |
-| Build, warm process | 32.4 | 10.8 |
-| In-place edit of one note and release search | 4.9 | 2.07 |
-| Full brief and JSON encoding | 20.4 | 35.7 |
-| Compact linked brief and JSON encoding | 6.2 | 1.37 |
+| Release, build filters and parse candidates | 136.2 | 88.2 |
+| Release, disk filters only, reset process snapshot | 98.5 | 84.2 |
+| Release, warm process | 5.4 | 0.82 |
+| Build, warm process | 30.5 | 10.8 |
+| In-place edit of one note and release search | 4.5 | 2.07 |
+| Full brief and JSON encoding | 21.5 | 36.5 |
+| Compact linked brief and JSON encoding | 5.4 | 1.37 |
 
 The filter file was 960,128 bytes. The two briefs used the same 2,000-character
 budget. Their encoded sizes were 1,612,735 and 1,788 bytes respectively.
@@ -504,9 +529,9 @@ go build -o /tmp/skillshare-current ./cmd/skillshare
 python3 scripts/testing/memory-bench.py /tmp/skillshare-current --baseline /tmp/skillshare-before --sqlite
 ```
 
-Fresh CLI recall fell from 222 to 111 ms. The optional `--sqlite` reference
+Fresh CLI recall fell from 284 to 155 ms. The optional `--sqlite` reference
 requires Python with FTS5, only for the benchmark. SQLite 3.40.1 returned
-20 paths in about 0.05 ms on an open connection (median of 100 warm queries).
+20 paths in about 0.06 ms on an open connection (median of 100 warm queries).
 This path-only query uses an already built full-text index. It does not check
 external files, resolve replacements, select passages or return source lines.
 

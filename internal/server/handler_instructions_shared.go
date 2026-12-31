@@ -13,8 +13,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"skillshare/internal/audit"
 	"skillshare/internal/config"
 	"skillshare/internal/instructions"
+	"skillshare/internal/memory"
 	syncpkg "skillshare/internal/sync"
 )
 
@@ -188,6 +190,9 @@ func (s *Server) handleCreateSharedInstructions(w http.ResponseWriter, r *http.R
 	}
 
 	if body.FromTarget == "" {
+		if !allowInstructionsEdit(w, path, body.Content) {
+			return
+		}
 		if err := instructions.WriteFile(path, body.Content); err != nil {
 			fail(http.StatusInternalServerError, err)
 			return
@@ -245,6 +250,9 @@ func (s *Server) moveTargetIntoShared(target string, extra *config.ExtraConfig, 
 	data, err := readLimited(it.Path)
 	if err != nil {
 		return http.StatusBadRequest, fmt.Errorf("could not read %s: %w", it.Path, err)
+	}
+	if audit.AddsSecret("", string(data)) {
+		return http.StatusBadRequest, memory.ErrSecret
 	}
 	if err := instructions.WriteFile(path, string(data)); err != nil {
 		return http.StatusInternalServerError, err
@@ -313,6 +321,9 @@ func (s *Server) handlePutSharedInstructionsContent(w http.ResponseWriter, r *ht
 	}
 	path := filepath.Join(s.extrasSourceDir(extra), extra.File)
 	if !checkEditorVersion(w, path, body.ExpectedVersion) {
+		return
+	}
+	if !allowInstructionsEdit(w, path, body.Content) {
 		return
 	}
 	if err := writeInstructionsFile(path, body.Content); err != nil {

@@ -20,6 +20,9 @@ func ReadGraph(root string) (Graph, error) {
 	lib, _ := openLibrary(root)
 	listed, found := map[string]bool{}, map[string]map[string]bool{}
 	catalog, err := scanCatalog(root, lib, func(note Note) {
+		if note.Sensitive {
+			return
+		}
 		listed[note.Path] = true
 		if note.Invalid == "" && lib.skips(note) != SkipLog {
 			found[note.Path] = indexLinks(note).notes

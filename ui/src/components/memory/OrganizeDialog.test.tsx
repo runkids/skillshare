@@ -82,6 +82,9 @@ it.each(['Review this session', 'Dream'])(
     expect(prompt).not.toMatch(/\{\w+\}/);
     expect(prompt).toContain('start with INDEX.md');
     expect(prompt).toContain('superseded_by: ./new.md');
+    // Old marks and credentials are found by the check, and the value is never repeated.
+    expect(prompt).toContain('legacy_replacement marks');
+    expect(prompt).toContain('Never repeat the value or quote its line');
     expect(prompt).not.toMatch(/> (?:Archived|Superseded|Verified|Watch)/);
     expect(screen.getByRole('region').textContent).toBe(prompt);
   },

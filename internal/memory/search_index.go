@@ -107,7 +107,7 @@ func (s *searchSnapshot) refresh() *searchSnapshot {
 			return nil
 		}
 		n, err := Read(s.root, old.Path)
-		if err != nil || !sameCatalogEntry(s.library, old, n) {
+		if err != nil || old.Sensitive || sensitiveNote(n) || !sameCatalogEntry(s.library, old, n) {
 			return nil
 		}
 		if view == s {
@@ -140,6 +140,11 @@ func (idx *searchIndex) library() (library, error) {
 	if err != nil {
 		idx.current.complete = false
 	}
+	for i, index := range lib.indexes {
+		if sensitiveNote(index) {
+			lib.indexes[i] = Note{Path: index.Path, Version: index.Version, Sensitive: true}
+		}
+	}
 	idx.current.library = lib
 	return lib, err
 }
@@ -159,7 +164,7 @@ func (idx *searchIndex) read(root, rel string) (Note, error) {
 		idx.current.bytes += len(n.Content)
 		if idx.current.bytes > maxSnapshotBytes || len(idx.current.files) >= maxSignatures {
 			// Keep the catalog, but avoid retaining an entire large library.
-			d = &searchDocument{note: Note{Path: rel, Version: n.Version}, deferred: true, filter: d.filter}
+			d = &searchDocument{note: Note{Path: rel, Version: n.Version, Sensitive: n.Sensitive}, deferred: true, filter: d.filter}
 		}
 		idx.current.docs[rel] = d
 		idx.current.files = append(idx.current.files, fileCheck{p, st, d})
@@ -174,6 +179,10 @@ func (idx *searchIndex) read(root, rel string) (Note, error) {
 	}
 	if old != nil && old.note.Version == note.Version {
 		return keep(old), nil
+	}
+	if sensitiveNote(note) {
+		// Never retain the contents or generate a search signature for this file.
+		return keep(&searchDocument{note: Note{Path: rel, Version: note.Version, Sensitive: true}, stamp: st}), nil
 	}
 	d := &searchDocument{note: note, stamp: st}
 	if idx.filters == nil && idx.prior == nil {
@@ -261,6 +270,9 @@ func sameVersions(a, b map[string]*searchDocument) bool {
 }
 
 func (idx *searchIndex) lead(rel string, c noteCatalog, o searchOptions) (Hit, bool) {
+	if c.skipped[rel] == SkipSensitive {
+		return Hit{}, false
+	}
 	d := idx.resolve(idx.current.docs[rel])
 	if d == nil || c.archived[rel] && !o.archived || c.skipped[rel] != "" && !o.skipped {
 		return Hit{}, false

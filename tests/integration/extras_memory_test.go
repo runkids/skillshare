@@ -677,3 +677,57 @@ func TestExtrasMemoryLinkedContext(t *testing.T) {
 		})
 	}
 }
+
+func TestExtrasMemory_SensitiveCannotBeIncluded(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	dir := filepath.Join(sb.Home, "extras")
+	sb.WriteConfig("source: " + sb.SourcePath + "\nextras_source: " + dir + "\ntargets: {}\n")
+	root := filepath.Join(dir, "memory")
+	if err := os.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	if err := os.WriteFile(filepath.Join(root, "internal.md"), []byte("# Mustard\n\n"+token), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"recall", "mustard"}, {"brief", "--query", "mustard"}} {
+		r := sb.RunCLI(append([]string{"extras", "memory", "-g"}, args...)...)
+		r.AssertSuccess(t)
+		r.AssertAnyOutputContains(t, "sensitive")
+		if strings.Contains(r.Output(), "--include-skipped") || strings.Contains(r.Output(), token) {
+			t.Fatal("misleading or unsafe result")
+		}
+	}
+}
+
+func TestExtrasMemory_RestoreExternalProjectNote(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project := filepath.Join(sb.Home, "project")
+	extras := filepath.Join(sb.Home, "external")
+	sb.WriteProjectConfig(project, "targets: []\nsources:\n  extras: "+extras+"\n")
+	sb.RunCLIInDir(project, "extras", "memory", "init", "-p").AssertSuccess(t)
+	root := filepath.Join(extras, "memory")
+	file := filepath.Join(root, "note.md")
+	sb.WriteFile(file, "clean")
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	const old = "1700000000000000001.edit"
+	seedFileBackupDir(sb, file, old+".bak", token)
+	args := []string{"backup", "files", "restore", file, old, "-p"}
+	for _, cmd := range [][]string{append(args, "--dry-run"), args} {
+		result := sb.RunCLIInDir(project, cmd...)
+		result.AssertFailure(t)
+		result.AssertAnyOutputContains(t, "not restored")
+		if strings.Contains(result.Output(), token) || sb.ReadFile(file) != "clean" {
+			t.Fatal("unsafe restore")
+		}
+	}
+	const safe = "1700000000000000002.edit"
+	seedFileBackupDir(sb, file, safe+".bak", "safe")
+	args[4] = safe
+	sb.RunCLIInDir(project, args...).AssertSuccess(t)
+	if sb.ReadFile(file) != "safe" || strings.Count(sb.ReadFile(filepath.Join(root, "log.md")), "**Restore**") != 1 {
+		t.Fatal("safe restore must be recorded exactly once")
+	}
+}

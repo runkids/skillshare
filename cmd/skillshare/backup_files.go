@@ -27,9 +27,10 @@ func cmdBackupFiles(mode runMode, args []string) error {
 	}
 	applyModeLabel(mode)
 	var scope []string
+	var memoryRoot string
 	if mode == modeProject {
 		var err error
-		if scope, err = projectFileScope(cwd); err != nil {
+		if scope, memoryRoot, err = projectFileScope(cwd); err != nil {
 			return err
 		}
 	}
@@ -71,7 +72,7 @@ func cmdBackupFiles(mode runMode, args []string) error {
 		if len(positional) != 2 {
 			return fmt.Errorf("usage: skillshare backup files restore <path> <id> [--unlink] [--dry-run]")
 		}
-		return backupFilesRestore(scope, positional[0], positional[1], unlink, dryRun)
+		return backupFilesRestore(scope, memoryRoot, positional[0], positional[1], unlink, dryRun)
 	default:
 		return fmt.Errorf("unknown backup files command %q (see --help)", sub)
 	}
@@ -80,21 +81,23 @@ func cmdBackupFiles(mode runMode, args []string) error {
 // projectFileScope lists the folders whose files belong to the project at
 // root: the project itself and its skills and agents sources, which may live
 // outside it.
-func projectFileScope(root string) ([]string, error) {
+func projectFileScope(root string) ([]string, string, error) {
+	var memoryRoot string
 	scope := []string{root}
 	if !projectConfigExists(root) {
-		return scope, nil
+		return scope, "", nil
 	}
 	cfg, err := config.LoadProject(root)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if _, found, err := memory.Extra(cfg.Extras); found && err == nil {
 		if dir, err := memory.ProjectRoot(cfg, root); err == nil {
+			memoryRoot = dir
 			scope = append(scope, dir)
 		}
 	}
-	return append(scope, cfg.EffectiveSkillsSource(root), cfg.EffectiveAgentsSource(root)), nil
+	return append(scope, cfg.EffectiveSkillsSource(root), cfg.EffectiveAgentsSource(root)), memoryRoot, nil
 }
 
 // inFileScope reports whether path is inside one of scope's folders; an empty
@@ -192,15 +195,18 @@ func fileVersionLabel(v sync.FileBackupVersion) string {
 	return v.Kind + "/" + v.Reason
 }
 
-func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) error {
+func backupFilesRestore(scope []string, memoryRoot, path, id string, unlink, dryRun bool) error {
 	start := time.Now()
 	abs, err := resolveBackupFilePath(scope, path)
 	if err != nil {
 		return err
 	}
 	if dryRun {
-		_, v, err := sync.ReadFileBackupVersion(abs, id)
+		data, v, err := sync.ReadFileBackupVersion(abs, id)
 		if err != nil {
+			return err
+		}
+		if err := memory.CheckBackupRestore(memoryRoot, abs, data); err != nil {
 			return err
 		}
 		if st := sync.CurrentFileState(abs); st.LinkTo != "" && !unlink {
@@ -213,7 +219,7 @@ func backupFilesRestore(scope []string, path, id string, unlink, dryRun bool) er
 		return nil
 	}
 
-	saved, log, err := memory.RestoreBackup(abs, id, unlink)
+	saved, log, err := memory.RestoreBackupIn(memoryRoot, abs, id, unlink)
 	var linkErr *sync.FileBackupLinkError
 	if errors.As(err, &linkErr) {
 		return fmt.Errorf("%s is a link to %s; add --unlink to replace the link", linkErr.Path, linkErr.LinkTo)

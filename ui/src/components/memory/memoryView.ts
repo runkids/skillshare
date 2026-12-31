@@ -10,10 +10,24 @@ import type { useT } from '../../i18n';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { isCurrent } from './noteProperties';
 
+/** Whether notes can be added to the index: there is one, and it needs no other repair first. */
+export const takesLinks = (index: MemoryIndex | undefined, notes: MemoryNote[]) =>
+  !!index?.version &&
+  !index.conflict &&
+  !notes.some((note) => note.sensitive && note.path === index.path);
+
+const total = (counts: Record<string, number>) =>
+  Object.values(counts).reduce((sum, count) => sum + count, 0);
+
+/** The notes a search passes over: those that seem to hold a credential, which no switch adds, and the rest. */
+export function skippedNotes({ sensitive = 0, ...others }: Record<string, number> = {}) {
+  return { sensitive, inactive: total(others) };
+}
+
 /** How many notes hold every word and are left out, by the switch that adds them. */
 export function leftOut(counts: Record<string, number> = {}) {
-  const { archived = 0, superseded = 0, ...others } = counts;
-  const inactive = Object.values(others).reduce((sum, count) => sum + count, 0);
+  const { archived = 0, superseded = 0, sensitive: _, ...others } = counts;
+  const inactive = total(others);
   return { archived, superseded, inactive, all: archived + superseded + inactive };
 }
 
@@ -32,7 +46,11 @@ export function markTerms(text: string, terms: string[]): { text: string; hit: b
     .filter((run) => run.text);
 }
 
+/** What the server calls a note whose path seems to hold a credential. It cannot be opened from here. */
+export const HIDDEN_PATH = '[hidden]';
+
 const FINDING_GROUPS: { code: MemoryFinding['code']; tone: 'warn' | 'off' }[] = [
+  { code: 'sensitive_note', tone: 'warn' },
   { code: 'index_conflict', tone: 'warn' },
   { code: 'index_error', tone: 'warn' },
   { code: 'unreadable', tone: 'warn' },
@@ -40,6 +58,7 @@ const FINDING_GROUPS: { code: MemoryFinding['code']; tone: 'warn' | 'off' }[] = 
   { code: 'source_missing', tone: 'warn' },
   { code: 'archived_link', tone: 'warn' },
   { code: 'replacement', tone: 'warn' },
+  { code: 'legacy_replacement', tone: 'warn' },
   { code: 'metadata', tone: 'warn' },
   { code: 'unindexed', tone: 'off' },
   { code: 'duplicate', tone: 'off' },
@@ -57,16 +76,21 @@ export function groupFindings(findings: MemoryFinding[]) {
     .filter((group) => group.findings.length > 0);
 }
 
-/** Every unlisted note as one finding: they are all mended by the same edit of the index. */
-export function bundleUnlisted(findings: MemoryFinding[]): MemoryFinding[] {
+/** Every unlisted note as one finding: they are all mended by the same edit of the index. Notes
+ *  whose names are kept back cannot be told apart, so they are one too. */
+export function bundleUnlisted(all: MemoryFinding[]): MemoryFinding[] {
+  const nameless = all.find((f) => f.path === HIDDEN_PATH);
+  const findings = all.filter((f) => f.path !== HIDDEN_PATH || f === nameless);
   const unlisted = findings.filter((f) => f.code === 'unindexed');
   if (unlisted.length < 2) return findings;
-  const all = {
+  const bundle = {
     ...unlisted[0],
     path: unlisted[0].target ?? '',
     paths: unlisted.map((f) => f.path),
   };
-  return findings.flatMap((f) => (f === unlisted[0] ? [all] : f.code === 'unindexed' ? [] : [f]));
+  return findings.flatMap((f) =>
+    f === unlisted[0] ? [bundle] : f.code === 'unindexed' ? [] : [f],
+  );
 }
 
 export const findingKey = (f: MemoryFinding) =>
@@ -95,8 +119,8 @@ export interface EditReason {
 
 /**
  * The line, counted from 1, where an edit of `path` should start, given the note as it reads now.
- * Only a line known to be in this note as it is: the first one a fix would change, or the one that
- * names a watched source. Anything else has no line.
+ * Only a line known to be in this note as it is: the first one a fix would change, the one that
+ * names a watched source, or an old replacement mark. Anything else has no line.
  */
 export function editLine(content: string, path: string, { finding, change }: EditReason) {
   if (change?.path === path) {
@@ -107,9 +131,12 @@ export function editLine(content: string, path: string, { finding, change }: Edi
     // Lines only added at the end start after the last one there is.
     return first < 0 ? before.length : first + 1;
   }
-  return finding && isSourceFinding(finding) && finding.path === path
-    ? watchLine(content, finding)
-    : undefined;
+  if (finding?.path !== path) return undefined;
+  if (finding.code === 'legacy_replacement') {
+    const line = finding.start ? content.split('\n')[finding.start - 1] : undefined;
+    return line && /^\s*>\s*superseded by\b/i.test(line) ? finding.start : undefined;
+  }
+  return isSourceFinding(finding) ? watchLine(content, finding) : undefined;
 }
 
 /** The findings on screen plus the new ones: a fixed one stays, for its row to close. One about an
@@ -303,6 +330,12 @@ export function memoryErrorMessage(error: unknown, t: ReturnType<typeof useT>): 
   if (log) return t('memory.log.refused', { reason: t(`memory.log.failed.${log}`) });
   return key ? t(key) : instructionsErrorMessage(error, t);
 }
+
+/** What a refused search or brief says. What was typed is not repeated. */
+export const searchErrorMessage = (error: unknown, t: ReturnType<typeof useT>) =>
+  error instanceof ApiError && error.code === 'memory_secret'
+    ? t('memory.error.secretSearch')
+    : memoryErrorMessage(error, t);
 
 /** What a refused change to a handoff says: someone else changed it, or it is gone. */
 export function handoffErrorMessage(error: unknown, t: ReturnType<typeof useT>): string {

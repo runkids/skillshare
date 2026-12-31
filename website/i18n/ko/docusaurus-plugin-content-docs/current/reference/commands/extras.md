@@ -53,7 +53,7 @@ Project는 `.skillshare/extras/memory/`입니다. 기존 extras source 설정이
 
 Recall은 데이터베이스 없이 로컬 Markdown을 검색합니다. 공백과 일반적인 문장 부호로 단어를 나누고 대소문자를 구분하지 않습니다. 상위 제목도 하위 섹션의 일치에 반영합니다. 단어 일치는 인접한 한자 두 글자의 부분 일치보다 우선합니다. 동점이면 제목, 힌트, 경로, 줄 순으로 비교합니다. 개발 시 합성 노트로 검색 품질을 평가합니다.
 
-요약 JSON의 `budget`과 `used`는 한도와 출력의 유니코드 문자 수입니다. `archived`와 `superseded`는 현재 폴더에서 보관되거나 대체된 노트 수이며, `skipped`는 선언된 폴더가 제외한 항목을 이유별로 셉니다. 일치하는 섹션에는 `topic`과 `matched`가 포함됩니다.
+요약 JSON의 `budget`과 `used`는 한도와 출력의 유니코드 문자 수입니다. `archived`와 `superseded`는 현재 폴더에서 보관되거나 대체된 노트 수이며, `skipped`는 그 밖에 제외한 노트를 이유별로 셉니다. 일치하는 섹션에는 `topic`과 `matched`가 포함됩니다.
 
 프로젝트 메모리에서만 `x-skillshare-watch`에 `README.md#Build`나 `ui/package.json` 같은 프로젝트 파일을 나열합니다. 프로젝트 상대 경로와 정확한 제목을 사용하세요. `doctor`와 `recap`은 파일이 노트보다 최신이면 `source_changed`, 파일이나 제목을 확인할 수 없으면 `source_missing`을 표시합니다. 제목 검사는 1 MiB 이하 UTF-8 Markdown만 읽고 심볼릭 링크와 숨김 경로를 제외합니다. 체크아웃으로 시간이 달라질 수 있고 노트를 저장하면 기준 시각이 바뀝니다. 어느 결과든 노트를 숨기거나 바꾸지 않습니다.
 
@@ -79,9 +79,12 @@ skillshare extras memory doctor --suggest --json -p
 
 두 번째 확인으로, 변경이 토큰, 개인 키, `password: <값>`, `Authorization: Bearer <값>`, 로그인 정보가 든 URL처럼 보이는 내용을 더하면 CLI와 대시보드는 그 노트, 이름, 보관 이유, 인계를 저장하지 않습니다. 메시지, `log.md`, 작업 로그는 그 값을 되풀이하지 않습니다. `$TOKEN`이나 `${VAR}` 같은 참조와 `your_password_goes_here` 같은 분명한 자리 표시자는 통과합니다. 인계는 프로젝트의 경로를 기록하므로, 경로가 자격 증명처럼 보일 때도 저장하지 않습니다. 이미 값이 든 노트도 편집할 수 있고 그 값을 지울 수도 있습니다. 그 값을 노트로 되돌리는 백업 복원은 거부되며 백업은 남습니다.
 
+이미 자격 증명이 든 것으로 보이는 노트는 `## Pinned` 항목까지 포함해 `recall`과 `brief`에서 제외되며, 다시 포함하는 플래그는 없습니다. `skipped.sensitive`가 그 개수입니다. 검색어나 작업 자체에 자격 증명이 있으면 거부됩니다. `doctor`는 `sensitive_note`로 경로만 보고하고, 이름이 문제이면 `[hidden]`으로 표시합니다. `git_root`가 `extras` 또는 `root`이면, 공유할 메모리 노트나 지침 파일에 자격 증명이 든 것으로 보일 때 `commit`과 `push`가 `--dry-run`에서도 중단됩니다.
+
 이 확인에는 한계가 있습니다.
 
 - 에이전트나 편집기가 파일을 직접 바꾸면 이 확인을 거치지 않습니다.
+- 직접 실행하는 Git 명령은 이 확인을 거치지 않습니다.
 - 모든 비밀을 알아볼 수는 없으며, 개인 정보는 확인하지 않습니다.
 - 지운 값은 로컬 백업과 Git 기록에 남아 있습니다. 폐기하거나 교체하세요.
 
@@ -128,7 +131,7 @@ v0.38.10은 `> Superseded by [Current workflow](workflow.md)` 줄을 읽었습�
 -> Superseded by [Current workflow](workflow.md)
 ```
 
-해당 노트를 찾으려면 `skillshare extras memory list --search "> Superseded by"`를 실행하세요.
+`doctor`는 이런 노트를 `legacy_replacement`로 줄 번호와 함께 보고합니다. 노트를 바꾸지는 않습니다. 먼저 가리키는 노트가 지금도 현재 노트인지 확인하세요. `skillshare extras memory list --search "> Superseded by"`로도 찾을 수 있습니다.
 
 여러 사람이 폴더를 공유한다면 먼저 모두 업데이트하세요. v0.38.10은 대체되거나 보관된 노트를 현재 내용으로 보여 주며, 거기서 `init`을 실행하면 두 번째 인덱스 `INDEX.md`가 추가됩니다.
 :::
@@ -179,7 +182,7 @@ x-skillshare-archive-reason: "Runner retired"
 | `where` | `heading`, `path`, `keywords`(태그, 제목, 설명 포함), `frontmatter`, `text`, 또는 상위 제목을 뜻하는 `context` |
 | `replaces`, `via` | 이 노트가 대체한 이전 노트. `via`는 이전 노트만 일치했을 때 있으며, 이때 `matched`와 `where`는 이전 노트를 설명합니다 |
 | `state` | 결과가 없을 때: `missing`(폴더 없음), `empty`(아직 노트 없음) 또는 `no_match` |
-| `skipped`, `left_out` | 제외한 모든 노트와 그중 모든 단어가 있는 노트의 수를 이유별로 표시합니다: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated`, `status`. `skipped`에는 보관되거나 대체된 노트가 포함되지 않습니다 |
+| `skipped`, `left_out` | 제외한 모든 노트와 그중 모든 단어가 있는 노트의 수를 이유별로 표시합니다: `archived`, `superseded`, `index`, `log`, `draft`, `deprecated`, `status`, `sensitive`. `skipped`에는 보관되거나 대체된 노트가, `left_out`에는 `sensitive` 노트가 포함되지 않습니다 |
 | `unreadable` | 읽을 수 없는 파일. 폴더는 `/`로 끝납니다. 나머지는 계속 검색합니다 |
 
 텍스트 출력도 같은 내용을 문장으로 알려 줍니다. `brief`는 이 알림을 표준 오류에 쓰므로 출력을 그대로 붙여 넣을 수 있습니다.

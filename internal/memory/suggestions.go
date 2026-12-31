@@ -85,6 +85,9 @@ func (s *Suggestions) compare(root, project string, idx *factIndex, edited *draf
 	var unreadable []string
 	now := time.Now()
 	visit := func(n Note) {
+		if n.Sensitive {
+			return
+		}
 		if n.Invalid != "" {
 			s.Unreadable++
 			return

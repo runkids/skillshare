@@ -184,7 +184,7 @@ func TestInstructionsMemoryTools(t *testing.T) {
 				"Read `index.md` at the start", "skillshare extras memory recall \"keywords\" " + flag,
 				"Read a project's handoff with `-p` from that project's folder.", "`-g`",
 				"Never invent a date or source.", "only after the write succeeded.",
-				"`status: deprecated`, even if linked",
+				"`status: deprecated`, even if linked", "okf_version", "legacy_replacement",
 				"`superseded_by: ./new.md`", "`stale_after`", "unavailable", "Never put a password", "no exception", "save, claim, complete or delete only with the user's approval",
 			} {
 				if !strings.Contains(got, want) {

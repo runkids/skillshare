@@ -31,7 +31,7 @@ import type { MemoryDialog } from './memoryDialog';
 import { useMemoryChecks } from './useMemoryChecks';
 import { Checkbox } from '../Checkbox';
 import { invalidate } from '../../lib/queryEvents';
-import { editLine, findingKey, memoryErrorMessage, trialFile } from './memoryView';
+import { editLine, findingKey, memoryErrorMessage, takesLinks, trialFile } from './memoryView';
 import type { EditReason } from './memoryView';
 import { needsFileSync } from './guidanceFiles';
 import { useHandoffDraft } from './useHandoffDraft';
@@ -261,15 +261,16 @@ export default function MemoryNotes({
     setNotice('');
     try {
       let index = data?.index;
+      let list = data?.notes ?? [];
       if (!data?.initialized) {
         await api.initMemory();
-        index = (await api.listMemoryNotes()).index;
+        ({ index, notes: list } = await api.listMemoryNotes());
       }
       const path = name.trim();
       const title = path.split('/').at(-1)?.replace(/\.md$/i, '') ?? path;
       const note = await api.writeMemoryNote(path, `# ${title}\n`, '');
       warnLog(note);
-      if (linkIndex && index?.version && !index.conflict && path !== index.path) {
+      if (linkIndex && index?.version && takesLinks(index, list) && path !== index.path) {
         try {
           await api.linkMemoryIndex(path, index.version);
           setNotice('');
@@ -614,7 +615,7 @@ export default function MemoryNotes({
             disabled={busy}
           />
           <p className="text-[12px] text-ink-3">{t('memory.fileHint')}</p>
-          {data.index?.version && !data.index.conflict && (
+          {takesLinks(data.index, data.notes) && (
             <Checkbox
               label={t('memory.linkFromIndex', { index })}
               checked={linkIndex}

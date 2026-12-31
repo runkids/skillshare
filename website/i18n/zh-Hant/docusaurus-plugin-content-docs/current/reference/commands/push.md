@@ -55,6 +55,8 @@ Skillshare 會略過 Python 快取（`__pycache__/` 和 `*.pyc`），不會顯�
 
 如果你把某個 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到這個 Git 儲存庫之外，而 commit 會從儲存庫中刪除它的檔案，`push` 會在 stage 任何內容之前中止。`--dry-run` 同樣適用。如果沒有檔案會被刪除，`push` 會繼續執行，並警告它不會備份該 Source（`mcp.yaml` 除外）。請參閱[如何繼續](/docs/troubleshooting/common-errors#source-moved-out-of-git)。
 
+`git_root` 設為 `extras` 或 `root` 時，如果記憶筆記或指令檔看起來含有憑證，`push` 也會停止，加上 `--dry-run` 也一樣。它會列出檔案，但不顯示那個值。請拿掉那個值並撤銷它。`push` 也會檢查還沒推送到遠端的 commit，所以已經 commit 的值也要從那些 commit 裡拿掉，例如使用 `git rebase -i`。只在後來的 commit 刪除檔案沒有用。你自己執行的 Git 指令不會經過這道檢查。請參閱[敏感資訊](./extras.md#sensitive-information)。
+
 在 `git_root: root` 下，如果任何尚未推送的 commit 新增或修改了 `config.yaml` 或 `config.yaml/` 下的檔案，即使後續 commit 已將其刪除，`push` 仍會拒絕推送。此檢查也適用於 `--pull` 與 `--dry-run`，並在 staging 或 pull 之前執行；dry-run 不會修改任何內容。錯誤會列出相關 commit hash。只有 `push` 推送目標 remote（upstream 所在的 remote，首次推送前為 `origin`）的任何 ref 都不包含的 commit 才視為尚未推送，因此該 remote 已有的 history 不會被拒絕。無論 `push.default` 或 `remote.pushDefault` 如何設定，`push` 都只會把目前分支推送到該 remote。
 
 重試前，請從列出的 commit 中移除檔案：執行錯誤訊息中顯示的 `git rebase -i <commit>`（從最舊的相關 commit 之前開始），將相關 commit 標記為編輯，並在每次編輯時執行 `git rm -r --cached -- config.yaml`、`git commit --amend` 與 `git rebase --continue`。Skillshare 不會自動改寫 history。僅停止追蹤已發布的 `config.yaml` 的 commit 仍可推送；在尚未推送的新增 commit 後增加刪除 commit，不會清除 history 中的舊內容。

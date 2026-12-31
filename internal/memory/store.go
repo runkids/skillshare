@@ -43,6 +43,8 @@ type Note struct {
 	text int
 	// broken says the frontmatter is not valid YAML and reads as text.
 	broken bool
+	// Sensitive is set during discovery, before a note enters a list or search.
+	Sensitive bool `json:"sensitive,omitempty"`
 }
 
 // readContent fills in what the text of a note says about it.

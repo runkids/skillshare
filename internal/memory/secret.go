@@ -80,3 +80,22 @@ func SafeError(err error) error {
 	}
 	return hiddenError{err}
 }
+
+// SkipSensitive cannot be overridden by history filters. Direct reads remain
+// available so the owner can remove a credential introduced outside Skillshare.
+const SkipSensitive = "sensitive"
+
+func sensitiveNote(n Note) bool {
+	return holdsSecret(n.Path) || holdsSecret(n.Content) || holdsSecret(n.Title)
+}
+
+// listingNote keeps a manual repair route without advertising a private title.
+func listingNote(n Note, query string) (Note, bool) {
+	if !n.Sensitive {
+		return n, true
+	}
+	if query != "" || holdsSecret(n.Path) {
+		return Note{}, false
+	}
+	return Note{Path: n.Path, Title: n.Path, Version: n.Version, ModifiedAt: n.ModifiedAt, Sensitive: true}, true
+}

@@ -138,6 +138,9 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 					fmt.Println("Warning:", hit.Warning)
 				}
 			}
+			if n := results.Skipped[memory.SkipSensitive]; n > 0 {
+				ui.Note(fmt.Sprintf("Always excluded: %d sensitive. Check with memory doctor.", n))
+			}
 			if left := memorySkipped(results.Skipped); left != "" {
 				ui.Note("Left out: " + left + ". Use --include-skipped to search them.")
 			}
@@ -169,6 +172,9 @@ func runMemory(mode runMode, opts memoryOptions) (err error) {
 			fmt.Print(brief.Text)
 			// Standard output is the text to paste, and nothing else. It has no
 			// newline at its end, so the notice starts with one.
+			if n := brief.Skipped[memory.SkipSensitive]; n > 0 {
+				fmt.Fprintf(os.Stderr, "\nAlways excluded: %d sensitive. Check with memory doctor.\n", n)
+			}
 			if left := memorySkipped(brief.Skipped); left != "" {
 				fmt.Fprintln(os.Stderr, "\nLeft out: "+left+". Use recall --include-skipped to search them.")
 			}

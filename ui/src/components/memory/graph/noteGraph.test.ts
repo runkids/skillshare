@@ -44,6 +44,23 @@ it('never asks for retired or unreadable notes and the change log to be reached'
   expect(reach(graph).lost).toEqual([]);
 });
 
+it('draws no note that seems to hold a credential, and does not ask for it to be reached', () => {
+  const graph = buildGraph(
+    [note('index.md'), note('a.md'), note('ops.md', { sensitive: true }), note('b.md')],
+    index(),
+    { 'index.md': ['a.md', 'ops.md'], 'ops.md': ['b.md'] },
+  );
+  const { found, lost } = reach(graph);
+  expect(graph.nodes.map((n) => n.path)).toEqual(['index.md', 'a.md', 'b.md']);
+  expect([graph.edges.length, found, lost.map((n) => n.path)]).toEqual([1, 2, ['b.md']]);
+});
+
+it('does not walk from an index that seems to hold a credential', () => {
+  const notes = [note('index.md', { sensitive: true }), note('a.md')];
+  const graph = buildGraph(notes, index({ unindexed: ['a.md'] }), { 'index.md': ['a.md'] });
+  expect([graph.root, graph.nodes.length, reach(graph).lost.length]).toEqual([-1, 1, 0]);
+});
+
 it('has no lost notes when there is no index to start from', () => {
   const graph = buildGraph(
     many(3, (i) => `${i}.md`),

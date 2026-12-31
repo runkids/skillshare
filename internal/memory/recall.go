@@ -139,6 +139,9 @@ func rank(candidates []rankedHit) {
 
 // Recall searches the selected directory directly, including edits made outside skillshare.
 func Recall(root, query string, limit int, history History) (Results, error) {
+	if holdsSecret(query) {
+		return Results{}, ErrSecret
+	}
 	if limit < 1 || limit > 50 {
 		return Results{}, errors.New("limit must be between 1 and 50")
 	}
@@ -159,6 +162,8 @@ func Recall(root, query string, limit int, history History) (Results, error) {
 	results := Results{State: found.state, Terms: found.terms, Hits: found.hits, LeftOut: found.leftOut, Unreadable: found.unreadable}
 	if !history.Skipped {
 		results.Skipped = found.catalog.skipCounts()
+	} else if count := found.catalog.skipCounts()[SkipSensitive]; count > 0 {
+		results.Skipped = map[string]int{SkipSensitive: count}
 	}
 	return results, nil
 }
@@ -194,6 +199,9 @@ func searchCatalog(idx *searchIndex, task taskQuery, lib library, opts searchOpt
 	if err != nil {
 		return searchResult{}, err
 	}
+	for i, path := range result.unreadable {
+		result.unreadable[i] = Loggable(path)
+	}
 	result.catalog = catalog
 	if len(task.terms) == 0 {
 		idx.finish(catalog, result.unreadable)
@@ -201,6 +209,10 @@ func searchCatalog(idx *searchIndex, task taskQuery, lib library, opts searchOpt
 	}
 	bounded := opts.history || len(catalog.targets) == 0
 	for _, f := range idx.current.files {
+		if catalog.skipped[f.doc.note.Path] == SkipSensitive {
+			total++
+			continue
+		}
 		doc := idx.resolve(f.doc)
 		if doc == nil {
 			result.unreadable = append(result.unreadable, f.doc.note.Path)

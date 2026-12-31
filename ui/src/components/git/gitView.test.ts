@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { conflictMarks, gitWarningText, parseStatusLine } from './gitView';
+import { ApiError } from '../../api/client';
+import { translate, type TranslationParams } from '../../i18n';
+import { conflictMarks, gitErrorText, gitWarningText, parseStatusLine } from './gitView';
 
 describe('parseStatusLine', () => {
   it('reads untracked, modified, deleted and renamed lines', () => {
@@ -47,4 +49,26 @@ it('keeps distinct diagnostics and reports repeated ignored paths only once', ()
   expect(gitWarningText(input, (_, vars) => String(vars?.paths))).toBe(
     'source link\n"tool/cli.js"\npush failed',
   );
+});
+
+it('names the files a refused share is about and never shows the server text', () => {
+  const t = (key: string, params?: TranslationParams, fallback?: string) =>
+    translate('en', key, params, fallback);
+  const refused = (paths?: unknown) =>
+    gitErrorText(
+      new ApiError(400, 'server text', { code: 'memory_secret_git', params: { paths } }),
+      t,
+    ).split('\n');
+  const next = t('gitSync.secret.next');
+  expect(refused(['memory/a.md', '[hidden]', '[hidden]'])).toEqual([
+    t('gitSync.secret.stopped'),
+    '• memory/a.md',
+    '• 2 files whose names are not shown',
+    next,
+  ]);
+  expect(refused(['[hidden]'])[1]).toBe('• 1 file whose name is not shown');
+  // An empty or missing list still makes a full sentence.
+  expect(refused([])).toEqual([t('gitSync.secret.unnamed'), next]);
+  expect(refused()).toEqual([t('gitSync.secret.unnamed'), next]);
+  expect(gitErrorText(new Error('other'), t)).toBe('other');
 });

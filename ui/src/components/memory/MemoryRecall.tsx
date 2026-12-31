@@ -13,7 +13,8 @@ import {
   leftOut,
   recallExcerpt,
   markTerms,
-  memoryErrorMessage,
+  searchErrorMessage,
+  skippedNotes,
   statusText,
   topicAbove,
 } from './memoryView';
@@ -71,7 +72,7 @@ export default function MemoryRecall({
     staleTime: staleTimes.extras,
   });
   const hits = data?.hits ?? [];
-  const skipped = Object.values(data?.skipped ?? {}).reduce((sum, count) => sum + count, 0);
+  const { sensitive, inactive: skipped } = skippedNotes(data?.skipped);
   // Stays once offered, so the choice does not come and go with each search.
   const scope = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number }>();
@@ -187,8 +188,13 @@ export default function MemoryRecall({
           })}
         </div>
       )}
+      {!error && sensitive > 0 && (
+        <div className="ss-note warn shrink-0">
+          {t(plural('memory.sensitiveOut', sensitive), { count: sensitive })}
+        </div>
+      )}
       {error ? (
-        <div className="ss-note bad">{memoryErrorMessage(error, t)}</div>
+        <div className="ss-note bad">{searchErrorMessage(error, t)}</div>
       ) : !data ? (
         <div className="grid min-h-[200px] place-items-center">
           <Spinner />

@@ -3,6 +3,8 @@ package memory
 import (
 	"crypto/sha256"
 	"fmt"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 	"maps"
 	"slices"
 	"strings"
@@ -52,6 +54,17 @@ func Doctor(root, project string) ([]Finding, error) {
 	}
 	isIndex := func(rel string) bool { return strings.EqualFold(rel, indexName) }
 	catalog, err := scanCatalog(root, lib, func(n Note) {
+		if n.Sensitive {
+			add("sensitive_note", Loggable(n.Path), "Possible credential. Remove it before sharing this note.")
+			if safe, ok := listingNote(n, ""); ok {
+				notes = append(notes, safe)
+			}
+			return
+		}
+		if line := legacyReplacementLine(n); line > 0 {
+			f := add("legacy_replacement", n.Path, "This old replacement quote has no effect. Verify its destination before migrating it to frontmatter.")
+			f.Start, f.End = line, line
+		}
 		if n.Invalid != "" && !isIndex(n.Path) {
 			add("unreadable", n.Path, n.Invalid)
 		}
@@ -205,4 +218,38 @@ var metadataDetail = map[string]string{
 	"watch_invalid":           "A watched file must be a path inside the project, such as README.md#Build.",
 	"replacement_inactive":    "superseded_by only applies with status: deprecated. The note still counts as current.",
 	"archive_inactive":        "The archive date only applies with status: deprecated. The note still counts as current.",
+}
+
+// legacyReplacementLine locates the former top-level marker for manual review.
+// It never treats the quoted destination as a link to follow or a replacement.
+func legacyReplacementLine(n Note) int {
+	const prefix = "Superseded by ["
+	body := n.body()
+	if !strings.Contains(body, prefix) {
+		return 0
+	}
+	src := []byte(body)
+	doc := markdown.Parse(text.NewReader(src))
+	for block := doc.FirstChild(); block != nil; block = block.NextSibling() {
+		if block.Kind() != ast.KindBlockquote {
+			continue
+		}
+		for p := block.FirstChild(); p != nil; p = p.NextSibling() {
+			if p.Kind() != ast.KindParagraph {
+				continue
+			}
+			for i := 0; i < p.Lines().Len(); i++ {
+				segment := p.Lines().At(i)
+				line := n.bodyLine() + 1 + strings.Count(body[:segment.Start], "\n")
+				if line > 20 {
+					return 0
+				}
+				value := strings.TrimSpace(string(segment.Value(src)))
+				if strings.HasPrefix(value, prefix) && strings.Contains(value, "](") && strings.HasSuffix(value, ")") {
+					return line
+				}
+			}
+		}
+	}
+	return 0
 }

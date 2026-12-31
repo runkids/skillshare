@@ -53,7 +53,7 @@ project 為 `.skillshare/extras/memory/`；沿用既有 extras source 覆寫設�
 
 Recall 直接搜尋本機 Markdown，無需資料庫。查詢不分大小寫，依空白及常見標點分詞。子章節可透過上層標題補足關鍵字。完整詞優先於相鄰漢字的部分命中。同分時依標題、關鍵字提示、路徑和行號排序。開發測試以模擬筆記評估檢索品質。
 
-摘要 JSON 的 `budget` 和 `used` 分別是上限與回傳文字的 Unicode 字元數。`archived` 和 `superseded` 統計目前資料夾內已封存與已被取代的筆記，`skipped` 依原因統計已宣告資料夾略過的項目。命中段落包含主題 `topic` 與命中詞 `matched`。
+摘要 JSON 的 `budget` 和 `used` 分別是上限與回傳文字的 Unicode 字元數。`archived` 和 `superseded` 統計目前資料夾內已封存與已被取代的筆記，`skipped` 依原因統計其他略過的筆記。命中段落包含主題 `topic` 與命中詞 `matched`。
 
 僅限專案記憶。在 `x-skillshare-watch` 列出專案檔案，例如 `README.md#Build` 或 `ui/package.json`。使用相對於專案根目錄的路徑和完整標題。若檔案比筆記新，`doctor` 和 `recap` 會顯示 `source_changed`。無法確認檔案或章節時顯示 `source_missing`。章節檢查只讀取 1 MiB 以內的 UTF-8 Markdown，略過符號連結和隱藏路徑。切換版本可能改變時間戳，儲存筆記會重設比較基準。這兩種結果都不會隱藏或變更筆記。
 
@@ -79,9 +79,12 @@ skillshare extras memory doctor --suggest --json -p
 
 第二道檢查：如果變更加入了看起來像 token、私密金鑰、`password: <值>`、`Authorization: Bearer <值>` 或帶有登入資訊的網址，CLI 和儀表板會拒絕儲存這份筆記、檔名、封存原因或交接。錯誤訊息、`log.md` 和操作紀錄都不會重複那個值。`$TOKEN`、`${VAR}` 這類引用，以及 `your_password_goes_here` 這類明確的佔位文字可以通過。交接會記錄專案的路徑，因此路徑看起來像憑證時也會拒絕儲存。已經含有敏感值的筆記仍然可以編輯，你也可以把值拿掉。如果還原備份會把那個值帶回筆記，還原會被拒絕，備份則保留。
 
+已經看起來含有憑證的筆記，`recall` 和 `brief` 會整份略過，包括 `## Pinned` 裡的項目，沒有旗標可以加回來。`skipped.sensitive` 是這類筆記的數量。搜尋字詞或任務本身含有憑證時會被拒絕。`doctor` 以 `sensitive_note` 回報，只列出路徑；問題出在檔名時則顯示 `[hidden]`。`git_root` 設為 `extras` 或 `root` 時，只要要分享的記憶筆記或指令檔看起來含有憑證，`commit` 和 `push` 就會停止，加上 `--dry-run` 也一樣。
+
 這道檢查有限制：
 
 - Agent 或編輯器直接修改檔案時，不會經過這道檢查。
+- 你自己執行的 Git 指令不會經過這道檢查。
 - 它無法認出所有祕密，也不會檢查個人資料。
 - 已經拿掉的值仍然在本機備份和 Git 歷史裡。請撤銷或更換它。
 
@@ -128,7 +131,7 @@ v0.38.10 會讀取 `> Superseded by [Current workflow](workflow.md)` 這一行�
 -> Superseded by [Current workflow](workflow.md)
 ```
 
-要找出這些筆記，執行 `skillshare extras memory list --search "> Superseded by"`。
+`doctor` 會把這類筆記回報為 `legacy_replacement`，並附上行號。它不會改動筆記：請先確認指向的筆記仍是現行內容。你也可以執行 `skillshare extras memory list --search "> Superseded by"`。
 
 多人共用資料夾時，請先讓所有人更新：v0.38.10 會把已被取代和已封存的筆記當成現行內容，在那裡執行 `init` 還會多出第二份索引 `INDEX.md`。
 :::
@@ -179,7 +182,7 @@ x-skillshare-archive-reason: "Runner retired"
 | `where` | `heading`、`path`、`keywords`（也包含標籤、標題與描述）、`frontmatter`、`text`，或代表上層標題的 `context` |
 | `replaces`, `via` | 這篇筆記取代的舊筆記。只有舊筆記符合時才有 `via`，此時 `matched` 和 `where` 描述的是舊筆記 |
 | `state` | 沒有結果時：`missing`（沒有資料夾）、`empty`（還沒有筆記）或 `no_match` |
-| `skipped`, `left_out` | 依原因列出所有略過的筆記，以及其中符合所有關鍵字的筆記：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated` 或 `status`。`skipped` 不計入已封存或已取代的筆記 |
+| `skipped`, `left_out` | 依原因列出所有略過的筆記，以及其中符合所有關鍵字的筆記：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated`、`status` 或 `sensitive`。`skipped` 不計入已封存或已取代的筆記，`left_out` 不計入 `sensitive` 筆記 |
 | `unreadable` | 無法讀取的檔案，資料夾以 `/` 結尾。其餘內容仍會搜尋 |
 
 文字輸出會用文字說明相同的資訊。`brief` 把這些提示寫到標準錯誤，因此輸出可以直接貼上。

@@ -191,6 +191,21 @@ func TestFileBackupsAPI_ProjectExternalMemorySource(t *testing.T) {
 	if data, err := os.ReadFile(path); err != nil || string(data) != "old memory" {
 		t.Fatalf("content: %q, %v", data, err)
 	}
+	secretPath := filepath.Join(root, "private.md")
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	seedFileHistory(t, secretPath, token, syncpkg.BackupReasonEdit, "clean")
+	versions, err = syncpkg.FileBackupVersions(secretPath)
+	if err != nil || len(versions) != 1 {
+		t.Fatal("missing version", err)
+	}
+	body, _ = json.Marshal(map[string]string{"path": secretPath, "id": versions[0].ID})
+	rr = serveJSON(t, s, http.MethodPost, "/api/file-backups/restore", string(body))
+	if rr.Code != http.StatusBadRequest || strings.Contains(rr.Body.String(), token) {
+		t.Fatalf("unsafe restore response %d", rr.Code)
+	}
+	if data, err := os.ReadFile(secretPath); err != nil || string(data) != "clean" {
+		t.Fatal("overwrote clean note")
+	}
 	rr = serveJSON(t, s, http.MethodGet, "/api/file-backups/versions?path="+url.QueryEscape(outside), "")
 	if rr.Code != http.StatusForbidden {
 		t.Fatalf("outside: %d %s", rr.Code, rr.Body)

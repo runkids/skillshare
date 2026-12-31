@@ -53,7 +53,7 @@ Project は `.skillshare/extras/memory/` です。既存の extras source 設定
 
 Recall はデータベースを使わずローカルの Markdown を検索します。空白や一般的な句読点で区切り、大文字と小文字を区別しません。親見出しも小節の一致を補えます。語の一致は連続する漢字 2 文字の部分一致より優先されます。同点なら見出し、ヒント、パス、行順で比較します。開発時に合成ノートで評価します。
 
-要約 JSON の `budget` と `used` は上限と出力の Unicode 文字数です。`archived` と `superseded` は現在のフォルダで保管済み、置換済みのノート数で、`skipped` は宣言済みフォルダーが除外した件数を理由ごとに示します。一致した節には `topic` と `matched` が付きます。
+要約 JSON の `budget` と `used` は上限と出力の Unicode 文字数です。`archived` と `superseded` は現在のフォルダで保管済み、置換済みのノート数で、`skipped` はそのほかに除外したノートの件数を理由ごとに示します。一致した節には `topic` と `matched` が付きます。
 
 プロジェクト専用です。`x-skillshare-watch` に `README.md#Build` や `ui/package.json` のようなプロジェクトのファイルを列挙します。プロジェクト相対パスと正確な見出しを使います。`doctor` と `recap` はファイルがノートより新しい場合に `source_changed`、ファイルや見出しを確認できない場合に `source_missing` を示します。見出しの確認は 1 MiB 以下の UTF-8 Markdown に限り、シンボリックリンクと隠しパスは除外します。チェックアウトで日時が変わる場合があり、ノートの保存で比較基準が更新されます。どちらの結果でもノートが隠れたり変わったりすることはありません。
 
@@ -79,9 +79,12 @@ skillshare extras memory doctor --suggest --json -p
 
 2 つ目の確認として、変更によってトークン、秘密鍵、`password: <値>`、`Authorization: Bearer <値>`、ログイン情報を含む URL のように見えるものが加わる場合、CLI とダッシュボードはそのノート、名前、アーカイブの理由、引き継ぎを保存しません。メッセージ、`log.md`、操作ログにその値は現れません。`$TOKEN` や `${VAR}` のような参照と、`your_password_goes_here` のような明らかなプレースホルダーは通ります。引き継ぎはプロジェクトのパスを記録するため、パスが認証情報のように見える場合も保存しません。すでに値を含むノートも編集でき、値を取り除くこともできます。その値をノートに戻すことになるバックアップの復元は拒否され、バックアップは残ります。
 
+すでに認証情報を含んでいるように見えるノートは、`## Pinned` の項目も含めて `recall` と `brief` から除外され、フラグで加えることもできません。`skipped.sensitive` がその件数です。検索語やタスク自体に認証情報が含まれる場合は拒否されます。`doctor` は `sensitive_note` としてパスだけを報告し、名前に問題がある場合は `[hidden]` と表示します。`git_root` が `extras` または `root` の場合、共有されるメモリーノートや指示ファイルに認証情報が含まれているように見えると、`commit` と `push` は `--dry-run` でも中止します。
+
 この確認には限界があります。
 
 - エージェントやエディターがファイルを直接変更した場合は、この確認を通りません。
+- 自分で実行する Git コマンドは、この確認を通りません。
 - すべての秘密を見分けられるわけではなく、個人情報は確認しません。
 - 取り除いた値は、ローカルのバックアップと Git の履歴に残っています。失効させるか、新しい値に替えてください。
 
@@ -128,7 +131,7 @@ v0.38.10 は `> Superseded by [Current workflow](workflow.md)` という行を�
 -> Superseded by [Current workflow](workflow.md)
 ```
 
-該当するノートを探すには `skillshare extras memory list --search "> Superseded by"` を実行します。
+`doctor` は該当するノートを `legacy_replacement` として行番号付きで報告します。ノートは変更しません。先に、リンク先のノートが今も現行かを確認してください。`skillshare extras memory list --search "> Superseded by"` でも探せます。
 
 複数人でフォルダーを共有している場合は、先に全員を更新してください。v0.38.10 は置き換え済みやアーカイブ済みのノートを現在の内容として表示し、そこで `init` を実行すると 2 つ目のインデックス `INDEX.md` が追加されます。
 :::
@@ -179,7 +182,7 @@ x-skillshare-archive-reason: "Runner retired"
 | `where` | `heading`、`path`、`keywords`（タグ、タイトル、説明を含む）、`frontmatter`、`text`、または上位の見出しを表す `context` |
 | `replaces`, `via` | このノートが置き換えた古いノート。`via` は古いノートだけが一致したときに付き、その場合 `matched` と `where` は古いノートの内容です |
 | `state` | 結果がないとき：`missing`（フォルダーがない）、`empty`（ノートがまだない）、`no_match` |
-| `skipped`, `left_out` | 除外したすべてのノートと、そのうちすべての語を含むノートの件数を理由別に示します：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated`、`status`。`skipped` にはアーカイブ済みと置き換え済みのノートは含まれません |
+| `skipped`, `left_out` | 除外したすべてのノートと、そのうちすべての語を含むノートの件数を理由別に示します：`archived`、`superseded`、`index`、`log`、`draft`、`deprecated`、`status`、`sensitive`。`skipped` にはアーカイブ済みと置き換え済みのノートは含まれず、`left_out` には `sensitive` のノートは含まれません |
 | `unreadable` | 読み取れなかったファイル。フォルダーは末尾が `/` です。残りは検索されます |
 
 テキスト出力でも同じ内容を文章で示します。`brief` はこれらの通知を標準エラーに書くため、出力はそのまま貼り付けられます。

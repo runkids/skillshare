@@ -9,11 +9,18 @@ import (
 // ListWithReplacements resolves the full graph even when the dashboard
 // filters the visible list. The legacy CLI list keeps its original shape.
 func ListWithReplacements(root, query string) (visible, all []Note, err error) {
+	if holdsSecret(query) {
+		return nil, nil, ErrSecret
+	}
 	visible = []Note{}
 	query = fold(strings.TrimSpace(query))
 	// An index that cannot be read is reported beside the list.
 	lib, _ := openLibrary(root)
 	catalog, err := scanCatalog(root, lib, func(note Note) {
+		note, ok := listingNote(note, query)
+		if !ok {
+			return
+		}
 		// The log names every note, so its text would match each search for a path.
 		if lib.isLog(note.Path) {
 			note.Content = ""
@@ -61,6 +68,10 @@ func scanIndexed(root string, lib library, idx *searchIndex, visit func(Note), u
 	err := visitIndexed(root, unreadable, idx, func(note Note) {
 		if visit != nil {
 			visit(note)
+		}
+		if note.Sensitive {
+			skipped[note.Path] = SkipSensitive
+			return
 		}
 		if note.Archived != "" {
 			archived[note.Path] = true

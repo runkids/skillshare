@@ -86,7 +86,8 @@ combine supported operations. Explain any gap instead of inventing a command.
 ## Tidy
 
 Run `doctor --json` and `doctor --suggest --json` separately. Follow the [review checks](memory-review.md#choose-the-review) and use `recap --days 30 --json` for recent context. Review
-older notes too. Walk the inventory in manageable groups by topic, checking
+older notes too. Handle `legacy_replacement` and `sensitive_note` findings as in
+[these steps](memory-review.md#old-replacement-lines-and-credentials). Walk the inventory in manageable groups by topic, checking
 inline index facts and lessons. Compare originals before merging duplicates,
 flag contradictions, and check broken links against the destination. Preserve
 unique details and evidence. Give the reviewed scope and any unreviewed groups.
@@ -94,7 +95,8 @@ Offer concrete, numbered changes under [the review rules](memory-review.md#propo
 
 ## Dream
 
-Follow [Dreaming](memory-review.md#choose-the-review). Compare saved decisions
+Follow [Dreaming](memory-review.md#choose-the-review). Run `doctor --json` first and
+handle [old replacement lines and credentials](memory-review.md#old-replacement-lines-and-credentials). Compare saved decisions
 and lessons across time. Count one incident once, even across many notes.
 Show the recurring pattern, independent examples, counterexamples and a
 possible rule. Distinguish evidence from inference. With weak evidence, say

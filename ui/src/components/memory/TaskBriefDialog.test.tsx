@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { api } from '../../api/client';
+import { ApiError, api } from '../../api/client';
 import type { MemoryBrief } from '../../api/memory';
 import type { Overview } from '../../api/types/resources';
 import { AppProvider } from '../../context/AppContext';
@@ -167,4 +167,32 @@ it('searches nothing for blanks alone, and copies a pasted task with its indenta
   expect(write.mock.lastCall?.[0]).toMatch(
     /^What I am doing next:     - check the search\n    - then the links\n\nBelow/,
   );
+});
+
+it('drops the text it had once a credential is typed into the task', async () => {
+  const user = userEvent.setup();
+  renderBrief();
+  await user.type(task(), 'release');
+  await waitFor(() => expect(copyButton()).toBeEnabled());
+  vi.mocked(api.briefMemory).mockRejectedValue(
+    new ApiError(400, 'server text', { code: 'memory_secret' }),
+  );
+  await user.type(task(), ' more');
+  expect(copyButton()).toBeDisabled();
+  await screen.findByText(/^This text looks like it holds a password/);
+  expect(screen.queryByText(/brief for/)).toBeNull();
+  expect(screen.queryByText('server text')).toBeNull();
+  const copy = screen.queryByRole('button', { name: 'Copy for a new conversation' });
+  if (copy) expect(copy).toBeDisabled();
+});
+
+it('says in the open that a note with a credential is left out', async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.briefMemory).mockImplementation(async (query) => ({
+    ...brief(query),
+    skipped: { sensitive: 1 },
+  }));
+  renderBrief();
+  await user.type(task(), 'release');
+  expect(await screen.findByText(/^1 note looks like it holds a credential/)).toBeVisible();
 });

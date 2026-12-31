@@ -31,8 +31,10 @@ can change. Mark unavailable evidence and unknown dates; do not invent them.
 During a requested review, `extras memory doctor --json` can flag structural
 issues in the selected scope. Use `extras memory recall "<terms>" --include-superseded --json`
 when comparing old decisions with current ones. Add `--include-archived` only
-to inspect history. A note whose frontmatter says `status: deprecated` is history,
-even when linked from the index. Check the original files. A warning or duplicate match alone does
+to inspect history. An archived note, or one with a valid `superseded_by`, is history,
+even when linked from the index. A note that is only `status: deprecated` stays in
+search when the root index has no `okf_version`: verify it before relying on it.
+Check the original files. A warning or duplicate match alone does
 not authorize an edit.
 
 For Tidy and Dreaming, also run `extras memory doctor --suggest --json` in the
@@ -44,6 +46,34 @@ before suggesting which claim to keep. Verify `review_due`, `check_replacement`,
 only if the advice no longer applies and has no successor. Report any `omitted`
 or `unreadable` counts. Review other notes in batches, even if there were no matches.
 Show a safe before/after summary with each affected path. Wait for explicit approval.
+
+### Old replacement lines and credentials
+
+For Tidy and Dreaming, act on these `doctor --json` findings first.
+
+`legacy_replacement` marks a `> Superseded by [...]` line from v0.38.10. It is
+ordinary text now, so the note is still searched as current. The line proves nothing:
+
+1. Read the whole note, not only that line, and the whole note it names. Check that
+   the target answers the same question and is still current.
+2. Skip the item and say why if the target is missing, outside this memory folder,
+   a draft, archived or deprecated, if following the links leads back to the note,
+   or if the frontmatter already says something else. Also skip it if the note has
+   several such lines that name different notes (`doctor` reports only the first):
+   give the paths and let the user decide.
+3. Otherwise list one numbered proposal per note: add `status: deprecated` and
+   `superseded_by: ./new.md` to the frontmatter and remove only that line. Keep all
+   other keys and text.
+4. Change only approved items, with versioned writes. Then run `doctor --json` again
+   and confirm that the finding is gone and no `replacement` finding took its place.
+   Then `recall` a term from the old note and confirm that the result leads to the new
+   note, not the old one, and that the rest of the old note is unchanged.
+
+`sensitive_note` marks a note that seems to hold a credential. `recall` and `brief`
+leave it out. Never print, quote or copy the value or its line, also not in a
+before/after summary. Give the path only as `doctor` gives it; for `[hidden]`, ask
+the user to find and rename the file. Ask the user to take the value out and to
+revoke or replace it. If a note has both findings, the credential comes first.
 
 ## Optional session evidence
 

@@ -199,3 +199,31 @@ func TestAddsSecretKnowsAnExampleAssignment(t *testing.T) {
 		t.Error("a scan no longer reports it")
 	}
 }
+
+func TestCredentialPrefilterMatchesFullScan(t *testing.T) {
+	rules, err := secretRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	examples := []string{
+		"a://:a1B2c3D4@",
+		"Bearer " + strings.Repeat("a1", 10),
+		"password：" + strings.Repeat("a1", 10),
+		"-----BEGIN PRIVATE KEY-----",
+		"Check the project status. 測試筆記。",
+	}
+	for _, secret := range fakeSecrets() {
+		examples = append(examples, secret)
+	}
+	for _, value := range examples {
+		for _, text := range []string{value, "[(" + value + ")]", "see\n" + value + "\nend"} {
+			want := len(credentials(rules, text)) > 0
+			if AddsSecret("", text) != want {
+				t.Fatal("credential fast path disagrees with full scan")
+			}
+		}
+	}
+	if possibleCredential("Check the project status. 測試筆記。") {
+		t.Error("plain prose still triggers a full scan")
+	}
+}

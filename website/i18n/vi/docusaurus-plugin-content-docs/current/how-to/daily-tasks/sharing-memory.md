@@ -37,7 +37,7 @@ trong **Extras → Thư mục & file**, ban đầu không có target. Các agent
 
 ### Không đưa thông tin nhạy cảm vào {#keep-sensitive-information-out}
 
-Ghi chú có thể nằm trong một repository công khai. Đừng lưu mật khẩu, token, dữ liệu cá nhân hoặc liên kết riêng tư vào ghi chú hay file chỉ dẫn như `AGENTS.md`, và đừng dán nguyên kết quả lệnh. Phần hướng dẫn và các prompt được sao chép cũng dặn agent như vậy. Skillshare cũng từ chối lưu nội dung trông giống thông tin xác thực, nhưng không thể kiểm tra những file mà agent sửa trực tiếp. Xem [Thông tin nhạy cảm](../../reference/commands/extras.md#sensitive-information).
+Ghi chú có thể nằm trong một repository công khai. Đừng lưu mật khẩu, token, dữ liệu cá nhân hoặc liên kết riêng tư vào ghi chú hay file chỉ dẫn như `AGENTS.md`, và đừng dán nguyên kết quả lệnh. Phần hướng dẫn và các prompt được sao chép cũng dặn agent như vậy. Skillshare cũng từ chối lưu nội dung trông giống thông tin xác thực, nhưng không thể kiểm tra những file mà agent sửa trực tiếp. Xem [Thông tin nhạy cảm](../../reference/commands/extras.md#sensitive-information). Nếu một ghi chú đã chứa thông tin xác thực, **Kiểm tra bộ nhớ** sẽ báo, còn tìm kiếm và bản tóm tắt bỏ qua ghi chú đó.
 
 ## 2. Kết nối các công cụ của bạn {#2-connect-your-tools}
 
@@ -157,7 +157,7 @@ Tự so sánh phản hồi. Skillshare sao chép các lời nhắc và dựa và
 
 Dán lời nhắc tổ chức vào cuộc trò chuyện bạn muốn xem lại. Nó dùng cuộc trò chuyện hiện tại, các kết quả công cụ khả dụng và chỉ các nhật ký phiên bạn cung cấp để đề xuất các bài học có thể tái sử dụng từ các sửa chữa hoặc lỗi lặp lại. Theo [quy trình retro](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), nó kiểm tra các tài liệu và kiểm tra dự án hiện có trước khi khuyến nghị các rules mới, ưu tiên các kiểm tra tự động cho các lỗi cơ học, và xếp hạng các đề xuất theo tác động. Các thay đổi bộ nhớ đã phê duyệt ở lại trong source bộ nhớ đang hiển thị; các kiểm tra hoặc hướng dẫn dự án cần phê duyệt riêng. Skillshare không lấy lịch sử trò chuyện riêng tư hay chạy bản xem lại này.
 
-Chọn **Dream** để so sánh các ghi chú và bài học đã lưu giữa các phiên, tìm các mẫu lặp lại, và đề xuất dọn dẹp trùng lặp, cũ, mâu thuẫn hoặc liên kết hỏng. Các ghi chú đã lưu với nguồn gốc nhiều phiên là đủ; bản ghi thô là tùy chọn. Bằng chứng bị thiếu giới hạn các kết luận và phải được báo cáo. Lấy cảm hứng từ [Agent Memory Repo](https://cognition.com/agent-memory-repo), quy trình này giữ việc thực thi trong agent máy chủ của bạn.
+Chọn **Dream** để so sánh các ghi chú và bài học đã lưu giữa các phiên, tìm các mẫu lặp lại, và đề xuất dọn dẹp trùng lặp, cũ, mâu thuẫn hoặc liên kết hỏng. Các ghi chú đã lưu với nguồn gốc nhiều phiên là đủ; bản ghi thô là tùy chọn. Bằng chứng bị thiếu giới hạn các kết luận và phải được báo cáo. Lấy cảm hứng từ [Agent Memory Repo](https://cognition.com/agent-memory-repo), quy trình này giữ việc thực thi trong agent máy chủ của bạn. Cả hai prompt cũng tìm các dòng `> Superseded by` kiểu cũ, kiểm tra ghi chú được chỉ tới có còn hiện hành không và liệt kê các ghi chú cần chuyển đổi. Không có gì thay đổi cho đến khi bạn duyệt.
 
 Hộp thoại hiển thị toàn bộ lời nhắc. **Sao chép cho agent** sao chép tất cả, bao gồm đường dẫn source và phạm vi dự án/dùng chung. Với skill Skillshare tích hợp sẵn đã cập nhật được cài đặt trong máy chủ của bạn, bạn có thể thay vào đó yêu cầu nó xem lại phiên này hoặc dream trên các ghi chú đã chọn trực tiếp. Skill kiểm tra source đã phân giải, đề xuất các đường dẫn và chỉnh sửa chính xác để phê duyệt, và dùng các lần ghi có phiên bản và backup. Nó không cần nhật ký mới hay kho lưu trữ bản ghi bắt buộc; các bản xem lại do máy chủ lên lịch chỉ trả về các đề xuất.
 
@@ -279,9 +279,9 @@ Khi rà soát, đoạn trích chỉ cho phép đọc chính đoạn đó. Muốn
 
 Chọn **Bản đồ quan hệ** ở đầu tab Memory. Mỗi chấm là một ghi chú, mỗi đường là một liên kết giữa hai ghi chú, và chỉ mục gốc nằm ở giữa. Màu cho biết thư mục. Trỏ vào một ghi chú để chỉ xem những ghi chú nối với nó, chọn nó để xem liên kết theo cả hai chiều, hoặc kéo để dời nó sang chỗ khác. Ghi chú đã dời ở yên đó cho đến khi bạn chọn **Hiển thị toàn bộ bản đồ** hoặc đóng bản đồ. Kéo nền để di chuyển bản đồ, cuộn hoặc chụm hai ngón để thu phóng. Các thao tác này không thay đổi tệp nào.
 
-**Đi từ index.md** đếm số ghi chú có thể tới được khi đi theo liên kết từ chỉ mục. Ghi chú không tới được là vòng tròn rỗng; **Xem từng ghi chú** cho xem lần lượt, và **Thêm vào index.md** đưa ghi chú vào chỉ mục. Ghi chú đã được thay thế, đã lưu trữ, không đọc được và nhật ký thay đổi không được tính. Liên kết trong ghi chú đã được thay thế hoặc đã lưu trữ không được đi theo, trừ liên kết tới ghi chú thay thế nó.
+**Đi từ index.md** đếm số ghi chú có thể tới được khi đi theo liên kết từ chỉ mục. Ghi chú không tới được là vòng tròn rỗng; **Xem từng ghi chú** cho xem lần lượt, và **Thêm vào index.md** đưa ghi chú vào chỉ mục. Ghi chú đã được thay thế, đã lưu trữ, không đọc được và nhật ký thay đổi không được tính. Liên kết trong ghi chú đã được thay thế hoặc đã lưu trữ không được đi theo, trừ liên kết tới ghi chú thay thế nó. Ghi chú trông như chứa thông tin xác thực không được vẽ và không được tính. Nếu chính chỉ mục như vậy, hãy bỏ giá trị đó trước khi đi từ chỉ mục hoặc thêm ghi chú vào nó.
 
-Giống như tìm kiếm, bản đồ chỉ loại ghi chú chỉ có `status: deprecated` khi chỉ mục gốc khai báo `okf_version`. Nếu không có khai báo, bản đồ vẫn đi theo các liên kết của ghi chú đó. Hướng dẫn được tạo yêu cầu Agent bỏ qua ghi chú đã ngừng sử dụng trong cả hai trường hợp. Không có chỉ mục gốc thì không có điểm xuất phát; khi có cả `INDEX.md` và `index.md`, bạn phải gộp chúng trước khi thêm ghi chú từ bản đồ.
+Giống như tìm kiếm, bản đồ chỉ loại ghi chú chỉ có `status: deprecated` khi chỉ mục gốc khai báo `okf_version`. Nếu không có khai báo, bản đồ vẫn đi theo các liên kết của ghi chú đó. Trong những thư mục như vậy, ghi chú chỉ được đánh dấu deprecated cũng vẫn nằm trong tìm kiếm, nên hướng dẫn được tạo yêu cầu Agent kiểm tra trước khi dựa vào nó. Không có chỉ mục gốc thì không có điểm xuất phát; khi có cả `INDEX.md` và `index.md`, bạn phải gộp chúng trước khi thêm ghi chú từ bản đồ.
 
 ## Trỏ ghi chú cũ tới ghi chú thay thế {#point-an-old-note-at-its-replacement}
 
@@ -308,6 +308,8 @@ v0.38.10 dùng một dòng `> Superseded by [Current workflow](workflow.md)`. Gi
  # Old workflow
 -> Superseded by [Current workflow](workflow.md)
 ```
+
+**Kiểm tra bộ nhớ** liệt kê những ghi chú này. Các prompt trong **Nhờ agent dọn dẹp** có thể đề xuất thay đổi cho từng ghi chú.
 
 Nếu ghi chú đã có frontmatter, hãy thêm hai khóa vào đó.
 

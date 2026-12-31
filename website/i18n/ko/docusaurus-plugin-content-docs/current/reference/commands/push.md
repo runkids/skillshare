@@ -55,6 +55,8 @@ Git이 스킬 폴더에서 추적하지 않는 파일을 무시하면 미리 보
 
 Source(skills, agents, extras 또는 `sources.mcp`가 가리키는 `mcp.yaml`)를 이 Git repo 밖으로 옮긴 경우, 커밋하면 그 파일이 repo에서 삭제될 때 `push`는 아무것도 stage하지 않고 중단됩니다. `--dry-run`에도 적용됩니다. 삭제될 파일이 없으면 `push`는 계속 진행하고, `mcp.yaml`이 아니면 해당 Source를 백업하지 않는다고 경고합니다. [해결 방법](/docs/troubleshooting/common-errors#source-moved-out-of-git)을 참고하세요.
 
+`git_root`가 `extras` 또는 `root`이면, 메모리 노트나 지침 파일에 자격 증명이 든 것으로 보일 때 `push`는 `--dry-run`에서도 중단됩니다. 파일은 알려 주지만 값은 표시하지 않습니다. 값을 지우고 폐기하세요. `push`는 아직 원격에 없는 커밋도 확인하므로, 이미 커밋한 값은 `git rebase -i` 등으로 그 커밋에서도 지워야 합니다. 나중 커밋에서 파일을 삭제하는 것만으로는 부족합니다. 직접 실행하는 Git 명령은 확인하지 않습니다. [민감한 정보](./extras.md#sensitive-information)를 참고하세요.
+
 `git_root: root`에서 아직 push하지 않은 commit이 `config.yaml` 또는 `config.yaml/` 아래 파일을 추가하거나 수정했다면, 이후 commit에서 삭제했더라도 `push`는 거부됩니다. `--pull`과 `--dry-run`에도 적용되며 staging이나 pull 전에 검사합니다. dry-run은 아무것도 변경하지 않습니다. 오류에는 해당 commit hash가 표시됩니다. `push`가 보내는 remote(upstream remote, 첫 push 전에는 `origin`)의 어떤 ref에도 포함되지 않은 commit을 아직 push하지 않은 것으로 보므로, 그 remote에 이미 있는 history는 거부되지 않습니다. `push`는 `push.default`나 `remote.pushDefault`와 관계없이 항상 현재 branch만 그 remote로 보냅니다.
 
 다시 시도하기 전에 해당 commit에서 파일을 제거하세요. 오류에 표시된 `git rebase -i <commit>`(가장 오래된 해당 commit 바로 앞에서 시작합니다)로 해당 commit을 편집 대상으로 지정하고, 각 편집에서 `git rm -r --cached -- config.yaml`, `git commit --amend`, `git rebase --continue`를 실행하세요. Skillshare는 history를 자동으로 다시 쓰지 않습니다. 이미 공개된 `config.yaml`의 추적만 중단하는 commit은 push할 수 있습니다. 아직 push하지 않은 추가 commit 뒤에 삭제 commit을 만들어도 이전 내용은 history에 남습니다.
