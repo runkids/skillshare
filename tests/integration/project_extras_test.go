@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -653,5 +654,53 @@ func TestProjectExtras_GitExcludePreservesMatchingLocalFile(t *testing.T) {
 	sb.WriteFile(local, "same\nDraft")
 	if got := gitStatus(t, root); got != "?? .claude/rules/own.md" {
 		t.Fatalf("git status after local edit: %q, want only own.md visible", got)
+	}
+}
+
+func TestDiffProject_ExtraTargetsAreInSyncAfterSync(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "extras", "guide", "GUIDE.md"), "# Guide")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "extras", "rules", "a.md"), "# A")
+	sb.WriteProjectConfig(root, `targets:
+  - claude
+extras:
+  - name: guide
+    file: GUIDE.md
+    targets:
+      - path: .claude/linked
+        mode: symlink
+      - path: .claude/imported
+        mode: import
+      - path: ~/linked
+        mode: symlink
+  - name: rules
+    targets:
+      - path: .claude/rules
+      - path: ~/rules
+`)
+	sb.RunCLIInDir(root, "sync", "extras", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "diff", "-p", "--json")
+	result.AssertSuccess(t)
+	var diff struct {
+		Extras []struct {
+			Target string
+			Synced bool
+		}
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &diff); err != nil {
+		t.Fatal(err)
+	}
+	var synced []string
+	for _, e := range diff.Extras {
+		if e.Synced {
+			synced = append(synced, e.Target)
+		}
+	}
+	want := []string{".claude/linked", ".claude/imported", "~/linked", ".claude/rules", "~/rules"}
+	if !slices.Equal(synced, want) {
+		t.Errorf("in sync: %q, want %q\n%s", synced, want, result.Stdout)
 	}
 }

@@ -22,7 +22,7 @@ func TestCollectExtrasDiff_SymlinkModeChecksTheFolderLink(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "symlink"}}}}
 
-	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
 	if len(got) != 1 || !got[0].synced || len(got[0].items) != 0 {
 		t.Errorf("a folder linked to the source: expected in sync, got %+v", got)
 	}
@@ -54,7 +54,7 @@ func TestCollectExtrasDiff_MergeRelativeLinkInSync(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}}}
 
-	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
 	if len(got) != 1 || !got[0].synced || len(got[0].items) != 0 {
 		t.Errorf("a synced relative link: expected in sync, got %+v", got)
 	}
@@ -68,7 +68,7 @@ func TestCollectExtrasDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "copy"}}}}
 
-	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
 	if len(got) != 1 || got[0].synced || len(got[0].items) != 1 || got[0].items[0].file != "rules" {
 		t.Errorf("want one change for the folder, got %+v", got)
 	}
@@ -84,7 +84,7 @@ func TestCollectExtrasDiff_SaysALinkElsewhereNeedsForce(t *testing.T) {
 		}
 		extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: mode}}}}
 
-		got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+		got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
 		if len(got) != 1 || len(got[0].items) != 1 || got[0].items[0].reason != sync.ForeignExtraLinkReason {
 			t.Errorf("%s: want one kept link, got %+v", mode, got)
 		}
@@ -134,7 +134,7 @@ func TestExtrasDiffNext_SuggestsTheSyncThatReplacesTheFile(t *testing.T) {
 			}
 			extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: tt.mode}}}}
 
-			got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+			got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
 			if len(got) != 1 || len(got[0].items) != 1 {
 				t.Fatalf("want one difference, got %+v", got)
 			}
@@ -144,7 +144,7 @@ func TestExtrasDiffNext_SuggestsTheSyncThatReplacesTheFile(t *testing.T) {
 			// The suggestion holds only if that sync resolves the difference.
 			if tt.plain || tt.force {
 				sync.RunExtraTargets(extras[0], src, sync.ExtraRunOptions{Force: tt.force, ResolvePath: config.ExpandPath})
-				if got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }); !got[0].synced {
+				if got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath); !got[0].synced {
 					t.Errorf("still out of sync after the suggested command: %+v", got[0].items)
 				}
 			}
@@ -166,7 +166,7 @@ func TestCollectExtrasDiff_ALinkToTheFileTheSourceLinksToIsInSync(t *testing.T) 
 	}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "merge"}}}}
 
-	if got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }); len(got) != 1 || !got[0].synced {
+	if got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath); len(got) != 1 || !got[0].synced {
 		t.Errorf("want in sync, got %+v", got)
 	}
 }
@@ -236,7 +236,7 @@ func TestCollectExtrasDiff_FlattenedLink(t *testing.T) {
 		if err := os.Symlink(dest, link); err != nil {
 			t.Fatal(err)
 		}
-		got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })[0]
+		got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)[0]
 		if dest == file && !got.synced || dest == outside && (len(got.items) != 1 || got.items[0].reason != sync.ForeignExtraLinkReason) {
 			t.Errorf("dest=%s: %+v", dest, got)
 		}
@@ -253,7 +253,7 @@ func TestCollectExtrasDiff_TransformCollision(t *testing.T) {
 	writeTestFile(t, ext, "extension.yaml", "run: [cat]\noutput_ext: txt\n")
 	target := config.ExtraTargetConfig{Path: t.TempDir(), Mode: "copy", Extension: ext}
 	extras := []config.ExtraConfig{{Name: "rules", Targets: []config.ExtraTargetConfig{target}}}
-	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src })
+	got := collectExtrasDiff(extras, "", func(config.ExtraConfig) string { return src }, config.ExpandPath)
 	if len(got) != 1 || len(got[0].items) != 1 || got[0].items[0].file != "intro.txt" {
 		t.Fatalf("expected one converted file, got %+v", got)
 	}
