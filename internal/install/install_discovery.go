@@ -39,6 +39,19 @@ func discoverFromGitWithProgressImpl(source *Source, onProgress ProgressCallback
 		return nil, downloadError(source, err)
 	}
 
+	discovery, err := scanClone(source, tempDir)
+	if err != nil {
+		cleanupTempRepo(tempDir)
+		return nil, err
+	}
+	return discovery, nil
+}
+
+// scanClone discovers the skills and agents of the whole repository checked
+// out in tempDir's repo folder.
+func scanClone(source *Source, tempDir string) (*DiscoveryResult, error) {
+	repoPath := filepath.Join(tempDir, "repo")
+
 	// Discover skills (include root to support single-skill-at-root repos)
 	skills := discoverSkillsIn(repoPath, repoPath, true)
 
@@ -47,9 +60,8 @@ func discoverFromGitWithProgressImpl(source *Source, onProgress ProgressCallback
 
 	// Discover agents (agents/ dir or pure agent repo fallback)
 	agents := discoverAgents(repoPath, len(skills) > 0)
-	skills, agents, err = constrainDiscoveryToTarget(source, skills, agents)
+	skills, agents, err := constrainDiscoveryToTarget(source, skills, agents)
 	if err != nil {
-		cleanupTempRepo(tempDir)
 		return nil, err
 	}
 
