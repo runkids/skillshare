@@ -239,7 +239,13 @@ func gitPush(sourcePath string, spinner *ui.Spinner, opts install.ParseOptions) 
 		case strings.Contains(outStr, "[remote rejected]"):
 			ui.Note("The server refused the push. Check the reason above.")
 		default:
-			hintGitRemoteError(outStr)
+			if hint := install.UnsentTokenHint(outStr); hint != "" && len(authEnv) > 0 {
+				for line := range strings.SplitSeq("Authentication failed: "+hint, "\n") {
+					ui.Note(line)
+				}
+			} else {
+				hintGitRemoteError(outStr)
+			}
 		}
 		return fmt.Errorf("push failed")
 	}
