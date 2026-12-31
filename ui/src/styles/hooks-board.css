@@ -183,6 +183,9 @@
     position: absolute;
     top: 0;
     left: 0;
+    transition: transform 0.25s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  .hb-roll[data-roll] {
     overflow: clip;
   }
   /* The cards and their lines keep up with the wheel; at rest they glide to where they go. */
@@ -201,7 +204,12 @@
     color: var(--ink-2);
     background: var(--sunken);
     border-radius: var(--r-inner);
+    outline: none;
     transition: opacity 0.12s;
+  }
+  .hb-rest [aria-disabled='true'] {
+    opacity: 0.35;
+    cursor: default;
   }
   .hb .ss-map-card.low {
     padding: 0 10px;

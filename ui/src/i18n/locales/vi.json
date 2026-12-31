@@ -5429,7 +5429,7 @@
   "hooks.board.replay": "Phát lại",
   "hooks.board.reviewSync": "Xem lại và sync",
   "hooks.board.rows.down": "Xem phía dưới",
-  "hooks.board.rows.range": "{from}–{to} trong {total}",
+  "hooks.board.rows.range": "{from}–{to} trong tổng số {total}",
   "hooks.board.rows.up": "Xem phía trên",
   "hooks.board.runs.failed": "Không đọc được lịch sử chạy: {error}",
   "hooks.board.runs.label.one": "lần chạy",
