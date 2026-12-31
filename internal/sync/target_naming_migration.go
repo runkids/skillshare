@@ -22,6 +22,7 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 	}
 	legacyName, legacyNaming := legacy.name, legacy.naming
 	legacyPath := filepath.Join(targetPath, legacyName)
+	manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
 
 	if _, err := os.Lstat(desiredPath); err == nil {
 		fmt.Fprintf(DiagOutput,
@@ -34,7 +35,6 @@ func selectActiveTargetNameForSync(mode, targetPath string, skill ResolvedTarget
 		return "", "", fmt.Errorf("failed to inspect target entry %s: %w", desiredName, err)
 	}
 
-	manifest.recordRenamed(legacyName, legacyPath, ignorePatterns)
 	if dryRun {
 		fmt.Fprintf(DiagOutput, "[dry-run] Would rename managed target entry: %s -> %s\n", legacyName, desiredName)
 		renameManifestEntry(manifest, legacyName, desiredName, legacyNaming)
@@ -66,7 +66,8 @@ func findLegacyTargetEntry(mode, targetPath string, skill ResolvedTargetSkill, t
 		return namedTarget{}, nil
 	}
 	var candidates []namedTarget
-	prefixed := mode == "copy" && skill.Naming != "prefixed" && manifest != nil && len(manifest.Naming) > 0
+	formerRepo := !skill.Skill.IsInRepo && utils.IsTrackedRepoDir(skill.Skill.RelPath)
+	prefixed := mode == "copy" && manifest != nil && len(manifest.Naming) > 0 && (skill.Naming != "prefixed" || formerRepo)
 	if prefixed || skill.SkillName != "" {
 		// Prefixed copies always have a naming record.
 		candidates = pathNameCandidates(skill.Skill)

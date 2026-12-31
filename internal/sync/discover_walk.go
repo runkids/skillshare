@@ -153,7 +153,7 @@ func discoverSourceSkillsInternal(sourcePath string, opts discoverOptions) ([]Di
 
 	walkRoot := utils.ResolveSymlink(sourcePath)
 	metadata := sync.OnceValue(func() *install.MetadataStore {
-		store, _, _ := install.ReadMetadata(walkRoot)
+		store, _ := install.ReadSkillMetadata(walkRoot)
 		return store
 	})
 
