@@ -542,7 +542,7 @@ skillshare extras remove app@rules --prune
 
 別のディレクトリ型 extra のソースフォルダー、`symlink` のリンク先として設定したフォルダー、およびそれぞれの配下はターゲットに指定できません。リンク作成前でも `--force` を使っても同じです。個人用ファイルが別の extra の同期先に届かないように、別のターゲットを選んでください。
 
-Developer Mode がオフの Windows では、`merge` は各ファイルをリンクする代わりにコピーし、`sync` は `file links need Windows Developer Mode; copying instead` と表示します。その場合、`extras list` と `status` では Target が `copy` と表示されます。コピーは追跡されるため、後の sync で更新・削除され、自分のファイルは残り、ファイルのリンクが使えるようになるとリンクに置き換えられます。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。
+Developer Mode がオフの Windows では、`merge` は各ファイルをリンクする代わりにコピーし、`sync` は `file links need Windows Developer Mode; copying instead` と表示します。その場合、`extras list` と `status` では Target が `copy` と表示されます。コピーは追跡されるため、後の sync で更新・削除され、自分のファイルは残り、ファイルのリンクが使えるようになるとリンクに置き換えられます。プロジェクトを移動し、次の sync の前にソースのファイルを削除した場合、そのコピーは最後の 1 つかもしれないため、警告とともに残ります。削除するには `sync extras --force` を実行します。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。
 
 内容が同じローカルファイルは `local preserved` と表示され、`sync extras` はそれらに `--force` を提案しません。管理対象のリンクにはならず、ローカルファイルのままです。
 
@@ -600,7 +600,7 @@ extras:
 
 `include` のパターンがどのファイルにも一致しないとき、`sync` は警告を出します。多くはタイプミスです。
 
-フィルターに一致しなくなったファイルは、次の sync で `merge` モードならリンクが削除されます。`copy` モードは以前コピーしたファイルを削除しないので、自分で削除してください。フィルターはフォルダ全体をリンクする `symlink` モードや[単一ファイルの Extras](#single-file-extras) では使えません。`extras collect` は Target のフィルターで除外されるファイルをスキップします。
+フィルターに一致しなくなったファイルは、次の sync で `merge` モードならリンクが削除され、`diff` には `still in source, but no longer goes here` と表示されます。`copy` モードは以前コピーしたファイルを削除しないので、自分で削除してください。フィルターはフォルダ全体をリンクする `symlink` モードや[単一ファイルの Extras](#single-file-extras) では使えません。`extras collect` は Target のフィルターで除外されるファイルをスキップします。
 
 ---
 

@@ -116,13 +116,13 @@ type targetSpec struct {
 	// targets whose skills path is shared with another target, where the skills
 	// path alone cannot tell the tools apart.
 	Detect string `yaml:"detect,omitempty"`
-	// ProjectDetect lists the project folders or files, relative to the project
-	// root, that show the tool is set up in the repository (e.g. Codex's
-	// .codex/). Without it, a project target is found through the parent of its
-	// skills folder, which is too broad for .github/, a folder most repositories
-	// have. A declared empty list turns that parent check off for a target whose
-	// project skills folder belongs to another tool (xcode-codex).
+	// ProjectDetect replaces the parent-directory fallback with tool-specific
+	// markers. An explicitly empty list disables automatic detection entirely.
 	ProjectDetect []string `yaml:"project_detect,omitempty"`
+	// Command starts the tool's interactive session in a terminal, as its official docs or
+	// installer name it: the executable, then a subcommand if one is needed. Empty for a tool
+	// without a terminal command, such as an editor or a desktop app.
+	Command string `yaml:"command,omitempty"`
 	// ConfigDir is the directory the Agent keeps its files in, where the Agent can be told to
 	// use another one (CLAUDE_CONFIG_DIR). A target may then be such another directory.
 	ConfigDir string          `yaml:"config_dir,omitempty"`
@@ -619,100 +619,55 @@ func GeminiCLIInstalled() bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// projectToolDetected reports whether one built-in tool spec is set up in the
-// project at root. A spec that declares project_detect is found through its
-// project skills folder and those project folders and files; without it, the
-// parent of the skills folder counts too (e.g. .claude for .claude/skills),
-// which is too broad for .github/ and .codex/ that other tools own.
-func projectToolDetected(root string, spec targetSpec) bool {
-	rel := normalizeTargetPath(spec.Skills.Project)
-	if rel == "" || filepath.IsAbs(rel) {
-		return false
-	}
-	if info, err := os.Stat(filepath.Join(root, rel)); err == nil && info.IsDir() {
-		return true
-	}
-	if spec.ProjectDetect != nil {
-		for _, d := range spec.ProjectDetect {
-			d = normalizeTargetPath(strings.TrimSpace(d))
-			if d == "" || d == "." || filepath.IsAbs(d) || strings.HasPrefix(d, "..") {
-				continue
-			}
-			if _, err := os.Stat(filepath.Join(root, d)); err == nil {
-				return true
-			}
-		}
-		return false
-	}
-	parent := filepath.Dir(rel)
-	if parent == "." || parent == rel || filepath.IsAbs(parent) {
-		return false
-	}
-	info, err := os.Stat(filepath.Join(root, parent))
-	return err == nil && info.IsDir()
+// ProjectDetection distinguishes a skills folder from a tool marker alone.
+type ProjectDetection struct {
+	Found           bool
+	SkillsDirExists bool
 }
 
-// ProjectGroupDetected reports whether a project target group from
-// GroupedProjectTargets (its canonical name, project skills path and the other
-// member names sharing that path) is set up in the project at root. exists is
-// true when the group's skills folder itself is present; found is true when
-// any tool of the group is set up there.
-func ProjectGroupDetected(root, name, projectPath string, members []string) (exists, found bool) {
-	rel := normalizeTargetPath(projectPath)
-	if rel == "" || filepath.IsAbs(rel) {
-		return false, false
-	}
-	if info, err := os.Stat(filepath.Join(root, rel)); err == nil && info.IsDir() {
-		exists = true
-	}
-	names := make([]string, 0, 1+len(members))
-	names = append(names, name)
-	names = append(names, members...)
-	specs, err := loadTargetSpecs()
+// DetectProjectTargets checks each shared path once. A marker also selects the
+// group's canonical row (e.g. Codex selects universal), but not its siblings.
+func DetectProjectTargets(root string, groups []GroupedProjectTarget) map[string]ProjectDetection {
+	specs, err := loadTargetTemplates()
 	if err != nil {
-		return exists, exists
+		return nil
 	}
+	markers := make(map[string][]string)
 	for _, spec := range specs {
-		if spec.Name == "" || !slices.Contains(names, spec.Name) {
-			continue
-		}
-		if projectToolDetected(root, spec) {
-			return exists, true
+		if spec.ProjectDetect != nil {
+			markers[spec.Name] = spec.ProjectDetect
 		}
 	}
-	return exists, exists
-}
 
-// ProjectTargetDetected reports whether the built-in target name is set up in
-// the project at root, where projectPath is its project skills path. A target
-// is judged by its own project_detect metadata. The canonical target of a
-// shared project skills folder (universal for codex) is also found when one of
-// the tools sharing the folder marks it, as init -p offers the folder once.
-func ProjectTargetDetected(root, name, projectPath string) bool {
-	specs, err := loadTargetSpecs()
-	if err != nil {
-		return false
-	}
-	rel := normalizeTargetPath(projectPath)
-	for _, spec := range specs {
-		if spec.Name == name {
-			if spec.Skills.Project != "" && normalizeTargetPath(spec.Skills.Project) != rel {
-				spec.Skills.Project = projectPath // the configured path may be custom
-			}
-			if projectToolDetected(root, spec) {
-				return true
-			}
-			break
-		}
-	}
-	for _, g := range GroupedProjectTargets() {
-		if g.Name != name || normalizeTargetPath(g.Path) != rel {
+	detected := make(map[string]ProjectDetection)
+	for _, g := range groups {
+		if !filepath.IsLocal(g.Path) {
 			continue
 		}
-		_, found := ProjectGroupDetected(root, g.Name, g.Path, g.Members)
-		return found
+		exists := dirExists(filepath.Join(root, g.Path))
+		parent := filepath.Dir(g.Path)
+		parentExists := !exists && parent != "." && dirExists(filepath.Join(root, parent))
+		for _, name := range append([]string{g.Name}, g.Members...) {
+			paths, explicit := markers[name]
+			if explicit && len(paths) == 0 {
+				continue // Manual-only, even when another tool created the folder.
+			}
+			found := exists || (!explicit && parentExists)
+			for _, path := range paths {
+				if found {
+					break
+				}
+				if filepath.IsLocal(path) && path != "." {
+					found = fileExists(filepath.Join(root, path))
+				}
+			}
+			if found {
+				detected[name] = ProjectDetection{Found: true, SkillsDirExists: exists}
+				detected[g.Name] = detected[name]
+			}
+		}
 	}
-	return false
+	return detected
 }
 
 // DetectDir returns the install directory that identifies a target's tool,
@@ -1285,6 +1240,13 @@ func xdgMove(name, goos string) func(string) string {
 		}
 		return path
 	}
+}
+
+// LaunchCommand is the executable and leading arguments that start a built-in tool's
+// interactive session, found by name or alias. nil when it has no known terminal command.
+func LaunchCommand(name string) []string {
+	spec, _ := globalSpec(name)
+	return strings.Fields(spec.Command)
 }
 
 // inFolder reports whether path lies in folder, both as targets.yaml writes them, and

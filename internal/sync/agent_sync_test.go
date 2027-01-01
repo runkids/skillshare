@@ -2047,3 +2047,78 @@ func TestPruneOrphanAgents_MergeCopyTakesOverIdenticalExtra(t *testing.T) {
 		t.Errorf("expected orphaned agent removal, got %v, err %v", removed, err)
 	}
 }
+
+// A folder of the user's where an agent's file belongs stays, and the other
+// agents still sync. The dry run counts the same, also with --force.
+func TestSyncAgents_FolderInPlaceOfAnAgent(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		for _, links := range []bool{true, false} {
+			if links && !CanCreateFileLink() {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s, links %v", mode, links), func(t *testing.T) {
+				defer SetFileLinksForTest(links)()
+				sourceDir, targetDir := t.TempDir(), t.TempDir()
+				var agents []resource.DiscoveredResource
+				for _, name := range []string{"a.md", "b.md", "empty.md"} {
+					mustWrite(t, filepath.Join(sourceDir, name), name)
+					agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: filepath.Join(sourceDir, name)})
+				}
+				mine := filepath.Join(targetDir, "a.md", "mine.txt")
+				for _, dir := range []string{"a.md", "empty.md"} {
+					if err := os.Mkdir(filepath.Join(targetDir, dir), 0755); err != nil {
+						t.Fatal(err)
+					}
+				}
+				mustWrite(t, mine, "")
+				if got, err := SyncAgents(agents, sourceDir, targetDir, mode, true, false); err != nil || !slices.Equal(got.Skipped, []string{"a.md", "empty.md"}) {
+					t.Errorf("without force: %+v, %v", got, err)
+				}
+				// --force replaces a folder only when it is empty.
+				for _, dryRun := range []bool{true, false} {
+					got, err := SyncAgents(agents, sourceDir, targetDir, mode, dryRun, true)
+					if err != nil || !slices.Equal(got.Skipped, []string{"a.md"}) || !slices.Equal(got.Linked, []string{"b.md"}) || !slices.Equal(got.Updated, []string{"empty.md"}) {
+						t.Errorf("dry run %v: %+v, %v", dryRun, got, err)
+					}
+				}
+				if got := readFile(t, filepath.Join(targetDir, "empty.md")); got != "empty.md" {
+					t.Errorf("empty.md = %q", got)
+				}
+				if _, err := os.Stat(mine); err != nil {
+					t.Error(err)
+				}
+				// The run says why, and not that --force would replace the folder.
+				run := RunAgentSync([]AgentTarget{{Name: "claude", Path: targetDir, Config: config.ResourceTargetConfig{Mode: mode}}}, agents,
+					AgentRunOptions{Source: sourceDir, Force: true, ResolveExtension: func(string) (*ExtensionSpec, error) { return nil, nil }})[0]
+				if len(run.Skipped) != 0 || !slices.Contains(run.Warnings, "claude: a.md: "+FolderBlocksReason) {
+					t.Errorf("run: %+v", run)
+				}
+			})
+		}
+	}
+}
+
+func TestSyncAgentsTransform_FolderInPlaceOfAnAgent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no cat")
+	}
+	sourceDir, targetDir := t.TempDir(), t.TempDir()
+	var agents []resource.DiscoveredResource
+	for _, name := range []string{"a.md", "empty.md"} {
+		mustWrite(t, filepath.Join(sourceDir, name), name)
+		agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: filepath.Join(sourceDir, name)})
+		if err := os.Mkdir(filepath.Join(targetDir, name), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWrite(t, filepath.Join(targetDir, "a.md", "mine.txt"), "")
+	for _, dryRun := range []bool{true, false} {
+		got, err := SyncAgentsTransform(agents, sourceDir, targetDir, "copy", &ExtensionSpec{Run: []string{"cat"}}, dryRun, false)
+		if err == nil || err.Error() != "a.md: "+FolderBlocksReason || !slices.Equal(got.Linked, []string{"empty.md"}) {
+			t.Errorf("dry run %v: %+v, %v", dryRun, got, err)
+		}
+	}
+	if got := readFile(t, filepath.Join(targetDir, "empty.md")); got != "empty.md" {
+		t.Errorf("empty.md = %q", got)
+	}
+}

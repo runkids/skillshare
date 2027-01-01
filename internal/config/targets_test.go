@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -849,11 +850,11 @@ func TestProjectTargetDetected_CopilotNeedsItsOwnFiles(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(workflows, ".github", "workflows"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if ProjectTargetDetected(workflows, "copilot", ".github/skills") {
+	if DetectProjectTargets(workflows, GroupedProjectTargets())["copilot"].Found {
 		t.Error("copilot found through .github/workflows alone")
 	}
 
-	for _, marker := range []string{".github/copilot-instructions.md", ".github/mcp.json", ".github/agents", ".github/hooks", ".github/skills"} {
+	for _, marker := range []string{".github/copilot-instructions.md", ".github/instructions", ".github/mcp.json", ".github/agents", ".github/hooks", ".github/skills"} {
 		root := t.TempDir()
 		path := filepath.Join(root, filepath.FromSlash(marker))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -866,7 +867,7 @@ func TestProjectTargetDetected_CopilotNeedsItsOwnFiles(t *testing.T) {
 		} else if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if !ProjectTargetDetected(root, "copilot", ".github/skills") {
+		if !DetectProjectTargets(root, GroupedProjectTargets())["copilot"].Found {
 			t.Errorf("copilot not found through %s", marker)
 		}
 	}
@@ -876,7 +877,7 @@ func TestProjectTargetDetected_CopilotNeedsItsOwnFiles(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(others, ".claude"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if ProjectTargetDetected(others, "copilot", ".github/skills") {
+	if DetectProjectTargets(others, GroupedProjectTargets())["copilot"].Found {
 		t.Error("copilot found through .claude/")
 	}
 }
@@ -892,50 +893,37 @@ func TestProjectGroupDetected_CodexFindsUniversalNotXcode(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	groups := GroupedProjectTargets()
+	matches := DetectProjectTargets(root, groups)
 	var detected []string
-	for _, g := range GroupedProjectTargets() {
-		if _, found := ProjectGroupDetected(root, g.Name, g.Path, g.Members); found {
+	for _, g := range groups {
+		if matches[g.Name].Found {
 			detected = append(detected, g.Name)
 		}
 	}
 	if !slices.Equal(detected, []string{"universal"}) {
 		t.Errorf("detected %v, want only universal for a .codex/ project", detected)
 	}
-	if ProjectTargetDetected(root, "xcode-codex", ".codex/skills") {
-		t.Error("dashboard found xcode-codex in a Codex project")
-	}
-	if !ProjectTargetDetected(root, "universal", ".agents/skills") {
-		t.Error("dashboard did not find universal in a Codex project")
+	if !matches["codex"].Found || matches["universal"].SkillsDirExists {
+		t.Errorf("expected Codex marker without an existing shared skills folder")
 	}
 }
 
 // The Xcode assistants never mark a project: .claude/ and .codex/ belong to
 // Claude Code and Codex.
 func TestProjectGroupDetected_XcodeTargetsNeverDetected(t *testing.T) {
-	for _, dir := range []string{".claude", ".codex"} {
+	for _, dir := range []string{".claude", ".codex", ".claude/skills", ".codex/skills"} {
 		root := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		for _, g := range GroupedProjectTargets() {
-			if g.Name != "xcode-codex" && g.Name != "xcode-claude" {
-				continue
-			}
-			if _, found := ProjectGroupDetected(root, g.Name, g.Path, g.Members); found {
-				t.Errorf("%s detected with only %s/ present", g.Name, dir)
-			}
+		matches := DetectProjectTargets(root, GroupedProjectTargets())
+		if matches["xcode-claude"].Found || matches["xcode-codex"].Found {
+			t.Errorf("found an Xcode target with only %s/", dir)
 		}
-		if ProjectTargetDetected(root, "xcode-claude", ".claude/skills") || ProjectTargetDetected(root, "xcode-codex", ".codex/skills") {
-			t.Errorf("dashboard found an Xcode target with only %s/", dir)
+		if strings.HasPrefix(dir, ".claude") && !matches["claude"].Found {
+			t.Errorf("claude not found through %s/", dir)
 		}
-	}
-	// Claude Code still owns .claude/ and .claude/skills.
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if !ProjectTargetDetected(root, "claude", ".claude/skills") {
-		t.Error("claude not found through .claude/")
 	}
 }
 
@@ -950,7 +938,7 @@ func TestTargetSpecs_ProjectDetectMetadata(t *testing.T) {
 	}
 	for name, want := range map[string][]string{
 		"codex":        {".codex"},
-		"copilot":      {".github/copilot-instructions.md", ".github/agents", ".github/hooks", ".github/mcp.json"},
+		"copilot":      {".github/copilot-instructions.md", ".github/instructions", ".github/agents", ".github/hooks", ".github/mcp.json"},
 		"xcode-codex":  {},
 		"xcode-claude": {},
 	} {

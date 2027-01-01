@@ -26,6 +26,7 @@ def "nu-complete skillshare commands" [] {
         { value: "commit", description: "Create local git commit without pushing" }
         { value: "doctor", description: "Check environment and diagnose issues" }
         { value: "target", description: "Manage targets" }
+        { value: "run", description: "Start the Agent of a target" }
         { value: "project", description: "Manage project folders" }
         { value: "updates", description: "Control automatic version checks" }
         { value: "upgrade", description: "Upgrade CLI and/or skillshare skill" }
@@ -54,6 +55,14 @@ export extern "skillshare updates" [
     action?: string@"nu-complete skillshare updates"
     --json
     --help(-h)
+]
+
+# Start an Agent. No short flags here: Nushell would rewrite the Agent's own -n or -p to them.
+export extern "skillshare run" [
+    target?: string
+    ...args: string
+    --dry-run        # Show what would be started
+    --json           # List targets as JSON
 ]
 
 # Project command
@@ -687,7 +696,7 @@ export extern "skillshare target" [
     --remove-agent-exclude: string # Remove agent exclude filter
     --agent: string@"nu-complete skillshare account-agent" # With add: the Agent this is another account of
     --config-dir: string     # With add: that account's config directory
-    --cli: string            # With add: the executable that runs its plugin commands
+    --cli: string            # With add: the executable for its plugin commands and skillshare run
     --data-dir: path         # With add: the folder a Muse account reads as $XDG_DATA_HOME/muse
     --skills: string         # Sync skills to this target (true or false)
     --no-skills              # With add: do not sync skills to the new target

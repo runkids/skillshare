@@ -93,6 +93,10 @@ skillshare init -p --visible                    # Use a visible skillshare/ dire
 
 대화형 목록에는 모든 도구가 표시됩니다. 프로젝트에서 찾은 도구가 선택된 상태로 맨 앞에 오고, 그다음 `universal`(`.agents/skills`, 여러 도구가 공유), 나머지 도구가 이어집니다. `/`를 눌러 필터링할 수 있습니다.
 
+프로젝트에 `.codex/` 가 있으면 Codex가 `.agents/skills/` 를 읽으므로 `init -p` 는 `universal` 을 선택합니다. `.codex/skills/` 또는 `.claude/skills/` 가 이미 있어도 Xcode 도우미는 직접 선택해야 합니다.
+
+다음 경로 중 하나가 있으면 Copilot을 감지합니다. `.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/`, `.github/hooks/`, `.github/mcp.json`. `.github/workflows/` 만 있으면 Copilot을 선택하지 않습니다.
+
 ### 동작 과정
 
 ```mermaid

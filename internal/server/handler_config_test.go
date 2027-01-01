@@ -671,6 +671,28 @@ func TestHandleAvailableTargets_ProjectInitMarkers(t *testing.T) {
 		t.Error("xcode-codex detected in a Codex project")
 	}
 
+	for _, dir := range []string{".codex", ".claude"} {
+		if err := os.MkdirAll(filepath.Join(codexRoot, dir, "skills"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"xcode-codex", "xcode-claude"} {
+		if availableTargetDetected(t, codex, name) {
+			t.Errorf("%s detected from a shared skills folder", name)
+		}
+	}
+
+	instructions, root := newTestProjectServerWithExtras(t, nil)
+	if err := os.MkdirAll(filepath.Join(root, ".github", "instructions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".github", "instructions", "go.instructions.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, instructions, "copilot") {
+		t.Error("copilot not detected through path-specific instructions")
+	}
+
 	github, githubRoot := newTestProjectServerWithExtras(t, nil)
 	if err := os.MkdirAll(filepath.Join(githubRoot, ".github", "workflows"), 0755); err != nil {
 		t.Fatal(err)

@@ -1,4 +1,4 @@
-package hooks
+package opencode
 
 import (
 	"fmt"
@@ -7,10 +7,10 @@ import (
 	"strings"
 )
 
-// openCodeNPMExecutable recognizes npm's native-binary shim, not a general
+// npmExecutable recognizes npm's native-binary shim, not a general
 // batch program. Resolve the installed binary without invoking cmd.exe or
 // evaluating paths, environment variables, or commands from the shim.
-func openCodeNPMExecutable(shim string) (string, error) {
+func npmExecutable(shim string) (string, error) {
 	data, err := os.ReadFile(shim)
 	if err != nil {
 		return "", err

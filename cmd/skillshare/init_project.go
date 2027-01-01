@@ -338,6 +338,7 @@ func entryNames(entries []config.ProjectTargetEntry) []string {
 // only reads the disk and prints nothing.
 func detectProjectCLIDirectories(root string) []detectedProjectTarget {
 	grouped := config.GroupedProjectTargets()
+	matches := config.DetectProjectTargets(root, grouped)
 
 	var detected []detectedProjectTarget
 	for _, g := range grouped {
@@ -347,7 +348,9 @@ func detectProjectCLIDirectories(root string) []detectedProjectTarget {
 			members: g.Members,
 		}
 
-		entry.exists, entry.parentExists = config.ProjectGroupDetected(root, g.Name, g.Path, g.Members)
+		match := matches[g.Name]
+		entry.exists = match.SkillsDirExists
+		entry.parentExists = match.Found && !entry.exists
 		if entry.found() {
 			detected = append(detected, entry)
 		}

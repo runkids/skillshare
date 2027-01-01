@@ -102,6 +102,29 @@ func TestDetectProjectCLIDirectories_GitHubFolderAloneIsNotCopilot(t *testing.T)
 	}
 }
 
+func TestDetectProjectCLIDirectories_ExistingSkillsAndCopilotInstructions(t *testing.T) {
+	for _, tc := range []struct{ path, want string }{
+		{".codex/skills/example/SKILL.md", "universal"},
+		{".claude/skills/example/SKILL.md", "claude"},
+		{".github/instructions/go.instructions.md", "copilot"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, tc.path)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got := detectProjectCLIDirectories(root)
+			if len(got) != 1 || got[0].name != tc.want {
+				t.Errorf("detected %v, want only %s", got, tc.want)
+			}
+		})
+	}
+}
+
 // A project with both .claude/ and .agents/ still finds both rows once.
 func TestDetectProjectCLIDirectories_ClaudeAndAgents(t *testing.T) {
 	root := t.TempDir()

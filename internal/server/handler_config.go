@@ -289,8 +289,10 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 	// The plain targets' defaults, which an account's shell must not move into the account.
 	plain := &config.Config{Targets: targets}
 	var defaults map[string]config.TargetConfig
+	var projectTools map[string]config.ProjectDetection
 	if isProjectMode {
 		defaults = config.ProjectTargets()
+		projectTools = config.DetectProjectTargets(projectRoot, config.GroupedProjectTargets())
 	} else {
 		defaults = plain.DefaultTargets()
 	}
@@ -332,7 +334,7 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 		detected := false
 		if !installed && isProjectMode {
 			// Match project init even when the dashboard runs outside the project.
-			detected = config.ProjectTargetDetected(projectRoot, name, tc.Path)
+			detected = projectTools[name].Found
 		} else if !installed && name == "gemini" {
 			detected = config.GeminiCLIInstalled()
 		} else if !installed {
