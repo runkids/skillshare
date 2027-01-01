@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.39.0 — Inicie uma ferramenta na conta que você escolher com `skillshare run claude-work`. A sincronização e a atualização agora mantêm as cópias que você editou, e o painel mostra como suas skills, ferramentas e projetos se conectam. [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.39.1 — `skillshare sync` agora avisa quando ainda há agents por sincronizar, e o mapa de relações lista as skills que não estão em todos os destinos. Abrir vários terminais ao mesmo tempo não danifica mais as skills copiadas. [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

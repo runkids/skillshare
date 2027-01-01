@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Latest**: v0.39.0 — Start a tool on the account you choose with `skillshare run claude-work`. Sync and update now keep copies you edited, and the dashboard shows how your skills, tools and projects connect. [All releases →](https://github.com/runkids/skillshare/releases)
+> **Latest**: v0.39.1 — `skillshare sync` now says when agents are still waiting, and the relation map lists the skills that not every target has. Opening several terminals at once no longer damages copied skills. [All releases →](https://github.com/runkids/skillshare/releases)
 
 ## Why skillshare
 
@@ -490,6 +490,9 @@ Thank you to everyone who has reported a bug, suggested an improvement, or helpe
 <a href="https://github.com/Juste012"><img src="https://github.com/Juste012.png" width="50" style="border-radius:50%" alt="Juste012"></a>
 <a href="https://github.com/VABorgia"><img src="https://github.com/VABorgia.png" width="50" style="border-radius:50%" alt="VABorgia"></a>
 <a href="https://github.com/DerekGang"><img src="https://github.com/DerekGang.png" width="50" style="border-radius:50%" alt="DerekGang"></a>
+<a href="https://github.com/battlecodex"><img src="https://github.com/battlecodex.png" width="50" style="border-radius:50%" alt="battlecodex"></a>
+<a href="https://github.com/Wirowo"><img src="https://github.com/Wirowo.png" width="50" style="border-radius:50%" alt="Wirowo"></a>
+<a href="https://github.com/Adihtya"><img src="https://github.com/Adihtya.png" width="50" style="border-radius:50%" alt="Adihtya"></a>
 
 ---
 

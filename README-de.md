@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.39.0 — Starte ein Tool mit dem Konto deiner Wahl: `skillshare run claude-work`. Beim Synchronisieren und Aktualisieren bleiben von dir bearbeitete Kopien jetzt erhalten, und das Dashboard zeigt, wie deine Skills, Tools und Projekte zusammenhängen. [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.39.1 — `skillshare sync` sagt jetzt, wenn Agents noch nicht synchronisiert sind, und die Karte **Beziehungen** listet die Skills auf, die nicht jedes Ziel hat. Mehrere gleichzeitig geöffnete Terminals beschädigen kopierte Skills nicht mehr. [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 

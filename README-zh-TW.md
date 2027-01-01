@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.39.0 — 用 `skillshare run claude-work` 以你選擇的帳號啟動工具。同步與更新現在會保留你編輯過的副本，儀表板也會顯示你的 skills、工具與專案之間如何連結。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.39.1 — `skillshare sync` 現在會提醒還有 agents 沒同步，關聯圖可以列出不是每個目標都有的 skills。同時開多個終端機也不會再弄壞複製過去的 skills。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 
