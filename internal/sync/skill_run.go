@@ -1,11 +1,16 @@
 package sync
 
 import (
+	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/gofrs/flock"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -88,6 +93,32 @@ func (res *SkillTargetResult) addLinkWarnings(warnings ...string) {
 	}
 }
 
+// Keep the manifest read, copies and orphan cleanup in one transaction across
+// processes. A source link is replaced, so key that case by its own location.
+func lockCopyTarget(path, source string) (func(), error) {
+	dir := filepath.Join(config.StateDir(), "sync")
+	if !filepath.IsAbs(dir) {
+		return nil, fmt.Errorf("cannot lock copy target without an absolute state directory")
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	path = filepath.Clean(ResolveTargetRoot(path, source))
+	key := filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
+	lock := flock.New(filepath.Join(dir, fmt.Sprintf("%x.lock", sha256.Sum256([]byte(skillPathKey(key))))))
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)
+	if !ok || err != nil {
+		_ = lock.Close()
+		if err == nil {
+			err = ctx.Err()
+		}
+		return nil, fmt.Errorf("lock copy target %s: %w", path, err)
+	}
+	return func() { _ = lock.Close() }, nil
+}
+
 // SyncSkillTarget links, copies, or symlinks skills into one target, then
 // prunes orphans left by earlier syncs. It prints nothing and writes no oplog.
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
@@ -104,6 +135,15 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 		if res.Err = checkSourceApart(sc.Path, opts.Source, t.Mode != "merge" && t.Mode != "copy"); res.Err != nil {
 			return res
 		}
+	}
+
+	if t.Mode == "copy" && sc.IsEnabled() && !opts.DryRun {
+		unlock, err := lockCopyTarget(sc.Path, opts.Source)
+		if err != nil {
+			res.Err = err
+			return res
+		}
+		defer unlock()
 	}
 
 	for _, skill := range skills {
