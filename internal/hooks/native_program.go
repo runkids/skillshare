@@ -66,6 +66,15 @@ var (
 	assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 	// runners start another program or script, which is the one to name.
 	runners = map[string]bool{"sh": true, "bash": true, "zsh": true, "fish": true, "dash": true, "ksh": true, "env": true, "exec": true, "command": true, "sudo": true, "nohup": true, "time": true, "node": true, "deno": true, "bun": true, "tsx": true, "python": true, "python3": true, "ruby": true, "perl": true, "php": true, "npx": true, "bunx": true, "uvx": true, "uv": true, "pnpm": true, "yarn": true, "npm": true, "run": true, "dlx": true, "pwsh": true, "powershell": true, "cmd": true}
+	// keywords stand around the commands that run.
+	keywords = map[string]bool{"if": true, "then": true, "elif": true, "else": true, "while": true, "until": true, "do": true, "fi": true, "done": true, "esac": true, "!": true}
+	// tests and the heads and builtins of a script, where a command starts, name no program.
+	// The same words inside an argument are left alone.
+	tests    = regexp.MustCompile(`\[\[?\s.*?\s\]\]?`)
+	builtins = regexp.MustCompile(`(^|[;&|({\n]\s*|\b(?:if|then|elif|else|while|until|do|!)\s+)(?:for\s+\w+\s+in\s[^;\n]*|case\s.*?\sin\s[^)]*\)|(?:test|exit|read|:)(?:\s[^;&|\n]*|[;&|\n]|$))`)
+	// homePrefixes are the ways a command names the home folder. Scripts that run under
+	// "set -u" give it an empty default.
+	homePrefixes = []string{"~/", "$HOME/", "${HOME}/", "${HOME-}/", "${HOME:-}/"}
 	// urlPath may be a credential itself, as in a webhook, and codeWord may be a token.
 	urlPath  = regexp.MustCompile(`(?i)(https?://[^/\s"'*]*/)[^\s"';|&)]+`)
 	codeWord = regexp.MustCompile(`[A-Za-z0-9_-]{8,}`)
@@ -105,7 +114,7 @@ func slashed(text string) string { return strings.ReplaceAll(text, `\`, "/") }
 // isPath reports a word that names a file by an absolute or home path.
 func isPath(text string) bool {
 	text = slashed(text)
-	return strings.HasPrefix(text, "/") || strings.HasPrefix(text, "~/") || strings.HasPrefix(text, "$HOME/") || strings.HasPrefix(text, "${HOME}/") ||
+	return strings.HasPrefix(text, "/") || slices.ContainsFunc(homePrefixes, func(p string) bool { return strings.HasPrefix(text, p) }) ||
 		len(text) > 2 && text[1] == ':' && text[2] == '/'
 }
 
@@ -202,9 +211,13 @@ func programOf(command string) (string, External) {
 		name := parts[len(parts)-1]
 		return fits(name, "*/"+name+afterWord(command, w.end))
 	}
-	for i, w := range words {
+	named := words
+	if !simple {
+		named, _ = shellWords(builtins.ReplaceAllString(tests.ReplaceAllString(command, " "), "$1 "))
+	}
+	for i, w := range named {
 		name := path.Base(slashed(w.text))
-		if w.text == "cd" || i > 0 && words[i-1].text == "cd" {
+		if w.text == "cd" || keywords[w.text] || i > 0 && named[i-1].text == "cd" {
 			continue
 		}
 		if assignment.MatchString(w.text) || runners[name] || !common[name] && sharedProgram(w.text) || strings.HasPrefix(w.text, "-") {
@@ -286,7 +299,7 @@ func commandFiles(commands []string, home, project string) []HookFile {
 var scriptExts = map[string]bool{".sh": true, ".bash": true, ".zsh": true, ".fish": true, ".js": true, ".mjs": true, ".cjs": true, ".ts": true, ".mts": true, ".py": true, ".rb": true, ".pl": true, ".php": true, ".lua": true, ".ps1": true, ".cmd": true, ".bat": true}
 
 func resolvePath(text, home, project string) (string, bool) {
-	for _, prefix := range []string{"~/", "$HOME/", "${HOME}/"} {
+	for _, prefix := range homePrefixes {
 		if rest, ok := strings.CutPrefix(text, prefix); ok && home != "" {
 			return filepath.Join(home, rest), true
 		}

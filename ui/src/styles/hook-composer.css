@@ -440,14 +440,16 @@
     display: flex;
     align-items: flex-start;
     gap: 4px;
-    padding: 12px 6px 12px 14px;
+    padding: 12px 14px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .hc-code > button,
-  .hc-code > span:last-child {
-    flex: none;
-    margin-top: -4px;
+  /* On the first line, as far from the top edge as from the side. */
+  .hc-copy {
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: -2px -4px -2px 0;
   }
   .hc-code .mk {
     border-radius: calc(var(--r-sm) / 2);
