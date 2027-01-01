@@ -202,7 +202,7 @@ skillshare sync --json
 
 如果运行在向任何 Target 同步 skills 之前就停止（例如 skills Source 文件夹不存在），顶层的 `error` 会说明原因。在项目中，即使该文件夹不存在，`sync --all --json` 仍会同步 agents，并列在 `agents` 下。
 
-每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，或因为 [Source 文件夹为空或无法读取](../targets/configuration.md#empty-source-folders)而保留的 skill。
+每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，因其中的链接无法跟随而被 copy mode 略过的 skill，因略过这类 skill 而保留的旧副本，或因为 [Source 文件夹为空或无法读取](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 会为每个代理 Target 输出一行，形状与 `details` 条目相同；该 Target 失败时会填入 `error`。如果运行在同步任何 Target 之前就停止（例如无法读取 agents Source），会填入顶层的 `error`。`sync --all --json` 会把同样的行加为 `agents`：
 
@@ -632,7 +632,7 @@ Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filter
 的工作方式与 skills 完全相同。
 
 如果你自己的文件，或指向其他位置文件的有效链接，已经占用了某个 agent 的名称，sync 在 merge 和 copy 模式下会保留它，并打印
-`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 会把它列为 `Local override`。
+`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 会把它列为 `Local override`。如果占用名称的是有内容的文件夹，即使加上 `--force` 也会保留，请先把它移走。
 设置了 [extension](/docs/understand/agents#extensions) 的 target 会覆盖与输出同名的内容。
 
 ---

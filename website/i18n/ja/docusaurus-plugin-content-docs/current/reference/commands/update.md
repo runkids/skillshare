@@ -370,7 +370,7 @@ New upstream
 
 ## 古い Skill のクリーンアップ（`--prune`）
 
-upstream リポジトリが skill をリネームまたは削除すると、`update` はそれを**stale（古い）**として検知し、警告します。
+upstream リポジトリが skill をリネームまたは削除したり、そのフォルダーから `SKILL.md` を削除したりすると（より小さな skills に分割した場合など）、`update` はそれを**stale（古い）**として検知し、警告します。
 
 ```
 Deleted upstream
@@ -401,7 +401,7 @@ tracked repositories（`_repo`）は `--prune` の影響を受けません。tra
 
 Tracked 更新の公開前に、`update` は隔離された候補 checkout を監査します。承認までは既存の checkout と target リンクが旧コンテンツを提供します。
 
-- **Tracked repos（`git pull`）** は非公開の checkout で pull と監査を実行し、有効なしきい値（`audit.block_threshold`、デフォルト `CRITICAL`）で承認された正確な commit を公開します。上流から再度 pull しません
+- **Tracked repos（`git pull`）** は非公開の checkout で pull と監査を実行し、有効なしきい値（`audit.block_threshold`、未設定なら `audit.profile` のレベル、デフォルトは `CRITICAL`）で承認された正確な commit を公開します。上流から再度 pull しません
 - **通常の skill（再インストールパス）** は同じしきい値ポリシーを使用します
 - どの更新タイプでも、確認用に risk のラベル/スコアが表示されます
 

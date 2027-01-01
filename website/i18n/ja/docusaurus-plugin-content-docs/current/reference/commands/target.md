@@ -63,7 +63,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 
 アカウントの数だけ、それぞれ別の名前で追加できます。この名前は [MCP Target](./mcp.md#accounts) としても使えるため、1 回の sync ですべてのアカウントの Skill、Agent、MCP サーバーに反映されます。
 
-アカウントが互換 CLI（Pi なら omo など）を使う場合は、`--cli` を付けるとその [plugin コマンド](./plugin.md#accounts)がその CLI で実行されます。
+アカウントが互換 CLI（Pi なら omo など）を使う場合は、`--cli` を付けるとその [plugin コマンド](./plugin.md#accounts)と [`skillshare run`](./run.md) がその CLI を使います。
 
 ```bash
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
@@ -149,7 +149,7 @@ codex
 3 targets
 ```
 
-#### JSON 出力
+#### JSON 出力 {#json-output}
 
 ```bash
 skillshare target list --json
@@ -180,7 +180,28 @@ skillshare target list --json
 }
 ```
 
-`warning` は、sync がその Target を拒否する場合（例：copy 以外の mode での `prefixed` naming）にのみ追加され、修正方法も示されます。
+`warning` は、Target の設定に誤りがある場合にのみ追加されます。sync がその Target を拒否する場合（例：copy 以外の mode での `prefixed` naming）と、`unset_env` の項目が変数名ではないため `skillshare run` で起動できない場合です。
+
+[Agent の別のアカウント](/docs/reference/targets/configuration#agent-config-dir)である Target には、スクリプトがその Agent を自分で起動するのに必要な情報も含まれます。
+
+```json
+{
+  "name": "claude-work",
+  "agent": "claude",
+  "configDir": "/home/me/.claude-work",
+  "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" },
+  "unsetEnv": ["ANTHROPIC_API_KEY"]
+}
+```
+
+| フィールド | 説明 |
+|-------|-------------|
+| `agent`, `configDir` | Agent と、アカウントのフォルダ（絶対パス） |
+| `cli`, `dataDir` | Target の `cli` と `data_dir`（設定されている場合） |
+| `env` | 設定する変数。OpenCode のアカウントにはありません。変数だけでは誤ったアカウントが開くことがあるためです。[`skillshare run`](/docs/reference/commands/run) で起動してください |
+| `unsetEnv` | `env` を設定する前に削除する変数。Target の [`unset_env`](/docs/reference/commands/run#unset-env) も含みます。`unset_env` を持つ通常の Target にもこのフィールドがあります |
+
+ターミナルから Agent を起動するには、[`skillshare run`](/docs/reference/commands/run) を使ってください。
 
 ### target info / settings
 
@@ -320,7 +341,7 @@ Web ダッシュボードでは、Target の Skills タブ上部にある **Skil
 |------|-------------|
 | `--agent <agent>` | パスの代わりに、この Agent の[別のアカウント](#another-account)を追加する。`--config-dir` と併用 |
 | `--config-dir <dir>` | そのアカウントが使う config ディレクトリ |
-| `--cli <executable>` | そのアカウントの plugin コマンドを、Agent 本体ではなくこの互換 CLI で実行する。`PATH` 上の名前か絶対パス |
+| `--cli <executable>` | そのアカウントの plugin コマンドと `skillshare run` での起動に、Agent 本体ではなくこの互換 CLI を使う。`PATH` 上の名前か絶対パス |
 | `--data-dir <dir>` | Muse アカウント用。そのアカウントの Muse が `$XDG_DATA_HOME/muse` として読むフォルダで、名前は `muse`。アカウントを plugin の Target にする |
 | `--no-skills` | [Skill をオフ](#skills-off)にして Target を追加 |
 
@@ -330,7 +351,7 @@ Web ダッシュボードでは、Target の Skills タブ上部にある **Skil
 |------|-------------|
 | `--all, -a` | すべての Target を削除します。Target 名とは併用できません。 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
-| `--force, -f` | source フォルダーを利用できない、または空の場合でも Target を削除（その Skill はコピーし直されない） |
+| `--force, -f` | source フォルダーを利用できない、または空の場合でも Target を削除（その Skill はコピーし直されず、agent のリンクはコピーを残さず削除される） |
 
 ### target list
 

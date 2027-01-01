@@ -63,7 +63,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 
 你有多少个账号就可以添加多少个，每个使用各自的名称。这个名称也可以用作 [MCP target](./mcp.md#accounts)，因此一次 sync 就能覆盖每个账号的 skills、agents 和 MCP server。
 
-如果这个账号使用兼容的 CLI，例如 Pi 的 omo，`--cli` 会让它的 [plugin 命令](./plugin.md#accounts)改用那个 CLI：
+如果这个账号使用兼容的 CLI，例如 Pi 的 omo，`--cli` 会让它的 [plugin 命令](./plugin.md#accounts)和 [`skillshare run`](./run.md) 改用那个 CLI：
 
 ```bash
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
@@ -149,7 +149,7 @@ codex
 3 targets
 ```
 
-#### JSON 输出
+#### JSON 输出 {#json-output}
 
 ```bash
 skillshare target list --json
@@ -180,7 +180,28 @@ skillshare target list --json
 }
 ```
 
-只有 sync 会拒绝该 target 时才会出现 `warning`，例如在 copy 以外的模式下使用 `prefixed` naming；文字中会说明如何修正。
+只有 target 的配置有错时才会出现 `warning`：sync 会拒绝它，例如在 copy 以外的模式下使用 `prefixed` naming；或者 `unset_env` 中有一项不是变量名，`skillshare run` 因此无法启动它。
+
+一个 target 如果是[某个 Agent 的另一个账号](/docs/reference/targets/configuration#agent-config-dir)，还会带有脚本自行启动该 Agent 所需的信息：
+
+```json
+{
+  "name": "claude-work",
+  "agent": "claude",
+  "configDir": "/home/me/.claude-work",
+  "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" },
+  "unsetEnv": ["ANTHROPIC_API_KEY"]
+}
+```
+
+| 字段 | 说明 |
+|-------|-------------|
+| `agent`, `configDir` | Agent 和账号的文件夹（绝对路径） |
+| `cli`, `dataDir` | target 的 `cli` 和 `data_dir`（设置了才有） |
+| `env` | 要设置的变量。OpenCode 账号没有这个字段，因为只靠变量可能打开错误的账号；请用 [`skillshare run`](/docs/reference/commands/run) 启动 |
+| `unsetEnv` | 设置 `env` 之前要移除的变量，包括该 target 的 [`unset_env`](/docs/reference/commands/run#unset-env)。设置了 `unset_env` 的普通 target 也有这个字段 |
+
+要从终端启动 Agent，请使用 [`skillshare run`](/docs/reference/commands/run)。
 
 ### target info / settings
 
@@ -323,7 +344,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--agent <agent>` | Add [another account](#another-account) of this Agent instead of a path. Goes with `--config-dir` |
 | `--config-dir <dir>` | The config directory that account uses |
-| `--cli <executable>` | 用这个兼容的 CLI 代替 Agent 本身来运行该账号的 plugin 命令。填写 `PATH` 中的名称或绝对路径 |
+| `--cli <executable>` | 用这个兼容的 CLI 代替 Agent 本身来运行该账号的 plugin 命令，以及用 `skillshare run` 启动它。填写 `PATH` 中的名称或绝对路径 |
 | `--data-dir <dir>` | 用于 Muse 账号：它的 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹，名称为 `muse`。让该账号成为 plugin target |
 | `--no-skills` | Add the target with [skills off](#skills-off) |
 
@@ -333,7 +354,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--all, -a` | 移除所有目标，不能同时指定目标名称。 |
 | `--dry-run, -n` | Preview without making changes |
-| `--force, -f` | 即使 source 文件夹无法使用或是空的也移除该 target；不会复制回其中的 skill |
+| `--force, -f` | 即使 source 文件夹无法使用或是空的也移除该 target；不会复制回其中的 skill，其 agent 链接会直接移除而不保留副本 |
 
 ### target list
 

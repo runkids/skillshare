@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Versão mais recente**: v0.38.10 — Se a pasta de origem estiver vazia, os arquivos sincronizados serão preservados. Ver cópias de plugins sem uso (`skillshare plugin prune --dry-run`) · Pesquisar nas notas compartilhadas (`skillshare extras memory recall "build"`). [Todas as versões →](https://github.com/runkids/skillshare/releases)
+> **Versão mais recente**: v0.39.0 — Inicie uma ferramenta na conta que você escolher com `skillshare run claude-work`. A sincronização e a atualização agora mantêm as cópias que você editou, e o painel mostra como suas skills, ferramentas e projetos se conectam. [Todas as versões →](https://github.com/runkids/skillshare/releases)
 
 ## Por que skillshare
 

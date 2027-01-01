@@ -121,9 +121,10 @@ Version
 |-------|-----------------|
 | Config | File config tồn tại và hợp lệ |
 | Source | Thư mục source tồn tại và đọc được |
-| Agents | Thư mục source agent tồn tại (nếu được cấu hình) |
+| Agents | Thư mục source agent tồn tại (nếu được cấu hình) và đọc được |
 | Skillignore | Các mẫu đang hoạt động của `.skillignore` (và `.skillignore.local`) và số skill bị bỏ qua |
 | Source link | Một dòng cho mỗi symlink cấp đầu tiên hoặc junction Windows trong source skill. Với [`follow_source_links`](../targets/configuration.md#follow_source_links) tắt (mặc định): thông tin, `not followed by discovery; its contents are invisible to skillshare. Set follow_source_links: true to follow it`. Với nó bật: thông tin `followed as a directory (follow_source_links)`, hoặc cảnh báo `not followed: <reason>` (target bị thiếu, gốc source hoặc một thư mục cha, hoặc chồng chéo target sync) |
+| Agents link | Một dòng cho mỗi symlink cấp đầu tiên hoặc junction Windows trong source agent trỏ tới một thư mục hoặc một nơi không tồn tại: thông tin, `not followed by agent discovery; its contents are invisible to skillshare`. [`follow_source_links`](../targets/configuration.md#follow_source_links) không áp dụng cho agent. Liên kết có tên `*.md` được tính là một agent và không có dòng nào. Trong `--json`, kiểm tra là `agents_source_links` |
 | Leftovers | Chỉ hiển thị khi có: các thư mục ẩn `.skillshare-*` mà một lần cài đặt, cập nhật hoặc `collect` bị gián đoạn để lại trong source skill. Chúng không được liệt kê là skill, và `commit`, `push` cùng `pull` bỏ qua chúng. Doctor không bao giờ xóa chúng. Nó gợi ý `skillshare uninstall <folder>`, lệnh di chuyển chúng vào trash, hoặc đổi tên thư mục trở lại khi đó là bản sao duy nhất của skill. Trong `--json`, kiểm tra là `leftover_folders` |
 | Lockfile | Chế độ dự án, chỉ hiển thị khi không đọc được `.skillshare/skills.lock.json`, chẳng hạn sau một xung đột hợp nhất. Đây là lỗi. Trong `--json`, kiểm tra là `lockfile` |
 | Source logins | Chế độ dự án, chỉ hiển thị khi URL nguồn trong `config.yaml` hoặc `.skillshare/skills.lock.json` chứa thông tin đăng nhập, như các bản phát hành đến v0.38.10 đã ghi. Đây là cảnh báo có nêu tên các mục: hãy xóa thông tin đăng nhập khỏi URL trong từng tệp, và thu hồi mật khẩu hoặc token đã được commit. Trong `--json`, kiểm tra là `source_logins` |

@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.38.10 — Bei leerem Quellordner bleiben synchronisierte Dateien erhalten. Ungenutzte Plugin-Kopien anzeigen (`skillshare plugin prune --dry-run`) · Gemeinsame Notizen durchsuchen (`skillshare extras memory recall "build"`). [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.39.0 — Starte ein Tool mit dem Konto deiner Wahl: `skillshare run claude-work`. Beim Synchronisieren und Aktualisieren bleiben von dir bearbeitete Kopien jetzt erhalten, und das Dashboard zeigt, wie deine Skills, Tools und Projekte zusammenhängen. [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 

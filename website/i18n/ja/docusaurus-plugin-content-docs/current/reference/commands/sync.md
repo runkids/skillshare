@@ -186,7 +186,7 @@ skillshare sync --json
 
 skills の source フォルダがないなど、どの target にも skills を sync する前に止まった実行では、最上位の `error` に理由が入ります。プロジェクトでは、そのフォルダがなくても `sync --all --json` は agents を sync し、`agents` に記載します。
 
-各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリ、[source フォルダーが空、または読み取れないため](../targets/configuration.md#empty-source-folders)残された skill などです。
+各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリ、中のリンクをたどれないため copy mode が除外した skill、そのような skill が除外されたために残した古いコピー、[source フォルダーが空、または読み取れないため](../targets/configuration.md#empty-source-folders)残された skill などです。
 
 `sync agents --json` はエージェント target ごとに 1 行を出力します。形は `details` のエントリと同じで、その target が失敗したときは `error` が入ります。agents source を読み取れないなど、どの target も sync する前に止まった実行では、最上位の `error` が入ります。`sync --all --json` は同じ行を `agents` として追加します。
 
@@ -591,7 +591,7 @@ Agent sync は 3 つすべての mode（merge、copy、symlink）をサポート
 
 Orphan のクリーンアップ、`.agentignore` フィルタリング、target ごとの include/exclude フィルターはすべて skills と同じように動作します。
 
-自分のファイル、または別の場所のファイルへの有効なリンクが agent と同じ名前ですでにある場合、sync は merge と copy の両 mode でそれを保持し、`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)` と表示します。`diff agents` では `Local override` として表示されます。[extension](/docs/understand/agents#extensions) を設定した target では、出力と同じ名前のものが上書きされます。
+自分のファイル、または別の場所のファイルへの有効なリンクが agent と同じ名前ですでにある場合、sync は merge と copy の両 mode でそれを保持し、`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)` と表示します。`diff agents` では `Local override` として表示されます。同じ名前のフォルダーに中身がある場合は `--force` でも残るため、先に移動してください。[extension](/docs/understand/agents#extensions) を設定した target では、出力と同じ名前のものが上書きされます。
 
 ---
 

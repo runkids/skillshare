@@ -165,8 +165,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: 'instructions',
         film: {
-          cues: [500, 1500, 2800, 3700, 4200, 5300, 7000, 8200, 9300, 10400, 12900],
-          says: [0, 3, 7],
+          cues: [500, 1500, 2800, 3500, 3900, 4600, 5100, 6200, 7900, 9100, 10200, 11300, 13800],
+          says: [0, 3, 9],
           Clip: InstructionsClip,
         },
       },

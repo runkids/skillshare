@@ -115,8 +115,8 @@ không phải một giao dịch.
 
 | Tùy chọn | Ý nghĩa |
 |---|---|
-| `--file PATH` | Entry JSON/YAML cho add/edit; cấu hình gốc hoặc mã cho import. Với `external`: tên file hoặc thư mục hook, không phải đường dẫn |
-| `--command PATTERN` | Với `external`: lệnh của một hook. Xem [bên dưới](#external) |
+| `--file PATH` | Entry JSON/YAML cho add/edit; cấu hình gốc hoặc mã cho import. Với `external` hoặc `blocked`: tên file hoặc thư mục hook, không phải đường dẫn |
+| `--command PATTERN` | Với `external` hoặc `blocked`: lệnh của một hook. Xem [bên dưới](#external) |
 | `--from AGENT` | Định dạng Agent gốc hoặc cấu hình Agent/tài khoản hiện có cần nhập |
 | `--sync` | Lưu và sync thay đổi |
 | `--keep-files` | Với `remove`: ngừng quản lý hook và giữ nguyên các mục gốc của nó. Không dùng với `--sync`. Xem [bên dưới](#stop-managing-a-hook) |

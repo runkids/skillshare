@@ -49,7 +49,7 @@ Manifest ghi lại *cài gì*. Commit chính xác mà mỗi skill phân giải t
 
 ### Manifest ở chế độ toàn cục
 
-Ở chế độ toàn cục, bản ghi skill được lưu trong `.metadata.json` (kho metadata tập trung). File này còn chứa dữ liệu theo dõi lúc chạy (hash, dấu thời gian) và được quản lý tự động.
+Ở chế độ toàn cục, bản ghi skill được lưu trong `.metadata.json` (kho metadata tập trung). File này còn chứa dữ liệu theo dõi lúc chạy (hash, dấu thời gian) và được quản lý tự động. Agent có `.metadata.json` riêng trong source agent, và `skillshare install` đọc cả hai.
 
 ## Cách hoạt động
 
@@ -80,11 +80,11 @@ Manifest luôn sync với bộ sưu tập skill thực tế của bạn:
 
 Ở chế độ dự án, `config.yaml` và `skills.lock.json` được cập nhật. Ở chế độ toàn cục, `.metadata.json` được cập nhật. Bạn không bao giờ cần sửa manifest thủ công (dù bạn có thể).
 
-Khai báo được theo dõi ở chế độ toàn cục và các chấp nhận audit của chúng vẫn còn khi checkout bị thiếu, kể cả sau khi bạn tự tay xóa một checkout. Để restore các checkout bị thiếu, hãy chạy `skillshare install` khi source của chúng truy cập được và đích của chúng còn trống; hãy di chuyển thư mục đang chiếm chỗ trước. Nếu bạn dùng `unlink` để giải phóng một đích, nó cũng quên bản ghi được theo dõi toàn cục tương ứng.
+Khai báo được theo dõi ở chế độ toàn cục và các chấp nhận audit của chúng vẫn còn khi checkout bị thiếu, kể cả sau khi bạn tự tay xóa một checkout. Để restore các checkout bị thiếu, hãy chạy `skillshare install` khi source của chúng truy cập được và đích của chúng còn trống; hãy di chuyển thư mục đang chiếm chỗ trước, trừ khi nó chứa [các file của repo mà không có `.git`](/docs/understand/tracked-repositories#files-without-git). Nếu bạn dùng `unlink` để giải phóng một đích, nó cũng quên bản ghi được theo dõi toàn cục tương ứng.
 
 Để bỏ một khai báo toàn cục thay vào đó, hãy chạy `skillshare uninstall _team-skills -g` (hoặc đường dẫn đầy đủ đã ghi của nó, chẳng hạn `devops/_team-skills`). Không cần checkout hay source truy cập được. Khi nó vẫn là khai báo được theo dõi mà không có checkout, việc gỡ bỏ chỉ sửa bản ghi và các chấp nhận audit của nó: thư mục thường hoặc liên kết tới nơi không phải checkout tại đường dẫn đó vẫn nguyên vẹn, `.gitignore` không đổi, và không có gì vào trash, nên `trash restore` không thể hoàn tác. Hãy dùng tên chuẩn có `_` cho đường dẫn đang bị chiếm; dạng rút gọn có thể chọn một skill hoặc thư mục hiện có.
 
-Một lần `install` hoặc đối soát sau đó đi qua thư mục thường hoặc liên kết được đi theo tới nơi không phải checkout tại đường dẫn đó sẽ chuẩn hóa mục thành bản ghi thông thường (`Tracked=false`). Khi đó gỡ cài đặt thông thường được áp dụng và di chuyển vật đang chiếm chỗ vào trash. Đường dẫn vắng mặt hoặc liên kết không được đi theo hay không khả dụng sẽ không bị đi qua theo cách này.
+Một lần `install` hoặc đối soát sau đó đi qua một liên kết được đi theo tới nơi không phải checkout tại đường dẫn đó sẽ chuẩn hóa mục thành bản ghi thông thường (`Tracked=false`). Khi đó gỡ cài đặt thông thường được áp dụng và di chuyển vật đang chiếm chỗ vào trash. Thư mục thường, đường dẫn vắng mặt hoặc liên kết không được đi theo hay không khả dụng không được chuẩn hóa theo cách này.
 
 Ở chế độ dự án, một khai báo trong cấu hình không có bản ghi cài đặt cục bộ vẫn còn đó cho `skillshare install -p` trên bản clone mới. `skillshare uninstall <name> -p` [gỡ bỏ nó](../reference/commands/uninstall.md#skills-without-a-folder).
 

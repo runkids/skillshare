@@ -13,6 +13,7 @@ import PageHeader from '../components/PageHeader';
 import SourcePicture from '../components/SourcePicture';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
+import RunCommandButton from '../components/targets/RunCommandButton';
 import AddTargetDialog from '../components/targets/AddTargetDialog';
 import { mcpClient, serverCount } from '../components/mcp/mcpView';
 import { hookAgentOf, hookCount } from '../components/hooks/hooksView';
@@ -75,6 +76,7 @@ export default function TargetsPage() {
     () => [...(data?.targets ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
     [data],
   );
+  const anyRun = targets.some((tg) => tg.runCommand);
   const markOf = useTargetMarks(targets);
   const { ready } = useSyncPlan();
   const known = available.data?.targets ?? [];
@@ -177,6 +179,7 @@ export default function TargetsPage() {
             <span className="w-[92px]">{t('targets.col.mode')}</span>
             <span className="w-[340px]">{t('targets.col.syncing')}</span>
             <span className="w-[110px]">{t('targets.col.status')}</span>
+            {anyRun && <span className="w-[52px]">{t('targets.col.run')}</span>}
             <span className="w-4" />
           </div>
           {targets.map((tg) => {
@@ -254,6 +257,17 @@ export default function TargetsPage() {
                     )
                   )}
                 </span>
+                {anyRun && (
+                  <span className="shrink-0 empty:hidden @4xl:w-[52px] @4xl:empty:block">
+                    {/* -ms-[7px] lines the icon up with the header. */}
+                    {tg.runCommand && (
+                      <RunCommandButton
+                        command={tg.runCommand}
+                        className="ss-ib my-[-3px] @4xl:-ms-[7px]"
+                      />
+                    )}
+                  </span>
+                )}
                 <ChevronRight size={16} className="shrink-0 text-ink-3" />
               </div>
             );

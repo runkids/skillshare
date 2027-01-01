@@ -126,7 +126,7 @@ Sau đó khởi động lại.
 
 Các bản sao được theo dõi, nên về mặt sync chúng vẫn hoạt động như liên kết:
 
-- Chúng được cập nhật khi source thay đổi, và bị gỡ bỏ khi source bị gỡ bỏ.
+- Chúng được cập nhật khi source thay đổi, và bị gỡ bỏ khi source bị gỡ bỏ. Nếu bạn đã di chuyển project trong lúc đó, extras giữ bản sao kèm cảnh báo cho đến khi bạn chạy `sync extras --force`.
 - File bạn tự tạo trong target được giữ nguyên, như ở chế độ `merge`.
 - Khi liên kết file hoạt động được, lần sync tiếp theo sẽ thay các bản sao bằng liên kết.
 

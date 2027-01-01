@@ -108,7 +108,7 @@ func cmdBackup(args []string) error {
 		if dryRun {
 			return backupCleanupDryRun(backupDir, retention)
 		}
-		return backupCleanup(backupDir, retention)
+		return backupCleanup(mode, cwd, backupDir, retention)
 	}
 
 	// Project mode is only supported for agents.
@@ -379,8 +379,21 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	return nil
 }
 
-func backupCleanup(backupDir string, cfg backup.CleanupConfig) error {
+func backupCleanup(mode runMode, cwd, backupDir string, cfg backup.CleanupConfig) (err error) {
 	start := time.Now()
+	var removed int
+	var freed int64
+	defer func() {
+		e := oplog.NewEntry("backup", statusFromErr(err), time.Since(start))
+		e.Args = map[string]any{"action": "cleanup", "removed": removed, "freed": freed,
+			"summary": fmt.Sprintf("cleanup: removed %d, freed %s", removed, formatBytes(freed)),
+		}
+		if err != nil {
+			e.Message = err.Error()
+		}
+		oplog.WriteWithLimit(backupOplogConfigPath(mode, cwd), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+	}()
+
 	backups, err := backup.ListInDir(backupDir)
 	if err != nil {
 		return err
@@ -390,7 +403,7 @@ func backupCleanup(backupDir string, cfg backup.CleanupConfig) error {
 	if err != nil {
 		return err
 	}
-	removed, freed, err := backup.CleanupWithStatsInDir(backupDir, cfg)
+	removed, freed, err = backup.CleanupWithStatsInDir(backupDir, cfg)
 	if err != nil {
 		return err
 	}

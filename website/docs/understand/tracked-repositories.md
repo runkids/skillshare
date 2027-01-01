@@ -50,7 +50,7 @@ skillshare sync
 1. Repo is cloned to `~/.config/skillshare/skills/_team-shared-skills/`
 2. `.git` directory is preserved
 3. The clone directory is added to the managed `.gitignore` block so it stays machine-local and is not committed as a nested git repository
-4. Entire repo is security-audited using active install threshold (`audit.block_threshold` or `--threshold`)
+4. Entire repo is security-audited using active install threshold (`--threshold`, else `audit.block_threshold`, else the level of `audit.profile`)
 5. Nested skills are flattened for AI CLIs
 
 If findings hit the threshold, install is blocked unless `--force` is used. A scan that cannot run also blocks it, even with `--force`. On block, skillshare removes the cloned repo automatically; if cleanup fails, the command reports the exact path for manual cleanup.
@@ -170,7 +170,7 @@ A repo checked out on another branch than the one it records, or on a detached H
 **Security behavior during updates:**
 - Pull and audit run in an isolated candidate; existing target links keep reading the active checkout.
 - Sparse-checkout selection and existing integrity hashes are preserved. A symlink whose target is missing inside the candidate, such as a root file pointing into a directory that sparse checkout excludes, is accepted. Links that escape the candidate, or that cannot be resolved for another reason such as a loop, reject the update as a scan error. A link that leaves the candidate or enters its `.git` folder rejects the update even with `--skip-audit`, as it rejects a first install.
-- Blocking uses the active threshold (`audit.block_threshold` by default, or per-command `--threshold`/`-T` override).
+- Blocking uses the active threshold (`audit.block_threshold`, else the level of `audit.profile`, by default, or per-command `--threshold`/`-T` override).
 - In TTY mode, `skillshare update` prompts when findings hit threshold; in non-TTY mode it rejects the candidate unless overridden.
 - Rejection or a scan error leaves the active checkout and metadata unchanged. `--force` cannot override scan errors; `--skip-audit` disables scanning.
 - Approval publishes the exact audited commit without another upstream pull. Publication is not an atomic multi-file switch.

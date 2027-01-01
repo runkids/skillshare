@@ -26,6 +26,7 @@ def "nu-complete skillshare commands" [] {
         { value: "commit", description: "Create local git commit without pushing" }
         { value: "doctor", description: "Check environment and diagnose issues" }
         { value: "target", description: "Manage targets" }
+        { value: "run", description: "Start the Agent of a target" }
         { value: "project", description: "Manage project folders" }
         { value: "updates", description: "Control automatic version checks" }
         { value: "upgrade", description: "Upgrade CLI and/or skillshare skill" }
@@ -56,10 +57,18 @@ export extern "skillshare updates" [
     --help(-h)
 ]
 
+# Start an Agent. No short flags here: Nushell would rewrite the Agent's own -n or -p to them.
+export extern "skillshare run" [
+    target?: string
+    ...args: string
+    --dry-run        # Show what would be started
+    --json           # List targets as JSON
+]
+
 # Project command
 def "nu-complete skillshare project" [] { [list show add edit sync remove localize share] }
 def "nu-complete skillshare project-naming" [] { [flat standard prefixed] }
-def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder] }
+def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex xum zcode zed zencoder] }
 
 export extern "skillshare project" [
     subcommand?: string@"nu-complete skillshare project"
@@ -687,7 +696,7 @@ export extern "skillshare target" [
     --remove-agent-exclude: string # Remove agent exclude filter
     --agent: string@"nu-complete skillshare account-agent" # With add: the Agent this is another account of
     --config-dir: string     # With add: that account's config directory
-    --cli: string            # With add: the executable that runs its plugin commands
+    --cli: string            # With add: the executable for its plugin commands and skillshare run
     --data-dir: path         # With add: the folder a Muse account reads as $XDG_DATA_HOME/muse
     --skills: string         # Sync skills to this target (true or false)
     --no-skills              # With add: do not sync skills to the new target

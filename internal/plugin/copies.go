@@ -226,7 +226,7 @@ func (s *Service) copyRegistries() (registries []copyRegistry, unreadable string
 		"opencode": {os.Getenv("OPENCODE_CONFIG_DIR"), filepath.Join(home, ".config", "opencode"), filepath.Join(home, ".opencode")},
 		"omp":      {},
 	}
-	for _, name := range piForkEnv {
+	for _, name := range PiForkEnv {
 		dirs["pi"] = append(dirs["pi"], os.Getenv(name))
 	}
 	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {

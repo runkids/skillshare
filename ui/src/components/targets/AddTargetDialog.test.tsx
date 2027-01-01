@@ -135,6 +135,30 @@ describe('Add target dialog', () => {
     );
   });
 
+  it('refuses a name the CLI could not use, and suggests one it can', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <AddTargetDialog
+            available={available}
+            existing={['claude']}
+            onClose={vi.fn()}
+            onAdded={vi.fn()}
+          />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Another account/ }));
+    await user.type(screen.getByLabelText('Config folder'), '~/-claude.work');
+    const name = screen.getByLabelText('Name');
+    expect(name).toHaveValue('claude-work');
+    await user.clear(name);
+    await user.type(name, '-work');
+    expect(name).toHaveAccessibleDescription(/Start with a letter/);
+    expect(screen.getByRole('button', { name: 'Add -work' })).toBeDisabled();
+  });
+
   // Muse reads $XDG_CONFIG_HOME/muse, so its folder is named muse and the name comes from above it.
   it('names a Muse account after the folder that holds its muse folder', async () => {
     const user = userEvent.setup();

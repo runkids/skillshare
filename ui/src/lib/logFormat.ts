@@ -171,7 +171,9 @@ export function formatLogDetail(entry: LogEntry): string {
             ? formatAuditRulesDetail(entry.args)
             : entry.cmd === 'project'
               ? formatProjectDetail(entry.args)
-              : formatGenericDetail(entry.args)
+              : entry.cmd === 'trash' && entry.args.action === 'delete'
+                ? ['delete', entry.args.kind, entry.args.name].filter(Boolean).join(' ')
+                : formatGenericDetail(entry.args)
     : '';
   if (entry.msg && detail) return `${detail} — ${entry.msg}`;
   if (entry.msg) return entry.msg;

@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -25,20 +24,16 @@ type Account struct {
 // environment variable that points its CLI at another one. OMP profiles use OMP_PROFILE instead.
 var accountEnv = map[string]string{"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME", "opencode": "OPENCODE_CONFIG_DIR", "pi": "PI_CODING_AGENT_DIR"}
 
-// piForkEnv are the variables Pi forks read before PI_CODING_AGENT_DIR (senpi, and omo
+// PiForkEnv are the variables Pi forks read before PI_CODING_AGENT_DIR (senpi, and omo
 // built on it). One left in the user's environment would win over the account's directory.
-var piForkEnv = []string{"SENPI_CODING_AGENT_DIR", "OMO_CODING_AGENT_DIR"}
+var PiForkEnv = []string{"SENPI_CODING_AGENT_DIR", "OMO_CODING_AGENT_DIR"}
 
 // ompProfile is the named OMP profile a config_dir belongs to, if any.
 func (a Account) ompProfile() (string, bool) {
 	if a.Agent != "omp" {
 		return "", false
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", false
-	}
-	return ompAccountProfile(home, a.Dir)
+	return OMPProfile(a.Dir)
 }
 
 // env points an account's CLI at the account's directory.
@@ -53,7 +48,7 @@ func (a Account) env() []string {
 	}
 	env := []string{accountEnv[a.Agent] + "=" + a.Dir}
 	if a.Agent == "pi" {
-		for _, name := range piForkEnv {
+		for _, name := range PiForkEnv {
 			env = append(env, name+"="+a.Dir)
 		}
 	}

@@ -55,8 +55,8 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | 추가／편집의 Entry JSON/YAML 또는 가져올 네이티브 설정／코드. `external`과 함께: 경로가 아닌 hook 파일 또는 폴더의 이름 |
-| `--command PATTERN` | `external`과 함께: hook의 command. [아래](#external) 참고 |
+| `--file PATH` | 추가／편집의 Entry JSON/YAML 또는 가져올 네이티브 설정／코드. `external` 또는 `blocked`와 함께: 경로가 아닌 hook 파일 또는 폴더의 이름 |
+| `--command PATTERN` | `external` 또는 `blocked`와 함께: hook의 command. [아래](#external) 참고 |
 | `--from AGENT` | `codex-2` 계정 target도 지원.   가져올 Agent 또는 네이티브 형식 |
 | `--sync` | 저장 후 동기화 |
 | `--keep-files` | `remove`와 함께 사용: hook 관리를 멈추고 네이티브 항목은 그대로 둡니다. `--sync`와 함께 쓸 수 없습니다. [아래](#stop-managing-a-hook) 참고 |

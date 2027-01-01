@@ -125,7 +125,7 @@ Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name
 
 복사본은 추적되므로 sync 입장에서는 여전히 링크처럼 동작합니다:
 
-- 소스가 바뀌면 업데이트되고, 소스가 제거되면 함께 제거됩니다.
+- 소스가 바뀌면 업데이트되고, 소스가 제거되면 함께 제거됩니다. 그 사이에 프로젝트를 옮겼다면 extras의 복사본은 `sync extras --force`를 실행할 때까지 경고와 함께 남습니다.
 - target에 직접 만든 파일은 `merge` 모드와 마찬가지로 건드리지 않습니다.
 - 파일 링크를 쓸 수 있게 되면 다음 sync에서 복사본을 링크로 교체합니다.
 

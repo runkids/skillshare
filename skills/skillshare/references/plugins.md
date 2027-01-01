@@ -346,7 +346,7 @@ user the list first: without a terminal, prune does not ask. Copies OMP still li
   Windows installer (`%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`)
   and the CLI shipped in the Codex desktop app (macOS `ChatGPT.app`, or `Codex.app` from an older install, Windows
   `%LOCALAPPDATA%\OpenAI\Codex\bin\<version>`). The machine-local env var
-  `SKILLSHARE_CODEX_CLI` overrides the search; prefer it over a path in a shared config.
+  `SKILLSHARE_CODEX_CLI` overrides the search, also for `skillshare run`; prefer it over a path in a shared config.
   The missing-CLI error lists every place searched.
 - `codex timed out or was cancelled`: `codex plugin list` downloads Codex's whole catalog when its cache is over three
   hours old. `plugin list`, `plugin inspect`, the dashboard's Plugins page, and any operation on a plugin from
@@ -355,7 +355,7 @@ user the list first: without a terminal, prune does not ask. Copies OMP still li
 - OpenCode without `cli:`: `opencode` on PATH, then the `opencode-cli` that OpenCode Desktop
   bundles (stable, then Beta and Dev; macOS app `Contents/Resources`, Windows
   `%LOCALAPPDATA%\Programs\ai.opencode.desktop*\resources`, Linux `/opt/OpenCode*/resources`, plus
-  earlier Electron/Tauri folders). `SKILLSHARE_OPENCODE_CLI` overrides the search; hooks use the same one.
+  earlier Electron/Tauri folders). `SKILLSHARE_OPENCODE_CLI` overrides the search; hooks and `skillshare run` use the same one.
 - Local directory plugins cannot import unowned folders or marketplace installs.
   Pi 0.99.2 or later can import supported filtered entries without changing
   native settings. Preview shows retained keys; raw entries stay in private state

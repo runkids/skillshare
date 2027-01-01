@@ -514,7 +514,7 @@ _team-skills/
 
 ### 命名規則
 
-- `_` プレフィックス: Tracked repository
+- `_` プレフィックス: Tracked repository が使う（プレフィックスだけでは tracked repository になりません）
 - フラット化された名前の `__`: パスセパレータ
 
 **Source では:**

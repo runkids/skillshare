@@ -211,6 +211,42 @@ skillshare backup --cleanup
 
 先把需要保留的修改复制到源文件，再从目标文件移除整个区块（包括首尾标记），然后重新同步。
 
+## Extras Errors {#extras-errors}
+
+这些错误来自 `prepend` 或 `append` 模式的单文件 extra，这两种模式把 source 的内容放在 target 文件的受管区块中。参见[单文件 extra](/docs/reference/commands/extras#single-file-extras)。
+
+### `the managed block of <source> in <target> was edited by hand`
+
+**原因：** 区块标记之间的文字与 skillshare 写入的内容不再一致。在 `prepend` 和 `append` 模式下，sync 会停止，而不是覆盖你的修改。如果 target 是 symlink，切换到其他模式后 sync 也会停止，因为备份只能保存链接本身。
+
+**解决方式：** 要保留修改，请把它复制到 source 文件。然后从 target 中删除整个区块（包括两个标记），再次 sync。这种做法在所有模式下都适用。
+
+对于 target 处于 `prepend` 或 `append` 模式的共享 `AGENTS.md`，控制台的 **AGENTS.md** 标签页可以替你完成：**采用修改** 把修改写入共享文件，**撤销修改** 则丢弃它（在项目中为 **把区块收进 …** 和 **用 … 重写区块**）。如果你已经用 CLI 或在 config 中切换了模式，请先用同样的方式切换回来：
+
+```bash
+skillshare extras <name> --mode append --target <path>   # 或 prepend
+```
+
+### `<target> has a damaged managed block`
+
+**原因：** 某个区块标记被手动删除或改动，例如结束标记 `<!-- /skillshare:extra -->` 被删掉了。skillshare 无法区分区块和你自己的内容，因此该 target 的 sync、模式切换和恢复都会停止。
+
+**解决方式：** 把缺少的标记补回去，或删除整个区块（包括开始标记），然后再次 sync。
+
+### `<target> ends inside an open code fence`
+
+**原因：** target 文件结束于一个未闭合的 Markdown 代码块内（有一行 ```` ``` ```` 没有配对）。在其后追加的区块会被当作代码。
+
+**解决方式：** 闭合 target 文件中的代码块，或对该 target 使用 `prepend`。
+
+### `<source> has lines that read as skillshare block markers`
+
+**原因：** source 文件中有一行看起来像区块标记，例如代码块之外的 `<!-- /skillshare:extra -->`。写入区块后，它会让区块提前结束。
+
+**解决方式：** 把示例放进围栏代码块，或修改该行。
+
+---
+
 ## Git Errors
 
 ### `Could not read from remote repository`

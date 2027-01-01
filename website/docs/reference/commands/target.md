@@ -64,7 +64,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 
 Add as many accounts as you have, each under its own name. The name also works as an [MCP target](./mcp.md#accounts), so one sync reaches the skills, the agents and the MCP servers of every account.
 
-If the account runs a compatible CLI, such as omo for Pi, `--cli` makes its [plugin commands](./plugin.md#accounts) use that CLI:
+If the account runs a compatible CLI, such as omo for Pi, `--cli` makes its [plugin commands](./plugin.md#accounts) and [`skillshare run`](./run.md) use that CLI:
 
 ```bash
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
@@ -150,7 +150,7 @@ codex
 3 targets
 ```
 
-#### JSON Output
+#### JSON Output {#json-output}
 
 ```bash
 skillshare target list --json
@@ -181,7 +181,28 @@ skillshare target list --json
 }
 ```
 
-`warning` is added only when sync would reject the target, for example `prefixed` naming outside copy mode; the text says how to fix it.
+`warning` is added only when the target's config has a mistake: sync would reject it, for example `prefixed` naming outside copy mode, or `skillshare run` cannot start it because an `unset_env` entry is not a variable name.
+
+A target that is [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) also has what a script needs to start that Agent itself:
+
+```json
+{
+  "name": "claude-work",
+  "agent": "claude",
+  "configDir": "/home/me/.claude-work",
+  "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" },
+  "unsetEnv": ["ANTHROPIC_API_KEY"]
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `agent`, `configDir` | The Agent and the account's folder, as an absolute path |
+| `cli`, `dataDir` | The target's `cli` and `data_dir`, when set |
+| `env` | Variables to set. An OpenCode account does not have this field, because the variable alone can open the wrong account; start it with [`skillshare run`](/docs/reference/commands/run) |
+| `unsetEnv` | Variables to remove before setting `env`, including the target's [`unset_env`](/docs/reference/commands/run#unset-env). A plain target with `unset_env` also has `unsetEnv` |
+
+To start the Agent from a terminal, use [`skillshare run`](/docs/reference/commands/run).
 
 ### target info / settings
 
@@ -321,7 +342,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 |------|-------------|
 | `--agent <agent>` | Add [another account](#another-account) of this Agent instead of a path. Goes with `--config-dir` |
 | `--config-dir <dir>` | The config directory that account uses |
-| `--cli <executable>` | Runs that account's plugin commands with this compatible CLI instead of the Agent's. A name on `PATH` or an absolute path |
+| `--cli <executable>` | Runs that account's plugin commands, and starts it with `skillshare run`, using this compatible CLI instead of the Agent's. A name on `PATH` or an absolute path |
 | `--data-dir <dir>` | For a Muse account: the folder its Muse reads as `$XDG_DATA_HOME/muse`, named `muse`. Makes the account a plugin target |
 | `--no-skills` | Add the target with [skills off](#skills-off) |
 
@@ -331,7 +352,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 |------|-------------|
 | `--all, -a` | Remove all targets. Cannot be combined with a target name. |
 | `--dry-run, -n` | Preview without making changes |
-| `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back |
+| `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back and its agent links are removed without copies |
 
 ### target list
 

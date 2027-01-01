@@ -240,6 +240,42 @@ skillshare backup --cleanup
 
 残したい変更をソースファイルにコピーしてから、ターゲットのブロックを開始・終了マーカーごと削除し、再度同期してください。
 
+## Extras エラー {#extras-errors}
+
+これらは `prepend` または `append` モードの単一ファイル extras で発生します。これらのモードは、source の内容を Target ファイル内の管理ブロックに保持します。[単一ファイルの Extras](/docs/reference/commands/extras#single-file-extras) を参照してください。
+
+### `the managed block of <source> in <target> was edited by hand`
+
+**原因:** ブロックのマーカーに挟まれたテキストが、skillshare が書き込んだ内容と一致しません。`prepend` と `append` モードでは、sync は編集を上書きせずに停止します。Target がシンボリックリンクの場合は、別のモードに切り替えた後も sync が停止します。バックアップにはリンクしか保存されないためです。
+
+**解決策:** 編集を残すには source ファイルにコピーします。次に、両方のマーカーを含めてブロックを Target から削除し、再度 sync してください。この方法はすべてのモードで使えます。
+
+Target が `prepend` または `append` モードの共有 `AGENTS.md` では、ダッシュボードの **AGENTS.md** タブで代わりに実行できます。**編集を取り込む** は編集を共有ファイルに入れ、**元に戻す** は編集を破棄します（プロジェクトでは **ブロックを … に取り込む** と **… でブロックを書き直す**）。CLI や config ですでにモードを切り替えた場合は、先に同じ方法で元に戻してください。
+
+```bash
+skillshare extras <name> --mode append --target <path>   # または prepend
+```
+
+### `<target> has a damaged managed block`
+
+**原因:** ブロックのマーカーが手動で削除または変更されました。たとえば終了マーカー `<!-- /skillshare:extra -->` が削除された場合です。skillshare はブロックとあなた自身の行を区別できないため、その Target では sync、モード変更、復元がすべて停止します。
+
+**解決策:** 欠けているマーカーを戻すか、開始マーカーを含むブロック全体を削除してから、再度 sync してください。
+
+### `<target> ends inside an open code fence`
+
+**原因:** Target ファイルが、閉じられていない Markdown コードブロックの中で終わっています（対になる行のない ```` ``` ```` 行）。その後ろに追加したブロックはコードとして読まれてしまいます。
+
+**解決策:** Target ファイルのコードブロックを閉じるか、その Target では `prepend` を使ってください。
+
+### `<source> has lines that read as skillshare block markers`
+
+**原因:** source ファイルに、コードブロックの外の `<!-- /skillshare:extra -->` のような、ブロックマーカーに見える行があります。ブロックに書き込むと、ブロックがそこで終わってしまいます。
+
+**解決策:** その例をフェンス付きコードブロックに入れるか、その行を変更してください。
+
+---
+
 ## Git エラー
 
 ### `Could not read from remote repository`

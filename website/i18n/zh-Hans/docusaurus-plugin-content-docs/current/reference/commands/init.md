@@ -51,7 +51,7 @@ flowchart TD
 
 **Connect my existing repo** 用于第二台机器。它会先检查 repo（不写入任何东西）并判断结构：用 `--git-root root` 推送的 repo 会成为整个 skillshare 文件夹；skills 放在 `skills/` 文件夹的 repo 会以该文件夹作为 source。这台机器和 repo 都有的同名 skill 使用 repo 版本；已在 source 文件夹中的 skill 会先复制到 [trash](./trash.md)。只存在于这台机器的 skills 会询问是否保留，并在下次 `skillshare push` 时加入 repo。repo 不包含 `config.yaml`，所以摘要会说明另一台机器的 targets、路径和 `include` / `exclude` 过滤器不会被 pull。参见 [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)。
 
-第一次 sync 时，如果工具会接收某个 skill，且工具中的该 skill 文件夹与 source 逐字节相同，就会替换为链接。文件夹会先移到 trash，在 trash 清理将其删除之前（7 天），`skillshare trash list` 会把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 会恢复到 source，而 source 中已有相同的 skill，所以它拒绝恢复这些条目；需要时请从 trash 文件夹手动复制回去。内容不同或任意层级含有 `.git` 的文件夹，以及其他工具以同名放置的链接，会保留并列出；运行 `skillshare sync --force` 可以替换它们。工具里已有与 agent 同名的文件时，也会同样保留并列出；运行 `skillshare sync agents --force` 可以替换它。
+第一次 sync 时，如果工具会接收某个 skill，且工具中的该 skill 文件夹与 source 逐字节相同，就会替换为链接。文件夹会先移到 trash，在 trash 清理将其删除之前（7 天），`skillshare trash list` 会把它列在 `replaced-by-init/<tool>/` 之下。从子文件夹导入的 skill 会以扁平化后的名称链接，例如 `mlops__axolotl`。留在 `mlops/axolotl` 的相同原始文件夹也会以同样方式移到 trash。`trash restore` 会恢复到 source，而 source 中已有相同的 skill，所以它拒绝恢复这些条目；需要时请从 trash 文件夹手动复制回去。内容不同或任意层级含有 `.git` 的文件夹，以及其他工具以同名放置的链接，会保留并列出；运行 `skillshare sync --force` 可以替换它们。工具里已有与 agent 同名的文件时，也会同样保留并列出；运行 `skillshare sync agents --force` 可以替换它。
 
 ### 没有终端时
 
@@ -92,6 +92,10 @@ skillshare init -p --visible                    # 使用可见的 skillshare/ �
 ```
 
 交互式列表会显示所有工具：最前面是在 project 中找到的工具（默认已勾选），然后是 `universal`（`.agents/skills`，由多个工具共享），最后是其余工具。按 `/` 可筛选。
+
+项目中有 `.codex/` 时，`init -p` 会选择 `universal`，因为 Codex 会读取 `.agents/skills/`。即使已有 `.codex/skills/` 或 `.claude/skills/`，仍需手动选择 Xcode 助手。
+
+以下任一路径可让工具检测到 Copilot：`.github/skills/`、`.github/copilot-instructions.md`、`.github/instructions/`、`.github/agents/`、`.github/hooks/`、`.github/mcp.json`。只有 `.github/workflows/` 时不会选择 Copilot。
 
 ### 会发生什么
 

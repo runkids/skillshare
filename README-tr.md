@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.10 — Kaynak klasör boşsa eşitlenmiş dosyalar korunur. Kullanılmayan eklenti kopyalarını listeleyin (`skillshare plugin prune --dry-run`) · Paylaşılan notlarda arayın (`skillshare extras memory recall "build"`). [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.39.0 — `skillshare run claude-work` ile bir aracı seçtiğiniz hesapla başlatın. Eşitleme ve güncelleme artık düzenlediğiniz kopyaları koruyor; kontrol paneli de skill'lerinizin, araçlarınızın ve projelerinizin nasıl bağlandığını gösteriyor. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

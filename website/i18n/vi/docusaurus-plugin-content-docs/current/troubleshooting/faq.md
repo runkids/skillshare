@@ -280,10 +280,12 @@ skillshare uninstall <skill>      # An toàn
 
 ### Tại sao có tiền tố gạch dưới?
 
-Tiền tố `_` xác định các tracked repo:
+Tên tracked repo bắt đầu bằng `_`:
 - Giúp bạn phân biệt với skill thông thường
 - Ngăn trùng tên
 - Hiển thị rõ ràng trong danh sách
+
+Một thư mục bạn tự đặt tên có `_` vẫn là thư mục thông thường, trừ khi nó là một bản Git clone.
 
 ---
 

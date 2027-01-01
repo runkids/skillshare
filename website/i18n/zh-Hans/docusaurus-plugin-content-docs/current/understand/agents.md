@@ -90,7 +90,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**逐 Agent 的 targets:** 可选的 `targets` 名称或列表将某个 agent 限定同步到列出的 Targets(别名如 `claude-code` 会匹配 `claude`)。其他 target 只有在当前同步的模式(project 或 global)下,默认 agents 文件夹与列出的 target 相同时才会匹配;仅 skills 文件夹相同不算。省略它则会同步到所有地方。其他 frontmatter 字段会被原样传递——skillshare 不会在工具之间转换它们,除非该 target 使用了 [extension](#extensions),因此为某个 harness 编写的 agent 可能无法被另一个 harness 理解。使用 `targets` 可以让同一个 agent 的多个逐 harness 变体并存(例如带有 `targets: claude` 的 `reviewer.md` 和带有 `targets: [opencode]` 的 `reviewer-opencode.md`)。
+**逐 Agent 的 targets:** 可选的 `targets` 名称或列表将某个 agent 限定同步到列出的 Targets(别名如 `claude-code` 会匹配 `claude`)。工具名称也会匹配用 `--agent` 为该工具添加的账号，例如 `claude-work`；要把某个 agent 限定到某个账号，请写该账号 target 的名称。其他 target 只有在当前同步的模式(project 或 global)下,默认 agents 文件夹与列出的 target 相同时才会匹配;仅 skills 文件夹相同不算。省略它则会同步到所有地方。其他 frontmatter 字段会被原样传递——skillshare 不会在工具之间转换它们,除非该 target 使用了 [extension](#extensions),因此为某个 harness 编写的 agent 可能无法被另一个 harness 理解。使用 `targets` 可以让同一个 agent 的多个逐 harness 变体并存(例如带有 `targets: claude` 的 `reviewer.md` 和带有 `targets: [opencode]` 的 `reviewer-opencode.md`)。
 
 **命名规则:**
 - 文件名决定 agent 名称:`tutor.md` = "tutor"
@@ -137,7 +137,7 @@ Agent 同步支持全部三种模式,与 Skills 相同:
 | **symlink** | 整个 agents 目录被符号链接。 |
 | **copy** | Agent 文件被复制为真实文件。Target 中你自己的 agent 文件，以及指向其他位置文件的链接，都会被保留。 |
 
-如果你自己的文件，或指向 agents source 之外的链接，已经占用了某个 agent 的名称，sync 会保留它，并以 `kept local agents` 报告。运行 `skillshare sync agents --force` 可以替换它。在 symlink 模式下，指向另一个 agents 文件夹的链接同样会被保留，并以 `kept the agents folder as it is` 报告。所指文件已不存在的链接会被替换。如果 agents source 移到新文件夹（例如修改了 `sources.agents`），而旧文件夹仍然存在，指向旧文件夹的链接也会被视为你自己的，此时请运行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 则不同：转换 agent 时，它会覆盖与输出同名的内容。
+如果你自己的文件，或指向 agents source 之外的链接，已经占用了某个 agent 的名称，sync 会保留它，并以 `kept local agents` 报告。运行 `skillshare sync agents --force` 可以替换它。如果占用名称的是有内容的文件夹，即使加上 `--force` 也会保留，请先把它移走。在 symlink 模式下，指向另一个 agents 文件夹的链接同样会被保留，并以 `kept the agents folder as it is` 报告。所指文件已不存在的链接会被替换。如果 agents source 移到新文件夹（例如修改了 `sources.agents`），而旧文件夹仍然存在，指向旧文件夹的链接也会被视为你自己的，此时请运行一次 `sync agents --force`。[Extension](/docs/understand/agents#extensions) 则不同：转换 agent 时，它会覆盖与输出同名的内容。
 
 ```bash
 # Sync skills, agents, extras, MCP, and hooks

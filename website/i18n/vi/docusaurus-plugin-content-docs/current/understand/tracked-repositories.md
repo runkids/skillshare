@@ -50,7 +50,7 @@ skillshare sync
 1. Repo được clone tới `~/.config/skillshare/skills/_team-shared-skills/`
 2. Thư mục `.git` được giữ lại
 3. Thư mục clone được thêm vào khối `.gitignore` được quản lý để nó ở lại cục bộ trên máy và không bị commit như một repo git lồng nhau
-4. Toàn bộ repo được audit bảo mật bằng ngưỡng cài đặt đang hoạt động (`audit.block_threshold` hoặc `--threshold`)
+4. Toàn bộ repo được audit bảo mật bằng ngưỡng cài đặt đang hoạt động (`--threshold`, nếu không có thì `audit.block_threshold`, nếu không nữa thì mức của `audit.profile`)
 5. Các skill lồng nhau được làm phẳng cho AI CLI
 
 Nếu các phát hiện chạm ngưỡng, cài đặt bị chặn trừ khi `--force` được dùng. Một lượt quét không thể chạy cũng chặn nó, ngay cả với `--force`. Khi bị chặn, skillshare tự động gỡ repo đã clone; nếu dọn dẹp thất bại, lệnh báo cáo đường dẫn chính xác để dọn dẹp thủ công.
@@ -170,7 +170,7 @@ Một repo được checkout trên một nhánh khác với nhánh nó ghi lại
 **Hành vi bảo mật trong lúc cập nhật:**
 - Pull và audit chạy trong một ứng viên cô lập; các liên kết target hiện có tiếp tục đọc checkout đang hoạt động.
 - Lựa chọn sparse-checkout và các mã băm toàn vẹn hiện có được giữ lại. Một symlink mà target của nó bị thiếu bên trong ứng viên, chẳng hạn một file gốc trỏ vào một thư mục mà sparse checkout loại trừ, được chấp nhận. Các liên kết thoát khỏi ứng viên, hoặc không thể phân giải vì một lý do khác chẳng hạn một vòng lặp, từ chối cập nhật dưới dạng lỗi quét. Một liên kết rời khỏi ứng viên hoặc đi vào thư mục `.git` của nó từ chối cập nhật ngay cả với `--skip-audit`, như nó từ chối một lần cài đặt đầu tiên.
-- Việc chặn dùng ngưỡng đang hoạt động (`audit.block_threshold` theo mặc định, hoặc ghi đè `--threshold`/`-T` theo từng lệnh).
+- Việc chặn dùng ngưỡng đang hoạt động (mặc định là `audit.block_threshold`, nếu không đặt thì mức của `audit.profile`, hoặc ghi đè `--threshold`/`-T` theo từng lệnh).
 - Trong chế độ TTY, `skillshare update` hỏi khi các phát hiện chạm ngưỡng; trong chế độ không phải TTY nó từ chối ứng viên trừ khi bị ghi đè.
 - Từ chối hoặc lỗi quét để checkout đang hoạt động và metadata không thay đổi. `--force` không thể ghi đè lỗi quét; `--skip-audit` vô hiệu hóa việc quét.
 - Phê duyệt xuất bản chính xác commit đã audit mà không có một lần pull upstream khác. Xuất bản không phải là một chuyển đổi nhiều file nguyên tử.

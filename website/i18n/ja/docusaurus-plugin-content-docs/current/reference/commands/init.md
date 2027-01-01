@@ -51,7 +51,7 @@ flowchart TD
 
 **Connect my existing repo** は 2 台目のマシン向けです。何も書き込まずに先にリポジトリを確認し、構成を判断します。`--git-root root` で push したリポジトリは skillshare フォルダ全体になり、Skill が `skills/` フォルダにあるリポジトリはそのフォルダを source にします。このマシンとリポジトリの両方にある同名の Skill はリポジトリ版を使います。source フォルダにすでにある Skill は、先に [trash](./trash.md) へコピーされます。このマシンにしかない Skill は残すかどうかを尋ね、次の `skillshare push` でリポジトリに追加されます。リポジトリに `config.yaml` は含まれないため、サマリーには、別のマシンの Target、パス、`include` / `exclude` フィルターは pull されないことが表示されます。[新しいマシンの Target とフィルター](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)を参照してください。
 
-初回の sync では、ツールが受け取る Skill のうち、source とバイト単位で同一のツール側フォルダはリンクに置き換えられます。フォルダは先に trash へ移され、trash のクリーンアップで削除されるまで（7 日間）`skillshare trash list` の `replaced-by-init/<tool>/` 以下に表示されます。`trash restore` は source に復元するコマンドで、source には同じ Skill がすでにあるため、これらのエントリは復元できません。必要な場合は trash のフォルダから手動でコピーしてください。内容が異なるフォルダ、階層を問わず `.git` を含むフォルダ、他のツールが Skill と同じ名前で置いたリンクは、残して一覧表示します。`skillshare sync --force` で置き換えられます。ツール側に Agent と同じ名前のファイルがすでにある場合も、同じように残して一覧表示します。`skillshare sync agents --force` で置き換えられます。
+初回の sync では、ツールが受け取る Skill のうち、source とバイト単位で同一のツール側フォルダはリンクに置き換えられます。フォルダは先に trash へ移され、trash のクリーンアップで削除されるまで（7 日間）`skillshare trash list` の `replaced-by-init/<tool>/` 以下に表示されます。サブフォルダーから取り込んだ Skill は、`mlops__axolotl` のようなフラット化した名前でリンクされます。`mlops/axolotl` に残った同一の元フォルダーも、同じように trash へ移されます。`trash restore` は source に復元するコマンドで、source には同じ Skill がすでにあるため、これらのエントリは復元できません。必要な場合は trash のフォルダから手動でコピーしてください。内容が異なるフォルダ、階層を問わず `.git` を含むフォルダ、他のツールが Skill と同じ名前で置いたリンクは、残して一覧表示します。`skillshare sync --force` で置き換えられます。ツール側に Agent と同じ名前のファイルがすでにある場合も、同じように残して一覧表示します。`skillshare sync agents --force` で置き換えられます。
 
 ### ターミナルがない場合
 
@@ -92,6 +92,10 @@ skillshare init -p --visible                    # 可視の skillshare/ ディ�
 ```
 
 インタラクティブなリストにはすべてのツールが表示されます。最初に project 内で見つかったツール（最初からチェック済み）、次に `universal`（`.agents/skills`、多くのツールで共有）、その後に残りのツールが並びます。`/` を押すと絞り込めます。
+
+プロジェクトに `.codex/` がある場合、Codex は `.agents/skills/` を読み込むため、`init -p` は `universal` を選択します。`.codex/skills/` または `.claude/skills/` がすでに存在していても、Xcode アシスタントは手動で選択する必要があります。
+
+次のいずれかのパスがある場合に Copilot を検出します。`.github/skills/`、`.github/copilot-instructions.md`、`.github/instructions/`、`.github/agents/`、`.github/hooks/`、`.github/mcp.json`。`.github/workflows/` だけでは Copilot は選択されません。
 
 ### 実行される処理
 

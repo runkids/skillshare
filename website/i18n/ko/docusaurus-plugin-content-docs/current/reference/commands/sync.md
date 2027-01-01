@@ -187,7 +187,7 @@ skillshare sync --json
 
 skills source 폴더가 없는 경우처럼 어떤 target에도 skills를 sync하기 전에 멈춘 실행은 최상위 `error`에 이유를 표시합니다. 프로젝트에서는 그 폴더가 없어도 `sync --all --json`이 agents를 sync하고 `agents`에 표시합니다.
 
-각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목, [source 폴더가 비어 있거나 읽을 수 없어](../targets/configuration.md#empty-source-folders) 유지된 skill 등입니다.
+각 `details` 항목에는 해당 target의 `warnings`가 있을 수 있습니다. 텍스트 출력이 그 target 아래에 표시하는 줄로, 어떤 skill과도 일치하지 않는 include 필터, include 필터가 선택한 skill을 모두 제외하는 exclude 필터, prune하지 못한 항목, 안의 링크를 따라갈 수 없어 copy mode가 제외한 skill, 그런 skill이 제외되어 남겨 둔 이전 복사본, [source 폴더가 비어 있거나 읽을 수 없어](../targets/configuration.md#empty-source-folders) 유지된 skill 등입니다.
 
 `sync agents --json`은 에이전트 target마다 한 행을 출력합니다. 형태는 `details` 항목과 같으며, 그 target이 실패하면 `error`가 채워집니다. agents source를 읽을 수 없는 경우처럼 어떤 target도 sync하기 전에 멈춘 실행은 최상위 `error`를 채웁니다. `sync --all --json`은 같은 행을 `agents`로 추가합니다.
 
@@ -592,7 +592,7 @@ agent sync는 세 가지 mode(merge, copy, symlink) 모두를 지원하며, targ
 
 Orphan cleanup, `.agentignore` 필터링, target별 include/exclude filter는 모두 skill과 동일하게 동작합니다.
 
-사용자의 파일이나 다른 위치의 파일을 가리키는 유효한 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 merge와 copy mode에서 그것을 유지하고 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`를 출력합니다. `diff agents`에는 `Local override`로 표시됩니다. [extension](/docs/understand/agents#extensions)이 설정된 target에서는 출력과 이름이 같은 항목을 덮어씁니다.
+사용자의 파일이나 다른 위치의 파일을 가리키는 유효한 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 merge와 copy mode에서 그것을 유지하고 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`를 출력합니다. `diff agents`에는 `Local override`로 표시됩니다. 같은 이름의 폴더에 내용이 있으면 `--force`를 써도 유지되므로 먼저 옮기세요. [extension](/docs/understand/agents#extensions)이 설정된 target에서는 출력과 이름이 같은 항목을 덮어씁니다.
 
 ---
 

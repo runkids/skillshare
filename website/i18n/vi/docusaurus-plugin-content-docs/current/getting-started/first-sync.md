@@ -139,7 +139,7 @@ Targets                     skills       agents
 
 Dashboard (`skillshare ui`) hiển thị cùng trạng thái trong nháy mắt:
 
-![Dashboard sau lần sync đầu tiên: một source kết nối tới mọi target, tất cả đã sync](/img/web-dashboard-demo.png)
+![Dashboard sau lần sync đầu tiên, ở tab Bản đồ quan hệ: 7 trên 7 target đã sync, mọi thứ claude nhận từ source được làm sáng](/img/web-dashboard-demo.png)
 
 ---
 

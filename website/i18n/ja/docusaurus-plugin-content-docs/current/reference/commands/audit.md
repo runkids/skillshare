@@ -187,13 +187,13 @@ audit:
 3. グローバル config（`~/.config/skillshare/config.yaml`）
 4. プロファイルのデフォルト
 
-`--profile` は config ファイルのしきい値を厳しくするだけで、緩めることはありません。`skillshare init` が書き込む `block_threshold: CRITICAL` があっても、`--profile strict` は HIGH 以上をブロックします。すでに MEDIUM 以上をブロックする設定はそのまま維持されます。config ファイルに書いた `profile` は、明示した `block_threshold` を変更しません。常に HIGH 以上をブロックするには、`block_threshold: HIGH` を設定してください。ダッシュボードで **strict** を選ぶと、現在のしきい値がそれより緩い場合は自動で `HIGH` に設定されます。ほかの profile を選んでも、保存済みのしきい値は変わりません。
+`--profile` は config ファイルのしきい値を厳しくするだけで、緩めることはありません。`skillshare init` が書き込む `block_threshold: CRITICAL` があっても、`--profile strict` は HIGH 以上をブロックします。すでに MEDIUM 以上をブロックする設定はそのまま維持されます。config ファイルに書いた `profile` は、明示した `block_threshold` を変更しません。常に HIGH 以上をブロックするには、`block_threshold: HIGH` を設定してください。ダッシュボードで **strict** を選ぶと、現在のしきい値がそれより緩い場合は自動で `HIGH` に設定されます。ほかの profile を選んでも、保存済みのしきい値は変わりません。`profile: strict` を設定していて自身の `block_threshold` がないプロジェクトは、グローバル config の `block_threshold` を使います。`skillshare init` はそこに `CRITICAL` を書き込むため、HIGH 以上をブロックするにはプロジェクトで `block_threshold: HIGH` を設定してください。
 
 ## 自動スキャン
 
 ### インストール時
 
-Skill はインストール中に自動的にスキャンされます。`audit.block_threshold`（デフォルト: `CRITICAL`）以上の findings があるとインストールがブロックされます。
+Skill はインストール中に自動的にスキャンされます。ブロックのしきい値（`audit.block_threshold`、未設定なら `audit.profile` のレベル、デフォルトは `CRITICAL`）以上の findings があるとインストールがブロックされます。
 
 ```bash
 skillshare install /path/to/evil-skill
@@ -227,11 +227,11 @@ install 時の audit をグローバルに無効化する config フラグはあ
 
 ### 更新時
 
-`skillshare update` は追跡中のリポジトリを隔離された候補に pull し、公開前に監査します。有効な閾値（デフォルトは `audit.block_threshold`、または `--audit-threshold` / `--threshold` / `-T` による上書き）以上の findings は、明示的に受け入れない限り公開をブロックします。拒否時は実際のチェックアウトを変更しません。詳細は [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) を参照してください。
+`skillshare update` は追跡中のリポジトリを隔離された候補に pull し、公開前に監査します。有効な閾値（デフォルトは `audit.block_threshold`、未設定なら `audit.profile` のレベル。または `--audit-threshold` / `--threshold` / `-T` による上書き）以上の findings は、明示的に受け入れない限り公開をブロックします。拒否時は実際のチェックアウトを変更しません。詳細は [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) を参照してください。
 
 `--force` またはダッシュボードの Audit ページで受け入れた findings はその Skill について記憶されます。承認キーは行番号を無視し、rule、ファイル、一致したテキスト、および検出器固有の証拠を含みます。`whitespace-padding` では、パディングされた内容が変わると新しいキーになり、密度 finding はファイル内の対象コンテンツ全体を証拠として使います。詳しくは [Accepted Findings](/docs/reference/commands/update#accepted-findings) を参照してください。
 
-install 経由で追跡中のリポジトリを更新する場合（`skillshare install <repo> --track --update`）、ゲートは同じ閾値ポリシー（`audit.block_threshold` または `--audit-threshold` / `--threshold` / `-T`）を使用します。
+install 経由で追跡中のリポジトリを更新する場合（`skillshare install <repo> --track --update`）、ゲートは同じ閾値ポリシー（`--audit-threshold` / `--threshold` / `-T`、指定がなければ `audit.block_threshold`、それもなければ `audit.profile` のレベル）を使用します。
 
 ## CI/CD 統合
 

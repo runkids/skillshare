@@ -187,13 +187,13 @@ audit:
 3. Global 配置（`~/.config/skillshare/config.yaml`）
 4. Profile 默认值
 
-`--profile` 只会让配置文件中的阈值更严格，不会放宽。即使有 `skillshare init` 写入的 `block_threshold: CRITICAL`，`--profile strict` 仍会阻止 HIGH 及以上；已经阻止 MEDIUM 及以上的配置则保持不变。写在配置文件里的 `profile` 不会改变写明的 `block_threshold`；若要始终阻止 HIGH 及以上，请设置 `block_threshold: HIGH`。在 dashboard 选择 **strict** 时，如果当前生效的阈值较宽松，会自动设为 `HIGH`；选择其他 profile 会保留已保存的阈值。
+`--profile` 只会让配置文件中的阈值更严格，不会放宽。即使有 `skillshare init` 写入的 `block_threshold: CRITICAL`，`--profile strict` 仍会阻止 HIGH 及以上；已经阻止 MEDIUM 及以上的配置则保持不变。写在配置文件里的 `profile` 不会改变写明的 `block_threshold`；若要始终阻止 HIGH 及以上，请设置 `block_threshold: HIGH`。在 dashboard 选择 **strict** 时，如果当前生效的阈值较宽松，会自动设为 `HIGH`；选择其他 profile 会保留已保存的阈值。只设置了 `profile: strict` 而没有自己的 `block_threshold` 的项目，会沿用全局 config 的 `block_threshold`，而 `skillshare init` 在那里写入的是 `CRITICAL`；要阻止 HIGH 及以上，请在项目中设置 `block_threshold: HIGH`。
 
 ## 自动扫描
 
 ### 安装时
 
-Skills 会在安装过程中自动扫描。达到或超过 `audit.block_threshold`（默认：`CRITICAL`）的发现结果会阻止安装：
+Skills 会在安装过程中自动扫描。达到或超过拦截阈值（`audit.block_threshold`，未设置时取 `audit.profile` 的级别，默认 `CRITICAL`）的发现结果会阻止安装：
 
 ```bash
 skillshare install /path/to/evil-skill
@@ -227,11 +227,11 @@ skillshare install /path/to/skill --skip-audit
 
 ### 更新时
 
-`skillshare update` 会将 tracked 仓库拉取到隔离的候选副本中，并在发布前运行安全 audit。达到或超过当前阈值（默认为 `audit.block_threshold`，或通过 `--audit-threshold` / `--threshold` / `-T` 覆盖）的发现结果会阻止发布，除非明确接受；拒绝时实际 checkout 保持不变。详情参见 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)。
+`skillshare update` 会将 tracked 仓库拉取到隔离的候选副本中，并在发布前运行安全 audit。达到或超过当前阈值（默认为 `audit.block_threshold`，未设置时取 `audit.profile` 的级别，或通过 `--audit-threshold` / `--threshold` / `-T` 覆盖）的发现结果会阻止发布，除非明确接受；拒绝时实际 checkout 保持不变。详情参见 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)。
 
 用 `--force` 或在仪表板的 Audit 页面接受的 findings 会针对该 skill 被记住。接受密钥忽略行号，并包含规则、文件、匹配文本及检测器专属证据。对于 `whitespace-padding`，填充隐藏的内容变化会生成新密钥；密度 finding 使用文件中所有符合条件的内容作为证据。详情参见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
 
-当通过 install 更新 tracked 仓库时（`skillshare install <repo> --track --update`），会使用相同的阈值策略（`audit.block_threshold` 或 `--audit-threshold` / `--threshold` / `-T`）。
+当通过 install 更新 tracked 仓库时（`skillshare install <repo> --track --update`），会使用相同的阈值策略（`--audit-threshold` / `--threshold` / `-T`，未指定时取 `audit.block_threshold`，再未设置时取 `audit.profile` 的级别）。
 
 ## CI/CD 集成
 

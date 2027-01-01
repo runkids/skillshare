@@ -73,7 +73,6 @@ skillshare は、共有の Universal target を含む **88 の組み込み targe
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
   <a className="target-badge" href="#target-muse">Muse Code</a>
-  <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
   <a className="target-badge" href="#target-ona">Ona</a>
@@ -103,6 +102,7 @@ skillshare は、共有の Universal target を含む **88 の組み込み targe
   <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
+  <a className="target-badge" href="#target-xum">Xum</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
   <a className="target-badge" href="#target-zed">Zed</a>
   <a className="target-badge" href="#target-zencoder">Zencoder</a>
@@ -173,7 +173,6 @@ skillshare は、共有の Universal target を含む **88 の組み込み targe
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
 <tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
-<tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
 <tr id="target-ona"><td>ona</td><td>—</td><td><code>.ona/skills</code></td></tr>
@@ -203,6 +202,7 @@ skillshare は、共有の Universal target を含む **88 の組み込み targe
 <tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
+<tr id="target-xum"><td>xum</td><td><code>&#126;/.xum/skills</code></td><td><code>.xum/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
 <tr id="target-zed"><td>zed</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-zencoder"><td>zencoder</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -325,6 +325,10 @@ JCode は global の `~/.agents/skills`、project の `.agents/skills` と `.cla
 
 Muse Code には独自の project の skills フォルダがないため、project target は共有の `.agents/skills` です。Muse は global の `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills`、project の `.claude/skills` と `.codex/skills` も読むため、重複チェックはそれを前提に扱います。Muse の設定で `~/.claude` と `~/.codex` のフォルダを無効にできます。Muse の skills と agents は、MCP サーバーと同様に `XDG_CONFIG_HOME` に合わせて移動します（[`~/.config` 配下の Target](#targets-under-config) と [`skillshare mcp`](../commands/mcp.md) を参照）。skillshare は、スキャンする Codex のフォルダについては `CODEX_HOME` に従いません。2 つ目の Muse ホームを使うには、`agent: muse` と、その Muse が `$XDG_CONFIG_HOME/muse` として読むディレクトリを指す `config_dir` を持つ target を追加してください（[Agent の別のアカウント](configuration.md#agent-config-dir)を参照）。このアカウントでは Skill、agents、MCP サーバー、hooks を利用でき、`data_dir` をその Muse が `$XDG_DATA_HOME/muse` として読むフォルダに設定すると plugin も利用できます。通常の `muse` target もそのホームに移動してしまうため、`XDG_CONFIG_HOME` がそのホームのものではないシェルから skillshare を実行してください。Muse の hooks については [`skillshare hooks`](../commands/hooks.md#native-destinations) を参照してください。Muse の plugins は、global mode に限り [`skillshare plugin`](../commands/plugin.md) で扱います。[Muse Code の拡張ガイド](https://dev.meta.ai/docs/muse-code/extending)を参照してください。
 
+## Xum
+
+Xum は 0.28.3 より前は Mux という名前でした。初回起動時に `~/.mux` を `~/.xum` へ移しますが、それは `~/.xum` がまだない場合だけです。そのため、`~/.mux` があって `~/.xum` がない間、`xum` target は `~/.mux/skills` を使います。既存の `mux` target はそのまま使えます。`mux` を指定しているプロジェクトも、Xum が引き続き読み込む `.mux/skills` を使い続けます。`config.yaml` に保存されたパスは移動しません。Xum が設定を `~/.xum` に移したら、`mux` target の skills パスを `~/.xum/skills` に変更して `skillshare sync` を実行してください。
+
 ## `~/.config` 配下の Target {#targets-under-config}
 
 一部のツールは、`XDG_CONFIG_HOME` が絶対パスに設定されていると、`~/.config` のフォルダを `$XDG_CONFIG_HOME` に移します。これらの Target では、skillshare も skills、agents、指示ファイル、スキャン対象のフォルダを一緒に移動します。
@@ -338,7 +342,7 @@ Muse Code には独自の project の skills フォルダがないため、proje
 | `opencode` | `opencode` | すべて |
 | `zed` | `zed` | Linux |
 
-skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。symlink モードでは、新しいフォルダに既にある skills をバックアップしたうえで先に source へ移すため、すべての Target に入ります。古いフォルダに書き込み済みの指示やメモリの案内も残ります。削除するには、変数を設定せずにダッシュボードを開いてください。
+skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の既定パス（`~/.config` 配下、または下の表にある `~/.claude/skills` などのフォルダ）であれば、それも移動します。それ以外のパスは設定したとおりのままです。保存された OMP の skills パスは常にそのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。symlink モードでは、新しいフォルダに既にある skills をバックアップしたうえで先に source へ移すため、すべての Target に入ります。古いフォルダに書き込み済みの指示やメモリの案内も残ります。削除するには、変数を設定せずにダッシュボードを開いてください。
 
 ### 各ツール独自のフォルダ変数 {#tool-folder-variables}
 
@@ -392,6 +396,7 @@ skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフ
 | `kimi-cli` | `kimi` | CLI サフィックス付き |
 | `kiro-cli` | `kiro` | CLI サフィックス付き |
 | `mistral-vibe` | `vibe` | 正式な製品名 |
+| `mux` | `xum` | 旧名 |
 | `oh-my-pi` | `omp` | 正式な製品名 |
 | `purecode-ai` | `purecode` | ハイフン区切りのバリエーション |
 | `qwen-code` | `qwen` | code サフィックス付き |

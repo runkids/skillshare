@@ -389,6 +389,26 @@ describe('resourceGroups', () => {
     ).toBe('sync.row.pruneIgnored');
   });
 
+  it('says a folder is in the place of an agent, also with force', () => {
+    const blocked: DiffTarget[] = [
+      {
+        target: 'claude',
+        items: [
+          {
+            skill: 'a.md',
+            kind: 'agent',
+            action: 'skip',
+            reason: 'a folder is in its place; move it out first',
+          },
+        ],
+      },
+    ];
+    for (const force of [false, true])
+      expect(
+        resourceGroups(blocked, [target('claude')], new Set(['agent']), force).groups[0].rows[0],
+      ).toMatchObject({ icon: 'kept', text: 'sync.row.extraFolderInPlace', counts: false });
+  });
+
   it('leaves out agents when only skills are included', () => {
     const { groups } = resourceGroups(diff, [target('claude')], new Set(['skill']), false);
     expect(groups[0].rows.map((r) => r.name)).toEqual(['pdf', 'notes']);
@@ -660,6 +680,7 @@ describe('extraGroups', () => {
 
   it('lists what sync removes, and what only force removes', () => {
     const kept = 'kept 1 file from /s/rules/nas, which is empty: if its drive is not connected';
+    const gone = 'kept 1 file from /old/rules, which no longer exists: if this project was moved';
     const extras = [
       {
         name: 'rules',
@@ -667,7 +688,9 @@ describe('extraGroups', () => {
         mode: 'merge',
         items: [
           { action: 'prune', file: 'gone.md', reason: 'orphaned file' },
+          { action: 'prune', file: 'out.md', reason: 'still in source, but no longer goes here' },
           { action: 'skip', file: '(empty source folder)', reason: kept },
+          { action: 'skip', file: '(missing source folder)', reason: gone },
         ],
       },
     ] as Parameters<typeof extraGroups>[0];
@@ -675,12 +698,16 @@ describe('extraGroups', () => {
       extraGroups(extras, force)[0].rows.map((r) => [r.name, r.icon, r.text, r.counts]);
     expect(rows(false)).toEqual([
       ['gone.md', 'remove', 'sync.row.prune', true],
+      ['out.md', 'remove', 'sync.row.pruneLeftOut', true],
       ['nas', 'kept', 'sync.row.emptyFolder', false],
+      ['rules', 'kept', 'sync.row.missingFolder', false],
     ]);
-    expect(rows(true)[1]).toEqual(['nas', 'remove', 'sync.row.forceEmptyFolder', true]);
+    expect(rows(true)[2]).toEqual(['nas', 'remove', 'sync.row.forceEmptyFolder', true]);
+    expect(rows(true)[3]).toEqual(['rules', 'remove', 'sync.row.forceMissingFolder', true]);
   });
 
   it.each([
+    ['outdated copy made by sync', ['sync.row.extraUpdate', 1], ['sync.row.extraUpdate', 1]],
     ['a folder is in its place', ['sync.row.extraFolderInPlace', 0], ['sync.row.extraUpdate', 1]],
     [
       'a folder is in its place; move it out first',

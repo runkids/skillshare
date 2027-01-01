@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.10 — 원본 폴더가 비어 있어도 동기화한 파일은 유지됩니다. 사용하지 않는 플러그인 복사본 확인 (`skillshare plugin prune --dry-run`) · 공유 노트의 관련 구절 검색 (`skillshare extras memory recall "build"`). [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.39.0 — `skillshare run claude-work`로 원하는 계정에서 도구를 시작하세요. 이제 동기화와 업데이트는 직접 편집한 복사본을 유지하며, 대시보드는 skill, 도구, 프로젝트가 어떻게 연결되는지 보여 줍니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

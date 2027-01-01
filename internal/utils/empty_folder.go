@@ -2,6 +2,7 @@ package utils
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,8 +13,8 @@ import (
 // not connected is such a folder.
 func EmptyFolderAt(path string) string {
 	for {
-		entries, err := os.ReadDir(path)
-		if err == nil && len(entries) == 0 {
+		empty, err := isEmptyFolder(path)
+		if err == nil && empty {
 			return path
 		}
 		parent := filepath.Dir(path)
@@ -22,6 +23,25 @@ func EmptyFolderAt(path string) string {
 		}
 		path = parent
 	}
+}
+
+// isEmptyFolder reads only the first entry: prune asks for every orphan, and
+// listing a large folder each time made it slow.
+func isEmptyFolder(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if err != nil || !info.IsDir() {
+		return false, err
+	}
+	dir, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer dir.Close()
+	_, err = dir.ReadDir(1)
+	if errors.Is(err, io.EOF) {
+		return true, nil
+	}
+	return false, err
 }
 
 // UnreadableFolderAt returns path, or the highest folder above it, that exists
@@ -35,7 +55,7 @@ func UnreadableFolderAt(path string) string {
 			if !info.IsDir() {
 				return "" // a file took the folder's place
 			}
-			_, err := os.ReadDir(path)
+			_, err := isEmptyFolder(path)
 			if err == nil {
 				// Without execute permission a folder lists but nothing in it opens.
 				_, err = os.Stat(path + string(filepath.Separator) + ".")

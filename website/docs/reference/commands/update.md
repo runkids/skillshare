@@ -371,7 +371,7 @@ New upstream
 
 ## Stale Skill Cleanup (`--prune`)
 
-When an upstream repository renames or removes a skill, `update` detects it as **stale** and warns you:
+When an upstream repository renames or removes a skill, or removes the `SKILL.md` from its folder (for example when it is split into smaller skills), `update` detects it as **stale** and warns you:
 
 ```
 Deleted upstream
@@ -402,7 +402,7 @@ Tracked repositories (`_repo`) are not affected by `--prune`. When a tracked rep
 
 Before publishing tracked updates, `update` audits an isolated candidate. The active checkout and existing target links keep serving the old content until approval:
 
-- **Tracked repos (`git pull`)** pull and scan in a private checkout at the active threshold (`audit.block_threshold`, default `CRITICAL`), then publish the exact audited commit without another upstream pull
+- **Tracked repos (`git pull`)** pull and scan in a private checkout at the active threshold (`audit.block_threshold`, else the level of `audit.profile`, default `CRITICAL`), then publish the exact audited commit without another upstream pull
 - **Regular skills (reinstall path)** use the same threshold policy
 - For all update types, risk label/score is displayed for review context
 

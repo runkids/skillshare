@@ -522,6 +522,10 @@ function Editor({ data }: { data: Data }) {
   );
 }
 
+/** The AGENTS.md tab, opened on this target's row, which has its switch. */
+const sharedTab = (target: string) =>
+  `/extras?tab=instructions&target=${encodeURIComponent(target)}`;
+
 /**
  * Where the target's file comes from, as one card: a shared AGENTS.md it follows
  * (linked, read only) or imports, with who else uses it, or the target's own file.
@@ -642,7 +646,7 @@ function SourceCard({
                   files={list.data?.files.map((f) => f.name) ?? []}
                 />
               ) : (
-                <Link to="/extras?tab=instructions" className="ss-btn ghost sm">
+                <Link to={sharedTab(data.target)} className="ss-btn ghost sm">
                   {t('instructions.card.change')}
                 </Link>
               )}
@@ -654,7 +658,7 @@ function SourceCard({
               )}
             </>
           ) : (
-            <Link to="/extras?tab=instructions" className="ss-btn sm">
+            <Link to={sharedTab(data.target)} className="ss-btn sm">
               <Link2 size={13} />
               {t('instructions.card.connect')}
             </Link>
@@ -755,7 +759,7 @@ function ChangeMenu({
             </button>
           ))}
           <hr />
-          <Link to="/extras?tab=instructions" role="menuitem">
+          <Link to={sharedTab(target)} role="menuitem">
             {t('instructions.card.manage')}
           </Link>
         </div>

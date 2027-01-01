@@ -488,7 +488,7 @@ _team-skills/
 
 ### Naming conventions
 
-- `_` prefix: tracked repository
+- `_` prefix: used by tracked repositories (the prefix alone does not make a folder one)
 - `__` in flattened name: path separator
 
 **In source:**

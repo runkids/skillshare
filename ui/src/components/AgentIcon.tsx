@@ -141,8 +141,9 @@ const mono: Record<string, string> = {
   hermes: nousresearchMono,
   kimi: kimiMono,
   'kimi-code': kimiMono,
-  // Mux is made by Coder; the parent-company mark stands in.
+  // Xum (Mux before its rename) is made by Coder; the parent-company mark stands in.
   mux: coderMono,
+  xum: coderMono,
   opencode: opencodeMono,
   openhands: openhandsMono,
   pochi: pochiMono,

@@ -370,7 +370,7 @@ New upstream
 
 ## Stale Skill 정리 (`--prune`)
 
-upstream 저장소가 skill의 이름을 바꾸거나 제거하면, `update`는 이를 **stale**로 감지하고 경고합니다:
+upstream 저장소가 skill의 이름을 바꾸거나 제거하거나, 해당 폴더에서 `SKILL.md`를 제거하면(예: 더 작은 skill로 나눈 경우), `update`는 이를 **stale**로 감지하고 경고합니다:
 
 ```
 Deleted upstream
@@ -401,7 +401,7 @@ tracked 저장소(`_repo`)는 `--prune`의 영향을 받지 않습니다. tracke
 
 Tracked 업데이트를 게시하기 전에 `update`는 격리된 후보 checkout을 감사합니다. 승인 전에는 기존 checkout과 target 링크가 이전 콘텐츠를 계속 제공합니다:
 
-- **Tracked 저장소(`git pull`)**는 비공개 checkout에서 pull과 감사를 실행하고 활성 threshold(`audit.block_threshold`, 기본값 `CRITICAL`)로 승인한 정확한 commit을 게시합니다. upstream에서 다시 pull하지 않습니다
+- **Tracked 저장소(`git pull`)**는 비공개 checkout에서 pull과 감사를 실행하고 활성 threshold(`audit.block_threshold`, 없으면 `audit.profile`의 레벨, 기본값 `CRITICAL`)로 승인한 정확한 commit을 게시합니다. upstream에서 다시 pull하지 않습니다
 - **일반 skill(재설치 경로)**은 동일한 threshold 정책을 사용합니다
 - 모든 업데이트 유형에서 검토를 위해 risk label/score가 표시됩니다
 

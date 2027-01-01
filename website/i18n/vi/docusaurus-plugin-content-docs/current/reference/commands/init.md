@@ -52,7 +52,7 @@ Mỗi câu trả lời đều có mặc định, nên nhấn <kbd>Enter</kbd> qu
 
 **Kết nối repo hiện có của tôi** dành cho máy thứ hai. Nó kiểm tra repo trước, mà không ghi gì cả, và xác định bố cục của repo: một repo được đẩy với `--git-root root` trở thành toàn bộ thư mục skillshare, và một repo có skill nằm trong thư mục `skills/` sẽ dùng thư mục đó làm source. Skill tồn tại cả trên máy này lẫn trong repo sẽ dùng phiên bản của repo; skill đã có trong thư mục source sẽ được sao chép vào [trash](./trash.md) trước. Skill chỉ có trên máy này sẽ được đề nghị giữ lại, và được thêm vào repo ở lần `skillshare push` tiếp theo của bạn. Repo không bao gồm `config.yaml`, nên bản tóm tắt lưu ý rằng target, đường dẫn và bộ lọc `include` / `exclude` của máy kia không được kéo về. Xem [Target và bộ lọc trên máy mới](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
 
-Trong lần sync đầu tiên, thư mục skill của một công cụ được thay bằng một liên kết nếu công cụ đó nhận skill đó và thư mục giống hệt từng byte với bản sao ở source. Thư mục được chuyển vào trash trước, và `skillshare trash list` hiển thị nó dưới `replaced-by-init/<tool>/` cho tới khi việc dọn trash loại bỏ nó (7 ngày). `trash restore` từ chối các mục này, vì nó restore vào source, nơi đã chứa cùng skill đó; hãy sao chép thư mục trở lại từ trash bằng tay nếu bạn cần. Các thư mục khác biệt hoặc chứa `.git` ở bất kỳ độ sâu nào, và các liên kết mà công cụ khác đặt lên tên của một skill, được giữ lại và liệt kê; chạy `skillshare sync --force` để thay thế chúng. Một file agent mà công cụ đã có dưới tên của một agent cũng được giữ lại và liệt kê theo cùng cách; `skillshare sync agents --force` thay thế nó.
+Trong lần sync đầu tiên, thư mục skill của một công cụ được thay bằng một liên kết nếu công cụ đó nhận skill đó và thư mục giống hệt từng byte với bản sao ở source. Thư mục được chuyển vào trash trước, và `skillshare trash list` hiển thị nó dưới `replaced-by-init/<tool>/` cho tới khi việc dọn trash loại bỏ nó (7 ngày). Một skill được nhập từ thư mục con được liên kết dưới tên đã làm phẳng của nó, chẳng hạn `mlops__axolotl`. Bản gốc giống hệt còn lại ở `mlops/axolotl` cũng được chuyển vào trash theo cùng cách. `trash restore` từ chối các mục này, vì nó restore vào source, nơi đã chứa cùng skill đó; hãy sao chép thư mục trở lại từ trash bằng tay nếu bạn cần. Các thư mục khác biệt hoặc chứa `.git` ở bất kỳ độ sâu nào, và các liên kết mà công cụ khác đặt lên tên của một skill, được giữ lại và liệt kê; chạy `skillshare sync --force` để thay thế chúng. Một file agent mà công cụ đã có dưới tên của một agent cũng được giữ lại và liệt kê theo cùng cách; `skillshare sync agents --force` thay thế nó.
 
 ### Không có terminal
 
@@ -93,6 +93,10 @@ skillshare init -p --visible                    # Dùng thư mục skillshare/ h
 ```
 
 Danh sách tương tác hiển thị mọi công cụ: các công cụ tìm thấy trong dự án, bắt đầu ở trạng thái đã chọn, rồi `universal` (`.agents/skills`, dùng chung bởi nhiều công cụ), rồi phần còn lại. Nhấn `/` để lọc.
+
+Nếu dự án có `.codex/`, `init -p` chọn `universal` vì Codex đọc `.agents/skills/`. Bạn cần chọn thủ công các trợ lý Xcode ngay cả khi đã có `.codex/skills/` hoặc `.claude/skills/`.
+
+Copilot được phát hiện khi có một trong các đường dẫn sau: `.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/`, `.github/hooks/`, `.github/mcp.json`. Nếu chỉ có `.github/workflows/`, Copilot sẽ không được chọn.
 
 ### Điều gì xảy ra
 

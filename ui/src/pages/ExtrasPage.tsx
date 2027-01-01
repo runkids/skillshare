@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Info, Plus, Workflow } from 'lucide-react';
+import { Plus, Workflow } from 'lucide-react';
 import { api } from '../api/client';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import Button from '../components/Button';
 import MemoryActions from '../components/memory/MemoryActions';
 import MemoryNotes from '../components/memory/MemoryNotes';
-import MemoryTools from '../components/memory/MemoryTools';
 import type { MemoryDialog } from '../components/memory/memoryDialog';
 import EmptyState from '../components/EmptyState';
 import ExtrasPicture from '../components/extras/ExtrasPicture';
-import ReadingPath from '../components/ReadingPath';
+import { ReadingPathDialog } from '../components/ReadingPath';
 import PageHeader from '../components/PageHeader';
 import { PageSkeleton } from '../components/Skeleton';
 import { useT } from '../i18n';
@@ -88,6 +87,7 @@ export default function ExtrasPage() {
     );
   }, [prefillInUrl, setParams]);
   const [creatingShared, setCreatingShared] = useState(false);
+  const [path, setPath] = useState(false);
   // The relation map: null is closed, and an extra's name opens it there.
   const [map, setMap] = useState<{ start?: string } | null>(null);
 
@@ -139,19 +139,19 @@ export default function ExtrasPage() {
         </TabLink>
       </Tabs>
 
-      {tab !== 'folders' && (
-        <div className="mb-7 flex flex-col gap-4">
-          <p className="-mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-ink-2">
-            <Info size={14} className="mt-1 shrink-0 text-ink-3" />
-            {t(
-              `${tab === 'memory' ? 'memory' : 'readingPath'}.scope.${isProjectMode ? 'project' : 'global'}`,
-              { path: shortenHome(projectRoot ?? '') },
-            )}
-          </p>
-          {tab === 'memory' && <MemoryTools onOpen={setMemoryDialog} />}
-          <ReadingPath page={tab} />
+      {/* The global tab says both beside the file it shows. */}
+      {tab === 'instructions' && isProjectMode && (
+        <div className="mb-4 flex min-h-[30px] flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="ss-h2">{t('extras.tab.instructions')}</h2>
+          <span className="text-[13px] text-ink-2">
+            {t('readingPath.scope.project', { path: shortenHome(projectRoot ?? '') })}
+          </span>
+          <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setPath(true)}>
+            {t('readingPath.title')}
+          </Button>
         </div>
       )}
+      {path && <ReadingPathDialog page="instructions" onClose={() => setPath(false)} />}
       {tab === 'memory' ? (
         <MemoryNotes dialog={memoryDialog} setDialog={setMemoryDialog} />
       ) : tab === 'instructions' ? (

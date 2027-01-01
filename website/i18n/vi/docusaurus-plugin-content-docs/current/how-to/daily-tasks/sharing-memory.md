@@ -41,7 +41,7 @@ Ghi chú có thể nằm trong một repository công khai. Đừng lưu mật k
 
 ## 2. Kết nối các công cụ của bạn {#2-connect-your-tools}
 
-Dưới **Để các target đọc các ghi chú này**, chọn **Kết nối** hoặc **Cài đặt**. Chọn các target và chọn **Hỏi trước khi lưu** (`passive`) hoặc **Lưu tự động** (`active`).
+Dòng ở đầu tab Bộ nhớ cho biết có bao nhiêu target đọc các ghi chú. File nào cần bạn xử lý sẽ hiện bên dưới dòng đó kèm một nút như **Kết nối**. Để thay đổi nhiều file cùng lúc, chọn **Cài đặt**. Chọn các target và chọn **Hỏi trước khi lưu** (`passive`) hoặc **Lưu tự động** (`active`).
 
 - `passive` (mặc định): agent đọc các ghi chú và chỉ cập nhật chúng khi
   bạn yêu cầu.
@@ -64,11 +64,11 @@ bản xem lại cảnh báo bạn về các công cụ này và mọi giới h�
 
 ![Tab Bộ nhớ tiếng Anh hiển thị các công cụ đã cấu hình](/img/memory-connected-demo.png)
 
-Làm theo **Đường dẫn đọc** từ file hướng dẫn của target qua bất kỳ file dùng chung nào tới chỉ mục. Agent mở các ghi chú được liên kết khi cần.
+Mở **Chi tiết** trên dòng đó để xem mọi target đã kết nối. **Đường đọc**, trên cùng dòng đó, vẽ đường đi từ file hướng dẫn của mỗi target qua bất kỳ file dùng chung nào tới chỉ mục. Agent mở các ghi chú được liên kết khi cần.
 
 Trạng thái kết nối mô tả các file hướng dẫn. Để xác minh một lần đọc, chạy kiểm tra bên dưới. Sync các hướng dẫn dùng chung đã cũ trước. Skillshare bỏ qua các file không thể đọc và giữ nguyên các khối đã sửa đổi hoặc không đúng định dạng để sửa thủ công. Nếu một file thay đổi sau khi xem trước, hãy xem lại nó.
 
-Nếu một target đọc cả hai chế độ (`mixed_modes`), mở **Extras → AGENTS.md** và loại bỏ toàn bộ khối `skillshare:memory`, bao gồm cả các dấu mốc của nó, khỏi một file. Chỉ giữ hướng dẫn trong một file.
+Một target có thể đọc hướng dẫn từ nhiều file, chẳng hạn file riêng của nó và một file dùng chung. Nếu một bên bảo hỏi trước còn bên kia bảo lưu tự động (`mixed_modes`), chọn **Xử lý** bên cạnh, chọn một cách rồi xem lại thay đổi: mọi file nó đọc mà nói khác đi sẽ chuyển sang cách đó. Khi sau này bạn chuyển đổi một file dùng chung, hướng dẫn khác mà các target đọc file đó nhận được cũng chuyển theo.
 
 ## 3. Thêm và lập chỉ mục một ghi chú {#3-add-and-index-a-note}
 
@@ -121,7 +121,7 @@ màn hình hẹp. Chọn một đoạn văn để mở ghi chú chứa nó đún
 tìm kiếm. File `index.md` riêng của một thư mục đứng đầu trong thư mục đó, và các tên thư mục phía trên
 nội dung ghi chú mở chỉ mục đó hoặc hiển thị thư mục trong cây. Nút bên cạnh số đoạn cho biết phạm vi tìm kiếm, ban đầu là **Ghi chú hiện hành**. Mở nút này rồi chọn **Gồm cả ghi chú đã bị thay thế** để tìm các quyết định cũ hơn, hoặc **Bao gồm ghi chú đã lưu trữ** để tìm các ghi chú bạn đã lưu trữ. Khi `index.md` ở thư mục gốc khai báo `okf_version`, như trong thư mục do phiên bản này tạo, tìm kiếm bỏ qua chỉ mục, `log.md`, các bản nháp và các ghi chú chỉ được đánh dấu deprecated. Cùng menu đó cho biết số lượng bị bỏ qua và có mục **Gồm cả chỉ mục, nhật ký và ghi chú không hoạt động**.
 
-Ở đầu tab Bộ nhớ, chọn **Ghi chú cho một cuộc trò chuyện mới**. Nhập một tác vụ, chọn những đoạn văn nào để bao gồm, kiểm tra văn bản để dán, và sao chép nó.
+Bên cạnh tiêu đề **Ghi chú**, chọn **Ghi chú cho cuộc trò chuyện mới**. Nhập một tác vụ, chọn những đoạn văn nào để bao gồm, kiểm tra văn bản để dán, và sao chép nó.
 
 Nhập tác vụ để xem trước các đoạn phù hợp, thư mục, tiêu đề, từ khớp và số dòng. Chọn giới hạn 2.000, 6.000 hoặc 20.000 ký tự. Chỉ tính ghi chú đã chọn, không tính tiêu đề tác vụ và danh sách tệp khác. Bản xem trước không xác nhận agent đã đọc gì.
 
@@ -145,7 +145,7 @@ một ghi chú đã xóa.
 
 ## Thử và tổ chức bộ nhớ {#try-and-organize-memory}
 
-Kết nối ít nhất một target, rồi chọn **Kiểm tra rằng chúng có thể đọc** ở đầu tab Bộ nhớ.
+Kết nối ít nhất một target, rồi mở **Chi tiết** ở đầu tab Bộ nhớ và chọn **Kiểm tra chúng có đọc được không**.
 
 1. Sao chép lời nhắc đầu tiên vào cuộc trò chuyện hiện tại. Nó yêu cầu agent thêm một dòng `memory-check` tạm thời vào chỉ mục của source này, giữ nguyên nội dung khác.
 2. Mở một cuộc trò chuyện mới, trong cùng công cụ hoặc một công cụ đã kết nối khác, và sao chép lời nhắc thứ hai. Nó chứa đường dẫn source nhưng không chứa giá trị xác minh. Kiểm tra sự kiện đọc file thực tế, đường dẫn đầy đủ và giá trị trả về so với bước 1.
@@ -153,7 +153,7 @@ Kết nối ít nhất một target, rồi chọn **Kiểm tra rằng chúng có
 
 Tự so sánh phản hồi. Skillshare sao chép các lời nhắc và dựa vào đánh giá của bạn. Kiểm tra này kiểm tra một lần đọc tường minh và không thể thiết lập việc nạp tự động.
 
-Ở đầu tab Bộ nhớ, chọn **Yêu cầu một agent dọn dẹp → Xem lại phiên này** để sao chép một lời nhắc xem lại cho các ghi chú trùng lặp hoặc mâu thuẫn, các khẳng định lỗi thời, các liên kết chỉ mục hỏng, và các ngày, lý do hoặc nguồn bị thiếu. Agent đề xuất các đường dẫn file, bằng chứng và văn bản trước/sau. Phê duyệt các thay đổi cụ thể trong cuộc trò chuyện trước khi nó viết, di chuyển hoặc xóa ghi chú. Các ngày không xác định và bằng chứng không khả dụng vẫn được đánh dấu là không xác định.
+Bên cạnh tiêu đề **Ghi chú**, chọn **Nhờ agent dọn dẹp → Xem lại phiên này** để sao chép một lời nhắc xem lại cho các ghi chú trùng lặp hoặc mâu thuẫn, các khẳng định lỗi thời, các liên kết chỉ mục hỏng, và các ngày, lý do hoặc nguồn bị thiếu. Agent đề xuất các đường dẫn file, bằng chứng và văn bản trước/sau. Phê duyệt các thay đổi cụ thể trong cuộc trò chuyện trước khi nó viết, di chuyển hoặc xóa ghi chú. Các ngày không xác định và bằng chứng không khả dụng vẫn được đánh dấu là không xác định.
 
 Dán lời nhắc tổ chức vào cuộc trò chuyện bạn muốn xem lại. Nó dùng cuộc trò chuyện hiện tại, các kết quả công cụ khả dụng và chỉ các nhật ký phiên bạn cung cấp để đề xuất các bài học có thể tái sử dụng từ các sửa chữa hoặc lỗi lặp lại. Theo [quy trình retro](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md), nó kiểm tra các tài liệu và kiểm tra dự án hiện có trước khi khuyến nghị các rules mới, ưu tiên các kiểm tra tự động cho các lỗi cơ học, và xếp hạng các đề xuất theo tác động. Các thay đổi bộ nhớ đã phê duyệt ở lại trong source bộ nhớ đang hiển thị; các kiểm tra hoặc hướng dẫn dự án cần phê duyệt riêng. Skillshare không lấy lịch sử trò chuyện riêng tư hay chạy bản xem lại này.
 
@@ -204,7 +204,7 @@ xem lại hướng dẫn sau khi di chuyển source.
 
 ## Phương án dự phòng nâng cao: tự sao chép hướng dẫn {#advanced-fallback-copy-guidance-yourself}
 
-Trong **Để các target đọc các ghi chú này**, mở **Cài đặt**, chọn thời điểm ghi chú được lưu, và chọn **Sao chép hướng dẫn**. Dán khối vào một file hướng dẫn agent đọc trong **Extras → AGENTS.md**.
+Ở đầu tab Bộ nhớ, mở **Cài đặt**, chọn thời điểm ghi chú được lưu, và chọn **Sao chép hướng dẫn**. Dán khối vào một file hướng dẫn agent đọc trong **Extras → AGENTS.md**.
 
 ![Cài đặt kết nối bộ nhớ với Sao chép hướng dẫn](/img/memory-guidance-demo.png)
 
@@ -273,6 +273,8 @@ version=$(skillshare extras memory show ci.md --json -g | jq -r '.version')
 skillshare extras memory archive ci.md --reason "Runner cũ" --version "$version" -g
 skillshare extras memory recap --days 30 -g
 ```
+
+Dùng `restore <note.md> --version <hash>` để hoàn tác việc lưu trữ.
 
 Khi rà soát, đoạn trích chỉ cho phép đọc chính đoạn đó. Muốn tra cứu thêm, hãy chỉ rõ nguồn, dự án và khoảng thời gian. Agent chỉ đọc phần cần thiết, không lưu phiên gốc và không tính nhiều bản tóm tắt của một sự kiện thành nhiều bằng chứng độc lập.
 

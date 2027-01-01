@@ -55,8 +55,8 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | Entry JSON/YAML；导入时为原生配置或代码。配合 `external`：hook 文件或文件夹的名称，而不是路径 |
-| `--command PATTERN` | 配合 `external`：hook 的命令。参见[下文](#external) |
+| `--file PATH` | Entry JSON/YAML；导入时为原生配置或代码。配合 `external` 或 `blocked`：hook 文件或文件夹的名称，而不是路径 |
+| `--command PATTERN` | 配合 `external` 或 `blocked`：hook 的命令。参见[下文](#external) |
 | `--from AGENT` | `codex-2` 等账号 target 也可使用。  原生 Agent 格式或要读取的 Agent |
 | `--sync` | 保存并同步 |
 | `--keep-files` | 配合 `remove` 使用：停止管理该 hook，并让它的原生条目保持原样。不能与 `--sync` 同时使用。参见[下文](#stop-managing-a-hook) |

@@ -121,6 +121,8 @@ One primary per view. A destructive action always goes through `ConfirmDialog`.
 | `ConfirmDialog` | Yes or no, especially destructive |
 | `DialogShell` | Forms, multi-step flows, previews. Use `padding="none"` with `.dh` / `.db` / `.df` (render `.dh` with `DialogHeader`) so header, scrolling body and footer match every other dialog |
 
+A dialog has a title and no subtitle by default. Add one only when the user would go wrong without it, such as the exact item a destructive form acts on. What the page behind, the fields or the picture already say is left out. Without `subtitle`, the header is also lower.
+
 ### Empty, loading, error
 
 `EmptyState` with an action that fixes the emptiness; `PageSkeleton` while the first query is pending; `.ss-note bad` for a failed query; a toast for the result of an action.
@@ -138,6 +140,9 @@ One primary per view. A destructive action always goes through `ConfirmDialog`.
 | Toast | `useToast()` already renders `.ss-toast` with `animate-toast-in` (rises 12px over 320ms) |
 | Springy control (switch knob, segment pill, settling divider) | `var(--spring)` (critically damped, duration 1.23 x response) or `var(--spring-bounce)` |
 | Block that opens and closes (disclosure, status note) | `Reveal`, with one chevron that rotates instead of two that swap. Add `still` when the block can mount already open (a default, a search result), so only a click moves it, and `ss-rv` when its children are `.ss-r` rows. In a parent with a `gap`, cancel it with a negative margin on the `Reveal` and put it back on the content. Give a note for a quick operation a `delay-[400ms]` while open, so a fast run never bobs the content below |
+| Rows that come and go in a list (connected, resolved, closed) | `RevealList`: a new row grows in, a gone row shrinks away in its old place, rows of the first render are just there |
+| Who uses something, however many there are | One `.ss-reader` label each in a `SideScroll`, the ones with a problem first with a dot; a press opens a small panel with what there is to it, and the dashed `.add` label at the end adds more (`Readers`) |
+| Settings that matter but rarely change, above the content they serve | `DetailsLine`: one row with the logos, a sentence, the state and **Details**; only rows that need a decision show below it while it is closed |
 | Hover and press | Built into `.ss-btn`, `.ss-ib`, `.ss-r.link`, `.ss-counts`. Add none. In Clean, a `.ss-r.link` followed by its `.ss-r.fold` hovers a step toward the ink so it stays apart from the fold. Playful hover lifts only under `(hover: hover) and (pointer: fine)` |
 | Style or mode switch | `html.theme-transitioning`, applied by `ThemeContext` |
 
