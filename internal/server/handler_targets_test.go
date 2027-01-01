@@ -3,10 +3,13 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -72,6 +75,41 @@ func TestHandleAddTarget_Success(t *testing.T) {
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	if resp["success"] != true {
 		t.Error("expected success true")
+	}
+}
+
+func TestHandleAddTarget_RejectsNamesTheCLIRejects(t *testing.T) {
+	s, _ := newTestServer(t)
+	for _, body := range []string{
+		`{"name":"-work","path":"/tmp/work/skills"}`,
+		`{"name":"-work","agent":"claude","configDir":"/tmp/.claude-work"}`,
+	} {
+		rr := serve(t, s, http.MethodPost, "/api/targets", body)
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "must start with a letter") {
+			t.Errorf("%s: %d %s", body, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+// A target saved under a tool's old name is that tool: adding it again would sync to the
+// same folder twice.
+func TestTargets_OldNameCountsAsTheTool(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"mux": filepath.Join(t.TempDir(), "skills")})
+	rr := serve(t, s, http.MethodGet, "/api/config/available-targets", "")
+	var resp struct {
+		Targets []struct {
+			Name      string `json:"name"`
+			Installed bool   `json:"installed"`
+		} `json:"targets"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	for _, item := range resp.Targets {
+		if item.Name == "xum" && !item.Installed {
+			t.Error("xum should be installed when mux is configured")
+		}
+	}
+	if rr := serve(t, s, http.MethodPost, "/api/targets", `{"name":"xum","path":"/tmp/xum/skills"}`); rr.Code != http.StatusConflict {
+		t.Errorf("add xum: %d %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -653,6 +691,48 @@ func TestHandleAddTarget_MuseDataDir(t *testing.T) {
 	}
 }
 
+// Only an account gets the command, and only under a name that run does not read as an option.
+func TestHandleListTargets_RunCommand(t *testing.T) {
+	quote, equals := "'", "'=work'"
+	if runtime.GOOS == "windows" {
+		quote, equals = `"`, "=work" // PowerShell and cmd.exe both take these
+	}
+	s, _ := newTestServer(t)
+	dir := t.TempDir()
+	s.cfg.Targets = map[string]config.TargetConfig{
+		"claude":      {},
+		"claude-work": {Agent: "claude", ConfigDir: filepath.Join(dir, "a")},
+		"my work":     {Agent: "claude", ConfigDir: filepath.Join(dir, "b")},
+		"=work":       {Agent: "claude", ConfigDir: filepath.Join(dir, "c")},
+		"-work":       {Agent: "claude", ConfigDir: filepath.Join(dir, "d")},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/targets", nil))
+	var resp struct {
+		Targets []struct{ Name, RunCommand string } `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, target := range resp.Targets {
+		got[target.Name] = target.RunCommand
+	}
+	want := map[string]string{
+		"claude":      "",
+		"claude-work": "skillshare run claude-work",
+		"my work":     "skillshare run " + quote + "my work" + quote,
+		"=work":       "skillshare run " + equals,
+		"-work":       "",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v (%s)", got, want, rr.Body.String())
+	}
+}
+
 func TestHandleAvailableTargets_NamesTheConfigDir(t *testing.T) {
 	s, _ := newTestServer(t)
 	rr := httptest.NewRecorder()
@@ -717,6 +797,37 @@ func TestHandleAvailableTargets_AccountShellKeepsOpenCodeFolders(t *testing.T) {
 		return
 	}
 	t.Fatal("opencode not offered")
+}
+
+// Regression for #1981: a project's config kept only the name of an added target.
+func TestHandleAddTarget_ProjectKeepsTheFolder(t *testing.T) {
+	s, _ := newTestProjectServerWithExtras(t, nil)
+	for _, body := range []string{
+		`{"name":"mine","path":"extra/skills","agentPath":"extra/agents"}`,
+		`{"name":"cursor","path":"team/cursor-skills"}`,
+		`{"name":"codex","path":".agents/skills"}`,
+	} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/targets", strings.NewReader(body)))
+		if rr.Code != http.StatusOK {
+			t.Fatalf("add %s: got %d %s", body, rr.Code, rr.Body.String())
+		}
+	}
+	cfg, err := config.LoadProject(s.projectRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][2]string{}
+	for _, entry := range cfg.Targets {
+		got[entry.Name] = [2]string{entry.SkillsConfig().Path, entry.AgentsConfig().Path}
+	}
+	for name, want := range map[string][2]string{
+		"mine": {"extra/skills", "extra/agents"}, "cursor": {"team/cursor-skills", ""}, "codex": {"", ""},
+	} {
+		if got[name] != want {
+			t.Errorf("%s saved with folders %q, want %q", name, got[name], want)
+		}
+	}
 }
 
 func TestHandleAddTarget_ProjectPrefixedNamingUsesCopyMode(t *testing.T) {
@@ -793,6 +904,7 @@ func TestHandleUpdateTarget_DisablingSkillsSkipsNamingCheck(t *testing.T) {
 
 func TestHandleListTargets_SeparatesSkipRemedies(t *testing.T) {
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": t.TempDir()})
+	addTrackedRepo(t, src, "_repo")
 	target := s.cfg.Targets["claude"]
 	target.Skills = &config.ResourceTargetConfig{Path: target.Path, TargetNaming: "standard"}
 	s.cfg.Targets["claude"] = target
@@ -877,5 +989,219 @@ func TestHandleUpdateTarget_ResumingSkillsChecksKeptFilters(t *testing.T) {
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPatch, "/api/targets/claude", strings.NewReader(`{"skills_enabled":true}`)))
 	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "removes everything include selects") {
 		t.Fatalf("PATCH skills_enabled = %d %s, want 400: skills on would sync nothing", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleRemoveTarget_FolderLink(t *testing.T) {
+	for _, name := range []string{"success", "copy failure"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "skills")
+			s, source := newTestServerWithTargets(t, map[string]string{"claude": path})
+			addSkill(t, source, "alpha")
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(source, path); err != nil {
+				t.Fatal(err)
+			}
+			want := http.StatusOK
+			if name == "copy failure" {
+				want = http.StatusInternalServerError
+				if err := os.Symlink(filepath.Join(source, "missing"), filepath.Join(source, "alpha", "broken")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+			if rr.Code != want {
+				t.Fatalf("expected %d, got %d: %s", want, rr.Code, rr.Body.String())
+			}
+			if want == http.StatusOK {
+				if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+					t.Fatalf("expected restored directory, got %v, %v", info, err)
+				}
+				if _, err := os.Stat(filepath.Join(path, "alpha", "SKILL.md")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				if _, err := os.Readlink(path); err != nil {
+					t.Fatal(err)
+				}
+				if _, ok := s.cfg.Targets["claude"]; !ok {
+					t.Fatal("lost target after copy failure")
+				}
+			}
+		})
+	}
+}
+
+func TestHandleRemoveTarget_FolderLinkWarning(t *testing.T) {
+	for _, skills := range []int{0, 1} {
+		t.Run(fmt.Sprintf("%d skills", skills), func(t *testing.T) {
+			s, root := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}, {Name: "goose"}})
+			source := filepath.Join(root, ".skillshare", "skills")
+			if err := os.MkdirAll(source, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if skills > 0 {
+				addSkill(t, source, "alpha")
+			}
+			path := filepath.Join(root, ".claude", "skills")
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(source, path); err != nil {
+				t.Fatal(err)
+			}
+
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+			}
+			var resp struct {
+				Warnings []string `json:"warnings"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			// Only copied skills are worth a warning that goose still reads them.
+			if len(resp.Warnings) != skills {
+				t.Errorf("warnings = %v, want %d", resp.Warnings, skills)
+			}
+		})
+	}
+}
+
+func TestHandleRemoveTarget_SourceNotAvailable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "skills")
+	s, source := newTestServerWithTargets(t, map[string]string{"claude": path})
+	addSkill(t, source, "alpha")
+	link := filepath.Join(path, "alpha")
+	if err := os.MkdirAll(path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(source, "alpha"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(source, source+"-unmounted"); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), `"source_unavailable"`) {
+		t.Fatalf("expected 409 source_unavailable, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Readlink(link); err != nil {
+		t.Fatalf("a refused removal changed the folder: %v", err)
+	}
+	if _, ok := s.cfg.Targets["claude"]; !ok {
+		t.Fatal("a refused removal dropped the target")
+	}
+
+	rr = httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude?force=true", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 with force, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("force left the link: %v", err)
+	}
+}
+
+func TestHandleRemoveTarget_AgentLinks(t *testing.T) {
+	folder := t.TempDir()
+	s, _ := newTestServerWithTargets(t, map[string]string{"first": t.TempDir(), "last": t.TempDir()})
+	for name, target := range s.cfg.Targets {
+		target.Agents = &config.ResourceTargetConfig{Path: folder}
+		s.cfg.Targets[name] = target
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	source := addAgentFile(t, s.agentsSource(), "reviewer.md")
+	link := addAgentLink(t, folder, "reviewer.md", source)
+	// A skill holding a broken link fails the skills step, once.
+	skill := filepath.Join(s.skillsSource(), "alpha")
+	addAgentFile(t, skill, "SKILL.md")
+	addAgentLink(t, skill, "broken", "missing")
+	last := s.cfg.Targets["last"]
+	addAgentLink(t, last.SkillsConfig().Path, "alpha", skill)
+	for i, step := range []struct {
+		name   string
+		code   int
+		linked bool
+	}{{"first", http.StatusOK, true}, {"last", http.StatusInternalServerError, true}, {"last", http.StatusOK, false}} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/"+step.name, nil))
+		if rr.Code != step.code {
+			t.Fatalf("step %d, remove %s: %d %s", i, step.name, rr.Code, rr.Body.String())
+		}
+		if info, err := os.Lstat(link); err != nil || (info.Mode()&os.ModeSymlink != 0) != step.linked {
+			t.Fatalf("step %d, unexpected agent after removing %s: %v, %v", i, step.name, info, err)
+		}
+		if step.code == http.StatusInternalServerError {
+			addAgentFile(t, skill, "missing")
+		}
+		// Only a successful removal drops the target.
+		if _, ok := s.cfg.Targets[step.name]; ok != (step.code != http.StatusOK) {
+			t.Fatalf("step %d, target %s configured = %v", i, step.name, ok)
+		}
+	}
+}
+
+func TestHandleRemoveTarget_AgentFailureKeepsSkills(t *testing.T) {
+	skills := filepath.Join(t.TempDir(), "skills")
+	s, _ := newTestServerWithTargets(t, map[string]string{"claude": skills})
+	target := s.cfg.Targets["claude"]
+	folder := filepath.Join(t.TempDir(), "agents")
+	target.Agents = &config.ResourceTargetConfig{Path: folder, Mode: "symlink"}
+	s.cfg.Targets["claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	addAgentLink(t, s.agentsSource(), "broken.md", "missing")
+	if err := os.Symlink(s.agentsSource(), folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(skills); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(s.skillsSource(), skills); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/claude", nil))
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("remove: %d %s", rr.Code, rr.Body.String())
+	}
+	if _, err := os.Readlink(skills); err != nil {
+		t.Fatalf("failed removal detached skills: %v", err)
+	}
+}
+
+func TestHandleRemoveTarget_OfflineAgentsKeepLinks(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"first": t.TempDir()})
+	target := s.cfg.Targets["first"]
+	folder := t.TempDir()
+	target.Agents = &config.ResourceTargetConfig{Path: folder}
+	s.cfg.Targets["first"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	link := addAgentLink(t, folder, "writer.md", filepath.Join(s.agentsSource(), "writer.md"))
+	for _, query := range []string{"", "?force=true"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/api/targets/first"+query, nil))
+		if rr.Code != http.StatusConflict {
+			t.Fatalf("expected conflict, got %d %s", rr.Code, rr.Body.String())
+		}
+		if _, err := os.Readlink(link); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := s.cfg.Targets["first"]; !ok {
+			t.Fatal("target dropped")
+		}
 	}
 }

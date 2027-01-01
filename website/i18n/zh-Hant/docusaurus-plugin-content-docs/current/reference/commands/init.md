@@ -49,9 +49,9 @@ flowchart TD
 
 摘要裡的 **Change settings** 可以修改 source 路徑、sync mode，以及 git 要版控哪些東西。
 
-**Connect my existing repo** 用於第二台機器。它會先檢查 repo（不寫入任何東西）並判斷結構：用 `--git-root root` 推上去的 repo 會成為整個 skillshare 資料夾；skills 放在 `skills/` 資料夾的 repo 會以該資料夾作為 source。這台機器和 repo 都有的同名 skill 使用 repo 版本。只存在於這台機器的 skills 會詢問是否保留，並在下次 `skillshare push` 時加入 repo。
+**Connect my existing repo** 用於第二台機器。它會先檢查 repo（不寫入任何東西）並判斷結構：用 `--git-root root` 推上去的 repo 會成為整個 skillshare 資料夾；skills 放在 `skills/` 資料夾的 repo 會以該資料夾作為 source。這台機器和 repo 都有的同名 skill 使用 repo 版本；已在 source 資料夾中的 skill 會先複製到 [trash](./trash.md)。只存在於這台機器的 skills 會詢問是否保留，並在下次 `skillshare push` 時加入 repo。repo 不包含 `config.yaml`，所以摘要會註明另一台機器的 targets、路徑和 `include` / `exclude` 篩選器不會被 pull。參見[新機器上的 targets 與篩選器](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)。
 
-第一次 sync 時，工具裡與 source 逐位元組相同的 skill 資料夾會換成連結。資料夾會先移到 trash，在 trash 清理把它刪除之前（7 天），`skillshare trash list` 會把它列在 `replaced-by-init/<tool>/` 之下。`trash restore` 會還原到 source，而 source 已經有相同的 skill，所以它拒絕還原這些項目；需要時請從 trash 資料夾手動複製回去。內容不同的資料夾，以及其他工具以同名放置的連結，會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。工具裡已有與 agent 同名的檔案時，也會同樣保留並列出；執行 `skillshare sync agents --force` 可以把它換掉。
+第一次 sync 時，如果工具會接收某個 skill，且工具裡的該 skill 資料夾與 source 逐位元組相同，就會換成連結。資料夾會先移到 trash，在 trash 清理把它刪除之前（7 天），`skillshare trash list` 會把它列在 `replaced-by-init/<tool>/` 之下。從子資料夾匯入的 skill 會以扁平化後的名稱建立連結，例如 `mlops__axolotl`。留在 `mlops/axolotl` 的相同原始資料夾也會以同樣方式移到 trash。`trash restore` 會還原到 source，而 source 已經有相同的 skill，所以它拒絕還原這些項目；需要時請從 trash 資料夾手動複製回去。內容不同或任何層級含有 `.git` 的資料夾，以及其他工具以同名放置的連結，會保留並列出；執行 `skillshare sync --force` 可以把它們換掉。工具裡已有與 agent 同名的檔案時，也會同樣保留並列出；執行 `skillshare sync agents --force` 可以把它換掉。
 
 ### 沒有終端機時
 
@@ -67,16 +67,18 @@ stdin 或 stdout 不是終端機時（CI、腳本、AI agent），`init` 不會�
 ✓ Sync     merge (--mode)
 ```
 
-搭配 `--remote` 時，已有 skills 的 repo 會被 pull 下來，同名 skill 使用 repo 版本，並列出名稱。沒有終端機時的輸出不含顏色或控制碼。
+搭配 `--remote` 時，已有 skills 的 repo 會被 pull 下來，同名 skill 使用 repo 版本，並列出名稱。已在 source 資料夾中的 skill 會在被 repo 版本取代之前複製到 trash，其他被取代的檔案（例如 agent）會儲存到[檔案歷史](./backup.md#file-history)。計畫中也會註明 `config.yaml` 不會被 pull。這裡在第一次 sync 之前不會有任何詢問，所以請傳入 `--no-targets`，先設定好 targets 和它們的篩選器。沒有終端機時的輸出不含顏色或控制碼。
+
+全新設定 `root` 時，即使預設分支只有 agents、extras 或 README，也會拉取。兩邊的 `.gitignore` 規則都會保留，本機規則放在最後。`config.yaml` 只留在本機，若遠端已追蹤此檔案，請先在遠端取消追蹤再拉取。既有的本機 root 倉庫會保留歷史，請先執行 `skillshare pull` 再推送。
 
 `init` 只會建立 skills source 目錄。旁邊的 `agents/` 目錄會由第一個新增 agent 的指令（例如 `skillshare install`）建立；若要手動撰寫 agent，請先建立該資料夾。使用 `--git-root agents` 時，init 會建立它以便 git 管理。檔案格式請見 [Agents](/docs/understand/agents)。
 
 :::info Universal target
-偵測到任何 AI CLI 時，`init` 會自動推薦 **universal** target（`~/.agents/skills`）。這是 [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list`）用來一次為所有相容 agents 提供 skills 的共用目錄。
+偵測到任何 AI CLI 時，`init` 會自動推薦 **universal** target（`~/.agents/skills`）。這是 [vercel-labs/skills](https://github.com/vercel-labs/skills)（`npx skills list -g`）用來一次為所有相容 agents 提供 skills 的共用目錄。
 :::
 
 :::tip Agents source path
-agents source 預設為 `<source parent>/agents`（預設安裝下即 `~/.config/skillshare/agents/`）。可在 `config.yaml` 中設定 `agents_source:` 來覆寫位置。Project mode 一律使用專案目錄內的 `agents/`，不會採用 `agents_source`。[支援 agent 的 targets](/docs/understand/agents#supported-targets)在你執行 `skillshare sync` 後會自動取得 agents。
+要變更預設目錄 `~/.config/skillshare/agents/`，請修改全域 `config.yaml` 裡的 `sources.agents`。這個值優先於 `agents_source`。 專案預設使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。 [支援 agent 的 targets](/docs/understand/agents#supported-targets)在你執行 `skillshare sync agents`（或 `skillshare sync --all`）後會自動取得 agents。
 :::
 
 ## Project Mode
@@ -90,6 +92,10 @@ skillshare init -p --visible                    # 使用可見的 skillshare/ �
 ```
 
 互動式清單會列出所有工具：最前面是專案中找到的工具（預設勾選），接著是 `universal`（`.agents/skills`，由多個工具共用），然後是其餘工具。按 `/` 可篩選。
+
+專案有 `.codex/` 時，`init -p` 會選取 `universal`，因為 Codex 會讀取 `.agents/skills/`。即使已有 `.codex/skills/` 或 `.claude/skills/`，仍須手動選取 Xcode 助理。
+
+以下任一路徑可讓工具偵測到 Copilot：`.github/skills/`、`.github/copilot-instructions.md`、`.github/instructions/`、`.github/agents/`、`.github/hooks/`、`.github/mcp.json`。只有 `.github/workflows/` 時不會選取 Copilot。
 
 ### 發生了什麼
 
@@ -113,10 +119,10 @@ init 完成後，把專案目錄提交到 git（`skills/`，以及新增 agent �
 
 ```bash
 skillshare init --discover              # 互動式選擇
-skillshare init --discover --select codex,opencode  # 非互動式
+skillshare init --discover --select cursor,opencode  # 非互動式
 ```
 
-掃描尚未加入設定的新安裝 AI CLI，並詢問要新增哪些；預設全部勾選。沒有終端機時會新增所有新工具。只要偵測到任何 CLI，就會自動推薦 `universal` target（`~/.agents/skills`）。
+掃描尚未加入設定的新安裝 AI CLI，並詢問要新增哪些；預設全部勾選。沒有終端機時會新增所有新工具。只要偵測到任何 CLI，就會自動推薦 `universal` target（`~/.agents/skills`）。Codex 讀取該資料夾，因此在這台機器上找到 Codex 時，`--select codex` 會新增 `universal`。
 
 ### Project
 
@@ -149,13 +155,13 @@ skillshare init -p --discover --select cursor --mode copy
 | 旗標 | 說明 |
 |------|-------------|
 | `--source, -s <path>` | 自訂 source 目錄（也可在摘要的 **Change settings** 修改） |
-| `--remote <url>` | 設定 git remote（隱含 `--git`）。已有 skills 的 repo 會被 pull 下來；同名 skill 使用 repo 版本 |
+| `--remote <url>` | 設定 git remote（隱含 `--git`）。已有 skills 的 repo 會被 pull 下來；同名 skill 使用 repo 版本。全新設定 `root` 時，預設分支沒有技能也會拉取。 |
 | `--project, -p` | 在目前目錄初始化專案層級的 skills |
 | `--copy-from, -c <name\|path>` | 從特定 CLI 或路徑複製 skills |
-| `--no-copy` | 以空的 source 開始（跳過複製提示） |
+| `--no-copy` | 略過從工具複製技能的步驟，保留來源目錄中已有的技能。 |
 | `--targets, -t <list>` | 以逗號分隔的 target 名稱 |
 | `--all-targets` | 新增所有偵測到的 targets |
-| `--no-targets` | 跳過 target 選擇 |
+| `--no-targets` | 跳過 target 選擇。沒有任何 target 時，`init` 不會執行第一次同步 |
 | `--mode, -m <mode>` | 為新設定的 targets 設定預設 mode（`merge`、`copy`、`symlink`）。搭配 `--discover` 時，只影響新增的 targets。 |
 | `--git` | 初始化 git 而不提示（預設） |
 | `--no-git` | 跳過 git 初始化 |
@@ -163,11 +169,13 @@ skillshare init -p --discover --select cursor --mode copy
 | `--no-skill` | 跳過內建 skill 安裝 |
 | `--discover, -d` | 偵測並將新的 AI CLI targets 加入既有設定 |
 | `--select <list>` | 以逗號分隔要新增的 targets（需搭配 `--discover`） |
-| `--config local` | 將 `config.yaml` 加入 gitignore，讓每位開發者自行管理自己的 targets（僅限 project mode）。見 [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe。 |
+| `--config local` | 將 `config.yaml` 加入 gitignore，讓每位開發者自行管理自己的 targets（僅限 project mode）。見 [Centralized Skills Repo](/docs/how-to/recipes/centralized-skills-repo) recipe。 請 commit 所安裝 skill 的檔案。 |
 | `--visible` | 建立可見的 `skillshare/` 專案目錄，而非 `.skillshare/`（僅限 project mode）。見 [Project Skills](/docs/understand/project-skills#visible-project-directory)。 |
-| `--git-root <scope>` | `commit`/`push`/`pull` 操作的目錄範圍（預設 `skills`，另有 `agents`、`extras`、`root`）。`root` 會把 skills、agents、extras 一起放進同一個 repo 版控，並自動忽略 `config.yaml`。綁定 remote 時預設為 `root`，否則為 `skills`；也可在摘要的 **Change settings** 修改。之後可重新執行 `skillshare init --git-root <scope>` 以非互動方式切換範圍 — 它會在新範圍初始化 repo 並保存設定，但不會搬移既有歷史。 |
+| `--git-root <scope>` | `commit`/`push`/`pull` 操作的目錄範圍（預設 `skills`，另有 `agents`、`extras`、`root`）。`root` 會把 skills、agents、extras 一起放進同一個 repo 版控，並自動忽略 `config.yaml`。綁定 remote 時預設為 `root`，否則為 `skills`；也可在摘要的 **Change settings** 修改。之後可重新執行 `skillshare init --git-root <scope>` 以非互動方式切換範圍 — 它會保存設定，並在新範圍建立 repo（除非該目錄已位於某個 repo 之內），但不會搬移既有歷史。參見 [init 之後變更 scope](/docs/reference/targets/configuration#git-root)。 |
 | `--subdir <name>` | 使用子目錄作為 source 路徑（例如 `skills`）；連接 repo 時會自動偵測 |
 | `--dry-run, -n` | 預覽而不實際變更 |
+
+新建的 `skills` 和 `root` 倉庫會在 `.gitattributes` 加入 `* -text`，讓 Git 在不同 `core.autocrlf` 設定下保留檔案原始位元組，避免安裝與稽核雜湊不符。既有倉庫、從遠端拉取的倉庫與已有的屬性檔都會保留原規則。舊倉庫請在保有原始檔的機器上檢查本機變更，確認規則相容後再加入，並將屬性檔與原始檔一起提交及推送。只加規則無法還原 Git 已轉換的內容。連接遠端時，只有全新初始化且確認遠端沒有屬性檔、無需首次拉取時，才會加入此預設規則。
 
 `init` 會設定你的初始 mode 策略。之後隨時可以針對個別 target 微調：
 

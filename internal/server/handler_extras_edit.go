@@ -109,6 +109,9 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 
 	in := body.Target
 	next := config.ExtraTargetConfig{Path: in.Path, Mode: in.Mode, Flatten: in.Flatten, Extension: in.Extension, As: in.As, Include: in.Include, Exclude: in.Exclude}
+	if !s.requireAbsoluteGlobalPath(w, next.Path) {
+		return
+	}
 	next.Normalize()
 	newPath := filepath.Clean(resolveExtrasTargetPath(s.projectRoot, next.Path))
 	if !s.IsProjectMode() {
@@ -146,9 +149,8 @@ func (s *Server) handleExtrasEditTarget(w http.ResponseWriter, r *http.Request) 
 	status, msg := "ok", ""
 	if moved {
 		sourceDir := s.extrasSourceDir(extra)
-		oldMode := syncpkg.ExtraTargetMode(old.Mode, extra.File != "")
 		var errs []string
-		resp["pruned"], _, errs = syncpkg.ClearExtraTarget(extra.File, sourceDir, oldPath, old.As, oldMode, nil)
+		resp["pruned"], _, errs = syncpkg.ClearExtraTarget(extra, sourceDir, oldPath, old.As, extraClearMode(extra, old), nil, s.instructionsResolver().TargetDir)
 		results := s.syncExtras(name, false, false)
 		resp["extras"] = results
 		if len(errs) > 0 {
@@ -231,6 +233,9 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 
 	if body.Source != nil {
 		source := *body.Source
+		if !s.requireAbsoluteGlobalPath(w, source) {
+			return
+		}
 		if source != "" && s.IsProjectMode() {
 			if abs := config.ExpandPath(source); filepath.IsAbs(abs) {
 				if rel, err := filepath.Rel(s.projectRoot, abs); err == nil {
@@ -243,7 +248,12 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 			}
 			source = filepath.ToSlash(filepath.Clean(source))
 		} else if source != "" {
-			source = filepath.Clean(config.ExpandPath(source))
+			resolved, err := config.ResolveGlobalPath(source)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			source = resolved
 		}
 		next.Source = source
 	}
@@ -278,8 +288,7 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 	var pruneErrs []string
 	if relink {
 		for _, t := range extra.Targets {
-			mode := syncpkg.ExtraTargetMode(t.Mode, extra.File != "")
-			_, _, errs := syncpkg.ClearExtraTarget(extra.File, oldSource, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, mode, nil)
+			_, _, errs := syncpkg.ClearExtraTarget(extra, oldSource, resolveExtrasTargetPath(s.projectRoot, t.Path), t.As, extraClearMode(extra, t), nil, s.instructionsResolver().TargetDir)
 			pruneErrs = append(pruneErrs, errs...)
 		}
 	}
@@ -302,6 +311,16 @@ func (s *Server) handleExtrasEdit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, resp)
 }
 
+// extraClearMode is the mode to clear target t of extra with. A directory extra
+// in merge mode keeps that mode where file links are unavailable, as its copies
+// are then found in the target's manifest.
+func extraClearMode(extra config.ExtraConfig, t config.ExtraTargetConfig) string {
+	if extra.File != "" {
+		return syncpkg.ExtraTargetMode(t.Mode, true)
+	}
+	return syncpkg.EffectiveMode(t.Mode)
+}
+
 // storedExtraSource is dir as an extra's source field: absolute in global
 // mode, relative to the project root in project mode.
 func (s *Server) storedExtraSource(dir string) (string, error) {
@@ -317,9 +336,9 @@ func (s *Server) storedExtraSource(dir string) (string, error) {
 
 // validateExtra runs the ownership and import checks for one extra against the
 // whole config. Callers must hold s.mu.
-func (s *Server) validateExtra(name string) error {
+func (s *Server) validateExtra(names ...string) error {
 	if s.IsProjectMode() {
-		return s.projectCfg.ValidateExtras(s.projectRoot, name)
+		return s.projectCfg.ValidateExtras(s.projectRoot, names...)
 	}
-	return s.cfg.ValidateExtras(name)
+	return s.cfg.ValidateExtras(names...)
 }

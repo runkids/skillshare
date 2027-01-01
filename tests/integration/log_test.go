@@ -56,6 +56,73 @@ targets:
 	logResult.AssertOutputNotContains(t, "TIME | CMD | STATUS | DUR")
 }
 
+// Regression for #1758: --clear ignored the filters next to it and emptied the
+// whole log. Values --status and --tail do not know were skipped as well.
+func TestLog_ClearRefusesFilters(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	log := filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log")
+	const entries = `{"ts":"2026-01-01T00:00:00Z","cmd":"sync","status":"ok"}` + "\n" + `{"ts":"2026-01-01T00:00:01Z","cmd":"install","status":"ok"}` + "\n"
+	sb.WriteFile(log, entries)
+
+	for _, tt := range []struct{ args, want string }{
+		{"log --clear --cmd sync", "--clear"},
+		{"log --status error --clear", "--clear"},
+		{"log --clear --since 2d", "--clear"},
+		{"log --status errors", "unknown status"},
+		{"log --tail abc", "--tail"},
+		{"log --tail 0", "--tail"},
+	} {
+		r := sb.RunCLI(strings.Fields(tt.args)...)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, tt.want)
+		if got := sb.ReadFile(log); !strings.HasPrefix(got, entries) {
+			t.Fatalf("%s changed the log:\n%s", tt.args, got)
+		}
+	}
+	sb.RunCLI("log", "--status", "OK", "--tail", "1").AssertSuccess(t)
+}
+
+// Regression for #2028: missing or blank values on log filter/tail flags must
+// fail instead of silently showing the unfiltered log (or clearing it).
+func TestLog_FilterFlagsRequireValue(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	logPath := filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log")
+	const entries = `{"ts":"2026-01-01T00:00:00Z","cmd":"sync","status":"ok"}` + "\n" + `{"ts":"2026-01-01T00:00:01Z","cmd":"install","status":"ok"}` + "\n"
+	sb.WriteFile(logPath, entries)
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing --cmd", []string{"log", "--no-tui", "--cmd"}, "--cmd requires a value"},
+		{"missing --status", []string{"log", "--no-tui", "--status"}, "--status requires a value"},
+		{"missing --since", []string{"log", "--no-tui", "--since"}, "--since requires a value"},
+		{"missing --tail", []string{"log", "--no-tui", "--tail"}, "--tail requires a value"},
+		{"missing -t", []string{"log", "--no-tui", "-t"}, "-t requires a value"},
+		{"empty --cmd", []string{"log", "--no-tui", "--cmd", ""}, "--cmd requires a value"},
+		{"flag after --cmd", []string{"log", "--cmd", "--no-tui"}, "--cmd requires a value"},
+		{"empty --since", []string{"log", "--no-tui", "--since", ""}, "--since requires a value"},
+		{"clear with missing --since", []string{"log", "--clear", "--since"}, "--since requires a value"},
+		{"clear with empty --cmd", []string{"log", "--clear", "--cmd", ""}, "--cmd requires a value"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := sb.RunCLI(tc.args...)
+			r.AssertFailure(t)
+			r.AssertAnyOutputContains(t, tc.want)
+			if got := sb.ReadFile(logPath); got != entries {
+				t.Fatalf("%v modified log:\n%s", tc.args, got)
+			}
+		})
+	}
+}
+
 func TestLog_ClearRemovesEntries(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -283,18 +350,30 @@ func lastSyncLogEntry(t *testing.T, sb *testutil.Sandbox) (status string, args m
 }
 
 func TestLog_SyncAgentsCountsFailedTargets(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
+	for _, tc := range []struct {
+		target, status string
+		total          float64
+	}{
+		{"claude", "partial", 2},
+		{"universal", "error", 1},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
 
-	agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
-	sb.WriteFile(filepath.Join(agentsDir, "tutor.md"), "# Tutor")
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets:
-  claude:
-    skills:
-      path: ` + sb.CreateTarget("claude") + `
+			agentsDir := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+			sb.WriteFile(filepath.Join(agentsDir, "tutor.md"), "# Tutor")
+			agents := ""
+			if tc.target == "claude" {
+				agents = `
     agents:
-      path: ` + filepath.Join(sb.Home, "claude-agents") + `
+      path: ` + filepath.Join(sb.Home, "claude-agents")
+			}
+			sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  ` + tc.target + `:
+    skills:
+      path: ` + sb.CreateTarget(tc.target) + agents + `
   broken:
     skills:
       path: ` + sb.CreateTarget("broken") + `
@@ -303,12 +382,20 @@ targets:
       include: ["["]
 `)
 
-	sb.RunCLI("sync", "agents").AssertFailure(t)
+			sb.RunCLI("sync", "agents").AssertFailure(t)
 
-	status, args := lastSyncLogEntry(t, sb)
-	got, _ := json.Marshal(args["failed_targets"])
-	if status != "partial" || args["targets_failed"] != float64(1) || args["targets_total"] != float64(2) || string(got) != `["broken"]` {
-		t.Fatalf("expected partial sync with broken failed of 2 targets, got status %q args %v", status, args)
+			status, args := lastSyncLogEntry(t, sb)
+			got, _ := json.Marshal(args["failed_targets"])
+			if status != tc.status || args["targets_failed"] != float64(1) || args["targets_total"] != tc.total || string(got) != `["broken"]` {
+				t.Fatalf("expected %s with broken failed of %v targets, got status %q args %v", tc.status, tc.total, status, args)
+			}
+
+			if tc.status == "error" {
+				filtered := sb.RunCLI("log", "--cmd", "sync", "--status", "error", "--json")
+				filtered.AssertSuccess(t)
+				filtered.AssertOutputContains(t, "broken")
+			}
+		})
 	}
 }
 

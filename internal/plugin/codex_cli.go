@@ -27,6 +27,10 @@ func newCodexFinder() codexFinder {
 	return codexFinder{goos: runtime.GOOS, home: home, localAppData: os.Getenv("LOCALAPPDATA"), getenv: os.Getenv, lookPath: exec.LookPath}
 }
 
+// FindCodex returns the default Codex CLI to run, "codex" when none is found, and the places
+// it looked.
+func FindCodex() (string, []string) { return newCodexFinder().find() }
+
 // candidates are the places a Codex CLI is installed outside PATH: Homebrew or the
 // Windows installer, which a background job's PATH may lack, and the copy the Codex
 // desktop app ships. A pattern may

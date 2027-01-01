@@ -51,7 +51,7 @@ All four looks come from CSS variables alone. A page that uses only tokens and `
 
 - Clean: system font, 1px hairlines, soft shadows, ink-coloured primary button. At desktop width the page sits on an inset panel (`.ss-main`) over `--shell`, which the transparent sidebar shares. Only layers that float over scrolling content are frosted glass (menus, `.ss-hud`, the stuck `.ss-stickbar`); the page, cards and sidebar stay solid, unless a custom theme sets Glass to Everywhere (`data-glass="surfaces"`), which frosts `.ss-box`, `.ss-list`, `.ss-counts`, the sidebar (on the full layout and the phone drawer; on the inset layout it stays clear on the shell), menus and dialogs over soft light pools on `body` (white in dark; in light, pale pools of the accent's hue, or pastels for a black or grey accent). The surfaces paint their glass on `::before` so they are not backdrop roots: a menu inside one still blurs the page.
 - Playful: Kalam headings, 1.5px ink borders, hard offset shadows, dashed separators, terracotta primary, pastel accents, dot-grid background, sticky-note tiles. Text on a pastel fill uses `--on-pa`, not `--sel-ink`.
-- Style-only markup: `.ss-only-clean` / `.ss-only-playful` (Dashboard shows a count strip in Clean and a pin board in Playful).
+- Style-only markup: `.ss-only-playful` shows an element in Playful alone (the squiggle under the sidebar's wordmark).
 
 ### Design tokens
 
@@ -65,7 +65,7 @@ Defined per look in `ui/src/styles/tokens.css`. `ui/src/index.css` exposes them 
 | Borders | `--sep` `--frame` `--bw` | Whole `border` values: row separator, box frame, control border width |
 | Action | `--pri` `--on-pri` `--accent` `--accent-bg` `--sel` `--sel-ink` | Primary button and on or picked controls (checkbox, switch, tab underline, picked option, progress), links and focus, selected nav and menu items. Text stays `--ink` |
 | Status | `--ok` `--warn` `--bad`, each with `-bg` | Text or dot colour, plus its tinted background |
-| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-plugin` `--c-target`, each with `-bg` | Resource-kind colour, used by `.ss-cat` |
+| Kind | `--c-skill` `--c-agent` `--c-extra` `--c-mcp` `--c-hooks` `--c-plugin` `--c-target`, each with `-bg` | Resource-kind colour, used by `.ss-cat` and by the relation pictures in `.ss-rel` |
 | Pastels | `--pa` `--pb` `--pc` `--pd` `--pe` `--on-pa` | **Playful only.** Never reference outside a `[data-theme="playful"]` rule. `--on-pa` is the text on them |
 | Type | `--f` `--fh` `--fm` `--h1` `--h2` | Body, heading (Kalam in Playful), mono, heading shorthands |
 | Shape | `--r-ctl` `--r-btn` `--r-box` `--r-tag` | Controls, buttons (pill), boxes, tags |
@@ -102,20 +102,22 @@ State and variant are short modifier classes on the same element: `.on` (selecte
 
 | Area | Classes |
 |------|---------|
-| Page | `.ss-wrap` (1080px column, 28px gap), `.ss-pgh` + `.ss-ph` (header, via `PageHeader`), `.ss-crumb`, `.ss-sec` (section heading row; `h2` inside, `.more` link on the right), `.ss-h1` `.ss-h2`, `.ss-hand` (Kalam aside) |
+| Page | `.ss-wrap` (1080px column, 28px gap), `.ss-pgh` + `.ss-ph` (header, via `PageHeader`), `.ss-crumb`, `.ss-sec` (section heading row; `h2` inside, `.more` link on the right), `.ss-h1` `.ss-h2` |
 | Shell | `.ss-side` `.ss-wm` `.ss-sidefoot` — `Layout.tsx` only. `.ss-nv` (item, `.on`) and `.ss-nvg` (group label) are the sidebar's entries; a list that picks one entry to show beside it (Files dialog, Doctor checks) reuses them to read like the sidebar |
 | Buttons | `.ss-btn` + `.pri` `.ghost` `.dng` + `.sm` `.lg`; `.ss-ib` (30px icon button); `.ss-more` (text link) |
-| Forms | `.ss-fld` (label + control + `.hp` help), `.ss-inp` (+ `.area` `.err`, `.k` key hint), `.ss-chk` (+ `.rad`), `.ss-sw` (switch, via `Switch`; `.on`, `.mix` when only some are on), `.ss-tgl` (icon toggle), `.ss-seg` (+ `.ic` icon-only; give it `ref={segSlide}` from `lib/segSlide` so the Clean pill slides) |
+| Forms | `.ss-fld` (label + control + `.hp` help), `.ss-inp` (+ `.area` `.err`, `.k` key hint), `.ss-chk` (+ `.rad`; one text line tall by itself, so give it no margin), `.ss-sw` (switch, via `Switch`; `.on`, `.mix` when only some are on), `.ss-tgl` (icon toggle), `.ss-seg` (+ `.ic` icon-only; give it `ref={segSlide}` from `lib/segSlide` so the Clean pill slides) |
 | Navigation | `.ss-tabs` (via `Tabs`), `.ss-tabbar` (tabs with controls on the right), `.ss-pager`, `.ss-menu` (+ `.hv` `.dng`, `hr`, `.k`) |
-| Lists | `.ss-list` (framed container), `.ss-lh` (column header), `.ss-gh` (group header), `.ss-r` (row; `.link` clickable, `.sel`, `.fold`; `.nm` name, `.nm.m` mono name), `.ss-plain` (rows without side padding), `.ss-split` (tree view box: `.lp` tree, `.dv` divider, `.rp` detail pane), `.ss-tn` (tree row; `.sel`, `.in` inside a selected folder, `.off`; indent with `--d`) |
+| Relation pictures | `.ss-rel` (+ `.mcp`; sets the kind colour) around `.ss-node` boxes on an optional dotted `.ss-stage` (`.main`, `.lit`, `.back`, `.off`, `.pile` with `Pile`, `.tip`), `Wire` lines from `lib/wires`, and `.ss-say` (words on a line). `ReadingPath`, `MCPFlowDialog` and `ExtrasMapDialog` use them |
+| Explaining pictures | `.ss-ex*` and `.ss-join*` in `explain.css`, through `Scene`, `PagePicture`, `JoinRow` and `useSteps`; when to use them and how they move: `python3 scripts/ai-context.py motion` |
+| Lists | `.ss-list` (framed container), `.ss-lh` (column header), `.ss-gh` (group header), `.ss-r` (row; `.link` clickable, `.sel`, `.fold`; `.nm` name, `.nm.m` mono name), `.ss-first` (inside a row: the box and the text, or the box, the logo and the text; the box stays on the first line when the text wraps) + `.ss-lead` (the logo with its box, level with the first two lines), `.ss-plain` (rows without side padding), `.ss-split` (tree view box: `.lp` tree, `.dv` divider, `.rp` detail pane), `.ss-tn` (tree row; `.sel`, `.in` inside a selected folder, `.off`; indent with `--d`) |
 | Boxes | `.ss-box` (card, via `Card`), `.ss-tiles` + `.ss-tile` (grid; sticky notes in Playful), `.ss-kv` (`dl` key/value), `.ss-setrow` (settings row), `.ss-counts` (stat strip) |
 | Status | `.ss-st` (dot + text; `.ok` `.warn` `.bad` `.off`, `.wait` hollow dot for a row waiting its turn, `.on` under way via `BusyStatus` (spinning arc, no dot), `.wrap` for long messages), `.ss-tag` (mono label; `.ok` `.warn` `.bad` `.inf`), `.ss-sev` (audit severity; `.c` `.h` `.md` `.l` `.n`), `.ss-cnt` (count) |
 | Icons | `.ss-cat` (kind tile; `.skill` `.agent` `.extra` `.mcp` `.plugin` `.target`, tones, `.sm`), `.ss-at` (agent or tool logo; `.lg`), `.ss-stack` (overlapping logos) |
 | Theme editor | `.ss-presets` + `.ss-preset` (preset cards; `.on`), `.ss-tint` + `.ss-tint-sw` (background choice), `.ss-swatch` (colour picker inside `.ss-inp`), `.ss-mini` (live preview; `.sd` sidebar, `.pn` page; its parts transition colour, corners and shadow; `data-part` names the parts an option changes, which then get a brief accent wash (text) or glow (shapes)). Used by `CustomThemeSettings` only |
 | Feedback | `.ss-note` (+ `.warn` `.bad` `.inf`), `.ss-empty` (via `EmptyState`), `.ss-prog`, `.ss-skel`, `.ss-toast`, `.ss-tip` |
-| Overlays | `.ss-scrim` + `.ss-dlg` with `.dh` `.db` `.df` (via `DialogShell` and `DialogHeader`), `.ss-bulk` (selection toolbar; every action in it stays ink, destructive ones included, since their confirm dialog carries the red), `.ss-hud` (hint while the shortcut modifier is held), `.ss-top`, `.ss-secnav` (a dialog's section list, each entry with what it holds now; the shared `SectionNav`, in the MCP server and hook dialogs; its body row takes `.ruled` when no tab strip sits above, which draws the top line and centres the title) |
+| Overlays | `.ss-scrim` + `.ss-dlg` with `.dh` `.db` `.df` (via `DialogShell` and `DialogHeader`), `.ss-bulk` (selection toolbar; every action in it stays ink, destructive ones included, since their confirm dialog carries the red), `.ss-hud` (hint while the shortcut modifier is held), `.ss-top`, `.ss-secnav` (a dialog's section list, each entry with what it holds now; the shared `SectionNav`, in the MCP server and bundle dialogs; its body row takes `.ruled` when no tab strip sits above, which draws the top line and centres the title) |
 | Content | `.ss-prose` (rendered markdown), `.ss-code` (+ `.ln` `.cur`), `.ss-pre`, `.ss-ed` (editor) |
-| Dashboard | `.ss-board` `.ss-pin` `.ss-pinnote` `.ss-squig` — Playful pin board |
+| Sidebar | `.ss-squig` — Playful squiggle under the wordmark |
 
 Tailwind utilities are for layout inside these (`flex`, `gap-*`, `min-w-0`, `w-[92px]`, `truncate`). Colour, border, radius and shadow come from `ss-*` classes or token utilities.
 
@@ -175,24 +177,29 @@ Shared components in `ui/src/components/` wrap the `ss-*` classes. Use the compo
 | `Card` | `.ss-box` | `padding="none\|sm\|md"`, `variant="default\|outlined"`, `hover?`, `overflow?`, `onClick?`. `tilt` and `skillCard` do nothing |
 | `Badge` | `.ss-tag` | `variant="default\|success\|warning\|danger\|info"`, `size`, `dot?` |
 | `KindBadge` | `.ss-tag` | `kind="skill\|agent"` |
-| `EmptyState` | `.ss-empty` | `icon?` (LucideIcon), `title?`, `description?`, `action?`, `tone="bad"` (failed to load), `compact?` (inside a section), `className?`. A `description` alone renders as one line of body text |
+| `EmptyState` | `.ss-empty` | `icon?` (LucideIcon), `picture?` (a drawing in its place that shows what the page is for, `PagePicture`), `pictureText?` (the same in words, for screen readers only), `title?`, `description?`, `action?`, `tone="bad"` (failed to load), `compact?` (inside a section), `className?`. A `description` alone renders as one line of body text |
 | `Switch`, `SwitchMark` | `.ss-sw` | `Switch`: `checked`, `onChange`, `mixed?` + native button props; name it with `aria-label` or `aria-labelledby`. `SwitchMark` (`checked`, `mixed?`) is the look alone, for a larger button that has `role="switch"` itself; it does not dim on `:disabled`, so dim that button |
 | `DialogShell` | `.ss-scrim` `.ss-dlg` | `open`, `onClose`, `maxWidth="sm".."7xl"`, `padding`, `preventClose?`, `ariaLabel`. Use `padding="none"` with a `DialogHeader`, then `.db` / `.df` children for the standard header, body and footer |
-| `DialogHeader` | `.dh` | `title`, `subtitle?` (pass `null`, not `undefined`, while a conditional subtitle is hidden), `onClose?` (shows the close button), `closeDisabled?`, `children` (extra actions before the close button), `className?`, `titleClassName?`, `subtitleProps?` (`className` replaces the subtitle style), `ref?`. A header with a leading back button or icon tile, or a subtitle of more than one line, stays hand-written |
+| `DialogHeader` | `.dh` | `title`, `subtitle?` (leave out unless the user would go wrong without it; pass `null`, not `undefined`, while a conditional subtitle is hidden), `onClose?` (shows the close button), `closeDisabled?`, `children` (extra actions before the close button), `className?`, `titleClassName?`, `subtitleProps?` (`className` replaces the subtitle style), `ref?`. A header with a leading back button or icon tile, or a subtitle of more than one line, stays hand-written |
 | `ConfirmDialog` | `DialogShell` | `open`, `onConfirm`, `onCancel`, `title`, `message`, `variant="default\|danger"`, `loading?`, `wide?` |
 | `Input`, `Textarea` | `.ss-fld` `.ss-inp` | `label?`, `size="sm\|md"` + native props. `Input.tsx` re-exports `Checkbox` and `Select` |
 | `Select` | `.ss-inp` + `.ss-menu` | `label?`, `value`, `onChange`, `options[]` (`description?`, `triggerLabel?`, `detail?`), `size`, `prefix?`, `quiet` (footer menu without a box), `up`, `search` (type-to-filter) |
 | `Checkbox` | `.ss-chk` | `label` (required), `checked`, `onChange`, `indeterminate?`, `hideLabel?` for row selection |
 | `SegmentedControl` | `.ss-seg` | `value`, `onChange`, `options[]` (`count?`, `title?` for icon-only, `tip?` shown while the option is hovered or focused; a `disabled` option with a `tip` stays hoverable as `aria-disabled`), `colorFn?` |
 | `Tabs`, `TabLink`, `TabButton` | `.ss-tabs` | `Tabs`: `slideKey?` (shared by rows a route change replaces). `TabLink`: `on`, `count?` + `Link` props. `TabButton`: `on`, `count?`, inside `<Tabs role="tablist">` |
+| `SideScroll` | `.ss-strip` | One row that scrolls sideways instead of wrapping, with an arrow on each side that has more; `children` is the row. `centerInView(el)` and `uncover(el)` bring an item into sight. `TabStrip` and the target labels of a shared `AGENTS.md` (`.ss-readers` with `.ss-reader`) are built on it |
+| `TabStrip` | `.ss-tabstrip` | `active`; `TabButton` children on one line that scrolls sideways, with an arrow on each side that has more. For a row whose length is not fixed (one tab per Agent). Beside controls, put it in `.ss-tabbar` |
 | `Pagination` | `.ss-pager` | `page`, `totalPages`, `onPageChange`, `rangeText?`, `pageSize?` |
-| `Tooltip`, `TruncateTip` | `.ss-tip` | `content`, `side`, `delay`, `followCursor?`. `useTooltip` (`hooks/useTooltip.tsx`) gives the same tip as `handlers` + `tip` for an element that cannot take a wrapper |
+| `Tooltip`, `TruncateTip` | `.ss-tip` | `content`, `side`, `delay`, `followCursor?`. `useTooltip` (`hooks/useTooltip.tsx`) gives the same tip as `handlers` + `tip` for an element that cannot take a wrapper; its `card` option is a light, wide tip for a list or a table |
+| `ScrollList`, `MoreBelow` | `.ss-list` | A list that scrolls when its parent runs out of height. `more(count)` words the cue that says how many rows are below. `MoreBelow` is the cue alone |
 | `Spinner` | lucide `Loader2` | `size="sm\|md\|lg"` |
 | `Skeleton`, `PageSkeleton` | shimmer | `variant="text\|card\|circle"` |
 | `useToast()` | `.ss-toast` | `toast(message, 'success'\|'error'\|'warning'\|'info', { title? })` |
 | `AgentIcon` | real agent logo | For targets and agents. Do not substitute a generic lucide icon |
 | `AgentTile` | `.ss-at` + `AgentIcon` | `target?`, `size="sm\|md\|lg"` (frame/logo: 20/11, 24/14, 30/17; a plain `lg` tile in a stack is 24px), `iconSize?`, `fallback?` (drawn without a target) + span props |
 | `AgentStack` | `.ss-stack` of `AgentTile` | `targets`, `max?`, `showRest?` (ends with `+N`; one logo past `max` is drawn instead of a `+1`), `size?`, `iconSize?` (default 13 without a `size`), `tileClassName?` + span props. When tiles differ from each other, write the `.ss-stack` span with `AgentTile` children |
+| `DetailsLine` | first `.ss-r` of an `.ss-list` | `open`, `onToggle`, `ready?` (empty until then), `targets`, `title`, `status?` (`tone`, `text`), `action?` (a button beside the toggle). Settings that rarely change, in one line |
+| `RevealList` | rows, each in a `Reveal` | `items`, `keyOf`, `still?` (no motion), `className?` (`side`: items on one line, which grow in width), `children(item)`. New rows grow in, gone rows shrink away in place |
 | `CopyButton`, `CodeView`, `CodeEditor`, `MarkdownView` | `.ss-code` `.ss-prose` | Code and markdown display |
 
 Feature folders (`audit/`, `config/`, `git/`, `hub/`, `mcp/`, `plugins/`, `skill-editor/`, `sync/`, `targets/`, `tour/`) hold page-specific pieces.

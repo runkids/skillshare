@@ -61,3 +61,37 @@ func TestResolveRelativeLink(t *testing.T) {
 		})
 	}
 }
+
+func TestBrokenLink(t *testing.T) {
+	tmp := t.TempDir()
+	at := func(name string) string { return filepath.Join(tmp, name) }
+	if err := os.Mkdir(at("folder"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for link, dest := range map[string]string{
+		"live": at("folder"), "broken": at("gone"), "chain": at("broken"), "relative": "gone", "loop": at("loop"),
+	} {
+		if err := os.Symlink(dest, at(link)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		path, link, dest string
+	}{
+		"broken":          {at("broken"), at("broken"), at("gone")},
+		"trailing slash":  {at("broken") + string(filepath.Separator), at("broken"), at("gone")},
+		"chain":           {at("chain"), at("chain"), at("gone")},
+		"relative":        {at("relative"), at("relative"), at("gone")},
+		"folder above":    {filepath.Join(at("broken"), "a", "b"), at("broken"), at("gone")},
+		"live":            {path: at("live")},
+		"missing":         {path: at("missing")},
+		"missing in live": {path: filepath.Join(at("live"), "missing")},
+		"link to itself":  {path: at("loop")},
+		"ordinary folder": {path: at("folder")},
+	} {
+		link, dest, ok := BrokenLink(tc.path)
+		if link != tc.link || dest != tc.dest || ok != (tc.link != "") {
+			t.Errorf("%s: got %q, %q, %v", name, link, dest, ok)
+		}
+	}
+}

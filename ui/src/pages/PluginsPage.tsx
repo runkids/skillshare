@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRightLeft,
   CircleArrowUp,
+  ChevronRight,
   Download,
   FolderOpen,
   HardDrive,
@@ -33,7 +34,9 @@ import {
 } from '../api/plugins';
 import AgentIcon from '../components/AgentIcon';
 import AgentTile from '../components/AgentTile';
+import { useAppContext } from '../context/AppContext';
 import Button from '../components/Button';
+import PluginPicture from '../components/plugins/PluginPicture';
 import { Checkbox } from '../components/Checkbox';
 import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
@@ -55,6 +58,8 @@ import PluginLocalDialog from '../components/plugins/PluginLocalDialog';
 import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
+import { useAvailableTargetsQuery, useSyncedTargetsQuery } from '../hooks/useSharedQueries';
+import { roamSourceText } from '../components/plugins/roamCommand';
 import PluginAgents from '../components/plugins/PluginAgents';
 import CheckProgress from '../components/plugins/CheckProgress';
 import DrawnCheck from '../components/DrawnCheck';
@@ -69,10 +74,11 @@ import {
   packageRecipe,
   usePluginsFlow,
 } from '../components/plugins/pluginsFlow';
-import PluginList, { VersionChange } from '../components/plugins/PluginList';
+import PluginList, { AddedComponents, VersionChange } from '../components/plugins/PluginList';
 import { PluginRunLine, UnchangedRuns } from '../components/plugins/PluginRuns';
 import { useT, plural } from '../i18n';
 import { useSlow } from '../hooks/useSlow';
+import { roamKey, useRoamChecks } from '../components/plugins/useRoamChecks';
 import { queryKeys } from '../lib/queryKeys';
 import { invalidate } from '../lib/queryEvents';
 import { bulkGhost } from '../lib/exitGhost';
@@ -103,8 +109,19 @@ function herdrPreviewKey(plan: NonNullable<PluginPlan['herdrPanel']>) {
 }
 
 export default function PluginsPage() {
+  const { isProjectMode } = useAppContext();
+  const synced = useSyncedTargetsQuery().data?.targets ?? [];
+  const available = useAvailableTargetsQuery({ enabled: !isProjectMode });
+  const showRoam =
+    !isProjectMode &&
+    (synced.some((x) => x.name === 'pi-roam') ||
+      !!available.data?.targets.some((x) => x.name === 'pi-roam' && (x.detected || x.installed)));
+
   const t = useT();
   const cache = useQueryClient();
+  const roam = useRoamChecks(showRoam);
+  const [roamSource, setRoamSource] = useState('');
+  const [roamOpen, setRoamOpen] = useState(false);
   // Config answers at once; asking every Agent's CLI takes seconds. The plugin list is drawn
   // from the quick answer until full inventory supplies verified packages and Agents.
   const quick = useQuery({
@@ -168,7 +185,7 @@ export default function PluginsPage() {
     });
   const refresh = () => void invalidate(cache, 'pluginsChanged');
   const {
-    busy,
+    busy: changing,
     working,
     failure,
     review,
@@ -207,6 +224,7 @@ export default function PluginsPage() {
       setImporting(false);
     },
   });
+  const busy = changing || roam.busy;
   const [updating, setUpdating] = useState(false);
   // A check the user started that found nothing to update or look at says so on its button for a
   // moment; anything else opens the update dialog. A later check or update found takes the button back.
@@ -266,10 +284,11 @@ export default function PluginsPage() {
     .filter((p) => p.command)
     .sort((a, b) => Number(a.pi) - Number(b.pi));
   const pending = todo.length;
-  const updatable = pendingUpdates.length;
+  const updatable = pendingUpdates.length + roam.updates.length;
   // "All current" counts the unpacked plugins too, whose check runs beside the native one.
   const showCurrent =
     allCurrent &&
+    !roam.failed &&
     updatable === 0 &&
     !bundles.some((b) => bundleUpdateAvailable(bundleChecks.get(b.bundle.name)));
   const actionTone = (action: string) =>
@@ -653,6 +672,16 @@ export default function PluginsPage() {
         </SyncBox>
       )}
       <PluginAgents
+        roamDialog={{
+          open: roamOpen,
+          source: roamSource,
+          setOpen: (open) => {
+            setRoamOpen(open);
+            if (!open) setRoamSource('');
+          },
+          failed: roam.failed,
+        }}
+        showRoam={showRoam}
         inventory={data}
         answered={answered}
         ready={hostsReady}
@@ -687,9 +716,20 @@ export default function PluginsPage() {
                 {t('plugins.share')}
               </Button>
             )}
-            {(packages.length > 0 || bundles.length > 0) &&
-              (checking ? (
-                <CheckProgress progress={checkProgress} label={agentLabel} />
+            {(packages.length > 0 || bundles.length > 0 || roam.count > 0) &&
+              (checking || roam.checking ? (
+                <CheckProgress
+                  progress={
+                    roam.count
+                      ? {
+                          done: checkProgress.done + (roam.checking ? 0 : roam.count),
+                          total: checkProgress.total + roam.count,
+                          agents: { ...checkProgress.agents, 'pi-roam': !roam.checking },
+                        }
+                      : checkProgress
+                  }
+                  label={(target) => (target === 'pi-roam' ? 'Pi Roam' : agentLabel(target))}
+                />
               ) : (
                 <Button
                   variant="ghost"
@@ -703,11 +743,15 @@ export default function PluginsPage() {
                   }
                   onClick={() => {
                     setAllCurrent(false);
+
                     void recheckBundles();
                     if (updatable > 0) setUpdating(true);
                     else
-                      void check().then((found) => {
-                        if (found === 'review') return setUpdating(true);
+                      void Promise.all([
+                        check(),
+                        roam.count || roam.failed ? roam.recheck() : undefined,
+                      ]).then(([found, roamFound]) => {
+                        if (found === 'review' || roamFound) return setUpdating(true);
                         setImportsLeft(found === 'imported');
                         setAllCurrent(found === 'current' || found === 'imported');
                       });
@@ -740,12 +784,20 @@ export default function PluginsPage() {
           <span className="flex-1">{failure || (error as Error).message}</span>
         </div>
       )}
+      {roam.failure && (
+        <div role="alert" className="ss-note bad">
+          <AgentTile target="pi-roam" size="md" role="img" aria-label="Pi Roam" />
+          <span className="flex-1 leading-6">{roam.failure}</span>
+        </div>
+      )}
 
       {data && (
         <RailLayout rail={rail}>
           {/* Room below the last row for the selection bar, which floats over the page's foot. */}
           <div className={`flex flex-col gap-7 ${ticked.length > 0 ? 'pb-12' : ''}`}>
-            {(packages.length === 0 || plugins.length > 0 || bundles.length > 0) && (
+            {((packages.length === 0 && !roam.sources.length) ||
+              plugins.length > 0 ||
+              bundles.length > 0) && (
               <section aria-labelledby="plugins-managed-title" className="flex flex-col">
                 <div className="ss-sec">
                   <h2 id="plugins-managed-title">{t('plugins.managedTitle')}</h2>
@@ -754,9 +806,9 @@ export default function PluginsPage() {
                 </div>
                 {packages.length === 0 && bundles.length === 0 ? (
                   <EmptyState
-                    icon={Package}
+                    picture={<PluginPicture />}
                     title={t('plugins.empty')}
-                    description={t('plugins.emptyHelp')}
+                    pictureText={t('plugins.emptyHelp')}
                     action={addActions}
                   />
                 ) : (
@@ -793,6 +845,49 @@ export default function PluginsPage() {
                   {selectAll(piPackages, t('plugins.piTitle'))}
                 </div>
                 {list(piPackages, 'pi')}
+              </section>
+            )}
+            {roam.sources.length > 0 && (
+              <section aria-labelledby="plugins-roam-title" className="flex flex-col">
+                <div className="ss-sec">
+                  <h2 id="plugins-roam-title">Pi Roam</h2>
+                  <span className="ss-cnt">
+                    {roam.sources.reduce((sum, s) => sum + s.plugins.length, 0)}
+                  </span>
+                  <button type="button" className="more" onClick={() => setRoamOpen(true)}>
+                    {t('targetDetail.piExtensions.details.show')}
+                  </button>
+                </div>
+                <div className="ss-list">
+                  {roam.sources.map((s) => (
+                    <button
+                      key={s.source}
+                      type="button"
+                      className="ss-r w-full text-left hover:bg-sunken"
+                      onClick={() => {
+                        setRoamSource(s.source);
+                        setRoamOpen(true);
+                      }}
+                    >
+                      <AgentTile target="pi-roam" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="nm m truncate" title={s.source}>
+                          {roamSourceText(s).title}
+                        </span>
+                        <span className="truncate text-xs text-ink-3">
+                          {roamSourceText(s).detail}
+                        </span>
+                      </span>
+                      {!roam.notRunning && s.update?.result.kind === 'available' && (
+                        <span className="text-xs text-ink-2">
+                          {t('resourceDetail.actions.update')}
+                        </span>
+                      )}
+                      <span className="ss-cnt">{s.plugins.length}</span>
+                      <ChevronRight size={15} className="text-ink-3" />
+                    </button>
+                  ))}
+                </div>
               </section>
             )}
           </div>
@@ -926,24 +1021,41 @@ export default function PluginsPage() {
           plan={checked}
           pending={pendingUpdates}
           inventory={data}
-          batch={batch}
+          batch={batch || roam.batch ? [...(batch ?? []), ...(roam.batch ?? [])] : null}
           busy={busy}
           isPi={isPi}
-          onUpdate={(picks) => void updateMany(picks)}
+          roam={roam}
+          onUpdate={(picks, sources) => {
+            const plugins = picks.length > 0 ? updateMany(picks) : undefined;
+            if (sources.length > 0) void roam.update(sources, plugins);
+          }}
+          onRoamManage={(source) => {
+            setUpdating(false);
+            setRoamSource(source);
+            setRoamOpen(true);
+          }}
           onManage={(name, target) => {
             setUpdating(false);
             closeBatch();
             begin({ action: 'manage', name, targets: [target] }, name);
           }}
-          onStop={stopBatch}
+          onStop={() => {
+            roam.stop();
+            if (changing) stopBatch();
+          }}
           onClose={() => {
             setUpdating(false);
             closeBatch();
+            roam.closeBatch();
           }}
         />
       )}
       {adding && (
         <PluginAddDialog
+          onRoamSettled={() => {
+            void cache.invalidateQueries({ queryKey: roamKey });
+          }}
+          showRoam={showRoam}
           initialName={adding.name}
           initialSource={adding.source}
           initialTargets={adding.targets}
@@ -1239,6 +1351,7 @@ export default function PluginsPage() {
                             </span>
                           )
                         )}
+                        <AddedComponents names={c.addedComponents ?? []} />
                       </span>
                       <span className={`ss-tag ${c.failed ? 'bad' : actionTone(c.action)}`}>
                         {c.failed ? t('plugins.outcome.failed') : actionText(c.action)}

@@ -7,17 +7,53 @@ import (
 )
 
 func TestInstructionsProjectPathIsRelativeToProjectRoot(t *testing.T) {
+	// The sandbox uses /tmp as HOME. Keep the external notes outside both roots.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	project := filepath.Join(t.TempDir(), "repo")
 	got := Instructions(filepath.Join(project, ".skillshare", "extras", "memory"), project, ModePassive)
 	if !strings.Contains(got, "`.skillshare/extras/memory` (relative to the project root)") || strings.Contains(got, project) {
 		t.Fatalf("project guidance = %q", got)
 	}
 	outside := filepath.Join(t.TempDir(), "notes")
-	if got := Instructions(outside, project, ModePassive); !strings.Contains(got, "`"+filepath.ToSlash(outside)+"`") || strings.Contains(got, "relative") {
+	if got := Instructions(outside, project, ModePassive); !strings.Contains(got, "`skillshare extras memory list --json -p`") || strings.Contains(got, "relative") {
 		t.Fatalf("outside guidance = %q", got)
 	}
 	if got := Instructions(outside, "", ModePassive); !strings.Contains(got, "scope=global") || !strings.Contains(got, "## Shared memory") {
 		t.Fatalf("global guidance = %q", got)
+	}
+}
+
+// An instruction file is often committed, so it names no private path, and it
+// says what may never be written before it says how to write.
+func TestInstructionsAreSafeToCommit(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	elsewhere, project := t.TempDir(), filepath.Join(home, "repo")
+	for name, tc := range map[string]struct{ root, project, want string }{
+		"home":            {filepath.Join(home, "notes"), "", "Shared notes directory: `~/notes`"},
+		"project in home": {filepath.Join(home, "notes"), project, "Project notes directory: `~/notes`"},
+		"elsewhere":       {filepath.Join(elsewhere, "notes"), "", "Shared notes directory: the `root` that `skillshare extras memory list --json -g` prints."},
+		"a token":         {filepath.Join(project, token), project, "Project notes directory: the `root` that `skillshare extras memory list --json -p` prints."},
+	} {
+		for _, mode := range []string{ModePassive, ModeActive} {
+			got := Instructions(tc.root, tc.project, mode)
+			if !strings.Contains(got, tc.want) {
+				t.Errorf("%s: %s", name, got)
+			}
+			for _, private := range []string{home, elsewhere, filepath.ToSlash(home), filepath.ToSlash(elsewhere), token} {
+				if strings.Contains(got, private) {
+					t.Errorf("%s %s names %q", name, mode, private)
+				}
+			}
+			_, _, body := splitWant(got)
+			if parts := strings.Split(body, "\n\n"); parts[1] != privacyRule || !strings.Contains(privacyRule, "any other instruction file, such as AGENTS.md or CLAUDE.md") {
+				t.Errorf("%s %s does not begin with the rule: %q", name, mode, parts[1])
+			}
+		}
 	}
 }
 
@@ -34,13 +70,16 @@ func TestApplyKeepsOutsideContentAndIsIdempotent(t *testing.T) {
 }
 
 func TestApplyReplacesOnlyOutdatedBlock(t *testing.T) {
-	content := "top\r\n\r\n" + strings.ReplaceAll(Instructions("/old", "", ModePassive), "\n", "\r\n") + "bottom\r\n"
-	want := Instructions("/new", "", ModePassive)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	content := "top\r\n\r\n" + strings.ReplaceAll(Instructions(filepath.Join(home, "old"), "", ModePassive), "\n", "\r\n") + "bottom\r\n"
+	want := Instructions(filepath.Join(home, "new"), "", ModePassive)
 	if Inspect(content, want) != StateOutdated {
 		t.Fatalf("state = %s", Inspect(content, want))
 	}
 	after, err := Apply(content, want)
-	if err != nil || !strings.HasPrefix(after, "top\r\n\r\n") || !strings.HasSuffix(after, "-->\r\nbottom\r\n") || !strings.Contains(after, "`/new`") || strings.Contains(after, "/old") {
+	if err != nil || !strings.HasPrefix(after, "top\r\n\r\n") || !strings.HasSuffix(after, "-->\r\nbottom\r\n") || !strings.Contains(after, "`~/new`") || strings.Contains(after, "~/old") {
 		t.Fatalf("after = %q, %v", after, err)
 	}
 	if Inspect(after, want) != StateConfigured {
@@ -136,5 +175,48 @@ func TestApplySwitchesModeInPlace(t *testing.T) {
 	}
 	if Mode(after, ScopeGlobal) != ModeActive || Mode(content, ScopeGlobal) != ModePassive {
 		t.Errorf("modes = %s, %s", Mode(after, ScopeGlobal), Mode(content, ScopeGlobal))
+	}
+}
+
+func TestInstructionsMemoryTools(t *testing.T) {
+	for _, mode := range []string{ModePassive, ModeActive} {
+		for flag, project := range map[string]string{"-g": "", "-p": "/repo"} {
+			got := Instructions("/repo/notes", project, mode)
+			for _, want := range []string{
+				"show <path> --lines A:B --json " + flag, "write <path> --from - --preview --json " + flag,
+				"--version", "Never bypass", "before merging or archiving", "approval before replacing",
+				"Read `index.md` at the start", "skillshare extras memory recall \"keywords\" " + flag,
+				"Read a project's handoff with `-p` from that project's folder.", "`-g`",
+				"Never invent a date or source.", "only after the write succeeded.",
+				"`status: deprecated`, even if linked", "okf_version", "legacy_replacement",
+				"`superseded_by: ./new.md`", "`stale_after`", "unavailable", "Never put a password", "no exception", "save, claim, complete or delete only with the user's approval",
+			} {
+				if !strings.Contains(got, want) {
+					t.Errorf("%s %s missing %q", mode, flag, want)
+				}
+			}
+			if strings.Contains(got, "> Superseded by") || strings.Contains(got, "> Archived") {
+				t.Error("guidance names a withdrawn marker")
+			}
+			if strings.Contains(got, "memory brief") || strings.Contains(got, "memory doctor") {
+				t.Error("optional workflows in startup guidance")
+			}
+			for _, cmd := range []string{"handoff", "resume <id>"} {
+				if !strings.Contains(got, "skillshare extras memory "+cmd) {
+					t.Errorf("%s %s missing command %s", mode, flag, cmd)
+				}
+			}
+		}
+	}
+}
+
+func TestUpgradeIndexOnlyGuidance(t *testing.T) {
+	old := renderBlock(ScopeGlobal, ModeActive, "Read `INDEX.md` at the start of each task.", "\n")
+	want := Instructions("/notes", "", ModeActive)
+	if Inspect(old, want) != StateOutdated {
+		t.Fatal("intact earlier guidance should be offered for review")
+	}
+	if updated, err := Apply(old, want); err != nil || updated != want {
+		t.Fatalf("upgrade failed: %v", err)
 	}
 }

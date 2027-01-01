@@ -618,6 +618,52 @@ func TestProject_TextDefaultsAndRelativeKey(t *testing.T) {
 	}
 }
 
+func TestProject_EditAddsAndRemovesFilterPatterns(t *testing.T) {
+	sb, root := projectFixture(t)
+	for _, name := range []string{"alpha", "beta", "gamma"} {
+		sb.CreateSkill(name, map[string]string{"SKILL.md": "---\nname: " + name + "\n---\n# " + name + "\n"})
+	}
+	sb.RunCLI("project", "add", root, "--target", "claude", "--skills-exclude", "alpha", "--sync").AssertSuccess(t)
+	delivered := func(name string) bool {
+		_, err := os.Stat(filepath.Join(root, ".claude", "skills", name))
+		return err == nil
+	}
+	before := projectTree(t, sb.Home)
+	r := sb.RunCLI("project", "edit", "app", "--add-exclude", "beta", "--dry-run")
+	r.AssertSuccess(t)
+	r.AssertRowContains(t, "Would change", "added exclude: beta")
+	if !reflect.DeepEqual(before, projectTree(t, sb.Home)) {
+		t.Fatal("dry run wrote")
+	}
+	r = sb.RunCLI("project", "edit", "app", "--add-exclude", "beta", "--sync")
+	r.AssertSuccess(t)
+	r.AssertRowContains(t, "Changed", "added exclude: beta")
+	if delivered("alpha") || delivered("beta") || !delivered("gamma") {
+		t.Fatal("alpha and beta must stay out, gamma must stay")
+	}
+	r = sb.RunCLI("project", "edit", "app", "--remove-exclude", "alpha", "--remove-exclude", "typo", "--json")
+	r.AssertSuccess(t)
+	v := projectJSON(t, r)
+	if got := v["project"].(map[string]any)["skills"].(map[string]any)["exclude"]; !reflect.DeepEqual(got, []any{"beta"}) {
+		t.Fatalf("exclude = %v", got)
+	}
+	if got := v["warnings"]; !reflect.DeepEqual(got, []any{`no exclude filter "typo" (current: alpha, beta)`}) {
+		t.Fatalf("warnings = %v", got)
+	}
+
+	// The change stays saved when the sync after it fails, so it is still shown.
+	skills := filepath.Join(root, ".claude", "skills")
+	if err := os.RemoveAll(skills); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(skills, []byte("a file\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r = sb.RunCLI("project", "edit", "app", "--add-exclude", "gamma", "--sync")
+	r.AssertFailure(t)
+	r.AssertRowContains(t, "Changed", "added exclude: gamma")
+}
+
 func TestProject_TextUnmatchedSync(t *testing.T) {
 	sb, root := projectFixture(t)
 	sb.CreateSkill("alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha\n"})
@@ -665,9 +711,20 @@ func TestProject_MissingRootsRemainInspectableAfterSync(t *testing.T) {
 	if err := os.WriteFile(missing[1], []byte("keep me"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	r := sb.RunCLI("sync", "-g", "--json")
-	r.AssertSuccess(t)
-	projectJSON(t, r)
+	const warning = "2 registered projects not found on this machine, skipped; run skillshare project list to inspect"
+	for _, args := range [][]string{
+		{"sync", "-g", "--dry-run", "--json"},
+		{"sync", "-g", "--json"},
+		{"sync", "-g", "--all", "--dry-run", "--json"},
+		{"sync", "-g", "--all", "--json"},
+	} {
+		r := sb.RunCLI(args...)
+		r.AssertSuccess(t)
+		warnings, _ := projectJSON(t, r)["warnings"].([]any)
+		if !slices.Contains(warnings, any(warning)) {
+			t.Errorf("%v: expected missing projects warning, got %v", args, warnings)
+		}
+	}
 	if _, err := os.Stat(filepath.Join(root, ".claude", "skills", "alpha", "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
@@ -678,9 +735,9 @@ func TestProject_MissingRootsRemainInspectableAfterSync(t *testing.T) {
 		t.Fatalf("file root changed: %q, %v", content, err)
 	}
 
-	r = sb.RunCLI("sync", "-g")
+	r := sb.RunCLI("sync", "-g")
 	r.AssertSuccess(t)
-	r.AssertOutputContains(t, "2 registered projects not found on this machine, skipped; run skillshare project list to inspect")
+	r.AssertOutputContains(t, warning)
 	for _, path := range missing {
 		if strings.Contains(r.Stdout, path) {
 			t.Fatalf("sync printed individual missing root: %s", r.Stdout)

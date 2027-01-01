@@ -9,6 +9,7 @@
   }
   .ss-st::before {
     content: '';
+    flex: none;
     width: 7px;
     height: 7px;
     border-radius: 99px;
@@ -116,8 +117,8 @@
     --cb: var(--c-mcp-bg);
   }
   .ss-cat.hooks {
-    --c: var(--c-extra);
-    --cb: var(--c-extra-bg);
+    --c: var(--c-hooks);
+    --cb: var(--c-hooks-bg);
   }
   .ss-cat.target {
     --c: var(--c-target);
@@ -188,6 +189,11 @@
     border-radius: 99px;
     margin-left: -6px;
     box-shadow: 0 0 0 2px var(--surface);
+  }
+  /* Leave room for both marks when the Roam tile overlaps a neighbour. */
+  .ss-stack .ss-at + .ss-at:has(> [data-logo='pi-roam']),
+  .ss-stack .ss-at:has(> [data-logo='pi-roam']) + .ss-at {
+    margin-left: -3px;
   }
   .ss-stack .ss-at:first-child {
     margin-left: 0;

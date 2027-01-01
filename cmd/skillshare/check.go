@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -21,7 +22,7 @@ import (
 // checkRepoResult holds the check result for a tracked repo
 type checkRepoResult struct {
 	Name    string `json:"name"`
-	Status  string `json:"status"` // "up_to_date", "behind", "dirty", "error"
+	Status  string `json:"status"` // "up_to_date", "behind", "dirty", "local", "error"
 	Behind  int    `json:"behind"`
 	Branch  string `json:"branch,omitempty"`
 	Message string `json:"message,omitempty"`
@@ -75,7 +76,8 @@ type checkOptions struct {
 	// allKinds (--all) checks agents as well as skills.
 	allKinds bool
 
-	parseOpts install.ParseOptions // source parsing and remote credential authorization
+	parseOpts   install.ParseOptions   // source parsing and remote credential authorization
+	agentsStore *install.MetadataStore // a project's agent records, nil to read them from disk
 }
 
 // collectCheckItems reads metadata and partitions items for parallel checking.
@@ -90,6 +92,7 @@ func collectCheckItems(sourceDir, projectRoot string, repos []string, skills []s
 			Name:         repo,
 			RepoPath:     filepath.Join(sourceDir, repo),
 			SourceDir:    sourceDir,
+			Follow:       follow,
 			ParseOptions: parseOpts,
 		})
 	}
@@ -225,6 +228,7 @@ func runCheckCommand(args []string) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 
 	applyModeLabel(mode)
@@ -264,7 +268,12 @@ func runCheckCommand(args []string) error {
 				logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, err)
 				return err
 			}
-			cmdErr := renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), opts.groups, opts.json, opts.exitCode, parseOptsFromProjectConfig(projectCfg))
+			_, store, cmdErr := openProjectAgents(cwd, projectCfg, true)
+			if cmdErr != nil {
+				cmdErr = checkFailure(opts, cmdErr)
+			} else {
+				cmdErr = renderAgentCheck(projectCfg.EffectiveAgentsSource(cwd), store, cwd, opts, parseOptsFromProjectConfig(projectCfg))
+			}
 			logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 			return cmdErr
 		}
@@ -281,7 +290,7 @@ func runCheckCommand(args []string) error {
 	// Agent-only check: scan agents source directory and skip repo checks.
 	if kind == kindAgents {
 		agentsDir := cfg.EffectiveAgentsSource()
-		cmdErr := renderAgentCheck(agentsDir, opts.groups, opts.json, opts.exitCode, parseOptsFromConfig(cfg))
+		cmdErr := renderAgentCheck(agentsDir, nil, "", opts, parseOptsFromConfig(cfg))
 		logCheckOp(cfgPath, 0, 0, 0, 0, scope, start, cmdErr)
 		return cmdErr
 	}
@@ -324,11 +333,22 @@ func logCheckOp(cfgPath string, repos, skills, updatesAvailable, errors int, sco
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }
 
+// checkFailure returns err, as JSON when --json asks for it.
+func checkFailure(opts *checkOptions, err error) error {
+	if opts.json {
+		return writeJSONError(err)
+	}
+	return err
+}
+
 // runCheck checks every tracked repo and updatable skill in sourceDir, and
 // every agent in agentsDir when it is set (--all).
 func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extraTargetNames []string, walk sourcewalk.Options) error {
 	start := time.Now()
 	jsonOutput, parseOpts := opts.json, opts.parseOpts
+	if err := install.CheckMetadata(sourceDir); err != nil {
+		return checkFailure(opts, err)
+	}
 	if agentsDir != "" && !jsonOutput {
 		ui.Section("Skills")
 	}
@@ -338,7 +358,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		scanSpinner = ui.StartSpinner("Scanning skills...")
 	}
 
-	repos, err := install.GetTrackedRepos(sourceDir, walk)
+	repos, err := updatableRepos(sourceDir, walk)
 	if err != nil {
 		repos = nil
 	}
@@ -351,6 +371,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 	if err != nil {
 		skills = nil
 	}
+	skills = filterOutRepos(skills, repos)
 
 	if len(repos) == 0 && len(missingRepos) == 0 && len(skills) == 0 {
 		if scanSpinner != nil {
@@ -358,9 +379,9 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		}
 		if !jsonOutput {
 			ui.Done(ui.MarkNone, "No tracked repositories or updatable skills found", 0)
-			ui.Next("skillshare install <repo> --track", "add a tracked repository")
+			scopedNext("skillshare install <repo> --track", "add a tracked repository")
 		}
-		return finishCheck(nil, nil, nil, agentsDir, opts)
+		return finishCheck(nil, nil, nil, agentsDir, projectRoot, opts)
 	}
 
 	// Collect & group
@@ -398,7 +419,7 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		repoResults = append(repoResults, checkRepoResult{
 			Name:    repo.Name,
 			Status:  "missing",
-			Message: missingTrackedRepoMessage(repo.Name, projectRoot != ""),
+			Message: missingTrackedRepoMessage(sourceDir, repo.Name, projectRoot != ""),
 		})
 	}
 
@@ -408,13 +429,13 @@ func runCheck(sourceDir, agentsDir, projectRoot string, opts *checkOptions, extr
 		warnings := unknownSkillTargetWarnings(sourceDir, extraTargetNames, walk)
 		renderCheckResults(repoResults, skillResults, newSkills, false, warnings, start)
 	}
-	return finishCheck(repoResults, skillResults, newSkills, agentsDir, opts)
+	return finishCheck(repoResults, skillResults, newSkills, agentsDir, projectRoot, opts)
 }
 
 // finishCheck closes a whole-source check: it checks the agents when agentsDir
 // is set (--all), writes the JSON result, and decides the exit status from
 // everything that was checked.
-func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir string, opts *checkOptions) error {
+func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills []checkNewSkill, agentsDir, projectRoot string, opts *checkOptions) error {
 	tally := tallyCheck(repos, skills)
 	output := checkOutput{TrackedRepos: repos, Skills: skills, NewSkills: newSkills}
 	if output.NewSkills == nil {
@@ -431,7 +452,7 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 		if !opts.json {
 			ui.Section("Agents")
 		}
-		agents, err := collectAgentCheck(agentsDir, nil, opts.json, opts.parseOpts)
+		agents, err := collectAgentCheck(agentsDir, opts.agentsStore, projectRoot, nil, nil, opts.json, opts.parseOpts)
 		if err != nil {
 			return err
 		}
@@ -461,6 +482,8 @@ func finishCheck(repos []checkRepoResult, skills []checkSkillResult, newSkills [
 func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkillResult, newSkills []checkNewSkill, showDetails bool, warnings []string, start time.Time) {
 	type checkRow struct{ mark, name, value string }
 	var rows []checkRow
+	uncheckedRepos := 0
+	dirtyRepos := 0
 	upToDateRepos, upToDateSkills, updatableRepos, updatableSkills, local, stale, modified, failed := 0, 0, 0, 0, 0, 0, 0, 0
 	mergeable := 0 // modified skills whose upstream also changed
 
@@ -471,7 +494,11 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		case "behind":
 			updatableRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, plural(r.Behind, "commit") + " behind"})
+		case "local":
+			uncheckedRepos++
+			rows = append(rows, checkRow{ui.MarkNone, r.Name, r.Message})
 		case "dirty":
+			dirtyRepos++
 			rows = append(rows, checkRow{ui.MarkWarn, r.Name, dirtyRepoText(r)})
 		case "error":
 			failed++
@@ -487,7 +514,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		case "local":
 			local++
 			if showDetails {
-				rows = append(rows, checkRow{ui.MarkNone, s.Name, "local source"})
+				rows = append(rows, checkRow{ui.MarkNone, s.Name, cmp.Or(s.Message, "local source")})
 			}
 		case "update_available":
 			updatableSkills++
@@ -533,22 +560,35 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		}
 	case upToDate > 0:
 		mark, text = ui.MarkOK, repoSkillCounts(upToDateRepos, upToDateSkills)+" up to date"
+	case stale > 0:
+		mark, text = ui.MarkWarn, plural(stale, "skill")+" stale"
 	case modified > 0:
 		mark, text = ui.MarkWarn, plural(modified, "skill")+" modified locally"
+	case dirtyRepos > 0:
+		mark, text = ui.MarkWarn, plural(dirtyRepos, "repo")+" with uncommitted changes"
+	case uncheckedRepos > 0:
+		mark, text = ui.MarkNone, plural(uncheckedRepos, "repo")+" not checked"
+		uncheckedRepos = 0
 	case local > 0:
 		mark, text = ui.MarkNone, plural(local, "local skill")+" skipped"
 		local = 0
 	default:
 		mark, text = ui.MarkNone, "Nothing checked"
 	}
+	if uncheckedRepos > 0 {
+		text += ", " + plural(uncheckedRepos, "repo") + " not checked"
+	}
 	if local > 0 {
 		text += fmt.Sprintf(", %d local skipped", local)
 	}
-	if stale > 0 {
+	if stale > 0 && updatableRepos+updatableSkills+upToDate > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d stale", text, stale)
 	}
-	if modified > 0 && updatableRepos+updatableSkills+upToDate > 0 {
+	if modified > 0 && updatableRepos+updatableSkills+upToDate+stale > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d modified locally", text, modified)
+	}
+	if dirtyRepos > 0 && updatableRepos+updatableSkills+upToDate+stale+modified > 0 {
+		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %s with uncommitted changes", text, plural(dirtyRepos, "repo"))
 	}
 	if failed > 0 {
 		mark, text = ui.MarkWarn, fmt.Sprintf("%s, %d failed to check", text, failed)
@@ -578,7 +618,7 @@ func renderCheckResults(repoResults []checkRepoResult, skillResults []checkSkill
 		}
 	}
 	if len(next) > 0 {
-		ui.Next(next...)
+		scopedNext(next...)
 	}
 }
 
@@ -646,17 +686,27 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		resolveSpinner = ui.StartSpinner("Resolving skills...")
 	}
 
-	checkStore, _ := install.LoadMetadata(sourceDir)
+	checkStore, err := install.LoadMetadata(sourceDir)
+	if err != nil {
+		if resolveSpinner != nil {
+			resolveSpinner.Stop()
+		}
+		return checkFailure(opts, err)
+	}
 	var targets []updateTarget
 	seen := map[string]bool{}
 	var resolveWarnings []string
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
-	items := newUpdatableItems(sourceDir, walks...)
+	items := &updatableItems{sourceDir: sourceDir, walks: walks, store: checkStore}
+	var follow *sourcewalk.Follow
+	if len(walks) > 0 {
+		follow = walks[0].Follow
+	}
 
 	for _, name := range opts.names {
 		// Check group directory first (same logic as update)
-		if isGroupDir(name, sourceDir, checkStore) {
-			groupMatches, groupErr := resolveGroupUpdatable(name, sourceDir, walks...)
+		if isGroupDir(name, sourceDir, checkStore, follow) {
+			groupMatches, groupErr := resolveGroupWithStore(name, sourceDir, checkStore, walks...)
 			if groupErr != nil {
 				resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: %v", name, groupErr))
 				continue
@@ -678,7 +728,8 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		}
 
 		// A bundle skill is checked with its unpacked plugin.
-		if bErr := install.BundleSkillCheckError(name, checkStore.GetByPath(name)); bErr != nil {
+		clean, _ := explicitRootName(name)
+		if bErr := install.BundleSkillCheckError(clean, checkStore.GetByPath(clean)); bErr != nil {
 			resolveWarnings = append(resolveWarnings, bErr.Error())
 			continue
 		}
@@ -695,7 +746,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 	}
 
 	for _, group := range opts.groups {
-		groupMatches, err := resolveGroupUpdatable(group, sourceDir, walks...)
+		groupMatches, err := resolveGroupWithStore(group, sourceDir, checkStore, walks...)
 		if err != nil {
 			resolveWarnings = append(resolveWarnings, fmt.Sprintf("--group %s: %v", group, err))
 			continue
@@ -739,19 +790,20 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		return err
 	}
 
-	var follow *sourcewalk.Follow
-	if len(walks) > 0 {
-		follow = walks[0].Follow
-	}
 	if opts.diff {
 		return runCheckDiff(sourceDir, targets, opts.parseOpts, follow)
 	}
 
 	// --- Partition targets for parallel check ---
+	var missing []checkRepoResult
 	var repoNames []string
 	var skillNames []string
 	for _, t := range targets {
 		if t.isRepo {
+			if !install.IsGitRepo(t.path) {
+				missing = append(missing, checkRepoResult{Name: t.name, Status: "missing", Message: missingTrackedRepoMessage(sourceDir, t.name, projectRoot != "")})
+				continue
+			}
 			repoNames = append(repoNames, t.name)
 		} else {
 			skillNames = append(skillNames, t.name)
@@ -790,7 +842,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		spinner.Stop()
 	}
 
-	repoResults := toRepoResults(repoOutputs)
+	repoResults := append(toRepoResults(repoOutputs), missing...)
 
 	if opts.json {
 		output := checkOutput{
@@ -813,10 +865,10 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 
 	// Single target: one row, like update
 	if isSingle {
-		r := singleCheckStatus(sourceDir, follow, repoResults, skillResults)
+		r := singleCheckStatus(repoResults, skillResults, func(name string) string { return suggestedName(sourceDir, name, follow) })
 		ui.Row(r.mark, targets[0].name, r.text+ui.Took(time.Since(start)), ui.RowWidth(targets[0].name))
 		if r.next != "" {
-			ui.Next(r.next, r.why)
+			scopedNext(r.next, r.why)
 		}
 		return checkResultsError(repoResults, skillResults, opts.exitCode)
 	}
@@ -904,18 +956,21 @@ func dirtyRepoText(r checkRepoResult) string {
 	return "uncommitted changes"
 }
 
-// singleCheckStatus derives the row for a single-target check.
-func singleCheckStatus(sourceDir string, follow *sourcewalk.Follow, repos []checkRepoResult, skills []checkSkillResult) singleCheckResult {
+// singleCheckStatus derives the row for a single-target check. suggested spells
+// an item's name for the command in it.
+func singleCheckStatus(repos []checkRepoResult, skills []checkSkillResult, suggested func(name string) string) singleCheckResult {
 	// Repo results
 	for _, r := range repos {
 		switch r.Status {
 		case "up_to_date":
 			return singleCheckResult{mark: ui.MarkOK, text: "up to date"}
 		case "behind":
-			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + suggestedCommandName(sourceDir, r.Name, follow), "pull them"}
+			return singleCheckResult{ui.MarkWarn, plural(r.Behind, "commit") + " behind", "skillshare update " + suggested(r.Name), "pull them"}
+		case "local":
+			return singleCheckResult{mark: ui.MarkNone, text: r.Message}
 		case "dirty":
 			if r.Behind > 0 {
-				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + suggestedCommandName(sourceDir, r.Name, follow), "works if the changes already match upstream; lists them if not"}
+				return singleCheckResult{ui.MarkWarn, dirtyRepoText(r), "skillshare update " + suggested(r.Name), "works if the changes already match upstream; lists them if not"}
 			}
 			return singleCheckResult{mark: ui.MarkWarn, text: dirtyRepoText(r)}
 		case "error":
@@ -930,16 +985,16 @@ func singleCheckStatus(sourceDir string, follow *sourcewalk.Follow, repos []chec
 		case "up_to_date":
 			return singleCheckResult{mark: ui.MarkOK, text: "up to date"}
 		case "update_available":
-			return singleCheckResult{ui.MarkWarn, updateAvailableText(s.Source), "skillshare update " + suggestedCommandName(sourceDir, s.Name, follow), "pull the update"}
+			return singleCheckResult{ui.MarkWarn, updateAvailableText(s.Source), "skillshare update " + suggested(s.Name), "pull the update"}
 		case "stale":
 			return singleCheckResult{ui.MarkWarn, "stale — no longer in the upstream repository", "skillshare update --all --prune", "remove stale skills"}
 		case "modified":
 			if s.UpstreamChanged {
-				return singleCheckResult{ui.MarkWarn, s.Message, "skillshare update " + suggestedCommandName(sourceDir, s.Name, follow) + " --merge", "keep your changes and merge upstream's"}
+				return singleCheckResult{ui.MarkWarn, s.Message, "skillshare update " + suggested(s.Name) + " --merge", "keep your changes and merge upstream's"}
 			}
-			return singleCheckResult{ui.MarkWarn, s.Message, "skillshare check " + suggestedCommandName(sourceDir, s.Name, follow) + " --diff", "see the changes; update --force discards them"}
+			return singleCheckResult{ui.MarkWarn, s.Message, "skillshare check " + suggested(s.Name) + " --diff", "see the changes; update --force discards them"}
 		case "local":
-			return singleCheckResult{mark: ui.MarkNone, text: "local source, nothing to compare"}
+			return singleCheckResult{mark: ui.MarkNone, text: cmp.Or(s.Message, "local source, nothing to compare")}
 		case "error":
 			return singleCheckResult{mark: ui.MarkFail, text: skillErrorMessage(s)}
 		default:
@@ -972,10 +1027,10 @@ func formatSourceShort(source string) string {
 
 // renderAgentCheck checks the agents in agentsDir and displays the results
 // (text or JSON).
-func renderAgentCheck(agentsDir string, groups []string, jsonMode, exitCode bool, parseOpts install.ParseOptions) error {
-	agentResults, err := collectAgentCheck(agentsDir, groups, jsonMode, parseOpts)
+func renderAgentCheck(agentsDir string, store *install.MetadataStore, projectRoot string, opts *checkOptions, parseOpts install.ParseOptions) error {
+	agentResults, err := collectAgentCheck(agentsDir, store, projectRoot, opts.names, opts.groups, opts.json, parseOpts)
 	if err != nil {
-		if jsonMode {
+		if opts.json {
 			return writeJSONError(err)
 		}
 		return err
@@ -985,26 +1040,22 @@ func renderAgentCheck(agentsDir string, groups []string, jsonMode, exitCode bool
 	for _, r := range agentResults {
 		tally.add(r.Status)
 	}
-	if jsonMode {
-		return writeJSONResult(agentResults, tally.err(exitCode))
+	if opts.json {
+		return writeJSONResult(agentResults, tally.err(opts.exitCode))
 	}
 	renderAgentResults(agentResults)
-	return tally.err(exitCode)
+	return tally.err(opts.exitCode)
 }
 
 // collectAgentCheck checks the agents in agentsDir against their recorded
-// sources. If groups is non-empty, only agents in those group subdirectories
-// are checked. quiet leaves the spinner out.
-func collectAgentCheck(agentsDir string, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
-	agentResults := check.CheckAgents(agentsDir)
-
-	if len(groups) > 0 {
-		filtered, err := filterAgentResultsByGroups(agentResults, groups, agentsDir)
-		if err != nil {
-			return nil, err
-		}
-		agentResults = filtered
+// sources.
+func collectAgentCheck(agentsDir string, store *install.MetadataStore, projectRoot string, names, groups []string, quiet bool, parseOpts install.ParseOptions) ([]check.AgentCheckResult, error) {
+	agentResults, err := selectAgentCheckResults(agentsDir, store, names, groups)
+	if err != nil {
+		return nil, err
 	}
+
+	check.CompareLocalAgentSources(agentResults, projectRoot)
 
 	trackedIndices := make([]int, 0, len(agentResults))
 	tracked := make([]check.AgentCheckResult, 0, len(agentResults))
@@ -1057,7 +1108,11 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 			attention++
 			ui.Row(ui.MarkWarn, r.Name, r.Message, width)
 		case "local":
-			ui.Row(ui.MarkNone, r.Name, "local agent", width)
+			text := "local agent"
+			if r.Message != "" {
+				text = r.Message
+			}
+			ui.Row(ui.MarkNone, r.Name, text, width)
 		case "error":
 			attention++
 			ui.Row(ui.MarkFail, r.Name, r.Message, width)
@@ -1068,7 +1123,7 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 	case updates > 0:
 		ui.Done(ui.MarkWarn, "Updates available for "+plural(updates, "agent"), 0)
 	case attention > 0:
-		ui.Done(ui.MarkWarn, plural(attention, "agent")+" need attention", 0)
+		ui.Done(ui.MarkWarn, needVerb(attention, "agent")+" attention", 0)
 	case upToDate > 0:
 		ui.Done(ui.MarkOK, plural(upToDate, "agent")+" up to date", 0)
 	default:
@@ -1081,17 +1136,17 @@ func renderAgentResults(agentResults []check.AgentCheckResult) {
 	if mergeable > 0 {
 		next = append(next, "skillshare update agents <name> --merge", "keep local changes and merge upstream changes")
 	}
-	ui.Next(next...)
+	scopedNext(next...)
 }
 
 func printCheckHelp() {
-	printHelp("skillshare check [agents] [name...] [options]\n       skillshare check --group <group> [options]", "Check for available updates to tracked repositories and installed skills.\n\nFor tracked repos: fetches from origin and checks if behind\nFor regular skills: compares installed version with remote HEAD\n\nIf no names or groups are specified, all items are checked.\nIf a positional name matches a group directory, it is automatically expanded.",
+	printHelp("skillshare check [agents] [name...] [options]\n       skillshare check --group <group> [options]", "Check for available updates to tracked repositories and installed skills.\n\nFor tracked repos: fetches from origin and checks if behind\nFor regular skills: compares installed version with remote HEAD\n\nIf no names or groups are specified, all items are checked.\nIf a skill name matches a group directory, it is automatically expanded.",
 		helpGroup{title: "Arguments", rows: []helpRow{
-			{"name...", "Skill name(s) or tracked repo name(s) (optional)"},
+			{"name...", "Skill, agent, or tracked repo name(s) (optional)"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--all", "Check both skills and agents"},
-			{"-G, --group <name>", "Check all updatable skills in a group (repeatable)"},
+			{"-G, --group <name>", "Check all agents or updatable skills in a group (repeatable)"},
 			{"-p, --project", "Check project-level skills (.skillshare/)"},
 			{"-g, --global", "Check global skills (~/.config/skillshare)"},
 			{"--json", "Output results as JSON, with new_skills for skills added upstream"},

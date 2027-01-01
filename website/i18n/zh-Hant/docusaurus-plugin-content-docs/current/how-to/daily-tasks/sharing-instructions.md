@@ -42,19 +42,20 @@ skillshare 知道這些指示檔案：
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | 否 |
 | antigravity | `~/.gemini/GEMINI.md`（與 gemini 是同一個檔案） | `AGENTS.md` | 否 |
 | antigravity-cli | `~/.gemini/GEMINI.md`（與 gemini 是同一個檔案） | `AGENTS.md` | 否 |
-| claude | `~/.claude/CLAUDE.md`，加上 `~/.claude/rules/` | `CLAUDE.md`，沒有 `CLAUDE.md` 時則為 `AGENTS.md`，加上 `.claude/rules/` | 是 |
+| claude | `~/.claude/CLAUDE.md`，加上 `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` 都不存在時才讀取 `AGENTS.md` (一律讀取 `.claude/rules/`) | 是 |
 | cline | `~/.agents/AGENTS.md`（與 universal 是同一個檔案），加上 `~/Documents/Cline/Rules/` | `AGENTS.md`，加上 `.clinerules/` | 否 |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`，加上 `~/.codebuddy/rules/` | `CODEBUDDY.md`，沒有 `CODEBUDDY.md` 時則為 `AGENTS.md`，加上 `.codebuddy/rules/` | 是 |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | 否 |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md` 優先，否則讀取 `AGENTS.md` | 否 |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | 是 |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | 否 |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` 和 `AGENTS.md` | 否 |
 | crow | `~/.agents/AGENTS.md`（與 universal 是同一個檔案） | `AGENTS.md` | 否 |
 | cursor | 無：User Rules 存在 Cursor 的設定裡 | `AGENTS.md` | 否 |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | 否 |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | 否 |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | 否 |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | 否 |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | 否 |
+| forgecode | `~/.forge/AGENTS.md`（如果 `~/forge` 存在，則為 `~/forge/AGENTS.md`） | `AGENTS.md` | 否 |
+| freebuff | `~/.AGENTS.md` (若不存在則讀取 `~/.CLAUDE.md`) | `AGENTS.md` | 否 |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | 否 |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | 否 |
 | grok | `~/.grok/AGENTS.md`，加上 `~/.grok/rules/` | `AGENTS.md`，加上 `.grok/rules/` | 否 |
@@ -65,9 +66,10 @@ skillshare 知道這些指示檔案：
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | 是 |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | 否 |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | 否 |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | 否 |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | 否 |
 | qoder | `~/.qoder/AGENTS.md`，加上 `~/.qoder/rules/` | `AGENTS.md`，加上 `.qoder/rules/` | 是 |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | 是 |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` 和 `AGENTS.md` | 是 |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | 否 |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | 否 |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | 否 |
@@ -77,7 +79,7 @@ skillshare 知道這些指示檔案：
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md`（前 6,000 個字元） | `AGENTS.md` | 否 |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | 否 |
 
-設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分 `~/.config` 路徑（例如 OpenCode 的）會移動；參見 [`~/.config` 底下的 Targets](../../reference/targets/supported-targets.md#targets-under-config)。
+設定 `XDG_CONFIG_HOME` 或 `OPENCODE_CONFIG_DIR` 這類工具自己的資料夾變數後，上面部分路徑會移動，例如 OpenCode 的 `~/.config/opencode/AGENTS.md`，以及設定 `CLAUDE_CONFIG_DIR` 時的 `~/.claude/CLAUDE.md`；參見 [`~/.config` 底下的 Targets](../../reference/targets/supported-targets.md#targets-under-config) 與[各工具自己的資料夾變數](../../reference/targets/supported-targets.md#tool-folder-variables)。
 
 Claude、Codex 或 Pi 的[第二個帳號](../../reference/targets/configuration.md#agent-config-dir)
 會讀取自己 config 目錄中的同名檔案，例如 `~/.claude-work/CLAUDE.md`。至於其他 target，你可以
@@ -102,6 +104,8 @@ skills 資料夾，Gemini CLI、Pi、OpenCode 等工具則是除了自己的資�
 
 ## 把 CLAUDE.md 轉換成 AGENTS.md {#convert-claudemd-to-agentsmd}
 
+如果 `~/.codex/AGENTS.md` 連到 `~/.claude/CLAUDE.md`，即使未設定 Codex，儀表板也會列出 Codex 是讀取此檔案的工具。由於 Codex 只會讀到匯入指令，儀表板會停用這個全域檔案的匯入選項。
+
 在 target 的分頁上點 **轉換…**，讓其他工具也能讀到它的內容。當檔案有內容可以搬移、且本身不是
 `AGENTS.md` 時，才會出現這個按鈕。對話框會在寫入任何東西之前預覽每一項變更，而它變更或移除的
 每個檔案都會先備份。
@@ -109,7 +113,7 @@ skills 資料夾，Gemini CLI、Pi、OpenCode 等工具則是除了自己的資�
 | 做法 | 結果 | 適用情況 |
 |--------|--------|-----------|
 | **搬到 AGENTS.md，CLAUDE.md 改成匯入它**（建議） | 內容搬到 `AGENTS.md`。`CLAUDE.md` 只剩一行 `@AGENTS.md`，以及只有 claude 看得懂的行 | 會展開 `@` import 的工具（claude） |
-| **把 CLAUDE.md 改名成 AGENTS.md** | `CLAUDE.md` 會被移除，claude 改讀 `AGENTS.md` | 僅限專案，且工具在自己的檔案不存在時會改讀 `AGENTS.md`。當 `CLAUDE.local.md` 存在，或 `CLAUDE.md` 正在使用共用 `AGENTS.md` 時會拒絕執行（下次 sync 會把 `CLAUDE.md` 建回來） |
+| **把 CLAUDE.md 改名成 AGENTS.md** | `CLAUDE.md` 會被移除，claude 改讀 `AGENTS.md` | 僅限專案，且工具在自己的檔案不存在時會改讀 `AGENTS.md`。當 `.claude/CLAUDE.md` 或 `CLAUDE.local.md` 存在，或 `CLAUDE.md` 正在使用共用 `AGENTS.md` 時會拒絕執行（下次 sync 會把 `CLAUDE.md` 建回來） |
 | **複製一份 AGENTS.md** | 兩個檔案都保留、各自編輯，所以內容之後會分岔 | 一律可用 |
 
 檔名會跟著 target 變：gemini 的對話框只提供 **複製一份 AGENTS.md**。使用第一種做法時，
@@ -131,9 +135,8 @@ skills 資料夾，Gemini CLI、Pi、OpenCode 等工具則是除了自己的資�
 前往 **Extras**，開啟 **AGENTS.md** 分頁。**新增共用 AGENTS.md** 會詢問名稱（英文字母、數字、
 `-` 和 `_`）以及要從哪裡開始：
 
-- **空白檔案**：在對話框中寫第一版內容。
-- **把 claude 的檔案移進來**（或任何其他有檔案、且尚未使用共用檔案的 target）：該 target 目前的
-  檔案會移進共用檔案，之後這個 target 就改用共用檔案。原檔會先備份。
+- **空白** 可從頭撰寫。
+- **用 claude 現在的檔案** 可從尚未接上共用檔案的目標開始。系統先備份原檔，再讓該目標讀取共用檔案。
 
 每份共用檔案都儲存在 `<extras source>/<name>/AGENTS.md`，預設為
 `~/.config/skillshare/extras/<name>/AGENTS.md`。
@@ -152,9 +155,9 @@ Target 使用共用檔案的方式，取決於它是否會展開 `@` import：
   你自己只給 Claude 的指示留在這裡。
   ```
 
-- **其他 target**（codex、gemini 及其餘工具）只使用一份共用檔案。它們的檔案會先備份，再換成
-  指向共用檔案的連結（symlink）。在沒有開啟開發人員模式的 Windows 上無法建立檔案連結，
-  所以會改換成一份複本。
+- **不支援 `@import` 的目標**如果已經有自己的檔案，會保留原文：共用內容放在檔案開頭的一個區塊裡
+  （`prepend`）。沒有檔案，或你選 **只有** 共用檔案時，skillshare 會建立連結；在未開啟開發人員模式的
+  Windows 上，以及 goose（它會忽略指向自身資料夾之外的連結），則改用複本。
 
 在全域模式下，一份共用檔案會這樣送到各個 target：
 
@@ -173,44 +176,69 @@ flowchart LR
     S -->|"symlink / copy"| O
 ```
 
-分頁左側列出共用檔案，每份都附上接上它的 target。點其中一份，右側就會顯示它的路徑、它的內容（預設顯示渲染後的 **預覽**，可切換到 **原始碼** 看原始文字），
-以及每個 target 和它的開關。選取的檔案會寫進 URL（`/extras?tab=instructions&file=<name>`），
+分頁左側列出共用檔案，每份都附上有幾個 target 讀它。點其中一份，右側就會顯示它的路徑、一行說明誰在讀它，
+以及它的內容（預設顯示渲染後的 **預覽**，可切換到 **原始碼** 看原始文字）。
+[需要你處理](#manage-one-shared-file)的檔案，會在那一行下面多一行說明，並附上修正用的按鈕。
+選取的檔案會寫進 URL（`/extras?tab=instructions&file=<name>`），
 所以用連結就能直接開啟那份檔案。
 
-- 打開 target 的開關就會接上。Import target 會多一行 import，其他共用檔案維持不變。已經在使用
-  另一份共用檔案的 target 會先詢問，因為它只能用一份。
-- 關掉開關會[還原](#restore-and-delete)該 target，並會先預覽還原後的結果。對 import target 來說，
-  只會拿掉這份檔案的 import 行，其他共用檔案保留。
-- **全部接上** 與 **全部還原** 在動手之前，會先列出每個會變動的 target，並註明各自會發生什麼事。
-  只想變更部分 target 時，勾選它們的列，再使用選取列上的 **接上** 或 **還原**。
+**選擇目標** 會開啟所有 target 和資料夾的清單：
+
+![誰要讀 team？：清單中每個 target 有一個勾選框，以及一張小圖，顯示它的檔案會包含什麼](/img/extras-agents-md-choose.png)
+
+- 勾選 target 就讓它讀這份檔案，取消勾選就[還原](#restore-and-delete)它。
+  **全部** 會勾選或取消所有 target，不會動到資料夾。搜尋時只包含顯示出來的 target。
+- 按下 **套用** 之前不會寫入任何東西。在那之前，該列的小圖會顯示 target 的檔案會包含什麼：
+  共用內容、target 自己的內容，或兩者都有。旁邊的說明會指出什麼會消失：
+  **移除檔案**，或 **不再讀** 另一份共用檔案。
+- 已經有檔案的 target 會保留原內容。要整份取代，請點小圖，選 **只有** 共用檔案；取代前會先備份。
+- 點小圖，或沒有變動的列上的 **⋯**，可以查看 [target 讀到什麼](#manage-one-shared-file)，
+  以及變更它取得檔案的方式。
+- 如果某個 target 失敗，例如它的檔案不是 UTF-8，該列會說明原因，其他 target 照常寫入。
+
+**選擇目標** 旁邊的 **讀取路徑** 會畫出各 target 如何讀到這份檔案。點一個方塊，就只留下它的路徑；若是共用檔案，還會出現 **開啟**，可前往它的頁面。
 
 有幾個 target 比較特別：
 
-- antigravity 與 gemini 讀取同一個 `~/.gemini/GEMINI.md`。兩者都是 target 時，antigravity 那一列
-  會跟著 gemini，無法單獨變更。
+- antigravity 與 gemini 讀取同一個 `~/.gemini/GEMINI.md`。兩者都是 target 時，它們共用同一列，
+  會一起變更。
 - cline、crow、jazz 與 warp 讀取與 universal 同一個 `~/.agents/AGENTS.md`。universal 也是 target 時，
-  它們那一列會跟著 universal。
+  它們共用 universal 那一列。
 - cursor 不會列出：它的 User Rules 存在 Cursor 的設定裡，不是檔案。
 
-使用連結或 `copy` 的 target 檔案只能屬於一份共用檔案，不能同時 import 另一份。**全部接上** 會跳過已由其他共用檔案占用的 target，包括自行建立的連結；請先還原原有連接，再接上另一份檔案。
+使用連結或 `copy` 的 target 檔案只能屬於一份共用檔案，不能同時放另一份共用檔案的 import 行或區塊。
+勾選一個由 skillshare 連到其他共用檔案的 target，會把它移到這一份，該列會註明它不再讀哪一份。
+你自己建立的連結也會先備份再取代。
 
 ## 管理單一共用檔案 {#manage-one-shared-file}
 
-每個已接上的 target 都有一個模式選單，並會顯示狀態。模式決定 target 如何取得共用檔案：
+在 **選擇目標** 中，點某一列的小圖或 **⋯**，就會開啟該 target **會讀到** 的內容。有問題時，最上方會說明原因。
+檔案裡還有其他內容時，三張圖代表共用內容放在哪裡：**放上面**（在 target 自己內容的上面）、**放下面**，或 **只有** 共用檔案。
+下方的區塊說明共用檔案 **改了以後** target 如何拿到新內容，並附上模式名稱。有兩種模式可用時，其中一種會標示
+**建議**；不確定就選它。最後一部分是 target 實際會讀到的檔案，還有其他內容時，共用內容會以底色標示。按 **套用** 就寫入你看到的內容。
+
+![claude 會讀到：三張圖表示共用內容放在哪裡、兩種模式，以及檔案](/img/extras-agents-md-reads.png)
 
 | 模式 | Target 檔案 | 可用時機 |
 |------|-------------|-----------|
 | `import` | 你自己的檔案，受管理區塊中有一行 `@import`。共用檔案的改動會立即生效 | 會展開 `@` import 的 target |
+| `prepend` | 把受管理區塊加在檔案開頭，同步時更新 | 一律可用 |
+| `append` | 將相同區塊加在檔案末尾 | 一律可用 |
 | `symlink` | 指向共用檔案的連結。改動會立即生效 | 沒有開啟開發人員模式的 Windows 上不可用 |
 | `copy` | 共用檔案的複本。在儀表板儲存共用檔案時會一併更新複本；在其他地方編輯共用檔案後，請在這一頁按 **Sync** 再同步一次 | 一律可用 |
 
-![Extras › AGENTS.md：共用檔案的各 target 模式與其他位置](/img/extras-agents-md-shared.png)
+![Extras › AGENTS.md：一份共用檔案、誰在讀它，以及它的內容](/img/extras-agents-md-shared.png)
 
-無法使用檔案連結時，**Targets** 旁的資訊提示會說明 Windows Developer Mode。指令檔的警告與錯誤會使用儀表板語言；未知代碼則顯示原始英文訊息。
+無法使用檔案連結時，`copy` 旁邊的文字會說明 Windows Developer Mode。指令檔的警告與錯誤會使用儀表板語言；未知代碼則顯示原始英文訊息。
 
-選單會標出預設值：會展開 `@` import 的 target 是 `import`，其他是 `symlink`，在沒有開啟
-開發人員模式的 Windows 上則是 `copy`。使用多份共用檔案的 target 只能用 `import`。變更模式會
-立即同步該 target。切回 `import` 時，會放回上次在 `import` mode 的自有內容（若未用過則使用連接前的內容），再加上 import 區塊。
+新勾選的 target，如果會展開 `@` import，就使用 `import`；否則檔案裡已經有內容時用 `prepend`，
+沒有內容時用 `symlink`（goose 和未開啟開發人員模式的 Windows 用 `copy`）。使用多份共用檔案的 target
+只能用 `import`、`prepend` 或 `append`；只有會展開 `@` import 的 target 才能選 `import`。
+
+在目標或其他位置切換接法時，對話框中的檔案會顯示結果。按下 **套用** 後才寫入。在目標頁按 **更換** 改接其他共用檔案時，原本的 `prepend` 或 `append` 會沿用。 切換成連結或副本，再切回 `import`、`prepend` 或 `append` 時，會保留你在管理區塊外最後編輯的內容。
+
+Goose 會忽略指向自身資料夾之外的連結，所以使用 `symlink` 的 goose 檔案（包括舊版本建立的連結）
+會顯示警告。請在 **選擇目標** 中把它切換成 `copy`。
 
 在 Windows 上，如果 target 的檔案是一個被建成資料夾的連結，會顯示警告：工具讀不到它。把它切換成
 `copy`（或執行 `skillshare sync extras`）就能修正；請參閱
@@ -220,16 +248,16 @@ flowchart LR
 
 | 狀態 | 意義 |
 |--------|---------|
-| `synced`（已同步） | 連結、複本或 import 那一行都在正確位置 |
-| `modified` | 連結被換成內容不同的一般檔案，或受管理的複本被修改 ([見下方](#when-a-linked-file-is-edited)) |
-| `drift`（有差異） | Target 檔案存在，但沒有連結到共用檔案，或已經沒有 import 那一行 |
+| `synced`（已同步） | 連結、複本或 import 那一行都在正確位置，受管理區塊也在正確位置 |
+| `modified` | 連結被換成內容不同的一般檔案，或受管理的複本被修改 ([見下方](#when-a-linked-file-is-edited))，或手動編輯了區塊 |
+| `drift`（有差異） | Target 檔案存在，但沒有連結到共用檔案，或已經沒有 import 那一行，或區塊缺少或過期 |
 | `not synced`（尚未同步） | Target 檔案還不存在 |
 | `no source`（來源不存在） | 共用檔案本身不見了 |
 
 若 target 檔案路徑被資料夾占用，請先移除或重新命名該資料夾，再同步；同步不會取代它。
 
-當已接上的 target 是 `drift` 或 `not synced` 時，標題會顯示有幾個需要同步，並出現 **同步** 按鈕，
-把這份檔案的連結、複本與 import 行放回正確位置。
+當已接上的 target 是 `drift` 或 `not synced` 時，**選擇目標** 下方會有一行列出它的名稱，並附 **同步** 按鈕，
+把這份檔案的連結、複本與 import 行放回正確位置。 同步也會更新受管理區塊。
 
 **編輯** 會在大型編輯器中開啟檔案，編輯器有 **編輯** 與 **預覽** 兩個分頁。側邊面板會列出存檔後立即讀到新內容的
 target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（Ctrl+S）儲存。前一個版本會先備份，
@@ -242,15 +270,16 @@ target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（C
 還原 target 會讓它回到接上共用檔案之前的樣子。原本的檔案或 symlink 會被放回；
 若原本沒有檔案，就會刪除該檔案。
 
-關掉 target 的開關時，會先顯示還原會做什麼：
+要還原某個 target，在 **選擇目標** 中取消勾選。按下 **套用** 之前，它的小圖和背後的頁面會顯示還原會做什麼：
 
-- 預設顯示還原後檔案的內容，另有一個分頁顯示與目前檔案的差異。
-- 如果原本沒有檔案，會註明還原將刪除該檔案。
+- 預設顯示還原後檔案的內容。
+- 如果原本沒有檔案，顯示 **移除檔案**。
 - 如果原本是連結，會顯示將放回的連結。
 - 如果接上後你修改過檔案，會註明那些改動不會被還原；它們會保存為 [drift backup](#backups)。
 對 import target 來說，只會移除 skillshare 的 import 行；若
 `CLAUDE.md` 是 skillshare 只為了這個區塊而建立的，它在清空後就會被移除。共用檔案本身會保留。
 若 target 仍是 `modified`，會先把修改過的檔案保存為 [drift backup](#backups)。
+對 `prepend` 或 `append` target 來說，只會移除這份共用檔案的區塊；你自己的內容和其他共用檔案的區塊會保留。skillshare 只為了該區塊而建立的檔案，在沒有其他內容後會被移除。手動改過的區塊會先保存為 drift backup。如果區塊的標記損壞（例如結束標記被刪掉），還原會停止，target 維持連接，直到你修好標記。
 
 刪除共用檔案會把它從設定中移除，並還原所有使用它的 target。檔案本身會留在 extras 資料夾中。
 
@@ -260,47 +289,56 @@ target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（C
 
 ## 其他位置 {#other-locations}
 
-**其他位置** 列在 target 下方，列出共用檔案寫入、但不屬於清單中任何工具的地方：不是 target 的資料夾
-（例如筆記或 dotfiles repo），或不同的檔名（例如 `instructions.md`）。效果等同
+共用檔案也可以寫到不屬於清單中任何工具的地方：不是 target 的資料夾
+（例如筆記或 dotfiles repo），或不同的檔名（例如 `instructions.md`）。每個位置在 **選擇目標** 中都有自己的一列。新增位置的效果等同
 `skillshare extras <name> --add-target <dir> --as <file>`，用這個指令加入的位置也會顯示在這裡。
 
-**新增位置** 會詢問：
+**選擇目標** → **其他資料夾…** 會詢問：
 
 - **資料夾**：完整路徑，或以 `~` 開頭的路徑。不存在時會自動建立。
 - **檔名**：留空就使用共用檔案的名稱 `AGENTS.md`。
-- 這個位置取得檔案的方式：`symlink`（預設）、`copy` 或 `import`。必須先勾選讀這個檔案的工具支援
-  `@import`，才能選 `import`；不支援的工具只會看到一行路徑。Windows 沒開 Developer Mode 時不能用
-  `symlink`，預設改為 `copy`。
+- 共用內容放在哪裡：**放上面**（在檔案原有內容的上面）、**放下面**，或 **只有** 共用檔案（預設）。
+- 檔案怎麼拿到改動：建議的模式會先選好。整份檔案用 `symlink`（`.goosehints` 用 `copy`），和自己的內容放在一起時用區塊
+  （`prepend` 或 `append`）。**放上面** 還可以選 `import`，但讀這個檔案的工具支援 `@import` 才有用；檔名是 `CLAUDE.md` 時建議用
+  `import`。Windows 沒開 Developer Mode 時不能用 `symlink`，會改用 `copy`。
 
 **新增並同步** 會立即寫入檔案；寫不進去時不會儲存任何設定。以下情況 skillshare 會拒絕新增：
 
 - 該檔案路徑被資料夾占用。請換個檔名，或先移走資料夾。
-- 該檔案是清單中某個工具自己的 instruction 檔。請改在 **目標** 中開啟那個工具。
+- 該檔案是清單中某個工具自己的 instruction 檔。請改在 **選擇目標** 中勾選那個工具。
 - 該檔案已經連結或複製另一份共用檔案。請先從那份共用檔案移除它，或兩邊都用 `import`。
-- 這個資料夾已經是這份共用檔案的位置。請在那一列變更模式。
+- 這個資料夾已經是這份共用檔案的位置。請用它那一列的 **⋯** 變更模式。
 
-每一列會顯示檔案、模式選單與[狀態](#manage-one-shared-file)。變更模式會立即同步該位置。
-`drift` 或 `not synced` 的位置會計入標題的 **同步** 按鈕。**移除** 會先顯示
-[還原預覽](#restore-and-delete)；**移除並還原** 會放回檔案原本的內容，並把該位置從清單移除。
-`modified` 的位置和 target 列一樣有兩個按鈕，可以收回修改或覆蓋它（[見下方](#when-a-linked-file-is-edited)）。
+它那一列的 **⋯** 和 target 一樣，會顯示檔案、模式，有問題時也會說明[原因](#manage-one-shared-file)。
+`drift` 或 `not synced` 的位置也會列在 **同步** 那一行。取消勾選並按 **套用**，就會放回檔案原本的內容，
+並把該位置從清單移除（[還原](#restore-and-delete)）。
+`modified` 的位置和 target 一樣有兩個按鈕，可以收回修改或覆蓋它（[見下方](#when-a-linked-file-is-edited)）。
 
-在專案中，位置的運作方式相同；請見[專案中的共用檔案](#shared-files-in-a-project)。
+在專案中，每個位置有自己的卡片；請見[專案中的共用檔案](#shared-files-in-a-project)。
 
 ## 已連結的檔案被修改時 {#when-a-linked-file-is-edited}
 
 如果你或某個工具直接編輯了 target 的檔案，讓連結被換成內容不同的一般檔案，它的狀態就會變成
-`modified`，該列會出現一則附有兩個選項的提示：
+`modified`。**選擇目標** 下方會有一行列出它的名稱，並提供兩個選項。兩者都會在寫入前顯示會變動的行：
 
-- **收進** 共用檔案：改動會寫進共用檔案，所有使用它的 target 都會拿到。目前的共用檔案會先備份。
-- **用** 共用檔案 **覆蓋**：修改過的檔案會保存為 [drift backup](#backups)，並換回連結。其他 target
+- **採用修改**：改動會寫進共用檔案，所有使用它的 target 都會拿到。目前的共用檔案會先備份。
+- **還原**：修改過的檔案會保存為 [drift backup](#backups)，並換回連結。其他 target
   不受影響。
 
 無論選哪一種，之後的還原仍會讓 target 回到使用共用檔案之前的樣子，而不是修改過的版本。
 
 `skillshare sync extras` 與 **同步** 也會不經詢問，直接對 `modified` 的檔案重新套用所選 mode。改動會先保存為
-drift backup，所以如果共用檔案應該拿到這些改動，請在同步之前選擇 **收進**。
+drift backup，所以如果共用檔案應該拿到這些改動，請在同步之前選擇 **採用修改**。
 
-受管理的 `copy` 被修改後也會顯示 `modified`，並提供相同的 **收進** 與 **覆蓋** 選項。覆蓋或同步會重新套用所選 mode，因此 `copy` target 仍維持複本。
+受管理的 `copy` 被修改後也會顯示 `modified`，並提供相同的兩個選項。**還原** 或 **同步** 會重新套用所選 mode，因此 `copy` target 仍維持複本。
+
+`prepend` 或 `append` target 的區塊內容和 skillshare 寫入的不一樣時，狀態是 `modified`。提示會指出是哪個區塊，
+兩個選項都只處理該區塊：
+
+- **採用修改**：區塊的文字會成為共用檔案的內容，所有使用它的 target 都會拿到。目前的共用檔案會先備份。
+- **還原**：修改過的檔案會保存為 [drift backup](#backups)，區塊重新寫入。區塊外的內容不會變動。
+
+和連結或複本不同，改過的區塊絕不會被 `skillshare sync extras` 或 **同步** 覆蓋：在你從兩者中選一個之前，同步會在該 target 回報錯誤並停止。
 
 ## 變更 target 讀取的檔案 {#change-which-file-a-target-reads}
 
@@ -356,14 +394,14 @@ drift backup，所以如果共用檔案應該拿到這些改動，請在同步�
 
 | 怎麼讀到 | 意義 |
 |-------------------|---------|
-| 直接讀 | 工具的專案檔案就是 `AGENTS.md` |
+| 直接讀 | 工具的專案檔案就是 `AGENTS.md`。copilot 和 qwen 除了自己的檔案也會讀取 `AGENTS.md` |
 | 沒有 CLAUDE.md，所以會讀 AGENTS.md | claude 會改讀 `AGENTS.md` |
 | CLAUDE.md 匯入了它 | 工具自己的檔案有一行 `@AGENTS.md` |
 | GEMINI.md 連結到它 | 工具自己的檔案是指向 `AGENTS.md` 的 symlink |
-| 已有 CLAUDE.md，所以 claude 不會讀 AGENTS.md | 工具自己的檔案蓋過了 `AGENTS.md` |
+| 已有 CLAUDE.md，所以 claude 不會讀 AGENTS.md | 工具自己的檔案蓋過了 `AGENTS.md`。claude 的 `.claude/CLAUDE.md` 和 `CLAUDE.local.md`、codex 的 `AGENTS.override.md` 也有相同效果 |
 | 預設只讀 GEMINI.md | 工具只讀自己的檔案，而該檔案不存在 |
 
-只讀自己檔案的工具可以一鍵修正：**補上 @AGENTS.md** 會在 `CLAUDE.md` 頂端加入 import 行（會先備份），
+codex 的 `AGENTS.override.md` 不提供一鍵修正。 **補上 @AGENTS.md** 會在 `CLAUDE.md` 頂端加入 import 行（檔案存在時先備份，否則建立新檔），
 **補上 GEMINI.md** 則會建立一個連結到 `AGENTS.md` 的 `GEMINI.md`。
 
 專案只有一個 `AGENTS.md`，所以不能分組。要把個人和公司的指示分開，請在 global mode 使用共用檔案。
@@ -377,8 +415,8 @@ project mode 的 import 使用相對於 target 檔案的路徑，因此移動 re
 
 要把同一份檔案放到 repository 裡的多個地方，例如 `./.gemini/GEMINI.md` 和 `./docs/ai/instructions.md`，
 請使用分頁底部的 **共用檔**。共用檔案是單一檔案 extra：它唯一的一份放在 `.skillshare/extras/<name>/`，
-並跟著專案一起 commit。**新增共用檔** 會建立它，每張卡片列出它的位置，並提供和
-[其他位置](#other-locations)相同的 **新增位置**、模式選單、狀態與 **移除**。在專案中的差異：
+並跟著專案一起 commit。**新增共用檔** 會建立它，每張卡片列出它的位置，並提供
+**新增位置**、模式選單、狀態與 **移除**。各模式的用法和[其他位置](#other-locations)相同，檔案被修改時的按鈕是**收進**共用檔案和**用**共用檔案**覆蓋**。在專案中的差異：
 
 - **資料夾** 是相對於專案根目錄的路徑；根目錄本身用 `.`。專案以外的路徑，例如 `../notes` 或 `~/notes`，
   會被拒絕。
@@ -391,7 +429,7 @@ project mode 的 import 使用相對於 target 檔案的路徑，因此移動 re
 ## 備份 {#backups}
 
 skillshare 在取代、移除檔案，或更動你寫的內容之前，都會先備份該檔案。加入或移除它自己的 import 行
-則不需要備份。每個檔案最近的 10 個版本會保存在 skillshare 的 state 目錄中，在 macOS 與 Linux 上是
+則不需要備份。預設每個檔案最近的 10 個版本會保存在 skillshare 的 state 目錄中，在 macOS 與 Linux 上是
 `~/.local/state/skillshare/extras/backups/`（有設定 `$XDG_STATE_HOME` 時則為
 `$XDG_STATE_HOME/skillshare/extras/backups/`）。
 

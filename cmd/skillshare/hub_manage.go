@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/search"
 	"skillshare/internal/ui"
 )
 
@@ -44,6 +45,14 @@ func cmdHubAdd(args []string, mode runMode, cwd string) error {
 
 	if hubURL == "" {
 		return fmt.Errorf("usage: skillshare hub add <url> [--label name]")
+	}
+
+	// A project hub stays relative so the config works in a teammate's checkout.
+	if mode != modeProject {
+		var err error
+		if hubURL, err = search.AbsoluteHubURL(hubURL); err != nil {
+			return err
+		}
 	}
 
 	// Derive label from URL if not provided
@@ -115,6 +124,11 @@ func cmdHubList(mode runMode, cwd string) error {
 func cmdHubRemove(args []string, mode runMode, cwd string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("usage: skillshare hub remove <label>")
+	}
+	for i, arg := range args {
+		if i > 0 || strings.HasPrefix(arg, "-") {
+			return unknownArg(arg)
+		}
 	}
 	label := strings.TrimSpace(args[0])
 
@@ -205,9 +219,12 @@ func loadHubConfigForRead(mode runMode, cwd string) (*config.HubConfig, error) {
 		}
 		return &pcfg.Hub, nil
 	}
-	cfg, err := config.Load()
+	cfg, err := loadGlobalConfigIfAny()
 	if err != nil {
-		return &config.HubConfig{}, nil // graceful fallback
+		return nil, err
+	}
+	if cfg == nil {
+		return &config.HubConfig{}, nil
 	}
 	return &cfg.Hub, nil
 }

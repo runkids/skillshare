@@ -101,7 +101,7 @@ Warning: skill-b exists in source
   Skipped: ~/.cursor/skills/skill-b/
 ```
 
-請手動處理：比對兩份副本的差異，把你要的那份保留在 source，接著要嘛不動 target 版本（下次 `sync` 時會被 symlink 取代），要嘛在你比較想保留 target 版本時重新執行 `collect --force`。
+請手動處理：比對兩份副本的差異，把你要的那份保留在 source，接著要嘛不動 target 版本（下次 `sync` 時會被 symlink 取代），要嘛在你比較想保留 target 版本時重新執行 `collect --force`。不過，內含其他 skills 的 source 資料夾即使使用 `--force` 也不會被取代，請參閱[處理衝突](/docs/reference/commands/collect#handling-conflicts)。
 
 ---
 
@@ -113,6 +113,8 @@ Warning: skill-b exists in source
 skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
+
+repo 不包含 `config.yaml`，所以前一台機器的 targets、路徑和 `include` / `exclude` 篩選器不會跟著過來。參見[新機器上的 targets 與篩選器](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)。
 
 Tracked 相依項目已被 gitignore，不會跟著 clone 下來。init 之後重新安裝它們：
 

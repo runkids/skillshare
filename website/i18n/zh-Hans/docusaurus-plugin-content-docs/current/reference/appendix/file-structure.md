@@ -43,6 +43,7 @@ skillshare 的目录布局与文件位置。
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # claude 的 skills 备份
 │   │   ├── claude-agents/   # claude 的 agents 备份
+│   │   ├── .claude.origin.json # claude/ 的来源（每个备份一个）
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
@@ -53,15 +54,25 @@ skillshare 的目录布局与文件位置。
         └── SKILL.md
 
 ~/.local/state/skillshare/   # XDG_STATE_HOME
+├── approved-commands.json   # 在这台电脑同意过的命令
+├── handoffs/                # 按范围分开的本地交接
+│   ├── global/<id>.md
+│   └── <checkout-hash>/<id>.md
+├── extras/backups/          # 原始文件和还原点
+├── hooks/                   # Hook 状态和锁
+├── bundles/                 # 按配置区分的捆绑包状态
 ├── projects/                # 本机项目注册及锁
 │   ├── <config-identity>.yaml # 本机项目注册表
 │   └── <config-identity>.lock # 串行化项目修改
 ├── plugins/<config-path-hash>/
+│   ├── skillshare-…/        # 已安装 plugin 的副本；`plugin prune` 会把没人使用的移到回收站
+│   ├── pi-projects/         # Skillshare 改过 Pi 设置的项目；`plugin prune` 会检查它们
 │   ├── state.json           # 本机 plugin 回执、迁移提示与选择
 │   └── .operation.lock
 ├── logs/                    # 操作日志（JSONL）
 │   ├── operations.log       # install、sync、update 等
 │   └── audit.log            # 安全审计扫描
+├── log-locks/               # 更改日志时使用的锁
 ├── listing/
 │   ├── state.json           # sync 写入的 Agent skill 列表键（skills.listing_budget）
 │   ├── operation.lock       # 保证同一时间只有一个 sync 写入这些键
@@ -84,6 +95,8 @@ skillshare 的目录布局与文件位置。
 ```
 
 Windows 上的项目注册及锁默认存放在 `%LOCALAPPDATA%\skillshare\state\projects\`。显式设置 `XDG_STATE_HOME` 后，所有平台均使用 `$XDG_STATE_HOME/skillshare/projects/`。请将此目录保留在本机；参见[本机与共享注册](../commands/project.md#local-registrations)。
+
+未设置 `XDG_STATE_HOME` 时，Windows 默认将交接存放在 `%LOCALAPPDATA%\skillshare\state\handoffs\`。
 
 ---
 
@@ -109,8 +122,9 @@ XDG_CONFIG_HOME=/custom/path → /custom/path/skillshare/config.yaml
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/config.schema.json
-source: ~/.config/skillshare/skills
-agents_source: ~/.config/skillshare/agents  # 可选；默认为 <source parent>/agents
+sources:
+  skills: ~/.config/skillshare/skills
+  agents: ~/.config/skillshare/agents
 mode: merge
 targets:
   claude:
@@ -136,7 +150,7 @@ ignore:
 ~/.config/skillshare/skills/.metadata.json
 ```
 
-存储已安装及被追踪 skill 的元数据。它位于来源目录内，方便通过 git 同步以支持多机使用。Agents 来源目录也有一份同格式的 `.metadata.json`。在 project 模式下，`.skillshare/skills/.metadata.json` 与 `.skillshare/agents/.metadata.json` 会被加入 `.gitignore`：它们记录的是本机的安装状态，团队成员之间改以 `config.yaml` 与 `skills.lock.json` 共享。由 `install`、`uninstall`、`update` **自动管理** — 请勿手动编辑。
+存储已安装及被追踪 skill 的元数据。它位于来源目录内，方便通过 git 同步以支持多机使用。Agents 来源目录也有一份同格式的 `.metadata.json`。在 project 模式下，`.skillshare/skills/.metadata.json` 与 `.skillshare/agents/.metadata.json` 会被加入 `.gitignore`：它们记录的是本机的安装状态，团队成员之间改以 `config.yaml`、`skills.lock.json` 与 `agents.lock.json` 共享。由 `install`、`uninstall`、`update` **自动管理** — 请勿手动编辑。
 
 ### Contents
 
@@ -175,9 +189,11 @@ ignore:
 | `kind`、`tracked`、`group` | `kind` 在 agent 条目中为 `agent`，skill 条目省略；`tracked` 标记被追踪的仓库（以 `_` 为前缀）；`group` 是条目安装到的文件夹 |
 | `version`、`commit`、`tree_hash` | 已安装的版本；`commit` 是完整 SHA，project 模式会把它锁定在 `skills.lock.json` |
 | `file_hashes` | 各文件的 hash，`audit` 用来检测文件是否被修改 |
-| `content_hash` | HTTPS 归档 skills：从归档安装的文件整体的 hash，`check` 和 `update` 用它与归档现在的文件比较 |
-| `installed_at`、`layout` | 安装时间，以及本地安装是单个文件还是目录 |
-| `audit_accepted` | 通过 `--force` 接受的 audit findings，条目被改写时仍会保留 |
+| `content_hash` | HTTPS 归档 skills，以及 [CLI 命令](/docs/reference/commands/install#cli-skills)生成的 skills：已安装文件整体的 hash，`update`（归档还包括 `check`）用它与现在的文件比较 |
+| `not_installed` | `skillshare install` 无法安装该 skill 时会设置此字段，让没有文件夹的条目保留下来，直到安装成功，或你将其卸载或拒绝安装 |
+| `installed_at`、`layout` | 安装时间，以及本地或 Git 安装时复制的范围（仅 `SKILL.md`、整个目录，或排除嵌套技能的目录） |
+| `audit_accepted` | 通过 `--force` 或在仪表板的 Audit 页面接受的 audit findings，条目被改写时仍会保留 |
+| `installed_targets` | 已安装技能的 dashboard target 设置，包括整个文件夹安装的子技能。空列表表示允许所有 target。 |
 | `target_overrides` | 被追踪仓库内 skill 的 targets，保存在这里以让该仓库的 `SKILL.md` 保持不变；空列表表示所有 target。早期的 dashboard 会设置它们，Skills 页面的 **Remove the targets limit** 会把覆盖设置为空列表 |
 | `source_baselines` | 每个来源仓库在你上次安装或更新时有哪些 skills，让 `check` 判断之后新增了哪些（[上游新增的 Skills](/docs/reference/commands/check#new-skills-upstream)） |
 
@@ -293,7 +309,7 @@ Agent 是与 skill 不同的一种资源类型。它们存放在同级的来源�
 .skillshare/agents/               # 项目模式
 ```
 
-Agent 来源目录由第一个添加 agent 的命令创建，而不是由 `skillshare init` 创建。你可以通过 `agents_source` 配置字段覆盖全局位置；项目模式始终使用 `.skillshare/agents/`。
+首次添加 agent 时会创建该目录。 要更改默认目录 `~/.config/skillshare/agents/`，请修改全局 `config.yaml` 中的 `sources.agents`。该值优先于 `agents_source`。 项目默认使用 `.skillshare/agents/`，可在 `.skillshare/config.yaml` 中修改 `sources.agents`。
 
 ### Agent file format
 
@@ -471,7 +487,7 @@ _team-skills/
 
 ### Naming conventions
 
-- `_` 前缀：被追踪的仓库
+- `_` 前缀：被追踪的仓库使用（仅有前缀不会让文件夹成为被追踪的仓库）
 - 扁平化名称中的 `__`：路径分隔符
 
 **在 source 中：**

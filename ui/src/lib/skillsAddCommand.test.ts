@@ -1,29 +1,69 @@
 import { describe, expect, it } from 'vitest';
-import { parseSkillsAddCommand, requestedSkills } from './skillsAddCommand';
+import { hubEntryRequest, parseSkillsAddCommand, requestedSkills } from './skillsAddCommand';
 
 describe('requestedSkills', () => {
-  const items = [{ name: 'Codebase-Design' }, { name: 'code-review' }];
+  const at = (path: string, name = path.split('/').pop() ?? path) => ({ name, path });
+  const repo = [at('docx'), at('other/docx'), at('old/pdf'), at('skills/pdf'), at('skills/Review')];
+  const paths = (skills: string[], items = repo, hub = true) => {
+    const asked = requestedSkills({ source: 'o/r', skills, hub }, 'o/r', items);
+    return asked && { ...asked, picked: asked.picked.map((i) => i.path) };
+  };
 
-  it('picks named skills regardless of letter case', () => {
-    expect(requestedSkills({ source: 'o/r', skills: ['codebase-design'] }, 'o/r', items)).toEqual([
-      { name: 'Codebase-Design' },
-    ]);
+  // The same table as `namedSkill` in cmd/skillshare/search_batch.go.
+  it.each([
+    ['the only skill of that name, in any letter case', 'review', ['skills/Review'], [], []],
+    ['a skill by its path', 'other/docx', ['other/docx'], [], []],
+    ['the skill at that path when others share its name', 'docx', ['docx'], [], []],
+    ['none of several with the name when no path matches', 'pdf', [], ['pdf'], []],
+    ['nothing for a path in other letter case', 'OTHER/docx', [], [], ['OTHER/docx']],
+    ['nothing when the skill is gone', 'renamed', [], [], ['renamed']],
+  ])('picks %s', (_, skill, picked, shared, missing) => {
+    expect(paths([skill])).toEqual({ picked, shared, missing });
+  });
+
+  it('prefers a name over the path of another skill', () => {
+    expect(paths(['a'], [at('b', 'a'), at('a', 'b')])?.picked).toEqual(['b']);
+  });
+
+  it('judges every skill of a command on its own', () => {
+    expect(paths(['review', 'pdf', 'docx', 'gone'], repo, false)).toEqual({
+      picked: ['docx', 'skills/Review'],
+      shared: ['pdf'],
+      missing: ['gone'],
+    });
+  });
+
+  it('takes a source that is one skill for the skill its hub entry names', () => {
+    const items = [at('.', 'repo')];
+    expect(requestedSkills(hubEntryRequest(' o/r ', 'renamed'), 'o/r', items)?.picked).toEqual(
+      items,
+    );
+  });
+
+  it('does not take the top skill of a source with more skills for another name', () => {
+    expect(paths(['renamed'], [at('.', 'repo'), at('skills/pdf')])?.picked).toEqual([]);
+  });
+
+  it('does not take the only skill for another name', () => {
+    expect(paths(['renamed'], [at('skills/pdf')])?.picked).toEqual([]);
+  });
+
+  it('does not take a one-skill source for another name in a pasted command', () => {
+    expect(paths(['renamed'], [at('.', 'repo')], false)?.picked).toEqual([]);
   });
 
   it('keeps the default for another source', () => {
-    expect(
-      requestedSkills({ source: 'o/r', skills: ['code-review'] }, 'o/other', items),
-    ).toBeNull();
+    expect(requestedSkills({ source: 'o/r', skills: ['docx'] }, 'o/other', repo)).toBeNull();
+  });
+
+  it('keeps the default for a hub entry that names no skill', () => {
+    expect(requestedSkills(hubEntryRequest('o/r'), 'o/r', repo)).toBeNull();
   });
 
   it('keeps the default when no skill is named', () => {
     expect(
-      requestedSkills(parseSkillsAddCommand(`npx skills add o/r --skill '*'`), 'o/r', items),
+      requestedSkills(parseSkillsAddCommand(`npx skills add o/r --skill '*'`), 'o/r', repo),
     ).toBeNull();
-  });
-
-  it('preselects nothing when no named skill is found', () => {
-    expect(requestedSkills({ source: 'o/r', skills: ['renamed'] }, 'o/r', items)).toEqual([]);
   });
 });
 

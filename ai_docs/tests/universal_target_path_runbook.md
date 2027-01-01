@@ -12,7 +12,7 @@ Verify that the `universal` target path in `targets.yaml` matches the actual run
 
 - Devcontainer with network access (needs npm registry)
 - Setup hook handles `ss init -g`
-- Node.js / npm available in container
+- Node.js, npm and jq available in container
 - A public GitHub repo with skills (e.g., `runkids/feature-radar`)
 
 ## Steps
@@ -99,6 +99,7 @@ cat ~/.config/skillshare/config.yaml
 mkdir -p ~/.config/skillshare/skills/test-skill
 echo '---' > ~/.config/skillshare/skills/test-skill/SKILL.md
 echo 'name: test-skill' >> ~/.config/skillshare/skills/test-skill/SKILL.md
+echo 'description: Verify the universal target' >> ~/.config/skillshare/skills/test-skill/SKILL.md
 echo '---' >> ~/.config/skillshare/skills/test-skill/SKILL.md
 echo '# Test' >> ~/.config/skillshare/skills/test-skill/SKILL.md
 ss sync
@@ -109,18 +110,22 @@ ls -la ~/.agents/skills/
 - exit_code: 0
 - test-skill
 
-### Step 9: Verify agent CLI can read skillshare-synced skill
+### Step 9: Verify the synced skill is readable and listed globally
 
-`npx skills list -g` uses a lock file (`~/.agents/.skill-lock.json`), not directory scanning. So it will NOT show skills placed by skillshare. Instead, verify the agent directories directly.
+Check the files directly and use the CLI version reported in #1960 to verify the global listing.
 
 ```bash
+set -e
 cat ~/.claude/skills/test-skill/SKILL.md
 cat ~/.agents/skills/test-skill/SKILL.md
+npx -y skills@1.12.2 list -g --json |
+  jq -er '.[] | select(.name == "test-skill" and .scope == "global" and .status == "untracked") | .name'
 ```
 
 **Expected:**
 - exit_code: 0
 - # Test
+- test-skill
 
 ## Pass Criteria
 
@@ -133,4 +138,4 @@ cat ~/.agents/skills/test-skill/SKILL.md
 
 - vercel-labs/skills source code references `{configHome}/agents/skills` which suggests `~/.config/agents/skills`, but actual runtime behavior uses `~/.agents/skills`. This discrepancy was the root cause of Issue #54.
 - The `npx skills add -g` command also creates symlinks from agent-specific directories (claude, cursor, etc.) back to `~/.agents/skills/`, which is the "universal" shared directory.
-- `npx skills list -g` only shows skills tracked in `~/.agents/.skill-lock.json` (installed via `npx skills add`). Skills placed by external tools (like skillshare) won't appear in `npx skills list` but ARE visible to agent CLIs that read the directory.
+- `npx skills list` checks the project. With `-g`, version 1.12.2 can list skills synced by skillshare even without a matching lock entry.

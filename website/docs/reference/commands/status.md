@@ -40,7 +40,7 @@ Targets                        skills                 agents
 
 Extras
   rules     ~/.claude/rules     2 files · merge
-  rules     ~/.cursor/rules     2 files · merge
+  rules     ~/shared/rules     2 files · merge
   commands  ~/.claude/commands  1 file · merge
   team      ~/.codex            1 file · symlink
   team      ~/.claude           1 file · import
@@ -111,7 +111,7 @@ One line with the active audit policy (from CLI flags, project config, or global
 
 ### Version
 
-Shows the CLI and skill versions. When a newer skill is released, a line says how to update it. When `.skillignore` disables the skill, so sync leaves it out of every target, a line says how to enable it. (Global mode only.)
+Shows the CLI and skill versions. When a newer skill is released, a line says how to update it. When `.skillignore` disables the skill, so sync leaves it out of every target not in symlink mode, a line says how to enable it. (Global mode only.)
 
 ## Options
 
@@ -182,6 +182,8 @@ skillshare status --json
 A target can have a `warning` string for a configuration error, such as `prefixed` naming outside copy mode, or for the symlink-mode agent-routing limitation. The text explains how to address it.
 
 A target in `targets` or `agents.targets` can have `filter_warnings`, the include/exclude problems `sync` reports for it: an include filter that matches nothing in the source, or an exclude filter that removes everything the include filter selects. Text output prints them under the targets table. They are left out in symlink mode, which ignores filters, and when the source could not be read in full. An `include` list with an `exclude` made only of `*` is invalid config that sync skips; it is reported here in any mode, as `invalid config, sync skips this target: ...`.
+
+A target in `agents.targets` can have `extension_error`, the reason its agents extension cannot be loaded. `sync` fails for its agents until it can. Text output prints it under the targets table.
 
 A tracked repo whose git status cannot be read has `"status": "unknown"` and `message` holding the error; `dirty` is then false and not meaningful.
 

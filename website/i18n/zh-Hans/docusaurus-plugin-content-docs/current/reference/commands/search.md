@@ -54,6 +54,8 @@ Interactive selector → Install selected skill
 
 在终端中，结果会在选择器里打开，当前所在 skill 的详情显示在列表旁。可以选中多个一起安装；没有选中时，`Enter` 会安装当前所在的那一个。按键列在屏幕底部。
 
+如果结果是含有多个 skill 的整个仓库或 ZIP，`search` 会接着问你要安装其中哪些。之后再选同一个结果，就能补装其他的。里面的 agent 不会安装，`search` 会显示安装它们的命令。
+
 ## 选项
 
 | 标志 | 说明 |
@@ -63,7 +65,7 @@ Interactive selector → Install selected skill
 | `--hub [URL]` | 从 hub 索引中搜索（默认：[skillshare-hub](https://github.com/runkids/skillshare-hub)；或自定义 URL/路径） |
 | `--list`, `-l` | 仅列出结果，不提示安装 |
 | `--json` | 以 JSON 输出（用于脚本化） |
-| `--limit N`, `-n N` | 最大结果数（默认：20，最大：100） |
+| `--limit N`, `-n N` | GitHub 默认返回 20 条结果，最多 100 条。使用 `--hub` 时，未指定上限则返回所有匹配项。 |
 | `--help`, `-h` | 显示帮助 |
 
 :::tip 自动检测

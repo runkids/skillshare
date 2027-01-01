@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,6 +115,21 @@ func TestUpdate_ExplicitRoot(t *testing.T) {
 			runCLI := func(args ...string) *testutil.Result {
 				return sb.RunCLIInDir(dir, append(args, scope)...)
 			}
+			checks := func(name, want string) {
+				t.Helper()
+				result := runCLI("check", name, "--json")
+				result.AssertSuccess(t)
+				var out struct {
+					TrackedRepos []struct{ Name string } `json:"tracked_repos"`
+					Skills       []struct{ Name string } `json:"skills"`
+				}
+				if err := json.Unmarshal([]byte(result.Stdout), &out); err != nil {
+					t.Fatal(err)
+				}
+				if got := append(out.TrackedRepos, out.Skills...); len(got) != 1 || got[0].Name != want {
+					t.Errorf("check %s checked %v, want %s", name, got, want)
+				}
+			}
 			for _, group := range []string{"root", "team"} {
 				writeSkill(t, dir, filepath.Join(group, "notes"), "notes", "Notes")
 			}
@@ -127,7 +143,7 @@ func TestUpdate_ExplicitRoot(t *testing.T) {
 				}
 			}
 			repo := addPendingTrackedRepo(t, sb, source, "_notes")
-			runCLI("check", "./notes", "--json").AssertSuccess(t)
+			checks("./notes", "_notes")
 			runCLI("update", "./notes", "--dry-run").AssertSuccess(t)
 			runCLI("install", "./root/notes").AssertSuccess(t)
 			for _, name := range []string{"notes", "notes/"} {
@@ -137,8 +153,8 @@ func TestUpdate_ExplicitRoot(t *testing.T) {
 				result.AssertAnyOutputContains(t, "  - ./notes")
 			}
 			t.Run("check", func(t *testing.T) {
-				runCLI("check", "./notes", "--json").AssertSuccess(t)
-				runCLI("check", "./_notes", "--json").AssertSuccess(t)
+				checks("./notes", "notes")
+				checks("./_notes", "_notes")
 			})
 			t.Run("update", func(t *testing.T) {
 				sb.WriteFile(filepath.Join(dir, "root", "notes", "news"), "changed")

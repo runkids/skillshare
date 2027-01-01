@@ -48,7 +48,7 @@ Manifest 记录的是要安装*什么*。每个 Skill 实际解析到的确切 c
 
 ### Global Mode Manifest
 
-在 Global mode 中,Skill 记录存储在 `.metadata.json`(集中式元数据存储)中。这个文件还包含运行时追踪数据(哈希、时间戳),并且是自动管理的。
+在 Global mode 中,Skill 记录存储在 `.metadata.json`(集中式元数据存储)中。这个文件还包含运行时追踪数据(哈希、时间戳),并且是自动管理的。Agent 在 agents source 中有自己的 `.metadata.json`,`skillshare install` 会读取这两个文件。
 
 ## 工作原理
 
@@ -67,7 +67,7 @@ skillshare install -p
 skillshare install --dry-run
 ```
 
-已存在的 Skill 会被自动跳过。在 Project mode 中,如果某个 Skill 已安装的 commit 与锁定文件不一致,则会被移动到固定的 commit。
+已存在的 Skill 会被自动跳过。在 Project mode 中,如果某个 Skill 已安装的 commit 与锁定文件不一致,则会被移动到固定的 commit。你修改过的 Skill,以及没有安装记录的文件夹(例如你自己编写的 Skill),都会保持原样,参见[锁定文件](./project-skills.md#lockfile)。
 
 ### 自动协调
 
@@ -78,13 +78,13 @@ Manifest 会与你实际的 Skill 集合保持同步:
 
 在 Project mode 中,更新的是 `config.yaml` 和 `skills.lock.json`。在 Global mode 中,更新的是 `.metadata.json`。你永远不需要手动编辑 manifest(不过你也可以这样做)。
 
-Global 的追踪声明及其审计接受记录会在 checkout 不存在时保留，手动删除 checkout 也不会移除它们。若要恢复，请在源可访问且目标路径空闲时运行 `skillshare install`；先移走占用路径的文件夹。如果通过 `unlink` 腾出路径，也会移除对应的 global 追踪记录。
+Global 的追踪声明及其审计接受记录会在 checkout 不存在时保留，手动删除 checkout 也不会移除它们。若要恢复，请在源可访问且目标路径空闲时运行 `skillshare install`；先移走占用路径的文件夹，但存有[缺少 `.git` 的仓库文件](/docs/understand/tracked-repositories#files-without-git)的文件夹无需移走。如果通过 `unlink` 腾出路径，也会移除对应的 global 追踪记录。
 
 若要直接移除声明，请运行 `skillshare uninstall _team-skills -g`（或记录的完整路径，如 `devops/_team-skills`）。不需要 checkout，也不需要源可访问。只要它仍是没有 checkout 的追踪声明，就只移除记录及其审计接受记录：该路径上的普通文件夹或指向非 checkout 的链接及其目标不受影响，`.gitignore` 不变，也不会移到回收站，因此无法通过 `trash restore` 撤销。路径被占用时，请使用带 `_` 的规范名称；简写可能选中现有的 Skill 或文件夹。
 
-后续 `install` 或 reconcile 若遍历了该路径的普通文件夹或被跟随的非 checkout 链接，会将条目规范化为普通记录（`Tracked=false`）。此后适用普通卸载行为，会把占用该路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样遍历。
+后续 `install` 或 reconcile 若遍历了该路径上被跟随的非 checkout 链接，会将条目规范化为普通记录（`Tracked=false`）。此后适用普通卸载行为，会把占用该路径的内容移到回收站。普通文件夹、不存在的路径、未跟随或不可用的链接不会被这样规范化。
 
-在 project mode 中，没有本地安装记录的 config 声明会保留，以便在新克隆的仓库中运行 `skillshare install -p` 安装。
+在 project mode 中，没有本地安装记录的 config 声明会保留，以便在新克隆的仓库中运行 `skillshare install -p` 安装。运行 `skillshare uninstall <name> -p` 可以[移除它](../reference/commands/uninstall.md#skills-without-a-folder)。
 
 ## Skill 条目字段
 
@@ -181,7 +181,7 @@ extras:
   - name: rules
     targets:
       - path: ~/.claude/rules
-      - path: ~/.cursor/rules
+      - path: ~/shared/rules
         mode: copy
 ```
 

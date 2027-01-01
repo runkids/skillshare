@@ -74,7 +74,7 @@ export interface ExtensionInfo {
 }
 
 export interface ExtraDiffItem {
-  action: string; // "create" | "update" | "prune"
+  action: string; // "create" | "update" | "prune" | "skip"
   file: string;
   reason: string;
 }
@@ -97,5 +97,6 @@ export interface ExtrasSyncResult {
     pruned: number;
     errors?: string[];
     error?: string;
+    warnings?: string[];
   }>;
 }

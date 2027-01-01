@@ -53,6 +53,7 @@ H1 --> H2["make devc / Reopen in Container"]
 | Devcontainer（重新啟動） | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer（完全重置） | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer（狀態） | `mise run devc:status` | `make devc-status` |
+| Devcontainer（磁碟用量） | `mise run devc:disk` | `make devc-disk` |
 | Dev API server | `mise run dev:docker` | `make dev-docker` |
 | Dev 停止 | `mise run dev:docker:down` | `make dev-docker-down` |
 | Docker build | `mise run docker:build` | `make docker-build` |
@@ -209,7 +210,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -227,7 +234,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+`home` volume 使用的是 `emptyDir`，因此 Pod 被替換後，設定與已安裝的 Skill 會遺失。若要保留，請改用 UID 10001 可寫入的 PersistentVolumeClaim。
 
 ---
 
@@ -297,6 +316,7 @@ make devc-down       # 停止容器
 make devc-restart    # 重新啟動 + 重新執行 start-dev.sh
 make devc-reset      # 完全重置（移除 volume），之後執行 make devc 重新初始化
 make devc-status     # 顯示容器狀態
+make devc-disk       # 顯示磁碟用量，不刪除檔案
 ```
 
 **從 VS Code：**
@@ -462,7 +482,10 @@ CI 映像檔的 entrypoint 就是 `skillshare` 本身，因此可以直接傳入
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # 以 dry-run 方式安裝來驗證某個 repo
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox 映像檔

@@ -41,8 +41,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - name: Check AI context routes
-        run: python3 scripts/ai-context.py check
+      - name: Check AI context routes and local links
+        run: make docs-check
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

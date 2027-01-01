@@ -58,6 +58,10 @@ skill beside the list. Select several to install them together; with nothing
 selected, `Enter` installs the highlighted one. The keys are listed at the bottom
 of the screen.
 
+When a result is a whole repository or ZIP with several skills, `search` then asks
+which of them to install. Pick the same result again later to add others. Agents
+in it are not installed; `search` prints the command that adds them.
+
 ## Options
 
 | Flag | Description |
@@ -67,7 +71,7 @@ of the screen.
 | `--hub [URL]` | Search from a hub index (default: [skillshare-hub](https://github.com/runkids/skillshare-hub); or custom URL/path) |
 | `--list`, `-l` | List results only, no install prompt |
 | `--json` | Output as JSON (for scripting) |
-| `--limit N`, `-n N` | Maximum results (default: 20, max: 100) |
+| `--limit N`, `-n N` | GitHub returns 20 results by default, up to 100. With `--hub`, all matches are returned unless you set a limit. |
 | `--help`, `-h` | Show help |
 
 :::tip Auto-detection

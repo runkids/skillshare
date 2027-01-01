@@ -135,6 +135,8 @@ export interface Target {
   cli?: string;
   /** A Muse account's plugin data folder, read as $XDG_DATA_HOME/muse */
   dataDir?: string;
+  /** Starts this account in a terminal; absent for a target `skillshare run` does not cover */
+  runCommand?: string;
   path: string;
   mode: string;
   targetNaming: string;
@@ -144,6 +146,7 @@ export interface Target {
   include: string[];
   exclude: string[];
   expectedSkillCount: number;
+  missingSkillCount: number;
   skippedSkillCount?: number;
   namingSkippedSkillCount?: number;
   sharedNameSkippedSkillCount?: number;
@@ -159,8 +162,10 @@ export interface Target {
   agentExpectedCount?: number;
   /** False when skillshare writes no skills to this target; its other content still syncs. */
   skillsEnabled: boolean;
-  /** With skills off: enabled targets whose skills folder this tool reads. */
+  /** Other enabled targets whose skills folder this tool reads, with its own skills on or off. */
   skillsReadFrom?: string[];
+  /** Targets with skills off whose folder this tool reads, even when it is the tool's own folder. */
+  skillsReadFromOff?: string[];
   /** Targets with skills off that read this target's skills folder. */
   skillsAlsoReadBy?: string[];
   /** Other targets with skills on that write to this target's skills folder. */

@@ -134,7 +134,7 @@ Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name
 
 コピーは追跡されるため、sync に関してはリンクと同じように動作します。
 
-- ソースが変更されると更新され、ソースが削除されると削除されます。
+- ソースが変更されると更新され、ソースが削除されると削除されます。その間にプロジェクトを移動した場合、extras のコピーは `sync extras --force` を実行するまで警告とともに残ります。
 - Target 内で自分で作成したファイルは、`merge` モードと同様にそのまま残ります。
 - ファイルのリンクが使えるようになると、次の sync でコピーがリンクに置き換えられます。
 
@@ -177,7 +177,7 @@ PowerShell プロファイル（`$PROFILE`）に追加してください。
 ```powershell
 Set-Alias -Name ss -Value skillshare
 function sss { skillshare sync }
-function ssp { param($m) skillshare push -m $m }
+function ssp { param($m = "Update skills") skillshare push -m $m }
 function ssl { skillshare pull }
 ```
 

@@ -160,11 +160,13 @@ in the header to check for updates immediately.
 Plugins are checked at the same time: each row shows its result as soon as its own
 check finishes, and the header shows the Agents the check asks, grey until each
 answers, and counts the plugins checked so far. When the check and the **Tools** column
-run together, as they do when the page opens, they share each Agent's CLI ask. A plugin that cannot be checked shows **Check failed**, including
+run together, as they do when the page opens, they share each Agent's CLI ask; Codex may be
+asked separately, so the check does not wait on its plugin catalog. A plugin that cannot be checked shows **Check failed**, including
 one whose Agent's CLI does not answer within 3 minutes; hover it for the reason. A row whose source has a newer version shows `old → new`, and
 the header button reads **Update N**. It opens one dialog that lists every plugin
 with an update, ticked by default, with the Agents it is installed on; untick a
-plugin or an Agent to leave it out. **Update N plugins** runs the picks one at a
+plugin or an Agent to leave it out. **New in this version** names what an update adds
+to a plugin, such as hooks. **Update N plugins** runs the picks one at a
 time and shows each row as waiting, updating, updated, failed or skipped.
 **Stop after this one** finishes the running plugin and leaves the rest. A failed
 row names the Agents that updated and the ones that failed, with the error, and
@@ -175,6 +177,10 @@ installs the version npm names latest. When a check you start finds
 everything up to date, the header button reads **All up to date** for a moment
 instead of opening the dialog. When the only plugins left are imports, which their own
 Agent checks, it reads **No updates; imports not checked** instead; hover it for why.
+
+Pi Roam sources are part of the same count and dialog. Each source updates as a whole, with
+every plugin in it, after the other picks. A source Skillshare does not manage yet, or one
+Pi Roam has to settle first, is listed under **Update inside the Agent**.
 
 Claude can update through its native CLI. Codex adds the plugin again from the
 reviewed snapshot, unless it is disabled in Codex, which adding would turn back

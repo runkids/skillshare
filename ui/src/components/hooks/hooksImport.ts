@@ -9,12 +9,11 @@ export type HookEvents = Record<string, unknown>;
  */
 export type NativeChange = ({ remove: true } | { events: HookEvents }) & { before: HookEvents };
 
-/** A candidate as the dialog shows it: where it was read from and whether saving takes over its native registrations. */
+/** A candidate as the dialog shows it: with the target it was read from. */
 export interface ImportRow {
   id: string;
   target: string;
   candidate: HookCandidate;
-  adopt: boolean;
 }
 
 export const rowEvents = (row: ImportRow): HookEvents =>

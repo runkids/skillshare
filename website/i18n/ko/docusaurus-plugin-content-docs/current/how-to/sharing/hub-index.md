@@ -133,7 +133,7 @@ skillshare search --hub ./skillshare-hub.json
 :::tip 비공개 및 GitHub Enterprise 저장소
 SSH Hub Source는 여러분의 SSH 에이전트/키로 clone되므로, raw HTTPS URL이 로그인 페이지로 리디렉션되는 비공개 저장소나 GitHub Enterprise(GHE) 호스트에서도 동작합니다. 저장소 내부의 index 경로는 `//path` 접미사에서 가져오며, 기본값은 저장소 루트의 `skillshare-hub.json`입니다. scp 스타일(`git@host:org/repo.git`)과 scheme 스타일(`ssh://git@host/org/repo.git`) URL 모두 동작합니다. [`hub add`](/docs/reference/commands/hub#hub-add)로 한 번 저장해 두면 라벨로 검색할 수 있습니다.
 
-GitHub/GHE Hub가 SSH로 로드되면, 동일한 호스트의 도메인 접두사가 붙은 Skill Source는 Hub의 SSH ID를 상속받습니다. 예를 들어 `acme@acme.ghe.com:Org/skills.git//hubs/team.json`이라는 Hub URL을 사용하면 `acme.ghe.com/Org/skills/skills/reviewer`라는 항목 Source가 SSH로 설치될 수 있습니다. Hub가 HTTP, 로컬 파일, 또는 다른 호스트로 로드된 경우 도메인 접두사가 붙은 Source는 HTTPS Source로 남습니다.
+GitHub/GHE Hub가 SSH로 로드되면, 동일한 호스트의 도메인 접두사가 붙은 Skill Source는 Hub의 SSH ID를 상속받습니다. 예를 들어 `acme@acme.ghe.com:Org/skills.git//hubs/team.json`이라는 Hub URL을 사용하면 `acme.ghe.com/Org/skills/skills/reviewer`라는 항목 Source가 SSH로 설치될 수 있습니다. Hub가 HTTP, 로컬 파일, 또는 다른 호스트로 로드된 경우 도메인 접두사가 붙은 Source는 HTTPS Source로 남습니다. `github.com/Org/skills/tree/v1.2.0/skills/reviewer`처럼 브랜치, tag 또는 commit에 고정된 `github.com` 항목은 HTTPS URL을 유지합니다. SSH URL에는 ref를 지정할 수 없기 때문입니다. SSH 접근 권한만 있다면 대신 `--branch`를 사용해 설치하세요: `skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`
 :::
 
 ## 웹 대시보드
@@ -202,7 +202,7 @@ Index는 Schema v1을 따릅니다:
 | `name` | 예 | Skill 표시 이름 |
 | `source` | 예 | 설치 Source (GitHub 축약형, URL, 또는 로컬 경로) |
 | `description` | 권장 | 검색 매칭을 위한 짧은 설명 |
-| `skill` | 아니오 | 여러 Skill을 포함하는 저장소 내의 특정 Skill 이름 (`install -s`와 함께 사용) |
+| `skill` | 아니오 | 여러 Skill을 포함하는 저장소의 Skill 하나. 이름 또는 `skills/pdf`와 같은 `source` 기준 상대 경로로 지정합니다. 그 Skill만 설치됩니다. 같은 이름의 Skill이 여러 개면 경로가 그 값과 정확히 같은 것을 뜻합니다. 그런 것이 없으면 `search`는 중단하고 경로를 나열하며, 대시보드에서는 직접 고르게 합니다. `skill`이 없고 `source`가 여러 Skill을 담은 저장소나 ZIP이면 둘 다 어떤 Skill을 설치할지 묻습니다 |
 | `tags` | 아니오 | 필터링과 그룹화를 위한 분류 태그 |
 
 ### 문서 수준 필드
@@ -224,6 +224,8 @@ source:     _team/frontend-skill
 ```
 
 이렇게 하면 상대 경로가 GitHub 축약형(`owner/repo`)으로 잘못 해석되는 것을 방지합니다.
+
+이름에 점이 있는 폴더의 skill은 `./team.one/skill`로 기록됩니다. `team.one/skill`은 호스트로 해석되기 때문입니다.
 
 ### Source를 tag 또는 commit에 고정
 

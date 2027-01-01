@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	syncpkg "skillshare/internal/sync"
 )
 
 // newTestServerWithExtras creates a test server with pre-configured extras
@@ -683,6 +685,29 @@ func TestHandleExtrasSync_AppliesExtension(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(targetDir, "api-architect.md")); err == nil {
 		t.Error("api-architect.md was copied verbatim — extension transform was not applied")
 	}
+
+	checkStatus := func(want string) {
+		t.Helper()
+		rr := serveExtras(s, http.MethodGet, "/api/extras", "")
+		resp := decodeBody[struct {
+			Extras []extrasListEntry `json:"extras"`
+		}](t, rr)
+		if len(resp.Extras) != 1 || len(resp.Extras[0].Targets) != 1 || resp.Extras[0].Targets[0].Status != want {
+			t.Errorf("expected status %q, got %s", want, rr.Body.String())
+		}
+		rr = serveExtras(s, http.MethodGet, "/api/extras/diff", "")
+		diff := decodeBody[struct {
+			Extras []extrasDiffEntry `json:"extras"`
+		}](t, rr)
+		if len(diff.Extras) != 1 || diff.Extras[0].Synced != (want == "synced") {
+			t.Errorf("expected the diff to agree with status %q, got %s", want, rr.Body.String())
+		}
+	}
+	checkStatus("synced")
+	if err := os.WriteFile(filepath.Join(targetDir, "api-architect.toml"), []byte("edited"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	checkStatus("drift")
 }
 
 func TestHandleExtrasSync_ProjectRelativeTargetResolvesProjectRoot(t *testing.T) {
@@ -969,6 +994,73 @@ func TestHandleExtrasDiff_TransformOutputExt(t *testing.T) {
 	}
 }
 
+func TestHandleExtrasDiff_ListsWhatSyncRemoves(t *testing.T) {
+	targetDir := filepath.Join(t.TempDir(), "rules")
+	extras := []config.ExtraConfig{
+		{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+		{Name: "shared", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+	}
+	s, sourceDir := newTestServerWithExtras(t, extras, "")
+	srcDir := config.ResolveExtrasSourceDir(extras[0], "", sourceDir)
+	for _, name := range []string{"keep.md", "drop.md"} {
+		if err := os.WriteFile(filepath.Join(srcDir, name), []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync := func(body string) string {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/extras/sync", strings.NewReader(body)))
+		return rr.Body.String()
+	}
+	sync(`{"name":"rules"}`)
+	if err := os.Remove(filepath.Join(srcDir, "drop.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff", nil))
+	var resp struct {
+		Extras []extrasDiffEntry `json:"extras"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Extras) != 2 {
+		t.Fatalf("decode %d: %v %s", rr.Code, err, rr.Body.String())
+	}
+	if got := resp.Extras[1]; !got.Synced {
+		t.Errorf("drop.md is listed again for the extra that shares the folder: %+v", got)
+	}
+	want := []extrasDiffItem{{Action: "prune", File: "drop.md", Reason: "orphaned file"}}
+	if got := resp.Extras[0]; got.Synced || !reflect.DeepEqual(got.Items, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if body := sync(`{"name":"rules","dry_run":true}`); !strings.Contains(body, `"pruned":1`) {
+		t.Errorf("dry run counts no removal: %s", body)
+	}
+}
+
+// A single-file extra before it takes the leftover link over.
+func TestHandleExtrasDiff_SingleFileExtraTakesALinkOver(t *testing.T) {
+	targetDir := t.TempDir()
+	extras := []config.ExtraConfig{
+		{Name: "one", File: "x.md", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+		{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: targetDir}}},
+	}
+	s, sourceDir := newTestServerWithExtras(t, extras, "")
+	oneDir, rulesDir := config.ResolveExtrasSourceDir(extras[0], "", sourceDir), config.ResolveExtrasSourceDir(extras[1], "", sourceDir)
+	for _, path := range []string{filepath.Join(oneDir, "x.md"), filepath.Join(rulesDir, "keep.md")} {
+		if err := os.WriteFile(path, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(rulesDir, "x.md"), filepath.Join(targetDir, "x.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff", nil))
+	if rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), `"prune"`) {
+		t.Errorf("want no removal, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandleExtrasDiff_SymlinkModeLinkedFolderIsSynced(t *testing.T) {
 	targetDir := filepath.Join(t.TempDir(), "rules")
 	extras := []config.ExtraConfig{{
@@ -1008,7 +1100,7 @@ func TestBuildExtrasDiffItems_SymlinkModeFolderWithOwnFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, targetDir, "symlink", false, "")
+	items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, "symlink", config.ExtraTargetConfig{Path: targetDir}, nil)
 	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "holds files skillshare did not place"}}
 	if !reflect.DeepEqual(items, want) {
 		t.Errorf("got %+v, want %+v", items, want)
@@ -1022,10 +1114,46 @@ func TestBuildExtrasDiffItems_SymlinkModeReportsTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := buildExtrasDiffItems([]string{"a.md", "b.md"}, sourceDir, targetDir, "symlink", false, "")
+	items := buildExtrasDiffItems([]string{"a.md", "b.md"}, sourceDir, "symlink", config.ExtraTargetConfig{Path: targetDir}, nil)
 	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "linked elsewhere"}}
 	if !reflect.DeepEqual(items, want) {
 		t.Errorf("got %+v, want %+v", items, want)
+	}
+}
+
+func TestBuildExtrasDiffItems_LinkElsewhereNeedsForce(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		sourceDir, targetDir, other := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "own.md")
+		for _, path := range []string{filepath.Join(sourceDir, "a.md"), other} {
+			if err := os.WriteFile(path, []byte(path), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Symlink(other, filepath.Join(targetDir, "a.md")); err != nil {
+			t.Fatal(err)
+		}
+
+		items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, mode, config.ExtraTargetConfig{Path: targetDir}, nil)
+		want := []extrasDiffItem{{Action: "update", File: "a.md", Reason: syncpkg.ForeignExtraLinkReason}}
+		if !reflect.DeepEqual(items, want) {
+			t.Errorf("%s: got %+v, want %+v", mode, items, want)
+		}
+	}
+}
+
+func TestBuildExtrasDiffItems_LinkToTheFileTheSourceLinksToIsSynced(t *testing.T) {
+	sourceDir, targetDir, other := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "own.md")
+	if err := os.WriteFile(other, []byte("own"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{sourceDir, targetDir} {
+		if err := os.Symlink(other, filepath.Join(dir, "a.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, "merge", config.ExtraTargetConfig{Path: targetDir}, nil); len(items) != 0 {
+		t.Errorf("got %+v, want none", items)
 	}
 }
 
@@ -1039,12 +1167,121 @@ func TestBuildExtrasDiffItems_CopyContentDrift(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	items := buildExtrasDiffItems([]string{"rule.md"}, sourceDir, targetDir, "copy", false, "")
+	items := buildExtrasDiffItems([]string{"rule.md"}, sourceDir, "copy", config.ExtraTargetConfig{Path: targetDir}, nil)
 	if len(items) != 1 {
 		t.Fatalf("expected one diff item, got %+v", items)
 	}
 	if items[0].Action != "update" || items[0].Reason != "content differs" {
 		t.Fatalf("expected content update item, got %+v", items[0])
+	}
+}
+
+func TestBuildExtrasDiffItems_CopyOfABrokenLink(t *testing.T) {
+	sourceDir, targetDir := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(targetDir, "rule.md"), []byte("copy"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(sourceDir, "gone.md"), filepath.Join(sourceDir, "rule.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	items := buildExtrasDiffItems([]string{"rule.md"}, sourceDir, "copy", config.ExtraTargetConfig{Path: targetDir}, nil)
+	if len(items) != 1 || items[0].Reason != syncpkg.SourceFileReason {
+		t.Fatalf("expected a source that cannot be read, got %+v", items)
+	}
+}
+
+func TestBuildExtrasDiffItems_FolderInPlace(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	for _, p := range []string{"empty.md", "full.md"} {
+		if err := os.WriteFile(filepath.Join(src, p), []byte("new"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(target, "empty.md"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(target, "full.md", "mine"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	want := []extrasDiffItem{
+		{Action: "update", File: "empty.md", Reason: "a folder is in its place"},
+		{Action: "update", File: "full.md", Reason: "a folder is in its place; move it out first"},
+	}
+	for _, mode := range []string{"merge", "copy"} {
+		if got := buildExtrasDiffItems([]string{"empty.md", "full.md"}, src, mode, config.ExtraTargetConfig{Path: target}, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: got %+v, want %+v", mode, got, want)
+		}
+	}
+}
+
+func TestBuildExtrasDiffItems_SourceFolderIsTheTarget(t *testing.T) {
+	target := t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "a.md"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	want := []extrasDiffItem{{Action: "update", File: filepath.Base(target), Reason: syncpkg.OwnSourceReason}}
+	if got := buildExtrasDiffItems([]string{"a.md"}, target, "merge", config.ExtraTargetConfig{Path: target}, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestExtrasDiff_SourceThatLinksToTheTargetFile(t *testing.T) {
+	src, target := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "a.md"), []byte("mine"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(target, "a.md"), filepath.Join(src, "a.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if got := buildExtrasDiffItems([]string{"a.md"}, src, "merge", config.ExtraTargetConfig{Path: target}, nil); len(got) != 0 {
+		t.Errorf("sync leaves the file as it is, but the diff lists %+v", got)
+	}
+	extra := config.ExtraConfig{Name: "rules", File: "a.md", Targets: []config.ExtraTargetConfig{{Path: target, Mode: "symlink"}}}
+	got := extraFileDiffEntries(extra, src, "", nil)
+	if len(got) != 1 || len(got[0].Items) != 1 || got[0].Items[0].Reason != syncpkg.OwnSourceReason {
+		t.Errorf("single-file extra: got %+v", got)
+	}
+}
+
+func TestHandleExtrasDiff_TransformCollision(t *testing.T) {
+	for _, tc := range []struct {
+		name, second string
+		flatten      bool
+	}{
+		{"flat", "b/intro.rst", true},
+		{"nested", "a/intro.rst", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := []string{"a/intro.md", tc.second}
+			extras := []config.ExtraConfig{{
+				Name:    "agents",
+				Targets: []config.ExtraTargetConfig{{Path: t.TempDir(), Mode: "copy", Extension: "to-toml", Flatten: tc.flatten}},
+			}}
+			s, source := newTestServerWithExtras(t, extras, "")
+			writeExtensionWithDescription(t, filepath.Join(filepath.Dir(config.ConfigPath()), "extensions"), "to-toml", "identity to toml")
+			for _, file := range files {
+				path := filepath.Join(config.ResolveExtrasSourceDir(extras[0], "", source), file)
+				if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(file), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rr := httptest.NewRecorder()
+			s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/extras/diff?name=agents", nil))
+			var resp struct {
+				Extras []extrasDiffEntry `json:"extras"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil || len(resp.Extras) != 1 {
+				t.Fatalf("unexpected diff: %s (%v)", rr.Body.String(), err)
+			}
+			items := resp.Extras[0].Items
+			if len(items) != 1 || items[0].Action != "create" || items[0].File != files[0] {
+				t.Fatalf("expected only %s to be created, got %+v", files[0], items)
+			}
+		})
 	}
 }
 
@@ -1259,5 +1496,81 @@ func TestHandleExtrasCreate_SingleFileTargetHeld(t *testing.T) {
 	}
 	if len(s.cfg.Extras) != 1 {
 		t.Errorf("extras after rejected create = %+v, want unchanged", s.cfg.Extras)
+	}
+}
+
+func TestExtrasRejectRelativeGlobalSource(t *testing.T) {
+	t.Chdir(t.TempDir())
+	s, _ := newTestServerWithExtras(t, []config.ExtraConfig{{
+		Name: "rules", Source: "./rules", Targets: []config.ExtraTargetConfig{{Path: t.TempDir()}},
+	}}, "")
+	for method, path := range map[string]string{http.MethodGet: "/api/extras/diff", http.MethodPost: "/api/extras/sync"} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, httptest.NewRequest(method, path, nil))
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "absolute") {
+			t.Errorf("%s: got %d %s", path, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+func TestBuildExtrasDiffItems_SymlinkModeMovedProject(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "skillshare")
+	sourceDir := filepath.Join(project, "extras", "rules")
+	targetDir := filepath.Join(root, "rules")
+	if err := os.MkdirAll(sourceDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "config.yaml"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(".skillshare", "extras", "rules"), targetDir); err != nil {
+		t.Fatal(err)
+	}
+
+	items := buildExtrasDiffItems([]string{"a.md"}, sourceDir, "symlink", config.ExtraTargetConfig{Path: targetDir}, nil)
+	want := []extrasDiffItem{{Action: "update", File: "rules", Reason: "linked to previous project folder"}}
+	if !reflect.DeepEqual(items, want) {
+		t.Errorf("got %+v, want %+v", items, want)
+	}
+}
+
+// A copy that sync made in place of a link is its own, so a plain sync updates
+// it. One the user edited is not.
+func TestBuildExtrasDiffItems_CopiesMadeInPlaceOfLinks(t *testing.T) {
+	for _, links := range []bool{false, true} {
+		t.Run(fmt.Sprintf("links %v", links), func(t *testing.T) {
+			if links && !syncpkg.CanCreateFileLink() {
+				t.Skip("file links unavailable")
+			}
+			restore := syncpkg.SetFileLinksForTest(false)
+			defer restore()
+			src, tgt := t.TempDir(), t.TempDir()
+			write := func(dir, name, content string) {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			files := []string{"edited.md", "ours.md"}
+			for _, f := range files {
+				write(src, f, "old")
+			}
+			target := config.ExtraTargetConfig{Path: tgt}
+			syncpkg.RunExtraTargets(config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{target}}, src, syncpkg.ExtraRunOptions{ResolvePath: config.ExpandPath})
+			write(src, "ours.md", "new")
+			write(tgt, "edited.md", "mine")
+			if links {
+				restore()
+			}
+			mode := syncpkg.ExtraTargetMode("", false)
+			reasons := map[string]string{}
+			for _, item := range buildExtrasDiffItems(files, src, mode, target, nil) {
+				reasons[item.File] = item.Reason
+			}
+			edited := map[bool]string{false: "content differs", true: "not a symlink"}[links]
+			if want := map[string]string{"ours.md": syncpkg.OutdatedExtraCopyReason, "edited.md": edited}; !reflect.DeepEqual(reasons, want) {
+				t.Errorf("reasons = %v, want %v", reasons, want)
+			}
+		})
 	}
 }

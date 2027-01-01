@@ -25,6 +25,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**Cause:** A source folder in the global `config.yaml` is a relative path, so it would be a different folder wherever you run `skillshare`, including another repository's `skills/`. `init --source ./skills` saved such paths up to v0.38.9, for the agents folder too. Commands that use the source folders, such as `sync` and `install`, stop until you change it, and the dashboard does not start.
+
+**Solution:** Open the file the message names and change each path it lists to an absolute path, or one that starts with `~/`. The saved paths start from the folder you ran `init` in. Then run `skillshare sync`.
+
+In `symlink` mode, `sync` can still fail with `too many levels of symbolic links`. Delete the link it names, such as `~/.claude/skills`, and sync again.
+
+```yaml
+# WRONG: depends on the current folder
+sources:
+  skills: ./skills
+  agents: agents
+
+# RIGHT
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **Cause:** `.skillshare/config.yaml` exists but cannot be parsed (malformed YAML, wrong types, etc.). Mutating commands (`uninstall`, `new`, `enable`/`disable`, `check`) refuse to proceed in this state so they don't accidentally touch the default `.skillshare/skills/` directory when you have a custom `sources` configuration.
@@ -93,7 +115,7 @@ With an extension, `X is the source file itself, which the converted file would 
 
 ## Target Errors
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **Cause:** The skills directory doesn't exist yet.
 
@@ -103,7 +125,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **Cause:** Warning that path doesn't follow convention.
 
@@ -112,7 +134,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # Preferred
 ```
 
-### `target directory already exists with files`
+### Existing files in the target directory
 
 **Cause:** Target has existing files that might be overwritten.
 
@@ -135,10 +157,9 @@ skillshare sync
 # If git is initialized
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# Or restore from backup
-skillshare restore <target>
 ```
+
+`skillshare restore` does not bring the files back: it writes to target folders, not to the source, and a target in symlink mode is only a link, so `backup` saves nothing for it. Only Git protects the source from this; the trash keeps what skillshare itself removes (for example `uninstall` or `update --prune`), not what you delete by hand or through a link.
 
 **Prevention:** Use `skillshare target remove` instead of manual deletion.
 
@@ -214,9 +235,15 @@ These come from single-file extras in `prepend` or `append` mode, which keep the
 
 ### `the managed block of <source> in <target> was edited by hand`
 
-**Cause:** The text between the block's markers no longer matches what skillshare wrote. Sync does not overwrite it.
+**Cause:** The text between the block's markers no longer matches what skillshare wrote. In `prepend` and `append` modes, sync stops instead of overwriting the edit. If the target is a symlink, sync also stops after a switch to another mode, because a backup would save only the link.
 
-**Solution:** On the dashboard's **AGENTS.md** tab, use **Collect block into** to keep the edit in the shared file, or **Rewrite block from** to drop it (it is kept as a drift backup). For other single-file extras, copy the edit back to the source file, or delete the block from the target, then sync again.
+**Solution:** Copy the edit into the source file to keep it. Then remove the block, including both markers, from the target and sync again. This works in every mode.
+
+For a shared `AGENTS.md` whose target is in `prepend` or `append` mode, the dashboard's **AGENTS.md** tab can do this for you: **Keep the edit** puts it in the shared file, and **Undo the edit** drops it (in a project, **Collect block into** and **Rewrite block from**). If you already switched the mode with the CLI or in the config, switch it back the same way first:
+
+```bash
+skillshare extras <name> --mode append --target <path>   # or prepend
+```
 
 ### `<target> has a damaged managed block`
 
@@ -257,7 +284,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # Then add the public key to GitHub → Settings → SSH keys
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **Cause:** Remote repository is ahead of local.
 
@@ -267,21 +294,9 @@ skillshare pull   # Get remote changes first
 skillshare push   # Now push works
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**Cause:** You have local changes that haven't been pushed.
-
-**Solution:**
-```bash
-# Option 1: Push your changes first
-skillshare push -m "Local changes"
-skillshare pull
-
-# Option 2: Discard local changes
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+The source repository has uncommitted changes. Review them before running `skillshare push`, then retry `skillshare pull`. To keep the changes local, run `git stash -u` in the repository shown by the CLI, pull, then run `git stash pop` there.
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -314,19 +329,18 @@ Or remove the repo setting so your global identity applies: `git -C ~/.config/sk
 
 ### `Git root mismatch`
 
-**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you change `git_root` without relocating the repository — switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
+**Cause:** `git_root` in `config.yaml` points to a scope directory that has no git repo, but another scope directory does. This happens when you edit `git_root` in `config.yaml`, or when you run `skillshare init --git-root <scope>` for a directory that is already inside another repo, such as `skills` when the existing repo is at `root`: the command creates no new repo there. Switching scope means "start versioning a different directory", not "move the existing history". See [`git_root`](/docs/reference/targets/configuration#git-root).
 
-**Solution:** Pick one of the three options the error prints:
+**Solution:** Set `git_root` back to keep your history, or start a fresh repo:
 ```bash
-# Start a fresh repo at the configured scope (no history)
-skillshare init --git-root <scope>
-
-# Move the existing repo over, keeping history
-mv <old-scope>/.git <new-scope>/.git
-
-# Or keep using the existing repo: set git_root back in config.yaml
+# Keep using the existing repo, with its history: set git_root back in config.yaml
 #   git_root: <scope-that-has-the-repo>
+
+# Or start a fresh repo at the configured scope (no history)
+skillshare init --git-root <scope>
 ```
+
+The error leaves out the `skillshare init` option when the scope directory is inside another repo. To start fresh there, run `git init "<scope-dir>"` before the init command; see [Changing the scope after init](/docs/reference/targets/configuration#changing-the-scope-after-init), which also covers the Git identity it needs.
 
 ### `tracked repository clone is missing`
 
@@ -344,26 +358,40 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`, `check`, `update --all`, and `doctor` report this state and suggest `skillshare install`.
+`status --json`, `check`, `update`, and `doctor --json` report this state and suggest `skillshare install`.
 
-Deleting a global checkout by hand leaves its declaration and audit acceptances. Restore it only if you want it back and its source is reachable and destination free. To drop the declaration instead, even when the source is unreachable:
+Deleting a global checkout by hand leaves its declaration and audit acceptances. Restore it only if you want it back and its source is reachable and its destination is free or holds [the repo's files without `.git`](#tracked-files-without-git). To drop the declaration instead, even when the source is unreachable:
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-Use the full canonical recorded name with `_` (for example `devops/_team-skills`) when a plain folder or link to a non-checkout occupies the path. While the tracked declaration remains, this removes only metadata; the occupant and `.gitignore` stay untouched, and there is no trash entry to restore. After `install` or another reconcile walks that folder or followed non-checkout link, it becomes an ordinary record and ordinary uninstall moves the occupant to trash. See [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+Use the full canonical recorded name with `_` (for example `devops/_team-skills`) when a plain folder or link to a non-checkout occupies the path. While the tracked declaration remains, this removes only metadata; the occupant and `.gitignore` stay untouched, and there is no trash entry to restore. After `install` or another reconcile walks that followed non-checkout link, it becomes an ordinary record and ordinary uninstall moves the occupant to trash. See [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**Cause:** A tracked repo's files are on this machine but its `.git` is not, usually because a file sync such as Syncthing copied one without the other.
+
+**Solution:** Run `skillshare install -g`, or `skillshare install -p` in a project. If the files match upstream, it adds `.git` and rewrites none of them.
+
+If it stops with `files differ from upstream: ...`, nothing was changed. Make the listed files match upstream, then run it again. If the repo was installed from a subdirectory, do not make its files match the whole repo; reinstall it with `skillshare install <url>//<subdir> --track --name <name> --force`. See [Files synced without `.git`](../understand/tracked-repositories.md#files-without-git).
 
 ### `nested git repositories must be disabled first`
 
-**Cause:** With `git_root: root`, a subdirectory that Git does not ignore (e.g. a skill you cloned by hand) has its own `.git`. Git would upload it as an **empty submodule**, silently dropping its files, so `commit`/`push` abort until each nested repo is disabled. Tracked repositories installed with `--track` are listed in the managed `.gitignore` block, so they are skipped unless they were already committed.
+**Cause:** In the folder that [`git_root`](../reference/targets/configuration.md#git-root) selects, a subdirectory that Git does not ignore (e.g. a skill you cloned by hand) has its own `.git`. Git would upload it as an **empty submodule**, silently dropping its files, so `commit`/`push` abort until each nested repo is disabled. Tracked repositories installed with `--track` are listed in the managed `.gitignore` block, so they are skipped unless they were already committed. Submodules declared in `.gitmodules` are skipped too.
 
 **Solution:**
 ```bash
 # Disable each reported nested repo (reversible — just rename back to re-enable)
-mv ~/.config/skillshare/<dir>/.git ~/.config/skillshare/<dir>/.git.disabled
+mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 Or use the one-click disable on the web UI Git Sync page. skillshare also keeps `config.yaml` out of a root-scope repo automatically (it holds machine-specific paths).
+
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**Cause:** You moved a source (skills, agents, extras, or the `mcp.yaml` that `sources.mcp` names) from its place in the Git repository to a folder outside it. Git sees the old files as deleted, so committing would remove them from the repository, and your other machines would lose them on their next `pull`. `commit` and `push` stop before staging anything, and `init --remote` on an existing setup skips its commit.
+
+**Solution:** To keep backing it up here, move it back, replacing any link at its old location, and restore its path in `config.yaml` if you changed it. To stop backing it up here, run the last two commands shown in the error. If a link remains at the old location, `push` would upload it, so first add the path the error names to `.gitignore`, without a trailing slash, and run the `git rm -r --cached` command it shows. The `git commit -a` command also commits every other pending change to tracked files. What you moved stays as it is, but other machines lose the old files on their next `pull`. From then on, `push` succeeds and warns that it does not back up that source; a moved `mcp.yaml` gets no such warning.
 
 ### `Invalid git_root`
 
@@ -375,7 +403,7 @@ Or use the one-click disable on the web UI Git Sync page. skillshare also keeps 
 
 ## Install Errors
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **Cause:** A skill with the same name is already installed.
 
@@ -387,6 +415,8 @@ skillshare install <source> --update
 # Or force overwrite
 skillshare install <source> --force
 ```
+
+`--update` works only when the installed skill came from the same source. To keep a skill you wrote yourself, install the new one under another name with `--name`.
 
 ### `git failed (exit 128): repository not found or authentication required`
 
@@ -500,7 +530,7 @@ Git for Windows includes Git LFS.
 
 If the message says the files *could not be downloaded* instead, Git LFS is installed but the repository's storage refused the download, for example because the owner's Git LFS quota is used up. Try again later, or ask the repository owner.
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **Cause:** The source doesn't have a valid SKILL.md file.
 
@@ -516,20 +546,25 @@ If the message says the files *could not be downloaded* instead, Git LFS is inst
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...` (tracked repository)
+### `your commits conflict with upstream in ...` (tracked repository)
 
-**Cause:** A tracked repository has local commits that conflict with the remote. `update` merges diverged history, but a conflicting file stops it and the merge is undone.
+**Cause:** You committed changes in a tracked repository, and upstream changed the same lines. `update` changes nothing and exits with an error. `--force` keeps your commits, so it stops at the same conflict.
 
-**Solution:**
+**Solution:** Merge with git in the folder the message names:
 ```bash
-# Force update (replaces local with remote)
-skillshare update --force
-
-# Or manually resolve
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # Edit the conflicted files, then
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...` (tracked repository)
+
+**Cause:** Upstream rewrote its history, and the old and new versions conflict. You have no commits of your own in the repository. The merge was undone.
+
+**Solution:** Move the repository to the new upstream version. This also discards uncommitted changes in it and installs it despite audit findings:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>` (tracked repository)
@@ -551,20 +586,11 @@ skillshare update _repo-name
 
 ## Audit Errors
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**Cause:** The skill contains patterns matching critical security threats (prompt injection, data exfiltration, credential access).
+A finding reached the active blocking threshold (default `CRITICAL`). Review the reported file and line in the source before retrying. For a local folder, run `skillshare audit /path/to/skill`.
 
-**Solution:**
-```bash
-# Review the findings
-skillshare audit <skill-name>
-
-# If you trust the source, force install
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **Cause:** The skill contains invisible Unicode characters, which may be a copy-paste artifact or intentional obfuscation. A zero-width joiner between two emoji, which builds emoji such as a family, is not reported (see [audit engine](/docs/understand/audit-engine)).
 
@@ -584,21 +610,26 @@ skillshare install <source> --skip-audit
 
 ## Upgrade Errors
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**Cause:** Too many unauthenticated API requests.
+**Cause:** skillshare could not read the latest version from github.com, or from PyPI for a PyPI install. When the `CLI` row says this, the CLI stays on its version and the command fails. When only the `Skill` row says it, the built-in skill stays as it is and the command still succeeds.
 
-**Solution:**
+**Solution:** Check your connection, then run `skillshare upgrade` again.
+
+Versions up to v0.39.0 add `(rate limited)` and exit without an error. They ask GitHub's API, which answers a network only 60 times an hour without a token. Use a token for this one upgrade, or run the install script again, which has no such limit:
+
 ```bash
-# Option 1: Set a GitHub token (recommended)
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# Option 1: use a GitHub token (no scopes needed)
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# Option 2: Force upgrade
-skillshare upgrade --cli --force
+# Option 2: run the install script; it installs to ~/.local/bin unless INSTALL_DIR names another folder
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-Create a token at: https://github.com/settings/tokens (no scopes needed for public repos)
+```powershell
+# Option 2 on Windows (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 
@@ -643,11 +674,29 @@ In Antigravity: **Settings → Customizations → Skill Custom Paths → "+ Add"
 
 Either way, restart Antigravity to reload skills.
 
-### `skill name 'X' is defined in multiple places`
+### Forge lost its settings, provider and skills after a sync {#forge-lost-settings}
 
-**Cause:** Multiple skills have the same `name` field and land on the same target.
+**Cause:** An earlier skillshare version created `~/forge`. Forge uses that folder instead of `~/.forge` whenever it exists. Nothing was deleted: your files are still in `~/.forge`.
 
-**Solution:** Rename one of them (its folder and the name in its SKILL.md) or use `include`/`exclude` filters to route them to different targets:
+This applies only if skillshare created `~/forge`. If Forge has always used `~/forge`, leave it as it is. If you later move it to `~/.forge` with `forge config migrate`, do steps 2–4 before your next sync, or that sync may create `~/forge` again.
+
+**Solution:**
+
+1. Rename `~/forge`. Don't delete it: Forge may have saved newer conversations or logins there.
+2. In `~/.config/skillshare/config.yaml`, change the forgecode skills path from `~/forge/skills` to `~/.forge/skills`. It may be written with your full home path. If you skip this, the next sync creates `~/forge` again.
+3. If you share an `AGENTS.md` with Forge, also change its `path` under `extras` from `~/forge` to `~/.forge`.
+4. Sync again:
+
+```bash
+skillshare sync -g
+```
+
+If you changed a path under `extras`, also run `skillshare sync extras -g`.
+
+### `duplicate skill names`
+
+Two skills resolve to the same name on one target. This can happen even with different source names when the target uses `prefixed` naming. Rename a local skill or use `include` and `exclude` filters. For tracked skills, use filters. Only in `prefixed` mode can you also change the prefix by tracking the repository again with `--name`.
+
 ```yaml
 # Option 1: Rename the folder and the name in its SKILL.md
 name: team-a-skill-name
@@ -680,7 +729,7 @@ See [Target Filters](/docs/reference/targets/configuration#include--exclude-targ
 
 ### Warning: `No agents folder: <targets>`
 
-**Cause:** You ran `skillshare sync`, `skillshare sync agents`, or `skillshare project add`, `edit` or `sync`, and one or more targets don't define an agents directory. Only the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets) have built-in agent paths; the others are skipped.
+**Cause:** You ran `skillshare sync --all`, `skillshare sync agents`, or `skillshare project add`, `edit` or `sync`, and one or more targets don't define an agents directory. Only the targets in [Agents — Supported Targets](/docs/understand/agents#supported-targets) have built-in agent paths; the others are skipped.
 
 **Solutions:**
 
@@ -713,11 +762,9 @@ skillshare backup -p --all           # Same as above (narrows to agents)
 
 The same rule applies to `restore`: `restore is not supported in project mode (except for agents)`.
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**Cause:** An agent filename or `name:` frontmatter field contains characters outside the allowed set.
-
-**Solution:** Agent names must use only `a-z`, `0-9`, `_`, `-`, `.`. Rename the file (and update its `name:` field to match) so they share the same canonical name.
+Check the agent entry in the project’s `config.yaml`. For an individual agent, use a nonempty name without a leading dot, slash or backslash. Put its folder in `group`.
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 
@@ -761,6 +808,17 @@ skillshare install <repo> --kind agent --all --force
 1. Install the Codex app or the Codex CLI on that machine.
 2. If Codex is somewhere else, set [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) to its path in the environment that starts Skillshare, such as the scheduled job. It stays on that machine, so a config shared with another OS is not affected.
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**Cause:** Skillshare stops an Agent CLI call after 3 minutes. For Codex, the reason can be its plugin catalog: `codex plugin list` downloads all of it again when the cached copy is more than three hours old, and a stopped download saves nothing.
+
+Adding, syncing, checking, updating and removing plugins do not read that catalog, unless one of the plugins involved comes from Codex's own `openai-curated-remote` marketplace or Codex cannot list its marketplaces one at a time. `plugin list`, `plugin inspect`, the plugin TUI's list and import screens, and the dashboard's Plugins page still read it, because they show what is installed outside Skillshare too.
+
+**Solutions:**
+
+1. For Codex, run `codex plugin list --json` in a terminal and let it finish; it has no time limit there. For a Codex account, set `CODEX_HOME` to its folder first, because each account keeps its own copy of the catalog. Then try again within three hours. If the terminal has no `codex` command, use the full path of the CLI in the Codex desktop app; [the places Skillshare searches](/docs/reference/appendix/environment-variables#skillshare_codex_cli) list it.
+2. For another Agent, run its CLI in a terminal to see what it is waiting for.
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 **Cause:** This machine has a local import receipt, but its native marketplace is no longer registered. Skillshare skips the operation; a receipt is not a reviewed reinstall source.
@@ -771,6 +829,16 @@ skillshare install <repo> --kind agent --all --force
 2. Or remove that Agent from the plugin and add the plugin again from its source. See [Cross-Machine Sync — Plugins](/docs/how-to/sharing/cross-machine-sync#plugins).
 
 A second machine without a receipt instead shows **Import required on this machine** and skips that target. Install natively there, then import its local ID with the declared package name. For a Claude or Codex plugin, you can instead [share its native ID](/docs/reference/commands/plugin#native-ids) so sync installs it on each machine.
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**Cause:** The command does not take that option or argument. Before 0.38.9, some commands skipped it and ran anyway, so a script that worked before can stop here. For example, `skillshare sync --dryrun` synced for real, and `skillshare sync claude` synced every target.
+
+**Solution:** Remove or correct it. Run the command with `--help` to see the options it takes.
 
 ---
 

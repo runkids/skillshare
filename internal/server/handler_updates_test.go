@@ -19,6 +19,12 @@ type updateRoundTrip func(*http.Request) (*http.Response, error)
 
 func (f updateRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+// latestRelease answers like GitHub's latest release page, which redirects to the release's tag.
+func latestRelease(r *http.Request, version string) *http.Response {
+	header := http.Header{"Location": {"https://github.com/runkids/skillshare/releases/tag/v" + version}}
+	return &http.Response{StatusCode: http.StatusFound, Header: header, Body: http.NoBody, Request: r}
+}
+
 func TestVersionCheckRechecksPolicyBeforePublishing(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	t.Setenv("SKILLSHARE_CONFIG", path)
@@ -36,7 +42,7 @@ func TestVersionCheckRechecksPolicyBeforePublishing(t *testing.T) {
 		if err := os.WriteFile(path, []byte("updates: {auto_check: false}\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"tag_name":"v9.9.9"}`)), Request: r}, nil
+		return latestRelease(r, "9.9.9"), nil
 	})
 	source := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(source, "skillshare"), 0755); err != nil {
@@ -76,6 +82,8 @@ func TestManualVersionCheckSkillResult(t *testing.T) {
 		} {
 			t.Run(mode+"/"+tt.name, func(t *testing.T) {
 				t.Setenv(config.AutoUpdateCheckEnv, "false")
+				t.Setenv("XDG_CACHE_HOME", t.TempDir())
+				versioncheck.SaveRemoteSkillVersion("") // an earlier failed check
 				source := t.TempDir()
 				if err := os.MkdirAll(filepath.Join(source, "skillshare"), 0755); err != nil {
 					t.Fatal(err)
@@ -94,14 +102,13 @@ func TestManualVersionCheckSkillResult(t *testing.T) {
 				calls := 0
 				http.DefaultTransport = updateRoundTrip(func(r *http.Request) (*http.Response, error) {
 					calls++
-					status, body := http.StatusOK, `{"tag_name":"v1.0.0"}`
-					if r.URL.String() == versioncheck.SkillSourceURL {
-						if tt.networkError {
-							return nil, errors.New("skill request failed")
-						}
-						status, body = tt.status, tt.body
+					if r.URL.String() != versioncheck.SkillSourceURL {
+						return latestRelease(r, "1.0.0"), nil
 					}
-					return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+					if tt.networkError {
+						return nil, errors.New("skill request failed")
+					}
+					return &http.Response{StatusCode: tt.status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(tt.body)), Request: r}, nil
 				})
 				s := &Server{cfg: &config.Config{Source: source}}
 				if project {
@@ -123,6 +130,8 @@ func TestManualVersionCheckSkillResult(t *testing.T) {
 					}
 				} else if body["skillLatest"] != "1.0.0" || body["skillUpdateAvailable"] != false || body["cliUpdateAvailable"] != false {
 					t.Fatalf("current versions not verified: %s", rec.Body.String())
+				} else if got := versioncheck.CachedRemoteSkillVersion(); got != "1.0.0" {
+					t.Fatalf("cached skill version = %q, want the manual check's 1.0.0", got)
 				}
 			})
 		}

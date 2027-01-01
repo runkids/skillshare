@@ -73,11 +73,15 @@ skillshare sync
 
 ```bash
 # 現在の Config を表示する
-cat ~/.config/skillshare/config.yaml
+cat "${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
 
-# Config をリセットする
-rm ~/.config/skillshare/config.yaml
-skillshare init
+# ターゲットのバックアップに config.yaml は含まれません。元の設定を保管し、同期前に MCP、フック、extras、フィルターを戻してください。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ### Git の問題
@@ -147,14 +151,13 @@ skillshare sync
 # 現在の状態をバックアップする
 skillshare backup
 
-# Config を削除する（Skill は保持される）
-rm ~/.config/skillshare/config.yaml
-
-# 再初期化する
-skillshare init
-
-# Sync する
-skillshare sync
+# ターゲットのバックアップに config.yaml は含まれません。元の設定を保管し、同期前に MCP、フック、extras、フィルターを戻してください。
+config_file="${SKILLSHARE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/skillshare/config.yaml}"
+[ -f "$config_file" ] &&
+saved=$(mktemp -d "$HOME/.skillshare-recovery.XXXXXX") &&
+  mv "$config_file" "$saved/config.yaml" &&
+  printf '%s\n' "$saved/config.yaml" &&
+  skillshare init -g
 ```
 
 ---

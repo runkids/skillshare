@@ -97,7 +97,8 @@ func RemovePatterns(filePath string, patterns []string) (map[string]bool, error)
 
 // RenamePatterns rewrites every line that is exactly a key of renames, its
 // anchored "/" form, or a "!" negation of either, to its value and reports
-// whether any changed. Lines keep
+// whether any changed. A path renamed to a top-level name gets a leading "/",
+// since a line without "/" would match that name at any depth. Lines keep
 // their place: with negations the last matching rule wins, so a removed and
 // re-added line would change what the file means.
 func RenamePatterns(content string, renames map[string]string) (string, bool) {
@@ -107,9 +108,9 @@ func RenamePatterns(content string, renames map[string]string) (string, bool) {
 		pattern := strings.TrimRight(line, " \t\r")
 		negation := strings.HasPrefix(pattern, "!")
 		pattern = strings.TrimPrefix(pattern, "!")
-		anchored := strings.HasPrefix(pattern, "/")
 		if to, ok := renames[strings.TrimPrefix(pattern, "/")]; ok {
-			if anchored {
+			bare := strings.Contains(pattern, "/") && !strings.Contains(to, "/")
+			if bare || strings.HasPrefix(pattern, "/") {
 				to = "/" + to
 			}
 			if negation {

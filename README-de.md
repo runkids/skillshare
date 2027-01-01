@@ -5,7 +5,7 @@
 <h1 align="center" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">skillshare</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
+  <a href="README.md">English</a> · <a href="README-de.md">Deutsch</a> · <a href="README-es.md">Español</a> · <a href="README-fr.md">Français</a> · <a href="README-ja.md">日本語</a> · <a href="README-ko.md">한국어</a> · <a href="README-pt-BR.md">Português</a> · <a href="README-tr.md">Türkçe</a> · <a href="README-vi.md">Tiếng Việt</a> · <a href="README-zh-CN.md">简体中文</a> · <a href="README-zh-TW.md">繁體中文</a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Neueste Version**: v0.38.8 — Claude-Plugins können jetzt einem Release-Branch im selben GitHub-Repository folgen. Bei Codex-Plugins mit Hooks erinnert Skillshare an die Prüfung in `/hooks`. Das Audit zeigt, wo eine markierte Metadatenadresse in derselben Datei verwendet wird. Crow wird jetzt unterstützt. [Alle Releases →](https://github.com/runkids/skillshare/releases)
+> **Neueste Version**: v0.39.0 — Starte ein Tool mit dem Konto deiner Wahl: `skillshare run claude-work`. Beim Synchronisieren und Aktualisieren bleiben von dir bearbeitete Kopien jetzt erhalten, und das Dashboard zeigt, wie deine Skills, Tools und Projekte zusammenhängen. [Alle Releases →](https://github.com/runkids/skillshare/releases)
 
 ## Warum skillshare
 

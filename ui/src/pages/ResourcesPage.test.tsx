@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type { Skill, SyncMatrixEntry } from '../api/client';
 import { I18nProvider } from '../i18n';
 import { ToastProvider } from '../components/Toast';
@@ -317,6 +317,32 @@ describe('Target switches', () => {
     await user.click(within(panel).getByRole('menuitem', { name: /Remove the targets limit/ }));
     expect(api.clearSkillTargets).toHaveBeenCalledWith('local__one');
   });
+
+  it('says once that a command is changing the project, not for every skill', async () => {
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({
+      entries: ['local__one', 'local__two'].map((skill) => ({
+        skill,
+        target: 'cursor',
+        status: 'skill_target_mismatch',
+        reason: 'claude',
+      })),
+    } as unknown as Awaited<ReturnType<typeof api.getSyncMatrix>>);
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('local/one'), at('local/two')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.clearSkillTargets).mockRejectedValue(
+      new ApiError(409, 'busy', { code: 'project_busy' }),
+    );
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Targets for Local' }));
+    const panel = await screen.findByRole('dialog', { name: 'Targets for Local' });
+    await user.click(within(panel).getByRole('menuitem', { name: /Remove the targets limit/ }));
+
+    const said = await screen.findAllByText(/Another skillshare command is changing/);
+    expect(said).toHaveLength(1);
+    expect(said[0].textContent?.match(/Another skillshare command/g)).toHaveLength(1);
+  });
 });
 
 describe('Move to folder', () => {
@@ -350,6 +376,41 @@ describe('Move to folder', () => {
     mount();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'gamma' }));
     expect(screen.getByRole('button', { name: 'Move to folder…' })).toBeDisabled();
+  });
+});
+
+describe('Folder view', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('skillshare:resource-filters', '{"skill":{"group":"folder"}}');
+    vi.clearAllMocks();
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('_drafts/a', { isInRepo: false }), at('drafts/b'), at('_team/c')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as unknown as Awaited<
+      ReturnType<typeof api.diff>
+    >);
+    vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 0 });
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({ entries: [] } as unknown as Awaited<
+      ReturnType<typeof api.getSyncMatrix>
+    >);
+  });
+
+  it('keeps a plain _ folder apart from its namesake, in headers and the filter', async () => {
+    const user = userEvent.setup();
+    // jsdom has no scrollIntoView, which the dropdown calls on its focused option.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    mount();
+    for (const name of ['_drafts', 'drafts', 'team'])
+      expect(await screen.findByRole('button', { name })).toHaveAttribute('aria-expanded');
+
+    await user.click(screen.getByText('Folder', { selector: '[role=combobox] span' }));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'All',
+      '_drafts (1)',
+      'drafts (1)',
+      'team (1)',
+    ]);
   });
 });
 
@@ -388,6 +449,26 @@ describe('Uninstall a package', () => {
     );
   });
 
+  it('names a plain _ folder as written in the results', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [at('_drafts/a', { isInRepo: false }), at('drafts/b')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.batchUninstall).mockResolvedValue({
+      results: [
+        { name: '_drafts__a', success: true },
+        { name: 'drafts__b', success: false },
+      ],
+      summary: { succeeded: 1, failed: 1 },
+    } as Awaited<ReturnType<typeof api.batchUninstall>>);
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    expect(await screen.findByText('_drafts/a')).toBeInTheDocument();
+    expect(screen.getByText('drafts/b')).toBeInTheDocument();
+  });
+
   it('still sends the nested skills of a linked folder root, which only unlinks', async () => {
     const link = { linkName: 'team', linkTarget: '/elsewhere/team' };
     vi.mocked(api.listSkills).mockResolvedValue({
@@ -402,6 +483,27 @@ describe('Uninstall a package', () => {
       expect(api.batchUninstall).toHaveBeenCalledWith({
         names: ['team', 'team__skills__child'],
         kind: 'skill',
+        force: false,
+      }),
+    );
+  });
+
+  it('sends the repo of an agent that came with one', async () => {
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: ['reviewer', 'tutor'].map((name) =>
+        at(`_org/${name}.md`, { name, kind: 'agent', isInRepo: true, repoPath: '_org' }),
+      ),
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    mount('agent');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'reviewer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Whole repo · 2 agents');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    await waitFor(() =>
+      expect(api.batchUninstall).toHaveBeenCalledWith({
+        names: ['_org'],
+        kind: 'agent',
         force: false,
       }),
     );
@@ -464,6 +566,45 @@ describe('Select a group', () => {
   });
 });
 
+describe('Agents that share a flat name', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    const agent = (name: string, relPath: string) =>
+      at(relPath, { name, kind: 'agent', flatName: 'team__guide.md' });
+    vi.mocked(api.listSkills).mockResolvedValue({
+      resources: [agent('nested', 'team/guide.md'), agent('literal', 'team__guide.md')],
+    } as Awaited<ReturnType<typeof api.listSkills>>);
+    vi.mocked(api.diff).mockResolvedValue({ diffs: [] } as unknown as Awaited<
+      ReturnType<typeof api.diff>
+    >);
+    vi.mocked(api.listTargets).mockResolvedValue({ targets: [], sourceSkillCount: 0 });
+    vi.mocked(api.getSyncMatrix).mockResolvedValue({ entries: [] } as unknown as Awaited<
+      ReturnType<typeof api.getSyncMatrix>
+    >);
+    vi.mocked(api.batchUninstall).mockResolvedValue({
+      results: [],
+      summary: { succeeded: 1, failed: 0 },
+    });
+  });
+
+  it('uninstalls only the one whose box is ticked', async () => {
+    mount('agent');
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'nested' }));
+    expect(screen.getByRole('checkbox', { name: 'literal' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    await waitFor(() =>
+      expect(api.batchUninstall).toHaveBeenCalledWith({
+        names: ['team/guide.md'],
+        kind: 'agent',
+        force: false,
+      }),
+    );
+  });
+});
+
 /** Link folder sits in the menu beside Install. */
 async function openLinkFolder() {
   fireEvent.click(await screen.findByRole('button', { name: 'More ways to add' }));
@@ -475,7 +616,11 @@ describe('Link folder', () => {
     localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(api.listSkills).mockResolvedValue({ resources: [] });
-    vi.mocked(api.getConfig).mockResolvedValue({ config: { FollowSourceLinks: false }, raw: '' });
+    vi.mocked(api.getConfig).mockResolvedValue({
+      config: { FollowSourceLinks: false },
+      raw: '',
+      revision: '',
+    });
     vi.mocked(api.createSourceLink).mockResolvedValue({
       path: '/source/_team',
       target: '/work/team',
@@ -631,7 +776,7 @@ describe('Unlink folder', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(vi.mocked(api.listSkills).mock.calls.length).toBeGreaterThan(calls);
     expect(
-      screen.getByText(/The link was removed, but its tracked repository record may remain/),
+      screen.getByText(/The link was removed, but its install records may remain/),
     ).toBeInTheDocument();
     expect(screen.queryByText('Unlinked team')).not.toBeInTheDocument();
     expect(vi.mocked(api.removeSourceLink).mock.calls).toEqual([['team']]);

@@ -11,7 +11,7 @@ import (
 
 // Resolve each component ourselves so an internal link cannot hide an absolute
 // or out-of-tree intermediate link. .git is excluded from every snapshot.
-func resolveSourcePath(root, path string) (string, error) {
+func resolveSourcePath(root, path string, onLink ...func(string)) (string, error) {
 	rel, err := filepath.Rel(root, path)
 	if err != nil {
 		return "", err
@@ -49,6 +49,9 @@ func resolveSourcePath(root, path string) (string, error) {
 			}
 			current = next
 			continue
+		}
+		for _, visit := range onLink {
+			visit(next)
 		}
 		hops++
 		if hops > 256 {
@@ -88,8 +91,8 @@ func validateSourceLinks(root string, ignore func(string) bool) (map[string]bool
 			return nil
 		}
 		count++
-		if count > 20000 {
-			return fmt.Errorf("plugin source exceeds 20,000 entries including links")
+		if count > maxSourceFiles {
+			return fmt.Errorf("%w, including links", errSourceTooLarge)
 		}
 		// path always sits in a real directory, so only its last component can be a link.
 		skip := func(err error) error {

@@ -6,11 +6,14 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"skillshare/internal/resource"
 	"skillshare/internal/sourcefs"
+	"skillshare/internal/utils"
 )
 
 // localFileURL builds the file:// URL for a local path. A Windows drive path
@@ -96,7 +99,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		// Before owner-repo naming the clone was _<basename>; keep using that
 		// checkout when it is the same repo, so a repeat install does not clone twice.
 		legacy := filepath.Join(sourceDir, opts.Into, "_"+strings.TrimPrefix(source.Name, "_"))
-		if source.Name != "" && repoURLsMatch(getRemoteURL(legacy), source.CloneURL) {
+		if source.Name != "" && clonedFrom(legacy, source.CloneURL) {
 			repoName = source.Name
 		}
 	}
@@ -112,41 +115,57 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	if err := validateTrackedRepoDirName(trackedName); err != nil {
 		return nil, fmt.Errorf("invalid tracked repo name %q: %w", trackedName, err)
 	}
-	src, err := sourcefs.Create(sourceDir, opts.SourceFollow)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create source directory: %w", err)
-	}
-	defer src.Close()
-	destRel := trackedName
-	if opts.Into != "" {
-		if err := src.MkdirAll(opts.Into, 0755); err != nil {
-			return nil, fmt.Errorf("failed to create --into directory: %w", err)
-		}
-		destRel = filepath.Join(opts.Into, trackedName)
-	}
+	destRel := filepath.Join(opts.Into, trackedName)
 	destPath := filepath.Join(sourceDir, destRel)
-
 	result := &TrackedRepoResult{
 		RepoName: trackedName,
 		RepoPath: destPath,
 	}
 
+	openSource := sourcefs.Create
+	if opts.DryRun {
+		openSource = sourcefs.Open
+	}
+	src, err := openSource(sourceDir, opts.SourceFollow)
+	if opts.DryRun && os.IsNotExist(err) {
+		result.Action = "would clone"
+		return result, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to open source directory: %w", err)
+	}
+	defer src.Close()
+	if opts.DryRun {
+		if err := src.CheckParent(destRel); err != nil {
+			return nil, err
+		}
+		if info, err := os.Stat(filepath.Dir(destPath)); err != nil && !os.IsNotExist(err) {
+			return nil, err
+		} else if err == nil && !info.IsDir() {
+			return nil, fmt.Errorf("--into path %q is not a directory", opts.Into)
+		}
+	} else if opts.Into != "" {
+		if err := src.MkdirAll(filepath.FromSlash(opts.Into), 0755); err != nil {
+			return nil, fmt.Errorf("failed to create --into directory: %w", err)
+		}
+	}
+
 	// Check if already exists
 	replacing := false
-	if _, err := os.Stat(destPath); err == nil {
+	if _, err := os.Stat(destPath); err == nil && !opts.restoreGit {
 		// Tracked repos store a git remote; read it for comparison.
 		existingURL := getRemoteURL(destPath)
 		// A sparse checkout of the same repo holds only the subdirectories
 		// installed with it, so the same URL does not mean the requested part is
 		// here (#1262). An update only pulls, so it cannot add the part either.
-		sameRepo := existingURL != "" && repoURLsMatch(existingURL, source.CloneURL)
+		sameRepo := clonedFrom(destPath, source.CloneURL)
 		var held []string
 		if sameRepo {
 			held = sparseCheckoutPaths(destPath)
 		}
 		missing := len(held) > 0 && !sparseHolds(held, source.Subdir)
 		if missing && (opts.Update || !opts.Force) {
-			return nil, otherSubdirError(source, opts.Into, trackedName, held)
+			return nil, otherSubdirError(source, trackedName, held)
 		}
 		if missing {
 			if dropped := droppedSparsePaths(held, source.Subdir); len(dropped) > 0 {
@@ -157,14 +176,13 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 			return updateTrackedRepo(sourceDir, destPath, result, opts)
 		}
 		if !opts.Force {
-			hint := trackForceHint(source.Raw, opts.Into)
 			if sameRepo {
 				return result, fmt.Errorf("%w: tracked repo '%s'. Use 'skillshare update' or --force to overwrite", ErrSkipSameRepo, trackedName)
 			}
 			if existingURL != "" {
-				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). To overwrite: %s", trackedName, existingURL, hint)
+				return nil, fmt.Errorf("tracked repo '%s' already exists (installed from %s). %s", trackedName, existingURL, trackedForceHint)
 			}
-			return nil, fmt.Errorf("tracked repo '%s' already exists. To overwrite: %s", trackedName, hint)
+			return nil, fmt.Errorf("tracked repo '%s' already exists. %s", trackedName, trackedForceHint)
 		}
 		// A local source that is, or lies inside, the destination would be
 		// replaced under itself; a clone cannot carry its uncommitted work.
@@ -226,6 +244,28 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		}
 	}
 
+	if opts.restoreGit {
+		// Discard cached checkout sizes so Git compares synced LF files by
+		// content even when core.autocrlf wrote CRLF in the staging clone.
+		if _, err := gitOutput(clonePath, "read-tree", "HEAD"); err != nil {
+			return nil, fmt.Errorf("cannot compare the files with upstream, so nothing was changed: %q", err.Error())
+		}
+		paths, err := readStatusPaths(clonePath, destPath)
+		if err != nil {
+			return nil, fmt.Errorf("cannot compare the files with upstream, so nothing was changed: %q", err.Error())
+		}
+		if len(paths) > 0 {
+			names := make([]string, 0, len(paths))
+			for p := range paths {
+				names = append(names, strconv.Quote(p))
+			}
+			slices.Sort(names)
+			if len(names) > 20 {
+				names = append(names[:20], fmt.Sprintf("and %d more", len(names)-20))
+			}
+			return nil, fmt.Errorf("files differ from upstream: %s; nothing was changed", strings.Join(names, ", "))
+		}
+	}
 	if err := checkoutLinksWithin(clonePath); err != nil {
 		return nil, err
 	}
@@ -245,12 +285,26 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 
 	// Also discover agents in the tracked repo
 	agents := discoverAgents(clonePath, len(skills) > 0)
+	if opts.Kind == "agent" && len(agents) == 0 {
+		agents = looseTrackedAgents(clonePath, skills)
+	}
 	result.AgentCount = len(agents)
 	if len(agents) > 0 {
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+		result.Warnings = append(result.Warnings, agentsFoundNote(len(agents)))
+	}
+
+	// Tracking a kind the repository lacks would report success with nothing to
+	// sync. An empty repository may still be tracked to follow what it adds.
+	if opts.Kind == "agent" && len(agents) == 0 || opts.Kind == "skill" && len(skills) == 0 && len(agents) > 0 {
+		return nil, &TrackedKindMissingError{
+			Kind:   opts.Kind,
+			Skills: len(skills),
+			Agents: len(agents),
+			Local:  localCloneSource(source) != "",
+		}
 	}
 
 	if len(skills) == 0 && len(agents) == 0 {
@@ -266,7 +320,11 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		return nil, err
 	}
 
-	if replacing {
+	if opts.restoreGit {
+		if err := src.Rename(filepath.Join(cloneRel, ".git"), filepath.Join(destRel, ".git")); err != nil {
+			return nil, fmt.Errorf("cannot add Git data (.git): %w", err)
+		}
+	} else if replacing {
 		// Keep the old repo until the new one is in place, as SwapStagedIntoSource does.
 		backup := filepath.Join(filepath.Dir(destRel), ".skillshare-"+filepath.Base(destRel)+".old."+stamp)
 		if err := src.Rename(destRel, backup); err != nil {
@@ -284,7 +342,12 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	} else if err := src.Rename(cloneRel, destRel); err != nil {
 		return nil, fmt.Errorf("failed to move the new clone into place: %w", err)
 	}
-	installed = true
+	installed = !opts.restoreGit           // a restore leaves the clone's files to clean up
+	if replacing && opts.Kind != "agent" { // RecordTrackedAgentRepo records those
+		if err := recordTrackedSource(sourceDir, destRel); err != nil {
+			result.Warnings = append(result.Warnings, fmt.Sprintf("failed to record the new source: %v", err))
+		}
+	}
 
 	// Auto-add to .gitignore to prevent committing tracked repo contents
 	gitignoreEntry := trackedName
@@ -298,6 +361,8 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 	result.Action = "cloned"
 	return result, nil
 }
+
+func agentsFoundNote(n int) string { return fmt.Sprintf("%d agent(s) found in tracked repo", n) }
 
 // sparseCheckoutPaths lists the paths a sparse checkout holds, or nil when the
 // checkout is complete.
@@ -347,6 +412,26 @@ func sparseRel(subdir string) string {
 	return path.Clean(s)
 }
 
+// recordTrackedSource updates the record of the skills repo at rel, which was
+// replaced. Reconcile only fills in what is missing.
+func recordTrackedSource(sourceDir, rel string) error {
+	store, err := LoadMetadataWithMigration(sourceDir, "")
+	if err != nil {
+		return err
+	}
+	entry := store.GetByPath(filepath.ToSlash(rel))
+	if entry == nil {
+		return nil
+	}
+	repoPath := filepath.Join(sourceDir, rel)
+	branch, err := currentBranch(repoPath)
+	if err != nil {
+		return err
+	}
+	entry.Source, entry.Branch = OriginToRecord(repoPath), branch
+	return store.Save(sourceDir)
+}
+
 // droppedSparsePaths lists the held paths a checkout of subdir would not hold;
 // a checkout of the whole repository holds them all.
 func droppedSparsePaths(held []string, subdir string) []string {
@@ -372,8 +457,6 @@ type TrackedPartMissingError struct {
 	Held    []string // the subdirectories the checkout holds
 	Want    string   // the requested subdirectory; empty for the whole repository
 	Dropped []string // the held subdirectories replacing the checkout removes
-	plain   string   // the command that installs Want without --track
-	force   string   // the command that replaces the tracked repo
 }
 
 func (e *TrackedPartMissingError) Error() string {
@@ -381,28 +464,72 @@ func (e *TrackedPartMissingError) Error() string {
 	if want == "" {
 		want = "the whole repository"
 	}
-	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run it without --track: %s. To replace the tracked repo with it: %s",
-		e.Repo, strings.Join(e.Held, ", "), want, want, e.plain, e.force)
+	msg := fmt.Sprintf("tracked repo '%s' holds only %s from this repository, not %s. To install %s as a separate copy, run the same install without --track and --name. To replace the tracked repo and any local changes in it, run it with --force and without --update.",
+		e.Repo, strings.Join(e.Held, ", "), want, want)
 	if len(e.Dropped) > 0 {
-		msg += fmt.Sprintf(" (it will no longer hold %s)", strings.Join(e.Dropped, ", "))
+		msg += fmt.Sprintf(" Replacing it removes %s.", strings.Join(e.Dropped, ", "))
 	}
 	return msg
 }
 
-func otherSubdirError(source *Source, into, trackedName string, held []string) error {
+// looseTrackedAgents finds the agents of a repository that holds skills and
+// keeps its agents outside an agents/ folder. Sync delivers every .md file of a
+// tracked repo without that folder; those of a skill in a folder of its own are
+// the skill's, not agents.
+func looseTrackedAgents(repoPath string, skills []SkillInfo) []AgentInfo {
+	if info, err := os.Stat(filepath.Join(repoPath, "agents")); err == nil && info.IsDir() {
+		return nil
+	}
+	var agents []AgentInfo
+	for _, agent := range scanAgentDir(repoPath, repoPath) {
+		parts := strings.Split(agent.Path, "/")
+		inSkill := slices.ContainsFunc(skills, func(s SkillInfo) bool {
+			return strings.HasPrefix(agent.Path, s.Path+"/")
+		})
+		if !inSkill && !slices.ContainsFunc(parts, utils.IsHidden) && !resource.ConventionalExcludes[agent.FileName] {
+			agents = append(agents, agent)
+		}
+	}
+	return agents
+}
+
+// HoldsOnlySkills reports whether the repository at repoPath has skills and no
+// agents.
+func HoldsOnlySkills(repoPath string) bool {
+	skills := discoverSkillsByDirectory(repoPath, true)
+	return len(skills) > 0 && len(discoverAgents(repoPath, true)) == 0 && len(looseTrackedAgents(repoPath, skills)) == 0
+}
+
+// TrackedKindMissingError refuses to track a repository for a kind of resource
+// it does not hold.
+type TrackedKindMissingError struct {
+	Kind   string // the requested kind, "skill" or "agent"
+	Skills int    // the skills the repository holds
+	Agents int    // the agents it holds
+	Local  bool   // the repository is on this machine
+}
+
+func (e *TrackedKindMissingError) Error() string {
+	holds := "no skills or agents"
+	if e.Skills > 0 {
+		holds = fmt.Sprintf("%d skill(s) and no agents", e.Skills)
+	} else if e.Agents > 0 {
+		holds = fmt.Sprintf("%d agent(s) and no skills", e.Agents)
+	}
+	msg := fmt.Sprintf("no %ss to track: this repository holds %s", e.Kind, holds)
+	if e.Local {
+		msg += " (only committed files count)"
+	}
+	return msg
+}
+
+func otherSubdirError(source *Source, trackedName string, held []string) error {
 	return &TrackedPartMissingError{
 		Repo:    trackedName,
 		Held:    held,
 		Want:    sparseRel(source.Subdir),
 		Dropped: droppedSparsePaths(held, source.Subdir),
-		plain:   strings.TrimSuffix(buildForceHint(source.Raw, into), " --force"),
-		force:   trackForceHint(source.Raw, into),
 	}
-}
-
-// trackForceHint is the command that replaces a tracked repo.
-func trackForceHint(rawSource, into string) string {
-	return strings.Replace(buildForceHint(rawSource, into), " --force", " --track --force", 1)
 }
 
 func errTrackedNeedsBranch(ref string) error {
@@ -440,7 +567,7 @@ func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, op
 	}
 	defer candidate.Close()
 	if err := gitPull(candidate.Path, AuthEnvForURL(getRemoteURL(repoPath), opts.ParseOptions), opts.OnProgress); err != nil {
-		return nil, fmt.Errorf("failed to update: %w", err)
+		return nil, fmt.Errorf("failed to update: %w", NameRefusedOriginLogin(repoPath, err))
 	}
 
 	if err := auditTrackedRepoUpdate(candidate, result, opts); err != nil {
@@ -462,7 +589,7 @@ func updateTrackedRepo(sourceDir, repoPath string, result *TrackedRepoResult, op
 		for _, agent := range agents {
 			result.Agents = append(result.Agents, agent.Name)
 		}
-		result.Warnings = append(result.Warnings, fmt.Sprintf("%d agent(s) found in tracked repo", len(agents)))
+		result.Warnings = append(result.Warnings, agentsFoundNote(len(agents)))
 	}
 
 	result.Action = "updated"

@@ -100,8 +100,8 @@ func cmdHooks(args []string) error {
 		args = append([]string{"list"}, args...)
 	}
 	sub, args := args[0], args[1:]
-	if sub == "external" {
-		return cmdHooksExternal(args)
+	if list, ok := hooksRuleLists[sub]; ok {
+		return cmdHooksRules(list, args)
 	}
 	service, rest, err := hooksContext(args)
 	if err != nil {
@@ -217,10 +217,13 @@ func printHooksHelp() {
 			{"external [list]", "List the rules for hooks to ignore, with the hooks each matches"},
 			{"external add", "Ignore hooks skillshare should neither import nor change,\nsuch as those a tool installs and rewrites: --command or --file"},
 			{"external remove", "Stop ignoring the hooks a rule matches: --command or --file"},
+			{"blocked [list]", "List the rules for hooks to keep out, with the hooks each matches"},
+			{"blocked add", "Remove the hooks a rule matches on every sync, with a backup:\n--command or --file"},
+			{"blocked remove", "Stop blocking the hooks a rule matches: --command or --file"},
 		}},
 		helpGroup{title: "Options", rows: []helpRow{
-			{"--file <path>", "Entry document for add/edit, or native file for import;\nfor external, a hook file or folder name, not a path"},
-			{"--command <pattern>", "external: a hook's command; * matches anything (quote it)"},
+			{"--file <path>", "Entry document for add/edit, or native file for import;\nfor external and blocked, a hook file or folder name, not a path"},
+			{"--command <pattern>", "external, blocked: a hook's command; * matches anything (quote it)"},
 			{"--from <agent>", "Agent or account target to import from, such as claude, codex or codex-2"},
 			{"--sync", "Save and synchronize (default: save the source only)"},
 			{"--replace", "Replace an existing entry, or take over its conflicting\nAgent entries (unmanaged duplicates or outside edits)"},

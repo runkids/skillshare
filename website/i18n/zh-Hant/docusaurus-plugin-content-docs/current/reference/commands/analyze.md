@@ -69,7 +69,7 @@ token 估算採用 `chars / 4` 作為近似值。
 
 每個 target 都依照工具實際看到的內容計算：
 
-- **merge / copy 模式**：通過 target 的 include/exclude 與 `targets:` 篩選的 source skills，扣掉 `.skillignore` 停用的項目，再加上原本就放在 target 資料夾、並非來自 source 的 skills（JSON 中標為 `local`）。target 裡的隱藏資料夾不列入，因為 agent 載入 skills 時也會略過它們，例如 Claude Code 放在 `.trash` 的舊副本。skillshare 管理的副本，以及 Codex 在 `~/.codex/skills` 安裝內建 skills 的 `.system` 資料夾，仍然列入。在 Claude target 上，Claude Code 從 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文字輸出與 dashboard 中顯示為 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
+- **merge / copy 模式**：通過 target 的 include/exclude 與 `targets:` 篩選且符合其命名規則的 source skills，扣掉 `.skillignore` 停用或位置已被你或其他工具放入的內容佔用的項目（仍以舊名稱留在 target 中的 skill 照樣列入），再加上原本就放在 target 資料夾、並非來自 source 的 skills，以及你編輯過的副本（兩者在 JSON 中都標為 `local`）。target 裡的隱藏資料夾不列入，因為 agent 載入 skills 時也會略過它們，例如 Claude Code 放在 `.trash` 的舊副本。skillshare 管理的副本，以及 Codex 在 `~/.codex/skills` 安裝內建 skills 的 `.system` 資料夾，仍然列入。在 Claude target 上，Claude Code 從 claude.ai 同步到 `synced/<id>/skill-creator` 的 skill，在文字輸出與 dashboard 中顯示為 `skill-creator (claude.ai)`。JSON 保留完整的 `name`。
 - **symlink 模式**：整個 source 資料夾，包含被 `.skillignore` 排除的 skills（JSON 中標為 `disabled`），因為 symlink 本來就會讓工具看到它們。
 
 ### Skill Quality Lint
@@ -104,8 +104,8 @@ token 估算採用 `chars / 4` 作為近似值。
 |------|-----------|----------------------|
 | Claude Code | `~/.claude/projects/` | Claude 載入該 skill，或你輸入 `/skill-name`。兩者分開計算 |
 | Codex | `~/.codex/sessions/` | Codex 讀取該 skill 的 `SKILL.md` |
-| Pi | `~/.pi/agent/sessions/`，以及 `PI_CODING_AGENT_SESSION_DIR` 指向的資料夾（未設定時為 Pi 全域 `settings.json` 中絕對路徑或以 `~` 開頭的 `sessionDir`） | Pi 讀取該 skill 的 `SKILL.md` |
-| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 指向的資料夾 | OMP 讀取 `skill://<name>`，或該 skill 的 `SKILL.md`。subagent 的 session 也會計入 |
+| Pi | `~/.pi/agent/sessions/`（或 `PI_CODING_AGENT_DIR` 指向的資料夾中的 `sessions/`），以及 `PI_CODING_AGENT_SESSION_DIR` 指向的資料夾（未設定時為 Pi 全域 `settings.json` 中絕對路徑或以 `~` 開頭的 `sessionDir`） | Pi 讀取該 skill 的 `SKILL.md` |
+| Oh My Pi | `~/.omp/agent/sessions/`，或 `PI_CODING_AGENT_DIR` 所指資料夾中的 `sessions/`（target 儲存的路徑為 `~/.omp/agent/skills` 時除外） | OMP 讀取 `skill://<name>`，或該 skill 的 `SKILL.md`。subagent 的 session 也會計入 |
 
 `analyze` 只會讀取這些記錄。它不安裝任何 hook、不更動工具的任何檔案，也不會把任何資料傳到任何地方：它會把記錄檔的檔名，以及在其中找到的 skill 資料夾與時間，存在 skillshare 的快取資料夾（`usage/`），所以下一次執行只讀取有變動的記錄。這個資料夾可以放心刪除。第二個帳號的 target 會讀取它自己設定目錄中的記錄。
 
@@ -313,7 +313,7 @@ skillshare analyze -p --json           # JSON 輸出
 
 ## Filtering
 
-使用 `--filter` 可以把結果縮小到一部分的 skill。篩選會對 skill 的相對路徑（包含群組目錄）執行不區分大小寫的子字串比對。
+使用 `--filter` 可以把結果縮小到一部分的 skill。篩選會對 skill 的輸出名稱（例如 `frontend__react`）或相對路徑（包含群組目錄）執行不區分大小寫的子字串比對。
 
 舉例來說，如果你用 `--into frontend` 安裝了 skill：
 - `--filter frontend` 會比對到 `frontend/` 群組中的所有 skill
@@ -337,7 +337,9 @@ skillshare analyze -p --json           # JSON 輸出
 }
 ```
 
-對有[使用資料](#skill-usage)的 target，輸出還會有 `usage`，只統計符合篩選的 skill。
+沒有 target 參數時，`skills` 會列出 target 載入的每個 skill 資料夾，每個只列一次，並包含沒有 target 載入的已啟用 source skill。[`target <name> --skills=false`](/docs/reference/commands/target#skills-off) 保留的副本單獨佔一列，與其 source skill 分開。`filtered_summary` 只統計 target 載入的內容，`--fail-on` 仍只檢查 source skill。
+
+當輸出只涉及一個 target 且它有[使用資料](#skill-usage)時，還會有 `usage`，只統計符合篩選的 skill。
 
 當搜尋或篩選啟用時，Web UI 也會顯示動態的 token 摘要列。
 

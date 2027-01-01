@@ -39,7 +39,7 @@ Targets                        skills                 agents
 
 Extras
   rules     ~/.claude/rules     2 files · merge
-  rules     ~/.cursor/rules     2 files · merge
+  rules     ~/shared/rules     2 files · merge
   commands  ~/.claude/commands  1 file · merge
   team      ~/.codex            1 file · symlink
   team      ~/.claude           1 file · import
@@ -110,7 +110,7 @@ Extras
 
 ### Version
 
-显示 CLI 和 skill 的版本。有更新的 skill 发布时，会多一行说明如何更新。`.skillignore` 禁用了该 skill、sync 不会把它放进任何 target 时，会多一行说明如何启用。（仅限 global 模式）
+显示 CLI 和 skill 的版本。有更新的 skill 发布时，会多一行说明如何更新。`.skillignore` 禁用了该 skill、sync 不会把它放进任何非 symlink 模式的 target 时，会多一行说明如何启用。（仅限 global 模式）
 
 ## Options
 
@@ -181,6 +181,8 @@ skillshare status --json
 Target 的 `warning` 字符串可指出配置错误（例如在 copy 以外的 mode 使用 `prefixed` naming），或 symlink mode 的代理路由限制；文本会说明如何处理。
 
 `targets` 或 `agents.targets` 中的 Target 可以带有 `filter_warnings`，即 `sync` 为它报告的 include/exclude 问题：不匹配 Source 中任何内容的 include 过滤器，或把 include 过滤器选中的内容全部排除的 exclude 过滤器。文本输出会把它们打印在 targets 表格下方。symlink mode 会忽略过滤器，因此不会出现；Source 无法完整读取时也不会出现。`include` 搭配只由 `*` 组成的 `exclude` 是 sync 会跳过的无效配置，无论哪种 mode 都会以 `invalid config, sync skips this target: ...` 显示在这里。
+
+`agents.targets` 中的 Target 可以带有 `extension_error`，即无法加载其 Agent extension 的原因。在能够加载之前，这些 Agent 的 `sync` 会失败。文本输出会把它打印在 targets 表格下方。
 
 无法读取 git status 的 tracked repo 会显示 `"status": "unknown"`，`message` 中包含错误信息；此时 `dirty` 为 false，且没有意义。
 

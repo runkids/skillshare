@@ -13,6 +13,14 @@
         }
       ]
     },
+    "install-sources": {
+      "description": "Change installs, checks or updates from HTTPS archives or a CLI's own install command, or how the dashboard lists a Git repository.",
+      "sources": [
+        {
+          "path": "wiki/install-sources.md"
+        }
+      ]
+    },
     "cli-development": {
       "description": "Add or change Go CLI commands, flags, handlers, TUIs, or mutating behavior.",
       "sources": [
@@ -31,6 +39,10 @@
           "path": "CONTRIBUTING.md",
           "heading": "Development Setup"
         }
+      ],
+      "required": [
+        "Run these inside the devcontainer:",
+        "Never substitute a different SHA or force removal."
       ]
     },
     "e2e-runbooks": {
@@ -49,6 +61,30 @@
         },
         {
           "path": "website/AGENTS.md"
+        }
+      ]
+    },
+    "motion": {
+      "description": "Design or build an animation that explains what a dashboard feature does.",
+      "sources": [
+        {
+          "path": "wiki/motion.md"
+        }
+      ]
+    },
+    "feature-guide": {
+      "description": "Add or change a film in the dashboard's feature guide; check it with every new feature or harder screen.",
+      "sources": [
+        {
+          "path": "wiki/feature-guide.md"
+        }
+      ]
+    },
+    "memory": {
+      "description": "Change shared memory notes: internal/memory, extras memory, reading guidance, or the dashboard Memory tab.",
+      "sources": [
+        {
+          "path": "wiki/memory.md"
         }
       ]
     },
@@ -105,8 +141,18 @@
         {
           "path": "wiki/ai-context.md"
         }
+      ],
+      "required": [
+        "make docs-check"
       ]
     }
   },
-  "unrouted": {}
+  "unrouted": {
+    "website/docs/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/ja/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/ko/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/vi/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type.",
+    "website/i18n/zh-Hant/docusaurus-plugin-content-docs/current/understand/agents.md": "Public guide to the Agents resource type."
+  }
 }

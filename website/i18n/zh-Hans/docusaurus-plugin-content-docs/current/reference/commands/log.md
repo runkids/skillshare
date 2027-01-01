@@ -44,7 +44,7 @@ skillshare log --no-tui | less    # 手动通过 pager 分页
 
 | 命令 | 日志文件 |
 |---------|----------|
-| `install`、`uninstall`、`sync`、`push`、`pull`、`collect`、`backup`、`restore`、`update`、`enable`、`disable`、`target`、`project`、`trash`、`config`、`check`、`diff`、`init`、`upgrade` | `operations.log` |
+| `install`、`uninstall`、`sync`、`push`、`pull`、`collect`、`backup`、`restore`、`update`、`enable`、`disable`、`target`、`project`、`trash`、`config`、`check`、`diff`、`init`、`new`、`upgrade`、`audit-rules`、`audit-accept`、`audit-revoke` | `operations.log` |
 | `audit` | `audit.log` |
 
 调用这些 API 的 Web UI 操作，其记录方式与 CLI 操作相同。
@@ -80,7 +80,7 @@ skillshare log --audit
 skillshare log --cmd install              # 仅显示 install 记录
 skillshare log --status error             # 仅显示出错记录
 skillshare log --since 1h                 # 最近一小时（也支持 30m、2d、1w）
-skillshare log --since 2026-01-15         # 自指定日期起
+skillshare log --since 2026-01-15         # 从本地时间 1 月 15 日零点起
 skillshare log --cmd sync --status error  # 组合筛选
 ```
 
@@ -173,7 +173,7 @@ Project 模式默认会忽略 `.skillshare/logs/`，以避免产生噪音提交�
 | `--stats` | 显示汇总统计（总数、成功率、按命令细分） |
 | `--json` | 输出原始 JSONL（每行一个 JSON 对象） |
 | `--no-tui` | 禁用交互式 TUI，使用纯文本输出 |
-| `-c`, `--clear` | 清空指定的日志文件（默认为操作日志，配合 `--audit` 则为 audit log） |
+| `-c`, `--clear` | 清空指定的日志文件（默认为操作日志，配合 `--audit` 则为 audit log）。不能与 `--cmd`、`--status` 或 `--since` 一起使用 |
 | `-p`, `--project` | 使用 project 级别的日志 |
 | `-g`, `--global` | 使用 global 日志 |
 | `-h`, `--help` | 显示帮助 |
