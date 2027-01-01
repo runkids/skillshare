@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -238,35 +239,112 @@ func TestCreateExclusiveRemovesUnfinishedFile(t *testing.T) {
 	}
 }
 
-func TestGuidanceFlagsBlocksOfDifferentModes(t *testing.T) {
+func TestGuidanceSettlesBlocksOfDifferentModes(t *testing.T) {
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a.md"), filepath.Join(dir, "b.md")
 	in := guidanceInput(t, guidanceReader("claude", a, b))
 	writeText(t, a, in.instructions(ModePassive))
 	writeText(t, b, in.instructions(ModeActive))
 
-	if got := GuidanceStatus(in)[0]; got.State != "broken" || got.Detail != "mixed_modes" || got.Mode != "" {
+	want := []GuidanceBlock{{a, ModePassive}, {b, ModeActive}}
+	if got := GuidanceStatus(in)[0]; got.State != "broken" || got.Detail != "mixed_modes" || got.Mode != "" || !slices.Equal(got.Blocks, want) {
 		t.Fatalf("status = %+v", got)
 	}
-	plan, err := PlanGuidance(in, []string{"claude"}, map[string]string{"claude": ModeActive})
+	// Without a mode there is nothing to settle on.
+	plan, err := PlanGuidance(in, []string{"claude"}, nil)
 	if err != nil || len(plan.Changes) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Reason != "mixed_modes" {
+		t.Fatalf("plan without a mode = %+v, %v", plan, err)
+	}
+	plan, err = PlanGuidance(in, []string{"claude"}, map[string]string{"claude": ModeActive})
+	if err != nil || len(plan.Changes) != 1 || plan.Changes[0].Path != a || plan.Changes[0].After != in.instructions(ModeActive) {
 		t.Fatalf("plan = %+v, %v", plan, err)
 	}
 }
 
-func TestGuidanceRefusesModeSwitchAcrossSeveralBlocks(t *testing.T) {
+func TestGuidanceSettlesWhileAnotherFileLosesItsBlock(t *testing.T) {
+	dir := t.TempDir()
+	own, shared := filepath.Join(dir, "own.md"), filepath.Join(dir, "shared.md")
+	in := guidanceInput(t, guidanceReader("codex", own, shared), guidanceReader("gemini", shared))
+	writeText(t, own, in.instructions(ModePassive))
+	writeText(t, shared, in.instructions(ModeActive))
+
+	in.Remove = []string{"gemini"}
+	plan, err := PlanGuidance(in, []string{"codex"}, map[string]string{"codex": ModeActive})
+	if err != nil || len(plan.Changes) != 2 || plan.Changes[0].Path != own || plan.Changes[0].Removed || !plan.Changes[1].Removed {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+}
+
+func TestGuidanceNamesTheBlockThatKeepsModesApart(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.md"), filepath.Join(dir, "b.md")
+	in := guidanceInput(t, guidanceReader("claude", a, b))
+	writeText(t, a, in.instructions(ModePassive))
+	writeText(t, b, strings.Replace(in.instructions(ModeActive), "Open only", "Always open", 1))
+
+	if got := GuidanceStatus(in)[0]; got.State != "broken" || got.Detail != StateModified || got.File != b {
+		t.Fatalf("status = %+v", got)
+	}
+}
+
+func TestGuidanceSwitchesEveryBlockATargetReads(t *testing.T) {
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a.md"), filepath.Join(dir, "b.md")
 	in := guidanceInput(t, guidanceReader("claude", a, b))
 	writeText(t, a, in.instructions(ModePassive))
 	writeText(t, b, in.instructions(ModePassive))
 
-	if got := GuidanceStatus(in)[0]; got.State != "configured" || got.Mode != ModePassive {
-		t.Fatalf("status = %+v", got)
-	}
-	plan, err := PlanGuidance(in, []string{"claude"}, map[string]string{"claude": ModeActive})
-	if err != nil || len(plan.Changes) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Reason != "multiple_blocks" {
+	modes := map[string]string{"claude": ModeActive}
+	plan, err := PlanGuidance(in, []string{"claude"}, modes)
+	if err != nil || len(plan.Changes) != 2 {
 		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	if res, err := ApplyGuidance(in, []string{"claude"}, modes, plan.Token, nil); err != nil || len(res.Applied) != 2 {
+		t.Fatalf("apply = %+v, %v", res, err)
+	}
+	if got := GuidanceStatus(in)[0]; got.State != "configured" || got.Mode != ModeActive {
+		t.Errorf("status = %+v", got)
+	}
+}
+
+// A target nobody picked reads the switched file and one of its own.
+func TestGuidanceSwitchTakesAlongTheOtherBlocksOfItsReaders(t *testing.T) {
+	dir := t.TempDir()
+	shared, own := filepath.Join(dir, "shared.md"), filepath.Join(dir, "own.md")
+	in := guidanceInput(t, guidanceReader("gemini", shared), guidanceReader("codex", own, shared))
+	for _, before := range []string{in.instructions(ModePassive), "no guidance yet\n"} {
+		writeText(t, shared, before)
+		writeText(t, own, in.instructions(ModePassive))
+		plan, err := PlanGuidance(in, []string{"gemini"}, map[string]string{"gemini": ModeActive})
+		if err != nil || len(plan.Changes) != 2 || plan.Changes[1].Path != own || !slices.Equal(plan.Changes[1].Targets, []string{"codex"}) {
+			t.Fatalf("plan = %+v, %v", plan, err)
+		}
+	}
+}
+
+func TestGuidanceSwitchSaysWhichReaderItCannotTakeAlong(t *testing.T) {
+	dir := t.TempDir()
+	shared, own := filepath.Join(dir, "shared.md"), filepath.Join(dir, "own.md")
+	in := guidanceInput(t, guidanceReader("gemini", shared), guidanceReader("codex", own, shared))
+	writeText(t, shared, in.instructions(ModePassive))
+	writeText(t, own, strings.Replace(in.instructions(ModePassive), "Open only", "Always open", 1))
+
+	plan, err := PlanGuidance(in, []string{"gemini"}, map[string]string{"gemini": ModeActive})
+	if err != nil || len(plan.Changes) != 1 || !slices.Equal(plan.Skipped, []GuidanceSkip{{"codex", StateModified}}) {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+}
+
+func TestGuidanceRefusesTwoModesForAFileReadByBoth(t *testing.T) {
+	dir := t.TempDir()
+	shared, own := filepath.Join(dir, "shared.md"), filepath.Join(dir, "own.md")
+	in := guidanceInput(t, guidanceReader("gemini", shared), guidanceReader("codex", own, shared))
+	writeText(t, shared, in.instructions(ModePassive))
+	writeText(t, own, in.instructions(ModeActive))
+
+	_, err := PlanGuidance(in, []string{"codex", "gemini"}, map[string]string{"codex": ModePassive, "gemini": ModeActive})
+	if !errors.Is(err, ErrGuidanceModes) {
+		t.Fatalf("err = %v", err)
 	}
 }
 

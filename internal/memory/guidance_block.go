@@ -134,7 +134,13 @@ func Inspect(content, want string) string {
 // absent, replaced when outdated. Other content is kept byte for byte. It
 // refuses a modified or malformed block.
 func Apply(content, want string) (string, error) {
-	switch state := Inspect(content, want); state {
+	return applyIn(content, content, want)
+}
+
+// applyIn is Apply on the lines of content that view shows. Lines that view
+// leaves blank, such as an embedded copy of a shared file, are not searched.
+func applyIn(content, view, want string) (string, error) {
+	switch state := Inspect(view, want); state {
 	case StateConfigured:
 		return content, nil
 	case StateUnconfigured:
@@ -153,7 +159,7 @@ func Apply(content, want string) (string, error) {
 	case StateOutdated:
 		scope, mode, body := splitWant(want)
 		lines := strings.Split(content, "\n")
-		blocks, _ := parseBlocks(lines)
+		blocks, _ := parseBlocks(strings.Split(view, "\n"))
 		for _, b := range blocks {
 			if b.scope != scope {
 				continue
@@ -193,13 +199,14 @@ func splitWant(want string) (string, string, string) {
 	return blocks[0].scope, blocks[0].mode, blocks[0].body
 }
 
-// Remove only the marked lines. Surrounding whitespace belongs to the user.
-func removeGuidance(content, want string) (string, error) {
-	switch state := Inspect(content, want); state {
+// removeIn removes only the marked lines, found in view as applyIn does.
+// Surrounding whitespace belongs to the user.
+func removeIn(content, view, want string) (string, error) {
+	switch state := Inspect(view, want); state {
 	case StateConfigured, StateOutdated:
 		scope, _, _ := splitWant(want)
 		lines := strings.Split(content, "\n")
-		blocks, _ := parseBlocks(lines)
+		blocks, _ := parseBlocks(strings.Split(view, "\n"))
 		for _, b := range blocks {
 			if b.scope == scope {
 				return strings.Join(append(lines[:b.start], lines[b.end+1:]...), "\n"), nil
