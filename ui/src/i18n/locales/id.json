@@ -3207,6 +3207,8 @@
   "hubs.browse.allTags": "Semua",
   "plugins.roamChoose": "Pilih plugin untuk diaktifkan",
   "plugins.roamSwitchError": "Sumber terpasang. Periksa aktivasi plugin di Pi Roam.",
+  "plugins.roamNotRunning": "Pi Roam sudah terpasang, tetapi tidak berjalan. Jalankan Pi Roam, lalu coba lagi.",
+  "plugins.roamStopped": "Tidak berjalan",
   "plugins.roamAddHelp": "Pi Roam memasang seluruh sumber. Plugin yang tidak dipilih dapat berjalan sebelum dinonaktifkan. Kode server dapat mengakses semua data instans default.",
   "plugins.roamRequires": "Pilih plugin yang diperlukan atau aktifkan dependensi terlebih dahulu di Pi Roam.",
   "plugins.roamInvalid": "Masukkan owner/repo, URL HTTPS atau git: tanpa kredensial, paket npm:, atau jalur folder absolut.",

@@ -3207,6 +3207,8 @@
   "hubs.browse.allTags": "全部",
   "plugins.roamChoose": "选择要启用的插件",
   "plugins.roamSwitchError": "来源已安装，请在 Pi Roam 确认插件启用状态。",
+  "plugins.roamNotRunning": "Pi Roam 已安装，但没有在运行。请先启动 Pi Roam，再重试。",
+  "plugins.roamStopped": "没有在运行",
   "plugins.roamAddHelp": "Pi Roam 会安装整个来源。未勾选的插件可能在关闭前先运行。服务器代码可访问默认实例的所有数据。",
   "plugins.roamRequires": "请勾选依赖的插件，或先在 Pi Roam 中启用缺少的依赖项。",
   "plugins.roamInvalid": "请输入 owner/repo、不含凭据的 HTTPS 或 git: 地址、npm: 包或文件夹绝对路径。",

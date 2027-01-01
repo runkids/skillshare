@@ -179,6 +179,10 @@ mọi thứ đã mới nhất, nút tiêu đề ghi **Tất cả đã mới nh�
 thay vì mở hộp thoại. Khi các plugin duy nhất còn lại là các bản nhập, mà Agent của chính chúng
 kiểm tra, nó ghi **Không có bản cập nhật; các bản nhập không được kiểm tra** thay vào đó; di chuột lên để biết lý do.
 
+Các source Pi Roam cũng nằm trong cùng số đếm và hộp thoại đó. Mỗi source được cập nhật trọn vẹn, cùng
+mọi plugin bên trong, sau các lựa chọn khác. Một source mà Skillshare chưa quản lý, hoặc cần xử lý
+trong Pi Roam trước, được liệt kê dưới **Cập nhật bên trong Agent**.
+
 Claude có thể cập nhật qua CLI gốc của nó. Codex thêm lại plugin từ
 bản chụp đã xem lại, trừ khi nó bị tắt trong Codex, điều mà việc thêm sẽ bật lại
 ; một plugin Codex đã nhập được cập nhật bằng cách nâng cấp marketplace của nó. Cursor và
