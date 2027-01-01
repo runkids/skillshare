@@ -54,8 +54,6 @@ targets:
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
 ```
 
-或者直接重新執行 `skillshare init --force`（Global）或 `skillshare init -p --force`（Project），重新產生帶有 schema 註解的設定檔。
-
 ### 支援的編輯器
 
 | 編輯器 | 需要的擴充套件 |

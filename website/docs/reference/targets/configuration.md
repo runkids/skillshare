@@ -55,8 +55,6 @@ If your config was created before this feature, add the comment as the **first l
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
 ```
 
-Or simply re-run `skillshare init --force` (global) or `skillshare init -p --force` (project) to regenerate the config with the schema comment.
-
 ### Supported editors
 
 | Editor | Extension required |

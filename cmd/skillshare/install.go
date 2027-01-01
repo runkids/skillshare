@@ -46,6 +46,8 @@ type installJSONOutput struct {
 	Error    string                 `json:"error,omitempty"`
 	Warnings []string               `json:"warnings,omitempty"`
 	Planned  *[]installPlannedSkill `json:"planned,omitempty"`
+	CloneURL string                 `json:"clone_url,omitempty"`
+	Branch   string                 `json:"branch,omitempty"`
 	Frozen   []install.FrozenCheck  `json:"frozen,omitempty"`
 }
 
@@ -59,6 +61,8 @@ type installLogSummary struct {
 	FailedSkills    []string
 	Warnings        []string
 	PlannedSkills   []installPlannedSkill
+	CloneURL        string
+	Branch          string
 	TrackedRepo     string   // name of the repo a --track install added or found
 	TrackedAgents   bool     // TrackedRepo is an agent repo
 	SkillsOnly      []string // the skills in the two lists above, once WithAgents
@@ -863,6 +867,8 @@ func installOutputJSON(summary installLogSummary, start time.Time, installErr er
 	if summary.PlannedSkills != nil {
 		output.Planned = &summary.PlannedSkills
 	}
+	output.CloneURL = summary.CloneURL
+	output.Branch = summary.Branch
 	output.Frozen = summary.Frozen
 	if installErr != nil {
 		output.Error = installErr.Error()
