@@ -2054,3 +2054,30 @@ func TestInit_OnlyIgnoredSkillsNotReportedEmpty(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "Skills", "1 ignored")
 }
+
+// A target saved under Mux's name has no path of its own, and must outlive the rename to Xum.
+func TestSync_MuxTargetWithoutPath(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	os.MkdirAll(filepath.Join(sb.Home, ".mux"), 0755)
+	sb.CreateSkill("shared-skill", map[string]string{"SKILL.md": "# Shared Skill"})
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  mux: {}\n")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if !sb.IsSymlink(filepath.Join(sb.Home, ".mux", "skills", "shared-skill")) {
+		t.Error("skill should be synced to ~/.mux/skills")
+	}
+	if _, err := os.Stat(filepath.Join(sb.Home, ".xum")); err == nil {
+		t.Error("~/.xum should not be created before Xum moves ~/.mux there")
+	}
+}
+
+func TestInitProjectDiscover_MuxTargetIsXum(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir()
+	os.MkdirAll(filepath.Join(root, ".xum"), 0755)
+	sb.WriteProjectConfig(root, "targets:\n  - mux\n")
+	result := sb.RunCLIInDir(root, "init", "-p", "--discover", "--select", "xum")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "No new AI tools found")
+}

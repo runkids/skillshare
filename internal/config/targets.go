@@ -823,6 +823,12 @@ func LookupProjectTarget(name string) (TargetConfig, bool) {
 		return target, true
 	}
 
+	// A project saved under Xum's old name keeps the folder its skills are in, which Xum
+	// still reads: moving it would leave the old copies there.
+	if name == "mux" {
+		return TargetConfig{Path: normalizeTargetPath(".mux/skills")}, true
+	}
+
 	// Fallback: check aliases (backward compat — remove once safe)
 	specs, err := loadTargetSpecs()
 	if err != nil {
@@ -838,8 +844,16 @@ func LookupProjectTarget(name string) (TargetConfig, bool) {
 
 // LookupGlobalTarget returns the known global target config for a name.
 func LookupGlobalTarget(name string) (TargetConfig, bool) {
-	targets := DefaultTargets()
-	target, ok := targets[name]
+	return builtinTarget(DefaultTargets(), name)
+}
+
+// builtinTarget finds name in the built-in defaults, by alias when it is not there itself.
+func builtinTarget(defaults map[string]TargetConfig, name string) (TargetConfig, bool) {
+	if target, ok := defaults[name]; ok {
+		return target, true
+	}
+	spec, _ := globalSpec(name)
+	target, ok := defaults[spec.Name]
 	return target, ok
 }
 
@@ -1263,6 +1277,16 @@ func toolMove(name string) func(string) string {
 		if os.Getenv("FORGE_CONFIG") == "" && dirExists(normalizeTargetPath("~/forge")) {
 			return func(path string) string {
 				return strings.Replace(path, "~/.forge/", "~/forge/", 1)
+			}
+		}
+		return nil
+	}
+	if name == "xum" {
+		// Xum moves ~/.mux to ~/.xum on its first start, but leaves ~/.mux alone when ~/.xum
+		// already exists. Creating it before then would hide the user's current settings.
+		if dirExists(normalizeTargetPath("~/.mux")) && !dirExists(normalizeTargetPath("~/.xum")) {
+			return func(path string) string {
+				return strings.Replace(path, "~/.xum/", "~/.mux/", 1)
 			}
 		}
 		return nil

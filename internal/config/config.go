@@ -933,10 +933,11 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		target.loadedSkills, target.loadedAgents = target.SkillsConfig().Path, target.AgentsConfig().Path
 		// Fallback to built-in default path for known targets without explicit path
 		if target.SkillsConfig().Path == "" {
-			if def, ok := defaults[name]; ok {
+			if def, ok := builtinTarget(defaults, name); ok {
 				target.EnsureSkills().Path = expandPath(def.Path)
 				// Keep omitted OMP paths and environment defaults derived across saves.
-				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" || followsConfigEnv(name) {
+				tool := CanonicalTargetName(name)
+				if tool == "omp" || targetConfigHome(tool, runtime.GOOS) != "" || followsConfigEnv(tool) {
 					target.derivedSkills = target.SkillsConfig().Path
 				}
 			}
