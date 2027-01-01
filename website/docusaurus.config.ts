@@ -3,6 +3,31 @@ import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import llmsTxtPlugin from './plugins/llms-txt';
 
+// Stock token colors that fall below WCAG AA contrast (4.5:1) on the code backgrounds.
+function withReadableCodeColors(
+  theme: typeof prismThemes.github,
+  overrides: Record<string, string>,
+) {
+  return {
+    ...theme,
+    styles: theme.styles.map((entry) => {
+      const token = entry.types.find((type) => type in overrides);
+      return token
+        ? {...entry, style: {...entry.style, color: overrides[token]}}
+        : entry;
+    }),
+  };
+}
+
+const lightCodeTheme = withReadableCodeColors(prismThemes.github, {
+  comment: '#57606a',
+  variable: '#116b6b',
+});
+
+const darkCodeTheme = withReadableCodeColors(prismThemes.dracula, {
+  comment: '#9aa5ce',
+});
+
 const config: Config = {
   title: 'skillshare',
   tagline: 'Your AI coding setup, everywhere. Manage skills, agents, rules, MCP connections and hooks in one place, with the desktop app or CLI.',
@@ -278,8 +303,8 @@ const config: Config = {
       },
     },
     prism: {
-      theme: prismThemes.github,
-      darkTheme: prismThemes.dracula,
+      theme: lightCodeTheme,
+      darkTheme: darkCodeTheme,
       additionalLanguages: ['bash', 'powershell', 'yaml'],
     },
   } satisfies Preset.ThemeConfig,
