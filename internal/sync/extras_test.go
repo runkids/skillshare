@@ -2088,6 +2088,79 @@ func TestRunExtraTargets_ForceOverAFolder(t *testing.T) {
 	}
 }
 
+// What an extra does to a file depends on the one that ran before it.
+func TestRunExtraTargets_ConversionAfterAnotherExtra(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no cat")
+	}
+	conv := config.ExtraTargetConfig{Extension: "same"}
+	for _, tt := range []struct {
+		name   string
+		links  bool
+		force  bool
+		first  config.ExtraTargetConfig // delivers x.md, as does then
+		then   config.ExtraTargetConfig
+		before string // what is at x.md: an output of then, or a folder of the user's
+		want   [2]int // synced by each
+	}{
+		{"a link replaces the output", true, false, config.ExtraTargetConfig{}, conv, "output", [2]int{1, 0}},
+		{"a copy replaces the output", false, false, config.ExtraTargetConfig{}, conv, "output", [2]int{1, 0}},
+		{"a copy target keeps the output", true, false, config.ExtraTargetConfig{Mode: "copy"}, conv, "output", [2]int{0, 1}},
+		{"a conversion replaces the folder", true, true, conv, config.ExtraTargetConfig{}, "folder", [2]int{1, 1}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.links && !CanCreateFileLink() {
+				t.Skip("file links unavailable")
+			}
+			defer SetFileLinksForTest(tt.links)()
+			a, tgt := setupExtrasTest(t, map[string]string{"x.md": "first"})
+			b := t.TempDir()
+			mustWrite(t, filepath.Join(b, "x.md"), "then")
+			tt.first.Path, tt.then.Path = tgt, tgt
+			opts := ExtraRunOptions{Force: tt.force, ResolvePath: config.ExpandPath, ResolveExtension: func(ext string) (*ExtensionSpec, error) {
+				if ext == "" {
+					return nil, nil
+				}
+				return &ExtensionSpec{Run: []string{"cat"}}, nil
+			}}
+			run := func(name, src string, target config.ExtraTargetConfig) *ExtraResult {
+				return RunExtraTargets(config.ExtraConfig{Name: name, Targets: []config.ExtraTargetConfig{target}}, src, opts).Targets[0].Result
+			}
+			if tt.before == "folder" {
+				mustWrite(t, filepath.Join(tgt, "x.md", "mine.txt"), "")
+			} else {
+				run("then", b, tt.then)
+			}
+			for _, dryRun := range []bool{true, false} {
+				opts.DryRun, opts.Previewed = dryRun, map[string]bool{}
+				first, then := run("first", a, tt.first), run("then", b, tt.then)
+				if got := [2]int{first.Synced, then.Synced}; got != tt.want || len(first.Errors)+len(then.Errors) != 0 {
+					t.Errorf("dry run %v: synced %v, want %v; %+v %+v", dryRun, got, tt.want, first, then)
+				}
+			}
+		})
+	}
+}
+
+// A conversion leaves a flattened copy to the extra that still delivers it, also
+// when that one has not synced a change of the source yet.
+func TestSyncExtraTransform_LeavesAFlattenedCopyOfAnotherExtra(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	a, tgt := setupExtrasTest(t, map[string]string{"sub/x.md": "old"})
+	if _, err := syncExtraDir(a, tgt, "merge", config.ExtraTargetConfig{Flatten: true}, nil, ExtraSyncOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(a, "sub", "x.md"), "new")
+	b := t.TempDir()
+	mustWrite(t, filepath.Join(b, "x.md"), "converted")
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}}
+	for _, dryRun := range []bool{true, false} {
+		if r, err := syncExtraDir(b, tgt, "copy", config.ExtraTargetConfig{Extension: "same"}, spec, ExtraSyncOptions{DryRun: dryRun}); err != nil || r.Skipped != 1 {
+			t.Errorf("dry run %v: %+v, %v; want the copy kept", dryRun, r, err)
+		}
+	}
+}
+
 // A dry run never runs the extension, but counts what the sync then does.
 func TestRunExtraTargets_ConversionPreview(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -2108,6 +2181,10 @@ func TestRunExtraTargets_ConversionPreview(t *testing.T) {
 		switch there {
 		case "a leftover copy", "a current output":
 			err = os.Remove(filepath.Join(old, "x.md"))
+		case "a copy whose source is missing":
+			err = os.Rename(old, old+"-gone")
+		case "a copy whose source is empty":
+			err = errors.Join(os.Remove(filepath.Join(old, "x.md")), os.Remove(filepath.Join(old, "stay.md")))
 		case "an edited copy":
 			err = errors.Join(os.Remove(filepath.Join(old, "x.md")), os.WriteFile(filepath.Join(tgt, "x.md"), []byte("mine"), 0644))
 		}
@@ -2125,6 +2202,8 @@ func TestRunExtraTargets_ConversionPreview(t *testing.T) {
 		{"a current output", 1, "converted"},
 		{"an edited copy", 0, "mine"},
 		{"a copy still in use", 0, "old"},
+		{"a copy whose source is missing", 0, "old"},
+		{"a copy whose source is empty", 0, "old"},
 	} {
 		t.Run(tt.there, func(t *testing.T) {
 			src, tgt := setup(t, tt.there)
