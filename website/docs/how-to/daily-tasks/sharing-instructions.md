@@ -223,7 +223,7 @@ Under that line, a file that [needs you](#manage-one-shared-file) has a line of 
 - If one target fails, for example because its file is not UTF-8, its row says why and the others are
   still written.
 
-**Reading path** in the **⋯** menu draws how the targets get to the file.
+**Reading path**, beside **Choose targets**, draws how the targets get to the file.
 
 Some targets are special:
 
@@ -303,7 +303,7 @@ that read only part of a long file. Press ⌘S (Ctrl+S) to save. The previous ve
 backed up, and targets in `copy` mode get the new content too; the message after
 saving names them.
 
-The **⋯** menu also copies the file's path or deletes the shared file.
+The **⋯** menu copies the file's path or deletes the shared file.
 
 ### Restore and delete
 

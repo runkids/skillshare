@@ -225,7 +225,7 @@ File đã chọn là một phần của URL
 - Nếu một target thất bại, ví dụ vì file của nó không phải UTF-8, hàng của nó cho biết lý do và các target
   khác vẫn được ghi.
 
-**Đường đọc** trong menu **⋯** vẽ cách các target đi tới file.
+**Đường đọc**, bên cạnh **Chọn target**, vẽ cách các target đi tới file.
 
 Một số target là trường hợp đặc biệt:
 
@@ -306,7 +306,7 @@ chỉ đọc một phần của một file dài. Nhấn ⌘S (Ctrl+S) để lưu
 backup, và các target ở chế độ `copy` cũng nhận nội dung mới; thông điệp sau khi
 lưu nêu tên chúng.
 
-Menu **⋯** cũng sao chép đường dẫn của file hoặc xóa file dùng chung.
+Menu **⋯** sao chép đường dẫn của file hoặc xóa file dùng chung.
 
 ### Restore và xóa {#restore-and-delete}
 

@@ -250,6 +250,13 @@ describe('Choosing who reads a file', () => {
     expect(await screen.findByText(line)).toBeInTheDocument();
   });
 
+  it('draws how the targets get to the file from the line about them', async () => {
+    serve(target('gemini', { assigned: [reads('symlink')] }));
+    renderAt('/extras?tab=instructions');
+    await userEvent.click(await screen.findByRole('button', { name: 'Reading path' }));
+    expect(await screen.findByRole('dialog', { name: 'Reading path' })).toBeInTheDocument();
+  });
+
   it('says where a file is that only a folder has, not that nothing uses it', async () => {
     vi.mocked(api.listSharedInstructions).mockResolvedValue({
       files: [

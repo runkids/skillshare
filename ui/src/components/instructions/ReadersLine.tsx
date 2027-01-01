@@ -18,6 +18,7 @@ export default function ReadersLine({
   file,
   targets,
   busy,
+  onPath,
   onPick,
   onSync,
   onResolve,
@@ -25,6 +26,8 @@ export default function ReadersLine({
   file: SharedInstructionsFile;
   targets: SharedInstructionsTarget[];
   busy: boolean;
+  /** Draws how the targets get to the file. */
+  onPath: () => void;
   /** Opens the list, or the file of one reader. */
   onPick: (key?: string) => void;
   onSync: (readers: Reader[]) => void;
@@ -73,9 +76,14 @@ export default function ReadersLine({
               ? t('instructions.who.folders', { names: names(folders) })
               : t('instructions.reads.none')}
         </h3>
-        <Button variant="secondary" size="sm" onClick={() => onPick()}>
-          {t('instructions.who.open')}
-        </Button>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={onPath}>
+            {t('readingPath.title')}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => onPick()}>
+            {t('instructions.who.open')}
+          </Button>
+        </span>
       </div>
       {late.length > 0 && (
         <div className="ss-reads warn">

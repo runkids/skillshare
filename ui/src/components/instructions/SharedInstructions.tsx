@@ -9,7 +9,6 @@ import {
   FileText,
   NotebookText,
   Plus,
-  Route,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -434,6 +433,7 @@ function FilePanel({
 
       <ReadersLine
         file={file}
+        onPath={onPath}
         targets={targets}
         busy={busy}
         onPick={(start) => setPicking({ start })}
@@ -593,12 +593,6 @@ function FilePanel({
         anchorPoint={menu ?? undefined}
         onClose={() => setMenu(null)}
         items={[
-          {
-            key: 'path',
-            label: t('readingPath.title'),
-            icon: <Route size={14} />,
-            onSelect: onPath,
-          },
           {
             key: 'copy',
             label: t('instructions.shared.copyPath'),
