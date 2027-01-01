@@ -377,7 +377,7 @@ Trước khi lọc văn bản, audit kiểm tra 512 byte đầu tiên của mỗ
 | `--profile` `<p>` | Thiết lập sẵn hồ sơ audit: `default`, `strict`, `permissive` |
 | `--dedupe` `<mode>` | Chế độ khử trùng lặp: `legacy`, `global` (mặc định) |
 | `--analyzer` `<id>` | Chỉ chạy bộ phân tích được chỉ định (có thể lặp lại). ID: `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill` |
-| `--format` `<f>` | Định dạng đầu ra: `text` (mặc định), `json`, `sarif`, `markdown`. JSON thêm `warnings` và `incomplete: true` khi một [link source được đi theo](../targets/configuration.md#follow_source_links) không thể đọc được, để một lần quét một phần không bị nhầm là đầy đủ; Markdown liệt kê các liên kết đó dưới **Link source không được đi theo**, và dòng tóm tắt TUI đếm chúng |
+| `--format` `<f>` | Định dạng đầu ra: `text` (mặc định), `json`, `sarif`, `markdown`. URI artifact trong SARIF là đường dẫn được mã hóa phần trăm tính từ đỉnh của git repository đang quét (`skills/one/SKILL.md`, `skills/my%20docs/run%20%231.md`), còn skill nằm ngoài repository giữ đường dẫn trong thư mục skill. JSON thêm `warnings` và `incomplete: true` khi một [link source được đi theo](../targets/configuration.md#follow_source_links) không thể đọc được, để một lần quét một phần không bị nhầm là đầy đủ; Markdown liệt kê các liên kết đó dưới **Link source không được đi theo**, và dòng tóm tắt TUI đếm chúng |
 | `--json` | Đầu ra JSON (**đã lỗi thời**: dùng `--format json`) |
 | `--yes`, `-y` | Bỏ qua lời nhắc xác nhận quét lớn (tự động xác nhận) |
 | `--quiet`, `-q` | Chỉ hiển thị skill có phát hiện + tóm tắt (ẩn các dòng ✓ sạch) |

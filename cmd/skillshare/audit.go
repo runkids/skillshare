@@ -11,6 +11,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
@@ -354,7 +355,8 @@ func cmdAudit(args []string) (err error) {
 
 	switch opts.Format {
 	case formatSARIF:
-		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures, BuiltinRulesOff: summary.BuiltinRulesOff})
+		repoRoot := sarifRepoRoot(results)
+		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures, BuiltinRulesOff: summary.BuiltinRulesOff, RepoRoot: repoRoot})
 		out, _ := json.MarshalIndent(log, "", "  ")
 		fmt.Println(string(out))
 	case formatJSON:
@@ -380,6 +382,29 @@ func cmdAudit(args []string) (err error) {
 		os.Exit(1)
 	}
 	return nil
+}
+
+// sarifRepoRoot is the top of the git work tree the scanned files are in, for
+// SARIF artifact URIs that GitHub Code Scanning resolves from the repository
+// root. An audit scans one source, so the first result's location decides; a
+// skill or agent outside that work tree keeps its path inside its own folder.
+// Empty outside a work tree, or without git, so every URI stays relative to
+// the skill folder as before.
+func sarifRepoRoot(results []*audit.Result) string {
+	for _, r := range results {
+		if r.ScanTarget == "" {
+			continue
+		}
+		dir := r.ScanTarget
+		if info, err := os.Stat(dir); err == nil && !info.IsDir() {
+			dir = filepath.Dir(dir)
+		}
+		if top, ok := gitops.TopLevel(dir); ok {
+			return top
+		}
+		return ""
+	}
+	return ""
 }
 
 func projectAuditConfig(project *config.ProjectConfig) config.AuditConfig {

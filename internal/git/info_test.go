@@ -1346,3 +1346,29 @@ func TestFetchWithEnvRedactsCredentials(t *testing.T) {
 		t.Fatal("expected sanitized fetch diagnostic")
 	}
 }
+
+func TestTopLevel(t *testing.T) {
+	repo := initTestRepo(t)
+	sub := filepath.Join(repo, "skills", "one")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	top, ok := TopLevel(sub)
+	if !ok {
+		t.Fatal("TopLevel said a folder in the repo is not in a work tree")
+	}
+	if !sameDir(top, repo) {
+		t.Fatalf("TopLevel(%s) = %q, want %q", sub, top, repo)
+	}
+	if top, ok := TopLevel(t.TempDir()); ok || top != "" {
+		t.Fatalf("TopLevel outside a repo = %q, %v; want \"\", false", top, ok)
+	}
+}
+
+// sameDir compares two paths as directories, allowing for each spelling of
+// the temp directory (on Windows, a short 8.3 name and its long form).
+func sameDir(a, b string) bool {
+	ai, aErr := os.Stat(a)
+	bi, bErr := os.Stat(b)
+	return aErr == nil && bErr == nil && os.SameFile(ai, bi)
+}

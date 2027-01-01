@@ -518,6 +518,8 @@ JSON/SARIF 출력의 각 finding에는 다음이 포함됩니다:
 
 SARIF 출력에서 `ruleId`는 SARIF의 `ruleId` 필드에 매핑되며, `fingerprint`는 각 결과의 `fingerprints` 속성에 포함됩니다. `severityContext`는 각 결과의 `properties`에 포함됩니다.
 
+SARIF 결과의 `artifactLocation.uri`는 스캔 대상 git 저장소의 최상위부터 시작하는 퍼센트 인코딩된 경로입니다(예: `skills/one/SKILL.md`, `skills/my%20docs/run%20%231.md`). 그래서 GitHub Code Scanning이 결과를 해당 파일에 연결합니다. 저장소 밖의 skill이나 agent, 저장소 밖에서의 스캔은 기존대로 skill 폴더 안의 경로를 유지하며 JSON 보고서의 `file` 필드도 같습니다.
+
 ## 참고
 
 - [`audit`](/docs/reference/commands/audit) — CLI 명령 참조
