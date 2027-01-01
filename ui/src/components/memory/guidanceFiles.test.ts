@@ -85,6 +85,26 @@ it('counts older guidance as read, and a file nobody connected as no problem', (
   ).toMatchObject({ reading: ['claude', 'codex', 'zed'], total: 5, attention: 2 });
 });
 
+it('leaves out a tool that is not a target until it has guidance', () => {
+  const rider_path = '~/.agents/skills';
+  const summary = guidanceSummary([
+    ...shared.slice(0, 2),
+    { name: 'zed', rider_path, state: 'unconfigured', file: '/z/AGENTS.md' },
+    { name: 'amp', rider_path, state: 'broken', detail: 'unsupported', file: '/a/AGENTS.md' },
+    { name: 'grok', rider_path, state: 'outdated', mode: 'passive', file: '/k/AGENTS.md' },
+  ]);
+  expect(summary).toMatchObject({ reading: ['claude', 'codex', 'grok'], total: 3 });
+  expect(summary.open.map((row) => row.targets)).toEqual([['grok']]);
+});
+
+it('treats a file as a target’s as soon as one target reads it', () => {
+  const [file] = guidanceFiles([
+    { name: 'zed', rider_path: '~/.agents/skills', state: 'unconfigured', file: '/s/AGENTS.md' },
+    { name: 'codex', state: 'unconfigured', file: '/s/AGENTS.md' },
+  ]);
+  expect(file.riderPath).toBeUndefined();
+});
+
 it('counts a target that reads a changed file another way among the affected ones, once', () => {
   const [, gemini] = guidanceFiles(shared);
   const warnings = [

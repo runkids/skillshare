@@ -51,6 +51,8 @@ Dòng ở đầu tab Bộ nhớ cho biết có bao nhiêu target đọc các ghi
   không chắc chắn, cập nhật một ghi chú hiện có thay vì thêm một bản trùng lặp, và cho bạn biết
   nó đã lưu gì.
 
+Một công cụ không phải target của bạn vẫn có thể đọc skill, khi nó đọc `~/.agents/skills` của target universal. Skillshare không tính và không chọn sẵn công cụ đó. Để kết nối, hãy chọn nó trong nhóm cuối cùng của hộp thoại, **Không phải target của bạn, nhưng cũng đọc ~/.agents/skills**.
+
 Các công cụ đọc cùng một file dùng chung một khối, vì vậy chuyển đổi một công cụ sẽ chuyển đổi tất cả chúng.
 Dùng **Cài đặt** để thay đổi chế độ hoặc **Loại bỏ hướng dẫn** để ngắt kết nối một nhóm dùng chung.
 

@@ -56,6 +56,8 @@ The line at the top of the Memory tab says how many targets read the notes. A fi
   unsure, updates an existing note instead of adding a duplicate, and tells you
   what it saved.
 
+A tool that is not one of your targets can read your skills too, when it reads the universal target's `~/.agents/skills`. Skillshare does not count it or select it for you. To connect one, choose it in the last group of the dialog, **Not your targets, but they also read ~/.agents/skills**.
+
 Tools that read the same file share one block, so switching one switches them all.
 Use **Settings** to change modes or **Remove guidance** to disconnect a shared group.
 

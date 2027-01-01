@@ -40,7 +40,7 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 		return in, nil
 	}
 	for _, t := range s.instructionTargets() {
-		reader := memory.GuidanceReader{Name: t.Name, MaxChars: t.MaxChars}
+		reader := memory.GuidanceReader{Name: t.Name, RiderPath: t.RiderPath, MaxChars: t.MaxChars}
 		own := memory.GuidanceSource{Read: t.Path, Live: true}
 		firstImport := 0
 		for _, a := range t.Assigned {

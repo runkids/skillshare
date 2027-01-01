@@ -43,10 +43,11 @@ type GuidanceSource struct {
 // GuidanceReader is one target and the chain of files it reads. Sources holds
 // at least one file, and Dest indexes one of them.
 type GuidanceReader struct {
-	Name     string
-	Sources  []GuidanceSource
-	Dest     int // the source that receives a new block
-	MaxChars int
+	Name      string
+	RiderPath string // see GuidanceTarget.RiderPath
+	Sources   []GuidanceSource
+	Dest      int // the source that receives a new block
+	MaxChars  int
 }
 
 // GuidanceInput is what the caller resolved from its config: the memory
@@ -62,11 +63,14 @@ type GuidanceInput struct {
 }
 
 type GuidanceTarget struct {
-	Name   string `json:"name"`
-	State  string `json:"state"`            // unconfigured, configured, outdated or broken
-	File   string `json:"file,omitempty"`   // where the block is, or would be written
-	Detail string `json:"detail,omitempty"` // why broken: modified, malformed, mixed_modes, not_synced, unreadable or unsupported
-	Mode   string `json:"mode,omitempty"`   // passive or active, when a block is found
+	Name string `json:"name"`
+	// RiderPath marks a tool that is not a configured target. It is the skills folder
+	// of the target that led to it, which the tool reads too.
+	RiderPath string `json:"rider_path,omitempty"`
+	State     string `json:"state"`            // unconfigured, configured, outdated or broken
+	File      string `json:"file,omitempty"`   // where the block is, or would be written
+	Detail    string `json:"detail,omitempty"` // why broken: modified, malformed, mixed_modes, not_synced, unreadable or unsupported
+	Mode      string `json:"mode,omitempty"`   // passive or active, when a block is found
 	// Blocks lists the files that hold a block when there are several.
 	Blocks []GuidanceBlock `json:"blocks,omitempty"`
 }
@@ -195,7 +199,7 @@ func GuidanceStatus(in GuidanceInput) []GuidanceTarget {
 func guidanceSites(in GuidanceInput) []guidanceSite {
 	out := make([]guidanceSite, 0, len(in.Readers))
 	for _, r := range in.Readers {
-		site := guidanceSite{GuidanceTarget: GuidanceTarget{Name: r.Name}, sources: slices.Clone(r.Sources), dest: r.Dest, maxChars: r.MaxChars}
+		site := guidanceSite{GuidanceTarget: GuidanceTarget{Name: r.Name, RiderPath: r.RiderPath}, sources: slices.Clone(r.Sources), dest: r.Dest, maxChars: r.MaxChars}
 		for i, src := range site.sources {
 			if src.Write != "" {
 				continue

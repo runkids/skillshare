@@ -3921,6 +3921,7 @@
   "instructions.who.title": "谁来读 {name}？",
   "instructions.who.all": "全部",
   "instructions.who.folder": "其他文件夹…",
+  "instructions.who.outside": "不是你的目标，但也会读取 {path}",
   "instructions.who.apply": "应用",
   "instructions.who.backup": "应用前会先备份",
   "instructions.who.leaves": "不再读取 {name}",

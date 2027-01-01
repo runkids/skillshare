@@ -3921,6 +3921,7 @@
   "instructions.who.title": "{name}을(를) 누가 읽나요?",
   "instructions.who.all": "전체",
   "instructions.who.folder": "다른 폴더…",
+  "instructions.who.outside": "대상은 아니지만 {path}도 읽습니다",
   "instructions.who.apply": "적용",
   "instructions.who.backup": "적용하기 전에 백업합니다",
   "instructions.who.leaves": "{name}을(를) 더 이상 읽지 않음",

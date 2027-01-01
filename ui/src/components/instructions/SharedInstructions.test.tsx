@@ -671,3 +671,40 @@ it('keeps the edit that is open when the list cannot be read again', async () =>
     '# personal\nMy draft',
   );
 });
+
+describe('A tool that is not a target', () => {
+  const target = (name: string, more: Partial<SharedInstructionsTarget> = {}) => ({
+    name,
+    path: `/h/${name}/AGENTS.md`,
+    import: false,
+    exists: false,
+    assigned: [],
+    ...more,
+  });
+  beforeEach(() => {
+    vi.mocked(api.listSharedInstructions).mockResolvedValue({
+      files: [shared('personal')],
+      targets: [
+        target('codex'),
+        target('zed', { rider_of: 'universal', rider_path: '~/.agents/skills' }),
+      ],
+      file_links: true,
+    });
+  });
+
+  it('is not ticked for a new file', async () => {
+    renderAt('/?tab=instructions', true);
+    expect(await screen.findByRole('checkbox', { name: 'codex' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'zed' })).not.toBeChecked();
+  });
+
+  it('is left out of All', async () => {
+    vi.mocked(api.previewSharedAssign).mockResolvedValue({ changes: [], token: 't' });
+    const user = userEvent.setup();
+    renderAt('/?tab=instructions&file=personal');
+    await user.click(await screen.findByRole('button', { name: en['instructions.who.open'] }));
+    await user.click(screen.getByRole('checkbox', { name: en['instructions.who.all'] }));
+    expect(screen.getByRole('checkbox', { name: /codex/i })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /zed/i })).not.toBeChecked();
+  });
+});

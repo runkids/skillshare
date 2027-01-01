@@ -3921,6 +3921,7 @@
   "instructions.who.title": "{name} を読み込むのは？",
   "instructions.who.all": "すべて",
   "instructions.who.folder": "別のフォルダー…",
+  "instructions.who.outside": "ターゲットではありませんが、{path} も読みます",
   "instructions.who.apply": "適用",
   "instructions.who.backup": "適用前にバックアップします",
   "instructions.who.leaves": "{name} を読み込まなくなります",

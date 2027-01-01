@@ -111,8 +111,9 @@ In global mode, universal's **AGENTS.md** tab lists the files it manages on the
 left: universal's own file first, then these tools when they are installed, which
 skillshare tells by their folder, such as `~/.codex` or `~/.gemini`. Each row shows
 whether the file exists yet. Pick one to see and edit its own file; the choice is
-kept in the URL as `?tool=<name>`. They also appear in the shared
-AGENTS.md list under **Extras**, so you can connect a shared file to them. Their
+kept in the URL as `?tool=<name>`. In the
+shared AGENTS.md dialogs under **Extras**, they are a group of their own after your
+targets and are never selected for you; select one to connect a shared file to it. Their
 file location can't be changed, because they have no target entry to store it in.
 A tool that isn't listed can be added as its own target.
 
