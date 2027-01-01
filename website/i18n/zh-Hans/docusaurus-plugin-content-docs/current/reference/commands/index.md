@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: 按你想做的事找到对应的 skillshare 命令，并按类别列出全部 CLI 命令，从 init、sync 到 mcp、hooks、plugin 和 extras。
 ---
 
 # 命令
@@ -20,8 +21,10 @@ skillshare 全部命令的完整参考。
 | 搜索社区 Skill | [`search`](./search.md) |
 | 更新已安装的 Skill | 先用 [`check`](./check.md) 再用 [`update`](./update.md) |
 | 临时隐藏一个 Skill 而不删除它 | [`enable` / `disable`](./enable.md) |
+| 把已安装的 Skill 移到文件夹中 | [`move`](/docs/reference/commands/move) |
 | 用 git 保存或同步变更 | [`commit`](./commit.md) / [`push`](./push.md) / [`pull`](./pull.md) |
 | 一次性为每个工具设置 MCP server | [`mcp`](./mcp.md) |
+| 跨工具管理原生 hooks | [`hooks`](./hooks.md) |
 | 在受支持的工具间管理完整的插件 | [`plugin`](./plugin.md) |
 | 管理非 Skill 资源（rules、commands） | [`extras`](./extras.md) |
 | 管理单文件 `.md` Agent | 大多数命令支持 `agents`；`install`、`enable` 和 `disable` 使用 `--kind agent` — 参见 [Agents](/docs/understand/agents) |
@@ -37,8 +40,9 @@ skillshare 全部命令的完整参考。
 | Category | Commands |
 |----------|----------|
 | **Core** | `init`、`install`、`uninstall`、`link`、`unlink`、`list`、`search`、`sync`、`status` |
-| **Skill Management** | `new`、`check`、`update`、`upgrade`、`enable`、`disable` |
+| **Skill Management** | `new`、`check`、`update`、`upgrade`、`enable`、`disable`、`move` |
 | **MCP Connections** | `mcp`（`add`、`edit`、`import`、`list`、`remove`、`restore`）、`sync mcp` |
+| **Hooks** | `hooks`（`list`、`add`、`edit`、`import`、`enable`、`disable`、`remove`、`sync`、`restore`、`external`、`blocked`） |
 | **Plugin Management** | `plugin`（`list`、`discover`、`add`、`import`、`unimport`、`inspect`、`sync`、`check`、`update`、`enable`、`disable`、`remove`、`prune`） |
 | **Target Management** | `target`、`run`、`project`、`diff` |
 | **Extras Management** | `extras`（`init`、`list`、`remove`、`collect`） |
@@ -71,6 +75,7 @@ skillshare 全部命令的完整参考。
 | [updates](/docs/reference/commands/updates) | 控制自动版本检查与更新通知 |
 | [upgrade](./upgrade.md) | 升级 CLI 或内置 Skill |
 | [enable / disable](./enable.md) | 临时启用或禁用 Skill |
+| [move](/docs/reference/commands/move) | 移动已安装的 Skill 或文件夹，并保留安装记录 |
 
 ## Target 管理
 
@@ -87,7 +92,7 @@ skillshare 全部命令的完整参考。
 |---------|-------------|
 | [extras](./extras.md) | 管理非 Skill 资源（rules、commands、prompts） |
 
-## MCP 与 Plugin
+## MCP、Hooks 与 Plugin
 
 | Command | Description |
 |---------|-------------|
