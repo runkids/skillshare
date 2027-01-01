@@ -10,6 +10,7 @@ Check for available updates to tracked repositories and installed skills without
 ```bash
 skillshare check                      # Check all repos and skills
 skillshare check my-skill             # Check a single skill
+skillshare check ./my-skill           # Check only the one at the top of the source
 skillshare check a b c                # Check multiple skills
 skillshare check --group frontend     # Check all skills in frontend/
 skillshare check x -G backend         # Mix names and groups

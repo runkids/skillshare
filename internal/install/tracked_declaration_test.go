@@ -168,7 +168,7 @@ func TestFindTrackedDeclaration(t *testing.T) {
 		input, want string
 		exact       bool
 	}{
-		{"./_absent/", "_absent", true}, {"team", "org/_team", false}, {"org/team", "org/_team", false},
+		{"./_absent/", "_absent", true}, {"team", "org/_team", false}, {"org/team", "org/_team", false}, {"./team", "", false}, {"./absent", "_absent", false},
 		{"_folder", "_folder", true}, {"_link", "_link", true}, {"_checkout", "", false}, {"_checkout-link", "", false}, {"missing", "", false},
 	} {
 		name, exact, err := FindTrackedDeclaration(src, store, tc.input)

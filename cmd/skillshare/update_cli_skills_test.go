@@ -122,3 +122,22 @@ func TestSetUpCLISkills_OneFailingCLIDoesNotStopTheOthers(t *testing.T) {
 		t.Fatalf("rex was not set up: %+v", entry)
 	}
 }
+
+// ./name must not offer to replace a namesake in a folder.
+func TestUpdateOptions_SelectsExplicitRoot(t *testing.T) {
+	for _, tc := range []struct {
+		name, rel string
+		want      bool
+	}{
+		{"./notes", "notes", true},
+		{"./notes", "team/notes", false},
+		{"./team", "team/notes", true},
+		{"./no*", "team/notes", false},
+		{"notes", "team/notes", true},
+		{"no*", "team/notes", true},
+	} {
+		if got := (&updateOptions{names: []string{tc.name}}).selects(tc.rel); got != tc.want {
+			t.Errorf("%s selects %s = %v, want %v", tc.name, tc.rel, got, tc.want)
+		}
+	}
+}

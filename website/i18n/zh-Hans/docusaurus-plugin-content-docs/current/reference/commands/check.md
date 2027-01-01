@@ -9,6 +9,7 @@ sidebar_position: 3
 ```bash
 skillshare check                      # 检查所有仓库和 skills
 skillshare check my-skill             # 检查单个 skill
+skillshare check ./my-skill           # 仅检查 source 顶层的那个
 skillshare check a b c                # 检查多个 skills
 skillshare check --group frontend     # 检查 frontend/ 中的所有 skill
 skillshare check x -G backend         # 混合使用名称和 group

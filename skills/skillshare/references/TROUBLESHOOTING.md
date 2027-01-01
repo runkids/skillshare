@@ -24,7 +24,7 @@ make the default `~/.config/skillshare/skills` path incorrect.
 | Target differs from source | Inspect `diff`; decide whether to distribute source with `sync` or collect target-local changes with `collect`. |
 | Audit blocks install/update | Read findings and the effective threshold. Fix the issue or use an explicitly intended override; do not automatically retry with `--force`. |
 | Accidentally uninstalled | Find the item in skill/agent trash, restore it, then sync the same resource. |
-| Ambiguous short name | Use the full source-relative name shown by `list`. |
+| Ambiguous short name | Use the full source-relative name shown by `list`. For an item at the top of the source, `check`, `update` and `uninstall` take `./name`. |
 | Git push/pull fails | Inspect the configured `git_root`, repository status, remote, and exact error. See [sync.md](sync.md). |
 | `files are here, Git data (.git) is missing` | Run `skillshare install -g` (or `-p`). If it reports `files differ from upstream`, make the listed files match upstream and run it again; adding `--force` to that command does not help. If the repo was installed from a subdirectory, do not make its files match the whole repo; reinstall it with `skillshare install <url>//<subdir> --track --name <name> --force`. See [install.md](install.md). |
 | MCP conflict | Inspect `mcp --json`; use the import/replacement workflow in [mcp.md](mcp.md). Ordinary `sync --force` is not an MCP override. |

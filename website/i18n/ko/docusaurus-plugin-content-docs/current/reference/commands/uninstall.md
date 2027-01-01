@@ -10,11 +10,14 @@ source 디렉터리에서 하나 이상의 skill 또는 tracked repository를 �
 
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
+skillshare uninstall ./my-skill            # Remove only the one at the top of the source
 skillshare uninstall a b c --force         # Remove multiple skills at once
 skillshare uninstall --all                 # Remove all enabled skills
 skillshare uninstall --group frontend      # Remove all skills in a group
 skillshare uninstall team-repo             # Remove tracked repository (_ prefix optional)
 ```
+
+`./name`을 쓰면 소스 최상위의 `name` 폴더가 tracked 저장소 `_name`보다 우선합니다.
 
 ## 언제 사용하나요
 

@@ -140,7 +140,7 @@ func handleTrackedRepoInstall(source *install.Source, cfg *config.Config, opts i
 				next = append(next, "skillshare sync", "link them into your targets")
 			}
 			// --into places the repo in a folder; update takes the path from the source root.
-			next = append(next, "skillshare update "+filepath.ToSlash(filepath.Join(opts.Into, result.RepoName)), "update this repo later")
+			next = append(next, "skillshare update "+suggestedName(trackSourceDir, filepath.ToSlash(filepath.Join(opts.Into, result.RepoName)), cfg.SkillsWalk().Follow), "update this repo later")
 		}
 		ui.Next(next...)
 	}
