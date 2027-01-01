@@ -2551,6 +2551,8 @@
   "sync.row.kept": "Modifié dans la cible. Conservé sauf avec Force",
   "sync.row.emptyFolder": "Vide dans la source, peut-être un disque non connecté. Conservé sauf si vous utilisez Force",
   "sync.row.forceEmptyFolder": "Vide dans la source. Son contenu sera supprimé ici (Force)",
+  "sync.row.missingFolder": "Son dossier source n’existe plus. Conservé sauf si vous utilisez Force",
+  "sync.row.forceMissingFolder": "Son dossier source n’existe plus. Ce qui en provient sera supprimé ici (Force)",
   "sync.row.unreadableFolder": "Illisible dans la source. Conservé, même avec Force. Vérifiez ses autorisations et son disque",
   "sync.row.forceReplace": "Modifié dans la cible. Sera remplacé (Force)",
   "sync.row.linkedElsewhere": "Lien vers un autre emplacement. Conservé sauf avec Force",

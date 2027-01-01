@@ -2474,6 +2474,249 @@ func TestRunExtraTargets_KeepsCopiesOfAnotherExtra(t *testing.T) {
 	}
 }
 
+// Without file links, a copy whose source file is gone is still pruned after the
+// project folder moved, or its .skillshare folder became skillshare.
+func TestRunExtraTargets_CopiesAfterTheProjectMoved(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	for _, tt := range []struct {
+		name, from, to string // the project's folder, relative to one parent
+		oldDir, newDir string
+		target         config.ExtraTargetConfig
+		file, copied   string
+	}{
+		{"moved", "a", "b/c", ".skillshare", ".skillshare", config.ExtraTargetConfig{}, "x.md", "x.md"},
+		{"moved, flatten", "a", "b", ".skillshare", ".skillshare", config.ExtraTargetConfig{Flatten: true}, "sub/x.md", "x.md"},
+		{"visible folder", "a", "a", ".skillshare", "skillshare", config.ExtraTargetConfig{}, "x.md", "x.md"},
+		{"moved, visible folder", "a", "b", ".skillshare", "skillshare", config.ExtraTargetConfig{}, "x.md", "x.md"},
+	} {
+		for _, older := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, manifest of an older version %v", tt.name, older), func(t *testing.T) {
+				_, root := setupExtrasTest(t, nil)
+				write := func(path string) {
+					if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0755), os.WriteFile(path, []byte(path), 0644)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				run := func(project, dir string, dryRun, force bool) *ExtraResult {
+					target := tt.target
+					target.Path = filepath.Join(project, ".claude", "rules")
+					r := RunExtraTargets(config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{target}}, filepath.Join(project, dir, "extras", "rules"), ExtraRunOptions{DryRun: dryRun, Force: force, ProjectRoot: project, ResolvePath: config.ExpandPath}).Targets[0]
+					if r.Err != nil || len(r.Result.Errors) > 0 {
+						t.Fatalf("sync: %v %+v", r.Err, r.Result)
+					}
+					return r.Result
+				}
+				from, to := filepath.Join(root, tt.from), filepath.Join(root, tt.to)
+				source := filepath.Join(from, tt.oldDir, "extras", "rules")
+				write(filepath.Join(from, tt.oldDir, "config.yaml"))
+				write(filepath.Join(source, "stay.md"))
+				write(filepath.Join(source, "edited.md"))
+				write(filepath.Join(source, tt.file))
+				run(from, tt.oldDir, false, false)
+				if older {
+					m, err := ReadManifest(filepath.Join(from, ".claude", "rules"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					m.RelativeDirs = nil
+					if err := WriteManifest(filepath.Join(from, ".claude", "rules"), m); err != nil {
+						t.Fatal(err)
+					}
+					run(from, tt.oldDir, false, false) // records how the target reaches the folder
+				}
+
+				if from != to {
+					if err := errors.Join(os.MkdirAll(filepath.Dir(to), 0755), os.Rename(from, to)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tt.oldDir != tt.newDir {
+					if err := os.Rename(filepath.Join(to, tt.oldDir), filepath.Join(to, tt.newDir)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				edited := filepath.Join(to, ".claude", "rules", "edited.md")
+				mustWrite(t, edited, "mine") // always stays, so it is not counted
+				for _, name := range []string{tt.file, "edited.md"} {
+					if err := os.Remove(filepath.Join(to, tt.newDir, "extras", "rules", name)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if from != to {
+					// The project may also be one that the target folder was copied
+					// into, so its copy stays until --force.
+					for _, dryRun := range []bool{true, false, true, false} {
+						if r := run(to, tt.newDir, dryRun, false); r.Pruned != 0 || !strings.Contains(strings.Join(r.Warnings, "\n"), "kept 1 file from "+source+", which no longer exists") {
+							t.Errorf("dry run %v: want the copy kept with a warning, got %+v", dryRun, r)
+						}
+					}
+				}
+				for _, dryRun := range []bool{true, false} {
+					// The one warning is that file links are unavailable.
+					if r := run(to, tt.newDir, dryRun, from != to); r.Pruned != 1 || len(r.Warnings) != 1 {
+						t.Errorf("dry run %v: want the copy removed, got %+v", dryRun, r)
+					}
+				}
+				if _, err := os.Lstat(filepath.Join(to, ".claude", "rules", tt.copied)); !os.IsNotExist(err) {
+					t.Errorf("the copy is still there: %v", err)
+				}
+				if got := readFile(t, edited); got != "mine" {
+					t.Errorf("the edited copy holds %q", got)
+				}
+				// A sync that changes nothing leaves the manifest as it is.
+				path := filepath.Join(to, ".claude", "rules", ManifestFile)
+				before := readFile(t, path)
+				if run(to, tt.newDir, false, false); readFile(t, path) != before {
+					t.Error("the next sync wrote the manifest again")
+				}
+			})
+		}
+	}
+}
+
+// Two extras that share a folder both still know their files after a move, also
+// one that no longer converts them.
+func TestRunExtraTargets_SharedFolderAfterTheProjectMoved(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no cat")
+	}
+	defer SetFileLinksForTest(false)()
+	_, root := setupExtrasTest(t, nil)
+	source := func(project, name string) string { return filepath.Join(project, ".skillshare", "extras", name) }
+	run := func(project, extension string, force bool) (pruned int) {
+		target := config.ExtraTargetConfig{Path: filepath.Join(project, ".claude", "rules")}
+		opts := ExtraRunOptions{Force: force, ProjectRoot: project, ResolvePath: config.ExpandPath, ResolveExtension: func(ext string) (*ExtensionSpec, error) {
+			if ext == "" {
+				return nil, nil
+			}
+			return &ExtensionSpec{Run: []string{"cat"}}, nil
+		}}
+		for _, name := range []string{"conv", "rules"} {
+			target.Extension = ""
+			if name == "conv" {
+				target.Extension = extension
+			}
+			pruned += RunExtraTargets(config.ExtraConfig{Name: name, Targets: []config.ExtraTargetConfig{target}}, source(project, name), opts).Targets[0].Result.Pruned
+		}
+		return pruned
+	}
+	from, to := filepath.Join(root, "a"), filepath.Join(root, "b")
+	for _, name := range []string{"conv", "rules"} {
+		mustWrite(t, filepath.Join(source(from, name), name+"-stay.md"), name)
+		mustWrite(t, filepath.Join(source(from, name), name+"-drop.md"), name)
+	}
+	run(from, "same", false)
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"conv", "rules"} {
+		if err := os.Remove(filepath.Join(source(to, name), name+"-drop.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if pruned := run(to, "", false); pruned != 0 {
+		t.Errorf("removed %d without --force", pruned)
+	}
+	if pruned := run(to, "", true); pruned != 2 {
+		t.Errorf("removed %d, want the dropped file of each extra", pruned)
+	}
+	m, err := ReadManifest(filepath.Join(to, ".claude", "rules"))
+	if err != nil || len(m.RelativeDirs) != 2 {
+		t.Errorf("want only the two current folders, got %v, %v", m.RelativeDirs, err)
+	}
+	for _, name := range []string{"conv-stay.md", "rules-stay.md"} {
+		if _, err := os.Stat(filepath.Join(to, ".claude", "rules", name)); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// A target folder copied into another project keeps its copies, also when the
+// first project is gone and they may be the only ones.
+func TestRunExtraTargets_KeepsCopiesOfAnotherProject(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	_, root := setupExtrasTest(t, nil)
+	run := func(project string) *ExtraResult {
+		target := config.ExtraTargetConfig{Path: filepath.Join(project, ".claude", "rules")}
+		return RunExtraTargets(config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{target}}, filepath.Join(project, ".skillshare", "extras", "rules"), ExtraRunOptions{ProjectRoot: project, ResolvePath: config.ExpandPath}).Targets[0].Result
+	}
+	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
+	mustWrite(t, filepath.Join(a, ".skillshare", "extras", "rules", "a.md"), "a")
+	mustWrite(t, filepath.Join(b, ".skillshare", "extras", "rules", "b.md"), "b")
+	run(a)
+	if err := os.CopyFS(filepath.Join(b, ".claude"), os.DirFS(filepath.Join(a, ".claude"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, warnings := range []int{1, 2} {
+		// The first is that file links are unavailable.
+		if r := run(b); r.Synced != 1 || r.Pruned != 0 || len(r.Warnings) != warnings {
+			t.Errorf("want b.md synced and a.md kept, got %+v", r)
+		}
+		if err := os.RemoveAll(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A source folder that is a link stays the extra's own when it leads elsewhere.
+func TestRunExtraTargets_PrunesCopiesAfterTheSourceLinkChanged(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	_, root := setupExtrasTest(t, nil)
+	source := filepath.Join(root, "rules")
+	mustWrite(t, filepath.Join(root, "one", "drop.md"), "")
+	mustWrite(t, filepath.Join(root, "two", "stay.md"), "")
+	target := config.ExtraTargetConfig{Path: filepath.Join(root, ".claude", "rules")}
+	pruned := 0
+	for _, dir := range []string{"one", "two"} {
+		_ = os.Remove(source)
+		if err := os.Symlink(filepath.Join(root, dir), source); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		pruned = RunExtraTargets(config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{target}}, source, ExtraRunOptions{ProjectRoot: root, ResolvePath: config.ExpandPath}).Targets[0].Result.Pruned
+	}
+	if pruned != 1 {
+		t.Errorf("removed %d, want drop.md", pruned)
+	}
+}
+
+// A conversion replaces the extra's own copies after .skillshare became
+// skillshare, and the diff says so.
+func TestReplacesExtraCopy_RenamedProjectFolder(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	_, root := setupExtrasTest(t, nil)
+	source := func(dir string) string { return filepath.Join(root, dir, "extras", "rules") }
+	mustWrite(t, filepath.Join(root, ".skillshare", "config.yaml"), "")
+	mustWrite(t, filepath.Join(source(".skillshare"), "x.md"), "x")
+	target := config.ExtraTargetConfig{Path: filepath.Join(root, ".claude", "rules")}
+	RunExtraTargets(config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{target}}, source(".skillshare"), ExtraRunOptions{ProjectRoot: root, ResolvePath: config.ExpandPath})
+	if err := os.Rename(filepath.Join(root, ".skillshare"), filepath.Join(root, "skillshare")); err != nil {
+		t.Fatal(err)
+	}
+	target.Extension = "same"
+	if !ReplacesExtraCopy(target, source("skillshare"), []string{"x.md"})("x.md") {
+		t.Error("the diff takes the copy for another extra's")
+	}
+}
+
+// A source folder that is missing may be on a drive that is not connected, so its
+// copies stay when another extra shares the target.
+func TestRunExtraTargets_KeepsCopiesOfAMissingSource(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	a, tgt := setupExtrasTest(t, map[string]string{"a.md": "a"})
+	b := t.TempDir()
+	mustWrite(t, filepath.Join(b, "b.md"), "b")
+	run := func(src string) int {
+		return RunExtraTargets(config.ExtraConfig{Name: "x", Targets: []config.ExtraTargetConfig{{Path: tgt}}}, src, ExtraRunOptions{ResolvePath: config.ExpandPath}).Targets[0].Result.Pruned
+	}
+	run(a)
+	if err := os.Rename(a, a+"-gone"); err != nil {
+		t.Fatal(err)
+	}
+	if n := run(b); n != 0 {
+		t.Errorf("removed %d copies of a source that is missing", n)
+	}
+}
+
 // A copy made in place of a link goes where the link would: with its target or
 // with the source folder it came from.
 func TestClearExtraTarget_MergeRemovesCopiesOfLinks(t *testing.T) {

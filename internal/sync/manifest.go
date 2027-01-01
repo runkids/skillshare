@@ -33,7 +33,11 @@ type Manifest struct {
 	// extra's link, to the source folder of the extra that made it, so an extra
 	// or agents sharing the target folder leave it alone.
 	SourceDirs map[string]string `json:"source_dirs,omitempty"`
-	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
+	// RelativeDirs maps a folder in SourceDirs to its path from the target folder,
+	// when both are in one project. It tells whose copies they were after the
+	// project moved.
+	RelativeDirs map[string]string `json:"relative_dirs,omitempty"`
+	Naming       map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
 	// Origins maps an entry name to the source path (RelPath) of the skill or
 	// agent it was copied from. A name passes between skills when a
 	// shared name appears or goes, so an unchanged stamp alone is not enough.
@@ -342,6 +346,7 @@ func WriteManifest(targetPath string, m *Manifest) error {
 	if prev, err := ReadManifest(targetPath); err == nil && !prev.UpdatedAt.IsZero() &&
 		maps.Equal(prev.Managed, m.Managed) && maps.Equal(prev.Mtimes, m.Mtimes) &&
 		maps.Equal(prev.Sources, m.Sources) && maps.Equal(prev.SourceDirs, m.SourceDirs) &&
+		maps.Equal(prev.RelativeDirs, m.RelativeDirs) &&
 		maps.Equal(prev.Naming, m.Naming) && maps.Equal(prev.Origins, m.Origins) &&
 		maps.EqualFunc(prev.Executables, m.Executables, slices.Equal[[]string]) &&
 		maps.Equal(prev.Rewritten, m.Rewritten) {

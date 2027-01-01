@@ -218,6 +218,9 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	copies.followNames(outputs, sourcePath, dryRun)
 	if !dryRun {
 		defer func() {
+			if shouldUseRelative(opts.ProjectRoot, sourcePath, targetPath) {
+				copies.recordRelative(sourcePath)
+			}
 			if err := copies.save(); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
 			}
@@ -680,6 +683,9 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		defer claimPreviewed(opts.previewed, sourcePath, at, EffectiveMode(target.Mode), "", force, files)
 	}
 	if copies != nil {
+		if !dryRun && relative {
+			copies.recordRelative(sourcePath)
+		}
 		empty := NewEmptyExtraSources(targetPath, sourcePath)
 		empty.force = force
 		removed, pruneErrors := pruneExtraMerge(sourcePath, targetPath, expected, mode == "merge", copies, empty, dryRun)
@@ -715,8 +721,14 @@ func pruneExtraMerge(sourcePath, targetPath string, expected map[string]bool, li
 	// What another extra converted or copied shares this manifest, and this
 	// extra does not own it. Its own earlier outputs, from before it stopped
 	// using an extension, are pruned.
+	current := expected
 	expected = maps.Clone(expected)
 	copies.keepOtherExtraOutputs(expected, sourcePath)
+	for name, dir := range copies.movedFrom(sourcePath) {
+		if !current[name] && !empty.keepsMoved(dir) {
+			delete(expected, name)
+		}
+	}
 	for key := range copies.m.Origins {
 		expected[filepath.FromSlash(key)] = true
 	}
@@ -1148,7 +1160,7 @@ func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (stri
 				}
 				return path, nil
 			}
-			if dir == sourcePath && copies.owns(parent) {
+			if sameExtraSource(dir, sourcePath) && copies.owns(parent) {
 				return path, nil
 			}
 			if !link {

@@ -2551,6 +2551,8 @@
   "sync.row.kept": "Edited in target. Kept unless you use Force",
   "sync.row.emptyFolder": "Empty in source, maybe a drive that is not connected. Kept unless you use Force",
   "sync.row.forceEmptyFolder": "Empty in source. What it held will be removed here (Force)",
+  "sync.row.missingFolder": "Its source folder no longer exists. Kept unless you use Force",
+  "sync.row.forceMissingFolder": "Its source folder no longer exists. What came from it will be removed here (Force)",
   "sync.row.unreadableFolder": "Cannot be read in source. Kept, also with Force. Check its permissions and its drive",
   "sync.row.forceReplace": "Edited in target. Will be replaced (Force)",
   "sync.row.linkedElsewhere": "Links elsewhere. Kept unless you use Force",

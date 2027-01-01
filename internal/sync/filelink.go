@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
@@ -171,11 +172,68 @@ func (t *copyTracker) followNames(expected map[string]bool, sourceDir string, re
 	}
 }
 
+// movedFrom maps the unedited copies whose recorded source folder is gone, but was
+// where sourceDir is now, seen from the target folder, to that recorded folder:
+// the project moved, or the target folder was copied from one that is gone too.
+func (t *copyTracker) movedFrom(sourceDir string) map[string]string {
+	moved := make(map[string]string)
+	root := utils.ResolveExisting(t.dir)
+	for dir, rel := range t.m.RelativeDirs {
+		if sameExtraSource(dir, sourceDir) || !sameExtraSource(filepath.Join(root, filepath.FromSlash(rel)), sourceDir) {
+			continue
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			continue
+		}
+		for key, d := range t.m.SourceDirs {
+			if name := filepath.FromSlash(key); d == dir && t.owns(name) {
+				moved[name] = dir
+			}
+		}
+	}
+	return moved
+}
+
+// recordRelative remembers how the target folder reaches the extra's source folder.
+func (t *copyTracker) recordRelative(sourceDir string) {
+	rel, err := filepath.Rel(utils.ResolveExisting(t.dir), utils.ResolveExisting(sourceDir))
+	if err != nil {
+		return
+	}
+	rel = filepath.ToSlash(rel)
+	checked := make(map[string]bool)
+	for _, dir := range t.m.SourceDirs {
+		if checked[dir] || t.m.RelativeDirs[dir] == rel {
+			continue
+		}
+		checked[dir] = true
+		if !sameExtraSource(dir, sourceDir) {
+			continue
+		}
+		if t.m.RelativeDirs == nil {
+			t.m.RelativeDirs = make(map[string]string)
+		}
+		t.m.RelativeDirs[dir] = rel
+		t.changed = true
+	}
+}
+
+// sameExtraSource reports whether the recorded folder dir is the source folder of
+// the extra at sourceDir, also from before the project folder was renamed from
+// .skillshare to skillshare.
+func sameExtraSource(dir, sourceDir string) bool {
+	if dir == sourceDir || sourceDir != "" && utils.SameDir(dir, sourceDir) {
+		return true
+	}
+	old := projectdir.BeforeMove(sourceDir)
+	return old != "" && utils.PathsEqual(utils.ResolveExisting(dir), utils.ResolveExisting(old))
+}
+
 // mayBeFrom reports whether the extra at sourceDir, or agents when it is "", can
 // have made the copy key. Older versions did not record who made it.
 func (t *copyTracker) mayBeFrom(key, sourceDir string) bool {
 	if dir := t.m.SourceDirs[key]; dir != "" {
-		return dir == sourceDir || sourceDir != "" && utils.SameDir(dir, sourceDir)
+		return sameExtraSource(dir, sourceDir)
 	}
 	return sourceDir == "" || t.m.Origins[key] == ""
 }
@@ -341,7 +399,7 @@ func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir 
 		same, known := own[dir]
 		if !known {
 			// A project opened through a link spells its source another way.
-			same = sourceDir != "" && utils.SameDir(dir, sourceDir)
+			same = sourceDir != "" && sameExtraSource(dir, sourceDir)
 			own[dir] = same
 		}
 		if !same {
@@ -359,10 +417,7 @@ func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 		return true
 	}
 	dir := t.m.SourceDirs[key]
-	if dir == "" || dir == sourceDir {
-		return false
-	}
-	if utils.SameDir(dir, sourceDir) {
+	if dir == "" || sameExtraSource(dir, sourceDir) {
 		return false
 	}
 	if _, converted := t.m.Sources[key]; converted {
@@ -381,7 +436,7 @@ func (t *copyTracker) freeLinkCopy(rel, sourceDir string) bool {
 	if converted || dir == "" || !t.owns(rel) {
 		return false
 	}
-	if utils.SameDir(dir, sourceDir) {
+	if sameExtraSource(dir, sourceDir) {
 		return true
 	}
 	// The source may be on a drive that is not connected, and this the only copy.
@@ -423,7 +478,7 @@ func (t *copyTracker) linkCopiesFrom(sourceDir string) map[string]bool {
 	copies := make(map[string]bool)
 	root := utils.ResolveExisting(t.dir)
 	for key, dir := range t.m.SourceDirs {
-		if _, converted := t.m.Sources[key]; converted || !utils.SameDir(dir, sourceDir) {
+		if _, converted := t.m.Sources[key]; converted || !sameExtraSource(dir, sourceDir) {
 			continue
 		}
 		rel := filepath.FromSlash(key)
@@ -493,6 +548,11 @@ func (t *copyTracker) save() error {
 	if len(t.m.Managed) == 0 {
 		return RemoveManifest(t.dir)
 	}
+	used := make(map[string]bool)
+	for _, dir := range t.m.SourceDirs {
+		used[dir] = true
+	}
+	maps.DeleteFunc(t.m.RelativeDirs, func(dir, _ string) bool { return !used[dir] })
 	return WriteManifest(t.dir, t.m)
 }
 

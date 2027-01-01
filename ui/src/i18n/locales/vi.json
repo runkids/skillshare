@@ -2551,6 +2551,8 @@
   "sync.row.kept": "Đã sửa trong target. Được giữ trừ khi bạn dùng Force",
   "sync.row.emptyFolder": "Trống trong source, có thể ổ đĩa chưa kết nối. Được giữ trừ khi bạn dùng Force",
   "sync.row.forceEmptyFolder": "Trống trong source. Nội dung của nó sẽ bị xóa tại đây (Force)",
+  "sync.row.missingFolder": "Thư mục source không còn tồn tại. Được giữ trừ khi bạn dùng Force",
+  "sync.row.forceMissingFolder": "Thư mục source không còn tồn tại. Những gì đến từ đó sẽ bị xóa tại đây (Force)",
   "sync.row.unreadableFolder": "Không đọc được trong source. Được giữ, kể cả khi dùng Force. Hãy kiểm tra quyền truy cập và ổ đĩa",
   "sync.row.forceReplace": "Đã sửa trong target. Sẽ bị thay thế (Force)",
   "sync.row.linkedElsewhere": "Liên kết nơi khác. Được giữ trừ khi bạn dùng Force",

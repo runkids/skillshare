@@ -13,6 +13,7 @@ import (
 const (
 	EmptySourceRow      = "(empty source folder)"
 	UnreadableSourceRow = "(unreadable source folder)"
+	MissingSourceRow    = "(missing source folder)"
 )
 
 // EmptySources finds the orphans of one target that lead into a source folder
@@ -30,12 +31,13 @@ type EmptySources struct {
 	kept               map[string]int    // empty folder → entries kept for it
 	shared             map[string]int    // the same for links that lead outside source
 	unreadable         map[string]int    // folder that cannot be read → entries kept for it
+	moved              map[string]int    // recorded folder that is gone → copies kept for it, see movedFrom
 	force              bool              // the sync has --force: keep only for unreadable folders
 }
 
 // KeptSource is a source folder whose orphans sync keeps, as the diffs list it.
 type KeptSource struct {
-	Row     string // EmptySourceRow or UnreadableSourceRow
+	Row     string // EmptySourceRow, UnreadableSourceRow or MissingSourceRow
 	Warning string
 }
 
@@ -58,7 +60,7 @@ func NewEmptyExtraSources(targetPath, source string) *EmptySources {
 }
 
 func newEmptySources(targetPath, source, noun, remedy string, manifest *Manifest) *EmptySources {
-	e := &EmptySources{targetPath: targetPath, source: source, noun: noun, remedy: remedy, kept: map[string]int{}, shared: map[string]int{}, unreadable: map[string]int{}}
+	e := &EmptySources{targetPath: targetPath, source: source, noun: noun, remedy: remedy, kept: map[string]int{}, shared: map[string]int{}, unreadable: map[string]int{}, moved: map[string]int{}}
 	if manifest != nil {
 		e.origins = manifest.Origins
 	}
@@ -82,6 +84,16 @@ func (e *EmptySources) Keeps(name string) bool {
 		e.shared[folder]++
 	}
 	return true
+}
+
+// keepsMoved reports whether sync keeps a copy whose recorded folder dir is
+// gone, and counts it for Warnings. Nothing tells a project that moved from a
+// target folder copied out of one that is gone, where it may be the only copy.
+func (e *EmptySources) keepsMoved(dir string) bool {
+	if !e.force {
+		e.moved[dir]++
+	}
+	return !e.force
 }
 
 // Warnings returns one sentence per folder that entries were kept for.
@@ -125,6 +137,13 @@ func (e *EmptySources) KeptSources() []KeptSource {
 			noun = e.noun
 		}
 		kept = append(kept, KeptSource{UnreadableSourceRow, fmt.Sprintf("kept %d %s from %s, which cannot be read: check its permissions and its drive", n, noun, folder)})
+	}
+	for folder, n := range e.moved {
+		noun, them := e.noun+"s", "them"
+		if n == 1 {
+			noun, them = e.noun, "it"
+		}
+		kept = append(kept, KeptSource{MissingSourceRow, fmt.Sprintf("kept %d %s from %s, which no longer exists: if this project was moved from there, %s to remove %s; otherwise this may be the only copy", n, noun, folder, e.remedy, them)})
 	}
 	slices.SortFunc(kept, func(a, b KeptSource) int { return strings.Compare(a.Warning, b.Warning) })
 	return kept
