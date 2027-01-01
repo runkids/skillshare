@@ -135,10 +135,9 @@ skillshare sync
 # Nếu git đã được khởi tạo
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# Hoặc restore từ backup
-skillshare restore <target>
 ```
+
+`skillshare restore` không khôi phục được các file này: lệnh này ghi vào thư mục target chứ không phải source, và target ở chế độ symlink chỉ là một liên kết, nên `backup` không lưu gì cho nó. Chỉ Git bảo vệ được source trong trường hợp này; trash giữ những gì chính skillshare gỡ đi (ví dụ `uninstall` hoặc `update --prune`), không giữ những gì bạn xóa bằng tay hoặc qua một liên kết.
 
 **Phòng tránh:** Dùng `skillshare target remove` thay vì xóa thủ công.
 

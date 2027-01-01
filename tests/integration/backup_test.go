@@ -440,6 +440,34 @@ targets:
 	}
 }
 
+func TestRestore_DryRun_NonEmptyWithoutForce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	targetPath := sb.CreateTarget("claude")
+	skill := filepath.Join(targetPath, "my-skill", "SKILL.md")
+	sb.WriteFile(skill, "# Original")
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + targetPath + `
+`)
+
+	sb.RunCLI("backup").AssertSuccess(t)
+	sb.WriteFile(skill, "# Modified")
+
+	result := sb.RunCLI("restore", "claude", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "restore needs --force")
+	result.AssertAnyOutputContains(t, "Would restore claude ")
+	result.AssertOutputContains(t, "Dry run")
+
+	if got := sb.ReadFile(skill); got != "# Modified" {
+		t.Errorf("dry-run should not modify files, got %q", got)
+	}
+}
+
 func TestRestore_NoForce_NonEmpty_Fails(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

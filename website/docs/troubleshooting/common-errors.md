@@ -135,10 +135,9 @@ skillshare sync
 # If git is initialized
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# Or restore from backup
-skillshare restore <target>
 ```
+
+`skillshare restore` does not bring the files back: it writes to target folders, not to the source, and a target in symlink mode is only a link, so `backup` saves nothing for it. Only Git protects the source from this; the trash keeps what skillshare itself removes (for example `uninstall` or `update --prune`), not what you delete by hand or through a link.
 
 **Prevention:** Use `skillshare target remove` instead of manual deletion.
 
