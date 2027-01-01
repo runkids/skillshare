@@ -2181,6 +2181,10 @@ func TestRunExtraTargets_ConversionPreview(t *testing.T) {
 		switch there {
 		case "a leftover copy", "a current output":
 			err = os.Remove(filepath.Join(old, "x.md"))
+		case "a copy whose source is missing":
+			err = os.Rename(old, old+"-gone")
+		case "a copy whose source is empty":
+			err = errors.Join(os.Remove(filepath.Join(old, "x.md")), os.Remove(filepath.Join(old, "stay.md")))
 		case "an edited copy":
 			err = errors.Join(os.Remove(filepath.Join(old, "x.md")), os.WriteFile(filepath.Join(tgt, "x.md"), []byte("mine"), 0644))
 		}
@@ -2198,6 +2202,8 @@ func TestRunExtraTargets_ConversionPreview(t *testing.T) {
 		{"a current output", 1, "converted"},
 		{"an edited copy", 0, "mine"},
 		{"a copy still in use", 0, "old"},
+		{"a copy whose source is missing", 0, "old"},
+		{"a copy whose source is empty", 0, "old"},
 	} {
 		t.Run(tt.there, func(t *testing.T) {
 			src, tgt := setup(t, tt.there)

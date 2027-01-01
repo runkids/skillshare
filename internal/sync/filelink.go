@@ -378,8 +378,20 @@ func (t *copyTracker) freeLinkCopy(rel, sourceDir string) bool {
 	key := filepath.ToSlash(rel)
 	_, converted := t.m.Sources[key]
 	dir := t.m.SourceDirs[key]
-	// Its maker may not have synced a change of the file yet.
-	return !converted && dir != "" && t.owns(rel) && (utils.SameDir(dir, sourceDir) || !t.inSource(rel, dir, false))
+	if converted || dir == "" || !t.owns(rel) {
+		return false
+	}
+	if utils.SameDir(dir, sourceDir) {
+		return true
+	}
+	// The source may be on a drive that is not connected, and this the only copy.
+	if _, err := os.Stat(dir); err != nil {
+		return false
+	}
+	if folder, _ := keptFolderAt(filepath.Join(dir, rel)); folder != "" {
+		return false
+	}
+	return !t.inSource(rel, dir, false) // also when its maker has not synced a change of it yet
 }
 
 // inSource reports whether the source folder dir still has a file that rel can be
