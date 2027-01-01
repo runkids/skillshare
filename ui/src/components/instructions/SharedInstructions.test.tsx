@@ -245,7 +245,7 @@ describe('Choosing who reads a file', () => {
     expect(await screen.findByText(line)).toBeInTheDocument();
   });
 
-  it('names the folders a file is also written to', async () => {
+  it('says where a file is that only a folder has, not that nothing uses it', async () => {
     vi.mocked(api.listSharedInstructions).mockResolvedValue({
       files: [
         {
@@ -259,7 +259,7 @@ describe('Choosing who reads a file', () => {
       file_links: true,
     });
     renderAt('/extras?tab=instructions');
-    expect(await screen.findByText(/Also in: .*notes/)).toBeInTheDocument();
+    expect(await screen.findByText(/Placed in .*notes/)).toBeInTheDocument();
   });
 
   it('replaces a Goose file with a copy, since it ignores a link outside its folder', async () => {

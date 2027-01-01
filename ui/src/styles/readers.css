@@ -180,8 +180,8 @@
     background: var(--sunken);
   }
   @media (hover: hover) and (pointer: fine) {
-    .ss-way:hover {
-      background: var(--sunken);
+    .ss-way:not([aria-checked='true']):hover {
+      background: color-mix(in srgb, var(--sunken) 50%, transparent);
     }
   }
   .ss-way:is(button):active {

@@ -335,7 +335,7 @@ export default function ReaderFile({
       )}
 
       {choose && (
-        <div role="radiogroup" aria-label={title} className="-mx-2.5 flex">
+        <div role="radiogroup" aria-label={title} className="-mx-2.5 flex gap-1.5">
           {WAYS.filter((w) => ways[w].length > 0).map((w) => (
             <button
               key={w}
@@ -383,7 +383,7 @@ export default function ReaderFile({
           )}
         >
           {modes.length > 1 ? (
-            <div role="radiogroup" aria-label={after} className="-ms-2.5 flex flex-col gap-0.5">
+            <div role="radiogroup" aria-label={after} className="-ms-2.5 flex flex-col gap-1.5">
               {modes.map((m, i) => (
                 <button
                   key={m}
