@@ -5476,7 +5476,7 @@
   "hooks.board.heldNote": "{name} muss korrigiert werden, bis dahin wird in keinen Agent geschrieben",
   "hooks.board.hiddenCount.one": "{count} Programm ausgeblendet",
   "hooks.board.hiddenCount.other": "{count} Programme ausgeblendet",
-  "hooks.board.hideHere": "Hier ausblenden",
+  "hooks.board.hideHere": "Ausblenden",
   "hooks.board.hint": "Klicke eine Karte an, um zu sehen, wann und wo sie läuft",
   "hooks.board.hookCount.one": "{count} Hook",
   "hooks.board.hookCount.other": "{count} Hooks",
