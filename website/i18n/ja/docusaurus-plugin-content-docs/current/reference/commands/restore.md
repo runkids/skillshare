@@ -105,7 +105,7 @@ skillshare sync              # sync された Skill のシンボリックリン�
 各バックアップには、作成元のフォルダが記録されます。target のパスが変わった、または同じ名前が別のプロジェクトに使われたなどの理由で、target が今は別のフォルダを指している場合、`restore` は両方のフォルダを表示し、置き換える前に確認します。`--force` はこの確認の回答にはなりません。`--yes` で回答でき、ターミナルのないスクリプトでは `--yes` が必要です。
 
 ```bash
-skillshare restore claude --force --dry-run # 確認せずに両方のフォルダを表示
+skillshare restore claude --dry-run # 確認せずに両方のフォルダを表示
 skillshare restore claude --force --yes     # 新しいフォルダに復元
 ```
 

@@ -105,7 +105,7 @@ skillshare sync              # Recreate symlinks for synced skills
 각 백업에는 원본 폴더가 기록됩니다. target의 경로가 바뀌었거나 같은 이름을 다른 프로젝트에 다시 쓰는 등의 이유로 target이 이제 다른 폴더를 가리키면, `restore`는 두 폴더를 모두 보여 주고 교체하기 전에 확인합니다. `--force`는 이 질문에 대한 답이 아니며, `--yes`가 답입니다. 터미널이 없는 스크립트에서는 `--yes`가 필요합니다.
 
 ```bash
-skillshare restore claude --force --dry-run # 묻지 않고 두 폴더를 표시
+skillshare restore claude --dry-run # 묻지 않고 두 폴더를 표시
 skillshare restore claude --force --yes     # 새 폴더에 복원
 ```
 

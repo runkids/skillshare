@@ -1328,14 +1328,6 @@
     "note": "Tell whether a folder where an extra's file belongs is empty"
   },
   {
-    "file": "internal/targetsummary/agents.go",
-    "function": "countHealthyAgentLinks",
-    "callee": "os.ReadDir",
-    "root": "dir",
-    "reason": "agents",
-    "note": "Count healthy target agent links"
-  },
-  {
     "file": "internal/testutil/testutil.go",
     "function": "(*Sandbox).ListDir",
     "callee": "os.ReadDir",

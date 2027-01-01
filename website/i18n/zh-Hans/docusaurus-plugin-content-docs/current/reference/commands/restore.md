@@ -105,7 +105,7 @@ skillshare sync              # 为被同步的 skills 重新创建 symlink
 每个备份都会记录它是从哪个文件夹创建的。如果 target 现在指向另一个文件夹，例如路径改了，或同一名称被用于另一个项目，`restore` 会显示两个文件夹，并在替换之前询问。`--force` 不会回答这个问题，`--yes` 才会；没有终端的脚本需要加上它。
 
 ```bash
-skillshare restore claude --force --dry-run # 显示两个文件夹，不询问
+skillshare restore claude --dry-run # 显示两个文件夹，不询问
 skillshare restore claude --force --yes     # 恢复到新文件夹
 ```
 

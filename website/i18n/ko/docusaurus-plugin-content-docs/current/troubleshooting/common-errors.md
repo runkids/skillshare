@@ -585,21 +585,26 @@ skillshare install <source> --skip-audit
 
 ## Upgrade Errors
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**Cause:** 인증되지 않은 API 요청이 너무 많습니다.
+**Cause:** skillshare가 github.com(PyPI로 설치한 경우 PyPI)에서 최신 버전을 읽지 못했습니다. `CLI` 행에 표시되면 CLI 버전은 그대로이고 명령은 실패로 끝납니다. `Skill` 행에만 표시되면 내장 스킬은 그대로이고 명령은 성공합니다.
 
-**Solution:**
+**Solution:** 네트워크 연결을 확인한 뒤 `skillshare upgrade`를 다시 실행하세요.
+
+v0.39.0까지의 버전은 `(rate limited)`도 표시하고 오류 없이 종료합니다. 이 버전들은 GitHub API를 사용하는데, 토큰이 없으면 네트워크당 한 시간에 60번만 조회할 수 있습니다. 이번 업그레이드에 토큰을 사용하거나, 이 제한이 없는 설치 스크립트를 다시 실행하세요.
+
 ```bash
-# 옵션 1: GitHub 토큰 설정 (권장)
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# 옵션 1: GitHub 토큰 사용 (scope 필요 없음)
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# 옵션 2: 강제 업그레이드
-skillshare upgrade --cli --force
+# 옵션 2: 설치 스크립트 실행 (기본 위치는 ~/.local/bin, INSTALL_DIR로 다른 폴더 지정 가능)
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-다음에서 토큰을 생성하세요: https://github.com/settings/tokens (public repo에는 scope가 필요 없음)
+```powershell
+# Windows에서의 옵션 2 (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 

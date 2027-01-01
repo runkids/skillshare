@@ -106,7 +106,7 @@ Các file cục bộ đã restore là file thông thường, và các liên kế
 Mỗi backup ghi lại thư mục nó được tạo từ. Khi target giờ trỏ tới một thư mục khác, ví dụ vì đường dẫn của nó đã đổi hoặc tên của nó được dùng lại cho dự án khác, `restore` hiển thị cả hai thư mục và hỏi trước khi thay thế bất cứ thứ gì. `--force` không trả lời câu hỏi này; `--yes` thì có, và các script không có terminal cần nó.
 
 ```bash
-skillshare restore claude --force --dry-run # Hiển thị cả hai thư mục mà không hỏi
+skillshare restore claude --dry-run # Hiển thị cả hai thư mục mà không hỏi
 skillshare restore claude --force --yes     # Restore vào thư mục mới
 ```
 

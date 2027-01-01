@@ -3,11 +3,9 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -17,7 +15,7 @@ func TestUpdatesJSONFailures(t *testing.T) {
 		args      []string
 		config    string
 		network   bool
-		rateLimit bool
+		badStatus bool
 	}{
 		{name: "unknown action", args: []string{"--json", "unknown"}},
 		{name: "unexpected argument before JSON flag", args: []string{"off", "on", "--json"}},
@@ -26,7 +24,7 @@ func TestUpdatesJSONFailures(t *testing.T) {
 		{name: "preference save on", args: []string{"on", "--json"}, config: "updates: ["},
 		{name: "preference save off", args: []string{"off", "--json"}, config: "updates: ["},
 		{name: "network failure", args: []string{"check", "--json"}, network: true},
-		{name: "rate limit", args: []string{"check", "--json"}, network: true, rateLimit: true},
+		{name: "HTTP failure", args: []string{"check", "--json"}, network: true, badStatus: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")
@@ -39,10 +37,10 @@ func TestUpdatesJSONFailures(t *testing.T) {
 			if tt.network {
 				http.DefaultTransport = updateTestTransport(func(r *http.Request) (*http.Response, error) {
 					calls++
-					if !tt.rateLimit {
+					if !tt.badStatus {
 						return nil, errors.New("network unavailable")
 					}
-					return &http.Response{StatusCode: http.StatusForbidden, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"message":"API rate limit exceeded"}`)), Request: r}, nil
+					return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: http.NoBody, Request: r}, nil
 				})
 				t.Cleanup(func() { http.DefaultTransport = oldTransport })
 			}

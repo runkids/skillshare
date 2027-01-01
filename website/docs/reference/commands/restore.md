@@ -106,7 +106,7 @@ Restored local files are regular files, and links you made yourself come back as
 Each backup records the folder it was made from. When the target now points to a different folder, for example because its path changed or its name was reused for another project, `restore` shows both folders and asks before it replaces anything. `--force` does not answer this question; `--yes` does, and scripts without a terminal need it.
 
 ```bash
-skillshare restore claude --force --dry-run # Shows both folders without asking
+skillshare restore claude --dry-run # Shows both folders without asking
 skillshare restore claude --force --yes     # Restore into the new folder
 ```
 
