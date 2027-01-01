@@ -600,7 +600,7 @@ extras:
 
 `include` のパターンがどのファイルにも一致しないとき、`sync` は警告を出します。多くはタイプミスです。
 
-フィルターに一致しなくなったファイルは、次の sync で `merge` モードならリンクが削除されます。`copy` モードは以前コピーしたファイルを削除しないので、自分で削除してください。フィルターはフォルダ全体をリンクする `symlink` モードや[単一ファイルの Extras](#single-file-extras) では使えません。`extras collect` は Target のフィルターで除外されるファイルをスキップします。
+フィルターに一致しなくなったファイルは、次の sync で `merge` モードならリンクが削除され、`diff` には `still in source, but no longer goes here` と表示されます。`copy` モードは以前コピーしたファイルを削除しないので、自分で削除してください。フィルターはフォルダ全体をリンクする `symlink` モードや[単一ファイルの Extras](#single-file-extras) では使えません。`extras collect` は Target のフィルターで除外されるファイルをスキップします。
 
 ---
 

@@ -669,7 +669,8 @@ extension renames it:
 
 `sync` warns when an `include` pattern matches no file, which usually means a typo.
 
-When a filter stops matching a file, the next sync removes its link in `merge` mode. `copy` mode
+When a filter stops matching a file, the next sync removes its link in `merge` mode, and `diff` lists
+it as `still in source, but no longer goes here`. `copy` mode
 does not delete files it copied before; remove them yourself. Filters cannot be used with `symlink`
 mode, which links the whole folder, or with a [single-file extra](#single-file-extras). `extras
 collect` skips files the target's filters leave out.

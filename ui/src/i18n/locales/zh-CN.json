@@ -2573,6 +2573,7 @@
   "sync.row.mcp.switch.remove": "将在这个项目重新启用",
   "sync.mcp.offList": "{project} 的关闭列表",
   "sync.row.pruneIgnored": "已在来源中忽略，将从此目标移除",
+  "sync.row.pruneLeftOut": "来源中还在，但不再送到这里，将被移除",
   "sync.mcpBlocked": "MCP 有冲突，因此本次同步不包含其变更。",
   "sync.openMcp": "打开 MCP",
   "sync.overlap.reads": "{scanner} 也会读 {writers} 的 {path}，多加载了 {skills}",

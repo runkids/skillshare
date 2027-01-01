@@ -2573,6 +2573,7 @@
   "sync.row.mcp.switch.remove": "در این پروژه دوباره روشن می‌شود",
   "sync.mcp.offList": "فهرست خاموش‌ها برای {project}",
   "sync.row.pruneIgnored": "در منبع نادیده گرفته شده. از این مقصد حذف می‌شود",
+  "sync.row.pruneLeftOut": "هنوز در منبع است، اما دیگر به اینجا نمی‌آید. حذف می‌شود",
   "sync.mcpBlocked": "MCP تعارض دارد، پس تغییرات آن در این همگام‌سازی نیست.",
   "sync.openMcp": "باز کردن MCP",
   "sync.overlap.reads": "{scanner} پوشه {path} مربوط به {writers} را هم می‌خواند و {skills} را اضافه بارگذاری می‌کند",

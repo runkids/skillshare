@@ -600,7 +600,7 @@ Pattern 使用 `.gitignore` 語法，比對的是檔案在 source 裡的路徑�
 
 某個 `include` pattern 沒有對到任何檔案時，`sync` 會發出警告，通常代表打錯字。
 
-篩選不再符合某個檔案時，下次 sync 會在 `merge` 模式移除它的連結。`copy` 模式不會刪除之前複製過去的檔案，需要自行刪除。篩選不能與連結整個資料夾的 `symlink` 模式一起使用，也不能用在[單一檔案 extra](#single-file-extras)。`extras collect` 會略過被 target 篩選排除的檔案。
+篩選不再符合某個檔案時，下次 sync 會在 `merge` 模式移除它的連結，`diff` 會把它列為 `still in source, but no longer goes here`。`copy` 模式不會刪除之前複製過去的檔案，需要自行刪除。篩選不能與連結整個資料夾的 `symlink` 模式一起使用，也不能用在[單一檔案 extra](#single-file-extras)。`extras collect` 會略過被 target 篩選排除的檔案。
 
 ---
 

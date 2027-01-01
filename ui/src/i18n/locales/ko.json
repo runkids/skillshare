@@ -2573,6 +2573,7 @@
   "sync.row.mcp.switch.remove": "이 프로젝트에서 다시 켜집니다",
   "sync.mcp.offList": "{project}의 끄기 목록",
   "sync.row.pruneIgnored": "소스에서 무시됨. 이 대상에서 제거됩니다",
+  "sync.row.pruneLeftOut": "소스에는 있지만 더 이상 여기로 오지 않습니다. 제거됩니다",
   "sync.mcpBlocked": "MCP에 충돌이 있어 이번 동기화에서 MCP 변경은 제외됩니다.",
   "sync.openMcp": "MCP 열기",
   "sync.overlap.reads": "{scanner}이(가) {writers}의 {path}도 읽어서 {skills}을(를) 추가로 불러옵니다",

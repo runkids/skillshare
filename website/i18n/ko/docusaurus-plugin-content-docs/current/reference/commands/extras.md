@@ -600,7 +600,7 @@ pattern은 `.gitignore` 문법을 따르며, `flatten`이나 extension으로 이
 
 `include` pattern이 어떤 파일과도 일치하지 않으면 `sync`가 경고합니다. 대개 오타입니다.
 
-필터가 더 이상 어떤 파일과 일치하지 않으면 `merge` mode에서는 다음 sync 때 그 링크를 제거합니다. `copy` mode는 이전에 복사한 파일을 삭제하지 않으므로 직접 지워야 합니다. 필터는 폴더 전체를 링크하는 `symlink` mode나 [단일 파일 extra](#single-file-extras)에는 사용할 수 없습니다. `extras collect`는 target 필터에서 빠진 파일을 건너뜁니다.
+필터가 더 이상 어떤 파일과 일치하지 않으면 `merge` mode에서는 다음 sync 때 그 링크를 제거하며, `diff`에는 `still in source, but no longer goes here`로 표시됩니다. `copy` mode는 이전에 복사한 파일을 삭제하지 않으므로 직접 지워야 합니다. 필터는 폴더 전체를 링크하는 `symlink` mode나 [단일 파일 extra](#single-file-extras)에는 사용할 수 없습니다. `extras collect`는 target 필터에서 빠진 파일을 건너뜁니다.
 
 ---
 

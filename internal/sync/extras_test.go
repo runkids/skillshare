@@ -1,10 +1,12 @@
 package sync
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -1767,12 +1769,15 @@ func TestCheckSyncStatus_FallbackCopyThenExtension(t *testing.T) {
 
 	mustWrite(t, filepath.Join(src, "notes.md"), "two")
 	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}}
-	result, err = syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{})
-	if err != nil || result.Skipped != 1 {
-		t.Fatalf("conversion: %+v, %v", result, err)
-	}
 	if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != "drift" {
 		t.Errorf("status = %s, want drift", got)
+	}
+	result, err = syncExtraDir(src, tgt, "copy", config.ExtraTargetConfig{}, spec, ExtraSyncOptions{})
+	if err != nil || result.Synced != 1 {
+		t.Fatalf("conversion: %+v, %v", result, err)
+	}
+	if got := CheckSyncStatus([]string{"notes.md"}, src, tgt, "copy", false, spec); got != "synced" {
+		t.Errorf("status = %s, want synced", got)
 	}
 }
 
@@ -1855,9 +1860,11 @@ func TestExtraRemovals_MatchTheNextSync(t *testing.T) {
 		noLinks bool
 		target  config.ExtraTargetConfig
 		files   []string
-		remove  []string // source files deleted after the first sync
-		add     string   // source file created then
+		remove  []string                 // source files deleted after the first sync
+		add     string                   // source file created then
+		then    config.ExtraTargetConfig // settings of the target from then on, when set
 		want    []string
+		reason  string // OrphanedExtraReason when empty
 	}{
 		"deleted file":              {files: []string{"keep.md", "sub/drop.md"}, remove: []string{"sub/drop.md"}, add: "sub/new.md", want: []string{"sub/drop.md"}},
 		"flattened":                 {target: config.ExtraTargetConfig{Flatten: true}, files: []string{"sub/keep.md", "sub/drop.md"}, remove: []string{"sub/drop.md"}, want: []string{"drop.md"}},
@@ -1866,6 +1873,10 @@ func TestExtraRemovals_MatchTheNextSync(t *testing.T) {
 		"copy became a folder":      {noLinks: true, files: []string{"keep.md", "a"}, remove: []string{"a"}, add: "a/x.md", want: []string{"a"}},
 		"copy mode keeps its files": {target: config.ExtraTargetConfig{Mode: "copy"}, files: []string{"keep.md", "drop.md"}, remove: []string{"drop.md"}},
 		"empty source folder":       {files: []string{"keep.md", "sub/drop.md"}, remove: []string{"sub/drop.md"}},
+		"filtered out":              {files: []string{"keep.md", "sub/drop.md"}, then: config.ExtraTargetConfig{Exclude: []string{"sub/drop.md"}}, want: []string{"sub/drop.md"}, reason: LeftOutExtraReason},
+		"copy filtered out":         {noLinks: true, files: []string{"keep.md", "sub/drop.md"}, then: config.ExtraTargetConfig{Exclude: []string{"sub/drop.md"}}, want: []string{"sub/drop.md"}, reason: LeftOutExtraReason},
+		"flattened, filtered out":   {noLinks: true, target: config.ExtraTargetConfig{Flatten: true}, files: []string{"keep.md", "sub/drop.md"}, then: config.ExtraTargetConfig{Flatten: true, Exclude: []string{"sub/drop.md"}}, want: []string{"drop.md"}, reason: LeftOutExtraReason},
+		"flattened since":           {files: []string{"keep.md", "sub/drop.md"}, then: config.ExtraTargetConfig{Flatten: true}, want: []string{"sub/drop.md"}, reason: LeftOutExtraReason},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if !tt.noLinks && !CanCreateFileLink() {
@@ -1902,13 +1913,23 @@ func TestExtraRemovals_MatchTheNextSync(t *testing.T) {
 				}
 			}
 
+			if !reflect.ValueOf(tt.then).IsZero() {
+				target = tt.then
+				target.Path = tgt
+				extra.Targets[0] = target
+			}
+
 			files, _, err := DiscoverExtraTargetFiles(src, "", target)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, _ := ExtraRemovals("rules", src, target, files, ExtraRunOptions{})
-			for i := range got {
-				got[i] = filepath.ToSlash(got[i])
+			removed, _ := ExtraRemovals("rules", src, target, files, ExtraRunOptions{})
+			var got []string
+			for _, r := range removed {
+				got = append(got, filepath.ToSlash(r.File))
+				if want := cmp.Or(tt.reason, OrphanedExtraReason); r.Reason != want {
+					t.Errorf("%s: reason %q, want %q", r.File, r.Reason, want)
+				}
 			}
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("listed %q, want %q", got, tt.want)
@@ -1946,20 +1967,264 @@ func TestExtraRemovals_CaseOnlyRenameIsNotOne(t *testing.T) {
 	}
 }
 
-// Sync drops the link of a file whose folder changed only in case, and the
-// preview has to say so.
-func TestExtraRemovals_CaseOnlyFolderRename(t *testing.T) {
-	src, tgt := setupExtrasTest(t, map[string]string{"Sub/x.md": "n"})
-	extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: tgt}}}
-	run := func(dryRun bool) int {
-		return RunExtraTargets(extra, src, ExtraRunOptions{DryRun: dryRun, ResolvePath: config.ExpandPath}).Targets[0].Result.Pruned
+// A source folder or file renamed only in case keeps what sync placed, where the
+// disk takes both names for one. The target's folder follows, unless it holds a
+// file of the user's too.
+func TestRunExtraTargets_CaseOnlyRename(t *testing.T) {
+	for _, placed := range []string{"links", "copies", "converted"} {
+		for _, own := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, own file %v", placed, own), func(t *testing.T) {
+				links, converted := placed == "links", placed == "converted"
+				if links && !CanCreateFileLink() {
+					t.Skip("file links unavailable")
+				}
+				if converted && runtime.GOOS == "windows" {
+					t.Skip("no cat")
+				}
+				defer SetFileLinksForTest(links)()
+				src, tgt := setupExtrasTest(t, map[string]string{"Sub/Deep/x.md": "x", "Sub/Y.md": "y"})
+				if _, err := os.Stat(filepath.Join(src, "sub")); err != nil {
+					t.Skip("the disk tells names apart by case")
+				}
+				target := config.ExtraTargetConfig{Path: tgt}
+				if converted {
+					target.Extension = "same"
+				}
+				extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{target}}
+				run := func(dryRun bool) *ExtraResult {
+					r := RunExtraTargets(extra, src, ExtraRunOptions{DryRun: dryRun, ResolvePath: config.ExpandPath, ResolveExtension: func(ext string) (*ExtensionSpec, error) {
+						if ext == "" {
+							return nil, nil
+						}
+						return &ExtensionSpec{Run: []string{"cat"}}, nil
+					}}).Targets[0]
+					if r.Err != nil {
+						t.Fatal(r.Err)
+					}
+					return r.Result
+				}
+				run(false)
+				if own {
+					if err := os.WriteFile(filepath.Join(tgt, "Sub", "mine.md"), nil, 0644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				for _, rename := range [][2]string{{"Sub/Deep", "Sub/deep"}, {"Sub/Y.md", "Sub/y.md"}, {"Sub", "sub"}} {
+					if err := os.Rename(filepath.Join(src, rename[0]), filepath.Join(src, rename[1])); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if entries, err := os.ReadDir(src); err != nil || entries[0].Name() != "sub" {
+					t.Skipf("the disk does not rename by case: %v, %v", entries, err)
+				}
+				content := "y"
+				if !converted { // a conversion that differs needs --force
+					content = "new"
+					mustWrite(t, filepath.Join(src, "sub", "y.md"), content)
+				}
+				files, _, err := DiscoverExtraTargetFiles(src, "", target)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, _ := ExtraRemovals("rules", src, target, files, ExtraRunOptions{}); len(got) != 0 {
+					t.Errorf("listed %v, but sync keeps them", got)
+				}
+				if placed == "copies" && !ReplacesExtraCopy(target, src, files)(filepath.Join("sub", "y.md")) {
+					t.Error("the diff takes the renamed copy for the user's own")
+				}
+				for _, dryRun := range []bool{true, false} {
+					if r := run(dryRun); r.Synced != 2 || r.Pruned+r.Skipped+len(r.Errors) != 0 {
+						t.Errorf("dry run %v: %+v, want both files synced", dryRun, r)
+					}
+				}
+				var got []string
+				_ = filepath.WalkDir(tgt, func(path string, d os.DirEntry, err error) error {
+					if rel, _ := filepath.Rel(tgt, path); err == nil && !d.IsDir() && rel != ManifestFile {
+						got = append(got, filepath.ToSlash(rel))
+					}
+					return nil
+				})
+				want := []string{"sub/deep/x.md", "sub/y.md"}
+				if own {
+					want = []string{"Sub/deep/x.md", "Sub/mine.md", "Sub/y.md"}
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("target holds %q, want %q", got, want)
+				}
+				if data, err := os.ReadFile(filepath.Join(tgt, "sub", "y.md")); err != nil || string(data) != content {
+					t.Errorf("y.md = %q, %v", data, err)
+				}
+				if n, err := ReadManifest(tgt); err != nil || !links && (len(n.Managed) != 2 || n.Managed["sub/deep/x.md"] == "" || n.Managed["sub/y.md"] == "") {
+					t.Errorf("records = %v, %v", n.Managed, err)
+				}
+			})
+		}
 	}
-	run(false)
-	if err := os.Rename(filepath.Join(src, "Sub"), filepath.Join(src, "sub")); err != nil {
+}
+
+// --force replaces only an empty folder, and the dry run says so too.
+func TestRunExtraTargets_ForceOverAFolder(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		src, tgt := setupExtrasTest(t, map[string]string{"empty.md": "a", "full.md": "b"})
+		mine := filepath.Join(tgt, "full.md", "mine.txt")
+		for _, dir := range []string{"empty.md", "full.md"} {
+			if err := os.Mkdir(filepath.Join(tgt, dir), 0755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(mine, nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+		extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{{Path: tgt, Mode: mode}}}
+		for _, dryRun := range []bool{true, false} {
+			r := RunExtraTargets(extra, src, ExtraRunOptions{DryRun: dryRun, Force: true, ResolvePath: config.ExpandPath}).Targets[0].Result
+			if r.Synced != 1 || !slices.Equal(r.Errors, []string{"full.md: " + FolderBlocksReason}) {
+				t.Errorf("%s, dry run %v: %+v", mode, dryRun, r)
+			}
+		}
+		if _, err := os.Stat(mine); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// What an extra does to a file depends on the one that ran before it.
+func TestRunExtraTargets_ConversionAfterAnotherExtra(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no cat")
+	}
+	conv := config.ExtraTargetConfig{Extension: "same"}
+	for _, tt := range []struct {
+		name   string
+		links  bool
+		force  bool
+		first  config.ExtraTargetConfig // delivers x.md, as does then
+		then   config.ExtraTargetConfig
+		before string // what is at x.md: an output of then, or a folder of the user's
+		want   [2]int // synced by each
+	}{
+		{"a link replaces the output", true, false, config.ExtraTargetConfig{}, conv, "output", [2]int{1, 0}},
+		{"a copy replaces the output", false, false, config.ExtraTargetConfig{}, conv, "output", [2]int{1, 0}},
+		{"a copy target keeps the output", true, false, config.ExtraTargetConfig{Mode: "copy"}, conv, "output", [2]int{0, 1}},
+		{"a conversion replaces the folder", true, true, conv, config.ExtraTargetConfig{}, "folder", [2]int{1, 1}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.links && !CanCreateFileLink() {
+				t.Skip("file links unavailable")
+			}
+			defer SetFileLinksForTest(tt.links)()
+			a, tgt := setupExtrasTest(t, map[string]string{"x.md": "first"})
+			b := t.TempDir()
+			mustWrite(t, filepath.Join(b, "x.md"), "then")
+			tt.first.Path, tt.then.Path = tgt, tgt
+			opts := ExtraRunOptions{Force: tt.force, ResolvePath: config.ExpandPath, ResolveExtension: func(ext string) (*ExtensionSpec, error) {
+				if ext == "" {
+					return nil, nil
+				}
+				return &ExtensionSpec{Run: []string{"cat"}}, nil
+			}}
+			run := func(name, src string, target config.ExtraTargetConfig) *ExtraResult {
+				return RunExtraTargets(config.ExtraConfig{Name: name, Targets: []config.ExtraTargetConfig{target}}, src, opts).Targets[0].Result
+			}
+			if tt.before == "folder" {
+				mustWrite(t, filepath.Join(tgt, "x.md", "mine.txt"), "")
+			} else {
+				run("then", b, tt.then)
+			}
+			for _, dryRun := range []bool{true, false} {
+				opts.DryRun, opts.Previewed = dryRun, map[string]bool{}
+				first, then := run("first", a, tt.first), run("then", b, tt.then)
+				if got := [2]int{first.Synced, then.Synced}; got != tt.want || len(first.Errors)+len(then.Errors) != 0 {
+					t.Errorf("dry run %v: synced %v, want %v; %+v %+v", dryRun, got, tt.want, first, then)
+				}
+			}
+		})
+	}
+}
+
+// A conversion leaves a flattened copy to the extra that still delivers it, also
+// when that one has not synced a change of the source yet.
+func TestSyncExtraTransform_LeavesAFlattenedCopyOfAnotherExtra(t *testing.T) {
+	defer SetFileLinksForTest(false)()
+	a, tgt := setupExtrasTest(t, map[string]string{"sub/x.md": "old"})
+	if _, err := syncExtraDir(a, tgt, "merge", config.ExtraTargetConfig{Flatten: true}, nil, ExtraSyncOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if preview, pruned := run(true), run(false); preview != pruned {
-		t.Errorf("dry run counted %d, sync removed %d", preview, pruned)
+	mustWrite(t, filepath.Join(a, "sub", "x.md"), "new")
+	b := t.TempDir()
+	mustWrite(t, filepath.Join(b, "x.md"), "converted")
+	spec := &ExtensionSpec{Run: []string{"tr", "a-z", "A-Z"}}
+	for _, dryRun := range []bool{true, false} {
+		if r, err := syncExtraDir(b, tgt, "copy", config.ExtraTargetConfig{Extension: "same"}, spec, ExtraSyncOptions{DryRun: dryRun}); err != nil || r.Skipped != 1 {
+			t.Errorf("dry run %v: %+v, %v; want the copy kept", dryRun, r, err)
+		}
+	}
+}
+
+// A dry run never runs the extension, but counts what the sync then does.
+func TestRunExtraTargets_ConversionPreview(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no cat")
+	}
+	defer SetFileLinksForTest(false)()
+	// Written for a link into old, which leaves the name free when it is gone.
+	setup := func(t *testing.T, there string) (src, tgt string) {
+		src, tgt = setupExtrasTest(t, map[string]string{"x.md": "converted"})
+		old := t.TempDir()
+		for _, f := range []string{"x.md", "stay.md"} {
+			if err := os.WriteFile(filepath.Join(old, f), []byte("old"), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		RunExtraTargets(config.ExtraConfig{Name: "old", Targets: []config.ExtraTargetConfig{{Path: tgt}}}, old, ExtraRunOptions{ResolvePath: config.ExpandPath})
+		var err error
+		switch there {
+		case "a leftover copy", "a current output":
+			err = os.Remove(filepath.Join(old, "x.md"))
+		case "a copy whose source is missing":
+			err = os.Rename(old, old+"-gone")
+		case "a copy whose source is empty":
+			err = errors.Join(os.Remove(filepath.Join(old, "x.md")), os.Remove(filepath.Join(old, "stay.md")))
+		case "an edited copy":
+			err = errors.Join(os.Remove(filepath.Join(old, "x.md")), os.WriteFile(filepath.Join(tgt, "x.md"), []byte("mine"), 0644))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return src, tgt
+	}
+	for _, tt := range []struct {
+		there  string
+		synced int
+		want   string
+	}{
+		{"a leftover copy", 1, "converted"},
+		{"a current output", 1, "converted"},
+		{"an edited copy", 0, "mine"},
+		{"a copy still in use", 0, "old"},
+		{"a copy whose source is missing", 0, "old"},
+		{"a copy whose source is empty", 0, "old"},
+	} {
+		t.Run(tt.there, func(t *testing.T) {
+			src, tgt := setup(t, tt.there)
+			extra := config.ExtraConfig{Name: "conv", Targets: []config.ExtraTargetConfig{{Path: tgt, Extension: "same"}}}
+			run := func(dryRun bool) *ExtraResult {
+				return RunExtraTargets(extra, src, ExtraRunOptions{DryRun: dryRun, ResolvePath: config.ExpandPath, ResolveExtension: func(string) (*ExtensionSpec, error) {
+					return &ExtensionSpec{Run: []string{"cat"}}, nil
+				}}).Targets[0].Result
+			}
+			if tt.there == "a current output" {
+				run(false)
+			}
+			for _, dryRun := range []bool{true, false} {
+				if r := run(dryRun); r.Synced != tt.synced || r.Skipped != 1-tt.synced {
+					t.Errorf("dry run %v: %+v, want %d synced", dryRun, r, tt.synced)
+				}
+			}
+			if data, err := os.ReadFile(filepath.Join(tgt, "x.md")); err != nil || string(data) != tt.want {
+				t.Errorf("x.md = %q, %v; want %q", data, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -2086,6 +2351,10 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 		{mode("copy"), false, "same", tracked, true, 1},
 		{extension, false, "dead", deadLink, false, 1},
 		{extension, false, "folder", deadLink, false, 1},
+		{extension, false, "file", noLinks, false, 0},
+		{extension, false, "same", noLinks, false, 0},
+		{extension, false, "folder", noLinks, false, 1},
+		{extension, false, "file", filtered, false, 1},
 		{mode("merge"), true, "file", deadLink, false, 0},
 		{mode("merge"), true, "file", tracked, false, 0},
 		{mode("merge"), true, "file", sharedSource, false, 1},
@@ -2104,6 +2373,9 @@ func TestRunExtraTargets_DryRunCountsWhatAnEarlierExtraReplaces(t *testing.T) {
 			opts := ExtraRunOptions{
 				Force: tt.force, ResolvePath: config.ExpandPath,
 				ResolveExtension: func(string) (*ExtensionSpec, error) { return &ExtensionSpec{Run: []string{"cat"}}, nil },
+			}
+			if tt.target.Extension != "" && runtime.GOOS == "windows" {
+				t.Skip("no cat")
 			}
 			laterExtra := config.ExtraConfig{Name: "later", Targets: []config.ExtraTargetConfig{{Path: tgt}}}
 			restore := SetFileLinksForTest(tt.there != tracked && tt.there != noLinks && tt.there != filtered)

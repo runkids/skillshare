@@ -155,6 +155,8 @@ export function resourceGroups(
           counts: false,
         });
       else if (keptFolder) rows.push({ ...row, ...keptFolder });
+      else if (item.reason === FOLDER_BLOCKS)
+        rows.push({ ...row, icon: 'kept', text: 'sync.row.extraFolderInPlace', counts: false });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
       else if (item.reason === FOLDER_LINK)
@@ -251,12 +253,18 @@ const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
 const UNREADABLE = 'cannot compare contents';
 /** The server's reason for an empty folder where a file belongs: only force replaces it. */
 const FOLDER_IN_PLACE = 'a folder is in its place';
+/** The server's reason for a folder of the user's where a file belongs: no sync replaces it. */
+const FOLDER_BLOCKS = 'a folder is in its place; move it out first';
+/** The server's reason for an unedited copy of sync's own: a plain sync replaces it. */
+const OUTDATED_COPY = 'outdated copy made by sync';
+/** The server's reason for removing a file that a filter leaves out or flatten puts elsewhere. */
+const LEFT_OUT = 'still in source, but no longer goes here';
 /** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
 /** The server's reasons for a file no sync writes, even with force, and what the row says. */
 const EXTRA_BLOCKED: Record<string, string | undefined> = {
   [HOLDS_OWN_FILES]: 'sync.row.extraHoldsOwnFiles',
-  'a folder is in its place; move it out first': 'sync.row.extraFolderInPlace',
+  [FOLDER_BLOCKS]: 'sync.row.extraFolderInPlace',
   'overlaps its own source; use a different source or target folder': 'sync.row.extraOwnSource',
   'a link to a folder is not copied; use merge mode, or a real folder in the source':
     'sync.row.extraFolderLink',
@@ -274,7 +282,7 @@ const linksElsewhere = (reason: string) => reason === LINKED_ELSEWHERE || FOREIG
  * symlink-mode folder is linked as a whole, so it has no file either.
  */
 const extraDiffs = (reason: string, mode: string) =>
-  (EXTRA_EDITED.has(reason) && mode !== 'symlink') ||
+  ((EXTRA_EDITED.has(reason) || reason === OUTDATED_COPY) && mode !== 'symlink') ||
   (reason === 'drift' && !['merge', 'symlink'].includes(mode)) ||
   (reason === 'modified' && ['merge', 'symlink', 'copy'].includes(mode));
 
@@ -284,7 +292,11 @@ const extraRow = (i: ExtraDiffResult['items'][number], force: boolean) => {
   const blocked = EXTRA_BLOCKED[i.reason];
   if (blocked) return { icon: 'kept', text: blocked, counts: false } as const;
   if (i.action === 'prune')
-    return { icon: 'remove', text: 'sync.row.prune', counts: true } as const;
+    return {
+      icon: 'remove',
+      text: i.reason === LEFT_OUT ? 'sync.row.pruneLeftOut' : 'sync.row.prune',
+      counts: true,
+    } as const;
   if (i.reason === FOLDER_IN_PLACE)
     return {
       icon: force ? 'update' : 'kept',

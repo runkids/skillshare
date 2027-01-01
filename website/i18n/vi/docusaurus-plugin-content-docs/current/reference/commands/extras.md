@@ -658,7 +658,8 @@ phần mở rộng đổi tên nó:
 
 `sync` cảnh báo khi một mẫu `include` không khớp với file nào, điều này thường có nghĩa là lỗi gõ.
 
-Khi một bộ lọc ngừng khớp với một file, lần sync tiếp theo xóa liên kết của nó trong chế độ `merge`. Chế độ `copy`
+Khi một bộ lọc ngừng khớp với một file, lần sync tiếp theo xóa liên kết của nó trong chế độ `merge`, và `diff`
+liệt kê nó là `still in source, but no longer goes here`. Chế độ `copy`
 không xóa các file nó đã sao chép trước đó; hãy tự xóa chúng. Bộ lọc không thể dùng với chế độ `symlink`,
 chế độ liên kết toàn bộ thư mục, hoặc với một [extra một file](#single-file-extras). `extras
 collect` bỏ qua các file mà bộ lọc của target loại ra.

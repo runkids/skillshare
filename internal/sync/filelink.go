@@ -3,11 +3,13 @@ package sync
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"skillshare/internal/config"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
@@ -95,6 +97,23 @@ func oneFile(dir, a, b string) bool {
 	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
 }
 
+// caseVariants returns a func that finds the name in names that differs from rel
+// only in case and that the disk takes for the same file in dir, or "".
+func caseVariants(dir string, names map[string]bool) func(rel string) string {
+	folded := make(map[string][]string, len(names))
+	for name := range names {
+		folded[strings.ToLower(name)] = append(folded[strings.ToLower(name)], name)
+	}
+	return func(rel string) string {
+		for _, name := range folded[strings.ToLower(rel)] {
+			if oneFile(dir, rel, name) {
+				return name
+			}
+		}
+		return ""
+	}
+}
+
 // AgentNameOf returns the name of the agent that the file name in targetDir is
 // for. The two differ after a rename that only changes case, on a disk that takes
 // both names for one file.
@@ -121,28 +140,44 @@ func (t *copyTracker) followCaseRenames(agents []resource.DiscoveredResource, ou
 	for _, a := range agents {
 		expected[ApplyOutputExt(a.FlatName, outputExt)] = true
 	}
-	for name := range expected {
-		if _, ok := t.m.Managed[name]; ok {
+	t.followNames(expected, "", readOnly)
+}
+
+// followNames is followCaseRenames for the names in expected, which the extra at
+// sourceDir delivers, or agents when sourceDir is "". What others made stays.
+func (t *copyTracker) followNames(expected map[string]bool, sourceDir string, readOnly bool) {
+	variant := caseVariants(t.dir, expected)
+	for _, key := range slices.Collect(maps.Keys(t.m.Managed)) {
+		rel := filepath.FromSlash(key)
+		if expected[rel] || !t.mayBeFrom(key, sourceDir) {
 			continue
 		}
-		for key := range t.m.Managed {
-			if expected[key] || !oneFile(t.dir, key, name) {
-				continue
-			}
-			if !readOnly {
-				if err := os.Rename(filepath.Join(t.dir, key), filepath.Join(t.dir, name)); err != nil {
-					break // the sync reports a folder it cannot write to
-				}
-			}
-			for _, m := range []map[string]string{t.m.Managed, t.m.Sources, t.m.SourceDirs, t.m.Origins} {
-				if v, ok := m[key]; ok {
-					m[name] = v
-				}
-			}
-			t.forget(key)
-			break
+		name := variant(rel)
+		newKey := filepath.ToSlash(name)
+		if _, taken := t.m.Managed[newKey]; name == "" || taken {
+			continue
 		}
+		if !readOnly {
+			if err := os.Rename(filepath.Join(t.dir, rel), filepath.Join(t.dir, name)); err != nil {
+				continue // the sync reports a folder it cannot write to
+			}
+		}
+		for _, m := range []map[string]string{t.m.Managed, t.m.Sources, t.m.SourceDirs, t.m.Origins} {
+			if v, ok := m[key]; ok {
+				m[newKey] = v
+			}
+		}
+		t.forget(rel)
 	}
+}
+
+// mayBeFrom reports whether the extra at sourceDir, or agents when it is "", can
+// have made the copy key. Older versions did not record who made it.
+func (t *copyTracker) mayBeFrom(key, sourceDir string) bool {
+	if dir := t.m.SourceDirs[key]; dir != "" {
+		return dir == sourceDir || sourceDir != "" && utils.SameDir(dir, sourceDir)
+	}
+	return sourceDir == "" || t.m.Origins[key] == ""
 }
 
 // finish saves what an agent sync recorded, also when the sync failed: a copy
@@ -240,14 +275,21 @@ func ConvertedFileMatches(targetDir string) func(rel, srcPath string) (current, 
 }
 
 // ReplacesExtraCopy returns a func that tells whether sync replaces the regular
-// file rel in targetDir without --force. Only merge mode, given as configured,
-// records the copies it makes where file links are unavailable; in copy mode a
-// file that differs may be the user's own. The manifest is read once, here.
-func ReplacesExtraCopy(targetDir, mode string) func(rel string) bool {
-	if EffectiveMode(mode) != "merge" {
+// file rel in target, whose path is resolved and which gets files of sourceDir,
+// without --force. Merge mode records the copies it makes where file links are
+// unavailable, and a conversion replaces those too; in copy mode a file that
+// differs may be the user's own. The manifest is read once, here.
+func ReplacesExtraCopy(target config.ExtraTargetConfig, sourceDir string, files []string) func(rel string) bool {
+	if target.Extension != "" {
+		copies := loadCopyTracker(target.Path)
+		return func(rel string) bool { return copies.freeLinkCopy(rel, sourceDir) }
+	}
+	if EffectiveMode(target.EffectiveMode()) != "merge" {
 		return func(string) bool { return false }
 	}
-	return loadCopyTracker(targetDir).owns
+	copies := loadCopyTracker(target.Path)
+	copies.followNames(extraOutputs(files, target.Flatten, ""), sourceDir, true)
+	return copies.owns
 }
 
 func (t *copyTracker) forget(rel string) {
@@ -326,7 +368,36 @@ func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 	if _, converted := t.m.Sources[key]; converted {
 		return true
 	}
-	if _, err := os.Stat(filepath.Join(dir, rel)); err == nil {
+	return t.inSource(rel, dir, true)
+}
+
+// freeLinkCopy reports whether rel is an unedited copy made in place of an
+// extra's link, and no other extra still delivers it. The extra at sourceDir may
+// replace it with a converted file, as it would replace the link.
+func (t *copyTracker) freeLinkCopy(rel, sourceDir string) bool {
+	key := filepath.ToSlash(rel)
+	_, converted := t.m.Sources[key]
+	dir := t.m.SourceDirs[key]
+	if converted || dir == "" || !t.owns(rel) {
+		return false
+	}
+	if utils.SameDir(dir, sourceDir) {
+		return true
+	}
+	// The source may be on a drive that is not connected, and this the only copy.
+	if _, err := os.Stat(dir); err != nil {
+		return false
+	}
+	if folder, _ := keptFolderAt(filepath.Join(dir, rel)); folder != "" {
+		return false
+	}
+	return !t.inSource(rel, dir, false) // also when its maker has not synced a change of it yet
+}
+
+// inSource reports whether the source folder dir still has a file that rel can be
+// a copy of; with same, one in a subfolder must have the same content.
+func (t *copyTracker) inSource(rel, dir string, same bool) bool {
+	if info, err := os.Stat(filepath.Join(dir, rel)); err == nil && !info.IsDir() {
 		return true
 	}
 	if filepath.Base(rel) != rel {
@@ -342,7 +413,7 @@ func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 		t.sourceFiles[dir] = files
 	}
 	return slices.ContainsFunc(files, func(file string) bool {
-		return filepath.Base(file) == rel && contentEqual(filepath.Join(dir, file), filepath.Join(t.dir, rel))
+		return filepath.Base(file) == rel && (!same || contentEqual(filepath.Join(dir, file), filepath.Join(t.dir, rel)))
 	})
 }
 
