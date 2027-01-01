@@ -35,7 +35,7 @@ skillshare target <name> --skills=false    # Stop syncing skills
 skill 동기화를 위한 새 target을 추가합니다.
 
 ```bash
-skillshare target add windsurf ~/.windsurf/skills
+skillshare target add windsurf ~/.codeium/windsurf/skills
 ```
 
 이 명령은 다음을 검증합니다.
@@ -144,7 +144,7 @@ cursor
   Agents    ~/.cursor/agents  merge · 2/2 linked
 
 codex
-  Skills    ~/.openai-codex/skills  symlink · flat · linked
+  Skills    ~/.agents/skills  symlink · flat · linked
 
 3 targets
 ```
@@ -386,13 +386,13 @@ skillshare는 `init` 중에 다음을 자동 감지합니다.
 |-----|-------------|
 | Claude Code | `~/.claude/skills` |
 | Cursor | `~/.cursor/skills` |
-| OpenCode | `~/.opencode/skills` |
-| Windsurf | `~/.windsurf/skills` |
-| Codex | `~/.openai-codex/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Windsurf | `~/.codeium/windsurf/skills` |
+| Codex | `~/.agents/skills` |
 | Antigravity (앱) | `~/.gemini/config/skills` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills` |
 | Gemini CLI | `~/.gemini/skills` |
-| Amp | `~/.amp/skills` |
+| Amp | `~/.config/agents/skills` |
 | ... 그 외 45개 이상 | [지원 target](/docs/reference/targets/supported-targets) 참조 |
 
 ## 예시

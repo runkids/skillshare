@@ -22,6 +22,9 @@ import (
 
 func targetAddProject(args []string, root string) error {
 	args, noSkills := stripNoSkillsFlag(args)
+	if slices.ContainsFunc(args, isAccountTargetFlag) {
+		return fmt.Errorf("agent account targets (--agent, --config-dir, --cli, --data-dir) are global only; use -g")
+	}
 	if len(args) < 1 || len(args) > 2 {
 		return fmt.Errorf("usage: skillshare target add <name> [path]")
 	}
@@ -132,6 +135,15 @@ func pathProvidedRequiresStorage(path, knownPath string) bool {
 	normalized := strings.TrimSuffix(filepath.ToSlash(path), "/")
 	known := strings.TrimSuffix(knownPath, "/")
 	return normalized != known
+}
+
+func isAccountTargetFlag(arg string) bool {
+	flag, _, _ := strings.Cut(arg, "=")
+	switch flag {
+	case "--agent", "--config-dir", "--cli", "--data-dir":
+		return true
+	}
+	return false
 }
 
 func targetRemoveProject(args []string, root string) error {
