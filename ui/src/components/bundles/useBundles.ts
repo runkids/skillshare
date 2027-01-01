@@ -68,6 +68,7 @@ export function useBundleActions() {
     setBusy(name);
     try {
       const { result, failure } = await bundlesApi.update(name, accept);
+      for (const warning of result?.warnings ?? []) toast(warning, 'warning');
       const skipped = result ? skippedByUpdate(result) : 0;
       const kept = skipped
         ? ` ${t(plural('bundle.manage.toast.keptEdited', skipped), { count: skipped })}`
@@ -123,6 +124,7 @@ export function useBundleActions() {
     setBusy(name);
     try {
       const { result, failure } = await bundlesApi.remove(name, false);
+      for (const warning of result?.warnings ?? []) toast(warning, 'warning');
       // A failure can come with a result: part of the removal went through and the rest did not.
       if (failure || !result) {
         toast(t('bundle.manage.toast.removeFailed', { name, error: failure }), 'error');
