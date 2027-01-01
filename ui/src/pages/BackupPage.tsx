@@ -467,9 +467,12 @@ function FolderBackups({ creating }: { creating: boolean }) {
                               className="mt-1 flex items-center gap-1 pt-2"
                               style={{ borderTop: 'var(--sep)' }}
                             >
-                              <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
+                              <bdi
+                                dir="ltr"
+                                className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3 rtl:text-right"
+                              >
                                 {shortenHome(b.path)}
-                              </span>
+                              </bdi>
                               <button
                                 type="button"
                                 className="ss-btn sm ghost"
@@ -502,7 +505,8 @@ function FolderBackups({ creating }: { creating: boolean }) {
               {data && data.totalSizeBytes > 0
                 ? ` · ${formatSize(data.totalSizeBytes, locale)}`
                 : ''}
-              {` · ${shortenHome(backupsDir(backups[0].path))}`}
+              {' · '}
+              <bdi dir="ltr">{shortenHome(backupsDir(backups[0].path))}</bdi>
             </span>
           </div>
         </>

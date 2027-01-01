@@ -84,7 +84,7 @@ export default function AddFileDialog({
       <div className="db flex flex-col gap-4">
         <div className="ss-fld">
           <label htmlFor={id}>{t('targetFiles.addDialog.label')}</label>
-          <span className={`ss-inp !gap-0 font-mono ${failure ? 'err' : ''}`}>
+          <span dir="ltr" className={`ss-inp !gap-0 font-mono ${failure ? 'err' : ''}`}>
             <span className="max-w-[55%] shrink-0 truncate text-ink-3" title={root}>
               {prefix}
             </span>

@@ -435,7 +435,12 @@ function ExtensionGroup({
       </Reveal>
       <div className="ss-r !block !min-h-0 !p-0">
         {dirLabel && (
-          <div className="break-all px-4 pt-3 font-mono text-[12px] text-ink-3">{dirLabel}</div>
+          <bdi
+            dir="ltr"
+            className="block break-all px-4 pt-3 font-mono text-[12px] text-ink-3 rtl:text-right"
+          >
+            {dirLabel}
+          </bdi>
         )}
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,440px),1fr))] gap-x-4 px-2 pb-2 pt-1">
           {group.rows.map((r) => {
