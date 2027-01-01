@@ -267,11 +267,15 @@ test("an extra's preview shows its frontmatter above the document, and highlight
   assert.match(text, /src\/\*\*/);
 });
 
-test("skills from an unreachable tracked repo show check failed on Overview, Library, and Preview", async () => {
+test("skills from a tracked repo with a check error count as one failed source on Overview", async () => {
   const { view } = await panel();
   view.kind = "skills";
   view.raw = { global: {
-    list: [{ name: "review", relPath: "_team/review", repoName: "_team" }],
+    list: [
+      { name: "review", relPath: "_team/review", repoName: "_team" },
+      { name: "lint", relPath: "_team/lint", repoName: "_team" },
+      { name: "deploy", relPath: "_team/deploy", repoName: "_team" },
+    ],
     diff: { targets: [{ name: "claude", items: [] }] },
     targets: ["claude"],
     check: { tracked_repos: [{ name: "_team", status: "error", message: "repository not found" }], skills: [] },
@@ -280,11 +284,14 @@ test("skills from an unreachable tracked repo show check failed on Overview, Lib
   view.rebuild();
   const overview = label(view.renderOverview({}, view.ctx));
   assert.match(overview, /1 source check failed/);
-  assert.match(overview, /NEED A LOOK · 1/);
+  assert.doesNotMatch(overview, /3 source checks failed/);
+  assert.match(overview, /update status could not be checked/);
+  assert.doesNotMatch(overview, /could not be reached/);
+  assert.match(overview, /NEED A LOOK · 3/);
   assert.match(overview, /check failed · repository not found/);
   assert.doesNotMatch(overview, /Everything is in sync/);
   const library = label(view.renderLibrary({}, view.ctx));
-  assert.match(library, /NEED A LOOK · 1/);
+  assert.match(library, /NEED A LOOK · 3/);
   assert.doesNotMatch(library, /IN SYNC/);
   const { view: preview } = await panel({ role: "preview" }, { TextView: { markdown: element } });
   preview.doc = { body: "Skill body" };

@@ -327,14 +327,25 @@ export function overviewAnswer({ loading, failed, error, moving, reading = [], i
   }
   if (broken && checkFailed) {
     return { kind: "look", headline: `${plural(broken + checkFailed, "resource")} need${broken + checkFailed === 1 ? "s" : ""} a look`,
-      sub: `${plural(broken, "extra")} missing source · ${plural(checkFailed, "check")} failed` };
+      sub: `${plural(broken, "extra")} missing source · ${plural(checkFailed, "source check")} failed` };
   }
   if (checkFailed) {
     return { kind: "look", headline: `${plural(checkFailed, "source check")} failed`,
-      sub: checkFailed === 1 ? "its upstream could not be reached" : "their upstreams could not be reached" };
+      sub: "update status could not be checked" };
   }
   if (broken) return { kind: "look", headline: `${plural(broken, "extra")} need${broken === 1 ? "s" : ""} a look`, sub: broken === 1 ? "its source is missing, so a sync can't fix it" : "their sources are missing, so a sync can't fix them" };
   return { kind: "ok", headline: "Everything is in sync", sub: `${plural(total, "resource")} · ${plural(targets, "target")}` };
+}
+
+// Unique sources whose update check failed: a tracked repo counts once regardless of how
+// many skills it holds, while standalone skills and agents count individually.
+export function failedCheckSources(items) {
+  const sources = new Set();
+  for (const i of items) {
+    if (i.state !== "check_failed") continue;
+    sources.add(i.repo ? `${i.scope}:${i.kind}:repo:${i.repo}` : i.key);
+  }
+  return sources.size;
 }
 
 // Loading/error state for the shown scopes. A kind's count is unknown until all its
