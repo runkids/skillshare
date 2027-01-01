@@ -425,6 +425,11 @@ a {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
+/* The dark-mode green is light enough to need dark text (8.8:1). */
+[data-theme='dark'] .button--primary {
+  color: var(--color-paper);
+}
+
 .button--primary:hover {
   background: #257a4a;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);

@@ -79,7 +79,7 @@ func cmdListProject(root string, opts listOptions, kind resourceKindFilter) erro
 			if skillKind == "agent" {
 				return cmdUpdateAgentsProject([]string{skillName}, root, time.Now())
 			}
-			_, updateErr := cmdUpdateProject([]string{skillName}, root)
+			_, updateErr := cmdUpdateProject([]string{suggestedName(skillsSource, skillName, skillsWalk.Follow)}, root)
 			return updateErr
 		case "uninstall":
 			if skillKind == "agent" {

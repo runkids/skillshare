@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -811,6 +810,13 @@ func SyncAgentsToTarget(agents []resource.DiscoveredResource, targetDir string, 
 // sourceDir but don't correspond to any discovered agent. Links to other
 // locations, and the entries that empty keeps, stay. For merge mode only.
 func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, empty *EmptySources, dryRun bool) (removed []string, _ error) {
+	// Copies stand in for links when file links are unavailable.
+	removed, err := PruneOrphanAgentCopies(targetDir, agents, "", empty, dryRun)
+	links, linkErr := pruneAgentSymlinks(targetDir, sourceDir, "merge", agents, empty, dryRun)
+	return append(removed, links...), errors.Join(err, linkErr)
+}
+
+func pruneAgentSymlinks(targetDir, sourceDir, mode string, agents []resource.DiscoveredResource, empty *EmptySources, dryRun bool) (removed []string, _ error) {
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -824,22 +830,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 		expected[a.FlatName] = true
 	}
 
-	// Copies stand in for links when file links are unavailable.
-	copies := loadCopyTracker(targetDir)
-	copies.followCaseRenames(agents, "", dryRun)
 	var errs []error
-	owned := maps.Clone(expected)
-	copies.keepOtherExtraOutputs(owned, "")
-	removed, err = copies.pruneOrphans(owned, empty, dryRun)
-	if err != nil {
-		errs = append(errs, err)
-	}
-	if !dryRun {
-		if err := copies.save(); err != nil {
-			return removed, errors.Join(append(errs, fmt.Errorf("failed to update agent manifest: %w", err))...)
-		}
-	}
-
 	for _, entry := range entries {
 		name := entry.Name()
 
@@ -856,7 +847,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 			continue
 		}
 
-		if expected[AgentNameOf(targetDir, name, agents)] || !PrunableLink(filepath.Join(targetDir, name), sourceDir) || empty.Keeps(name) {
+		if expected[AgentNameOf(targetDir, name, agents)] || !PrunesAgentLink(mode, filepath.Join(targetDir, name), sourceDir) || empty.Keeps(name) {
 			continue
 		}
 
@@ -873,7 +864,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 }
 
 // PruneOrphanAgentCopies removes tracked copies in targetDir that don't
-// correspond to any discovered agent. For copy mode only. outputExt is the
+// correspond to any discovered agent. Includes fallback copies in merge mode. outputExt is the
 // extension a transform renames outputs to ("" keeps .md); a stale tracked .md
 // copy of a transformed agent counts as an orphan. Files skillshare never wrote,
 // copies edited since, and those that empty keeps, are preserved.

@@ -109,6 +109,7 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 		SourceFollow:    uc.follow,
 		UpdateAll:       uc.opts.all,
 		UpdateScopeFlag: hintFlag,
+		UpdateName:      func(rel string) string { return suggestedName(uc.sourcePath, rel, uc.follow) },
 		AuditConfirm:    uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
 	}
 	if uc.isProject() {
@@ -518,7 +519,7 @@ func executeBatchUpdate(uc *updateContext, targets []updateTarget, skipped ...up
 				blockedEntries = append(blockedEntries, batchBlockedEntry{name: t.name, errMsg: err.Error()})
 				result.items = append(result.items, securityBlockedItem(t.name, "skill", err))
 			} else if errors.Is(err, install.ErrCommandNotApproved) {
-				keptWarnings = append(keptWarnings, notApprovedWarning(t.name, err))
+				keptWarnings = append(keptWarnings, notApprovedWarning(t.name, suggestedName(uc.sourcePath, t.name, uc.follow), err))
 				result.record(updateJSONItem{Name: t.name, Type: "skill", Status: "skipped", Error: err.Error()})
 			} else {
 				recordFailure(t.name, "skill", err)

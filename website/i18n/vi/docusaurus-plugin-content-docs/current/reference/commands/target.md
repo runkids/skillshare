@@ -36,7 +36,7 @@ skillshare target <name> --skills=false    # Ngừng sync skill
 Thêm một target mới cho việc sync skill.
 
 ```bash
-skillshare target add windsurf ~/.windsurf/skills
+skillshare target add windsurf ~/.codeium/windsurf/skills
 ```
 
 Lệnh kiểm chứng:
@@ -145,7 +145,7 @@ cursor
   Agents    ~/.cursor/agents  merge · 2/2 linked
 
 codex
-  Skills    ~/.openai-codex/skills  symlink · flat · linked
+  Skills    ~/.agents/skills  symlink · flat · linked
 
 3 targets
 ```
@@ -387,13 +387,13 @@ skillshare tự động phát hiện những CLI này trong `init`:
 |-----|-------------|
 | Claude Code | `~/.claude/skills` |
 | Cursor | `~/.cursor/skills` |
-| OpenCode | `~/.opencode/skills` |
-| Windsurf | `~/.windsurf/skills` |
-| Codex | `~/.openai-codex/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Windsurf | `~/.codeium/windsurf/skills` |
+| Codex | `~/.agents/skills` |
 | Antigravity (app) | `~/.gemini/config/skills` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills` |
 | Gemini CLI | `~/.gemini/skills` |
-| Amp | `~/.amp/skills` |
+| Amp | `~/.config/agents/skills` |
 | ... và hơn 45 nữa | Xem [target được hỗ trợ](/docs/reference/targets/supported-targets) |
 
 ## Ví dụ {#examples}

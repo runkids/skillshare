@@ -416,3 +416,58 @@ func TestCopyDiffBrokenLinkHoldsOrphans(t *testing.T) {
 		t.Fatalf("want target error for cycle: %+v", r)
 	}
 }
+
+func TestDiffSkillJSONIncludesSourcePath(t *testing.T) {
+	src := t.TempDir()
+	skillDir := filepath.Join(src, "frontend", "vue")
+	writeTestFile(t, skillDir, "SKILL.md", "---\nname: vue\n---\n# Vue\n")
+
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			dst := t.TempDir()
+			resolution := &sync.TargetSkillResolution{
+				Skills: []sync.ResolvedTargetSkill{{
+					Skill: sync.DiscoveredSkill{
+						SourcePath: skillDir,
+						RelPath:    "frontend/vue",
+						FlatName:   "frontend__vue",
+					},
+					TargetName: "vue",
+					Naming:     "standard",
+				}},
+			}
+			result := collectTargetDiff("claude", config.TargetConfig{Path: dst, Mode: mode}, src, mode, resolution, nil, false, nil)
+			if len(result.items) != 1 {
+				t.Fatalf("want 1 item, got %+v", result.items)
+			}
+			got := diffItemToJSON(result.items[0], "")
+			if got.Name != "vue" || got.Source != "frontend/vue" || !got.IsSync {
+				t.Fatalf("diffItemToJSON = %+v, want name=vue source=frontend/vue is_sync=true", got)
+			}
+		})
+	}
+	t.Run("same name omits source", func(t *testing.T) {
+		dst := t.TempDir()
+		topDir := filepath.Join(src, "plain")
+		writeTestFile(t, topDir, "SKILL.md", "---\nname: plain\n---\n# Plain\n")
+		resolution := &sync.TargetSkillResolution{
+			Skills: []sync.ResolvedTargetSkill{{
+				Skill: sync.DiscoveredSkill{
+					SourcePath: topDir,
+					RelPath:    "plain",
+					FlatName:   "plain",
+				},
+				TargetName: "plain",
+				Naming:     "standard",
+			}},
+		}
+		result := collectTargetDiff("claude", config.TargetConfig{Path: dst, Mode: "merge"}, src, "merge", resolution, nil, false, nil)
+		if len(result.items) != 1 {
+			t.Fatalf("want 1 item, got %+v", result.items)
+		}
+		got := diffItemToJSON(result.items[0], "")
+		if got.Name != "plain" || got.Source != "" {
+			t.Fatalf("diffItemToJSON = %+v, want name=plain source=\"\"", got)
+		}
+	})
+}

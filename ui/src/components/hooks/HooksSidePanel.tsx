@@ -376,7 +376,7 @@ export function OwnerPanel({
           </button>
         );
       })}
-      <div className="hb-foot flex flex-wrap items-center justify-end gap-1.5 px-4 py-3 [border-top:var(--sep)]">
+      <div className="hb-foot flex flex-wrap items-center justify-end gap-x-1 gap-y-2 px-4 py-3 [border-top:var(--sep)]">
         {slot ? (
           <Button size="sm" variant="ghost" onClick={onAll}>
             <ArrowLeft size={14} />

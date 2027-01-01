@@ -57,18 +57,20 @@ git status --porcelain=v1 --branch --untracked-files=all`;
 // sh -c PROJECT <name> <folder>: prints the folder when skillshare treats it as a project.
 export const PROJECT = '[ -f "$1/.skillshare/config.yaml" ] || [ -f "$1/skillshare/config.yaml" ] && printf "%s" "$1"';
 
-// Through START_SCRIPT: DISCOVER <cwd> <source> <git url> <branch> <-g|-p>.
-// Keep a clone for audit, then ask the CLI for canonical names and repository-relative paths.
-export const DISCOVER = `${TEMP}
-GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 \${4:+-b "$4"} "$3" "$d/r" >/dev/null 2>"$d/err" || { tail -n 1 "$d/err" >&2; rm -rf "$d"; exit 1; }
-echo "@dir $d"
-cd "$1" 2>/dev/null || cd
-skillshare install "$2" --dry-run --json --kind skill "$5"`;
+// Through START_SCRIPT: DISCOVER <cwd> <source> <-g|-p>.
+// Ask the CLI for canonical names, repository-relative paths, and the resolved clone URL/branch.
+export const DISCOVER = `cd "$1" 2>/dev/null || cd
+skillshare install "$2" --dry-run --json --kind skill "$3"`;
 
-// Through START_SCRIPT: AUDIT <cwd> <temp folder> <-g|-p> <skill folders...>. One
-// "@@ <folder>" line, then that folder's `skillshare audit <path> --json`, per folder.
-export const AUDIT = `cd "$1" 2>/dev/null || cd; dir=$2; fl=$3; shift 3
-for p; do echo "@@ $p"; skillshare audit "$dir/r/$p" --json "$fl" 2>/dev/null; echo; done`;
+// Through START_SCRIPT: AUDIT <cwd> <git url> <branch> <-g|-p> <skill folders...>. Clones into a
+// temp folder (removed on exit), prints "@dir <folder>", then one "@@ <path>" line followed by
+// that folder's `skillshare audit <path> --json`, per folder.
+export const AUDIT = `${TEMP}
+trap 'rm -rf "$d"' EXIT
+GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 \${3:+-b "$3"} "$2" "$d/r" >/dev/null 2>"$d/err" || { tail -n 1 "$d/err" >&2; exit 1; }
+echo "@dir $d"
+cd "$1" 2>/dev/null || cd; fl=$4; shift 4
+for p; do echo "@@ $p"; skillshare audit "$d/r/$p" --json "$fl" 2>/dev/null; echo; done`;
 
 // sh -c PREVIEW <name> <repo> <files...>: each conflicting file as this computer committed it and
 // as the remote has it ("@@gone" when that side deleted it), capped at 2000 lines.
@@ -393,8 +395,9 @@ export function buildItems(scope, raw) {
     const rel = String(s.relPath ?? s.name).replace(/\.md$/, "");
     const check = checks.get(`${kind}:${rel}`) ?? checks.get(`${kind}:${flat}`);
     const repo = s.repoName ? behind.get(s.repoName) : null;
-    // diff names an agent by its path; list by the name inside the file, which can differ.
-    const d = drift.get(`${kind}:${kind === "agents" ? rel.replaceAll("/", "__") : flat}`);
+    // diff names an agent by its path and a skill by its target name (or source path under standard naming);
+    // list names a skill by flat name and an agent by the name inside the file.
+    const d = drift.get(`${kind}:${rel}`) ?? drift.get(`${kind}:${kind === "agents" ? rel.replaceAll("/", "__") : flat}`);
     const item = {
       key: `${scope}:${kind}:${flat}`, kind, scope, name: flat, label: rel.split("/").pop(), rel, path: String(s.relPath ?? s.name),
       src: shortSource(check?.source ?? s.source) || (s.repoName ? `tracked repo ${s.repoName}` : rel.includes("/") ? rel : "local"),
@@ -866,7 +869,7 @@ export function parseDiscover(text) {
   const lines = String(text ?? "").trim().split("\n");
   const dir = lines[0]?.startsWith("@dir ") ? lines.shift().slice(5) : null;
   const j = parseJSON(lines.join("\n"));
-  const fail = (error) => ({ dir, choices: [], error });
+  const fail = (error) => ({ dir, choices: [], cloneUrl: "", branch: "", error });
   if (j?.error) return fail(j.error);
   if (!Array.isArray(j?.planned)) return fail("Upgrade skillshare on this machine: this CLI does not provide an install plan.");
   const names = new Set();
@@ -876,7 +879,7 @@ export function parseDiscover(text) {
     if (names.has(key)) return fail(`Ambiguous install name: ${skill.name}. Use an explicit skill URL instead.`);
     names.add(key);
   }
-  return { dir, choices: j.planned, error: null };
+  return { dir, choices: j.planned, cloneUrl: j.clone_url || "", branch: j.branch || "", error: null };
 }
 
 const SEVERITY = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
@@ -884,10 +887,13 @@ const SEVERITY = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
 // AUDIT's output → whether the audit would stop the install, and the findings that stop it.
 // No readable result (an older CLI) is "unknown": install still audits on its own.
 export function parseAudit(text, dir) {
-  const prefix = dir ? `${dir}/r/` : null;
+  const raw = String(text ?? "");
+  const m = /^@dir ([^\n]+)\n/.exec(raw);
+  const root = dir || m?.[1] || null;
+  const prefix = root ? `${root}/r/` : null;
   const findings = [], blocked = [];
   let read = 0;
-  for (const part of String(text ?? "").split(/^@@ /m).slice(1)) {
+  for (const part of raw.split(/^@@ /m).slice(1)) {
     const nl = part.indexOf("\n");
     const folder = part.slice(0, nl).trim();
     const j = parseJSON(part.slice(nl + 1));

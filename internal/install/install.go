@@ -89,6 +89,8 @@ type InstallOptions struct {
 	// skills or bring one back.
 	UpdateAll       bool
 	UpdateScopeFlag string // Explicit CLI scope for folder replacement advice
+	// UpdateName spells a source-relative path for the update command in that advice; nil leaves it as it is
+	UpdateName func(rel string) string
 	// CatchBatchSignals lets CLI updates finish saving a batch on interrupt.
 	// A server must leave process signals alone.
 	CatchBatchSignals bool

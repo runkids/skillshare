@@ -76,7 +76,7 @@ func (opts InstallOptions) checkUpdateAll(destPath, newVersion string, entry *Me
 	if err != nil {
 		return err
 	}
-	if reason, advice := FolderInstallChanged(filepath.ToSlash(rel), destPath, newVersion, entry, opts.SourceFollow, opts.UpdateScopeFlag); reason != "" {
+	if reason, advice := FolderInstallChanged(filepath.ToSlash(rel), destPath, newVersion, entry, opts.SourceFollow, opts.UpdateName, opts.UpdateScopeFlag); reason != "" {
 		return &FolderKeptError{Reason: reason, Advice: advice}
 	}
 	return nil
@@ -207,8 +207,9 @@ func checkFolderAdditions(rel, dir, newVersion string, entry *MetadataEntry, fol
 // added since or a skill the source lost, or bring back a skill that was taken
 // out. It returns "" when none of that is so, and otherwise advice on what to do.
 // source is empty when it takes a fetch to know what the source has; what depends
-// on that is then left out.
-func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow *sourcewalk.Follow, scopeFlag string) (reason, advice string) {
+// on that is then left out. named spells rel for the update command in the
+// advice; nil leaves it as it is.
+func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow *sourcewalk.Follow, named func(rel string) string, scopeFlag string) (reason, advice string) {
 	installed, err := checkFolderAdditions(rel, dir, source, entry, follow)
 	if added, ok := err.(*AddedToFolderError); ok {
 		return fmt.Sprintf("it contains %s, %s", added.Added, added.reason()),
@@ -221,9 +222,15 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 	if entry.hasRemoteFileHashes() && !maps.Equal(installed, entry.FileHashes) {
 		force = " --force" // an update by name keeps local changes without it
 	}
-	again := fmt.Sprintf("'skillshare update %s%s%s' replaces it with a fresh copy", rel, force, scopeFlag)
+	again := func() string {
+		name := rel
+		if named != nil {
+			name = named(rel)
+		}
+		return fmt.Sprintf("'skillshare update %s%s%s' replaces it with a fresh copy", name, force, scopeFlag)
+	}
 	if len(entry.FileHashes) == 0 {
-		return "its install record does not list its files", again
+		return "its install record does not list its files", again()
 	}
 	if len(skillsIn(entry.FileHashes)) == 0 {
 		// Installed by mistake before install refused such a folder.
@@ -256,13 +263,13 @@ func FolderInstallChanged(rel, dir, source string, entry *MetadataEntry, follow 
 		if back == "" {
 			return "", ""
 		}
-		return back, again + included
+		return back, again() + included
 	}
 	reason = "its source no longer has "
-	advice = again + ", without the skills the source no longer has"
+	advice = again() + ", without the skills the source no longer has"
 	if skillFileExists(source) {
 		reason = "its source is now one skill, which leaves out "
-		advice = again + ", without the skills it leaves out"
+		advice = again() + ", without the skills it leaves out"
 	}
 	reason += strings.Join(lost, ", ")
 	if back != "" {

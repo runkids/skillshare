@@ -1,25 +1,25 @@
 @layer components {
   /* Syntax colors (lib/highlight) */
-  :is(.ss-code, .ss-pre) :is(.tok-keyword, .tok-heading, .tok-link) {
+  :is(.ss-code, .ss-pre, .ss-tok) :is(.tok-keyword, .tok-heading, .tok-link) {
     color: var(--accent);
   }
-  :is(.ss-code, .ss-pre) :is(.tok-string, .tok-string2, .tok-inserted) {
+  :is(.ss-code, .ss-pre, .ss-tok) :is(.tok-string, .tok-string2, .tok-inserted) {
     color: var(--ok);
   }
-  :is(.ss-code, .ss-pre)
+  :is(.ss-code, .ss-pre, .ss-tok)
     :is(.tok-number, .tok-bool, .tok-atom, .tok-typeName, .tok-className, .tok-list, .tok-arg) {
     color: var(--warn);
   }
-  :is(.ss-code, .ss-pre) :is(.tok-comment, .tok-meta, .tok-punctuation, .tok-quote) {
+  :is(.ss-code, .ss-pre, .ss-tok) :is(.tok-comment, .tok-meta, .tok-punctuation, .tok-quote) {
     color: var(--ink-3);
   }
-  :is(.ss-code, .ss-pre) .tok-propertyName {
+  :is(.ss-code, .ss-pre, .ss-tok) .tok-propertyName {
     color: var(--c-mcp);
   }
-  :is(.ss-code, .ss-pre) :is(.tok-definition, .tok-macroName, .tok-deleted) {
+  :is(.ss-code, .ss-pre, .ss-tok) :is(.tok-definition, .tok-macroName, .tok-deleted) {
     color: var(--c-agent);
   }
-  :is(.ss-code, .ss-pre) :is(.tok-heading, .tok-strong) {
+  :is(.ss-code, .ss-pre, .ss-tok) :is(.tok-heading, .tok-strong) {
     font-weight: 600;
   }
   /* Body editor: a transparent textarea over the highlighted copy. Weights stay regular so both wrap identically */

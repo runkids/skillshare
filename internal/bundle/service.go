@@ -18,10 +18,12 @@ import (
 	"unicode"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/config"
 	"skillshare/internal/install"
 	"skillshare/internal/mcp"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/uninstall"
+	"skillshare/internal/utils"
 )
 
 func (s *Service) mcpService() *mcp.Service {
@@ -998,7 +1000,7 @@ func (s *Service) publishBundleSkills(
 		action := s.skillRemoval(store, rel, opts.force)
 		items = append(items, action)
 		if action.Action == "modified" {
-			store.GetByPath(rel).Release()
+			s.releaseEditedSkill(store.GetByPath(rel))
 			warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
 		} else {
 			removed = append(removed, rel)
@@ -1036,11 +1038,18 @@ func (s *Service) publishBundleSkills(
 	}
 
 	// Persist releases and completed installs even if a later move or copy failed.
-	if err := store.Save(s.SkillsSource); err != nil {
-		return nil, items, warnings, errors.Join(trashErr, installErr, fmt.Errorf("save skill metadata: %w", err))
+	ignored := owned
+	if s.ProjectRoot != "" && acq.IsLocal {
+		// Teammates cannot restore a plugin from a path outside the project.
+		_, inside := projectPluginPath(s.ProjectRoot, acq.Normalized)
+		_, resolvedInside := projectPluginPath(utils.ResolveExisting(s.ProjectRoot), acq.Root)
+		if !inside || !resolvedInside {
+			ignored = nil
+		}
 	}
-	if trashErr != nil || installErr != nil {
-		return nil, items, warnings, errors.Join(trashErr, installErr)
+	warnings, err = s.saveBundleSkills(store, ignored, skillsToRemove, errors.Join(trashErr, installErr), warnings)
+	if err != nil {
+		return nil, items, warnings, err
 	}
 	return owned, items, warnings, nil
 }
@@ -1533,19 +1542,18 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
 	}
 
-	ownedSkills := ownedSkillPaths(store, name)
-
+	paths := sortedMapKeys(ownedSkillPaths(store, name))
 	res := &RemoveResult{Name: name, DryRun: dryRun, Items: []ItemAction{}}
 	var mutations []mcp.Mutation
 	var removed []string
 
-	for _, rel := range slices.Sorted(maps.Keys(ownedSkills)) {
+	for _, rel := range paths {
 		action := s.skillRemoval(store, rel, force)
 		res.Items = append(res.Items, action)
 		if action.Action == "modified" {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits. Removing the plugin keeps it as your own. You can then run skillshare uninstall %s", rel, rel))
 			if !dryRun {
-				store.GetByPath(rel).Release()
+				s.releaseEditedSkill(store.GetByPath(rel))
 			}
 			continue
 		}
@@ -1575,20 +1583,20 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		return res, nil
 	}
 
+	var trashErr error
 	if len(removed) > 0 {
 		root, err := sourcefs.Open(s.SkillsSource)
 		if err != nil {
 			return res, err
 		}
-		warnings, err := s.trashSkills(root, store, removed, force)
+		var warnings []string
+		warnings, trashErr = s.trashSkills(root, store, removed, force)
 		root.Close()
 		res.Warnings = append(res.Warnings, warnings...)
-		if err != nil {
-			return res, err
-		}
 	}
-	if err := store.Save(s.SkillsSource); err != nil {
-		return res, fmt.Errorf("save skill metadata: %w", err)
+	res.Warnings, err = s.saveBundleSkills(store, nil, paths, trashErr, res.Warnings)
+	if err != nil {
+		return res, err
 	}
 	if len(mutations) > 0 {
 		if _, err := s.mcpService().MutateBatch(mutations, "", false); err != nil {
@@ -1809,4 +1817,30 @@ func mcpServerFields(s mcp.Server) map[string]json.RawMessage {
 	fields := map[string]json.RawMessage{}
 	_ = json.Unmarshal(data, &fields)
 	return fields
+}
+
+func (s *Service) releaseEditedSkill(entry *install.MetadataEntry) {
+	if s.ProjectRoot != "" {
+		// Keep the skill boundary, but no source that a later install could redeclare.
+		*entry = install.MetadataEntry{Group: entry.Group, Into: entry.Into}
+		return
+	}
+	entry.Release()
+}
+
+func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[string]bool, removed []string, writeErr error, warnings []string) ([]string, error) {
+	if err := store.Save(s.SkillsSource); err != nil {
+		return warnings, errors.Join(writeErr, fmt.Errorf("save skill metadata: %w", err))
+	}
+	var released []string
+	for _, rel := range removed {
+		// Failed moves keep their record and their ignore rule.
+		if e := store.GetExact(rel); e == nil || e.Bundle == "" {
+			released = append(released, rel)
+		}
+	}
+	if err := config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, sortedMapKeys(owned), released); err != nil {
+		warnings = append(warnings, err.Error())
+	}
+	return warnings, writeErr
 }

@@ -11,11 +11,14 @@ Một skill hoặc tracked repo không có thư mục tại đây sẽ chỉ b�
 
 ```bash
 skillshare uninstall my-skill              # Gỡ một skill
+skillshare uninstall ./my-skill            # Chỉ gỡ skill ở cấp cao nhất của source
 skillshare uninstall a b c --force         # Gỡ nhiều skill cùng lúc
 skillshare uninstall --all                 # Gỡ mọi skill đang bật
 skillshare uninstall --group frontend      # Gỡ mọi skill trong một nhóm
 skillshare uninstall team-repo             # Gỡ tracked repo (tiền tố _ là tùy chọn)
 ```
+
+Với `./name`, thư mục `name` ở cấp cao nhất của source được ưu tiên hơn tracked repo `_name`.
 
 ## Khi nào nên dùng {#when-to-use}
 

@@ -35,7 +35,7 @@ skillshare target <name> --skills=false    # Stop syncing skills
 添加一个新的 target 用于 skill 同步。
 
 ```bash
-skillshare target add windsurf ~/.windsurf/skills
+skillshare target add windsurf ~/.codeium/windsurf/skills
 ```
 
 该命令会验证：
@@ -144,7 +144,7 @@ cursor
   Agents    ~/.cursor/agents  merge · 2/2 linked
 
 codex
-  Skills    ~/.openai-codex/skills  symlink · flat · linked
+  Skills    ~/.agents/skills  symlink · flat · linked
 
 3 targets
 ```
@@ -389,13 +389,13 @@ skillshare 在 `init` 期间会自动检测以下工具：
 |-----|-------------|
 | Claude Code | `~/.claude/skills` |
 | Cursor | `~/.cursor/skills` |
-| OpenCode | `~/.opencode/skills` |
-| Windsurf | `~/.windsurf/skills` |
-| Codex | `~/.openai-codex/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Windsurf | `~/.codeium/windsurf/skills` |
+| Codex | `~/.agents/skills` |
 | Antigravity（app） | `~/.gemini/config/skills` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills` |
 | Gemini CLI | `~/.gemini/skills` |
-| Amp | `~/.amp/skills` |
+| Amp | `~/.config/agents/skills` |
 | ... and 45+ more | See [supported targets](/docs/reference/targets/supported-targets) |
 
 ## 示例

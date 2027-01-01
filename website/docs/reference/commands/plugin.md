@@ -206,6 +206,8 @@ Every skill is audited before it is written. A finding at or above the block thr
 
 `unpack` follows `-g` and `-p`; without either it uses project mode when the current directory has a project config, otherwise global. Each unpacked plugin is recorded under `bundles:` in that scope's `config.yaml` (see [`bundles`](../targets/configuration.md#bundles)), and what it wrote is tracked in this machine's state directory.
 
+When the skills source is inside the project, `.gitignore` covers the unpacked skills and `.metadata.json`, so Git sees neither. Skillshare records local plugin sources inside the project relative to its root. With `--config local` or a local plugin source outside the project, only the metadata is ignored so you can commit the skills. After a fresh clone, run `skillshare plugin update --all -p` to restore the skills; the plugin's source must be reachable. An edited skill that `plugin remove` or a changed selection keeps becomes a local skill, and Git sees it.
+
 ### Day-to-day commands {#unpack-commands}
 
 | Command | On an unpacked plugin |
@@ -213,7 +215,7 @@ Every skill is audited before it is written. A finding at or above the block thr
 | `plugin list`, `plugin inspect NAME` | Listed under **Unpacked plugins (bundles)** with the skills and servers it added; `--json` has a `bundles` key. A plugin also installed natively under `plugins:` is flagged, since Agents may load duplicates |
 | `plugin check [NAME]` | Reports `up_to_date`, `update_available`, `conflict` or `modified`, plus new upstream items; changes nothing. `NAME --target` checks the native plugin if one shares the name |
 | `plugin update NAME` or `--all` | Re-reads the source, audits, and writes changes; takes `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` updates unpacked plugins with the native ones; `NAME --target` updates the native plugin if one shares the name |
-| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours; a skill from a git or archive source can still be updated from there); `--force` removes it too. `--dry-run` previews. With `--target`, removal applies only to a native plugin binding, even if an unpacked plugin shares the name. |
+| `plugin remove NAME` | Moves the plugin's skills to the trash, removes its servers and its `bundles:` entry. A skill or server you edited is kept (it becomes yours. In global mode, a skill from a git or archive source can still be updated from there); `--force` removes it too. `--dry-run` previews. With `--target`, removal applies only to a native plugin binding, even if an unpacked plugin shares the name. |
 | `sync`, `sync plugins` | `sync plugins` handles native plugins only. Run `skillshare sync` (or `sync --all`) to deliver unpacked skills and servers |
 
 `skillshare update` and `skillshare check` leave unpacked skills alone; naming the plugin there fails with a hint to use `plugin update` or `plugin check`. The dashboard manages them on the [Plugins page](./ui.md).

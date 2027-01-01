@@ -991,6 +991,24 @@ server，反之亦然。若要重新管理某个条目，请 import 它。
 若各 Agent 的 server 版本不同，先导入你要的那个。即使其他 Agent 仍有冲突，导入也会
 接管该 Agent 的条目；之后再替换其余的。
 
+## 查看 DeepSeek Harness 中的 server {#deepseek-harness}
+
+Skillshare 不会把 MCP server 写入 DeepSeek Harness，但仪表盘可以显示它自己的配置文件
+定义了哪些，让你在重复添加之前先确认名称。在全局模式的 MCP 页面，从 **Agent** 列表中选择
+**DeepSeek Harness**。有内容可以显示时才会出现这一行。
+
+对话框按 profile 列出每个 server 的名称和传输方式。它会读取每个 profile 的
+`~/.dsh/profiles/<name>/cordis.patch.yml`，以及所有 profile 共用、优先级更高的
+`~/.dsh/cordis.patch.yml`。设置 `DSH_HOME` 时会取代 `~/.dsh`。
+
+- **已停用**：server 被自己的配置文件停用。**被共用设置停用**：profile 中的 server 被共用的配置文件停用或移除。
+- **不确定是否启用**：开关是一段表达式，只有 DeepSeek Harness 能计算结果。
+- 配置文件格式有误或没有读取权限时，会列出是哪个文件，而不是它的 server。
+
+这份列表不会是完整的：通过套件或插件添加的 server 不在这些文件中。找不到某个名称，不代表
+DeepSeek Harness 没有那个 server。Skillshare 只读取这些文件，不会运行 DeepSeek Harness，
+也不会显示命令、URL、header 或凭据。
+
 ## 通过 MCP 提供 skill {#serve-skills-over-mcp}
 
 ```bash

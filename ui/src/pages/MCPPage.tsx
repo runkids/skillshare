@@ -35,6 +35,7 @@ import MCPContextCard from '../components/context/MCPContextCard';
 import { SkillContextMenu, type ContextMenuItem } from '../components/TargetMenu';
 import { useToast } from '../components/Toast';
 import MCPDefaults from '../components/mcp/MCPDefaults';
+import DSHServers from '../components/mcp/DSHServers';
 import MCPFileActions from '../components/mcp/MCPFileActions';
 import MCPImportDialog from '../components/mcp/MCPImportDialog';
 import MCPUnmanagedNote from '../components/mcp/MCPUnmanagedNote';
@@ -200,6 +201,11 @@ function MCPFilesRail({ data, model }: { data: MCPList; model: PageModel }) {
             />
           ))}
       </RailGroup>
+      {data.dsh && data.dsh.length > 0 && (
+        <RailGroup>
+          <DSHServers groups={data.dsh} />
+        </RailGroup>
+      )}
       {undetected.length > 0 && (
         <RailGroup label={t('mcp.notDetected')} count={undetected.length} fold>
           <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-0.5 text-[13px] text-ink-2">

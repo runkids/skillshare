@@ -105,6 +105,6 @@ func asCommandError(err error) *install.CommandError {
 	return failed
 }
 
-func notApprovedWarning(name string, err error) string {
-	return fmt.Sprintf("%s was not updated: %v; run 'skillshare update %s' in a terminal to approve it", name, err, name)
+func notApprovedWarning(name, suggested string, err error) string {
+	return fmt.Sprintf("%s was not updated: %v; run 'skillshare update %s' in a terminal to approve it", name, err, suggested)
 }
