@@ -118,7 +118,7 @@ Version
 
 | 檢查項目 | 驗證內容 |
 |-------|-----------------|
-| Config | Config 檔案存在且有效 |
+| Config | 檢查設定檔是否存在且有效。同步模式無效或缺少目標路徑等阻止同步的設定問題會列在 JSON 的 `config_sync`。若全域目標指向 skills 來源資料夾本身，請查看 `targets`。 |
 | Source | Source 目錄存在且可讀取 |
 | Agents | Agents source 目錄存在（若有設定）且可讀取 |
 | Skillignore | `.skillignore`（及 `.skillignore.local`）目前生效的 patterns 與被忽略的 skill 數量 |
