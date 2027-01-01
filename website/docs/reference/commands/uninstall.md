@@ -11,11 +11,14 @@ A skill or tracked repository with no folder here is removed as metadata only; s
 
 ```bash
 skillshare uninstall my-skill              # Remove a single skill
+skillshare uninstall ./my-skill            # Remove only the one at the top of the source
 skillshare uninstall a b c --force         # Remove multiple skills at once
 skillshare uninstall --all                 # Remove all enabled skills
 skillshare uninstall --group frontend      # Remove all skills in a group
 skillshare uninstall team-repo             # Remove tracked repository (_ prefix optional)
 ```
+
+With `./name`, a folder `name` at the top of your source wins over the tracked repo `_name`.
 
 ## When to Use
 

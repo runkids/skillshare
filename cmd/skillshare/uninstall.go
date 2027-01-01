@@ -171,6 +171,16 @@ func resolveUninstallTarget(skillName, sourceDir, sourceLabel string, walk sourc
 		return nil, fmt.Errorf("'%s' is not a directory", skillName)
 	}
 
+	// ./name is looked up as typed, so it never falls back to a namesake in a
+	// folder. Trash and the records take the name without "."; a path with ".."
+	// stays as it is, and trash refuses it.
+	if parts := strings.Split(skillName, "/"); slices.Contains(parts, ".") && !slices.Contains(parts, "..") {
+		skillName = path.Clean(skillName)
+	}
+	if skillName == "." {
+		return nil, fmt.Errorf("invalid skill name: %q", skillName)
+	}
+
 	return &uninstallTarget{
 		name:          skillName,
 		path:          skillPath,
@@ -264,7 +274,7 @@ func recordedUninstallName(mode *uninstallMode, item uninstall.Item) string {
 
 // resolveSkillRecord resolves the full recorded path of a plain skill whose
 // folder is gone: to the copy the skill was moved to by hand, or else to the
-// record alone. It runs before any shorthand, which could pick the repo _name
+// record alone. ./name refuses a moved copy. It runs before any shorthand, which could pick the repo _name
 // or another skill with the same last name. It returns nil when there is no
 // such record.
 func resolveSkillRecord(name string, mode *uninstallMode) (*uninstallTarget, error) {
@@ -279,6 +289,9 @@ func resolveSkillRecord(name string, mode *uninstallMode) (*uninstallTarget, err
 	copies, err := movedSkillCopies(key, path.Base(rel), mode)
 	if err != nil {
 		return nil, err
+	}
+	if _, atRoot := install.ExplicitRootName(strings.TrimSpace(name)); atRoot && len(copies) > 0 {
+		return nil, fmt.Errorf("'%s' is not at the top of %s; it was moved to %s. Use that path to uninstall it", name, mode.sourceLabel, strings.Join(copies, ", "))
 	}
 	switch len(copies) {
 	case 0:

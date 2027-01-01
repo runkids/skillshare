@@ -309,6 +309,7 @@ Remove one or more skills from source. Installed content moves to trash (7-day r
 ```bash
 # Single skill
 skillshare uninstall my-skill              # With confirmation → moves to trash
+skillshare uninstall ./my-skill            # Only the one at the top of the source
 skillshare uninstall my-skill --force      # Skip confirmation
 
 # Multiple skills

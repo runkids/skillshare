@@ -109,6 +109,7 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 		SourceFollow:    uc.follow,
 		UpdateAll:       uc.opts.all,
 		UpdateScopeFlag: hintFlag,
+		UpdateName:      func(rel string) string { return suggestedName(uc.sourcePath, rel, uc.follow) },
 		AuditConfirm:    uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
 	}
 	if uc.isProject() {

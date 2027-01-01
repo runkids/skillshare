@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -23,19 +22,11 @@ type updateTarget struct {
 	alone  bool                   // not updated from the fetch its repository's other skills share
 }
 
-// explicitRootName cleans a typed name and reports whether it was written as
-// ./name: the item at the top of the source, never a namesake inside a folder.
-func explicitRootName(input string) (string, bool) {
-	slash := filepath.ToSlash(input)
-	name := path.Clean(slash)
-	return name, strings.HasPrefix(slash, "./") && name != "." && !strings.Contains(name, "/")
-}
-
 // reposFor leaves out the tracked repos that input cannot mean. For ./name only
 // name and _name at the top of the source remain, and a folder called name
 // comes before the repo _name.
 func reposFor(sourceDir, input string, repos []string) []string {
-	name, atRoot := explicitRootName(input)
+	name, atRoot := install.ExplicitRootName(input)
 	if !atRoot {
 		return repos
 	}
@@ -97,7 +88,7 @@ func (folders *refusedFolders) updateTargetForDir(root, dir string, store *insta
 		if source, err := install.RecordedSource(entry, parseOpts); err == nil && source.Type == install.SourceTypeLocalPath {
 			from = source.Path
 		}
-		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow, hintFlag)
+		reason, advice = install.FolderInstallChanged(slashRel, dir, from, entry, follow, func(rel string) string { return suggestedName(root, rel, follow) }, hintFlag)
 	}
 	if reason == "" {
 		return updateTarget{name: rel, path: dir, meta: entry}, true, ""
@@ -172,7 +163,7 @@ func (u *updatableItems) skillTarget(rel string) updateTarget {
 // by folder name. ./name matches only at the top of the source.
 func (u *updatableItems) withName(input string) []updateTarget {
 	u.load()
-	name, atRoot := explicitRootName(input) // "team/" names the same item as "team"
+	name, atRoot := install.ExplicitRootName(input) // "team/" names the same item as "team"
 	var matches []updateTarget
 	for _, r := range install.MatchTrackedRepos(reposFor(u.sourceDir, input, u.repos), name) {
 		matches = append(matches, updateTarget{name: r, path: filepath.Join(u.sourceDir, r), isRepo: true})
@@ -196,7 +187,7 @@ func (u *updatableItems) byBasename(input string) (updateTarget, error) {
 			return updateTarget{name: rel, path: dir, isRepo: true}, nil
 		}
 	}
-	name, _ := explicitRootName(input)
+	name, _ := install.ExplicitRootName(input)
 	matches := u.withName(input)
 	missing, exact, missingErr := install.MatchTrackedDeclaration(reposFor(u.sourceDir, input, u.missing), name)
 	if exact {
@@ -322,7 +313,7 @@ func resolveGroupWithStore(group, sourceDir string, store *install.MetadataStore
 // for other skills). Returns false for tracked repos, followed linked checkouts,
 // skills with metadata, and directories that are themselves a skill (have SKILL.md).
 func isGroupDir(name, sourceDir string, store *install.MetadataStore, follow ...*sourcewalk.Follow) bool {
-	name, _ = explicitRootName(name)
+	name, _ = install.ExplicitRootName(name)
 	path := filepath.Join(sourceDir, name)
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {

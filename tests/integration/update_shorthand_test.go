@@ -4,10 +4,12 @@ package integration
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
@@ -223,4 +225,97 @@ func TestUpdate_RootHints(t *testing.T) {
 		cli("check", "./_docs").AssertAnyOutputContains(t, "skillshare update ./_docs")
 		cli("update", "./_docs").AssertAnyOutputContains(t, "skillshare update ./_docs --force")
 	})
+}
+
+// The name in the advice updates the folder, though team/pack has the same name.
+func TestUpdateAll_FolderAdviceNamesRoot(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			root, source := sb.SetupProjectDir("claude"), sb.SourcePath
+			if mode == "-p" {
+				source = filepath.Join(root, ".skillshare", "skills")
+			}
+			run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, mode)...) }
+			for _, name := range []string{"alpha", "beta"} {
+				writeSkill(t, root, filepath.Join("pack", name), name, "Original.\n")
+			}
+			run("install", "./pack").AssertSuccess(t)
+			run("install", "./pack", "--into", "team").AssertSuccess(t)
+			run("uninstall", "pack/alpha", "-f").AssertSuccess(t)
+
+			result := run("update", "--all")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "'skillshare update ./pack "+mode+"' replaces it")
+			run("update", "./pack").AssertSuccess(t)
+			if !sb.FileExists(filepath.Join(source, "pack", "alpha", "SKILL.md")) {
+				t.Error("the suggested command did not update pack")
+			}
+		})
+	}
+}
+
+// A repository's folder gets its advice later, once the repository is fetched.
+func TestUpdateAll_RepositoryFolderAdviceNamesRoot(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	repo := createMultiSkillGitRepo(t, sb, "repo", []string{"deep/pack/alpha", "deep/pack/beta"})
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: pack\n    source: file://"+repo+"//deep/pack\n")
+	sb.RunCLIInDir(root, "install", "-p").AssertSuccess(t)
+	writeSkill(t, root, "pack", "pack", "Another pack.\n")
+	sb.RunCLIInDir(root, "install", "./pack", "--into", "team", "-p").AssertSuccess(t)
+	if err := os.RemoveAll(filepath.Join(repo, "deep", "pack", "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	gitAddCommit(t, repo, "second")
+
+	result := sb.RunCLIInDir(root, "update", "--all", "-p")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "its source no longer has pack/alpha; 'skillshare update ./pack -p' replaces it")
+}
+
+func TestUninstall_ExplicitRoot(t *testing.T) {
+	for _, mode := range []string{"-g", "-p"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			root, source := sb.SetupProjectDir("claude"), sb.SourcePath
+			if mode == "-p" {
+				source = filepath.Join(root, ".skillshare", "skills")
+			}
+			run := func(args ...string) *testutil.Result { return sb.RunCLIInDir(root, append(args, mode)...) }
+			writeSkill(t, root, "notes", "notes", "Notes")
+			run("install", "./notes").AssertSuccess(t)
+			run("install", "./notes", "--into", "team").AssertSuccess(t)
+
+			run("uninstall", "./notes", "-f").AssertSuccess(t)
+			store := install.LoadMetadataOrNew(source)
+			if sb.FileExists(filepath.Join(source, "notes")) || store.GetExact("notes") != nil {
+				t.Error("./notes or its record is still there")
+			}
+			run("uninstall", "./notes", "-f").AssertFailure(t)
+			if !sb.FileExists(filepath.Join(source, "team", "notes", "SKILL.md")) {
+				t.Error("./notes removed team/notes")
+			}
+			run("trash", "restore", "notes").AssertSuccess(t)
+			if !sb.FileExists(filepath.Join(source, "notes", "SKILL.md")) {
+				t.Fatal("notes was not restored")
+			}
+			if err := os.Mkdir(filepath.Join(source, "moved"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(filepath.Join(source, "notes"), filepath.Join(source, "moved", "notes")); err != nil {
+				t.Fatal(err)
+			}
+			run("uninstall", "./notes", "-f").AssertFailure(t)
+			if !sb.FileExists(filepath.Join(source, "moved", "notes", "SKILL.md")) {
+				t.Error("./notes removed the copy moved into a folder")
+			}
+		})
+	}
 }

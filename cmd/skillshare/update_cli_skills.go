@@ -118,7 +118,7 @@ func setUpCLISkills(uc *updateContext, store *install.MetadataStore, walk source
 // namesSkill reports whether typed is the skill at rel, by path or by folder
 // name. ./name is only the one at the top of the source.
 func namesSkill(typed, rel string) bool {
-	name, atRoot := explicitRootName(typed)
+	name, atRoot := install.ExplicitRootName(typed)
 	return name == rel || !atRoot && name == path.Base(rel)
 }
 
@@ -131,7 +131,7 @@ func (o *updateOptions) selects(rel string) bool {
 		if namesSkill(name, rel) {
 			return true
 		}
-		name, atRoot := explicitRootName(name)
+		name, atRoot := install.ExplicitRootName(name)
 		if strings.HasPrefix(rel, name+"/") || !atRoot && isGlobPattern(name) && matchGlob(name, path.Base(rel)) {
 			return true
 		}

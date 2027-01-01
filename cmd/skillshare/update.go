@@ -319,7 +319,7 @@ func cmdUpdate(args []string) (cmdErr error) {
 		items := &updatableItems{sourceDir: sourcePath, walks: []sourcewalk.Options{walk}, store: metaStore}
 		// Resolve by specific names/groups
 		for _, name := range opts.names {
-			clean, _ := explicitRootName(name)
+			clean, _ := install.ExplicitRootName(name)
 			if bErr := install.BundleSkillError(clean, metaStore.GetByPath(clean)); bErr != nil {
 				resolveWarnings = append(resolveWarnings, bErr.Error())
 				continue

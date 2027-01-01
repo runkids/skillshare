@@ -48,6 +48,14 @@ func FindTrackedCheckoutUnlessSkill(sourceRoot, input string) (name, repoPath st
 	return name, repoPath
 }
 
+// ExplicitRootName cleans a typed name and reports whether it was written as
+// ./name: the item at the top of the source, never a namesake inside a folder.
+func ExplicitRootName(input string) (string, bool) {
+	slash := filepath.ToSlash(input)
+	name := path.Clean(slash)
+	return name, strings.HasPrefix(slash, "./") && name != "." && !strings.Contains(name, "/")
+}
+
 // cleanName turns a typed name into a clean slash path ("org/team/" -> "org/team").
 func cleanName(input string) string {
 	return path.Clean(filepath.ToSlash(input))
@@ -65,14 +73,14 @@ func trackedRepoCandidates(input string) []string {
 
 // MatchTrackedRepos returns the repos (slash paths, as GetTrackedRepos lists
 // them) that input names: by full path, with "_" added to the last segment, or
-// by basename, with or without its "_".
+// by basename, with or without its "_". ./name has no match by basename.
 func MatchTrackedRepos(repos []string, input string) []string {
-	input = cleanName(input)
+	input, atRoot := ExplicitRootName(input)
 	candidates := trackedRepoCandidates(input)
 	var matches []string
 	for _, repo := range repos {
 		base := path.Base(repo)
-		if slices.Contains(candidates, repo) || base == input || base == "_"+input {
+		if slices.Contains(candidates, repo) || !atRoot && (base == input || base == "_"+input) {
 			matches = append(matches, repo)
 		}
 	}

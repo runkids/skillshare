@@ -111,7 +111,7 @@ func TestFolderInstallChanged_SkillBecameDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reason, _ := FolderInstallChanged("pack", dir, upstream, &MetadataEntry{FileHashes: files}, nil, "-p")
+	reason, _ := FolderInstallChanged("pack", dir, upstream, &MetadataEntry{FileHashes: files}, nil, nil, "-p")
 	if !strings.Contains(reason, "no longer has pack/a") {
 		t.Fatalf("would replace a missing skill: %q", reason)
 	}

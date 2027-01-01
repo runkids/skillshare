@@ -105,7 +105,7 @@ func cmdUpdateProjectBatch(uc *updateContext) (*updateResult, error) {
 
 	items := &updatableItems{sourceDir: sourcePath, walks: []sourcewalk.Options{{Follow: follow}}, store: metaStore}
 	for _, typed := range opts.names {
-		name, _ := explicitRootName(typed)
+		name, _ := install.ExplicitRootName(typed)
 		// "*/.." is a pattern that matches nothing, not the folder its cleaned
 		// path leads to.
 		if isGlobPattern(typed) && !isGlobPattern(name) {

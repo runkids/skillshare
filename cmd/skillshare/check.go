@@ -728,7 +728,7 @@ func runCheckFiltered(sourceDir, projectRoot string, opts *checkOptions, walks .
 		}
 
 		// A bundle skill is checked with its unpacked plugin.
-		clean, _ := explicitRootName(name)
+		clean, _ := install.ExplicitRootName(name)
 		if bErr := install.BundleSkillCheckError(clean, checkStore.GetByPath(clean)); bErr != nil {
 			resolveWarnings = append(resolveWarnings, bErr.Error())
 			continue
