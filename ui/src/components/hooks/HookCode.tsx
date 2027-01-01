@@ -1,6 +1,7 @@
 /** Config and scripts in colour, wrapped so a long line stays under its own indent. */
 import { useMemo } from 'react';
 import CopyButton from '../CopyButton';
+import { useT } from '../../i18n';
 import { highlightLines } from '../../lib/highlight';
 
 const flat = (v: unknown[]) => `[${v.map((x) => JSON.stringify(x)).join(', ')}]`;
@@ -19,17 +20,37 @@ export const pretty = (v: unknown, pad = '', width = 72): string => {
     .join(',\n')}\n${pad}}`;
 };
 
+/** The copy button in the top corner of a code block; its width stays the same once it has copied. */
+export function HookCopy({ value, title }: { value: string; title: string }) {
+  const t = useT();
+  return (
+    <CopyButton
+      value={value}
+      title={title}
+      copiedLabel={t('mcp.copied')}
+      copiedLabelClassName="sr-only"
+      errorMessage={t('memory.copyFailed')}
+      size={14}
+      className="hc-copy"
+    />
+  );
+}
+
 export default function HookCode({
   text,
   lang,
+  copy = text,
   marks,
   className = '',
 }: {
   text: string;
   lang: string;
+  /** What the button copies, when `text` is laid out differently from the original. */
+  copy?: string;
   /** 0-based lines that differ from the other side. */ marks?: number[];
   className?: string;
 }) {
+  const t = useT();
   const lines = useMemo(() => highlightLines(text.replace(/\n$/, ''), lang), [text, lang]);
   const raw = text.split('\n');
   return (
@@ -43,18 +64,12 @@ export default function HookCode({
               className={marks?.includes(i) ? 'mk' : undefined}
               style={{ paddingLeft: `${n}ch`, textIndent: `-${n}ch` }}
             >
-              {!raw[i] ? (
-                ' '
-              ) : lang === 'sh' && /^\s*#/.test(raw[i]) ? (
-                <span className="tok-comment">{raw[i]}</span>
-              ) : (
-                l
-              )}
+              {raw[i] ? l : ' '}
             </div>
           );
         })}
       </div>
-      <CopyButton value={text} />
+      <HookCopy value={copy} title={t('common.copy')} />
     </div>
   );
 }

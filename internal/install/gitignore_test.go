@@ -342,3 +342,24 @@ func TestUpdateGitIgnoreLinkRejectsLineBreaks(t *testing.T) {
 		t.Fatalf("unexpected write: %v", err)
 	}
 }
+
+func TestUpdateGitIgnoreBatch_RepairsManagedGlob(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, ".gitignore")
+	const raw = "skills/tools[1]/notes/"
+	before := raw + "\n" + gitignoreMarkerStart + "\n" + raw + "\n" + gitignoreMarkerEnd + "\n"
+	if err := os.WriteFile(file, []byte(before), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpdateGitIgnoreBatch(dir, []string{raw}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := raw + "\n" + gitignoreMarkerStart + "\n" + `skills/tools\[1\]/notes/` + "\n" + gitignoreMarkerEnd + "\n"
+	if string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

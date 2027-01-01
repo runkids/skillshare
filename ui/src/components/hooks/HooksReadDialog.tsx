@@ -12,7 +12,7 @@ import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { CodeSkeleton } from '../Skeleton';
 import HookCode from './HookCode';
-import { HookCommand, Mark, type OwnerHandlers } from './HookOwnerParts';
+import { CommandCode, Mark, type OwnerHandlers } from './HookOwnerParts';
 import { matchWords, ownerTitle, removableIds, whenOf } from './hooksBoardData';
 import { brokenHooks, missingFiles, type HookOwner, type ModelHook } from './hooksModel';
 import { fileName, keyLabel } from './hooksView';
@@ -153,7 +153,7 @@ export default function HooksReadDialog({
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <Label>{t('hooks.board.command')}</Label>
-                    <HookCommand text={command} whole />
+                    <CommandCode text={command} />
                   </div>
                 </>
               )}
@@ -170,6 +170,7 @@ export default function HooksReadDialog({
           {canRemove && (
             <Button
               variant="ghost"
+              className="flush"
               onClick={() => {
                 onClose();
                 if (owner.mine) on.onRemove(owner);

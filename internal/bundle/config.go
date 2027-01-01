@@ -74,7 +74,19 @@ func (s *Service) loadConfig() (*configDoc, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	return decodeConfig(raw)
+	doc, err := decodeConfig(raw)
+	if err != nil {
+		return nil, err
+	}
+	if s.ProjectRoot != "" {
+		for i := range doc.bundles {
+			b := &doc.bundles[i]
+			if strings.HasPrefix(b.Source, "./") && filepath.IsLocal(b.Source) {
+				b.Source = filepath.Join(s.ProjectRoot, filepath.FromSlash(b.Source))
+			}
+		}
+	}
+	return doc, nil
 }
 
 // Validate checks the bundles section of a raw config.yaml document.
@@ -229,6 +241,13 @@ func normalizeCompareSource(src string) string {
 	return strings.TrimSuffix(strings.ToLower(src), ".git")
 }
 
+// Keep the configured spelling even if a symlink target or submodule is
+// temporarily absent when another bundle triggers a config write.
+func projectPluginPath(root, source string) (string, bool) {
+	rel, err := filepath.Rel(root, source)
+	return "./" + filepath.ToSlash(rel), err == nil && filepath.IsLocal(rel)
+}
+
 // saveBundles reloads the latest config.yaml (preserving any concurrent MCP edits)
 // and atomically updates or removes its bundles: section.
 func (s *Service) saveBundles(bundles []Bundle) error {
@@ -239,6 +258,12 @@ func (s *Service) saveBundles(bundles []Bundle) error {
 	home, _ := os.UserHomeDir()
 	out := make([]Bundle, len(bundles))
 	for i, b := range bundles {
+		// Keep project sources portable without treating owner/repo as a local path.
+		if s.ProjectRoot != "" && filepath.IsAbs(b.Source) {
+			if rel, ok := projectPluginPath(s.ProjectRoot, b.Source); ok {
+				b.Source = rel
+			}
+		}
 		if d.preserveTilde {
 			b.Source = utils.FoldHomePathWith(b.Source, home)
 		}
