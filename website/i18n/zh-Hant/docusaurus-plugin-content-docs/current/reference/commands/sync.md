@@ -126,7 +126,7 @@ skillshare sync -f           # 簡寫
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
 | `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除[空的 source 資料夾](../targets/configuration.md#empty-source-folders)留在 target 中的內容。agents 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 輸出 |
-| `--quiet` | `-q` | 隱藏 token 摘要與預算警告 |
+| `--quiet` | `-q` | 隱藏 token 摘要、預算警告與 agent 待同步提示 |
 
 ### JSON 輸出
 
@@ -586,6 +586,8 @@ skillshare sync              # 只同步 skills（預設）
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 ```
+
+`skillshare sync` 成功後，若仍有待新增或更新的 agent，會提示執行 `skillshare sync agents`。多個目標缺少同一個 agent 時只計算一次。使用 `--quiet`、`--json`、`--dry-run` 或明確指定 `sync skills` 時不顯示提示。
 
 Agent sync 支援全部三種 modes（merge、copy、symlink），會依照 target 已設定的 mode 進行。在沒有開啟開發人員模式的 Windows 上，merge mode 會複製 agent 檔案而不是連結它們，並印出 `! <target>: agents file links need Windows Developer Mode; copying instead`；請參閱 [Windows 疑難排解](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。只有定義了 `agents` 路徑的 targets 才會收到 agent 同步。完整清單見 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
 

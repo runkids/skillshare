@@ -77,6 +77,11 @@ Copy mode note:
 
 ## Agents and MCP
 
+Plain `skillshare sync` only syncs skills. If agents need to be added or updated,
+it suggests `skillshare sync agents` in the same scope. The hint counts each
+agent once across targets and is omitted with `--quiet`, `--json`, `--dry-run`
+or explicit `sync skills`.
+
 `skillshare sync agents` distributes native agents. `skillshare sync mcp` applies
 MCP settings; see [native-agents.md](native-agents.md) and [mcp.md](mcp.md).
 

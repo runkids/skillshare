@@ -139,7 +139,7 @@ skillshare sync -f           # 简写形式
 | `--dry-run` | `-n` | 预览变更但不写入 |
 | `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式），并移除[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)留在 Target 中的内容。Agent 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 格式输出 |
-| `--quiet` | `-q` | 不显示 token 汇总和预算警告 |
+| `--quiet` | `-q` | 隐藏 token 汇总、预算警告和 agent 待同步提示 |
 
 ### JSON 输出
 
@@ -620,6 +620,8 @@ skillshare sync              # 只同步 skills（默认）
 skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 ```
+
+`skillshare sync` 成功后，如果仍有待添加或更新的 agent，会提示运行 `skillshare sync agents`。多个目标缺少同一个 agent 时只计算一次。使用 `--quiet`、`--json`、`--dry-run` 或明确指定 `sync skills` 时不显示提示。
 
 Agent sync 支持全部三种模式（merge、copy、symlink），与 target 的配置模式一致。
 在未开启 Developer Mode 的 Windows 上，merge 模式会复制 agent 文件而不是链接它们，并打印
