@@ -77,36 +77,47 @@ function DSHDialog({ groups, onClose }: { groups: DSHGroup[]; onClose: () => voi
           </label>
         </div>
       )}
-      <div
-        role="region"
-        aria-label={title}
-        // Nothing inside takes the focus, so the list itself does, to scroll by keyboard.
-        tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto [border-top:var(--sep)] focus-visible:!-outline-offset-2"
-      >
-        {shown.map((group) => (
-          <section key={group.path}>
-            <h3 className="ss-gh sticky top-0 z-[1] !min-h-[34px] !gap-1.5 !border-t-0 !px-[22px]">
-              <span className="truncate font-semibold">{group.profile ?? t('mcp.dsh.shared')}</span>
-              {/* DSH's own word, so it stays English. */}
-              {group.profile && <span className="font-normal text-ink-3">profile</span>}
-            </h3>
-            {group.problem && (
-              <div className="px-[22px] py-2.5">
-                <span className="ss-st warn wrap">{t(dshProblemKey(group))}</span>
-                <span className="block break-all pl-3.5 font-mono text-xs text-ink-3">
-                  {shortenHome(group.path)}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          role="region"
+          aria-label={title}
+          // Nothing inside takes the focus, so the list itself does, to scroll by keyboard.
+          tabIndex={0}
+          className="peer min-h-0 flex-1 overflow-y-auto [border-top:var(--sep)] focus-visible:!outline-none"
+        >
+          {shown.map((group) => (
+            <section key={group.path}>
+              <h3 className="ss-gh sticky top-0 z-[1] !min-h-[34px] !gap-1.5 !border-t-0 !px-[22px]">
+                <span className="truncate font-semibold">
+                  {group.profile ?? t('mcp.dsh.shared')}
                 </span>
-              </div>
-            )}
-            {group.servers.map((server) => (
-              <ServerRow key={server.name} server={server} />
-            ))}
-          </section>
-        ))}
-        {shown.length === 0 && (
-          <p className="px-[22px] py-14 text-center text-[13px] text-ink-2">{t('mcp.dsh.none')}</p>
-        )}
+                {/* DSH's own word, so it stays English. */}
+                {group.profile && <span className="font-normal text-ink-3">profile</span>}
+              </h3>
+              {group.problem && (
+                <div className="px-[22px] py-2.5">
+                  <span className="ss-st warn wrap">{t(dshProblemKey(group))}</span>
+                  <span className="block break-all pl-3.5 font-mono text-xs text-ink-3">
+                    {shortenHome(group.path)}
+                  </span>
+                </div>
+              )}
+              {group.servers.map((server) => (
+                <ServerRow key={server.name} server={server} />
+              ))}
+            </section>
+          ))}
+          {shown.length === 0 && (
+            <p className="px-[22px] py-14 text-center text-[13px] text-ink-2">
+              {t('mcp.dsh.none')}
+            </p>
+          )}
+        </div>
+        {/* The list's focus ring, over the headings that stick inside it. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[2] -outline-offset-2 outline-link peer-focus-visible:outline-2"
+        />
       </div>
       <p className="px-[22px] py-3 text-[12.5px] text-ink-3 [border-top:var(--sep)]">
         {t('mcp.dsh.partial')}

@@ -46,7 +46,7 @@ const dshClientRow = `- insert:
 `
 
 func dshInto(group string) string {
-	return "- id: " + group + "\n  insert: [{name: \"@deepseek-ai/dsh-mcp-client\", config: {serverName: github}}]\n"
+	return "- id: " + group + "\n  insert: [{name: \"@deepseek-ai/dsh-mcp-client\", config: {serverName: added}}]\n"
 }
 
 func TestListDSH(t *testing.T) {
@@ -111,10 +111,15 @@ func TestListDSH(t *testing.T) {
       config: {plugins: [{group: true, config: [{id: gh, name: "@deepseek-ai/dsh-mcp-client", config: {serverName: github}}]}]}
 `,
 		}, []string{"web: github"}},
-		{"a bundle's group turned off after the profile adds to it", map[string]string{"profiles/web": dshInto("tools") + "- {id: tools, disabled: true}\n"}, []string{"web: github off"}},
+		{"a bundle's group turned off after the profile adds to it", map[string]string{"profiles/web": dshInto("tools") + "- {id: tools, disabled: true}\n"}, []string{"web: added off"}},
 		{"the shared file adds to a profile's group", map[string]string{
 			"": dshInto("tools"), "profiles/web": "- insert: [{id: tools, group: true, disabled: true, config: []}]\n", "profiles/work": "- insert: [{id: tools, group: true, config: []}]\n",
-		}, []string{"web: github off", "work: github"}},
+		}, []string{"web: added off", "work: added"}},
+		{"the shared file overrides its own row, not a profile's with the same id", map[string]string{
+			"": "- insert: [{id: gh, name: \"@deepseek-ai/dsh-mcp-client\", config: {serverName: docs}}]\n- {id: gh, disabled: true}\n", "profiles/web": dshClientRow,
+		}, []string{"shared: docs off", "web: github stdio"}},
+		{"entries DSH skips", map[string]string{"profiles/web": dshClientRow + dshInto("gh") + "- {id: gh, insert: [], disabled: true}\n"}, []string{"web: github stdio"}},
+		{"a bundle's group given new rows", map[string]string{"profiles/web": dshInto("tools") + "- {id: tools, config: [{name: \"@deepseek-ai/dsh-mcp-client\", config: {serverName: docs}}]}\n"}, []string{"web: docs"}},
 		{"files DSH refuses", map[string]string{
 			"": "", "profiles/a": "- id: [\n", "profiles/b": "mcp: {}\n", "profiles/c": "- text\n",
 			"profiles/d": "[]\n---\n[]\n", "profiles/e": "- &r {id: r, group: true, config: [*r]}\n", "profiles/web": dshClientRow,

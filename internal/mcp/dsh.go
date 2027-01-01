@@ -51,8 +51,10 @@ type dshRow struct {
 	Disabled yaml.Node `yaml:"disabled"`
 	Config   yaml.Node `yaml:"config"`
 
-	// own is set on rows this file inserted. The others come from a bundle we cannot read.
-	own      bool
+	// own is set on a profile's rows and on what the shared file adds to its groups.
+	own bool
+	// bundle is set on a row from a bundle, of which only what the files say is known.
+	bundle   bool
 	children []*dshRow
 }
 
@@ -152,7 +154,7 @@ func readDSHPatch(path string) ([]*dshRow, string) {
 // profileDSHServers lists the servers a profile's file defines, with what the shared file
 // then does to them.
 func profileDSHServers(patches, overrides []*dshRow, inserted map[string]bool) []DSHServer {
-	tree := dshTree{}
+	tree := dshTree{own: true}
 	for _, row := range patches {
 		tree.apply(row)
 	}
@@ -162,12 +164,9 @@ func profileDSHServers(patches, overrides []*dshRow, inserted map[string]bool) [
 		}
 	}
 	before := tree.servers()
+	tree.own = false
 	for _, row := range overrides {
-		if len(row.Insert) == 0 {
-			tree.override(row)
-		} else if group := tree.byID[row.ID]; group != nil && group.own {
-			tree.apply(row)
-		}
+		tree.apply(row)
 	}
 	after := tree.servers()
 	out := []dshFound{}
@@ -186,7 +185,7 @@ func profileDSHServers(patches, overrides []*dshRow, inserted map[string]bool) [
 		out = append(out, now)
 	}
 	for _, now := range after {
-		// On a bundle's row, what the shared file adds is listed once, as shared.
+		// What the shared file adds anywhere else is listed once, as shared.
 		if now.row.own {
 			out = append(out, now)
 		}
@@ -198,14 +197,17 @@ func profileDSHServers(patches, overrides []*dshRow, inserted map[string]bool) [
 type dshTree struct {
 	rows []*dshRow
 	byID map[string]*dshRow
+	// own says whose entries are being applied: the profile's, or the shared file's.
+	own bool
 }
 
 func (t *dshTree) apply(patch *dshRow) {
-	if len(patch.Insert) == 0 {
+	if patch.Insert == nil {
 		t.override(patch)
 		if patch.ID != "" && t.byID[patch.ID] == nil {
 			// The row is in a bundle; what this entry says about it still counts.
 			row := *patch
+			row.bundle = true
 			t.rows = append(t.rows, &row)
 			t.mount(&row, false, true)
 		}
@@ -214,16 +216,19 @@ func (t *dshTree) apply(patch *dshRow) {
 	parent := t.byID[patch.ID]
 	if parent == nil && patch.ID != "" {
 		// A bundle's group. Later entries can still turn it off.
-		parent = &dshRow{ID: patch.ID}
+		parent = &dshRow{ID: patch.ID, bundle: true}
 		t.rows = append(t.rows, parent)
 		t.mount(parent, false, true)
+	}
+	if parent != nil && !parent.bundle && !parent.marked() {
+		return // not a group, so DSH skips the entry
 	}
 	for _, inserted := range patch.Insert {
 		if inserted == nil {
 			continue
 		}
 		row := *inserted // the shared file's rows go into more than one tree
-		t.mount(&row, true, true)
+		t.mount(&row, t.own || parent != nil && parent.own, true)
 		if parent != nil {
 			parent.children = append(parent.children, &row)
 		} else {
@@ -248,8 +253,7 @@ func (t *dshTree) mount(row *dshRow, own, reachable bool) {
 // Only a group marked as one leaves them reachable.
 func (t *dshTree) mountChildren(row *dshRow, reachable bool) {
 	row.children = nil
-	marked, _ := dshBool(row.Group)
-	if marked || row.Name == "cordis:group" || row.Name == "@deepseek-ai/cordis-plugin-group" {
+	if row.marked() || row.Name == "cordis:group" || row.Name == "@deepseek-ai/cordis-plugin-group" {
 		_ = row.Config.Decode(&row.children)
 	} else {
 		var preset struct {
@@ -260,8 +264,15 @@ func (t *dshTree) mountChildren(row *dshRow, reachable bool) {
 	}
 	row.children = slices.DeleteFunc(row.children, func(child *dshRow) bool { return child == nil })
 	for _, child := range row.children {
-		t.mount(child, row.own, reachable && marked)
+		t.mount(child, row.own, reachable && row.marked())
 	}
+}
+
+// marked reports whether later entries can reach into the row. A bundle's row with a list
+// for its config can only be a group.
+func (row *dshRow) marked() bool {
+	marked, _ := dshBool(row.Group)
+	return marked || row.bundle && row.Config.Kind == yaml.SequenceNode
 }
 
 func (t *dshTree) override(patch *dshRow) {
