@@ -235,8 +235,14 @@ func TestCopyKeepsUnrelatedAgentLinks(t *testing.T) {
 	if err := os.Symlink(sub, current); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
+	// Windows can normalize ".." in absolute destinations when creating
+	// the link. Use a relative destination to retain the traversal.
+	rel, err := filepath.Rel(target, current)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, dest := range map[string]string{
-		"notes.md": current + filepath.FromSlash("/../notes.md"),
+		"notes.md": rel + filepath.FromSlash("/../notes.md"),
 		"alias.md": filepath.Join(source, "removed.md"),
 	} {
 		path := filepath.Join(target, name)
