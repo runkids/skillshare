@@ -348,10 +348,11 @@ lệnh đó cũng xuất hiện ở đây.
 
 - **Thư mục**: một đường dẫn đầy đủ hoặc đường dẫn bắt đầu bằng `~`. Nó được tạo nếu bị thiếu.
 - **Tên file**: để trống để dùng tên của file dùng chung, `AGENTS.md`.
-- Cách vị trí nhận file: `symlink` (mặc định; `copy` cho `.goosehints`), `copy`, hoặc `import`.
-  `import` chỉ khả dụng sau khi bạn đánh dấu rằng công cụ đọc file này hỗ trợ
-  `@import`; các công cụ khác sẽ chỉ thấy một dòng đường dẫn. `symlink` không khả dụng trên
-  Windows không có Developer Mode, nơi `copy` là mặc định.
+- Nội dung dùng chung nằm ở đâu: **Ở trên cùng** nội dung của file, **Ở cuối**, hoặc **Chỉ** file dùng chung (mặc định).
+- Cách file nhận thay đổi. Chế độ khuyến nghị được chọn sẵn: `symlink` cho toàn bộ file (`copy` cho `.goosehints`), và một khối
+  (`prepend` hoặc `append`) khi đặt cạnh nội dung riêng của bạn. **Ở trên cùng** còn có `import`, chỉ hoạt động khi công cụ đọc file
+  hỗ trợ `@import`; chế độ này được khuyến nghị cho `CLAUDE.md`. `symlink` không khả dụng trên Windows không có Developer Mode,
+  nơi `copy` được dùng.
 
 **Thêm và sync** ghi file ngay lập tức; không có gì được lưu nếu nó không thể được ghi.
 skillshare từ chối một vị trí khi:

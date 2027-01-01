@@ -300,9 +300,10 @@ Goose 会忽略指向自身文件夹之外的链接，所以使用 `symlink` 的
 
 - **文件夹**：完整路径，或以 `~` 开头的路径。不存在时会自动创建。
 - **文件名**：留空则使用共享文件的名称 `AGENTS.md`。
-- 这个位置获取文件的方式：`symlink`（默认；`.goosehints` 为 `copy`）、`copy` 或 `import`。必须先勾选读取这个文件的工具支持
-  `@import`，才能选择 `import`；不支持的工具只会看到一行路径。Windows 未开启 Developer Mode 时无法使用
-  `symlink`，默认改为 `copy`。
+- 共享内容放在哪里：**放上面**（在文件原有内容的上面）、**放下面**，或 **只有** 共享文件（默认）。
+- 文件如何拿到改动：推荐的 mode 会先选好。整份文件用 `symlink`（`.goosehints` 用 `copy`），和自己的内容放在一起时用块
+  （`prepend` 或 `append`）。**放上面** 还可以选 `import`，但读取这个文件的工具支持 `@import` 才有用；文件名是 `CLAUDE.md` 时推荐
+  `import`。Windows 未开启 Developer Mode 时无法使用 `symlink`，会改用 `copy`。
 
 **添加并同步** 会立即写入文件；无法写入时不会保存任何配置。以下情况 skillshare 会拒绝添加：
 

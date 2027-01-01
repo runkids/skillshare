@@ -346,10 +346,13 @@ that command show up here too.
 
 - **Folder**: a full path or one that starts with `~`. It is created if missing.
 - **File name**: leave it empty to use the shared file's name, `AGENTS.md`.
-- How the location gets the file: `symlink` (the default; `copy` for a `.goosehints`),
-  `copy`, or `import`. `import` is available only after you tick that the tool reading this
-  file supports `@import`; other tools would only see a path line. `symlink` isn't available on
-  Windows without Developer Mode, where `copy` is the default.
+- Where the shared content goes: **On top** of what the file holds, **At the end**, or **Only** the
+  shared file, which is the default.
+- How the file gets changes. The recommended mode is picked for you: `symlink` for the whole file
+  (`copy` for a `.goosehints`), and a block (`prepend` or `append`) next to your own content. **On top**
+  also offers `import`, which only works when the tool reading the file follows `@import`; it is
+  recommended for a `CLAUDE.md`. `symlink` isn't available on Windows without Developer Mode, where
+  `copy` is used.
 
 **Add and sync** writes the file right away; nothing is saved if it can't be written.
 skillshare refuses a location when:

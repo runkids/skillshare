@@ -297,9 +297,10 @@ target，並警告哪些 target 只會讀取長檔案的一部分。按 ⌘S（C
 
 - **資料夾**：完整路徑，或以 `~` 開頭的路徑。不存在時會自動建立。
 - **檔名**：留空就使用共用檔案的名稱 `AGENTS.md`。
-- 這個位置取得檔案的方式：`symlink`（預設；`.goosehints` 為 `copy`）、`copy` 或 `import`。必須先勾選讀這個檔案的工具支援
-  `@import`，才能選 `import`；不支援的工具只會看到一行路徑。Windows 沒開 Developer Mode 時不能用
-  `symlink`，預設改為 `copy`。
+- 共用內容放在哪裡：**放上面**（在檔案原有內容的上面）、**放下面**，或 **只有** 共用檔案（預設）。
+- 檔案怎麼拿到改動：建議的模式會先選好。整份檔案用 `symlink`（`.goosehints` 用 `copy`），和自己的內容放在一起時用區塊
+  （`prepend` 或 `append`）。**放上面** 還可以選 `import`，但讀這個檔案的工具支援 `@import` 才有用；檔名是 `CLAUDE.md` 時建議用
+  `import`。Windows 沒開 Developer Mode 時不能用 `symlink`，會改用 `copy`。
 
 **新增並同步** 會立即寫入檔案；寫不進去時不會儲存任何設定。以下情況 skillshare 會拒絕新增：
 

@@ -317,9 +317,11 @@ Windows에서는 원래 junction을 junction으로 복원하며 Developer Mode�
 
 - **폴더**: 전체 경로 또는 `~`로 시작하는 경로. 없으면 만들어집니다.
 - **파일 이름**: 비워 두면 공유 파일의 이름인 `AGENTS.md`를 사용합니다.
-- 이 위치가 파일을 받는 방식: `symlink`(기본값, `.goosehints`이면 `copy`), `copy`, `import`. `import`는 이 파일을 읽는 도구가
-  `@import`를 지원한다고 체크한 뒤에만 고를 수 있습니다. 지원하지 않는 도구에는 경로 한 줄만 보이기
-  때문입니다. Developer Mode가 꺼진 Windows에서는 `symlink`를 쓸 수 없고 `copy`가 기본값입니다.
+- 공유 내용을 둘 곳: 파일 내용의 **맨 위에**, **맨 끝에**, 또는 공유 파일**만**(기본값).
+- 변경을 받는 방식: 권장 mode가 미리 선택됩니다. 파일 전체이면 `symlink`(`.goosehints`이면 `copy`), 자신의 내용과 함께 두면
+  블록(`prepend` 또는 `append`)입니다. **맨 위에**에서는 `import`도 고를 수 있지만, 파일을 읽는 도구가 `@import`를 지원할 때만
+  작동합니다. `CLAUDE.md`에는 `import`가 권장됩니다. Developer Mode가 꺼진 Windows에서는 `symlink`를 쓸 수 없고 `copy`가
+  사용됩니다.
 
 **추가하고 동기화**는 파일을 바로 씁니다. 쓸 수 없으면 아무것도 저장하지 않습니다. 다음 경우 skillshare는
 위치를 거부합니다:

@@ -58,7 +58,6 @@ describe('Add location dialog', () => {
     ).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Folder' }), 'docs/ai');
     await user.type(screen.getByRole('textbox', { name: 'File name' }), 'instructions.md');
-    expect(screen.getByText('./docs/ai/instructions.md')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add and sync' }));
 
     expect(api.addInstructionLocation).toHaveBeenCalledWith('personal', {
@@ -80,7 +79,7 @@ describe('Add location dialog', () => {
     }
     await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
     if (mode === 'copy') {
-      expect(screen.getByRole('radio', { name: /^copy· default/ })).toBeChecked();
+      expect(screen.getByRole('radio', { name: /^copyRecommended/ })).toBeChecked();
     }
     await user.click(screen.getByRole('button', { name: 'Add and sync' }));
 
@@ -91,18 +90,48 @@ describe('Add location dialog', () => {
     });
   });
 
-  it('goes back to copy for .goosehints when import is turned off again', async () => {
+  it('writes the content where the picked picture shows it', async () => {
+    vi.mocked(api.addInstructionLocation).mockResolvedValue({ success: true });
     renderDialog();
     const user = userEvent.setup();
 
+    await user.type(screen.getByRole('textbox', { name: 'Folder' }), '~/work/notes');
+    await user.click(screen.getByRole('radio', { name: 'At the end' }));
+    await user.click(screen.getByRole('button', { name: 'Add and sync' }));
+
+    expect(api.addInstructionLocation).toHaveBeenCalledWith(
+      'personal',
+      expect.objectContaining({ mode: 'append' }),
+    );
+  });
+
+  it('recommends @import on top only for the file Claude Code reads', async () => {
+    renderDialog();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('radio', { name: 'On top' }));
+    expect(screen.getByRole('radio', { name: /^prepend/ })).toBeChecked();
+    await user.type(screen.getByRole('textbox', { name: 'File name' }), 'CLAUDE.md');
+    expect(screen.getByRole('radio', { name: /^import/ })).toBeChecked();
+  });
+
+  it('offers only a copy of the whole file without file links, and says why', () => {
+    renderDialog(false);
+
+    expect(screen.queryByRole('radio', { name: /^symlink/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Without Windows Developer Mode/)).toBeInTheDocument();
+  });
+
+  it('goes back to copy for .goosehints when another place was tried first', async () => {
     vi.mocked(api.addInstructionLocation).mockResolvedValue({ success: true });
+    renderDialog();
+    const user = userEvent.setup();
+
     await user.type(screen.getByRole('textbox', { name: 'Folder' }), '~/.config/goose');
     await user.type(screen.getByRole('textbox', { name: 'File name' }), '.goosehints');
-    const supports = screen.getByRole('checkbox', { name: /supports @import/ });
-    await user.click(supports);
+    await user.click(screen.getByRole('radio', { name: 'On top' }));
     await user.click(screen.getByRole('radio', { name: /^import/ }));
-    await user.click(supports);
-
+    await user.click(screen.getByRole('radio', { name: 'Only personal' }));
     await user.click(screen.getByRole('button', { name: 'Add and sync' }));
 
     expect(api.addInstructionLocation).toHaveBeenCalledWith(

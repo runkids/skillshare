@@ -4,27 +4,17 @@ import { TriangleAlert } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
 import Button from '../Button';
-import { Checkbox } from '../Checkbox';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import { useT } from '../../i18n';
-import { shortenHome } from '../../lib/paths';
+import { fileName, shortenHome } from '../../lib/paths';
 import type { SharedMode } from './instructionsView';
-import {
-  instructionsErrorMessage,
-  locationFile,
-  locationModeOptions,
-  projectLocationFile,
-} from './instructionsView';
+import { instructionsErrorMessage, locationFile, projectLocationFile } from './instructionsView';
+import { ModeChoices, WayPictures } from './ReaderChoices';
+import type { Way } from './readerDraft';
+import { WAYS, newFileModes } from './readerDraft';
 
 type Problem = { text: string; field?: 'folder' | 'file'; tone: 'bad' | 'warn' };
-
-/** The picked mode, or until there is one the default for the file name, and the options it is picked from. */
-function useLocationMode(fileLinks: boolean, fileName: string) {
-  const [picked, setMode] = useState<SharedMode | ''>('');
-  const options = locationModeOptions(fileLinks, fileName);
-  return { mode: picked || options.find((o) => o.isDefault)!.mode, options, setMode };
-}
 
 /** Puts a shared file in any folder, under its own name or another, and syncs it there. */
 export default function AddLocationDialog({
@@ -47,14 +37,20 @@ export default function AddLocationDialog({
   const t = useT();
   const [folder, setFolder] = useState('');
   const [as, setAs] = useState('');
-  const { mode, options, setMode } = useLocationMode(fileLinks, as.trim() || file);
-  // import only helps where the reading tool follows @import lines; the user has to say so.
-  const [supportsImport, setSupportsImport] = useState(false);
+  const [way, setWay] = useState<Way>('only');
+  const [picked, setPicked] = useState<SharedMode | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const title = t('instructions.locations.dialog.title');
   const target = project ? projectLocationFile(folder, as, file) : locationFile(folder, as, file);
   const targetName = as.trim() || file;
+  // Until one is picked, the recommended mode follows the file name.
+  const ways = newFileModes(targetName, fileLinks);
+  const mode = picked ?? ways[way][0];
+  const placeholder = project ? 'docs/ai' : '~/work/notes';
+  // The folder goes by its last part, as in the list; `.` and `~` have none.
+  const last = fileName((folder.trim() || placeholder).replace(/[\\/]+$/, ''));
+  const who = /^[.~]*$/.test(last) ? targetName : last;
 
   const add = async () => {
     setSaving(true);
@@ -93,11 +89,6 @@ export default function AddLocationDialog({
     }
   };
 
-  const pickImport = (on: boolean) => {
-    setSupportsImport(on);
-    if (!on && mode === 'import') setMode('');
-  };
-
   return (
     <DialogShell
       open
@@ -105,7 +96,7 @@ export default function AddLocationDialog({
       padding="none"
       preventClose={saving}
       ariaLabel={title}
-      className="!max-w-[600px]"
+      className="!max-w-[640px]"
     >
       <DialogHeader
         title={title}
@@ -132,7 +123,7 @@ export default function AddLocationDialog({
                   setFolder(e.target.value);
                   setProblem(null);
                 }}
-                placeholder={project ? 'docs/ai' : '~/work/notes'}
+                placeholder={placeholder}
                 disabled={saving}
                 spellCheck={false}
                 autoComplete="off"
@@ -175,74 +166,29 @@ export default function AddLocationDialog({
           </div>
         </div>
 
-        {folder.trim() && (
-          <div className="flex flex-col gap-1 rounded-[9px] bg-sunken px-3 py-2.5">
-            <span className="text-[12px] text-ink-3">
-              {t('instructions.locations.dialog.writesTo')}
-            </span>
-            <span className="font-mono text-[13px] font-semibold break-all">{target}</span>
-          </div>
-        )}
-
-        <div
-          role="radiogroup"
-          aria-label={t('instructions.locations.dialog.how', { name })}
-          className="flex flex-col gap-1"
-        >
-          <span className="mb-1 text-[13px] font-semibold">
-            {t('instructions.locations.dialog.how', { name })}
-          </span>
-          {options.map((o) => {
-            const on = mode === o.mode;
-            const disabled =
-              saving || Boolean(o.blocked) || (o.mode === 'import' && !supportsImport);
-            return (
-              <div
-                key={o.mode}
-                className={`flex flex-col gap-2 rounded-[var(--r-inner)] ${on ? 'bg-sunken' : ''}`}
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setMode(o.mode)}
-                  disabled={disabled}
-                  className="flex gap-2.5 px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <span className={`ss-chk rad ${on ? 'on' : ''}`} />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-mono text-[13px] font-semibold">
-                      {o.mode}
-                      {o.isDefault && (
-                        <span className="font-sans font-normal text-ink-3">
-                          {' '}
-                          {t('instructions.mode.default')}
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className={`text-[12px] leading-[1.55] ${o.blocked ? 'text-warn' : 'text-ink-2'}`}
-                    >
-                      {o.blocked
-                        ? t(`instructions.mode.blocked.${o.blocked}`, { target: targetName })
-                        : t(`instructions.mode.${o.mode}`, { name, file: targetName })}
-                    </span>
-                  </span>
-                </button>
-                {o.mode === 'import' && (
-                  <Checkbox
-                    size="sm"
-                    className="pr-3 pb-2.5 pl-[38px] text-[12.5px] leading-[1.45] text-ink-2"
-                    label={t('instructions.locations.dialog.importSupported')}
-                    checked={supportsImport}
-                    onChange={pickImport}
-                    disabled={saving}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <WayPictures
+          label={targetName}
+          name={name}
+          ways={WAYS}
+          way={way}
+          busy={saving}
+          onWay={(to) => {
+            setWay(to);
+            setPicked(null);
+          }}
+        />
+        <ModeChoices
+          name={name}
+          who={who}
+          path={targetName}
+          folder
+          inProject={project}
+          fileLinks={fileLinks}
+          modes={ways[way]}
+          mode={mode}
+          busy={saving}
+          onMode={setPicked}
+        />
 
         {problem && !problem.field && (
           <div className={`ss-note ${problem.tone}`} role="alert">
@@ -253,11 +199,7 @@ export default function AddLocationDialog({
       </div>
       <div className="df">
         <span className="flex-1 text-[12.5px] text-ink-3">
-          {t(
-            project
-              ? 'instructions.locations.dialog.projectFooter'
-              : 'instructions.locations.dialog.footer',
-          )}
+          {project && t('instructions.locations.dialog.projectFooter')}
         </span>
         <Button variant="ghost" onClick={onClose} disabled={saving}>
           {t('common.cancel')}

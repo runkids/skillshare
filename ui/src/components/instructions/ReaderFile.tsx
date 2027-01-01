@@ -1,24 +1,20 @@
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { FileText, RotateCcw, TriangleAlert } from 'lucide-react';
+import { FileText, TriangleAlert } from 'lucide-react';
 import { api } from '../../api/client';
 import type { SharedInstructionsFile } from '../../api/client';
 import { useT } from '../../i18n';
 import { fileName, shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
-import AgentTile from '../AgentTile';
 import Button from '../Button';
 import Spinner from '../Spinner';
-import { useSteps } from '../explain/useSteps';
-import { Lines } from './ReaderFilePicture';
+import { ModeChoices, WayPictures } from './ReaderChoices';
 import type { FilePart, PickRow, Way } from './readerDraft';
 import { WAYS, fileParts, joins, wayModes, wayOf } from './readerDraft';
 import type { RowPlan } from './readerPlans';
 import type { Reader, SharedMode } from './instructionsView';
 import {
   blockMode,
-  dropsLinks,
   hasOwnContent,
   hintText,
   instructionsErrorMessage,
@@ -33,94 +29,6 @@ import {
 
 /** A file shows this many lines of each part until it is asked for all. */
 const CUT = 6;
-// Nothing yet; the line in the shared file and where it is linked; 同步 is pressed; the line in the copy.
-const WAITS = [350, 1000, 180, 1] as const;
-
-/** Two small files: a new line in the shared one turns up in the other at once, or after a sync. */
-function Pass({
-  name,
-  who,
-  logo,
-  direct,
-  step,
-}: {
-  name: string;
-  who: string;
-  logo?: string;
-  direct: boolean;
-  step: number;
-}) {
-  const t = useT();
-  const sheet = (head: ReactNode, on: boolean) => (
-    <span className="ss-leaf">
-      <b>{head}</b>
-      <Lines widths={[88, 64]} />
-      <i className={`new ${on ? 'on' : ''}`} style={{ width: '78%' }} />
-    </span>
-  );
-  const rail = <span className={`rail ${direct ? '' : 'copy'}`} />;
-  return (
-    <span className="ss-pass" dir="ltr" aria-hidden="true">
-      {sheet(name, step >= 2)}
-      {rail}
-      {!direct && (
-        <>
-          <span className={`go ${step === 3 ? 'down' : ''}`}>{t('extras.sync')}</span>
-          {rail}
-        </>
-      )}
-      {sheet(
-        <>
-          {logo ? (
-            <AgentTile target={logo} size="sm" className="!h-[18px] !w-[18px]" />
-          ) : (
-            <FileText size={12} className="shrink-0" />
-          )}
-          {who}
-        </>,
-        step >= (direct ? 2 : 4),
-      )}
-    </span>
-  );
-}
-
-/** When a change to the shared file arrives, in words for each mode, beside one picture of the picked
- *  one. It plays once it is on screen and with each other mode. A part of its own, so it is there from
- *  its first render, as `useSteps` needs. */
-function Changes({
-  title,
-  hint,
-  mode,
-  picture,
-  children,
-}: {
-  title: string;
-  hint: string;
-  mode: SharedMode;
-  picture: (step: number) => ReactNode;
-  children: ReactNode;
-}) {
-  const t = useT();
-  const { box, step, replay } = useSteps(WAITS, mode);
-  return (
-    <section ref={box}>
-      <h3 className="mb-1.5 flex flex-wrap items-center gap-x-2.5 text-[13px] font-semibold">
-        <span>{title}</span>
-        {hint && <span className="font-normal text-ink-2">{hint}</span>}
-        <span className="flex-1" />
-        <button type="button" className="ss-ex-replay !h-6 !px-0 !font-normal" onClick={replay}>
-          <RotateCcw size={12} aria-hidden="true" />
-          {t('instructions.who.again')}
-        </button>
-      </h3>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="min-w-0 flex-[1_1_260px]">{children}</div>
-        <div className="min-w-0 flex-[0_1_250px]">{picture(step)}</div>
-      </div>
-    </section>
-  );
-}
-
 /** `alone`: the whole file is a shared one, as its header says, so there is nothing to tell apart. */
 function Part({ part, alone }: { part: FilePart; alone: boolean }) {
   const t = useT();
@@ -256,28 +164,9 @@ export default function ReaderFile({
   };
   const modes = ways[way];
 
-  const direct = (m: SharedMode) => m === 'symlink' || m === 'import';
-  const why = (m: SharedMode) => {
-    if (m === 'symlink') return dropsLinks(path) ? t('instructions.warning.goose_link') : '';
-    if (m === 'import') return location ? t('instructions.who.why.import') : '';
-    if (m === 'copy')
-      return !fileLinks
-        ? t('instructions.fileLinks.tooltip')
-        : modes.length > 1 && !dropsLinks(path)
-          ? t('instructions.who.why.copy', { target: who })
-          : '';
-    return modes.length > 1 && modes[0] !== m ? t('instructions.who.why.write') : '';
-  };
-  const says = (m: SharedMode) => (
-    <span className="text-[13px] leading-5">
-      {t(`instructions.who.${direct(m) ? 'now' : 'later'}`, { name, target: who })}
-      {why(m) && <span className="block text-ink-2">{why(m)}</span>}
-    </span>
-  );
   const { problem, note } = use ? readerHint(row, file) : {};
   const modified = use?.status === 'modified';
   const title = t('instructions.who.page', { target: readerNames(row, t) });
-  const after = t('instructions.who.after', { name });
 
   if (!fresher)
     return (
@@ -335,85 +224,29 @@ export default function ReaderFile({
       )}
 
       {choose && (
-        <div role="radiogroup" aria-label={title} className="-mx-2.5 flex gap-1.5">
-          {WAYS.filter((w) => ways[w].length > 0).map((w) => (
-            <button
-              key={w}
-              type="button"
-              role="radio"
-              aria-checked={way === w}
-              disabled={busy}
-              className="ss-way flex-1"
-              onClick={() => way !== w && pickWay(w)}
-            >
-              <span className="pic" dir="ltr" aria-hidden="true">
-                {w === 'end' && (
-                  <span className="rest own">
-                    <Lines widths={[82, 60]} />
-                  </span>
-                )}
-                <span className={w === 'only' ? 'rest' : ''}>
-                  {name}
-                  <Lines widths={w === 'only' ? [80, 62, 74, 50] : [70]} />
-                </span>
-                {w === 'top' && (
-                  <span className="rest own">
-                    <Lines widths={[82, 60, 72]} />
-                  </span>
-                )}
-              </span>
-              <span className="flex items-center gap-2 text-[13px] font-semibold">
-                <span className={`ss-chk rad ${way === w ? 'on' : ''}`} aria-hidden="true" />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {t(`instructions.who.way.${w}`, { name })}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <WayPictures
+          label={title}
+          name={name}
+          ways={WAYS.filter((w) => ways[w].length > 0)}
+          way={way}
+          busy={busy}
+          onWay={pickWay}
+        />
       )}
 
       {on && (
-        <Changes
-          title={after}
-          hint={modes.length > 1 ? t('instructions.who.unsure') : ''}
+        <ModeChoices
+          name={name}
+          who={who}
+          logo={target?.name}
+          path={path}
+          folder={!!location}
+          fileLinks={fileLinks}
+          modes={modes}
           mode={mode}
-          picture={(step) => (
-            <Pass name={name} who={who} logo={target?.name} direct={direct(mode)} step={step} />
-          )}
-        >
-          {modes.length > 1 ? (
-            <div role="radiogroup" aria-label={after} className="-ms-2.5 flex flex-col gap-1.5">
-              {modes.map((m, i) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === m}
-                  disabled={busy}
-                  className="ss-way !flex-row"
-                  onClick={() => mode !== m && onMode(m)}
-                >
-                  <span className={`ss-chk rad ${mode === m ? 'on' : ''}`} aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="font-mono text-[13px] font-semibold">{m}</span>
-                      {i === 0 && (
-                        <span className="ss-tag ok">{t('instructions.convert.recommended')}</span>
-                      )}
-                    </span>
-                    {says(m)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <>
-              <span className="block font-mono text-[13px] font-semibold">{mode}</span>
-              {says(mode)}
-            </>
-          )}
-        </Changes>
+          busy={busy}
+          onMode={(m) => m !== mode && onMode(m)}
+        />
       )}
 
       <article className="ss-whose" aria-label={shortenHome(path)}>

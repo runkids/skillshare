@@ -176,6 +176,17 @@ export function wayModes(
   };
 }
 
+/** The modes behind each way for a folder's file that is not there yet. Nothing says which tool will
+ *  read it, so a link is offered for a file name whose tool ignores links too, just not first. */
+export function newFileModes(path: string, fileLinks: boolean): Record<Way, SharedMode[]> {
+  const whole: SharedMode[] = dropsLinks(path) ? ['copy', 'symlink'] : ['symlink', 'copy'];
+  return {
+    top: fileName(path) === 'CLAUDE.md' ? ['import', 'prepend'] : ['prepend', 'import'],
+    end: ['append'],
+    only: fileLinks ? whole : ['copy'],
+  };
+}
+
 /** One stretch of an instruction file: a shared file's content, or what the file holds of its own. */
 export type FilePart = { shared?: string; text: string };
 
