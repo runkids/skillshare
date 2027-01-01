@@ -325,7 +325,7 @@ func (s *Server) handleAvailableTargets(w http.ResponseWriter, r *http.Request) 
 
 	items := make([]availTarget, 0, len(defaults))
 	for name, tc := range defaults {
-		_, installed := targets[name]
+		_, installed := targets[config.ResolveTargetKey(targets, name)]
 		// Check if the tool's config directory exists: its declared detect dir,
 		// else the parent of the skills path.
 		detected := false

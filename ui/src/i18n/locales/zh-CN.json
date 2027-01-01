@@ -2217,6 +2217,7 @@
   "targets.add.name": "名称",
   "targets.add.nameHint": "你在 CLI 中使用的名称",
   "targets.add.nameTaken": "已存在同名目标。",
+  "targets.add.nameInvalid": "以英文字母开头，之后只能使用英文字母、数字、- 和 _。",
   "targets.add.customAgentsHint": "如果工具没有 agents，请留空",
   "targets.add.optional": "可选",
   "targets.add.instructionsFile": "AGENTS.md 文件",

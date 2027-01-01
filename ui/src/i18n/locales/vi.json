@@ -2217,6 +2217,7 @@
   "targets.add.name": "Tên",
   "targets.add.nameHint": "Tên bạn dùng trong CLI",
   "targets.add.nameTaken": "Đã có target với tên này.",
+  "targets.add.nameInvalid": "Bắt đầu bằng một chữ cái, sau đó chỉ dùng chữ cái không dấu, số, - và _.",
   "targets.add.customAgentsHint": "Để trống nếu công cụ không có agent",
   "targets.add.optional": "Tùy chọn",
   "targets.add.instructionsFile": "File AGENTS.md",

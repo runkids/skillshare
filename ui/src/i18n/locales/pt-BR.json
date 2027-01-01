@@ -2217,6 +2217,7 @@
   "targets.add.name": "Nome",
   "targets.add.nameHint": "O nome que você usa na CLI",
   "targets.add.nameTaken": "Já existe um destino com este nome.",
+  "targets.add.nameInvalid": "Comece com uma letra e use apenas letras sem acento, números, - e _.",
   "targets.add.customAgentsHint": "Deixe vazio se a ferramenta não tiver agents",
   "targets.add.optional": "Opcional",
   "targets.add.instructionsFile": "Arquivo AGENTS.md",
