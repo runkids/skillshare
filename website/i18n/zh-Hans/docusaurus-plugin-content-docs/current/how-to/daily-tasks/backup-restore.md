@@ -138,14 +138,11 @@ skillshare backup --cleanup --dry-run   # 预览将被移除的内容
 ### 通过符号链接意外删除了某个 Skill
 
 ```bash
-# 如果已初始化 git（推荐）
 cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
-
-# 或从备份恢复
-skillshare restore claude
-skillshare sync
 ```
+
+`skillshare restore` 无法把它找回来：它写入的是 target 文件夹而不是 source，而且备份不包含指向已同步 Skill 的链接。只有 Git 能保护 source 免受这种删除；[trash](/docs/reference/commands/trash) 保留的是 skillshare 自己移除的内容（例如 `uninstall` 或 `update --prune`），不包括手动或通过链接删除的内容。
 
 ### Sync 模式配置错误
 

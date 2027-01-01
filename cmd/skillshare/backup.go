@@ -701,6 +701,12 @@ func restoreEntry(backupDir string, entry backup.Entry, dest string, ownName boo
 	}
 
 	err := run()
+	// A preview replaces nothing, so it goes on and says what the restore needs.
+	if o.dryRun && errors.Is(err, backup.ErrNotEmpty) {
+		ui.Note("restore needs --force to replace what is in " + utils.FoldHomePath(dest))
+		opts.Force = true
+		err = run()
+	}
 	var other *backup.OtherFolderError
 	if !errors.As(err, &other) {
 		return err

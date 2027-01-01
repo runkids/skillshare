@@ -138,14 +138,11 @@ skillshare backup --cleanup --dry-run   # 預覽將會被移除的內容
 ### 不小心透過 symlink 刪除了一個 Skill
 
 ```bash
-# 若已初始化 git（建議）
 cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
-
-# 或從備份還原
-skillshare restore claude
-skillshare sync
 ```
+
+`skillshare restore` 無法把它找回來：它寫入的是 target 資料夾而不是 source，而且備份不包含指向已同步 Skill 的連結。只有 Git 能保護 source 免於這種刪除；[trash](/docs/reference/commands/trash) 保留的是 skillshare 自己移除的內容（例如 `uninstall` 或 `update --prune`），不包括手動或透過連結刪除的內容。
 
 ### sync mode 設定錯誤
 

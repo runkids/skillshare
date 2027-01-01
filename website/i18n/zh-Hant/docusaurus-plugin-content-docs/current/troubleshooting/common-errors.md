@@ -134,10 +134,9 @@ skillshare sync
 # 如果已初始化 git
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# 或從備份還原
-skillshare restore <target>
 ```
+
+`skillshare restore` 無法找回這些檔案：它寫入的是 target 資料夾而不是 source，而 symlink 模式的 Target 只是一個連結，所以 `backup` 不會為它儲存任何內容。只有 Git 能保護 source 免於這種刪除；trash 保留的是 skillshare 自己移除的內容（例如 `uninstall` 或 `update --prune`），不包括手動或透過連結刪除的內容。
 
 **預防方法：** 使用 `skillshare target remove` 而非手動刪除。
 

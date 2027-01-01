@@ -111,10 +111,7 @@ cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
 ```
 
-Or restore from backup:
-```bash
-skillshare restore claude
-```
+`skillshare restore` does not bring it back: it writes to target folders, not to the source, and a backup leaves out the links to synced skills. Only Git protects the source from this; the [trash](/docs/reference/commands/trash) keeps what skillshare itself removes (for example `uninstall` or `update --prune`), not what you delete by hand or through a link.
 
 ### What if I accidentally uninstall a skill?
 
