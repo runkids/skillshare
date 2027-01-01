@@ -207,6 +207,10 @@ targets:
     # Source: https://github.com/openai/codex (README.md) (checked 2027-01-01)
     command: codex
     detect: "~/.codex"
+    # A project's .codex/ (config.toml, hooks.json) marks Codex, not Xcode's
+    # assistant, which shares the folder name. In a project, Codex reads the
+    # shared .agents/skills, so the group it belongs to is offered as universal.
+    project_detect: [".codex"]
     config_dir: "~/.codex"
     skills:
       global: "~/.agents/skills"
@@ -258,6 +262,9 @@ targets:
       global: "~/.snowflake/cortex/skills"
       project: ".cortex/skills"
   - name: copilot
+    # Most repositories have .github/ for workflows, so its presence says
+    # nothing about Copilot. Only files Copilot reads mark a Copilot project.
+    project_detect: [".github/copilot-instructions.md", ".github/instructions", ".github/agents", ".github/hooks", ".github/mcp.json"]
     # Source: https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli (checked 2027-01-01)
     command: copilot
     skills:
@@ -928,10 +935,14 @@ targets:
       global: "~/.workbuddy/skills"
       project: ".workbuddy/skills"
   - name: xcode-claude
+    # Xcode's assistants have no project folder of their own: .claude/ and
+    # .codex/ are Claude Code's and Codex's, so they never mark these targets.
+    project_detect: []
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills"
       project: ".claude/skills"
   - name: xcode-codex
+    project_detect: []
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/codex/skills"
       project: ".codex/skills"
