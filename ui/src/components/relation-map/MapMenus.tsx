@@ -1,7 +1,8 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Search } from 'lucide-react';
+import { ArrowRight, Check, Folder, Search } from 'lucide-react';
 import { plural, useI18n, useT } from '../../i18n';
+import { splitStack } from '../../lib/splitStack';
 import AgentIcon from '../AgentIcon';
 import { joinList, previewReason } from '../targets/targetView';
 import { canToggle, setMode, setSkills, toggle, withSharers } from './mapDraft';
@@ -19,10 +20,13 @@ import {
   skillsOn,
   spread,
   taken,
+  unevenSkills,
   type Dest,
   type Draft,
+  type Item,
   type Kind,
   type RelationMap,
+  type Uneven,
 } from './mapModel';
 
 /** The floating panel a card or label opens, anchored in the map's box. */
@@ -59,24 +63,75 @@ export function Panel({
 
 /** Rows the search shows at once; typing narrows a longer list. */
 const FOUND = 100;
+/** Logos a row shows before it counts the rest. */
+const WHO = 3;
+
+/** Who has a skill, or who does not, whichever are fewer. */
+function Who({ only, who, of }: Uneven) {
+  const { t, locale } = useI18n();
+  if (who.length === 0) return <small>{`0 / ${of}`}</small>;
+  const { shown, rest } = splitStack(who, WHO, true);
+  const say = t(only ? 'relationMap.find.only' : 'relationMap.find.not');
+  const names = joinList(
+    who.map((d) => d.name),
+    locale,
+  );
+  return (
+    <small className="flex items-center gap-2" title={`${say} ${names}`}>
+      {say}
+      <span className="sr-only">{names}</span>
+      <span className="flex items-center gap-1" aria-hidden="true">
+        {shown.map((d) =>
+          d.type === 'project' ? (
+            <Folder key={d.id} size={14} />
+          ) : (
+            <AgentIcon key={d.id} target={d.id} size={14} />
+          ),
+        )}
+        {rest > 0 && `+${rest}`}
+      </span>
+    </small>
+  );
+}
 
 export function FindMenu({
   at,
   map,
   kind,
+  one,
   draft,
+  narrow,
+  onNarrow,
   onFind,
 }: {
   at: Anchor;
   map: RelationMap;
   kind: Kind;
+  /** The one that is shown on the map, while the menu stays open. */
+  one: string | null;
   draft: Draft;
-  onFind: (key: string) => void;
+  /** Whether only the skills that not every destination has are listed. */
+  narrow: boolean;
+  onNarrow: (next: boolean) => void;
+  /** `stay` keeps the menu open, to go through a narrowed list one by one. */
+  onFind: (key: string, stay: boolean) => void;
 }) {
   const t = useT();
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
-  const found = map.items[kind].filter((item) => item.name.toLowerCase().includes(q));
+  const uneven = useMemo(
+    () => (kind === 'skill' ? unevenSkills(map, draft) : []),
+    [map, kind, draft],
+  );
+  const narrowed = narrow && uneven.length > 0;
+  const all: (Uneven | { item: Item })[] = narrowed
+    ? uneven
+    : map.items[kind].map((item) => ({ item }));
+  const found = all.filter(({ item }) => item.name.toLowerCase().includes(q));
+  const reach = (key: string) => {
+    const { to, of } = spread(map, kind, key, draft);
+    return isFiltered(kind) || kind === 'mcp' ? `${to} / ${of}` : to;
+  };
   const label = t('relationMap.find.label', { kind: KIND_LABEL[kind] });
   return (
     <Panel at={at} label={label} width={300}>
@@ -91,21 +146,42 @@ export function FindMenu({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && found[0]) {
               e.preventDefault();
-              onFind(found[0].key);
+              onFind(found[0].item.key, narrowed);
             }
           }}
         />
-        <span>{t('relationMap.find.head')}</span>
+        {!narrowed && <span>{t('relationMap.find.head')}</span>}
       </div>
-      <div className="scroll">
-        {found.slice(0, FOUND).map((item) => {
-          const { to, of } = spread(map, kind, item.key, draft);
+      {/* When every destination has every skill there is nothing to narrow to. */}
+      {uneven.length > 0 && (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={narrowed}
+          className="narrow"
+          onClick={() => onNarrow(!narrowed)}
+        >
+          <span className={`ss-chk ${narrowed ? 'on' : ''}`} aria-hidden="true">
+            {narrowed && <Check size={12} strokeWidth={3} />}
+          </span>
+          <span className="grow">{t('relationMap.find.uneven')}</span>
+          <small>{t(plural('relationMap.items', uneven.length), { count: uneven.length })}</small>
+        </button>
+      )}
+      <div className="scroll found">
+        {found.slice(0, FOUND).map((row) => {
+          const { item } = row;
           return (
-            <button key={item.key} type="button" onClick={() => onFind(item.key)}>
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={narrowed ? item.key === one : undefined}
+              onClick={() => onFind(item.key, narrowed)}
+            >
               <span className="grow truncate" title={item.name}>
                 {item.name}
               </span>
-              <small>{isFiltered(kind) || kind === 'mcp' ? `${to} / ${of}` : to}</small>
+              {'who' in row ? <Who {...row} /> : <small>{reach(item.key)}</small>}
             </button>
           );
         })}

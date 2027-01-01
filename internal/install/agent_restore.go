@@ -35,7 +35,13 @@ func RecordTrackedAgentRepo(agentsDir, rel string, source *Source, existed bool)
 	if at, err := currentBranch(dir); err == nil && at != branch && (existed || at != "HEAD") {
 		branch = nonDefaultBranch(dir)
 	}
-	store.Set(rel, trackedAgentEntry(rel, DeclaredSource(source.Raw), branch))
+	raw := source.Raw
+	if source.Path != "" {
+		// Git cloned the file:// form, which is what later commands compare,
+		// and a relative path means nothing from another folder.
+		raw = source.CloneURL
+	}
+	store.Set(rel, trackedAgentEntry(rel, DeclaredSource(raw), branch))
 	return store.Save(agentsDir)
 }
 
@@ -82,7 +88,7 @@ func AdoptTrackedAgentReposIn(store *MetadataStore, agentsDir string, readOnly b
 		if origin == "" {
 			continue
 		}
-		if key := movedAgentRepo(store, agentsDir, rel, origin); key != "" {
+		if key := movedAgentRepo(store, agentsDir, rel); key != "" {
 			moved[filepath.ToSlash(KeyToRelPath(key, store.Get(key)))] = rel
 			store.MoveEntry(key, rel)
 			store.Get(rel).Group = GroupOf(rel)
@@ -121,13 +127,14 @@ func isGone(path string) bool {
 
 // movedAgentRepo returns the record whose repo is gone from its path and now
 // lies at rel, or "".
-func movedAgentRepo(store *MetadataStore, agentsDir, rel, origin string) string {
+func movedAgentRepo(store *MetadataStore, agentsDir, rel string) string {
+	dir := filepath.Join(agentsDir, filepath.FromSlash(rel))
 	for _, key := range store.TrackedDeclarations() {
 		at := filepath.ToSlash(KeyToRelPath(key, store.Get(key)))
 		if path.Base(at) != path.Base(rel) || !isGone(filepath.Join(agentsDir, filepath.FromSlash(at))) {
 			continue
 		}
-		if source, err := ParseSource(store.Get(key).Source); err == nil && sameCloneURL(source.CloneURL, origin) {
+		if source, err := ParseSource(store.Get(key).Source); err == nil && clonedFrom(dir, source.CloneURL) {
 			return key
 		}
 	}
@@ -145,9 +152,7 @@ func (s *MetadataStore) MovedAgentRecord(agentsDir, name string, repo bool) stri
 	at := filepath.Join(agentsDir, filepath.FromSlash(name))
 	var key string
 	if repo {
-		if origin := getRemoteURL(at); origin != "" {
-			key = movedAgentRepo(s, agentsDir, name, origin)
-		}
+		key = movedAgentRepo(s, agentsDir, name)
 	} else {
 		key = s.movedAgentFile(agentsDir, name, at+".md")
 	}

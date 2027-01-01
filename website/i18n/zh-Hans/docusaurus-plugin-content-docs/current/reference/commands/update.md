@@ -92,7 +92,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | Update all tracked repos/skills, or all agents when used as `update agents --all`. A tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) is skipped with a warning, since it is your own checkout; update it by name |
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
-| `--force, -f` | Discard uncommitted changes and skill edits, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#处理冲突) |
+| `--force, -f` | Discard uncommitted changes and edits to skills or agents, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#处理冲突) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
 | `--dry-run, -n` | 预览，不做任何更改，也不检查上游。本地来源不存在或已没有 skill 时，会报告错误并以非零状态码退出 |
 | `--skip-audit` | Skip the security audit gate |
@@ -528,6 +528,8 @@ skillshare update my-skill --force
 如果某个 skill 的文件夹内还有另一个单独安装的 skill，`update` 和 `install --force` 会拒绝替换它，因为替换文件夹会删除里面的 skill。若内层 skill 来自解包的插件，请用不同的 `--into` 重新解包该插件，再用 `skillshare move` 移走留下的已编辑副本。若内层文件夹是 tracked repo，请先 push 或复制其中的更改，将它卸载，再安装到该 skill 之外。其他情况直接用 `skillshare move` 将内层 skill 移出。
 
 安装后编辑过的 agent 也受到同样的保护。当新版本会覆盖这些编辑时，更新会被跳过：`skillshare check agents` 会将该 agent 报告为 `update available upstream`，`update agents` 会将其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合并；在 dashboard 上则对被跳过的行使用 **Merge** 或 **Force Retry**，或从该 agent 自己的页面更新。从本地文件夹安装的 agent 没有可供合并的版本记录：要替换你的编辑，请运行 `skillshare update agents <name> --force`，或在 dashboard 上使用 **Force Retry**。`update agents --force` 会恢复为 upstream 的版本，即使 upstream 没有变化。
+
+使用 `skillshare update agents <name> --force --dry-run` 预览将丢弃哪些修改。Git 会重置整个跟踪的仓库，因此如果选择范围外的已跟踪文件有未提交的修改，命令就会停止。请先提交或储藏（stash）这些修改。如果更新会覆盖未跟踪的文件（包括 Git 忽略的文件），更新也会停止。
 
 ### 合并 upstream 更改 {#merging-upstream-changes}
 

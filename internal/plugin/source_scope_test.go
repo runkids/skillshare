@@ -103,6 +103,10 @@ func TestOversizedMarketplaceInstallsOnlyTheSelectedPackage(t *testing.T) {
 		}
 	}
 
+	if !copyUnchanged(filepath.Dir(matches[0])) {
+		t.Error("an unedited copy of one package counts as changed, so prune would keep it")
+	}
+
 	// Unrelated changes leave the package's digest alone; its own, including through a link, do not.
 	check := func(want string) {
 		t.Helper()

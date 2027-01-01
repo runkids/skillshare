@@ -576,7 +576,7 @@ func printUpdateHelp() {
 			{"-a, --all", "Update all tracked repos + skills with metadata"},
 			{"-G, --group <name>", "Update all updatable skills in a group (repeatable)"},
 			{"--merge", "Merge upstream changes into skills and agents edited since\ninstall, keeping the edits; a conflict leaves them unchanged.\nDoes not apply to tracked repos"},
-			{"-f, --force", "Discard uncommitted changes and skill edits, proceed despite\naudit findings, and reinstall skills already at the upstream commit"},
+			{"-f, --force", "Discard uncommitted changes and edits to skills or agents, proceed despite\naudit findings, and reinstall skills already at the upstream commit"},
 			{"-n, --dry-run", "Preview without making changes"},
 			{"--skip-audit", "Skip security audit"},
 			{"-T, --audit-threshold, --threshold <t>", ""},

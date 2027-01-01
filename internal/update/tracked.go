@@ -88,6 +88,8 @@ type TrackedRepoOptions struct {
 	Threshold   string
 	ProjectRoot string // non-empty audits with the project's rules
 	Follow      *sourcewalk.Follow
+	// CheckReset restricts a forced reset to the caller's selection.
+	CheckReset func(candidate string) error
 	// Confirm is asked once when findings would block and Force is unset. It
 	// receives the result so far (Info, Audit, Threshold, AcceptedSkipped).
 	// Nil, false or an error rejects the candidate without changing the checkout.
@@ -238,6 +240,14 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			opts.OnProgress("Auditing update candidate...")
 		}
 		if err := auditPulled(candidate.Path, repoPath, res, opts); err != nil {
+			return res, err
+		}
+	}
+
+	// Recheck after staging: edits may have appeared since the initial check.
+	// Publish rejects subsequent changes to the checkout.
+	if opts.Force && opts.CheckReset != nil {
+		if err := opts.CheckReset(candidate.Path); err != nil {
 			return res, err
 		}
 	}

@@ -92,7 +92,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | すべての tracked repos/skills を更新、または `update agents --all` として使う場合はすべての agents を更新。[たどられた source リンク](../targets/configuration.md#follow_source_links)の背後にある tracked repo は、あなた自身のチェックアウトであるため警告付きでスキップされます。名前を指定して更新してください |
 | `--group, -G <name>` | グループ内の更新可能なすべての skill、または agent サブディレクトリ内のすべての agent を更新 |
-| `--force, -f` | 未コミットの変更と skill への編集を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
+| `--force, -f` | 未コミットの変更と skill または agent への編集を破棄し、audit の検出結果があっても続行し、すでに upstream の commit にあるリモート skill も再インストール。記録されたブランチとは別のブランチをチェックアウトしている tracked repo は更新しません。[コンフリクトの処理](#コンフリクトの処理)を参照 |
 | `--merge` | リポジトリからインストールした skill または agent のローカルの変更を残したまま、upstream の変更をそこにマージします。[upstream の変更のマージ](#merging-upstream-changes)を参照してください。`--force` とは併用できません |
 | `--dry-run, -n` | 変更を加えず、上流も確認せずにプレビュー。ローカルの取得元が存在しない、または skill がなくなっている場合はエラーとして報告され、終了コードは 0 以外になります |
 | `--skip-audit` | security audit gate をスキップ |
@@ -528,6 +528,8 @@ skillshare update my-skill --force
 フォルダー内に別途インストールした skill がある skill は、置き換えるとその skill も削除されるため、`update` と `install --force` は置き換えを拒否します。内側の skill がプラグインの unpack によるものなら、別の `--into` を指定してプラグインをもう一度 unpack し、編集済みのコピーが残った場合は `skillshare move` で移動してください。内側のフォルダーが tracked repo なら、その変更を push またはコピーしてからアンインストールし、skill の外にもう一度インストールしてください。それ以外の場合は、内側の skill を `skillshare move` で外に移動してください。
 
 インストール後に編集した agent も同じように保護されます。新しいバージョンが編集内容を上書きする場合、更新はスキップされます。`skillshare check agents` はその agent を `update available upstream` として報告し、`update agents` は **Modified locally** の下に一覧表示します。`skillshare update agents <name> --merge` でマージするか、ダッシュボードではスキップされた行の **Merge** または **Force Retry** を使うか、agent 自身のページから更新してください。ローカルフォルダからインストールした agent には、マージの基準になるバージョンの記録がありません。編集内容を置き換えるには `skillshare update agents <name> --force` を実行するか、ダッシュボードで **Force Retry** を使います。`update agents --force` は、upstream に変更がない場合も upstream のバージョンに戻します。
+
+`skillshare update agents <name> --force --dry-run` で破棄される変更を確認できます。Git は追跡中のリポジトリ全体をリセットするため、選択範囲外の追跡対象ファイルに未コミットの変更があるとコマンドは停止します。先にその変更をコミットするか、stash してください。Git が無視しているファイルを含め、未追跡のファイルを上書きする場合も更新は停止します。
 
 ### upstream の変更のマージ {#merging-upstream-changes}
 

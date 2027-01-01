@@ -566,6 +566,13 @@
   .ss-map-menu :is(button:not(:disabled), a):hover {
     background: var(--sunken);
   }
+  .ss-map-menu .found button[aria-pressed='true'] {
+    color: var(--sel-ink);
+    background: var(--sel);
+  }
+  .ss-map-menu .narrow {
+    margin-bottom: 4px;
+  }
   .ss-map-menu button:disabled {
     color: var(--ink-3);
     cursor: not-allowed;

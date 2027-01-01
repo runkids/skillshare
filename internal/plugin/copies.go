@@ -440,7 +440,7 @@ func copyUnchanged(root string) bool {
 		return false
 	}
 	for _, item := range list {
-		if !slices.Contains([]string{".skillshare-owner", ".skillshare-digest", ".claude-plugin", ".agents", "content"}, item.Name()) {
+		if !slices.Contains([]string{".skillshare-owner", ".skillshare-digest", partialMarker, ".claude-plugin", ".agents", "content"}, item.Name()) {
 			return false
 		}
 	}

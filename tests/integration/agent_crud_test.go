@@ -1209,13 +1209,50 @@ func TestUpdate_Agents_ForceDiscardsEditsInATrackedRepo(t *testing.T) {
 	result := sb.RunCLI("update", "agents", "--all", "--skip-audit")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "1 tracked repo skipped due to uncommitted changes")
+	// Git resets the whole checkout. Selecting two must not discard one's edit.
+	for _, flags := range [][]string{{"--dry-run", "--json"}, {}} {
+		args := []string{"update", "agents", "two", "--force", "--skip-audit"}
+		blocked := sb.RunCLI(append(args, flags...)...)
+		blocked.AssertFailure(t)
+		blocked.AssertAnyOutputContains(t, "outside the selected agents")
+		if got := sb.ReadFile(installed); got != "# My edit\n" {
+			t.Fatalf("updating two changed one: %q", got)
+		}
+	}
+
+	notes := filepath.Join(filepath.Dir(installed), "notes.txt")
+	sb.WriteFile(notes, "keep")
+	preview := sb.RunCLI("update", "agents", "--all", "--force", "--dry-run", "--json", "--skip-audit")
+	preview.AssertSuccess(t)
+	if strings.Count(preview.Stdout, "would discard local changes") != 1 {
+		t.Errorf("only one agent was edited: %s", preview.Stdout)
+	}
 	result = sb.RunCLI("update", "agents", "--all", "--force", "--dry-run", "--skip-audit")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "would discard local changes")
 	result = sb.RunCLI("update", "agents", "--all", "--force", "--skip-audit")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Updated 2 agents")
+	if got := sb.ReadFile(notes); got != "keep" {
+		t.Fatalf("untracked file changed: %q", got)
+	}
 	if got := sb.ReadFile(installed); got != "# One\n" {
 		t.Errorf("--force kept the edit: %q", got)
+	}
+	// Only an untracked note remains. A reset would not discard anything.
+	result = sb.RunCLI("update", "agents", "--all", "--force", "--skip-audit")
+	result.AssertSuccess(t)
+	result.AssertOutputNotContains(t, "Updated 2 agents")
+
+	// A new upstream file must not replace the local note on a forced reset.
+	sb.WriteFile(installed, "# My edit\n")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "notes.txt"), "upstream")
+	run(t, repoDir, "git", "add", "agents/notes.txt")
+	run(t, repoDir, "git", "commit", "-m", "add notes")
+	result = sb.RunCLI("update", "agents", "one", "--force", "--skip-audit")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "notes.txt")
+	if sb.ReadFile(notes) != "keep" || sb.ReadFile(installed) != "# My edit\n" {
+		t.Error("refused update changed the checkout")
 	}
 }

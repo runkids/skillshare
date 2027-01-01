@@ -158,6 +158,8 @@ function LoadedMap({
   const [hover, setHover] = useState<string | null>(null);
   /** One thing picked from a kind, such as one skill. */
   const [one, setOne] = useState<{ kind: Kind; key: string } | null>(null);
+  /** Whether the search lists only the skills that not every destination has. */
+  const [narrow, setNarrow] = useState(false);
   /** A target taken out of a shared card, to change it alone. */
   const [solo, setSolo] = useState<{ group: string; dest: string } | null>(null);
   /** Targets changed that way and not saved yet. */
@@ -356,10 +358,11 @@ function LoadedMap({
     setMenu(null);
     if (again || solo?.group !== id.slice(2)) setSolo(null);
   };
-  const find = (kind: Kind, key: string) => {
+  const find = (kind: Kind, key: string, stay = false) => {
     setSel(`k:${kind}`);
     setOne({ kind, key });
     setHover(null);
+    if (stay) return;
     setMenu(null);
     focusOn('.unfind');
   };
@@ -475,7 +478,9 @@ function LoadedMap({
     e.preventDefault();
     if (menu) {
       setMenu(null);
-      opener.current?.focus({ preventScroll: true });
+      // The magnifier is gone while the one it found is shown.
+      if (menu.type === 'find' && one?.kind === menu.kind) focusOn('.unfind');
+      else opener.current?.focus({ preventScroll: true });
     } else if (solo) putBack();
     else if (sel) clear();
     else if (listOpen) setListOpen(false);
@@ -681,7 +686,7 @@ function LoadedMap({
               {to
                 ? `${KIND_LABEL[kind]} · ${
                     isFiltered(kind) || kind === 'mcp'
-                      ? t('relationMap.reachOf', to)
+                      ? t('relationMap.reachOf', { to: to.to, of: to.of })
                       : t('relationMap.reach', { to: to.to })
                   }`
                 : t(plural('relationMap.items', map.items[kind].length), {
@@ -1051,8 +1056,11 @@ function LoadedMap({
             at={menu.at}
             map={map}
             kind={menu.kind}
+            one={one?.kind === menu.kind ? one.key : null}
             draft={draft}
-            onFind={(key) => find(menu.kind, key)}
+            narrow={narrow}
+            onNarrow={setNarrow}
+            onFind={(key, stay) => find(menu.kind, key, stay)}
           />
         )}
         {menu?.type === 'repos' && <RepoMenu at={menu.at} repos={reposOf(map)} />}
