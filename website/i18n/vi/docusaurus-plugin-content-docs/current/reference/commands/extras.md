@@ -271,7 +271,7 @@ theo đường dẫn tuyệt đối của ghi chú.
 Mở **Kiểm tra bộ nhớ** để rà soát các sửa chữa liên kết được đề xuất và xác nhận bằng **Sửa cái này**. Hãy chỉnh sửa các liên kết khác thủ công. Việc ghi qua CLI
 không thêm liên kết chỉ mục.
 
-Ở đầu tab Memory, chọn **Kết nối** trên một file chưa kết nối, hoặc **Cài đặt** để thay đổi nhiều file. Chọn các target và chọn **Hỏi trước khi lưu** (`passive`) hoặc **Lưu tự động** (`active`). Rà soát bản xem trước và xác nhận bằng **Thay đổi N file**. Các target đọc cùng một file thay đổi cùng nhau. Nếu một target đọc cả hai chế độ (`mixed_modes`), hãy mở **Extras → AGENTS.md** và xóa toàn bộ khối `skillshare:memory`, bao gồm cả dấu hiệu của nó, khỏi một file. Hãy giữ hướng dẫn chỉ trong một file.
+Ở đầu tab Memory, chọn **Kết nối** trên một file chưa kết nối, hoặc **Cài đặt** để thay đổi nhiều file. Chọn các target và chọn **Hỏi trước khi lưu** (`passive`) hoặc **Lưu tự động** (`active`). Rà soát bản xem trước và xác nhận bằng **Thay đổi N file**. Các target đọc cùng một file thay đổi cùng nhau. Một target có thể đọc hướng dẫn từ nhiều file, chẳng hạn file riêng của nó và một file dùng chung. Nếu một bên bảo hỏi trước còn bên kia bảo lưu tự động (`mixed_modes`), chọn **Xử lý** bên cạnh, chọn một cách rồi xem lại thay đổi: mọi file nó đọc mà nói khác đi sẽ chuyển sang cách đó. Khi sau này bạn chuyển đổi một file dùng chung, hướng dẫn khác mà các target đọc file đó nhận được cũng chuyển theo.
 Dashboard nối thêm hoặc cập nhật một khối hướng dẫn đọc được quản lý trong file hướng dẫn
 hiện có hoặc source dùng chung, giữ nguyên mọi nội dung và phân công khác.
 Bản rà soát hiển thị các thay đổi file, người đọc dùng chung, và các cảnh báo giới hạn ký tự đã biết.

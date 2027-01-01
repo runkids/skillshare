@@ -225,7 +225,7 @@ File đã chọn là một phần của URL
 - Nếu một target thất bại, ví dụ vì file của nó không phải UTF-8, hàng của nó cho biết lý do và các target
   khác vẫn được ghi.
 
-**Đường đọc**, bên cạnh **Chọn target**, vẽ cách các target đi tới file.
+**Đường đọc**, bên cạnh **Chọn target**, vẽ cách các target đi tới file. Nhấp vào một ô để chỉ giữ lại đường đi của nó; với file dùng chung, **Mở** sẽ hiện ra để đi tới trang của file.
 
 Một số target là trường hợp đặc biệt:
 

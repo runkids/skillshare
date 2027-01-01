@@ -8,14 +8,14 @@ import { queryKeys } from '../../lib/queryKeys';
 import AgentStack from '../AgentStack';
 import Button from '../Button';
 import DetailsLine from '../DetailsLine';
-import ReadingPath from '../ReadingPath';
+import { ReadingPathDialog } from '../ReadingPath';
 import Reveal from '../Reveal';
 import RevealList from '../RevealList';
 import Tooltip from '../Tooltip';
 import { instructionsErrorMessage, targetNames } from '../instructions/instructionsView';
 import SyncCopiesDialog from '../instructions/SyncCopiesDialog';
 import BrokenGuidanceDialog from './BrokenGuidanceDialog';
-import { guidanceSummary, needsFileSync } from './guidanceFiles';
+import { guidanceSummary, isMixed, needsFileSync } from './guidanceFiles';
 import type { GuidanceFile, GuidanceRow } from './guidanceFiles';
 
 // Inside a fold no row follows another directly, so each draws the line above itself.
@@ -51,6 +51,7 @@ export default function MemoryGuidance({
   const [syncing, setSyncing] = useState<{ name: string; targets: string[] } | null>(null);
   const [broken, setBroken] = useState<GuidanceFile | null>(null);
   const [details, setDetails] = useState(false);
+  const [path, setPath] = useState(false);
   const { reading, total, attention, open, configured } = guidanceSummary(data?.targets ?? []);
   const sharedName = (file: string) => shared.data?.files.find((f) => f.path === file)?.name;
   // A target that reads another's file is synced under that one's name.
@@ -120,7 +121,12 @@ export default function MemoryGuidance({
             {t(row.files > 1 ? 'memory.reads.updateAll' : 'memory.reads.update')}
           </Button>
         )}
-        {row.state === 'broken' && !stale && (
+        {isMixed(row) && (
+          <Button variant="primary" size="sm" onClick={() => onConnect(row.targets)}>
+            {t('dashboard.attention.resolve')}
+          </Button>
+        )}
+        {row.state === 'broken' && !stale && !isMixed(row) && (
           <Button variant="secondary" size="sm" onClick={() => setBroken(row)}>
             {t('memory.broken.open')}
           </Button>
@@ -153,9 +159,14 @@ export default function MemoryGuidance({
           title={headline()}
           status={status()}
           action={
-            <Button variant="secondary" size="sm" disabled={!data} onClick={() => onConnect([])}>
-              {t('memory.reads.settings')}
-            </Button>
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setPath(true)}>
+                {t('readingPath.title')}
+              </Button>
+              <Button variant="secondary" size="sm" disabled={!data} onClick={() => onConnect([])}>
+                {t('memory.reads.settings')}
+              </Button>
+            </>
           }
         />
         {data && (
@@ -164,7 +175,6 @@ export default function MemoryGuidance({
           </RevealList>
         )}
         <Reveal open={details}>
-          <ReadingPath page="memory" />
           <RevealList items={configured} keyOf={(row) => row.key}>
             {(row) => (
               <div className={ROW}>
@@ -185,6 +195,7 @@ export default function MemoryGuidance({
           </div>
         </Reveal>
         {broken && <BrokenGuidanceDialog file={broken} onClose={() => setBroken(null)} />}
+        {path && <ReadingPathDialog page="memory" onClose={() => setPath(false)} />}
         {syncing && <SyncCopiesDialog {...syncing} onClose={() => setSyncing(null)} />}
       </section>
     </>

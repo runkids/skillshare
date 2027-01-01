@@ -224,6 +224,7 @@ Under that line, a file that [needs you](#manage-one-shared-file) has a line of 
   still written.
 
 **Reading path**, beside **Choose targets**, draws how the targets get to the file.
+Click a box to keep only its path in view; on a shared file, **Open** then leads to its page.
 
 Some targets are special:
 

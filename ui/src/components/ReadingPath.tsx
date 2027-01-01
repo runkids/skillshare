@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, FileText, NotebookText } from 'lucide-react';
@@ -21,6 +21,8 @@ import Tooltip from './Tooltip';
 import Wire from './Wire';
 
 const DIRECT = 'direct';
+// Kept free above and below a path that is scrolled to.
+const ROOM = 20;
 
 /** Every target's instruction file and the shared files it reads, in this scope. */
 function useSources(): { found?: { sources: PathSource[]; hubs: PathHub[] }; error: Error | null } {
@@ -82,7 +84,29 @@ function useSources(): { found?: { sources: PathSource[]; hubs: PathHub[] }; err
   };
 }
 
-/** The drawing itself, in reading order: targets, the file each reads, the notes. */
+/** Scrolls until the whole path is in view, or the box that was pressed when the path is too tall. */
+function showPath(picture: HTMLElement) {
+  const box = picture.closest('[data-scroll]');
+  const pressed = picture.querySelector('.ss-node:has([aria-pressed="true"])');
+  if (!box || !pressed) return;
+  const view = box.getBoundingClientRect();
+  const ends = [...picture.querySelectorAll('.ss-node.lit')].map((el) =>
+    el.getBoundingClientRect(),
+  );
+  let top = Math.min(...ends.map((r) => r.top)) - ROOM;
+  let bottom = Math.max(...ends.map((r) => r.bottom)) + ROOM;
+  if (bottom - top > view.height) {
+    const at = pressed.getBoundingClientRect();
+    top = at.top - ROOM;
+    bottom = at.bottom + ROOM;
+  }
+  const by = top < view.top ? top - view.top : Math.max(0, bottom - view.bottom);
+  // The box glides there by its own scroll-behavior.
+  box.scrollTop += by;
+}
+
+/** The drawing itself, in reading order: targets, the file each reads, the notes. Pressing a box keeps
+ *  its path and lets the rest step back, until it or the empty space is pressed. */
 function Picture({
   picture,
   width,
@@ -94,7 +118,9 @@ function Picture({
 }) {
   const t = useT();
   const { isProjectMode } = useAppContext();
-  const [over, setOver] = useState('');
+  const [pointed, setPointed] = useState('');
+  const [pressed, setPressed] = useState('');
+  const root = useRef<HTMLDivElement>(null);
   // The page whose light has run and rests.
   const [rested, setRested] = useState('');
   // Once everything is in, what lights up or steps back does so at once.
@@ -106,8 +132,16 @@ function Picture({
   const wait = (at: number) => (entered ? 0 : at);
   const { columns, rows, files, fileHeight, memoryY, lines } = picture;
   const memory = page === 'memory';
+  // A box can be gone after the settings changed.
+  const kept = [...rows, ...files, { key: MEMORY_KEY }].some(({ key }) => key === pressed)
+    ? pressed
+    : '';
+  const over = kept || pointed;
+  useEffect(() => {
+    if (kept) showPath(root.current!);
+  }, [kept]);
 
-  // Everything on the path of the box that is pointed at, both ways.
+  // Everything on the path of the box that is pressed or pointed at, both ways.
   const lit = new Set<string>();
   const walk = (key: string, a: 'from' | 'to', b: 'from' | 'to') => {
     lit.add(key);
@@ -125,11 +159,32 @@ function Picture({
   const step = (line: PathLine) =>
     over ? (lit.has(line.key) ? 'lit' : 'faint') : !memory && line.x0 > columns.file ? 'back' : '';
   const point = (key: string) => ({
-    onMouseEnter: () => setOver(key),
-    onMouseLeave: () => setOver(''),
-    onFocus: () => setOver(key),
-    onBlur: () => setOver(''),
+    onMouseEnter: () => setPointed(key),
+    onMouseLeave: () => setPointed(''),
+    onFocus: () => setPointed(key),
+    onBlur: () => setPointed(''),
   });
+  // While a path is kept, all of it stands out and the rest steps back.
+  const stand = (key: string) =>
+    kept ? (lit.has(key) ? 'lit' : 'away') : pointed === key ? 'lit' : '';
+  /** Covers its box, so a press anywhere on it counts. */
+  const press = (key: string) => ({
+    type: 'button' as const,
+    'aria-pressed': kept === key,
+    className:
+      'flex min-w-0 flex-1 items-center gap-[11px] text-start outline-none after:absolute after:inset-0 after:rounded-[inherit]',
+    onClick: () => setPressed(kept === key ? '' : key),
+  });
+  const open = (key: string, name: string, to: string) =>
+    kept === key && (
+      <Link
+        to={to}
+        aria-label={`${t('memory.check.open')} ${name}`}
+        className="ss-more ss-swap relative z-1 shrink-0 text-[12.5px]"
+      >
+        {t('memory.check.open')}
+      </Link>
+    );
   const say = (label: NonNullable<PathLine['label']>) => {
     if (typeof label === 'string') return t(`readingPath.${label}`);
     return label.how === DIRECT ? t('readingPath.direct') : label.how;
@@ -147,7 +202,13 @@ function Picture({
     ({ left: x, top: y - h / 2, width: w, height: h, '--at': `${wait(at)}s` }) as CSSProperties;
 
   return (
-    <div className="relative" style={{ height: picture.height }}>
+    <div ref={root} className="relative" style={{ height: picture.height }}>
+      {/* The empty space, its margin included. */}
+      <div
+        aria-hidden="true"
+        className="absolute -inset-x-5 -inset-y-6"
+        onClick={() => setPressed('')}
+      />
       {/* The plain lines on top of the dashed ones where they run together. */}
       {[...lines]
         .sort((a, b) => Number(a.tone === 'ok') - Number(b.tone === 'ok'))
@@ -176,100 +237,97 @@ function Picture({
       {rows.map((row, i) => (
         <div
           key={row.key}
-          className={`ss-node ${over === row.key ? 'lit' : ''}`}
+          className={`ss-node ${stand(row.key)}`}
           style={place(0, row.y, columns.rowWidth, ROW, i * 0.04)}
           title={row.targets.join(t('instructions.shared.listSep'))}
           {...point(row.key)}
         >
-          {row.targets.length === 1 ? (
-            <AgentTile target={row.targets[0]} />
-          ) : (
-            <AgentStack targets={row.targets} max={3} showRest />
-          )}
-          <b className="min-w-0 truncate text-[13px]">
-            {row.targets.length > 2
-              ? t(plural('instructions.shared.count', row.targets.length), {
-                  count: row.targets.length,
-                })
-              : row.targets.join(t('instructions.shared.listSep'))}
-          </b>
+          <button {...press(row.key)}>
+            {row.targets.length === 1 ? (
+              <AgentTile target={row.targets[0]} />
+            ) : (
+              <AgentStack targets={row.targets} max={3} showRest />
+            )}
+            <b className="min-w-0 truncate text-[13px]">
+              {row.targets.length > 2
+                ? t(plural('instructions.shared.count', row.targets.length), {
+                    count: row.targets.length,
+                  })
+                : row.targets.join(t('instructions.shared.listSep'))}
+            </b>
+          </button>
         </div>
       ))}
       {files.map((file) => {
         const several = file.paths.length > 1;
-        const look = `ss-node ${over === file.key ? 'lit' : file.hub && !memory ? 'main' : ''} ${several ? 'pile' : ''}`;
-        const style = place(columns.file, file.y, columns.fileWidth, fileHeight, 0.42);
-        const inside = (
-          <>
-            {several && <Pile />}
-            <span className={`ss-node-i ${file.hub ? '' : 'plain'}`}>
-              <FileText size={17} aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <b className={`min-w-0 truncate text-[13px] ${several ? '' : 'font-mono'}`}>
-                  {file.hub?.name ?? (several ? t('readingPath.ownFiles') : file.names[0])}
-                </b>
-                {file.hub && (
-                  <span className="ss-tag shrink-0">
-                    {t(isProjectMode ? 'app.project' : 'readingPath.shared')}
-                  </span>
-                )}
-              </span>
-              <span className="block truncate text-[11.5px] leading-[17px] text-ink-3">
-                {about(file)}
-              </span>
-            </span>
-          </>
-        );
-        return file.hub ? (
-          <Link
-            key={file.key}
-            to={
-              isProjectMode
-                ? '?tab=instructions'
-                : `?tab=instructions&file=${encodeURIComponent(file.hub.key)}`
-            }
-            className={look}
-            style={style}
-            title={file.hub.name}
-            {...point(file.key)}
-          >
-            {inside}
-          </Link>
-        ) : (
+        const look = stand(file.key) || (file.hub && !memory ? 'main' : '');
+        return (
           <div
             key={file.key}
-            className={look}
-            style={style}
-            title={file.targets.join(t('instructions.shared.listSep'))}
+            className={`ss-node ${look} ${several ? 'pile' : ''}`}
+            style={place(columns.file, file.y, columns.fileWidth, fileHeight, 0.42)}
+            title={file.hub?.name ?? file.targets.join(t('instructions.shared.listSep'))}
             {...point(file.key)}
           >
-            {inside}
+            {several && <Pile />}
+            <button {...press(file.key)}>
+              <span className={`ss-node-i ${file.hub ? '' : 'plain'}`}>
+                <FileText size={17} aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <b className={`min-w-0 truncate text-[13px] ${several ? '' : 'font-mono'}`}>
+                    {file.hub?.name ?? (several ? t('readingPath.ownFiles') : file.names[0])}
+                  </b>
+                  {file.hub && (
+                    <span className="ss-tag shrink-0">
+                      {t(isProjectMode ? 'app.project' : 'readingPath.shared')}
+                    </span>
+                  )}
+                </span>
+                <span className="block truncate text-[11.5px] leading-[17px] text-ink-3">
+                  {about(file)}
+                </span>
+              </span>
+            </button>
+            {file.hub &&
+              open(
+                file.key,
+                file.hub.name,
+                isProjectMode
+                  ? '?tab=instructions'
+                  : `?tab=instructions&file=${encodeURIComponent(file.hub.key)}`,
+              )}
           </div>
         );
       })}
-      <Link
-        to="?tab=memory"
-        className={`ss-node ${over === MEMORY_KEY ? 'lit' : memory ? 'main' : lit.has(MEMORY_KEY) ? '' : 'back'}`}
+      <div
+        className={`ss-node ${stand(MEMORY_KEY) || (memory ? 'main' : lit.has(MEMORY_KEY) ? '' : 'back')}`}
         style={place(columns.memory, memoryY, columns.memoryWidth, MEMORY, 0.78)}
         {...point(MEMORY_KEY)}
       >
-        <span className="ss-node-i">
-          <NotebookText size={18} aria-hidden="true" />
-        </span>
-        <span className="min-w-0">
-          <b className="block text-[13px]">{t('memory.title')}</b>
-          <span className="block truncate text-[11.5px] text-ink-3">{t('readingPath.index')}</span>
-          <span className="block truncate text-[11.5px] text-ink-3">
-            {t('readingPath.related')}
+        <button {...press(MEMORY_KEY)}>
+          <span className="ss-node-i">
+            <NotebookText size={18} aria-hidden="true" />
           </span>
-        </span>
-      </Link>
+          <span className="min-w-0">
+            <b className="block text-[13px]">{t('memory.title')}</b>
+            <span className="block truncate text-[11.5px] text-ink-3">
+              {t('readingPath.index')}
+            </span>
+            <span className="block truncate text-[11.5px] text-ink-3">
+              {t('readingPath.related')}
+            </span>
+          </span>
+        </button>
+        {!memory && open(MEMORY_KEY, t('memory.title'), '?tab=memory')}
+      </div>
       {lines.map((line) => {
         if (!line.label) return null;
         const mode = typeof line.label === 'object' && line.label.how !== DIRECT;
-        const look = step(line);
+        // It can speak for the line beside it too, which then has no words of its own.
+        const spoken = [line, ...lines.filter((l) => l.from === line.from && !l.label)];
+        const look = step(spoken.find((l) => lit.has(l.key)) ?? line);
         return (
           <span
             key={line.key}
@@ -299,15 +357,14 @@ function Picture({
   );
 }
 
-/** How a target gets to the shared file and the notes, drawn from the settings: one part of the Memory
- *  tab's details, and a dialog of its own for the instruction files. */
-export default function ReadingPath({
+/** How a target gets to the shared file and the notes, drawn from the settings. */
+function ReadingPath({
   page,
-  empty = null,
+  empty,
 }: {
   page: 'instructions' | 'memory';
   /** In its place when no target has an instruction file. */
-  empty?: ReactNode;
+  empty: ReactNode;
 }) {
   const t = useT();
   const { data: guidance, isPending } = useQuery({
@@ -318,8 +375,7 @@ export default function ReadingPath({
   const { found, error } = useSources();
   const [measure, width] = useMeasure<HTMLDivElement>('clientWidth');
   // Drawn once both are here, so nothing moves after it is drawn.
-  // The dialog has nothing else to show; the Memory tab says what is wrong itself.
-  if (!found && error && page === 'instructions')
+  if (!found && error)
     return (
       <p className="px-[22px] py-5 text-[13px] text-bad">{instructionsErrorMessage(error, t)}</p>
     );
@@ -334,9 +390,6 @@ export default function ReadingPath({
       aria-label={t('readingPath.title')}
     >
       <div className="flex items-center gap-3 bg-sunken px-4 py-2.5 @min-[820px]:[border-bottom:var(--sep)]">
-        {page === 'memory' && (
-          <h2 className="shrink-0 text-[13px] font-semibold">{t('readingPath.title')}</h2>
-        )}
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-2">
           {steps.map((step, i) => (
             <span key={step} className="inline-flex items-center gap-2.5">
@@ -358,8 +411,14 @@ export default function ReadingPath({
   );
 }
 
-/** The reading path of the instruction files, opened from the AGENTS.md tab. */
-export function ReadingPathDialog({ onClose }: { onClose: () => void }) {
+/** The reading path. The AGENTS.md and the Memory tab each open it with their own part lit. */
+export function ReadingPathDialog({
+  page,
+  onClose,
+}: {
+  page: 'instructions' | 'memory';
+  onClose: () => void;
+}) {
   const t = useT();
   const { isProjectMode } = useAppContext();
   const title = t('readingPath.title');
@@ -368,11 +427,12 @@ export function ReadingPathDialog({ onClose }: { onClose: () => void }) {
       <DialogHeader className="sep" title={title} onClose={onClose} />
       {/* A box in the picture leads to its page, which is behind the dialog. */}
       <div
-        className="min-h-[120px] overflow-y-auto"
+        data-scroll=""
+        className="overflow-y-auto scroll-smooth motion-reduce:scroll-auto sm:min-h-[120px]"
         onClick={(e) => e.target instanceof Element && e.target.closest('a') && onClose()}
       >
         <ReadingPath
-          page="instructions"
+          page={page}
           empty={
             <p className="px-[22px] py-5 text-[13px] text-ink-2">
               {t(isProjectMode ? 'instructions.project.noTargets' : 'memory.noTargets')}

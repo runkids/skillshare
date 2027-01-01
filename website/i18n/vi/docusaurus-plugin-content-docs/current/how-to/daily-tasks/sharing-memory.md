@@ -64,11 +64,11 @@ bản xem lại cảnh báo bạn về các công cụ này và mọi giới h�
 
 ![Tab Bộ nhớ tiếng Anh hiển thị các công cụ đã cấu hình](/img/memory-connected-demo.png)
 
-Mở **Chi tiết** trên dòng đó để xem mọi target đã kết nối. Tại đó, làm theo **Đường đọc** từ file hướng dẫn của target qua bất kỳ file dùng chung nào tới chỉ mục. Agent mở các ghi chú được liên kết khi cần.
+Mở **Chi tiết** trên dòng đó để xem mọi target đã kết nối. **Đường đọc**, trên cùng dòng đó, vẽ đường đi từ file hướng dẫn của mỗi target qua bất kỳ file dùng chung nào tới chỉ mục. Agent mở các ghi chú được liên kết khi cần.
 
 Trạng thái kết nối mô tả các file hướng dẫn. Để xác minh một lần đọc, chạy kiểm tra bên dưới. Sync các hướng dẫn dùng chung đã cũ trước. Skillshare bỏ qua các file không thể đọc và giữ nguyên các khối đã sửa đổi hoặc không đúng định dạng để sửa thủ công. Nếu một file thay đổi sau khi xem trước, hãy xem lại nó.
 
-Nếu một target đọc cả hai chế độ (`mixed_modes`), mở **Extras → AGENTS.md** và loại bỏ toàn bộ khối `skillshare:memory`, bao gồm cả các dấu mốc của nó, khỏi một file. Chỉ giữ hướng dẫn trong một file.
+Một target có thể đọc hướng dẫn từ nhiều file, chẳng hạn file riêng của nó và một file dùng chung. Nếu một bên bảo hỏi trước còn bên kia bảo lưu tự động (`mixed_modes`), chọn **Xử lý** bên cạnh, chọn một cách rồi xem lại thay đổi: mọi file nó đọc mà nói khác đi sẽ chuyển sang cách đó. Khi sau này bạn chuyển đổi một file dùng chung, hướng dẫn khác mà các target đọc file đó nhận được cũng chuyển theo.
 
 ## 3. Thêm và lập chỉ mục một ghi chú {#3-add-and-index-a-note}
 

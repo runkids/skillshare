@@ -38,23 +38,27 @@ export default function DetailsLine({
       <button
         type="button"
         aria-expanded={open}
-        className="flex min-h-[30px] min-w-0 flex-[1_1_300px] flex-wrap items-center gap-x-3 gap-y-1 text-start after:absolute after:inset-0"
+        className="flex min-h-[30px] min-w-0 flex-[1_1_300px] items-center gap-x-3 gap-y-1.5 text-start max-sm:flex-wrap after:absolute after:inset-0"
         onClick={onToggle}
       >
         {ready && (
           <>
             {targets.length > 0 && <AgentStack targets={targets} max={7} showRest />}
-            <span key={title} className="ss-swap text-[14px] font-semibold">
-              {title}
-            </span>
-            {status && (
-              <span key={status.text} className={`ss-swap ss-st ${status.tone}`}>
-                {status.text}
+            {/* Short of room, the words wrap among themselves and the controls stay level. On a phone
+                they get a line of their own. */}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 max-sm:order-last max-sm:basis-full">
+              <span key={title} className="ss-swap text-[14px] font-semibold">
+                {title}
               </span>
-            )}
+              {status && (
+                <span key={status.text} className={`ss-swap ss-st ${status.tone}`}>
+                  {status.text}
+                </span>
+              )}
+            </span>
           </>
         )}
-        <span className="ms-auto flex items-center gap-1 text-[13px] font-medium text-ink-2">
+        <span className="ms-auto flex shrink-0 items-center gap-1 text-[13px] font-medium text-ink-2">
           {t(open ? 'readingPath.close' : 'memory.reads.details')}
           <ChevronDown
             size={15}

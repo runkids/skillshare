@@ -2,10 +2,12 @@ import { expect, it } from 'vitest';
 import type { MemoryGuidanceTarget } from '../../api/memory';
 import {
   affectedTargets,
+  alsoRead,
   guidanceChange,
   guidanceFiles,
   guidanceRequest,
   guidanceSummary,
+  settledWay,
 } from './guidanceFiles';
 
 const shared: MemoryGuidanceTarget[] = [
@@ -93,4 +95,30 @@ it('counts a target that reads a changed file another way among the affected one
     'gemini',
     'claude',
   ]);
+});
+
+const mixed: MemoryGuidanceTarget = {
+  name: 'pi',
+  state: 'broken',
+  detail: 'mixed_modes',
+  file: '/p/AGENTS.md',
+  blocks: [
+    { file: '/p/AGENTS.md', mode: 'active' },
+    { file: '/s/AGENTS.md', mode: 'passive' },
+  ],
+};
+
+it('settles a target told two things on what the most targets are told', () => {
+  const files = guidanceFiles([mixed, ...shared]);
+  expect(settledWay(files[0], files)).toBe('passive');
+});
+
+it('counts the readers of a shared file only when settling changes that file', () => {
+  const [pi] = guidanceFiles([mixed]);
+  const warnings = [{ code: 'also_read_by', path: '/s/AGENTS.md', targets: ['claude', 'codex'] }];
+  expect(alsoRead(guidanceChange(pi, 'active', true, false), warnings)).toEqual([
+    'claude',
+    'codex',
+  ]);
+  expect(alsoRead(guidanceChange(pi, 'passive', true, false), warnings)).toEqual([]);
 });

@@ -13,28 +13,58 @@ export interface GuidanceFile {
   state: MemoryGuidanceTarget['state'];
   detail: string;
   mode?: MemoryUpdateMode;
+  /** Every file its targets read guidance from, when there are several. */
+  blocks: NonNullable<MemoryGuidanceTarget['blocks']>;
 }
 
 export function guidanceFiles(targets: MemoryGuidanceTarget[]): GuidanceFile[] {
   const files = new Map<string, GuidanceFile>();
   for (const target of targets) {
-    const { state, file = '', detail = '', mode } = target;
+    const { state, file = '', detail = '', mode, blocks = [] } = target;
     const key = [file || target.name, state, detail, mode ?? ''].join('\0');
     const known = files.get(key);
-    if (known) known.targets.push(target.name);
-    else files.set(key, { key, file, targets: [target.name], state, detail, mode });
+    if (known) {
+      known.targets.push(target.name);
+      known.blocks.push(...blocks.filter((b) => !known.blocks.some((k) => k.file === b.file)));
+    } else
+      files.set(key, {
+        key,
+        file,
+        targets: [target.name],
+        state,
+        detail,
+        mode,
+        blocks: [...blocks],
+      });
   }
   return [...files.values()];
 }
 
+/** Reads guidance that says to ask first and guidance that says not to. One way for all settles it. */
+export const isMixed = (file: Pick<MemoryGuidanceTarget, 'state' | 'detail'>) =>
+  file.state === 'broken' && file.detail === 'mixed_modes';
+
 /** Can be connected, switched or disconnected here. The rest needs something else done first. */
-export const canChange = (file: GuidanceFile) => file.state !== 'broken' && file.file !== '';
+export const canChange = (file: GuidanceFile) =>
+  (file.state !== 'broken' || isMixed(file)) && file.file !== '';
+
+/** Names a file among the ones that can be changed. A mixed one can be another row's file too. */
+export const fileId = (file: GuidanceFile) => (isMixed(file) ? file.key : file.file);
+
+/** The way a mixed file settles on by itself: what the most targets are told already. */
+export function settledWay(mixed: GuidanceFile, files: GuidanceFile[]): MemoryUpdateMode {
+  const readers = (path: string) =>
+    files.reduce((sum, { file, targets }) => sum + (file === path ? targets.length : 0), 0);
+  return mixed.blocks.reduce((best, block) =>
+    readers(block.file) > readers(best.file) ? block : best,
+  ).mode;
+}
 
 /** Its copy or link of a shared file is behind, so a sync is what it needs. */
 export const needsFileSync = (file: Pick<MemoryGuidanceTarget, 'state' | 'detail'>) =>
   file.state === 'broken' && file.detail === 'not_synced';
 
-export type GuidanceStep = 'add' | 'update' | 'mode' | 'remove' | null;
+export type GuidanceStep = 'add' | 'update' | 'mode' | 'settle' | 'remove' | null;
 
 export interface GuidanceChange {
   file: GuidanceFile;
@@ -57,6 +87,7 @@ export function guidanceChange(
   const step = () => {
     if (removing && connected) return 'remove';
     if (!picked) return null;
+    if (isMixed(file)) return 'settle';
     if (!connected) return 'add';
     if (now !== way) return 'mode';
     return file.state === 'outdated' ? 'update' : null;
@@ -78,12 +109,19 @@ export function guidanceRequest(changes: GuidanceChange[]): MemoryGuidanceReques
 type PlanWarnings = MemoryGuidancePlan['warnings'];
 
 /** Targets that reach a file about to change another way, such as an import. They read the guidance too. */
-export const alsoRead = ({ file, step }: GuidanceChange, warnings: PlanWarnings) =>
-  step === null
-    ? []
-    : warnings.flatMap((w) =>
-        w.code === 'also_read_by' && w.path === file.file ? (w.targets ?? []) : [],
-      );
+export const alsoRead = ({ file, step, way }: GuidanceChange, warnings: PlanWarnings) => {
+  if (step === null) return [];
+  // A new way reaches every file that says otherwise.
+  const switched = step === 'settle' || step === 'mode';
+  const paths =
+    switched && file.blocks.length > 0
+      ? file.blocks.filter(({ mode }) => mode !== way).map((block) => block.file)
+      : [file.file];
+  const names = warnings.flatMap((w) =>
+    w.code === 'also_read_by' && paths.includes(w.path) ? (w.targets ?? []) : [],
+  );
+  return [...new Set(names)].filter((name) => !file.targets.includes(name));
+};
 
 /** Every target that reads something else once the changes are written, each once. */
 export const affectedTargets = (changes: GuidanceChange[], warnings: PlanWarnings) => [

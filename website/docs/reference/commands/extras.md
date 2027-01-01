@@ -281,7 +281,7 @@ update leaves the new note intact. Choose **Add it**, review the link, and selec
 Open **Memory check** to review suggested link repairs and confirm with **Fix this**. Edit other links manually. CLI
 writes do not add index links.
 
-At the top of the Memory tab, choose **Connect** on a file that is not connected, or **Settings** to change several. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
+At the top of the Memory tab, choose **Connect** on a file that is not connected, or **Settings** to change several. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), choose **Resolve** beside it and pick one: every file it reads that says otherwise switches to it. Switching a file also switches the other guidance its readers get.
 The dashboard appends or updates a managed reading-guidance block in the existing
 instruction file or shared source, preserving all other content and assignments.
 The review shows file changes, shared readers, and known character-limit warnings.

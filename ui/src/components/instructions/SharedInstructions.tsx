@@ -218,7 +218,7 @@ export default function SharedInstructions({
         </div>
       )}
 
-      {path && <ReadingPathDialog onClose={() => setPath(false)} />}
+      {path && <ReadingPathDialog page="instructions" onClose={() => setPath(false)} />}
       {creating && (
         <NewSharedDialog
           targets={targets}

@@ -151,7 +151,7 @@ export default function ExtrasPage() {
           </Button>
         </div>
       )}
-      {path && <ReadingPathDialog onClose={() => setPath(false)} />}
+      {path && <ReadingPathDialog page="instructions" onClose={() => setPath(false)} />}
       {tab === 'memory' ? (
         <MemoryNotes dialog={memoryDialog} setDialog={setMemoryDialog} />
       ) : tab === 'instructions' ? (

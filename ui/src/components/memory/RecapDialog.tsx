@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileText, TriangleAlert } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
@@ -51,6 +51,8 @@ export default function RecapDialog({
     queryKey: queryKeys.memory.recap(Number(days)),
     queryFn: ({ signal }) => api.recapMemory(Number(days), signal),
     staleTime: staleTimes.extras,
+    // Another period takes the place of this one once it is here, so the list does not blink.
+    placeholderData: keepPreviousData,
   });
   const there = new Set(notes.map((note) => note.path));
   const { groups, hidden } = recapGroups(data?.suggestions ?? []);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye } from 'lucide-react';
+import { Eye, Undo2, Unlink } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
 import type { MemoryUpdateMode } from '../../api/memory';
 import { useSizeMotion } from '../../hooks/useSizeMotion';
@@ -20,15 +20,19 @@ import Reveal from '../Reveal';
 import ScrollList from '../ScrollList';
 import Spinner from '../Spinner';
 import SplitDialog from '../SplitDialog';
-import { instructionsErrorMessage, targetNames } from '../instructions/instructionsView';
+import { targetNames } from '../instructions/instructionsView';
 import {
   affectedTargets,
   alsoRead,
   canChange,
+  fileId,
   guidanceChange,
   guidanceFiles,
   guidanceRequest,
+  isMixed,
+  settledWay,
 } from './guidanceFiles';
+import { memoryErrorMessage } from './memoryView';
 import type { GuidanceChange, GuidanceFile } from './guidanceFiles';
 
 const WAYS: MemoryUpdateMode[] = ['passive', 'active'];
@@ -55,7 +59,10 @@ export default function ConnectDialog({
     queryFn: api.getMemoryGuidance,
     staleTime: 0,
   });
-  const files = guidanceFiles(guidance.data?.targets ?? []).filter(canChange);
+  // What needs a hand comes first.
+  const files = guidanceFiles(guidance.data?.targets ?? [])
+    .filter(canChange)
+    .sort((a, b) => Number(isMixed(b)) - Number(isMixed(a)));
   const [picks, setPicks] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState<string[]>([]);
   const [chosenWay, setWay] = useState<MemoryUpdateMode | null>(null);
@@ -65,15 +72,27 @@ export default function ConnectDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const picked = (file: GuidanceFile) =>
-    picks[file.file] ?? (fresh || file.targets.some((name) => preselect.includes(name)));
+    picks[fileId(file)] ?? (fresh || file.targets.some((name) => preselect.includes(name)));
+  const mixed = files.find((file) => isMixed(file) && picked(file));
   const way =
     chosenWay ??
+    (mixed && settledWay(mixed, files)) ??
     (files.find((file) => file.mode && picked(file)) ?? files.find((file) => file.mode))?.mode ??
     'passive';
+  // The files a target being settled reads go the same way, also when only an update was asked for.
+  const settling = files
+    .filter((file) => isMixed(file) && picked(file))
+    .flatMap(({ blocks }) => blocks.map((block) => block.file));
   const steps = files.map((file) =>
-    // A file that is not connected yet has no way of its own.
-    guidanceChange(file, file.mode ? chosenWay : way, picked(file), removing.includes(file.file)),
+    // A file that is not connected yet, or has both, has no way of its own.
+    guidanceChange(
+      file,
+      file.mode && !settling.includes(file.file) ? chosenWay : way,
+      picked(file),
+      removing.includes(fileId(file)),
+    ),
   );
+  const removable = files.some((file) => file.mode);
   const changing = steps.filter(({ step }) => step !== null);
   const request = guidanceRequest(steps);
   const plan = useQuery({
@@ -89,46 +108,63 @@ export default function ConnectDialog({
   const ready = !!plan.data && !plan.isPlaceholderData && !plan.isFetching && !plan.error;
   const changes = changing.length > 0 ? (plan.data?.changes ?? []) : [];
   const firstPicked = files.find(picked);
+  // A new way takes along the other guidance of a file's readers, so a file nobody picked can change too.
+  const follows = ({ file, step }: GuidanceChange) =>
+    step === null && changes.some((c) => c.path === file.file);
   const shown =
-    files.find((file) => file.file === focus) ?? changing[0]?.file ?? firstPicked ?? files[0];
+    files.find((file) => fileId(file) === focus) ?? changing[0]?.file ?? firstPicked ?? files[0];
   const unchanged =
-    shown?.state === 'configured' && shown.mode && !changing.some(({ file }) => file === shown)
+    shown?.state === 'configured' &&
+    shown.mode &&
+    !changing.some(({ file }) => file === shown) &&
+    !changes.some((c) => c.path === shown.file)
       ? guidance.data?.instructions[shown.mode]
       : undefined;
-  const change = plan.isPlaceholderData ? undefined : changes.find((c) => c.path === shown?.file);
-  const view = change
-    ? {
-        path: change.path,
-        before: change.before,
-        after: change.after,
-        note: t(change.created ? 'memory.connect.creates' : 'problem.after'),
-      }
-    : unchanged
-      ? {
+  const shownChanges = plan.isPlaceholderData
+    ? []
+    : changes.filter(
+        (c) => c.path === shown?.file || c.targets.some((name) => shown?.targets.includes(name)),
+      );
+  const views = unchanged
+    ? [
+        {
           path: shown.file,
           before: unchanged,
           after: unchanged,
           note: t('memory.connect.step.same'),
-        }
-      : null;
+        },
+      ]
+    : shownChanges.map(({ path, before, after, created }) => ({
+        path,
+        before,
+        after,
+        note: t(created ? 'memory.connect.creates' : 'problem.after'),
+      }));
   // Every tick asks for a new preview. The pane keeps what it shows until that is here, so it does not blink.
   const waiting =
-    changing.some(({ file }) => file === shown) && (plan.isPending || plan.isPlaceholderData);
+    (changing.some(({ file }) => file === shown) || changes.some((c) => c.path === shown?.file)) &&
+    (plan.isPending || plan.isPlaceholderData);
   const slow = useSlow(waiting, SHORT_WAIT);
-  const [held, setHeld] = useState(view);
-  if (!waiting && JSON.stringify(held) !== JSON.stringify(view)) setHeld(view);
-  const seen = waiting ? held : view;
+  const [held, setHeld] = useState(views);
+  if (!waiting && JSON.stringify(held) !== JSON.stringify(views)) setHeld(views);
+  const seen = waiting ? held : views;
   const warnings = changing.length > 0 ? (plan.data?.warnings ?? []) : [];
-  const affected = affectedTargets(changing, warnings);
+  const affected = [
+    ...new Set([
+      ...affectedTargets(changing, warnings),
+      ...steps.filter(follows).flatMap(({ file }) => file.targets),
+    ]),
+  ];
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
 
   const pick = (file: GuidanceFile, on: boolean) => {
-    setFocus(file.file);
-    setPicks((prev) => ({ ...prev, [file.file]: on }));
-    setRemoving((prev) => prev.filter((f) => f !== file.file));
+    const id = fileId(file);
+    setFocus(id);
+    setPicks((prev) => ({ ...prev, [id]: on }));
+    setRemoving((prev) => prev.filter((f) => f !== id));
   };
   const pickAll = (on: boolean) => {
-    setPicks(Object.fromEntries(files.map((file) => [file.file, on])));
+    setPicks(Object.fromEntries(files.map((file) => [fileId(file), on])));
     setRemoving([]);
   };
   const flipRemove = (file: GuidanceFile) => {
@@ -137,12 +173,12 @@ export default function ConnectDialog({
       prev.includes(file.file) ? prev.filter((f) => f !== file.file) : [...prev, file.file],
     );
   };
-  const what = ({ file, step, way }: GuidanceChange) => {
-    if (step === 'mode')
-      return t('memory.connect.step.mode', {
-        from: t(`memory.way.${file.mode ?? 'passive'}`),
-        to: t(`memory.way.${way}`),
-      });
+  const what = (change: GuidanceChange) => {
+    const { file, step } = change;
+    if (step === 'settle') return t('memory.connect.step.settle', { to: t(`memory.way.${way}`) });
+    if (step === null && isMixed(file)) return t('memory.connectionDetail.mixed_modes');
+    if (step === 'mode' || follows(change))
+      return t('memory.connect.step.mode', { to: t(`memory.way.${way}`) });
     if (step) return t(`memory.connect.step.${step}`);
     if (file.state === 'unconfigured') return t('memory.connect.step.leave');
     return t(picked(file) ? 'memory.connect.step.same' : 'memory.connect.step.keep');
@@ -192,7 +228,7 @@ export default function ConnectDialog({
       setError(
         err instanceof ApiError && err.code === 'memory_guidance_stale'
           ? t('memory.guidanceStale')
-          : instructionsErrorMessage(err, t),
+          : memoryErrorMessage(err, t),
       );
     } finally {
       // Also after a refusal: the preview has to show the files as they are now.
@@ -203,9 +239,15 @@ export default function ConnectDialog({
   };
 
   const pane =
-    seen && !slow ? (
-      <div key={seen.path} className="ss-swap">
-        <FilePane {...seen} />
+    seen.length > 0 && !slow ? (
+      <div key={seen[0].path} className="ss-swap">
+        <FilePane {...seen[0]} />
+        {/* Only the first one brings its change into view. */}
+        {seen.slice(1).map((view) => (
+          <div key={view.path} data-scroll="">
+            <FilePane {...view} />
+          </div>
+        ))}
       </div>
     ) : (
       <div
@@ -216,6 +258,7 @@ export default function ConnectDialog({
       </div>
     );
   const title = t(fresh ? 'memory.init' : 'memory.connect.title');
+  const count = Math.max(changing.length, ready ? changes.length : 0);
   const applyLabel =
     changing.length === 0
       ? t(
@@ -225,9 +268,7 @@ export default function ConnectDialog({
               ? 'memory.connect.step.same'
               : 'memory.connect.pickFirst',
         )
-      : t(plural(fresh ? 'memory.connect.create' : 'memory.connect.apply', changing.length), {
-          count: changing.length,
-        });
+      : t(plural(fresh ? 'memory.connect.create' : 'memory.connect.apply', count), { count });
   // The button says what it will do, and waits with a spinner: it glides to each width.
   const applyButton = useSizeMotion<HTMLButtonElement>('width', `${applyLabel}\n${busy}`, 200);
   return (
@@ -257,7 +298,7 @@ export default function ConnectDialog({
           </Button>
           <Button
             ref={applyButton}
-            variant="secondary"
+            variant="primary"
             onClick={() => void apply()}
             loading={busy}
             disabled={changing.length === 0 ? !fresh : !ready || changes.length === 0}
@@ -274,7 +315,7 @@ export default function ConnectDialog({
       )}
       {(guidance.error || plan.error) && (
         <div role="alert" className="ss-note bad">
-          {instructionsErrorMessage(guidance.error ?? plan.error, t)}
+          {memoryErrorMessage(guidance.error ?? plan.error, t)}
         </div>
       )}
       {/* The one part that gives up height, so its list scrolls and the rest stays in view. A narrow
@@ -312,8 +353,9 @@ export default function ConnectDialog({
             {steps.map((change) => {
               const { file } = change;
               const names = targetNames(file.targets, t);
-              const gone = removing.includes(file.file);
+              const gone = removing.includes(fileId(file));
               const others = alsoRead(change, warnings);
+              const along = follows(change) && !picked(file);
               const seeable = change.step !== null || file.state === 'configured';
               return (
                 <div
@@ -327,8 +369,8 @@ export default function ConnectDialog({
                       hideLabel
                       label={names}
                       className="ss-lead !static after:absolute after:inset-0"
-                      checked={picked(file) && !gone}
-                      disabled={busy}
+                      checked={(picked(file) || along) && !gone}
+                      disabled={busy || along}
                       onChange={(on) => pick(file, on)}
                     />
                     <span className="ss-first">
@@ -336,15 +378,16 @@ export default function ConnectDialog({
                         <AgentStack targets={file.targets} max={3} showRest />
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-[13px] font-semibold [overflow-wrap:anywhere]">
-                          {names}
-                          <span className="ms-2 font-mono text-[12px] font-normal text-ink-3">
+                        <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-semibold [overflow-wrap:anywhere]">
+                          <span>{names}</span>
+                          <span className="font-mono text-[12px] font-normal text-ink-3">
                             {fileName(file.file)}
                           </span>
                         </span>
-                        <span className="text-[12px] text-ink-3">
+                        <span
+                          className={`text-[12px] text-balance ${isMixed(file) && change.step === null ? 'text-warn' : 'text-ink-3'}`}
+                        >
                           {what(change)}
-                          {file.targets.length > 1 && t('memory.connect.together')}
                         </span>
                         <Reveal open={others.length > 0} still>
                           <span className="mt-1 flex items-center gap-2 text-[12px] text-ink-2">
@@ -360,19 +403,20 @@ export default function ConnectDialog({
                       icon={<Eye size={15} />}
                       label={t('instructions.peek.label', { target: names })}
                       className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${seeable && file !== shown ? '' : 'invisible opacity-0 focus-visible:visible focus-visible:opacity-100'}`}
-                      onClick={() => setFocus(file.file)}
+                      onClick={() => setFocus(fileId(file))}
                     />
                   )}
-                  {file.state !== 'unconfigured' && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                  {/* An icon, so that in every language the words beside it have the room. */}
+                  {file.mode ? (
+                    <IconButton
+                      icon={gone ? <Undo2 size={15} /> : <Unlink size={15} />}
+                      label={t(gone ? 'memory.connect.undo' : 'memory.connect.remove')}
                       className="relative"
                       disabled={busy}
                       onClick={() => flipRemove(file)}
-                    >
-                      {t(gone ? 'memory.connect.undo' : 'memory.connect.remove')}
-                    </Button>
+                    />
+                  ) : (
+                    removable && <span className="w-[30px] shrink-0" />
                   )}
                 </div>
               );

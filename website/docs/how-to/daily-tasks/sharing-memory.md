@@ -70,11 +70,11 @@ the review warns you about these tools and any known character limits.
 
 ![English Memory tab showing configured tools](/img/memory-connected-demo.png)
 
-Open **Details** on that line to see every connected target. There, follow **Reading path** from the target’s instruction file through any shared file to the index. The agent opens linked notes as needed.
+Open **Details** on that line to see every connected target. **Reading path**, on the same line, draws the way from each target’s instruction file through any shared file to the index. The agent opens linked notes as needed.
 
 The connection status describes the guidance files. To verify a read, run the check below. Sync stale shared instructions first. Skillshare skips unreadable files and preserves modified or malformed blocks for manual repair. If a file changes after preview, review it again.
 
-If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
+A target can read guidance from several files, such as its own and a shared one. If one says to ask and another to save automatically (`mixed_modes`), choose **Resolve** beside it, pick one way, and review the change: every file it reads that says otherwise switches to that way. Switching a shared file later takes the other guidance of its readers along, so the two stay the same.
 
 ## 3. Add and index a note
 
