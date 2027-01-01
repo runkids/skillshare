@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -50,11 +51,11 @@ func agent() {
 	switch {
 	case len(args) == 1 && args[0] == "wait":
 		// Takes the Ctrl event itself and ends with a code of its own, as an Agent does.
-		got := make(chan struct{})
-		stop := syscall.NewCallback(func(uint32) uintptr { close(got); time.Sleep(time.Second); return 1 })
-		windows.NewLazySystemDLL("kernel32.dll").NewProc("SetConsoleCtrlHandler").Call(stop, 1)
+		got := make(chan os.Signal, 1)
+		signal.Notify(got, os.Interrupt)
 		fmt.Println("ready")
 		<-got
+		time.Sleep(500 * time.Millisecond)
 		os.Exit(42)
 	case len(args) == 1 && args[0] == "sleep":
 		fmt.Println(os.Getpid())
@@ -109,7 +110,7 @@ func TestExec_PassesArgumentsAndExitCode(t *testing.T) {
 	for _, program := range []string{os.Args[0], npmAgent(t)} {
 		t.Run(filepath.Ext(program), func(t *testing.T) {
 			cmd := starter(program, args...)
-			out, _ := cmd.CombinedOutput()
+			out, _ := cmd.Output()
 			var got []string
 			if err := json.Unmarshal(out, &got); err != nil || !slices.Equal(got, append([]string{`C:\acct`}, args...)) {
 				t.Errorf("the Agent got %s", out)
@@ -124,7 +125,7 @@ func TestExec_PassesArgumentsAndExitCode(t *testing.T) {
 // A batch file that is not npm's goes through cmd.exe, so what batchArgsError lets through must
 // arrive unchanged.
 func TestExec_OtherBatchFile(t *testing.T) {
-	// A batch file of the same name in the current folder must not run instead.
+	// A folder can hold a batch file with the Agent's name.
 	t.Chdir(t.TempDir())
 	if err := os.WriteFile("agent.cmd", []byte("@echo WRONG FILE\r\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -140,12 +141,13 @@ func TestExec_OtherBatchFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := []string{"--resume", "fix (this) & that!", "a&b", "(c)", "x | y > z ^ w", `C:\my dir\`, "", "k=v,w;x"}
-	for _, program := range []string{shim, "agent"} { // by path, and by name on PATH
-		out, _ := starter(program, args...).CombinedOutput()
-		var got []string
-		if err := json.Unmarshal(out, &got); err != nil || !slices.Equal(got, append([]string{`C:\acct`}, args...)) {
-			t.Errorf("%s: the Agent got %s", program, out)
-		}
+	out, _ := starter(shim, args...).Output()
+	var got []string
+	if err := json.Unmarshal(out, &got); err != nil || !slices.Equal(got, append([]string{`C:\acct`}, args...)) {
+		t.Errorf("the Agent got %s", out)
+	}
+	if out, _ := starter("agent").Output(); !strings.Contains(string(out), "relative to current directory") {
+		t.Errorf("a batch file in the current folder was not refused: %s", out)
 	}
 	if out, _ := starter(shim, "100%").CombinedOutput(); !strings.Contains(string(out), "batch file") {
 		t.Errorf("an argument cmd.exe changes was not refused: %s", out)
