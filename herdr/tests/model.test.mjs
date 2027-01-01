@@ -569,6 +569,43 @@ test("Overview does not call everything in sync while an extra's source is missi
   assert.equal(overviewAnswer({ pending: 1, broken: 1 }).kind, "waiting");
 });
 
+test("unreachable sources report check failed instead of in sync", () => {
+  const items = buildItems("global", {
+    list: [
+      { name: "review", relPath: "_team/review", repoName: "_team" },
+      { name: "solo", relPath: "solo" },
+      { name: "waiting", relPath: "waiting" },
+      { name: "rev", relPath: "rev.md", kind: "agent" },
+    ],
+    diff: { targets: [{ name: "claude", items: [{ action: "add", name: "waiting", kind: "skill", is_sync: true }] }] },
+    check: {
+      tracked_repos: [{ name: "_team", status: "error", message: "repository not found" }],
+      skills: [
+        { name: "solo", status: "error", message: "permission denied" },
+        { name: "waiting", status: "error", message: "network timeout" },
+      ],
+    },
+    checkAgents: [{ name: "rev", status: "error", message: "remote removed" }],
+  });
+  const by = Object.fromEntries(items.map((i) => [i.name, i]));
+  assert.deepEqual([by.review.state, by.review.reason, needsLook(by.review), waitsForSync(by.review)], ["check_failed", "repository not found", true, false]);
+  assert.deepEqual([by.solo.state, by.solo.reason, needsLook(by.solo)], ["check_failed", "permission denied", true]);
+  assert.deepEqual([by.rev.state, by.rev.reason, needsLook(by.rev)], ["check_failed", "remote removed", true]);
+  // A skill that also waits for sync stays waiting while keeping the check error.
+  assert.deepEqual([by.waiting.state, by.waiting.checkError, waitsForSync(by.waiting)], ["missing", "network timeout", true]);
+  assert.equal(rowState(by.review, false), "check failed · repository not found");
+  assert.equal(rowState(by.review, true), "global · check failed · repository not found");
+  assert.deepEqual(groupItems(items).ok, []);
+  assert.deepEqual(overviewAnswer({ total: 2, targets: 1, checkFailed: 1 }), {
+    kind: "look", headline: "1 source check failed", sub: "its upstream could not be reached",
+  });
+  assert.equal(overviewAnswer({ checkFailed: 2 }).headline, "2 source checks failed");
+  assert.deepEqual(overviewAnswer({ broken: 1, checkFailed: 2 }), {
+    kind: "look", headline: "3 resources need a look", sub: "1 extra missing source · 2 checks failed",
+  });
+  assert.equal(overviewAnswer({ pending: 1, checkFailed: 1 }).kind, "waiting");
+});
+
 test("memory notes never wait for a sync, so a failed memory read leaves sync states confirmed", () => {
   const one = (errors) => ({ global: { extras: [], memory: null, pending: [], errors } });
   const memory = resourceProgress(one({ memory: "unknown extras subcommand: memory" }));

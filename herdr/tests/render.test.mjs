@@ -266,3 +266,30 @@ test("an extra's preview shows its frontmatter above the document, and highlight
   assert.match(text, /paths/);
   assert.match(text, /src\/\*\*/);
 });
+
+test("skills from an unreachable tracked repo show check failed on Overview, Library, and Preview", async () => {
+  const { view } = await panel();
+  view.kind = "skills";
+  view.raw = { global: {
+    list: [{ name: "review", relPath: "_team/review", repoName: "_team" }],
+    diff: { targets: [{ name: "claude", items: [] }] },
+    targets: ["claude"],
+    check: { tracked_repos: [{ name: "_team", status: "error", message: "repository not found" }], skills: [] },
+    pending: [], errors: {},
+  } };
+  view.rebuild();
+  const overview = label(view.renderOverview({}, view.ctx));
+  assert.match(overview, /1 source check failed/);
+  assert.match(overview, /NEED A LOOK · 1/);
+  assert.match(overview, /check failed · repository not found/);
+  assert.doesNotMatch(overview, /Everything is in sync/);
+  const library = label(view.renderLibrary({}, view.ctx));
+  assert.match(library, /NEED A LOOK · 1/);
+  assert.doesNotMatch(library, /IN SYNC/);
+  const { view: preview } = await panel({ role: "preview" }, { TextView: { markdown: element } });
+  preview.doc = { body: "Skill body" };
+  preview.pane = "main";
+  const previewText = label(preview.renderPreview({}, { item: view.items[0], targets: previewTargets(view.items[0], ["claude"]) }, () => {}));
+  assert.match(previewText, /Check failed/);
+  assert.match(previewText, /repository not found/);
+});

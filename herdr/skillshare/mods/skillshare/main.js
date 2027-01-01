@@ -504,7 +504,7 @@ export default class Skillshare extends View {
     const pending = [...waiting, ...notices.filter((i) => i.pending)];
     const targets = targetList(this.raw, scope, this.items), lag = targets.list.filter((x) => x.n);
     const busy = this.busyAt(ctx.on), moving = Boolean(busy) && /^Sync/.test(channel.textAt(ctx.on) ?? "");
-    const { kind: answer, headline, sub } = overviewAnswer({ loading, failed, error: this.error, moving, reading: progress.pending, incomplete: progress.incomplete, pending: pending.length, lag, total: kc.all, targets: targets.list.length, broken: all.filter((i) => i.state === "broken").length });
+    const { kind: answer, headline, sub } = overviewAnswer({ loading, failed, error: this.error, moving, reading: progress.pending, incomplete: progress.incomplete, pending: pending.length, lag, total: kc.all, targets: targets.list.length, broken: all.filter((i) => i.state === "broken").length, checkFailed: all.filter((i) => i.state === "check_failed").length });
     const mark = { loading: () => icon("ring", 20, t.muted).spin(900), failed: () => icon("alert", 20, t.ansi1), moving: () => icon("ring", 20, t.blocked).spin(900),
       waiting: () => icon("alert", 20, t.blocked), look: () => icon("alert", 20, t.blocked), ok: () => icon("check", 20, t.ansi2) }[answer]();
     const hot = new Set(pending.map((x) => x.kind));
@@ -524,7 +524,7 @@ export default class Skillshare extends View {
     else {
       const sections = [];
       const group = (id, label, color, rows) => { if (rows.length) sections.push(this.groupHeader(t, id, `${label} · ${rows.length}`, color, null), ...rows); };
-      const unconfirmed = all.filter((i) => i.state === "unknown" && ["sync", "missing", "update", "broken"].includes(i.cachedState)).sort(byLabel);
+      const unconfirmed = all.filter((i) => i.state === "unknown" && ["sync", "missing", "update", "broken", "check_failed"].includes(i.cachedState)).sort(byLabel);
       group("unconfirmed", "SYNC STATUS UNCONFIRMED", t.muted, unconfirmed.map((i) => this.row(t, i, showScope, ctx)));
       group("waiting", "WAITING TO SYNC", t.blocked, waiting.map((i) => this.row(t, i, showScope, ctx)));
       group("update", "UPDATE AVAILABLE", t.accent, updates.map((i) => this.row(t, i, showScope, ctx)));
@@ -903,7 +903,8 @@ export default class Skillshare extends View {
     const color = needsLook(it) ? t.blocked : { update: t.accent, sync: t.blocked, missing: t.ansi1, ok: t.ansi2, off: t.muted }[it.state] ?? t.muted;
     const tag = (text, c) => h_flex().h(22).px(9).flex_none().items_center().rounded(11).bg(t.selected).text_size(S().label).text_color(c).child(text);
     const tags = [it.state === "update" ? tag(it.behind ? `Update available · ↓${it.behind}` : "Update available", t.accent) : null,
-      it.state === "sync" || it.state === "missing" ? tag("Needs sync", t.blocked) : null, it.state === "off" ? tag("Disabled", t.muted) : null, it.state === "broken" ? tag("Source missing", t.blocked) : null];
+      it.state === "sync" || it.state === "missing" ? tag("Needs sync", t.blocked) : null, it.state === "off" ? tag("Disabled", t.muted) : null, it.state === "broken" ? tag("Source missing", t.blocked) : null,
+      it.state === "check_failed" ? tag("Check failed", t.blocked) : null];
     const sub = [kindName, it.scope, it.root, it.notice || it.kind === "hooks" || it.kind === "mcp" ? null : it.src, p.on].filter(Boolean).join(" · ");
     const targets = p.targets ?? [], waiting = targets.filter((r) => r.warn), whom = it.kind === "hooks" || it.kind === "plugins" ? "agent" : "target";
     const panes = it.notice ? [] : [["main", { skills: "Document", agents: "Document", mcp: "Settings", hooks: "Definition", plugins: "About", extras: "Document" }[it.kind]],
@@ -948,7 +949,7 @@ export default class Skillshare extends View {
           .child(div().ml(MAP_INSET).w(2).h(10).flex_none().bg(t.border)).children(targets.map(lane)) : null,
         how ? quietNote(how) : null]))];
     } else if (pane === "details") {
-      body = [scroll("pane", page([d.meta?.length ? card(d.meta) : quietNote("This file declares no frontmatter."),
+      body = [scroll("pane", page([it.checkError ? card([{ key: "check failed", value: it.checkError }]) : null, d.meta?.length ? card(d.meta) : quietNote("This file declares no frontmatter."),
         d.dir ? sectionLabel(t, "LOCATION") : null, d.dir ? monoBox(t, "where", d.dir) : null]))];
     } else if (skillish || it.kind === "extras") {
       const fileRow = (f) => div().id(`file-${f}`).h(28).mx(8).px(10).flex().flex_none().items_center().rounded(6).font_family(mono()).text_size(S().label)
@@ -957,7 +958,8 @@ export default class Skillshare extends View {
       const doc = d.plain ? monoBox(t, `doc-${this.file}`, d.body ?? "") : TextView.markdown(`doc-${this.file ?? it.key}`, d.body ?? "");
       // Only a skill with more than its SKILL.md gets a file list; otherwise the document has the width.
       body = [(d.files?.length ?? 0) > 1 ? div().id("files").w(196).h_full().flex_none().overflow_y_scrollbar().border_r(1).border_color(t.border)
-        .child(v_flex().py(10).gap(1).children(d.files.map(fileRow)).children(d.more ? [div().px(18).pt(6).text_size(S().label).text_color(t.muted).child("The first 40 files")] : [])) : null, scroll("pane", page([it.kind === "extras" && d.meta?.length ? card(d.meta) : null, doc]))];
+        .child(v_flex().py(10).gap(1).children(d.files.map(fileRow)).children(d.more ? [div().px(18).pt(6).text_size(S().label).text_color(t.muted).child("The first 40 files")] : [])) : null,
+        scroll("pane", page([it.checkError ? card([{ key: "check failed", value: it.checkError }]) : null, it.kind === "extras" && d.meta?.length ? card(d.meta) : null, doc]))];
     } else if (it.kind === "mcp") {
       body = [scroll("pane", page([d.server?.length ? card(d.server) : quietNote("skillshare's MCP source has no settings for this server on this machine."),
         quietNote("Secret values stay hidden. The preview shows names only.")]))];
