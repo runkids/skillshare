@@ -11,42 +11,74 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ## [0.39.1] - 2027-01-01
 
+### Behavior Changes
 
-* describe v0.39.1, thank its contributors and fix two stale pages ([6c1d94d](https://github.com/runkids/skillshare/commit/6c1d94deced65b0ce065c974fab4b74bb6bd8659))
+#### Run once if it applies to you
 
+- **Use an absolute source path** — if you set up skillshare with a relative path, such as `skillshare init --source ./skills`, in v0.38.9 or earlier. That path meant another folder in every directory, so a sync from another repository could replace your skills. Commands that use the source now stop and name the settings in `config.yaml` to change to an absolute path or one that starts with `~/`. See [Common errors](https://skillshare.runkids.cc/docs/troubleshooting/common-errors#relative-source-folder). (#2412)
+
+#### More commands exit 1
+
+- **`upgrade`** — when it cannot find out the latest version. It said "rate limited" and exited 0 before. (#2409)
+- **`doctor`** — when `config.yaml` holds a setting that `sync` refuses, such as an unknown mode or a target path that is not a folder. (#2404)
+
+#### New defaults
+
+- **Unpacked plugin skills stay out of Git** — in a project, `plugin unpack` and `plugin update` now add the skills to `.gitignore`. Teammates get them with `skillshare plugin update --all -p`. Skills you already committed stay visible, and so do those from a plugin folder outside the project. (#1695, #2430)
 
 ### New Features
 
-* **mcp:** show the MCP servers in DeepSeek Harness's own files ([#2424](https://github.com/runkids/skillshare/issues/2424)) ([7693302](https://github.com/runkids/skillshare/commit/7693302b9d098117da3fad2c0fde6ea27bbdbd77))
-* **memory:** put hand-edited reading guidance back from the dashboard ([#2417](https://github.com/runkids/skillshare/issues/2417)) ([cd1faeb](https://github.com/runkids/skillshare/commit/cd1faebda87536e1b67c1a33b51cbc374b8bb61f))
-* **sync:** point out pending agents after a skills-only sync ([#2427](https://github.com/runkids/skillshare/issues/2427)) ([2000654](https://github.com/runkids/skillshare/commit/2000654297d1d242ec1cfca9e5ab916537c9284d))
-* **ui:** list the skills that not every target has on the relation map ([#2406](https://github.com/runkids/skillshare/issues/2406)) ([615c23e](https://github.com/runkids/skillshare/commit/615c23e91bf3cfec82c6f1a253de1060fa0b5bbf)), refs [#2377](https://github.com/runkids/skillshare/issues/2377)
+- **See when agents still wait** — plain `skillshare sync` only delivers skills. It now ends with a line such as `2 agents not synced` and the command to run. `--quiet` and `--json` leave the line out. (#2427)
 
+```bash
+skillshare sync          # skills
+skillshare sync agents   # agents
+skillshare sync --all    # everything
+```
+
+- **Find the skills that set your targets apart** — in the relation map, open the search on the Skills card and check **Not on every target**. Each skill names the targets that have it, or the ones that do not. (#2406)
+- **See the MCP servers in DeepSeek Harness** — on the MCP page, **DeepSeek Harness** lists the servers its own files define, so you do not add one twice. Skillshare only reads these files. See [MCP](https://skillshare.runkids.cc/docs/reference/commands/mcp#deepseek-harness). (#2424)
+- **Put the standard memory guidance back** — if you edited the guidance block in an instruction file, choose **How to fix it** in the Memory tab, review the difference and select **Use the standard text**. The file is backed up first. (#2417)
 
 ### Bug Fixes
 
-* **agents:** prune orphaned merge links after switching to copy ([#2414](https://github.com/runkids/skillshare/issues/2414)) ([9316f9d](https://github.com/runkids/skillshare/commit/9316f9deb9c04a553f0787709be3f30c60d4c5f3))
-* **bundle:** keep project ignore rules consistent when plugins are unpacked or removed ([#1695](https://github.com/runkids/skillshare/issues/1695)) ([b856c04](https://github.com/runkids/skillshare/commit/b856c045102dc0952a3b94b24d87a53caf5f5354))
-* **config:** refuse relative source folders in the global config ([#2412](https://github.com/runkids/skillshare/issues/2412)) ([6a8de75](https://github.com/runkids/skillshare/commit/6a8de7500b64872831825969dee8ddbdb4b7ac99)), refs [#1933](https://github.com/runkids/skillshare/issues/1933)
-* **diff,herdr:** include skill source path so standard naming matches pending syncs ([#2423](https://github.com/runkids/skillshare/issues/2423)) ([57e2728](https://github.com/runkids/skillshare/commit/57e27289f76661dcffa90199bf0b75fbf37f5406))
-* **docker:** bundle web dashboard in production image ([#2420](https://github.com/runkids/skillshare/issues/2420)) ([86b7cca](https://github.com/runkids/skillshare/commit/86b7ccaaae4d18a82c6f2bdd038d8c27c304d87b))
-* **doctor:** report config settings sync refuses ([#1850](https://github.com/runkids/skillshare/issues/1850)) ([#2404](https://github.com/runkids/skillshare/issues/2404)) ([8956b8c](https://github.com/runkids/skillshare/commit/8956b8cdba692b953c3fc6869f4eb83a0d14729a))
-* **herdr:** show check failed state when an upstream source check errors ([#2422](https://github.com/runkids/skillshare/issues/2422)) ([600f508](https://github.com/runkids/skillshare/commit/600f5084a33f47714392c4971be25bcab309a704))
-* **hooks:** name scripted hooks by their program and make them readable ([#2425](https://github.com/runkids/skillshare/issues/2425)) ([d7b8ece](https://github.com/runkids/skillshare/commit/d7b8ece0b556437406f1403007d519d6084d357f))
-* **install,herdr:** return resolved clone URL and branch from dry-run plan ([#2421](https://github.com/runkids/skillshare/issues/2421)) ([96efb77](https://github.com/runkids/skillshare/commit/96efb77585298731ff18e9b0f93fffa2a753e9c2))
-* keep committed plugin skills visible and copy without a lock file ([#2430](https://github.com/runkids/skillshare/issues/2430)) ([a69c10f](https://github.com/runkids/skillshare/commit/a69c10fb2ebbedf8281dc7fb46300163df0ecca7))
-* **plugin:** let prune remove unused copies of one package ([#2407](https://github.com/runkids/skillshare/issues/2407)) ([070e20f](https://github.com/runkids/skillshare/commit/070e20f484b0119b33d5155a0c313fc1204ecf2e))
-* **push:** include Git's message when a commit fails ([#2410](https://github.com/runkids/skillshare/issues/2410)) ([0e33240](https://github.com/runkids/skillshare/commit/0e332400f43cc1b263f9a35df86878ff70588314))
-* **restore:** preview without --force and say restore cannot recover the source ([#2411](https://github.com/runkids/skillshare/issues/2411)) ([b64a8c0](https://github.com/runkids/skillshare/commit/b64a8c09fc8f481916047e59218f914a21c11194))
-* **sync:** serialize concurrent writes to the same copy target ([#2413](https://github.com/runkids/skillshare/issues/2413)) ([c5f8559](https://github.com/runkids/skillshare/commit/c5f8559b7056ffb23d98798596a07e293a748d18))
-* **target:** count only delivered agents in merge mode ([#1603](https://github.com/runkids/skillshare/issues/1603)) ([c5fddd9](https://github.com/runkids/skillshare/commit/c5fddd903646820f99df59ece8360e0d739fa897))
-* **ui:** mirror switches and keep paths left-to-right in Persian ([#2426](https://github.com/runkids/skillshare/issues/2426)) ([dbba4aa](https://github.com/runkids/skillshare/commit/dbba4aaf9d86f288dc00ccf222ed1d59c977ff28)), refs [#1674](https://github.com/runkids/skillshare/issues/1674)
-* **ui:** stop counting tools that are not targets in Memory and AGENTS.md ([#2428](https://github.com/runkids/skillshare/issues/2428)) ([202f785](https://github.com/runkids/skillshare/commit/202f785b80a5f293c299f9b0bbb31d82661d9feb))
-* **ui:** update Pi Roam with the other plugins and say when it is not running ([#2415](https://github.com/runkids/skillshare/issues/2415)) ([124f28c](https://github.com/runkids/skillshare/commit/124f28c610090b5448e4db74678068c72199f251))
-* **update:** discard local edits of agents with --force ([#2074](https://github.com/runkids/skillshare/issues/2074)) ([c1b0085](https://github.com/runkids/skillshare/commit/c1b0085a4d9c1a5321bf067fe3ba3d1a6b7ecb07))
-* **update:** let `./name` select the item at the top of the source ([#1692](https://github.com/runkids/skillshare/issues/1692)) ([f9a923c](https://github.com/runkids/skillshare/commit/f9a923c4b7067d98eb5b5d6c909986ffe2b80458))
-* **upgrade:** find new versions without GitHub's API limit ([#2409](https://github.com/runkids/skillshare/issues/2409)) ([60cadcb](https://github.com/runkids/skillshare/commit/60cadcb3a9938e5bb9d581fb1584f301c5de934d))
-* **website:** raise contrast of dark button and code tokens ([#2403](https://github.com/runkids/skillshare/issues/2403)) ([29d33f2](https://github.com/runkids/skillshare/commit/29d33f22b8234071f2a18f3590c8fcb3447f92a0))
+#### Sync, update and restore
+
+- **Several syncs at once** — opening several terminals that each run `skillshare sync` no longer damages or undoes skills in a copy target. (#2413)
+- **Agents after a switch to copy** — links left over from merge mode are removed for agents you disabled or removed. Links you made yourself stay. (#2414)
+- **`update agents --force`** — it now discards your local edits also when there is no newer version. Add `--dry-run` to see which edits would go. (#2074)
+- **Two skills with one name** — `./notes` means the one at the top of your source when `team/notes` exists too. It works with `check`, `update` and `uninstall`. (#1692)
+
+```bash
+skillshare update ./notes
+```
+
+- **`restore --dry-run`** — it shows the preview without `--force`. The guides now say that a backup does not hold your source folder. (#2411)
+- **Agent counts** — `target list` and the dashboard no longer count links to other files as delivered agents. (#1603)
+- **`commit` and `push`** — when Git refuses a commit, the error includes what Git or your hook printed. (#2410)
+- **Accounts inside a project** — `target add --agent` now says to use `-g`, instead of only printing its usage. (#2419)
+
+#### Plugins and installs
+
+- **Unpacked plugins in a project** — `.gitignore` no longer depends on the order in which you installed things, and a skill you edited stays visible to Git after `plugin remove`. Plugin folders inside the project are recorded relative to it. (#1695)
+- **`plugin prune`** — unused copies of a plugin from a very large source are removed too. (#2407)
+- **Finding new versions** — `upgrade` and the dashboard no longer run into GitHub's API limit. The dashboard says **Check failed** instead of calling an old version up to date. (#2409)
+- **Docker** — an image built with `make docker-build` shows the dashboard, and release images no longer download it at first start. (#2420)
+- **`--json` output** — `install --dry-run --json` returns `clone_url` and `branch`, and `diff --json` returns `source` for nested skills. (#2421, #2423)
+
+#### Dashboard
+
+- **Tools you did not add** — the Memory and AGENTS.md tabs no longer count tools that only read `~/.agents/skills`, or select them for you. They have their own group at the end of the list, and count once you connect one. (#2428)
+- **First memory setup** — creating the notes and connecting your tools works in one go. It stopped with "Instruction files changed since the preview" before. (#2428)
+- **Hooks** — a hook written as a shell script is named after its program, and its command is shown line by line in color. (#2425)
+- **Pi Roam** — its plugins update together with the others, and the dashboard says when Pi Roam is not running. (#2415)
+- **Persian** — switches and paths are drawn the right way round. (#2426)
+
+#### Herdr panel
+
+- **Failed checks** — a source that cannot be checked is listed under **NEED A LOOK** instead of being shown as in sync. (#2422)
+- **Waiting skills** — with `standard` naming, a nested skill that waits for a sync is no longer shown as in sync. (#2423)
+- **Install box** — it accepts the same sources as `skillshare install`, including GitLab subgroups and branches with a slash. (#2421)
 
 ## [0.39.0] - 2027-01-01
 
