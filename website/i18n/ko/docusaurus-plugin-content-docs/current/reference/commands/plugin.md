@@ -167,7 +167,7 @@ unpack한 plugin은 자신이 기록한 skill과 서버를 소유합니다. skil
 
 `unpack`은 `-g`와 `-p`를 따릅니다. 둘 다 없으면 현재 디렉터리에 project config가 있을 때 project 모드를, 없으면 global을 사용합니다. unpack한 plugin은 해당 범위의 `config.yaml`에서 `bundles:` 아래에 기록되며([`bundles`](../targets/configuration.md#bundles) 참고), 기록한 내용은 이 컴퓨터의 state 디렉터리에서 추적됩니다.
 
-skill 저장 경로가 프로젝트 안에 있으면 unpack한 skill과 `.metadata.json`이 `.gitignore`에 추가되므로 Git에 나타나지 않습니다. `--config local`을 사용하면 메타데이터만 무시되므로 skill을 커밋할 수 있습니다. 새로 clone한 뒤에는 `skillshare plugin update --all -p`로 skill을 복원합니다. 이때 plugin의 source에 접근할 수 있어야 합니다. `plugin remove`나 선택 변경 후에도 유지된 편집된 skill은 로컬 skill이 되며 Git에 나타납니다.
+skill 저장 경로가 프로젝트 안에 있으면 unpack한 skill과 `.metadata.json`이 `.gitignore`에 추가되므로 Git에 나타나지 않습니다. 프로젝트 안의 로컬 plugin 경로는 프로젝트 루트를 기준으로 저장됩니다. `--config local`을 사용하거나 로컬 plugin이 프로젝트 밖에 있으면 메타데이터만 무시되므로 skill을 커밋할 수 있습니다. 새로 clone한 뒤에는 `skillshare plugin update --all -p`로 skill을 복원합니다. 이때 plugin의 source에 접근할 수 있어야 합니다. `plugin remove`나 선택 변경 후에도 유지된 편집된 skill은 로컬 skill이 되며 Git에 나타납니다.
 
 ### 일상 명령 {#unpack-commands}
 

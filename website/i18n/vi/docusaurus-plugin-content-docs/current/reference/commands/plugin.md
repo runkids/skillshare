@@ -205,7 +205,7 @@ Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở
 
 `unpack` tuân theo `-g` và `-p`; không có cả hai, nó dùng chế độ dự án khi thư mục hiện tại có một cấu hình dự án, nếu không là toàn cục. Mỗi plugin đã giải nén được ghi dưới `bundles:` trong `config.yaml` của phạm vi đó (xem [`bundles`](../targets/configuration.md#bundles)), và điều nó đã ghi được theo dõi trong thư mục trạng thái của máy này.
 
-Khi thư mục nguồn của skill nằm trong dự án, `.gitignore` bỏ qua các skill đã giải nén và `.metadata.json`. Với `--config local`, Git chỉ bỏ qua siêu dữ liệu để bạn có thể commit các skill. Sau khi clone, chạy `skillshare plugin update --all -p` để khôi phục các skill nếu vẫn truy cập được nguồn của plugin. Nếu `plugin remove` hoặc việc thay đổi lựa chọn giữ lại một skill đã chỉnh sửa, skill đó trở thành skill cục bộ và Git có thể thấy nó.
+Khi thư mục nguồn của skill nằm trong dự án, `.gitignore` bỏ qua các skill đã giải nén và `.metadata.json`. Đường dẫn đến plugin cục bộ trong dự án được lưu tương đối so với thư mục gốc của dự án. Khi dùng `--config local` hoặc khi plugin cục bộ nằm ngoài dự án, Git chỉ bỏ qua siêu dữ liệu để bạn có thể commit các skill. Sau khi clone, chạy `skillshare plugin update --all -p` để khôi phục các skill nếu vẫn truy cập được nguồn của plugin. Nếu `plugin remove` hoặc việc thay đổi lựa chọn giữ lại một skill đã chỉnh sửa, skill đó trở thành skill cục bộ và Git có thể thấy nó.
 
 ### Các lệnh hằng ngày {#unpack-commands}
 

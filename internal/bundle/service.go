@@ -23,6 +23,7 @@ import (
 	"skillshare/internal/mcp"
 	"skillshare/internal/sourcefs"
 	"skillshare/internal/uninstall"
+	"skillshare/internal/utils"
 )
 
 func (s *Service) mcpService() *mcp.Service {
@@ -1037,7 +1038,16 @@ func (s *Service) publishBundleSkills(
 	}
 
 	// Persist releases and completed installs even if a later move or copy failed.
-	warnings, err = s.saveBundleSkills(store, owned, skillsToRemove, errors.Join(trashErr, installErr), warnings)
+	ignored := owned
+	if s.ProjectRoot != "" && acq.IsLocal {
+		// Teammates cannot restore a plugin from a path outside the project.
+		_, inside := projectPluginPath(s.ProjectRoot, acq.Normalized)
+		_, resolvedInside := projectPluginPath(utils.ResolveExisting(s.ProjectRoot), acq.Root)
+		if !inside || !resolvedInside {
+			ignored = nil
+		}
+	}
+	warnings, err = s.saveBundleSkills(store, ignored, skillsToRemove, errors.Join(trashErr, installErr), warnings)
 	if err != nil {
 		return nil, items, warnings, err
 	}

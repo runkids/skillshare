@@ -193,7 +193,7 @@ func testDeselectEditedSkill(t *testing.T, project bool) {
 	if project {
 		svc.ProjectRoot = tmp
 	}
-	repo := makeAWSCoreFixture(t, "2.0.0")
+	repo := projectPluginFixture(t, tmp)
 	ctx := context.Background()
 	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Into: "tools", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
 		t.Fatalf("Unpack: %v", err)
@@ -418,7 +418,7 @@ func TestUnpack_SavesRecordsWhenTrashFails(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			svc, tmp := newTestService(t)
 			svc.ProjectRoot = tmp
-			repo := makeAWSCoreFixture(t, "2.0.0")
+			repo := projectPluginFixture(t, tmp)
 			ctx := context.Background()
 			if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
 				t.Fatalf("Unpack: %v", err)
@@ -769,7 +769,7 @@ func TestUnpack_IgnoreWarning(t *testing.T) {
 	if err := os.Mkdir(ignore, 0755); err != nil {
 		t.Fatal(err)
 	}
-	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	req := UnpackRequest{Source: projectPluginFixture(t, tmp), Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
 	ctx := context.Background()
 	res, err := svc.Unpack(ctx, req)
 	if err != nil {
@@ -821,7 +821,7 @@ func TestUnpack_IgnoreWarning(t *testing.T) {
 func TestRemove_NestedSkillOwnership(t *testing.T) {
 	svc, tmp := newTestService(t)
 	svc.ProjectRoot = tmp
-	req := UnpackRequest{Source: makeAWSCoreFixture(t, "2.0.0"), Plugin: "aws-core", MCP: &MCPSelection{}, Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	req := UnpackRequest{Source: projectPluginFixture(t, tmp), Plugin: "aws-core", MCP: &MCPSelection{}, Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
 	if _, err := svc.Unpack(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
@@ -845,5 +845,45 @@ func TestRemove_NestedSkillOwnership(t *testing.T) {
 	}
 	if child := store.GetExact(childPath); child == nil || child.Bundle != "nested" {
 		t.Errorf("nested owner lost: %+v", child)
+	}
+}
+
+func projectPluginFixture(t *testing.T, root string) string {
+	t.Helper()
+	dir := filepath.Join(root, "pack")
+	runGitTest(t, root, "clone", "-q", makeAWSCoreFixture(t, "2.0.0"), dir)
+	return dir
+}
+
+func TestProjectBundleSourceKeepsRelativePath(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	pack := projectPluginFixture(t, tmp)
+	alias := filepath.Join(tmp, "alias")
+	if err := os.Symlink(pack, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	req := UnpackRequest{Source: alias, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	for range 2 {
+		if _, err := svc.Unpack(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Rename(pack, pack+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := svc.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.saveBundles(doc.bundles); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(svc.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "./alias") {
+		t.Fatal("missing plugin did not retain its project-relative path")
 	}
 }

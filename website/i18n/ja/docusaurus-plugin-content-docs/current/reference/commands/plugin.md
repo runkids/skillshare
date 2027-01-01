@@ -167,7 +167,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 `unpack` は `-g` と `-p` に従います。どちらもない場合、カレントディレクトリに project config があれば project モード、なければ global を使います。unpack した plugin は、そのスコープの `config.yaml` の `bundles:` に記録され（[`bundles`](../targets/configuration.md#bundles) を参照）、書き込んだ内容はこのマシンの state ディレクトリで追跡されます。
 
-skill の保存先がプロジェクト内にある場合、unpack した skill と `.metadata.json` は `.gitignore` に追加されるため、Git には表示されません。`--config local` の場合はメタデータのみが無視され、skill をコミットできます。新しく clone した後は `skillshare plugin update --all -p` で skill を復元します。plugin のソースにアクセスできる必要があります。`plugin remove` や選択の変更で残された編集済みの skill はローカル skill になり、Git に表示されます。
+skill の保存先がプロジェクト内にある場合、unpack した skill と `.metadata.json` は `.gitignore` に追加されるため、Git には表示されません。プロジェクト内のローカル plugin のソースはプロジェクトルートからの相対パスで記録されます。`--config local` を使う場合やローカル plugin がプロジェクト外にある場合は、メタデータのみが無視され、skill をコミットできます。新しく clone した後は `skillshare plugin update --all -p` で skill を復元します。plugin のソースにアクセスできる必要があります。`plugin remove` や選択の変更で残された編集済みの skill はローカル skill になり、Git に表示されます。
 
 ### 日常のコマンド {#unpack-commands}
 

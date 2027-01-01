@@ -271,3 +271,42 @@ func TestGitignoreProject_LocalConfigSharesPluginSkills(t *testing.T) {
 		t.Errorf("want only the unpacked skill visible, got %q", got)
 	}
 }
+
+func TestGitignoreProject_PluginSourcePortability(t *testing.T) {
+	for _, location := range []string{"inside", "outside"} {
+		t.Run(location, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("claude")
+			testutil.RunGit(t, root, "init", "-q")
+			pack := filepath.Join(root, "pack")
+			if location == "outside" {
+				pack = t.TempDir()
+			}
+			sb.WriteFile(filepath.Join(pack, "plugin.json"), `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"papers","version":"1.0.0","description":"Write notes"}`)
+			sb.WriteFile(filepath.Join(pack, "skills/notes/SKILL.md"), "---\nname: notes\ndescription: Notes\n---\nOriginal\n")
+			sb.RunCLIInDir(root, "plugin", "unpack", pack, "-p", "--all-skills", "--no-mcp").AssertSuccess(t)
+			const rel = ".skillshare/skills/notes/SKILL.md"
+			if location == "outside" {
+				if got := testutil.RunGit(t, root, "status", "--porcelain", "--untracked-files=all", "--", ".skillshare/skills"); got != "?? "+rel {
+					t.Fatalf("want the non-portable copy visible, got %q", got)
+				}
+				return
+			}
+			testutil.RunGit(t, root, "add", "pack", ".skillshare")
+			testutil.RunGit(t, root, "-c", "user.name=test", "-c", "user.email=t@example.org", "commit", "-qm", "project")
+			clone := filepath.Join(t.TempDir(), "clone")
+			testutil.RunGit(t, root, "clone", "-q", root, clone)
+			if _, err := os.Stat(filepath.Join(clone, rel)); !os.IsNotExist(err) {
+				t.Fatalf("expected no copied skill before restore: %v", err)
+			}
+			if err := os.Rename(pack, pack+"-away"); err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLIInDir(clone, "plugin", "update", "--all", "-p").AssertSuccess(t)
+			if _, err := os.Stat(filepath.Join(clone, rel)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
