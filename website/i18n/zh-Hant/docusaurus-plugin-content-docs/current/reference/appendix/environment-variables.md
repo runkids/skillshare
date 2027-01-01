@@ -283,7 +283,7 @@ NO_COLOR=1 skillshare status
 GitHub 個人存取權杖（personal access token）。
 
 **用途：**
-- GitHub API 請求（`skillshare search`、`skillshare upgrade`、版本檢查）
+- GitHub API 請求（`skillshare search`、`skillshare install`）
 - **Git clone 驗證** — 透過 HTTPS 安裝私有 repo 時會自動注入
 
 **建立權杖：**

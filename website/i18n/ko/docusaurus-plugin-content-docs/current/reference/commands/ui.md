@@ -210,7 +210,7 @@ project mode(`-p`)로 실행할 때 대시보드는 다음과 같이 달라집�
 | GET | `/api/doctor` | 모든 상태 검사 실행(JSON) |
 | GET | `/api/doctor/stream` | 모든 상태 검사를 Server-Sent Events로 실행: 검사가 끝날 때마다 `check` 이벤트를 보냅니다. 오래 걸리는 검사는 먼저 `pending` 상태로 오고, 이름이 같은 이후 `check` 이벤트가 이를 대체합니다. 그 결과가 필요 없는 검사는 먼저 옵니다. 마지막에 `/api/doctor`와 같은 JSON을 담은 `done`을 보냅니다 |
 | GET | `/api/health` | liveness probe. 서버가 준비되면 `200`을 반환합니다 |
-| GET | `/api/version` | 현재/최신 버전 + 업그레이드 가능 여부 + Nix, PyPI 또는 pixi 설치의 경우 CLI를 업데이트하는 명령(`nixUpgradeCommand`, `pypiUpgradeCommand` 또는 `pixiUpgradeCommand`) + `.skillignore`가 내장 스킬을 비활성화하면 `skillDisabled`가 true |
+| GET | `/api/version` | 현재/최신 버전 + 업그레이드 가능 여부(마지막 자동 확인에서 결과를 받지 못하면 `cliCheckFailed`가 true) + Nix, PyPI 또는 pixi 설치의 경우 CLI를 업데이트하는 명령(`nixUpgradeCommand`, `pypiUpgradeCommand` 또는 `pixiUpgradeCommand`) + `.skillignore`가 내장 스킬을 비활성화하면 `skillDisabled`가 true |
 | POST | `/api/upgrade` | 제자리에서 `skillshare upgrade` 실행(바이너리가 dev build인 경우 `devMode: true` 반환, Nix, PyPI 또는 pixi 설치에서 새 CLI가 대기 중이면 코드 `upgrade.nix`, `upgrade.pypi` 또는 `upgrade.pixi`와 함께 `409` 반환) |
 | POST | `/api/restart` | 로컬 UI 서버 재시작. 선택적으로 `{ "clearCache": true }` body를 전달하면 먼저 캐시된 UI 자산을 지웁니다 |
 

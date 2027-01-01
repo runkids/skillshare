@@ -288,7 +288,7 @@ Token truy cập cá nhân của GitHub.
 Token của nhà cung cấp chỉ được gửi qua HTTPS trên cổng mặc định (hoặc 443): `github.com`, `gitlab.com`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `gitea.com`, và `cnb.cool`. Gitea/CNB tự lưu trữ yêu cầu hostname chính xác trong `gitea_hosts`/`cnb_hosts`, ngay cả khi tên của nó chứa tên nhà cung cấp. Đối với GitHub/GitLab tự lưu trữ hoặc các host khác, hãy dùng trình trợ giúp thông tin xác thực Git theo phạm vi host, hoặc chỉ đặt `SKILLSHARE_GIT_TOKEN` cho lần gọi dự định. Phương án dự phòng chung đó có thể được gửi tới **bất kỳ nguồn HTTPS nào**; tên trông giống nhà cung cấp không cấp quyền cho token của nhà cung cấp.
 
 **Dùng cho:**
-- Yêu cầu GitHub API (`skillshare search`, `skillshare upgrade`, kiểm tra phiên bản)
+- Yêu cầu GitHub API (`skillshare search`, `skillshare install`)
 - **Xác thực clone Git** — tự động chèn khi cài đặt repo riêng tư qua HTTPS
 
 **Tạo token:**

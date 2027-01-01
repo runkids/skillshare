@@ -283,7 +283,7 @@ Windows 외에서는 stdin과 stdout이 모두 터미널이고, `CI`가 설정�
 GitHub 개인 액세스 토큰입니다.
 
 **사용처:**
-- GitHub API 요청(`skillshare search`, `skillshare upgrade`, 버전 확인)
+- GitHub API 요청(`skillshare search`, `skillshare install`)
 - **Git clone 인증** — HTTPS를 통해 비공개 저장소를 설치할 때 자동으로 주입됩니다
 
 **토큰 생성 방법:**
