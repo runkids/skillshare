@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"skillshare/internal/config"
+	"skillshare/internal/launch"
 	ssync "skillshare/internal/sync"
 )
 
@@ -651,6 +653,47 @@ func TestHandleAddTarget_MuseDataDir(t *testing.T) {
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/targets", nil))
 	if want, _ := json.Marshal(data); !strings.Contains(rr.Body.String(), `"dataDir":`+string(want)) {
 		t.Errorf("dataDir was not listed: %s", rr.Body.String())
+	}
+}
+
+// Only an account gets the command, and only under a name that run does not read as an option.
+func TestHandleListTargets_RunCommand(t *testing.T) {
+	if !launch.Supported {
+		t.Skip("skillshare run starts nothing on Windows")
+	}
+	s, _ := newTestServer(t)
+	dir := t.TempDir()
+	s.cfg.Targets = map[string]config.TargetConfig{
+		"claude":      {},
+		"claude-work": {Agent: "claude", ConfigDir: filepath.Join(dir, "a")},
+		"my work":     {Agent: "claude", ConfigDir: filepath.Join(dir, "b")},
+		"=work":       {Agent: "claude", ConfigDir: filepath.Join(dir, "c")},
+		"-work":       {Agent: "claude", ConfigDir: filepath.Join(dir, "d")},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/targets", nil))
+	var resp struct {
+		Targets []struct{ Name, RunCommand string } `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, target := range resp.Targets {
+		got[target.Name] = target.RunCommand
+	}
+	want := map[string]string{
+		"claude":      "",
+		"claude-work": "skillshare run claude-work",
+		"my work":     "skillshare run 'my work'",
+		"=work":       "skillshare run '=work'",
+		"-work":       "",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v (%s)", got, want, rr.Body.String())
 	}
 }
 

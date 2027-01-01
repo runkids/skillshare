@@ -542,7 +542,7 @@ skillshare extras remove app@rules --prune
 
 다른 디렉터리형 extra의 소스 폴더, `symlink` 대상 폴더 또는 두 폴더의 하위 폴더를 대상으로 지정할 수 없습니다. 링크를 만들기 전이나 `--force`를 사용할 때도 마찬가지입니다. 개인 파일이 다른 extra의 동기화 대상에 전달되지 않도록 별도의 대상을 선택하세요.
 
-Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 대신 복사하며, `sync`는 `file links need Windows Developer Mode; copying instead`를 출력합니다. 이때 `extras list`와 `status`는 target을 `copy`로 표시합니다. 복사본은 추적되므로 이후 sync가 업데이트하고 정리하며, 사용자 파일은 유지하고, 파일 링크를 쓸 수 있게 되면 링크로 교체합니다. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요.
+Developer Mode가 없는 Windows에서는 `merge`가 각 파일을 링크하는 대신 복사하며, `sync`는 `file links need Windows Developer Mode; copying instead`를 출력합니다. 이때 `extras list`와 `status`는 target을 `copy`로 표시합니다. 복사본은 추적되므로 이후 sync가 업데이트하고 정리하며, 사용자 파일은 유지하고, 파일 링크를 쓸 수 있게 되면 링크로 교체합니다. 프로젝트를 옮긴 뒤 다음 sync 전에 소스 파일을 삭제했다면, 그 복사본이 마지막 하나일 수 있으므로 경고와 함께 남습니다. 제거하려면 `sync extras --force`를 실행하세요. [Windows 문제 해결](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)을 참고하세요.
 
 내용이 같은 로컬 파일은 `local preserved`로 표시되며, `sync extras`는 해당 파일에 `--force`를 권하지 않습니다. 관리되는 링크가 아닌 로컬 파일로 유지됩니다.
 
@@ -600,7 +600,7 @@ pattern은 `.gitignore` 문법을 따르며, `flatten`이나 extension으로 이
 
 `include` pattern이 어떤 파일과도 일치하지 않으면 `sync`가 경고합니다. 대개 오타입니다.
 
-필터가 더 이상 어떤 파일과 일치하지 않으면 `merge` mode에서는 다음 sync 때 그 링크를 제거합니다. `copy` mode는 이전에 복사한 파일을 삭제하지 않으므로 직접 지워야 합니다. 필터는 폴더 전체를 링크하는 `symlink` mode나 [단일 파일 extra](#single-file-extras)에는 사용할 수 없습니다. `extras collect`는 target 필터에서 빠진 파일을 건너뜁니다.
+필터가 더 이상 어떤 파일과 일치하지 않으면 `merge` mode에서는 다음 sync 때 그 링크를 제거하며, `diff`에는 `still in source, but no longer goes here`로 표시됩니다. `copy` mode는 이전에 복사한 파일을 삭제하지 않으므로 직접 지워야 합니다. 필터는 폴더 전체를 링크하는 `symlink` mode나 [단일 파일 extra](#single-file-extras)에는 사용할 수 없습니다. `extras collect`는 target 필터에서 빠진 파일을 건너뜁니다.
 
 ---
 

@@ -474,7 +474,7 @@ func TestCollectExtrasDiff_ListsWhatSyncRemoves(t *testing.T) {
 	filtered := extra
 	filtered.Name = "rules"
 	filtered.Targets = []config.ExtraTargetConfig{{Path: target, Exclude: []string{"keep.md"}}}
-	if errs, warnings := extraTargetFindings(filtered, filtered.Targets[0], src, target, "", nil); len(errs) != 1 || len(warnings) != 1 || !strings.Contains(warnings[0], "keep.md orphaned file") {
+	if errs, warnings := extraTargetFindings(filtered, filtered.Targets[0], src, target, "", nil); len(errs) != 1 || len(warnings) != 1 || !strings.Contains(warnings[0], "keep.md "+sync.LeftOutExtraReason) {
 		t.Errorf("doctor with a filter: errors %q, warnings %q", errs, warnings)
 	}
 	errs, warnings := extraTargetFindings(extra, extra.Targets[0], src, target, "", nil)

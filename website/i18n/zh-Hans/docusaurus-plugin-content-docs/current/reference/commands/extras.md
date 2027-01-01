@@ -542,7 +542,7 @@ skillshare extras remove app@rules --prune
 
 extra 不能将另一个目录型 extra 的源文件夹、`symlink` 目标或两者下的子文件夹设为目标。即使链接尚未创建或使用 `--force`，此限制仍然适用。请选择其他目标，避免私人文件被同步到另一个 extra 的目的地。
 
-在未开启 Developer Mode 的 Windows 上，`merge` 会复制每个文件而不是链接它，`sync` 会打印 `file links need Windows Developer Mode; copying instead`。之后 `extras list` 和 `status` 会把该 target 显示为 `copy`。这些副本会被追踪，因此之后的 sync 会更新和清理它们、保留你自己的文件，并在文件链接可用后把它们替换为链接。参见 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
+在未开启 Developer Mode 的 Windows 上，`merge` 会复制每个文件而不是链接它，`sync` 会打印 `file links need Windows Developer Mode; copying instead`。之后 `extras list` 和 `status` 会把该 target 显示为 `copy`。这些副本会被追踪，因此之后的 sync 会更新和清理它们、保留你自己的文件，并在文件链接可用后把它们替换为链接。如果你移动了项目，并在下一次 sync 之前删除了来源文件，它的副本会保留并显示警告，因为那可能是唯一的一份；运行 `sync extras --force` 才会移除。参见 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
 
@@ -600,7 +600,7 @@ Pattern 使用 `.gitignore` 语法，匹配的是文件在 source 中的路径�
 
 某个 `include` pattern 没有匹配到任何文件时，`sync` 会发出警告，通常意味着拼写错误。
 
-筛选不再匹配某个文件时，下次 sync 会在 `merge` mode 下移除它的链接。`copy` mode 不会删除之前复制过去的文件，需要自行删除。筛选不能与链接整个文件夹的 `symlink` mode 一起使用，也不能用于[单文件 extra](#single-file-extras)。`extras collect` 会跳过被 target 筛选排除的文件。
+筛选不再匹配某个文件时，下次 sync 会在 `merge` mode 下移除它的链接，`diff` 会把它列为 `still in source, but no longer goes here`。`copy` mode 不会删除之前复制过去的文件，需要自行删除。筛选不能与链接整个文件夹的 `symlink` mode 一起使用，也不能用于[单文件 extra](#single-file-extras)。`extras collect` 会跳过被 target 筛选排除的文件。
 
 ---
 

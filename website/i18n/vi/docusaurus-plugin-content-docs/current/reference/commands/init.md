@@ -94,6 +94,10 @@ skillshare init -p --visible                    # Dùng thư mục skillshare/ h
 
 Danh sách tương tác hiển thị mọi công cụ: các công cụ tìm thấy trong dự án, bắt đầu ở trạng thái đã chọn, rồi `universal` (`.agents/skills`, dùng chung bởi nhiều công cụ), rồi phần còn lại. Nhấn `/` để lọc.
 
+Nếu dự án có `.codex/`, `init -p` chọn `universal` vì Codex đọc `.agents/skills/`. Bạn cần chọn thủ công các trợ lý Xcode ngay cả khi đã có `.codex/skills/` hoặc `.claude/skills/`.
+
+Copilot được phát hiện khi có một trong các đường dẫn sau: `.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/`, `.github/hooks/`, `.github/mcp.json`. Nếu chỉ có `.github/workflows/`, Copilot sẽ không được chọn.
+
 ### Điều gì xảy ra
 
 ```mermaid

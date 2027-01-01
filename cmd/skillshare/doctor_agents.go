@@ -154,7 +154,7 @@ func checkAgentTargetInline(name, extensionsDir string, target config.TargetConf
 func suggestAgentSync(result *doctorResult, missing int, diff targetDiffResult) {
 	kept := 0
 	for _, item := range diff.items {
-		if item.reason != sync.LocalAgentReason && item.reason != sync.ForeignAgentLinkReason {
+		if item.reason != sync.LocalAgentReason && item.reason != sync.ForeignAgentLinkReason && item.reason != sync.FolderBlocksReason {
 			continue
 		}
 		kept++
@@ -166,7 +166,7 @@ func suggestAgentSync(result *doctorResult, missing int, diff targetDiffResult) 
 		result.suggest("skillshare sync agents", "sync the missing agents")
 	}
 	if kept > 0 {
-		result.suggest("skillshare diff agents", "see your own agent files and links that sync keeps")
+		result.suggest("skillshare diff agents", "see your own agent files, links and folders that sync keeps")
 	}
 }
 

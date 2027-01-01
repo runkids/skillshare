@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/launch"
 	"skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/theme"
@@ -46,7 +47,30 @@ func newTargetListJSONItem(item targetTUIItem) targetListJSONItem {
 		jsonItem.Warning = item.configErr.Error()
 	}
 	applyTargetListAgentSummary(&jsonItem, item.agentSummary)
+	applyTargetListLaunch(&jsonItem, item)
 	return jsonItem
+}
+
+// applyTargetListLaunch adds what another program needs to start this target's Agent.
+func applyTargetListLaunch(jsonItem *targetListJSONItem, item targetTUIItem) {
+	t := item.target
+	if t.Agent != "" {
+		jsonItem.Agent = config.ScanAgent(item.name, t)
+		jsonItem.ConfigDir, jsonItem.CLI, jsonItem.DataDir = t.ConfigDir, t.CLI, t.DataDir
+	}
+	env, err := launch.TargetEnv(item.name, t)
+	if err != nil {
+		if jsonItem.Warning == "" {
+			jsonItem.Warning = err.Error()
+		}
+		return
+	}
+	jsonItem.UnsetEnv = env.Unset
+	// OpenCode 2 ignores the variable while its background server runs, so on its own it
+	// could open the wrong account. 'skillshare run' handles that.
+	if jsonItem.Agent != "opencode" {
+		jsonItem.Env = env.Set
+	}
 }
 
 func printTargetAgentSection(summary *targetsummary.AgentSummary) {

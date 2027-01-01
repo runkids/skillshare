@@ -43,7 +43,7 @@ Next
 
 Ambiguous agent variants appear as `(skill selection)` skip rows with a diagnostic. Use `include`/`exclude` or a source-local target override to select the desired variant. These rows explain skipped selection; they are not changes that sync can apply.
 
-An `(empty source folder)` skip row names a source folder with nothing in it and how many of its skills, agents or extras files `sync` keeps in the target, for example because the folder's drive is not connected. See [Empty source folders](../targets/configuration.md#empty-source-folders). An `(unreadable source folder)` row does the same for a folder that cannot be read, for example because of its permissions.
+An `(empty source folder)` skip row names a source folder with nothing in it and how many of its skills, agents or extras files `sync` keeps in the target, for example because the folder's drive is not connected. See [Empty source folders](../targets/configuration.md#empty-source-folders). An `(unreadable source folder)` row does the same for a folder that cannot be read, for example because of its permissions. A `(missing source folder)` row names the folder that extras copies came from when it no longer exists, for example after the project moved: `sync extras --force` removes them.
 
 An `(agent extension)` skip row means the target's agents [extension](./extras.md#extension-transforms) cannot be loaded, for example because its folder was deleted. `sync` fails for these agents until it can, so no changes are listed for them. Agents that an extension converts are listed by the name of the converted file. With `--json`, `source` holds the name of the original file.
 

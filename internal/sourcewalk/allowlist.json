@@ -1161,6 +1161,22 @@
   },
   {
     "file": "internal/sync/extras.go",
+    "function": "followFolderCases",
+    "callee": "os.ReadDir",
+    "root": "parent",
+    "reason": "extras",
+    "note": "Find a target folder whose name differs from the source folder's only in case"
+  },
+  {
+    "file": "internal/sync/extras.go",
+    "function": "holdsOnlyExtra",
+    "callee": "filepath.WalkDir",
+    "root": "filepath.Join(targetPath, dir)",
+    "reason": "extras",
+    "note": "Check that a target folder holds only what an extra placed before renaming it"
+  },
+  {
+    "file": "internal/sync/extras.go",
     "function": "OwnExtraFiles",
     "callee": "filepath.WalkDir",
     "root": "dir",
@@ -1425,18 +1441,10 @@
   },
   {
     "file": "internal/utils/empty_folder.go",
-    "function": "EmptyFolderAt",
-    "callee": "os.ReadDir",
-    "root": "path",
+    "function": "isEmptyFolder",
+    "callee": "(*os.File).ReadDir",
+    "root": "dir",
     "reason": "safety",
-    "note": "Find the empty source folder a target entry or record leads into, so prune keeps it"
-  },
-  {
-    "file": "internal/utils/empty_folder.go",
-    "function": "UnreadableFolderAt",
-    "callee": "os.ReadDir",
-    "root": "path",
-    "reason": "safety",
-    "note": "Find the unreadable source folder a target entry or record leads into, so prune keeps it"
+    "note": "Find the empty or unreadable source folder a target entry or record leads into, so prune keeps it"
   }
 ]

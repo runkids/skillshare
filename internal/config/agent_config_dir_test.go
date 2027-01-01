@@ -258,3 +258,24 @@ func TestAgentConfigDir_PiSkillsFollowItsOwnDirectory(t *testing.T) {
 		t.Errorf("skills path %q", got)
 	}
 }
+
+// A command or the dashboard that saves the config keeps unset_env, on accounts and on plain
+// targets.
+func TestUnsetEnvSurvivesASave(t *testing.T) {
+	cfg, _, err := loadWithTargets(t, "  claude:\n    unset_env: [PLAIN_KEY]\n  claude-work:\n    agent: claude\n    config_dir: $ROOT/.claude-work\n    unset_env: [ANTHROPIC_API_KEY]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"claude": "PLAIN_KEY", "claude-work": "ANTHROPIC_API_KEY"} {
+		if got := saved.Targets[name].UnsetEnv; len(got) != 1 || got[0] != want {
+			t.Errorf("%s: unset_env %q after a save, want %q", name, got, want)
+		}
+	}
+}

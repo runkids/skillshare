@@ -167,6 +167,7 @@ const sidebars: SidebarsConfig = {
               label: 'Target Management',
               items: [
                 'reference/commands/target',
+                'reference/commands/run',
                 'reference/commands/project',
                 'reference/commands/diff',
               ],

@@ -41,6 +41,15 @@ func ompEnvProfile() (string, error) {
 	return ompNormalizeProfile(raw)
 }
 
+// OMPProfile is the named OMP profile whose agent directory dir is, if any.
+func OMPProfile(dir string) (string, bool) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", false
+	}
+	return ompAccountProfile(home, dir)
+}
+
 // ompAccountProfile reports the named profile whose agent directory dir is under ~/.omp.
 func ompAccountProfile(home, dir string) (string, bool) {
 	if !filepath.IsAbs(dir) {

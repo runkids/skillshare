@@ -478,7 +478,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ### SKILLSHARE_CODEX_CLI
 
-[Plugin 指令](/docs/reference/commands/plugin)要執行的 Codex CLI，只對這台機器有效。Skillshare 自己找不到 Codex 時再設定。它從環境變數讀取，所以 macOS 和 Windows 共用同一份 `config.yaml` 時，不需要寫一個在另一台機器上錯誤的路徑。
+[Plugin 指令](/docs/reference/commands/plugin)和 [`skillshare run`](/docs/reference/commands/run) 使用的 Codex CLI，只對這台機器有效。Skillshare 自己找不到 Codex 時再設定。它從環境變數讀取，所以 macOS 和 Windows 共用同一份 `config.yaml` 時，不需要寫一個在另一台機器上錯誤的路徑。
 
 沒有設定時，Skillshare 先從 `PATH` 執行 `codex`，再依序嘗試這些位置：
 
@@ -500,7 +500,7 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 
 ### SKILLSHARE_OPENCODE_CLI
 
-[Plugin 指令](/docs/reference/commands/plugin)和 [hooks](/docs/reference/commands/hooks) 要執行的 OpenCode CLI，只對這台機器有效。兩者都會向它查詢版本，以在 OpenCode v1 和 v2 之間選擇。Skillshare 自己找不到 OpenCode 時再設定，例如使用 AppImage 的情況。它從環境變數讀取，所以多台機器共用的 `config.yaml` 不需要寫某台機器專用的路徑。
+[Plugin 指令](/docs/reference/commands/plugin)、[hooks](/docs/reference/commands/hooks) 和 [`skillshare run`](/docs/reference/commands/run) 使用的 OpenCode CLI，只對這台機器有效。它們都會向它查詢版本，以在 OpenCode v1 和 v2 之間選擇。Skillshare 自己找不到 OpenCode 時再設定，例如使用 AppImage 的情況。它從環境變數讀取，所以多台機器共用的 `config.yaml` 不需要寫某台機器專用的路徑。
 
 沒有設定時，Skillshare 先從 `PATH` 執行 `opencode`，再嘗試 OpenCode Desktop 內附的 CLI，順序是：先穩定版應用程式，再 Beta 和 Dev，最後是更早版本安裝到的資料夾。
 
@@ -615,6 +615,7 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 | `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 選擇 OMP [plugin 管理](/docs/reference/commands/plugin) 使用的命名 profile 及其 plugin store（定義 `OMP_PROFILE` 時優先） |
 | `PI_CONFIG_FILES` | Oh My Pi | 由於設定疊加層可能改變它，會把已啟用的 OMP 擴充功能回報為未知 |
 | `XDG_DATA_HOME` | Muse Code | Muse 把已安裝的 plugin 存放在 `$XDG_DATA_HOME/muse` 底下。Skillshare 會把它安裝到那裡的 [plugin](/docs/reference/commands/plugin) 綁定到該資料夾，因此變數改變後，在你改回之前會阻止它們。Muse 帳號的 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) 只會為該帳號設為 `XDG_DATA_HOME`；當該變數指向某個帳號的 store 時，一般的 `muse` target 會被阻止 |
+| 選擇帳號的變數 | Claude Code、Codex、OpenCode、Pi、Oh My Pi、Muse Code | [`skillshare run`](/docs/reference/commands/run#accounts) 為它啟動的 Agent 設定該變數 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，取代 `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode、Kilo Code、Goose、Crush | 全域 skills、agents、指令檔以及 Goose 的 MCP `config.yaml` 放入工具讀取它們的位置；參見[各工具自己的資料夾變數](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | 全域 skills 放入 `<CLAW_CONFIG_HOME>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
@@ -686,8 +687,8 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `GITEA_TOKEN` | Gitea git clone + Contents API 驗證 | 無 |
 | `CNB_TOKEN` | CNB git clone + contents API 驗證 | 無 |
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 驗證（備援） | 無 |
-| `SKILLSHARE_CODEX_CLI` | 這台機器上 plugin 指令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安裝位置 |
-| `SKILLSHARE_OPENCODE_CLI` | 這台機器上 plugin 指令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
+| `SKILLSHARE_CODEX_CLI` | 這台機器上 plugin 指令和 `skillshare run` 使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安裝位置 |
+| `SKILLSHARE_OPENCODE_CLI` | 這台機器上 plugin 指令、hooks 和 `skillshare run` 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
 | `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 封存檔下載的最大大小（位元組） | `10485760`（10 MiB） |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 封存檔解壓縮後的大小上限（位元組） | `26214400`（25 MiB） |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 封存檔最多可包含的項目數 | `1000` |

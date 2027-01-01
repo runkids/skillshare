@@ -44,11 +44,27 @@ reads the shared `~/.agents/skills`); Claude, OpenCode and Muse also have an age
 accounts can be added, and the target name is also valid in `mcp.targets` and a server's
 `targets`. Optional `--cli <executable>` (`cli:` in config.yaml) runs the account's plugin
 commands with a compatible CLI, such as `omo` for Pi: a name on PATH or an absolute path, no
-arguments, shell aliases not seen. It affects plugins only. A Muse account gets plugins only
+arguments, shell aliases not seen. It also starts the account in `skillshare run`, and an
+OpenCode account's hooks ask it for the version. A Muse account gets plugins only
 with `--data-dir <dir>` (`data_dir:`): the folder its Muse reads as `$XDG_DATA_HOME/muse`,
 named `muse`, never `~/.local/share/muse`. OMP accounts support
 skills, instructions, files, MCP and native code hooks, and are plugin targets when
 `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`.
+
+Start an Agent on a target's account, in the current folder (macOS and Linux):
+
+```bash
+skillshare run                              # List targets that can be started (--json)
+skillshare run claude-work -p "hi"          # Everything after the target goes to the Agent
+skillshare run --dry-run claude-work        # Program, arguments, variable names; no values
+```
+
+`run`'s own options go before the target. It uses the global config and writes nothing. An
+exported key such as `ANTHROPIC_API_KEY` can win over the account's login: name it in the
+target's `unset_env: [ANTHROPIC_API_KEY]` (config.yaml only) to remove it for `run`.
+`target list --json` gives accounts `agent`, `configDir`, `env` and `unsetEnv` for scripts;
+OpenCode accounts have no `env`, so start those with `run`. `run` opens an interactive
+Agent: do not call it from inside an Agent unless the user asks.
 
 Instruction file of a custom target (`instructions` in config.yaml; `target add` has no
 flag for it, the dashboard sets it in the Custom target dialog or the target's file tab):
