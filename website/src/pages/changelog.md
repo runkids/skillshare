@@ -9,6 +9,45 @@ All notable changes to skillshare are documented here. For the full commit histo
 
 ---
 
+## [0.39.1] - 2027-01-01
+
+
+* describe v0.39.1, thank its contributors and fix two stale pages ([6c1d94d](https://github.com/runkids/skillshare/commit/6c1d94deced65b0ce065c974fab4b74bb6bd8659))
+
+
+### New Features
+
+* **mcp:** show the MCP servers in DeepSeek Harness's own files ([#2424](https://github.com/runkids/skillshare/issues/2424)) ([7693302](https://github.com/runkids/skillshare/commit/7693302b9d098117da3fad2c0fde6ea27bbdbd77))
+* **memory:** put hand-edited reading guidance back from the dashboard ([#2417](https://github.com/runkids/skillshare/issues/2417)) ([cd1faeb](https://github.com/runkids/skillshare/commit/cd1faebda87536e1b67c1a33b51cbc374b8bb61f))
+* **sync:** point out pending agents after a skills-only sync ([#2427](https://github.com/runkids/skillshare/issues/2427)) ([2000654](https://github.com/runkids/skillshare/commit/2000654297d1d242ec1cfca9e5ab916537c9284d))
+* **ui:** list the skills that not every target has on the relation map ([#2406](https://github.com/runkids/skillshare/issues/2406)) ([615c23e](https://github.com/runkids/skillshare/commit/615c23e91bf3cfec82c6f1a253de1060fa0b5bbf)), refs [#2377](https://github.com/runkids/skillshare/issues/2377)
+
+
+### Bug Fixes
+
+* **agents:** prune orphaned merge links after switching to copy ([#2414](https://github.com/runkids/skillshare/issues/2414)) ([9316f9d](https://github.com/runkids/skillshare/commit/9316f9deb9c04a553f0787709be3f30c60d4c5f3))
+* **bundle:** keep project ignore rules consistent when plugins are unpacked or removed ([#1695](https://github.com/runkids/skillshare/issues/1695)) ([b856c04](https://github.com/runkids/skillshare/commit/b856c045102dc0952a3b94b24d87a53caf5f5354))
+* **config:** refuse relative source folders in the global config ([#2412](https://github.com/runkids/skillshare/issues/2412)) ([6a8de75](https://github.com/runkids/skillshare/commit/6a8de7500b64872831825969dee8ddbdb4b7ac99)), refs [#1933](https://github.com/runkids/skillshare/issues/1933)
+* **diff,herdr:** include skill source path so standard naming matches pending syncs ([#2423](https://github.com/runkids/skillshare/issues/2423)) ([57e2728](https://github.com/runkids/skillshare/commit/57e27289f76661dcffa90199bf0b75fbf37f5406))
+* **docker:** bundle web dashboard in production image ([#2420](https://github.com/runkids/skillshare/issues/2420)) ([86b7cca](https://github.com/runkids/skillshare/commit/86b7ccaaae4d18a82c6f2bdd038d8c27c304d87b))
+* **doctor:** report config settings sync refuses ([#1850](https://github.com/runkids/skillshare/issues/1850)) ([#2404](https://github.com/runkids/skillshare/issues/2404)) ([8956b8c](https://github.com/runkids/skillshare/commit/8956b8cdba692b953c3fc6869f4eb83a0d14729a))
+* **herdr:** show check failed state when an upstream source check errors ([#2422](https://github.com/runkids/skillshare/issues/2422)) ([600f508](https://github.com/runkids/skillshare/commit/600f5084a33f47714392c4971be25bcab309a704))
+* **hooks:** name scripted hooks by their program and make them readable ([#2425](https://github.com/runkids/skillshare/issues/2425)) ([d7b8ece](https://github.com/runkids/skillshare/commit/d7b8ece0b556437406f1403007d519d6084d357f))
+* **install,herdr:** return resolved clone URL and branch from dry-run plan ([#2421](https://github.com/runkids/skillshare/issues/2421)) ([96efb77](https://github.com/runkids/skillshare/commit/96efb77585298731ff18e9b0f93fffa2a753e9c2))
+* keep committed plugin skills visible and copy without a lock file ([#2430](https://github.com/runkids/skillshare/issues/2430)) ([a69c10f](https://github.com/runkids/skillshare/commit/a69c10fb2ebbedf8281dc7fb46300163df0ecca7))
+* **plugin:** let prune remove unused copies of one package ([#2407](https://github.com/runkids/skillshare/issues/2407)) ([070e20f](https://github.com/runkids/skillshare/commit/070e20f484b0119b33d5155a0c313fc1204ecf2e))
+* **push:** include Git's message when a commit fails ([#2410](https://github.com/runkids/skillshare/issues/2410)) ([0e33240](https://github.com/runkids/skillshare/commit/0e332400f43cc1b263f9a35df86878ff70588314))
+* **restore:** preview without --force and say restore cannot recover the source ([#2411](https://github.com/runkids/skillshare/issues/2411)) ([b64a8c0](https://github.com/runkids/skillshare/commit/b64a8c09fc8f481916047e59218f914a21c11194))
+* **sync:** serialize concurrent writes to the same copy target ([#2413](https://github.com/runkids/skillshare/issues/2413)) ([c5f8559](https://github.com/runkids/skillshare/commit/c5f8559b7056ffb23d98798596a07e293a748d18))
+* **target:** count only delivered agents in merge mode ([#1603](https://github.com/runkids/skillshare/issues/1603)) ([c5fddd9](https://github.com/runkids/skillshare/commit/c5fddd903646820f99df59ece8360e0d739fa897))
+* **ui:** mirror switches and keep paths left-to-right in Persian ([#2426](https://github.com/runkids/skillshare/issues/2426)) ([dbba4aa](https://github.com/runkids/skillshare/commit/dbba4aaf9d86f288dc00ccf222ed1d59c977ff28)), refs [#1674](https://github.com/runkids/skillshare/issues/1674)
+* **ui:** stop counting tools that are not targets in Memory and AGENTS.md ([#2428](https://github.com/runkids/skillshare/issues/2428)) ([202f785](https://github.com/runkids/skillshare/commit/202f785b80a5f293c299f9b0bbb31d82661d9feb))
+* **ui:** update Pi Roam with the other plugins and say when it is not running ([#2415](https://github.com/runkids/skillshare/issues/2415)) ([124f28c](https://github.com/runkids/skillshare/commit/124f28c610090b5448e4db74678068c72199f251))
+* **update:** discard local edits of agents with --force ([#2074](https://github.com/runkids/skillshare/issues/2074)) ([c1b0085](https://github.com/runkids/skillshare/commit/c1b0085a4d9c1a5321bf067fe3ba3d1a6b7ecb07))
+* **update:** let `./name` select the item at the top of the source ([#1692](https://github.com/runkids/skillshare/issues/1692)) ([f9a923c](https://github.com/runkids/skillshare/commit/f9a923c4b7067d98eb5b5d6c909986ffe2b80458))
+* **upgrade:** find new versions without GitHub's API limit ([#2409](https://github.com/runkids/skillshare/issues/2409)) ([60cadcb](https://github.com/runkids/skillshare/commit/60cadcb3a9938e5bb9d581fb1584f301c5de934d))
+* **website:** raise contrast of dark button and code tokens ([#2403](https://github.com/runkids/skillshare/issues/2403)) ([29d33f2](https://github.com/runkids/skillshare/commit/29d33f22b8234071f2a18f3590c8fcb3447f92a0))
+
 ## [0.39.0] - 2027-01-01
 
 ### Behavior Changes

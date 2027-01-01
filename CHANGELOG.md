@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.39.1](https://github.com/runkids/skillshare/compare/v0.39.0...v0.39.1) (2027-01-01)
+## [0.39.1] - 2027-01-01
 
 
 * describe v0.39.1, thank its contributors and fix two stale pages ([6c1d94d](https://github.com/runkids/skillshare/commit/6c1d94deced65b0ce065c974fab4b74bb6bd8659))
