@@ -244,7 +244,7 @@ In **Choose targets**, click a row's picture or **⋯** to open **What** that ta
 When the file also holds something else, three pictures say where the shared content goes: **On top** of the target's own content, **At the end**, or **Only** the shared file.
 Below them, **After** the shared file **changes** shows how the target gets a change, with the mode's name. When two modes
 fit, one is marked **Recommended**; use that one if you aren't sure. The last part is the file itself, as the target will read it, with
-the shared content tinted. **Apply** writes what you see.
+the shared content tinted when it holds something else too. **Apply** writes what you see.
 
 ![What claude reads: three pictures for where the shared content goes, two modes, and the file](/img/extras-agents-md-reads.png)
 
@@ -296,8 +296,6 @@ If a folder occupies the target file path, remove or rename the folder, then syn
 
 When a connected target is `drift` or `not synced`, a line under **Choose targets** names it
 and has a **Sync** button that restores this file’s links, copies, import lines, and blocks.
-
-**What** a target **reads** ends with a link to the target's own page, where you can edit its file.
 
 **Edit** opens the file in a large editor with **Edit** and **Preview** tabs. The side
 panel lists the targets that read the saved file right away, and warns about targets
@@ -377,7 +375,7 @@ In a project, each location has its own card instead; see
 
 If you or a tool edit a target's file directly and the link is replaced by a regular
 file with different content, its status becomes `modified`. A line under **Choose targets** names it and
-offers two choices:
+offers two choices. Each shows the lines it changes before anything is written:
 
 - **Keep the edit**: the edit goes into the shared file, and every
   target using it gets the change. The current shared file is backed up first.

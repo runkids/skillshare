@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "Sincronizar {target}",
   "instructions.row.driftBlock": "A parte compartilhada no arquivo dele não está igual a esta. Sincronizar atualiza só essa parte.",
   "instructions.peek.label": "Ver o arquivo de {target}",
-  "instructions.peek.open": "Abrir página do destino",
   "instructions.editor.modified": "Modificado",
   "instructions.editor.unchanged": "Sem alterações",
   "instructions.editor.readers": "Depois de salvar, estes destinos leem o novo conteúdo na hora:",

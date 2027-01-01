@@ -165,7 +165,7 @@
     z-index: 3;
   }
 
-  /* One choice with its picture on top. */
+  /* One choice. Its radio says that it is picked; the quiet ground only ties it together. */
   .ss-way {
     display: flex;
     min-width: 0;
@@ -173,12 +173,16 @@
     gap: 8px;
     padding: 10px;
     border-radius: var(--r-inner);
-    box-shadow: inset 0 0 0 1px var(--line-2);
     text-align: start;
-    transition: box-shadow 0.15s ease;
+    transition: background-color 0.15s ease;
   }
   .ss-way[aria-checked='true'] {
-    box-shadow: inset 0 0 0 2px var(--pri);
+    background: var(--sunken);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-way:hover {
+      background: var(--sunken);
+    }
   }
   .ss-way:is(button):active {
     transform: scale(0.99);
@@ -189,7 +193,7 @@
   }
   .ss-way .pic {
     display: flex;
-    height: 84px;
+    height: 66px;
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--line-2);
@@ -199,7 +203,7 @@
     font: 600 11.5px/15px var(--fm);
   }
   .ss-way .pic > span {
-    padding: 5px 10px 9px;
+    padding: 3px 9px 7px;
     overflow: hidden;
     background: var(--accent-bg);
     text-overflow: ellipsis;
@@ -210,7 +214,7 @@
   }
   .ss-way .pic i {
     height: 3px;
-    margin-top: 6px;
+    margin-top: 5px;
   }
 
   /* Two small files and a new line: where it turns up, and when. */
@@ -265,11 +269,11 @@
   }
   .ss-pass > .go {
     flex: none;
-    padding: 0 9px;
+    padding: 0 8px;
+    border: 1px solid var(--line-2);
     border-radius: 99px;
-    background: var(--pri);
-    color: var(--on-pri);
-    font: 600 11px/22px var(--f);
+    color: var(--ink-2);
+    font: 500 11px/20px var(--f);
     transition: transform 0.16s var(--out);
   }
   .ss-pass > .go.down {

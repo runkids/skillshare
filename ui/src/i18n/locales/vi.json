@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "Sync {target}",
   "instructions.row.driftBlock": "Phần dùng chung trong file của nó không giống phần này. Sync chỉ cập nhật phần đó.",
   "instructions.peek.label": "Hiển thị file của {target}",
-  "instructions.peek.open": "Mở trang target",
   "instructions.editor.modified": "Đã sửa",
   "instructions.editor.unchanged": "Không thay đổi",
   "instructions.editor.readers": "Sau khi lưu, các target này đọc nội dung mới ngay:",

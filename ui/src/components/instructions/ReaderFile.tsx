@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { FileText, RotateCcw, TriangleAlert } from 'lucide-react';
 import { api } from '../../api/client';
-import type { SharedInstructionsFile, SharedInstructionsTarget } from '../../api/client';
+import type { SharedInstructionsFile } from '../../api/client';
 import { useT } from '../../i18n';
 import { fileName, shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
@@ -24,7 +23,6 @@ import {
   hintText,
   instructionsErrorMessage,
   isBehind,
-  labelNames,
   managedMode,
   modifiedText,
   pickedMode,
@@ -86,22 +84,27 @@ function Pass({
   );
 }
 
-/** What happens when the shared file changes, played once it is on screen. A part of its own, so it is
- *  there from its first render, as `useSteps` needs. */
+/** When a change to the shared file arrives, in words for each mode, beside one picture of the picked
+ *  one. It plays once it is on screen and with each other mode. A part of its own, so it is there from
+ *  its first render, as `useSteps` needs. */
 function Changes({
   title,
   hint,
+  mode,
+  picture,
   children,
 }: {
   title: string;
   hint: string;
-  children: (step: number) => ReactNode;
+  mode: SharedMode;
+  picture: (step: number) => ReactNode;
+  children: ReactNode;
 }) {
   const t = useT();
-  const { box, step, replay } = useSteps(WAITS);
+  const { box, step, replay } = useSteps(WAITS, mode);
   return (
     <section ref={box}>
-      <h3 className="mb-2 flex flex-wrap items-center gap-x-2.5 text-[13px] font-semibold">
+      <h3 className="mb-1.5 flex flex-wrap items-center gap-x-2.5 text-[13px] font-semibold">
         <span>{title}</span>
         {hint && <span className="font-normal text-ink-2">{hint}</span>}
         <span className="flex-1" />
@@ -110,19 +113,27 @@ function Changes({
           {t('instructions.who.again')}
         </button>
       </h3>
-      {children(step)}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="min-w-0 flex-[1_1_260px]">{children}</div>
+        <div className="min-w-0 flex-[0_1_250px]">{picture(step)}</div>
+      </div>
     </section>
   );
 }
 
-function Part({ part }: { part: FilePart }) {
+/** `alone`: the whole file is a shared one, as its header says, so there is nothing to tell apart. */
+function Part({ part, alone }: { part: FilePart; alone: boolean }) {
   const t = useT();
   const [all, setAll] = useState(false);
   const lines = part.text.split('\n');
   const cut = lines.length > CUT + 2;
   return (
-    <section className={part.shared ? 'shared' : ''}>
-      <h4 className={part.shared ? 'font-mono' : ''}>{part.shared ?? t('instructions.who.own')}</h4>
+    <section className={part.shared && !alone ? 'shared' : ''}>
+      {!alone && (
+        <h4 className={part.shared ? 'font-mono' : ''}>
+          {part.shared ?? t('instructions.who.own')}
+        </h4>
+      )}
       <pre>{(cut && !all ? lines.slice(0, CUT) : lines).join('\n')}</pre>
       {cut && (
         <button
@@ -263,16 +274,8 @@ export default function ReaderFile({
       {why(m) && <span className="block text-ink-2">{why(m)}</span>}
     </span>
   );
-  const pass = (m: SharedMode, step: number) => (
-    <Pass name={name} who={who} logo={target?.name} direct={direct(m)} step={step} />
-  );
-
   const { problem, note } = use ? readerHint(row, file) : {};
   const modified = use?.status === 'modified';
-  const page = (tg: SharedInstructionsTarget) =>
-    tg.rider_of
-      ? `/targets/${encodeURIComponent(tg.rider_of)}?tab=instructions&tool=${encodeURIComponent(tg.name)}`
-      : `/targets/${encodeURIComponent(tg.name)}?tab=instructions`;
   const title = t('instructions.who.page', { target: readerNames(row, t) });
   const after = t('instructions.who.after', { name });
 
@@ -332,7 +335,7 @@ export default function ReaderFile({
       )}
 
       {choose && (
-        <div role="radiogroup" aria-label={title} className="flex gap-2">
+        <div role="radiogroup" aria-label={title} className="-mx-2.5 flex">
           {WAYS.filter((w) => ways[w].length > 0).map((w) => (
             <button
               key={w}
@@ -371,42 +374,45 @@ export default function ReaderFile({
       )}
 
       {on && (
-        <Changes title={after} hint={modes.length > 1 ? t('instructions.who.unsure') : ''}>
-          {(step) =>
-            modes.length > 1 ? (
-              <div role="radiogroup" aria-label={after} className="grid gap-2 sm:grid-cols-2">
-                {modes.map((m, i) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === m}
-                    disabled={busy}
-                    className="ss-way !gap-1 !p-3"
-                    onClick={() => mode !== m && onMode(m)}
-                  >
-                    {pass(m, step)}
-                    <span className="mt-2 flex items-center gap-2">
-                      <span className={`ss-chk rad ${mode === m ? 'on' : ''}`} aria-hidden="true" />
+        <Changes
+          title={after}
+          hint={modes.length > 1 ? t('instructions.who.unsure') : ''}
+          mode={mode}
+          picture={(step) => (
+            <Pass name={name} who={who} logo={target?.name} direct={direct(mode)} step={step} />
+          )}
+        >
+          {modes.length > 1 ? (
+            <div role="radiogroup" aria-label={after} className="-ms-2.5 flex flex-col gap-0.5">
+              {modes.map((m, i) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  disabled={busy}
+                  className="ss-way !flex-row"
+                  onClick={() => mode !== m && onMode(m)}
+                >
+                  <span className={`ss-chk rad ${mode === m ? 'on' : ''}`} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
                       <span className="font-mono text-[13px] font-semibold">{m}</span>
                       {i === 0 && (
                         <span className="ss-tag ok">{t('instructions.convert.recommended')}</span>
                       )}
                     </span>
                     {says(m)}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="ss-way !flex-row flex-wrap items-center !gap-x-[18px] !p-3">
-                <span className="min-w-0 flex-[0_1_270px]">{pass(mode, step)}</span>
-                <span className="flex min-w-0 flex-[1_1_160px] flex-col gap-1">
-                  <span className="font-mono text-[13px] font-semibold">{mode}</span>
-                  {says(mode)}
-                </span>
-              </div>
-            )
-          }
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              <span className="block font-mono text-[13px] font-semibold">{mode}</span>
+              {says(mode)}
+            </>
+          )}
         </Changes>
       )}
 
@@ -421,7 +427,11 @@ export default function ReaderFile({
           )}
         </header>
         {fresher.parts.map((part, i) => (
-          <Part key={`${part.shared ?? ''}:${i}`} part={part} />
+          <Part
+            key={`${part.shared ?? ''}:${i}`}
+            part={part}
+            alone={on && !!part.shared && fresher.parts.length === 1}
+          />
         ))}
         {fresher.note && (
           <section className="text-[13px] text-ink-2 [overflow-wrap:anywhere]">
@@ -441,16 +451,6 @@ export default function ReaderFile({
           )}
         </div>
       ) : null}
-      {target && (
-        <p className="flex flex-wrap items-center gap-x-2.5 text-[13px] text-ink-2">
-          {t('instructions.peek.open')}
-          {[target, ...row.riders].map((tg) => (
-            <Link key={tg.name} to={page(tg)} className="ss-more inline-flex min-h-6 items-center">
-              {labelNames([tg], t)}
-            </Link>
-          ))}
-        </p>
-      )}
     </div>
   );
 }

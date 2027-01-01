@@ -246,7 +246,7 @@ Trong **Chọn target**, nhấp vào hình hoặc **⋯** của một hàng đ�
 Khi file còn chứa nội dung khác, ba hình cho biết nội dung dùng chung nằm ở đâu: **Ở trên cùng** nội dung riêng của target, **Ở cuối**, hoặc **Chỉ** file dùng chung.
 Bên dưới là cách target nhận thay đổi **khi** file dùng chung **thay đổi**, kèm tên chế độ. Khi có hai chế độ
 phù hợp, một chế độ được đánh dấu **Khuyến nghị**; hãy dùng chế độ đó nếu bạn không chắc. Phần cuối là chính file, đúng như target sẽ đọc, với
-nội dung dùng chung được tô màu. **Áp dụng** ghi đúng những gì bạn thấy.
+nội dung dùng chung được tô màu khi file còn chứa nội dung khác. **Áp dụng** ghi đúng những gì bạn thấy.
 
 ![claude đọc những gì: ba hình cho biết nội dung dùng chung nằm ở đâu, hai chế độ, và file](/img/extras-agents-md-reads.png)
 
@@ -299,8 +299,6 @@ Nếu một thư mục chiếm đường dẫn file target, hãy xóa hoặc đ�
 
 Khi một target đã kết nối ở trạng thái `drift` hoặc `not synced`, một dòng bên dưới **Chọn target** nêu tên nó
 và có nút **Sync** restore các liên kết, bản sao, dòng import và khối của file này.
-
-Phần **đọc những gì** của một target kết thúc bằng liên kết tới trang riêng của target, nơi bạn có thể chỉnh sửa file của nó.
 
 **Chỉnh sửa** mở file trong một trình chỉnh sửa lớn với các tab **Chỉnh sửa** và **Xem trước**. Bảng
 bên cạnh liệt kê các target đọc file đã lưu ngay lập tức, và cảnh báo về các target
@@ -379,7 +377,7 @@ Trong một dự án, mỗi vị trí có một thẻ riêng; xem
 
 Nếu bạn hoặc một công cụ chỉnh sửa trực tiếp file của một target và liên kết bị thay bằng một file thường
 với nội dung khác, trạng thái của nó trở thành `modified`. Một dòng bên dưới **Chọn target** nêu tên nó và
-đưa ra hai lựa chọn:
+đưa ra hai lựa chọn. Mỗi lựa chọn hiển thị các dòng sẽ thay đổi trước khi ghi:
 
 - **Giữ bản sửa**: chỉnh sửa đi vào file dùng chung, và mọi
   target dùng nó đều nhận thay đổi. File dùng chung hiện tại được backup trước.

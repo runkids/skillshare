@@ -425,6 +425,17 @@ export function managedBlocks(content: string): ManagedBlock[] {
 export const blockOwner = (block: ManagedBlock, names: string[]) =>
   names.find((n) => block.src.split('/').slice(0, -1).at(-1) === n) ?? null;
 
+/** What a file holds of a shared file's block, as it is written; nothing without one. */
+export function blockOf(content: string, name: string): string {
+  const block = managedBlocks(content).find((b) => blockOwner(b, [name]));
+  return block
+    ? content
+        .split('\n')
+        .slice(block.start, block.end - 1)
+        .join('\n')
+    : '';
+}
+
 /** Other locations a sync would fix: the file or its link is gone, or points elsewhere. */
 export const staleLocations = (locations: InstructionLocation[]) =>
   locations.filter((l) => ['not synced', 'drift'].includes(l.status));

@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "同步 {target}",
   "instructions.row.driftBlock": "它文件里的共享部分与这份不一致，点“同步”只更新那一部分",
   "instructions.peek.label": "查看 {target} 的文件",
-  "instructions.peek.open": "到目标页",
   "instructions.editor.modified": "已修改",
   "instructions.editor.unchanged": "无变更",
   "instructions.editor.readers": "保存后，这些目标会直接读到新内容：",

@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "همگام‌سازی {target}",
   "instructions.row.driftBlock": "بخش مشترک در فایلش با این فایل یکی نیست. همگام‌سازی فقط همان بخش را به‌روز می‌کند.",
   "instructions.peek.label": "نمایش فایل {target}",
-  "instructions.peek.open": "باز کردن صفحهٔ مقصد",
   "instructions.editor.modified": "تغییر یافته",
   "instructions.editor.unchanged": "بدون تغییر",
   "instructions.editor.readers": "پس از ذخیره، این هدف‌ها بلافاصله محتوای تازه را می‌خوانند:",

@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "Sync {target}",
   "instructions.row.driftBlock": "The shared part in its file is not the same as this one. Sync updates that part only.",
   "instructions.peek.label": "Show {target}'s file",
-  "instructions.peek.open": "Open target page",
   "instructions.editor.modified": "Modified",
   "instructions.editor.unchanged": "No changes",
   "instructions.editor.readers": "After saving, these targets read the new content right away:",

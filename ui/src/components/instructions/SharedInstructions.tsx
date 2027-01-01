@@ -35,6 +35,7 @@ import { shortenHome } from '../../lib/paths';
 import AddLocationDialog from './AddLocationDialog';
 import InstructionsEditorDialog from './InstructionsEditorDialog';
 import NewSharedDialog from './NewSharedDialog';
+import ResolveDialog from './ResolveDialog';
 import ReaderPicker from './ReaderPicker';
 import ReadersLine from './ReadersLine';
 import SyncCopiesDialog from './SyncCopiesDialog';
@@ -64,6 +65,8 @@ type Pending = {
   message: ReactNode;
   confirm: string;
   danger?: boolean;
+  /** An edited file to settle: what that changes is shown too. */
+  settle?: { reader: Reader; action: 'collect' | 'reapply' };
   run: () => Promise<void>;
 };
 
@@ -320,6 +323,7 @@ function FilePanel({
       title: t(key('title'), { name, target: label }),
       message: t(message, { name, target: label, count: connected.length }),
       confirm: t(key('item'), { name }),
+      settle: { reader: r, action },
       run: async () => {
         await api.resolveSharedInstructions(
           name,
@@ -378,6 +382,20 @@ function FilePanel({
     ro?.observe(el);
     return () => ro?.disconnect();
   }, [previewBox, height, view, text]);
+
+  const confirming = {
+    open: pending !== null,
+    title: pending?.title ?? '',
+    message: pending?.message ?? '',
+    confirmText: pending?.confirm,
+    variant: pending?.danger ? ('danger' as const) : ('default' as const),
+    loading: busy,
+    onCancel: () => setPending(null),
+    onConfirm: async () => {
+      await act(pending!.run);
+      setPending(null);
+    },
+  };
 
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={name}>
@@ -596,19 +614,11 @@ function FilePanel({
           },
         ]}
       />
-      <ConfirmDialog
-        open={pending !== null}
-        title={pending?.title ?? ''}
-        message={pending?.message ?? ''}
-        confirmText={pending?.confirm}
-        variant={pending?.danger ? 'danger' : 'default'}
-        loading={busy}
-        onCancel={() => setPending(null)}
-        onConfirm={async () => {
-          await act(pending!.run);
-          setPending(null);
-        }}
-      />
+      {pending?.settle ? (
+        <ResolveDialog name={name} path={file.path} {...pending.settle} dialog={confirming} />
+      ) : (
+        <ConfirmDialog {...confirming} />
+      )}
     </section>
   );
 }

@@ -441,7 +441,8 @@ export default function ReaderPicker({
           <span className={`min-w-0 flex-1 text-[13px] ${loses ? 'text-warn' : 'text-ink-2'}`}>
             {loses
               ? t('instructions.off.memory')
-              : (page || replaces) && t('instructions.who.backup')}
+              : ((page && changed.some((c) => c.row === page)) || replaces) &&
+                t('instructions.who.backup')}
           </span>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             {t('common.cancel')}

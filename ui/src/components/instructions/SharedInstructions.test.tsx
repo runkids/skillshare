@@ -110,9 +110,18 @@ describe('Other locations', () => {
       targets: [],
       file_links: true,
     });
+    vi.mocked(api.getLocationRestorePreview).mockResolvedValue({
+      kind: 'content',
+      path: '',
+      content: '',
+      current: '# personal\nEdited by hand\n',
+      drift: false,
+    });
     renderAt('/extras?tab=instructions&file=personal');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Keep the edit' }));
+    // What the shared file gains is on screen before it is written.
+    expect(await screen.findByText(/^\+ Edited by hand/)).toBeInTheDocument();
     await userEvent.click(
       within(await screen.findByRole('dialog', { name: /personal/ })).getByRole('button', {
         name: 'Collect into personal',

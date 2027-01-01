@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "Sinkronkan {target}",
   "instructions.row.driftBlock": "Bagian bersama di file-nya tidak sama dengan file ini. Sinkronkan untuk memperbarui bagian itu saja.",
   "instructions.peek.label": "Lihat file {target}",
-  "instructions.peek.open": "Buka halaman target",
   "instructions.editor.modified": "Diubah",
   "instructions.editor.unchanged": "Tidak ada perubahan",
   "instructions.editor.readers": "Setelah disimpan, target berikut langsung membaca isi baru:",

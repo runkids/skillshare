@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "{target} synchronisieren",
   "instructions.row.driftBlock": "Der gemeinsame Teil in seiner Datei weicht von dieser ab. „Synchronisieren“ aktualisiert nur diesen Teil.",
   "instructions.peek.label": "Datei von {target} anzeigen",
-  "instructions.peek.open": "Zur Zielseite",
   "instructions.editor.modified": "Geändert",
   "instructions.editor.unchanged": "Keine Änderungen",
   "instructions.editor.readers": "Nach dem Speichern lesen diese Ziele den neuen Inhalt sofort:",

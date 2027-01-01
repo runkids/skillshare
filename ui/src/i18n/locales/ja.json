@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "{target} を同期",
   "instructions.row.driftBlock": "ファイル内の共有部分がこの内容と違います。同期するとその部分だけが更新されます。",
   "instructions.peek.label": "{target} のファイルを表示",
-  "instructions.peek.open": "ターゲットページへ",
   "instructions.editor.modified": "変更あり",
   "instructions.editor.unchanged": "変更なし",
   "instructions.editor.readers": "保存すると、これらのターゲットがすぐに新しい内容を読み込みます：",

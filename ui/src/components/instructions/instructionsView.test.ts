@@ -24,6 +24,7 @@ import {
   importLines,
   previewParts,
   lineCount,
+  blockOf,
   lineDiff,
   lineRanges,
   defaultMode,
@@ -59,6 +60,14 @@ describe('lineRanges', () => {
   it('folds consecutive lines into ranges', () => {
     expect(lineRanges([3, 7, 8, 9])).toBe('3, 7–9');
   });
+});
+
+it('reads only the block of the shared file, as it is written', () => {
+  const block = (name: string, text: string) =>
+    `<!-- skillshare:extra src="/h/extras/${name}/AGENTS.md" sha256=0123456789abcdef -->\n${text}\n<!-- /skillshare:extra -->`;
+  const file = `${block('team', 'Team')}\n${block('general', '<!-- kept -->\nRule')}\nMine\n`;
+  expect(blockOf(file, 'general')).toBe('<!-- kept -->\nRule');
+  expect(blockOf('Mine\n', 'general')).toBe('');
 });
 
 describe('lineDiff', () => {

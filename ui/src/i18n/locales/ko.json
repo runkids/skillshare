@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "{target} 동기화",
   "instructions.row.driftBlock": "파일 안의 공유 부분이 이 파일과 다릅니다. 동기화하면 그 부분만 갱신합니다.",
   "instructions.peek.label": "{target}의 파일 보기",
-  "instructions.peek.open": "대상 페이지로",
   "instructions.editor.modified": "수정됨",
   "instructions.editor.unchanged": "변경 없음",
   "instructions.editor.readers": "저장하면 이 대상들이 바로 새 내용을 읽습니다:",

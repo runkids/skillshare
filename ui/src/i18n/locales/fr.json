@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "Synchroniser {target}",
   "instructions.row.driftBlock": "La partie partagée de son fichier diffère de ce fichier. « Synchroniser » ne met à jour que cette partie.",
   "instructions.peek.label": "Voir le fichier de {target}",
-  "instructions.peek.open": "Ouvrir la page de la cible",
   "instructions.editor.modified": "Modifié",
   "instructions.editor.unchanged": "Aucune modification",
   "instructions.editor.readers": "Après l'enregistrement, ces cibles lisent aussitôt le nouveau contenu :",

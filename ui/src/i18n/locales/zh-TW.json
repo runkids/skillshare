@@ -1980,7 +1980,6 @@
   "instructions.row.syncLabel": "同步 {target}",
   "instructions.row.driftBlock": "檔案裡共用的那一段和這份不一樣，按「同步」只更新那一段",
   "instructions.peek.label": "看 {target} 的檔案",
-  "instructions.peek.open": "到目標頁",
   "instructions.editor.modified": "已修改",
   "instructions.editor.unchanged": "無變更",
   "instructions.editor.readers": "存檔後，這些目標會直接讀到新內容：",
