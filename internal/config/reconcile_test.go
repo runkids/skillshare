@@ -1,10 +1,12 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 
 	"skillshare/internal/install"
@@ -18,17 +20,17 @@ func TestReconcileGlobalSkills_KeepsTrackedRecordWithoutClone(t *testing.T) {
 	sourceDir := filepath.Join(root, "skills")
 	t.Setenv("HOME", root)
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
-	for key, value := range (&testutil.Sandbox{Home: root}).MachineEnv() {
+	sb := &testutil.Sandbox{T: t, Home: root, SourcePath: sourceDir}
+	for key, value := range sb.MachineEnv() {
 		t.Setenv(key, value)
 	}
-	if err := os.MkdirAll(sourceDir, 0755); err != nil {
-		t.Fatal(err)
-	}
+	sb.CreateSkill("_team/child", map[string]string{"SKILL.md": "# child"})
 	remote := testutil.SetupBareRemoteRepo(t, root)
 	testutil.SeedRemoteBranch(t, root, remote, "main", map[string]string{"README.md": "# team"})
 	testutil.RunGit(t, "", "clone", remote, filepath.Join(sourceDir, "org", "_team"))
 	store := install.NewMetadataStore()
 	want := map[string]*install.MetadataEntry{
+		"_synced":       {Source: remote, Tracked: true},
 		"_team":         {Source: remote, Tracked: true, Branch: "other", FileHashes: map[string]string{"SKILL.md": "hash"}},
 		"frontend/_web": {Source: "https://example.com/web.git", Tracked: true, Group: "frontend"},
 		"_api":          {Source: "https://example.com/api.git", Tracked: true, Group: "backend"},
@@ -43,6 +45,9 @@ func TestReconcileGlobalSkills_KeepsTrackedRecordWithoutClone(t *testing.T) {
 		}
 		store.Set(key, &copy)
 	}
+	if err := os.Mkdir(filepath.Join(sourceDir, "_synced"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	store.Set("_nosrc", &install.MetadataEntry{Tracked: true})
 	store.Set("team-legacy", &install.MetadataEntry{Source: "https://example.com/legacy.git", Tracked: true, Group: "team"})
 	store.AuditAccepted = map[string][]string{"_team": {"accepted-finding"}, "team-legacy": {"legacy-accepted"}, "_nosrc": {"source-less-accepted"}}
@@ -51,6 +56,9 @@ func TestReconcileGlobalSkills_KeepsTrackedRecordWithoutClone(t *testing.T) {
 	}
 	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
 		t.Fatal(err)
+	}
+	if entry := store.Get("_synced"); entry == nil || !entry.Tracked {
+		t.Fatal("reconcile cleared tracking for _synced")
 	}
 	loaded, err := install.LoadMetadata(sourceDir)
 	if err != nil {
@@ -205,6 +213,11 @@ func TestReconcileGlobalSkills_NestedTrackedRepoWithoutEntry(t *testing.T) {
 		testutil.RunGit(t, "", "clone", remote, filepath.Join(sourceDir, filepath.FromSlash(name)))
 		remotes[name] = remote
 	}
+	// A login from this machine's insteadOf rule does not reach the record.
+	remotes["org/_team"] = "https://host.example/team.git"
+	nested := filepath.Join(sourceDir, "org", "_team")
+	testutil.RunGit(t, nested, "remote", "set-url", "origin", remotes["org/_team"])
+	testutil.RunGit(t, nested, "config", "url.https://user:s3cret@host.example/.insteadOf", "https://host.example/")
 
 	top := install.MetadataEntry{Source: remotes["_team"], Tracked: true, Branch: "main", FileHashes: map[string]string{"README.md": "unchanged"}}
 	store := install.NewMetadataStore()
@@ -677,7 +690,17 @@ func TestReconcileSkills_FollowedNonCheckoutNormalizesTrackedFlag(t *testing.T) 
 			if err := os.WriteFile(filepath.Join(sourceDir, "legacy", "SKILL.md"), []byte("# legacy\n"), 0644); err != nil {
 				t.Fatal(err)
 			}
+			// The link itself is not a checkout, but a real child may be
+			// waiting for Git data after a file sync.
+			group := filepath.Join(root, "group")
+			if err := os.MkdirAll(filepath.Join(group, "_repo"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(group, filepath.Join(sourceDir, "team")); err != nil {
+				t.Fatal(err)
+			}
 			store := install.NewMetadataStore()
+			store.Set("team/_repo", &install.MetadataEntry{Source: "https://example.com/repo.git", Tracked: true})
 			store.Set("_team", &install.MetadataEntry{Source: "https://example.com/team.git", Tracked: true, Branch: "main", FileHashes: map[string]string{"SKILL.md": "old"}})
 			store.Set("legacy", &install.MetadataEntry{Source: "https://example.com/legacy.git", Tracked: true})
 			store.AuditAccepted = map[string][]string{"_team": {"accepted-finding"}}
@@ -689,6 +712,9 @@ func TestReconcileSkills_FollowedNonCheckoutNormalizesTrackedFlag(t *testing.T) 
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if got := store.Get("team/_repo"); got == nil || !got.Tracked {
+				t.Errorf("tracked repo under the link lost its flag: %+v", got)
 			}
 			if got := store.Get("_team"); got == nil || got.Tracked || got.Source != "https://example.com/team.git" || got.Branch != "main" || !reflect.DeepEqual(got.FileHashes, map[string]string{"SKILL.md": "old"}) {
 				t.Errorf("team = %+v; project=%v", got, project)
@@ -750,7 +776,7 @@ func nestedRecordFixture(t *testing.T) (*Config, *install.MetadataStore, string)
 	sourceDir := filepath.Join(root, "skills")
 	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
 	nested := filepath.Join(sourceDir, "grp", "foo", "sub")
-	if err := os.MkdirAll(nested, 0755); err != nil {
+	if err := errors.Join(os.MkdirAll(nested, 0755), os.WriteFile(filepath.Join(filepath.Dir(nested), "SKILL.md"), []byte("# foo"), 0644)); err != nil {
 		t.Fatal(err)
 	}
 	store := install.NewMetadataStore()
@@ -778,6 +804,29 @@ func TestReconcileGlobalSkills_KeepsNestedRecordBelowInstalledParent(t *testing.
 // TestReconcileGlobalSkills_PrunesDeletedNestedRecord is the inverse: a nested
 // record whose directory is gone is still pruned, so the keep rule cannot pin
 // records of deleted skills for as long as their parent lives.
+func TestReconcileGlobalSkills_KeepsReleasedRecordWhileItsFolderExists(t *testing.T) {
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "skills")
+	t.Setenv("SKILLSHARE_CONFIG", filepath.Join(root, "config.yaml"))
+	for _, name := range []string{"notes", "unrecorded"} {
+		dir := filepath.Join(sourceDir, "tools", name)
+		if err := errors.Join(os.MkdirAll(dir, 0755), os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# "+name), 0644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := install.NewMetadataStore()
+	store.Set("tools/notes", &install.MetadataEntry{Group: "tools"})
+	store.Set("tools/gone", &install.MetadataEntry{Group: "tools"})
+	store.Set("tools/unrecorded", &install.MetadataEntry{Group: "tools", Type: "local"})
+
+	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
+		t.Fatal(err)
+	}
+	if !store.Has("tools/notes") || store.Has("tools/gone") || store.Has("tools/unrecorded") {
+		t.Errorf("records = %v, want only tools/notes", store.List())
+	}
+}
+
 func TestReconcileGlobalSkills_PrunesDeletedNestedRecord(t *testing.T) {
 	cfg, store, nested := nestedRecordFixture(t)
 	if err := os.RemoveAll(nested); err != nil {
@@ -863,7 +912,7 @@ func TestAdoptMovedGlobalSkills_NestedSameNameLeavesLiveRecord(t *testing.T) {
 
 // Git exports GIT_DIR to hooks; install's reconcile must record the tracked
 // repo's origin, not the caller's (#852).
-func TestGitRemoteOrigin_IgnoresCallerGitDir(t *testing.T) {
+func TestOriginToRecord_IgnoresCallerGitDir(t *testing.T) {
 	root := t.TempDir()
 	repo := filepath.Join(root, "repo")
 	caller := filepath.Join(root, "caller")
@@ -873,8 +922,8 @@ func TestGitRemoteOrigin_IgnoresCallerGitDir(t *testing.T) {
 	testutil.RunGit(t, caller, "remote", "add", "origin", "https://example.com/caller.git")
 
 	t.Setenv("GIT_DIR", filepath.Join(caller, ".git"))
-	if got := gitRemoteOrigin(repo); got != "https://example.com/repo.git" {
-		t.Errorf("gitRemoteOrigin() = %q, want the repo's origin", got)
+	if got := install.OriginToRecord(repo); got != "https://example.com/repo.git" {
+		t.Errorf("OriginToRecord() = %q, want the repo's origin", got)
 	}
 }
 
@@ -890,5 +939,61 @@ func TestGitCurrentBranch_SameNameTag(t *testing.T) {
 	got = append(got, gitCurrentBranch(repo))
 	if want := []string{"main", "HEAD"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("branches = %q; want %q", got, want)
+	}
+}
+
+// The mark keeps a record without a folder, and goes once the skill has one.
+// A command that does not prune also drops the mark of a skill that is back or
+// was moved, so that deleting its folder later counts as removing it.
+func TestAdoptMovedGlobalSkills_ClearsNotInstalled(t *testing.T) {
+	source := t.TempDir()
+	for _, dir := range []string{"back", "web/moved"} {
+		if err := os.MkdirAll(filepath.Join(source, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(source, "web/moved/SKILL.md"), []byte("# moved\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hashes, err := install.ComputeFileHashes(filepath.Join(source, "web/moved"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+	store.Set("moved", &install.MetadataEntry{Source: "https://example.com/moved", FileHashes: hashes, NotInstalled: true})
+
+	if err := AdoptMovedGlobalSkills(&Config{Source: source}, store); err != nil {
+		t.Fatal(err)
+	}
+
+	saved := install.LoadMetadataOrNew(source)
+	for _, name := range []string{"back", "web/moved"} {
+		if entry := saved.Get(name); entry == nil || entry.NotInstalled {
+			t.Errorf("%s = %+v, want a record without a mark", name, entry)
+		}
+	}
+}
+
+func TestReconcileGlobalSkills_NotInstalled(t *testing.T) {
+	sourceDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(sourceDir, "back"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("offline", &install.MetadataEntry{Source: "https://example.com/offline", NotInstalled: true})
+	store.Set("back", &install.MetadataEntry{Source: "https://example.com/back", NotInstalled: true})
+	store.Set("removed", &install.MetadataEntry{Source: "https://example.com/removed"})
+
+	if err := ReconcileGlobalSkills(&Config{Source: sourceDir}, store); err != nil {
+		t.Fatal(err)
+	}
+
+	saved := install.LoadMetadataOrNew(sourceDir)
+	if got := saved.List(); !slices.Equal(got, []string{"back", "offline"}) {
+		t.Fatalf("records = %v, want back and offline", got)
+	}
+	if saved.Get("back").NotInstalled || !saved.Get("offline").NotInstalled {
+		t.Errorf("marks: back=%v offline=%v, want only offline", saved.Get("back").NotInstalled, saved.Get("offline").NotInstalled)
 	}
 }

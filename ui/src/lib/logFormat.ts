@@ -99,6 +99,23 @@ function formatAuditDetail(args: Record<string, any>): string {
   return parts.join(', ');
 }
 
+function formatAuditRulesDetail(args: Record<string, any>): string {
+  const parts: string[] = [];
+  const action = asString(args.action);
+  if (action) parts.push(action);
+  const state = asString(args.state);
+  if (state) parts.push(`state=${state}`);
+  const pattern = asString(args.pattern);
+  if (pattern) parts.push(`pattern=${pattern}`);
+  const ids = asStringArray(args.ids);
+  if (ids.length > 0) parts.push(`ids=${summarizeNames(ids)}`);
+  const severity = asString(args.severity);
+  if (severity) parts.push(`severity=${severity.toUpperCase()}`);
+  const scope = asString(args.scope);
+  if (scope) parts.push(`scope=${scope}`);
+  return parts.join(', ');
+}
+
 function formatUpdateDetail(args: Record<string, any>): string {
   const parts: string[] = [];
   const mode = asString(args.mode);
@@ -121,6 +138,9 @@ function formatProjectDetail(args: Record<string, any>): string {
   const parts: string[] = [];
   const head = [asString(args.action), asString(args.root)].filter(Boolean).join(' ');
   if (head) parts.push(head);
+  const roots = asStringArray(args.roots);
+  if (roots.length > 0) parts.push(`projects=${summarizeNames(roots)}`);
+  if (typeof args.skills === 'number') parts.push(`skills=${args.skills}`);
   const targets = asStringArray(args.targets);
   if (targets.length > 0) parts.push(`targets=${summarizeNames(targets)}`);
   const scope = asString(args.scope);
@@ -147,9 +167,13 @@ export function formatLogDetail(entry: LogEntry): string {
         ? formatUpdateDetail(entry.args)
         : entry.cmd === 'audit'
           ? formatAuditDetail(entry.args)
-          : entry.cmd === 'project'
-            ? formatProjectDetail(entry.args)
-            : formatGenericDetail(entry.args)
+          : entry.cmd === 'audit-rules'
+            ? formatAuditRulesDetail(entry.args)
+            : entry.cmd === 'project'
+              ? formatProjectDetail(entry.args)
+              : entry.cmd === 'trash' && entry.args.action === 'delete'
+                ? ['delete', entry.args.kind, entry.args.name].filter(Boolean).join(' ')
+                : formatGenericDetail(entry.args)
     : '';
   if (entry.msg && detail) return `${detail} — ${entry.msg}`;
   if (entry.msg) return entry.msg;

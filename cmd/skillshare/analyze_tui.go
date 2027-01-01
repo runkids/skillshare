@@ -19,7 +19,7 @@ import (
 	ssync "skillshare/internal/sync"
 )
 
-// analyzeTargetGroup merges targets with identical skill sets into one entry.
+// analyzeTargetGroup holds targets that share a breakdown.
 type analyzeTargetGroup struct {
 	entry analyzeTargetEntry // representative entry (skills, counts, tokens)
 	names []string           // target names in this group (e.g. ["claude", "cursor"])
@@ -96,22 +96,12 @@ func (m analyzeTUIModel) Init() tea.Cmd {
 	return nil
 }
 
-// groupAnalyzeTargets merges targets with identical skill sets into groups.
-// Targets with the same (SkillCount, AlwaysLoaded, OnDemandMax) share the same
-// skills (no include/exclude filters differentiating them) and are grouped together,
-// unless their usage differs: each agent's logs count its own loads.
+// groupAnalyzeTargets merges targets with matching skill names, paths, per-skill token counts, and usage.
 func groupAnalyzeTargets(entries []analyzeTargetEntry) []analyzeTargetGroup {
-	type key struct {
-		skillCount int
-		alwaysChar int
-		onDemChar  int
-		usage      string
-	}
-	order := []key{}
-	groups := map[key]*analyzeTargetGroup{}
+	order := []analyzeGroupKey{}
+	groups := map[analyzeGroupKey]*analyzeTargetGroup{}
 	for _, e := range entries {
-		k := key{skillCount: e.SkillCount, alwaysChar: e.AlwaysLoaded.Chars, onDemChar: e.OnDemandMax.Chars}
-		k.usage = usageKey(e)
+		k := e.groupKey()
 		if g, ok := groups[k]; ok {
 			g.names = append(g.names, e.Name)
 		} else {

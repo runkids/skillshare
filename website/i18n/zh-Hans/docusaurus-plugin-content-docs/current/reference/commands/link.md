@@ -37,6 +37,12 @@ Next
 4. 文件夹没有 `.git` 条目时会给出警告：链接仍然可用，但 `skillshare update` 无法 pull 它。
 5. `follow_source_links` 关闭时，除非加上 `--enable`，否则不会修改配置。不加时，命令会打印与 `skillshare doctor` 相同的提示。如果 `--enable` 无法保存配置，新建的链接会被移除、命令失败，不会留下未被跟随的链接。Dashboard 的 **Link folder** 复选框也一样。
 
+当源目录位于项目内时，`link -p` 会在 `.skillshare/.gitignore` 的托管区块中添加类似 `/skills/_team` 的规则。如果写入失败，链接会保留并显示警告。
+
+Git 仍会跟踪已提交的链接。确认忽略规则后，在项目根目录运行 `git rm --cached -- .skillshare/skills/_team`，即可保留本地示例链接，并暂存从 Git 删除该链接的变更。
+
+Git 不保存空目录。如果源目录中只有本地链接，每位成员在克隆后都需要先用自己的路径运行 `skillshare link ../team --name _team -p`。
+
 ## 选项
 
 | Flag | Description |

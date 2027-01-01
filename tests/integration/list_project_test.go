@@ -30,12 +30,17 @@ func TestListProject_ShowsLocalAndRemote(t *testing.T) {
 	metaStore := `{"version":1,"entries":{"remote-skill":{"source":"someone/skills/remote-skill","type":"github"}}}`
 	os.WriteFile(filepath.Join(skillsDir, install.MetadataFileName), []byte(metaStore), 0644)
 
+	sb.CreateProjectSkill(projectRoot, "notes", map[string]string{"SKILL.md": "# Notes"})
+	writeListMeta(t, skillsDir, "notes", &install.MetadataEntry{Source: "./notes", Type: "local"})
+
 	result := sb.RunCLIInDir(projectRoot, "list", "-p")
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "local-skill")
 	result.AssertOutputContains(t, "local")
 	result.AssertOutputContains(t, "remote-skill")
 	result.AssertOutputContains(t, "remote")
+	result.AssertOutputContains(t, "./notes")
+	result.AssertOutputContains(t, "1 remote, 2 local")
 }
 
 func TestListProject_Empty(t *testing.T) {
@@ -55,6 +60,7 @@ func TestListProject_TrackedRepo_ShowsSkills(t *testing.T) {
 
 	// Simulate a tracked repo with skills inside hidden directories (like openai/skills)
 	skillsDir := filepath.Join(projectRoot, ".skillshare", "skills")
+	grMkdir(t, filepath.Join(skillsDir, "_openai-skills", ".git"))
 	for _, skill := range []struct{ dir, content string }{
 		{filepath.Join(skillsDir, "_openai-skills", "skills", ".curated", "pdf"), "# PDF"},
 		{filepath.Join(skillsDir, "_openai-skills", "skills", ".curated", "figma"), "# Figma"},
@@ -151,4 +157,15 @@ func TestListProject_FilterByStatus(t *testing.T) {
 	disabled.AssertSuccess(t)
 	disabled.AssertOutputContains(t, "off-skill")
 	disabled.AssertOutputNotContains(t, "on-skill")
+}
+
+func TestListProject_UnderscoreLocal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(root, "new", "_draft", "--pattern", "none", "-p").AssertSuccess(t)
+	result := sb.RunCLIInDir(root, "list", "-p", "--type", "local", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "_draft")
+	result.AssertOutputNotContains(t, "repoName")
 }

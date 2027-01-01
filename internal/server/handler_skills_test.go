@@ -30,8 +30,9 @@ func TestHandleListSkills_Empty(t *testing.T) {
 		Resources []any `json:"resources"`
 	}
 	json.Unmarshal(rr.Body.Bytes(), &resp)
-	if len(resp.Resources) != 0 {
-		t.Errorf("expected 0 resources, got %d", len(resp.Resources))
+	// The dashboard filters the list, so none is [] and not null.
+	if resp.Resources == nil || len(resp.Resources) != 0 {
+		t.Errorf("expected an empty list, got %s", rr.Body.String())
 	}
 }
 
@@ -675,5 +676,48 @@ func TestHandleUninstallRepo_PrunesNestedMembersByPrefix(t *testing.T) {
 	}
 	if !s.skillsStore.Has("standalone") {
 		t.Fatalf("expected 'standalone' to survive")
+	}
+}
+
+// The record and config entry of a skill moved by hand go with it, so nothing
+// installs it again.
+func TestHandleUninstallSkill_MovedByHand(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		t.Run(fmt.Sprintf("project=%v", project), func(t *testing.T) {
+			s, src := newTestServer(t)
+			var root string
+			if project {
+				s, root = newTestProjectServerWithExtras(t, nil)
+				src = s.skillsSource()
+				s.projectCfg.Skills = []config.SkillEntry{{Name: "foo", Source: "github.com/example/foo"}}
+			}
+			addSkill(t, src, "foo")
+			hashes, err := install.ComputeFileHashes(filepath.Join(src, "foo"), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.skillsStore = install.NewMetadataStore()
+			s.skillsStore.Set("foo", &install.MetadataEntry{Source: "github.com/example/foo", FileHashes: hashes})
+			if err := os.Mkdir(filepath.Join(src, "web"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(filepath.Join(src, "foo"), filepath.Join(src, "web", "foo")); err != nil {
+				t.Fatal(err)
+			}
+
+			req := httptest.NewRequest(http.MethodDelete, "/api/resources/web__foo", nil)
+			req.SetPathValue("name", "web__foo")
+			rr := httptest.NewRecorder()
+			s.handleUninstallSkill(rr, req)
+
+			if got := install.LoadMetadataOrNew(src).List(); rr.Code != http.StatusOK || len(got) != 0 {
+				t.Errorf("status %d, records = %v, want none: %s", rr.Code, got, rr.Body.String())
+			}
+			if project {
+				if saved, err := config.LoadProject(root); err != nil || len(saved.Skills) != 0 {
+					t.Errorf("config = %+v, %v; want no skills", saved, err)
+				}
+			}
+		})
 	}
 }

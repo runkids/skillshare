@@ -34,10 +34,30 @@ type Source struct {
 	unmanaged map[string]bool
 	// adoptSources maps root+"\x00"+entry to an unmanaged filename being adopted.
 	adoptSources map[string]string
+	// replaceItems are the native elements a mutation replaces by choice; see itemKey.
+	replaceItems map[string]bool
+	nativeImport bool
 	// Problems are entries kept as written although sync refuses them.
 	Problems []Problem
 	// External names native hooks another tool owns, in every scope this config reaches.
 	External []External
+	// Blocked names native hooks a sync takes out of the Agents' files.
+	Blocked []External
+	// touchedRules reports that a draft changed Blocked, in doc as well.
+	touchedRules bool
+}
+
+// section is the config's hooks mapping, added when it has none.
+func (s *Source) section() (*yaml.Node, error) {
+	root := mapping(&s.doc)
+	section := field(root, "hooks")
+	if section == nil || section.Kind != yaml.MappingNode {
+		if err := put(root, "hooks", map[string]any{}); err != nil {
+			return nil, err
+		}
+		section = field(root, "hooks")
+	}
+	return section, nil
 }
 
 func mapping(node *yaml.Node) *yaml.Node {
@@ -181,7 +201,7 @@ func parseSource(path string, data []byte, accounts map[string]string, project b
 		return nil, fmt.Errorf("hooks must be a mapping")
 	}
 	for i := 0; i < len(section.Content); i += 2 {
-		if k := section.Content[i].Value; k != "entries" && k != "projects" && k != "external" {
+		if k := section.Content[i].Value; k != "entries" && k != "projects" && k != "external" && k != "blocked" {
 			return nil, fmt.Errorf("unknown hooks field %q", k)
 		}
 	}
@@ -190,6 +210,9 @@ func parseSource(path string, data []byte, accounts map[string]string, project b
 		return nil, err
 	}
 	s.External = external
+	if s.Blocked, err = decodeExternal(field(section, "blocked"), "hooks.blocked"); err != nil {
+		return nil, err
+	}
 	entries, problems, err := decodeEntries(field(section, "entries"), "hooks.entries", filepath.Dir(path), accounts, project)
 	if err != nil {
 		return nil, err
@@ -412,19 +435,15 @@ func (s *Source) checkUnchanged() error {
 
 // save writes only the entries a draft touched; everything else keeps its bytes' meaning.
 func (s *Source) save(project bool) error {
-	if len(s.touched) == 0 && len(s.touchedProjects) == 0 {
+	if len(s.touched) == 0 && len(s.touchedProjects) == 0 && !s.touchedRules {
 		return nil
 	}
 	if err := s.checkUnchanged(); err != nil {
 		return err
 	}
-	root := mapping(&s.doc)
-	section := field(root, "hooks")
-	if section == nil || section.Kind != yaml.MappingNode {
-		if err := put(root, "hooks", map[string]any{}); err != nil {
-			return err
-		}
-		section = field(root, "hooks")
+	section, err := s.section()
+	if err != nil {
+		return err
 	}
 	if len(s.touched) > 0 {
 		entries := field(section, "entries")

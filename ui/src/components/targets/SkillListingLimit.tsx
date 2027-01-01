@@ -48,11 +48,11 @@ export default function SkillListingLimit({
   // Only an Agent whose setting a sync writes (Claude Code, Codex) takes a limit from here.
   const editable = !readOnly && !!l.settingFile;
   const analyze = useQuery({
-    queryKey: queryKeys.analyze,
-    queryFn: () => api.analyze(),
+    queryKey: queryKeys.analyzeCachedUsage,
+    queryFn: () => api.analyze({ cachedUsage: true }),
     staleTime: staleTimes.analyze,
   });
-  const usage = cardUsage(analyze.data?.targets, target.name, l, target.skillsReadFrom);
+  const usage = cardUsage(analyze.data?.targets, target, l);
 
   const amount = (n: number, unit: string) =>
     t(

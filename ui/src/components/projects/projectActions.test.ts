@@ -24,7 +24,7 @@ describe('project removal ownership', () => {
       { declared: true, root: '~/work/app', path: '/work/app' },
       { mcp: true, hooks: true },
     );
-    expect(api.removeProject).toHaveBeenCalledWith('~/work/app', false);
+    expect(api.removeProject).toHaveBeenCalledWith('~/work/app', false, false);
     expect(mcpApi.save).not.toHaveBeenCalled();
     expect(hooksApi.save).not.toHaveBeenCalled();
   });
@@ -53,7 +53,7 @@ describe('project removal ownership', () => {
         { mcp: false, hooks: false },
       ),
     ).toBe(true);
-    expect(api.removeProject).toHaveBeenLastCalledWith('~/work/app', false);
+    expect(api.removeProject).toHaveBeenLastCalledWith('~/work/app', false, false);
     vi.mocked(api.removeProject).mockResolvedValueOnce({
       success: true,
       root: '~/work/app',
@@ -67,7 +67,7 @@ describe('project removal ownership', () => {
         true,
       ),
     ).toBe(false);
-    expect(api.removeProject).toHaveBeenLastCalledWith('~/work/app', true);
+    expect(api.removeProject).toHaveBeenLastCalledWith('~/work/app', true, false);
   });
 });
 

@@ -133,7 +133,7 @@ skillshare search --hub ./skillshare-hub.json
 :::tip Private 与 GitHub Enterprise 仓库
 SSH hub 来源会使用你的 SSH agent/密钥来克隆，因此适用于私有仓库以及 raw HTTPS URL 会被重定向到登录页的 GitHub Enterprise（GHE）主机。仓库内的 index 路径来自 `//path` 后缀，默认为仓库根目录下的 `skillshare-hub.json`。scp 风格（`git@host:org/repo.git`）与 scheme 风格（`ssh://git@host/org/repo.git`）的 URL 都可使用。用 [`hub add`](/docs/reference/commands/hub#hub-add) 保存一次后，即可用标签（label）搜索。
 
-当以 SSH 方式加载 GitHub/GHE 的 hub 时，同一主机、带域名前缀的 Skill 来源会继承该 hub 的 SSH 身份。举例来说，hub URL 为 `acme@acme.ghe.com:Org/skills.git//hubs/team.json` 时，条目来源 `acme.ghe.com/Org/skills/skills/reviewer` 就能以 SSH 方式安装。若 hub 是透过 HTTP、本地文件或不同主机加载，带域名前缀的来源仍会维持 HTTPS 来源。
+当以 SSH 方式加载 GitHub/GHE 的 hub 时，同一主机、带域名前缀的 Skill 来源会继承该 hub 的 SSH 身份。举例来说，hub URL 为 `acme@acme.ghe.com:Org/skills.git//hubs/team.json` 时，条目来源 `acme.ghe.com/Org/skills/skills/reviewer` 就能以 SSH 方式安装。若 hub 是透过 HTTP、本地文件或不同主机加载，带域名前缀的来源仍会维持 HTTPS 来源。固定到分支、tag 或 commit 的 `github.com` 条目（例如 `github.com/Org/skills/tree/v1.2.0/skills/reviewer`）会保留其 HTTPS URL，因为 SSH URL 无法指定 ref。如果你只有 SSH 访问权限，请改用 `--branch` 安装：`skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`。
 :::
 
 ## Web Dashboard
@@ -200,7 +200,7 @@ SSH hub 来源会使用你的 SSH agent/密钥来克隆，因此适用于私有�
 | `name` | 是 | Skill 显示名称 |
 | `source` | 是 | 安装来源（GitHub 简写、URL 或本地路径） |
 | `description` | 建议 | 用于搜索匹配的简短描述 |
-| `skill` | 否 | 多 Skill 仓库中的特定 Skill 名称（搭配 `install -s` 使用） |
+| `skill` | 否 | 多 Skill 仓库中的一个 Skill，可用名称或它相对于 `source` 的路径，如 `skills/pdf`。只会安装这个 Skill。有多个 Skill 同名时，指的是路径与该值完全相同的那一个；没有的话，`search` 会停止并列出它们的路径，仪表板则会请你选择。没有写 `skill`，而 `source` 是含有多个 Skill 的仓库或 ZIP 时，两者都会问你要安装哪些 |
 | `tags` | 否 | 用于筛选与分组的分类标签 |
 
 ### 文件级字段
@@ -222,6 +222,8 @@ source:     _team/frontend-skill
 ```
 
 这可避免相对路径被误判为 GitHub 简写（`owner/repo`）。
+
+如果文件夹名称包含点号，其中的 skill 会写成 `./team.one/skill`，因为 `team.one/skill` 会被当成主机名。
 
 ### 将来源固定到 Tag 或 Commit
 

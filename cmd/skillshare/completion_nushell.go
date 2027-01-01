@@ -26,6 +26,7 @@ def "nu-complete skillshare commands" [] {
         { value: "commit", description: "Create local git commit without pushing" }
         { value: "doctor", description: "Check environment and diagnose issues" }
         { value: "target", description: "Manage targets" }
+        { value: "run", description: "Start the Agent of a target" }
         { value: "project", description: "Manage project folders" }
         { value: "updates", description: "Control automatic version checks" }
         { value: "upgrade", description: "Upgrade CLI and/or skillshare skill" }
@@ -56,10 +57,18 @@ export extern "skillshare updates" [
     --help(-h)
 ]
 
+# Start an Agent. No short flags here: Nushell would rewrite the Agent's own -n or -p to them.
+export extern "skillshare run" [
+    target?: string
+    ...args: string
+    --dry-run        # Show what would be started
+    --json           # List targets as JSON
+]
+
 # Project command
 def "nu-complete skillshare project" [] { [list show add edit sync remove localize share] }
 def "nu-complete skillshare project-naming" [] { [flat standard prefixed] }
-def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder] }
+def "nu-complete skillshare project-target" [] { [adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex xum zcode zed zencoder] }
 
 export extern "skillshare project" [
     subcommand?: string@"nu-complete skillshare project"
@@ -79,9 +88,18 @@ export extern "skillshare project" [
     --skills-exclude: string
     --agents-include: string
     --agents-exclude: string
+    --add-include: string
+    --add-exclude: string
+    --remove-include: string
+    --remove-exclude: string
+    --add-agent-include: string
+    --add-agent-exclude: string
+    --remove-agent-include: string
+    --remove-agent-exclude: string
     --scan: path
     --machine-local
     --shared
+    --force(-f)
     --sync
     --dry-run(-n)
     --yes
@@ -100,7 +118,7 @@ def "nu-complete skillshare mcp" [] {
 }
 
 def "nu-complete skillshare mcp-target" [] {
-    [claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp]
+    [claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp]
 }
 
 def "nu-complete skillshare account-agent" [] {
@@ -108,11 +126,11 @@ def "nu-complete skillshare account-agent" [] {
 }
 
 def "nu-complete skillshare hooks" [] {
-    [add disable edit enable external import list remove restore sync]
+    [add blocked disable edit enable external import list remove restore sync]
 }
 
 def "nu-complete skillshare plugin-target" [] {
-    [claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app]
+    [claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi pi-roam opencode omp herdr-app]
 }
 
 def "nu-complete skillshare plugin-from" [] {
@@ -180,6 +198,17 @@ export extern "skillshare hooks external" [
     --help(-h)               # Show help
 ]
 
+export extern "skillshare hooks blocked" [
+    command?: string@[list add remove]
+    --command: string        # Hook command pattern; * matches anything
+    --file: string           # Hook file or folder name, not a path
+    --dry-run(-n)            # Preview changes
+    --json                   # JSON output
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
 export extern "skillshare plugin" [
     command?: string@"nu-complete skillshare plugin"
     value?: string
@@ -232,6 +261,7 @@ def "nu-complete skillshare trash" [] {
         { value: "restore", description: "Restore from trash" }
         { value: "delete", description: "Delete permanently" }
         { value: "empty", description: "Clear all trash" }
+        { value: "skills", description: "Trashed skills (default)" }
         { value: "agents", description: "Trashed agents" }
     ]
 }
@@ -293,6 +323,10 @@ def "nu-complete skillshare backup-files" [] {
         { value: "list", description: "List files with saved versions" }
         { value: "show", description: "Show versions of one file" }
         { value: "restore", description: "Restore a saved version" }
+        { value: "cleanup", description: "Preview file history cleanup" }
+        { value: "delete", description: "Preview deleting one version" }
+        { value: "purge", description: "Preview deleting a file history" }
+        { value: "retention", description: "View or set local file limits" }
     ]
 }
 
@@ -303,6 +337,7 @@ def "nu-complete skillshare audit-rules" [] {
         { value: "severity", description: "Override rule severity" }
         { value: "reset", description: "Reset rule overrides" }
         { value: "init", description: "Create rules file" }
+        { value: "builtin", description: "Turn built-in rules on or off" }
     ]
 }
 
@@ -374,7 +409,7 @@ export extern "skillshare init" [
     --source(-s): path       # Set source directory
     --remote: string         # Set git remote
     --copy-from(-c): string  # Copy skills from CLI directory
-    --no-copy                # Start with empty source
+    --no-copy                # Skip copying skills from tools
     --targets(-t): string    # Comma-separated target names
     --all-targets            # Add all detected targets
     --no-targets             # Skip target setup
@@ -403,6 +438,7 @@ export extern "skillshare install" [
     --update(-u)             # Update if exists
     --dry-run(-n)            # Preview changes
     --frozen                 # Fail unless skills match the lockfile
+    --from-command: string   # Install the skills a CLI ships by running its command
     --skip-audit             # Skip security audit
     --audit-verbose          # Verbose audit output
     --audit-threshold: string@"nu-complete skillshare audit-threshold"
@@ -426,7 +462,7 @@ export extern "skillshare install" [
 export extern "skillshare uninstall" [
     scope?: string@"nu-complete skillshare kind" # agents or a skill name
     ...names: string         # Skill names to remove
-    --all                    # Remove all skills
+    --all                    # Remove all enabled skills
     --force(-f)              # Skip confirmation
     --dry-run(-n)            # Preview changes
     --json                   # JSON output
@@ -534,7 +570,52 @@ export extern "skillshare backup files" [
     command?: string@"nu-complete skillshare backup-files"
     path?: string
     id?: string
-    --unlink                 # restore: replace a symlink with a regular file
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files retention" [
+    --keep: int
+    --days: int
+    --max-mb: int
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files cleanup" [
+    --missing
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files delete" [
+    path: string
+    id: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files purge" [
+    path: string
+    --confirm: string
+    --dry-run(-n)            # Preview changes
+    --project(-p)            # Use project-level config
+    --global(-g)             # Use global config
+    --help(-h)               # Show help
+]
+
+export extern "skillshare backup files restore" [
+    path: string
+    id: string
+    --unlink
     --dry-run(-n)            # Preview changes
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
@@ -546,6 +627,7 @@ export extern "skillshare restore" [
     target?: string@"nu-complete skillshare kind" # agents or a target name
     --from(-f): string       # Restore from timestamp
     --force                  # Overwrite without confirmation
+    --yes(-y)                # Restore a backup of another folder without asking
     --all                    # Restore skills + agents
     --dry-run(-n)            # Preview changes
     --no-tui                 # Skip interactive TUI
@@ -614,11 +696,12 @@ export extern "skillshare target" [
     --remove-agent-exclude: string # Remove agent exclude filter
     --agent: string@"nu-complete skillshare account-agent" # With add: the Agent this is another account of
     --config-dir: string     # With add: that account's config directory
-    --cli: string            # With add: the executable that runs its plugin commands
+    --cli: string            # With add: the executable for its plugin commands and skillshare run
     --data-dir: path         # With add: the folder a Muse account reads as $XDG_DATA_HOME/muse
     --skills: string         # Sync skills to this target (true or false)
     --no-skills              # With add: do not sync skills to the new target
     --all(-a)                # With remove: remove all targets
+    --force(-f)              # With remove: remove even when the source folder is not available or empty
     --dry-run(-n)            # With --skills=false: preview removed links
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
@@ -695,6 +778,7 @@ export extern "skillshare trash" [
     subcommand?: string@"nu-complete skillshare trash"
     name?: string            # Skill name
     --all                    # Include skills + agents
+    --force(-f)              # Empty without asking
     --no-tui                 # Skip interactive TUI
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
@@ -732,6 +816,7 @@ export extern "skillshare audit rules" [
     --disabled               # Only show disabled rules
     --format: string         # Output format (json)
     --no-tui                 # Skip interactive TUI
+    --yes(-y)                # Turn off built-in rules without asking
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config
     --help(-h)               # Show help
@@ -808,7 +893,7 @@ export extern "skillshare extras" [
     --remove-exclude: string # Remove an exclude pattern
     --add-target: string     # Add a target
     --remove-target: string  # Detach a target
-    --prune                  # With --remove-target, or remove of a project extra: delete managed files
+    --prune                  # remove or --remove-target: also remove the synced files
     --from: string           # collect: target directory
     --dry-run                # collect: preview changes
     --force(-f)              # Overwrite existing
@@ -820,12 +905,32 @@ export extern "skillshare extras" [
 ]
 
 export extern "skillshare extras memory" [
-    command?: string@[init list show write delete instructions]
-    note?: string            # Relative Markdown path
+    command?: string@[init list show write delete instructions recall doctor brief handoff resume archive restore recap]
+    argument?: string        # Relative Markdown path, search query or handoff ID
     --from: string           # Input file or - for stdin
     --version: string        # Last read hash for updates
     --search: string         # list: search names and content
     --update-mode: string    # instructions: passive or active
+    --limit: int             # recall: maximum hits
+    --include-superseded     # recall: include old decisions
+    --include-archived       # recall: include archived notes
+    --related                # recall and brief: follow links and backlinks
+    --compact                # brief: only selected sections in JSON
+    --include-skipped        # recall: include indexes, logs, drafts and deprecated notes
+    --log                    # init: record note changes in log.md
+    --lines: string          # show/write: inclusive lines A:B
+    --suggest                # doctor: suggest notes to compare or review
+    --preview                # write: check a draft without saving
+    --reason: string         # archive: why the note no longer applies
+    --days: int              # recap: days to look back
+    --query: string          # brief: search terms
+    --budget: int            # brief: character budget
+    --handoffs               # brief: include local handoffs
+    --apply                  # handoff: apply creation or deletion
+    --completed              # handoff: list completed snapshots
+    --delete                 # handoff: delete a completed snapshot
+    --claim: string          # resume: claim task for owner
+    --complete               # resume: complete task
     --json                   # JSON output
     --project(-p)            # Use project-level config
     --global(-g)             # Use global config

@@ -13,7 +13,7 @@ import ProgressBar from '../ProgressBar';
 import { plural, useT } from '../../i18n';
 import { shortenPath } from '../../lib/paths';
 import { keyedMessage } from './outcomeText';
-import { PluginTile, Toggle, VersionChange } from './PluginList';
+import { AddedComponents, PluginTile, Toggle, VersionChange } from './PluginList';
 import {
   herdrPackageTest,
   installedVersion,
@@ -127,6 +127,7 @@ export default function PluginUpdateDialog({
             version: c.binding?.version,
             commit: c.binding?.commit,
             note: keyedMessage(t, c),
+            added: c.addedComponents ?? [],
           }))}
         >
           {others.map((g) => (
@@ -203,6 +204,8 @@ type Found = {
   version?: string;
   commit?: string;
   note: string;
+  /** What the plugin includes now and did not in the installed version. */
+  added: string[];
 };
 
 /** The dialog's header as on the Skills update page: a tile for the state, then what is happening. */
@@ -337,25 +340,26 @@ function Picking({
               const on = pickedOf(name).length > 0;
               const { moves, shared } = versionMoves(inventory, name, rows);
               const note = rows.find((c) => c.note)?.note;
+              const added = [...new Set(rows.flatMap((c) => c.added))];
               return (
                 <div key={name} className="ss-r items-start py-3">
-                  <Checkbox
-                    size="sm"
-                    hideLabel
-                    label={name}
-                    checked={on}
-                    onChange={(checked) =>
-                      setPicked((prev) => ({ ...prev, [name]: checked ? targetsOf(name) : [] }))
-                    }
-                    className="mt-2"
-                  />
-                  <AgentTile
-                    target={rows.length === 1 ? rows[0].target : undefined}
-                    fallback={<Package size={15} />}
-                    className="mt-0.5"
-                  />
+                  <span className="flex h-[34px] flex-none items-center gap-3">
+                    <Checkbox
+                      size="sm"
+                      hideLabel
+                      label={name}
+                      checked={on}
+                      onChange={(checked) =>
+                        setPicked((prev) => ({ ...prev, [name]: checked ? targetsOf(name) : [] }))
+                      }
+                    />
+                    <AgentTile
+                      target={rows.length === 1 ? rows[0].target : undefined}
+                      fallback={<Package size={15} />}
+                    />
+                  </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    {/* As tall as the icon with its margin, so the first line centers on it. */}
+                    {/* As tall as the icon's box, so the first line centers on it. */}
                     <span className="flex min-h-[34px] items-center gap-2">
                       <span className="font-mono font-semibold">{name}</span>
                       {rows.length === 1 && (
@@ -395,6 +399,7 @@ function Picking({
                         </span>
                       ))}
                     {note && <span className="text-xs text-ink-3">{note}</span>}
+                    <AddedComponents names={added} />
                   </span>
                 </div>
               );

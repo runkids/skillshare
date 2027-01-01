@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -28,22 +29,11 @@ import (
 // Left-right split layout: list on left, detail panel on right.
 // ---------------------------------------------------------------------------
 
-// isAgentBackupEntry returns true if the backup entry name represents an agent backup.
-func isAgentBackupEntry(name string) bool {
-	return strings.HasSuffix(name, "-agents")
-}
-
-// agentBaseTarget returns the base target name by stripping the "-agents" suffix.
-func agentBaseTarget(name string) string {
-	return strings.TrimSuffix(name, "-agents")
-}
-
-// resolveAgentBackupPath resolves the agent target path for a backup entry name,
+// resolveAgentBackupPath resolves the agents folder of a target for a restore,
 // reusing the canonical resolveAgentTargetPath with builtin fallback.
-func resolveAgentBackupPath(targets map[string]config.TargetConfig, entryName string) string {
-	baseName := agentBaseTarget(entryName)
-	tc := targets[baseName] // zero-value is safe — AgentsConfig returns empty, falls through to builtin
-	return resolveAgentTargetPath(tc, config.DefaultAgentTargets(), baseName)
+func resolveAgentBackupPath(targets map[string]config.TargetConfig, target string) string {
+	tc := targets[target] // zero-value is safe — AgentsConfig returns empty, falls through to builtin
+	return resolveAgentTargetPath(tc, config.DefaultAgentTargets(), target)
 }
 
 // restorePhase tracks which screen is active.
@@ -67,16 +57,16 @@ type restoreTargetItem struct {
 }
 
 func (i restoreTargetItem) Title() string {
-	name := i.summary.TargetName
-	if isAgentBackupEntry(name) {
-		return agentBaseTarget(name) + theme.Dim().Render(" agents")
+	e := i.summary.Entry
+	if e.Kind == backup.KindAgents {
+		return e.Target + theme.Dim().Render(" agents")
 	}
-	return name
+	return e.Target
 }
 func (i restoreTargetItem) Description() string {
 	return countNoun(i.summary.BackupCount, "backup") + " · " + timeAgo(i.summary.Latest)
 }
-func (i restoreTargetItem) FilterValue() string { return i.summary.TargetName }
+func (i restoreTargetItem) FilterValue() string { return i.summary.Entry.Name() }
 
 type restoreVersionItem struct {
 	version backup.BackupVersion
@@ -158,12 +148,13 @@ type restoreTUIModel struct {
 	// Target list
 	targetList     list.Model
 	targetItems    []backup.TargetBackupSummary
-	selectedTarget string
+	selectedTarget backup.Entry // zero while no target is open
 
 	// Version list
 	versionList     list.Model
 	versionItems    []backup.BackupVersion
 	selectedVersion *backup.BackupVersion
+	otherFolder     string // the folder selectedVersion was made from, when it is another one
 
 	// Filter (shared between target + version lists)
 	filterText  string
@@ -264,7 +255,7 @@ func (m restoreTUIModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.resultMsg = theme.Danger().Render("✗") + " " + msg.err.Error()
 		} else {
-			m.resultMsg = theme.Success().Render("✓") + fmt.Sprintf(" Restored %s from %s", m.selectedTarget, m.selectedVersion.Label)
+			m.resultMsg = theme.Success().Render("✓") + fmt.Sprintf(" Restored %s from %s", m.selectedTarget.Name(), m.selectedVersion.Label)
 		}
 		return m, nil
 
@@ -325,6 +316,10 @@ func (m restoreTUIModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if m.confirmAction == "delete" {
 				return m.startDelete()
 			}
+			// Enter opened this question; pressed again it must not answer it.
+			if key == "enter" && m.otherFolder != "" {
+				return m, nil
+			}
 			return m.startRestore()
 		case "n", "N", "esc", "q":
 			m.phase = phaseVersionList
@@ -364,7 +359,7 @@ func (m restoreTUIModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.phase == phaseVersionList {
 			m.resultMsg = ""
 			m.phase = phaseTargetList
-			m.selectedTarget = ""
+			m.selectedTarget = backup.Entry{}
 			m.filterText = ""
 			m.filterInput.SetValue("")
 			m.detailScroll = 0
@@ -408,7 +403,7 @@ func (m restoreTUIModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if !ok {
 				break
 			}
-			m.selectedTarget = item.summary.TargetName
+			m.selectedTarget = item.summary.Entry
 			m.filterText = ""
 			m.filterInput.SetValue("")
 			m.detailScroll = 0
@@ -420,9 +415,23 @@ func (m restoreTUIModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				break
 			}
 			m.selectedVersion = &item.version
+			m.resultMsg = ""
+			m.otherFolder = ""
+			if err := m.checkRestore(); err != nil {
+				var other *backup.OtherFolderError
+				if !errors.As(err, &other) {
+					reason := err.Error()
+					var unknown *backup.UnknownKindError
+					if errors.As(err, &unknown) { // one line; the detail pane has the path
+						reason = "Not restored: it may hold " + unknown.Other().String() + " instead"
+					}
+					m.resultMsg = theme.Danger().Render("✗") + " " + reason
+					return m, nil
+				}
+				m.otherFolder = other.From
+			}
 			m.confirmAction = "restore"
 			m.phase = phaseConfirm
-			m.resultMsg = ""
 			return m, computeVersionSizeCmd(item.version.Dir)
 		}
 	}
@@ -462,12 +471,12 @@ func (m restoreTUIModel) activeListIndex() int {
 }
 
 func (m restoreTUIModel) enterVersionPhase() (tea.Model, tea.Cmd) {
-	versions, err := backup.ListBackupVersionsLite(m.backupDir, m.selectedTarget)
+	versions, err := backup.ListBackupVersionsLite(m.backupDir, m.selectedTarget, entryReader(m.targets))
 	if err != nil || len(versions) == 0 {
 		// No versions left — refresh target list and go back
 		m.refreshTargetList()
 		m.phase = phaseTargetList
-		m.selectedTarget = ""
+		m.selectedTarget = backup.Entry{}
 		return m, nil
 	}
 	m.versionItems = versions
@@ -493,35 +502,62 @@ func (m restoreTUIModel) enterVersionPhase() (tea.Model, tea.Cmd) {
 	return m, sizeCmd
 }
 
+// restoreEntry is what the chosen backup holds. An older one listed as agents can
+// be the skills of a target with that whole name.
+func (m restoreTUIModel) restoreEntry() backup.Entry { return m.entryIn(m.selectedVersion.Dir) }
+
+func (m restoreTUIModel) entryIn(versionDir string) backup.Entry {
+	return entryReader(m.targets)(filepath.Dir(versionDir), m.selectedTarget.Name())
+}
+
+// restoreDest is the folder the chosen target restores into, "" when the config
+// has no such target.
+func (m restoreTUIModel) restoreDest() string {
+	e := m.restoreEntry()
+	if e.Kind == backup.KindAgents {
+		return sync.ResolveTargetRoot(resolveAgentBackupPath(m.targets, e.Target), m.agentsSource)
+	}
+	if tc, ok := m.targets[e.Target]; ok {
+		return sync.ResolveTargetRoot(tc.SkillsConfig().Path, m.skillsSource)
+	}
+	return ""
+}
+
+func (m restoreTUIModel) restoreOptions() backup.RestoreOptions {
+	return backup.RestoreOptions{
+		Force:       true,
+		OwnName:     !backupNameShared(m.restoreEntry(), m.targets),
+		OtherFolder: m.otherFolder != "",
+	}
+}
+
+// checkRestore reports what stands in the way of restoring the chosen backup.
+func (m restoreTUIModel) checkRestore() error {
+	dest := m.restoreDest()
+	if dest == "" {
+		return fmt.Errorf("target '%s' not found in config", m.selectedTarget.Name())
+	}
+	return backup.ValidateRestore(filepath.Dir(m.selectedVersion.Dir), m.restoreEntry(), dest, m.restoreOptions())
+}
+
 func (m restoreTUIModel) startRestore() (tea.Model, tea.Cmd) {
 	m.phase = phaseExecuting
-	targetName := m.selectedTarget
+	entry := m.restoreEntry()
 	version := *m.selectedVersion
-	targets := m.targets
 	cfgPath := m.cfgPath
-	skillsSource, agentsSource := m.skillsSource, m.agentsSource
+	destPath, opts := m.restoreDest(), m.restoreOptions()
 
 	cmd := func() tea.Msg {
 		start := time.Now()
 
-		var destPath string
-		if isAgentBackupEntry(targetName) {
-			destPath = sync.ResolveTargetRoot(resolveAgentBackupPath(targets, targetName), agentsSource)
-		} else {
-			if tc, ok := targets[targetName]; ok {
-				destPath = sync.ResolveTargetRoot(tc.SkillsConfig().Path, skillsSource)
-			}
-		}
 		if destPath == "" {
-			return restoreDoneMsg{err: fmt.Errorf("target '%s' not found in config", targetName)}
+			return restoreDoneMsg{err: fmt.Errorf("target '%s' not found in config", entry.Name())}
 		}
 
-		backupPath := filepath.Dir(version.Dir)
-		opts := backup.RestoreOptions{Force: true}
-		err := backup.RestoreToPath(backupPath, targetName, destPath, opts)
+		err := backup.RestoreToPath(filepath.Dir(version.Dir), entry, destPath, opts)
 
 		e := oplog.NewEntry("restore", statusFromErr(err), time.Since(start))
-		e.Args = map[string]any{"target": targetName, "from": version.Label, "via": "tui"}
+		e.Args = map[string]any{"target": entry.Name(), "from": version.Label, "via": "tui"}
 		if err != nil {
 			e.Message = err.Error()
 		}
@@ -534,7 +570,7 @@ func (m restoreTUIModel) startRestore() (tea.Model, tea.Cmd) {
 }
 
 func (m *restoreTUIModel) refreshTargetList() {
-	summaries, _ := backup.ListTargetsWithBackups(m.backupDir)
+	summaries, _ := backup.ListTargetsWithBackups(m.backupDir, entryReader(m.targets))
 	m.targetItems = summaries
 	items := make([]list.Item, len(summaries))
 	for i, s := range summaries {
@@ -571,7 +607,7 @@ func (m restoreTUIModel) startDelete() (tea.Model, tea.Cmd) {
 			err = os.RemoveAll(tsDir)
 		} else {
 			// Other targets exist — remove only this target's subdir
-			err = os.RemoveAll(version.Dir)
+			err = backup.RemoveEntry(version.Dir)
 		}
 
 		return restoreDoneMsg{err: err, action: "delete"}
@@ -598,7 +634,7 @@ func (m *restoreTUIModel) applyRestoreFilter() {
 		}
 		var matched []list.Item
 		for _, s := range m.targetItems {
-			if strings.Contains(strings.ToLower(s.TargetName), needle) {
+			if strings.Contains(strings.ToLower(s.Entry.Name()), needle) {
 				matched = append(matched, restoreTargetItem{summary: s})
 			}
 		}
@@ -667,7 +703,7 @@ func (m restoreTUIModel) View() string {
 		return ""
 	}
 	listView := m.targetList.View()
-	if m.phase != phaseTargetList && m.selectedTarget != "" {
+	if m.phase != phaseTargetList && m.selectedTarget != (backup.Entry{}) {
 		listView = m.versionList.View()
 	}
 	bodyHeight := max(m.termHeight-frameChrome, 6)
@@ -688,12 +724,12 @@ func (m restoreTUIModel) View() string {
 // renderTitleLine renders the target count, or the chosen target and its
 // backup count.
 func (m restoreTUIModel) renderTitleLine() string {
-	if m.selectedTarget == "" {
+	if m.selectedTarget == (backup.Entry{}) {
 		return renderFrameTitle(m.termWidth, "restore", []string{countNoun(len(m.targetItems), "target")}, nil)
 	}
-	name := m.selectedTarget
-	if isAgentBackupEntry(name) {
-		name = agentBaseTarget(name) + " agents"
+	name := m.selectedTarget.Target
+	if m.selectedTarget.Kind == backup.KindAgents {
+		name += " agents"
 	}
 	return renderFrameTitle(m.termWidth, "restore", []string{name, countNoun(len(m.versionItems), "backup")}, nil)
 }
@@ -718,7 +754,7 @@ func (m restoreTUIModel) renderBottom() string {
 	var line string
 	switch {
 	case m.phase == phaseExecuting:
-		verb := "Restoring " + m.selectedTarget + " from "
+		verb := "Restoring " + m.selectedTarget.Name() + " from "
 		if m.confirmAction == "delete" {
 			verb = "Deleting backup "
 		}
@@ -730,7 +766,7 @@ func (m restoreTUIModel) renderBottom() string {
 		if m.confirmAction == "delete" {
 			line = renderConfirmLine(m.termWidth, "Delete backup "+m.selectedVersion.Label+"?", true, "")
 		} else {
-			line = renderConfirmLine(m.termWidth, "Restore "+m.selectedTarget+" from "+m.selectedVersion.Label+"?", false, "")
+			line = renderConfirmLine(m.termWidth, "Restore "+m.selectedTarget.Name()+" from "+m.selectedVersion.Label+"?", false, "")
 		}
 	case m.filtering:
 		line = renderFilterLine(m.termWidth, m.filterInput.View(), m.matchCount)
@@ -762,6 +798,9 @@ func (m restoreTUIModel) confirmNote() string {
 	what := countNoun(v.SkillCount, "skill") + " · " + size
 	if m.confirmAction == "delete" {
 		return what + " · cannot be undone"
+	}
+	if m.otherFolder != "" {
+		return "made from another folder, " + shortenPath(m.otherFolder) + " · replaces what is in " + shortenPath(m.restoreDest()) + " now"
 	}
 	return what + " · replaces what is in the target now"
 }
@@ -840,16 +879,16 @@ func (m restoreTUIModel) renderTargetDetail(s backup.TargetBackupSummary) string
 		b.WriteString("\n")
 	}
 
-	b.WriteString(theme.Primary().Bold(true).Render(s.TargetName))
+	b.WriteString(theme.Primary().Bold(true).Render(s.Entry.Name()))
 	b.WriteString("\n\n")
 
-	if isAgentBackupEntry(s.TargetName) {
-		agentPath := resolveAgentBackupPath(m.targets, s.TargetName)
+	if s.Entry.Kind == backup.KindAgents {
+		agentPath := resolveAgentBackupPath(m.targets, s.Entry.Target)
 		if agentPath != "" {
 			row("Path", shortenPath(agentPath))
 			row("Status", describeTargetState(sync.ResolveTargetRoot(agentPath, m.agentsSource)))
 		}
-	} else if t, ok := m.targets[s.TargetName]; ok {
+	} else if t, ok := m.targets[s.Entry.Target]; ok {
 		sc := t.SkillsConfig()
 		row("Path", shortenPath(sc.Path))
 		if sc.Mode != "" {
@@ -865,7 +904,7 @@ func (m restoreTUIModel) renderTargetDetail(s backup.TargetBackupSummary) string
 
 	// Preview skills from latest backup — read directory directly instead of
 	// calling ListBackupVersions (which would walk all versions + dirSize).
-	latestDir := filepath.Join(m.backupDir, s.Latest.Format("2006-01-02_15-04-05"), s.TargetName)
+	latestDir := filepath.Join(m.backupDir, s.Latest.Format("2006-01-02_15-04-05"), s.Entry.Name())
 	if skillEntries, err := os.ReadDir(latestDir); err == nil {
 		var skillNames []string
 		for _, se := range skillEntries {
@@ -918,17 +957,22 @@ func (m restoreTUIModel) renderVersionDetail(v backup.BackupVersion) string {
 	b.WriteString(theme.Primary().Bold(true).Render(v.Label))
 	b.WriteString("\n\n")
 	row("Taken", timeAgo(v.Timestamp))
+	row("Holds", m.entryIn(v.Dir).String())
 	row("Skills", fmt.Sprintf("%d", v.SkillCount))
 	if v.TotalSize >= 0 {
 		row("Size", formatBytes(v.TotalSize))
 	} else {
 		row("Size", theme.Dim().Render("calculating…"))
 	}
+	if v.MadeFrom != "" {
+		row("Made from", shortenPath(v.MadeFrom))
+	}
+	row("Saved in", shortenPath(v.Dir))
 
 	var diffPath string
-	if isAgentBackupEntry(m.selectedTarget) {
-		diffPath = resolveAgentBackupPath(m.targets, m.selectedTarget)
-	} else if t, ok := m.targets[m.selectedTarget]; ok {
+	if e := m.entryIn(v.Dir); e.Kind == backup.KindAgents {
+		diffPath = resolveAgentBackupPath(m.targets, e.Target)
+	} else if t, ok := m.targets[e.Target]; ok {
 		diffPath = t.SkillsConfig().Path
 	}
 	if diffPath != "" {
@@ -938,7 +982,7 @@ func (m restoreTUIModel) renderVersionDetail(v backup.BackupVersion) string {
 			b.WriteString(theme.Primary().Bold(true).Render("Compared with the target now"))
 			b.WriteString("\n")
 			if len(common) > 0 {
-				row("Same", countNoun(len(common), "skill"))
+				row("In both", countNoun(len(common), "skill")+theme.Dim().Render(" · edits are not compared"))
 			}
 			if len(added) > 0 {
 				b.WriteString(theme.Dim().Width(10).Render("Brings"))
@@ -960,7 +1004,8 @@ func (m restoreTUIModel) renderVersionDetail(v backup.BackupVersion) string {
 			}
 		} else if len(common) > 0 {
 			b.WriteString("\n")
-			b.WriteString(theme.Success().Render("✓") + " Same skills as the target now")
+			b.WriteString(theme.Success().Render("✓") + " Same skill names as the target now")
+			b.WriteString(theme.Dim().Render("\n  Edits are not compared; a restore replaces them"))
 			b.WriteString("\n")
 		}
 	}

@@ -15,8 +15,8 @@ import { hooksApi, type HookPlan } from '../../api/hooks';
 import { mcpApi, type MCPPlan } from '../../api/mcp';
 import { formatAgentDisplayName } from '../../lib/resourceNames';
 import { shortenHome } from '../../lib/paths';
-import { groupByFile as hookFiles } from '../hooks/hooksView';
-import { groupByFile, projectOf, type MCPChange } from '../mcp/mcpView';
+import { groupByFile as hookFiles, hookMessage } from '../hooks/hooksView';
+import { describeMessage, groupByFile, projectOf, type MCPChange } from '../mcp/mcpView';
 
 export type Part = 'skill' | 'agent' | 'extra' | 'mcp' | 'hooks';
 export type RowIcon = 'add' | 'adopt' | 'update' | 'remove' | 'kept' | 'conflict';
@@ -25,13 +25,15 @@ export interface ChangeRow {
   key: string;
   part: Part;
   name: string;
+  /** The agent's file in the source, when `name` is its converted file */
+  source?: string;
   icon: RowIcon;
   /** i18n key, or null when `detail` is backend text shown as is */
   text: string | null;
   detail?: string;
   /** False for rows sync leaves alone (kept local copies, conflicts) */
   counts: boolean;
-  /** Edited inside the target: sync keeps it unless Force is on */
+  /** Edited inside the target, or its source folder is empty: sync keeps it unless Force is on */
   edited?: boolean;
   /** A copy whose files differ from the source: the name (an extra's file) its changes are asked for by */
   diff?: string;
@@ -54,12 +56,20 @@ export interface ChangeGroup {
   rows: ChangeRow[];
 }
 
+/** The server's reason (FolderLinkReason) for an agents or extras folder that left symlink mode and is still one link. */
+const FOLDER_LINK = 'still a link to the whole source folder';
+
 /** The server's reason (CopyToLinkReason) for a copy left by copy mode that a merge sync turns into a link. */
 const COPY_TO_LINK = 'copy mode copy (sync replaces with link)';
 /** The server's reason for a copy whose files differ from the source. */
 const CONTENT_CHANGED = 'content changed';
+/** EditedCopyReason is also appended to rename previews, where the old path still holds the copy. */
+const EDITED_COPY = 'edited copy or unverifiable contents (sync --force to replace)';
 
-/** Something sync replaces only with force; a symlink-mode folder linking elsewhere says so. */
+/** The start of the server's reasons (ForeignLinkReason, ForeignAgentLinkReason, ForeignExtraLinkReason) for a link of the user's own that sync keeps. */
+const FOREIGN_LINK = /^link (from another tool|that leads elsewhere)/;
+
+/** Something sync replaces only with force; a link that leads elsewhere says so. */
 const editedRow = (force: boolean, elsewhere = false) =>
   ({
     icon: force ? 'update' : 'kept',
@@ -73,6 +83,38 @@ const editedRow = (force: boolean, elsewhere = false) =>
     counts: force,
     edited: true,
   }) as const;
+
+/** What sync keeps because its source folder is empty, gone or cannot be read, or null for any other item. */
+const keptFolderRow = (item: string, reason = '', force: boolean) => {
+  if (item === '(empty source folder)')
+    return {
+      name: /([^\\/]+), which is empty/.exec(reason)?.[1] ?? item,
+      icon: force ? 'remove' : 'kept',
+      text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
+      detail: reason,
+      counts: force,
+      edited: true,
+    } as const;
+  if (item === '(missing source folder)')
+    return {
+      name: /([^\\/]+), which no longer exists/.exec(reason)?.[1] ?? item,
+      icon: force ? 'remove' : 'kept',
+      text: force ? 'sync.row.forceMissingFolder' : 'sync.row.missingFolder',
+      detail: reason,
+      counts: force,
+      edited: true,
+    } as const;
+  // Force removes nothing here either: what the folder holds is unknown.
+  if (item === '(unreadable source folder)')
+    return {
+      name: /([^\\/]+), which cannot be read/.exec(reason)?.[1] ?? item,
+      icon: 'kept',
+      text: 'sync.row.unreadableFolder',
+      detail: reason,
+      counts: false,
+    } as const;
+  return null;
+};
 
 const flatKey = (name: string) => name.replace(/\//g, '__').replace(/\.md$/i, '');
 
@@ -100,11 +142,17 @@ export function resourceGroups(
       const part = item.kind === 'agent' ? 'agent' : 'skill';
       if (!parts.has(part) || item.action === 'local') continue;
       const copy = (part === 'agent' ? target?.agentMode : target?.mode) === 'copy';
-      const warning = item.skill === '(target naming)' || item.skill === '(skill selection)';
+      const keptFolder = keptFolderRow(item.skill, item.reason, force);
+      const warning =
+        item.skill === '(target naming)' ||
+        item.skill === '(sync manifest)' ||
+        item.skill === '(skill selection)' ||
+        !!keptFolder;
       const row = {
         key: `${d.target}/${part}/${item.skill}${warning ? `/${item.reason}` : ''}`,
         part,
         name: part === 'agent' ? formatAgentDisplayName(item.skill) : item.skill,
+        ...(item.source && { source: item.source }),
       } as const;
       // A kept item: a local folder holds the new name, so sync keeps the old entry, with or without force.
       if (item.skill === '(skill selection)')
@@ -115,15 +163,26 @@ export function resourceGroups(
           text: 'sync.skipped.ambiguousVariant',
           counts: false,
         });
+      else if (keptFolder) rows.push({ ...row, ...keptFolder });
+      else if (item.reason === FOLDER_BLOCKS)
+        rows.push({ ...row, icon: 'kept', text: 'sync.row.extraFolderInPlace', counts: false });
       else if (warning || item.action === 'kept')
         rows.push({ ...row, icon: 'kept', text: null, detail: item.reason, counts: false });
+      else if (item.reason === FOLDER_LINK)
+        rows.push({
+          ...row,
+          name: target?.agentPath ?? item.skill,
+          icon: 'update',
+          text: 'sync.row.folderUnlink',
+          counts: true,
+        });
       else if (item.skill === '(entire directory)')
         rows.push({
           ...row,
-          name: target?.path ?? item.skill,
-          icon: 'add',
-          text: 'sync.row.folder',
-          counts: true,
+          name: (part === 'agent' ? target?.agentPath : target?.path) ?? item.skill,
+          ...(part === 'agent' && item.action === 'skip'
+            ? editedRow(force, FOREIGN_LINK.test(item.reason ?? ''))
+            : { icon: 'add', text: 'sync.row.folder', counts: true }),
         });
       else if (item.action === 'link')
         rows.push({
@@ -135,6 +194,15 @@ export function resourceGroups(
               ? 'sync.row.newCopy'
               : 'sync.row.newLink',
           counts: true,
+        });
+      else if (item.action === 'update' && item.reason?.endsWith(', ' + EDITED_COPY))
+        rows.push({
+          ...row,
+          icon: 'update',
+          text: force ? 'sync.row.forceReplace' : null,
+          detail: item.reason,
+          counts: true,
+          edited: true,
         });
       else if (item.action === 'update')
         rows.push({
@@ -150,6 +218,14 @@ export function resourceGroups(
           // Only a copy is reported with this reason, including an agent copied where file links are unavailable.
           ...(item.reason === CONTENT_CHANGED && { diff: item.skill }),
         });
+      else if (item.reason === 'edited copy or unverifiable contents (sync --force to remove)')
+        rows.push({
+          ...row,
+          icon: force ? 'remove' : 'kept',
+          text: force ? 'sync.row.prune' : 'sync.row.kept',
+          counts: force,
+          edited: true,
+        });
       else if (item.action === 'prune')
         rows.push({
           ...row,
@@ -159,7 +235,12 @@ export function resourceGroups(
             : 'sync.row.prune',
           counts: true,
         });
-      else if (item.action === 'skip') rows.push({ ...row, ...editedRow(force) });
+      else if (item.action === 'skip')
+        rows.push({
+          ...row,
+          ...editedRow(force, FOREIGN_LINK.test(item.reason ?? '')),
+          ...(item.reason === EDITED_COPY && { diff: item.skill }),
+        });
     }
     if (rows.length)
       groups.push({
@@ -177,19 +258,69 @@ export function resourceGroups(
 
 // A regular file where a link belongs, or a copy that differs, is only overwritten with force (syncOneExtraFile).
 const EXTRA_EDITED = new Set(['not a symlink', 'content differs']);
+/** The server's reason for a copy it could not read or compare: kept like an edited one, with no file to compare. */
+const UNREADABLE = 'cannot compare contents';
+/** The server's reason for an empty folder where a file belongs: only force replaces it. */
+const FOLDER_IN_PLACE = 'a folder is in its place';
+/** The server's reason for a folder of the user's where a file belongs: no sync replaces it. */
+const FOLDER_BLOCKS = 'a folder is in its place; move it out first';
+/** The server's reason for an unedited copy of sync's own: a plain sync replaces it. */
+const OUTDATED_COPY = 'outdated copy made by sync';
+/** The server's reason for removing a file that a filter leaves out or flatten puts elsewhere. */
+const LEFT_OUT = 'still in source, but no longer goes here';
 /** The extras reason and status for a symlink-mode folder of the user's own files: sync refuses it even with force. */
 export const HOLDS_OWN_FILES = 'holds files skillshare did not place';
+/** The server's reasons for a file no sync writes, even with force, and what the row says. */
+const EXTRA_BLOCKED: Record<string, string | undefined> = {
+  [HOLDS_OWN_FILES]: 'sync.row.extraHoldsOwnFiles',
+  [FOLDER_BLOCKS]: 'sync.row.extraFolderInPlace',
+  'overlaps its own source; use a different source or target folder': 'sync.row.extraOwnSource',
+  'a link to a folder is not copied; use merge mode, or a real folder in the source':
+    'sync.row.extraFolderLink',
+  'its source is not a file that can be read': 'sync.row.extraSourceFile',
+};
+/** Whether a plain sync leaves the file undelivered until the user moves something or uses force. */
+export const extraUndelivered = (reason: string) =>
+  reason === FOLDER_IN_PLACE || !!EXTRA_BLOCKED[reason];
 /** The server's reason for a symlink-mode folder that links elsewhere. */
 const LINKED_ELSEWHERE = 'linked elsewhere';
+const linksElsewhere = (reason: string) => reason === LINKED_ELSEWHERE || FOREIGN_LINK.test(reason);
 /**
  * Whether sync writes a file to compare: a copy, a file standing in a link's place, a single file's
- * drift. A wrong link is relinked and a block edited by hand is refused, so neither has one; a
+ * drift. A wrong link is kept or relinked, and a block edited by hand is refused, so neither has one; a
  * symlink-mode folder is linked as a whole, so it has no file either.
  */
 const extraDiffs = (reason: string, mode: string) =>
-  (EXTRA_EDITED.has(reason) && mode !== 'symlink') ||
+  ((EXTRA_EDITED.has(reason) || reason === OUTDATED_COPY) && mode !== 'symlink') ||
   (reason === 'drift' && !['merge', 'symlink'].includes(mode)) ||
   (reason === 'modified' && ['merge', 'symlink', 'copy'].includes(mode));
+
+const extraRow = (i: ExtraDiffResult['items'][number], force: boolean) => {
+  const kept = keptFolderRow(i.file, i.reason, force);
+  if (kept) return kept;
+  const blocked = EXTRA_BLOCKED[i.reason];
+  if (blocked) return { icon: 'kept', text: blocked, counts: false } as const;
+  if (i.action === 'prune')
+    return {
+      icon: 'remove',
+      text: i.reason === LEFT_OUT ? 'sync.row.pruneLeftOut' : 'sync.row.prune',
+      counts: true,
+    } as const;
+  if (i.reason === FOLDER_IN_PLACE)
+    return {
+      icon: force ? 'update' : 'kept',
+      text: force ? 'sync.row.extraUpdate' : 'sync.row.extraFolderInPlace',
+      counts: force,
+      edited: true,
+    } as const;
+  if (linksElsewhere(i.reason) || EXTRA_EDITED.has(i.reason) || i.reason === UNREADABLE)
+    return editedRow(force, linksElsewhere(i.reason));
+  if (i.reason === FOLDER_LINK)
+    return { icon: 'update', text: 'sync.row.folderUnlink', counts: true } as const;
+  return i.action === 'update'
+    ? ({ icon: 'update', text: 'sync.row.extraUpdate', counts: true } as const)
+    : ({ icon: 'add', text: 'sync.row.extraCreate', counts: true } as const);
+};
 
 export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGroup[] {
   return diffs
@@ -212,23 +343,12 @@ export function extraGroups(diffs: ExtraDiffResult[], force: boolean): ChangeGro
               counts: false,
             }
           : {
-              key: `${d.name}/${d.target}/${i.file}`,
+              // A folder extra can keep files for several empty source folders, all under one name.
+              key: `${d.name}/${d.target}/${i.file}${i.action === 'skip' ? `/${i.reason}` : ''}`,
               part: 'extra',
               name: i.file,
               ...(extraDiffs(i.reason, d.mode) && { diff: i.file }),
-              ...(i.reason === HOLDS_OWN_FILES
-                ? ({
-                    icon: 'kept',
-                    text: 'sync.row.extraHoldsOwnFiles',
-                    counts: false,
-                  } as const)
-                : i.reason === LINKED_ELSEWHERE || EXTRA_EDITED.has(i.reason)
-                  ? editedRow(force, i.reason === LINKED_ELSEWHERE)
-                  : {
-                      icon: i.action === 'update' ? 'update' : 'add',
-                      text: i.action === 'update' ? 'sync.row.extraUpdate' : 'sync.row.extraCreate',
-                      counts: true,
-                    }),
+              ...extraRow(i, force),
             },
       ),
     }));
@@ -521,6 +641,12 @@ export const countEdited = (groups: ChangeGroup[]) =>
 export const MCP_CHANGED = 'mcp-changed';
 /** Thrown when the hooks plan no longer matches the one on screen. */
 export const HOOKS_CHANGED = 'hooks-changed';
+/** Why a sync stopped, in words to show. */
+export function runErrorText(t: (key: string) => string, err: unknown) {
+  const { message } = err as Error;
+  if (message === MCP_CHANGED) return t('sync.mcpChanged');
+  return message === HOOKS_CHANGED ? t('sync.hooksChanged') : message;
+}
 
 /** The plan's changes for one mcp.projects root. */
 export const projectChanges = (plan: MCPPlan | null | undefined, root: string) =>
@@ -599,7 +725,12 @@ export interface SyncFailure {
   error: string;
   /** A symlink points elsewhere; Force replaces it */
   conflict?: boolean;
+  /** The target kept its own edits; Force discards them */
+  local_edits?: boolean;
 }
+
+/** Whether syncing again with Force would get past this failure. */
+export const forceFixes = (f: SyncFailure) => !!(f.conflict || f.local_edits);
 
 // OS error texts (Go's syscall messages) and the explanation each gets; read-only first, as it also denies writes.
 const KNOWN_ERRORS: [string, string][] = [
@@ -618,6 +749,8 @@ export function failureExplanation(f: SyncFailure): string | null {
   if (f.part === 'config') return 'sync.result.why.config';
   if (f.conflict) return 'sync.result.why.conflict';
   const error = f.error.toLowerCase();
+  // The explanations are about the target's folder.
+  if (error.includes('source is not a directory')) return null;
   return KNOWN_ERRORS.find(([text]) => error.includes(text))?.[1] ?? null;
 }
 
@@ -691,8 +824,15 @@ export async function runSync(run: SyncRun) {
     }
   }
   const failures: SyncFailure[] = (resources?.failed ?? []).map(
-    ({ target, part, error, conflict }) => ({ target, part, error, conflict }),
+    ({ target, part, error, conflict, local_edits }) => ({
+      target,
+      part,
+      error,
+      conflict,
+      local_edits,
+    }),
   );
+  const extraWarnings: string[] = [];
   if (run.extras) {
     const extras = await api.syncExtras({
       force: run.force,
@@ -702,6 +842,7 @@ export async function runSync(run: SyncRun) {
       for (const t of e.targets) {
         const error = t.error || t.errors?.join('; ');
         if (error) failures.push({ target: t.target, part: 'extra', extra: e.name, error });
+        for (const w of t.warnings ?? []) extraWarnings.push(`${e.name} → ${t.target}: ${w}`);
       }
     }
   }
@@ -709,11 +850,21 @@ export async function runSync(run: SyncRun) {
     if (run.project) await mcpApi.syncProject(run.project.path, await recheck());
     else await mcpApi.configure({}, await recheck(), true);
   }
+  let hookWarnings: string[] | undefined;
   if (reviewedHooks) {
-    if (run.project) await hooksApi.syncProject(run.project.path, await recheckHooks());
-    else await hooksApi.configure({}, await recheckHooks(), true);
+    const revision = await recheckHooks();
+    const { plan } = run.project
+      ? await hooksApi.syncProject(run.project.path, revision)
+      : await hooksApi.configure({}, revision, true);
+    hookWarnings = plan?.warnings;
   }
-  return { resources, failures, ...(listingError && { listingError }) };
+  return {
+    resources,
+    failures,
+    ...(extraWarnings.length > 0 && { extraWarnings }),
+    ...(hookWarnings && { hookWarnings }),
+    ...(listingError && { listingError }),
+  };
 }
 
 /** Each independent remedy needed for the skipped skills. */
@@ -727,4 +878,30 @@ export function skippedHintKeys(d: DiffTarget) {
     keys.push('sync.skipped.hintSelection' as const);
   if (d.sharedNameSkippedCount) keys.push('sync.skipped.hintSharedName' as const);
   return keys;
+}
+
+/** Reasons the status mark already says; a row shows only the ones that add something. */
+const IMPLIED = new Set([
+  'sync.row.newLink',
+  'sync.row.newCopy',
+  'sync.row.updateLink',
+  'sync.row.updateCopy',
+  'sync.row.prune',
+  'sync.row.extraCreate',
+  'sync.row.extraUpdate',
+  'sync.row.mcp.add',
+  'sync.row.mcp.update',
+  'sync.row.mcp.remove',
+  'sync.row.hooks.add',
+  'sync.row.hooks.update',
+  'sync.row.hooks.remove',
+]);
+
+/** Why a row changes, when its status mark does not already say it. */
+export function rowReason(t: (key: string) => string, r: ChangeRow) {
+  if (r.text && !IMPLIED.has(r.text)) return t(r.text);
+  if (!r.detail) return '';
+  if (r.part === 'mcp') return describeMessage(t, r.detail);
+  if (r.part === 'hooks') return hookMessage(t, r.detail);
+  return r.detail;
 }

@@ -54,6 +54,13 @@ func IsTrackedCheckout(path string) bool {
 	return utils.IsTrackedRepoDir(filepath.Base(path)) && IsGitRepo(path)
 }
 
+// IsAgentCheckout is IsTrackedCheckout as agent discovery sees it: the agents of
+// a worktree or submodule, whose .git is a file, count as local files.
+func IsAgentCheckout(path string) bool {
+	info, err := os.Stat(filepath.Join(path, ".git"))
+	return err == nil && info.IsDir() && IsTrackedCheckout(path)
+}
+
 // TrackedAncestor returns the slash path of the first tracked checkout above
 // the last element of rel, a slash path below sourceDir. A checkout behind a
 // link the policy follows is the user's own and does not count.
@@ -73,11 +80,14 @@ func TrackedAncestor(sourceDir, rel string, follow *sourcewalk.Follow) (string, 
 // Remote tracked-repo clones can take longer in constrained CI/Docker networks.
 const gitCommandTimeout = 180 * time.Second
 
-// gitCommand creates an exec.Cmd for git with GIT_TERMINAL_PROMPT=0
-// to prevent interactive credential prompts that hang CLI spinners and web UI.
+// gitCommand creates an exec.Cmd for git with LC_ALL=C (so WrapGitError
+// matches English diagnostics regardless of system locale) and
+// GIT_TERMINAL_PROMPT=0 to prevent interactive credential prompts that hang
+// CLI spinners and web UI.
 func gitCommand(ctx context.Context, args ...string) *exec.Cmd {
 	cmd := gitenv.CommandContext(ctx, args...)
 	cmd.Env = append(cmd.Env,
+		"LC_ALL=C",
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=",
 		"SSH_ASKPASS=",
@@ -105,6 +115,21 @@ func UsedTokenAuth(extraEnv []string) bool {
 	return false
 }
 
+// gitAskedForLogin matches git finding no login for an address. After a refused
+// one it says "Authentication failed" instead.
+var gitAskedForLogin = regexp.MustCompile(`could not read (?:Username|Password) for '([^']+)'`)
+
+// UnsentTokenHint explains why git never sent the token it was given (see
+// authEnv), or returns "" when stderr does not say so.
+func UnsentTokenHint(stderr string) string {
+	m := gitAskedForLogin.FindStringSubmatch(stderr)
+	if m == nil {
+		return ""
+	}
+	return "the token was not sent to " + m[1] + "\n" +
+		"It goes only to the address in the repository URL: if a redirect or an insteadOf rule changed it, put the new one in the URL. Git must be 2.31 or later."
+}
+
 // Git translates progress labels, but keeps the percentage and object counts.
 // The remote also emits two summaries without percentages.
 var gitProgressLine = regexp.MustCompile(`(?m)^((remote: )?[^:\n]+: +[0-9]{1,3}% \([0-9]+/[0-9]+\)|` +
@@ -122,6 +147,9 @@ func WrapGitError(stderr string, err error, tokenAuthAttempted bool) error {
 	}
 	if IsAuthError(s) {
 		if tokenAuthAttempted {
+			if hint := UnsentTokenHint(s); hint != "" {
+				return fmt.Errorf("authentication failed — %s\n       %s", strings.ReplaceAll(hint, "\n", "\n       "), s)
+			}
 			return fmt.Errorf("authentication failed — token rejected, check permissions and expiry\n       %s", s)
 		}
 		return fmt.Errorf("authentication required — options:\n"+
@@ -177,7 +205,52 @@ func lfsHint(stderr string) string {
 // line reads plainly. The source is the user's input, with any credentials removed.
 func downloadError(source *Source, err error) error {
 	name, _ := RedactRepoURL(sanitizeTokens(source.Raw))
-	return fmt.Errorf("could not download %s\n       %w", name, err)
+	return fmt.Errorf("could not download %s\n       %w", name, NameRefusedLogin(source.Raw, err))
+}
+
+// ErrLoginRefused is a download that failed with the login its own URL holds.
+// Git does not replace its password with one from a credential helper, so the
+// usual advice cannot help.
+var ErrLoginRefused = errors.New("the login in the source URL did not work. To use your own access, install from the URL without the login; if it is already installed, repeat its options, such as --track or --into, and add --force, which discards local changes")
+
+// NameRefusedLogin puts ErrLoginRefused before err, a failed download of
+// repoURL, when that is the reason. With only a user name in the URL, git asks
+// a credential helper as usual.
+func NameRefusedLogin(repoURL string, err error) error {
+	if _, login := cutLogin(repoURL); !strings.Contains(login, ":") || !IsAuthError(err.Error()) {
+		return err
+	}
+	return fmt.Errorf("%w\n       %w", ErrLoginRefused, err)
+}
+
+// NameRefusedOriginLogin is NameRefusedLogin for the origin of a checkout. It
+// reads the URL as configured: a login that insteadOf adds is not the source's.
+func NameRefusedOriginLogin(repoPath string, err error) error {
+	return NameRefusedLogin(configuredOrigin(repoPath), err)
+}
+
+// OriginToRecord returns the origin of a checkout for the install record, or ""
+// without one. It is the URL behind an insteadOf alias, which other machines do
+// not have, but never a login that such a rule only adds.
+func OriginToRecord(repoPath string) string {
+	origin, configured := getRemoteURL(repoPath), configuredOrigin(repoPath)
+	if SameSource(origin, configured) {
+		return configured
+	}
+	return origin
+}
+
+// clonedFrom reports whether the checkout's origin is cloneURL, as configured
+// or as an insteadOf rule rewrites it.
+func clonedFrom(repoPath, cloneURL string) bool {
+	return sameCloneURL(cloneURL, getRemoteURL(repoPath)) || sameCloneURL(cloneURL, configuredOrigin(repoPath))
+}
+
+func configuredOrigin(repoPath string) string {
+	cmd := gitCommand(context.Background(), "config", "--get", "remote.origin.url")
+	cmd.Dir = repoPath
+	origin, _ := cmd.Output()
+	return strings.TrimSpace(string(origin))
 }
 
 // gitRemoteReadFatal is git's generic message when the transport (usually ssh)

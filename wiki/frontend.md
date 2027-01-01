@@ -7,8 +7,9 @@ Use when changing React components, pages, CSS, responsive layouts, interactions
 1. Decide whether the target is the dashboard or public website; they use different visual languages.
 2. Search neighboring pages/components and existing tokens/classes before creating anything new.
 3. Preserve data, loading, error, empty, keyboard, and accessibility states.
-4. Build and test inside the devcontainer, then capture and inspect screenshots for visual changes.
-5. Check Clean/Playful/Custom × light/dark for the dashboard, and light/dark plus affected breakpoints for the website.
+4. For motion that explains, load `motion`.
+5. Build and test inside the devcontainer, then capture and inspect screenshots for visual changes.
+6. Check Clean/Playful/Custom × light/dark for the dashboard, and light/dark plus affected breakpoints for the website.
 
 ## Dashboard Sources of Truth
 
@@ -35,20 +36,23 @@ Operation hooks such as `useResourceToggle` and `useResourceMove` own requests a
 
 - Use `ss-wrap animate-page-in` on the page root and place `PageHeader` first.
 - Prefer `ss-list` and `ss-r` for lists, `ss-note bad` for errors, and `EmptyState` for empty states.
-- Use existing shared components such as `Button`, `IconButton`, `Card`, `DialogShell`, `ConfirmDialog`, `Input`, `Select`, `Checkbox`, `Pagination`, and `Tooltip`.
+- Reuse `Button`, `IconButton`, `Card`, `DialogShell`, `ConfirmDialog`, `Input`, `DateField`, `Select`, `Checkbox`, `Pagination`, and `Tooltip`.
 - Route destructive actions through `ConfirmDialog`; never use `window.confirm()`.
+- Give a dialog no subtitle unless it is needed.
 - Use `lucide-react` icons. Use `AgentIcon` for real agents/tools rather than emoji or generic icons.
 - Icon-only controls require accessible names, and interactive targets must be at least 24 px.
 - Route user-visible strings through `useT()`. Preserve existing English technical labels for status, mode, and kind values. Choose between a counted sentence's `.one` and `.other` keys with `plural(key, count)` from `ui/src/i18n`. Tests fail on a key that is not in `en.json`, whether the dashboard or `internal/plugin` refers to it; `ui/src/i18n/README.md` describes them and their escape hatch.
 - Use existing TanStack Query keys, client helpers, and stale-time patterns. Write no key literal outside `queryKeys.ts`. After a mutation, call `invalidate` with the event that happened; do not list keys or call `invalidateQueries` in a page. A new kind of change gets a new event and a row in `queryEvents.test.ts`.
 
-Below 768 px, the dashboard shell replaces the fixed sidebar with a navigation button and a `DialogShell` menu, and reduces page padding. The menu shares the desktop navigation and closes before link or keyboard navigation attempts (including blocked unsaved edits), on Escape or backdrop click, or when switching to desktop width. Update rows put their actions and status below the resource name on mobile; row actions never wait for hover. Skills and Agents tabs scroll horizontally when needed. The language picker stays within the viewport and scrolls in short windows; the mobile tour omits the hidden sidebar shortcut step.
+New features and complex screens may need a film: `feature-guide`.
 
-Do not run an unconfigured Prettier in `ui/` because it creates broad unrelated diffs. When Tailwind utilities conflict with the `ss-*` component layer, inspect the cascade before adding more complex selectors.
+Below 768 px, the dashboard shell replaces the fixed sidebar with a navigation button and a `DialogShell` menu, and reduces page padding. The menu shares the desktop navigation and closes before link or keyboard navigation attempts (including blocked unsaved edits), on Escape or backdrop click, or when switching to desktop width. Update rows put their actions and status below the resource name on mobile; row actions never wait for hover. Skills and Agents tabs scroll horizontally when needed. The language picker stays within the viewport and scrolls in short windows.
 
-The skill/agent editor uses `yaml` to read and write frontmatter, including escaped strings, block scalars and nested flow metadata. Description prose uses folded block style when needed; repeated edits preserve its value and nested metadata. Unedited frontmatter stays verbatim, and a file with no header the editor can parse is saved as its text alone, with no header added, until the form is edited. The legacy parser remains a fallback for non-YAML headers. Custom root and metadata mappings and lists containing mappings or nested lists are shown as read-only JSON; scalar lists remain editable.
+Do not run an unconfigured Prettier in `ui/`; it rewrites unrelated files. When Tailwind utilities conflict with the `ss-*` component layer, inspect the cascade before adding more complex selectors.
 
-Dirty skill/agent frontmatter saves retain unchanged integer values from the original YAML header, including integers beyond JavaScript's safe range, and the trailing zeros of unchanged decimals such as `version: 1.10`; the form, JSON view and YAML preview use ordinary JavaScript values and may display rounded integers or `1.1`. Editing such a field can save the rounded value; the save confirmation diff shows the pending file content.
+The skill/agent editor reads frontmatter with `yaml`. A save (`ui/src/lib/frontmatterEdit.ts`) changes only the lines of the edited fields, so an undone edit leaves a tracked repository clean. A header that is not valid YAML (read by the legacy parser), or whose edited text would not read back as the edited values, is rewritten whole. Within one page session, undoing an edit after a save also restores the original text. A file with no header the editor can parse gets none until the form is edited. Switching `disable-model-invocation` off removes the line unless the file said something else at first. Mappings and lists containing mappings or lists are read-only JSON; scalar lists remain editable.
+
+Unchanged numbers keep their digits, including integers beyond JavaScript's safe range and `version: 1.10`; the form and JSON view may display them rounded, and editing such a field can save the rounded value. The YAML view and the save confirmation diff show the pending file content.
 
 The config editor's Beautify and Save actions organize top-level YAML sections: sources and default settings, targets, skills, agents, extras, MCP, plugins, hooks, other settings, ignore, and audit. Sections have blank lines between them; nested mappings and lists retain their order, and unknown keys remain in their original relative order at the end. Comments and anchors are preserved; the `yaml-language-server` schema directive stays at the top of the document, including when repairing a previously misplaced directive. If reordering would change an alias reference, the original section order is retained.
 
@@ -80,8 +84,8 @@ This topic also loads `website/AGENTS.md` for website-specific commands, structu
 
 Run all package commands inside the devcontainer. Select checks according to scope:
 
-- Dashboard (`ui/`): `pnpm lint` runs the fast Oxlint checks. Before submitting, run `pnpm lint:typed` (Oxlint with the tsrs backend; CI fails on errors) and `pnpm format:check` (Oxfmt). Use `pnpm format` to apply formatting. Run targeted Vitest tests and `pnpm build` (tsrs typecheck followed by Vite); inspect screenshots for visual changes.
+- Dashboard (`ui/`): `pnpm lint` runs the fast Oxlint checks. Before submitting, run `pnpm lint:typed` (Oxlint with the tsrs backend) and `pnpm format:check` (Oxfmt); CI runs both and all tests. Use `pnpm format` to apply formatting. Run targeted Vitest tests and `pnpm build` (tsrs typecheck followed by Vite); inspect screenshots for visual changes.
 - Website: `pnpm run typecheck` and `pnpm run build`; the build validates broken links.
 - API-connected UI: compare `internal/server/server.go` routes, handler tests, and client types.
 
-Report the themes, modes, and viewport sizes inspected, plus any visual verification that could not be performed.
+Report the themes, modes and viewport sizes inspected, and what was not checked.

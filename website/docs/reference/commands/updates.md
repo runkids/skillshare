@@ -23,7 +23,7 @@ skillshare updates --json      # Read the saved and effective preference
 | Option | Description |
 |--------|-------------|
 | `on` / `off` | Save the global preference |
-| `check` | Check the CLI version now, bypassing the preference and version cache |
+| `check` | Check the CLI version now, bypassing the preference and version cache, and cache the answer |
 | `--json` | Output JSON |
 | `--help`, `-h` | Show help |
 

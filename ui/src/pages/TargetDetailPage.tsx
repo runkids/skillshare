@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react';
+import { targetDisplay } from '../lib/targetDisplay';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownToLine,
   Bot,
   CirclePause,
+  Gauge,
   Info,
   Plus,
   Puzzle,
   Target as TargetIcon,
+  Trash2,
   TriangleAlert,
 } from 'lucide-react';
 import { api, type Target } from '../api/client';
+import Tooltip from '../components/Tooltip';
 import { SwitchMark } from '../components/Switch';
 import Button from '../components/Button';
 import CollectDialog from '../components/CollectDialog';
@@ -29,6 +33,7 @@ import { joinList, targetWarning, targetSkipHints } from '../components/targets/
 import { useFilterFeedback } from '../components/targets/useFilterFeedback';
 import ProjectSectionHead from '../components/mcp/ProjectSectionHead';
 import { RailLayout } from '../components/StatusRail';
+import RunCommandButton from '../components/targets/RunCommandButton';
 import RemoveTargetDialog from '../components/targets/RemoveTargetDialog';
 import SkillsOffDialog from '../components/targets/SkillsOffDialog';
 import SkillListingLimit from '../components/targets/SkillListingLimit';
@@ -39,6 +44,7 @@ import TargetPiExtensions from '../components/targets/TargetPiExtensions';
 import { isOmpTarget, ompExtensionsApi } from '../api/ompExtensions';
 import { isPiTarget, piExtensionsApi } from '../api/piExtensions';
 import { hookAgentOf, hookCount, scopePaths } from '../components/hooks/hooksView';
+import UnsavedChangesGuard from '../components/UnsavedChangesGuard';
 import TargetInstructions from '../components/instructions/TargetInstructions';
 import AddFileDialog from '../components/targetFiles/AddFileDialog';
 import FileTabMenu from '../components/targetFiles/FileTabMenu';
@@ -99,6 +105,9 @@ export default function TargetDetailPage() {
   }
   return <TargetEditor key={name} target={target} targets={data.targets} />;
 }
+
+// The page's actions beside Save, as tall as it is.
+const ACTION_ICON = 'ss-ib !h-[34px] !w-[34px] text-ink-2';
 
 function TargetEditor({ target, targets }: { target: Target; targets: Target[] }) {
   const { t, locale } = useI18n();
@@ -169,6 +178,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
   const saved = draftOf(target);
   const [draft, setDraft] = useState<Draft>(saved);
   const [saving, setSaving] = useState(false);
+  const removed = useRef(false);
   const [removing, setRemoving] = useState(false);
   const [collecting, setCollecting] = useState(false);
   const [stoppingSkills, setStoppingSkills] = useState(false);
@@ -176,12 +186,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
   const [addingFile, setAddingFile] = useState(false);
   const skillsOn = target.skillsEnabled !== false;
   const available = useAvailableTargetsQuery({ enabled: tab === 'skill' });
-  // While skills are on the target list leaves skillsReadFrom out, so the confirm dialog asks available-targets.
-  const readsFrom = (
-    target.skillsReadFrom ??
-    available.data?.targets.find((a) => a.name === target.name)?.readsFrom ??
-    []
-  ).filter((n) => n !== target.name);
+  const readsFrom = target.skillsReadFrom ?? [];
   const readFromName = readsFrom[0];
   const readFrom = targets.find((x) => x.name === readFromName);
   // Everyone else reading this folder, so turning it off shows who loses the skills with it.
@@ -261,8 +266,9 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
     setSaving(true);
     try {
       await api.updateTarget(target.name, payload);
-      void invalidate(queryClient, 'targetsChanged');
-      toast(t('targetDetail.saved', { name: target.name }), 'success');
+      // The refreshed target is the baseline for the unsaved settings guard.
+      await invalidate(queryClient, 'targetsChanged');
+      toast(t('targetDetail.saved', { name: targetDisplay(target.name) }), 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -414,7 +420,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
     try {
       await api.updateTarget(target.name, { skills_enabled: true });
       void invalidate(queryClient, 'targetsChanged');
-      toast(t('targetDetail.skillsOff.resumed', { name: target.name }), 'success');
+      toast(t('targetDetail.skillsOff.resumed', { name: targetDisplay(target.name) }), 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -438,8 +444,11 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
   return (
     <div className="animate-page-in">
       <PageHeader
-        crumbs={[{ label: t('targets.title'), to: '/targets' }, { label: target.name }]}
-        title={target.name}
+        crumbs={[
+          { label: t('targets.title'), to: '/targets' },
+          { label: targetDisplay(target.name) },
+        ]}
+        title={targetDisplay(target.name)}
         subtitle={
           (subtitle || target.cli || target.dataDir) && (
             <span className="flex flex-wrap items-center gap-x-2">
@@ -463,17 +472,32 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         }
         actions={
           <>
-            {tab === 'skill' && (
-              <Link
-                to={`/context?target=${encodeURIComponent(target.name)}`}
-                className="ss-btn ghost"
-              >
-                {t('analyze.open')}
-              </Link>
-            )}
-            <Button variant="ghost" onClick={() => setRemoving(true)}>
-              {t('targetDetail.remove')}
-            </Button>
+            <span className="flex items-center gap-0.5">
+              {target.runCommand && (
+                <RunCommandButton command={target.runCommand} className={ACTION_ICON} />
+              )}
+              {tab === 'skill' && (
+                <Tooltip content={`${t('analyze.open')}\n${t('targetDetail.analyzeTip')}`}>
+                  <Link
+                    to={`/context?target=${encodeURIComponent(target.name)}`}
+                    className={ACTION_ICON}
+                    aria-label={t('analyze.open')}
+                  >
+                    <Gauge size={16} />
+                  </Link>
+                </Tooltip>
+              )}
+              <Tooltip content={`${t('targetDetail.remove')}\n${t('targets.remove.subtitle')}`}>
+                <button
+                  type="button"
+                  className={`${ACTION_ICON} hover:!bg-bad-bg hover:!text-bad`}
+                  aria-label={t('targetDetail.remove')}
+                  onClick={() => setRemoving(true)}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </Tooltip>
+            </span>
             {/* A switch on the MCP tab saves as it flips; the instructions tab saves its own file. */}
             {syncTab && (skillsOn || agent) && (
               <Button variant="primary" onClick={save} loading={saving} disabled={!dirty}>
@@ -492,7 +516,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
               {diagnostic ? (
                 <>
                   <span className="font-mono">{diagnostic.path}</span>:{' '}
-                  {t(diagnostic.key, { name: target.name })}
+                  {t(diagnostic.key, { name: targetDisplay(target.name) })}
                 </>
               ) : (
                 warning
@@ -611,14 +635,14 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <EmptyState
             className="!py-16 [&>p]:max-w-md"
             icon={CirclePause}
-            title={t('targetDetail.skillsOff.title', { name: target.name })}
+            title={t('targetDetail.skillsOff.title', { name: targetDisplay(target.name) })}
             description={
               <>
                 {t('targetDetail.skillsOff.noWrites', { path: shortenHome(target.path) })}
                 <br />
                 {readFrom
                   ? t(plural('targetDetail.skillsOff.readsFrom', readFrom.linkedCount), {
-                      name: target.name,
+                      name: targetDisplay(target.name),
                       from: readFrom.name,
                       path: shortenHome(readFrom.path),
                       count: readFrom.linkedCount,
@@ -759,10 +783,10 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                       <span className="text-[13px] text-warn">
                         {t(plural('sync.skipped', target.skippedSkillCount ?? 0), {
                           count: target.skippedSkillCount ?? 0,
-                          name: target.name,
+                          name: targetDisplay(target.name),
                         })}{' '}
                         {targetSkipHints(target)
-                          .map((key) => t(key, { name: target.name }))
+                          .map((key) => t(key, { name: targetDisplay(target.name) }))
                           .join(' ')}
                       </span>
                     )}
@@ -774,7 +798,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                 <SkillListingLimit target={target} listing={target.skillListing} />
               )}
 
-              {local > 0 && (
+              {local > 0 && !(agent && target.agentExtension) && (
                 <div className="ss-box flex flex-col gap-3">
                   <span className="flex items-center gap-2 font-semibold">
                     <ArrowDownToLine size={16} />
@@ -796,10 +820,12 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
           <section className="flex flex-col gap-3">
             <ProjectSectionHead
               icon={agent ? <Bot size={16} /> : <Puzzle size={16} />}
-              title={t(`targetDetail.syncTo.${agent ? 'agents' : 'skills'}`, { name: target.name })}
+              title={t(`targetDetail.syncTo.${agent ? 'agents' : 'skills'}`, {
+                name: targetDisplay(target.name),
+              })}
               count={preview.data ? `${synced} / ${entries.length}` : undefined}
               hint={t(`targetDetail.syncHint.${agent ? 'agents' : 'skills'}`, {
-                name: target.name,
+                name: targetDisplay(target.name),
               })}
             >
               {!agent && (
@@ -808,7 +834,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
                   type="button"
                   role="switch"
                   aria-checked
-                  aria-label={t('targetDetail.syncTo.skills', { name: target.name })}
+                  aria-label={t('targetDetail.syncTo.skills', { name: targetDisplay(target.name) })}
                   className="grid h-7 shrink-0 place-items-center disabled:opacity-50"
                   disabled={saving}
                   onClick={() => setStoppingSkills(true)}
@@ -851,13 +877,29 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         </RailLayout>
       )}
 
+      {/* Settings survive ordinary tab switches. File editors need their own router blocker. */}
+      {dirty && tab !== 'instructions' && tab !== 'file' && (
+        <UnsavedChangesGuard
+          shouldBlock={({ currentLocation, nextLocation }) => {
+            if (removed.current) return false;
+            const nextTab = new URLSearchParams(nextLocation.search).get('tab');
+            return (
+              currentLocation.pathname !== nextLocation.pathname ||
+              nextTab === 'instructions' ||
+              nextTab === 'file'
+            );
+          }}
+          onDiscard={() => setDraft(saved)}
+        />
+      )}
       {removing && (
         <RemoveTargetDialog
           target={target}
           onClose={() => setRemoving(false)}
           onRemoved={(warnings) => {
+            removed.current = true;
             void invalidate(queryClient, 'targetsChanged');
-            toast(t('targets.targetRemoved', { name: target.name }), 'success');
+            toast(t('targets.targetRemoved', { name: targetDisplay(target.name) }), 'success');
             warnings.forEach((warning) => toast(warning, 'warning'));
             void navigate('/targets');
           }}
@@ -875,7 +917,7 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
             void invalidate(queryClient, 'targetsChanged');
             toast(
               t(plural('targetDetail.skillsOff.stopped', removed), {
-                name: target.name,
+                name: targetDisplay(target.name),
                 count: removed,
               }),
               'success',

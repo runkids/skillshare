@@ -32,10 +32,6 @@ func PrepareLayers(path string, cfg *config.Config, edit func(*config.ProjectLay
 	if c.Err != nil {
 		return c, c.Err
 	}
-	if c.Err = validateProjectFilters(c.Save.Expanded.Projects); c.Err != nil {
-		c.Save.Err = c.Err
-		return c, c.Err
-	}
 	after := c.Save.Expanded
 	c.Affected = affectedProjects(cfg.Projects, after.Projects)
 	for root := range cfg.Projects {

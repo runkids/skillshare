@@ -102,8 +102,10 @@ export default function BundleReviewDialog({
                     <span className="truncate font-mono font-semibold" title={item.name}>
                       {item.name}
                     </span>
-                    {/* A server update lists what changes, what it runs old → new included. */}
-                    {!skill && item.action === 'update' && item.details?.length ? (
+                    {/* A server update lists what changes, what it runs old → new included, and one the plugin added since lists what it runs. */}
+                    {!skill &&
+                    (item.action === 'update' || item.confirm) &&
+                    item.details?.length ? (
                       <McpRunDiff details={item.details} />
                     ) : null}
                     <span

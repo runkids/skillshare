@@ -47,13 +47,13 @@ skillshare audit --respect-accepted
 skillshare audit --respect-accepted --threshold high --format json
 ```
 
-Findings you accepted with `--force` during `install` or `update` are recorded in `.metadata.json` (see [Accepted Findings](/docs/reference/commands/update#accepted-findings)). A plain `audit` still fails on them. With `--respect-accepted`, audit applies those acceptances the way the update gate does: the findings stay in the report, but they no longer fail it. A resource whose other findings are below the threshold counts as a warning, and the exit code is `0` unless another finding reaches the threshold. A changed finding needs a new acceptance.
+Findings you accepted with `--force` during `install` or `update`, or on the dashboard's [Audit page](#web-ui), are recorded in `.metadata.json` (see [Accepted Findings](/docs/reference/commands/update#accepted-findings)). A plain `audit` still fails on them. With `--respect-accepted`, audit applies those acceptances the way the update gate does: the findings stay in the report, but they no longer fail it. A resource whose other findings are below the threshold counts as a warning, and the exit code is `0` unless another finding reaches the threshold. A changed finding needs a new acceptance.
 
 Accepted findings are marked in every output format:
 
 | Format | Mark |
 |--------|------|
-| Text and TUI | `accepted earlier with --force` under the finding; the text summary adds an **Accepted** row |
+| Text and TUI | `accepted earlier` under the finding; the text summary adds an **Accepted** row |
 | JSON | `"acknowledged": true` on the finding; `summary.accepted` counts them, and the severity counts such as `summary.critical` leave them out |
 | Markdown | `(accepted earlier)` after the message; the summary table adds an **Accepted** row |
 | SARIF | a `suppressions` entry with kind `external` |
@@ -103,7 +103,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` counts skills with findings at or above the active threshold (`--threshold` or config `audit.block_threshold`; default `CRITICAL`).
+`Failed` counts skills with findings at or above the active threshold (`--threshold`, `--profile` or config `audit.block_threshold`; default `CRITICAL`).
 
 `Threats` shows a category breakdown of all findings using short names: `inj` (injection), `exfil` (exfiltration), `cred` (credential), `obfusc` (obfuscation), `priv` (privilege), `integ` (integrity), `struct` (structure), `risk` (risk). This line is omitted when there are no findings. In terminal output, each category is color-coded by threat type.
 
@@ -153,7 +153,7 @@ When the same finding is detected by multiple analyzers (e.g., both static and d
 | `global` | Full composite-key dedup across all findings (default) |
 | `legacy` | Per-analyzer dedup only (pre-v0.16.9 behavior) |
 
-### Analyzer Selection
+### Analyzer Selection {#analyzer-selection}
 
 By default all analyzers run. Use `--analyzer` to run only specific ones:
 
@@ -169,7 +169,7 @@ skillshare audit --analyzer static --analyzer dataflow # Multiple analyzers
 | `tier` | Per-skill | Capability tier combination risk analysis |
 | `integrity` | Per-skill | Content hash verification (`file_hashes` in SKILL.md) |
 | `metadata` | Per-skill | Supply-chain trust verification (publisher mismatch, authority claims) |
-| `structure` | Per-skill | Checks missing and out-of-root Markdown links/images and declared bundled paths; [bundled hooks/settings](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | Per-skill | Checks missing and out-of-root Markdown links/images and declared bundled paths; [bundled hooks/settings](/docs/understand/audit-engine#bundled-hooks-and-settings); `node_modules` folders inside a skill |
 | `cross-skill` | Bundle | Cross-skill exfiltration and privilege escalation analysis |
 
 You can also set this in config:
@@ -188,15 +188,17 @@ Settings resolve in this order (first non-empty wins):
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. Profile defaults
 
+`--profile` can only make the threshold in your config files stricter, never looser. `--profile strict` blocks on HIGH+ even with `block_threshold: CRITICAL`, which `skillshare init` writes, and a config file that already blocks on MEDIUM+ keeps doing so. A `profile` set in a config file does not change an explicit `block_threshold`; to always block on HIGH+, set `block_threshold: HIGH`. Choosing **strict** in the dashboard does that for you when the threshold in force is looser; choosing another profile there keeps the threshold that is saved. A project that sets `profile: strict` without its own `block_threshold` takes `block_threshold` from the global config, and `skillshare init` writes `CRITICAL` there, so set `block_threshold: HIGH` in the project to block on HIGH+.
+
 ## Automatic Scanning
 
 ### Install-time
 
-Skills are automatically scanned during installation. Findings at or above `audit.block_threshold` block installation (default: `CRITICAL`):
+Skills are automatically scanned during installation. Findings at or above the block threshold (`audit.block_threshold`, else the level of `audit.profile`, default `CRITICAL`) block installation:
 
 ```bash
 skillshare install /path/to/evil-skill
-# Error: security audit failed: critical threats detected in skill
+# ✗ blocked by security audit (use --force to override)
 
 skillshare install /path/to/evil-skill --force
 # Installs with warnings (use with caution)
@@ -226,11 +228,11 @@ If both are provided, `--skip-audit` effectively wins because audit is not execu
 
 ### Update-time
 
-`skillshare update` pulls tracked repos into an isolated candidate and audits it before publication. Findings at or above the active threshold (`audit.block_threshold` by default, or `--audit-threshold` / `--threshold` / `-T` override) block publication unless explicitly accepted; rejection leaves the active checkout unchanged. See [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) for details.
+`skillshare update` pulls tracked repos into an isolated candidate and audits it before publication. Findings at or above the active threshold (`audit.block_threshold`, else the level of `audit.profile`, by default, or `--audit-threshold` / `--threshold` / `-T` override) block publication unless explicitly accepted; rejection leaves the active checkout unchanged. See [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) for details.
 
-Findings accepted with `--force` are remembered for that skill. Acceptance keys ignore line numbers and include the rule, file, matched text, and any detector-specific evidence. For `whitespace-padding`, changed padded content produces a new key; density findings use all eligible file content as evidence. See [Accepted Findings](/docs/reference/commands/update#accepted-findings).
+Findings accepted with `--force` or on the dashboard's Audit page are remembered for that skill. Acceptance keys ignore line numbers and include the rule, file, matched text, and any detector-specific evidence. For `whitespace-padding`, changed padded content produces a new key; density findings use all eligible file content as evidence. See [Accepted Findings](/docs/reference/commands/update#accepted-findings).
 
-When updating tracked repos via install (`skillshare install <repo> --track --update`), the gate uses the same threshold policy (`audit.block_threshold` or `--audit-threshold` / `--threshold` / `-T`).
+When updating tracked repos via install (`skillshare install <repo> --track --update`), the gate uses the same threshold policy (`--audit-threshold` / `--threshold` / `-T`, else `audit.block_threshold`, else the level of `audit.profile`).
 
 ## CI/CD Integration
 
@@ -322,7 +324,9 @@ skillshare ui
 
 The Dashboard page includes a Security Audit section with a quick-scan summary.
 
-The Audit page always applies [accepted findings](#accepted-findings): it shows them muted with the note accepted earlier with `--force`, counts them under **Accepted** instead of their severity, and does not count them as blocked. Clear **Show accepted** to hide them. A skill's Audit tab collapses them behind their own expander, and the Dashboard's attention card leaves them out of the high-risk count.
+The Audit page always applies [accepted findings](#accepted-findings): it shows them muted with the note that they were accepted earlier, counts them under **Accepted** instead of their severity, and does not count them as blocked. Clear **Show accepted** to hide them. A skill's Audit tab collapses them behind their own expander, and the Dashboard's attention card leaves them out of the high-risk count.
+
+On the Audit page, **Accept** accepts one finding for that skill or agent only: the rule keeps running everywhere, and the finding counts again when the matched text changes. **Undo accept** takes an acceptance back, including one recorded with `--force`. Matches of the same text in one file are accepted and taken back together, except that each `whitespace-padding` match is separate. A finding that quotes no text, such as `tier-stealth` or `disguised-executable`, stays accepted even when the files change later, and the dialog says so. `content-*` and `low-analyzability` findings cannot be accepted here, because that would hide every later change. A finding about a skill as a whole, such as `tier-stealth`, is accepted for that skill only. A tracked repository, a folder of skills, or a skill with sub-skills is also scanned as a whole, and the same finding there still counts: updating such a repository needs `--force` (or **Force Retry** on the Updates tab) once. To turn a rule off for everything instead, use **Ignore rule**.
 
 ### Custom Rules Editor
 
@@ -331,6 +335,7 @@ The web dashboard includes a dedicated **Audit Rules** page at `/audit/rules` fo
 - **Create**: If no `audit-rules.yaml` exists, click "Create Rules File" to scaffold one
 - **Edit**: YAML editor with syntax highlighting and validation
 - **Save**: Validates YAML format and regex patterns before saving
+- **Built-in rules**: The switch above the rule list turns all [built-in rules](/docs/reference/commands/audit-rules#builtin-rules) off after a warning you confirm, and back on without one. **Settings → General** has the same switch
 
 Access it from the Audit page via the "Custom Rules" button.
 
@@ -342,22 +347,23 @@ Access it from the Audit page via the "Custom Rules" button.
 | `1` | One or more findings at or above active threshold, with no scan errors |
 | `2` | Audit execution, usage, or configuration error, including a failed scan |
 
-With `--respect-accepted`, findings accepted earlier with `--force` do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
+When a scan fails, every report names what was not scanned and why: Markdown under **Not Scanned**, JSON in `summary.scanFailures`, and SARIF as an invocation with `executionSuccessful: false`. The risk is `unknown` instead of `clean` unless other findings set it.
+
+With `--respect-accepted`, findings accepted earlier do not count toward `1`. Declining the large-scan confirmation exits `0` without scanning. Audits launched from `list` use the same exit codes.
 
 Scan errors take precedence over findings. Partial structured reports are still emitted when available.
 
 ## Scanned Files
 
-The audit scans text-based files in skill directories:
+The audit reads every text file in a skill directory, whatever its extension, down to six levels. A file is text unless one of its first 512 bytes is a NUL byte. `SKILL.md`, `references/*.md`, `scripts/*.sh`, `.env`, `page.html` and `data.dat` are all inspected; images, fonts and other binaries are not.
 
-- `.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.toml`
-- `.sh`, `.bash`, `.zsh`, `.fish`
-- `.py`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.rb`, `.php`, `.php3`, `.php4`, `.php5`, `.phtml`, `.go`, `.rs`, `.swift`
-- Files without extensions (e.g., `Makefile`, `Dockerfile`)
+Hidden folders inside a skill, such as `.notes/` or `.github/`, are read too, because they reach your tools with the skill. Three places are left out of the text scan:
 
-Text scanning skips hidden directories and is recursive within the remaining skill directory, so `SKILL.md`, nested `references/*.md`, and `scripts/*.sh` are all inspected when they match supported text file types. A whole-repository scan, such as the one `install --track` and tracked updates run, measures hidden directories inside each skill it contains, so a skill in `.agents/skills/` or `.curated/` gets the full text scan while target copies such as `.claude/skills/` stay header-only.
+- `.git` and `.skillshare`.
+- Hidden folders outside every skill, in a scan of a whole repository such as the one `install --track` and tracked updates run. A repository's own `.github/` or a target copy in `.claude/skills/` is not part of a skill, unless the repository itself is the skill (`SKILL.md` at its root). Skills in `.agents/skills/` or `.curated/` are.
+- A hidden folder with more than 200 files or 2 MB of them, usually a local environment such as `.venv`. `skillshare audit` and the dashboard report it as `hidden-folder-not-scanned` (MEDIUM) instead of reading it. Install and update read such a folder in full when it comes with the skill, so padding a folder hides nothing. Files over 1 MB are not read, and do not count here.
 
-Before text filtering, audit checks the first 512 bytes of each regular file (and reads a bounded PE header at its declared offset when needed) to classify executables, CPython bytecode, ZIP/JAR archives, and disguised shebang scripts. Hidden directories inside a skill receive header classification only; `__pycache__` is also included. Symlinks to non-special files retain their existing text scanning; special targets are skipped and direct audits of them return an error; `.git`, `.skillshare`, internal metadata, OS metadata, symlinks and special files are excluded from header reads. Binary and oversized files receive no full text analysis. Summaries report `binaryFiles`, `skippedFiles` and `oversizedFiles`; these counts overlap. Header classification does not analyze runtime behavior or archive contents. See [Executable and archive headers](../../understand/audit-engine.md#executable-headers) for formats, severity and limits. The structure analyzer also reads the skill’s `.claude/settings.json` and `.claude/settings.local.json` for [bundled hooks and settings](../../understand/audit-engine.md#bundled-hooks-and-settings).
+Before text filtering, audit checks the first 512 bytes of each regular file (and reads a bounded PE header at its declared offset when needed) to classify executables, CPython bytecode, ZIP/JAR archives, and disguised shebang scripts. Hidden directories and `__pycache__` are included, also where the text scan does not go. Symlinks to non-special files are text-scanned, whatever their size; special targets are skipped and direct audits of them return an error; `.git`, `.skillshare`, internal metadata, OS metadata, symlinks and special files are excluded from header reads. Binary and oversized files receive no full text analysis. Summaries report `binaryFiles`, `skippedFiles` and `oversizedFiles`; these counts overlap. Header classification does not analyze runtime behavior or archive contents. See [Executable and archive headers](../../understand/audit-engine.md#executable-headers) for formats, severity and limits. The structure analyzer also reads the skill’s `.claude/settings.json` and `.claude/settings.local.json` for [bundled hooks and settings](../../understand/audit-engine.md#bundled-hooks-and-settings).
 
 ## Options
 
@@ -376,7 +382,7 @@ Before text filtering, audit checks the first 512 bytes of each regular file (an
 | `--yes`, `-y` | Skip large-scan confirmation prompt (auto-confirms) |
 | `--quiet`, `-q` | Only show skills with findings + summary (suppress clean ✓ lines) |
 | `--no-tui` | Disable interactive TUI, print plain text output |
-| `--respect-accepted` | Do not fail on findings accepted earlier with `--force`; they are marked as accepted. See [Accepted findings](#accepted-findings) |
+| `--respect-accepted` | Do not fail on findings accepted earlier with `--force` or on the dashboard; they are marked as accepted. See [Accepted findings](#accepted-findings) |
 | `--init-rules` | Create a starter `audit-rules.yaml` (respects `-p`/`-g`) |
 | `-h`, `--help` | Show help |
 

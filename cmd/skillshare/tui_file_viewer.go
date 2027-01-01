@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"skillshare/internal/audit"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -106,12 +107,13 @@ func scrollLines(text string, offset, height int) (string, string) {
 // printableText swaps control characters in a file's text for visible
 // symbols of the same width (ESC shows as ␛), so a skill under review
 // cannot move the cursor or send escape sequences to the terminal.
-// Newlines and tabs are kept. The zero-width and bidirectional characters
-// the audit looks for are named, e.g. <U+202E>, so they cannot hide or reorder
+// Newlines and tabs are kept. The zero-width and bidirectional characters and
+// the variation selectors (other than the one in an emoji) the audit looks for are named, e.g. <U+202E>, so they cannot hide or reorder
 // the text around them. A joiner inside an emoji is named too, though the
 // audit does not report it.
 func printableText(s string) string {
 	var b strings.Builder
+	var prev rune
 	for _, r := range strings.ReplaceAll(s, "\r\n", "\n") {
 		switch {
 		case r == '\n' || r == '\t':
@@ -123,11 +125,13 @@ func printableText(s string) string {
 		case r >= 0x80 && r < 0xa0:
 			b.WriteRune('\ufffd')
 		case r >= 0x200b && r <= 0x200d, r == 0x2060, r == 0xfeff, // zero-width
-			r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069: // bidirectional
+			r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069, // bidirectional
+			audit.HidesText(prev, r):
 			fmt.Fprintf(&b, "<U+%04X>", r)
 		default:
 			b.WriteRune(r)
 		}
+		prev = r
 	}
 	return b.String()
 }

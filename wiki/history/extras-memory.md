@@ -365,3 +365,27 @@ issues in the changed scope including untracked files (91/100). The live preview
 confirmed the resolved scope and localized safeguards in the full prompt.
 Context-router and whitespace checks passed. Actual agent writes and Windows
 behavior were not tested; no commit or push was performed.
+
+### Memory lifecycle: archive, recap and keyword hints
+
+Notes can be archived with a reason and restored byte for byte (`extras memory
+archive|restore`, `POST /api/extras/memory/archive|restore`, **More actions**
+in the Memory tab). Brief omits archived notes. Recall can include them with
+`--include-archived`. The Memory chapter in the feature guide shows how to archive an outdated search result and check the change.
+Memory check reports index links to archived notes as `archived_link`. Sections can
+carry `> Keywords:` hint lines that recall matches and reports. `extras memory
+recap` and **Memory → Recent changes** summarize which notes changed,
+from local Git history when the folder is committed and from file modification
+times otherwise; it never fetches, reads oversized blobs or prints note text.
+Both review prompts in all twelve dashboard locales now share one session rule:
+a supplied excerpt authorizes only that excerpt, and more session history needs
+a named source, project and time window, read-only. The memory section of
+`wiki/architecture.md` moved to its own `memory` topic to stay inside the
+byte budget.
+
+Verification on the updated base included `make check`, dashboard tests,
+typed lint, formatting and build, website typecheck and builds, and the
+context-router check. Headless browser checks covered the Memory film in
+English and Traditional Chinese at desktop and phone widths. Earlier Quick
+tour screenshots are obsolete. Windows and live agent compliance with the
+review prompts were not tested.

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -35,7 +36,7 @@ func TestMemoryAPI_ScopesAndConflict(t *testing.T) {
 			if rr.Code != http.StatusOK {
 				t.Fatalf("init: %d %s", rr.Code, rr.Body)
 			}
-			for _, path := range []string{"INDEX.md", "LEARNED.md"} {
+			for _, path := range []string{"index.md", "learned.md"} {
 				if _, err := os.Stat(filepath.Join(root, path)); err != nil {
 					t.Fatal(err)
 				}
@@ -237,17 +238,21 @@ func TestMemoryAPI_InitializationRequiresStarters(t *testing.T) {
 				if err := json.Unmarshal(rr.Body.Bytes(), &list); err != nil {
 					t.Fatal(err)
 				}
-				if rr.Code != http.StatusOK || list.Initialized != (state == "ready") {
+				if rr.Code != http.StatusOK || list.Initialized != (state != "empty" && state != "missing") {
 					t.Fatalf("state: %d %s", rr.Code, rr.Body)
 				}
 				rr = serveJSON(t, s, http.MethodPost, "/api/extras/memory/init", "")
 				if rr.Code != http.StatusOK {
 					t.Fatalf("init: %d %s", rr.Code, rr.Body)
 				}
-				for _, path := range []string{"INDEX.md", "LEARNED.md"} {
-					if _, err := memory.Read(root, path); err != nil {
-						t.Fatal(err)
-					}
+				// Each file exists once, under the name the user gave it.
+				files, err := os.ReadDir(root)
+				names := map[string]int{}
+				for _, file := range files {
+					names[strings.ToLower(file.Name())]++
+				}
+				if err != nil || len(files) != 2 || names["index.md"] != 1 || names["learned.md"] != 1 {
+					t.Fatalf("files: %v %v", files, err)
 				}
 			})
 		}
@@ -279,13 +284,58 @@ func TestMemoryAPI_InitLogsPartialFailures(t *testing.T) {
 			if rr.Code < 400 {
 				t.Fatalf("expected failure: %d %s", rr.Code, rr.Body)
 			}
-			if _, err := memory.Read(root, "INDEX.md"); err != nil {
-				t.Fatalf("no partial mutation: %v", err)
+			if _, err := memory.Read(root, "index.md"); (err == nil) != (failure == "config") {
+				t.Fatalf("index after a failed %s: %v", failure, err)
 			}
 			entry := latestOpsEntry(t, s)
 			if entry.Command != "memory-init" || entry.Status != "error" || entry.Message == "" {
 				t.Fatalf("oplog = %+v", entry)
 			}
 		})
+	}
+}
+
+func TestMemoryWriteLockTimeout(t *testing.T) {
+	w := httptest.NewRecorder()
+	writeMemoryError(w, fmt.Errorf("memory write lock: %w", context.DeadlineExceeded))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "memory_busy") {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestMemoryAPI_RepairLeavesTwoIndexesAlone(t *testing.T) {
+	s, _ := newTestServerWithExtras(t, nil, "")
+	root, err := s.memoryRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "ci")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"INDEX.md", "index.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("# "+name+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 2 {
+		t.Skip("this disk ignores case")
+	}
+	note, err := memory.Read(root, "ci/index.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(repair bool) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(map[string]any{"path": note.Path, "content": "# Merged\n", "version": note.Version, "repair": repair})
+		return serveJSON(t, s, http.MethodPut, "/api/extras/memory/notes/content", string(body))
+	}
+	if rr := write(true); rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "memory_index_conflict") {
+		t.Fatalf("repair: %d %s", rr.Code, rr.Body)
+	}
+	if now, _ := memory.Read(root, note.Path); now.Version != note.Version {
+		t.Fatal("the repair changed the file")
+	}
+	if rr := write(false); rr.Code != http.StatusOK {
+		t.Fatalf("the user's own edit: %d %s", rr.Code, rr.Body)
 	}
 }

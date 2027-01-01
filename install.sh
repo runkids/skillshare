@@ -84,12 +84,14 @@ install() {
   fi
 
   # Install
-  mkdir -p "$INSTALL_DIR"
   chmod +x "$TMP_DIR/$BINARY_NAME"
-  if [ -w "$INSTALL_DIR" ]; then
+  if mkdir -p "$INSTALL_DIR" 2>/dev/null && [ -w "$INSTALL_DIR" ]; then
     mv "$TMP_DIR/$BINARY_NAME" "$INSTALL_DIR/"
   else
     warn "Need sudo to install to $INSTALL_DIR"
+    if [ ! -d "$INSTALL_DIR" ]; then
+      (umask 022; sudo mkdir -p "$INSTALL_DIR")
+    fi
     sudo mv "$TMP_DIR/$BINARY_NAME" "$INSTALL_DIR/"
   fi
 }

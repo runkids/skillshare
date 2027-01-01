@@ -103,8 +103,9 @@ func (inv *ompInventory) selection(s *Service, target string) {
 				agent = override
 			}
 		}
-		if ompPluginRoot(base, agent) == "" {
-			root := ompPluginRoot(base, defaultAgent)
+		account := v.Scope == "account"
+		if ompPluginRoot(base, agent, account) == "" {
+			root := ompPluginRoot(base, defaultAgent, false)
 			if _, err := os.Lstat(root); err == nil || !os.IsNotExist(err) {
 				reason = "The explicit agent directory does not establish ownership of the native user plugin root; resolve plugin name collisions in OMP first."
 			}

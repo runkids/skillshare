@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -344,5 +345,65 @@ func TestOMPDisabledRemovedTargetIsQuietNoop(t *testing.T) {
 	}
 	if len(p.Changes) != 1 || p.Changes[0].Action != "noop" || p.Changes[0].Message != "" || p.Changes[0].Guidance {
 		t.Fatalf("idle removal shown as work: %+v", p)
+	}
+}
+
+// A plugin without a package.json leaves nothing that names its runtime package once it is
+// removed, while the cache stays. Its binding must still be left alone or forgotten.
+func TestOMPRemovedPluginWithoutManifestIsForgotten(t *testing.T) {
+	removed := func(t *testing.T) (*Service, string, string) {
+		s, _, root, cache := ompRemovalFixture(t, false)
+		if err := os.Remove(filepath.Join(cache, "package.json")); err != nil {
+			t.Fatal(err)
+		}
+		applyPluginRequest(t, s, Request{Action: "disable", Name: "demo", Targets: []string{"omp"}})
+		applyPluginRequest(t, s, Request{Action: "sync"})
+		return s, root, cache
+	}
+	t.Run("sync", func(t *testing.T) {
+		s, _, _ := removed(t)
+		p, err := s.Preview(context.Background(), Request{Action: "sync"})
+		if err != nil || p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "noop" {
+			t.Fatalf("second sync: %+v %v", p, err)
+		}
+	})
+	t.Run("remove", func(t *testing.T) {
+		s, _, cache := removed(t)
+		applyPluginRequest(t, s, Request{Action: "remove", Name: "demo"})
+		if inv, err := s.Packages(); err != nil || len(inv.Packages) != 0 {
+			t.Fatalf("binding remained: %+v %v", inv, err)
+		}
+		if _, err := os.Stat(filepath.Join(cache, "sentinel.txt")); err != nil {
+			t.Fatal("shared cache changed", err)
+		}
+	})
+	for file, body := range map[string]string{
+		"installed_plugins.json": `{"version":2,"plugins":{"demo@team":[{"scope":"user","installPath":%q,"version":"1.0.0"}]}}`,
+		"omp-plugins.lock.json":  `{"plugins":{"demo":{"enabled":true}},"settings":{"cache":%q}}`,
+	} {
+		t.Run("still in "+file, func(t *testing.T) {
+			s, root, cache := removed(t)
+			writeFile(t, root, file, fmt.Sprintf(body, cache))
+			p, err := s.Preview(context.Background(), Request{Action: "remove", Name: "demo"})
+			if err != nil || !p.Blocked || p.Changes[0].MessageKey != "plugins.error.ompRemovalSafety" {
+				t.Fatalf("an installation OMP still records was forgotten: %+v %v", p, err)
+			}
+		})
+	}
+	for _, name := range []string{"demo-runtime", "@scope/demo-runtime"} {
+		t.Run("link left: "+name, func(t *testing.T) {
+			s, root, cache := removed(t)
+			link := filepath.Join(root, "node_modules", filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(link), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(cache, link); err != nil {
+				t.Fatal(err)
+			}
+			p, err := s.Preview(context.Background(), Request{Action: "remove", Name: "demo"})
+			if err != nil || !p.Blocked || p.Changes[0].MessageKey != "plugins.error.ompRemovalSafety" {
+				t.Fatalf("a link without an owner was ignored: %+v %v", p, err)
+			}
+		})
 	}
 }

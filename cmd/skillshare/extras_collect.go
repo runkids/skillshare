@@ -87,6 +87,9 @@ func extrasCollectGlobal(name, fromPath string, dryRun, force bool, start time.T
 		return nil
 	}
 
+	if err := config.ValidateGlobalExtraSource(*extra); err != nil {
+		return err
+	}
 	sourceDir := config.ResolveExtrasSourceDir(*extra, cfg.EffectiveExtrasSource(), cfg.EffectiveSkillsSource())
 	return runCollect(sourceDir, targetPath, extra.Name, target, dryRun, force, "global", config.ConfigPath(), start, "")
 }
@@ -168,7 +171,7 @@ func runCollect(sourceDir, targetPath, name string, target config.ExtraTargetCon
 		ui.Done(ui.MarkNone, fmt.Sprintf("Would collect %s from %s into %s", plural(result.Collected, "file"), shortenPath(targetPath), shortenPath(sourceDir)), 0)
 	case result.Collected > 0:
 		ui.Done(ui.MarkOK, fmt.Sprintf("Collected %s from %s into %s", plural(result.Collected, "file"), shortenPath(targetPath), shortenPath(sourceDir)), time.Since(start))
-	default:
+	case len(result.Errors) == 0:
 		ui.Done(ui.MarkNone, "No local files to collect from "+shortenPath(targetPath), 0)
 	}
 
@@ -197,6 +200,9 @@ func runCollect(sourceDir, targetPath, name string, target config.ExtraTargetCon
 	}
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 
+	if n := len(result.Errors); n > 0 {
+		return fmt.Errorf("%d extras collect error(s)", n)
+	}
 	return nil
 }
 

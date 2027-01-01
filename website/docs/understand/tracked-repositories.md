@@ -50,7 +50,7 @@ skillshare sync
 1. Repo is cloned to `~/.config/skillshare/skills/_team-shared-skills/`
 2. `.git` directory is preserved
 3. The clone directory is added to the managed `.gitignore` block so it stays machine-local and is not committed as a nested git repository
-4. Entire repo is security-audited using active install threshold (`audit.block_threshold` or `--threshold`)
+4. Entire repo is security-audited using active install threshold (`--threshold`, else `audit.block_threshold`, else the level of `audit.profile`)
 5. Nested skills are flattened for AI CLIs
 
 If findings hit the threshold, install is blocked unless `--force` is used. A scan that cannot run also blocks it, even with `--force`. On block, skillshare removes the cloned repo automatically; if cleanup fails, the command reports the exact path for manual cleanup.
@@ -72,7 +72,7 @@ Tracked repos are prefixed with `_` to distinguish them from regular skills:
 
 The directory name comes from the owner and repo (`_<owner>-<repo>`), so `alice/skills` and `bob/skills` install as `_alice-skills` and `_bob-skills` instead of colliding. Use `--name` to pick a different name. Repos you installed earlier keep their current names.
 
-A tracked repo installed with `--into` sits inside a folder, such as `devops/_team-skills/`. It is still treated as one repo: its skills are grouped under it, `status` counts them, and you update or uninstall it as `devops/_team-skills`. Below the top level, an `_` folder counts as a tracked repo only when it is a git clone, so a plain folder like `devops/_drafts/` stays a regular folder.
+A tracked repo installed with `--into` sits inside a folder, such as `devops/_team-skills/`. It is still treated as one repo: its skills are grouped under it, `status` counts them, and you update or uninstall it as `devops/_team-skills`. An `_` folder counts as a tracked repo only when it is a git clone or, at the top level, when it is still recorded as tracked but its Git data is missing, so a plain folder like `_drafts/` or `devops/_drafts/` stays a regular folder.
 
 ---
 
@@ -93,7 +93,7 @@ _team-skills/
 └── devops/
     └── deploy/         ───►   _team-skills__devops__deploy/
 
-• _ prefix = tracked repository
+• Tracked repository names start with _ (local names can too)
 • __ (double underscore) = path separator
 ```
 
@@ -134,7 +134,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`, `check`, `update --all`, and `doctor` report missing tracked repo clones and suggest `skillshare install` instead of silently ignoring them.
+`status --json`, `check`, `update`, and `doctor --json` report tracked repos whose clone or `.git` is missing and suggest `skillshare install` instead of silently ignoring them.
+
+### Files synced without `.git` {#files-without-git}
+
+A file sync such as Syncthing can bring a tracked repo's files to another machine without its `.git`. The same `install` command then adds the Git data. It compares the folder with upstream (with `-p`, with the commit in the lockfile) and audits it; if every file matches, apart from ignored files, untracked OS files such as `.DS_Store` and an untracked `.skillignore.local` at the repo root, which stay in place, it adds `.git` and rewrites none of the repo's files. Otherwise it leaves the folder as it is and lists up to 20 paths that differ. `--force` overrides the audit, not this comparison.
+
+If the files differ because they were synced from an older commit, run `skillshare update` on the machine that has `.git`, let the sync finish, then run `install` again. If the repo was installed from a subdirectory, do not make its files match the whole repo; reinstall it with `skillshare install <url>//<subdir> --track --name <name> --force`.
 
 ---
 
@@ -164,7 +170,7 @@ A repo checked out on another branch than the one it records, or on a detached H
 **Security behavior during updates:**
 - Pull and audit run in an isolated candidate; existing target links keep reading the active checkout.
 - Sparse-checkout selection and existing integrity hashes are preserved. A symlink whose target is missing inside the candidate, such as a root file pointing into a directory that sparse checkout excludes, is accepted. Links that escape the candidate, or that cannot be resolved for another reason such as a loop, reject the update as a scan error. A link that leaves the candidate or enters its `.git` folder rejects the update even with `--skip-audit`, as it rejects a first install.
-- Blocking uses the active threshold (`audit.block_threshold` by default, or per-command `--threshold`/`-T` override).
+- Blocking uses the active threshold (`audit.block_threshold`, else the level of `audit.profile`, by default, or per-command `--threshold`/`-T` override).
 - In TTY mode, `skillshare update` prompts when findings hit threshold; in non-TTY mode it rejects the candidate unless overridden.
 - Rejection or a scan error leaves the active checkout and metadata unchanged. `--force` cannot override scan errors; `--skip-audit` disables scanning.
 - Approval publishes the exact audited commit without another upstream pull. Publication is not an atomic multi-file switch.
@@ -184,11 +190,11 @@ For existing checkouts (including links to Git checkouts):
 2. Moves the directory to trash (kept 7 days)
 3. Next `sync` removes the symlinks from targets
 
-In global mode, an explicitly named tracked declaration with no checkout here (absent, a plain folder, or a link to a non-checkout) can be removed without contacting its source, even if the source is unreachable. Only its record and audit acceptances are removed: the occupant and `.gitignore` stay untouched, no Git check runs, and nothing goes to trash. `trash restore` cannot undo this removal. Use the canonical `_` name or full recorded path, such as `skillshare uninstall devops/_team-skills -g`; shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select declarations without checkouts.
+In global mode, an explicitly named tracked declaration with no checkout here (absent, a plain folder, or a link to a non-checkout) can be removed without contacting its source, even if the source is unreachable. Only its record and audit acceptances are removed: the occupant and `.gitignore` stay untouched, no Git check runs, and nothing goes to trash. `trash restore` cannot undo this removal. Use the canonical `_` name or full recorded path, such as `skillshare uninstall devops/_team-skills -g`; shorthand can select an existing skill or folder. Globs, `--all`, and `--group` do not select declarations without checkouts. For project mode, see [Skills Without a Folder](../reference/commands/uninstall.md#skills-without-a-folder).
 
-Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources and free destinations. If a later `install` or reconcile walks a plain folder or followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Absent paths and unfollowed or unavailable links are not normalized this way.
+Deleting a checkout by hand leaves its global declaration. To restore missing checkouts instead of dropping their declarations, run `skillshare install -g` with reachable sources. Each destination must be free or hold [the repo's files without `.git`](/docs/understand/tracked-repositories#files-without-git). If a later `install` or reconcile walks a followed link to a non-checkout at a declared path, it normalizes the entry to an ordinary record (`Tracked=false`); ordinary uninstall then moves the occupant to trash. Plain folders, absent paths and unfollowed or unavailable links are not normalized this way.
 
-In global mode, `unlink` also forgets the tracked-repository record and audit acceptances kept for that link name; its target remains untouched.
+`unlink` also forgets the install records, audit acceptances and target overrides kept at or below that link name; its target remains untouched. In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later `install -p` can install a declared skill again if its folder is missing, including into another folder linked under the same name.
 
 ---
 

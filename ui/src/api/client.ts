@@ -1,5 +1,6 @@
 import { auditApi } from './audit';
 import { backupsApi } from './backups';
+import { cliSkillsApi } from './cliSkills';
 import { configApi } from './config';
 import { extrasApi } from './extras';
 import { gitApi } from './git';
@@ -27,6 +28,7 @@ export * from './types/resources';
 export * from './types/sync';
 export * from './types/targets';
 export * from './types/update';
+export type { CLIProvider, CLISkill, CLISkills } from './cliSkills';
 
 // Typed API helpers. Each domain module owns its methods; this object only composes them.
 export const api = {
@@ -35,6 +37,7 @@ export const api = {
   ...syncApi,
   ...installApi,
   ...updateApi,
+  ...cliSkillsApi,
   ...systemApi,
   ...configApi,
   ...backupsApi,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +21,28 @@ func TestParseAuditMinSeverity(t *testing.T) {
 	for _, args := range [][]string{{"--min-severity"}, {"--min-severity", "bogus"}, {"--min-severity", ""}, {"--min-severity", "-g"}} {
 		if _, _, err := parseAuditArgs(args); err == nil {
 			t.Fatalf("accepted %v", args)
+		}
+	}
+}
+
+// The help is where people read which IDs --analyzer takes, so an analyzer
+// missing there goes unused.
+func TestAuditHelpListsEveryAnalyzer(t *testing.T) {
+	help := xansi.Strip(captureStdout(t, printAuditHelp))
+	_, rest, found := strings.Cut(help, "IDs: ")
+	if !found {
+		t.Fatalf("audit --help lists no analyzer IDs:\n%s", help)
+	}
+	line, _, _ := strings.Cut(rest, "\n")
+	listed := strings.Split(strings.TrimSpace(line), ", ")
+	for _, id := range audit.DefaultRegistry().IDs() {
+		if !slices.Contains(listed, id) {
+			t.Errorf("audit --help does not list analyzer %q: %v", id, listed)
+		}
+	}
+	for _, id := range listed {
+		if _, _, err := parseAuditArgs([]string{"--analyzer", id}); err != nil {
+			t.Errorf("audit --help lists %q, which --analyzer refuses: %v", id, err)
 		}
 	}
 }

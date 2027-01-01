@@ -108,6 +108,7 @@ git commit -m "Add project-level skills"
 **커밋되는 것:**
 - `.skillshare/config.yaml` — Target과 원격 Skill 목록
 - `.skillshare/skills.lock.json` — 각 원격 Skill이 고정된 commit. 모두가 같은 버전을 설치하게 됩니다
+- `.skillshare/agents.lock.json` — 설치한 agent에 대해 같은 역할을 하는 파일. project에 agent가 있으면 생깁니다
 - `.skillshare/.gitignore` — 프로젝트 로그, trash, 백업, 설치 메타데이터, clone된 Skill에 대한 무시 패턴
 - `.skillshare/skills/<local-skills>/` — 로컬 Skill 콘텐츠
 
@@ -161,7 +162,7 @@ Target은 알려진 이름과 커스텀 경로를 모두 지원합니다:
 # .skillshare/config.yaml
 targets:
   - claude                    # 알려진 이름 → .claude/skills/
-  - cursor                         # 알려진 이름 → .cursor/skills/
+  - cursor                         # 알려진 이름 → .agents/skills/
   - name: custom-tool              # 커스텀 경로
     path: ./tools/ai/skills        # 프로젝트 루트 기준 상대 경로
   - name: another-tool
@@ -238,10 +239,10 @@ Alice는 금융 앱과 마케팅 대시보드를 담당합니다. 그녀는 다�
 
 ```bash
 cd ~/finance-app
-skillshare status     # 시스템 전체 Target에서 finance 프로젝트 Skill + org Skill을 표시
+skillshare status     # finance 프로젝트의 Skill만 표시
 
 cd ~/marketing-dash
-skillshare status     # marketing 프로젝트 Skill + 동일한 org Skill을 표시
+skillshare status     # marketing 프로젝트의 Skill만 표시
 ```
 
 각 프로젝트는 자체 컨텍스트를 가지며, organization 표준은 전역적으로 적용됩니다.

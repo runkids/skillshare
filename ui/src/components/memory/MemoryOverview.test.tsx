@@ -43,49 +43,27 @@ beforeEach(() => {
   vi.mocked(api.getMemoryGuidance).mockResolvedValue({
     scope: 'global',
     instructions,
-    targets: [
-      { name: 'claude', state: 'configured' },
-      { name: 'codex', state: 'outdated' },
-    ],
+    targets: [],
   });
 });
 
-it.each([
-  { state: 'empty', initial: empty },
-  {
-    state: 'missing starters',
-    initial: {
-      ...empty,
-      count: 1,
-      notes: [
-        {
-          path: 'decisions.md',
-          title: 'Decisions',
-          version: 'v',
-          modified_at: '2026-10-12T08:00:00Z',
-        },
-      ],
-    },
-  },
-])(
-  'keeps initialization available after a failure and refreshes after success ($state)',
-  async ({ initial }) => {
-    vi.mocked(api.getMemoryOverview).mockResolvedValue(initial);
-    vi.mocked(api.initMemory)
-      .mockRejectedValueOnce(new Error('Cannot create notes'))
-      .mockImplementationOnce(async () => {
-        vi.mocked(api.getMemoryOverview).mockResolvedValue({ ...initial, initialized: true });
-        return { success: true, root: '/shared/memory' };
-      });
-    const user = userEvent.setup();
-    renderOverview();
-    await user.click(await screen.findByRole('button', { name: 'Create memory' }));
-    expect(await screen.findByText('Cannot create notes')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Create memory' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Create memory' })).not.toBeInTheDocument(),
-    );
-    expect(api.initMemory).toHaveBeenCalledTimes(2);
-    expect(api.getMemoryOverview).toHaveBeenCalledTimes(2);
-  },
-);
+it('offers to create the memory, and closes only once the folder is made', async () => {
+  vi.mocked(api.getMemoryOverview).mockResolvedValue(empty);
+  vi.mocked(api.initMemory)
+    .mockRejectedValueOnce(new Error('Cannot create notes'))
+    .mockImplementationOnce(async () => {
+      vi.mocked(api.getMemoryOverview).mockResolvedValue({ ...empty, initialized: true });
+      return { success: true, root: '/shared/memory' };
+    });
+  const user = userEvent.setup();
+  renderOverview();
+  await user.click(await screen.findByRole('button', { name: 'Create memory' }));
+  const create = await screen.findByRole('button', { name: 'Create the folder only' });
+  await user.click(create);
+  expect(await screen.findByText('Cannot create notes')).toBeInTheDocument();
+  await user.click(create);
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Create memory' })).not.toBeInTheDocument(),
+  );
+  expect(api.initMemory).toHaveBeenCalledTimes(2);
+});

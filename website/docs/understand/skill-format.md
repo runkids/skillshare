@@ -56,7 +56,7 @@ Describe when this skill should be used.
 ### `name`
 
 The skill identifier. Used for:
-- Invoking the skill (e.g., `/skill:my-skill`)
+- Invoking the skill (e.g., `/my-skill` in Claude Code or `/skill:my-skill` in Pi)
 - Collision detection
 - Display in skill lists
 
@@ -66,7 +66,7 @@ name: my-skill
 
 **Rules:**
 - Lowercase letters, numbers, hyphens, underscores
-- Must start with a letter or number
+- Must start with a letter or an underscore (`skillshare new` rejects a name that starts with a number)
 - Should be unique across all skills
 
 **Examples:**
@@ -126,10 +126,10 @@ If both are present, `metadata.targets` takes priority over the top-level `targe
 | Value | Behavior |
 |-------|----------|
 | *(omitted)* | Syncs to all targets (default) |
-| `[claude]` | Syncs only to targets matching "claude" |
+| `claude`, `[claude]` | Syncs only to targets matching "claude" |
 | `[claude, cursor]` | Syncs to targets matching either name |
 
-**Cross-mode matching:** A skill declaring `targets: [claude]` also matches the project target `claude`, because both refer to the same AI CLI. Matching uses the [target registry](/docs/reference/targets/supported-targets).
+**Cross-mode matching:** A skill declaring `targets: [claude]` also matches the project target `claude` and any additional accounts added with `--agent claude` (such as `claude-work`), because they refer to the same AI CLI. To restrict a skill to one specific account, list that target's name directly (for example `targets: [claude-work]`). A different tool matches only when both have the same default skills folder in the mode being synced: `targets: [cursor]` also matches `codex` in a project, where both use `.agents/skills`, but not globally. Matching uses the [target registry](/docs/reference/targets/supported-targets).
 
 **Interaction with config filters:** Skill-level `targets` is applied **after** config-level `include`/`exclude`. Both must pass for a skill to be synced. See [Configuration](/docs/reference/targets/configuration#skill-level-targets).
 

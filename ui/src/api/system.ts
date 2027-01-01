@@ -35,5 +35,10 @@ export const systemApi = {
       );
       signal?.addEventListener('abort', () => es.close());
     }),
-  analyze: () => http.get<AnalyzeResponse>('/analyze'),
+  /**
+   * Counting how often skills were used reads the session logs, which can take a minute;
+   * cachedUsage answers right away with the last counts, or none.
+   */
+  analyze: ({ cachedUsage = false } = {}) =>
+    http.get<AnalyzeResponse>(cachedUsage ? '/analyze?usage=cached' : '/analyze'),
 };

@@ -8,7 +8,7 @@ import AgentTile from '../AgentTile';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import HooksPreview from './HooksPreview';
 import { backupTime } from './hooksView';
 import { queryKeys } from '../../lib/queryKeys';
@@ -17,7 +17,7 @@ interface Props {
   backups: HookBackup[];
   initialId?: string;
   onClose: () => void;
-  onRestored: () => void;
+  onRestored: (id: string) => void;
 }
 
 /** Pick a backup, read what restoring would change, then apply that exact plan. */
@@ -41,7 +41,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
     setError('');
     try {
       await hooksApi.restore(selected, preview.data.revision);
-      onRestored();
+      onRestored(selected);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -57,12 +57,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
       ariaLabel={title}
       className="!max-w-[680px]"
     >
-      <DialogHeader
-        title={title}
-        subtitle={t('hooks.backupsHint')}
-        onClose={onClose}
-        closeDisabled={busy}
-      />
+      <DialogHeader title={title} onClose={onClose} closeDisabled={busy} />
       <div className="db">
         <div
           role="radiogroup"
@@ -81,20 +76,24 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
                 onClick={() => setSelected(b.id)}
                 disabled={busy}
               >
-                <span className={`ss-chk rad ${on ? 'on' : ''}`} />
-                <AgentTile target={b.target} />
-                <span className="flex min-w-0 flex-1 flex-col gap-px">
-                  <span className="truncate font-mono text-[13px]" title={b.path}>
-                    {shortenHome(b.path)}
+                <span className="ss-first">
+                  <span className="ss-lead">
+                    <span className={`ss-chk rad ${on ? 'on' : ''}`} />
+                    <AgentTile target={b.target} />
                   </span>
-                  <span className="text-xs text-ink-3">
-                    {formatDateTime(b.time ? new Date(b.time) : backupTime(b.id), locale, {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="truncate font-mono text-[13px]" title={b.path}>
+                      {shortenHome(b.path)}
+                    </span>
+                    <span className="text-xs text-ink-3">
+                      {formatDateTime(b.time ? new Date(b.time) : backupTime(b.id), locale, {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
                   </span>
                 </span>
               </button>
@@ -104,7 +103,7 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
         <div className="ss-fld">
           <span className="text-[13px] font-semibold">{t('mcp.restorePreview')}</span>
           {preview.isPending ? (
-            <Spinner size="sm" />
+            <CodeSkeleton />
           ) : preview.error || error ? (
             <div className="ss-note bad" role="alert">
               <span className="flex-1 whitespace-pre-wrap">{error || preview.error?.message}</span>
@@ -112,7 +111,9 @@ export default function HooksRestoreDialog({ backups, initialId, onClose, onRest
           ) : (
             preview.data && <HooksPreview plan={preview.data} />
           )}
-          <span className="hp">{t('hooks.restoreHint')}</span>
+          <span className="hp">
+            {t('hooks.restoreHint')} {t('hooks.backupsHint')}
+          </span>
         </div>
       </div>
       <div className="df">

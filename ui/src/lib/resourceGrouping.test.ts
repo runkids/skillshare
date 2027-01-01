@@ -6,9 +6,12 @@ import {
   groupBySource,
   limitGroups,
   descendantCount,
+  foldersAsItems,
   nestSkills,
   outermost,
+  parentPath,
   sortSkills,
+  sourceName,
   withAncestors,
 } from './resourceGrouping';
 
@@ -20,6 +23,11 @@ const skill = (relPath: string, extra: Partial<Skill> = {}): Skill => ({
   sourcePath: '',
   isInRepo: false,
   ...extra,
+});
+
+it('keeps the name of a linked local folder', () => {
+  const linked = skill('_drafts/a', { linkName: '_drafts', linkTarget: '/tmp/drafts' });
+  expect(sourceName(linked)).toBe('_drafts');
 });
 
 describe('sortSkills', () => {
@@ -105,6 +113,28 @@ describe('groupByFolder', () => {
       ['', ['root']],
       ['work', ['b', 'a']],
     ]);
+  });
+
+  it('orders folders by the label each one shows', () => {
+    const groups = groupByFolder([
+      skill('work/a'),
+      skill('_zeta/b'),
+      skill('_beta/c', { isInRepo: true }),
+    ]);
+
+    expect(groups.map((g) => g.key)).toEqual(['_zeta', '_beta', 'work']);
+  });
+});
+
+describe('parentPath', () => {
+  it('keeps plain folder names distinct and formats only a tracked repo', () => {
+    expect(
+      [
+        skill('_drafts/a'),
+        skill('drafts/b'),
+        skill('org/_repo/skills/c', { isInRepo: true, repoPath: 'org/_repo' }),
+      ].map((s) => parentPath(s)),
+    ).toEqual(['_drafts', 'drafts', 'org/_repo/skills']);
   });
 });
 
@@ -194,5 +224,28 @@ describe('canUninstall', () => {
   it('refuses a skill an unpacked plugin owns', () => {
     expect(canUninstall({ ...skill('aws-cdk'), bundle: 'aws-core' })).toBe(false);
     expect(canUninstall(skill('plain'))).toBe(true);
+  });
+});
+
+describe('foldersAsItems', () => {
+  it('shows a folder install once, named by its path, in place of its skills', () => {
+    const folderInstall = { path: 'tools/pack', source: 'github.com/o/r/pack', repoUrl: 'u' };
+    const member = (name: string): Skill => ({
+      name,
+      kind: 'skill',
+      flatName: `tools__pack__${name}`,
+      relPath: `tools/pack/${name}`,
+      sourcePath: '',
+      isInRepo: false,
+      folderInstall,
+    });
+    const other: Skill = { ...member('other'), relPath: 'other', folderInstall: undefined };
+
+    const items = foldersAsItems([member('alpha'), other, member('beta')]);
+
+    expect(items.map((s) => [s.name, s.relPath, s.source])).toEqual([
+      ['other', 'other', undefined],
+      ['pack', 'tools/pack', 'github.com/o/r/pack'],
+    ]);
   });
 });

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/skillignore"
@@ -44,6 +45,7 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 
 	plan := &migrationPlan{}
 	var differ, orphans, links []string
+	forceHelps := true
 	planned := map[string]string{} // place in the source → file that goes there
 	junk := skillignore.Compile([]string{".DS_Store", "__pycache__/"})
 
@@ -53,12 +55,16 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 		if name == ManifestFile {
 			continue
 		}
+		onlyGit := false // of an unedited copy, only the user's repository moves
 		if utils.IsSymlinkOrJunction(root) {
 			if manifest.OwnsLink(name, root, sourcePath) {
 				continue
 			}
-		} else if entry.IsDir() && manifest.OwnsCopy(name, root, ignorePatterns) {
-			continue
+		} else if entry.IsDir() && manifest.copyUnedited(name, root, ignorePatterns) {
+			if !hasGitDir(root) {
+				continue
+			}
+			onlyGit = true
 		}
 
 		dstRoot := filepath.Join(sourcePath, migrationOrigin(manifest, sourcePath, name))
@@ -80,11 +86,19 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 			if err != nil {
 				return err
 			}
+			if onlyGit && !slices.Contains(strings.Split(filepath.ToSlash(sub), "/"), ".git") {
+				return nil
+			}
+			// Git's file monitor keeps a socket in .git. It has no content to lose.
+			if info.Mode()&os.ModeSocket != 0 {
+				return nil
+			}
 			file := migrationFile{path: path, rel: filepath.ToSlash(filepath.Join(name, sub)), dst: filepath.Join(dstRoot, sub), mode: info.Mode()}
 			existing, statErr := os.Stat(file.dst)
 
 			if info.IsDir() {
-				if statErr == nil && !existing.IsDir() {
+				// Two repositories cannot be merged file by file.
+				if statErr == nil && (!existing.IsDir() || info.Name() == ".git") {
 					if !force {
 						differ = append(differ, file.rel)
 					}
@@ -106,14 +120,15 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 				case force || junk.Match(file.rel, false):
 				case isLink:
 					links = append(links, file.rel)
-				case !contentEqual(path, other):
+				case !contentEqual(path, other) && !(sub == "SKILL.md" && isPrefixedCopy(manifest, name, path, other, ignorePatterns)):
 					differ = append(differ, file.rel)
 				}
 				plan.kept = append(plan.kept, file.rel)
 				return nil
 			}
-			if isLink {
+			if isLink { // the source has nothing to keep in its place
 				links = append(links, file.rel)
+				forceHelps = false
 				return nil
 			}
 			planned[file.dst] = path
@@ -136,9 +151,36 @@ func planMigration(targetPath, sourcePath string, ignorePatterns []string, force
 		problems = append(problems, fmt.Sprintf("links to other folders cannot move into the source: %s (remove them from the target first)", ListNames(links)))
 	}
 	if len(problems) > 0 {
-		return nil, errors.New(strings.Join(problems, "; "))
+		err := errors.New(strings.Join(problems, "; "))
+		if forceHelps {
+			err = fmt.Errorf("%w: %w", ErrLocalEdits, err)
+		}
+		return nil, err
 	}
 	return plan, nil
+}
+
+// isPrefixedCopy reports whether the SKILL.md at path differs from the source's
+// only by the name: that prefixed naming wrote into the copy. It is false once
+// the source skill changed: the copy's other files are then not known to be the
+// user's, and moving them could bring back one the source deleted.
+func isPrefixedCopy(manifest *Manifest, name, path, sourceFile string, ignorePatterns []string) bool {
+	if manifest.Naming[name] != "prefixed" {
+		return false
+	}
+	if sum, err := DirChecksumWithIgnore(filepath.Dir(sourceFile), ignorePatterns); err != nil || sum != manifest.Managed[name] {
+		return false
+	}
+	source, err := os.ReadFile(sourceFile)
+	if err != nil {
+		return false
+	}
+	want, err := utils.WithFrontmatterValue(string(source), "name", name)
+	if err != nil {
+		return false
+	}
+	got, err := os.ReadFile(path)
+	return err == nil && string(got) == want
 }
 
 // migrationOrigin is the source path of the skill a target entry stands for.

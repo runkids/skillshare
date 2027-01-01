@@ -31,10 +31,10 @@ func (s *Server) handleMemoryMove(w http.ResponseWriter, r *http.Request) {
 	args := map[string]any{"path": body.Path, "new_path": body.NewPath, "scope": "ui"}
 	note, err := memory.Move(root, body.Path, body.NewPath, body.Version)
 	if err != nil {
-		s.writeOpsLog("memory-move", "error", start, args, err.Error())
+		s.writeMemoryLog("memory-move", "error", start, args, err.Error())
 		writeMemoryError(w, err)
 		return
 	}
-	s.writeOpsLog("memory-move", "ok", start, args, "")
+	s.writeMemoryLog("memory-move", "ok", start, args, "")
 	writeJSON(w, note)
 }

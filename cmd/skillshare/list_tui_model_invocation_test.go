@@ -124,6 +124,65 @@ func TestModelInvocationKey_TurningBackOnNeverAsks(t *testing.T) {
 	}
 }
 
+func TestModelInvocationKey_TwiceRestoresFile(t *testing.T) {
+	for _, tc := range []struct{ name, orig string }{
+		{"no line", "---\nname: mine\n---\n# Body\n"},
+		{"false", "---\ndisable-model-invocation: false # set by hand\nname: mine\n---\n# Body\n"},
+		{"flow false", "---\n{disable-model-invocation: false, name: mine}\n---\n# Body\n"},
+		{"true", "---\n" + flagLine + "\nname: mine\n---\n# Body\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, path := modelInvocationTUI(t, skillEntry{Name: "mine", RelPath: "mine"}, tc.orig)
+			for range 2 { // undoing must leave the next pair of presses working too
+				m = pressKey(t, m, "m")
+				if skillMDHasFlag(t, path) == strings.Contains(tc.orig, flagLine) {
+					t.Fatal("the first press should flip the flag")
+				}
+				m = pressKey(t, m, "m")
+				if got, _ := os.ReadFile(path); string(got) != tc.orig {
+					t.Fatalf("pressing m twice should restore the file\n got: %q\nwant: %q", got, tc.orig)
+				}
+			}
+		})
+	}
+}
+
+func TestModelInvocationKey_KeepsEditsMadeBetweenPresses(t *testing.T) {
+	m, path := modelInvocationTUI(t, skillEntry{Name: "mine", RelPath: "mine"}, "---\nname: mine\ndisable-model-invocation: false\n---\n# Body\n")
+
+	m = pressKey(t, m, "m")
+	if err := os.WriteFile(path, []byte("---\nname: mine\n"+flagLine+"\n---\n# New body\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	pressKey(t, m, "m")
+
+	if got, _ := os.ReadFile(path); string(got) != "---\nname: mine\n---\n# New body\n" {
+		t.Errorf("m should not bring back the old file over a newer edit, got %q", got)
+	}
+}
+
+func TestModelInvocationKey_NoteSaysWhenThePressIsAnUndo(t *testing.T) {
+	const undo, edit = "This undoes your last m.", "This edits SKILL.md in a tracked repo."
+	entry := skillEntry{Name: "theirs", RelPath: "_team/theirs", RepoName: "_team"}
+	for _, tc := range []struct{ name, between, want string }{
+		{"file as the last press left it", "", undo},
+		{"file edited since", "---\nname: theirs\n---\n# New body\n", edit},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, path := modelInvocationTUI(t, entry, "---\n"+flagLine+"\nname: theirs\n---\n# Body\n")
+			m = pressKey(t, m, "m")
+			if tc.between != "" {
+				if err := os.WriteFile(path, []byte(tc.between), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if m = pressKey(t, m, "m"); !m.confirming || !strings.HasPrefix(m.confirmNote, tc.want) {
+				t.Errorf("confirming = %v, note = %q, want it to start with %q", m.confirming, m.confirmNote, tc.want)
+			}
+		})
+	}
+}
+
 func TestModelInvocationKey_IgnoresAgents(t *testing.T) {
 	agents := t.TempDir()
 	path := filepath.Join(agents, "helper.md")

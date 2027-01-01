@@ -53,6 +53,7 @@ H1 --> H2["make devc / Reopen in Container"]
 | Devcontainer（再起動） | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer（完全リセット） | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer（ステータス） | `mise run devc:status` | `make devc-status` |
+| Devcontainer（ディスク使用量） | `mise run devc:disk` | `make devc-disk` |
 | Dev API サーバー | `mise run dev:docker` | `make dev-docker` |
 | Dev 停止 | `mise run dev:docker:down` | `make dev-docker-down` |
 | Docker ビルド | `mise run docker:build` | `make docker-build` |
@@ -209,7 +210,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -227,7 +234,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+`home` ボリュームは `emptyDir` なので、Pod が置き換えられると設定とインストール済みの Skill は失われます。保持するには、代わりに UID 10001 が書き込める PersistentVolumeClaim を使用してください。
 
 ---
 
@@ -297,6 +316,7 @@ make devc-down       # コンテナを停止
 make devc-restart    # 再起動 + start-dev.sh を再実行
 make devc-reset      # 完全リセット（ボリュームを削除）、その後 make devc で再初期化
 make devc-status     # コンテナのステータスを表示
+make devc-disk       # ファイルを削除せずにディスク使用量を表示
 ```
 
 **VS Code から:**
@@ -462,7 +482,10 @@ CI イメージのエントリーポイントは `skillshare` 自体なので、
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # リポジトリ検証のためのドライラン install
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox イメージ

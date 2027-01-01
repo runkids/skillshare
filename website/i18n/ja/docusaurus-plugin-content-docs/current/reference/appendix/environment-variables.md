@@ -57,6 +57,7 @@ OpenCode や Crush など一部の Target も、skills をこのディレクト�
 :::note
 初期セットアップの後で `XDG_CONFIG_HOME` を設定した場合、既存の `~/.config/skillshare/` ディレクトリを
 手動で新しい場所に移動してください。
+`config.yaml` の `sources:` で旧ディレクトリを指すパスだけを変更し、`skillshare sync -g` でグローバルのリンクを更新してください。
 :::
 
 ---
@@ -504,7 +505,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ### SKILLSHARE_CODEX_CLI
 
-[plugin コマンド](/docs/reference/commands/plugin)が実行する Codex CLI を、このマシンだけで指定します。Skillshare が Codex を自分で見つけられないときに設定します。環境変数から読むため、macOS と Windows で同じ `config.yaml` を共有しても、もう一方で誤りになるパスを書く必要はありません。
+[plugin コマンド](/docs/reference/commands/plugin)と [`skillshare run`](/docs/reference/commands/run) が使う Codex CLI を、このマシンだけで指定します。Skillshare が Codex を自分で見つけられないときに設定します。環境変数から読むため、macOS と Windows で同じ `config.yaml` を共有しても、もう一方で誤りになるパスを書く必要はありません。
 
 設定しない場合、Skillshare はまず `PATH` の `codex` を実行し、次の場所を順に試します。
 
@@ -526,7 +527,7 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 
 ### SKILLSHARE_OPENCODE_CLI
 
-[plugin コマンド](/docs/reference/commands/plugin)と [hooks](/docs/reference/commands/hooks) が実行する OpenCode CLI を、このマシンだけで指定します。どちらも CLI にバージョンを問い合わせ、OpenCode v1 と v2 のどちらかを選びます。AppImage など、Skillshare が OpenCode を自分で見つけられないときに設定します。環境変数から読むため、複数のマシンで共有する `config.yaml` にマシン固有のパスを書く必要はありません。
+[plugin コマンド](/docs/reference/commands/plugin)、[hooks](/docs/reference/commands/hooks)、[`skillshare run`](/docs/reference/commands/run) が使う OpenCode CLI を、このマシンだけで指定します。いずれも CLI にバージョンを問い合わせ、OpenCode v1 と v2 のどちらかを選びます。AppImage など、Skillshare が OpenCode を自分で見つけられないときに設定します。環境変数から読むため、複数のマシンで共有する `config.yaml` にマシン固有のパスを書く必要はありません。
 
 設定しない場合、Skillshare はまず `PATH` の `opencode` を実行し、次に OpenCode Desktop に同梱の CLI を次の順に試します。安定版アプリが先、次に Beta と Dev、最後に以前のリリースがインストールしていたフォルダーです。
 
@@ -637,13 +638,15 @@ skillshare が同期先とするツール側の変数です。各ツールのド
 
 | 変数 | ツール | skillshare の動作 |
 |----------|------|----------------------|
-| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` などの Agent ホーム | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot など | 変数が指すホームに、その Agent のグローバルな MCP ファイルと hook ファイルを書き込みます。一覧は[ネイティブの書き込み先](/docs/reference/commands/mcp#native-destinations)を参照。Claude Code、Codex、OpenCode、Pi、Oh My Pi では、変数の値が宣言済みの [account の `config_dir`](/docs/reference/targets/configuration#agent-config-dir) と一致する場合、通常の target は既定のホームのままになります |
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` などの Agent ホーム | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot など | 変数が指すホームに、その Agent のグローバルな MCP ファイルと hook ファイルを書き込みます。一覧は[ネイティブの書き込み先](/docs/reference/commands/mcp#native-destinations)を参照。Claude Code、Codex、OpenCode、Pi、Oh My Pi では、変数の値が宣言済みの [account の `config_dir`](/docs/reference/targets/configuration#agent-config-dir) と一致する場合、通常の target は既定のホームのままになります。[この表](/docs/reference/targets/supported-targets#tool-folder-variables)のツールでは、skills、agents、指示ファイルも変数に従います |
 | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | グローバルな [plugin](/docs/reference/commands/plugin) 同期は絶対パスの `OPENCODE_CONFIG` を尊重します。プロジェクトの plugin 同期は `OPENCODE_CONFIG` または `OPENCODE_CONFIG_DIR` が設定されていると拒否し、`OPENCODE_CONFIG_CONTENT` が設定されていると、どの plugin 同期も拒否します。[Hooks](/docs/reference/commands/hooks) は、`OPENCODE_CONFIG` または `OPENCODE_CONFIG_CONTENT` が設定されている間、OpenCode の登録管理を拒否します |
 | `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare は、OpenCode がスキップするフォルダ（`~/.claude/skills` や `.claude/skills` など）を、OpenCode が読み込むフォルダとして数えなくなります。[`doctor`](/docs/reference/commands/doctor) がこれらを報告します |
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) は、この絶対パスのフォルダにある Pi のセッションログからも Skill のロードを数えます |
-| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR` と同様に、OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします |
+| `PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR` | Oh My Pi | OMP の [plugin 管理](/docs/reference/commands/plugin)をブロックします。名前付きプロファイルは `PI_CODING_AGENT_DIR` を無視します |
+| `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | OMP [plugin 管理](/docs/reference/commands/plugin)が使う名前付きプロファイルと plugin ストアを選択します（定義されていれば `OMP_PROFILE` が優先） |
 | `PI_CONFIG_FILES` | Oh My Pi | 設定のオーバーレイで変わりうるため、有効な OMP 拡張機能を不明として報告します |
 | `XDG_DATA_HOME` | Muse Code | Muse はインストールした plugin を `$XDG_DATA_HOME/muse` の下に保存します。Skillshare は、そこにインストールした [plugin](/docs/reference/commands/plugin) をそのフォルダに紐付けるため、この変数が変わると、元に戻すまでそれらをブロックします。Muse アカウントの [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) は、そのアカウントに対してのみ `XDG_DATA_HOME` として設定されます。この変数がアカウントのストアを指している間は、通常の `muse` Target がブロックされます |
+| アカウントを選ぶ変数 | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Muse Code | [`skillshare run`](/docs/reference/commands/run#accounts) が、起動する Agent に対して設定します |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target のホームで、`~/.config/herdr-app` の代わりに使われます |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | グローバルな skills、agents、指示ファイル、および Goose の MCP `config.yaml` は、ツールが読み込む場所に置かれます。[各ツール独自のフォルダ変数](/docs/reference/targets/supported-targets#tool-folder-variables)を参照 |
 | `CLAW_CONFIG_HOME` | Claw Code | グローバルな skills は `<CLAW_CONFIG_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
@@ -715,8 +718,8 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `GITEA_TOKEN` | Gitea git clone + Contents API 認証 | なし |
 | `CNB_TOKEN` | CNB git clone + contents API 認証 | なし |
 | `SKILLSHARE_GIT_TOKEN` | 汎用 git clone 認証（フォールバック） | なし |
-| `SKILLSHARE_CODEX_CLI` | このマシンで plugin コマンドが使う Codex CLI | `PATH` 上の `codex`、次に既知のインストール場所 |
-| `SKILLSHARE_OPENCODE_CLI` | このマシンで plugin コマンドと hooks が使う OpenCode CLI | `PATH` 上の `opencode`、次に OpenCode Desktop |
+| `SKILLSHARE_CODEX_CLI` | このマシンで plugin コマンドと `skillshare run` が使う Codex CLI | `PATH` 上の `codex`、次に既知のインストール場所 |
+| `SKILLSHARE_OPENCODE_CLI` | このマシンで plugin コマンド、hooks、`skillshare run` が使う OpenCode CLI | `PATH` 上の `opencode`、次に OpenCode Desktop |
 | `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | ダウンロードする HTTPS アーカイブの最大サイズ（バイト） | `10485760`（10 MiB） |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS アーカイブの展開後の最大サイズ（バイト） | `26214400`（25 MiB） |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS アーカイブのエントリ数の上限 | `1000` |

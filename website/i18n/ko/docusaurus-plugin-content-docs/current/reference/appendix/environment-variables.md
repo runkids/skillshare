@@ -55,6 +55,7 @@ OpenCode, Crush 등 일부 target도 skills를 이 위치에 보관합니다. [`
 
 :::note
 초기 설정 이후 `XDG_CONFIG_HOME`을 설정한 경우, 기존 `~/.config/skillshare/` 디렉터리를 새 위치로 직접 이동해야 합니다.
+`config.yaml`의 `sources:`에서 이전 디렉터리를 가리키는 경로만 변경한 다음 `skillshare sync -g`로 전역 링크를 갱신하세요.
 :::
 
 ---
@@ -477,7 +478,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ### SKILLSHARE_CODEX_CLI
 
-[plugin 명령](/docs/reference/commands/plugin)이 실행할 Codex CLI를 이 머신에서만 지정합니다. Skillshare가 Codex를 스스로 찾지 못할 때 설정하세요. 환경 변수에서 읽으므로 macOS와 Windows가 같은 `config.yaml`을 공유해도 다른 쪽에서 틀린 경로를 적을 필요가 없습니다.
+[plugin 명령](/docs/reference/commands/plugin)과 [`skillshare run`](/docs/reference/commands/run)이 사용할 Codex CLI를 이 머신에서만 지정합니다. Skillshare가 Codex를 스스로 찾지 못할 때 설정하세요. 환경 변수에서 읽으므로 macOS와 Windows가 같은 `config.yaml`을 공유해도 다른 쪽에서 틀린 경로를 적을 필요가 없습니다.
 
 설정하지 않으면 Skillshare는 먼저 `PATH`의 `codex`를 실행하고, 그다음 아래 위치를 차례로 시도합니다.
 
@@ -499,7 +500,7 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 
 ### SKILLSHARE_OPENCODE_CLI
 
-[plugin 명령](/docs/reference/commands/plugin)과 [hooks](/docs/reference/commands/hooks)가 실행할 OpenCode CLI를 이 머신에서만 지정합니다. 둘 다 CLI에 버전을 물어 OpenCode v1과 v2 중 하나를 고릅니다. AppImage처럼 Skillshare가 OpenCode를 스스로 찾지 못할 때 설정하세요. 환경 변수에서 읽으므로 여러 머신이 공유하는 `config.yaml`에 머신별 경로를 적을 필요가 없습니다.
+[plugin 명령](/docs/reference/commands/plugin), [hooks](/docs/reference/commands/hooks), [`skillshare run`](/docs/reference/commands/run)이 사용할 OpenCode CLI를 이 머신에서만 지정합니다. 모두 CLI에 버전을 물어 OpenCode v1과 v2 중 하나를 고릅니다. AppImage처럼 Skillshare가 OpenCode를 스스로 찾지 못할 때 설정하세요. 환경 변수에서 읽으므로 여러 머신이 공유하는 `config.yaml`에 머신별 경로를 적을 필요가 없습니다.
 
 설정하지 않으면 Skillshare는 먼저 `PATH`의 `opencode`를 실행하고, 그다음 OpenCode Desktop에 포함된 CLI를 아래 순서로 시도합니다. 안정 버전 앱이 먼저, 그다음 Beta와 Dev, 마지막으로 이전 릴리스가 설치하던 폴더입니다.
 
@@ -606,13 +607,15 @@ skillshare가 동기화하는 대상 도구에 속한 변수입니다. 각 도�
 
 | 변수 | 도구 | skillshare의 동작 |
 |----------|------|----------------------|
-| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` 및 기타 Agent 홈 | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot 등 | 변수가 가리키는 홈에 해당 Agent의 전역 MCP 및 hook 파일을 씁니다. 목록은 [네이티브 대상](/docs/reference/commands/mcp#native-destinations)을 참고하세요. Claude Code, Codex, OpenCode, Pi, Oh My Pi에서는 값이 선언된 [account의 `config_dir`](/docs/reference/targets/configuration#agent-config-dir)와 일치하면 일반 target은 기본 홈에 그대로 둡니다 |
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` 및 기타 Agent 홈 | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Grok, Copilot 등 | 변수가 가리키는 홈에 해당 Agent의 전역 MCP 및 hook 파일을 씁니다. 목록은 [네이티브 대상](/docs/reference/commands/mcp#native-destinations)을 참고하세요. Claude Code, Codex, OpenCode, Pi, Oh My Pi에서는 값이 선언된 [account의 `config_dir`](/docs/reference/targets/configuration#agent-config-dir)와 일치하면 일반 target은 기본 홈에 그대로 둡니다. [이 표](/docs/reference/targets/supported-targets#tool-folder-variables)의 도구에서는 skills, agents, 지침 파일도 변수를 따릅니다 |
 | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | 전역 [plugin](/docs/reference/commands/plugin) 동기화는 절대 경로인 `OPENCODE_CONFIG`를 따릅니다. 프로젝트 plugin 동기화는 `OPENCODE_CONFIG` 또는 `OPENCODE_CONFIG_DIR`이 설정되어 있으면 거부하고, `OPENCODE_CONFIG_CONTENT`가 설정되어 있으면 모든 plugin 동기화를 거부합니다. [Hooks](/docs/reference/commands/hooks)는 `OPENCODE_CONFIG` 또는 `OPENCODE_CONFIG_CONTENT`가 설정되어 있는 동안 OpenCode 등록 관리를 거부합니다 |
 | `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare는 OpenCode가 건너뛰는 폴더(`~/.claude/skills`, `.claude/skills` 등)를 OpenCode가 읽는 폴더로 더 이상 세지 않습니다. [`doctor`](/docs/reference/commands/doctor)가 이를 보고합니다 |
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage)는 이 절대 경로 폴더에 있는 Pi 세션 로그의 skill 로드도 집계합니다 |
-| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | `PI_CODING_AGENT_DIR`과 마찬가지로 OMP [plugin 관리](/docs/reference/commands/plugin)를 차단합니다 |
+| `PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR` | Oh My Pi | OMP [plugin 관리](/docs/reference/commands/plugin)를 차단합니다. 이름 있는 profile은 `PI_CODING_AGENT_DIR`을 무시합니다 |
+| `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | OMP [plugin 관리](/docs/reference/commands/plugin)가 사용하는 이름 있는 profile과 plugin store를 선택합니다(정의된 `OMP_PROFILE`이 우선) |
 | `PI_CONFIG_FILES` | Oh My Pi | 설정 오버레이가 바꿀 수 있으므로 활성화된 OMP 확장을 알 수 없음으로 보고합니다 |
 | `XDG_DATA_HOME` | Muse Code | Muse는 설치된 plugin을 `$XDG_DATA_HOME/muse` 아래에 보관합니다. Skillshare는 그곳에 설치한 [plugin](/docs/reference/commands/plugin)을 해당 폴더에 묶어 두므로, 변수가 바뀌면 원래대로 되돌릴 때까지 이를 차단합니다. Muse 계정의 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir)는 그 계정에만 `XDG_DATA_HOME`으로 설정됩니다. 변수가 계정의 저장소를 가리키는 동안에는 일반 `muse` target이 차단됩니다 |
+| 계정을 선택하는 변수 | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Muse Code | [`skillshare run`](/docs/reference/commands/run#accounts)이 시작하는 Agent에 설정합니다 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target의 홈으로, `~/.config/herdr-app` 대신 사용됩니다 |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | 전역 skills, agents, 지침 파일과 Goose의 MCP `config.yaml`은 도구가 읽는 위치에 들어갑니다. [각 도구 자체의 폴더 변수](/docs/reference/targets/supported-targets#tool-folder-variables)를 참고하세요 |
 | `CLAW_CONFIG_HOME` | Claw Code | 전역 skills는 `<CLAW_CONFIG_HOME>/skills`에 들어갑니다. [지원 target](/docs/reference/targets/supported-targets)을 참고하세요 |
@@ -684,8 +687,8 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `GITEA_TOKEN` | Gitea git clone + Contents API 인증 | 없음 |
 | `CNB_TOKEN` | CNB git clone + contents API 인증 | 없음 |
 | `SKILLSHARE_GIT_TOKEN` | 범용 git clone 인증 (대체 값) | 없음 |
-| `SKILLSHARE_CODEX_CLI` | 이 머신에서 plugin 명령이 사용하는 Codex CLI | `PATH`의 `codex`, 그다음 알려진 설치 위치 |
-| `SKILLSHARE_OPENCODE_CLI` | 이 머신에서 plugin 명령과 hooks가 사용하는 OpenCode CLI | `PATH`의 `opencode`, 그다음 OpenCode Desktop |
+| `SKILLSHARE_CODEX_CLI` | 이 머신에서 plugin 명령과 `skillshare run`이 사용하는 Codex CLI | `PATH`의 `codex`, 그다음 알려진 설치 위치 |
+| `SKILLSHARE_OPENCODE_CLI` | 이 머신에서 plugin 명령, hooks, `skillshare run`이 사용하는 OpenCode CLI | `PATH`의 `opencode`, 그다음 OpenCode Desktop |
 | `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 아카이브 다운로드의 최대 크기(바이트) | `10485760` (10 MiB) |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 아카이브 압축 해제 결과의 최대 크기(바이트) | `26214400` (25 MiB) |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 아카이브의 최대 항목 수 | `1000` |

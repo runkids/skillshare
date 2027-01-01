@@ -125,7 +125,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 	for _, k := range all {
 		preflight[k] = s.checkClientRules(source, k.root, k.name, k.server(source))
 		for _, f := range preflight[k] {
-			if f.Level == "error" {
+			if f.Check == "client-rule" && f.Level == "error" {
 				refused[k] = append(refused[k], f.Target)
 			}
 		}
@@ -309,6 +309,28 @@ func checkLaunch(server Server, opts CheckOptions) []CheckFinding {
 		return []CheckFinding{{Level: "warning", Check: "dns", Subject: host, Message: fmt.Sprintf("host %s did not resolve", host)}}
 	}
 	return nil
+}
+
+// checkHomeCommand reports a command that starts with ~. checkLaunch expands it to find the
+// program, but sync writes it as is, and an Agent that starts it without a shell cannot.
+// Claude Code is known to fail; the others are not verified, so they only warn. There is no
+// Subject: a client would phrase it as a command that was not found.
+func checkHomeCommand(server Server, target string, accounts map[string]Account) []CheckFinding {
+	if expanded, err := expandHome(server.Command); err != nil || expanded == server.Command {
+		return nil
+	}
+	agent := target
+	if account, ok := accounts[target]; ok {
+		agent = account.Agent
+	}
+	level, reason := "warning", "this Agent may not expand ~"
+	if agent == "claude" {
+		level, reason = "error", "Claude Code does not expand ~"
+	}
+	return []CheckFinding{{
+		Level: level, Check: "command", Target: target,
+		Message: fmt.Sprintf("command %s is written as is, and %s; use the full path or a name on PATH", server.Command, reason),
+	}}
 }
 
 // Flags of each launcher whose value must not be mistaken for the package or image.
@@ -507,7 +529,11 @@ func (s *Service) checkClientRules(source *Source, root, name string, server Ser
 		one.Targets = TargetList{target}
 		if err := render(one, target); err != nil {
 			out = append(out, CheckFinding{Level: "error", Check: "client-rule", Target: target, Message: err.Error()})
+			continue
 		}
+		// Check only current recipients. The sync plan can also have conflicts
+		// for former targets that no longer receive this command.
+		out = append(out, checkHomeCommand(server, target, source.Accounts)...)
 	}
 	return out
 }

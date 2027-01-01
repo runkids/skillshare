@@ -92,6 +92,10 @@
           "pattern": "^[a-f0-9]{64}$",
           "description": "HTTPS archive skills: SHA256 over the paths, file hashes and executable bits installed from the archive, which check and update compare with the member's files now."
         },
+        "not_installed": {
+          "type": "boolean",
+          "description": "The skill has no folder because an install from the config could not install it. The entry stays so the next one retries it."
+        },
         "layout": {
           "type": "string",
           "enum": ["skill-file", "directory"],

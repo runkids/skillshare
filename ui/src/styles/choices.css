@@ -72,14 +72,108 @@
   :root[data-theme='playful'] .ss-tabs > *.on {
     border-bottom-color: #c8372d;
   }
+  /* A row on one line. The side with more fades out, and an arrow there says it scrolls. */
+  .ss-strip {
+    position: relative;
+    display: grid;
+    min-width: 0;
+  }
+  .ss-strip > .view {
+    --l: 0px;
+    --r: 0px;
+    display: grid;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    /* Transparent where the arrow is, solid 28px further in. */
+    mask-image: linear-gradient(
+      90deg,
+      transparent var(--l),
+      #000 calc(var(--l) * 2),
+      #000 calc(100% - var(--r) * 2),
+      transparent calc(100% - var(--r))
+    );
+  }
+  .ss-strip > .view[data-left] {
+    --l: 28px;
+  }
+  .ss-strip > .view[data-right] {
+    --r: 28px;
+  }
+  .ss-strip > .go {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border: var(--bw) solid var(--line-2);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--sh-btn);
+    color: var(--ink);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-50%);
+    transition:
+      opacity 0.15s ease,
+      visibility 0.15s,
+      background-color 0.15s ease;
+  }
+  .ss-strip > .go[data-show] {
+    opacity: 1;
+    visibility: visible;
+  }
+  .ss-strip > .go.left {
+    left: 0;
+  }
+  .ss-strip > .go.right {
+    right: 0;
+  }
+  .ss-strip > .go:active {
+    transform: translateY(-50%) scale(0.95);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-strip > .go:hover {
+      background: var(--sunken);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-strip > .view {
+      scroll-behavior: auto;
+    }
+  }
+  .ss-tabstrip .ss-tabs {
+    width: max-content;
+    min-width: 100%;
+    flex-wrap: nowrap;
+  }
+  .ss-tabstrip .ss-tabs > * {
+    flex: none;
+    /* With the underline, as much above the label as below it: the arrows and what stands beside the
+       strip share its centre. */
+    padding-block: 10px 8px;
+    white-space: nowrap;
+  }
+  /* The selected pill has a hard shadow, which the strip would cut off. */
+  :root[data-theme='playful'] .ss-tabstrip > .view {
+    padding-block: 5px;
+  }
   .ss-cnt {
     font: 500 12px/1 var(--f);
     color: var(--ink-3);
   }
+  /* The margin makes the box as tall as one line of the text beside it. In a top-aligned row it sits on
+     the first line, and in a centered one nothing changes. */
   .ss-chk {
+    --box: 16px;
     position: relative;
-    width: 16px;
-    height: 16px;
+    width: var(--box);
+    height: var(--box);
+    margin-block: calc((1lh - var(--box)) / 2);
     flex: none;
     display: grid;
     place-items: center;
@@ -100,8 +194,7 @@
     border-color: #b9b5ac;
   }
   :root[data-theme='playful'] .ss-chk {
-    width: 17px;
-    height: 17px;
+    --box: 17px;
     border: 2px solid var(--line);
     border-radius: 5px;
   }

@@ -3,7 +3,7 @@ import { AlertCircle, CircleCheck, TriangleAlert } from 'lucide-react';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
 import { useT, plural } from '../../i18n';
-import { failureExplanation, type SyncFailure } from './syncView';
+import { failureExplanation, forceFixes, type SyncFailure } from './syncView';
 import SyncError from './SyncError';
 
 const PART_TAG: Record<SyncFailure['part'], string> = {
@@ -20,7 +20,7 @@ interface Props {
   /** Targets that synced */
   synced: number;
   force?: boolean;
-  /** Turns on Force; left out where there is no Force switch, so a symlink conflict offers Open target */
+  /** Turns on Force; left out where there is no Force switch, so a failure Force would fix offers Open target */
   onForce?: () => void;
 }
 
@@ -55,7 +55,7 @@ export default function SyncResult({ failures, warnings, synced, force, onForce 
                 <Explanation failure={f} />
                 <SyncError error={f.error} />
               </div>
-              {f.conflict && !force && onForce ? (
+              {forceFixes(f) && !force && onForce ? (
                 <Button size="sm" variant="secondary" onClick={onForce} title={t('sync.forceHint')}>
                   {t('sync.result.useForce')}
                 </Button>

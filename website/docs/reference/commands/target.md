@@ -31,6 +31,8 @@ skillshare target <name> --skills=false    # Stop syncing skills
 
 ### target add
 
+In global mode the CLI saves a relative target path as an absolute path from your current directory. In the dashboard or config file use an absolute path or start with `~/`.
+
 Add a new target for skill synchronization.
 
 ```bash
@@ -62,7 +64,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 
 Add as many accounts as you have, each under its own name. The name also works as an [MCP target](./mcp.md#accounts), so one sync reaches the skills, the agents and the MCP servers of every account.
 
-If the account runs a compatible CLI, such as omo for Pi, `--cli` makes its [plugin commands](./plugin.md#accounts) use that CLI:
+If the account runs a compatible CLI, such as omo for Pi, `--cli` makes its [plugin commands](./plugin.md#accounts) and [`skillshare run`](./run.md) use that CLI:
 
 ```bash
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
@@ -74,33 +76,44 @@ A Muse account keeps its plugins apart from yours only with `--data-dir`, the fo
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, but not plugin commands. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
+`--agent` accepts `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` and `omp` (both use `PI_CODING_AGENT_DIR`), and `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`). A Codex, OpenCode, Pi, OMP or Muse account syncs its skills to `<config_dir>/skills`; Claude, OpenCode and Muse also have an agents directory. Muse accounts support skills, agents, MCP and hooks, and plugins when they have `--data-dir`. OMP accounts support skills, instructions, files, MCP and native code hooks, and plugins when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. The directory must be absolute or start with `~`, must not be the Agent's default one, and cannot be shared by two targets.
 
 Removing such a target never fails because of MCP: if `mcp.targets` or a server's `targets` still names it, `skillshare target remove` removes the target and warns you to take the name out there too.
 
+If you remove the account `work`, check the warnings for plugin bindings and MCP targets. Run `skillshare plugin remove review --target work -g` to drop just that binding. This leaves the former account’s native installation alone. For each affected MCP server, run `skillshare mcp edit docs --target cursor -g` to reassign it or `skillshare mcp remove docs -g` to remove it. Replace the example names with yours. If `mcp.targets` includes `work`, remove it there first. Finish all repairs before syncing.
+
 ### target remove
 
-Remove a target and restore its skills to regular directories.
+Remove a target and restore its skills and agents to regular files.
 
 ```bash
 skillshare target remove cursor           # Remove single target
 skillshare target remove --all            # Remove all targets
 skillshare target remove cursor --dry-run # Preview
+skillshare target remove cursor --force   # The source folder is gone for good
 ```
 
 **What happens:**
 1. Creates backup of target
 2. Detects sync mode:
-   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory
+   - **Symlink mode:** Removes the directory symlink, copies source contents back as a real directory.
    - **Merge mode:** Removes only symlinks pointing to source (by path prefix), copies each skill back as real files. Local (non-symlink) skills are preserved.
    - **Copy mode:** Removes `.skillshare-manifest.json`. Managed copies and local skills are preserved as regular directories.
 3. Removes target from config
+
+If a skill can't be copied in step 2, the links and the target stay, and the command exits with an error. `--all` still removes the targets without a failure.
+
+If the source folder, or a folder in it such as one you added with [`link`](/docs/reference/commands/link), is not available or is empty, for example because its drive is not connected, its skills cannot be copied back. A target that links to it keeps its links and its settings, and the command exits with an error. Make the source available again, or add `--force` to remove the links and the target without copying those skills. In symlink mode, the empty source folder of a new project, whose `config.yaml` lists no skills, only means that it has no skills yet, so the target is removed.
 
 If another target writes to the same skills folder, such as `codex` and `universal` in `~/.agents/skills`, step 2 is skipped: the skills stay linked for that target, and only the removed one leaves the config.
 
 If the skills folder is another tool's link (a dotfiles manager), the link stays and step 2 runs in the directory it leads to. A target whose folder leads to the same directory as another target's counts as sharing it.
 
-A target with [skills off](#skills-off) has nothing synced, so step 2 is skipped for it too and its folder is left as is.
+A target with [skills off](#skills-off) has no skills synced, so step 2 is skipped for it too and its skills folder is left as is.
+
+Agent links become plain copies, decided separately from skills: they are left as is only if another target syncs agents to the same folder, or that folder is the agents source. Sharing a skills folder or having skills off does not keep them linked.
+
+If a target's skills cannot be detached or its agents cannot be copied, it stays in the config and the command exits with an error. If an agent link cannot be replaced after that, the command also exits with an error, but the target is already removed. If the agents source is unavailable or empty, reconnect it or use `--force` to remove the links without copies.
 
 If another target's tool also reads the folder, such as goose reading a project's `.claude/skills`, it keeps loading the skills step 2 leaves there, which no longer follow your source. `target remove` warns which targets read them, and `--dry-run` shows the same warning first; delete them if those tools should not load them.
 
@@ -137,7 +150,7 @@ codex
 3 targets
 ```
 
-#### JSON Output
+#### JSON Output {#json-output}
 
 ```bash
 skillshare target list --json
@@ -168,7 +181,28 @@ skillshare target list --json
 }
 ```
 
-`warning` is added only when sync would reject the target, for example `prefixed` naming outside copy mode; the text says how to fix it.
+`warning` is added only when the target's config has a mistake: sync would reject it, for example `prefixed` naming outside copy mode, or `skillshare run` cannot start it because an `unset_env` entry is not a variable name.
+
+A target that is [another account of an Agent](/docs/reference/targets/configuration#agent-config-dir) also has what a script needs to start that Agent itself:
+
+```json
+{
+  "name": "claude-work",
+  "agent": "claude",
+  "configDir": "/home/me/.claude-work",
+  "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" },
+  "unsetEnv": ["ANTHROPIC_API_KEY"]
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `agent`, `configDir` | The Agent and the account's folder, as an absolute path |
+| `cli`, `dataDir` | The target's `cli` and `data_dir`, when set |
+| `env` | Variables to set. An OpenCode account does not have this field, because the variable alone can open the wrong account; start it with [`skillshare run`](/docs/reference/commands/run) |
+| `unsetEnv` | Variables to remove before setting `env`, including the target's [`unset_env`](/docs/reference/commands/run#unset-env). A plain target with `unset_env` also has `unsetEnv` |
+
+To start the Agent from a terminal, use [`skillshare run`](/docs/reference/commands/run).
 
 ### target info / settings
 
@@ -308,7 +342,7 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 |------|-------------|
 | `--agent <agent>` | Add [another account](#another-account) of this Agent instead of a path. Goes with `--config-dir` |
 | `--config-dir <dir>` | The config directory that account uses |
-| `--cli <executable>` | Runs that account's plugin commands with this compatible CLI instead of the Agent's. A name on `PATH` or an absolute path |
+| `--cli <executable>` | Runs that account's plugin commands, and starts it with `skillshare run`, using this compatible CLI instead of the Agent's. A name on `PATH` or an absolute path |
 | `--data-dir <dir>` | For a Muse account: the folder its Muse reads as `$XDG_DATA_HOME/muse`, named `muse`. Makes the account a plugin target |
 | `--no-skills` | Add the target with [skills off](#skills-off) |
 
@@ -316,8 +350,9 @@ In the web dashboard, turn off the **Sync skills to** switch at the top of the t
 
 | Flag | Description |
 |------|-------------|
-| `--all, -a` | Remove all targets |
+| `--all, -a` | Remove all targets. Cannot be combined with a target name. |
 | `--dry-run, -n` | Preview without making changes |
+| `--force, -f` | Remove the target even when a source folder is not available or empty; its skills are not copied back and its agent links are removed without copies |
 
 ### target list
 

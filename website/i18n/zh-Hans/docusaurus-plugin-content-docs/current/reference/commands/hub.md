@@ -30,7 +30,9 @@ skillshare hub add <url> [options]
 
 hub URL 可以是 HTTP(S) URL、本地文件路径，或 SSH URL —— scp 风格（`git@host:org/repo.git`）或 scheme 风格（`ssh://git@host/org/repo.git`）。对于 SSH 来源，索引文件通过 `//path` 后缀从仓库中读取，默认为仓库根目录下的 `skillshare-hub.json`。SSH 来源使用你的 SSH agent/keys 进行克隆，因此可用于私有仓库和 GitHub Enterprise host。
 
-当一个 SSH hub 包含同一 host 上带域名前缀的 GitHub 或 GitHub Enterprise 条目时，Skillshare 会通过该 hub 的 SSH identity 来安装它们。例如，一个以 `acme@acme.ghe.com:Org/skills.git//hubs/team.json` 添加的 hub，可以包含 `acme.ghe.com/Org/skills/skills/reviewer`，搜索结果会把它安装为 `acme@acme.ghe.com:Org/skills.git//skills/reviewer`。在 SSH hub 之外，带域名前缀的来源仍然意味着 HTTPS。
+当一个 SSH hub 包含同一 host 上带域名前缀的 GitHub 或 GitHub Enterprise 条目时，Skillshare 会通过该 hub 的 SSH identity 来安装它们。例如，一个以 `acme@acme.ghe.com:Org/skills.git//hubs/team.json` 添加的 hub，可以包含 `acme.ghe.com/Org/skills/skills/reviewer`，搜索结果会把它安装为 `acme@acme.ghe.com:Org/skills.git//skills/reviewer`。在 SSH hub 之外，带域名前缀的来源仍然意味着 HTTPS。固定到分支、tag 或 commit 的 `github.com` 条目（例如 `github.com/Org/skills/tree/v1.2.0/skills/reviewer`）会保留其 HTTPS URL，因为 SSH URL 无法指定 ref。如果你只有 SSH 访问权限，请改用 `--branch` 安装：`skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`。
+
+`hub add` 存到 global config 时，会把相对路径转为绝对路径，因此在任何文件夹都能使用该 hub。在 dashboard 新增 hub 时也一样，以启动 dashboard 服务器时所在的文件夹为准。project hub 会保留你输入的路径。
 
 ```bash
 skillshare hub add https://internal.corp/hub.json --label team
@@ -55,7 +57,7 @@ skillshare hub list [options]
 ```
 $ skillshare hub list
   team      https://internal.corp/hub.json · default
-  local     ./local-hub.json
+  local     /home/user/local-hub.json
 
 2 hubs
 ```
@@ -231,7 +233,7 @@ hub:
     - label: team
       url: https://internal.corp/hub.json
     - label: local
-      url: ./local-hub.json
+      url: /home/user/local-hub.json
     - label: ghe
       url: git@ghe.corp.com:team/skills.git//hubs/team.json
 ```

@@ -1,5 +1,7 @@
+import { EXTRA_STATUS } from '../extras/extraStatus';
 import { ApiError } from '../../api/client';
 import type { InstructionsWarning } from '../../api/client';
+import { plural } from '../../i18n';
 import type { useT } from '../../i18n';
 import type {
   InstructionLocation,
@@ -10,6 +12,8 @@ import type {
   SharedInstructionsTarget,
 } from '../../api/client';
 import { fileName, shortenHome } from '../../lib/paths';
+import { targetDisplay } from '../../lib/targetDisplay';
+import { targetLabel } from '../mcp/mcpView';
 import type { LineDecor } from '../CodeEditor';
 
 /** Why a new shared file name would be refused, checked as the user types. Same rule as the server. */
@@ -86,8 +90,11 @@ export function saveCopiesSummary(copies: SharedCopyResult[]): {
 export const readChain = (entries: InstructionsEntry[]) =>
   entries.filter((e) => e.kind !== 'unread' && !(e.kind === 'rules' && !e.count));
 
-/** An @path line: tool-specific import syntax, as the server's ImportLines sees it. */
-export const isImportLine = (text: string) => /^\s*@\S+\s*$/.test(text);
+/** An @path line: tool-specific import syntax, as the server's ImportLines sees it. A space in the path is written as "\ ". */
+export const isImportLine = (text: string) => /^\s*@(?:\\ |\S)+\s*$/.test(text);
+
+/** The path an import line points at, with its escaped spaces restored. */
+const importPath = (line: string) => line.trim().slice(1).replaceAll('\\ ', ' ');
 
 /** 1-based first and last lines of the managed import block (markers included), as the server's ManagedImportLines sees it. */
 export function managedBlock(lines: string[]): [number, number] | null {
@@ -100,9 +107,24 @@ export function managedBlock(lines: string[]): [number, number] | null {
 }
 
 /** The shared file an import line of the managed block points at: its folder under extras. */
-export function sharedOfImport(line: string, names: string[]): string | undefined {
-  const parts = line.trim().slice(1).split(/[\\/]/);
-  return names.find((n) => n === parts[parts.length - 2]);
+export function sharedOfImport(
+  line: string,
+  names: string[],
+  paths: Record<string, string> = {},
+): string | undefined {
+  const path = importPath(line);
+  const parts = path.split(/[\\/]/);
+  return (
+    names.find((n) => paths[n] && leadsTo(path, paths[n])) ??
+    names.find((n) => n === parts[parts.length - 2])
+  );
+}
+
+/** Whether a path written into a file, in full or relative to it, is that of a shared file. */
+function leadsTo(written: string, path: string): boolean {
+  const [from, to] = [written, path].map((p) => p.replaceAll('\\', '/'));
+  const full = /^(\/|[a-z]:)/i.test(from);
+  return from === to || (!full && to.endsWith(`/${from.replace(/^(\.\.?\/)+/, '')}`));
 }
 
 /**
@@ -121,7 +143,7 @@ export function previewParts(
   const imports = lines
     .slice(blk[0], blk[1] - 1)
     .filter(isImportLine)
-    .map((l) => sharedOfImport(l, names) ?? l.trim().slice(1));
+    .map((l) => sharedOfImport(l, names) ?? importPath(l));
   return {
     before: strip(lines.slice(0, blk[0] - 1).join('\n')),
     imports,
@@ -198,12 +220,38 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   return out;
 }
 
+/** lineDiff in Git's order: within each run of changed lines, removals come before additions. */
+export function gitDiff(before: string, after: string): DiffLine[] {
+  const lines: DiffLine[] = [];
+  let run: DiffLine[] = [];
+  for (const l of [...lineDiff(before, after), null]) {
+    if (l && l.kind !== 'same') {
+      run.push(l);
+      continue;
+    }
+    lines.push(...run.filter((r) => r.kind === 'del'), ...run.filter((r) => r.kind === 'add'));
+    run = [];
+    if (l) lines.push(l);
+  }
+  return lines;
+}
+
 /** Tone of an assignment's status for .ss-st. */
 export function statusTone(status: string): string {
   if (status === 'synced') return 'ok';
   if (status === 'no source') return 'bad';
   return 'warn';
 }
+
+/** A file's sync status in words, the same ones the Folders tab uses. */
+/** Up to three targets by name, more as a count, so a long list stays one line. */
+export const targetNames = (names: string[], t: ReturnType<typeof useT>) =>
+  names.length > 3
+    ? t(plural('instructions.shared.count', names.length), { count: names.length })
+    : names.join(t('instructions.shared.listSep'));
+
+export const statusLabel = (status: string, t: ReturnType<typeof useT>) =>
+  EXTRA_STATUS[status] ? t(EXTRA_STATUS[status].labelKey) : status;
 
 /** The status that most needs attention among a target's shared files. */
 export function worstStatus(assigned: InstructionsAssignment[]): string | null {
@@ -236,6 +284,12 @@ export const usesOf = (target: SharedInstructionsTarget) => target.assigned.map(
 export const connectedTo = (targets: SharedInstructionsTarget[], name: string) =>
   targets.filter((tg) => !tg.same_as && usesOf(tg).includes(name));
 
+/** Every target that ends up reading the file, the ones that read a connected target's file included. */
+export const readersOf = (targets: SharedInstructionsTarget[], name: string) => {
+  const connected = new Set(connectedTo(targets, name).map((tg) => tg.name));
+  return targets.filter((tg) => connected.has(tg.same_as || tg.name));
+};
+
 /** A mode that keeps a managed part of the target file (an @import line or a content block) rather than replacing the whole file; several can share one file. */
 export const managedMode = (mode: string) =>
   mode === 'import' || mode === 'prepend' || mode === 'append';
@@ -250,16 +304,20 @@ export const connectExtras = (target: SharedInstructionsTarget, name: string) =>
     ? [...usesOf(target).filter((n) => n !== name), name]
     : [name];
 
-/** Connected targets a sync would fix: the file or its link is gone, or points elsewhere. */
-export const needsSync = (targets: SharedInstructionsTarget[], name: string) =>
-  connectedTo(targets, name).filter((tg) =>
-    ['not synced', 'drift'].includes(tg.assigned.find((a) => a.name === name)!.status),
-  );
+/** Whether a file holds more than the blocks skillshare writes for shared files. */
+export const hasOwnContent = (content: string) =>
+  content
+    .replace(/<!-- skillshare:extra [\s\S]*?<!-- \/skillshare:extra -->/g, '')
+    .replace(
+      /<!-- skillshare:instructions:begin -->[\s\S]*?<!-- skillshare:instructions:end -->/g,
+      '',
+    )
+    .trim() !== '';
 
 export type ConnectStep = {
   target: string;
   extras: string[];
-  note: 'import' | 'block' | 'link' | 'tooLong' | 'held';
+  note: 'import' | 'block' | 'link' | 'copy' | 'tooLong' | 'held';
   other?: string;
   max?: number;
 };
@@ -277,71 +335,45 @@ export function connectPlan(
   return targets
     .filter((tg) => !tg.same_as && !usesOf(tg).includes(file.name))
     .map((tg) => {
-      const step = { target: tg.name, extras: connectExtras(tg, file.name) };
+      const step: Omit<ConnectStep, 'note'> = {
+        target: tg.name,
+        extras: connectExtras(tg, file.name),
+      };
       if (tg.linked_shared && tg.linked_shared !== file.name)
         return { ...step, note: 'held', other: tg.linked_shared };
       const holder = tg.assigned.find((a) => !managedMode(a.mode));
       if (holder) return { ...step, note: 'held', other: holder.name };
       if (tg.max_chars && file.chars > tg.max_chars)
         return { ...step, note: 'tooLong', max: tg.max_chars };
-      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) ? 'block' : 'link' };
+      const own = dropsLinks(tg.path) ? 'copy' : 'link';
+      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) ? 'block' : own };
     });
-}
-
-export type RestoreStep = {
-  target: string;
-  note: 'import' | 'importKeep' | 'block' | 'blockKeep' | 'link' | 'modified';
-  others?: string[];
-};
-
-/** One step per target that would stop using name, with what happens to its file. */
-export function restorePlan(targets: SharedInstructionsTarget[], name: string): RestoreStep[] {
-  return connectedTo(targets, name).map((tg) => {
-    const a = tg.assigned.find((x) => x.name === name)!;
-    const others = usesOf(tg).filter((n) => n !== name);
-    if (a.status === 'modified') return { target: tg.name, note: 'modified' };
-    if (a.mode === 'import')
-      return others.length
-        ? { target: tg.name, note: 'importKeep', others }
-        : { target: tg.name, note: 'import' };
-    if (managedMode(a.mode))
-      return others.length
-        ? { target: tg.name, note: 'blockKeep', others }
-        : { target: tg.name, note: 'block' };
-    return { target: tg.name, note: 'link' };
-  });
 }
 
 export type SharedMode = 'import' | 'prepend' | 'append' | 'symlink' | 'copy';
 export type ModeOption = {
   mode: SharedMode;
   isDefault: boolean;
-  blocked?: 'fileLinks' | 'several' | 'noImport';
+  blocked?: 'fileLinks';
 };
 
-/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when file links are unavailable (Windows without Developer Mode). */
+/** Whether the tool reading this file ignores a link that leads outside the file's folder: Goose and its .goosehints. */
+export const dropsLinks = (path: string) => fileName(path) === '.goosehints';
+
+/** How a file gets the whole shared file: a link, or a copy when its tool ignores links or file links are unavailable. */
+export const wholeFileMode = (path: string, fileLinks: boolean): 'symlink' | 'copy' =>
+  fileLinks && !dropsLinks(path) ? 'symlink' : 'copy';
+
+/** The mode a newly connected target gets, as the server picks it: import where the tool reads @import lines; a block when its file already holds a shared file in one; else a link, or a copy when the tool ignores links or file links are unavailable (Windows without Developer Mode). */
 export const defaultMode = (target: SharedInstructionsTarget, fileLinks: boolean): SharedMode =>
-  target.import ? 'import' : holdsManaged(target) ? 'prepend' : fileLinks ? 'symlink' : 'copy';
+  target.import
+    ? 'import'
+    : holdsManaged(target)
+      ? 'prepend'
+      : wholeFileMode(target.path, fileLinks);
 
 /** The picker's value for an assignment's mode: a single file written with merge is linked, as symlink does. */
 export const pickedMode = (mode: string) => (mode === 'merge' ? 'symlink' : mode);
-
-/** The modes a target can get a shared file with, and why one cannot be picked: the two that keep the tool's own file first, then the two that replace it, which hold one shared file only. */
-export function modeOptions(target: SharedInstructionsTarget, fileLinks: boolean): ModeOption[] {
-  const modes: SharedMode[] = ['import', 'prepend', 'append', 'symlink', 'copy'];
-  const def = defaultMode(target, fileLinks);
-  return modes.map((mode) => {
-    const blocked =
-      mode === 'import' && !target.import
-        ? 'noImport'
-        : !managedMode(mode) && target.assigned.length > 1
-          ? 'several'
-          : mode === 'symlink' && !fileLinks
-            ? 'fileLinks'
-            : undefined;
-    return blocked ? { mode, isDefault: mode === def, blocked } : { mode, isDefault: mode === def };
-  });
-}
 
 export type RowHint =
   | { kind: 'sameAs'; name: string }
@@ -349,6 +381,7 @@ export type RowHint =
   | { kind: 'directory' }
   | { kind: 'notSynced' | 'drift'; mode: string }
   | { kind: 'noSource' }
+  | { kind: 'gooseLink' }
   | { kind: 'tooLong'; max: number }
   | { kind: 'usesOther'; name: string }
   | { kind: 'alsoUses'; names: string[] };
@@ -365,6 +398,8 @@ export function rowHint(
   if (a?.status === 'not synced' || a?.status === 'drift')
     return { kind: a.status === 'drift' ? 'drift' : 'notSynced', mode: a.mode };
   if (a?.status === 'no source') return { kind: 'noSource' };
+  if (a && pickedMode(a.mode) === 'symlink' && dropsLinks(target.path))
+    return { kind: 'gooseLink' };
   if (target.max_chars && file.chars > target.max_chars)
     return { kind: 'tooLong', max: target.max_chars };
   const others = usesOf(target).filter((n) => n !== file.name);
@@ -401,17 +436,37 @@ export function managedBlocks(content: string): ManagedBlock[] {
   return out;
 }
 
-/** The shared file a block was written from, by the extras folder named in its source path. */
-export const blockOwner = (block: ManagedBlock, names: string[]) =>
-  names.find((n) => block.src.split('/').slice(0, -1).at(-1) === n) ?? null;
+/** The shared file a block was written from: by its path where that is known, as it can be kept
+ *  anywhere, else by the extras folder named in the block. */
+export const blockOwner = (
+  block: ManagedBlock,
+  names: string[],
+  paths: Record<string, string> = {},
+) =>
+  names.find((n) => paths[n] && leadsTo(block.src, paths[n])) ??
+  names.find((n) => block.src.split('/').slice(0, -1).at(-1) === n) ??
+  null;
+
+/** What a file holds of a shared file's block, with the line ends the server reads it with; nothing
+ *  without one. */
+export function blockOf(content: string, name: string, path: string): string {
+  const block = managedBlocks(content).find((b) => blockOwner(b, [name], { [name]: path }));
+  return block
+    ? content
+        .split('\n')
+        .slice(block.start, block.end - 1)
+        .join('\n')
+        .replaceAll('\r', '')
+    : '';
+}
 
 /** Other locations a sync would fix: the file or its link is gone, or points elsewhere. */
 export const staleLocations = (locations: InstructionLocation[]) =>
   locations.filter((l) => ['not synced', 'drift'].includes(l.status));
 
-/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work. */
-export function locationModeOptions(fileLinks: boolean): ModeOption[] {
-  const def: SharedMode = fileLinks ? 'symlink' : 'copy';
+/** The modes a location can get: a folder has no tool deciding for it, so symlink is the default where file links work and the tool reading path follows them. */
+export function locationModeOptions(fileLinks: boolean, path = ''): ModeOption[] {
+  const def = wholeFileMode(path, fileLinks);
   return (['symlink', 'copy', 'import', 'prepend', 'append'] as const).map((mode) =>
     mode === 'symlink' && !fileLinks
       ? { mode, isDefault: false, blocked: 'fileLinks' as const }
@@ -439,9 +494,9 @@ export function projectLocationFile(folder: string, as: string, file: string): s
   return /^(\.\.|\/|~)/.test(dir) ? `${dir}/${name}` : `./${dir}/${name}`;
 }
 
-/** How a location row names its file: relative to the project root in a project, else by its full path. */
-export const locationLabel = (l: InstructionLocation, project: boolean) =>
-  project ? projectLocationFile(l.path, '', fileName(l.file)) : shortenHome(l.file);
+/** How a project's location row names its file: relative to the project root. */
+export const locationLabel = (l: InstructionLocation) =>
+  projectLocationFile(l.path, '', fileName(l.file));
 
 /** A project's shared file named from the project root (.skillshare/extras/…), else by its full path. */
 export function projectSourcePath(path: string): string {
@@ -456,10 +511,11 @@ export type LocationHint =
   | 'notSynced'
   | 'drift'
   | 'driftImport'
+  | 'gooseLink'
   | 'import';
 
-/** The one line under a location row: a problem first, else what import leaves in the file. */
-export function locationHint(l: InstructionLocation): LocationHint | null {
+/** The one line under a location row: a problem first, else what import leaves in the file. In a project, Goose follows a link that stays inside it, and sync warns about one that does not. */
+export function locationHint(l: InstructionLocation, project = false): LocationHint | null {
   if (l.reason === 'folder_link') return 'folderLink';
   if (l.reason === 'directory') return 'directory';
   if (l.status === 'no source') return 'noSource';
@@ -467,7 +523,185 @@ export function locationHint(l: InstructionLocation): LocationHint | null {
   if (l.status === 'modified') return null;
   if (l.status === 'not synced') return 'notSynced';
   if (l.status === 'drift') return l.mode === 'import' ? 'driftImport' : 'drift';
+  if (!project && pickedMode(l.mode) === 'symlink' && dropsLinks(l.file)) return 'gooseLink';
   return l.mode === 'import' ? 'import' : null;
+}
+
+/** Row hints that say something is wrong, or stands in the way, whether the target is on or off. */
+const PROBLEMS: RowHint['kind'][] = [
+  'folderLink',
+  'directory',
+  'noSource',
+  'notSynced',
+  'gooseLink',
+  'tooLong',
+];
+
+export const isProblem = (hint: RowHint) => PROBLEMS.includes(hint.kind);
+
+/** Something the keeper has to see in a target's row. */
+function targetTrouble(target: SharedInstructionsTarget, file: SharedInstructionsFile) {
+  const status = target.assigned.find((a) => a.name === file.name)?.status;
+  const hint = rowHint(target, file);
+  return status === 'modified' || status === 'drift' || (!!hint && isProblem(hint));
+}
+
+const locationTrouble = (l: InstructionLocation) =>
+  l.status === 'modified' || ![null, 'import'].includes(locationHint(l));
+
+/** One label over a shared file: a target with the ones that read its file too, or another location. */
+export type Reader = {
+  /** The target's name, or the location's path. */
+  key: string;
+  trouble: boolean;
+} & (
+  | { target: SharedInstructionsTarget; riders: SharedInstructionsTarget[]; location?: never }
+  | { location: InstructionLocation; target?: never; riders?: never }
+);
+
+/** Targets that end up reading the same file as `target`. */
+export const ridersOf = (targets: SharedInstructionsTarget[], target: SharedInstructionsTarget) =>
+  targets.filter((tg) => tg.same_as === target.name);
+
+/** Everything that reads a shared file, one label per file it is written to. */
+export function readerLabels(
+  targets: SharedInstructionsTarget[],
+  file: SharedInstructionsFile,
+): Reader[] {
+  return [
+    ...connectedTo(targets, file.name).map((target) => ({
+      key: target.name,
+      trouble: targetTrouble(target, file),
+      target,
+      riders: ridersOf(targets, target),
+    })),
+    ...(file.locations ?? []).map((location) => ({
+      key: location.path,
+      trouble: locationTrouble(location),
+      location,
+    })),
+  ];
+}
+
+/** What targets that read one file are called together; `short` for a label, which has room for two. */
+export function labelNames(
+  targets: SharedInstructionsTarget[],
+  t: ReturnType<typeof useT>,
+  short = false,
+) {
+  // A tool that is not a target of its own goes by its product name.
+  const names = targets.map((tg) => (tg.rider_of ? targetLabel(tg.name) : targetDisplay(tg.name)));
+  return short && names.length > 2
+    ? `${names[0]} +${names.length - 1}`
+    : names.join(t('instructions.shared.listSep'));
+}
+
+export const readerNames = (r: Reader, t: ReturnType<typeof useT>, short = false) =>
+  r.target ? labelNames([r.target, ...r.riders], t, short) : shortenHome(r.location.path);
+
+/** How a label's file gets the shared one, and how that stands. */
+export const readerUse = (r: Reader, name: string): Omit<InstructionsAssignment, 'name'> =>
+  r.location ?? r.target.assigned.find((a) => a.name === name)!;
+
+/** Whether a sync would put a label's file right. A folder in the way has to be dealt with first; its label says so. */
+export function isBehind(r: Reader, name: string) {
+  const { status, reason } = readerUse(r, name);
+  return !reason && ['not synced', 'drift'].includes(status);
+}
+
+const locationRowHint = (l: InstructionLocation): RowHint | null => {
+  const kind = locationHint(l);
+  if (!kind || kind === 'import') return null;
+  if (kind === 'driftImport') return { kind: 'drift', mode: l.mode };
+  return kind === 'drift' || kind === 'notSynced' ? { kind, mode: l.mode } : { kind };
+};
+
+/** What is wrong with a label's file, and what else there is to say about it. */
+export function readerHint(
+  r: Reader,
+  file: SharedInstructionsFile,
+): { problem?: RowHint; note?: RowHint } {
+  const hint = r.target ? rowHint(r.target, file) : locationRowHint(r.location);
+  if (!hint) return {};
+  return isProblem(hint) || hint.kind === 'drift' ? { problem: hint } : { note: hint };
+}
+
+/** What is wrong with a label's file in words, or nothing. */
+export function readerProblem(
+  r: Reader,
+  file: SharedInstructionsFile,
+  t: ReturnType<typeof useT>,
+): string {
+  const { problem } = readerHint(r, file);
+  if (problem) return hintText(problem, file, t);
+  const { mode, status } = readerUse(r, file.name);
+  return status === 'modified' ? modifiedText(mode, file.name, t) : '';
+}
+
+/** What it means that a file, or only its block, was edited outside skillshare. */
+export const modifiedText = (mode: string, name: string, t: ReturnType<typeof useT>) =>
+  t(blockMode(mode) ? 'instructions.row.modifiedBlock' : 'instructions.row.modified', { name });
+
+/** Targets that could read a shared file and do not yet, each with the ones that would come along. */
+export const addableTargets = (targets: SharedInstructionsTarget[], name: string) =>
+  targets
+    .filter((tg) => !tg.same_as && !usesOf(tg).includes(name))
+    .map((target) => ({ target, riders: ridersOf(targets, target) }));
+
+/** What a target's hint says, in words. */
+export function hintText(h: RowHint, file: SharedInstructionsFile, t: ReturnType<typeof useT>) {
+  const name = file.name;
+  switch (h.kind) {
+    case 'sameAs':
+      return t('instructions.hint.sameAs', { name: h.name });
+    case 'folderLink':
+      return t('instructions.hint.folderLink');
+    case 'directory':
+      return t('instructions.hint.directory');
+    case 'notSynced':
+      return t(
+        h.mode === 'symlink' ? 'instructions.hint.missingLink' : 'instructions.hint.missingFile',
+      );
+    case 'noSource':
+      return t('instructions.hint.noSource', { name });
+    case 'gooseLink':
+      return t('instructions.warning.goose_link');
+    case 'tooLong':
+      return t('instructions.shared.tooLong', {
+        name,
+        chars: file.chars.toLocaleString(),
+        max: h.max.toLocaleString(),
+      });
+    case 'usesOther':
+      return t('instructions.hint.usesOther', { name: h.name });
+    case 'alsoUses':
+      return t('instructions.hint.alsoUses', {
+        names: h.names.join(t('instructions.shared.listSep')),
+      });
+    case 'drift':
+      if (h.mode === 'import') return t('instructions.hint.driftImport');
+      return pickedMode(h.mode) === 'symlink'
+        ? t('instructions.hint.drift', { name })
+        : t(blockMode(h.mode) ? 'instructions.row.driftBlock' : 'instructions.row.drift');
+  }
+}
+
+const MEMORY_BLOCK =
+  /^<!-- skillshare:memory scope=(?:global|project)(?: mode=(passive|active))? sha256=[0-9a-f]{16} -->\r?\n[\s\S]*?^<!-- \/skillshare:memory -->[^\n]*\n?/m;
+
+/** Content around its memory guidance block, and how that block says to save notes (null without one). */
+export function splitMemoryBlock(content: string): {
+  before: string;
+  after: string;
+  mode: 'passive' | 'active' | null;
+} {
+  const found = MEMORY_BLOCK.exec(content);
+  if (!found) return { before: content, after: '', mode: null };
+  return {
+    before: content.slice(0, found.index),
+    after: content.slice(found.index + found[0].length),
+    mode: found[1] === 'active' ? 'active' : 'passive',
+  };
 }
 
 /** Line count of a file as an editor shows it: a trailing newline does not start a new line. */

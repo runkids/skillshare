@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,6 +31,51 @@ func TestTrashTUIRestoreDestination_ShowsMixedDestinations(t *testing.T) {
 	got := model.restoreDestination()
 	if !strings.Contains(got, "skills to "+shortenPath("/tmp/skills")) || !strings.Contains(got, "agents to "+shortenPath("/tmp/agents")) {
 		t.Fatalf("mixed restore should name both destinations, got %q", got)
+	}
+}
+
+func TestTrashTUIRestoreDestination_NamesThePluginCopiesFolder(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "/state")
+	m := trashTUIModel{
+		destDir:        "/skills",
+		confirmEntries: []trash.TrashEntry{{Name: trash.PluginCopyName("0123456789abcdef", "skillshare-demo-0123456789abcdef")}},
+	}
+	want := shortenPath(trash.PluginCopiesDir())
+	if got := m.restoreDestination(); got != want {
+		t.Fatalf("restoreDestination() = %q, want %q", got, want)
+	}
+	m.confirmEntries = append(m.confirmEntries, trash.TrashEntry{Name: "demo"})
+	if got := m.restoreDestination(); got != "skills to "+shortenPath("/skills")+", plugin copies to "+want {
+		t.Fatalf("restoreDestination() = %q", got)
+	}
+}
+
+// Regression for #1814: after a restore the list of skills also showed agents,
+// and emptying it deleted them for good.
+func TestTrashTUIReload_KeepsToTheListedKind(t *testing.T) {
+	skills, agents := t.TempDir(), t.TempDir()
+	for _, dir := range []string{filepath.Join(skills, "one_2026-01-02_03-04-05"), filepath.Join(agents, "tutor_2026-01-02_03-04-05")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for kind, want := range map[resourceKindFilter]string{kindSkills: "skill", kindAgents: "agent", kindAll: "agent skill"} {
+		m := newTrashTUIModel(nil, skills, agents, t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "config.yaml"), "global")
+		m.kind = kind
+		m.confirmAction = "delete"
+		_, cmd := m.startOperation()
+		var got []string
+		for _, c := range cmd().(tea.BatchMsg) {
+			if done, ok := c().(trashOpDoneMsg); ok {
+				for _, e := range done.reloadedItems {
+					got = append(got, e.Kind)
+				}
+			}
+		}
+		slices.Sort(got)
+		if strings.Join(got, " ") != want {
+			t.Errorf("kind %v reloads %v, want %s", kind, got, want)
+		}
 	}
 }
 

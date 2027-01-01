@@ -1,18 +1,22 @@
-import type { AnalyzeSkillListing, AnalyzeTarget, TargetSkillListing } from '../../api/client';
+import type {
+  AnalyzeSkillListing,
+  AnalyzeTarget,
+  Target,
+  TargetSkillListing,
+} from '../../api/client';
 
 /**
  * The listing this target's Agent reads, against the card's limit. A target with skills off has no
- * analysis of its own, but its Agent still reads the folders in `readsFrom` (the target's
- * `skillsReadFrom`), such as codex reading universal's: that listing counts, against this target's
- * own limit.
+ * analysis of its own, but its Agent still reads the folders in `skillsReadFrom`, such as codex
+ * reading universal's: that listing counts, against this target's own limit.
  */
 export function cardUsage(
   targets: AnalyzeTarget[] | undefined,
-  name: string,
+  target: Pick<Target, 'name' | 'skillsEnabled' | 'skillsReadFrom'>,
   l: Pick<TargetSkillListing, 'agent' | 'limit' | 'limitUnit'>,
-  readsFrom?: string[],
 ): (AnalyzeSkillListing & { from?: string }) | undefined {
-  const own = targets?.find((x) => x.name === name);
+  const own = targets?.find((x) => x.name === target.name);
+  const readsFrom = target.skillsEnabled ? [] : target.skillsReadFrom;
   const source = own ?? targets?.find((x) => readsFrom?.includes(x.name));
   const usage = source?.listing_usage?.find((u) => u.agent === l.agent && u.unit === l.limitUnit);
   if (!usage || own) return usage;

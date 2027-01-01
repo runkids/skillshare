@@ -26,7 +26,7 @@ end
 # Project command
 complete -c skillshare -n __fish_skillshare_no_subcommand -a project -d 'Manage project folders'
 complete -c skillshare -n '__fish_skillshare_using_command project' -a 'list show add edit sync remove localize share'
-complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy xcode-claude xcode-codex zcode zed zencoder'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex xum zcode zed zencoder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l name -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-skills
@@ -42,8 +42,17 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l skills-ex
 complete -c skillshare -n '__fish_skillshare_using_command project' -l scan -x -a '(__fish_complete_directories)' -d 'Also add Git checkouts below this folder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l machine-local -d 'Save a new project on this machine only'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l shared -d 'Save in config.yaml, or also remove its copy'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l force -s f -d 'Edit, remove: also remove links whose source is not available or empty'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-include -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l agents-exclude -r
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-include -r -d 'Edit: add a skills include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-exclude -r -d 'Edit: add a skills exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-include -r -d 'Edit: remove a skills include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-exclude -r -d 'Edit: remove a skills exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-agent-include -r -d 'Edit: add an agents include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l add-agent-exclude -r -d 'Edit: add an agents exclude filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-agent-include -r -d 'Edit: remove an agents include filter'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l remove-agent-exclude -r -d 'Edit: remove an agents exclude filter'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l sync
 complete -c skillshare -n '__fish_skillshare_using_command project' -l dry-run -s n
 complete -c skillshare -n '__fish_skillshare_using_command project' -l yes
@@ -53,6 +62,10 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l global -s
 # End project command
 
 # Commands
+complete -c skillshare -n __fish_skillshare_no_subcommand -a run -d 'Start the Agent of a target'
+complete -c skillshare -n '__fish_skillshare_using_command run; and test (count (commandline -opc)) -eq 2' -l dry-run -s n -d 'Show what would be started'
+complete -c skillshare -n '__fish_skillshare_using_command run; and test (count (commandline -opc)) -eq 2' -l json -d 'List targets as JSON'
+complete -c skillshare -n '__fish_skillshare_using_command run; and test (count (commandline -opc)) -eq 2' -l help -s h -d 'Show help'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a updates -d 'Control automatic version checks'
 complete -c skillshare -n '__fish_skillshare_using_command updates' -a 'on off check'
 complete -c skillshare -n '__fish_skillshare_using_command updates' -l json
@@ -68,7 +81,7 @@ complete -c skillshare -n __fish_skillshare_no_subcommand -a search -d 'Search o
 complete -c skillshare -n __fish_skillshare_no_subcommand -a sync -d 'Sync skills/agents/extras/MCP to targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a plugin -d 'Manage complete native plugins'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -a 'add discover import unimport list inspect sync check update enable disable remove prune unpack'
-complete -c skillshare -n '__fish_skillshare_using_command plugin' -l target -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp herdr-app' -d 'Plugin target'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l target -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi pi-roam opencode omp herdr-app' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l from -r -a 'claude codex cursor antigravity agy antigravity-cli copilot grok muse kimi hermes devin pi opencode omp' -d 'Plugin target'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l plugin -r
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l name -r
@@ -89,7 +102,7 @@ complete -c skillshare -n '__fish_skillshare_using_command plugin' -l all-mcp -d
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l no-mcp -d 'Keep no MCP servers (unpack)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l force -s f -d 'Overwrite collisions or local edits'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l accept-audit -d 'Accept audit findings (unpack, update)'
-complete -c skillshare -n '__fish_skillshare_using_command plugin' -l yes -s y -d 'Confirm MCP servers that run something else (unpack, update)'
+complete -c skillshare -n '__fish_skillshare_using_command plugin' -l yes -s y -d 'Confirm MCP servers that are added or changed (unpack, update)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l skip-audit -d 'Skip security audit'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l share -d 'Share the native ID in config (import)'
 complete -c skillshare -n '__fish_skillshare_using_command plugin' -l accept-native -d 'Install declared native IDs (sync, update)'
@@ -113,8 +126,8 @@ complete -c skillshare -n '__fish_skillshare_using_command mcp' -l tls-key -r -F
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l http-allow-insecure -d 'serve --http: allow plain HTTP on a trusted private network'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l check -d 'serve: list skipped skills without serving'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l url -r -d 'MCP endpoint'
-complete -c skillshare -n '__fish_skillshare_using_command mcp' -l target -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp' -d 'Receiving client'
-complete -c skillshare -n '__fish_skillshare_using_command mcp' -l from -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi omp' -d 'Import client'
+complete -c skillshare -n '__fish_skillshare_using_command mcp' -l target -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp' -d 'Receiving client'
+complete -c skillshare -n '__fish_skillshare_using_command mcp' -l from -r -a 'claude codex cursor vscode opencode kilocode grok antigravity amp claude-desktop cline copilot factory gemini goose hermes junie kiro lmstudio muse openclaw warp windsurf pi pi-roam omp' -d 'Import client'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l file -r -F -d 'Import file'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l sync -d 'Sync after saving'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l replace -d 'Replace an existing entry'
@@ -127,22 +140,27 @@ complete -c skillshare -n '__fish_skillshare_using_command mcp' -l no-tui -d 'Di
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -l help -s h -d 'Show help'
 complete -c skillshare -n '__fish_skillshare_using_command mcp' -a 'add check edit import list remove restore serve'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a hooks -d 'Manage Agent hooks'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -a 'add disable edit enable external import list remove restore sync'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l file -r -F -d 'Entry or native file'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l from -r -d 'Import Agent'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l sync -d 'Sync after saving'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l replace -d 'Replace an existing entry'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l keep-files -d 'remove: leave Agent entries as they are'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l trust -d 'sync: record Codex trust'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -s y -l yes -d 'sync --trust: record trust without asking'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l revision -r -d 'Preview revision'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -s n -l dry-run -d 'Preview changes'
-complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external' -l json -d 'JSON output'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -a 'add blocked disable edit enable external import list remove restore sync'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l file -r -F -d 'Entry or native file'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l from -r -d 'Import Agent'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l sync -d 'Sync after saving'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l replace -d 'Replace an existing entry'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l keep-files -d 'remove: leave Agent entries as they are'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l trust -d 'sync: record Codex trust'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -s y -l yes -d 'sync --trust: record trust without asking'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l revision -r -d 'Preview revision'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -s n -l dry-run -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_command hooks; and not __fish_seen_subcommand_from external blocked' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_subcommand hooks external; and not __fish_seen_subcommand_from list add remove' -a 'list add remove'
 complete -c skillshare -n '__fish_skillshare_using_subcommand hooks external' -l command -r -d 'Hook command pattern; * matches anything'
 complete -c skillshare -n '__fish_skillshare_using_subcommand hooks external' -l file -r -d 'Hook file or folder name, not a path'
 complete -c skillshare -n '__fish_skillshare_using_subcommand hooks external' -s n -l dry-run -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_subcommand hooks external' -l json -d 'JSON output'
+complete -c skillshare -n '__fish_skillshare_using_subcommand hooks blocked; and not __fish_seen_subcommand_from list add remove' -a 'list add remove'
+complete -c skillshare -n '__fish_skillshare_using_subcommand hooks blocked' -l command -r -d 'Hook command pattern; * matches anything'
+complete -c skillshare -n '__fish_skillshare_using_subcommand hooks blocked' -l file -r -d 'Hook file or folder name, not a path'
+complete -c skillshare -n '__fish_skillshare_using_subcommand hooks blocked' -s n -l dry-run -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_subcommand hooks blocked' -l json -d 'JSON output'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a status -d 'Show status of all targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a diff -d 'Show differences between source and targets'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a backup -d 'Create backup of targets'
@@ -179,7 +197,7 @@ complete -c skillshare -n 'not __fish_seen_subcommand_from pull push commit' -l 
 complete -c skillshare -n '__fish_skillshare_using_command init' -l source -s s -r -d 'Set source directory'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l remote -r -d 'Set git remote'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l copy-from -s c -r -d 'Copy skills from CLI directory'
-complete -c skillshare -n '__fish_skillshare_using_command init' -l no-copy -d 'Start with empty source'
+complete -c skillshare -n '__fish_skillshare_using_command init' -l no-copy -d 'Skip copying skills from tools'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l targets -s t -r -d 'Comma-separated target names'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l all-targets -d 'Add all detected targets'
 complete -c skillshare -n '__fish_skillshare_using_command init' -l no-targets -d 'Skip target setup'
@@ -203,6 +221,7 @@ complete -c skillshare -n '__fish_skillshare_using_command install' -l force -s 
 complete -c skillshare -n '__fish_skillshare_using_command install' -l update -s u -d 'Update if exists'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l frozen -d 'Fail unless skills match the lockfile'
+complete -c skillshare -n '__fish_skillshare_using_command install' -l from-command -r -d 'Install the skills a CLI ships by running its command'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l skip-audit -d 'Skip security audit'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l audit-verbose -d 'Verbose audit output'
 complete -c skillshare -n '__fish_skillshare_using_command install' -l audit-threshold -r -a 'low medium high critical' -d 'Set audit threshold'
@@ -221,7 +240,7 @@ complete -c skillshare -n '__fish_skillshare_using_command install' -l help -s h
 
 # uninstall
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -a agents -d 'Uninstall agents'
-complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l all -d 'Remove all skills'
+complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l all -d 'Remove all enabled skills'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l force -s f -d 'Skip confirmation'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command uninstall' -l json -d 'JSON output'
@@ -287,13 +306,19 @@ complete -c skillshare -n '__fish_skillshare_using_command backup' -l target -s 
 complete -c skillshare -n '__fish_skillshare_using_command backup' -l help -s h -d 'Show help'
 
 # backup files
-complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -a 'list show restore' -d 'Backup files command'
-complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -l unlink -d 'restore: replace a symlink with a regular file'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files' -a 'list show restore cleanup delete purge retention' -d 'Backup files command'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] cleanup' -l missing -d 'Include missing files only'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] cleanup delete purge' -l confirm -r -d 'Apply preview token'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] retention' -l keep -r -d 'Versions per file'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] retention' -l days -r -d 'Age in days'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] retention' -l max-mb -r -d 'Total size in MiB'
+complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and contains -- (commandline -opc)[4] restore' -l unlink -d 'restore: replace a symlink'
 
 # restore
 complete -c skillshare -n '__fish_skillshare_using_command restore' -a agents -d 'Restore agents'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l from -s f -r -d 'Restore from timestamp'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l force -d 'Overwrite without confirmation'
+complete -c skillshare -n '__fish_skillshare_using_command restore' -l yes -s y -d 'Restore a backup of another folder without asking'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l all -d 'Restore skills + agents'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l dry-run -s n -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l no-tui -d 'Skip interactive TUI'
@@ -346,7 +371,7 @@ complete -c skillshare -n '__fish_skillshare_using_command target' -l remove-age
 complete -c skillshare -n '__fish_skillshare_using_command target' -l remove-agent-exclude -r -d 'Remove agent exclude filter'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l agent -r -a 'claude codex opencode pi omp muse' -d 'With add: the Agent this is another account of'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l config-dir -r -F -d 'With add: the config directory of that account'
-complete -c skillshare -n '__fish_skillshare_using_command target' -l cli -r -d 'With add: the executable that runs its plugin commands'
+complete -c skillshare -n '__fish_skillshare_using_command target' -l cli -r -d 'With add: the executable for its plugin commands and skillshare run'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l data-dir -r -a '(__fish_complete_directories)' -d 'With add: the folder a Muse account reads as $XDG_DATA_HOME/muse'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l skills -r -a 'true false' -d 'Sync skills to this target'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l no-skills -d 'With add: do not sync skills'
@@ -356,6 +381,7 @@ complete -c skillshare -n '__fish_skillshare_using_command target' -l help -s h 
 # target remove
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l all -s a -d 'Remove all targets'
 complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l dry-run -s n -d 'Preview changes'
+complete -c skillshare -n '__fish_skillshare_using_subcommand target remove' -l force -s f -d 'Remove even when the source folder is not available or empty'
 
 # upgrade
 complete -c skillshare -n '__fish_skillshare_using_command upgrade' -l dry-run -s n -d 'Preview changes'
@@ -403,12 +429,14 @@ complete -c skillshare -n '__fish_skillshare_using_command search' -l limit -s n
 complete -c skillshare -n '__fish_skillshare_using_command search' -l help -s h -d 'Show help'
 
 # trash subcommands
+complete -c skillshare -n '__fish_skillshare_using_command trash' -a skills -d 'Trashed skills (default)'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a agents -d 'Trashed agents'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a list -d 'List trashed items'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a restore -d 'Restore from trash'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a delete -d 'Delete permanently'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -a empty -d 'Clear all trash'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l all -d 'Include skills + agents'
+complete -c skillshare -n '__fish_skillshare_using_command trash' -l force -s f -d 'Empty without asking'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_command trash' -l help -s h -d 'Show help'
 
@@ -431,10 +459,12 @@ complete -c skillshare -n '__fish_skillshare_using_command audit' -l analyzer -r
 complete -c skillshare -n '__fish_skillshare_using_command audit' -l help -s h -d 'Show help'
 
 # audit rules
-complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -a 'disable enable severity reset init' -d 'Rules command'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -a 'disable enable severity reset init builtin' -d 'Rules command'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l pattern -r -d 'Filter by pattern name'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l severity -r -a 'critical high medium low info' -d 'Filter by minimum severity'
 complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l disabled -d 'Only show disabled rules'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules' -l yes -s y -d 'Turn off built-in rules without asking'
+complete -c skillshare -n '__fish_skillshare_using_subcommand audit rules; and __fish_seen_subcommand_from builtin' -a 'on off' -d 'Turn built-in rules on or off'
 
 # hub subcommands
 complete -c skillshare -n '__fish_skillshare_using_command hub' -a add -d 'Add hub'
@@ -491,11 +521,31 @@ complete -c skillshare -n '__fish_skillshare_using_command extras' -a source -d 
 complete -c skillshare -n '__fish_skillshare_using_command extras' -l help -s h -d 'Show help'
 
 complete -c skillshare -n '__fish_skillshare_using_command extras' -a memory -d 'Manage shared Markdown notes'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -a 'init list show write delete instructions'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -a 'init list show write delete instructions recall doctor brief handoff resume archive restore recap'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from list' -l search -r -d 'Search names and content'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write' -l from -r -F -d 'Input file or stdin'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write delete' -l version -r -d 'Last read hash'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l limit -r -d 'Maximum hits'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l include-superseded -d 'Include old decisions'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l include-archived -d 'Include archived notes'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall' -l include-skipped -d 'Include indexes, logs, drafts and deprecated notes'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from archive' -l reason -r -d 'Why the note no longer applies'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from init' -l log -d 'Record note changes in log.md'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recap' -l days -r -d 'Days to look back'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l query -r -d 'Search terms'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l budget -r -d 'Character budget'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from recall brief' -l related -d 'Follow links and backlinks'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l compact -d 'Only selected sections in JSON'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from brief' -l handoffs -d 'Include local handoffs'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l apply -d 'Apply creation or deletion'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l completed -d 'List completed handoffs'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from handoff' -l delete -d 'Preview deleting a completed handoff'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from resume' -l claim -r -d 'Claim task for owner'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from resume' -l complete -d 'Complete task'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from show write' -l lines -r -d 'Inclusive source lines A:B'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write' -l preview -d 'Check the draft without saving'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from doctor' -l suggest -d 'Suggest notes to compare or review'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write handoff' -l from -r -F -d 'Input file or stdin'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from write delete resume handoff archive restore' -l version -r -d 'Last read hash'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras memory; and __fish_seen_subcommand_from instructions' -l update-mode -r -a 'passive active' -d 'How agents update notes'
 
 # extras subcommands and extras <name>
@@ -512,7 +562,7 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand extras init' -l no
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras list' -l json -d 'JSON output'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras list' -l no-tui -d 'Skip interactive TUI'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras remove' -l force -s f -d 'Skip confirmation'
-complete -c skillshare -n '__fish_skillshare_using_subcommand extras remove' -l prune -d 'Project extras: also take delivered files out'
+complete -c skillshare -n '__fish_skillshare_using_subcommand extras remove' -l prune -d 'Also remove the synced files from its targets'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l from -r -F -d 'Target directory to collect from'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l dry-run -d 'Preview changes'
 complete -c skillshare -n '__fish_skillshare_using_subcommand extras collect' -l force -s f -d 'Overwrite existing files'
