@@ -368,7 +368,7 @@ func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 	if _, converted := t.m.Sources[key]; converted {
 		return true
 	}
-	return t.inSource(rel, dir)
+	return t.inSource(rel, dir, true)
 }
 
 // freeLinkCopy reports whether rel is an unedited copy made in place of an
@@ -377,12 +377,14 @@ func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 func (t *copyTracker) freeLinkCopy(rel, sourceDir string) bool {
 	key := filepath.ToSlash(rel)
 	_, converted := t.m.Sources[key]
-	return !converted && t.m.SourceDirs[key] != "" && t.owns(rel) && !t.heldByOther(rel, sourceDir)
+	dir := t.m.SourceDirs[key]
+	// Its maker may not have synced a change of the file yet.
+	return !converted && dir != "" && t.owns(rel) && (utils.SameDir(dir, sourceDir) || !t.inSource(rel, dir, false))
 }
 
-// inSource reports whether the source folder dir still has the file that rel was
-// copied from.
-func (t *copyTracker) inSource(rel, dir string) bool {
+// inSource reports whether the source folder dir still has a file that rel can be
+// a copy of; with same, one in a subfolder must have the same content.
+func (t *copyTracker) inSource(rel, dir string, same bool) bool {
 	if info, err := os.Stat(filepath.Join(dir, rel)); err == nil && !info.IsDir() {
 		return true
 	}
@@ -399,7 +401,7 @@ func (t *copyTracker) inSource(rel, dir string) bool {
 		t.sourceFiles[dir] = files
 	}
 	return slices.ContainsFunc(files, func(file string) bool {
-		return filepath.Base(file) == rel && contentEqual(filepath.Join(dir, file), filepath.Join(t.dir, rel))
+		return filepath.Base(file) == rel && (!same || contentEqual(filepath.Join(dir, file), filepath.Join(t.dir, rel)))
 	})
 }
 

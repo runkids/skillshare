@@ -271,8 +271,9 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		// while a missing target, a leftover symlink or copy made in place of one,
 		// or --force would be (re)written and counts as synced.
 		if dryRun {
-			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil && !left && !force &&
-				!copies.convertedMatches(tgtRel, srcFile) && !copies.freeLinkCopy(tgtRel, sourcePath) &&
+			// An extra that runs before this one may replace what is there.
+			ours := !opts.previewed[previewedKey(tgtFile)] && (copies.convertedMatches(tgtRel, srcFile) || copies.freeLinkCopy(tgtRel, sourcePath))
+			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil && !left && !force && !ours &&
 				(!utils.IsLinkMode(tgtFile, info.Mode()) || KeepsLink(tgtFile, sourcePath, srcFile)) {
 				result.Skipped++
 			} else {
@@ -652,6 +653,10 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 				continue
 			}
 		}
+		if dryRun && force && opts.previewed[previewedKey(tgtFile)] && isRealFolder(tgtFile) {
+			result.Synced++ // a conversion that runs before this extra replaces the folder
+			continue
+		}
 		synced, skipped, syncErr := syncOneExtraFile(srcFile, tgtFile, sourcePath, mode, dryRun, force, relative, copies, tgtRel)
 		if syncErr != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, syncErr))
@@ -871,7 +876,7 @@ func stillInSource(targetPath, rel, sourcePath string, copies *copyTracker) bool
 		return err == nil && !info.IsDir()
 	}
 	_, converted := copies.m.Sources[filepath.ToSlash(rel)]
-	return !converted && copies.inSource(rel, sourcePath)
+	return !converted && copies.inSource(rel, sourcePath, false)
 }
 
 // claimPreviewed adds to seen what this extra replaces, links and the copies that
@@ -908,7 +913,7 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 			current := mode == "merge" && ExtraLinkCurrent(path, sourcePath, src)
 			replaced = !current && (force || !KeepsLink(path, sourcePath, src))
 		case info.IsDir():
-			replaced = false
+			replaced = converted && force
 		case merge:
 			// A copy that is already right stays with the extra that made it.
 			replaced = copies.owns(out) && (canCreateFileLink() || !copies.heldByOther(out, sourcePath) || !contentEqual(src, path))
@@ -975,15 +980,18 @@ func previewedKey(path string) string {
 	return filepath.Join(utils.ResolveExisting(filepath.Dir(path)), filepath.Base(path))
 }
 
-// firstPreviewed drops the names in dir that seen holds and adds the others to it.
+// firstPreviewed drops the names in dir that seen holds and adds the others to it,
+// as false: they are removed, not replaced.
 func firstPreviewed(seen map[string]bool, dir string, names []string) []string {
 	if seen == nil {
 		return names
 	}
 	return slices.DeleteFunc(names, func(rel string) bool {
 		key := previewedKey(filepath.Join(dir, rel))
-		known := seen[key]
-		seen[key] = true
+		_, known := seen[key]
+		if !known {
+			seen[key] = false
+		}
 		return known
 	})
 }
