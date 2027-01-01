@@ -93,6 +93,8 @@ export type MemoryInstructions = Record<MemoryUpdateMode, string>;
 
 export interface MemoryGuidanceTarget {
   name: string;
+  /** Not a target: a tool found here because it reads this skills folder of one. */
+  rider_path?: string;
   state: 'unconfigured' | 'configured' | 'outdated' | 'broken';
   file?: string;
   detail?: string;

@@ -97,8 +97,8 @@ skills 文件夹，Gemini CLI、Pi、OpenCode 等工具则是除了自己的文�
 在 global 模式下，universal 的 **AGENTS.md** 标签页会在左侧列出它管理的文件：先是 universal 自己的文件，
 再是已安装的这类工具；skillshare 以它们的文件夹（例如 `~/.codex` 或 `~/.gemini`）是否存在来判断。
 每一行都会显示该文件是否已存在。选择其中一个即可查看并编辑
-它自己的文件，选择会以 `?tool=<name>` 记录在 URL 中。它们也会出现在 **Extras** 的共享 AGENTS.md 列表中，
-因此可以为它们连接共享文件。它们的文件位置无法修改，因为它们没有 target 配置可以保存这个值。没有列出的
+它自己的文件，选择会以 `?tool=<name>` 记录在 URL 中。在 **Extras** 的共享 AGENTS.md 对话框中，
+它们排在你的 target 之后，自成一组，不会预先勾选；勾选后即可连接共享文件。它们的文件位置无法修改，因为它们没有 target 配置可以保存这个值。没有列出的
 工具，可以把它添加为独立的 target。
 
 有些工具会读取 `~/.agents/AGENTS.md` 本身，例如 Cline 和 Warp Agent CLI。Codex、Gemini CLI 和 Pi

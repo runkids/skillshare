@@ -3921,6 +3921,7 @@
   "instructions.who.title": "چه کسی {name} را می‌خواند؟",
   "instructions.who.all": "همه",
   "instructions.who.folder": "پوشه‌ای دیگر…",
+  "instructions.who.outside": "هدف شما نیستند، اما {path} را هم می‌خوانند",
   "instructions.who.apply": "اعمال",
   "instructions.who.backup": "پیش از اعمال، پشتیبان گرفته می‌شود",
   "instructions.who.leaves": "دیگر {name} را نمی‌خواند",

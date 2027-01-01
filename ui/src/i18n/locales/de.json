@@ -3921,6 +3921,7 @@
   "instructions.who.title": "Wer liest {name}?",
   "instructions.who.all": "Alle",
   "instructions.who.folder": "Anderer Ordner…",
+  "instructions.who.outside": "Nicht deine Ziele, lesen aber auch {path}",
   "instructions.who.apply": "Anwenden",
   "instructions.who.backup": "Vor dem Anwenden wird alles gesichert",
   "instructions.who.leaves": "Liest {name} nicht mehr",

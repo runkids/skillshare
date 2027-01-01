@@ -3921,6 +3921,7 @@
   "instructions.who.title": "Ai đọc {name}?",
   "instructions.who.all": "Tất cả",
   "instructions.who.folder": "Thư mục khác…",
+  "instructions.who.outside": "Không phải target của bạn, nhưng cũng đọc {path}",
   "instructions.who.apply": "Áp dụng",
   "instructions.who.backup": "Sẽ backup trước khi áp dụng",
   "instructions.who.leaves": "Không còn đọc {name}",

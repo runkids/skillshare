@@ -3921,6 +3921,7 @@
   "instructions.who.title": "誰要讀 {name}？",
   "instructions.who.all": "全部",
   "instructions.who.folder": "其他資料夾…",
+  "instructions.who.outside": "不是你的目標，但也會讀 {path}",
   "instructions.who.apply": "套用",
   "instructions.who.backup": "套用前會先備份",
   "instructions.who.leaves": "不再讀 {name}",

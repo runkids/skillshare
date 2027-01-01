@@ -7,6 +7,8 @@ type PathTone = 'ok' | 'warn' | 'none';
 /** One target's instruction file and the shared files it reads. */
 export interface PathSource {
   target: string;
+  /** Not a target: a tool that reads the skills of one. */
+  rider?: boolean;
   file: string;
   /** Where that file is. Targets with the same path read one file. */
   path?: string;

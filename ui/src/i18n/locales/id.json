@@ -3921,6 +3921,7 @@
   "instructions.who.title": "Siapa yang membaca {name}?",
   "instructions.who.all": "Semua",
   "instructions.who.folder": "Folder lain…",
+  "instructions.who.outside": "Bukan target Anda, tetapi juga membaca {path}",
   "instructions.who.apply": "Terapkan",
   "instructions.who.backup": "Cadangan dibuat sebelum diterapkan",
   "instructions.who.leaves": "Tidak lagi membaca {name}",

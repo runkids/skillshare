@@ -704,3 +704,17 @@ func TestMemoryGuidance_ResetsAnEditedSharedBlockAndItsCopies(t *testing.T) {
 		t.Errorf("after = %+v", got)
 	}
 }
+
+func TestMemoryGuidance_MarksToolsThatAreNotTargets(t *testing.T) {
+	s, home := newInstructionsServer(t, "universal")
+	useAgentsSkills(t, s, home)
+	os.MkdirAll(filepath.Join(home, ".codex"), 0755)
+
+	state := guidanceState(t, s)
+	if got := state["codex"].RiderPath; got != "~/.agents/skills" {
+		t.Errorf("codex rider path = %q", got)
+	}
+	if got := state["universal"].RiderPath; got != "" {
+		t.Errorf("universal rider path = %q", got)
+	}
+}

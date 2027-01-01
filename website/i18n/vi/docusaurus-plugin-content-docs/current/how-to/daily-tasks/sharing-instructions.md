@@ -111,8 +111,8 @@ Gemini CLI đọc `~/.gemini/GEMINI.md`.
 bên trái: file riêng của universal trước, rồi tới các công cụ này khi chúng đã được cài đặt, điều mà
 skillshare nhận biết qua thư mục của chúng, chẳng hạn `~/.codex` hoặc `~/.gemini`. Mỗi hàng cho thấy
 file đã tồn tại hay chưa. Chọn một hàng để xem và chỉnh sửa file riêng của nó; lựa chọn được
-giữ trong URL dưới dạng `?tool=<name>`. Chúng cũng xuất hiện trong danh sách
-AGENTS.md dùng chung dưới **Extras**, để bạn có thể kết nối một file dùng chung tới chúng. Vị trí file của chúng
+giữ trong URL dưới dạng `?tool=<name>`. Trong các hộp thoại
+AGENTS.md dùng chung dưới **Extras**, chúng là một nhóm riêng sau các target của bạn và không được chọn sẵn; chọn một công cụ để kết nối file dùng chung tới nó. Vị trí file của chúng
 không thể thay đổi, vì chúng không có mục target để lưu vị trí đó.
 Một công cụ không được liệt kê có thể được thêm làm target riêng của nó.
 
