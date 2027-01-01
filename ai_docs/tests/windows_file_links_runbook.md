@@ -44,7 +44,8 @@ that skills stay junctions recognised as links.
    docker cp "$CONTAINER":/tmp/ss.exe ./ss.exe
    ```
 
-   For a baseline, build `git archive HEAD` extracted to a temp dir the same way.
+   For a baseline, build `git archive "$(git merge-base origin/main HEAD)"` extracted to a
+   temp dir the same way. `HEAD` already has the fix once it is committed.
 
 2. Push files (create `C:\Users\Public\sstest` first and grant the desktop user
    access, e.g. `icacls C:\Users\Public\sstest /grant '<user>:(OI)(CI)F'`):

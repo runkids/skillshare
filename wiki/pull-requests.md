@@ -27,17 +27,20 @@ Handle each finding as a bug report:
 
 After each `@codex review` comment, the first one included, follow up until Codex answers. Poll in the background (for example every 30 seconds, up to 30 minutes). A 👀 reaction on the comment, or **Running** in the summary, means the review is still in progress. Codex has answered when any of these appears:
 
-- a review submitted after the `@codex review` comment;
-- the summary row showing **Completed** for the new commit;
+- a review by `chatgpt-codex-connector[bot]` submitted after the `@codex review` comment. Your own thread replies also create reviews, so filter by author (2026-11-09, #812);
+- the summary comment's `codex-review-state:v1` JSON with `code_review.status` `completed` and `code_review.commit_sha` equal to the pull request head. Read the JSON instead of matching the **Completed** text or a short SHA (2026-10-09, #502; 2026-12-05, #1210). If you ask again without a new commit, this state is still the previous answer, so wait for a new review or reaction instead;
 - a 👍 reaction on that comment, which means no findings.
 
 ```sh
-gh api repos/runkids/skillshare/pulls/<n>/comments -q '.[] | "\(.id) \(.path):\(.line) \(.body)"'
+gh api --paginate repos/runkids/skillshare/issues/<n>/comments -q '.[] | select(.body | contains("codex-pull-request-review-summary")) | .body | capture("codex-review-state:v1 (?<s>\\{.*\\}) *-->").s'
+gh api --paginate repos/runkids/skillshare/pulls/<n>/comments -q '.[] | "\(.id) \(.original_commit_id[:7]) \(.path):\(.line) \(.body)"'
 gh api repos/runkids/skillshare/pulls/<n>/comments/<id>/replies -f body='Fixed in <sha>. ...'
 gh pr comment <n> --body '@codex review'
-gh api repos/runkids/skillshare/pulls/<n>/reviews -q '.[] | "\(.submitted_at) \(.user.login) \(.state)"'
+gh api --paginate repos/runkids/skillshare/pulls/<n>/reviews -q '.[] | select(.user.login == "chatgpt-codex-connector[bot]") | "\(.submitted_at) \(.user.login) \(.state)"'
 gh api repos/runkids/skillshare/issues/comments/<comment-id>/reactions -q '.[].content'
 ```
+
+Without `--paginate`, `gh api` returns only the first 30 entries and hides later findings (2026-10-09, #502). Use `original_commit_id` to tell which commit a finding was written for, because `commit_id` moves with the head.
 
 When new findings arrive, repeat from step 1 within the limits below. Report each round to the user: what was found, what changed, and which threads were answered.
 
