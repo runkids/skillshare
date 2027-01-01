@@ -163,7 +163,7 @@ export function RailLine({
   );
 }
 
-/** A labelled run of rows. Groups are told apart by a separator and a small label, not a box each. */
+/** A run of rows, told apart by a separator and a small label, not a box each. A row that explains itself needs no label. */
 export function RailGroup({
   label,
   count,
@@ -172,7 +172,7 @@ export function RailGroup({
   fold,
   children,
 }: {
-  label: string;
+  label?: string;
   count?: number;
   right?: ReactNode;
   foot?: string;
@@ -210,10 +210,12 @@ export function RailGroup({
           />
         </button>
       ) : (
-        <div className="flex min-h-5 items-center gap-1.5 text-xs font-semibold text-ink-3">
-          {heading}
-          {right && <span className="ml-auto flex">{right}</span>}
-        </div>
+        label && (
+          <div className="flex min-h-5 items-center gap-1.5 text-xs font-semibold text-ink-3">
+            {heading}
+            {right && <span className="ml-auto flex">{right}</span>}
+          </div>
+        )
       )}
       {fold ? (
         <Reveal open={open}>

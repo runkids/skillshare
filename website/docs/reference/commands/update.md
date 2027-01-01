@@ -9,6 +9,7 @@ Update one or more skills or tracked repositories to the latest version.
 
 ```bash
 skillshare update my-skill           # Update single skill
+skillshare update ./my-skill         # Update only the one at the top of the source
 skillshare update a b c              # Update multiple at once
 skillshare update --group frontend   # Update all skills in a group
 skillshare update team-skills        # Update tracked repo
@@ -16,6 +17,8 @@ skillshare update --all              # Update everything
 skillshare update my-skill --merge   # Keep your edits and merge upstream changes into them
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
+
+With `./name`, a folder `name` at the top of your source wins over the tracked repo `_name`.
 
 ## When to Use
 

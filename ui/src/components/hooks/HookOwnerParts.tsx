@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Ban,
@@ -15,15 +15,17 @@ import {
 import { hookMessage } from './hooksView';
 import type { HookRunStats, HookRuns } from '../../api/hooks';
 import { formatDateTime, formatNumber, plural, useI18n, useT } from '../../i18n';
+import { highlightLines } from '../../lib/highlight';
 import AgentTile from '../AgentTile';
 import Button from '../Button';
-import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Switch from '../Switch';
 import Tooltip from '../Tooltip';
+import HookCode, { HookCopy } from './HookCode';
 import { adoptable, ICON, removableIds } from './hooksBoardData';
 import type { Slot } from './hookMoments';
+import { formatCommand } from './hooksImport';
 import type { HookOwner } from './hooksModel';
 
 /** The mark a card has on the canvas, again wherever the panel speaks of it. */
@@ -37,32 +39,37 @@ export function Mark({ owner, slot, agent }: { owner?: HookOwner; slot?: Slot; a
   );
 }
 
+/** A whole command, one statement per line; the button copies it as it was written. */
+export const CommandCode = ({ text }: { text: string }) => (
+  <HookCode text={text.includes('\n') ? text : formatCommand(text)} copy={text} lang="sh" />
+);
+
 /** Up to six lines at once; a longer command opens over the page, where it has the room to be read. */
-export function HookCommand({ text, whole }: { text: string; whole?: boolean }) {
+export function HookCommand({ text }: { text: string }) {
   const t = useT();
   const code = useRef<HTMLElement>(null);
   const [long, setLong] = useState(false);
   const [all, setAll] = useState(false);
   useLayoutEffect(() => {
     const el = code.current;
-    if (el && !whole) setLong(el.scrollHeight > el.clientHeight + 2);
-  }, [text, whole]);
-  const lines = text.includes('\n');
-  const copy = (
-    <CopyButton value={text} title={t('hooks.board.copyCommand')} copiedLabel={t('mcp.copied')} />
-  );
+    if (el) setLong(el.scrollHeight > el.clientHeight + 2);
+  }, [text]);
+  const lines = useMemo(() => highlightLines(text, 'sh'), [text]);
   return (
     <div className="flex flex-col rounded-[var(--r-inner)] bg-sunken">
-      <div
-        className={`flex gap-1 pl-3 pr-1 ${lines || long ? 'items-start py-2' : 'items-center py-1.5'}`}
-      >
+      <div className="flex items-start gap-1 py-2 pl-3 pr-3">
         <code
           ref={code}
-          className={`min-w-0 flex-1 overflow-hidden font-mono text-[12px] leading-[1.6] [overflow-wrap:anywhere] ${whole ? '' : 'max-h-[calc(6*1.6*12px)]'} ${lines ? 'whitespace-pre-wrap' : ''}`}
+          className="ss-tok max-h-[calc(6*1.6*12px)] min-w-0 flex-1 overflow-hidden whitespace-pre-wrap font-mono text-[12px] leading-[1.6] [overflow-wrap:anywhere]"
         >
-          {text}
+          {lines.map((line, i) => (
+            <Fragment key={i}>
+              {i > 0 && '\n'}
+              {line}
+            </Fragment>
+          ))}
         </code>
-        {copy}
+        <HookCopy value={text} title={t('hooks.board.copyCommand')} />
       </div>
       {long && (
         <button
@@ -84,10 +91,7 @@ export function HookCommand({ text, whole }: { text: string; whole?: boolean }) 
       >
         <DialogHeader title={t('hooks.board.command')} onClose={() => setAll(false)} />
         <div className="db">
-          <div className="flex justify-end">{copy}</div>
-          <div className="ss-pre whitespace-pre-wrap font-mono text-[12.5px] leading-[1.7] [overflow-wrap:anywhere]">
-            {text}
-          </div>
+          <CommandCode text={text} />
         </div>
       </DialogShell>
     </div>
@@ -230,7 +234,8 @@ export function OwnerButtons({
           {t('mcp.remove')}
         </Button>
       )}
-      <span className="flex-1" />
+      {/* Labels too long for one row leave the last button a row of its own, which it fills. */}
+      <span className="grow-[1000]" />
       {Boolean(owner.rules?.length) && !owner.blocked && (
         <>
           <Button size="sm" variant="ghost" onClick={() => on.onHide(owner)}>
@@ -249,7 +254,12 @@ export function OwnerButtons({
         </Button>
       ) : (
         adoptable(owner) && (
-          <Button size="sm" variant="secondary" onClick={() => on.onAdopt(owner)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            className={brief ? 'grow' : ''}
+            onClick={() => on.onAdopt(owner)}
+          >
             <Download size={14} />
             {t('hooks.board.adopt')}
           </Button>

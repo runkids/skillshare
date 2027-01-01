@@ -871,7 +871,7 @@ func getServerUpdatableSkills(sourceDir string, store *install.MetadataStore, wa
 			if !ok {
 				reason = "cannot resolve local source"
 			} else {
-				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow, "")
+				reason, _ = install.FolderInstallChanged(relName, path, from, entry, walk.Follow, nil, "")
 			}
 		}
 		if reason != "" {

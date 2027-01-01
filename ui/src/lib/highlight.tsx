@@ -9,8 +9,12 @@ import {
 import { jsonLanguage } from '@codemirror/lang-json';
 import { pythonLanguage } from '@codemirror/lang-python';
 import { yamlLanguage } from '@codemirror/lang-yaml';
+import { StreamLanguage } from '@codemirror/language';
+import { shell } from '@codemirror/legacy-modes/mode/shell';
 
-const PARSERS: Record<string, typeof jsonLanguage.parser> = {
+const shellParser = StreamLanguage.define(shell).parser;
+
+const PARSERS: Record<string, typeof jsonLanguage.parser | typeof shellParser> = {
   js: javascriptLanguage.parser,
   mjs: javascriptLanguage.parser,
   cjs: javascriptLanguage.parser,
@@ -25,6 +29,10 @@ const PARSERS: Record<string, typeof jsonLanguage.parser> = {
   python: pythonLanguage.parser,
   yaml: yamlLanguage.parser,
   yml: yamlLanguage.parser,
+  sh: shellParser,
+  bash: shellParser,
+  zsh: shellParser,
+  shell: shellParser,
 };
 
 const MARKDOWN = new Set(['md', 'markdown', 'mdx']);
@@ -37,6 +45,17 @@ export function langOf(name: string) {
 
 export const isMarkdown = (name: string) => MARKDOWN.has(langOf(name));
 
+/** Scripts often have no extension; their first line says what runs them. */
+export function shebangLang(code: string) {
+  const bin =
+    /^#!\s*(?:\S*\/env\s+(?:-\S+\s+)*)?(?:\S*\/)?(bash|zsh|dash|ksh|sh|python|node|bun|deno)[\d.]*(?:\s|$)/.exec(
+      code,
+    )?.[1];
+  if (!bin) return '';
+  if (bin === 'python') return 'py';
+  return bin.endsWith('sh') ? 'sh' : 'ts';
+}
+
 /**
  * Splits code into one node per line with `tok-*` spans. Languages without a parser come back as plain lines.
  * ponytail: markdown uses a line tokenizer, not a full parser; add @codemirror/lang-markdown if it misreads real files.
@@ -44,7 +63,7 @@ export const isMarkdown = (name: string) => MARKDOWN.has(langOf(name));
 export function highlightLines(code: string, lang = ''): ReactNode[] {
   const key = langOf(lang);
   if (MARKDOWN.has(key)) return markdownLines(code.split('\n'));
-  const parser = PARSERS[key];
+  const parser = PARSERS[key] ?? PARSERS[shebangLang(code)];
   if (!parser) return code.split('\n');
   const lines: ReactNode[][] = [[]];
   highlightCode(

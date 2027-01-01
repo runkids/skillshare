@@ -33,7 +33,7 @@ export const rowPath = (row: ImportRow, path: string | undefined) => {
   return `${path}${path.includes('\\') ? '\\' : '/'}${row.candidate.source}`;
 };
 
-const SCRIPT = /(?:"?\$\{?\w+\}?"?|~|\.{1,2})?(?:\/[\w.@+-]+)+\.\w+/g;
+const SCRIPT = /(?:"?\$\{?\w+(?::?-)?\}?"?|~|\.{1,2})?(?:\/[\w.@+-]+)+\.\w+/g;
 
 /** The script a command runs, else its first line: what a collapsed row shows of a long command. */
 export function commandSummary(command: string) {
@@ -107,7 +107,7 @@ export function describeChange(
 
 /**
  * Splits a command where a statement ends outside quotes and brackets. Null for anything this does not
- * model exactly (heredocs, backticks, comments, an expansion inside double quotes, ANSI-C strings, an escaped space or
+ * model exactly (heredocs, backticks, comments, a substitution or a nested expansion inside double quotes, ANSI-C strings, an escaped space or
  * line break, case fall-through): a wrong split would change what the command runs.
  */
 function statements(command: string): string[] | null {
@@ -130,6 +130,13 @@ function statements(command: string): string[] | null {
       continue;
     }
     if (quote) {
+      // Plain text up to the brace: nothing in it can close the string or start another expansion.
+      const plain = quote === '"' && /^\$\{[^}"'`\\${]*\}/.exec(command.slice(i))?.[0];
+      if (plain) {
+        current += plain;
+        i += plain.length - 1;
+        continue;
+      }
       if (quote === '"' && c === '$' && (next === '(' || next === '{')) return null;
       if (c === quote) quote = '';
       current += c;
@@ -173,6 +180,8 @@ function statements(command: string): string[] | null {
   return out;
 }
 
+/** A `{` where a command starts, or one that ends the line; any other is an argument. */
+const GROUP = /^([^'"]*\|\s*)?((if|elif|while|until|!)\s+)*([\w-]+\s*\(\)\s*)?\{(\s|$)|\s\{$/;
 const OPENER = /^(then|do|else)(?=\s|$)\s*([\s\S]*)$/;
 
 /**
@@ -203,7 +212,7 @@ export function formatCommand(command: string) {
     if (/^(fi|done|esac|elif|\})(?![\w-])/.test(s)) level--;
     push(s);
     if (/^case\b/.test(s) && !/\besac\b/.test(s)) level++;
-    if (/(^|\s)\{$/.test(s)) level++;
+    if (GROUP.test(s)) level++;
   }
   return lines.join('\n');
 }

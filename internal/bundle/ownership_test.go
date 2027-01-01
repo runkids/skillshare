@@ -184,8 +184,16 @@ func TestUnpack_RestoredDeselectedSkillSurvivesUpdate(t *testing.T) {
 // A deselected skill with local edits stays on disk as the user's own, as
 // remove leaves one, so it can be uninstalled and later updates leave it alone.
 func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
-	svc, _ := newTestService(t)
-	repo := makeAWSCoreFixture(t, "2.0.0")
+	t.Run("global", func(t *testing.T) { testDeselectEditedSkill(t, false) })
+	t.Run("project", func(t *testing.T) { testDeselectEditedSkill(t, true) })
+}
+
+func testDeselectEditedSkill(t *testing.T, project bool) {
+	svc, tmp := newTestService(t)
+	if project {
+		svc.ProjectRoot = tmp
+	}
+	repo := projectPluginFixture(t, tmp)
 	ctx := context.Background()
 	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Into: "tools", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
 		t.Fatalf("Unpack: %v", err)
@@ -224,6 +232,15 @@ func TestUnpack_DeselectedEditedSkillBecomesTheUsersOwn(t *testing.T) {
 	}
 	if e := store.GetByPath("tools/aws-investigation"); e == nil || e.Bundle != "" || e.Source != "" {
 		t.Fatalf("released skill = %+v, want a record without the plugin or its source", e)
+	}
+	if project {
+		data, err := os.ReadFile(filepath.Join(tmp, ".gitignore"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "skills/tools/aws-investigation/") || !strings.Contains(string(data), "skills/tools/aws-cdk/") {
+			t.Errorf("unexpected ignore rules after deselection: %s", data)
+		}
 	}
 	item, err := svc.Inspect("aws-core")
 	if err != nil {
@@ -397,31 +414,59 @@ func TestRemove_ForgetsSkillWhoseFolderIsGone(t *testing.T) {
 // When moving a deselected skill to the trash fails, the skills already
 // written keep their records, so the next update does not see them as edited.
 func TestUnpack_SavesRecordsWhenTrashFails(t *testing.T) {
-	svc, tmp := newTestService(t)
-	repo := makeAWSCoreFixture(t, "2.0.0")
-	ctx := context.Background()
-	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
-		t.Fatalf("Unpack: %v", err)
-	}
-	// A file where the trash folder should be makes the move to trash fail.
-	svc.TrashDir = filepath.Join(tmp, "not-a-folder")
-	writeFile(t, svc.TrashDir, "x")
-	commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: CDK\n---\nNew upstream\n")
+	for _, mode := range []string{"unpack", "remove"} {
+		t.Run(mode, func(t *testing.T) {
+			svc, tmp := newTestService(t)
+			svc.ProjectRoot = tmp
+			repo := projectPluginFixture(t, tmp)
+			ctx := context.Background()
+			if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "aws-investigation"}}}); err != nil {
+				t.Fatalf("Unpack: %v", err)
+			}
+			// A file where the trash folder should be makes the move to trash fail.
+			svc.TrashDir = filepath.Join(tmp, "not-a-folder")
+			writeFile(t, svc.TrashDir, "x")
+			if mode == "remove" {
+				writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "edited")
+				if _, err := svc.Remove("aws-core", false, false); err == nil {
+					t.Fatal("expected trash failure")
+				}
+			} else {
+				commitUpstream(t, repo, "plugins/aws-core/skills/aws-cdk/SKILL.md", "---\nname: aws-cdk\ndescription: CDK\n---\nNew upstream\n")
 
-	if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}); err == nil {
-		t.Fatal("want the refused move to fail the unpack")
-	}
-	dir := filepath.Join(svc.SkillsSource, "aws-cdk")
-	onDisk, err := install.ComputeFileHashes(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store, err := install.LoadMetadata(svc.SkillsSource)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if e := store.Get("aws-cdk"); e == nil || !maps.Equal(e.FileHashes, onDisk) {
-		t.Fatalf("aws-cdk record does not match the files written: %+v", e)
+				if _, err := svc.Unpack(ctx, UnpackRequest{Source: repo, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk", "amazon-bedrock"}}}); err == nil {
+					t.Fatal("want the refused move to fail the unpack")
+				}
+			}
+			store, err := install.LoadMetadata(svc.SkillsSource)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(filepath.Join(tmp, ".gitignore"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if store.GetByPath("aws-investigation") == nil || !strings.Contains(string(data), "skills/aws-investigation/") {
+				t.Errorf("failed move lost record or rule: %v\n%s", store.List(), data)
+			}
+			if mode == "remove" {
+				if e := store.GetExact("aws-cdk"); e == nil || e.Source != "" || e.Bundle != "" || strings.Contains(string(data), "skills/aws-cdk/") {
+					t.Errorf("released skill still recorded or ignored: %v\n%s", store.List(), data)
+				}
+				return
+			}
+			if !strings.Contains(string(data), "skills/amazon-bedrock/") {
+				t.Errorf("missing new skill rule: %s", data)
+			}
+			dir := filepath.Join(svc.SkillsSource, "aws-cdk")
+			onDisk, err := install.ComputeFileHashes(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if e := store.Get("aws-cdk"); e == nil || !maps.Equal(e.FileHashes, onDisk) {
+				t.Fatalf("aws-cdk record does not match the files written: %+v", e)
+			}
+		})
 	}
 }
 
@@ -714,5 +759,131 @@ func TestUnpack_ReleasedRemoteSkillKeepsItsSource(t *testing.T) {
 	e := store.GetByPath("aws-investigation")
 	if e == nil || e.Bundle != "" || e.RepoURL == "" || !e.LocallyModified(dir) {
 		t.Errorf("released skill = %+v, want its git source and hashes without the plugin", e)
+	}
+}
+
+func TestUnpack_IgnoreWarning(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	ignore := filepath.Join(tmp, ".gitignore")
+	if err := os.Mkdir(ignore, 0755); err != nil {
+		t.Fatal(err)
+	}
+	req := UnpackRequest{Source: projectPluginFixture(t, tmp), Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	ctx := context.Background()
+	res, err := svc.Unpack(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := strings.Join(res.Warnings, " "); !strings.Contains(w, ignore) || !strings.Contains(w, "plugin unpack") {
+		t.Errorf("warnings: %s", w)
+	}
+	if st, err := svc.loadState(); err != nil || len(st.Bundles) != 1 {
+		t.Fatalf("unpack state: %+v %v", st, err)
+	}
+	if err := os.Remove(ignore); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Unpack(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(ignore)
+	if err != nil || !strings.Contains(string(data), "skills/aws-cdk/") || !strings.Contains(string(data), "skills/.metadata.json") {
+		t.Fatalf("rules: %s, %v", data, err)
+	}
+	writeFile(t, filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md"), "edited")
+	if err := os.Remove(ignore); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(ignore, 0755); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := svc.Remove("aws-core", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := strings.Join(removed.Warnings, " "); !strings.Contains(w, ignore) || !strings.Contains(w, "skills/aws-cdk/") {
+		t.Errorf("warnings: %s", w)
+	}
+	if data, err := os.ReadFile(filepath.Join(svc.SkillsSource, "aws-cdk/SKILL.md")); err != nil || string(data) != "edited" {
+		t.Fatalf("kept skill: %s %v", data, err)
+	}
+	doc, err := svc.loadConfig()
+	if err != nil || len(doc.bundles) != 0 {
+		t.Fatalf("config: %+v %v", doc, err)
+	}
+	st, err := svc.loadState()
+	if err != nil || len(st.Bundles) != 0 {
+		t.Fatalf("state: %+v %v", st, err)
+	}
+}
+
+func TestRemove_NestedSkillOwnership(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	req := UnpackRequest{Source: projectPluginFixture(t, tmp), Plugin: "aws-core", MCP: &MCPSelection{}, Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	if _, err := svc.Unpack(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	// Older versions allowed a second plugin inside an existing skill.
+	const childPath = "aws-cdk/amazon-bedrock"
+	writeFile(t, filepath.Join(svc.SkillsSource, childPath, "SKILL.md"), "# Bedrock")
+	store, err := install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Set(childPath, &install.MetadataEntry{Bundle: "nested", Source: req.Source})
+	if err := store.Save(svc.SkillsSource); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Remove("aws-core", false, false); err != nil {
+		t.Fatal(err)
+	}
+	store, err = install.LoadMetadata(svc.SkillsSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child := store.GetExact(childPath); child == nil || child.Bundle != "nested" {
+		t.Errorf("nested owner lost: %+v", child)
+	}
+}
+
+func projectPluginFixture(t *testing.T, root string) string {
+	t.Helper()
+	dir := filepath.Join(root, "pack")
+	runGitTest(t, root, "clone", "-q", makeAWSCoreFixture(t, "2.0.0"), dir)
+	return dir
+}
+
+func TestProjectBundleSourceKeepsRelativePath(t *testing.T) {
+	svc, tmp := newTestService(t)
+	svc.ProjectRoot = tmp
+	pack := projectPluginFixture(t, tmp)
+	alias := filepath.Join(tmp, "alias")
+	if err := os.Symlink(pack, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	req := UnpackRequest{Source: alias, Plugin: "aws-core", Skills: &SkillSelection{Include: StringList{"aws-cdk"}}}
+	for range 2 {
+		if _, err := svc.Unpack(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Rename(pack, pack+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := svc.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.saveBundles(doc.bundles); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(svc.ConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "./alias") {
+		t.Fatal("missing plugin did not retain its project-relative path")
 	}
 }

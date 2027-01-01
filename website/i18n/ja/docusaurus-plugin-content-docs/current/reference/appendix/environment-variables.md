@@ -650,7 +650,7 @@ skillshare が同期先とするツール側の変数です。各ツールのド
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target のホームで、`~/.config/herdr-app` の代わりに使われます |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | グローバルな skills、agents、指示ファイル、および Goose の MCP `config.yaml` は、ツールが読み込む場所に置かれます。[各ツール独自のフォルダ変数](/docs/reference/targets/supported-targets#tool-folder-variables)を参照 |
 | `CLAW_CONFIG_HOME` | Claw Code | グローバルな skills は `<CLAW_CONFIG_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
-| `DSH_HOME` | DeepSeek Harness | グローバルな skills は `<DSH_HOME>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
+| `DSH_HOME` | DeepSeek Harness | グローバルな skills は `<DSH_HOME>/skills` に置かれ、ダッシュボードは[その MCP サーバー](/docs/reference/commands/mcp#deepseek-harness)もここから読み取ります。[対応 target](/docs/reference/targets/supported-targets)を参照 |
 | `GLAB_CONFIG_DIR` | GitLab Duo | グローバルな skills は `<GLAB_CONFIG_DIR>/skills` に置かれます。[対応 target](/docs/reference/targets/supported-targets)を参照 |
 | `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) は通常のグローバル Git 設定の代わりにこのファイルに include を追加します |
 

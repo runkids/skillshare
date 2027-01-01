@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 
@@ -105,11 +104,12 @@ func cmdUpdateProjectBatch(uc *updateContext) (*updateResult, error) {
 	bundleNames := configuredBundleNames(projectRoot, &resolveWarnings)
 
 	items := &updatableItems{sourceDir: sourcePath, walks: []sourcewalk.Options{{Follow: follow}}, store: metaStore}
-	for _, name := range opts.names {
+	for _, typed := range opts.names {
+		name, _ := install.ExplicitRootName(typed)
 		// "*/.." is a pattern that matches nothing, not the folder its cleaned
 		// path leads to.
-		if isGlobPattern(name) && !isGlobPattern(path.Clean(filepath.ToSlash(name))) {
-			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", name))
+		if isGlobPattern(typed) && !isGlobPattern(name) {
+			resolveWarnings = append(resolveWarnings, fmt.Sprintf("%s: no skills match pattern", typed))
 			continue
 		}
 
@@ -144,7 +144,7 @@ func cmdUpdateProjectBatch(uc *updateContext) (*updateResult, error) {
 			continue
 		}
 
-		if repoName, repoPath := install.FindTrackedCheckoutUnlessSkill(sourcePath, name); repoPath != "" {
+		if repoName, repoPath := install.FindTrackedCheckoutUnlessSkill(sourcePath, name); repoPath != "" && len(reposFor(sourcePath, typed, []string{repoName})) > 0 {
 			if !seen[repoPath] {
 				seen[repoPath] = true
 				targets = append(targets, updateTarget{name: repoName, path: repoPath, isRepo: true})
@@ -156,7 +156,7 @@ func cmdUpdateProjectBatch(uc *updateContext) (*updateResult, error) {
 		skillPath := filepath.Join(sourcePath, name)
 		info, statErr := os.Stat(skillPath)
 		exists := statErr == nil && info.IsDir()
-		if rel, exact, err := install.FindTrackedDeclaration(sourcePath, metaStore, name); exact || !exists {
+		if rel, exact, err := install.MatchTrackedDeclaration(reposFor(sourcePath, typed, install.DeclarationsWithoutCheckout(sourcePath, metaStore)), name); exact || !exists {
 			if err != nil {
 				resolveWarnings = append(resolveWarnings, err.Error())
 				continue
@@ -188,7 +188,7 @@ func cmdUpdateProjectBatch(uc *updateContext) (*updateResult, error) {
 		}
 
 		if isGlobPattern(name) {
-			for _, m := range items.expandUpdateGlob(name, &resolveWarnings) {
+			for _, m := range items.expandUpdateGlob(typed, &resolveWarnings) {
 				if !seen[m.path] {
 					seen[m.path] = true
 					targets = append(targets, m)

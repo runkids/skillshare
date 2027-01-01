@@ -27,6 +27,9 @@ describe('commandSummary', () => {
       '$CLAUDE_PROJECT_DIR/.claude/hooks/fmt.sh',
     );
   });
+  it('keeps a home folder with an empty default', () => {
+    expect(commandSummary('/bin/sh "${HOME-}/.fleet/c.sh"')).toBe('${HOME-}/.fleet/c.sh');
+  });
   it('falls back to the first line', () => {
     expect(commandSummary('\nafplay Glass\necho done')).toBe('afplay Glass');
   });
@@ -136,6 +139,32 @@ describe('formatCommand', () => {
       ['echo "a; b" &&', '  x=$(date; id)', escaped].join('\n'),
     );
   });
+  it('splits around a plain expansion in double quotes and indents groups', () => {
+    expect(
+      formatCommand(
+        'if [ -n "${A-}${B:-x;y}" ]; then { cat "${H-}/f" || cat; } >/dev/null || :; else b; fi',
+      ),
+    ).toBe(
+      [
+        'if [ -n "${A-}${B:-x;y}" ]; then',
+        '  { cat "${H-}/f" ||',
+        '      cat',
+        '  } >/dev/null ||',
+        '    :',
+        'else',
+        '  b',
+        'fi',
+      ].join('\n'),
+    );
+  });
+  it('indents a group that reads a pipe', () => {
+    expect(formatCommand('if a; then b | { c; d; }; e; fi')).toBe(
+      'if a; then\n  b | { c\n    d\n  }\n  e\nfi',
+    );
+  });
+  it('takes a brace inside an argument for no group', () => {
+    expect(formatCommand("awk 'BEGIN { x=1 }' f; b")).toBe("awk 'BEGIN { x=1 }' f\nb");
+  });
   it('formats a loop', () => {
     expect(formatCommand('for f in a b; do echo $f; done')).toBe(
       'for f in a b; do\n  echo $f\ndone',
@@ -151,6 +180,7 @@ describe('formatCommand', () => {
     // Quotes nest inside a substitution, so the inner ones do not close the outer string.
     'echo "$(printf "%s;%s" a b)"',
     'echo "${x:-"a;b"}"',
+    'echo "${x:-$(a; b)}"; c',
     String.raw`echo $'a\';b'; ls`,
     // An escaped space or line break must not end up next to an inserted line break.
     String.raw`printf "[%s]\n" a\ ;printf "[%s]\n" b`,

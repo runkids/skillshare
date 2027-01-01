@@ -10,11 +10,14 @@ sidebar_position: 3
 
 ```bash
 skillshare uninstall my-skill              # 移除單一 skill
+skillshare uninstall ./my-skill            # 僅移除 source 頂層的那個
 skillshare uninstall a b c --force         # 一次移除多個 skills
 skillshare uninstall --all                 # 移除所有已啟用的 skills
 skillshare uninstall --group frontend      # 移除某個群組中的所有 skills
 skillshare uninstall team-repo             # 移除 tracked repository（_ 前綴為選填）
 ```
+
+使用 `./name` 時，source 頂層的資料夾 `name` 會優先於 tracked 儲存庫 `_name`。
 
 ## 何時使用
 
