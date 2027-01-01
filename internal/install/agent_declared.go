@@ -35,7 +35,7 @@ func checkDeclaredAgent(d SkillEntryDTO) error {
 		}
 	}
 	if d.Tracked {
-		return validate.TrackedRepoName(name)
+		return validateTrackedRepoDirName(name)
 	}
 	if name == "" || strings.HasPrefix(name, ".") || strings.ContainsAny(name, `/\`) {
 		return errors.New("invalid agent name")
@@ -95,7 +95,7 @@ func FollowDeclaredAgents(store *MetadataStore, agentsDir string, declared []Ski
 				continue
 			}
 			source, err := ParseSourceWithOptions(d.Source, opts)
-			if err != nil || !sameCloneURL(source.CloneURL, getRemoteURL(at)) {
+			if err != nil || !clonedFrom(at, source.CloneURL) {
 				continue // another repository; install -p says so
 			}
 			store.Set(name, trackedAgentEntry(name, d.Source, d.Branch))
@@ -203,7 +203,7 @@ func checkRepoOrigin(dir, name string, entry *MetadataEntry, opts ParseOptions) 
 		return nil
 	}
 	origin := getRemoteURL(dir)
-	if origin == "" || sameCloneURL(source.CloneURL, origin) {
+	if origin == "" || clonedFrom(dir, source.CloneURL) {
 		return nil
 	}
 	at := "--name " + path.Base(name)
