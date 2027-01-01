@@ -289,7 +289,7 @@ GitHub personal access token.
 Provider tokens are sent only over HTTPS on the default port (or 443): `github.com`, `gitlab.com`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `gitea.com`, and `cnb.cool`. Self-hosted Gitea/CNB requires an exact hostname in `gitea_hosts`/`cnb_hosts`, even if its name contains the provider name. For self-hosted GitHub/GitLab or other hosts, use a host-scoped Git credential helper, or set `SKILLSHARE_GIT_TOKEN` only for the intended invocation. That generic fallback can be sent to **any HTTPS source**; provider-looking names do not authorize provider tokens.
 
 **Used for:**
-- GitHub API requests (`skillshare search`, `skillshare upgrade`, version check)
+- GitHub API requests (`skillshare search`, `skillshare install`)
 - **Git clone authentication** — automatically injected when installing private repos via HTTPS
 
 **Creating a token:**

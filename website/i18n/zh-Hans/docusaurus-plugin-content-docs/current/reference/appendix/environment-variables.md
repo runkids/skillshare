@@ -283,7 +283,7 @@ NO_COLOR=1 skillshare status
 GitHub 个人访问令牌（personal access token）。
 
 **用途：**
-- GitHub API 请求（`skillshare search`、`skillshare upgrade`、版本检查）
+- GitHub API 请求（`skillshare search`、`skillshare install`）
 - **Git clone 认证** — 通过 HTTPS 安装私有仓库时会自动注入
 
 **创建令牌：**

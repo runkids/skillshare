@@ -28,6 +28,8 @@ const (
 type Cache struct {
 	LastChecked   time.Time `json:"last_checked"`
 	LatestVersion string    `json:"latest_version"`
+	// Failed marks a lookup that got no answer; LatestVersion is then from an earlier one.
+	Failed bool `json:"failed,omitempty"`
 }
 
 // CheckResult holds the result of a version check
@@ -185,7 +187,7 @@ func fetchLatestVersionFor(method InstallMethod, timeout time.Duration) (string,
 	case method.IsPyPI():
 		return FetchPyPILatestVersion(timeout)
 	}
-	return FetchLatestVersionOnly(timeout)
+	return FetchGitHubLatestVersion(timeout)
 }
 
 // Check checks if a new version is available, asking the source that
@@ -193,12 +195,19 @@ func fetchLatestVersionFor(method InstallMethod, timeout time.Duration) (string,
 // for this checkInterval, so an unreachable source does not delay every command.
 // Returns nil if no check is needed or if there's no update.
 func Check(currentVersion string, method InstallMethod) *CheckResult {
+	result, _ := CheckWithStatus(currentVersion, method)
+	return result
+}
+
+// CheckWithStatus is Check that also reports whether the last lookup got no
+// answer, so a nil result does not mean the CLI is up to date.
+func CheckWithStatus(currentVersion string, method InstallMethod) (result *CheckResult, failed bool) {
 	// Don't check for dev builds
 	if currentVersion == "dev" || currentVersion == "" {
-		return nil
+		return nil, false
 	}
 	if _, err := parseVersionParts(currentVersion); err != nil {
-		return nil
+		return nil, false
 	}
 
 	// Clean up legacy cache location (~/.skillshare/)
@@ -223,9 +232,11 @@ func Check(currentVersion string, method InstallMethod) *CheckResult {
 			cache = &Cache{}
 		}
 		// Silently fail - don't bother user with network errors, and keep the version already known
-		if latestVersion, err := fetchLatestVersionFor(method, checkTimeout); err == nil {
+		latestVersion, err := fetchLatestVersionFor(method, checkTimeout)
+		if err == nil {
 			cache.LatestVersion = latestVersion
 		}
+		cache.Failed = err != nil
 
 		// Update cache
 		cache.LastChecked = time.Now()
@@ -233,13 +244,13 @@ func Check(currentVersion string, method InstallMethod) *CheckResult {
 	}
 
 	if cache.LatestVersion == "" {
-		return nil
+		return nil, true
 	}
 
 	// Compare versions
 	updateAvailable, err := compareVersions(currentVersion, cache.LatestVersion)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	if updateAvailable {
 		return &CheckResult{
@@ -247,8 +258,8 @@ func Check(currentVersion string, method InstallMethod) *CheckResult {
 			LatestVersion:   cache.LatestVersion,
 			UpdateAvailable: true,
 			InstallMethod:   method,
-		}
+		}, cache.Failed
 	}
 
-	return nil
+	return nil, cache.Failed
 }
