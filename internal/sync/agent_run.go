@@ -85,11 +85,41 @@ func PrunesAgentLink(mode, path, sourceDir string) bool {
 func AgentExtensionDiff(targetDir, sourceDir string, spec *ExtensionSpec, agents []resource.DiscoveredResource) ([]bool, []string) {
 	synced, orphans := ExtensionOutputStatus(targetDir, spec, agents)
 	if spec != nil && !utils.SameDir(targetDir, sourceDir) {
-		links, _ := pruneAgentSymlinks(targetDir, sourceDir, "copy", agents, nil, true)
+		kept := agentsKeepingLinks(targetDir, agents, spec.OutputExt, nil)
+		links, _ := pruneAgentSymlinks(targetDir, sourceDir, "copy", kept, nil, true)
 		orphans = append(orphans, links...)
 		slices.Sort(orphans)
 	}
 	return synced, orphans
+}
+
+// A renamed output supersedes its merge link only after successful conversion.
+// Diff has no result, so predict the same outputs as dry-run without running code.
+func agentsKeepingLinks(targetDir string, agents []resource.DiscoveredResource, outputExt string, result *AgentSyncResult) []resource.DiscoveredResource {
+	if outputExt == "" {
+		return agents
+	}
+	converted := make(map[string]bool)
+	if result != nil {
+		for _, name := range result.Linked {
+			converted[name] = true
+		}
+		for _, name := range result.Updated {
+			converted[name] = true
+		}
+	}
+	var kept []resource.DiscoveredResource
+	for _, a := range agents {
+		name := ApplyOutputExt(a.FlatName, outputExt)
+		if result == nil {
+			path := filepath.Join(targetDir, name)
+			converted[name] = !HoldsSource(path, a.AbsPath) && !FolderBlocksAgent(path)
+		}
+		if holdTarget(a.Targets) || utils.PathsEqual(name, a.FlatName) || !converted[name] {
+			kept = append(kept, a)
+		}
+	}
+	return kept
 }
 
 // PrunedAgentCopies is the set of files an agent sync in mode prunes from
@@ -267,7 +297,8 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	switch mode {
 	case "copy":
 		res.Pruned, res.PruneErr = PruneOrphanAgentCopies(t.Path, filtered, outputExt, empty, opts.DryRun)
-		links, err := pruneAgentSymlinks(t.Path, opts.Source, mode, filtered, empty, opts.DryRun)
+		kept := agentsKeepingLinks(t.Path, filtered, outputExt, result)
+		links, err := pruneAgentSymlinks(t.Path, opts.Source, mode, kept, empty, opts.DryRun)
 		res.Pruned = append(res.Pruned, links...)
 		res.PruneErr = errors.Join(res.PruneErr, err)
 	case "merge":
