@@ -126,8 +126,11 @@ func stageAndCommit(cfg *config.Config, sourcePath, operation, message string, s
 	spinner.Update("Committing...")
 	cmd := gitenv.Command("commit", "-m", message)
 	cmd.Dir = sourcePath
-	if err := cmd.Run(); err != nil {
+	if out, err := cmd.CombinedOutput(); err != nil {
 		spinner.Fail("Failed to commit")
+		if detail := strings.TrimSpace(string(out)); detail != "" {
+			return fmt.Errorf("failed to commit: %w: %s", err, detail)
+		}
 		return fmt.Errorf("failed to commit: %w", err)
 	}
 
