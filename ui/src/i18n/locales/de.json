@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "Anderer Ordner…",
   "instructions.who.apply": "Anwenden",
   "instructions.who.backup": "Vor dem Anwenden wird alles gesichert",
-  "instructions.who.keep": "Eigenen Inhalt behalten",
   "instructions.who.leaves": "Liest {name} nicht mehr",
   "instructions.who.removes": "Entfernt die Datei",
   "instructions.who.settings": "Weitere Einstellungen für {target}",

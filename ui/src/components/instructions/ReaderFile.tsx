@@ -118,6 +118,7 @@ export default function ReaderFile({
     })),
   });
   const texts = Object.fromEntries(names.map((n, i) => [n, shared[i].data?.content ?? '']));
+  const paths = Object.fromEntries(names.map((n, i) => [n, shared[i].data?.path ?? '']));
 
   const change = plan?.data?.changes[0];
   const loading =
@@ -144,7 +145,7 @@ export default function ReaderFile({
     }
     const text = change?.after ?? now.data?.current ?? '';
     return {
-      parts: on && !managedMode(mode) ? whole(text) : fileParts(text, texts, { [name]: file.path }),
+      parts: on && !managedMode(mode) ? whole(text) : fileParts(text, texts, paths),
     };
   };
   // The next preview takes a moment; what was on screen stays until it is there.

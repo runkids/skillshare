@@ -180,8 +180,8 @@ Cách một target dùng một file dùng chung phụ thuộc vào việc nó c�
   ```
 
 - **Các target không hỗ trợ `@import`** đã có file riêng thì giữ lại file đó: văn bản dùng chung
-  nằm trong một khối ở đầu file (`prepend`). Khi không có file, hoặc khi bạn bỏ chọn
-  **Giữ nội dung riêng**, skillshare tạo một liên kết, hoặc một bản sao trên Windows không có Developer
+  nằm trong một khối ở đầu file (`prepend`). Khi không có file, hoặc khi bạn chọn
+  **Chỉ** file dùng chung, skillshare tạo một liên kết, hoặc một bản sao trên Windows không có Developer
   Mode và cho goose, vì goose bỏ qua liên kết tới một file nằm ngoài thư mục của nó.
 
 Ở chế độ toàn cục, một file dùng chung tới mỗi target như sau:
@@ -211,15 +211,15 @@ File đã chọn là một phần của URL
 
 **Chọn target** mở danh sách mọi target và thư mục:
 
-![Ai đọc general?: danh sách có ô chọn cho mỗi target và một hình nhỏ cho biết file của nó sẽ chứa gì](/img/extras-agents-md-choose.png)
+![Ai đọc team?: danh sách có ô chọn cho mỗi target và một hình nhỏ cho biết file của nó sẽ chứa gì](/img/extras-agents-md-choose.png)
 
 - Chọn một target để nó đọc file này, hoặc bỏ chọn để [restore](#restore-and-delete) nó.
   **Tất cả** chọn hoặc bỏ chọn mọi target và không động tới các thư mục. Khi bạn đang tìm kiếm, nó chỉ áp dụng cho các target đang hiển thị.
 - Không có gì được ghi cho tới khi bạn chọn **Áp dụng**. Trước đó, hình nhỏ trong hàng cho biết file của
   target sẽ chứa gì: nội dung dùng chung, nội dung riêng của target, hoặc cả hai. Một ghi chú cho biết cái gì mất đi:
   **Xóa file**, hoặc **Không còn đọc** một file dùng chung khác.
-- **Giữ nội dung riêng** được chọn sẵn cho target đã có file. Bỏ chọn để thay thế
-  file; file được backup trước.
+- Target đã có file vẫn giữ nội dung của file đó. Để thay thế, nhấp vào hình và chọn **Chỉ** file dùng chung;
+  file được backup trước.
 - Nhấp vào hình, hoặc **⋯** trên một hàng bạn chưa thay đổi, để xem [target đọc
   những gì](#manage-one-shared-file) và đổi cách nó nhận file.
 - Nếu một target thất bại, ví dụ vì file của nó không phải UTF-8, hàng của nó cho biết lý do và các target

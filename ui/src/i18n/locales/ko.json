@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "다른 폴더…",
   "instructions.who.apply": "적용",
   "instructions.who.backup": "적용하기 전에 백업합니다",
-  "instructions.who.keep": "원래 내용 유지",
   "instructions.who.leaves": "{name}을(를) 더 이상 읽지 않음",
   "instructions.who.removes": "파일을 삭제합니다",
   "instructions.who.settings": "{target} 추가 설정",

@@ -43,7 +43,6 @@ import {
   managedMode,
   readerNames,
   readerProblem,
-  wholeFileMode,
 } from './instructionsView';
 
 const stale = () => new ApiError(409, '', { code: 'instructions_preview_stale' });
@@ -230,7 +229,6 @@ export default function ReaderPicker({
     const problem = r.use ? readerProblem(r, file, t) : '';
     const other = leaves(r, name);
     const gone = !on && !!change?.deleted;
-    const keep = on && isFresh(r) && holds(r);
     const max = r.target?.max_chars;
     // Only what is lost is put in words; the picture says the rest.
     const says = isChanged
@@ -286,18 +284,6 @@ export default function ReaderPicker({
               </span>
             </span>
           </label>
-          {keep && (
-            <Checkbox
-              size="sm"
-              className="shrink-0 max-sm:!hidden"
-              label={t('instructions.who.keep')}
-              checked={managedMode(mode!)}
-              disabled={busy}
-              onChange={(yes) =>
-                setMode(r, yes ? keepMode(r.target!) : wholeFileMode(r.target!.path, fileLinks))
-              }
-            />
-          )}
           <span className="end" data-key={r.key}>
             <ReaderFilePicture
               show={isChanged}

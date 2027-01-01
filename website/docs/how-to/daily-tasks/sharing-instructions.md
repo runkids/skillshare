@@ -180,8 +180,8 @@ How a target uses a shared file depends on whether it follows `@` imports:
   ```
 
 - **Targets without `@import` support** that already have a file of their own keep it: the shared
-  text goes in a block at the top (`prepend`). With no file, or when you untick
-  **Keep its own content**, skillshare creates a link, or a copy on Windows without Developer
+  text goes in a block at the top (`prepend`). With no file, or when you pick
+  **Only** the shared file, skillshare creates a link, or a copy on Windows without Developer
   Mode and for goose, which ignores a link to a file outside its folder.
 
 In global mode, one shared file reaches each target like this:
@@ -209,15 +209,15 @@ Under that line, a file that [needs you](#manage-one-shared-file) has a line of 
 
 **Choose targets** opens the list of every target and folder:
 
-![Who reads general?: a list with a tick for each target and a small picture of what its file will hold](/img/extras-agents-md-choose.png)
+![Who reads team?: a list with a tick for each target and a small picture of what its file will hold](/img/extras-agents-md-choose.png)
 
 - Tick a target to let it read the file, or untick it to [restore](#restore-and-delete) it.
   **All** ticks or unticks every target and leaves folders alone. While you search, it covers only the targets shown.
 - Nothing is written until you choose **Apply**. Until then a small picture in the row shows what
   the target's file will hold: the shared content, the target's own content, or both. A note says what goes away:
   **Removes the file**, or **No longer reads** another shared file.
-- **Keep its own content** is ticked for a target that already has a file. Untick it to replace
-  the file; a backup is made first.
+- A target that already has a file keeps what it holds. To replace it, click the picture and pick
+  **Only** the shared file; a backup is made first.
 - Click the picture, or **⋯** on a row that you didn't change, to see [what the target
   reads](#manage-one-shared-file) and to change how it gets the file.
 - If one target fails, for example because its file is not UTF-8, its row says why and the others are

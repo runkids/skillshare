@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "Thư mục khác…",
   "instructions.who.apply": "Áp dụng",
   "instructions.who.backup": "Sẽ backup trước khi áp dụng",
-  "instructions.who.keep": "Giữ nội dung riêng",
   "instructions.who.leaves": "Không còn đọc {name}",
   "instructions.who.removes": "Xóa file",
   "instructions.who.settings": "Cài đặt khác cho {target}",

@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "其他文件夹…",
   "instructions.who.apply": "应用",
   "instructions.who.backup": "应用前会先备份",
-  "instructions.who.keep": "保留原内容",
   "instructions.who.leaves": "不再读取 {name}",
   "instructions.who.removes": "删除文件",
   "instructions.who.settings": "{target} 的更多设置",

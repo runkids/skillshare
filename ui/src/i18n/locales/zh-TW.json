@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "其他資料夾…",
   "instructions.who.apply": "套用",
   "instructions.who.backup": "套用前會先備份",
-  "instructions.who.keep": "保留原內容",
   "instructions.who.leaves": "不再讀 {name}",
   "instructions.who.removes": "移除檔案",
   "instructions.who.settings": "{target} 的更多設定",

@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "Another folder…",
   "instructions.who.apply": "Apply",
   "instructions.who.backup": "A backup is made before applying",
-  "instructions.who.keep": "Keep its own content",
   "instructions.who.leaves": "No longer reads {name}",
   "instructions.who.removes": "Removes the file",
   "instructions.who.settings": "More settings for {target}",

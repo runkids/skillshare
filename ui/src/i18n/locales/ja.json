@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "別のフォルダー…",
   "instructions.who.apply": "適用",
   "instructions.who.backup": "適用前にバックアップします",
-  "instructions.who.keep": "今の内容を残す",
   "instructions.who.leaves": "{name} を読み込まなくなります",
   "instructions.who.removes": "ファイルを削除します",
   "instructions.who.settings": "{target} の詳細設定",

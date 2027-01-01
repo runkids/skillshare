@@ -71,7 +71,7 @@ export const toggleAll = (rows: PickRow[], draft: Draft, on: boolean): Draft =>
     draft,
   );
 
-/** A target with a file that no shared one is in yet: it is asked whether to keep what the file holds. */
+/** A target with a file that no shared one is in yet: what the file holds is kept unless another place is picked. */
 export const isFresh = (row: PickRow) =>
   !!row.target?.exists && !row.target.assigned.length && !row.target.linked_shared;
 

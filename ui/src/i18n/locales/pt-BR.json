@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "Outra pasta…",
   "instructions.who.apply": "Aplicar",
   "instructions.who.backup": "Um backup é feito antes de aplicar",
-  "instructions.who.keep": "Manter o próprio conteúdo",
   "instructions.who.leaves": "Deixa de ler {name}",
   "instructions.who.removes": "Remove o arquivo",
   "instructions.who.settings": "Mais configurações de {target}",

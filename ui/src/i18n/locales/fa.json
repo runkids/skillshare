@@ -3904,7 +3904,6 @@
   "instructions.who.folder": "پوشه‌ای دیگر…",
   "instructions.who.apply": "اعمال",
   "instructions.who.backup": "پیش از اعمال، پشتیبان گرفته می‌شود",
-  "instructions.who.keep": "محتوای خودش بماند",
   "instructions.who.leaves": "دیگر {name} را نمی‌خواند",
   "instructions.who.removes": "فایل را حذف می‌کند",
   "instructions.who.settings": "تنظیمات بیشتر {target}",

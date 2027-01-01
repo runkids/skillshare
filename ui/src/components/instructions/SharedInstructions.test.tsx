@@ -192,6 +192,11 @@ describe('Choosing who reads a file', () => {
     userEvent.click((await row(name)).getByRole('checkbox', { name: new RegExp(`^${name}`) }));
   const openFile = async (name: string) =>
     userEvent.click((await row(name)).getByRole('button', { name: `More settings for ${name}` }));
+  /** Lets the shared file take the place of what a ticked target's file holds. */
+  const replace = async (name: string) => {
+    await userEvent.click((await row(name)).getByRole('button', { name: `Show ${name}'s file` }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Only personal' }));
+  };
   const apply = async () => {
     const button = screen.getByRole('button', { name: 'Apply' });
     await waitFor(() => expect(button).toBeEnabled());
@@ -213,7 +218,7 @@ describe('Choosing who reads a file', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
 
     // The preview of the other choice is still on its way: the one that came is not for it.
-    await userEvent.click(screen.getAllByRole('checkbox', { name: 'Keep its own content' })[1]);
+    await replace('gemini');
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(api.applySharedAssign).not.toHaveBeenCalled();
 
@@ -238,10 +243,10 @@ describe('Choosing who reads a file', () => {
     renderAt('/extras?tab=instructions');
     await open();
     await tick('gemini');
-    const keep = await screen.findByRole('checkbox', { name: 'Keep its own content' });
     const line = en['instructions.who.backup'];
     expect(screen.queryByText(line)).not.toBeInTheDocument();
-    await userEvent.click(keep);
+    await replace('gemini');
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByText(line)).toBeInTheDocument();
   });
 
@@ -270,7 +275,7 @@ describe('Choosing who reads a file', () => {
     renderAt('/extras?tab=instructions');
     await open();
     await tick('goose');
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Keep its own content' }));
+    await replace('goose');
     await apply();
     await waitFor(() =>
       expect(api.applySharedAssign).toHaveBeenCalledWith(
