@@ -17,7 +17,7 @@ skillshare run                        # 여기서 시작할 수 있는 target �
 `run`은 한 Agent의 계정을 두 개 이상 사용하는 사람을 위한 명령입니다. 이미 sync하고 있는 [계정 target](/docs/reference/targets/configuration#agent-config-dir)에서 폴더를 읽으므로, Agent마다 어떤 변수가 필요한지 기억하거나 계정마다 셸 alias를 만들 필요가 없습니다. Agent가 `skillshare` 프로세스를 대체하므로 터미널, Ctrl+C, 종료 코드는 Agent 자체의 것입니다.
 
 :::note Windows
-Windows에서 skillshare는 Agent가 끝날 때까지 실행 상태로 남아 있다가 Agent의 종료 코드로 종료합니다. pnpm처럼 npm이 아닌 도구가 배치 파일로 설치한 Agent는 `cmd.exe`를 거쳐 인수를 받습니다. `%`가 들어 있는 경우처럼 `cmd.exe`가 인수를 바꾸게 되면 `run`은 이유를 알리고 멈춥니다.
+Windows에서 skillshare는 Agent가 끝날 때까지 실행 상태로 남아 있다가 Agent의 종료 코드로 종료합니다. pnpm처럼 npm이 아닌 도구가 배치 파일로 설치한 Agent는 `cmd.exe`를 거쳐 인수를 받습니다. `%`가 들어 있는 경우처럼 `cmd.exe`가 인수를 바꾸게 되면 `run`은 이유를 알리고 멈춥니다. OpenCode 계정에는 npm으로 설치한 OpenCode를 쓰거나 `cli`에 `opencode.exe`의 경로를 지정해야 합니다.
 :::
 
 ## 옵션 {#options}

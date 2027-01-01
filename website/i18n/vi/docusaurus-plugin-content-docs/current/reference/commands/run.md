@@ -17,7 +17,7 @@ skillshare run                        # liệt kê các target có thể khởi 
 `run` dành cho người dùng nhiều hơn một tài khoản của một Agent. Lệnh đọc thư mục từ [target tài khoản](/docs/reference/targets/configuration#agent-config-dir) mà bạn đã sync tới, nên bạn không cần nhớ mỗi Agent cần biến nào hay viết một shell alias cho từng tài khoản. Agent thế chỗ tiến trình `skillshare`, nên terminal, Ctrl+C và mã thoát là của chính Agent.
 
 :::note Windows
-Trên Windows, skillshare vẫn chạy cho đến khi Agent kết thúc, rồi thoát với mã thoát của Agent. Agent được cài dưới dạng tệp batch bằng công cụ khác npm, chẳng hạn pnpm, nhận đối số qua `cmd.exe`. Khi `cmd.exe` sẽ làm thay đổi một đối số, ví dụ đối số có `%`, `run` dừng lại và cho biết lý do.
+Trên Windows, skillshare vẫn chạy cho đến khi Agent kết thúc, rồi thoát với mã thoát của Agent. Agent được cài dưới dạng tệp batch bằng công cụ khác npm, chẳng hạn pnpm, nhận đối số qua `cmd.exe`. Khi `cmd.exe` sẽ làm thay đổi một đối số, ví dụ đối số có `%`, `run` dừng lại và cho biết lý do. Tài khoản OpenCode cần OpenCode do npm cài, hoặc đường dẫn tới `opencode.exe` trong `cli`.
 :::
 
 ## Tùy chọn {#options}

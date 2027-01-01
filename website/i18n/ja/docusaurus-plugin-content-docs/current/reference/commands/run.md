@@ -17,7 +17,7 @@ skillshare run                        # ここで起動できる Target を一�
 `run` は、ある Agent のアカウントを 2 つ以上使う人のためのコマンドです。すでに sync している[アカウントの Target](/docs/reference/targets/configuration#agent-config-dir) からフォルダを読み取るため、Agent ごとにどの変数が必要かを覚えたり、アカウントごとにシェルの alias を書いたりする必要はありません。Agent は `skillshare` プロセスと置き換わるので、ターミナル、Ctrl+C、終了コードは Agent 自身のものになります。
 
 :::note Windows
-Windows では、skillshare は Agent が終わるまで動き続け、Agent の終了コードで終了します。pnpm など npm 以外がバッチファイルとしてインストールした Agent には、引数が `cmd.exe` を通して渡されます。`%` を含むなど、`cmd.exe` が引数を変えてしまう場合、`run` は理由を表示して停止します。
+Windows では、skillshare は Agent が終わるまで動き続け、Agent の終了コードで終了します。pnpm など npm 以外がバッチファイルとしてインストールした Agent には、引数が `cmd.exe` を通して渡されます。`%` を含むなど、`cmd.exe` が引数を変えてしまう場合、`run` は理由を表示して停止します。OpenCode のアカウントには、npm でインストールした OpenCode を使うか、`cli` に `opencode.exe` のパスを指定してください。
 :::
 
 ## オプション {#options}

@@ -14,10 +14,12 @@ import (
 // fills in %NAME% and can take & for a second command, which a prompt may well contain.
 const shimHeader = "@ECHO off\nGOTO start\n:find_dp0\nSET dp0=%~dp0\nEXIT /b\n:start\nSETLOCAL\nCALL :find_dp0\n"
 
+// The whole file has to match: a script that asks for environment variables sets them in a line
+// of its own, and only cmd.exe can fill those in. npm 12 moved PATHEXT to the last line.
 var (
-	shimProgram = regexp.MustCompile(`(?m)^"%dp0%\\([^"%]+)"\s+%\*$`)
-	shimScript  = regexp.MustCompile(`(?m)^(?:endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & )?"%_prog%" +([^"%]*)"%dp0%\\([^"%]+)"\s+%\*$`)
-	shimRuntime = regexp.MustCompile(`(?m)^  SET "_prog=([A-Za-z0-9_.-]+)"$`)
+	shimProgram = regexp.MustCompile(`^"%dp0%\\([^"%]+\.exe)" +%\*\n$`)
+	shimScript  = regexp.MustCompile(`^\nIF EXIST "%dp0%\\([\w.-]+)\.exe" \(\n  SET "_prog=%dp0%\\[\w.-]+\.exe"\n\) ELSE \(\n  SET "_prog=[\w.-]+"\n(?:  SET PATHEXT=%PATHEXT:;\.JS;=;%\n)?\)\n\n` +
+		`(?:endLocal & goto #_undefined_# 2>NUL \|\| title %COMSPEC% & )?(?:set PATHEXT=%PATHEXT:;\.JS;=;% & )?"%_prog%" ([^"%^&|<>\n]*)"%dp0%\\([^"%]+)" %\*\n$`)
 )
 
 // isBatch reports whether Windows runs path with cmd.exe.
@@ -43,30 +45,41 @@ func readShim(path string) (program string, leading []string, ok bool) {
 	if m := shimProgram.FindStringSubmatch(body); m != nil {
 		return beside(m[1]), nil, true
 	}
-	script, runtime := shimScript.FindStringSubmatch(body), shimRuntime.FindStringSubmatch(body)
-	if script == nil || runtime == nil {
+	m := shimScript.FindStringSubmatch(body)
+	if m == nil {
 		return "", nil, false
 	}
-	program = beside(runtime[1] + ".exe")
+	program = beside(m[1] + ".exe")
 	if _, err := os.Stat(program); err != nil {
-		if program, err = exec.LookPath(runtime[1]); err != nil || isBatch(program) {
+		if program, err = exec.LookPath(m[1]); err != nil || isBatch(program) {
 			return "", nil, false
 		}
 	}
-	return program, append(strings.Fields(script[1]), beside(script[2])), true
+	return program, append(strings.Fields(m[2]), beside(m[3])), true
 }
 
 // batchArgsError refuses arguments cmd.exe would change on their way through the batch file at
-// path. Go puts an argument in quotes only when it holds a space.
+// path, even between the quotes batchCommandLine puts around them.
 func batchArgsError(path string, args []string) error {
 	for _, arg := range args {
-		unsafe := "\"%\r\n"
-		if !strings.ContainsAny(arg, " \t") {
-			unsafe += "^&|<>()"
-		}
-		if i := strings.IndexAny(arg, unsafe); i >= 0 {
+		if i := strings.IndexAny(arg, "\"%\r\n"); i >= 0 {
 			return fmt.Errorf("%s is a batch file, and Windows would change the %q in an argument; leave it out, or set the target's cli to the program the batch file starts", path, arg[i])
 		}
 	}
 	return nil
+}
+
+// batchCommandLine is the command line that makes cmd.exe run the batch file at path. With /s it
+// drops the outer quotes and reads the rest as typed, and /d skips the user's AutoRun command.
+// The full path matters: cmd.exe looks for a bare name in the current folder first.
+func batchCommandLine(path string, args []string) string {
+	line := `cmd.exe /d /s /c ""` + path + `"`
+	for _, arg := range args {
+		if !plainWindowsArg.MatchString(arg) {
+			// The program reads \" as a quote, so backslashes at the end are doubled.
+			arg = `"` + arg + arg[len(strings.TrimRight(arg, `\`)):] + `"`
+		}
+		line += " " + arg
+	}
+	return line + `"`
 }
