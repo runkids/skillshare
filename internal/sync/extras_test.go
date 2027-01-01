@@ -1860,8 +1860,8 @@ func TestExtraRemovals_MatchTheNextSync(t *testing.T) {
 		noLinks bool
 		target  config.ExtraTargetConfig
 		files   []string
-		remove  []string // source files deleted after the first sync
-		add     string   // source file created then
+		remove  []string                 // source files deleted after the first sync
+		add     string                   // source file created then
 		then    config.ExtraTargetConfig // settings of the target from then on, when set
 		want    []string
 		reason  string // OrphanedExtraReason when empty

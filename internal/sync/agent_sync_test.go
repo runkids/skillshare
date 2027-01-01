@@ -2078,6 +2078,12 @@ func TestSyncAgents_FolderInPlaceOfAnAgent(t *testing.T) {
 				if _, err := os.Stat(mine); err != nil {
 					t.Error(err)
 				}
+				// The run says why, and not that --force would replace the folder.
+				run := RunAgentSync([]AgentTarget{{Name: "claude", Path: targetDir, Config: config.ResourceTargetConfig{Mode: mode}}}, agents,
+					AgentRunOptions{Source: sourceDir, Force: true, ResolveExtension: func(string) (*ExtensionSpec, error) { return nil, nil }})[0]
+				if len(run.Skipped) != 0 || !slices.Contains(run.Warnings, "claude: a.md: "+FolderBlocksReason) {
+					t.Errorf("run: %+v", run)
+				}
 			})
 		}
 	}
