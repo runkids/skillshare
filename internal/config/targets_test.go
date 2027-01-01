@@ -818,6 +818,16 @@ func TestLookupProjectTarget_MuxKeepsItsFolder(t *testing.T) {
 	if !slices.Contains(RuntimeScanPaths("xum", true), filepath.Join(".mux", "skills")) {
 		t.Error("xum should also read a project's .mux/skills")
 	}
+	// The old name reads what the tool reads.
+	for _, project := range []bool{false, true} {
+		want := RuntimeScanPaths("xum", project)
+		if got := RuntimeScanPaths("mux", project); !slices.Equal(got, want) {
+			t.Errorf("RuntimeScanPaths(mux, %v) = %q, want %q", project, got, want)
+		}
+		if got := TargetScanPaths("mux", TargetConfig{}, project); !slices.Equal(got, TargetScanPaths("xum", TargetConfig{}, project)) {
+			t.Errorf("TargetScanPaths(mux, %v) = %q", project, got)
+		}
+	}
 	for name, want := range map[string]string{"mux": ".mux", "xum": ".xum"} {
 		if target, ok := LookupProjectTarget(name); !ok || target.Path != filepath.Join(want, "skills") {
 			t.Errorf("%s = %+v, want %s/skills", name, target, want)

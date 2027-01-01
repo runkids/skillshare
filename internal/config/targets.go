@@ -485,7 +485,7 @@ func AlsoScansGlobal(name string) []string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		if len(spec.AlsoScans.Global) == 0 {
@@ -507,7 +507,7 @@ func AlsoScansProject(name string) []string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		if len(spec.AlsoScans.Project) == 0 {
@@ -530,7 +530,7 @@ func LoadsOneSkillPerName(name string) bool {
 		return false
 	}
 	for _, spec := range specs {
-		if spec.Name == name {
+		if targetSpecMatchesName(spec, name) {
 			return spec.OneSkillPerName
 		}
 	}
@@ -552,7 +552,7 @@ func AlsoScansDisabledBy(name string, isProject bool) map[string][]string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		raw := spec.AlsoScans.Global
@@ -660,15 +660,12 @@ func roamDetectDir(goos, fallback string) string {
 // default path moves into also_scans (or back), and when the user has pinned
 // the target to a different path in their config.
 func RuntimeScanPaths(name string, isProject bool) []string {
-	var scans []string
-	var primary string
+	scans, defaults := AlsoScansGlobal(name), DefaultTargets()
 	if isProject {
-		scans = AlsoScansProject(name)
-		primary = ProjectTargets()[name].Path
-	} else {
-		scans = AlsoScansGlobal(name)
-		primary = DefaultTargets()[name].Path
+		scans, defaults = AlsoScansProject(name), ProjectTargets()
 	}
+	builtin, _ := builtinTarget(defaults, name)
+	primary := builtin.Path
 	off := make(map[string]bool)
 	for _, s := range ScansTurnedOff(name, isProject) {
 		off[s.Path] = true
@@ -746,8 +743,8 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			if primary := ProjectTargets()[agent].Path; primary != "" {
 				candidatePaths = append(candidatePaths, primary)
 			}
-		} else if primary := ProjectTargets()[name].Path; primary != "" {
-			candidatePaths = append(candidatePaths, primary)
+		} else if builtin, ok := builtinTarget(ProjectTargets(), name); ok {
+			candidatePaths = append(candidatePaths, builtin.Path)
 		}
 	} else {
 		if isAccount {
@@ -759,8 +756,8 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			}
 		} else {
 			candidatePaths = append(candidatePaths, AlsoScansGlobal(agent)...)
-			if primary := DefaultTargets()[name].Path; primary != "" {
-				candidatePaths = append(candidatePaths, primary)
+			if builtin, ok := builtinTarget(DefaultTargets(), name); ok {
+				candidatePaths = append(candidatePaths, builtin.Path)
 			}
 		}
 	}
