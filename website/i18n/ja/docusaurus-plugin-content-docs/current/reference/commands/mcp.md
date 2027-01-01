@@ -874,6 +874,16 @@ Agent ファイルは変更されません。以降、それらのエントリ�
 変更されるのは削除したスコープだけです。global サーバーの管理をやめても、同じ名前の project のサーバーは
 管理されたままで、その逆も同様です。エントリを再び管理するには、それをインポートしてください。
 
+## 展開済みプラグインのサーバー {#unpacked-plugin-servers}
+
+[展開済みプラグイン](../commands/plugin.md#unpack-ownership)が所有するサーバーは、そのバンドルが `bundles:` に残っている間は `mcp remove` で削除できません。次の `skillshare plugin update` が書き戻してしまうためです。`--force` でも回避できず、dashboard の削除ダイアログも同じように拒否します。コマンドは次のように失敗します。
+
+```text
+MCP server "docs" comes from unpacked plugin bundle "demo" and cannot be removed; deselect it from the bundle with: skillshare plugin unpack <source> --name demo --skills <the skills to keep> --mcp <the servers to keep>
+```
+
+サーバーを外すには `plugin unpack` でバンドルの選択を変更します（バンドルごと削除するなら `plugin remove`）。どのバンドルも所有しないサーバーはこれまでどおり削除できます。
+
 ## Skillshare が管理していないサーバー {#unmanaged-servers}
 
 ダッシュボードは、現在のスコープと `mcp.projects` の下にあるすべてのフォルダーの Agent 設定ファイルを読み、

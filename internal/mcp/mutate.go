@@ -186,6 +186,9 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 			if _, ok := source.Servers[m.Name]; !ok {
 				return nil, fmt.Errorf("MCP server %q not found", m.Name)
 			}
+			if owner := s.bundleOwner(m.Name); owner != "" {
+				return nil, fmt.Errorf("MCP server %q comes from unpacked plugin bundle %q and cannot be removed; deselect it from the bundle with: skillshare plugin unpack <source> --name %s --skills <the skills to keep> --mcp <the servers to keep>", m.Name, owner, owner)
+			}
 			delete(source.Servers, m.Name)
 			if m.Unmanage {
 				source.unmanaged["\x00"+m.Name] = true
@@ -253,6 +256,15 @@ func (s *Service) draftMutations(mutations []Mutation) (*Source, error) {
 		}
 	}
 	return source, nil
+}
+
+// bundleOwner names the bundle that owns the server, or "" when it is not
+// owned by an unpacked plugin (or the caller set no ownership lookup).
+func (s *Service) bundleOwner(name string) string {
+	if s.BundleOwner == nil {
+		return ""
+	}
+	return s.BundleOwner(name)
 }
 
 func (s *Source) missingAccount(target string) bool {

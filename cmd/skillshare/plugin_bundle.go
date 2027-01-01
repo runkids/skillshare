@@ -957,6 +957,20 @@ func bundleServiceForProjectRoot(projectRoot string) (*bundle.Service, error) {
 	return bundleServiceFromScope(modeGlobal, "")
 }
 
+// mcpBundleOwnerForScope names the unpacked plugin bundle that owns an MCP
+// server in the scope (global for an empty projectRoot), or "" when none does.
+// An unreadable bundles section or state owns nothing, so removing a server it
+// could not name still works.
+func mcpBundleOwnerForScope(projectRoot string) func(string) string {
+	return func(name string) string {
+		svc, err := bundleServiceForProjectRoot(projectRoot)
+		if err != nil {
+			return ""
+		}
+		return svc.MCPServerOwner(name)
+	}
+}
+
 // listBundlesForScope returns the unpacked plugin bundles declared for the
 // scope. A scope without bundles: returns none and no error; an invalid
 // bundles: entry or an unreadable state file returns the error.
