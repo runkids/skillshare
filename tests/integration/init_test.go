@@ -1747,6 +1747,20 @@ func TestInit_RelativeSourceStaysWhereItWasGiven(t *testing.T) {
 	result.AssertOutputNotContains(t, "theirs")
 }
 
+// Up to v0.38.9 init saved a relative --source as typed.
+func TestSync_RelativeSourceFromAnEarlierInit(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target, other := sb.CreateTarget("claude"), filepath.Join(sb.Root, "other")
+	sb.WriteFile(filepath.Join(other, "skills", "theirs", "SKILL.md"), "---\nname: theirs\n---\n# Theirs")
+	sb.WriteConfig("sources:\n  skills: ./skills\nmode: copy\ntargets:\n  claude:\n    skills:\n      path: " + filepath.ToSlash(target) + "\n")
+
+	sb.RunCLIInDir(other, "sync", "-g").AssertFailure(t)
+	if sb.FileExists(filepath.Join(target, "theirs")) {
+		t.Error("sync delivered the skills of the repository it ran in")
+	}
+}
+
 // $PWD keeps the name of a link the user went through, and ".." of that name is
 // another folder than the one the system means.
 func TestInit_RelativeSourceFromALinkedFolder(t *testing.T) {

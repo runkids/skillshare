@@ -18,6 +18,7 @@ make the default `~/.config/skillshare/skills` path incorrect.
 | Symptom | Check and next step |
 |---------|---------------------|
 | Config not found | Confirm scope and config location, then use `init` or `init -p` if setup is needed. |
+| `relative source folder in <config.yaml>` | In the global config, change each listed path to an absolute or `~/` path, counted from the folder `init --source` was run in (ask the user if unknown), then sync. Until then, global commands that use the source folders stop and the dashboard does not start. |
 | Wrong project selected | Check `.skillshare/config.yaml` and `skillshare/config.yaml`; hidden wins. Force scope with `-p` or `-g`. |
 | Skill or agent missing from target | Inspect source discovery, ignore rules, target include/exclude filters, and skill `metadata.targets`; preview sync for that resource. |
 | Target differs from source | Inspect `diff`; decide whether to distribute source with `sync` or collect target-local changes with `collect`. |

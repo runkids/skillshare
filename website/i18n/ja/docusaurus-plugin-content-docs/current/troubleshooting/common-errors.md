@@ -24,6 +24,26 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**原因:** グローバルの `config.yaml` で source フォルダーが相対パスになっています。相対パスは `skillshare` を実行する場所によって別のフォルダーを指し、別のリポジトリの `skills/` になることもあります。v0.38.9 までの `init --source ./skills` は、エージェントのフォルダーも含めてこの形で保存していました。修正するまで、`sync` や `install` など source フォルダーを使うコマンドは停止し、ダッシュボードも起動しません。
+
+**解決策:** メッセージに示されたファイルを開き、挙げられた各パスを絶対パスか `~/` で始まるパスに変更します。保存されていた相対パスの起点は、`init` を実行したフォルダーです。その後 `skillshare sync` を実行します。
+
+```yaml
+# 誤り: 現在のフォルダーによって変わる
+sources:
+  skills: ./skills
+  agents: agents
+
+# 正しい
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **原因:** `.skillshare/config.yaml` は存在するがパースできません（不正な YAML、型の間違いなど）。

@@ -25,6 +25,26 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**Cause:** A source folder in the global `config.yaml` is a relative path, so it would be a different folder wherever you run `skillshare`, including another repository's `skills/`. `init --source ./skills` saved such paths up to v0.38.9, for the agents folder too. Commands that use the source folders, such as `sync` and `install`, stop until you change it, and the dashboard does not start.
+
+**Solution:** Open the file the message names and change each path it lists to an absolute path, or one that starts with `~/`. The saved paths start from the folder you ran `init` in. Then run `skillshare sync`.
+
+```yaml
+# WRONG: depends on the current folder
+sources:
+  skills: ./skills
+  agents: agents
+
+# RIGHT
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **Cause:** `.skillshare/config.yaml` exists but cannot be parsed (malformed YAML, wrong types, etc.). Mutating commands (`uninstall`, `new`, `enable`/`disable`, `check`) refuse to proceed in this state so they don't accidentally touch the default `.skillshare/skills/` directory when you have a custom `sources` configuration.

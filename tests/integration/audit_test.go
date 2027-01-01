@@ -2101,3 +2101,16 @@ func TestAudit_CIRecipeScansCheckoutInsideProject(t *testing.T) {
 	}
 	t.Fatalf("checkout finding missing: %s", result.Stdout)
 }
+
+// A config refused for its source folder still sets what a path audit blocks.
+func TestAudit_PathKeepsThresholdWhenTheConfigDoesNotLoad(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: ./skills\naudit:\n  block_threshold: LOW\ntargets: {}\n")
+	skill := filepath.Join(sb.Root, "one")
+	sb.WriteFile(filepath.Join(skill, "SKILL.md"), "---\nname: one\ndescription: d\n---\nSee [x](missing.md)\n")
+
+	result := sb.RunCLI("audit", skill, "-g")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "blocks at LOW")
+}

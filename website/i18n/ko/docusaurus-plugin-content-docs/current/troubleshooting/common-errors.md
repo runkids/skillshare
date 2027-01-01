@@ -24,6 +24,26 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**Cause:** 전역 `config.yaml`의 source 폴더가 상대 경로입니다. 상대 경로는 `skillshare`를 실행하는 위치에 따라 다른 폴더를 가리키며, 다른 저장소의 `skills/`가 될 수도 있습니다. v0.38.9까지의 `init --source ./skills`는 agents 폴더를 포함해 이런 경로를 저장했습니다. 수정하기 전까지 `sync`, `install`처럼 source 폴더를 사용하는 명령이 중단되고 dashboard도 시작되지 않습니다.
+
+**Solution:** 메시지에 표시된 파일을 열고, 나열된 각 경로를 절대 경로나 `~/`로 시작하는 경로로 바꾸세요. 저장된 상대 경로의 기준은 `init`을 실행했던 폴더입니다. 그런 다음 `skillshare sync`를 실행하세요.
+
+```yaml
+# 잘못됨: 현재 폴더에 따라 달라짐
+sources:
+  skills: ./skills
+  agents: agents
+
+# 올바름
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **Cause:** `.skillshare/config.yaml`이 존재하지만 파싱할 수 없습니다 (잘못된 YAML, 잘못된 타입 등). 변경을 가하는 명령어(`uninstall`, `new`, `enable`/`disable`, `check`)는 이 상태에서 진행을 거부합니다. custom `sources` 설정이 있을 때 기본 `.skillshare/skills/` 디렉터리를 실수로 건드리지 않기 위해서입니다.

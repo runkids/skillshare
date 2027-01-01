@@ -788,7 +788,7 @@ func startGlobalUI(addr, url, basePath string, trustedOrigins []string, noOpen b
 func loadUIConfig() (*config.Config, error) {
 	cfg, err := config.Load()
 	if err != nil {
-		return nil, fmt.Errorf("skillshare is not initialized (global): run 'skillshare init' first")
+		return nil, err
 	}
 
 	source := strings.TrimSpace(cfg.EffectiveSkillsSource())

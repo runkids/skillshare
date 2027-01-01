@@ -24,6 +24,26 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**原因：** 全域 `config.yaml` 裡有來源資料夾是相對路徑。在不同資料夾執行 `skillshare` 時，它會指向不同的位置，甚至是另一個 repository 的 `skills/`。v0.38.9 以前的 `init --source ./skills` 會存下這種路徑，agents 資料夾也是。在你改好之前，`sync`、`install` 等會用到來源資料夾的指令都會停止，dashboard 也無法啟動。
+
+**解決方法：** 打開訊息指出的檔案，把列出的每個路徑改成絕對路徑，或以 `~/` 開頭的路徑。原本的相對路徑，是從當初執行 `init` 的資料夾算起。改好後執行 `skillshare sync`。
+
+```yaml
+# 錯誤：取決於目前所在的資料夾
+sources:
+  skills: ./skills
+  agents: agents
+
+# 正確
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **原因：** `.skillshare/config.yaml` 存在，但無法解析（YAML 格式錯誤、型別錯誤等）。有變更行為的指令（`uninstall`、`new`、`enable`/`disable`、`check`）在此狀態下會拒絕執行，以避免在你設定了自訂 `sources` 時，意外動到預設的 `.skillshare/skills/` 目錄。
