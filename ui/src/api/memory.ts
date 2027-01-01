@@ -136,6 +136,8 @@ export interface MemoryGuidanceRequest {
   modes: Record<string, MemoryUpdateMode>;
   /** Targets whose guidance is taken out. */
   remove: string[];
+  /** Targets whose guidance was edited by hand and goes back to the standard text. */
+  reset?: string[];
 }
 
 export interface MemoryNotesResponse {

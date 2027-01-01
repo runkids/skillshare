@@ -66,7 +66,7 @@ bản xem lại cảnh báo bạn về các công cụ này và mọi giới h�
 
 Mở **Chi tiết** trên dòng đó để xem mọi target đã kết nối. **Đường đọc**, trên cùng dòng đó, vẽ đường đi từ file hướng dẫn của mỗi target qua bất kỳ file dùng chung nào tới chỉ mục. Agent mở các ghi chú được liên kết khi cần.
 
-Trạng thái kết nối mô tả các file hướng dẫn. Để xác minh một lần đọc, chạy kiểm tra bên dưới. Sync các hướng dẫn dùng chung đã cũ trước. Skillshare bỏ qua các file không thể đọc và giữ nguyên các khối đã sửa đổi hoặc không đúng định dạng để sửa thủ công. Nếu một file thay đổi sau khi xem trước, hãy xem lại nó.
+Trạng thái kết nối mô tả các file hướng dẫn. Để xác minh một lần đọc, chạy kiểm tra bên dưới. Sync các hướng dẫn dùng chung đã cũ trước. Skillshare bỏ qua các file không thể đọc và giữ nguyên các khối đã sửa đổi hoặc không đúng định dạng. Để bỏ các chỉnh sửa trong một khối bạn đã sửa, chọn **Cách sửa** bên cạnh nó, xem phần khác biệt rồi chọn **Dùng văn bản tiêu chuẩn**. File được backup trước. Hãy sửa thủ công các dấu đánh dấu không đúng định dạng. Nếu một file thay đổi sau khi xem trước, hãy xem lại nó.
 
 Một target có thể đọc hướng dẫn từ nhiều file, chẳng hạn file riêng của nó và một file dùng chung. Nếu một bên bảo hỏi trước còn bên kia bảo lưu tự động (`mixed_modes`), chọn **Xử lý** bên cạnh, chọn một cách rồi xem lại thay đổi: mọi file nó đọc mà nói khác đi sẽ chuyển sang cách đó. Khi sau này bạn chuyển đổi một file dùng chung, hướng dẫn khác mà các target đọc file đó nhận được cũng chuyển theo.
 
@@ -216,6 +216,7 @@ cảnh báo thay thế của nó trong [Dùng chung một AGENTS.md cho các cô
 
 Giữ nguyên các dấu mốc phạm vi và hash. Thay đổi thủ công phần thân của khối đã tạo
 đánh dấu nó là đã sửa đổi; một lần xem lại kết nối sau sẽ giữ nguyên nó.
+Nếu nội dung đã sửa trùng với văn bản tiêu chuẩn hiện tại, chẳng hạn khi đổi tên chỉ mục, khối hiển thị là có bản cập nhật.
 
 ## Tìm một bài học và chuyển giao công việc chưa hoàn thành {#find-a-lesson-and-pass-on-unfinished-work}
 

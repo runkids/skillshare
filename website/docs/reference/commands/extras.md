@@ -287,6 +287,7 @@ instruction file or shared source, preserving all other content and assignments.
 The review shows file changes, shared readers, and known character-limit warnings.
 It backs up existing files and rejects stale plans. Intact outdated blocks can be
 updated after review; manually modified or malformed blocks are preserved.
+To drop the edits in a block you changed, choose **How to fix it** beside it, review the difference and select **Use the standard text**. The file is backed up first.
 Unsynced or unreadable instruction files are skipped.
 
 Check a connected target in a fresh session. At the top of the Memory tab, open **Details**, choose **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.

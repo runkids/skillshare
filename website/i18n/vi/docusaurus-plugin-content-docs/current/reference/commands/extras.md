@@ -277,6 +277,7 @@ hiện có hoặc source dùng chung, giữ nguyên mọi nội dung và phân c
 Bản rà soát hiển thị các thay đổi file, người đọc dùng chung, và các cảnh báo giới hạn ký tự đã biết.
 Nó backup các file hiện có và từ chối các kế hoạch cũ. Các khối lỗi thời nguyên vẹn có thể được
 cập nhật sau khi rà soát; các khối bị sửa thủ công hoặc sai định dạng được giữ nguyên.
+Để bỏ các chỉnh sửa trong một khối bạn đã sửa, chọn **Cách sửa** bên cạnh nó, xem phần khác biệt rồi chọn **Dùng văn bản tiêu chuẩn**. File được backup trước.
 Các file hướng dẫn chưa sync hoặc không đọc được bị bỏ qua.
 
 Kiểm tra một target đã kết nối trong một phiên mới. Ở đầu tab Memory, mở **Chi tiết**, chọn **Kiểm tra chúng có đọc được không** và sao chép các prompt lưu, đọc trong phiên mới, và dọn dẹp. Prompt đọc bỏ qua giá trị xác minh tạm thời. Hãy kiểm tra thủ công sự kiện đọc file thực tế, đường dẫn đầy đủ, và giá trị được trả về; không có dữ liệu đo lường đọc được đảm bảo.
