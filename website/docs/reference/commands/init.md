@@ -94,6 +94,10 @@ skillshare init -p --visible                    # Use a visible skillshare/ dire
 
 The interactive list shows every tool: the tools found in the project, which start checked, then `universal` (`.agents/skills`, shared by many tools), then the rest. Press `/` to filter.
 
+If a project contains `.codex/`, `init -p` selects `universal` because Codex reads `.agents/skills/`. The Xcode assistants are available for manual selection only, even when `.codex/skills/` or `.claude/skills/` already exists.
+
+Copilot is detected through `.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/`, `.github/hooks/`, or `.github/mcp.json`. A repository with only `.github/workflows/` does not select Copilot.
+
 ### What Happens
 
 ```mermaid

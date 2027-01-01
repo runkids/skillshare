@@ -93,6 +93,10 @@ skillshare init -p --visible                    # 使用可见的 skillshare/ �
 
 交互式列表会显示所有工具：最前面是在 project 中找到的工具（默认已勾选），然后是 `universal`（`.agents/skills`，由多个工具共享），最后是其余工具。按 `/` 可筛选。
 
+项目中有 `.codex/` 时，`init -p` 会选择 `universal`，因为 Codex 会读取 `.agents/skills/`。即使已有 `.codex/skills/` 或 `.claude/skills/`，仍需手动选择 Xcode 助手。
+
+以下任一路径可让工具检测到 Copilot：`.github/skills/`、`.github/copilot-instructions.md`、`.github/instructions/`、`.github/agents/`、`.github/hooks/`、`.github/mcp.json`。只有 `.github/workflows/` 时不会选择 Copilot。
+
 ### 会发生什么
 
 ```mermaid

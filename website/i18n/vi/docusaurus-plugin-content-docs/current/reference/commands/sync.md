@@ -599,7 +599,7 @@ Sync agent hỗ trợ cả ba chế độ (`merge`, `copy`, `symlink`), khớp v
 
 Dọn dẹp mồ côi (orphan), lọc `.agentignore`, và bộ lọc include/exclude theo từng target đều hoạt động giống như với skill. Ở chế độ `merge`, dọn dẹp mồ côi chỉ loại bỏ liên kết hỏng và liên kết trỏ vào source của agent; liên kết còn sống tới file agent ở nơi khác và file cục bộ được giữ nguyên.
 
-Khi file của riêng bạn, hoặc một liên kết còn sống tới một file ở nơi khác, đã mang tên của một agent, sync giữ nó ở chế độ `merge` và `copy` và in `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` liệt kê nó là `Local override`. Một target có [phần mở rộng](/docs/understand/agents#extensions) ghi đè bất cứ thứ gì mang tên đầu ra của nó.
+Khi file của riêng bạn, hoặc một liên kết còn sống tới một file ở nơi khác, đã mang tên của một agent, sync giữ nó ở chế độ `merge` và `copy` và in `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` liệt kê nó là `Local override`. Một thư mục mang tên đó mà có nội dung vẫn được giữ lại kể cả khi dùng `--force`: hãy chuyển nó đi trước. Một target có [phần mở rộng](/docs/understand/agents#extensions) ghi đè bất cứ thứ gì mang tên đầu ra của nó.
 
 ---
 

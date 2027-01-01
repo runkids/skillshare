@@ -116,6 +116,9 @@ type targetSpec struct {
 	// targets whose skills path is shared with another target, where the skills
 	// path alone cannot tell the tools apart.
 	Detect string `yaml:"detect,omitempty"`
+	// ProjectDetect replaces the parent-directory fallback with tool-specific
+	// markers. An explicitly empty list disables automatic detection entirely.
+	ProjectDetect []string `yaml:"project_detect,omitempty"`
 	// Command starts the tool's interactive session in a terminal, as its official docs or
 	// installer name it: the executable, then a subcommand if one is needed. Empty for a tool
 	// without a terminal command, such as an editor or a desktop app.
@@ -614,6 +617,57 @@ func GeminiCLIInstalled() bool {
 	}
 	info, err := os.Stat(filepath.Join(home, ".gemini", "installation_id"))
 	return err == nil && info.Mode().IsRegular()
+}
+
+// ProjectDetection distinguishes a skills folder from a tool marker alone.
+type ProjectDetection struct {
+	Found           bool
+	SkillsDirExists bool
+}
+
+// DetectProjectTargets checks each shared path once. A marker also selects the
+// group's canonical row (e.g. Codex selects universal), but not its siblings.
+func DetectProjectTargets(root string, groups []GroupedProjectTarget) map[string]ProjectDetection {
+	specs, err := loadTargetTemplates()
+	if err != nil {
+		return nil
+	}
+	markers := make(map[string][]string)
+	for _, spec := range specs {
+		if spec.ProjectDetect != nil {
+			markers[spec.Name] = spec.ProjectDetect
+		}
+	}
+
+	detected := make(map[string]ProjectDetection)
+	for _, g := range groups {
+		if !filepath.IsLocal(g.Path) {
+			continue
+		}
+		exists := dirExists(filepath.Join(root, g.Path))
+		parent := filepath.Dir(g.Path)
+		parentExists := !exists && parent != "." && dirExists(filepath.Join(root, parent))
+		for _, name := range append([]string{g.Name}, g.Members...) {
+			paths, explicit := markers[name]
+			if explicit && len(paths) == 0 {
+				continue // Manual-only, even when another tool created the folder.
+			}
+			found := exists || (!explicit && parentExists)
+			for _, path := range paths {
+				if found {
+					break
+				}
+				if filepath.IsLocal(path) && path != "." {
+					found = fileExists(filepath.Join(root, path))
+				}
+			}
+			if found {
+				detected[name] = ProjectDetection{Found: true, SkillsDirExists: exists}
+				detected[g.Name] = detected[name]
+			}
+		}
+	}
+	return detected
 }
 
 // DetectDir returns the install directory that identifies a target's tool,

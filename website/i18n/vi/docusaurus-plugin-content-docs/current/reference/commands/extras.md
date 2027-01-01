@@ -599,7 +599,7 @@ skillshare extras remove app@rules --prune
 
 Không thể chọn thư mục nguồn, đích `symlink` hoặc thư mục con của một trong hai thư mục này của một extra dạng thư mục khác làm đích. Quy tắc này áp dụng ngay cả khi liên kết chưa tồn tại hoặc khi dùng `--force`. Hãy chọn một đích riêng để tránh đồng bộ tệp riêng tư đến các đích của extra kia.
 
-Trên Windows không có Developer Mode, `merge` sao chép từng file thay vì liên kết nó, và `sync` in ra `file links need Windows Developer Mode; copying instead`. `extras list` và `status` sau đó hiển thị target là `copy`. Các bản sao được theo dõi, nên các lần sync sau cập nhật và tỉa bớt chúng, giữ các file của riêng bạn, và thay thế chúng bằng liên kết một khi liên kết file hoạt động. Xem [khắc phục sự cố Windows](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
+Trên Windows không có Developer Mode, `merge` sao chép từng file thay vì liên kết nó, và `sync` in ra `file links need Windows Developer Mode; copying instead`. `extras list` và `status` sau đó hiển thị target là `copy`. Các bản sao được theo dõi, nên các lần sync sau cập nhật và tỉa bớt chúng, giữ các file của riêng bạn, và thay thế chúng bằng liên kết một khi liên kết file hoạt động. Nếu bạn đã di chuyển project và xóa một file trước lần sync tiếp theo, bản sao của nó được giữ lại kèm cảnh báo cho đến khi bạn chạy `sync extras --force`, vì đó có thể là bản duy nhất còn lại. Xem [khắc phục sự cố Windows](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Các file cục bộ giống hệt được báo cáo là `local preserved`; `sync extras` không đề xuất `--force` cho chúng. Chúng vẫn là file cục bộ, không phải liên kết được quản lý.
 
@@ -658,7 +658,8 @@ phần mở rộng đổi tên nó:
 
 `sync` cảnh báo khi một mẫu `include` không khớp với file nào, điều này thường có nghĩa là lỗi gõ.
 
-Khi một bộ lọc ngừng khớp với một file, lần sync tiếp theo xóa liên kết của nó trong chế độ `merge`. Chế độ `copy`
+Khi một bộ lọc ngừng khớp với một file, lần sync tiếp theo xóa liên kết của nó trong chế độ `merge`, và `diff`
+liệt kê nó là `still in source, but no longer goes here`. Chế độ `copy`
 không xóa các file nó đã sao chép trước đó; hãy tự xóa chúng. Bộ lọc không thể dùng với chế độ `symlink`,
 chế độ liên kết toàn bộ thư mục, hoặc với một [extra một file](#single-file-extras). `extras
 collect` bỏ qua các file mà bộ lọc của target loại ra.
