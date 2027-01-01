@@ -69,7 +69,7 @@ _your-org-internal-skills/
 
 ```bash
 skillshare check    # Phát hiện các thay đổi từ nguồn trên
-skillshare update   # Pull bản mới nhất
+skillshare update --all   # Pull bản mới nhất
 skillshare sync     # Push tới các target
 ```
 
