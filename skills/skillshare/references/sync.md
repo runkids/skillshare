@@ -42,7 +42,7 @@ Sync runs every target. A target whose sync fails, or whose own settings are inv
 
 - `merge` (default): per-skill symlinks, preserves local target skills.
 - `copy`: real-file copies with `.skillshare-manifest.json` tracking managed entries.
-- Agents in merge and copy mode: the user's own file, or a live link that leads outside the agents source, on an agent's name is kept and reported as `kept local agents`; only `--force` on agents (`sync agents --force`, `sync --all --force`) replaces it, so ask first. A folder with that name is never replaced; the user moves it out. A target with an `extension` overwrites what has the name of its output.
+- Agents in merge and copy mode: the user's own file, or a live link that leads outside the agents source, on an agent's name is kept and reported as `kept local agents`; only `--force` on agents (`sync agents --force`, `sync --all --force`) replaces it, so ask first. A folder with that name that holds anything is never replaced, not even by an `extension`; the user moves it out. A target with an `extension` overwrites what has the name of its output.
 - `symlink`: whole target directory symlinked to source. Switching a target to it stops with `local edits would be lost` when target files differ from the source. Show the user the named files before running `sync --force`, which keeps the source's version; project skill targets have no backup.
 
 **Tracked repo roots are an exception to the directory-name rule above.**

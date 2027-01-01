@@ -241,6 +241,10 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 			if synced[i] {
 				continue
 			}
+			if name := sync.ApplyOutputExt(a.FlatName, spec.OutputExt); sync.FolderBlocksAgent(filepath.Join(targetDir, name)) {
+				r.items = append(r.items, copyDiffEntry{action: "skip", name: name, source: a.FlatName, kind: "agent", reason: sync.FolderBlocksReason})
+				continue
+			}
 			r.items = append(r.items, copyDiffEntry{
 				action: "add",
 				name:   sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
@@ -264,7 +268,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 			})
 			r.syncCount++
 		}
-		r.synced = r.syncCount == 0
+		r.synced = len(r.items) == 0
 		r.addEmptySources(empty, "agent")
 		return r
 	}
@@ -290,16 +294,18 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 	copies := sync.EffectiveAgentMode(ac.Mode) == "copy"
 	copyAction := sync.AgentCopyActions(ac.Mode, targetDir, agents)
 
+	blocked := false // by a folder that no sync replaces
 	// Missing in target (need sync)
 	for flatName, agent := range expected {
 		targetPath := filepath.Join(targetDir, flatName)
 		fileType, ok := existing[flatName]
 		if sync.FolderBlocksAgent(targetPath) {
 			r.items = append(r.items, copyDiffEntry{action: "skip", name: flatName, kind: "agent", reason: sync.FolderBlocksReason})
-			r.synced = false
+			blocked = true
 			continue
 		}
-		if !ok {
+		// What is there but not listed is an empty folder, which needs --force.
+		if _, err := os.Lstat(targetPath); !ok && err != nil {
 			r.items = append(r.items, copyDiffEntry{
 				action: "add",
 				name:   flatName,
@@ -433,7 +439,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 		}
 	}
 
-	r.synced = r.syncCount == 0 && r.localCount == 0
+	r.synced = r.syncCount == 0 && r.localCount == 0 && !blocked
 	r.addEmptySources(empty, "agent")
 	return r
 }

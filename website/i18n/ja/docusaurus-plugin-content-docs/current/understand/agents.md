@@ -137,7 +137,7 @@ Agent の sync は、skill と同じく 3 つのモードすべてに対応し�
 | **symlink** | agents ディレクトリ全体を symlink します。 |
 | **copy** | Agent ファイルを実ファイルとしてコピーします。Target 内の自分の agent ファイルと、別の場所のファイルへのリンクは保持されます。 |
 
-自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。同じ名前のフォルダーは `--force` でも残るため、先に移動してください。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`sources.agents` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
+自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。同じ名前のフォルダーに中身がある場合は `--force` でも残るため、先に移動してください。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`sources.agents` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
 
 ```bash
 # Sync skills, agents, extras, MCP, and hooks

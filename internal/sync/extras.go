@@ -215,7 +215,8 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	// symlink mode can tell them from the user's own files.
 	copies := loadCopyTracker(targetPath)
 	copies.useSource(sourcePath, shouldUseRelative(opts.ProjectRoot, sourcePath, targetPath))
-	copies.followNames(extraOutputs(files, target.Flatten, spec.OutputExt), sourcePath, dryRun)
+	outputs := extraOutputs(files, target.Flatten, spec.OutputExt)
+	copies.followNames(outputs, sourcePath, dryRun)
 	if !dryRun {
 		defer func() {
 			if err := copies.save(); err != nil {
@@ -365,6 +366,9 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		copies.record(tgtRel, sourcePath)
 		copies.recordSource(tgtRel, srcFile)
 		result.Synced++
+	}
+	if !dryRun {
+		followFolderCases(sourcePath, targetPath, outputs, copies)
 	}
 
 	return result, nil

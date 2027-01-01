@@ -427,14 +427,24 @@ func TestComputeAgentDiff_ExtensionUnavailable(t *testing.T) {
 }
 
 func TestComputeAgentDiff_FolderInPlaceOfAnAgent(t *testing.T) {
-	targetDir, srcDir := t.TempDir(), t.TempDir()
+	targetDir, srcDir, extensionsDir := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, extensionsDir, "x", "#!/bin/sh\ncat\n")
 	writeTestFile(t, srcDir, "a.md", "a")
-	if err := os.Mkdir(filepath.Join(targetDir, "a.md"), 0755); err != nil {
+	dir := filepath.Join(targetDir, "a.md")
+	if err := os.Mkdir(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
 	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(srcDir, "a.md")}}
-	r := computeAgentDiff("claude", targetDir, srcDir, "", config.ResourceTargetConfig{}, agents)
-	if r.inSync() || r.syncCount != 0 || len(r.items) != 1 || r.items[0].reason != sync.FolderBlocksReason {
-		t.Errorf("want a.md blocked and nothing for sync to do, got %+v", r)
+	diff := func(extension string) targetDiffResult {
+		return computeAgentDiff("claude", targetDir, srcDir, extensionsDir, config.ResourceTargetConfig{Extension: extension}, agents)
+	}
+	if r := diff(""); r.synced || len(r.items) != 1 || r.items[0].reason != sync.LocalAgentReason {
+		t.Errorf("want the empty folder kept unless forced, got %+v", r)
+	}
+	writeTestFile(t, dir, "mine.txt", "")
+	for _, extension := range []string{"", "x"} {
+		if r := diff(extension); r.synced || r.inSync() || r.syncCount != 0 || len(r.items) != 1 || r.items[0].reason != sync.FolderBlocksReason {
+			t.Errorf("extension %q: want a.md blocked and nothing for sync to do, got %+v", extension, r)
+		}
 	}
 }

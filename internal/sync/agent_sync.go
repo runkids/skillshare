@@ -310,7 +310,7 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, sourceDir, target
 				result.Skipped = append(result.Skipped, name)
 				continue
 			}
-		case info.IsDir():
+		case info.IsDir() && (!force || FolderBlocksAgent(targetPath)):
 			result.Skipped = append(result.Skipped, name)
 			continue
 		case contentEqual(agent.AbsPath, targetPath):
@@ -631,9 +631,10 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 		}
 
 		// A link left by merge mode (or an unreadable junction) is replaced;
-		// writing through it would edit the source.
-		if utils.IsSymlinkOrJunction(targetPath) {
-			if !force && KeepsAgentLink(targetPath, sourceDir, agent) {
+		// writing through it would edit the source. An empty folder needs force.
+		folder := isRealFolder(targetPath)
+		if folder || utils.IsSymlinkOrJunction(targetPath) {
+			if !force && (folder || KeepsAgentLink(targetPath, sourceDir, agent)) {
 				copies.forget(agent.FlatName)
 				result.Skipped = append(result.Skipped, agent.FlatName)
 				continue
@@ -755,10 +756,10 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 			errs = append(errs, fmt.Errorf("%s: %w", agent.FlatName, err))
 			continue
 		}
-		// Replace a link itself; never write through it.
-		if isLink {
+		// Replace a link itself; never write through it. A folder here is empty.
+		if isLink || isRealFolder(tgtFile) {
 			if err := os.Remove(tgtFile); err != nil {
-				errs = append(errs, fmt.Errorf("%s: remove symlink: %w", agent.FlatName, err))
+				errs = append(errs, fmt.Errorf("%s: make room for the output: %w", agent.FlatName, err))
 				continue
 			}
 		}

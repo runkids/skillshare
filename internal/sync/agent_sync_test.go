@@ -2060,20 +2060,29 @@ func TestSyncAgents_FolderInPlaceOfAnAgent(t *testing.T) {
 				defer SetFileLinksForTest(links)()
 				sourceDir, targetDir := t.TempDir(), t.TempDir()
 				var agents []resource.DiscoveredResource
-				for _, name := range []string{"a.md", "b.md"} {
+				for _, name := range []string{"a.md", "b.md", "empty.md"} {
 					mustWrite(t, filepath.Join(sourceDir, name), name)
 					agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: filepath.Join(sourceDir, name)})
 				}
 				mine := filepath.Join(targetDir, "a.md", "mine.txt")
-				if err := os.Mkdir(filepath.Dir(mine), 0755); err != nil {
-					t.Fatal(err)
+				for _, dir := range []string{"a.md", "empty.md"} {
+					if err := os.Mkdir(filepath.Join(targetDir, dir), 0755); err != nil {
+						t.Fatal(err)
+					}
 				}
 				mustWrite(t, mine, "")
+				if got, err := SyncAgents(agents, sourceDir, targetDir, mode, true, false); err != nil || !slices.Equal(got.Skipped, []string{"a.md", "empty.md"}) {
+					t.Errorf("without force: %+v, %v", got, err)
+				}
+				// --force replaces a folder only when it is empty.
 				for _, dryRun := range []bool{true, false} {
 					got, err := SyncAgents(agents, sourceDir, targetDir, mode, dryRun, true)
-					if err != nil || !slices.Equal(got.Skipped, []string{"a.md"}) || !slices.Equal(got.Linked, []string{"b.md"}) {
+					if err != nil || !slices.Equal(got.Skipped, []string{"a.md"}) || !slices.Equal(got.Linked, []string{"b.md"}) || !slices.Equal(got.Updated, []string{"empty.md"}) {
 						t.Errorf("dry run %v: %+v, %v", dryRun, got, err)
 					}
+				}
+				if got := readFile(t, filepath.Join(targetDir, "empty.md")); got != "empty.md" {
+					t.Errorf("empty.md = %q", got)
 				}
 				if _, err := os.Stat(mine); err != nil {
 					t.Error(err)
@@ -2094,14 +2103,22 @@ func TestSyncAgentsTransform_FolderInPlaceOfAnAgent(t *testing.T) {
 		t.Skip("no cat")
 	}
 	sourceDir, targetDir := t.TempDir(), t.TempDir()
-	mustWrite(t, filepath.Join(sourceDir, "a.md"), "a")
-	if err := os.Mkdir(filepath.Join(targetDir, "a.md"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(sourceDir, "a.md")}}
-	for _, dryRun := range []bool{true, false} {
-		if _, err := SyncAgentsTransform(agents, sourceDir, targetDir, "copy", &ExtensionSpec{Run: []string{"cat"}}, dryRun, true); err == nil || !strings.Contains(err.Error(), FolderBlocksReason) {
-			t.Errorf("dry run %v: %v", dryRun, err)
+	var agents []resource.DiscoveredResource
+	for _, name := range []string{"a.md", "empty.md"} {
+		mustWrite(t, filepath.Join(sourceDir, name), name)
+		agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: filepath.Join(sourceDir, name)})
+		if err := os.Mkdir(filepath.Join(targetDir, name), 0755); err != nil {
+			t.Fatal(err)
 		}
+	}
+	mustWrite(t, filepath.Join(targetDir, "a.md", "mine.txt"), "")
+	for _, dryRun := range []bool{true, false} {
+		got, err := SyncAgentsTransform(agents, sourceDir, targetDir, "copy", &ExtensionSpec{Run: []string{"cat"}}, dryRun, false)
+		if err == nil || err.Error() != "a.md: "+FolderBlocksReason || !slices.Equal(got.Linked, []string{"empty.md"}) {
+			t.Errorf("dry run %v: %+v, %v", dryRun, got, err)
+		}
+	}
+	if got := readFile(t, filepath.Join(targetDir, "empty.md")); got != "empty.md" {
+		t.Errorf("empty.md = %q", got)
 	}
 }
