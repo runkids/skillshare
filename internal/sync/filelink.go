@@ -179,7 +179,10 @@ func (t *copyTracker) movedFrom(sourceDir string) map[string]string {
 	moved := make(map[string]string)
 	root := utils.ResolveExisting(t.dir)
 	for dir, rel := range t.m.RelativeDirs {
-		if _, err := os.Stat(dir); !os.IsNotExist(err) || !utils.SameDir(filepath.Join(root, filepath.FromSlash(rel)), sourceDir) {
+		if sameExtraSource(dir, sourceDir) || !sameExtraSource(filepath.Join(root, filepath.FromSlash(rel)), sourceDir) {
+			continue
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
 			continue
 		}
 		for key, d := range t.m.SourceDirs {

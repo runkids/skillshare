@@ -2487,6 +2487,7 @@ func TestRunExtraTargets_CopiesAfterTheProjectMoved(t *testing.T) {
 		{"moved", "a", "b/c", ".skillshare", ".skillshare", config.ExtraTargetConfig{}, "x.md", "x.md"},
 		{"moved, flatten", "a", "b", ".skillshare", ".skillshare", config.ExtraTargetConfig{Flatten: true}, "sub/x.md", "x.md"},
 		{"visible folder", "a", "a", ".skillshare", "skillshare", config.ExtraTargetConfig{}, "x.md", "x.md"},
+		{"moved, visible folder", "a", "b", ".skillshare", "skillshare", config.ExtraTargetConfig{}, "x.md", "x.md"},
 	} {
 		for _, older := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, manifest of an older version %v", tt.name, older), func(t *testing.T) {
@@ -2550,8 +2551,11 @@ func TestRunExtraTargets_CopiesAfterTheProjectMoved(t *testing.T) {
 						}
 					}
 				}
-				if preview, synced := run(to, tt.newDir, true, from != to), run(to, tt.newDir, false, from != to); preview.Pruned != 1 || synced.Pruned != 1 {
-					t.Errorf("dry run counted %d, sync removed %d, want 1", preview.Pruned, synced.Pruned)
+				for _, dryRun := range []bool{true, false} {
+					// The one warning is that file links are unavailable.
+					if r := run(to, tt.newDir, dryRun, from != to); r.Pruned != 1 || len(r.Warnings) != 1 {
+						t.Errorf("dry run %v: want the copy removed, got %+v", dryRun, r)
+					}
 				}
 				if _, err := os.Lstat(filepath.Join(to, ".claude", "rules", tt.copied)); !os.IsNotExist(err) {
 					t.Errorf("the copy is still there: %v", err)
