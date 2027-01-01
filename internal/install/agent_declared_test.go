@@ -254,6 +254,30 @@ func TestDeclaredAgents_RefusesARepoOfAnotherOrigin(t *testing.T) {
 	}
 }
 
+// Install names a repo's folder after its URL, so the name can hold a dot.
+func TestDeclaredAgents_AcceptsARepoNameWithADot(t *testing.T) {
+	dir, remote := t.TempDir(), agentRemote(t)
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "acme-my.agents"})
+	declared, failures, err := DeclaredAgents(NewMetadataStore(), dir, []SkillEntryDTO{{Name: "_acme-my.agents", Source: remote, Tracked: true}}, &AgentLock{}, ParseOptions{})
+	if err != nil || len(failures) != 0 || len(declared) != 1 || !declared[0].Present {
+		t.Errorf("declared = %+v, failures = %+v, %v, want the installed repo accepted", declared, failures, err)
+	}
+}
+
+// An insteadOf rule sends the clone elsewhere; the source stays the declared one.
+func TestDeclaredAgents_AcceptsARepoClonedThroughInsteadOf(t *testing.T) {
+	dir, remote := t.TempDir(), agentRemote(t)
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url."+remote+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "https://example.com/o/r.git")
+	const source = "https://example.com/o/r.git"
+	trackAgents(t, dir, source, "", InstallOptions{Name: "up"})
+	declared, failures, err := DeclaredAgents(NewMetadataStore(), dir, []SkillEntryDTO{{Name: "_up", Source: source, Tracked: true}}, &AgentLock{}, ParseOptions{})
+	if err != nil || len(failures) != 0 || len(declared) != 1 {
+		t.Errorf("declared = %+v, failures = %+v, %v, want the repo accepted", declared, failures, err)
+	}
+}
+
 // Agents of one repository may be locked at different commits.
 func TestRestoreAgents_InstallsEachAgentAtItsCommit(t *testing.T) {
 	base, dir := t.TempDir(), t.TempDir()
