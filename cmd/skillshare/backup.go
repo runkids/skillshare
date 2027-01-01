@@ -101,7 +101,11 @@ func cmdBackup(args []string) error {
 		// Retention limits come from the global config; project snapshots keep the defaults.
 		retention := backup.DefaultCleanupConfig()
 		if mode != modeProject {
-			if cfg, err := config.Load(); err == nil {
+			cfg, err := loadGlobalConfigIfAny()
+			if err != nil {
+				return fmt.Errorf("%w; no backup was removed", err)
+			}
+			if cfg != nil {
 				retention = backup.RetentionConfig(cfg)
 			}
 		}

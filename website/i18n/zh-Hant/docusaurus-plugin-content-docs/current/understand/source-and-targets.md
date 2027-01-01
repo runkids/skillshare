@@ -161,7 +161,7 @@ targets:
       path: ~/.claude/skills
 ```
 
-每個 key 都是選用的 — 省略某個 key 就會保留其內建預設值。路徑支援 `~`（家目錄展開）與絕對路徑。
+每個 key 都是選用的 — 省略某個 key 就會保留其內建預設值。路徑支援 `~`（家目錄展開）與絕對路徑。全域設定不接受相對路徑，因為在不同資料夾執行 `skillshare` 時，它會指向不同的位置。請見[常見錯誤](/docs/troubleshooting/common-errors#relative-source-folder)。
 
 **常見配置：**
 

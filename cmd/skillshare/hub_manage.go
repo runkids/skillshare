@@ -219,9 +219,12 @@ func loadHubConfigForRead(mode runMode, cwd string) (*config.HubConfig, error) {
 		}
 		return &pcfg.Hub, nil
 	}
-	cfg, err := config.Load()
+	cfg, err := loadGlobalConfigIfAny()
 	if err != nil {
-		return &config.HubConfig{}, nil // graceful fallback
+		return nil, err
+	}
+	if cfg == nil {
+		return &config.HubConfig{}, nil
 	}
 	return &cfg.Hub, nil
 }

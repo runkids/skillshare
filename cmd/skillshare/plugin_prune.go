@@ -7,7 +7,6 @@ import (
 	"os"
 	"time"
 
-	"skillshare/internal/config"
 	"skillshare/internal/oplog"
 	"skillshare/internal/plugin"
 	"skillshare/internal/ui"
@@ -113,11 +112,11 @@ func prunePluginCopies(ctx context.Context, s *plugin.Service, o pluginOptions) 
 	mode := modeGlobal
 	if s.ProjectRoot != "" {
 		mode = modeProject
-	} else if cfg, err := config.Load(); err == nil {
-		s.ProjectRoots = cfg.ProjectRoots()
-	} else if _, statErr := os.Lstat(config.ConfigPath()); !os.IsNotExist(statErr) {
+	} else if cfg, err := loadGlobalConfigIfAny(); err != nil {
 		// Its accounts and projects may use a copy.
 		return fmt.Errorf("%w; nothing was removed", err)
+	} else if cfg != nil {
+		s.ProjectRoots = cfg.ProjectRoots()
 	}
 	trashBase := resolveTrashBase(mode, s.ProjectRoot, kindSkills)
 	var only []string
