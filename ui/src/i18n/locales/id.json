@@ -2568,6 +2568,7 @@
   "sync.row.mcp.switch.remove": "Akan dinyalakan kembali di proyek ini",
   "sync.mcp.offList": "Daftar mati untuk {project}",
   "sync.row.pruneIgnored": "Diabaikan di sumber. Akan dihapus dari target ini",
+  "sync.row.pruneLeftOut": "Masih ada di sumber, tetapi tidak lagi dikirim ke sini. Akan dihapus",
   "sync.mcpBlocked": "MCP memiliki konflik, jadi perubahannya tidak ikut sinkronisasi ini.",
   "sync.openMcp": "Buka MCP",
   "sync.overlap.reads": "{scanner} juga membaca {path} milik {writers} dan ikut memuat {skills}",

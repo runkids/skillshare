@@ -122,6 +122,10 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 	// Missing agents → link
 	for flatName, agent := range expected {
 		fileType, ok := existing[flatName]
+		if sync.FolderBlocksAgent(filepath.Join(targetDir, flatName)) {
+			items = append(items, diffItem{Skill: flatName, Action: "skip", Reason: sync.FolderBlocksReason, Kind: kindAgent})
+			continue
+		}
 		if !ok {
 			items = append(items, diffItem{
 				Skill:  flatName,

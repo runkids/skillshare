@@ -445,7 +445,7 @@ func TestDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 	if items := computeAgentTargetDiff("claude", target, source, "", config.ResourceTargetConfig{Mode: "copy"}, nil); len(items) != 1 || items[0].Action != "update" {
 		t.Errorf("agents: want one update, got %+v", items)
 	}
-	if items := buildExtrasDiffItems([]string{"a.md"}, source, target, "copy", false, nil); len(items) != 1 || items[0].File != "target" {
+	if items := buildExtrasDiffItems([]string{"a.md"}, source, "copy", config.ExtraTargetConfig{Path: target}, nil); len(items) != 1 || items[0].File != "target" {
 		t.Errorf("extras: want one update, got %+v", items)
 	}
 }
@@ -533,5 +533,17 @@ func TestComputeAgentTargetDiff_ExtensionUnavailable(t *testing.T) {
 	noAgentsFolder := filepath.Join(t.TempDir(), "agents")
 	if items := computeAgentTargetDiff("codex", t.TempDir(), noAgentsFolder, dir, config.ResourceTargetConfig{Extension: "x"}, nil); len(items) != 0 {
 		t.Errorf("without an agents folder: %+v; want none", items)
+	}
+}
+
+func TestComputeAgentTargetDiff_FolderInPlaceOfAnAgent(t *testing.T) {
+	targetDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(targetDir, "a.md"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(t.TempDir(), "a.md")}}
+	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, agents)
+	if len(items) != 1 || items[0].Action != "skip" || items[0].Reason != sync.FolderBlocksReason {
+		t.Errorf("want a.md blocked, got %+v", items)
 	}
 }

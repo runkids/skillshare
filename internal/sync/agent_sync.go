@@ -196,6 +196,11 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 			continue
 		}
 
+		if FolderBlocksAgent(targetPath) {
+			result.Skipped = append(result.Skipped, agent.FlatName)
+			continue
+		}
+
 		_, err := os.Lstat(targetPath)
 		if err == nil {
 			if utils.IsSymlinkOrJunction(targetPath) {
@@ -615,6 +620,11 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 			continue
 		}
 
+		if FolderBlocksAgent(targetPath) {
+			result.Skipped = append(result.Skipped, agent.FlatName)
+			continue
+		}
+
 		srcData, err := os.ReadFile(agent.AbsPath)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read source %s: %w", agent.FlatName, err)
@@ -712,6 +722,10 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 		name := ApplyOutputExt(agent.FlatName, spec.OutputExt)
 		if !left && HoldsSource(filepath.Join(targetDir, name), agent.AbsPath) {
 			errs = append(errs, fmt.Errorf("%s: %s is the source file itself, which the converted file would overwrite", agent.FlatName, filepath.Join(targetDir, name)))
+			continue
+		}
+		if !left && FolderBlocksAgent(filepath.Join(targetDir, name)) {
+			errs = append(errs, fmt.Errorf("%s: %s", name, FolderBlocksReason))
 			continue
 		}
 		// A preview must never execute extension code, so dry-run can't know

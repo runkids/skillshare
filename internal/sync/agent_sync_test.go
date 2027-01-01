@@ -2047,3 +2047,55 @@ func TestPruneOrphanAgents_MergeCopyTakesOverIdenticalExtra(t *testing.T) {
 		t.Errorf("expected orphaned agent removal, got %v, err %v", removed, err)
 	}
 }
+
+// A folder of the user's where an agent's file belongs stays, and the other
+// agents still sync. The dry run counts the same, also with --force.
+func TestSyncAgents_FolderInPlaceOfAnAgent(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		for _, links := range []bool{true, false} {
+			if links && !CanCreateFileLink() {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s, links %v", mode, links), func(t *testing.T) {
+				defer SetFileLinksForTest(links)()
+				sourceDir, targetDir := t.TempDir(), t.TempDir()
+				var agents []resource.DiscoveredResource
+				for _, name := range []string{"a.md", "b.md"} {
+					mustWrite(t, filepath.Join(sourceDir, name), name)
+					agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: filepath.Join(sourceDir, name)})
+				}
+				mine := filepath.Join(targetDir, "a.md", "mine.txt")
+				if err := os.Mkdir(filepath.Dir(mine), 0755); err != nil {
+					t.Fatal(err)
+				}
+				mustWrite(t, mine, "")
+				for _, dryRun := range []bool{true, false} {
+					got, err := SyncAgents(agents, sourceDir, targetDir, mode, dryRun, true)
+					if err != nil || !slices.Equal(got.Skipped, []string{"a.md"}) || !slices.Equal(got.Linked, []string{"b.md"}) {
+						t.Errorf("dry run %v: %+v, %v", dryRun, got, err)
+					}
+				}
+				if _, err := os.Stat(mine); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+	}
+}
+
+func TestSyncAgentsTransform_FolderInPlaceOfAnAgent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no cat")
+	}
+	sourceDir, targetDir := t.TempDir(), t.TempDir()
+	mustWrite(t, filepath.Join(sourceDir, "a.md"), "a")
+	if err := os.Mkdir(filepath.Join(targetDir, "a.md"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(sourceDir, "a.md")}}
+	for _, dryRun := range []bool{true, false} {
+		if _, err := SyncAgentsTransform(agents, sourceDir, targetDir, "copy", &ExtensionSpec{Run: []string{"cat"}}, dryRun, true); err == nil || !strings.Contains(err.Error(), FolderBlocksReason) {
+			t.Errorf("dry run %v: %v", dryRun, err)
+		}
+	}
+}

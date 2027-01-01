@@ -3,6 +3,7 @@ package sync
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -212,9 +213,9 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
-	var copies *copyTracker
+	copies := loadCopyTracker(targetPath)
+	copies.followNames(extraOutputs(files, target.Flatten, spec.OutputExt), sourcePath, dryRun)
 	if !dryRun {
-		copies = loadCopyTracker(targetPath)
 		defer func() {
 			if err := copies.save(); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
@@ -262,13 +263,15 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 		// Dry-run reports the outcome without spawning the extension and without
 		// touching the filesystem. The transformed output can only be produced by
 		// a subprocess, and a preview must never execute arbitrary extension code,
-		// so content can't be compared here. An existing real file or directory, or
-		// a link of the user's own, is therefore conservatively reported as a
+		// so content can't be compared here. An output that is unchanged since a
+		// sync recorded it, as is its source, counts as synced. Any other real file
+		// or directory, or a link of the user's own, is conservatively reported as a
 		// conflict requiring --force — matching the non-dry-run skip path below —
-		// while a missing target, a leftover symlink, or --force would be
-		// (re)written and counts as synced.
+		// while a missing target, a leftover symlink or copy made in place of one,
+		// or --force would be (re)written and counts as synced.
 		if dryRun {
 			if info, lstatErr := os.Lstat(tgtFile); lstatErr == nil && !left && !force &&
+				!copies.convertedMatches(tgtRel, srcFile) && !copies.freeLinkCopy(tgtRel, sourcePath) &&
 				(!utils.IsLinkMode(tgtFile, info.Mode()) || KeepsLink(tgtFile, sourcePath, srcFile)) {
 				result.Skipped++
 			} else {
@@ -328,18 +331,19 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 					continue
 				}
 			default:
-				// Regular file: idempotent if identical, otherwise needs --force.
+				// Regular file: idempotent if identical, otherwise needs --force,
+				// except for a leftover copy that stood in for a link.
 				if existing, readErr := os.ReadFile(tgtFile); readErr == nil && bytes.Equal(existing, out) {
 					copies.record(tgtRel, sourcePath)
 					copies.recordSource(tgtRel, srcFile)
 					result.Synced++
 					continue
 				}
-				if !force {
+				if !force && !copies.freeLinkCopy(tgtRel, sourcePath) {
 					result.Skipped++
 					continue
 				}
-				// With --force, WriteFile overwrites the file in place below.
+				// WriteFile overwrites the file in place below.
 				if !copies.owns(tgtRel) {
 					if bErr := backupExtraDrift(tgtFile, ""); bErr != nil {
 						result.Errors = append(result.Errors, fmt.Sprintf("%s: %v", rel, bErr))
@@ -575,6 +579,10 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		}
 	}
 	result.Warnings = append(result.Warnings, warnings...)
+	expected := extraOutputs(files, target.Flatten, "")
+	if copies != nil {
+		copies.followNames(expected, sourcePath, dryRun)
+	}
 
 	seen := make(map[string]string) // basename → original rel path (flatten only)
 
@@ -665,9 +673,11 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	if copies != nil {
 		empty := NewEmptyExtraSources(targetPath, sourcePath)
 		empty.force = force
-		removed, pruneErrors := pruneExtraMerge(sourcePath, targetPath, files, target.Flatten, mode == "merge", copies, empty, dryRun)
+		removed, pruneErrors := pruneExtraMerge(sourcePath, targetPath, expected, mode == "merge", copies, empty, dryRun)
 		if dryRun {
 			removed = firstPreviewed(opts.previewed, targetPath, removed)
+		} else {
+			followFolderCases(sourcePath, targetPath, expected, copies)
 		}
 		result.Pruned += len(removed)
 		result.Errors = append(result.Errors, pruneErrors...)
@@ -678,41 +688,25 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 }
 
 // pruneExtraMerge removes what earlier merge syncs of sourcePath left in
-// targetPath and files no longer calls for: links, when links is set, and the
+// targetPath and expected no longer names: links, when links is set, and the
 // copies that stood in for them. It returns their names; a dry run only names
 // them. Copy targets do not carry ownership metadata, so sync must not delete
 // local files there.
-func pruneExtraMerge(sourcePath, targetPath string, files []string, flatten, links bool, copies *copyTracker, empty *EmptySources, dryRun bool) (removed, errs []string) {
+func pruneExtraMerge(sourcePath, targetPath string, expected map[string]bool, links bool, copies *copyTracker, empty *EmptySources, dryRun bool) (removed, errs []string) {
 	// Never prune a target that leads to the source: that deletes source files.
 	if utils.SameDir(targetPath, sourcePath) {
 		return nil, nil
 	}
-	expected := make(map[string]bool, len(files))
-	for _, rel := range files {
-		if flatten {
-			rel = filepath.Base(rel)
-		}
-		expected[rel] = true
-	}
 	if links {
 		removed, errs = pruneExtraOrphans(targetPath, sourcePath, expected, "merge", empty, dryRun)
 		if dryRun {
-			// Sync relinks a name of which only the case changed before it prunes.
-			removed = slices.DeleteFunc(removed, func(rel string) bool {
-				for name := range expected {
-					// A renamed folder keeps its old name there, and loses the link.
-					if filepath.Dir(rel) == filepath.Dir(name) && oneFile(targetPath, rel, name) {
-						return true
-					}
-				}
-				return false
-			})
 			removed = append(removed, replacedParents(targetPath, sourcePath, expected, copies)...)
 		}
 	}
 	// What another extra converted or copied shares this manifest, and this
 	// extra does not own it. Its own earlier outputs, from before it stopped
 	// using an extension, are pruned.
+	expected = maps.Clone(expected)
 	copies.keepOtherExtraOutputs(expected, sourcePath)
 	for key := range copies.m.Origins {
 		expected[filepath.FromSlash(key)] = true
@@ -734,6 +728,63 @@ func pruneExtraMerge(sourcePath, targetPath string, files []string, flatten, lin
 	return slices.Compact(removed), errs
 }
 
+// followFolderCases gives a folder in targetPath whose name differs from the one
+// in expected only in case its new name, where the disk takes both for one folder.
+// One that holds anything but this extra's links and copies keeps its name.
+func followFolderCases(sourcePath, targetPath string, expected map[string]bool, copies *copyTracker) {
+	folders := make(map[string]bool)
+	for name := range expected {
+		for dir := filepath.Dir(name); dir != "." && !folders[dir]; dir = filepath.Dir(dir) {
+			folders[dir] = true
+		}
+	}
+	listed := make(map[string][]os.DirEntry)
+	// Subfolders first, so that the files below have their new names.
+	for _, dir := range slices.Backward(slices.Sorted(maps.Keys(folders))) {
+		path := filepath.Join(targetPath, dir)
+		parent, name := filepath.Dir(path), filepath.Base(path)
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			continue
+		}
+		entries, ok := listed[parent]
+		if !ok {
+			entries, _ = os.ReadDir(parent)
+			listed[parent] = entries
+		}
+		if _, same := slices.BinarySearchFunc(entries, name, func(e os.DirEntry, name string) int { return strings.Compare(e.Name(), name) }); same {
+			continue
+		}
+		for _, e := range entries {
+			if oneFile(parent, e.Name(), name) && holdsOnlyExtra(sourcePath, targetPath, dir, copies) {
+				_ = os.Rename(filepath.Join(parent, e.Name()), path) // the old name works too
+				break
+			}
+		}
+	}
+}
+
+// holdsOnlyExtra reports whether the folder dir in targetPath holds nothing but
+// links into sourcePath and the unedited copies that stand in for them.
+func holdsOnlyExtra(sourcePath, targetPath, dir string, copies *copyTracker) bool {
+	return filepath.WalkDir(filepath.Join(targetPath, dir), func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(targetPath, path)
+		if err != nil {
+			return err
+		}
+		key := filepath.ToSlash(rel)
+		if linkPointsIntoSource(path, sourcePath) || copies.m.SourceDirs[key] != "" && copies.mayBeFrom(key, sourcePath) && copies.owns(rel) {
+			return nil
+		}
+		return errNotOurs
+	}) == nil
+}
+
+// errNotOurs stops holdsOnlyExtra's walk at the first other file.
+var errNotOurs = errors.New("not placed by this extra")
+
 // replacedParents names the links that sync removes to make a folder for the
 // files in expected: their source was a file and is a folder now. The prune may
 // not see them, since Windows cannot read a file link that leads to a folder.
@@ -752,12 +803,26 @@ func replacedParents(targetPath, sourcePath string, expected map[string]bool, co
 	return parents
 }
 
+// ExtraRemoval is a file that the next sync removes from a target of a directory
+// extra, as the diffs list it.
+type ExtraRemoval struct {
+	File   string // relative to the target
+	Reason string
+}
+
+const (
+	OrphanedExtraReason = "orphaned file"
+	// LeftOutExtraReason is for a file that a filter leaves out, or that flatten
+	// puts elsewhere.
+	LeftOutExtraReason = "still in source, but no longer goes here"
+)
+
 // ExtraRemovals names what a sync without --force removes from target of the
 // extra called name, because files, the ones sync places there, no longer
 // includes it. target.Path is resolved. kept says what sync leaves there for an
 // empty source folder. Every preview of a directory extra calls this; of opts it
 // uses AgentTargetPaths, ResolveExtension and Previewed.
-func ExtraRemovals(name, sourcePath string, target config.ExtraTargetConfig, files []string, opts ExtraRunOptions) (removed []string, kept []KeptSource) {
+func ExtraRemovals(name, sourcePath string, target config.ExtraTargetConfig, files []string, opts ExtraRunOptions) (removed []ExtraRemoval, kept []KeptSource) {
 	if opts.leavesToAgents(name, target.Path) {
 		return nil, nil
 	}
@@ -774,14 +839,42 @@ func ExtraRemovals(name, sourcePath string, target config.ExtraTargetConfig, fil
 		return nil, nil
 	}
 	empty := NewEmptyExtraSources(target.Path, sourcePath)
-	removed, _ = pruneExtraMerge(sourcePath, target.Path, files, target.Flatten, canCreateFileLink(), loadCopyTracker(target.Path), empty, true)
-	return firstPreviewed(opts.Previewed, target.Path, removed), empty.KeptSources()
+	copies := loadCopyTracker(target.Path)
+	expected := extraOutputs(files, target.Flatten, "")
+	copies.followNames(expected, sourcePath, true)
+	names, _ := pruneExtraMerge(sourcePath, target.Path, expected, canCreateFileLink(), copies, empty, true)
+	for _, rel := range firstPreviewed(opts.Previewed, target.Path, names) {
+		removal := ExtraRemoval{rel, OrphanedExtraReason}
+		if stillInSource(target.Path, rel, sourcePath, copies) {
+			removal.Reason = LeftOutExtraReason
+		}
+		removed = append(removed, removal)
+	}
+	return removed, empty.KeptSources()
+}
+
+// stillInSource reports whether the source still has the file behind rel, a link
+// or copy in targetPath that sync removes. A name that an extension gave it does
+// not tell.
+func stillInSource(targetPath, rel, sourcePath string, copies *copyTracker) bool {
+	path := filepath.Join(targetPath, rel)
+	if utils.IsSymlinkOrJunction(path) {
+		dest, err := utils.ResolveLinkTarget(path)
+		if err != nil || !linkPointsIntoSource(path, sourcePath) {
+			return false
+		}
+		info, err := os.Lstat(dest)
+		return err == nil && !info.IsDir()
+	}
+	_, converted := copies.m.Sources[filepath.ToSlash(rel)]
+	return !converted && copies.inSource(rel, sourcePath)
 }
 
 // claimPreviewed adds to seen what this extra replaces, links and the copies that
 // stood in for them: an extra after it that shares the folder no longer removes
-// them. outputExt is what its extension, if any, names the files. An output that
-// a conversion would find unchanged is not known without running the extension.
+// them. outputExt is what its extension, if any, names the files. Whether a
+// conversion gives exactly what another extra converted earlier is not known
+// without running the extension.
 func claimPreviewed(seen map[string]bool, sourcePath string, target config.ExtraTargetConfig, mode, outputExt string, force bool, files []string) {
 	if seen == nil || mode != "copy" && mode != "merge" {
 		return
@@ -791,6 +884,7 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 		mode = "copy"
 	}
 	copies := loadCopyTracker(target.Path)
+	copies.followNames(extraOutputs(files, target.Flatten, outputExt), sourcePath, true)
 	outputs := map[string]string{}
 	for _, rel := range files {
 		out, taken := ExtraOutputRel(rel, target.Flatten, outputExt, outputs)
@@ -814,7 +908,9 @@ func claimPreviewed(seen map[string]bool, sourcePath string, target config.Extra
 		case merge:
 			// A copy that is already right stays with the extra that made it.
 			replaced = copies.owns(out) && (canCreateFileLink() || !copies.heldByOther(out, sourcePath) || !contentEqual(src, path))
-		case !converted:
+		case converted:
+			replaced = force || copies.freeLinkCopy(out, sourcePath)
+		default:
 			replaced = force && !contentEqual(src, path)
 		}
 		if replaced && replacesForGood(src, mode, converted) {
@@ -970,6 +1066,9 @@ func syncOneExtraFile(srcFile, tgtFile, sourceDir, mode string, dryRun, force, r
 		if !autoReplace && !force {
 			return 0, 1, nil
 		}
+		if info.IsDir() && !isSymlink && !removableFolder(tgtFile) {
+			return 0, 0, errors.New(FolderBlocksReason)
+		}
 
 		if !dryRun {
 			if !autoReplace && !info.IsDir() {
@@ -1064,6 +1163,7 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 		return nil, nil
 	}
 
+	variant := caseVariants(walkRoot, sourceFiles)
 	// Collect paths to prune (walk first, delete after to avoid mutation during walk)
 	var toRemove []string
 
@@ -1090,7 +1190,7 @@ func pruneExtraOrphans(targetPath, sourcePath string, sourceFiles map[string]boo
 		}
 
 		// Check if corresponding source file exists
-		if sourceFiles[rel] {
+		if sourceFiles[rel] || variant(rel) != "" {
 			return nil // source exists, keep it
 		}
 
@@ -1462,6 +1562,17 @@ func ExtraOutputRel(rel string, flatten bool, outputExt string, seen map[string]
 	}
 	seen[out] = rel
 	return out, ""
+}
+
+// extraOutputs returns the names that files get in a target.
+func extraOutputs(files []string, flatten bool, outputExt string) map[string]bool {
+	outputs := make(map[string]bool, len(files))
+	seen := make(map[string]string)
+	for _, rel := range files {
+		out, _ := ExtraOutputRel(rel, flatten, outputExt, seen)
+		outputs[out] = true
+	}
+	return outputs
 }
 
 // FlattenRel returns the target-relative path for a source file under flatten mode.

@@ -64,6 +64,10 @@ const ForeignExtraLinkReason = "link that leads elsewhere (sync extras --force t
 const UnreadableExtraReason = "cannot compare contents"
 
 // Diff reasons for an extra's file that sync cannot simply write. Only
+// OutdatedExtraCopyReason is the dashboard's reason for a copy of sync's own that
+// the next sync replaces without --force.
+const OutdatedExtraCopyReason = "outdated copy made by sync"
+
 // FolderInPlaceReason is one that sync --force solves.
 const (
 	FolderInPlaceReason    = "a folder is in its place"
@@ -97,6 +101,13 @@ func ExtraFilePlace(srcFile, tgtFile, mode string, converted bool) (current bool
 		return false, FolderInPlaceReason
 	}
 	return false, FolderBlocksReason
+}
+
+// FolderBlocksAgent reports whether a folder of the user's has the place of an
+// agent's file. No sync replaces it, even with --force.
+func FolderBlocksAgent(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.IsDir() && !utils.IsLinkMode(path, info.Mode())
 }
 
 // removableFolder reports whether --force can replace the folder at path with a

@@ -2568,6 +2568,7 @@
   "sync.row.mcp.switch.remove": "Will be turned back on in this project",
   "sync.mcp.offList": "Off list for {project}",
   "sync.row.pruneIgnored": "Ignored in source. Will be removed from this target",
+  "sync.row.pruneLeftOut": "Still in source, but no longer goes here. Will be removed",
   "sync.mcpBlocked": "MCP has conflicts, so its changes are left out of this sync.",
   "sync.openMcp": "Open MCP",
   "sync.overlap.reads": "{scanner} also reads {writers}'s {path} and loads {skills} from it",
