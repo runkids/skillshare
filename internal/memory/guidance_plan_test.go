@@ -431,3 +431,101 @@ func TestInstructionsByModeIsWhatEachModeGives(t *testing.T) {
 		t.Errorf("the folder was looked at again: %q", got)
 	}
 }
+
+func TestGuidanceResetPutsTheStandardTextBack(t *testing.T) {
+	t.Run("global", func(t *testing.T) { testGuidanceReset(t, "") })
+	t.Run("project", func(t *testing.T) { testGuidanceReset(t, t.TempDir()) })
+}
+
+func testGuidanceReset(t *testing.T, project string) {
+	in := guidanceInput(t)
+	in.ProjectRoot = project
+	block := in.instructions(ModeActive)
+	before := "mine\r\n\r\n" + strings.ReplaceAll(strings.Replace(block, "Open only", "Always open", 1), "\n", "\r\n") + "after\r\n"
+	own := writeText(t, filepath.Join(t.TempDir(), "own.md"), before)
+	in.Readers = []GuidanceReader{guidanceReader("a", own), guidanceReader("b", own)}
+	in.Reset = []string{"a", "b"}
+
+	plan, err := PlanGuidance(in, nil, nil)
+	if err != nil || len(plan.Changes) != 1 || !slices.Equal(plan.Changes[0].Targets, in.Reset) {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	if res, err := ApplyGuidance(in, nil, nil, plan.Token, nil); err != nil || len(res.Applied) != 1 {
+		t.Fatalf("apply = %+v, %v", res, err)
+	}
+	if got, want := readText(t, own), "mine\r\n\r\n"+strings.ReplaceAll(block, "\n", "\r\n")+"after\r\n"; got != want {
+		t.Errorf("file = %q", got)
+	}
+	versions, err := syncpkg.FileBackupVersions(own)
+	if err != nil || len(versions) != 1 {
+		t.Fatalf("backups = %+v, %v", versions, err)
+	}
+	if _, err := syncpkg.RestoreFileBackup(own, versions[0].ID, false); err != nil || readText(t, own) != before {
+		t.Errorf("the edit cannot be restored: %v", err)
+	}
+}
+
+func TestGuidanceResetChangesOnlyTheEditedBlock(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.md"), filepath.Join(dir, "b.md")
+	in := guidanceInput(t, guidanceReader("claude", a, b))
+	writeText(t, a, in.instructions(ModePassive))
+	writeText(t, b, strings.Replace(in.instructions(ModeActive), "Open only", "Always open", 1))
+	in.Reset = []string{"claude"}
+
+	plan, err := PlanGuidance(in, nil, nil)
+	if err != nil || len(plan.Changes) != 1 || plan.Changes[0].Path != b || plan.Changes[0].After != in.instructions(ModeActive) {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+}
+
+func TestGuidanceResetSkipsWhatWasNotEdited(t *testing.T) {
+	block := Instructions("/notes", "", ModePassive)
+	for reason, content := range map[string]string{
+		"configured":   block,
+		"unconfigured": "own\n",
+		StateMalformed: strings.TrimSuffix(block, blockEnd+"\n"),
+	} {
+		in := guidanceInput(t, guidanceReader("a", writeText(t, filepath.Join(t.TempDir(), "own.md"), content)))
+		in.Root, in.Reset = "/notes", []string{"a"}
+		plan, err := PlanGuidance(in, nil, nil)
+		if err != nil || len(plan.Changes) != 0 || !slices.Equal(plan.Skipped, []GuidanceSkip{{"a", reason}}) {
+			t.Errorf("%s: plan = %+v, %v", reason, plan, err)
+		}
+	}
+}
+
+func TestGuidanceResetRefusesASecondRequestForTheTarget(t *testing.T) {
+	in := guidanceInput(t, guidanceReader("a", filepath.Join(t.TempDir(), "own.md")))
+	in.Reset = []string{"a"}
+	if _, err := PlanGuidance(in, []string{"a"}, nil); err == nil {
+		t.Error("connect and reset succeeded")
+	}
+	in.Remove = []string{"a"}
+	if _, err := PlanGuidance(in, nil, nil); err == nil {
+		t.Error("remove and reset succeeded")
+	}
+}
+
+// Someone renamed the index in the file by hand, as skillshare would have done.
+func TestGuidanceEditedIntoTheCurrentTextCanBeChanged(t *testing.T) {
+	for _, c := range []struct{ now, mode string }{{ModePassive, ""}, {ModePassive, ModeActive}, {ModePassive, "remove"}, {ModeActive, "remove"}} {
+		in, mode := guidanceInput(t), c.mode
+		want := in.instructions(c.now)
+		_, _, body := splitWant(want)
+		stale := "mine\n" + strings.Replace(want, bodyHash(body), "0123456789abcdef", 1)
+		own := writeText(t, filepath.Join(t.TempDir(), "own.md"), stale)
+		in.Readers = []GuidanceReader{guidanceReader("a", own)}
+		if got := GuidanceStatus(in)[0]; got.State != "outdated" {
+			t.Fatalf("status = %+v", got)
+		}
+		names, modes, after := []string{"a"}, map[string]string{"a": mode}, "mine\n"+in.instructions(mode)
+		if mode == "remove" {
+			names, modes, after, in.Remove = nil, nil, "mine\n", names
+		}
+		plan, err := PlanGuidance(in, names, modes)
+		if err != nil || len(plan.Changes) != 1 || plan.Changes[0].After != after {
+			t.Errorf("%s to %q: plan = %+v, %v", c.now, mode, plan, err)
+		}
+	}
+}

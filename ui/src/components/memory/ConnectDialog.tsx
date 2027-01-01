@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Undo2, Unlink } from 'lucide-react';
-import { ApiError, api } from '../../api/client';
+import { api } from '../../api/client';
 import type { MemoryUpdateMode } from '../../api/memory';
 import { useSizeMotion } from '../../hooks/useSizeMotion';
 import { SHORT_WAIT, useSlow } from '../../hooks/useSlow';
 import { plural, useT } from '../../i18n';
-import { fileName, shortenHome } from '../../lib/paths';
+import { fileName } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
 import { queryKeys } from '../../lib/queryKeys';
 import AgentStack from '../AgentStack';
@@ -32,7 +32,7 @@ import {
   isMixed,
   settledWay,
 } from './guidanceFiles';
-import { memoryErrorMessage } from './memoryView';
+import { guidanceErrorMessage, guidanceFailures, memoryErrorMessage } from './memoryView';
 import type { GuidanceChange, GuidanceFile } from './guidanceFiles';
 
 const WAYS: MemoryUpdateMode[] = ['passive', 'active'];
@@ -212,24 +212,13 @@ export default function ConnectDialog({
       if (changing.length > 0) {
         const result = await api.applyMemoryGuidance(request, token);
         if (!result.success) {
-          setError(
-            result.errors
-              .map(
-                ({ path, error, code }) =>
-                  `${shortenHome(path)}: ${code === 'memory_guidance_stale' ? t('memory.guidanceStale') : error}`,
-              )
-              .join('\n'),
-          );
+          setError(guidanceFailures(result.errors, t));
           return;
         }
       }
       onClose();
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.code === 'memory_guidance_stale'
-          ? t('memory.guidanceStale')
-          : memoryErrorMessage(err, t),
-      );
+      setError(guidanceErrorMessage(err, t));
     } finally {
       // Also after a refusal: the preview has to show the files as they are now.
       void invalidate(client, 'managedFilesChanged');

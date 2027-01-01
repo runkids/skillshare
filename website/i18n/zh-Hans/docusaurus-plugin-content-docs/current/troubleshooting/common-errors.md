@@ -24,6 +24,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**原因：** 全局 `config.yaml` 中有来源文件夹是相对路径。在不同文件夹运行 `skillshare` 时，它会指向不同的位置，甚至是另一个仓库的 `skills/`。v0.38.9 及更早版本的 `init --source ./skills` 会保存这种路径，agents 文件夹也是如此。在你改好之前，`sync`、`install` 等会用到来源文件夹的命令都会停止，dashboard 也无法启动。
+
+**解决方式：** 打开消息中指出的文件，把列出的每个路径改为绝对路径，或以 `~/` 开头的路径。原来的相对路径，是从当初运行 `init` 的文件夹算起。修改后运行 `skillshare sync`。
+
+使用 `symlink` 模式时，`sync` 可能仍会失败并显示 `too many levels of symbolic links`。请删除消息中指出的链接（例如 `~/.claude/skills`），再同步一次。
+
+```yaml
+# 错误：取决于当前所在的文件夹
+sources:
+  skills: ./skills
+  agents: agents
+
+# 正确
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **原因：** `.skillshare/config.yaml` 存在，但无法解析（YAML 格式错误、类型不对等）。变更类命令（`uninstall`、`new`、`enable`/`disable`、`check`）在这种状态下会拒绝执行，以避免在你使用自定义 `sources` 配置时不小心动到默认的 `.skillshare/skills/` 目录。

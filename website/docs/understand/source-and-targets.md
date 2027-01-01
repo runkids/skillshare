@@ -162,7 +162,7 @@ targets:
       path: ~/.claude/skills
 ```
 
-Each key is optional — omit a key to keep its built-in default. Paths support `~` (home expansion) and absolute paths.
+Each key is optional — omit a key to keep its built-in default. Paths support `~` (home expansion) and absolute paths. In the global config, a relative path is refused, because it would be a different folder wherever you run `skillshare`. See [Common errors](/docs/troubleshooting/common-errors#relative-source-folder).
 
 **Common layouts:**
 

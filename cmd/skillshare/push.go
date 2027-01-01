@@ -280,7 +280,7 @@ func cmdPush(args []string) (err error) {
 
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("config not found: run 'skillshare init' first")
+		return err
 	}
 
 	if !opts.dryRun {

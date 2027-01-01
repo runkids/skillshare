@@ -55,6 +55,7 @@ type GuidanceInput struct {
 	Root        string   // the memory folder
 	ProjectRoot string   // empty in global scope
 	Remove      []string // targets whose managed block should be removed
+	Reset       []string // targets whose hand-edited block goes back to the standard text, in its own mode
 	Readers     []GuidanceReader
 	Texts       map[string]string // InstructionsByMode, when the caller has it
 	Config      any               // hashed as JSON into the plan token, so a config change makes a plan stale
@@ -347,6 +348,7 @@ type guidanceEdit struct {
 	site               guidanceSite // whose view of the file is edited
 	targets            []string
 	remove             bool
+	reset              bool // the user agreed to lose the edits in the block
 	switches           bool // its readers' other blocks have to follow
 }
 
@@ -370,7 +372,14 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 		}
 		remove[name] = true
 	}
-	names = slices.Compact(slices.Sorted(slices.Values(slices.Concat(names, in.Remove))))
+	reset := make(map[string]bool, len(in.Reset))
+	for _, name := range in.Reset {
+		if remove[name] || slices.Contains(names, name) {
+			return GuidancePlan{}, errors.New("cannot reset and otherwise change guidance for " + name)
+		}
+		reset[name] = true
+	}
+	names = slices.Compact(slices.Sorted(slices.Values(slices.Concat(names, in.Remove, in.Reset))))
 	if len(names) == 0 {
 		return GuidancePlan{}, errors.New("choose at least one target")
 	}
@@ -406,6 +415,20 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 		site, ok := byName[name]
 		if !ok {
 			return GuidancePlan{}, errors.New("target has no instruction file: " + name)
+		}
+		if reset[name] {
+			at := slices.IndexFunc(site.blocks, func(b siteBlock) bool { return b.File == site.File && !b.intact() })
+			if at < 0 {
+				plan.Skipped = append(plan.Skipped, GuidanceSkip{name, cmp.Or(site.Detail, site.State)})
+				continue
+			}
+			b := site.blocks[at]
+			if err := claim(b.File, b.Mode); err != nil {
+				return GuidancePlan{}, err
+			}
+			add(site, b, b.Mode, false, false)
+			byPath[b.File].reset = true
+			continue
 		}
 		mode, err := ParseMode(modes[name])
 		if err != nil {
@@ -501,19 +524,20 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 			skip("unsupported")
 			continue
 		}
-		mode := e.mode
-		if e.remove {
-			mode = ModePassive
-		}
-		before, want := string(data), in.instructions(mode)
+		before := string(data)
 		view, ok := e.site.localView(e.path, before)
 		if !ok {
 			skip(StateMalformed)
 			continue
 		}
-		edit := applyIn
-		if e.remove {
-			edit = removeIn
+		// Whether a block was edited shows only against the text of its own mode.
+		own := in.instructions(Mode(view, in.Scope()))
+		edit, want := applyIn, in.instructions(e.mode)
+		switch {
+		case e.remove:
+			edit, want = removeIn, own
+		case e.reset || Inspect(view, own) == StateOutdated:
+			edit = resetIn
 		}
 		after, err := edit(before, view, want)
 		if err != nil {

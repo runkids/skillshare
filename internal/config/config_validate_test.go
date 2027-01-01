@@ -734,3 +734,35 @@ func TestProjectNamingError_IgnoresProjectFilters(t *testing.T) {
 		t.Fatalf("err = %v, want nil", err)
 	}
 }
+
+func TestLoad_RefusesARelativeSource(t *testing.T) {
+	abs := filepath.ToSlash(t.TempDir())
+	for _, tc := range []struct {
+		name, yaml string
+		want       []string // the settings the error names; none means the config loads
+	}{
+		{"saved by init", "sources: {skills: ./skills, agents: agents}", []string{"sources.skills: ./skills", "sources.agents: agents"}},
+		{"extras", "sources: {extras: ../extras}", []string{"sources.extras: ../extras"}},
+		{"legacy keys", "source: skills\nagents_source: agents\nextras_source: extras", []string{"source: skills", "agents_source: agents", "extras_source: extras"}},
+		{"legacy key that is not used", "source: ./skills\nsources: {skills: " + abs + "}", nil},
+		{"absolute and home", "sources: {skills: " + abs + ", agents: ~/agents}", nil},
+		{"defaults", "mode: merge", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			t.Setenv("SKILLSHARE_CONFIG", path)
+			if err := os.WriteFile(path, []byte(tc.yaml+"\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Load()
+			if (err != nil) != (len(tc.want) > 0) {
+				t.Fatalf("Load() error = %v, want one naming %q", err, tc.want)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not name %q", err, want)
+				}
+			}
+		})
+	}
+}

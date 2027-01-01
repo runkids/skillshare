@@ -319,11 +319,19 @@ type AuditConfig struct {
 }
 
 // GlobalAuditDefaults reads optional defaults without migrating the global config.
+// It reads only the audit section, so a config refused for another setting keeps its threshold.
 func GlobalAuditDefaults() AuditConfig {
-	if cfg, err := LoadReadOnly(); err == nil {
-		return cfg.Audit
+	var cfg struct {
+		Audit AuditConfig `yaml:"audit"`
 	}
-	return AuditConfig{}
+	data, err := os.ReadFile(ReadOnlyConfigPath())
+	if err != nil || yaml.Unmarshal(data, &cfg) != nil {
+		return AuditConfig{}
+	}
+	if cfg.Audit.BlockThreshold, err = normalizeAuditBlockThreshold(cfg.Audit.BlockThreshold); err != nil {
+		return AuditConfig{}
+	}
+	return cfg.Audit
 }
 
 // WithFallback fills unset fields before applying profile defaults.
@@ -850,6 +858,10 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	var cfg Config
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
+	}
+	// Before any migration below writes to a folder derived from a source.
+	if err := cfg.relativeSourceError(path); err != nil {
+		return nil, err
 	}
 	cfg.unknownKeys = unknownKeyPaths(data)
 	slashProjectKeys(cfg.Projects)

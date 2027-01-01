@@ -18,7 +18,7 @@ func (s *Server) handleRoamInventory(w http.ResponseWriter, r *http.Request) {
 	}
 	inv, err := service.RoamList(r.Context(), r.Method == http.MethodPost)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, err.Error())
+		writeRoamError(w, http.StatusBadGateway, err)
 		return
 	}
 	plans := []plugin.RoamPlan{}
@@ -93,13 +93,13 @@ func (s *Server) handleRoamAction(w http.ResponseWriter, r *http.Request) {
 				writeCodedError(w, 409, "plugins.roamSwitchError", err.Error(), nil)
 				return
 			}
-			writeError(w, 409, err.Error())
+			writeRoamError(w, 409, err)
 			return
 		}
 	case "preview", "import", "update":
 		inv, err := service.RoamList(ctx, false)
 		if err != nil {
-			writeError(w, 502, err.Error())
+			writeRoamError(w, 502, err)
 			return
 		}
 		if req.Action == "preview" {
@@ -128,7 +128,7 @@ func (s *Server) handleRoamAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if _, err = service.ApplyRoam(ctx, inv, plan); err != nil {
-			writeError(w, 409, err.Error())
+			writeRoamError(w, 409, err)
 			return
 		}
 	default:
@@ -137,6 +137,16 @@ func (s *Server) handleRoamAction(w http.ResponseWriter, r *http.Request) {
 	}
 	status = "ok"
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// writeRoamError names a stopped instance, so the dashboard can say how to go on.
+// A wrapped one follows an attempted change, whose message matters more.
+func writeRoamError(w http.ResponseWriter, status int, err error) {
+	if err == plugin.ErrRoamNotRunning {
+		writeCodedError(w, status, "plugins.roamNotRunning", err.Error(), nil)
+		return
+	}
+	writeError(w, status, err.Error())
 }
 
 func cancelRoamPreview(p *plugin.RoamPreview) {

@@ -89,7 +89,7 @@ func cmdNew(args []string) error {
 	} else {
 		cfg, err := config.Load()
 		if err != nil {
-			return fmt.Errorf("failed to load config: %w (run 'skillshare init' first)", err)
+			return fmt.Errorf("failed to load config: %w", err)
 		}
 		sourceDir = cfg.EffectiveSkillsSource()
 	}

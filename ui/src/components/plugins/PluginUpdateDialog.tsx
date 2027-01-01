@@ -12,6 +12,7 @@ import IconButton from '../IconButton';
 import ProgressBar from '../ProgressBar';
 import { plural, useT } from '../../i18n';
 import { shortenPath } from '../../lib/paths';
+import { targetDisplay } from '../../lib/targetDisplay';
 import { keyedMessage } from './outcomeText';
 import { AddedComponents, PluginTile, Toggle, VersionChange } from './PluginList';
 import {
@@ -24,6 +25,7 @@ import {
   type UpdatePick,
 } from './pluginsFlow';
 import { UnchangedRuns } from './PluginRuns';
+import { roamMove, roamSourceText, type RoamSource } from './roamCommand';
 
 interface Props {
   open: boolean;
@@ -36,7 +38,11 @@ interface Props {
   batch: BatchItem[] | null;
   busy: boolean;
   isPi: (name: string) => boolean;
-  onUpdate: (picks: UpdatePick[]) => void;
+  /** What the check found for Pi Roam's sources, which are updated whole and are in no inventory. */
+  roam: Record<'updates' | 'inRoam' | 'manageable' | 'unchecked', RoamSource[]>;
+  onUpdate: (picks: UpdatePick[], sources: RoamSource[]) => void;
+  /** Open a Pi Roam source, where Skillshare can start managing it. */
+  onRoamManage: (source: string) => void;
   /** Switch an import to the plugin's source, which its Agent's marketplace left unchecked. */
   onManage: (name: string, target: PluginTarget) => void;
   onStop: () => void;
@@ -52,7 +58,9 @@ export default function PluginUpdateDialog({
   batch,
   busy,
   isPi,
+  roam,
   onUpdate,
+  onRoamManage,
   onManage,
   onStop,
   onClose,
@@ -60,7 +68,7 @@ export default function PluginUpdateDialog({
   const t = useT();
   const changes = plan?.changes ?? [];
   const pluginTargets = targetMap(inventory.targetDefinitions);
-  const label = (target: string) => pluginTargets[target]?.label ?? target;
+  const label = (target: string) => pluginTargets[target]?.label ?? targetDisplay(target);
   // Only what is still behind and can be updated from here gets a tick; an update applied since the check took its Agent off.
   const found = changes.filter(
     (c) =>
@@ -75,14 +83,16 @@ export default function PluginUpdateDialog({
     {
       title: t('plugins.updateDialog.blockedTitle'),
       rows: blocked,
+      sources: roam.unchecked,
       tag: <span className="ss-tag bad">{t('plugins.blocked')}</span>,
     },
     {
       title: t('plugins.updateDialog.unverifiedTitle'),
       rows: unverified,
+      sources: roam.inRoam,
       tag: <span className="ss-tag warn">{t('plugins.unverified')}</span>,
     },
-  ].filter((g) => g.rows.length > 0);
+  ].filter((g) => g.rows.length + g.sources.length > 0);
   const idle = changes
     .filter((c) => c.action === 'noop' && !c.guidance)
     .map((c) => ({
@@ -106,7 +116,11 @@ export default function PluginUpdateDialog({
           inventory={inventory}
           isPi={isPi}
           label={label}
-          onRetry={(item) => onUpdate([{ name: item.name, targets: item.failed ?? item.targets }])}
+          onRetry={(item) =>
+            item.roam
+              ? onUpdate([], [item.roam])
+              : onUpdate([{ name: item.name, targets: item.failed ?? item.targets }], [])
+          }
           onStop={onStop}
           onClose={onClose}
         />
@@ -114,6 +128,7 @@ export default function PluginUpdateDialog({
         <Picking
           key={plan?.revision}
           names={names}
+          sources={roam.updates}
           attention={others.length > 0}
           current={others.length === 0 ? new Set(idle.map((r) => r.name)).size : 0}
           inventory={inventory}
@@ -133,7 +148,7 @@ export default function PluginUpdateDialog({
           {others.map((g) => (
             <div key={g.title} className="flex flex-col gap-2">
               <span className="text-xs font-medium text-ink-3">
-                {g.title} · {g.rows.length}
+                {g.title} · {g.rows.length + g.sources.length}
               </span>
               <div className="ss-list">
                 {g.rows.map((c) => {
@@ -182,6 +197,31 @@ export default function PluginUpdateDialog({
                     </div>
                   );
                 })}
+                {g.sources.map((s) => (
+                  <div key={s.source} className="ss-r">
+                    <AgentTile target="pi-roam" />
+                    <RoamSourceText source={s} />
+                    {roam.manageable.includes(s) && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="shrink-0"
+                        disabled={busy}
+                        onClick={() => onRoamManage(s.source)}
+                      >
+                        <ArrowRightLeft size={14} />
+                        {t('plugins.roamManage')}
+                      </Button>
+                    )}
+                    {/* Blocked: the new version does not fit this Pi Roam. */}
+                    {s.update?.result.kind === 'blocked' && (
+                      <span className="ss-tag bad">{t('plugins.blocked')}</span>
+                    )}
+                    {s.update?.result.kind === 'failed' && (
+                      <span className="ss-tag warn">{t('plugins.unverified')}</span>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           ))}
@@ -190,11 +230,32 @@ export default function PluginUpdateDialog({
             runs={idle}
             isPi={isPi}
             versions
-            expanded={names.length === 0 && others.length === 0 ? { label } : undefined}
+            expanded={
+              names.length + roam.updates.length === 0 && others.length === 0
+                ? { label }
+                : undefined
+            }
           />
         </Picking>
       )}
     </DialogShell>
+  );
+}
+
+/** A Pi Roam source, its version change, and every plugin an update of it touches. */
+function RoamSourceText({ source }: { source: RoamSource }) {
+  const { title, detail } = roamSourceText(source);
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-h-[34px] flex-wrap items-center gap-2">
+        <span className="font-mono font-semibold" title={source.source}>
+          {title}
+        </span>
+        <span className="text-[13px] text-ink-2">Pi Roam</span>
+        <VersionChange {...roamMove(source)} />
+      </span>
+      <span className="text-xs text-ink-3 [overflow-wrap:anywhere]">{detail}</span>
+    </span>
   );
 }
 
@@ -246,6 +307,7 @@ function Hero({
 
 function Picking({
   names,
+  sources,
   attention,
   current,
   found,
@@ -257,6 +319,8 @@ function Picking({
   children,
 }: {
   names: string[];
+  /** Pi Roam's sources with an update. */
+  sources: RoamSource[];
   attention: boolean;
   /** How many plugins are up to date, when that is all the check found. */
   current: number;
@@ -264,7 +328,7 @@ function Picking({
   inventory: PluginInventory;
   label: (target: string) => string;
   busy: boolean;
-  onUpdate: (picks: UpdatePick[]) => void;
+  onUpdate: (picks: UpdatePick[], sources: RoamSource[]) => void;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -278,10 +342,16 @@ function Picking({
   const picks: UpdatePick[] = names
     .map((name) => ({ name, targets: pickedOf(name) }))
     .filter((p) => p.targets.length > 0);
-  const all = picks.length === names.length;
-  const agents = picks.reduce((n, p) => n + p.targets.length, 0);
-  const setAll = (on: boolean) =>
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const pickedSources = sources.filter((s) => !unticked.includes(s.source));
+  const total = names.length + sources.length;
+  const count = picks.length + pickedSources.length;
+  const all = count === total;
+  const agents = picks.reduce((n, p) => n + p.targets.length, pickedSources.length);
+  const setAll = (on: boolean) => {
     setPicked(Object.fromEntries(names.map((name) => [name, on ? targetsOf(name) : []])));
+    setUnticked(on ? [] : sources.map((s) => s.source));
+  };
   const toggle = (name: string, target: PluginTarget, on: boolean) =>
     setPicked((prev) => ({
       ...prev,
@@ -289,10 +359,10 @@ function Picking({
     }));
   return (
     <>
-      {names.length > 0 ? (
+      {total > 0 ? (
         <Hero
           icon={<CircleArrowUp size={20} />}
-          title={t(plural('plugins.updateDialog.available', names.length), { count: names.length })}
+          title={t(plural('plugins.updateDialog.available', total), { count: total })}
           sub={t('plugins.updateDialog.pickHelp')}
           busy={busy}
           onClose={onClose}
@@ -320,18 +390,18 @@ function Picking({
         />
       )}
       <div className="db flex flex-col gap-4 overflow-y-auto">
-        {names.length > 0 && (
+        {total > 0 && (
           <div className="ss-list">
             <div className="ss-gh gap-3">
               <Checkbox
                 size="sm"
                 label={t('plugins.updateDialog.selectAll')}
                 checked={all}
-                indeterminate={!all && picks.length > 0}
+                indeterminate={!all && count > 0}
                 onChange={setAll}
               />
               <span className="text-xs text-ink-3">
-                {t('plugins.updateDialog.selected', { count: picks.length, total: names.length })} ·{' '}
+                {t('plugins.updateDialog.selected', { count, total })} ·{' '}
                 {t(plural('plugins.updateDialog.agents', agents), { count: agents })}
               </span>
             </div>
@@ -404,20 +474,37 @@ function Picking({
                 </div>
               );
             })}
+            {sources.map((s) => (
+              <div key={s.source} className="ss-r items-start py-3">
+                <span className="flex h-[34px] flex-none items-center gap-3">
+                  <Checkbox
+                    size="sm"
+                    hideLabel
+                    label={roamSourceText(s).title}
+                    checked={!unticked.includes(s.source)}
+                    onChange={(on) =>
+                      setUnticked((prev) =>
+                        on ? prev.filter((x) => x !== s.source) : [...prev, s.source],
+                      )
+                    }
+                  />
+                  <AgentTile target="pi-roam" />
+                </span>
+                <RoamSourceText source={s} />
+              </div>
+            ))}
           </div>
         )}
         {children}
       </div>
       <div className="df">
-        {names.length > 0 ? (
+        {total > 0 ? (
           <>
             <Button variant="ghost" disabled={busy} onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button disabled={busy || picks.length === 0} onClick={() => onUpdate(picks)}>
-              {t(plural('plugins.updateDialog.updateSelected', picks.length), {
-                count: picks.length,
-              })}
+            <Button disabled={busy || count === 0} onClick={() => onUpdate(picks, pickedSources)}>
+              {t(plural('plugins.updateDialog.updateSelected', count), { count })}
             </Button>
           </>
         ) : (
@@ -478,6 +565,7 @@ function Running({
   const failed = batch.filter((i) => i.status === 'failed').length;
   const settled = batch.filter((i) => i.status !== 'waiting' && i.status !== 'running').length;
   const current = batch.find((i) => i.status === 'running');
+  const title = (item: BatchItem) => (item.roam ? roamSourceText(item.roam).title : item.name);
   const status = (item: BatchItem) => {
     if (item.status === 'running')
       return <BusyStatus>{t('plugins.updateDialog.updating')}</BusyStatus>;
@@ -510,7 +598,7 @@ function Running({
               })}
               {current && (
                 <span className="ml-3 font-mono text-[14px] font-medium text-ink-2">
-                  {current.name}
+                  {title(current)}
                 </span>
               )}
             </>
@@ -561,15 +649,19 @@ function Running({
                 className={`ss-r items-start ${{ failed: 'bg-bad-bg', running: 'updating', waiting: 'dim', done: 'flash', skipped: '' }[item.status]}`}
               >
                 <span className="mt-0.5 inline-flex">
-                  <PluginTile
-                    inventory={inventory}
-                    name={item.name}
-                    kind={isPi(item.name) ? 'pi' : isHerdr(item.name) ? 'herdr' : undefined}
-                  />
+                  {item.roam ? (
+                    <AgentTile target="pi-roam" />
+                  ) : (
+                    <PluginTile
+                      inventory={inventory}
+                      name={item.name}
+                      kind={isPi(item.name) ? 'pi' : isHerdr(item.name) ? 'herdr' : undefined}
+                    />
+                  )}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="nm truncate font-mono" title={item.name}>
-                    {item.name}
+                    {title(item)}
                   </span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <AgentProgress item={item} label={label} />
