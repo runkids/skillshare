@@ -688,6 +688,7 @@ describe('A tool that is not a target', () => {
         target('codex'),
         target('zed', { rider_of: 'universal', rider_path: '~/.agents/skills' }),
       ],
+      file_links: true,
     });
   });
 
