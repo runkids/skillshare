@@ -236,7 +236,14 @@
     transition: background-color 0.15s;
   }
   /* The knob slides rather than jumps: on moves it the track's inner width minus the knob's, mixed half
-   that. Mixed centers by transform too, so a change between any two states is one slide. */
+   that. Mixed centers by transform too, so a change between any two states is one slide. A transform has
+   no reading direction, so the nearest `dir` gives the sign: a picture kept left-to-right still slides right. */
+  [dir='ltr'] {
+    --sw-way: 1;
+  }
+  [dir='rtl'] {
+    --sw-way: -1;
+  }
   .ss-sw i {
     transition:
       transform 0.37s var(--spring),
@@ -248,16 +255,16 @@
     }
   }
   .ss-sw.on i {
-    transform: translateX(14px);
+    transform: translateX(calc(var(--sw-way, 1) * 14px));
   }
   :root[data-theme='playful'] .ss-sw.on i {
-    transform: translateX(16px);
+    transform: translateX(calc(var(--sw-way, 1) * 16px));
   }
   .ss-sw.mix i {
-    transform: translateX(7px);
+    transform: translateX(calc(var(--sw-way, 1) * 7px));
   }
   :root[data-theme='playful'] .ss-sw.mix i {
-    transform: translateX(8px);
+    transform: translateX(calc(var(--sw-way, 1) * 8px));
   }
   .ss-sw:disabled {
     opacity: 0.42;

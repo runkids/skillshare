@@ -189,9 +189,13 @@ export default function ProjectsPage() {
                       </span>
                     )}
                   </span>
-                  <span className="truncate font-mono text-[12px] text-ink-3" title={p.path}>
+                  <bdi
+                    dir="ltr"
+                    className="max-w-full self-start truncate font-mono text-[12px] text-ink-3"
+                    title={p.path}
+                  >
                     {shortenHome(p.path)}
-                  </span>
+                  </bdi>
                 </span>
                 {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
                 <span className="order-last flex w-full items-center gap-3 pl-[42px] @4xl:order-none @4xl:w-auto @4xl:shrink-0 @4xl:pl-0">
@@ -238,9 +242,13 @@ export default function ProjectsPage() {
                   <Folder size={16} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-mono text-[13px] font-semibold" title={c.root}>
+                  <bdi
+                    dir="ltr"
+                    className="max-w-full self-start truncate font-mono text-[13px] font-semibold"
+                    title={c.root}
+                  >
                     {shortenHome(c.root)}
-                  </span>
+                  </bdi>
                   <span className="truncate text-[12px] text-ink-3">
                     {t('projects.convert.from', { targets: c.targets.join(', ') })}
                   </span>

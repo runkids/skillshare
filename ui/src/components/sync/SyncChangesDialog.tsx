@@ -80,7 +80,7 @@ function Body({ open, onClose }: { open: SyncChangesTarget; onClose: () => void 
     <>
       <DialogHeader
         className="items-center"
-        title={open.title}
+        title={<bdi dir="ltr">{open.title}</bdi>}
         titleClassName="font-mono break-all"
         onClose={onClose}
       >
