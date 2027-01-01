@@ -214,11 +214,11 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
 	copies := loadCopyTracker(targetPath)
-	copies.useSource(sourcePath, shouldUseRelative(opts.ProjectRoot, sourcePath, targetPath))
 	outputs := extraOutputs(files, target.Flatten, spec.OutputExt)
 	copies.followNames(outputs, sourcePath, dryRun)
 	if !dryRun {
 		defer func() {
+			copies.recordRelative(sourcePath, shouldUseRelative(opts.ProjectRoot, sourcePath, targetPath))
 			if err := copies.save(); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
 			}
@@ -589,7 +589,6 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	// Compute once for entire batch — all files share the same source/target root.
 	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 	if copies != nil {
-		copies.useSource(sourcePath, relative)
 		copies.followNames(expected, sourcePath, dryRun)
 	}
 
@@ -681,6 +680,9 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		defer claimPreviewed(opts.previewed, sourcePath, at, EffectiveMode(target.Mode), "", force, files)
 	}
 	if copies != nil {
+		if !dryRun {
+			copies.recordRelative(sourcePath, relative)
+		}
 		empty := NewEmptyExtraSources(targetPath, sourcePath)
 		empty.force = force
 		removed, pruneErrors := pruneExtraMerge(sourcePath, targetPath, expected, mode == "merge", copies, empty, dryRun)

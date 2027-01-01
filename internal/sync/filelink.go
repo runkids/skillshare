@@ -76,7 +76,9 @@ func loadCopyTracker(dir string) *copyTracker {
 	if err != nil {
 		m = &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64)}
 	}
-	return &copyTracker{dir: dir, m: m}
+	t := &copyTracker{dir: dir, m: m}
+	t.followMove()
+	return t
 }
 
 // tracks reports whether rel is recorded as a copy, edited since or not.
@@ -172,23 +174,57 @@ func (t *copyTracker) followNames(expected map[string]bool, sourceDir string, re
 	}
 }
 
-// useSource gives what the extra at sourceDir recorded before its folder moved,
-// or under another spelling, its current path. With relative the manifest holds
-// that path relative to the target, as the links in a project are.
-func (t *copyTracker) useSource(sourceDir string, relative bool) {
-	stored := t.m.relativeDirs[sourceDir]
-	if relative {
-		t.m.storeRelative(sourceDir)
-	}
-	same := make(map[string]bool)
-	for key, dir := range t.m.SourceDirs {
-		if _, known := same[dir]; !known {
-			same[dir] = sameExtraSource(dir, sourceDir)
+// followMove gives the copies of a project that moved the current path of their
+// source folder. While the old one exists the target was copied, not moved, and
+// its copies count as another project's.
+func (t *copyTracker) followMove() {
+	for dir, rel := range maps.Clone(t.m.RelativeDirs) {
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			continue
 		}
-		if same[dir] && (dir != sourceDir || relative != stored) {
+		moved := filepath.Join(utils.ResolveExisting(t.dir), filepath.FromSlash(rel))
+		t.m.RelativeDirs[moved] = rel
+		for key, d := range t.m.SourceDirs {
+			if d == dir {
+				t.m.SourceDirs[key] = moved
+				t.changed = true
+			}
+		}
+	}
+}
+
+// recordRelative gives what came from the extra at sourceDir one spelling of that
+// folder and, when relative is set, remembers how the target folder reaches it.
+func (t *copyTracker) recordRelative(sourceDir string, relative bool) {
+	rel := ""
+	if relative {
+		if r, err := filepath.Rel(utils.ResolveExisting(t.dir), utils.ResolveExisting(sourceDir)); err == nil {
+			rel = filepath.ToSlash(r)
+		}
+	}
+	own := make(map[string]bool)
+	dirs := make(map[string]string)
+	for key, dir := range t.m.SourceDirs {
+		if _, known := own[dir]; !known {
+			own[dir] = sameExtraSource(dir, sourceDir)
+		}
+		switch {
+		case !own[dir]:
+			if other, ok := t.m.RelativeDirs[dir]; ok {
+				dirs[dir] = other
+			}
+			continue
+		case dir != sourceDir:
 			t.m.SourceDirs[key] = sourceDir
 			t.changed = true
 		}
+		if rel != "" {
+			dirs[sourceDir] = rel
+		}
+	}
+	if !maps.Equal(dirs, t.m.RelativeDirs) {
+		t.m.RelativeDirs = dirs
+		t.changed = true
 	}
 }
 
@@ -410,7 +446,7 @@ func (t *copyTracker) freeLinkCopy(rel, sourceDir string) bool {
 	if converted || dir == "" || !t.owns(rel) {
 		return false
 	}
-	if utils.SameDir(dir, sourceDir) {
+	if sameExtraSource(dir, sourceDir) {
 		return true
 	}
 	// The source may be on a drive that is not connected, and this the only copy.
