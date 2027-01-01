@@ -550,3 +550,35 @@ func TestCopyBrokenLinkKeepsName(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSyncSkillTarget_SerializesCopyWriters(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	source, skills := skillRunSource(t)
+	target := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: t.TempDir()}}}
+	started, release := make(chan struct{}), make(chan struct{})
+	first, second := make(chan SkillTargetResult, 1), make(chan SkillTargetResult, 1)
+	go func() {
+		first <- SyncSkillTarget(target, skills, SkillRunOptions{Source: source, OnProgress: func(int, int, string) {
+			close(started)
+			<-release
+		}})
+	}()
+	select {
+	case <-started:
+	case r := <-first:
+		t.Fatalf("first copy never started: %+v", r)
+	}
+	go func() { second <- SyncSkillTarget(target, skills, SkillRunOptions{Source: source}) }()
+	select {
+	case r := <-second:
+		close(release)
+		<-first
+		t.Fatalf("second writer did not wait: %+v", r)
+	case <-time.After(250 * time.Millisecond):
+		close(release)
+	}
+	a, b := <-first, <-second
+	if a.Err != nil || b.Err != nil || len(b.KeptLocal) != 0 {
+		t.Fatalf("first: %+v, second: %+v", a, b)
+	}
+}
