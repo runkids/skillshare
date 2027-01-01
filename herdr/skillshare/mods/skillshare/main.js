@@ -1141,38 +1141,40 @@ export default class Skillshare extends View {
   }
 
   // Install: a URL (or a recent source), the repo's skills to pick when it has several, then
-  // progress: download (the discovery clone), audit (skillshare audit on that clone, so a block
-  // can show its findings before anything is written), install.
+  // progress: plan (skillshare install --dry-run --json, which returns the resolved clone URL
+  // and branch), audit (skillshare audit on a temp clone of that version, so a block can show
+  // its findings before anything is written), install.
   installNext(cx) {
     const p = blockProps() ?? {}, source = this.url.value().trim();
     if (!source || this.discovering) return;
-    const target = cloneUrl(source);
-    if (!target) { this.error = "That doesn't look like a repository: try owner/repo or a git URL."; cx.notify(); return; }
     this.dropClone(p);
     this.discovering = true; this.error = null; cx.notify();
     cx.spawn(async (cx) => {
       const { job } = machineIO(cx);
-      const r = await job([source, target.url, target.branch ?? "", flag(this.scope)], {
+      const r = await job([source, flag(this.scope)], {
         on: p.on, cwd: this.scope === "project" ? p.project : null, script: DISCOVER,
       });
       this.discovering = false;
-      const { dir, choices, error } = parseDiscover(r.stdout);
-      this.dir = dir; this.source = source;
+      const plan = parseDiscover(r.stdout);
+      this.dir = plan.dir; this.source = source;
       if (this.closed) { this.dropClone(p); return; }
-      if (r.code !== 0 || error) {
+      if (r.code !== 0 || plan.error) {
         this.dropClone(p);
-        this.error = r.code !== 0 ? (lastLine(r.stderr) || error || "Could not read the repository") : error;
+        this.error = r.code !== 0 ? (lastLine(r.stderr) || plan.error || "Could not read the repository") : plan.error;
         cx.notify(); return;
       }
-      if (!choices.length) { this.dropClone(p); this.error = "No installable skills in this repository."; cx.notify(); return; }
-      if (choices.length === 1) return this.startInstall(cx, choices, null);
-      this.found = choices; this.picked = new Set(); this.step = "pick"; cx.notify();
+      if (!plan.choices.length) { this.dropClone(p); this.error = "No installable skills in this repository."; cx.notify(); return; }
+      const fallback = cloneUrl(source);
+      this.target = plan.cloneUrl ? { url: plan.cloneUrl, branch: plan.branch } : (fallback ? { url: fallback.url, branch: fallback.branch ?? "" } : null);
+      if (plan.choices.length === 1) return this.startInstall(cx, plan.choices, null);
+      this.found = plan.choices; this.picked = new Set(); this.step = "pick"; cx.notify();
     });
   }
 
   dropClone(p) {
     if (this.dir) sh('rm -rf "$1"', [this.dir], p.on);
     this.dir = null;
+    this.target = null;
   }
 
   startInstall(cx, picks, skills) {
@@ -1196,10 +1198,10 @@ export default class Skillshare extends View {
       try {
         if (pr.at === 1) {
           const folders = pr.picks.map((x) => x.path).filter(Boolean);
-          const a = folders.length && this.dir
-            ? parseAudit((await job([this.dir, flag(this.scope), ...folders], { ...opt, script: AUDIT })).stdout, this.dir)
+          const a = folders.length && this.target
+            ? parseAudit((await job([this.target.url, this.target.branch ?? "", flag(this.scope), ...folders], { ...opt, script: AUDIT })).stdout)
             : { unknown: true, blocked: [], findings: [] };
-          if (this.prog !== pr || !this.dir) return; // closed or restarted while auditing: install nothing
+          if (this.prog !== pr || this.closed) return; // closed or restarted while auditing: install nothing
           if (a.blocked.length) { pr.blocked = a; cx.notify(); return; }
           pr.at = 2; cx.notify();
         }

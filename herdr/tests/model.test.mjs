@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, inSyncPage, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, needsLook, waitsForSync, READ_EXTRA, toggleLook } from "../skillshare/mods/skillshare/model.js";
+import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, inSyncPage, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, AUDIT, needsLook, waitsForSync, READ_EXTRA, toggleLook } from "../skillshare/mods/skillshare/model.js";
 import { VERSION } from "../skillshare/mods/skillshare/version.js";
 
 test("git status reads branch, ahead/behind and files", () => {
@@ -317,9 +317,17 @@ test("a path inside a repo names a single skill", () => {
   assert.equal(cloneUrl("github.com/o/r/skills/x").single, true);
 });
 
-test("discovery uses CLI install names and paths, including root skills", () => {
+test("discovery uses CLI install names, paths, and resolved clone info, including root skills", () => {
   const choices = [{ name: "custom-tool", path: "skills" }, { name: "root", path: "." }];
-  assert.deepEqual(parseDiscover(`@dir /tmp/x\n${JSON.stringify({ planned: choices })}`), { dir: "/tmp/x", choices, error: null });
+  assert.deepEqual(
+    parseDiscover(JSON.stringify({ planned: choices, clone_url: "https://gitlab.com/org/sub/skills.git", branch: "feat/new" })),
+    { dir: null, choices, cloneUrl: "https://gitlab.com/org/sub/skills.git", branch: "feat/new", error: null },
+  );
+  // Older CLI output without clone_url/branch still parses cleanly.
+  assert.deepEqual(
+    parseDiscover(`@dir /tmp/x\n${JSON.stringify({ planned: choices })}`),
+    { dir: "/tmp/x", choices, cloneUrl: "", branch: "", error: null },
+  );
 });
 
 test("discovery requires CLI plans and rejects ambiguous install names", () => {
@@ -369,25 +377,41 @@ test("a tree URL names the skill folder inside the repo", () => {
   assert.deepEqual([c.path, c.branch], ["skills/x", "dev"]);
 });
 
-test("discovery script asks the scoped CLI for its plan, never scans the clone", (t) => {
+test("discovery asks the scoped CLI for its plan and resolved clone target without cloning first", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "ss-discover-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(join(dir, "git"), '#!/bin/sh\nfor last; do :; done\nmkdir -p "$last"\nprintf "%s\\n" "$@" >"$HOME/git-args"\n', { mode: 0o755 });
-  writeFileSync(join(dir, "skillshare"), '#!/bin/sh\nprintf "%s\\n" "$@" >"$HOME/cli-args"\npwd >"$HOME/cwd"\nprintf \'%s\\n\' \'{"planned":[{"name":"custom-tool","path":"packs/skills"}]}\'\nexit "${CLI_EXIT:-0}"\n', { mode: 0o755 });
+  writeFileSync(join(dir, "git"), '#!/bin/sh\necho unexpected git call >&2\nexit 99\n', { mode: 0o755 });
+  writeFileSync(join(dir, "skillshare"), '#!/bin/sh\nprintf "%s\\n" "$@" >"$HOME/cli-args"\npwd >"$HOME/cwd"\nprintf \'%s\\n\' \'{"planned":[{"name":"review","path":"skills/review"}],"clone_url":"https://github.com/team/skills.git","branch":"feat/new"}\'\nexit "${CLI_EXIT:-0}"\n', { mode: 0o755 });
   const env = { ...process.env, HOME: dir, TMPDIR: dir, PATH: `${dir}:${process.env.PATH}` };
   for (const scope of ["-g", "-p"]) {
-    const r = spawnSync("sh", ["-c", DISCOVER, "test", dir, "o/r/tree/dev/packs", "https://github.com/o/r.git", "dev", scope], { env, encoding: "utf8" });
+    const r = spawnSync("sh", ["-c", DISCOVER, "test", dir, "team/skills/skills/review", scope], { env, encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);
     const result = parseDiscover(r.stdout);
-    assert.deepEqual(result.choices, [{ name: "custom-tool", path: "packs/skills" }]);
-    assert.ok(existsSync(join(result.dir, "r")));
+    assert.deepEqual(result.choices, [{ name: "review", path: "skills/review" }]);
+    assert.equal(result.cloneUrl, "https://github.com/team/skills.git");
+    assert.equal(result.branch, "feat/new");
     assert.equal(readFileSync(join(dir, "cwd"), "utf8").trim(), dir);
-    assert.deepEqual(readFileSync(join(dir, "cli-args"), "utf8").trim().split("\n"), ["install", "o/r/tree/dev/packs", "--dry-run", "--json", "--kind", "skill", scope]);
-    assert.ok(readFileSync(join(dir, "git-args"), "utf8").includes("-b\ndev\n"));
+    assert.deepEqual(readFileSync(join(dir, "cli-args"), "utf8").trim().split("\n"), ["install", "team/skills/skills/review", "--dry-run", "--json", "--kind", "skill", scope]);
   }
-  const failed = spawnSync("sh", ["-c", DISCOVER, "test", dir, "o/r", "url", "", "-g"], { env: { ...env, CLI_EXIT: "1" }, encoding: "utf8" });
+  const failed = spawnSync("sh", ["-c", DISCOVER, "test", dir, "o/r", "-g"], { env: { ...env, CLI_EXIT: "1" }, encoding: "utf8" });
   assert.equal(failed.status, 1);
-  assert.ok(parseDiscover(failed.stdout).dir);
+});
+
+test("audit clones the resolved URL and branch, strips temp dir prefix, and cleans up", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ss-audit-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "git"), '#!/bin/sh\nfor last; do :; done\nmkdir -p "$last"\nprintf "%s\\n" "$@" >"$HOME/git-args"\n', { mode: 0o755 });
+  writeFileSync(join(dir, "skillshare"), '#!/bin/sh\nprintf \'%s\\n\' "{\\"results\\":[{\\"skillName\\":\\"review\\",\\"isBlocked\\":true,\\"findings\\":[{\\"severity\\":\\"HIGH\\",\\"pattern\\":\\"p\\",\\"file\\":\\"$2/SKILL.md\\",\\"line\\":1}]}]}"\n', { mode: 0o755 });
+  const env = { ...process.env, HOME: dir, TMPDIR: dir, PATH: `${dir}:${process.env.PATH}` };
+  const r = spawnSync("sh", ["-c", AUDIT, "test", dir, "https://gitlab.com/org/skills.git", "v1", "-g", "skills/review"], { env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(readFileSync(join(dir, "git-args"), "utf8").includes("-b\nv1\nhttps://gitlab.com/org/skills.git\n"));
+  const m = /^@dir ([^\n]+)\n/.exec(r.stdout);
+  assert.ok(m, r.stdout);
+  assert.equal(existsSync(m[1]), false, "audit temp dir should be removed on exit");
+  const a = parseAudit(r.stdout);
+  assert.deepEqual(a.blocked, ["review"]);
+  assert.equal(a.findings[0].file, "skills/review/SKILL.md");
 });
 
 test("discovery keeps the clone folder available when a preview fails", () => {

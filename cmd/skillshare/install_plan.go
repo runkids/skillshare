@@ -32,6 +32,10 @@ func (s *installLogSummary) planSkills(source *install.Source, skills []install.
 	if !s.DryRun {
 		return
 	}
+	if source != nil && source.IsGit() {
+		s.CloneURL = source.CloneURL
+		s.Branch = source.Branch
+	}
 	s.PlannedSkills = make([]installPlannedSkill, 0, len(skills))
 	for _, skill := range skills {
 		s.PlannedSkills = append(s.PlannedSkills, installPlannedSkill{Name: skill.Name, Path: plannedPath(source, skill.Path)})
