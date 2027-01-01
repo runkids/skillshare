@@ -12,6 +12,7 @@ import type {
   SharedInstructionsTarget,
 } from '../../api/client';
 import { I18nProvider } from '../../i18n';
+import en from '../../i18n/locales/en.json';
 import { ToastProvider } from '../Toast';
 import SharedInstructions from './SharedInstructions';
 
@@ -43,10 +44,10 @@ vi.mock('../../api/client', async (load) => {
         content: `# ${name}\n`,
       })),
       createSharedInstructions: vi.fn().mockResolvedValue({ success: true, path: '' }),
-      assignSharedInstructions: vi.fn(),
       previewSharedAssign: vi.fn(),
       applySharedAssign: vi.fn().mockResolvedValue({ success: true, errors: [] }),
       restoreSharedInstructions: vi.fn(),
+      getSharedRestorePreview: vi.fn(),
       getLocationRestorePreview: vi.fn(),
       removeInstructionLocation: vi.fn(),
       resolveSharedInstructions: vi.fn().mockResolvedValue({ success: true }),
@@ -111,8 +112,7 @@ describe('Other locations', () => {
     });
     renderAt('/extras?tab=instructions&file=personal');
 
-    await userEvent.click(await screen.findByRole('button', { name: /notes/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Collect into personal' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep the edit' }));
     await userEvent.click(
       within(await screen.findByRole('dialog', { name: /personal/ })).getByRole('button', {
         name: 'Collect into personal',
@@ -163,65 +163,94 @@ const serve = (...targets: SharedInstructionsTarget[]) =>
     file_links: true,
   });
 
-describe('Turning a target on or off', () => {
+describe('Choosing who reads a file', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // jsdom has none, and the mode picker calls it on its focused option.
-    HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
+      kind: 'content',
+      path: '',
+      content: '',
+      current: '',
+      drift: false,
+    });
   });
 
-  const openAdd = async () =>
-    userEvent.click(await screen.findByRole('button', { name: 'Add targets' }));
-  const addButton = (name: string) =>
-    screen.findByRole('button', { name: new RegExp(`^Let ${name} read personal`) });
-  const add = async (name: string) => {
-    await openAdd();
-    await userEvent.click(await addButton(name));
+  const reads = (mode: InstructionsMode, name = 'personal') => ({ name, mode, status: 'synced' });
+  const open = async () =>
+    userEvent.click(await screen.findByRole('button', { name: 'Choose targets' }));
+  const row = async (name: string) => within(await screen.findByRole('group', { name }));
+  const tick = async (name: string) =>
+    userEvent.click((await row(name)).getByRole('checkbox', { name: new RegExp(`^${name}`) }));
+  const openFile = async (name: string) =>
+    userEvent.click((await row(name)).getByRole('button', { name: `More settings for ${name}` }));
+  const apply = async () => {
+    const button = screen.getByRole('button', { name: 'Apply' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
   };
-  /** Opens a label and gives what is in it. */
-  const openLabel = async (name: string) => {
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
-    return within(await screen.findByRole('dialog', { name }));
-  };
-  /** The dialog in front; the list to add from can stay open behind it. */
-  const modal = () =>
-    waitFor(() => {
-      const el = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
-      expect(el).not.toBeNull();
-      return within(el!);
-    });
 
-  it('writes nothing before the confirm, then sends the token of the preview on screen', async () => {
+  it('writes nothing before Apply, then sends the token of the preview on screen', async () => {
     let second!: (p: InstructionsPreview) => void;
     vi.mocked(api.previewSharedAssign).mockImplementation((_t, _e, mode) =>
       mode === 'symlink'
         ? new Promise((resolve) => (second = resolve))
         : Promise.resolve(preview('keep-token', 'prepend')),
     );
+    serve(target('codex', { import: true }), target('gemini'));
+    renderAt('/extras?tab=instructions');
+    await open();
+    await tick('codex');
+    await tick('gemini');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
+
+    // The preview of the other choice is still on its way: the one that came is not for it.
+    await userEvent.click(screen.getAllByRole('checkbox', { name: 'Keep its own content' })[1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(api.applySharedAssign).not.toHaveBeenCalled();
+
+    // Applying the second asks for its preview once more.
+    const shown = second;
+    vi.mocked(api.previewSharedAssign).mockResolvedValue(preview('replace-token', 'symlink'));
+    shown(preview('replace-token', 'symlink'));
+    await apply();
+    await waitFor(() =>
+      expect(vi.mocked(api.applySharedAssign).mock.calls).toEqual([
+        [['codex'], ['personal'], 'import', 'keep-token'],
+        [['gemini'], ['personal'], 'symlink', 'replace-token'],
+      ]),
+    );
+  });
+
+  it('says a file is backed up first once its own content is not kept', async () => {
+    vi.mocked(api.previewSharedAssign).mockImplementation((_t, _e, mode) =>
+      Promise.resolve(preview(`${mode}-token`, mode!)),
+    );
     serve(target('gemini'));
     renderAt('/extras?tab=instructions');
-    await add('gemini');
-    const dialog = await modal();
-    const connect = dialog.getByRole('button', { name: 'Connect' });
-    await waitFor(() => expect(connect).toBeEnabled());
+    await open();
+    await tick('gemini');
+    const keep = await screen.findByRole('checkbox', { name: 'Keep its own content' });
+    const line = en['instructions.who.backup'];
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+    await userEvent.click(keep);
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
 
-    // The preview of the other choice is still on its way: the one on screen is not for it.
-    await userEvent.click(dialog.getByRole('radio', { name: /Use the shared one/ }));
-    await userEvent.click(connect);
-    expect(api.applySharedAssign).not.toHaveBeenCalled();
-    expect(api.assignSharedInstructions).not.toHaveBeenCalled();
-
-    second(preview('replace-token', 'symlink'));
-    await waitFor(() => expect(connect).toBeEnabled());
-    await userEvent.click(connect);
-    await waitFor(() =>
-      expect(api.applySharedAssign).toHaveBeenCalledWith(
-        ['gemini'],
-        ['personal'],
-        'symlink',
-        'replace-token',
-      ),
-    );
+  it('names the folders a file is also written to', async () => {
+    vi.mocked(api.listSharedInstructions).mockResolvedValue({
+      files: [
+        {
+          ...shared('personal'),
+          locations: [
+            { path: '/h/notes', file: '/h/notes/AGENTS.md', mode: 'symlink', status: 'linked' },
+          ],
+        },
+      ],
+      targets: [target('gemini')],
+      file_links: true,
+    });
+    renderAt('/extras?tab=instructions');
+    expect(await screen.findByText(/Also in: .*notes/)).toBeInTheDocument();
   });
 
   it('replaces a Goose file with a copy, since it ignores a link outside its folder', async () => {
@@ -230,12 +259,10 @@ describe('Turning a target on or off', () => {
     );
     serve(target('goose', { path: '/h/.config/goose/.goosehints' }));
     renderAt('/extras?tab=instructions');
-    await add('goose');
-    const dialog = await modal();
-    await userEvent.click(dialog.getByRole('radio', { name: /Use the shared one/ }));
-    const connect = dialog.getByRole('button', { name: 'Connect' });
-    await waitFor(() => expect(connect).toBeEnabled());
-    await userEvent.click(connect);
+    await open();
+    await tick('goose');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Keep its own content' }));
+    await apply();
     await waitFor(() =>
       expect(api.applySharedAssign).toHaveBeenCalledWith(
         ['goose'],
@@ -246,86 +273,157 @@ describe('Turning a target on or off', () => {
     );
   });
 
-  it('adds a second file as a block when the target keeps its own content', async () => {
-    vi.mocked(api.assignSharedInstructions).mockResolvedValue({ success: true, errors: [] });
-    serve(target('gemini', { assigned: [{ name: 'team', mode: 'prepend', status: 'synced' }] }));
+  it('adds a second file beside the one a target reads already', async () => {
+    vi.mocked(api.previewSharedAssign).mockResolvedValue(preview('both', 'prepend'));
+    serve(target('gemini', { assigned: [reads('prepend', 'team')] }));
     renderAt('/extras?tab=instructions');
-    await add('gemini');
+    await open();
+    await tick('gemini');
+    await apply();
     await waitFor(() =>
-      expect(api.assignSharedInstructions).toHaveBeenCalledWith(['gemini'], ['team', 'personal']),
+      expect(api.applySharedAssign).toHaveBeenCalledWith(
+        ['gemini'],
+        ['team', 'personal'],
+        'prepend',
+        'both',
+      ),
     );
   });
 
-  it('keeps what a target already has when several are connected at once, and skips one it cannot', async () => {
-    vi.mocked(api.assignSharedInstructions).mockResolvedValue({ success: true, errors: [] });
-    vi.mocked(api.previewSharedAssign).mockImplementation(([name]) =>
+  it('keeps what each target has when all are ticked, and says in its row why one was refused', async () => {
+    vi.mocked(api.previewSharedAssign).mockImplementation(([name], _e, mode) =>
       name === 'cursor'
         ? Promise.reject(new Error('RULES.md is not UTF-8'))
-        : Promise.resolve({ changes: [], token: 'reviewed' }),
+        : Promise.resolve(preview('reviewed', mode!, [name])),
     );
     serve(target('cursor'), target('gemini'), target('codex', { exists: false }));
     renderAt('/extras?tab=instructions');
-    await openAdd();
-    await userEvent.click(await screen.findByRole('button', { name: 'Add all' }));
-    const dialog = await modal();
-    await userEvent.click(dialog.getByRole('button', { name: 'Add all' }));
-    expect(await screen.findByText(/RULES\.md is not UTF-8/)).toBeInTheDocument();
-    expect(vi.mocked(api.applySharedAssign).mock.calls).toEqual([
-      [['gemini'], ['personal'], 'prepend', 'reviewed'],
-    ]);
-    expect(vi.mocked(api.assignSharedInstructions).mock.calls).toEqual([[['codex'], ['personal']]]);
+    await open();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'All' }));
+    await apply();
+    await waitFor(() => expect(api.applySharedAssign).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.applySharedAssign).mock.calls).toEqual(
+      expect.arrayContaining([
+        [['gemini'], ['personal'], 'prepend', 'reviewed'],
+        [['codex'], ['personal'], 'symlink', 'reviewed'],
+      ]),
+    );
+    expect(await (await row('cursor')).findByRole('alert')).toHaveTextContent('not UTF-8');
   });
 
-  it('changes how a target gets the file only after its preview is confirmed', async () => {
-    vi.mocked(api.previewSharedInstructionsMode).mockResolvedValue(
-      preview('mode-token', 'symlink'),
+  it('ticks only the targets the search shows', async () => {
+    vi.mocked(api.previewSharedAssign).mockImplementation(([name], _e, mode) =>
+      Promise.resolve(preview('found', mode!, [name])),
     );
+    serve(target('cursor'), target('gemini'));
+    renderAt('/extras?tab=instructions');
+    await open();
+    await userEvent.type(await screen.findByRole('searchbox'), 'gem');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'All' }));
+    await apply();
+    await waitFor(() =>
+      expect(vi.mocked(api.applySharedAssign).mock.calls).toEqual([
+        [['gemini'], ['personal'], 'prepend', 'found'],
+      ]),
+    );
+  });
+
+  it('goes to a refused row once, not again with every tick', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    vi.mocked(api.previewSharedAssign).mockImplementation(([name], _e, mode) =>
+      name === 'cursor'
+        ? Promise.reject(new Error('not UTF-8'))
+        : Promise.resolve(preview('ok', mode!, [name])),
+    );
+    serve(target('cursor'), target('gemini'), target('codex'));
+    renderAt('/extras?tab=instructions');
+    await open();
+    await tick('cursor');
+    await tick('gemini');
+    await apply();
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    await tick('codex');
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('on Escape clears the search or leaves a file first, and keeps the ticks', async () => {
+    vi.mocked(api.previewSharedAssign).mockResolvedValue(preview('kept', 'prepend'));
+    serve(target('gemini'), target('codex', { assigned: [reads('symlink')] }));
+    renderAt('/extras?tab=instructions');
+    await open();
+    await tick('gemini');
+    await userEvent.type(screen.getByRole('searchbox'), 'codex');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    await openFile('codex');
+    await screen.findByRole('button', { name: 'Back' });
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    expect((await row('gemini')).getByRole('checkbox', { name: /^gemini/ })).toBeChecked();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not pass off what another link leads to as the shared file', async () => {
+    vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
+      kind: 'content',
+      path: '',
+      content: '',
+      current: '# Elsewhere\n',
+      drift: false,
+    });
+    serve(target('gemini', { assigned: [{ ...reads('symlink'), status: 'drift' }] }));
+    renderAt('/extras?tab=instructions');
+    await open();
+    await openFile('gemini');
+    const file = within(await screen.findByRole('article'));
+    expect(file.getByText(/Elsewhere/)).toBeInTheDocument();
+    expect(file.queryByText(/personal/)).not.toBeInTheDocument();
+  });
+
+  it('draws no content where a folder is in the way of the file', async () => {
     serve(
-      target('gemini', { assigned: [{ name: 'personal', mode: 'prepend', status: 'synced' }] }),
+      target('gemini', {
+        assigned: [{ ...reads('symlink'), status: 'drift', reason: 'directory' }],
+      }),
     );
     renderAt('/extras?tab=instructions');
-    const label = await openLabel('gemini');
-    await userEvent.click(label.getByRole('combobox', { name: 'How gemini gets personal' }));
-    await userEvent.click(await screen.findByRole('option', { name: /symlink/ }));
-    const dialog = await modal();
-    expect(await dialog.findByText('# Mine')).toBeInTheDocument();
-    expect(api.setSharedInstructionsMode).not.toHaveBeenCalled();
+    await open();
+    await openFile('gemini');
+    expect(
+      within(await screen.findByRole('article')).queryByText(/personal/),
+    ).not.toBeInTheDocument();
+  });
 
-    await userEvent.click(dialog.getByRole('button', { name: 'Use symlink' }));
+  it('changes how a target gets the file only after Apply, with the token of its preview', async () => {
+    vi.mocked(api.previewSharedInstructionsMode).mockResolvedValue(preview('mode-token', 'append'));
+    serve(target('gemini', { assigned: [reads('prepend')] }));
+    renderAt('/extras?tab=instructions');
+    await open();
+    await openFile('gemini');
+    await userEvent.click(await screen.findByRole('radio', { name: 'At the end' }));
+    expect(api.setSharedInstructionsMode).not.toHaveBeenCalled();
+    await apply();
     await waitFor(() =>
       expect(api.setSharedInstructionsMode).toHaveBeenCalledWith(
         'personal',
         { target: 'gemini' },
-        'symlink',
+        'append',
         'mode-token',
       ),
     );
   });
 
-  it('restores only this file, after the confirm, with the token of the preview', async () => {
+  it('takes only this file away from a target that reads two', async () => {
     vi.mocked(api.previewSharedAssign).mockResolvedValue(
       preview('off-token', 'import', ['claude']),
     );
-    serve(
-      target('claude', {
-        import: true,
-        assigned: [
-          { name: 'team', mode: 'import', status: 'synced' },
-          { name: 'personal', mode: 'import', status: 'synced' },
-        ],
-      }),
-    );
+    serve(target('claude', { import: true, assigned: [reads('import', 'team'), reads('import')] }));
     renderAt('/extras?tab=instructions&file=personal');
-    const label = await openLabel('claude');
-    await userEvent.click(label.getByRole('button', { name: 'Stop reading this' }));
-    const restore = (await modal()).getByRole('button', {
-      name: 'Restore',
-    });
-    await waitFor(() => expect(restore).toBeEnabled());
-    expect(api.applySharedAssign).not.toHaveBeenCalled();
-    expect(api.restoreSharedInstructions).not.toHaveBeenCalled();
-
-    await userEvent.click(restore);
+    await open();
+    await tick('claude');
+    await apply();
     await waitFor(() =>
       expect(api.applySharedAssign).toHaveBeenCalledWith(
         ['claude'],
@@ -343,17 +441,14 @@ describe('Turning a target on or off', () => {
     );
     serve(target('gemini'));
     renderAt('/extras?tab=instructions');
-    await add('gemini');
-    const connect = (await modal()).getByRole('button', {
-      name: 'Connect',
-    });
-    await waitFor(() => expect(connect).toBeEnabled());
+    await open();
+    await tick('gemini');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
     vi.mocked(api.previewSharedAssign).mockResolvedValue(preview('new-token', 'prepend'));
-    await userEvent.click(connect);
+    await apply();
     await screen.findByRole('alert');
     expect(api.applySharedAssign).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(connect).toBeEnabled());
-    await userEvent.click(connect);
+    await apply();
     await waitFor(() =>
       expect(api.applySharedAssign).toHaveBeenLastCalledWith(
         ['gemini'],
@@ -364,176 +459,61 @@ describe('Turning a target on or off', () => {
     );
   });
 
-  describe('coming from the page of a target', () => {
-    const on = [{ name: 'personal', mode: 'copy', status: 'synced' } as const];
-    const all = () => [
-      target('universal', { assigned: on }),
-      target('warp', { same_as: 'universal' }),
-      target('gemini'),
-    ];
-
-    it('opens the label it is part of', async () => {
-      serve(...all());
-      renderAt('/extras?tab=instructions&target=warp');
-      expect(await screen.findByRole('dialog', { name: 'universal, warp' })).toBeInTheDocument();
+  it('does not write a later target that no longer matches its preview', async () => {
+    let later = false;
+    vi.mocked(api.previewSharedAssign).mockImplementation((targets) => {
+      const p = preview('token', 'import', targets);
+      if (later && targets[0] === 'codex') p.changes[0].before = '# Edited since\n';
+      return Promise.resolve(p);
     });
-
-    it('searches for it only the first time the list opens', async () => {
-      serve(...all());
-      renderAt('/extras?tab=instructions&target=gemini');
-      expect(await screen.findByRole('searchbox')).toHaveValue('gemini');
-      await userEvent.keyboard('{Escape}');
-      // Gone for good, not only on its way out.
-      await waitFor(() => expect(document.querySelector('[type="search"]')).toBeNull());
-      await openAdd();
-      expect(await screen.findByRole('searchbox')).toHaveValue('');
-    });
-
-    it('finds it in the list to add from when it does not read the file', async () => {
-      serve(...all());
-      renderAt('/extras?tab=instructions&target=gemini');
-      expect(await addButton('gemini')).toBeInTheDocument();
-    });
-  });
-
-  it('keeps the list open and ticks off a target that was added', async () => {
-    vi.mocked(api.assignSharedInstructions).mockResolvedValue({ success: true, errors: [] });
-    vi.mocked(api.previewSharedAssign).mockResolvedValue({ changes: [], token: 'none' });
-    serve(target('codex'), target('gemini'));
-    renderAt('/extras?tab=instructions');
-    await openAdd();
     serve(
-      target('codex', { assigned: [{ name: 'personal', mode: 'copy', status: 'synced' }] }),
-      target('gemini'),
+      target('claude', { import: true, assigned: [reads('import')] }),
+      target('codex', { import: true, assigned: [reads('import', 'team'), reads('import')] }),
     );
-    await userEvent.click(await addButton('codex'));
-    await waitFor(async () => expect(await addButton('codex')).toHaveAttribute('aria-disabled'));
-    expect(await addButton('gemini')).not.toHaveAttribute('aria-disabled');
+    renderAt('/extras?tab=instructions&file=personal');
+    await open();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'All' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
+    later = true;
+    await apply();
+    expect(await (await row('codex')).findByRole('alert')).toBeInTheDocument();
+    expect(vi.mocked(api.applySharedAssign).mock.calls).toEqual([
+      [['claude'], [], undefined, 'token'],
+    ]);
   });
 
-  it('finds a target that reads the file already and opens its label', async () => {
-    serve(
-      target('codex', { assigned: [{ name: 'personal', mode: 'copy', status: 'synced' }] }),
-      target('gemini'),
-    );
-    renderAt('/extras?tab=instructions');
-    await openAdd();
-    const list = within(await screen.findByRole('dialog', { name: 'Add targets' }));
-    expect(list.queryByRole('button', { name: 'codex' })).toBeNull();
-    await userEvent.type(list.getByRole('searchbox'), 'cod');
-    await userEvent.click(list.getByRole('button', { name: 'codex' }));
-    expect(await screen.findByRole('dialog', { name: 'codex' })).toBeInTheDocument();
-  });
-
-  it('links every name on a shared label to its own page', async () => {
-    serve(
-      target('universal', { assigned: [{ name: 'personal', mode: 'copy', status: 'synced' }] }),
-      target('warp', { same_as: 'universal' }),
-    );
-    renderAt('/extras?tab=instructions&target=warp');
-    const label = within(await screen.findByRole('dialog', { name: 'universal, warp' }));
-    expect(label.getByRole('link', { name: 'warp' })).toHaveAttribute(
-      'href',
-      '/targets/warp?tab=instructions',
-    );
-  });
-
-  it('moves the focus on when the label that had it goes', async () => {
-    vi.mocked(api.removeInstructionLocation).mockResolvedValue({ success: true });
-    vi.mocked(api.getLocationRestorePreview).mockResolvedValue({
-      kind: 'delete',
+  it('does not take a folder off when its file changed since the preview', async () => {
+    const file = (current: string) => ({
+      kind: 'delete' as const,
       path: '/h/notes/AGENTS.md',
       content: '',
-      current: '',
+      current,
       drift: false,
     });
-    const at = (locations: SharedInstructionsFile['locations']) =>
-      vi.mocked(api.listSharedInstructions).mockResolvedValue({
-        files: [{ ...shared('personal'), locations }],
-        targets: [target('gemini')],
-        file_links: true,
-      });
-    at([{ path: '/h/notes', file: '/h/notes/AGENTS.md', mode: 'symlink', status: 'synced' }]);
+    vi.mocked(api.getLocationRestorePreview).mockResolvedValue(file('# Old\n'));
+    vi.mocked(api.listSharedInstructions).mockResolvedValue({
+      files: [
+        {
+          ...shared('personal'),
+          locations: [
+            { path: '/h/notes', file: '/h/notes/AGENTS.md', mode: 'copy', status: 'synced' },
+          ],
+        },
+      ],
+      targets: [target('gemini')],
+      file_links: true,
+    });
     renderAt('/extras?tab=instructions');
-    await userEvent.click(
-      (await openLabel('/h/notes')).getByRole('button', { name: 'Stop reading this' }),
-    );
-    const dialog = await modal();
-    at([]);
-    await userEvent.click(await dialog.findByRole('button', { name: /restore/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add targets' })).toHaveFocus());
-    expect(api.removeInstructionLocation).toHaveBeenCalledWith('personal', '/h/notes');
+    await open();
+    await tick('/h/notes');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
+    vi.mocked(api.getLocationRestorePreview).mockResolvedValue(file('# Edited since\n'));
+    await apply();
+    expect(await (await row('/h/notes')).findByRole('alert')).toBeInTheDocument();
+    expect(api.removeInstructionLocation).not.toHaveBeenCalled();
   });
 
-  it('still finds a target when all of them read the file', async () => {
-    const reads = [{ name: 'personal', mode: 'symlink' as const, status: 'synced' }];
-    serve(target('gemini', { assigned: reads }), target('amp', { assigned: reads }));
-    renderAt('/extras?tab=instructions');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add targets' }));
-    const list = within(await screen.findByRole('dialog', { name: 'Add targets' }));
-    await userEvent.type(list.getByRole('searchbox'), 'gem');
-    await userEvent.click(list.getByRole('button', { name: 'gemini' }));
-    expect(await screen.findByRole('dialog', { name: 'gemini' })).toBeInTheDocument();
-  });
-
-  it('leaves the focus alone while a dialog is still open', async () => {
-    const at = (...targets: SharedInstructionsTarget[]) =>
-      vi.mocked(api.listSharedInstructions).mockResolvedValue({
-        files: [shared('personal')],
-        targets,
-        file_links: true,
-      });
-    const reads = [{ name: 'personal', mode: 'symlink' as const, status: 'synced' }];
-    at(target('gemini', { assigned: reads }), target('amp', { assigned: reads }));
-    vi.mocked(api.previewSharedAssign).mockResolvedValue({ changes: [], token: 't' } as never);
-    renderAt('/extras?tab=instructions');
-    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Restore all' }));
-    await modal();
-    (document.activeElement as HTMLElement).blur();
-    at(target('gemini'), target('amp', { assigned: reads }));
-    await client.refetchQueries({ queryKey: ['instructions'] });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^gemini/ })).toBeNull());
-    await new Promise((done) => setTimeout(done, 400));
-    expect(document.body).toHaveFocus();
-  });
-
-  it('says in the list why a target was refused', async () => {
-    vi.mocked(api.assignSharedInstructions).mockRejectedValue(
-      new ApiError(409, 'held', {
-        code: 'instructions_target_held',
-        params: { target: 'gemini', name: 'team' },
-      }),
-    );
-    serve(target('gemini', { linked_shared: 'team' }));
-    renderAt('/extras?tab=instructions');
-    await add('gemini');
-    expect(await screen.findByRole('alert')).toHaveTextContent(/team/);
-  });
-
-  it('opens the list again when a refusal arrives after it was closed', async () => {
-    let refuse = () => {};
-    vi.mocked(api.assignSharedInstructions).mockReturnValue(
-      new Promise((_, reject) => {
-        refuse = () =>
-          reject(
-            new ApiError(409, 'held', {
-              code: 'instructions_target_held',
-              params: { target: 'gemini', name: 'team' },
-            }),
-          );
-      }),
-    );
-    serve(target('gemini', { linked_shared: 'team' }));
-    renderAt('/extras?tab=instructions');
-    await add('gemini');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
-    refuse();
-    expect(await screen.findByRole('alert')).toHaveTextContent(/team/);
-  });
-
-  it('syncs every file that fell behind, but not one with a folder in the way', async () => {
+  it('syncs what fell behind, but not a file with a folder in the way', async () => {
     const copy = (status: string, reason?: 'directory') => ({
       assigned: [{ name: 'personal', mode: 'copy', status, reason } as const],
     });
@@ -543,50 +523,33 @@ describe('Turning a target on or off', () => {
       target('zed', copy('not synced')),
     );
     renderAt('/extras?tab=instructions');
-    expect(await screen.findByText('2 of these need a sync')).toBeInTheDocument();
+    expect(await screen.findByText('Needs a sync: codex, zed')).toBeInTheDocument();
   });
 
-  it('closes only the dialog in front on Escape', async () => {
-    vi.mocked(api.previewSharedAssign).mockResolvedValue(preview('token', 'prepend'));
-    serve(target('gemini'));
-    renderAt('/extras?tab=instructions');
-    await add('gemini');
-    await modal();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(document.querySelector('[aria-modal="true"]')).toBeNull());
-    expect(await addButton('gemini')).toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
-  });
+  describe('coming from the page of a target', () => {
+    const all = () => [
+      target('universal', { assigned: [reads('copy')] }),
+      target('warp', { same_as: 'universal' }),
+      target('gemini'),
+    ];
 
-  it('stops a restore of several targets when a later one no longer matches its preview', async () => {
-    let later = false;
-    vi.mocked(api.previewSharedAssign).mockImplementation((targets) =>
-      Promise.resolve({
-        ...preview('token', 'import', targets),
-        changes: preview('token', 'import', targets).changes.map((c) => ({
-          ...c,
-          before: later && targets[0] === 'codex' ? '# Edited since\n' : c.before,
-        })),
-      }),
-    );
-    const on = { name: 'personal', mode: 'import', status: 'synced' } as const;
-    serve(
-      target('claude', { import: true, assigned: [on] }),
-      target('codex', { import: true, assigned: [{ ...on, name: 'team' }, on] }),
-    );
-    renderAt('/extras?tab=instructions&file=personal');
-    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Restore all' }));
-    const restore = (await modal()).getByRole('button', {
-      name: 'Restore',
+    it('opens the file it reads', async () => {
+      serve(...all());
+      renderAt('/extras?tab=instructions&target=warp');
+      expect(
+        await screen.findByRole('dialog', { name: 'What universal, warp reads' }),
+      ).toBeInTheDocument();
     });
-    await waitFor(() => expect(restore).toBeEnabled());
-    later = true;
-    await userEvent.click(restore);
-    await screen.findByRole('alert');
-    expect(api.applySharedAssign).toHaveBeenCalledTimes(1);
-    expect(api.applySharedAssign).toHaveBeenCalledWith(['claude'], [], undefined, 'token');
+
+    it('looks for it in the list when it does not read the file, only the first time', async () => {
+      serve(...all());
+      renderAt('/extras?tab=instructions&target=gemini');
+      expect(await screen.findByRole('searchbox')).toHaveValue('gemini');
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
+      await open();
+      expect(await screen.findByRole('searchbox')).toHaveValue('');
+    });
   });
 });
 

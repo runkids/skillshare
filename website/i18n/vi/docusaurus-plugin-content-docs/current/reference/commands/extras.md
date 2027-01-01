@@ -923,8 +923,8 @@ Rules:
   không được quản lý, và quên điểm restore của nó. Các lần sync sau không dọn dẹp nó; đính kèm nó lại
   ghi lại một điểm restore mới.
 - `extras collect` không được hỗ trợ. Để giữ một chỉnh sửa được thực hiện trong một target, hãy sao chép nó trở lại
-  file source. Đối với một `AGENTS.md` dùng chung, **Collect vào** (hoặc **Collect khối
-  vào** cho một khối) trên tab **AGENTS.md** của dashboard làm điều này cho bạn.
+  file source. Đối với một `AGENTS.md` dùng chung, **Giữ bản sửa** trên tab **AGENTS.md** của dashboard
+  làm điều này cho bạn (**Collect vào** trong một dự án).
 
 Trong dashboard, các extras một file mà `file` của chúng là `AGENTS.md` xuất hiện trên
 tab **AGENTS.md**; mọi extra một file khác xuất hiện trên **Thư mục & file**. Ở đó,

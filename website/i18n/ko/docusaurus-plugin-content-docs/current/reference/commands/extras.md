@@ -828,8 +828,8 @@ import를 끝내므로 경로의 공백은 `\ `로 기록됩니다. 이전 버�
   (원래 없었다면 파일도 없습니다). `modified` target은 먼저 drift 백업으로 보관됩니다.
   `--prune` 없는 `--remove-target`은 single-file target을 그대로 두고 관리를 중단하며 복원 지점을 잊습니다. 이후 sync는 이를 정리하지 않으며, 다시 연결할 때 새 복원 지점을 기록합니다.
 - `extras collect`는 지원하지 않습니다. target에서 한 편집을 유지하려면 source 파일에 다시
-  복사하세요. 공유 `AGENTS.md`의 경우 대시보드 **AGENTS.md** 탭의 **공유 파일에 반영**이
-  이 작업을 대신합니다.
+  복사하세요. 공유 `AGENTS.md`의 경우 대시보드 **AGENTS.md** 탭의 **수정 내용 반영**이
+  이 작업을 대신합니다(프로젝트에서는 **에 반영**).
 
 대시보드에서 `file`이 `AGENTS.md`인 single-file extra는 **AGENTS.md** 탭에 표시되고, 그 밖의
 single-file extra는 **Folders & files**에 표시됩니다. 그곳의 **Add extra**에서 **Folder** 또는

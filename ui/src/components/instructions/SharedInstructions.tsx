@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,24 +9,20 @@ import {
   FileText,
   NotebookText,
   Plus,
-  RotateCcw,
   Route,
   Search,
   Trash2,
 } from 'lucide-react';
-import { api, ApiError } from '../../api/client';
+import { api } from '../../api/client';
 import type {
-  InstructionLocation,
   InstructionsWarning,
   SharedInstructionsFile,
   SharedInstructionsTarget,
 } from '../../api/client';
-import AgentTile from '../AgentTile';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
 import EmptyState from '../EmptyState';
 import { ReadingPathDialog } from '../ReadingPath';
-import Reveal from '../Reveal';
 import SourcePicture from '../SourcePicture';
 import { PageSkeleton } from '../Skeleton';
 import { SkillContextMenu } from '../TargetMenu';
@@ -39,27 +35,17 @@ import { shortenHome } from '../../lib/paths';
 import AddLocationDialog from './AddLocationDialog';
 import InstructionsEditorDialog from './InstructionsEditorDialog';
 import NewSharedDialog from './NewSharedDialog';
-import ConnectOwnDialog from './ConnectOwnDialog';
-import ModeDialog from './ModeDialog';
-import type { ModeChange } from './ModeDialog';
-import Readers, { ADD } from './Readers';
-import RestoreDialog from './RestoreDialog';
-import RestorePreviewDialog from './RestorePreviewDialog';
+import ReaderPicker from './ReaderPicker';
+import ReadersLine from './ReadersLine';
 import SyncCopiesDialog from './SyncCopiesDialog';
-import TargetFileDialog from './TargetFileDialog';
+import { useFillHeight } from './useFillHeight';
 import { BoxHeader, InstructionsPreview } from './ViewTabs';
-import type { ConnectStep, Reader } from './instructionsView';
+import type { Reader } from './instructionsView';
 import {
-  addableTargets,
-  isBehind,
-  readerLabels,
   blockMode,
-  holdsManaged,
+  connectedTo,
   instructionsErrorMessage,
   instructionsWarningMessage,
-  connectExtras,
-  connectPlan,
-  connectedTo,
   readersOf,
   readerNames,
   readerUse,
@@ -68,8 +54,9 @@ import {
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
 
-// About as many as show before the text is cut.
-const PREVIEW_LINES = 16;
+// The page's bottom padding, and the least of a file that is worth showing.
+const PAGE_BOTTOM = 40;
+const MIN_PREVIEW = 420;
 // More files than this can be searched.
 const MANY = 6;
 type Pending = {
@@ -277,56 +264,35 @@ function FilePanel({
   });
   const [expanded, setExpanded] = useState(false);
   const { box: previewBox, mark: markPreview } = useCutMotion(expanded);
+  const [fillRef, height = MIN_PREVIEW] = useFillHeight<HTMLDivElement>(PAGE_BOTTOM, MIN_PREVIEW);
   // The card is read-only: Preview renders it (the default), Source shows the text as written.
   const [view, setView] = useState<'source' | 'preview'>('preview');
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  // Targets the restore dialog is open for.
-  const [restoring, setRestoring] = useState<string[]>([]);
-  // The target asked what happens to its own content.
-  const [owning, setOwning] = useState<SharedInstructionsTarget | null>(null);
   const [syncing, setSyncing] = useState<{ targets: string[]; labels: string[] } | null>(null);
-  const [modeChange, setModeChange] = useState<ModeChange | null>(null);
-  // The other location that is about to be taken off the file.
-  const [removing, setRemoving] = useState<InstructionLocation | null>(null);
-  // The target being added.
-  const [adding, setAdding] = useState<string | null>(null);
-  // The target whose instruction file is open for a read-only look.
-  const [peek, setPeek] = useState<SharedInstructionsTarget | null>(null);
   const [addingLocation, setAddingLocation] = useState(false);
-  // Refusals the server gave for one target (another shared file holds it), shown in the list to add from.
-  const [held, setHeld] = useState<Record<string, string>>({});
+  // The list of who reads it: open at one row's file, or looking for a target that does not read it yet.
+  const [picking, setPicking] = useState<{ start?: string; sought?: string } | null>(() => {
+    const asked = targets.find((tg) => tg.name === sought);
+    if (!asked) return null;
+    const own = asked.same_as || asked.name;
+    return connectedTo(targets, name).some((tg) => tg.name === own)
+      ? { start: own }
+      : { sought: asked.name };
+  });
 
   const connected = connectedTo(targets, name);
-  const readers = readersOf(targets, name);
-  const addable = addableTargets(targets, name);
-  const connectAll = connectPlan(targets, file, true);
-  const behind = readerLabels(targets, file).filter((r) => isBehind(r, name));
-  const labelsOf = (rs: Reader[]) =>
-    rs.map((r) => (r.target ? readerNames(r, t) : shortenHome(r.location.file)));
   // Never empty: the server reads no targets as all of them, edited ones included.
   const sync = (rs: Reader[]) =>
-    rs.length > 0 && setSyncing({ targets: rs.map((r) => r.key), labels: labelsOf(rs) });
-  // The label that is open. A target that reads another's file is part of that one's label.
-  const [open, setOpen] = useState<string | null>(() => {
-    const asked = targets.find((tg) => tg.name === sought);
-    const own = asked && (asked.same_as || asked.name);
-    return own ? (connected.some((tg) => tg.name === own) ? own : ADD) : null;
-  });
-  // What the list to add from is searched for, the first time only.
-  const [search, setSearch] = useState(sought);
-  const openLabel = (key: string | null) => {
-    setSearch(undefined);
-    setOpen(key);
-  };
+    rs.length > 0 &&
+    setSyncing({ targets: rs.map((r) => r.key), labels: rs.map((r) => readerNames(r, t)) });
   const list = (names: string[]) => names.join(t('instructions.shared.listSep'));
 
   // Runs one change with the page busy, reporting failures and refetching afterwards.
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
-    setHeld({});
     try {
       await fn();
     } catch (err) {
@@ -338,137 +304,13 @@ function FilePanel({
     }
   };
   const ask = (p: Pending) => setPending(p);
-  // The reasons are in the list to add from, which can be closed by the time they arrive.
-  const refuse = (reasons: Record<string, string>) => {
-    setHeld(reasons);
-    if (Object.keys(reasons).length > 0) openLabel(ADD);
-  };
-  // A target another shared file holds is refused (409); its row says why, and the rest go on.
-  const heldText = (err: unknown) =>
-    err instanceof ApiError && err.code === 'instructions_target_held'
-      ? instructionsErrorMessage(err, t)
-      : null;
   const warn = (warnings?: InstructionsWarning[]) =>
     warnings?.forEach((w) => toast(instructionsWarningMessage(w, t), 'warning'));
 
-  // A file that is kept goes through the preview, which refuses one it cannot rewrite safely.
-  const attach = async ({
-    target,
-    extras,
-    mode,
-  }: Pick<ConnectStep, 'target' | 'extras' | 'mode'>) => {
-    if (!mode) return api.assignSharedInstructions([target], extras);
-    const { token } = await api.previewSharedAssign([target], extras, mode);
-    return api.applySharedAssign([target], extras, mode, token);
-  };
-  const connect = async (steps: Pick<ConnectStep, 'target' | 'extras' | 'mode'>[]) => {
-    const errors: string[] = [];
-    const done: string[] = [];
-    const refused: Record<string, string> = {};
-    for (const s of steps) {
-      try {
-        const res = await attach(s);
-        warn(res.warnings);
-        if (res.success) done.push(s.target);
-        else errors.push(...res.errors);
-      } catch (err) {
-        const why = heldText(err);
-        if (why) refused[s.target] = why;
-        else errors.push(instructionsErrorMessage(err, t));
-      }
-    }
-    refuse(refused);
-    if (done.length)
-      toast(t('instructions.shared.assigned', { targets: list(done), files: name }), 'success');
-    if (errors.length) throw new Error(errors.join('; '));
-  };
-  const add = (tg: SharedInstructionsTarget) => {
-    if (!tg.import && tg.assigned.length > 0 && !holdsManaged(tg)) {
-      const other = tg.assigned[0].name;
-      ask({
-        title: t('instructions.switchFrom.title', { target: tg.name, name }),
-        message: t('instructions.switchFrom.message', { target: tg.name, other }),
-        confirm: t('instructions.switchFrom.confirm', { name }),
-        run: () => connect([{ target: tg.name, extras: [name] }]),
-      });
-    } else {
-      void turnOn(tg);
-    }
-  };
-  // A target that would lose sight of its own content is asked first; the server's preview says whether it has any.
-  const turnOn = async (tg: SharedInstructionsTarget) => {
-    const run = () => act(() => connect([{ target: tg.name, extras: connectExtras(tg, name) }]));
-    setAdding(tg.name);
-    try {
-      if (tg.import || tg.assigned.length > 0 || tg.linked_shared) return await run();
-      const plan = await api.previewSharedAssign([tg.name], [name], 'prepend');
-      const change = plan.changes[0];
-      if (change && !change.created && change.before.trim()) setOwning(tg);
-      else await run();
-    } catch (err) {
-      const why = heldText(err);
-      if (why) refuse({ [tg.name]: why });
-      else toast(instructionsErrorMessage(err, t), 'error');
-    } finally {
-      setAdding(null);
-    }
-  };
-
-  const connectNote = (s: ConnectStep) =>
-    s.note === 'held'
-      ? t('instructions.plan.held', { other: s.other ?? '' })
-      : s.note === 'tooLong'
-        ? t('instructions.plan.tooLong', { max: (s.max ?? 0).toLocaleString() })
-        : s.note === 'link' || s.note === 'copy'
-          ? t(`instructions.new.how.${fileLinks && s.note === 'link' ? 'link' : 'copy'}`)
-          : t(`instructions.plan.${s.note}`);
-  const planList = (rows: { target: string; note: string; warn: boolean }[], footer: string) => (
-    <div className="flex flex-col gap-3">
-      <div className="ss-list">
-        {rows.map((r) => (
-          <div key={r.target} className="ss-r !min-h-11 !gap-2.5 !py-1.5">
-            <AgentTile target={r.target} size="md" />
-            <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-2.5">
-              <span className="min-w-0 truncate font-mono text-[13px] font-semibold text-ink sm:flex-1">
-                {r.target}
-              </span>
-              <span
-                className={`text-[12.5px] sm:text-right ${r.warn ? 'text-warn' : 'text-ink-3'}`}
-              >
-                {r.note}
-              </span>
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="text-[13px]">{footer}</p>
-    </div>
-  );
-  // Held targets are listed as skipped and left out of the run.
-  const askConnect = (steps: ConnectStep[], confirm: string) => {
-    const run = steps.filter((s) => s.note !== 'held');
-    ask({
-      title: t(plural('instructions.connectAll.title', run.length), { count: run.length, name }),
-      message: planList(
-        steps.map((s) => ({
-          target: s.target,
-          note: connectNote(s),
-          warn: s.note === 'held' || s.note === 'tooLong',
-        })),
-        t('instructions.connectAll.message'),
-      ),
-      confirm,
-      run: () => connect(run),
-    });
-  };
-  // label names the row in the messages: a target's name or a location's path.
-  // block: the file holds name as a content block, so only that block is collected or rewritten.
-  const resolve = (
-    label: string,
-    on: { target: string } | { path: string },
-    action: 'collect' | 'reapply',
-    block = false,
-  ) => {
+  // A file that holds the shared one as a block has only that block collected or rewritten.
+  const resolve = (r: Reader, action: 'collect' | 'reapply') => {
+    const label = readerNames(r, t);
+    const block = blockMode(readerUse(r, name).mode);
     const key = (part: string) => `instructions.resolve.${action}.${part}${block ? 'Block' : ''}`;
     const message =
       action === 'collect' && !block
@@ -479,7 +321,11 @@ function FilePanel({
       message: t(message, { name, target: label, count: connected.length }),
       confirm: t(key('item'), { name }),
       run: async () => {
-        await api.resolveSharedInstructions(name, on, action);
+        await api.resolveSharedInstructions(
+          name,
+          r.target ? { target: r.target.name } : { path: r.location.path },
+          action,
+        );
         toast(t(key('done'), { name, target: label }), 'success');
       },
     });
@@ -520,15 +366,18 @@ function FilePanel({
   };
 
   const text = content.data?.content ?? '';
-  const lines = text ? text.replace(/\n$/, '').split('\n') : [];
   const memory = splitMemoryBlock(text);
-  const removeLocation = (l: InstructionLocation) =>
-    act(async () => {
-      warn((await api.removeInstructionLocation(name, l.path)).warnings);
-      toast(t('instructions.locations.removed', { path: shortenHome(l.path), name }), 'success');
-    });
-  /** How the server is told which file a label stands for. */
-  const on = (r: Reader) => (r.target ? { target: r.target.name } : { path: r.location.path });
+  // Whether the box cuts the file off; its text can take a moment to be drawn.
+  const [cutShort, setCutShort] = useState(false);
+  useLayoutEffect(() => {
+    const el = previewBox.current;
+    if (!el) return;
+    const look = () => setCutShort(el.scrollHeight > height + 1);
+    look();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(look);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [previewBox, height, view, text]);
 
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={name}>
@@ -565,63 +414,14 @@ function FilePanel({
         </button>
       </div>
 
-      <section aria-label={t('instructions.detail.targets')}>
-        <h3 className="mb-1.5 text-[13px] font-semibold text-ink-2">
-          {readers.length === 0
-            ? t('instructions.reads.none')
-            : t(plural('instructions.reads.count', readers.length), { count: readers.length })}
-        </h3>
-        <Readers
-          file={file}
-          targets={targets}
-          fileLinks={fileLinks}
-          busy={busy}
-          adding={adding}
-          held={held}
-          sought={search}
-          open={open}
-          setOpen={openLabel}
-          add={{
-            onAdd: add,
-            onAddAll:
-              addable.length > 1 && connectAll.some((s) => s.note !== 'held')
-                ? () => askConnect(connectAll, t('instructions.readers.addAll'))
-                : undefined,
-            onAddFolder: () => setAddingLocation(true),
-          }}
-          actions={{
-            onMode: (r, mode) =>
-              setModeChange({
-                on: on(r),
-                label: readerNames(r, t),
-                file: r.target ? r.target.path : r.location.file,
-                from: readerUse(r, name).mode,
-                mode,
-              }),
-            onSync: (r) => sync([r]),
-            onResolve: (r, action) =>
-              resolve(readerNames(r, t), on(r), action, blockMode(readerUse(r, name).mode)),
-            onPeek: (r) => setPeek(r.target ?? null),
-            onStop: (r) => (r.target ? setRestoring([r.key]) : setRemoving(r.location)),
-          }}
-        />
-        <Reveal open={behind.length > 0} still className="mt-1.5">
-          {/* Room for the shadow it has in Playful, which the fold would cut. */}
-          <div className="[[data-theme=playful]_&]:pe-1 [[data-theme=playful]_&]:pb-1">
-            <div className="ss-note warn flex-wrap !items-center">
-              <span className="min-w-[200px] flex-1 text-warn">
-                {t(plural('instructions.readers.behind', behind.length), {
-                  count: behind.length,
-                  name: labelsOf(behind)[0] ?? '',
-                })}
-              </span>
-              <Button variant="primary" size="sm" disabled={busy} onClick={() => sync(behind)}>
-                {t(behind.length > 1 ? 'instructions.sync.all' : 'extras.sync')}
-              </Button>
-            </div>
-          </div>
-        </Reveal>
-      </section>
+      <ReadersLine
+        file={file}
+        targets={targets}
+        busy={busy}
+        onPick={(start) => setPicking({ start })}
+        onSync={sync}
+        onResolve={resolve}
+      />
 
       <div className="ss-list">
         <BoxHeader
@@ -633,7 +433,7 @@ function FilePanel({
             { value: 'source', label: t('instructions.target.view.source') },
           ]}
         >
-          {lines.length > PREVIEW_LINES && (
+          {cutShort && (
             <Button
               variant="ghost"
               size="sm"
@@ -651,102 +451,76 @@ function FilePanel({
             </Button>
           )}
         </BoxHeader>
-        {content.error ? (
-          <div className="px-[18px] py-3 text-[13px] text-bad">
-            {instructionsErrorMessage(content.error, t)}
-          </div>
-        ) : (
-          // Collapsed, both views scroll inside the same height; expanded shows everything. The height is
-          // there before the text is.
-          <div
-            key={`${view}:${!content.data}`}
-            ref={previewBox}
-            className={`ss-swap ${expanded ? '' : 'ss-cut max-h-[420px] overflow-y-auto'} ${content.data ? '' : 'min-h-[420px]'}`}
-          >
-            {view === 'preview' ? (
-              // The memory card scrolls with the text and sits where its part is in the file.
-              <>
-                {(memory.before.trim() || !memory.mode) && (
-                  <InstructionsPreview content={memory.before} names={[]} className="" />
-                )}
-                {memory.mode && (
-                  <div className="mx-6 mb-5 flex flex-wrap items-center gap-3 rounded-[var(--r-inner)] border border-dashed first:mt-5 border-line-2 px-4 py-3">
-                    <NotebookText size={16} className="shrink-0 text-ink-3" />
-                    <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-                      <span className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
-                        {t('instructions.memory.title')}
-                        <span className="ss-tag">{t(`memory.way.${memory.mode}`)}</span>
+        <div ref={fillRef}>
+          {content.error ? (
+            <div className="px-[18px] py-3 text-[13px] text-bad">
+              {instructionsErrorMessage(content.error, t)}
+            </div>
+          ) : (
+            // Collapsed, both views scroll inside the same height, which ends near the bottom of the window;
+            // expanded shows everything. The height is there before the text is.
+            <div
+              key={`${view}:${!content.data}`}
+              ref={previewBox}
+              className={`ss-swap ${expanded ? '' : 'ss-cut overflow-y-auto'}`}
+              style={{
+                maxHeight: expanded ? undefined : height,
+                minHeight: content.data ? undefined : height,
+              }}
+            >
+              {view === 'preview' ? (
+                // The memory card scrolls with the text and sits where its part is in the file.
+                <>
+                  {(memory.before.trim() || !memory.mode) && (
+                    <InstructionsPreview content={memory.before} names={[]} className="" />
+                  )}
+                  {memory.mode && (
+                    <div className="mx-6 mb-5 flex flex-wrap items-center gap-3 rounded-[var(--r-inner)] border border-dashed first:mt-5 border-line-2 px-4 py-3">
+                      <NotebookText size={16} className="shrink-0 text-ink-3" />
+                      <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
+                        <span className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+                          {t('instructions.memory.title')}
+                          <span className="ss-tag">{t(`memory.way.${memory.mode}`)}</span>
+                        </span>
+                        <span className="text-[12.5px] text-ink-2">
+                          {t('instructions.memory.hint')}
+                        </span>
                       </span>
-                      <span className="text-[12.5px] text-ink-2">
-                        {t('instructions.memory.hint')}
-                      </span>
-                    </span>
-                    <Link to="?tab=memory" className="ss-btn ghost sm">
-                      {t('instructions.memory.open')}
-                    </Link>
-                  </div>
-                )}
-                {memory.after.trim() && (
-                  <InstructionsPreview content={memory.after} names={[]} className="!pt-0" />
-                )}
-              </>
-            ) : (
-              <pre
-                className="px-[18px] pt-3 pb-3.5 font-mono text-[12.5px] leading-[1.7] whitespace-pre-wrap text-ink"
-                style={{ overflowWrap: 'anywhere' }}
-              >
-                {lines.join('\n') || ' '}
-              </pre>
-            )}
-          </div>
-        )}
+                      <Link to="?tab=memory" className="ss-btn ghost sm">
+                        {t('instructions.memory.open')}
+                      </Link>
+                    </div>
+                  )}
+                  {memory.after.trim() && (
+                    <InstructionsPreview content={memory.after} names={[]} className="!pt-0" />
+                  )}
+                </>
+              ) : (
+                <pre
+                  className="px-[18px] pt-3 pb-3.5 font-mono text-[12.5px] leading-[1.7] whitespace-pre-wrap text-ink"
+                  style={{ overflowWrap: 'anywhere' }}
+                >
+                  {text.replace(/\n$/, '') || ' '}
+                </pre>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {peek && (
-        <TargetFileDialog
-          target={peek}
-          name={name}
-          onClose={() => setPeek(null)}
-          // The confirm dialog takes the dialog's place; the label shows the outcome.
-          onResolve={(action) => {
-            setPeek(null);
-            resolve(peek.name, { target: peek.name }, action, true);
-          }}
-        />
-      )}
-      {restoring.length > 0 && (
-        <RestoreDialog
-          name={name}
-          targets={connected.filter((tg) => restoring.includes(tg.name))}
-          memory={memory.mode !== null}
-          onClose={() => setRestoring([])}
-        />
-      )}
-      {removing && (
-        <RestorePreviewDialog
-          name={name}
-          target={removing.path}
-          label={shortenHome(removing.path)}
-          mode={removing.mode}
-          busy={busy}
-          onClose={() => setRemoving(null)}
-          // Closed first: the refetch after removing would ask for the preview of a location that is gone.
-          onConfirm={() => {
-            setRemoving(null);
-            void removeLocation(removing);
-          }}
-        />
-      )}
-      {owning && (
-        <ConnectOwnDialog
-          name={name}
-          target={owning.name}
-          path={owning.path}
+      {picking && (
+        <ReaderPicker
+          file={file}
+          targets={targets}
           fileLinks={fileLinks}
-          onClose={() => setOwning(null)}
+          memory={memory.mode !== null}
+          {...picking}
+          onAddFolder={() => setAddingLocation(true)}
+          onSync={sync}
+          onResolve={resolve}
+          onClose={() => setPicking(null)}
         />
       )}
-      {modeChange && <ModeDialog name={name} {...modeChange} onClose={() => setModeChange(null)} />}
       {syncing && <SyncCopiesDialog name={name} {...syncing} onClose={() => setSyncing(null)} />}
       {addingLocation && (
         <AddLocationDialog
@@ -813,16 +587,6 @@ function FilePanel({
             icon: <Copy size={14} />,
             onSelect: () => void copyPath(),
           },
-          ...(connected.length > 0
-            ? [
-                {
-                  key: 'restore',
-                  label: t('instructions.shared.restoreAll'),
-                  icon: <RotateCcw size={14} />,
-                  onSelect: () => setRestoring(connected.map((tg) => tg.name)),
-                },
-              ]
-            : []),
           {
             key: 'delete',
             label: t('instructions.shared.delete', { name }),

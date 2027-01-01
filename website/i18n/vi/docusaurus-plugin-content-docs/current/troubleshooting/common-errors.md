@@ -218,7 +218,7 @@ Các lỗi này đến từ extras một file ở chế độ `prepend` hoặc `
 
 **Giải pháp:** Sao chép chỉnh sửa vào file source để giữ lại. Rồi gỡ khối, bao gồm cả hai dấu mốc, khỏi target và sync lại. Cách này hiệu quả ở mọi chế độ.
 
-Với một `AGENTS.md` dùng chung mà target của nó ở chế độ `prepend` hoặc `append`, tab **AGENTS.md** của dashboard có thể làm việc này cho bạn: **Collect block into** giữ chỉnh sửa trong file dùng chung, và **Rewrite block from** bỏ nó. Nếu bạn đã chuyển chế độ bằng CLI hoặc trong cấu hình, hãy chuyển lại cùng cách trước:
+Với một `AGENTS.md` dùng chung mà target của nó ở chế độ `prepend` hoặc `append`, tab **AGENTS.md** của dashboard có thể làm việc này cho bạn: **Giữ bản sửa** đưa chỉnh sửa vào file dùng chung, và **Hoàn tác bản sửa** bỏ nó (trong một dự án là **Collect khối vào** và **Viết lại khối từ**). Nếu bạn đã chuyển chế độ bằng CLI hoặc trong cấu hình, hãy chuyển lại cùng cách trước:
 
 ```bash
 skillshare extras <name> --mode append --target <path>   # hoặc prepend

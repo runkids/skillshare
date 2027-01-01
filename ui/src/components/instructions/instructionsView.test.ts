@@ -26,7 +26,7 @@ import {
   lineCount,
   lineDiff,
   lineRanges,
-  modeOptions,
+  defaultMode,
   overLimit,
   rowHint,
   setupPathOf,
@@ -203,42 +203,22 @@ describe('connect and restore plans', () => {
     expect(hasOwnContent(`${block}\nMine\n${block}`)).toBe(true);
   });
 
-  it("keeps a file of the target's own only when asked to", () => {
-    const own = tg('codex', { exists: true });
-    expect(connectPlan([own], general)[0]).toMatchObject({ note: 'link' });
-    expect(connectPlan([own], general, true)[0]).toMatchObject({ note: 'block', mode: 'prepend' });
-    expect(connectPlan([tg('codex', { exists: false })], general, true)[0]).toMatchObject({
-      note: 'link',
-    });
-  });
-
-  it('offers prepend and append to a target without @import, with import listed as blocked', () => {
+  it('joins a file that holds a block already with another block', () => {
     const cursor = tg('cursor', {
-      assigned: [
-        { name: 'team', mode: 'prepend', status: 'synced' },
-        { name: 'general', mode: 'append', status: 'synced' },
-      ],
+      assigned: [{ name: 'team', mode: 'append', status: 'synced' }],
     });
-    const options = modeOptions(cursor, true);
-    expect(options.map((o) => o.mode)).toEqual(['import', 'prepend', 'append', 'symlink', 'copy']);
-    expect(options.find((o) => o.isDefault)?.mode).toBe('prepend');
-    expect(options.map((o) => o.blocked)).toEqual([
-      'noImport',
-      undefined,
-      undefined,
-      'several',
-      'several',
-    ]);
+    expect(defaultMode(cursor, true)).toBe('prepend');
   });
 
-  it('keeps a link as the default for a target without @import that holds nothing yet', () => {
-    expect(modeOptions(tg('cursor'), true).find((o) => o.isDefault)?.mode).toBe('symlink');
+  it('links a target without @import that holds nothing yet, or copies without file links', () => {
+    expect(defaultMode(tg('cursor'), true)).toBe('symlink');
+    expect(defaultMode(tg('cursor'), false)).toBe('copy');
   });
 
   it('connects Goose with a copy, since it ignores a link outside its folder', () => {
     const goose = tg('goose', { path: '/h/.config/goose/.goosehints' });
     expect(connectPlan([goose], general)[0]).toMatchObject({ note: 'copy' });
-    expect(modeOptions(goose, true).find((o) => o.isDefault)?.mode).toBe('copy');
+    expect(defaultMode(goose, true)).toBe('copy');
   });
 
   it('makes copy the default for a .goosehints location', () => {
@@ -438,7 +418,7 @@ describe('lineCount', () => {
   });
 });
 
-describe('modeOptions', () => {
+describe('hints about a target', () => {
   const tg = (rest: Partial<SharedInstructionsTarget>): SharedInstructionsTarget => ({
     name: 'codex',
     path: '/h/.codex/AGENTS.md',
@@ -446,50 +426,6 @@ describe('modeOptions', () => {
     exists: true,
     assigned: [{ name: 'team', mode: 'symlink', status: 'synced' }],
     ...rest,
-  });
-
-  it('offers import first and as the default where the tool reads @import lines', () => {
-    expect(modeOptions(tg({ import: true }), true)).toEqual([
-      { mode: 'import', isDefault: true },
-      { mode: 'prepend', isDefault: false },
-      { mode: 'append', isDefault: false },
-      { mode: 'symlink', isDefault: false },
-      { mode: 'copy', isDefault: false },
-    ]);
-  });
-
-  it('lists import as blocked for other tools, with symlink as the default', () => {
-    expect(modeOptions(tg({}), true)).toEqual([
-      { mode: 'import', isDefault: false, blocked: 'noImport' },
-      { mode: 'prepend', isDefault: false },
-      { mode: 'append', isDefault: false },
-      { mode: 'symlink', isDefault: true },
-      { mode: 'copy', isDefault: false },
-    ]);
-  });
-
-  it('blocks symlink and makes copy the default without file links', () => {
-    expect(
-      modeOptions(tg({}), false).filter((o) => o.mode === 'symlink' || o.mode === 'copy'),
-    ).toEqual([
-      { mode: 'symlink', isDefault: false, blocked: 'fileLinks' },
-      { mode: 'copy', isDefault: true },
-    ]);
-  });
-
-  it('keeps an import target on several shared files to import', () => {
-    const both = tg({
-      import: true,
-      assigned: [
-        { name: 'team', mode: 'import', status: 'synced' },
-        { name: 'work', mode: 'import', status: 'synced' },
-      ],
-    });
-    expect(
-      modeOptions(both, true)
-        .filter((o) => o.blocked)
-        .map((o) => o.mode),
-    ).toEqual(['symlink', 'copy']);
   });
 
   it('warns about a folder link the tool cannot read', () => {

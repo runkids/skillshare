@@ -937,8 +937,8 @@ Rules:
   unmanaged, and forgets its restore point. Later syncs do not clean it up; attaching it again
   records a new restore point.
 - `extras collect` is not supported. To keep an edit made in a target, copy it back
-  to the source file. For a shared `AGENTS.md`, **Collect into** (or **Collect block
-  into** for a block) on the dashboard's **AGENTS.md** tab does this for you.
+  to the source file. For a shared `AGENTS.md`, **Keep the edit** on the dashboard's **AGENTS.md** tab does this for you
+  (**Collect into** in a project).
 
 In the dashboard, single-file extras whose `file` is `AGENTS.md` appear on the
 **AGENTS.md** tab; all other single-file extras appear on **Folders & files**. There,

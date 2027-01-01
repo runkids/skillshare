@@ -303,8 +303,6 @@ export type ConnectStep = {
   target: string;
   extras: string[];
   note: 'import' | 'block' | 'link' | 'copy' | 'tooLong' | 'held';
-  /** Left out when the server's default is right. */
-  mode?: 'prepend';
   other?: string;
   max?: number;
 };
@@ -314,13 +312,10 @@ export type ConnectStep = {
  * A target another shared file holds (its file links to or copies that file,
  * or it is assigned in link or copy mode) is skipped (held): connecting it
  * would change that file or silently take the target away from it.
- * keepOwn: a file a target already has gets a block at its start instead of
- * being replaced, for a run that does not ask about each one.
  */
 export function connectPlan(
   targets: SharedInstructionsTarget[],
   file: SharedInstructionsFile,
-  keepOwn = false,
 ): ConnectStep[] {
   return targets
     .filter((tg) => !tg.same_as && !usesOf(tg).includes(file.name))
@@ -333,13 +328,10 @@ export function connectPlan(
         return { ...step, note: 'held', other: tg.linked_shared };
       const holder = tg.assigned.find((a) => !managedMode(a.mode));
       if (holder) return { ...step, note: 'held', other: holder.name };
-      const keeps =
-        keepOwn && tg.exists && !tg.import && tg.assigned.length === 0 && !tg.linked_shared;
-      if (keeps) step.mode = 'prepend';
       if (tg.max_chars && file.chars > tg.max_chars)
         return { ...step, note: 'tooLong', max: tg.max_chars };
       const own = dropsLinks(tg.path) ? 'copy' : 'link';
-      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) || keeps ? 'block' : own };
+      return { ...step, note: tg.import ? 'import' : holdsManaged(tg) ? 'block' : own };
     });
 }
 
@@ -347,7 +339,7 @@ export type SharedMode = 'import' | 'prepend' | 'append' | 'symlink' | 'copy';
 export type ModeOption = {
   mode: SharedMode;
   isDefault: boolean;
-  blocked?: 'fileLinks' | 'several' | 'noImport';
+  blocked?: 'fileLinks';
 };
 
 /** Whether the tool reading this file ignores a link that leads outside the file's folder: Goose and its .goosehints. */
@@ -367,23 +359,6 @@ export const defaultMode = (target: SharedInstructionsTarget, fileLinks: boolean
 
 /** The picker's value for an assignment's mode: a single file written with merge is linked, as symlink does. */
 export const pickedMode = (mode: string) => (mode === 'merge' ? 'symlink' : mode);
-
-/** The modes a target can get a shared file with, and why one cannot be picked: the two that keep the tool's own file first, then the two that replace it, which hold one shared file only. */
-export function modeOptions(target: SharedInstructionsTarget, fileLinks: boolean): ModeOption[] {
-  const modes: SharedMode[] = ['import', 'prepend', 'append', 'symlink', 'copy'];
-  const def = defaultMode(target, fileLinks);
-  return modes.map((mode) => {
-    const blocked =
-      mode === 'import' && !target.import
-        ? 'noImport'
-        : !managedMode(mode) && target.assigned.length > 1
-          ? 'several'
-          : mode === 'symlink' && !fileLinks
-            ? 'fileLinks'
-            : undefined;
-    return blocked ? { mode, isDefault: mode === def, blocked } : { mode, isDefault: mode === def };
-  });
-}
 
 export type RowHint =
   | { kind: 'sameAs'; name: string }
@@ -625,11 +600,12 @@ export function readerProblem(
   const { problem } = readerHint(r, file);
   if (problem) return hintText(problem, file, t);
   const { mode, status } = readerUse(r, file.name);
-  if (status !== 'modified') return '';
-  return t(blockMode(mode) ? 'instructions.row.modifiedBlock' : 'instructions.row.modified', {
-    name: file.name,
-  });
+  return status === 'modified' ? modifiedText(mode, file.name, t) : '';
 }
+
+/** What it means that a file, or only its block, was edited outside skillshare. */
+export const modifiedText = (mode: string, name: string, t: ReturnType<typeof useT>) =>
+  t(blockMode(mode) ? 'instructions.row.modifiedBlock' : 'instructions.row.modified', { name });
 
 /** Targets that could read a shared file and do not yet, each with the ones that would come along. */
 export const addableTargets = (targets: SharedInstructionsTarget[], name: string) =>

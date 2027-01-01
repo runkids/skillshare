@@ -179,7 +179,10 @@ How a target uses a shared file depends on whether it follows `@` imports:
   Your own Claude-only instructions stay here.
   ```
 
-- For targets without `@import` support, **Add all** keeps an existing personal file by inserting the shared text at the top (`prepend`). With no file, Skillshare creates a link, or a copy on Windows without Developer Mode and for goose, which ignores a link to a file outside its folder. When adding one target, you can choose whether to keep its own text or replace the file after backup. If a target fails validation, for example because its file is not UTF-8, the dashboard reports the reason and continues with the other targets.
+- **Targets without `@import` support** that already have a file of their own keep it: the shared
+  text goes in a block at the top (`prepend`). With no file, or when you untick
+  **Keep its own content**, skillshare creates a link, or a copy on Windows without Developer
+  Mode and for goose, which ignores a link to a file outside its folder.
 
 In global mode, one shared file reaches each target like this:
 
@@ -199,39 +202,51 @@ flowchart LR
 ```
 
 The tab lists the shared files on the left, each with how many targets read it.
-Click one to show it on the right: its path, one label for every target that reads it, and
+Click one to show it on the right: its path, one line that says who reads it, and
 its content (a rendered **Preview** by default; switch to **Source** for the raw text).
-With many targets, the labels scroll sideways. A target whose file needs you, for example one that
-has to be synced, comes first and has a dot. The selected file is part of the URL
+Under that line, a file that [needs you](#manage-one-shared-file) has a line of its own with the button that fixes it. The selected file is part of the URL
 (`/extras?tab=instructions&file=<name>`), so a link opens that file directly.
 
-- **Add targets** at the end of the labels lists the targets that don't read the file yet. Click one
-  to add it; the list stays open for the next one. Its search also finds targets that read the file already. Imports and managed blocks can coexist. Only a link
-  or copy requires exclusive use of the file.
-- Click a label to see the target's file, change how it reads the shared file, or choose
-  **Stop reading this** to [restore](#restore-and-delete) the target. It shows a
-  preview of the result first. For an import target only this file's import line
-  goes; its other shared files stay.
-- **Add all**, at the bottom of **Add targets**, and **Restore all**, in the **⋯** menu, list every
-  target they change, with a note on what happens to each one, before they do anything.
-- **Reading path** in the **⋯** menu draws how the targets get to the file.
+**Choose targets** opens the list of every target and folder:
+
+![Who reads general?: a list with a tick for each target and a small picture of what its file will hold](/img/extras-agents-md-choose.png)
+
+- Tick a target to let it read the file, or untick it to [restore](#restore-and-delete) it.
+  **All** ticks or unticks every target and leaves folders alone. While you search, it covers only the targets shown.
+- Nothing is written until you choose **Apply**. Until then a small picture in the row shows what
+  the target's file will hold: the shared content, the target's own content, or both. A note says what goes away:
+  **Removes the file**, or **No longer reads** another shared file.
+- **Keep its own content** is ticked for a target that already has a file. Untick it to replace
+  the file; a backup is made first.
+- Click the picture, or **⋯** on a row that you didn't change, to see [what the target
+  reads](#manage-one-shared-file) and to change how it gets the file.
+- If one target fails, for example because its file is not UTF-8, its row says why and the others are
+  still written.
+
+**Reading path** in the **⋯** menu draws how the targets get to the file.
 
 Some targets are special:
 
 - antigravity reads the same `~/.gemini/GEMINI.md` as gemini. When both are
-  targets, they share one label and change together.
+  targets, they share one row and change together.
 - cline, crow, jazz and warp read the same `~/.agents/AGENTS.md` as universal. When universal
-  is a target too, they share its label.
+  is a target too, they share its row.
 - cursor isn't listed: its user rules live in Cursor's settings, not in a file.
 
 A target file in link or `copy` mode can belong to only one shared file. It cannot also hold
-another shared file's import line or block. **Add all** skips targets held by another shared file, including links you
-created yourself; restore that connection before attaching a different file.
+another shared file's import line or block. Ticking a target that skillshare linked to another shared file moves it to
+this one, and its row says which file it stops reading. A link you
+created yourself is replaced too, after a backup.
 
 ## Manage one shared file
 
-Click a target's label to choose **How it reads this**; when something is wrong, it says what. The mode decides how
-the target gets the shared file:
+In **Choose targets**, click a row's picture or **⋯** to open **What** that target **reads**. When something is wrong, it says what at the top.
+When the file also holds something else, three pictures say where the shared content goes: **On top** of the target's own content, **At the end**, or **Only** the shared file.
+Below them, **After** the shared file **changes** shows how the target gets a change, with the mode's name. When two modes
+fit, one is marked **Recommended**; use that one if you aren't sure. The last part is the file itself, as the target will read it, with
+the shared content tinted. **Apply** writes what you see.
+
+![What claude reads: three pictures for where the shared content goes, two modes, and the file](/img/extras-agents-md-reads.png)
 
 | Mode | Target file | Available |
 |------|-------------|-----------|
@@ -241,17 +256,16 @@ the target gets the shared file:
 | `symlink` | A link to the shared file. Changes apply right away | Not on Windows without Developer Mode |
 | `copy` | A copy of the shared file. Saving the shared file in the dashboard updates the copy; after editing the shared file elsewhere, sync again with **Sync** on this page | Always |
 
-![Extras › AGENTS.md: a shared file with a label for each target and folder that reads it](/img/extras-agents-md-shared.png)
+![Extras › AGENTS.md: a shared file, who reads it, and its content](/img/extras-agents-md-shared.png)
 
-When file links are unavailable, the label of a target in `copy` mode explains Windows Developer Mode. Instruction warnings and errors use the dashboard language, with the original English message as a fallback for unknown codes.
+When file links are unavailable, the text beside `copy` explains Windows Developer Mode. Instruction warnings and errors use the dashboard language, with the original English message as a fallback for unknown codes.
 
-The picker marks the default: `import` for targets that follow `@` imports, otherwise
-`symlink`, or `copy` for goose and on Windows without Developer Mode; `prepend` once the target's file
-already holds a shared file in a managed block. A target that uses more than
-one shared file can only use `import`, `prepend` or `append`; `import` is listed but
-blocked for targets that do not follow `@` imports.
+A newly ticked target gets `import` if it follows `@` imports, otherwise `prepend` when its file holds something already, and
+`symlink` when it doesn't, or `copy` for goose and on Windows without Developer Mode. A target that uses more than
+one shared file can only use `import`, `prepend` or `append`; `import` is offered only
+to targets that follow `@` imports.
 
-When you switch between `import`, `prepend`, `append`, `symlink` and `copy` for a target or another location, compare the before and after text in the dialog. Skillshare writes only after confirmation. On the target page, **Change** keeps `prepend` or `append` when you select another shared file.
+When you switch between `import`, `prepend`, `append`, `symlink` and `copy` for a target or another location, the file in the dialog shows the result. Skillshare writes only after **Apply**. On the target page, **Change** keeps `prepend` or `append` when you select another shared file.
 
 When you switch to a link or copy and back to `import`, `prepend` or `append`, the file keeps your latest text outside the managed block.
 A mode change also removes what the previous mode wrote: switching from `import` to
@@ -261,8 +275,7 @@ keeping the copy. The file never holds the same shared file twice. Switching bet
 `prepend` and `append` moves the block.
 
 Goose ignores a link to a file outside its folder, so a goose file in `symlink` mode,
-including one linked by an earlier version, shows a warning. Switch it to `copy` in the
-mode picker.
+including one linked by an earlier version, shows a warning. Switch it to `copy` in **Choose targets**.
 
 On Windows, a target whose file is a link that was created as a folder shows a
 warning: tools can't read it. Switching it to `copy` (or running
@@ -281,14 +294,10 @@ If a mode change replaces an edit, the dashboard reports the backup. Switching b
 
 If a folder occupies the target file path, remove or rename the folder, then sync; sync does not replace it.
 
-When a connected target is `drift` or `not synced`, a line under the labels says so
+When a connected target is `drift` or `not synced`, a line under **Choose targets** names it
 and has a **Sync** button that restores this file’s links, copies, import lines, and blocks.
 
-Choose **Show file** on a target's label to see the file as the tool reads it, with **Preview** and
-**Source** tabs. In **Source**, each managed block is tinted, and a block edited by hand
-is tinted as a warning. For a `prepend` or `append` target, a line below the file says
-what the block is, or offers the same choices as the label when the block is `modified`.
-**Open target page** goes to the target's own tab to edit the file.
+**What** a target **reads** ends with a link to the target's own page, where you can edit its file.
 
 **Edit** opens the file in a large editor with **Edit** and **Preview** tabs. The side
 panel lists the targets that read the saved file right away, and warns about targets
@@ -303,11 +312,11 @@ The **⋯** menu also copies the file's path or deletes the shared file.
 Restoring a target returns it to how it was before the shared file was attached. The
 file or symlink that was there is put back, or the file is removed if there was none.
 
-**Stop reading this** first shows what the restore will do:
+To restore a target, untick it in **Choose targets**. Its picture, and the page behind it, show what the restore will do
+before you choose **Apply**:
 
-- By default, the content the file will have after the restore, with a tab that shows
-  the difference from the file now.
-- If there was no file before, a note that restoring deletes the file.
+- By default, the content the file will have after the restore.
+- If there was no file before, **Removes the file**.
 - If the file was a link before, the link it puts back.
 - If you edited the file after attaching, a note that those edits are not restored;
   they are kept as a [drift backup](#backups).
@@ -331,11 +340,11 @@ When a junction you made is replaced, the warning shows where it pointed.
 ## Other locations
 
 A shared file can also be written to a place that isn't a tool in the list: a folder that isn't a target, such as notes or a dotfiles
-repo, or a different file name, such as `instructions.md`. Each one has its own label. Adding one does the same as
+repo, or a different file name, such as `instructions.md`. Each one has its own row in **Choose targets**. Adding one does the same as
 `skillshare extras <name> --add-target <dir> --as <file>`, and locations added with
 that command show up here too.
 
-**Add targets** → **Put it in another folder** asks for:
+**Choose targets** → **Another folder…** asks for:
 
 - **Folder**: a full path or one that starts with `~`. It is created if missing.
 - **File name**: leave it empty to use the shared file's name, `AGENTS.md`.
@@ -349,50 +358,48 @@ skillshare refuses a location when:
 
 - A folder is in the way at that file path. Use another file name, or move the folder
   first.
-- The file is a listed tool's own instruction file. Add that tool in **Add targets**
+- The file is a listed tool's own instruction file. Tick that tool in **Choose targets**
   instead.
 - The file already links to or copies another shared file. Remove it from that shared
   file first, or use `import` on both.
-- The folder is already a location of this shared file. Change its mode in its label.
+- The folder is already a location of this shared file. Change its mode with **⋯** on its row.
 
-Its label shows the file, a mode picker and, when something is wrong, [what it is](#manage-one-shared-file).
-Confirm the mode change to sync the location. A location that is `drift` or
-`not synced` counts toward the **Sync** line under the labels. **Stop reading this** first shows the
-[restore preview](#restore-and-delete); **Remove and restore** puts back what the file
-held before and takes the location off the list. A `modified` location has the same
+**⋯** on its row shows the file, its modes and, when something is wrong, [what it is](#manage-one-shared-file), as for a target. A location that is `drift` or
+`not synced` is named in the **Sync** line too. Untick it and choose **Apply** to put back what the file
+held before and take the location off the list ([restore](#restore-and-delete)). A `modified` location has the same
 two buttons as a target, to collect the edit or overwrite it
 ([see below](#when-a-linked-file-is-edited)).
 
-In a project, locations work the same way; see
+In a project, each location has its own card instead; see
 [Shared files in a project](#shared-files-in-a-project).
 
 ## When a linked file is edited
 
 If you or a tool edit a target's file directly and the link is replaced by a regular
-file with different content, its status becomes `modified`, and its label gets a dot and
+file with different content, its status becomes `modified`. A line under **Choose targets** names it and
 offers two choices:
 
-- **Collect into** the shared file: the edit goes into the shared file, and every
+- **Keep the edit**: the edit goes into the shared file, and every
   target using it gets the change. The current shared file is backed up first.
-- **Overwrite with** the shared file: the edited file is kept as a
+- **Undo the edit**: the edited file is kept as a
   [drift backup](#backups), and the link comes back. Other targets are not affected.
 
 Either way, a later restore still returns the target to how it was before it used the
 shared file, not to the edited version.
 
 `skillshare sync extras` and **Sync** also reapply the selected mode to a `modified` file
-without asking. The edit is kept as a drift backup first, so choose **Collect into**
+without asking. The edit is kept as a drift backup first, so choose **Keep the edit**
 before syncing if the shared file should get it.
 
-A managed `copy` with edited content also shows `modified` and offers the same **Collect into** and **Overwrite with** choices. Overwrite or Sync reapplies the selected mode, so a target in `copy` mode remains a copy.
+A managed `copy` with edited content also shows `modified` and offers the same two choices. **Undo the edit** or **Sync** reapplies the selected mode, so a target in `copy` mode remains a copy.
 
 A `prepend` or `append` target is `modified` when the text inside its block no longer
 matches what skillshare wrote. The note names the block, and the choices touch only the
 block:
 
-- **Collect block into** the shared file: the block's text becomes the shared file, and
+- **Keep the edit**: the block's text becomes the shared file, and
   every target using it gets the change. The current shared file is backed up first.
-- **Rewrite block from** the shared file: the edited file is kept as a
+- **Undo the edit**: the edited file is kept as a
   [drift backup](#backups), and the block is written again. Lines outside the block
   are not changed.
 
@@ -491,7 +498,8 @@ and `./docs/ai/instructions.md`, use **Shared files** at the bottom of the tab. 
 shared file is a single-file extra: its one copy lives in
 `.skillshare/extras/<name>/` and is committed with the project. **New shared file**
 creates it, and each card lists its locations with **Add location**, a mode
-picker, a status and **Remove**. They work like [Other locations](#other-locations). Differences in a
+picker, a status and **Remove**. The modes work like those of [Other locations](#other-locations), and the
+buttons for an edited file are **Collect into** and **Overwrite with**. Differences in a
 project:
 
 - **Folder** is relative to the project root; use `.` for the root itself. A path

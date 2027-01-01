@@ -112,8 +112,8 @@ export const extraConvert: Story = {
 
 /** The shared rules come in by a line that reads them, or by a copy on top; your own stay. */
 export const instructionsOwn: Story = {
-  beats: [2000, 900, 500, 2700, 900, 500, 900, 500, 2900, 1700],
-  says: [0, 1, 4, 9],
+  beats: [2000, 900, 400, 600, 400, 800, 500, 2700, 2900, 1700],
+  says: [0, 7, 8, 9],
   gap: 190,
   cols: [
     [
@@ -126,18 +126,18 @@ export const instructionsOwn: Story = {
         'list',
         'layout.nav.targets',
         [
-          row('Claude', { tool: 'claude', words: true, control: { kind: 'switch', press: 2 } }),
-          row('Codex', { tool: 'codex', words: true, control: { kind: 'switch', press: 5 } }),
+          row('Claude', { tool: 'claude', words: true, control: { kind: 'tick', press: 2 } }),
+          row('Codex', { tool: 'codex', words: true, control: { kind: 'tick', press: 4 } }),
         ],
         { icon: Target, w: 260 },
       ),
-      button('go', 'instructions.own.confirm', 7, { from: 6 }),
+      button('go', 'instructions.who.apply', 6, { from: 5 }),
     ],
     [
       sheet(
         'claude',
         'CLAUDE.md',
-        [row('@AGENTS.md', { from: 3, wait: 0.5, tone: 'new' }), line('extras.demo.own1')],
+        [row('@AGENTS.md', { from: 7, wait: 0.5, tone: 'new' }), line('extras.demo.own1')],
         { tool: 'claude', end: 'Claude', w: 290 },
       ),
       sheet(
@@ -152,7 +152,7 @@ export const instructionsOwn: Story = {
       ),
     ],
   ],
-  links: [{ from: 'all', to: 'claude.0', on: 3 }],
+  links: [{ from: 'all', to: 'claude.0', on: 7 }],
   flies: [{ at: 8, from: 'all', to: 'codex.0', text: 'AGENTS.md', icon: FileText }],
   look: { 0: '' },
 };

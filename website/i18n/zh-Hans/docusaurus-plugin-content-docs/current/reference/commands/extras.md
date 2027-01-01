@@ -808,7 +808,8 @@ extras:
   import 行，并放回第一次 sync 之前的文件或 symlink（原本没有文件则不留文件）。
   `modified` 的 target 会先作为 drift 备份保留。不带 `--prune` 的 `--remove-target` 会保留单文件 target，停止管理并忘记还原点。之后的 sync 不会清理它；重新连接才会记录新的还原点。
 - 不支持 `extras collect`。要保留在 target 中做的修改，请把它复制回 source 文件。
-  对于共享的 `AGENTS.md`，控制台 **AGENTS.md** 标签页中的 **收进** 会替你完成这一步。
+  对于共享的 `AGENTS.md`，控制台 **AGENTS.md** 标签页中的 **采用修改** 会替你完成这一步
+  （在项目中是 **收进**）。
 
 在控制台中，`file` 为 `AGENTS.md` 的单文件 extras 会显示在 **AGENTS.md** 标签页；其他单文件
 extras 则显示在 **Folders & files**。在那里，**添加 Extra** 提供 **Folder** 或 **Single file** 两种选择，
