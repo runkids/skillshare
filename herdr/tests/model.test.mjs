@@ -37,6 +37,33 @@ test("an agent waits by its file, whatever it is named inside or converted to", 
   assert.deepEqual(items.map((i) => [i.state, i.targets]), [["missing", ["codex"]], ["missing", ["claude"]]]);
 });
 
+test("a skill waits by its source path under standard naming, and falls back to flat name", () => {
+  const items = buildItems("global", {
+    list: [
+      { name: "frontend__vue", relPath: "frontend/vue", kind: "skill" },
+      { name: "backend__api", relPath: "backend/api", kind: "skill" },
+    ],
+    diff: { targets: [
+      { name: "claude", items: [
+        { action: "add", name: "vue", source: "frontend/vue", kind: "skill", reason: "source only", is_sync: true },
+        { action: "add", name: "backend__api", kind: "skill", reason: "source only", is_sync: true },
+      ] },
+      { name: "codex", items: [
+        { action: "modify", name: "frontend__vue", source: "frontend/vue", kind: "skill", reason: "content changed", is_sync: true },
+      ] },
+    ] },
+  });
+  assert.deepEqual(items.map((i) => [i.name, i.state, i.targets]), [
+    ["frontend__vue", "sync", ["claude", "codex"]],
+    ["backend__api", "missing", ["claude"]],
+  ]);
+  const d = driftFrom({ targets: [
+    { name: "claude", items: [{ action: "add", name: "vue", source: "frontend/vue", kind: "skill", is_sync: true }] },
+    { name: "codex", items: [{ action: "add", name: "frontend__vue", source: "frontend/vue", kind: "skill", is_sync: true }] },
+  ] });
+  assert.deepEqual([...d.keys()], ["skills:frontend/vue"]);
+});
+
 test("rows get update, sync and missing states", () => {
   const items = buildItems("global", {
     list: [{ name: "a", relPath: "a" }, { name: "b", relPath: "b" }, { name: "c", relPath: "c" }, { name: "d", relPath: "d", disabled: true }],
