@@ -281,7 +281,7 @@ update leaves the new note intact. Choose **Add it**, review the link, and selec
 Open **Memory check** to review suggested link repairs and confirm with **Fix this**. Edit other links manually. CLI
 writes do not add index links.
 
-Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
+At the top of the Memory tab, choose **Connect** on a file that is not connected, or **Settings** to change several. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), choose **Resolve** beside it and pick one: every file it reads that says otherwise switches to it. Switching a file also switches the other guidance its readers get.
 The dashboard appends or updates a managed reading-guidance block in the existing
 instruction file or shared source, preserving all other content and assignments.
 The review shows file changes, shared readers, and known character-limit warnings.
@@ -289,9 +289,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Details**, choose **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** at the top of the Memory tab, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source is written from `~`, or as the command that finds it when it is
@@ -937,8 +937,8 @@ Rules:
   unmanaged, and forgets its restore point. Later syncs do not clean it up; attaching it again
   records a new restore point.
 - `extras collect` is not supported. To keep an edit made in a target, copy it back
-  to the source file. For a shared `AGENTS.md`, **Collect into** (or **Collect block
-  into** for a block) on the dashboard's **AGENTS.md** tab does this for you.
+  to the source file. For a shared `AGENTS.md`, **Keep the edit** on the dashboard's **AGENTS.md** tab does this for you
+  (**Collect into** in a project).
 
 In the dashboard, single-file extras whose `file` is `AGENTS.md` appear on the
 **AGENTS.md** tab; all other single-file extras appear on **Folders & files**. There,

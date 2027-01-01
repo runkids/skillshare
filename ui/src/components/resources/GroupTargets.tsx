@@ -399,7 +399,7 @@ export function TargetPanel({
                 <hr />
               </>
             )}
-            <div className="ss-menu !static !w-auto !p-0 !border-0 !shadow-none !bg-transparent ![backdrop-filter:none] max-h-[min(420px,55vh)] overflow-auto">
+            <div className="ss-menu rows max-h-[min(420px,55vh)] overflow-auto">
               {shown.map((r) =>
                 item({
                   key: r.target,

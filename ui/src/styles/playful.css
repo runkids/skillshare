@@ -265,7 +265,7 @@
   :root[data-theme='playful'].dark .ss-note.warn {
     background: var(--pa);
   }
-  :root[data-theme='playful'].dark .ss-note .ss-btn {
+  :root[data-theme='playful'].dark .ss-note .ss-btn:not(.pri) {
     color: var(--ink);
   }
   :root[data-theme='playful'] .ss-note svg {

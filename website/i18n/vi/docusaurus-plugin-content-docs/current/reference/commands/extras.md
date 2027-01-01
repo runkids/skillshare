@@ -271,7 +271,7 @@ theo đường dẫn tuyệt đối của ghi chú.
 Mở **Kiểm tra bộ nhớ** để rà soát các sửa chữa liên kết được đề xuất và xác nhận bằng **Sửa cái này**. Hãy chỉnh sửa các liên kết khác thủ công. Việc ghi qua CLI
 không thêm liên kết chỉ mục.
 
-Dưới mục **Cho phép các target đọc các ghi chú này**, chọn **Kết nối** hoặc **Cài đặt**. Chọn các target và chọn **Hỏi trước khi lưu** (`passive`) hoặc **Lưu tự động** (`active`). Rà soát bản xem trước và xác nhận bằng **Thay đổi N file**. Các target đọc cùng một file thay đổi cùng nhau. Nếu một target đọc cả hai chế độ (`mixed_modes`), hãy mở **Extras → AGENTS.md** và xóa toàn bộ khối `skillshare:memory`, bao gồm cả dấu hiệu của nó, khỏi một file. Hãy giữ hướng dẫn chỉ trong một file.
+Ở đầu tab Memory, chọn **Kết nối** trên một file chưa kết nối, hoặc **Cài đặt** để thay đổi nhiều file. Chọn các target và chọn **Hỏi trước khi lưu** (`passive`) hoặc **Lưu tự động** (`active`). Rà soát bản xem trước và xác nhận bằng **Thay đổi N file**. Các target đọc cùng một file thay đổi cùng nhau. Một target có thể đọc hướng dẫn từ nhiều file, chẳng hạn file riêng của nó và một file dùng chung. Nếu một bên bảo hỏi trước còn bên kia bảo lưu tự động (`mixed_modes`), chọn **Xử lý** bên cạnh, chọn một cách rồi xem lại thay đổi: mọi file nó đọc mà nói khác đi sẽ chuyển sang cách đó. Khi sau này bạn chuyển đổi một file dùng chung, hướng dẫn khác mà các target đọc file đó nhận được cũng chuyển theo.
 Dashboard nối thêm hoặc cập nhật một khối hướng dẫn đọc được quản lý trong file hướng dẫn
 hiện có hoặc source dùng chung, giữ nguyên mọi nội dung và phân công khác.
 Bản rà soát hiển thị các thay đổi file, người đọc dùng chung, và các cảnh báo giới hạn ký tự đã biết.
@@ -279,9 +279,9 @@ Nó backup các file hiện có và từ chối các kế hoạch cũ. Các kh�
 cập nhật sau khi rà soát; các khối bị sửa thủ công hoặc sai định dạng được giữ nguyên.
 Các file hướng dẫn chưa sync hoặc không đọc được bị bỏ qua.
 
-Kiểm tra một target đã kết nối trong một phiên mới. Ở đầu tab Memory, mở **Kiểm tra rằng chúng có thể đọc** và sao chép các prompt lưu, đọc trong phiên mới, và dọn dẹp. Prompt đọc bỏ qua giá trị xác minh tạm thời. Hãy kiểm tra thủ công sự kiện đọc file thực tế, đường dẫn đầy đủ, và giá trị được trả về; không có dữ liệu đo lường đọc được đảm bảo.
+Kiểm tra một target đã kết nối trong một phiên mới. Ở đầu tab Memory, mở **Chi tiết**, chọn **Kiểm tra chúng có đọc được không** và sao chép các prompt lưu, đọc trong phiên mới, và dọn dẹp. Prompt đọc bỏ qua giá trị xác minh tạm thời. Hãy kiểm tra thủ công sự kiện đọc file thực tế, đường dẫn đầy đủ, và giá trị được trả về; không có dữ liệu đo lường đọc được đảm bảo.
 
-Để tự dán hướng dẫn, hãy mở **Cài đặt** trong **Cho phép các target đọc các ghi chú này**, chọn thời điểm ghi chú được lưu, và chọn **Sao chép hướng dẫn**. Dán khối vào một file hướng dẫn mà agent đọc trong **Extras → AGENTS.md**.
+Để tự dán hướng dẫn, hãy mở **Cài đặt** ở đầu tab Memory, chọn thời điểm ghi chú được lưu, và chọn **Sao chép hướng dẫn**. Dán khối vào một file hướng dẫn mà agent đọc trong **Extras → AGENTS.md**.
 Trong chế độ dự án, một source bên trong repo là tương đối với **thư mục gốc dự án**,
 bất kể vị trí của file hướng dẫn. Một ghi đè bên ngoài hoặc
 source toàn cục được ghi bắt đầu bằng `~`, hoặc bằng lệnh tìm ra nó khi nó nằm ngoài thư mục home; hãy tạo lại hướng dẫn sau khi di chuyển nó.
@@ -923,8 +923,8 @@ Rules:
   không được quản lý, và quên điểm restore của nó. Các lần sync sau không dọn dẹp nó; đính kèm nó lại
   ghi lại một điểm restore mới.
 - `extras collect` không được hỗ trợ. Để giữ một chỉnh sửa được thực hiện trong một target, hãy sao chép nó trở lại
-  file source. Đối với một `AGENTS.md` dùng chung, **Collect vào** (hoặc **Collect khối
-  vào** cho một khối) trên tab **AGENTS.md** của dashboard làm điều này cho bạn.
+  file source. Đối với một `AGENTS.md` dùng chung, **Giữ bản sửa** trên tab **AGENTS.md** của dashboard
+  làm điều này cho bạn (**Collect vào** trong một dự án).
 
 Trong dashboard, các extras một file mà `file` của chúng là `AGENTS.md` xuất hiện trên
 tab **AGENTS.md**; mọi extra một file khác xuất hiện trên **Thư mục & file**. Ở đó,
