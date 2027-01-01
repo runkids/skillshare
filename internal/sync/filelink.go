@@ -76,9 +76,7 @@ func loadCopyTracker(dir string) *copyTracker {
 	if err != nil {
 		m = &Manifest{Managed: make(map[string]string), Mtimes: make(map[string]int64)}
 	}
-	t := &copyTracker{dir: dir, m: m}
-	t.followMove()
-	return t
+	return &copyTracker{dir: dir, m: m}
 }
 
 // tracks reports whether rel is recorded as a copy, edited since or not.
@@ -174,56 +172,40 @@ func (t *copyTracker) followNames(expected map[string]bool, sourceDir string, re
 	}
 }
 
-// followMove gives the copies of a project that moved the current path of their
-// source folder. While the old one exists the target was copied, not moved, and
-// its copies count as another project's.
-func (t *copyTracker) followMove() {
-	for dir, rel := range maps.Clone(t.m.RelativeDirs) {
-		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+// movedFrom maps the unedited copies whose recorded source folder is gone, but was
+// where sourceDir is now, seen from the target folder, to that recorded folder:
+// the project moved, or the target folder was copied from one that is gone too.
+func (t *copyTracker) movedFrom(sourceDir string) map[string]string {
+	moved := make(map[string]string)
+	root := utils.ResolveExisting(t.dir)
+	for dir, rel := range t.m.RelativeDirs {
+		if _, err := os.Stat(dir); !os.IsNotExist(err) || !utils.SameDir(filepath.Join(root, filepath.FromSlash(rel)), sourceDir) {
 			continue
 		}
-		moved := filepath.Join(utils.ResolveExisting(t.dir), filepath.FromSlash(rel))
-		t.m.RelativeDirs[moved] = rel
 		for key, d := range t.m.SourceDirs {
-			if d == dir {
-				t.m.SourceDirs[key] = moved
-				t.changed = true
+			if name := filepath.FromSlash(key); d == dir && t.owns(name) {
+				moved[name] = dir
 			}
 		}
 	}
+	return moved
 }
 
-// recordRelative gives what came from the extra at sourceDir one spelling of that
-// folder and, when relative is set, remembers how the target folder reaches it.
-func (t *copyTracker) recordRelative(sourceDir string, relative bool) {
-	rel := ""
-	if relative {
-		if r, err := filepath.Rel(utils.ResolveExisting(t.dir), utils.ResolveExisting(sourceDir)); err == nil {
-			rel = filepath.ToSlash(r)
-		}
+// recordRelative remembers how the target folder reaches the extra's source folder.
+func (t *copyTracker) recordRelative(sourceDir string) {
+	rel, err := filepath.Rel(utils.ResolveExisting(t.dir), utils.ResolveExisting(sourceDir))
+	if err != nil {
+		return
 	}
-	own := make(map[string]bool)
-	dirs := make(map[string]string)
-	for key, dir := range t.m.SourceDirs {
-		if _, known := own[dir]; !known {
-			own[dir] = sameExtraSource(dir, sourceDir)
-		}
-		switch {
-		case !own[dir]:
-			if other, ok := t.m.RelativeDirs[dir]; ok {
-				dirs[dir] = other
-			}
+	rel = filepath.ToSlash(rel)
+	for _, dir := range t.m.SourceDirs {
+		if t.m.RelativeDirs[dir] == rel || !sameExtraSource(dir, sourceDir) {
 			continue
-		case dir != sourceDir:
-			t.m.SourceDirs[key] = sourceDir
-			t.changed = true
 		}
-		if rel != "" {
-			dirs[sourceDir] = rel
+		if t.m.RelativeDirs == nil {
+			t.m.RelativeDirs = make(map[string]string)
 		}
-	}
-	if !maps.Equal(dirs, t.m.RelativeDirs) {
-		t.m.RelativeDirs = dirs
+		t.m.RelativeDirs[dir] = rel
 		t.changed = true
 	}
 }
@@ -558,6 +540,11 @@ func (t *copyTracker) save() error {
 	if len(t.m.Managed) == 0 {
 		return RemoveManifest(t.dir)
 	}
+	used := make(map[string]bool)
+	for _, dir := range t.m.SourceDirs {
+		used[dir] = true
+	}
+	maps.DeleteFunc(t.m.RelativeDirs, func(dir, _ string) bool { return !used[dir] })
 	return WriteManifest(t.dir, t.m)
 }
 

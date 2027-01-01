@@ -34,7 +34,8 @@ type Manifest struct {
 	// or agents sharing the target folder leave it alone.
 	SourceDirs map[string]string `json:"source_dirs,omitempty"`
 	// RelativeDirs maps a folder in SourceDirs to its path from the target folder,
-	// when both are in one project. It finds the folder after the project moved.
+	// when both are in one project. It tells whose copies they were after the
+	// project moved.
 	RelativeDirs map[string]string `json:"relative_dirs,omitempty"`
 	Naming       map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
 	// Origins maps an entry name to the source path (RelPath) of the skill or

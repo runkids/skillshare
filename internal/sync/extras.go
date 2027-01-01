@@ -218,7 +218,9 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	copies.followNames(outputs, sourcePath, dryRun)
 	if !dryRun {
 		defer func() {
-			copies.recordRelative(sourcePath, shouldUseRelative(opts.ProjectRoot, sourcePath, targetPath))
+			if shouldUseRelative(opts.ProjectRoot, sourcePath, targetPath) {
+				copies.recordRelative(sourcePath)
+			}
 			if err := copies.save(); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to update manifest: %v", err))
 			}
@@ -586,13 +588,14 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	}
 	result.Warnings = append(result.Warnings, warnings...)
 	expected := extraOutputs(files, target.Flatten, "")
-	// Compute once for entire batch — all files share the same source/target root.
-	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 	if copies != nil {
 		copies.followNames(expected, sourcePath, dryRun)
 	}
 
 	seen := make(map[string]string) // basename → original rel path (flatten only)
+
+	// Compute once for entire batch — all files share the same source/target root.
+	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
@@ -680,8 +683,8 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 		defer claimPreviewed(opts.previewed, sourcePath, at, EffectiveMode(target.Mode), "", force, files)
 	}
 	if copies != nil {
-		if !dryRun {
-			copies.recordRelative(sourcePath, relative)
+		if !dryRun && relative {
+			copies.recordRelative(sourcePath)
 		}
 		empty := NewEmptyExtraSources(targetPath, sourcePath)
 		empty.force = force
@@ -718,8 +721,14 @@ func pruneExtraMerge(sourcePath, targetPath string, expected map[string]bool, li
 	// What another extra converted or copied shares this manifest, and this
 	// extra does not own it. Its own earlier outputs, from before it stopped
 	// using an extension, are pruned.
+	current := expected
 	expected = maps.Clone(expected)
 	copies.keepOtherExtraOutputs(expected, sourcePath)
+	for name, dir := range copies.movedFrom(sourcePath) {
+		if !current[name] && !empty.keepsMoved(dir) {
+			delete(expected, name)
+		}
+	}
 	for key := range copies.m.Origins {
 		expected[filepath.FromSlash(key)] = true
 	}

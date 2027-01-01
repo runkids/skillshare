@@ -84,13 +84,22 @@ const editedRow = (force: boolean, elsewhere = false) =>
     edited: true,
   }) as const;
 
-/** What sync keeps because its source folder is empty or cannot be read, or null for any other item. */
+/** What sync keeps because its source folder is empty, gone or cannot be read, or null for any other item. */
 const keptFolderRow = (item: string, reason = '', force: boolean) => {
   if (item === '(empty source folder)')
     return {
       name: /([^\\/]+), which is empty/.exec(reason)?.[1] ?? item,
       icon: force ? 'remove' : 'kept',
       text: force ? 'sync.row.forceEmptyFolder' : 'sync.row.emptyFolder',
+      detail: reason,
+      counts: force,
+      edited: true,
+    } as const;
+  if (item === '(missing source folder)')
+    return {
+      name: /([^\\/]+), which no longer exists/.exec(reason)?.[1] ?? item,
+      icon: force ? 'remove' : 'kept',
+      text: force ? 'sync.row.forceMissingFolder' : 'sync.row.missingFolder',
       detail: reason,
       counts: force,
       edited: true,

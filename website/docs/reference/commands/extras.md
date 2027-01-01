@@ -610,7 +610,7 @@ skillshare extras remove app@rules --prune
 
 An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
 
-On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
+On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. If you moved the project and deleted a file before the next sync, its copy stays with a warning until you run `sync extras --force`, because it may be the only one left. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 

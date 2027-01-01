@@ -680,6 +680,7 @@ describe('extraGroups', () => {
 
   it('lists what sync removes, and what only force removes', () => {
     const kept = 'kept 1 file from /s/rules/nas, which is empty: if its drive is not connected';
+    const gone = 'kept 1 file from /old/rules, which no longer exists: if this project was moved';
     const extras = [
       {
         name: 'rules',
@@ -689,6 +690,7 @@ describe('extraGroups', () => {
           { action: 'prune', file: 'gone.md', reason: 'orphaned file' },
           { action: 'prune', file: 'out.md', reason: 'still in source, but no longer goes here' },
           { action: 'skip', file: '(empty source folder)', reason: kept },
+          { action: 'skip', file: '(missing source folder)', reason: gone },
         ],
       },
     ] as Parameters<typeof extraGroups>[0];
@@ -698,8 +700,10 @@ describe('extraGroups', () => {
       ['gone.md', 'remove', 'sync.row.prune', true],
       ['out.md', 'remove', 'sync.row.pruneLeftOut', true],
       ['nas', 'kept', 'sync.row.emptyFolder', false],
+      ['rules', 'kept', 'sync.row.missingFolder', false],
     ]);
     expect(rows(true)[2]).toEqual(['nas', 'remove', 'sync.row.forceEmptyFolder', true]);
+    expect(rows(true)[3]).toEqual(['rules', 'remove', 'sync.row.forceMissingFolder', true]);
   });
 
   it.each([
