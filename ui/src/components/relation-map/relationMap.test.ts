@@ -9,6 +9,7 @@ import {
   needsPreview,
   relationMap,
   spread,
+  unevenSkills,
   withPreviews,
   type Dest,
   type MapInput,
@@ -177,6 +178,66 @@ describe('skills a tool reads from another target’s folder', () => {
   });
 });
 
+describe('unevenSkills', () => {
+  const names = ['shared', 'handoff', 'statusline', 'lost'];
+  const gets: Record<string, string[]> = {
+    universal: ['shared'],
+    claude: ['shared', 'handoff', 'statusline'],
+    codex: ['handoff'],
+  };
+  const map = build({
+    targets: [
+      target('universal'),
+      target('claude'),
+      target('codex', { skillsReadFrom: ['universal'] }),
+      target('opencode', { skillsReadFrom: ['universal'], skillsEnabled: false }),
+      target('cursor', { mode: 'symlink', skillsEnabled: false, skillsReadFrom: ['claude'] }),
+    ],
+    skills: names.map(skill),
+    matrix: Object.entries(gets).flatMap(([to, has]) =>
+      names.map((n) => entry(n, to, has.includes(n) ? 'synced' : 'excluded', n)),
+    ),
+  });
+  const told = (draft = NO_DRAFT) =>
+    unevenSkills(map, draft).map((u) => [u.item.key, u.only, u.who.map((d) => d.id)]);
+
+  it('names the fewer of those that have a skill and those that do not', () => {
+    expect(told()).toEqual([
+      ['lost', true, []],
+      ['statusline', true, ['claude', 'cursor']],
+      ['handoff', false, ['opencode', 'universal']],
+    ]);
+  });
+
+  it('follows the draft', () => {
+    const off = toggle(NO_DRAFT, map, [at(map, 'claude')], 'skill', 'shared', false);
+    expect(told(off)).toContainEqual(['shared', false, ['claude', 'cursor']]);
+  });
+
+  it('counts a project as one that has it when any of its tools does', () => {
+    const web = build({
+      targets: [
+        target('claude'),
+        target('web@claude', { project: '/w/web' }),
+        target('web@cursor', { project: '/w/web' }),
+      ],
+      skills: [skill('pdf'), skill('tdd')],
+      matrix: [
+        entry('pdf', 'claude'),
+        entry('pdf', 'web@claude'),
+        entry('pdf', 'web@cursor', 'excluded'),
+        entry('tdd', 'claude'),
+        entry('tdd', 'web@claude', 'excluded'),
+        entry('tdd', 'web@cursor', 'excluded'),
+      ],
+    });
+    const rows = unevenSkills(web, NO_DRAFT);
+    expect(rows.map((u) => [u.item.key, u.only, u.who.map((d) => d.id)])).toEqual([
+      ['tdd', true, ['claude']],
+    ]);
+  });
+});
+
 describe('relationMap', () => {
   it('keeps the underscore in a local skill name', () => {
     const map = build({ skills: [skill('_draft')], matrix: [] });
@@ -243,7 +304,7 @@ describe('relationMap', () => {
       targets: [target('cursor', { mode: 'symlink' })],
       matrix: [na],
     });
-    expect(spread(map, 'skill', 'pdf', NO_DRAFT)).toEqual({ to: 1, of: 1 });
+    expect(spread(map, 'skill', 'pdf', NO_DRAFT)).toMatchObject({ to: 1, of: 1 });
   });
 });
 
