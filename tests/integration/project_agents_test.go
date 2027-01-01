@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
 
@@ -131,6 +132,25 @@ func TestProjectAgents_TeammateFollowsTheTeam(t *testing.T) {
 	if got := a.sb.ReadFile(a.file(a.bob, "agents", "solo.md")); got != "# Solo 3\n" {
 		t.Errorf("solo = %q, want bob's update", got)
 	}
+}
+
+func TestProjectAgents_ForceRestoresLocalEdit(t *testing.T) {
+	a := newAgentTeam(t)
+	edited := a.file(a.ann, "agents", "solo.md")
+	a.sb.WriteFile(edited, "# Local edit\n")
+	a.run(a.ann, "update", "agents", "solo", "-p", "--force", "--dry-run", "--json").AssertOutputContains(t, "would discard local changes")
+	if got := a.sb.ReadFile(edited); got != "# Local edit\n" {
+		t.Fatalf("preview changed the agent: %q", got)
+	}
+	a.run(a.ann, "update", "agents", "solo", "-p", "--force")
+	if got := a.sb.ReadFile(edited); got != "# Solo\n" {
+		t.Fatalf("force kept the edit: %q", got)
+	}
+	entries, err := oplog.Read(a.file(a.ann, "config.yaml"), oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 || entries[0].Command != "update" || entries[0].Args["force"] != true {
+		t.Fatalf("force update log = %+v, err = %v", entries, err)
+	}
+	a.clean(a.ann)
 }
 
 // What a teammate edited and committed is not upstream's text: an update asks.

@@ -10,6 +10,7 @@ import (
 
 	"skillshare/internal/check"
 	"skillshare/internal/config"
+	"skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
@@ -103,6 +104,31 @@ type agentUpdateItem struct {
 	Error   string `json:"error,omitempty"`
 }
 
+// A force update resets a whole checkout, even when the caller named one agent.
+// Untracked files make a repo dirty but are not edits that a reset restores.
+func checkAgentDiscard(agentsDir, repoPath string, members []check.AgentCheckResult) (map[string]bool, error) {
+	changes, err := git.LocalChanges(repoPath)
+	if err != nil {
+		return nil, err
+	}
+	selected := make(map[string]string, len(members))
+	for _, m := range members {
+		selected[filepath.Join(agentsDir, m.TrackedRelPath)] = m.Name
+	}
+	edited := make(map[string]bool)
+	for _, change := range changes {
+		if change.Code == "??" {
+			continue
+		}
+		name, ok := selected[filepath.Join(repoPath, change.Path)]
+		if !ok {
+			return nil, fmt.Errorf("%s has changes outside the selected agents; commit or stash them first", change.Path)
+		}
+		edited[name] = true
+	}
+	return edited, nil
+}
+
 // batchUpdateAgents groups agents by repo URL and clones once per group.
 // Agents with no RepoURL fall back to per-agent reinstallAgent.
 func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *updateAgentArgs, projectRoot string, verbose bool, parseOpts install.ParseOptions) ([]agentUpdateItem, int, int) {
@@ -158,10 +184,18 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				threshold: opts.threshold,
 			},
 		}
+		if opts.force {
+			uc.checkReset = func(candidate string) error {
+				if _, err := checkAgentDiscard(agentsDir, repoPath, members); err != nil {
+					return err
+				}
+				return git.CheckUntrackedReset(repoPath, candidate)
+			}
+		}
 		ok, _, err := updateTrackedRepoQuick(uc, repoPath)
 		// Agent batches have historically counted failed pulls and discards as skips.
 		var opErr *update.Error
-		if errors.As(err, &opErr) && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
+		if !opts.force && errors.As(err, &opErr) && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
 			err = nil
 		}
 		var dirtyRepo *dirtyRepoError
@@ -255,7 +289,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 				ParseOptions:     parseOpts,
 				AuditConfirm:     interactiveAuditConfirm(opts.jsonOutput, "Apply anyway?", "applied"),
 			}
-			if m.UpstreamChanged {
+			if m.UpstreamChanged && !opts.force {
 				installOpts.MergeBase = store.GetByPath(m.Name)
 			}
 			res, err := install.UpdateInstalledAgent(discovery, store, agentsDir, m.Name, installOpts)
@@ -552,7 +586,7 @@ func matchesAnyGroup(name string, groups []string) bool {
 	return false
 }
 
-func logUpdateAgentOp(cfgPath string, total, updated, failed int, dryRun, merge bool, start time.Time) {
+func logUpdateAgentOp(cfgPath string, total, updated, failed int, opts *updateAgentArgs, start time.Time) {
 	status := "ok"
 	if failed > 0 && updated > 0 {
 		status = "partial"
@@ -565,8 +599,9 @@ func logUpdateAgentOp(cfgPath string, total, updated, failed int, dryRun, merge 
 		"agents_total":   total,
 		"agents_updated": updated,
 		"agents_failed":  failed,
-		"dry_run":        dryRun,
-		"merge":          merge,
+		"dry_run":        opts.dryRun,
+		"merge":          opts.merge,
+		"force":          opts.force,
 	}
 	oplog.WriteWithLimit(cfgPath, oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 }
@@ -753,12 +788,38 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 		check.EnrichAgentResultsWithRemote(tracked, nil, scope.parseOpts)
 		sp.Stop()
 	}
-	mergeTrackedAgentResults(results, tracked)
-
+	discard := make(map[string]map[string]bool)
+	if opts.force {
+		byRepo := map[string][]check.AgentCheckResult{}
+		for _, r := range tracked {
+			if r.Status == "dirty" {
+				byRepo[r.RepoPath] = append(byRepo[r.RepoPath], r)
+			}
+		}
+		for path, members := range byRepo {
+			edited, err := checkAgentDiscard(scope.agentsDir, path, members)
+			if err != nil {
+				return finish(agentUpdateItemsFromCheckResults(results), err)
+			}
+			discard[path] = edited
+		}
+	}
 	var updatable, modified, dirty []check.AgentCheckResult
+	edited := 0 // changed locally, with nothing new to update to
 	seenDirtyRepos := map[string]bool{}
-	for _, r := range tracked {
+	for i, r := range tracked {
 		switch {
+		case opts.force && (r.Status == "drifted" || len(discard[r.RepoPath]) > 0):
+			if opts.dryRun {
+				if r.Status == "dirty" && !discard[r.RepoPath][r.Name] {
+					r.Message = "would update tracked repository from " + sourceLabel(r.Source)
+				} else {
+					r.Message = "would discard local changes for the version from " + sourceLabel(r.Source)
+				}
+				tracked[i] = r
+			}
+			// --force discards local changes, whether upstream moved or not.
+			updatable = append(updatable, r)
 		case r.Status == "dirty":
 			key := r.RepoPath
 			if key == "" {
@@ -770,12 +831,15 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 			}
 		case r.Status == "update_available":
 			updatable = append(updatable, r)
-		case r.UpstreamChanged && opts.merge, r.LocalSourceChanged && opts.force:
+		case r.UpstreamChanged && opts.merge:
 			updatable = append(updatable, r)
 		case r.UpstreamChanged || r.LocalSourceChanged:
 			modified = append(modified, r)
+		case r.Status == "drifted":
+			edited++
 		}
 	}
+	mergeTrackedAgentResults(results, tracked)
 	items := agentUpdateItemsFromCheckResults(results)
 	unchecked := reportUncheckedAgents(results, !opts.jsonOutput)
 	unknown := 0
@@ -790,14 +854,20 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 			return finish(items, err)
 		}
 		mark, msg := agentUpdateNoChangesSummary(scope.noun, len(modified), len(dirty), unknown)
+		if edited > 0 && mark == ui.MarkOK {
+			msg = "No updates; " + plural(edited, "agent") + " modified locally"
+		}
 		ui.Done(mark, msg, time.Since(start))
+		if edited > 0 {
+			ui.Note("Discard the changes with --force")
+		}
 		return finish(items, nil)
 	}
 
 	updated, failed := 0, 0
 	if opts.dryRun {
 		if !opts.jsonOutput {
-			printAgentUpdatesAvailable(updatable)
+			printAgentUpdatesAvailable(updatable, opts.force)
 		}
 	} else {
 		var updatedItems []agentUpdateItem
@@ -808,7 +878,7 @@ func runAgentUpdates(scope agentUpdateScope, results []check.AgentCheckResult, o
 		}
 	}
 
-	logUpdateAgentOp(scope.configPath, len(updatable), updated, failed, opts.dryRun, opts.merge, start)
+	logUpdateAgentOp(scope.configPath, len(updatable), updated, failed, opts, start)
 	return finish(items, agentUpdateError(failed, unchecked))
 }
 
@@ -934,18 +1004,20 @@ func printModifiedAgents(modified []check.AgentCheckResult) {
 }
 
 // printAgentUpdatesAvailable lists what a dry run would update.
-func printAgentUpdatesAvailable(updatable []check.AgentCheckResult) {
+func printAgentUpdatesAvailable(updatable []check.AgentCheckResult, force bool) {
 	names := make([]string, len(updatable))
 	for i, r := range updatable {
 		names[i] = r.Name
 	}
 	width := ui.RowWidth(names...)
 	for _, r := range updatable {
-		action := "update available from "
-		if r.UpstreamChanged {
-			action = "would merge upstream changes from "
+		action := "update available from " + sourceLabel(r.Source)
+		if force && (r.Status == "drifted" || r.Status == "dirty") {
+			action = r.Message
+		} else if r.UpstreamChanged {
+			action = "would merge upstream changes from " + sourceLabel(r.Source)
 		}
-		ui.Row(ui.MarkNone, r.Name, action+sourceLabel(r.Source), width)
+		ui.Row(ui.MarkNone, r.Name, action, width)
 	}
 	fmt.Println()
 	ui.DryRun()

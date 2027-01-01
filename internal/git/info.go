@@ -505,6 +505,40 @@ func LocalChanges(repoPath string) ([]LocalChange, error) {
 	return changes, nil
 }
 
+// CheckUntrackedReset refuses a reset that removed an untracked file in the
+// candidate. Include ignored files: git reset --hard can overwrite those too.
+func CheckUntrackedReset(repoPath, candidate string) error {
+	untracked := func(dir string) (map[string]bool, error) {
+		cmd := gitenv.Command("ls-files", "--others", "-z")
+		cmd.Dir = dir
+		out, err := cmd.Output()
+		if err != nil {
+			return nil, err
+		}
+		files := map[string]bool{}
+		for _, name := range strings.Split(string(out), "\x00") {
+			if name != "" {
+				files[name] = true
+			}
+		}
+		return files, nil
+	}
+	before, err := untracked(repoPath)
+	if err != nil || len(before) == 0 {
+		return err
+	}
+	after, err := untracked(candidate)
+	if err != nil {
+		return err
+	}
+	for name := range before {
+		if !after[name] {
+			return fmt.Errorf("update would overwrite untracked file %q; move it outside the repository first", name)
+		}
+	}
+	return nil
+}
+
 // ErrUnpushed is a checkout with commits that upstream does not have.
 var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
 

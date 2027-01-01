@@ -21,6 +21,7 @@ import (
 // updateContext holds mode-specific configuration for update operations.
 // projectRoot == "" means global mode.
 type updateContext struct {
+	checkReset  func(candidate string) error // agent updates may discard only selected files
 	sourcePath  string
 	registryDir string // cached SourceRoot result for global mode
 	projectRoot string
