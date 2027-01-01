@@ -324,6 +324,9 @@ func formatTrashLogPairs(args map[string]any) []logDetailPair {
 	if action, ok := logArgString(args, "action"); ok && action != "" {
 		pairs = append(pairs, logDetailPair{key: "action", value: action})
 	}
+	if kind, ok := logArgString(args, "kind"); ok && kind != "" {
+		pairs = append(pairs, logDetailPair{key: "kind", value: kind})
+	}
 	if items, ok := logArgInt(args, "items"); ok && items > 0 {
 		pairs = append(pairs, logDetailPair{key: "items", value: fmt.Sprintf("%d", items)})
 	}
@@ -420,6 +423,9 @@ func formatTrashLogDetail(args map[string]any) string {
 	parts := make([]string, 0, 3)
 
 	if action, ok := logArgString(args, "action"); ok && action != "" {
+		if kind, ok := logArgString(args, "kind"); ok && kind != "" {
+			action += " " + kind
+		}
 		parts = append(parts, action)
 	}
 	if items, ok := logArgInt(args, "items"); ok && items > 0 {

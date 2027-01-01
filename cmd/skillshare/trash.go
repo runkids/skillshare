@@ -318,21 +318,32 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 }
 
 func trashDelete(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
+	start := time.Now()
 	name, err := parseSingleName(args, "skill", printTrashHelp)
 	if err != nil {
 		return err
 	}
 
-	entry, _, err := findTrashItem(mode, cwd, name, kind)
+	cfgPath := resolveTrashCfgPath(mode, cwd)
+
+	entry, foundKind, err := findTrashItem(mode, cwd, name, kind)
+	resourceKind := ""
+	if foundKind != kindAll {
+		resourceKind = trashKindName(trash.TrashEntry{Name: name, Kind: foundKind.SingularNoun()})
+	}
 	if err != nil {
+		logTrashItemOp(cfgPath, "delete", 0, name, resourceKind, start, err)
 		return err
 	}
 
 	if err := trash.Delete(entry.Path); err != nil {
-		return fmt.Errorf("failed to delete '%s': %w", name, err)
+		cmdErr := fmt.Errorf("failed to delete '%s': %w", name, err)
+		logTrashItemOp(cfgPath, "delete", 0, name, resourceKind, start, cmdErr)
+		return cmdErr
 	}
 
-	ui.Done(ui.MarkOK, "Permanently deleted "+name, 0)
+	ui.Done(ui.MarkOK, "Permanently deleted "+name, time.Since(start))
+	logTrashItemOp(cfgPath, "delete", 1, name, resourceKind, start, nil)
 	return nil
 }
 
@@ -486,6 +497,10 @@ func resolveTrashCfgPath(mode runMode, cwd string) string {
 }
 
 func logTrashOp(cfgPath string, action string, count int, name string, start time.Time, cmdErr error) {
+	logTrashItemOp(cfgPath, action, count, name, "", start, cmdErr)
+}
+
+func logTrashItemOp(cfgPath string, action string, count int, name, resourceKind string, start time.Time, cmdErr error) {
 	e := oplog.NewEntry("trash", statusFromErr(cmdErr), time.Since(start))
 	a := map[string]any{"action": action}
 	if count > 0 {
@@ -493,6 +508,9 @@ func logTrashOp(cfgPath string, action string, count int, name string, start tim
 	}
 	if name != "" {
 		a["name"] = name
+	}
+	if resourceKind != "" {
+		a["kind"] = resourceKind
 	}
 	e.Args = a
 	if cmdErr != nil {
