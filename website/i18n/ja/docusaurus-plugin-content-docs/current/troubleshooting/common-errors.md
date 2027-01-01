@@ -156,10 +156,9 @@ skillshare sync
 # git が初期化されている場合
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# またはバックアップから復元する
-skillshare restore <target>
 ```
+
+`skillshare restore` ではファイルは戻りません。restore が書き込むのは Target のフォルダで source ではなく、symlink モードの Target はリンクにすぎないため `backup` は何も保存しません。この削除から source を守れるのは Git だけです。trash に残るのは skillshare 自身が削除したもの（`uninstall` や `update --prune` など）で、手動やリンク経由で削除したものは残りません。
 
 **予防策:** 手動で削除する代わりに `skillshare target remove` を使用してください。
 

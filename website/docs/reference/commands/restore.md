@@ -49,7 +49,7 @@ If the swap fails, restore tries to put the original back. If that fails too, th
 | `--from, -f <timestamp>` | Restore from specific backup |
 | `--force` | Overwrite without confirmation |
 | `--yes, -y` | Restore a backup made from another folder without asking (see [Backups From Another Folder](#other-folder)) |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without making changes; no `--force` needed |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
 
 `restore` also accepts a positional kind argument: `skillshare restore agents claude` restores the agent backup for the `claude` target.
@@ -116,11 +116,13 @@ A project that was moved or renamed together with its `.skillshare/` folder coun
 
 ### Accidental Deletion
 
-If you accidentally deleted a skill:
+If you accidentally deleted a skill that existed only in the target folder:
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
+
+In `merge` mode a synced skill is only a link, so the backup does not hold it: recover it with Git, or from the [trash](/docs/reference/commands/trash) if you ran `skillshare uninstall`. In `copy` mode the backup holds a copy, and `restore` puts it back in the target, not in the source.
 
 ### Reverting Changes
 

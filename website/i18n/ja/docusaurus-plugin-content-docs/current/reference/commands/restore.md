@@ -48,7 +48,7 @@ flowchart TD
 | `--from, -f <timestamp>` | 特定のバックアップから復元 |
 | `--force` | 確認なしで上書き |
 | `--yes, -y` | 別のフォルダから作成されたバックアップを確認なしで復元（[別のフォルダのバックアップ](#other-folder)を参照） |
-| `--dry-run, -n` | 変更を加えずにプレビュー |
+| `--dry-run, -n` | 変更を加えずにプレビュー（`--force` は不要） |
 | `--no-tui` | 対話式 TUI をスキップし、バックアップ一覧を表示 |
 
 `restore` は位置引数として kind も受け付けます: `skillshare restore agents claude` は `claude` target の agent バックアップを復元します。
@@ -115,11 +115,13 @@ skillshare restore claude --force --yes     # 新しいフォルダに復元
 
 ### 誤削除
 
-Skill を誤って削除してしまった場合:
+Target のフォルダにしかなかった Skill を誤って削除してしまった場合:
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
+
+`merge` モードでは Sync された Skill はリンクにすぎないため、バックアップには含まれません。Git で復旧するか、`skillshare uninstall` を実行した場合は [trash](/docs/reference/commands/trash) から復元してください。`copy` モードではバックアップにコピーが含まれますが、`restore` が戻す先は Target で、source ではありません。
 
 ### 変更を元に戻す
 

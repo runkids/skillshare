@@ -48,7 +48,7 @@ flowchart TD
 | `--from, -f <timestamp>` | Restore from specific backup |
 | `--force` | Overwrite without confirmation |
 | `--yes, -y` | 不詢問，直接還原從其他資料夾建立的備份（見[其他資料夾的備份](#other-folder)） |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | Preview without making changes; no `--force` needed |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
 
 `restore` 也接受一個位置參數（positional kind argument）：`skillshare restore agents claude` 會還原 `claude` target 的 agent 備份。
@@ -115,11 +115,13 @@ skillshare restore claude --force --yes     # 還原到新資料夾
 
 ### 意外刪除
 
-如果你不小心刪除了某個 skill：
+如果你不小心刪除了某個只存在於 target 資料夾中的 skill：
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
+
+在 `merge` 模式下，同步的 skill 只是一個連結，所以備份中沒有它：請用 Git 復原；如果執行過 `skillshare uninstall`，則從 [trash](/docs/reference/commands/trash) 還原。在 `copy` 模式下，備份保存了一份副本，`restore` 會把它放回 target，而不是 source。
 
 ### 復原變更
 

@@ -48,7 +48,7 @@ flowchart TD
 | `--from, -f <timestamp>` | 특정 백업에서 복원 |
 | `--force` | 확인 없이 덮어쓰기 |
 | `--yes, -y` | 다른 폴더에서 만든 백업을 확인 없이 복원([다른 폴더의 백업](#other-folder) 참고) |
-| `--dry-run, -n` | 변경 없이 미리보기 |
+| `--dry-run, -n` | 변경 없이 미리보기(`--force` 불필요) |
 | `--no-tui` | 대화형 TUI 건너뛰고 백업 목록 표시 |
 
 `restore`는 위치 인자로 kind도 받습니다: `skillshare restore agents claude`는 `claude` target의 agent 백업을 복원합니다.
@@ -115,11 +115,13 @@ skillshare restore claude --force --yes     # 새 폴더에 복원
 
 ### 실수로 삭제한 경우
 
-skill을 실수로 삭제한 경우:
+Target 폴더에만 있던 skill을 실수로 삭제한 경우:
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
+
+`merge` 모드에서 sync된 skill은 링크일 뿐이라 백업에 없습니다. Git으로 복구하거나, `skillshare uninstall`을 실행했다면 [trash](/docs/reference/commands/trash)에서 복원하세요. `copy` 모드에서는 백업에 사본이 있지만, `restore`는 source가 아니라 Target에 되돌려 놓습니다.
 
 ### 변경 사항 되돌리기
 
