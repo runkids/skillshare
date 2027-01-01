@@ -162,12 +162,16 @@ type TargetConfig struct {
 	// such as a second account. Its paths are then the Agent's own, moved into ConfigDir.
 	Agent     string `yaml:"agent,omitempty"`
 	ConfigDir string `yaml:"config_dir,omitempty"`
-	// CLI replaces the Agent's executable for plugin commands, for a compatible CLI such
+	// CLI replaces the Agent's executable for plugin commands, 'skillshare run' and the
+	// OpenCode version check of hooks, for a compatible CLI such
 	// as omo for Pi: a name found on PATH or an absolute path.
 	CLI string `yaml:"cli,omitempty"`
 	// DataDir is the folder a Muse account's Muse reads as $XDG_DATA_HOME/muse, where it
 	// installs plugins. A Muse account without one gets no plugins.
 	DataDir string `yaml:"data_dir,omitempty"`
+	// UnsetEnv names environment variables `skillshare run` removes before it starts this
+	// target's Agent, such as an API key that would win over the account's own login.
+	UnsetEnv []string `yaml:"unset_env,omitempty"`
 
 	Skills *ResourceTargetConfig `yaml:"skills,omitempty"`
 	Agents *ResourceTargetConfig `yaml:"agents,omitempty"`

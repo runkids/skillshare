@@ -27,6 +27,7 @@ _skillshare() {
         'commit:Create local git commit without pushing'
         'doctor:Check environment and diagnose issues'
         'target:Manage targets'
+        'run:Start the Agent of a target'
         'project:Manage project folders'
         'updates:Control automatic version checks'
         'upgrade:Upgrade CLI and/or skillshare skill'
@@ -66,6 +67,9 @@ _skillshare() {
             ;;
         args)
             case ${words[1]} in
+                run)
+                    _arguments '--dry-run[Show what would be started]' '-n[Show what would be started]' '--json[List targets as JSON]' '--help[Show help]' '-h[Show help]' '1:target:' '*::Agent argument:_files'
+                    ;;
                 updates)
                     _arguments '1:action:(on off check)' '--json[Output JSON]' '--help[Show help]' '-h[Show help]'
                     ;;
@@ -514,7 +518,7 @@ _skillshare() {
                         '--remove-agent-exclude[Remove agent exclude filter]:pattern:' \
                         '--agent[With add: the Agent this is another account of]:agent:(claude codex opencode pi omp muse)' \
                         '--config-dir[With add: the config directory of that account]:dir:_files -/' \
-                        '--cli[With add: the executable that runs its plugin commands]:executable:_command_names' \
+                        '--cli[With add: the executable for its plugin commands and skillshare run]:executable:_command_names' \
                         '--data-dir[With add: the folder a Muse account reads as $XDG_DATA_HOME/muse]:directory:_files -/' \
                         '--skills=[Sync skills to this target]:enabled:(true false)' \
                         '--no-skills[With add: do not sync skills]' \

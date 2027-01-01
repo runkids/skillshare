@@ -29,6 +29,7 @@ $_skillshareCompleter = {
             @{ Name = 'commit'; Desc = 'Create local git commit without pushing' }
             @{ Name = 'doctor'; Desc = 'Check environment and diagnose issues' }
             @{ Name = 'target'; Desc = 'Manage targets' }
+            @{ Name = 'run'; Desc = 'Start the Agent of a target' }
             @{ Name = 'project'; Desc = 'Manage project folders' }
             @{ Name = 'updates'; Desc = 'Control automatic version checks' }
             @{ Name = 'upgrade'; Desc = 'Upgrade CLI and/or skillshare skill' }
@@ -260,6 +261,7 @@ $_skillshareCompleter = {
         'new' = '--pattern', '-P', '--dry-run', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
         'search' = '--json', '--list', '-l', '--hub', '--limit', '-n', '--help', '-h', '--project', '-p', '--global', '-g'
         'updates' = '--json', '--help', '-h'
+        'run' = '--dry-run', '-n', '--json', '--help', '-h'
         'tui' = '--help', '-h'
         'hooks' = '--file', '--from', '--sync', '--replace', '--keep-files', '--trust', '--yes', '-y', '--revision', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'
         'hooks external' = '--command', '--file', '--dry-run', '-n', '--json', '--help', '-h', '--project', '-p', '--global', '-g'

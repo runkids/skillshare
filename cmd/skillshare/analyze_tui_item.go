@@ -69,22 +69,16 @@ var analyzeDots = map[string]string{
 	"3": lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Render("●"), // yellow
 }
 
-// Pre-computed lint icons (same pattern as analyzeDots).
-var (
-	lintIconError   = theme.Danger().Render("✗") + " "
-	lintIconWarning = theme.Warning().Render("!") + " "
-)
-
 func lintIcon(issues []ssync.LintIssue) string {
 	if len(issues) == 0 {
 		return ""
 	}
 	for _, issue := range issues {
 		if issue.Severity == ssync.LintError {
-			return lintIconError
+			return theme.Danger().Render("✗") + " "
 		}
 	}
-	return lintIconWarning
+	return theme.Warning().Render("!") + " "
 }
 
 // analyzeSkillDelegate renders each skill row in the list.
