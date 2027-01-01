@@ -6161,7 +6161,7 @@
   "guide.say.account.2": "もう一方の設定フォルダーを追加します",
   "guide.say.account.3": "同期すると、両方にスキルが入ります",
   "guide.say.account.4": "alias を書かなくても、起動は skillshare に任せられます",
-  "guide.say.account.5": "Mac か Linux なら、コピーしてターミナルに貼るだけ",
+  "guide.say.account.5": "コピーしてターミナルに貼るだけ",
   "guide.say.collect.1": "Claude 内で書いたスキルは、Claude にしかありません",
   "guide.say.collect.2": "「収集」で、ほかのスキルがあるソースフォルダーにコピーします",
   "guide.say.collect.3": "同期すると、Codex にも入ります",

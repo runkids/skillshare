@@ -6161,7 +6161,7 @@
   "guide.say.account.2": "Añade la carpeta de configuración del otro",
   "guide.say.account.3": "Tras sincronizar, los dos tienen tus skills",
   "guide.say.account.4": "Sin escribir un alias: skillshare lo inicia por ti",
-  "guide.say.account.5": "En Mac o Linux: copia, pega en una terminal y se abre",
+  "guide.say.account.5": "Copia, pega en una terminal y se abre",
   "guide.say.collect.1": "Escribiste un skill en Claude, así que solo Claude lo tiene",
   "guide.say.collect.2": "Pulsa «Recopilar» y una copia va a la carpeta de origen, con tus otros skills",
   "guide.say.collect.3": "Tras sincronizar, Codex también lo tiene",

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -111,12 +112,20 @@ func leftovers(targets map[string]config.TargetConfig, environ map[string]string
 	return slices.Sorted(maps.Keys(found))
 }
 
+// envKey is how a variable's name is compared: Windows ignores its case.
+func envKey(name string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToUpper(name)
+	}
+	return name
+}
+
 // environMap reads KEY=value entries; the last one of a name wins, as in os/exec.
 func environMap(environ []string) map[string]string {
 	out := make(map[string]string, len(environ))
 	for _, item := range environ {
 		if key, value, ok := strings.Cut(item, "="); ok {
-			out[key] = value
+			out[envKey(key)] = value
 		}
 	}
 	return out
@@ -124,10 +133,13 @@ func environMap(environ []string) map[string]string {
 
 // Apply returns environ with the change made.
 func (e Env) Apply(environ []string) []string {
+	gone := map[string]bool{}
+	for _, key := range slices.AppendSeq(slices.Clone(e.Unset), maps.Keys(e.Set)) {
+		gone[envKey(key)] = true
+	}
 	out := slices.DeleteFunc(slices.Clone(environ), func(item string) bool {
 		key, _, _ := strings.Cut(item, "=")
-		_, set := e.Set[key]
-		return set || slices.Contains(e.Unset, key)
+		return gone[envKey(key)]
 	})
 	for _, key := range slices.Sorted(maps.Keys(e.Set)) {
 		out = append(out, key+"="+e.Set[key])

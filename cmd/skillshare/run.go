@@ -51,7 +51,7 @@ func parseRunArgs(args []string) (runOptions, error) {
 	return opts, nil
 }
 
-// cmdRun starts a target's Agent in place of this process. It writes nothing, not even to the
+// cmdRun starts a target's Agent in place of this process, or on Windows in its terminal. It writes nothing, not even to the
 // operation log, because the arguments can hold a prompt.
 func cmdRun(args []string) (err error) {
 	opts, err := parseRunArgs(args)
