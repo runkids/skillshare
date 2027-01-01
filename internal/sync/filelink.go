@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"skillshare/internal/config"
+	"skillshare/internal/projectdir"
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
 )
@@ -171,11 +172,42 @@ func (t *copyTracker) followNames(expected map[string]bool, sourceDir string, re
 	}
 }
 
+// useSource gives what the extra at sourceDir recorded before its folder moved,
+// or under another spelling, its current path. With relative the manifest holds
+// that path relative to the target, as the links in a project are.
+func (t *copyTracker) useSource(sourceDir string, relative bool) {
+	stored := t.m.relativeDirs[sourceDir]
+	if relative {
+		t.m.storeRelative(sourceDir)
+	}
+	same := make(map[string]bool)
+	for key, dir := range t.m.SourceDirs {
+		if _, known := same[dir]; !known {
+			same[dir] = sameExtraSource(dir, sourceDir)
+		}
+		if same[dir] && (dir != sourceDir || relative != stored) {
+			t.m.SourceDirs[key] = sourceDir
+			t.changed = true
+		}
+	}
+}
+
+// sameExtraSource reports whether the recorded folder dir is the source folder of
+// the extra at sourceDir, also from before the project folder was renamed from
+// .skillshare to skillshare.
+func sameExtraSource(dir, sourceDir string) bool {
+	if dir == sourceDir || sourceDir != "" && utils.SameDir(dir, sourceDir) {
+		return true
+	}
+	old := projectdir.BeforeMove(sourceDir)
+	return old != "" && utils.PathsEqual(utils.ResolveExisting(dir), utils.ResolveExisting(old))
+}
+
 // mayBeFrom reports whether the extra at sourceDir, or agents when it is "", can
 // have made the copy key. Older versions did not record who made it.
 func (t *copyTracker) mayBeFrom(key, sourceDir string) bool {
 	if dir := t.m.SourceDirs[key]; dir != "" {
-		return dir == sourceDir || sourceDir != "" && utils.SameDir(dir, sourceDir)
+		return sameExtraSource(dir, sourceDir)
 	}
 	return sourceDir == "" || t.m.Origins[key] == ""
 }
@@ -341,7 +373,7 @@ func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir 
 		same, known := own[dir]
 		if !known {
 			// A project opened through a link spells its source another way.
-			same = sourceDir != "" && utils.SameDir(dir, sourceDir)
+			same = sourceDir != "" && sameExtraSource(dir, sourceDir)
 			own[dir] = same
 		}
 		if !same {
@@ -359,10 +391,7 @@ func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
 		return true
 	}
 	dir := t.m.SourceDirs[key]
-	if dir == "" || dir == sourceDir {
-		return false
-	}
-	if utils.SameDir(dir, sourceDir) {
+	if dir == "" || sameExtraSource(dir, sourceDir) {
 		return false
 	}
 	if _, converted := t.m.Sources[key]; converted {
@@ -409,7 +438,7 @@ func (t *copyTracker) linkCopiesFrom(sourceDir string) map[string]bool {
 	copies := make(map[string]bool)
 	root := utils.ResolveExisting(t.dir)
 	for key, dir := range t.m.SourceDirs {
-		if _, converted := t.m.Sources[key]; converted || !utils.SameDir(dir, sourceDir) {
+		if _, converted := t.m.Sources[key]; converted || !sameExtraSource(dir, sourceDir) {
 			continue
 		}
 		rel := filepath.FromSlash(key)

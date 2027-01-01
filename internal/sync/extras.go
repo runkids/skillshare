@@ -214,6 +214,7 @@ func syncExtraTransform(sourcePath, targetPath string, target config.ExtraTarget
 	// The outputs are recorded in the target's manifest, so a later switch to
 	// symlink mode can tell them from the user's own files.
 	copies := loadCopyTracker(targetPath)
+	copies.useSource(sourcePath, shouldUseRelative(opts.ProjectRoot, sourcePath, targetPath))
 	copies.followNames(extraOutputs(files, target.Flatten, spec.OutputExt), sourcePath, dryRun)
 	if !dryRun {
 		defer func() {
@@ -580,14 +581,14 @@ func syncExtraPerFile(sourcePath, targetPath, mode string, target config.ExtraTa
 	}
 	result.Warnings = append(result.Warnings, warnings...)
 	expected := extraOutputs(files, target.Flatten, "")
+	// Compute once for entire batch — all files share the same source/target root.
+	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 	if copies != nil {
+		copies.useSource(sourcePath, relative)
 		copies.followNames(expected, sourcePath, dryRun)
 	}
 
 	seen := make(map[string]string) // basename → original rel path (flatten only)
-
-	// Compute once for entire batch — all files share the same source/target root.
-	relative := shouldUseRelative(projectRoot, sourcePath, targetPath)
 
 	for _, rel := range files {
 		srcFile := filepath.Join(absSrc, rel)
@@ -1136,7 +1137,7 @@ func extraManagedParent(root, sourcePath, rel string, copies *copyTracker) (stri
 				}
 				return path, nil
 			}
-			if dir == sourcePath && copies.owns(parent) {
+			if sameExtraSource(dir, sourcePath) && copies.owns(parent) {
 				return path, nil
 			}
 			if !link {

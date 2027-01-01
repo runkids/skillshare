@@ -31,9 +31,12 @@ type Manifest struct {
 	Sources map[string]string `json:"sources,omitempty"` // output name → SHA-256 of the source it was converted from, extension outputs only
 	// SourceDirs maps an extension output, or a copy that stands in for an
 	// extra's link, to the source folder of the extra that made it, so an extra
-	// or agents sharing the target folder leave it alone.
-	SourceDirs map[string]string `json:"source_dirs,omitempty"`
-	Naming     map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
+	// or agents sharing the target folder leave it alone. Absolute in memory; the
+	// file holds the ones in relativeDirs relative to the target folder, so a
+	// project that moves still knows its own.
+	SourceDirs   map[string]string `json:"source_dirs,omitempty"`
+	relativeDirs map[string]bool
+	Naming       map[string]string `json:"naming,omitempty"` // entry name → target_naming that produced it, copy mode only
 	// Origins maps an entry name to the source path (RelPath) of the skill or
 	// agent it was copied from. A name passes between skills when a
 	// shared name appears or goes, so an unchanged stamp alone is not enough.
@@ -75,7 +78,40 @@ func ReadManifest(targetPath string) (*Manifest, error) {
 	if m.Origins == nil {
 		m.Origins = make(map[string]string)
 	}
+	for key, dir := range m.SourceDirs {
+		if strings.HasPrefix(dir, "../") {
+			dir = filepath.Join(utils.ResolveExisting(targetPath), filepath.FromSlash(dir))
+			m.SourceDirs[key] = dir
+			m.storeRelative(dir)
+		}
+	}
 	return &m, nil
+}
+
+// storeRelative makes the file hold the source folder dir relative to the target.
+func (m *Manifest) storeRelative(dir string) {
+	if m.relativeDirs == nil {
+		m.relativeDirs = make(map[string]bool)
+	}
+	m.relativeDirs[dir] = true
+}
+
+// storedSourceDirs is SourceDirs as the file in targetPath holds it.
+func (m *Manifest) storedSourceDirs(targetPath string) map[string]string {
+	if len(m.relativeDirs) == 0 {
+		return m.SourceDirs
+	}
+	stored := maps.Clone(m.SourceDirs)
+	base := utils.ResolveExisting(targetPath)
+	for key, dir := range stored {
+		if !m.relativeDirs[dir] {
+			continue
+		}
+		if rel, err := filepath.Rel(base, utils.ResolveExisting(dir)); err == nil {
+			stored[key] = filepath.ToSlash(rel)
+		}
+	}
+	return stored
 }
 
 // Remove forgets every record of the entry name.
@@ -337,11 +373,13 @@ func (m *Manifest) SkipsHidden(name string) bool {
 
 // WriteManifest writes the manifest to a target directory.
 func WriteManifest(targetPath string, m *Manifest) error {
+	stored := *m
+	stored.SourceDirs = m.storedSourceDirs(targetPath)
 	// A timestamp-only change dirties targets checked into Git. Missing and
 	// corrupt manifests have no timestamp and must still be written.
 	if prev, err := ReadManifest(targetPath); err == nil && !prev.UpdatedAt.IsZero() &&
 		maps.Equal(prev.Managed, m.Managed) && maps.Equal(prev.Mtimes, m.Mtimes) &&
-		maps.Equal(prev.Sources, m.Sources) && maps.Equal(prev.SourceDirs, m.SourceDirs) &&
+		maps.Equal(prev.Sources, m.Sources) && maps.Equal(prev.storedSourceDirs(targetPath), stored.SourceDirs) &&
 		maps.Equal(prev.Naming, m.Naming) && maps.Equal(prev.Origins, m.Origins) &&
 		maps.EqualFunc(prev.Executables, m.Executables, slices.Equal[[]string]) &&
 		maps.Equal(prev.Rewritten, m.Rewritten) {
@@ -349,7 +387,8 @@ func WriteManifest(targetPath string, m *Manifest) error {
 		return nil
 	}
 	m.UpdatedAt = time.Now()
-	data, err := json.MarshalIndent(m, "", "  ")
+	stored.UpdatedAt = m.UpdatedAt
+	data, err := json.MarshalIndent(&stored, "", "  ")
 	if err != nil {
 		return err
 	}
