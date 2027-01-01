@@ -68,7 +68,7 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 		if _, srcErr := os.Stat(sourceDir); err != nil && srcErr == nil {
 			return []diffItem{{Skill: "(agent extension)", Action: "kept", Reason: "extension unavailable: " + err.Error(), Kind: kindAgent}}
 		}
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, kept)
+		synced, orphans := sync.AgentExtensionDiff(targetDir, sourceDir, spec, kept)
 		for i, a := range agents {
 			if synced[i] {
 				continue
