@@ -6164,7 +6164,7 @@
   "guide.say.account.2": "加入另一個帳號的設定資料夾",
   "guide.say.account.3": "同步後，兩邊都有你的 skills",
   "guide.say.account.4": "不用自己寫 alias，啟動也交給 skillshare",
-  "guide.say.account.5": "Mac 或 Linux：複製指令，貼到終端機就開了",
+  "guide.say.account.5": "複製指令，貼到終端機就開了",
   "guide.say.collect.1": "你直接在 Claude 裡寫了 skill，只有它有",
   "guide.say.collect.2": "按收集，複製一份到來源資料夾，和其他 skill 放一起",
   "guide.say.collect.3": "同步後，Codex 也有了",

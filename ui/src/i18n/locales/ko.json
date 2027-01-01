@@ -6164,7 +6164,7 @@
   "guide.say.account.2": "다른 계정의 설정 폴더를 추가하세요",
   "guide.say.account.3": "동기화하면 둘 다 내 skill을 갖습니다",
   "guide.say.account.4": "alias를 만들 필요 없이 시작도 skillshare에 맡기세요",
-  "guide.say.account.5": "Mac이나 Linux에서는 복사해 터미널에 붙여넣으면 열립니다",
+  "guide.say.account.5": "복사해 터미널에 붙여넣으면 열립니다",
   "guide.say.collect.1": "Claude 안에서 쓴 skill은 Claude에만 있습니다",
   "guide.say.collect.2": "‘수집’을 누르면 다른 skill이 있는 소스 폴더에 복사됩니다",
   "guide.say.collect.3": "동기화하면 Codex에도 생깁니다",

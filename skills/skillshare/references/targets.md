@@ -51,7 +51,7 @@ named `muse`, never `~/.local/share/muse`. OMP accounts support
 skills, instructions, files, MCP and native code hooks, and are plugin targets when
 `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`.
 
-Start an Agent on a target's account, in the current folder (macOS and Linux):
+Start an Agent on a target's account, in the current folder:
 
 ```bash
 skillshare run                              # List targets that can be started (--json)

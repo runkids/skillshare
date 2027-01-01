@@ -16,8 +16,8 @@ skillshare run                        # list the targets that can be started her
 
 `run` is for people who use more than one account of an Agent. It reads the folder from the [account target](/docs/reference/targets/configuration#agent-config-dir) you already sync to, so you do not have to remember which variable each Agent needs or write a shell alias for each account. The Agent takes the place of the `skillshare` process, so the terminal, Ctrl+C and the exit code are the Agent's own.
 
-:::note macOS and Linux
-On Windows, `run` stops with a message instead of starting the Agent. The list, `--dry-run` and [`target list --json`](/docs/reference/commands/target#json-output) work there.
+:::note Windows
+On Windows, skillshare stays open until the Agent ends, then exits with the Agent's exit code. An Agent that was installed as a batch file by something other than npm, such as pnpm, gets its arguments through `cmd.exe`. When `cmd.exe` would change an argument, for example one with a `%`, `run` stops and says so. An OpenCode account needs the OpenCode that npm installs, or the path of its `opencode.exe` in `cli`.
 :::
 
 ## Options {#options}

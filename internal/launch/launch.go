@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -51,10 +52,13 @@ func command(name string, target config.TargetConfig) (agent, program string, ar
 }
 
 // Command is what a user types to start the account called name, or "" where run does not cover
-// it: a plain target, which starts with the Agent's own command, a project's target, a name that
-// run would read as an option, and a system it cannot start Agents on.
+// it: a plain target, which starts with the Agent's own command, a project's target, and a name
+// that run would read as an option or that cannot be quoted for every Windows shell.
 func Command(name string, target config.TargetConfig) string {
-	if !Supported || target.Agent == "" || target.ProjectRoot() != "" || strings.HasPrefix(name, "-") {
+	if target.Agent == "" || target.ProjectRoot() != "" || strings.HasPrefix(name, "-") {
+		return ""
+	}
+	if runtime.GOOS == "windows" && strings.ContainsAny(name, "\"$%`\\") {
 		return ""
 	}
 	return "skillshare run " + QuoteArg(name)
@@ -63,8 +67,18 @@ func Command(name string, target config.TargetConfig) string {
 // plainArg needs no quotes. A leading = does: zsh looks up a command by that name.
 var plainArg = regexp.MustCompile(`^[A-Za-z0-9_@%+:,./-][A-Za-z0-9_@%+=:,./-]*$`)
 
-// QuoteArg shows where an argument starts and ends, as a POSIX shell would take it.
+// plainWindowsArg needs no quotes in PowerShell or cmd.exe. PowerShell splits at a comma.
+var plainWindowsArg = regexp.MustCompile(`^[A-Za-z0-9_+=:./\\-]+$`)
+
+// QuoteArg shows where an argument starts and ends, as a POSIX shell would take it, or on
+// Windows with the double quotes both of its shells know.
 func QuoteArg(arg string) string {
+	if runtime.GOOS == "windows" {
+		if plainWindowsArg.MatchString(arg) {
+			return arg
+		}
+		return `"` + strings.ReplaceAll(arg, `"`, `\"`) + `"`
+	}
 	if plainArg.MatchString(arg) {
 		return arg
 	}
@@ -108,6 +122,14 @@ func New(targets map[string]config.TargetConfig, name string, args, environ []st
 		}
 		return nil, fmt.Errorf("target '%s' is not installed here: %w", name, err)
 	}
+	argv0 := program
+	if runtime.GOOS == "windows" && isBatch(path) {
+		if real, first, ok := readShim(path); ok {
+			path, argv0, leading = real, real, append(first, leading...)
+		} else if err := batchArgsError(path, slices.Concat(leading, args)); err != nil {
+			return nil, fmt.Errorf("target '%s' cannot be started: %w", name, err)
+		}
+	}
 	env, err := TargetEnv(name, target)
 	if err != nil {
 		return nil, err
@@ -126,7 +148,7 @@ func New(targets map[string]config.TargetConfig, name string, args, environ []st
 		}
 		leading = append(leading, private...)
 	}
-	return &Plan{Path: path, Args: slices.Concat([]string{program}, leading, args), Env: env}, nil
+	return &Plan{Path: path, Args: slices.Concat([]string{argv0}, leading, args), Env: env}, nil
 }
 
 // openCodeServerFlag makes OpenCode 2 read the account's folder. It otherwise uses one

@@ -6164,7 +6164,7 @@
   "guide.say.account.2": "Add the config folder of the other one",
   "guide.say.account.3": "After a sync both have your skills",
   "guide.say.account.4": "No alias to write: skillshare starts it for you",
-  "guide.say.account.5": "On Mac or Linux: copy, paste in a terminal, and it opens",
+  "guide.say.account.5": "Copy it, paste it in a terminal, and it opens",
   "guide.say.collect.1": "You wrote a skill inside Claude, so only Claude has it",
   "guide.say.collect.2": "Press Collect, and a copy goes to the source folder, where your other skills are",
   "guide.say.collect.3": "After a sync, Codex has it too",

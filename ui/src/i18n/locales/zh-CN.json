@@ -6164,7 +6164,7 @@
   "guide.say.account.2": "添加另一个账号的配置文件夹",
   "guide.say.account.3": "同步后，两个账号都有你的 skill",
   "guide.say.account.4": "不用自己写 alias，启动也交给 skillshare",
-  "guide.say.account.5": "Mac 或 Linux：复制命令，粘贴到终端就打开了",
+  "guide.say.account.5": "复制命令，粘贴到终端就打开了",
   "guide.say.collect.1": "你在 Claude 里写了个 skill，只有它有",
   "guide.say.collect.2": "点“收集”，复制一份到来源文件夹，和其他 skill 放在一起",
   "guide.say.collect.3": "同步后，Codex 也有了",

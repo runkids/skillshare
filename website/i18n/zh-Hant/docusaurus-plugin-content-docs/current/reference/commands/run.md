@@ -16,8 +16,8 @@ skillshare run                        # 列出這裡可以啟動的 target
 
 `run` 適合同一個 Agent 使用多個帳號的人。它從你已經在同步的[帳號 target](/docs/reference/targets/configuration#agent-config-dir) 讀取資料夾，因此你不必記住每個 Agent 需要哪個變數，也不必替每個帳號寫 shell alias。Agent 會取代 `skillshare` 行程，所以終端機、Ctrl+C 和結束碼都是 Agent 自己的。
 
-:::note macOS 和 Linux
-在 Windows 上，`run` 會顯示一則訊息後停止，不會啟動 Agent。清單、`--dry-run` 和 [`target list --json`](/docs/reference/commands/target#json-output) 在 Windows 上可以使用。
+:::note Windows
+在 Windows 上，skillshare 會一直開著，直到 Agent 結束，再以 Agent 的結束代碼結束。如果 Agent 是由 npm 以外的工具（例如 pnpm）以批次檔安裝的，參數會經過 `cmd.exe`。當 `cmd.exe` 會改動某個參數時，例如參數裡有 `%`，`run` 會停止並說明原因。OpenCode 帳號需要用 npm 安裝的 OpenCode，或在 `cli` 填入 `opencode.exe` 的路徑。
 :::
 
 ## 選項 {#options}

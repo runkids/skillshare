@@ -9,11 +9,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"skillshare/internal/config"
-	"skillshare/internal/launch"
 	ssync "skillshare/internal/sync"
 )
 
@@ -658,8 +658,9 @@ func TestHandleAddTarget_MuseDataDir(t *testing.T) {
 
 // Only an account gets the command, and only under a name that run does not read as an option.
 func TestHandleListTargets_RunCommand(t *testing.T) {
-	if !launch.Supported {
-		t.Skip("skillshare run starts nothing on Windows")
+	quote, equals := "'", "'=work'"
+	if runtime.GOOS == "windows" {
+		quote, equals = `"`, "=work" // PowerShell and cmd.exe both take these
 	}
 	s, _ := newTestServer(t)
 	dir := t.TempDir()
@@ -688,8 +689,8 @@ func TestHandleListTargets_RunCommand(t *testing.T) {
 	want := map[string]string{
 		"claude":      "",
 		"claude-work": "skillshare run claude-work",
-		"my work":     "skillshare run 'my work'",
-		"=work":       "skillshare run '=work'",
+		"my work":     "skillshare run " + quote + "my work" + quote,
+		"=work":       "skillshare run " + equals,
 		"-work":       "",
 	}
 	if !maps.Equal(got, want) {

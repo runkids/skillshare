@@ -6164,7 +6164,7 @@
   "guide.say.account.2": "Füg den Konfigurationsordner des anderen hinzu",
   "guide.say.account.3": "Nach einem Sync haben beide deine Skills",
   "guide.say.account.4": "Kein Alias nötig: skillshare startet es für dich",
-  "guide.say.account.5": "Mac oder Linux: kopieren, ins Terminal einfügen, fertig",
+  "guide.say.account.5": "Kopieren, ins Terminal einfügen, fertig",
   "guide.say.collect.1": "Du hast einen Skill in Claude geschrieben, nur Claude hat ihn",
   "guide.say.collect.2": "„Sammeln“ legt eine Kopie in den Quellordner, zu deinen anderen Skills",
   "guide.say.collect.3": "Nach einem Sync hat Codex ihn auch",
