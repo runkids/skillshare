@@ -5759,7 +5759,7 @@
   "relationMap.reachOf": "đi tới {to} trong số {of}",
   "relationMap.find.label": "Tìm kiếm {kind}",
   "relationMap.find.head": "Đi tới",
-  "relationMap.find.uneven": "Không có ở mọi target",
+  "relationMap.find.uneven": "Không phải target nào cũng có",
   "relationMap.find.only": "Chỉ ở",
   "relationMap.find.not": "Thiếu ở",
   "relationMap.find.none": "Không có kết quả phù hợp",

@@ -5759,7 +5759,7 @@
   "relationMap.reachOf": "ke {to} dari {of} tujuan",
   "relationMap.find.label": "Cari {kind}",
   "relationMap.find.head": "Tujuan",
-  "relationMap.find.uneven": "Tidak ada di semua target",
+  "relationMap.find.uneven": "Tidak semua target punya",
   "relationMap.find.only": "Hanya di",
   "relationMap.find.not": "Tidak ada di",
   "relationMap.find.none": "Tidak ada yang cocok",

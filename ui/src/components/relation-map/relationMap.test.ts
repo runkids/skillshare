@@ -213,6 +213,29 @@ describe('unevenSkills', () => {
     const off = toggle(NO_DRAFT, map, [at(map, 'claude')], 'skill', 'shared', false);
     expect(told(off)).toContainEqual(['shared', false, ['claude', 'cursor']]);
   });
+
+  it('counts a project as one that has it when any of its tools does', () => {
+    const web = build({
+      targets: [
+        target('claude'),
+        target('web@claude', { project: '/w/web' }),
+        target('web@cursor', { project: '/w/web' }),
+      ],
+      skills: [skill('pdf'), skill('tdd')],
+      matrix: [
+        entry('pdf', 'claude'),
+        entry('pdf', 'web@claude'),
+        entry('pdf', 'web@cursor', 'excluded'),
+        entry('tdd', 'claude'),
+        entry('tdd', 'web@claude', 'excluded'),
+        entry('tdd', 'web@cursor', 'excluded'),
+      ],
+    });
+    const rows = unevenSkills(web, NO_DRAFT);
+    expect(rows.map((u) => [u.item.key, u.only, u.who.map((d) => d.id)])).toEqual([
+      ['tdd', true, ['claude']],
+    ]);
+  });
 });
 
 describe('relationMap', () => {
