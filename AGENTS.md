@@ -19,7 +19,7 @@ skillshare is a Go CLI with a React dashboard and a Docusaurus documentation sit
 - **Verify in proportion to risk.** Start with the narrowest check that proves the change. Reproduce bugs and add regression tests when practical. Never skip, disable, or weaken validation to obtain a passing result.
 - **Review finished work.** After completing a requested change, and again before opening a pull request, run the `skillshare-code-review` project skill with `fix` on your own change. A review the user requests stays read-only.
 - **Respect authorization boundaries.** Reviews, investigations, and diagnoses are read-only by default. Do not commit, push, publish, deploy, install global tools, or perform destructive or irreversible actions unless explicitly authorized.
-- **Use Git safely.** Never overwrite user changes. When asked to commit, stage only task-owned files and follow repository conventions; otherwise use an English Conventional Commit with a body explaining why.
+- **Use Git safely.** Never overwrite user changes. Worktrees share one `.git`: never run `git stash`, or `git worktree prune` in a container (`testing`). When asked to commit, stage only task-owned files and follow repository conventions; otherwise use an English Conventional Commit with a body explaining why.
 - **Keep helper files in the repository.** Put reusable helper scripts in `scripts/<area>/` and test runbooks in `ai_docs/tests/`. Do not store persistent task artifacts outside the repository.
 - **Report outcomes precisely.** State what changed, why, actual verification results, limitations, and preserved unrelated changes. Explicitly identify checks that were not run.
 
