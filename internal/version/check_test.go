@@ -236,9 +236,15 @@ func TestCheckNowReplacesFailedCheck(t *testing.T) {
 	if res := Check("1.2.3", InstallPip); res != nil {
 		t.Fatalf("offline Check = %#v, want nil", res)
 	}
+	if !LastCheckFailed() {
+		t.Fatal("LastCheckFailed() = false after an offline Check, want true")
+	}
 	online = true
 	if _, err := CheckNow("1.2.3", InstallPip); err != nil {
 		t.Fatalf("CheckNow: %v", err)
+	}
+	if LastCheckFailed() {
+		t.Fatal("LastCheckFailed() = true after CheckNow answered, want false")
 	}
 	if res := Check("1.2.3", InstallPip); res == nil || res.LatestVersion != "1.3.0" {
 		t.Fatalf("Check = %#v, want the update CheckNow found", res)

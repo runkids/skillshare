@@ -586,21 +586,21 @@ skillshare install <source> --skip-audit
 
 ## Upgrade Errors
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**原因：** 未经身份验证的 API 请求太多。
+**原因：** skillshare 无法从 github.com 读取最新版本（从 PyPI 安装时则是 PyPI）。CLI 保持原版本，命令以失败结束。
 
-**解决方式：**
+**解决方式：** 检查网络连接，然后重新运行 `skillshare upgrade`。
+
+v0.39.0 及更早的版本会多显示 `(rate limited)`，并且不报错就结束。它们使用 GitHub 的 API，没有 token 时每个网络每小时只能查询 60 次。可以为这次升级提供 token，或重新运行没有此限制的安装脚本：
+
 ```bash
-# 选项 1：设置 GitHub token（推荐）
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# 选项 1：使用 GitHub token（不需要任何 scope）
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# 选项 2：强制升级
-skillshare upgrade --cli --force
+# 选项 2：直接安装最新版本，覆盖旧版本
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
-
-在这里创建 token：https://github.com/settings/tokens （公开仓库不需要任何 scope）
 
 ---
 

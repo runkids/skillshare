@@ -28,6 +28,8 @@ const (
 type Cache struct {
 	LastChecked   time.Time `json:"last_checked"`
 	LatestVersion string    `json:"latest_version"`
+	// Failed marks a lookup that got no answer; LatestVersion is then from an earlier one.
+	Failed bool `json:"failed,omitempty"`
 }
 
 // CheckResult holds the result of a version check
@@ -72,6 +74,13 @@ func GetCachedVersion() string {
 		return ""
 	}
 	return cache.LatestVersion
+}
+
+// LastCheckFailed reports whether the last lookup got no answer, so a nil
+// result from Check does not mean the CLI is up to date.
+func LastCheckFailed() bool {
+	cache, _ := loadCache()
+	return cache != nil && (cache.Failed || cache.LatestVersion == "")
 }
 
 // loadCache loads the version check cache from disk
@@ -223,9 +232,11 @@ func Check(currentVersion string, method InstallMethod) *CheckResult {
 			cache = &Cache{}
 		}
 		// Silently fail - don't bother user with network errors, and keep the version already known
-		if latestVersion, err := fetchLatestVersionFor(method, checkTimeout); err == nil {
+		latestVersion, err := fetchLatestVersionFor(method, checkTimeout)
+		if err == nil {
 			cache.LatestVersion = latestVersion
 		}
+		cache.Failed = err != nil
 
 		// Update cache
 		cache.LastChecked = time.Now()

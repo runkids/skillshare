@@ -66,9 +66,9 @@ needs_update() {
   [ "$age" -ge "$MAX_AGE" ]
 }
 
-# Get latest version from GitHub API
+# Get latest version from the release page's redirect (GitHub's API is rate limited)
 get_latest_version() {
-  LATEST=$(curl -sL "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name"' | cut -d'"' -f4)
+  LATEST=$(curl -sI "https://github.com/${REPO}/releases/latest" | grep -i "^location:" | sed 's/.*tag\/\([^[:space:]]*\).*/\1/' | tr -d '\r')
   if [ -z "$LATEST" ]; then
     error "Failed to get latest version. Check your internet connection."
   fi

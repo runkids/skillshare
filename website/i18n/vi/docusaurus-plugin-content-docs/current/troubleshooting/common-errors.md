@@ -589,21 +589,21 @@ skillshare install <source> --skip-audit
 
 ## Lỗi nâng cấp
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**Nguyên nhân:** Quá nhiều yêu cầu API chưa xác thực.
+**Nguyên nhân:** skillshare không đọc được phiên bản mới nhất từ github.com, hoặc từ PyPI nếu cài từ PyPI. CLI giữ nguyên phiên bản và lệnh kết thúc với lỗi.
 
-**Giải pháp:**
+**Giải pháp:** Kiểm tra kết nối mạng rồi chạy lại `skillshare upgrade`.
+
+Các phiên bản đến v0.39.0 hiển thị thêm `(rate limited)` và kết thúc mà không báo lỗi. Chúng dùng API của GitHub, vốn chỉ trả lời mỗi mạng 60 lần một giờ khi không có token. Hãy dùng token cho lần nâng cấp này, hoặc chạy lại script cài đặt, vốn không có giới hạn đó:
+
 ```bash
-# Lựa chọn 1: Đặt một token GitHub (khuyến nghị)
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# Lựa chọn 1: dùng token GitHub (không cần scope nào)
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# Lựa chọn 2: Nâng cấp bắt buộc
-skillshare upgrade --cli --force
+# Lựa chọn 2: cài phiên bản mới nhất đè lên bản cũ
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
-
-Tạo một token tại: https://github.com/settings/tokens (không cần phạm vi nào cho repo công khai)
 
 ---
 

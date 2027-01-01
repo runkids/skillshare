@@ -185,11 +185,11 @@ func upgradeCLIBinary(dryRun, force bool) (string, error) {
 	spinner.Stop()
 
 	if err != nil {
-		// API failed - try to use cached version
+		// Lookup failed - try to use cached version
 		cachedVersion := versionpkg.GetCachedVersion()
 		if cachedVersion == "" || cachedVersion == version {
-			printUpgradeRow(ui.MarkNone, "CLI", current+ui.DimText(" · couldn't check for a newer version (rate limited)"), time.Time{})
-			return "", nil
+			printUpgradeRow(ui.MarkFail, "CLI", current+ui.DimText(" · couldn't check for a newer version"), time.Time{})
+			return "", fmt.Errorf("could not look up the latest CLI version: %w", err)
 		}
 		latestVersion = cachedVersion
 	}
