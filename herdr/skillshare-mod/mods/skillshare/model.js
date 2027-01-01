@@ -373,8 +373,9 @@ export function buildItems(scope, raw) {
     const rel = String(s.relPath ?? s.name).replace(/\.md$/, "");
     const check = checks.get(`${kind}:${rel}`) ?? checks.get(`${kind}:${flat}`);
     const repo = s.repoName ? behind.get(s.repoName) : null;
-    // diff names an agent by its path; list by the name inside the file, which can differ.
-    const d = drift.get(`${kind}:${kind === "agents" ? rel.replaceAll("/", "__") : flat}`);
+    // diff names an agent by its path and a skill by its target name (or source path under standard naming);
+    // list names a skill by flat name and an agent by the name inside the file.
+    const d = drift.get(`${kind}:${rel}`) ?? drift.get(`${kind}:${kind === "agents" ? rel.replaceAll("/", "__") : flat}`);
     const item = {
       key: `${scope}:${kind}:${flat}`, kind, scope, name: flat, label: rel.split("/").pop(), rel, path: String(s.relPath ?? s.name),
       src: shortSource(check?.source ?? s.source) || (s.repoName ? `tracked repo ${s.repoName}` : rel.includes("/") ? rel : "local"),
