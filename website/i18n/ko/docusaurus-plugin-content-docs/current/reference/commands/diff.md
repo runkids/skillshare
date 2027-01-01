@@ -27,7 +27,7 @@ cursor
 Extras
 ✓ commands  ~/.claude/commands · in sync
 ✓ rules     ~/.claude/rules · in sync
-✓ rules     ~/.cursor/rules · in sync
+✓ rules     ~/shared/rules · in sync
 ✓ team      ~/.codex · in sync
 ✓ team      ~/.claude · in sync
 ✓ team      ~/.gemini · in sync
@@ -41,6 +41,10 @@ Next
 ```
 
 에이전트 변형이 모호하면 진단과 함께 `(skill selection)` 건너뛰기 행이 표시됩니다. `include`/`exclude` 또는 소스의 대상 재정의로 원하는 변형을 선택하세요. 이 행은 선택을 건너뛴 이유를 설명하며 sync로 적용할 변경 사항이 아닙니다.
+
+`(empty source folder)` 건너뛰기 행은 안에 아무것도 없는 source 폴더와, 그 폴더의 skill, agent 또는 extras 파일 중 `sync`가 target에 유지하는 개수를 알려 줍니다. 예를 들어 그 폴더의 드라이브가 연결되지 않은 경우입니다. [빈 source 폴더](../targets/configuration.md#empty-source-folders)를 참고하세요. `(unreadable source folder)` 행은 권한 등의 이유로 읽을 수 없는 폴더에 대해 같은 내용을 알려 줍니다.
+
+`(agent extension)` 건너뛰기 행은 폴더가 삭제된 경우처럼 target의 agent용 [extension](./extras.md#extension-transforms)을 불러올 수 없다는 뜻입니다. 불러올 수 있을 때까지 이 agent들의 `sync`는 실패하므로 변경 사항이 표시되지 않습니다. extension이 변환하는 agent는 변환된 파일 이름으로 표시됩니다. `--json`에서는 `source`에 원본 파일 이름이 들어갑니다.
 
 ## 인터랙티브 TUI
 
@@ -71,6 +75,8 @@ Next
   skillshare collect       copy local-only skills into source
 ```
 
+제안된 명령에는 명시한 `-g` 또는 `-p`가 유지됩니다. 프로젝트에서 `skillshare diff -g`를 실행한 후 전역 대상의 로컬 복사본을 덮어쓰려는 경우에만 `skillshare sync --force -g`를 실행하세요. `-g`를 생략하면 프로젝트가 동기화됩니다.
+
 ### 그룹화된 다중 Target 출력
 
 여러 target의 diff 결과가 동일할 경우, noise를 줄이기 위해 하나의 블록으로 그룹화됩니다.
@@ -94,12 +100,15 @@ cursor
 | New | source에 있지만 target에 없음 | `sync`가 추가함 |
 | Restore | target에 있었으나 삭제됨 | `sync`가 복원함 |
 | Modified | 콘텐츠 또는 target naming이 변경됨(copy mode), 또는 merge sync가 링크로 교체하는, 편집되지 않은 copy mode 복사본 | `sync`가 업데이트함 |
+| Executable bit changed | 콘텐츠는 같지만 source의 파일에 실행 권한이 생기거나 없어짐(copy mode). symlink가 있는 skill과 manifest를 Git으로 추적하는 target에서는 표시하지 않음 | `sync`가 업데이트함 |
 | Renamed | 관리 항목이 이전 `target_naming`이 준 이름을 아직 사용함 | `sync`가 이름을 변경함 |
 | Local only, skill kept under old name | 현재 `target_naming`이 skill에 주는 이름을 로컬 폴더가 사용 중이라 skill이 이전 관리 항목에 남음(`name (stays at old-name)`으로 표시) | 폴더 이름을 바꾸거나 삭제한 뒤 `sync` |
 | Local override | symlink 대신 local 사본(편집된 copy mode 복사본 포함) | `sync --force`로 교체 |
-| Orphan | manifest에는 있지만 source에는 없음. 따라가는 source 링크를 사용할 수 없는 동안에는 sync가 아무것도 제거하지 않으므로 표시하지 않음 | `sync`가 제거함 |
+| Orphan | manifest에는 있지만 source에는 없음. 항목을 직접 만든 링크로 바꾼 경우는 포함하지 않음. 따라가는 source 링크를 사용할 수 없는 동안에는 sync가 아무것도 제거하지 않으므로 표시하지 않음 | `sync`가 제거함. copy mode에서는 따라갈 수 없는 링크 때문에 제외된 skill이 모두 고쳐질 때까지 기다림 |
 | Local only | target에만 존재하고 source에는 없는 skill 폴더(`SKILL.md` 포함) | `collect`로 가져오기 |
 | From another tool | skillshare가 만들지 않은, source 밖 skill로 향하는 링크(예: 다른 도구가 설치한 것) | 없음: sync와 `collect`는 건드리지 않음 |
+
+copy 모드에서 대상 스크립트의 실행 권한을 제거한 경우 타임스탬프 변경이나 업그레이드만으로 권한이 복원되지 않습니다. 권한 변경이 충돌하면 먼저 해결한 후 동기화하세요. 소스 링크가 끊어지면 미리보기에 해당 스킬과 삭제를 보류한 복사본이 건너뛴 항목으로 표시됩니다.
 
 ## File 단위 세부 정보
 
@@ -165,8 +174,9 @@ copy mode를 사용하는 target의 경우:
 symlink mode를 사용하는 target의 경우:
 - symlink가 올바른 source를 가리키는지 단순히 확인
 - "in sync"를 표시하거나 잘못된 symlink에 대해 경고
+- target이 아직 실제 폴더라면 대기 중인 변경으로 보고합니다. 다음 sync는 그 안에 직접 만든 파일을 source로 옮긴 뒤 폴더를 링크로 교체합니다. 잃게 될 파일이 있으면 sync가 멈추며, `diff`도 이를 알려 줍니다
 
-merge 또는 copy mode target의 폴더가 여전히 source로 향하는 링크라면 같은 방식으로 확인합니다. 폴더가 다른 도구의 링크(dotfiles manager)인 경우에는 그 링크가 가리키는 디렉터리로 비교합니다. 링크가 아무 곳도 가리키지 않으면 `diff`는 모든 skill을 나열하는 대신 그 상태를 보고합니다.
+merge 또는 copy mode target의 폴더가 여전히 source로 향하는 링크라면 선택된 모든 skill을 새 항목으로 나열합니다. 다음 sync가 그 링크를 실제 폴더로 교체하고 내용을 채우기 때문입니다. 폴더가 다른 도구의 링크(dotfiles manager)인 경우에는 그 링크가 가리키는 디렉터리로 비교합니다. 링크가 아무 곳도 가리키지 않으면 `diff`는 모든 skill을 나열하는 대신 그 상태를 보고합니다.
 
 ## 사용 사례
 

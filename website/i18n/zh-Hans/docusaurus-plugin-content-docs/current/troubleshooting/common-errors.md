@@ -92,7 +92,7 @@ sources:
 
 ## Target Errors
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **原因：** skills 目录尚不存在。
 
@@ -102,7 +102,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **原因：** 提示路径不符合惯例的警告。
 
@@ -111,7 +111,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # 建议做法
 ```
 
-### `target directory already exists with files`
+### 目标目录中已有文件
 
 **原因：** Target 中已有文件，可能会被覆盖。
 
@@ -207,6 +207,10 @@ skillshare backup --cleanup
 
 ---
 
+### `the managed block of <source> in <target> was edited by hand`
+
+先把需要保留的修改复制到源文件，再从目标文件移除整个区块（包括首尾标记），然后重新同步。
+
 ## Git Errors
 
 ### `Could not read from remote repository`
@@ -226,7 +230,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # 然后前往 GitHub → Settings → SSH keys 添加该公钥
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **原因：** 远程仓库比本地领先。
 
@@ -236,21 +240,9 @@ skillshare pull   # 先取得远程变更
 skillshare push   # 现在可以 push 了
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**原因：** 你有尚未 push 的本地变更。
-
-**解决方式：**
-```bash
-# 选项 1：先 push 你的变更
-skillshare push -m "Local changes"
-skillshare pull
-
-# 选项 2：放弃本地变更
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+源仓库有尚未提交的更改。检查后运行 `skillshare push`，再重试 `skillshare pull`。若只想保留在本机，请在 CLI 显示的仓库中运行 `git stash -u`，拉取后在同一仓库运行 `git stash pop`。
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -312,15 +304,23 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all` 和 `doctor` 都会报告这种状态，并建议执行 `skillshare install`。
+`status --json`、`check`、`update` 和 `doctor --json` 都会报告这种状态，并建议执行 `skillshare install`。
 
-手动删除 global checkout 会保留声明和审计接受记录。只有需要恢复且源可访问、目标路径空闲时才进行恢复。若要直接移除声明，即使源不可访问也可以运行：
+手动删除 global checkout 会保留声明和审计接受记录。只有需要恢复且源可访问，目标路径空闲或存有[缺少 `.git` 的仓库文件](#tracked-files-without-git)时才进行恢复。若要直接移除声明，即使源不可访问也可以运行：
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-当普通文件夹或非 checkout 链接占用路径时，请使用带 `_` 的完整规范记录名称（如 `devops/_team-skills`）。只要追踪声明仍然存在，就只移除元数据，占用路径的内容和 `.gitignore` 不变，也没有可恢复的回收站条目。`install` 或其他 reconcile 遍历该文件夹或被跟随的非 checkout 链接后，它会成为普通记录，普通卸载会把占用路径的内容移到回收站。参见 [uninstall](../reference/commands/uninstall.md#tracked-repositories)。
+当普通文件夹或非 checkout 链接占用路径时，请使用带 `_` 的完整规范记录名称（如 `devops/_team-skills`）。只要追踪声明仍然存在，就只移除元数据，占用路径的内容和 `.gitignore` 不变，也没有可恢复的回收站条目。`install` 或其他 reconcile 遍历该被跟随的非 checkout 链接后，它会成为普通记录，普通卸载会把占用路径的内容移到回收站。参见 [uninstall](../reference/commands/uninstall.md#tracked-repositories)。
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**原因：** 某个 tracked repo 的文件在这台机器上，但没有 `.git`，通常是因为 Syncthing 之类的文件同步工具只复制了文件。
+
+**解决方式：** 运行 `skillshare install -g`，在项目中运行 `skillshare install -p`。如果文件与 upstream 一致，就会添加 `.git`，不重写任何文件。
+
+如果因 `files differ from upstream: ...` 而停止，则没有任何内容被更改。让列出的文件与 upstream 一致后再次运行。如果仓库是从子目录安装的，不要让其文件与整个仓库一致，而应使用 `skillshare install <url>//<subdir> --track --name <name> --force` 重新安装。参见[同步后缺少 `.git` 的文件](../understand/tracked-repositories.md#files-without-git)。
 
 ### `nested git repositories must be disabled first`
 
@@ -333,6 +333,12 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 ```
 也可以在 Web UI 的 Git Sync 页面上一键停用。skillshare 也会自动把 `config.yaml` 排除在 root-scope 仓库之外（因为它包含机器专属的路径）。
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**原因：** 你把某个 Source（skills、agents、extras，或 `sources.mcp` 指向的 `mcp.yaml`）移到了 Git 仓库之外。Git 会认为原来的文件已被删除，因此提交会把它们从仓库中移除，其他机器下次 `pull` 时也会失去这些文件。`commit` 和 `push` 会在暂存任何内容之前中止，在已有设置上运行的 `init --remote` 会跳过提交。
+
+**解决方式：** 如果要继续在这里备份，请把它移回原处（如果原处留有链接，请替换它）；如果改过它在 `config.yaml` 中的路径，也请恢复。如果不再在这里备份，请运行错误消息最后显示的两条命令。如果原处留有链接，`push` 会上传它，因此请先把错误消息指出的路径加入 `.gitignore`（末尾不带斜杠），并运行其中显示的 `git rm -r --cached` 命令。`git commit -a` 还会提交已跟踪文件的所有其他未提交更改。移走的文件保持不变，但其他机器下次 `pull` 时会失去原来的文件。此后 `push` 会成功，并警告它不会备份该 Source（移走的 `mcp.yaml` 不会有此警告）。
+
 ### `Invalid git_root`
 
 **原因：** `config.yaml` 中的 `git_root` 被设置成无法识别的值（例如拼写错误）。
@@ -343,7 +349,7 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 
 ## Install Errors
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **原因：** 已经安装了同名的 Skill。
 
@@ -355,6 +361,8 @@ skillshare install <source> --update
 # 或强制覆盖
 skillshare install <source> --force
 ```
+
+只有当已安装的 Skill 来自同一个 source 时，`--update` 才有效。如果要保留自己编写的 Skill，请用 `--name` 以其他名称安装新的 Skill。
 
 ### `git failed (exit 128): repository not found or authentication required`
 
@@ -468,7 +476,7 @@ Git for Windows 已内置 Git LFS。
 
 如果消息说的是文件 *could not be downloaded*，说明 Git LFS 已安装，但 repository 的存储拒绝了下载，例如所有者的 Git LFS 额度已用完。请稍后重试，或联系 repository 所有者。
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **原因：** 该 Source 没有有效的 SKILL.md 文件。
 
@@ -478,20 +486,25 @@ Git for Windows 已内置 Git LFS。
 
 ## Update Errors
 
-### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+### `your commits conflict with upstream in ...`（tracked 仓库）
 
-**原因：** tracked 仓库里有本地 commit，与远程发生冲突。`update` 会合并分歧的历史，但遇到冲突的文件会停止，并撤销合并。
+**原因：** 你在 tracked 仓库里有自己的 commit，而 upstream 改了同样的行。`update` 不会改动任何内容，并以错误结束。`--force` 会保留你的 commit，所以也会停在同一个冲突。
 
-**解决方式：**
+**解决方式：** 到消息指出的文件夹用 git 合并：
 ```bash
-# 强制更新（用远程内容取代本地）
-skillshare update --force
-
-# 或手动解决
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 编辑冲突文件，然后
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+
+**原因：** Upstream 重写了历史，新旧版本互相冲突，而你在这个仓库里没有自己的 commit。合并已撤销。
+
+**解决方式：** 把仓库移到新的 upstream 版本。这也会丢弃其中未提交的更改，并且即使有审计发现也会安装：
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（tracked 仓库）
@@ -513,20 +526,11 @@ skillshare update _repo-name
 
 ## Audit Errors
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**原因：** 该 Skill 包含匹配严重安全威胁的模式（prompt injection、数据外泄、凭证访问）。
+检测结果达到当前阻止阈值（默认为 `CRITICAL`）。重试前请检查源文件中标出的行。对于本地目录，可运行 `skillshare audit /path/to/skill`。
 
-**解决方式：**
-```bash
-# 查看检测结果
-skillshare audit <skill-name>
-
-# 如果你信任该来源，强制安装
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **原因：** 该 Skill 中含有不可见的 Unicode 字符，可能是复制粘贴产生的残留，也可能是刻意混淆。两个表情符号之间的零宽连接符（用于组合家庭等表情符号）不会被报告（参见[Audit Engine](/docs/understand/audit-engine)）。
 
@@ -624,11 +628,10 @@ skillshare sync -g
 
 如果改了 `extras` 下的路径，还要执行 `skillshare sync extras -g`。
 
-### `skill name 'X' is defined in multiple places`
+### `duplicate skill names`
 
-**原因：** 多个 Skill 使用了相同的 `name` 字段，并且落在同一个 Target 上。
+两个技能在同一目标上的名称冲突。使用 `prefixed` 时，即使原名不同，加上前缀后也可能重名。可以重命名本地技能，或使用 `include` 和 `exclude` 过滤。对于跟踪仓库中的技能，请使用过滤器。只有在 `prefixed` 模式下，才能用 `--name` 重新跟踪仓库以更改前缀。
 
-**解决方式：** 重新命名其中一个（文件夹和 SKILL.md 中的名称），或用 `include`/`exclude` 过滤器把它们分流到不同的 Target：
 ```yaml
 # 选项 1：文件夹和 SKILL.md 中的名称一起改
 name: team-a-skill-name
@@ -661,7 +664,7 @@ targets:
 
 ### Warning: `No agents folder: <targets>`
 
-**原因：** 你执行了 `skillshare sync`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而某些 Target 没有定义 agents 目录。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 内置了 agents 路径；其他 Target 会被跳过。
+**原因：** 你执行了 `skillshare sync --all`、`skillshare sync agents`，或 `skillshare project add`、`edit`、`sync`，而某些 Target 没有定义 agents 目录。只有 [Agents — Supported Targets](/docs/understand/agents#supported-targets) 中列出的 Target 内置了 agents 路径；其他 Target 会被跳过。
 
 **解决方式：**
 
@@ -694,11 +697,9 @@ skillshare backup -p --all           # 效果相同（在 Project mode 下会收
 
 `restore` 也适用同样的规则：`restore is not supported in project mode (except for agents)`。
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**原因：** agent 的文件名或 `name:` frontmatter 字段包含不允许的字符。
-
-**解决方式：** agent 名称只能使用 `a-z`、`0-9`、`_`、`-`、`.`。重命名该文件（并同步更新 `name:` 字段），让两者使用同一个规范名称。
+检查项目 `config.yaml` 中的 agent 条目。单个 agent 的名称不能为空、以点开头或包含斜杠或反斜杠。请用 `group` 指定目录。
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 
@@ -742,9 +743,30 @@ skillshare install <repo> --kind agent --all --force
 1. 在那台机器上安装 Codex app 或 Codex CLI。
 2. 如果 Codex 装在其他地方，在启动 Skillshare 的环境（例如计划任务）把 [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) 设为它的路径。这个设置只留在那台机器，不会影响与其他操作系统共用的 config。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因：** Agent CLI 的单次调用超过 3 分钟，Skillshare 就会停止它。如果是 Codex，可能是在下载 plugin 目录：缓存超过三小时后，`codex plugin list` 会重新下载整份目录，而中途停止的下载不会留下任何缓存。
+
+添加、同步、检查、更新和移除 plugin 都不会读取这份目录，除非这次涉及的 plugin 来自 Codex 自己的 `openai-curated-remote` marketplace，或者 Codex 无法逐个列出 marketplace。`plugin list`、`plugin inspect`、plugin TUI 的列表和导入界面，以及 dashboard 的 Plugins 页面也会显示在 Skillshare 之外安装的 plugin，所以仍会读取。
+
+**解决方式：**
+
+1. 如果是 Codex，在终端运行 `codex plugin list --json` 并等它跑完，在那里没有时间限制。如果是 Codex 账号，请先把 `CODEX_HOME` 设为该账号的文件夹，因为每个账号各有一份目录缓存。然后在三小时内重试。如果终端里没有 `codex` 命令，请用完整路径运行 Codex 桌面应用自带的 CLI，位置见 [Skillshare 搜索的位置](/docs/reference/appendix/environment-variables#skillshare_codex_cli)。
+2. 如果是其他 Agent，在终端运行它的 CLI，看它在等什么。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 本机已有导入记录，但原生 marketplace 不再注册。Skillshare 会跳过操作；导入记录本身不是经过审查的重装来源。请在原生客户端中恢复 marketplace，并安装或更新插件。如果需要重新绑定，请使用声明的包名导入本地 ID。也可以删除该 Agent 的绑定，再从源码添加。另一台机器若没有本地记录，会显示需要导入，sync 会跳过；请先原生安装，再使用声明的包名导入本地 ID。对于 Claude 或 Codex plugin，也可以改为[共享其原生 ID](/docs/reference/commands/plugin#native-ids)，让 sync 在每台机器上安装。
+
+---
+
+## Command Errors
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因：** 命令没有这个选项或参数。0.38.9 之前，有些命令会忽略它并照常执行，所以原本能跑的脚本可能会停在这里。例如 `skillshare sync --dryrun` 会真的同步，`skillshare sync claude` 会同步所有 target。
+
+**解决方式：** 移除或改正它。运行该命令并加上 `--help`，可查看支持的选项。
 
 ---
 

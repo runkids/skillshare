@@ -27,7 +27,7 @@ skill 名稱指向所有位於同名資料夾中的 skill，因此 `enable inner
 
 若某個名稱同時是頂層 skill 的路徑，則只指向該 skill。不含 `/` 的一行會在任意深度比對該名稱，因此當同名資料夾中還有另一個 skill 時（例如 `tdd` 與 `matt-pocock/tdd` 並存），`disable tdd` 會寫入 `/tdd`，它只會比對到頂層。`enable tdd` 會移除這兩行。
 
-如果不含萬用字元的 skill 或 agent 名稱或路徑沒有符合的項目，`disable` 會在寫入任何規則前以狀態碼 1 結束。以 `!` 開頭的名稱或路徑也會做同樣的檢查。
+如果不含萬用字元的 skill 或 agent 名稱或路徑沒有符合的項目，`disable` 會在寫入任何規則前以狀態碼 1 結束。以 `!` 開頭的名稱或路徑也會做同樣的檢查。`enable` 也是如此，除非 ignore 檔案中有該名稱對應的行，因此仍可移除已刪除的 skill 留下的行。`enable` 也會忽略名稱結尾的 `/`，除非 ignore 檔案中有這樣寫的行。
 
 skill 和 agent（`--kind agent`）的 glob 即使目前沒有符合的項目也會儲存，可套用到日後安裝的資源。只有不以 `!` 開頭的 glob 才會顯示符合的數量，零筆時以 `!` 提醒。`disable --dry-run` 會列出這些 glob 符合的路徑，不寫入規則。以 `!` 開頭的規則會重新納入符合的資源。
 
@@ -143,7 +143,7 @@ skillshare disable "draft-*" --dry-run --json
 }
 ```
 
-在寫入任何內容之前發生的錯誤（未知旗標、未提供名稱、`disable` 的名稱符合不到 skill、config 載入錯誤等）只輸出錯誤物件，並以結束代碼 1 結束。
+在寫入任何內容之前發生的錯誤（未知旗標、未提供名稱、名稱沒有符合的項目、config 載入錯誤等）只輸出錯誤物件，並以結束代碼 1 結束。
 
 ```bash
 $ skillshare disable missing --json
@@ -256,7 +256,7 @@ skillshare enable --kind agent draft-reviewer      # 重新啟用一個 agent
 skillshare disable --kind agent "experimental-*"   # 依 pattern 停用
 ```
 
-`.agentignore` 的每一行比對的是檔名（包含 `.md`）。不帶 `.md` 的名稱若對應到同名檔案的 agent，寫入時會自動補上 `.md`，因此 `draft-reviewer` 會寫入 `draft-reviewer.md`。使用 agent 的 frontmatter `name` 時則改寫入其路徑，因此對 `rev.md` 執行 `disable --kind agent critic` 會寫入 `rev.md`。
+`.agentignore` 的每一行比對的是檔名（包含 `.md`）。不帶 `.md` 的名稱若對應到同名檔案的 agent，寫入時會自動補上 `.md`，因此 `draft-reviewer` 會寫入 `draft-reviewer.md`。使用 agent 的 frontmatter `name` 時則改寫入其路徑，因此對 `rev.md` 執行 `disable --kind agent critic` 會寫入 `rev.md`。如果頂層有 `critic.md`，`critic` 就指該 agent；否則，如果另一個 agent 也宣告了 `critic`，或是子資料夾中的 `critic.md`，`enable` 和 `disable` 會以狀態碼 1 結束，不做任何變更，並列出這些路徑；請改用其中一個路徑，或用 `critic.md` 指定所有使用該檔名的 agent。
 
 | 模式 | `.agentignore` 路徑 |
 |------|---------------------|

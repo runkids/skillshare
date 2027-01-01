@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { targetDisplay } from '../lib/targetDisplay';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus, Target as TargetIcon } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { api, type Target } from '../api/client';
 import { isPiTarget } from '../api/piExtensions';
 import { isOmpTarget } from '../api/ompExtensions';
@@ -9,11 +10,14 @@ import AgentTile from '../components/AgentTile';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
+import SourcePicture from '../components/SourcePicture';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AddTargetDialog from '../components/targets/AddTargetDialog';
 import { mcpClient, serverCount } from '../components/mcp/mcpView';
 import { hookAgentOf, hookCount } from '../components/hooks/hooksView';
+import { targetStatus, useTargetMarks } from '../components/sync/targetSync';
+import { useSyncPlan } from '../components/sync/useSyncPlan';
 import { targetHealth, type TargetState } from '../components/targets/targetView';
 import { useAppContext } from '../context/AppContext';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
@@ -67,7 +71,12 @@ export default function TargetsPage() {
   const [adding, setAdding] = useState<{ initial?: string } | null>(null);
 
   // The API walks a map, so the order changes between requests.
-  const targets = [...(data?.targets ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const targets = useMemo(
+    () => [...(data?.targets ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [data],
+  );
+  const markOf = useTargetMarks(targets);
+  const { ready } = useSyncPlan();
   const known = available.data?.targets ?? [];
   const found = known
     .filter((a) => a.detected && !a.installed)
@@ -145,11 +154,7 @@ export default function TargetsPage() {
 
   return (
     <div className="animate-page-in">
-      <PageHeader
-        title={t('targets.title')}
-        subtitle={t('targets.subtitle')}
-        actions={<span data-tour="targets-grid">{addButton}</span>}
-      />
+      <PageHeader title={t('targets.title')} subtitle={t('targets.subtitle')} actions={addButton} />
 
       {isPending ? (
         <PageSkeleton />
@@ -159,9 +164,9 @@ export default function TargetsPage() {
         </div>
       ) : targets.length === 0 ? (
         <EmptyState
-          icon={TargetIcon}
+          picture={<SourcePicture kind="targets" />}
           title={t('targets.emptyTitle')}
-          description={t('targets.emptyDescription')}
+          pictureText={t('targets.picture')}
           action={addButton}
         />
       ) : (
@@ -176,18 +181,19 @@ export default function TargetsPage() {
           </div>
           {targets.map((tg) => {
             const { state, pending } = targetHealth(tg);
+            const status = targetStatus(markOf(tg.name), pending, ready);
             return (
               // The name opens the page; each door opens the tab for that one thing, so a row can't be a single link.
               <div key={tg.name} className="ss-r !min-h-[56px] flex-wrap gap-y-1 @4xl:flex-nowrap">
                 <Link
                   to={`/targets/${encodeURIComponent(tg.name)}`}
                   className="ss-rl -mx-4 -mt-2 flex min-w-0 flex-1 items-center gap-3 self-stretch px-4 pt-2 @4xl:-mb-2 @4xl:pb-2"
-                  aria-label={tg.name}
+                  aria-label={targetDisplay(tg.name)}
                 >
                   <AgentTile target={tg.name} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex flex-wrap items-center gap-x-2">
-                      <span className="font-semibold">{tg.name}</span>
+                      <span className="font-semibold">{targetDisplay(tg.name)}</span>
                       {tg.name === 'universal' && (
                         <span className="ss-tag max-w-full">
                           <span className="truncate leading-[17px]">{t('targets.sharedPath')}</span>
@@ -226,13 +232,27 @@ export default function TargetsPage() {
                   </span>
                 </span>
                 <span className="shrink-0 @4xl:w-[110px]">
-                  <span className={`ss-st ${TONE[state]}`}>
-                    {state === 'pending'
-                      ? t('targets.state.pending', { count: pending })
-                      : state === 'unknown'
-                        ? tg.status
-                        : t(`targets.state.${state}`)}
-                  </span>
+                  {/* Whether a sync has anything left for it is the Overview's and the map's rule,
+                      MCP, hooks and extras included; a problem with the folder itself comes first. */}
+                  {state !== 'synced' && state !== 'pending' ? (
+                    <span className={`ss-st ${TONE[state]}`}>
+                      {state === 'unknown' ? tg.status : t(`targets.state.${state}`)}
+                    </span>
+                  ) : status === 'pending' ? (
+                    <span className="ss-st warn">
+                      {t('targets.state.pending', { count: pending })}
+                    </span>
+                  ) : status === 'late' ? (
+                    <span className="ss-st warn">{t('relationMap.flag.waiting')}</span>
+                  ) : status === 'ok' ? (
+                    <span className="ss-st ok">{t('targets.state.synced')}</span>
+                  ) : (
+                    status !== 'none' && (
+                      <span className="ss-st off" title={t(`targets.state.${status}.tip`)}>
+                        {t(`targets.state.${status}`, { count: pending })}
+                      </span>
+                    )
+                  )}
                 </span>
                 <ChevronRight size={16} className="shrink-0 text-ink-3" />
               </div>
@@ -252,7 +272,7 @@ export default function TargetsPage() {
               <div key={a.name} className="ss-r">
                 <AgentTile target={a.name} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold">{a.name}</span>
+                  <span className="font-semibold">{targetDisplay(a.name)}</span>
                   <span className="truncate font-mono text-[12px] text-ink-3">
                     {shortenHome(a.path)}
                   </span>
@@ -261,7 +281,7 @@ export default function TargetsPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => setAdding({ initial: a.name })}
-                  aria-label={t('targets.add.addNamed', { name: a.name })}
+                  aria-label={t('targets.add.addNamed', { name: targetDisplay(a.name) })}
                 >
                   <Plus size={14} />
                   {t('targets.add.button')}

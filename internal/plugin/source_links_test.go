@@ -34,7 +34,7 @@ func TestSourceInternalLinksSurviveSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	dest := filepath.Join(t.TempDir(), "copy")
-	if err := copyTree(root, dest); err != nil {
+	if err := copyTree(root, dest, nil); err != nil {
 		t.Fatal(err)
 	}
 	if link, err := os.Readlink(filepath.Join(dest, "AGENTS.md")); err != nil || link != "CLAUDE.md" {
@@ -66,7 +66,7 @@ func TestSourceLeavesOutUnsafeLinks(t *testing.T) {
 				t.Fatalf("unsafe link not left out with a warning: %+v %v", d, err)
 			}
 			dest := filepath.Join(t.TempDir(), "copy")
-			if err := copyTree(root, dest); err != nil {
+			if err := copyTree(root, dest, nil); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := os.Lstat(filepath.Join(dest, "link")); !os.IsNotExist(err) {
@@ -287,7 +287,7 @@ func TestSourceBreaksCrossDirectoryLinkCycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	dest := filepath.Join(t.TempDir(), "copy")
-	if err := copyTree(root, dest); err != nil {
+	if err := copyTree(root, dest, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, link := range []string{"a/next", "b/next"} {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectList } from '../../api/client';
+import type { ExtraDiffResult, ProjectList } from '../../api/client';
 import type { HookChange, HookInventory } from '../../api/hooks';
 import { inSegment, projectHealth, projectRows, syncBoxState, writeFolders } from './projectView';
 
@@ -157,6 +157,19 @@ describe('projects and hooks', () => {
         diff('ab@instructions', [{ action: 'create', file: 'AGENTS.md', reason: 'missing' }]),
       ]),
     ).toEqual({ state: 'pending', count: 1 });
+    // The API sends null instead of an empty list.
+    const none = { ...diff('a@instructions', []), items: null } as unknown as ExtraDiffResult;
+    expect(projectHealth(a, [], undefined, undefined, [none]).state).toBe('synced');
+    // A folder in the file's place: only force, or not even force, replaces it.
+    for (const reason of [
+      'a folder is in its place',
+      'a folder is in its place; move it out first',
+    ])
+      expect(
+        projectHealth(a, [], undefined, undefined, [
+          diff('a@instructions', [{ action: 'update', file: 'AGENTS.md', reason }]),
+        ]),
+      ).toEqual({ state: 'conflict', count: 1 });
   });
 
   it('reports a conflict in the projects hook files', () => {

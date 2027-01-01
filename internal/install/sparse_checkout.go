@@ -71,8 +71,17 @@ func sparseCloneSubdirs(url string, subdirs []string, destPath, branch string, e
 	if len(uniq) == 0 {
 		return fmt.Errorf("sparse checkout requires non-empty subdir")
 	}
-	subdirs = uniq
 
+	if err := cloneTrees(url, destPath, branch, extraEnv, onProgress); err != nil {
+		return err
+	}
+	return checkoutFolders(destPath, uniq, extraEnv)
+}
+
+// cloneTrees clones the commit at branch without any file content: enough to
+// list its folders and compare their tree hashes. HEAD is the commit, and
+// nothing is checked out.
+func cloneTrees(url, destPath, branch string, extraEnv []string, onProgress ProgressCallback) error {
 	cloneArgs := []string{"clone", "--filter=blob:none", "--no-checkout", "--depth", "1"}
 	// clone --branch rejects a commit SHA: clone the default branch and fetch
 	// the commit below instead.
@@ -90,19 +99,23 @@ func sparseCloneSubdirs(url string, subdirs []string, destPath, branch string, e
 		return err
 	}
 
-	if err := runGitCommandWithProgress(append([]string{"sparse-checkout", "set", "--"}, subdirs...), destPath, extraEnv, nil); err != nil {
+	if !sha {
+		return nil
+	}
+	// Servers only resolve a full SHA here; an abbreviated one fails and the
+	// caller falls back to a full clone.
+	if err := runGitCommandWithProgress([]string{"fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", branch}, destPath, extraEnv, nil); err != nil {
 		return err
 	}
+	return runGitCommandWithProgress([]string{"update-ref", "--no-deref", "HEAD", "FETCH_HEAD"}, destPath, extraEnv, nil)
+}
 
-	if sha {
-		// Servers only resolve a full SHA here; an abbreviated one fails and the
-		// caller falls back to a full clone.
-		if err := runGitCommandWithProgress([]string{"fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", branch}, destPath, extraEnv, nil); err != nil {
-			return err
-		}
-		return runGitCommandWithProgress([]string{"checkout", "--quiet", "--detach", "FETCH_HEAD"}, destPath, extraEnv, nil)
+// checkoutFolders fetches and checks out only subdirs of a cloneTrees clone.
+func checkoutFolders(repoPath string, subdirs, extraEnv []string) error {
+	if err := runGitCommandWithProgress(append([]string{"sparse-checkout", "set", "--"}, subdirs...), repoPath, extraEnv, nil); err != nil {
+		return err
 	}
-	return runGitCommandWithProgress([]string{"checkout"}, destPath, extraEnv, nil)
+	return runGitCommandWithProgress([]string{"checkout", "--quiet"}, repoPath, extraEnv, nil)
 }
 
 // sparseLinksFetched fails when a link under subdir points to something the
@@ -143,7 +156,12 @@ func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visit
 		return fmt.Errorf("%s links to something the sparse checkout did not fetch", linkPath)
 	}
 	target, err := os.Readlink(absLink)
-	if err != nil || filepath.IsAbs(target) || !info.IsDir() {
+	if err != nil {
+		// With core.symlinks=false Stat saw the placeholder, not its target.
+		// Retry with the full tree so the copy can resolve the indexed link.
+		return fmt.Errorf("cannot verify sparse link %s: %w", linkPath, err)
+	}
+	if filepath.IsAbs(target) || !info.IsDir() {
 		return nil
 	}
 	targetAbs := filepath.Clean(filepath.Join(filepath.Dir(absLink), target))
@@ -154,6 +172,10 @@ func sparseLinkTargetFetched(repoPath, linkPath string, extraEnv []string, visit
 	entries, err := gitLsTree(repoPath, extraEnv, filepath.ToSlash(rel))
 	if err != nil {
 		return err
+	}
+	if len(entries) == 0 {
+		// The path leads through another link, which ls-tree does not follow.
+		return fmt.Errorf("cannot tell whether %s, which %s links to, was fetched whole", filepath.ToSlash(rel), linkPath)
 	}
 	for _, e := range entries {
 		if _, err := os.Lstat(filepath.Join(repoPath, filepath.FromSlash(e.path))); err != nil {

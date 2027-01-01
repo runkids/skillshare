@@ -6,7 +6,7 @@ import { useI18n, plural } from '../../i18n';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
-import Spinner from '../Spinner';
+import { CodeSkeleton } from '../Skeleton';
 import Tooltip from '../Tooltip';
 import HooksPreview from './HooksPreview';
 import { joinList } from '../targets/targetView';
@@ -103,7 +103,7 @@ export default function HooksRemoveDialog({
             })}
           </p>
         )}
-        {isPending ? <Spinner size="sm" /> : shown && <HooksPreview plan={shown} />}
+        {isPending ? <CodeSkeleton /> : shown && <HooksPreview plan={shown} />}
         {(error || saveError) && (
           <div className="ss-note bad" role="alert">
             <span className="flex-1 whitespace-pre-wrap">{error?.message ?? saveError}</span>

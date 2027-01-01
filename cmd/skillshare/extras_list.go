@@ -74,12 +74,12 @@ func buildExtrasListEntries(extras []config.ExtraConfig, extrasSource, extension
 
 			// Transform targets emit generated files via copy semantics; resolve
 			// the extension's output_ext so status comparison renames correctly.
-			outputExt := ""
+			var spec *sync.ExtensionSpec
 			if t.Extension != "" {
 				m = "copy"
-				if spec, rerr := resolveExtension(t.Extension, extensionsDir); rerr == nil && spec != nil {
-					outputExt = spec.OutputExt
-				} else if rerr != nil {
+				var rerr error
+				spec, rerr = resolveExtension(t.Extension, extensionsDir)
+				if rerr != nil {
 					// A misconfigured extension would otherwise be silent: status
 					// falls back to comparing the original .md files, reporting
 					// false drift. Surface it so the cause is visible.
@@ -96,7 +96,9 @@ func buildExtrasListEntries(extras []config.ExtraConfig, extrasSource, extension
 			} else if targetFiles, _, err := sync.DiscoverExtraTargetFiles(sourceDir, "", t); err != nil {
 				ti.Status = "no source"
 			} else {
-				ti.Status = sync.CheckSyncStatus(targetFiles, sourceDir, resolvedPath, m, t.Flatten, outputExt)
+				resolved := t
+				resolved.Path = resolvedPath
+				ti.Status = sync.ExtraFolderStatus(extra.Name, sourceDir, resolved, m, targetFiles, spec)
 			}
 
 			entry.Targets = append(entry.Targets, ti)
@@ -286,7 +288,8 @@ func cmdExtrasList(args []string) error {
 	fmt.Println()
 	ui.Done(ui.MarkNone, plural(len(entries), "extra"), 0)
 	if pending {
-		ui.Next("skillshare sync extras"+projectSuffix(mode), "bring the targets up to date")
+		ui.Next("skillshare diff"+projectSuffix(mode), "see what differs, and what sync cannot solve",
+			"skillshare sync extras"+projectSuffix(mode), "bring the targets up to date")
 	}
 	return nil
 }

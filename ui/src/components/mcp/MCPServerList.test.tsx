@@ -167,19 +167,22 @@ describe('MCP server list Pi exposure', () => {
 
   it('shows an exposure other than the default without opening the row', () => {
     renderPi({ piOptions: { exposure: 'direct' } });
-    expect(screen.getByText('Pi: direct')).toHaveAttribute(
-      'title',
-      'Declare tools to the model for direct calls',
-    );
+    expect(screen.getByText('Pi loads its tools at the start')).toBeInTheDocument();
   });
 
   it.each([
     ['the default exposure', { piOptions: { exposure: 'codemode' } }, ['pi']],
     ['no exposure', {}, ['pi']],
     ['a server Pi does not get', { piOptions: { exposure: 'direct' } }, ['claude']],
+    ['a server turned off in Pi', { piOptions: { exposure: 'direct', enabled: false } }, ['pi']],
+    [
+      'hidden tools with some allowed',
+      { piOptions: { exposure: 'hidden' }, tools: { allow: ['get_*'] } },
+      ['pi'],
+    ],
     ['a server that is off', { piOptions: { exposure: 'direct' }, disabled: true }, ['pi']],
-  ])('shows no exposure tag for %s', (_, server, selected) => {
+  ])('shows no exposure note for %s', (_, server, selected) => {
     renderPi(server, selected);
-    expect(screen.queryByText(/^Pi: /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Pi(:| loads)|hidden from Pi/)).not.toBeInTheDocument();
   });
 });

@@ -68,14 +68,15 @@ const { block, convert } = require("./md-toml");
 
 convert(({ body, frontmatter }) => ({
   description: frontmatter.description,
-  prompt: block(body.replace(/\$ARGUMENTS\b|\$\d+/g, "{{args}}")),
+  // $0 to $9 are arguments; $150, $1,500 and $1.50 are amounts.
+  prompt: block(body.replace(/\$ARGUMENTS\b|\$\d(?!\d|[.,]\d)/g, "{{args}}")),
 }));
 ```
 
 `md-toml.js` is a helper for the repetitive parts that are easy to get wrong:
 
 - reading `stdin`
-- parsing simple Markdown frontmatter
+- parsing simple Markdown frontmatter, including `>` and `|` blocks
 - deriving `stem` from `SS_REL_PATH`
 - escaping TOML strings
 - writing TOML output

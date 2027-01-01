@@ -92,12 +92,15 @@ audit:
 ```yaml
 # audit-rules.yaml
 rules:
-  - id: network-request-0
-    enabled: false          # Disable this specific rule
   - id: my-custom-check
     severity: MEDIUM
-    pattern: "TODO|FIXME"
-    description: Policy violation — unresolved TODOs
+    pattern: todo-comment
+    message: "Unresolved TODO or FIXME"
+    regex: '\b(TODO|FIXME)\b'
+
+  # 取消注释即可禁用一条内置规则
+  # - id: insecure-http-0
+  #   enabled: false
 ```
 
 ## 相关内容

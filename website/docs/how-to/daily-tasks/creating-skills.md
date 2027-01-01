@@ -109,7 +109,7 @@ skillshare sync
 ### Test in your AI CLI
 
 Try using the skill:
-- Invoke explicitly: `/skill:my-skill`
+- Invoke explicitly: `/my-skill` in Claude Code or `/skill:my-skill` in Pi
 - Or describe the task and see if the AI picks it up
 
 ### Iterate

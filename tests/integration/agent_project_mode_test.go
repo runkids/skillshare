@@ -183,6 +183,17 @@ func TestSyncProject_AgentsSymlinkModeUsesRelativeSymlink(t *testing.T) {
 `)
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 
+	for _, args := range [][]string{
+		{"sync", "agents", "-p", "--dry-run"},
+		{"sync", "agents", "-p", "--dry-run", "--json"},
+	} {
+		preview := sb.RunCLIInDir(projectDir, args...)
+		preview.AssertSuccess(t)
+		if _, err := os.Lstat(filepath.Join(projectDir, ".claude")); !os.IsNotExist(err) {
+			t.Fatalf("%v should leave .claude absent, got Lstat error %v", args, err)
+		}
+	}
+
 	result := sb.RunCLIInDir(projectDir, "sync", "-p", "agents")
 	result.AssertSuccess(t)
 
@@ -465,3 +476,77 @@ func TestSyncProject_All_NestedAgentsSameBasename_FlattensAndStaysStable(t *test
 }
 
 // --- default -p shows both skills and agents ---
+
+// After a switch to symlink mode the folder is not a link yet. diff, status and
+// doctor said the target was in sync until the next sync.
+func TestAgents_SwitchToSymlinkIsPending(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteFile(filepath.Join(sb.Home, ".config", "skillshare", "agents", "tutor.md"), "# Tutor")
+	target, agents := sb.CreateTarget("claude"), filepath.Join(sb.Home, ".claude", "agents")
+	config := func(mode string) {
+		sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    agents:\n      path: " + agents + "\n      mode: " + mode + "\n")
+	}
+	config("copy")
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+	config("symlink")
+
+	text := sb.RunCLI("diff", "agents", "--no-tui")
+	text.AssertRowContains(t, "Replace folder with link", "(entire directory)")
+	text.AssertAnyOutputContains(t, "skillshare sync agents")
+	sb.RunCLI("status", "--json").AssertAnyOutputContains(t, `"drift": true`)
+	sb.RunCLI("doctor").AssertAnyOutputContains(t, "drift")
+
+	own := filepath.Join(agents, "mine.md")
+	sb.WriteFile(own, "# Mine")
+	local := sb.RunCLI("diff", "agents", "--no-tui")
+	local.AssertRowContains(t, "Local override", "(entire directory)")
+	local.AssertAnyOutputContains(t, "skillshare sync agents --force")
+	sb.RunCLI("sync", "agents").AssertAnyOutputContains(t, "kept the agents folder as it is")
+	if err := os.Remove(own); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLI("sync", "agents").AssertSuccess(t)
+	sb.RunCLI("diff", "agents", "--no-tui").AssertAnyOutputContains(t, "in sync")
+	sb.RunCLI("status", "--json").AssertAnyOutputContains(t, `"drift": false`)
+	if doctor := sb.RunCLI("doctor"); strings.Contains(doctor.Stdout, "drift") {
+		t.Errorf("doctor reports drift for a linked folder:\n%s", doctor.Stdout)
+	}
+}
+
+// A link to the user's own file on an agent's name was replaced without --force
+// and without a word. The run names what it kept, and diff agrees with it.
+func TestSyncAgents_NamesTheUsersLinkItKept(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteFile(filepath.Join(sb.Home, ".config", "skillshare", "agents", "tutor.md"), "# Tutor")
+	target, agents := sb.CreateTarget("claude"), filepath.Join(sb.Home, ".claude", "agents")
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets:\n  claude:\n    path: " + target + "\n    agents:\n      path: " + agents + "\n")
+	mine, link := filepath.Join(sb.Home, "dotfiles", "tutor.md"), filepath.Join(agents, "tutor.md")
+	sb.WriteFile(mine, "# Mine")
+	if err := os.MkdirAll(agents, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(mine, link); err != nil {
+		t.Skipf("file links unavailable: %v", err)
+	}
+
+	result := sb.RunCLI("sync", "agents")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "kept local agents: tutor.md (sync agents --force replaces them)")
+	if dest, err := os.Readlink(link); err != nil || dest != mine {
+		t.Fatalf("link leads to %q, %v; want it kept", dest, err)
+	}
+	diff := sb.RunCLI("diff", "agents", "--no-tui")
+	diff.AssertRowContains(t, "Local override", "tutor.md")
+	diff.AssertAnyOutputContains(t, "skillshare sync agents --force")
+
+	sb.RunCLI("sync", "agents", "--force").AssertSuccess(t)
+	if got := sb.ReadFile(link); got != "# Tutor" {
+		t.Errorf("--force left %q", got)
+	}
+	if got := sb.ReadFile(mine); got != "# Mine" {
+		t.Errorf("--force changed the linked file to %q", got)
+	}
+}

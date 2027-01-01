@@ -41,17 +41,12 @@ func (s *Service) snapshotPackage(ctx context.Context, name string) (Package, er
 	if len(targets) == 0 {
 		return pack, nil
 	}
-	hosts := map[string]Host{}
+	read := s.legacyHosts(ctx, d, map[string]Host{})
 	s.adoptLegacy(d, func(target string) Host {
 		if !targets[target] {
 			return Host{Error: "outside requested plugin snapshot"}
 		}
-		if h, ok := hosts[target]; ok {
-			return h
-		}
-		h := s.host(ctx, target)
-		hosts[target] = h
-		return h
+		return read(target)
 	}, name)
 	return d.packages[name], nil
 }
@@ -90,6 +85,10 @@ func (s *Service) discoverSnapshot(ctx context.Context, name, source, ref, entry
 	for _, target := range slices.Sorted(maps.Keys(pack.Bindings)) {
 		b := pack.Bindings[target]
 		if b.Source != source || b.SourceRef != ref || b.Digest == "" || b.Cleanup || b.ContextChanged || !s.ownedSnapshot(b, target) {
+			continue
+		}
+		// A snapshot of one package from a large source cannot answer for the others.
+		if _, err := os.Stat(filepath.Join(s.snapshotPath(b, target), partialMarker)); err == nil {
 			continue
 		}
 		found, err := discoverRoot(filepath.Join(s.snapshotPath(b, target), "content"), b.Source, entry)

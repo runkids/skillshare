@@ -60,6 +60,7 @@ func TestListProject_TrackedRepo_ShowsSkills(t *testing.T) {
 
 	// Simulate a tracked repo with skills inside hidden directories (like openai/skills)
 	skillsDir := filepath.Join(projectRoot, ".skillshare", "skills")
+	grMkdir(t, filepath.Join(skillsDir, "_openai-skills", ".git"))
 	for _, skill := range []struct{ dir, content string }{
 		{filepath.Join(skillsDir, "_openai-skills", "skills", ".curated", "pdf"), "# PDF"},
 		{filepath.Join(skillsDir, "_openai-skills", "skills", ".curated", "figma"), "# Figma"},
@@ -156,4 +157,15 @@ func TestListProject_FilterByStatus(t *testing.T) {
 	disabled.AssertSuccess(t)
 	disabled.AssertOutputContains(t, "off-skill")
 	disabled.AssertOutputNotContains(t, "on-skill")
+}
+
+func TestListProject_UnderscoreLocal(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(root, "new", "_draft", "--pattern", "none", "-p").AssertSuccess(t)
+	result := sb.RunCLIInDir(root, "list", "-p", "--type", "local", "--json")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "_draft")
+	result.AssertOutputNotContains(t, "repoName")
 }

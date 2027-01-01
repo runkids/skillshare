@@ -148,6 +148,10 @@ func (b *Builder) build(all []ssync.DiscoveredSkill) (*Catalog, error) {
 	for i := len(selected) - 1; i >= 0; i-- {
 		s := selected[i]
 		skill, files, dirs, reason := load(s)
+		if reason == "" && c.bySkill[skill.URI] != nil {
+			nested := c.bySkill[skill.URI]
+			reason = fmt.Sprintf("a nested skill in %s/ already uses %s", nested.src.RelPath, skill.URI)
+		}
 		if j := slices.IndexFunc(unserved, func(o string) bool { return strings.HasPrefix(o, s.RelPath+"/") }); reason == "" && j >= 0 {
 			reason = fmt.Sprintf("contains %s, which is not served", unserved[j])
 		}
@@ -187,11 +191,25 @@ func (b *Builder) build(all []ssync.DiscoveredSkill) (*Catalog, error) {
 // Every build reads every file again: size and mtime cannot prove the content is
 // unchanged (cp -p, rsync -t), and a stale digest makes hosts reject the file.
 func load(s ssync.DiscoveredSkill) (*Skill, map[string]servedFile, []string, string) {
-	p, err := skillpkg.Load(s.SourcePath)
+	trackedRoot := s.IsTrackedRoot()
+	loadPackage := skillpkg.Load
+	if trackedRoot {
+		loadPackage = skillpkg.LoadTrackedRoot
+	}
+	p, err := loadPackage(s.SourcePath)
 	if err != nil {
 		return nil, nil, nil, err.Error()
 	}
 	base := "skill://" + escapePath(s.RelPath)
+	// A tracked repo lives in a _-prefixed folder, which can never equal a
+	// skill name. Serve its top-level skill one segment deeper, as
+	// skill://_repo/<name>/SKILL.md, so the address ends with the name.
+	// Nested skills keep the source path. A nested skill in its own <name>/
+	// folder already holds that address, so the top-level one is skipped.
+	if trackedRoot {
+		name, _ := p.Frontmatter["name"].(string)
+		base += "/" + escapePath(name)
+	}
 	skill := &Skill{URI: base + "/SKILL.md", Frontmatter: p.Frontmatter, src: s}
 	files := make(map[string]servedFile, len(p.Files))
 	for _, f := range p.Files {

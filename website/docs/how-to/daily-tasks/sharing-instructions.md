@@ -54,12 +54,12 @@ skillshare knows these instruction files:
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | No |
 | antigravity | `~/.gemini/GEMINI.md` (the same file as gemini) | `AGENTS.md` | No |
 | antigravity-cli | `~/.gemini/GEMINI.md` (the same file as gemini) | `AGENTS.md` | No |
-| claude | `~/.claude/CLAUDE.md`, plus `~/.claude/rules/` | `CLAUDE.md`, or `AGENTS.md` when there is no `CLAUDE.md`, plus `.claude/rules/` | Yes |
+| claude | `~/.claude/CLAUDE.md`, plus `~/.claude/rules/` | `CLAUDE.md`, or `AGENTS.md` when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`, plus `.claude/rules/` | Yes |
 | cline | `~/.agents/AGENTS.md` (the same file as universal), plus `~/Documents/Cline/Rules/` | `AGENTS.md`, plus `.clinerules/` | No |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`, plus `~/.codebuddy/rules/` | `CODEBUDDY.md`, or `AGENTS.md` when there is no `CODEBUDDY.md`, plus `.codebuddy/rules/` | Yes |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | No |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md`, or `AGENTS.md` when there is no `AGENTS.override.md` | No |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | Yes |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | No |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` and `AGENTS.md` | No |
 | crow | `~/.agents/AGENTS.md` (the same file as universal) | `AGENTS.md` | No |
 | cursor | None: user rules live in Cursor's settings | `AGENTS.md` | No |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | No |
@@ -67,6 +67,7 @@ skillshare knows these instruction files:
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | No |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | No |
 | forgecode | `~/.forge/AGENTS.md` (`~/forge/AGENTS.md` if `~/forge` exists) | `AGENTS.md` | No |
+| freebuff | `~/.AGENTS.md` (if absent `~/.CLAUDE.md`) | `AGENTS.md` | No |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | No |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, plus `~/.grok/rules/` | `AGENTS.md`, plus `.grok/rules/` | No |
@@ -77,9 +78,10 @@ skillshare knows these instruction files:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | No |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | No |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | No |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | No |
 | qoder | `~/.qoder/AGENTS.md`, plus `~/.qoder/rules/` | `AGENTS.md`, plus `.qoder/rules/` | Yes |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Yes |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` and `AGENTS.md` | Yes |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | No |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | No |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | No |
@@ -89,7 +91,7 @@ skillshare knows these instruction files:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (first 6,000 characters) | `AGENTS.md` | No |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | No |
 
-With `XDG_CONFIG_HOME` or a tool's own folder variable such as `OPENCODE_CONFIG_DIR` set, some `~/.config` paths above move, such as OpenCode's; see [Targets under `~/.config`](../../reference/targets/supported-targets.md#targets-under-config).
+With `XDG_CONFIG_HOME` or a tool's own folder variable such as `OPENCODE_CONFIG_DIR` set, some paths above move, such as OpenCode's `~/.config/opencode/AGENTS.md` and, with `CLAUDE_CONFIG_DIR`, `~/.claude/CLAUDE.md`; see [Targets under `~/.config`](../../reference/targets/supported-targets.md#targets-under-config) and [Each tool's own folder variable](../../reference/targets/supported-targets.md#tool-folder-variables).
 
 A [second account](../../reference/targets/configuration.md#agent-config-dir) of
 Claude, Codex or Pi reads the same file inside its own config directory, for example
@@ -119,6 +121,8 @@ Codex, Gemini CLI and Pi read their own file.
 
 ## Convert CLAUDE.md to AGENTS.md
 
+If `~/.codex/AGENTS.md` links to `~/.claude/CLAUDE.md`, the dashboard lists Codex as a reader even if it isn't configured. It disables import for that global file because Codex would read only the import line.
+
 Click **Convert…** on the target's tab to make its content readable by other tools.
 The button appears when the file has content to move and isn't already an
 `AGENTS.md`. The dialog previews every change before anything is written, and each
@@ -127,7 +131,7 @@ file it changes or removes is backed up first.
 | Method | Result | Available |
 |--------|--------|-----------|
 | **Move to AGENTS.md, CLAUDE.md imports it** (recommended) | The content moves to `AGENTS.md`. `CLAUDE.md` keeps only an `@AGENTS.md` line and the lines only claude understands | Tools that follow `@` imports (claude) |
-| **Rename CLAUDE.md to AGENTS.md** | `CLAUDE.md` is removed and claude reads `AGENTS.md` in its place | Projects only, for a tool that reads `AGENTS.md` when its own file is missing. Refused while a `CLAUDE.local.md` exists, or while `CLAUDE.md` uses a shared `AGENTS.md` (the next sync would bring `CLAUDE.md` back) |
+| **Rename CLAUDE.md to AGENTS.md** | `CLAUDE.md` is removed and claude reads `AGENTS.md` in its place | Projects only, for a tool that reads `AGENTS.md` when its own file is missing. Refused while `.claude/CLAUDE.md` or `CLAUDE.local.md` exists, or while `CLAUDE.md` uses a shared `AGENTS.md` (the next sync would bring `CLAUDE.md` back) |
 | **Copy to AGENTS.md** | Both files stay and are edited separately, so they will drift apart | Always |
 
 The file names follow the target: for gemini the dialog offers **Copy to
@@ -153,10 +157,8 @@ When no other shared file is available, **Convert…** asks only for the new nam
 Go to **Extras** and open the **AGENTS.md** tab. **New shared AGENTS.md** asks for a
 name (letters, digits, `-` and `_`) and where to start:
 
-- **Empty file**: write the first version in the dialog.
-- **Move claude's file here** (or any other target that has a file and doesn't use a
-  shared one yet): the target's current file moves into the shared file, and the
-  target uses the shared file from then on. The original is backed up first.
+- **Blank** starts a new file.
+- **Use claude's current file** starts from an eligible target's own instructions. Skillshare backs up the original and connects that target to the shared file.
 
 Each shared file is stored at `<extras source>/<name>/AGENTS.md`, by default
 `~/.config/skillshare/extras/<name>/AGENTS.md`.
@@ -177,13 +179,7 @@ How a target uses a shared file depends on whether it follows `@` imports:
   Your own Claude-only instructions stay here.
   ```
 
-- **Other targets** (codex, gemini and the rest) get one shared file by default. Their file is
-  backed up, then replaced by a link (symlink) to the shared file. On Windows without
-  Developer Mode, file links aren't available, so it is replaced by a copy instead.
-  To keep the target's own content, switch the target to `prepend` or `append` in the
-  mode picker: the shared file's content is then written into a managed block at the
-  top or end of the target's file, and the file can hold several shared files, each in
-  its own block.
+- For targets without `@import` support, **Connect all** and connecting selected rows keep an existing personal file by inserting the shared text at the top (`prepend`). With no file, Skillshare creates a link, or a copy on Windows without Developer Mode and for goose, which ignores a link to a file outside its folder. When connecting one target, you can choose whether to keep its own text or replace the file after backup. If a target fails validation, for example because its file is not UTF-8, the dashboard reports the reason and continues with the other targets.
 
 In global mode, one shared file reaches each target like this:
 
@@ -208,9 +204,7 @@ Click one to show it on the right: its path, its content (a rendered **Preview**
 target with a switch. The selected file is part of the URL
 (`/extras?tab=instructions&file=<name>`), so a link opens that file directly.
 
-- Turn a target's switch on to connect it. An import target gets one more import line
-  and keeps its other shared files. A target that already uses another shared file
-  asks first, because it can use only one.
+- Turn a target on to connect it. Imports and managed blocks can coexist. Only a link or copy requires exclusive use of the file.
 - Turn the switch off to [restore](#restore-and-delete) the target. It shows a
   preview of the result first. For an import target only this file's import line
   goes; its other shared files stay.
@@ -248,17 +242,23 @@ the target gets the shared file:
 When file links are unavailable, an info tooltip beside **Targets** explains Windows Developer Mode. Instruction warnings and errors use the dashboard language, with the original English message as a fallback for unknown codes.
 
 The picker marks the default: `import` for targets that follow `@` imports, otherwise
-`symlink`, or `copy` on Windows without Developer Mode; `prepend` once the target's file
+`symlink`, or `copy` for goose and on Windows without Developer Mode; `prepend` once the target's file
 already holds a shared file in a managed block. A target that uses more than
 one shared file can only use `import`, `prepend` or `append`; `import` is listed but
-blocked for targets that do not follow `@` imports. Changing the mode syncs the target right away.
-Switching back to `import` restores your last content from `import` mode (or the
-pre-attach content if you have not used `import`), plus the import block.
+blocked for targets that do not follow `@` imports.
+
+When you switch between `import`, `prepend`, `append`, `symlink` and `copy` for a target or another location, compare the before and after text in the dialog. Skillshare writes only after confirmation. On the target page, **Change** keeps `prepend` or `append` when you select another shared file.
+
+When you switch to a link or copy and back to `import`, `prepend` or `append`, the file keeps your latest text outside the managed block.
 A mode change also removes what the previous mode wrote: switching from `import` to
 `prepend` drops the `@` line, switching from `prepend` or `append` to `import` drops the
 block, and switching from `copy` to a block mode rebuilds your own file instead of
 keeping the copy. The file never holds the same shared file twice. Switching between
 `prepend` and `append` moves the block.
+
+Goose ignores a link to a file outside its folder, so a goose file in `symlink` mode,
+including one linked by an earlier version, shows a warning. Switch it to `copy` in the
+mode picker.
 
 On Windows, a target whose file is a link that was created as a folder shows a
 warning: tools can't read it. Switching it to `copy` (or running
@@ -336,9 +336,9 @@ that command show up here too.
 
 - **Folder**: a full path or one that starts with `~`. It is created if missing.
 - **File name**: leave it empty to use the shared file's name, `AGENTS.md`.
-- How the location gets the file: `symlink` (the default), `copy`, or `import`.
-  `import` is available only after you tick that the tool reading this file supports
-  `@import`; other tools would only see a path line. `symlink` isn't available on
+- How the location gets the file: `symlink` (the default; `copy` for a `.goosehints`),
+  `copy`, or `import`. `import` is available only after you tick that the tool reading this
+  file supports `@import`; other tools would only see a path line. `symlink` isn't available on
   Windows without Developer Mode, where `copy` is the default.
 
 **Add and sync** writes the file right away; nothing is saved if it can't be written.
@@ -353,7 +353,7 @@ skillshare refuses a location when:
 - The folder is already a location of this shared file. Change its mode in that row.
 
 Each row shows the file, a mode picker and the [status](#manage-one-shared-file).
-Changing the mode syncs the location right away. A location that is `drift` or
+Confirm the mode change to sync the location. A location that is `drift` or
 `not synced` counts toward the heading's **Sync** button. **Remove** first shows the
 [restore preview](#restore-and-delete); **Remove and restore** puts back what the file
 held before and takes the location off the list. A `modified` location has the same
@@ -462,15 +462,15 @@ whether each target can read it:
 
 | How it gets there | Meaning |
 |-------------------|---------|
-| Reads it directly | The tool's project file is `AGENTS.md` |
+| Reads it directly | The tool's project file is `AGENTS.md`, or the tool reads `AGENTS.md` as well as its own file (copilot, qwen) |
 | Reads it because there is no `CLAUDE.md` | claude falls back to `AGENTS.md` |
 | `CLAUDE.md` imports it | The tool's own file has an `@AGENTS.md` line |
 | `GEMINI.md` links to it | The tool's own file is a symlink to `AGENTS.md` |
-| `CLAUDE.md` exists, so claude doesn't read `AGENTS.md` | The tool's own file hides `AGENTS.md` |
+| `CLAUDE.md` exists, so claude doesn't read `AGENTS.md` | The tool's own file hides `AGENTS.md`. For claude, `.claude/CLAUDE.md` and `CLAUDE.local.md` do too; for codex, `AGENTS.override.md` does |
 | Reads only `GEMINI.md` by default | The tool reads its own file, which doesn't exist |
 
-Tools that only read their own file get a one-click fix: **Add @AGENTS.md** adds the
-import line at the top of `CLAUDE.md` (backing it up first), and **Add GEMINI.md**
+Codex has no one-click fix for `AGENTS.override.md`. For Claude, **Add @AGENTS.md** adds the
+import line at the top of `CLAUDE.md` (backing it up first, or creating it). For Gemini, **Add GEMINI.md**
 creates `GEMINI.md` as a link to `AGENTS.md`.
 
 A project has one `AGENTS.md`, so it can't be split into groups. To keep personal and
@@ -504,7 +504,7 @@ the file in `.skillshare/extras/` is kept.
 ## Backups
 
 skillshare backs up a file before it replaces it, removes it, or changes content
-you wrote. Adding or removing its own import line needs no backup. The last 10
+you wrote. Adding or removing its own import line needs no backup. By default the last 10
 versions of each file are kept in skillshare's state directory, under
 `~/.local/state/skillshare/extras/backups/` on macOS and Linux
 (`$XDG_STATE_HOME/skillshare/extras/backups/` when that variable is set).

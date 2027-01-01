@@ -67,56 +67,61 @@ func (rule External) check(at string) error {
 // AddExternal appends rule to hooks.external, refusing a rule the config could not load.
 // A rule already there is not added twice. The rest of the config, other rules and
 // their comments included, stays as written.
-func (s *Service) AddExternal(rule External) error {
-	if err := rule.check("rule"); err != nil {
-		return err
-	}
-	return s.editExternal(func(source *Source, section *yaml.Node) (bool, error) {
-		if slices.Contains(source.External, rule) {
-			return false, nil
-		}
-		list := field(section, "external")
-		if list == nil || list.Kind != yaml.SequenceNode {
-			if err := put(section, "external", []External{}); err != nil {
-				return false, err
-			}
-			list = field(section, "external")
-		}
-		var item yaml.Node
-		if err := item.Encode(rule); err != nil {
-			return false, err
-		}
-		list.Content = append(list.Content, &item)
-		// A hand-written `external: []` is a flow list, and removing the last rule leaves
-		// `hooks: {}`; written out, the rules read as a block.
-		section.Style &^= yaml.FlowStyle
-		blockStyle(list)
-		return true, nil
-	})
-}
+func (s *Service) AddExternal(rule External) error { return s.editRules("external", rule, addRule) }
 
 // RemoveExternal takes rule out of hooks.external, and the key with the last rule.
 func (s *Service) RemoveExternal(rule External) error {
-	return s.editExternal(func(_ *Source, section *yaml.Node) (bool, error) {
-		list := field(section, "external")
-		if list == nil || list.Kind != yaml.SequenceNode {
-			return false, nil
-		}
-		before := len(list.Content)
-		list.Content = slices.DeleteFunc(list.Content, func(item *yaml.Node) bool {
-			var got External
-			return item.Decode(&got) == nil && got == rule
-		})
-		if len(list.Content) == 0 {
-			drop(section, "external")
-		}
-		return len(list.Content) != before, nil
-	})
+	return s.editRules("external", rule, removeRule)
 }
 
-// editExternal changes hooks.external in the config as read under the lock, so a rule
+// addRule appends rule to the rule list under key. A rule already there is kept once.
+func addRule(section *yaml.Node, key string, rule External) (bool, error) {
+	if err := rule.check("rule"); err != nil {
+		return false, err
+	}
+	list := field(section, key)
+	if list == nil || list.Kind != yaml.SequenceNode {
+		if err := put(section, key, []External{}); err != nil {
+			return false, err
+		}
+		list = field(section, key)
+	}
+	if slices.ContainsFunc(list.Content, rule.isNode) {
+		return false, nil
+	}
+	var item yaml.Node
+	if err := item.Encode(rule); err != nil {
+		return false, err
+	}
+	list.Content = append(list.Content, &item)
+	// A hand-written `external: []` is a flow list, and removing the last rule leaves
+	// `hooks: {}`; written out, the rules read as a block.
+	section.Style &^= yaml.FlowStyle
+	blockStyle(list)
+	return true, nil
+}
+
+func removeRule(section *yaml.Node, key string, rule External) (bool, error) {
+	list := field(section, key)
+	if list == nil || list.Kind != yaml.SequenceNode {
+		return false, nil
+	}
+	before := len(list.Content)
+	list.Content = slices.DeleteFunc(list.Content, rule.isNode)
+	if len(list.Content) == 0 {
+		drop(section, key)
+	}
+	return len(list.Content) != before, nil
+}
+
+func (rule External) isNode(item *yaml.Node) bool {
+	var got External
+	return item.Decode(&got) == nil && got == rule
+}
+
+// editRules changes one rule list in the config as read under the lock, so a rule
 // another writer added after the dashboard loaded is kept.
-func (s *Service) editExternal(edit func(*Source, *yaml.Node) (bool, error)) error {
+func (s *Service) editRules(key string, rule External, edit func(*yaml.Node, string, External) (bool, error)) error {
 	lock, err := s.lock()
 	if err != nil {
 		return err
@@ -126,15 +131,11 @@ func (s *Service) editExternal(edit func(*Source, *yaml.Node) (bool, error)) err
 	if err != nil {
 		return err
 	}
-	root := mapping(&source.doc)
-	section := field(root, "hooks")
-	if section == nil || section.Kind != yaml.MappingNode {
-		if err := put(root, "hooks", map[string]any{}); err != nil {
-			return err
-		}
-		section = field(root, "hooks")
+	section, err := source.section()
+	if err != nil {
+		return err
 	}
-	changed, err := edit(source, section)
+	changed, err := edit(section, key, rule)
 	if err != nil || !changed {
 		return err
 	}

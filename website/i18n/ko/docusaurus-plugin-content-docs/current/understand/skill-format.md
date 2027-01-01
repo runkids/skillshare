@@ -55,7 +55,7 @@ Describe when this skill should be used.
 ### `name`
 
 skill 식별자입니다. 다음에 사용됩니다:
-- skill 호출 (예: `/skill:my-skill`)
+- skill 호출 (예: Claude Code에서는 `/my-skill`, Pi에서는 `/skill:my-skill`)
 - 충돌 감지
 - skill 목록에서의 표시
 
@@ -65,7 +65,7 @@ name: my-skill
 
 **규칙:**
 - 소문자, 숫자, 하이픈, 언더스코어
-- 문자나 숫자로 시작해야 함
+- 문자나 밑줄로 시작해야 함 (`skillshare new`는 숫자로 시작하는 이름을 거부함)
 - 모든 skill 사이에서 고유해야 함
 
 **예시:**
@@ -125,10 +125,10 @@ targets: [claude, cursor]
 | 값 | 동작 |
 |-------|-------|
 | *(생략됨)* | 모든 target에 sync됨 (기본값) |
-| `[claude]` | "claude"와 일치하는 target에만 sync됨 |
+| `claude`, `[claude]` | "claude"와 일치하는 target에만 sync됨 |
 | `[claude, cursor]` | 둘 중 하나의 이름과 일치하는 target에 sync됨 |
 
-**모드 간 매칭:** `targets: [claude]`를 선언한 skill은 project target `claude`와도 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. 매칭은 [target registry](/docs/reference/targets/supported-targets)를 사용합니다.
+**모드 간 매칭:** `targets: [claude]`를 선언한 skill은 project target `claude`와도 일치합니다. 둘 다 동일한 AI CLI를 가리키기 때문입니다. `--agent claude`로 추가한 계정도 일치합니다. 특정 계정에만 동기화하려면 `targets: [claude-work]`처럼 대상 이름을 직접 지정하세요. 다른 도구는 sync하는 모드에서 기본 skills 폴더가 같을 때만 일치합니다. 예를 들어 `targets: [cursor]`는 둘 다 `.agents/skills`를 사용하는 project에서는 `codex`와도 일치하지만, global에서는 일치하지 않습니다. 매칭은 [target registry](/docs/reference/targets/supported-targets)를 사용합니다.
 
 **Config 필터와의 상호작용:** skill 레벨의 `targets`는 config 레벨의 `include`/`exclude` **이후에** 적용됩니다. skill이 sync되려면 둘 다 통과해야 합니다. 자세한 내용은 [Configuration](/docs/reference/targets/configuration#skill-level-targets)을 참고하세요.
 

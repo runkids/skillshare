@@ -44,11 +44,13 @@ Skills
   …
 
 Tracked repos
-✓ _superpowers  up to date · 15 skills
+✓ _superpowers  clean · 15 skills
 
 28 skills · 15 tracked, 9 remote, 4 local
   Add -v for sources and install dates
 ```
+
+`Tracked repos`는 각 저장소를 마지막으로 fetch한 내용과 비교하므로 `list`는 오프라인에서도 동작합니다. `clean`은 커밋되지 않은 변경이 없다는 뜻이고, `N commits behind`는 이미 fetch한 커밋의 수입니다. 원격에 확인하려면 [`skillshare check`](./check.md)를 실행하세요.
 
 ## Interactive TUI
 
@@ -70,7 +72,7 @@ TTY에서 `skillshare list`는 skill과 agent를 두 탭으로 나눈 대화형 
   ```
   이는 "security" 그룹에 속한 tracked skill 중 이름에 "audit"이 포함된 것만 표시합니다.
 
-- **Manual only toggle** — `m`을 눌러 선택한 skill의 `SKILL.md`에서 `disable-model-invocation`을 전환합니다. skill은 설치된 상태로 남고 이름으로 여전히 호출할 수 있지만, 모델이 자동으로 로드하지는 않습니다. detail panel에는 **manual only** 배지가 표시됩니다. `t`와 달리 이는 skill 파일 자체를 수정합니다: tracked 또는 설치된 skill의 경우 TUI가 먼저 확인을 묻는데, `skillshare update`가 로컬 변경 사항이 있는 tracked repo와 설치된 skill을 `m`을 다시 누르거나 `--force`로 업데이트할 때까지 건너뛰며, `--force`를 사용하면 편집 내용이 사라지기 때문입니다. `m`을 다시 누르면 해당 줄이 제거되어 파일이 정확히 원래대로 복원됩니다. frontmatter의 `---` 줄이 들여쓰기되어 있거나, 닫히지 않았거나, 다른 텍스트 뒤에 있는 `SKILL.md`는 변경되지 않으며 TUI에 이유가 표시됩니다. Agent는 영향을 받지 않습니다. [대시보드](/docs/reference/commands/ui)에도 동일한 **manual only** 태그가 표시되며 skill 편집기에 해당 스위치가 있습니다.
+- **Manual only toggle** — `m`을 눌러 선택한 skill의 `SKILL.md`에서 `disable-model-invocation`을 전환합니다. skill은 설치된 상태로 남고 이름으로 여전히 호출할 수 있지만, 모델이 자동으로 로드하지는 않습니다. detail panel에는 **manual only** 배지가 표시됩니다. `t`와 달리 이는 skill 파일 자체를 수정합니다: tracked 또는 설치된 skill의 경우 TUI가 먼저 확인을 묻는데, `skillshare update`가 로컬 변경 사항이 있는 tracked repo와 설치된 skill을 `m`을 다시 누르거나 `--force`로 업데이트할 때까지 건너뛰며, `--force`를 사용하면 편집 내용이 사라지기 때문입니다. 목록을 닫기 전에 `m`을 다시 누르면 파일이 정확히 원래대로 복원되고, 닫은 뒤에 누르면 해당 줄이 제거됩니다. frontmatter의 `---` 줄이 들여쓰기되어 있거나, 닫히지 않았거나, 다른 텍스트 뒤에 있는 `SKILL.md`는 변경되지 않으며 TUI에 이유가 표시됩니다. Agent는 영향을 받지 않습니다. [대시보드](/docs/reference/commands/ui)에도 동일한 **manual only** 태그가 표시되며 skill 편집기에 해당 스위치가 있습니다.
 
 TUI를 건너뛰고 일반 텍스트를 출력하려면 `--no-tui`를 사용하세요.
 
@@ -121,7 +123,7 @@ Skills
   old-draft        local · disabled
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 
 8 skills · 3 tracked, 3 remote, 2 local
   Add -v for sources and install dates
@@ -154,7 +156,7 @@ Skills
     Installed  2026-01-15
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 ! _other-repo   has changes · 5 skills
 
 12 skills · 8 tracked, 3 remote, 1 local

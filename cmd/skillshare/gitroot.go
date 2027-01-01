@@ -33,27 +33,45 @@ func resolveGitRoot(cfg *config.Config, spinner *ui.Spinner) (string, error) {
 	if !config.ValidGitRoot(cfg.GitRoot) {
 		spinner.Fail("Invalid git_root")
 		ui.Note(fmt.Sprintf("git_root %q is not a valid scope", cfg.GitRoot))
-		ui.Note(fmt.Sprintf("valid values: %s (or leave empty for skills)", strings.Join(config.ValidGitRoots, ", ")))
+		ui.Note(validGitRootsHint())
 		return "", fmt.Errorf("invalid git_root %q", cfg.GitRoot)
 	}
 
 	root := cfg.EffectiveGitRoot()
 	if scope, dir, mismatch := cfg.GitRootMismatch(); mismatch {
-		configured := cfg.GitRoot
-		if configured == "" {
-			configured = "skills"
-		}
 		spinner.Fail("Git root mismatch")
 		ui.Note(fmt.Sprintf("git_root operates on: %s", root))
 		ui.Note(fmt.Sprintf("but the git repo lives at: %s (%s)", dir, scope))
 		ui.Note("To fix it:")
-		if !gitops.IsRepo(root) {
-			ui.Note(fmt.Sprintf("  - skillshare init --git-root %s   (start a fresh repo at the configured scope)", configured))
+		for _, fix := range gitRootFixes(cfg, scope) {
+			ui.Note("  - " + fix)
 		}
-		ui.Note(fmt.Sprintf("  - set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
 		return "", fmt.Errorf("git root mismatch (see guidance above)")
 	}
 	return root, nil
+}
+
+// validGitRootsHint lists the scopes git_root accepts.
+func validGitRootsHint() string {
+	return fmt.Sprintf("valid values: %s (or leave empty for skills)", strings.Join(config.ValidGitRoots, ", "))
+}
+
+// configuredGitRoot is the git_root scope in use, with the default spelled out.
+func configuredGitRoot(cfg *config.Config) string {
+	if cfg.GitRoot == "" {
+		return "skills"
+	}
+	return cfg.GitRoot
+}
+
+// gitRootFixes lists the ways out of a git_root that names a folder without a
+// repo while the repo lives at scope.
+func gitRootFixes(cfg *config.Config, scope string) []string {
+	var fixes []string
+	if !gitops.IsRepo(cfg.EffectiveGitRoot()) {
+		fixes = append(fixes, fmt.Sprintf("skillshare init --git-root %s   (start a fresh repo at the configured scope)", configuredGitRoot(cfg)))
+	}
+	return append(fixes, fmt.Sprintf("set 'git_root: %s' in %s   (keep using the existing repo)", scope, config.ConfigPath()))
 }
 
 // gitSweepResult reports what the safety sweep changed or found.
@@ -123,6 +141,17 @@ func gitSafetySweep(cfg *config.Config, dir string, dryRun bool) gitSweepResult 
 	return res
 }
 
+// disableNestedCommand is the command that disables a nested repo under dir,
+// ready to paste when there is only one.
+func disableNestedCommand(dir string, nested []string) string {
+	sub := "<dir>"
+	if len(nested) == 1 {
+		sub = nested[0]
+	}
+	dotGit := filepath.Join(dir, sub, ".git")
+	return "mv " + shellArg(dotGit) + " " + shellArg(dotGit+".disabled")
+}
+
 // printNotices reports the sweep outcome. Callers stop any active spinner first
 // so the warning box renders cleanly.
 func (r gitSweepResult) printNotices(dir string) {
@@ -147,7 +176,7 @@ func (r gitSweepResult) printNotices(dir string) {
 		lines = append(lines,
 			"",
 			"Their files will NOT be tracked. Disable each nested repo, then retry:",
-			fmt.Sprintf("  mv \"%s/<dir>/.git\" \"%s/<dir>/.git.disabled\"", dir, dir),
+			"  "+disableNestedCommand(dir, r.nested),
 			"(or use one-click disable on the web UI Git Sync page)",
 		)
 		ui.WarningBox("Nested git repositories found", lines...)

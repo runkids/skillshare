@@ -1,3 +1,4 @@
+import { targetDisplay } from '../../lib/targetDisplay';
 import { createContext, useContext, useId, useMemo, useRef, useState } from 'react';
 import { Link, useBeforeUnload, useBlocker, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,7 +15,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import type { TargetInstructions as Data } from '../../api/client';
+import type { InstructionsMode, TargetInstructions as Data } from '../../api/client';
 import AgentIcon from '../AgentIcon';
 import AgentStack from '../AgentStack';
 import Button from '../Button';
@@ -38,11 +39,13 @@ import { BoxHeader, InstructionsPreview } from './ViewTabs';
 import { useSaveShortcut } from './useSaveShortcut';
 import {
   connectedTo,
+  dropsLinks,
   instructionsErrorMessage,
   importDecor,
   setupPathOf,
   setupPathProblem,
   sharedOfImport,
+  blockMode,
 } from './instructionsView';
 import { invalidate } from '../../lib/queryEvents';
 import { useMenuPresence } from '../../hooks/usePresence';
@@ -138,12 +141,12 @@ function Panel({ name }: { name: string }) {
     queryFn: () => api.getTargetInstructions(name),
   });
   if (isPending) return <PageSkeleton />;
-  if (error)
-    return (
-      <div className="ss-note bad">
-        <span className="flex-1">{instructionsErrorMessage(error, t)}</span>
-      </div>
-    );
+  const failed = error && (
+    <div className="ss-note bad mb-3">
+      <span className="flex-1">{instructionsErrorMessage(error, t)}</span>
+    </div>
+  );
+  if (!data) return failed;
   // skillshare does not know the file: let the user say which one the tool reads.
   if (!data.supported && name !== 'cursor') return <SetupFormInline data={data} />;
   if (!data.supported) {
@@ -161,7 +164,13 @@ function Panel({ name }: { name: string }) {
     );
   }
   // Remount on a new file version so the draft starts from it.
-  return <Editor key={`${data.path}:${data.content}`} data={data} />;
+  return (
+    <>
+      {/* A failed reload keeps the editor, and with it an edit that is not saved yet. */}
+      {failed}
+      <Editor key={`${data.path}:${data.contentVersion ?? data.content}`} data={data} />
+    </>
+  );
 }
 
 /**
@@ -180,7 +189,10 @@ function useSetupForm(data: Data, onDone?: () => void) {
     data.setup?.path ??
       (data.supported && data.path ? setupPathOf(data.path, data.project, projectRoot) : ''),
   );
-  const [imports, setImports] = useState(data.setup?.import ?? (data.supported && data.import));
+  const [imports, setImports] = useState(
+    // What this tool reads itself, even while another one that shares the file does not.
+    data.setup?.import ?? (data.supported && (data.import || Boolean(data.no_import))),
+  );
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   // What the server said about the last save or reset, shown in the form as it came.
@@ -220,11 +232,11 @@ function useSetupForm(data: Data, onDone?: () => void) {
   };
 
   const title = t(builtIn ? 'instructions.setup.builtInTitle' : 'instructions.setup.title', {
-    name: data.target,
+    name: targetDisplay(data.target),
   });
   const description = builtIn
     ? t('instructions.setup.builtInDescription', { path: shortenHome(data.default_path ?? '') })
-    : t('instructions.setup.description', { name: data.target });
+    : t('instructions.setup.description', { name: targetDisplay(data.target) });
   const fields = (
     <>
       <div className="ss-fld">
@@ -361,8 +373,8 @@ function Editor({ data }: { data: Data }) {
     const why = !data.import
       ? t('instructions.target.lineNote.other')
       : data.convert.length > 0
-        ? t('instructions.target.lineNote.import', { name: data.target, file })
-        : t('instructions.target.lineNote.importOnly', { name: data.target });
+        ? t('instructions.target.lineNote.import', { name: targetDisplay(data.target), file })
+        : t('instructions.target.lineNote.importOnly', { name: targetDisplay(data.target) });
     return (lines: string[]) =>
       importDecor(lines, (line, inBlock) => {
         const name = inBlock ? sharedOfImport(line, names) : undefined;
@@ -388,7 +400,7 @@ function Editor({ data }: { data: Data }) {
   const save = async () => {
     setSaving(true);
     try {
-      await api.putTargetInstructions(data.target, draft);
+      await api.putTargetInstructions(data.target, draft, data.contentVersion);
       void invalidate(queryClient, 'instructionsChanged');
       toast(t('instructions.saved', { path: shortenHome(path) }), 'success');
     } catch (err) {
@@ -408,7 +420,7 @@ function Editor({ data }: { data: Data }) {
         <div className="ss-note inf">
           <Info size={16} />
           <span className="flex-1">
-            {t('instructions.target.importNote', { name: data.target, file })}
+            {t('instructions.target.importNote', { name: targetDisplay(data.target), file })}
           </span>
           <Button variant="secondary" size="sm" onClick={() => setConverting(true)}>
             {t('instructions.convert.open')}
@@ -487,7 +499,7 @@ function Editor({ data }: { data: Data }) {
         <p className="flex items-center gap-2 text-[13px] text-warn">
           <TriangleAlert size={15} className="shrink-0" />
           {t('instructions.tooLong', {
-            name: data.target,
+            name: targetDisplay(data.target),
             max: data.max_chars?.toLocaleString() ?? '',
           })}
         </p>
@@ -539,6 +551,9 @@ function SourceCard({
   // Everyone on the source except this target; one name for a link, the first import otherwise.
   const users = source ? connectedTo(list.data?.targets ?? [], source).map((tg) => tg.name) : [];
   const others = users.filter((n) => n !== data.target);
+  const held = list.data?.targets
+    .find((tg) => tg.name === data.target)
+    ?.assigned.find((a) => a.name === source)?.mode;
   const extras = `/extras?tab=instructions${source ? `&file=${encodeURIComponent(source)}` : ''}`;
   const readBy = data.read_by.map(targetLabel).join(t('instructions.shared.listSep'));
   const unread = data.read_order.some((e) => e.kind === 'unread');
@@ -552,7 +567,8 @@ function SourceCard({
             names: names.join(t('instructions.shared.listSep')),
             count: Math.max(users.length, 1),
           })
-        : t('instructions.card.ownNote', { name: data.target }),
+        : t('instructions.card.ownNote', { name: targetDisplay(data.target) }),
+    linked && !data.project && dropsLinks(data.path ?? '') && t('instructions.warning.goose_link'),
     !data.exists && t('instructions.card.notCreated'),
     readBy && t('instructions.target.readBy', { names: readBy }),
     unread && t('instructions.target.unreadShort'),
@@ -583,7 +599,7 @@ function SourceCard({
         {source && <ArrowRight size={14} className="shrink-0 text-ink-3" />}
         <span className="inline-flex items-center gap-1.5 font-semibold">
           <AgentIcon target={data.target} size={15} />
-          {data.target}
+          {targetDisplay(data.target)}
         </span>
         {!source && <span className="ss-tag">{t('instructions.card.own')}</span>}
         {others.length > 0 && (
@@ -594,8 +610,8 @@ function SourceCard({
               max={5}
               size="sm"
               role="img"
-              aria-label={others.join(', ')}
-              title={others.join(', ')}
+              aria-label={others.map(targetDisplay).join(', ')}
+              title={others.map(targetDisplay).join(', ')}
             />
             <span className="text-[12.5px] text-ink-3">
               {t(plural('instructions.card.alsoUsed', others.length), { count: others.length })}
@@ -622,6 +638,7 @@ function SourceCard({
                   target={data.target}
                   current={source}
                   linked={!!linked}
+                  keepAs={held && blockMode(held) ? (held as InstructionsMode) : undefined}
                   files={list.data?.files.map((f) => f.name) ?? []}
                 />
               ) : (
@@ -659,11 +676,14 @@ function ChangeMenu({
   target,
   current,
   linked,
+  keepAs,
   files,
 }: {
   target: string;
   current: string;
   linked: boolean;
+  /** The mode of the block it reads current through. The next file takes its place, and the target's own content stays. */
+  keepAs?: InstructionsMode;
   files: string[];
 }) {
   const t = useT();
@@ -674,13 +694,14 @@ function ChangeMenu({
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useDismiss(ref, open, () => setOpen(false));
 
   const switchTo = async (name: string) => {
     setBusy(true);
     try {
-      const res = await api.assignSharedInstructions([target], [name]);
+      const res = await api.assignSharedInstructions([target], [name], keepAs);
       if (!res.success) throw new Error(res.errors.join('; '));
       toast(t('instructions.shared.assigned', { targets: target, files: name }), 'success');
     } catch (err) {
@@ -692,6 +713,8 @@ function ChangeMenu({
     }
   };
   const pick = (name: string) => {
+    // The dialog gives the focus back here: the menu item is gone by then.
+    trigger.current?.focus();
     setOpen(false);
     if (name === current) return;
     if (linked) setPicked(name);
@@ -701,6 +724,7 @@ function ChangeMenu({
   return (
     <div ref={ref} className="relative shrink-0">
       <button
+        ref={trigger}
         type="button"
         className="ss-btn ghost sm"
         aria-haspopup="menu"

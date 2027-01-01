@@ -54,6 +54,8 @@ Interactive selector → Install selected skill
 
 ターミナルでは、結果がセレクターで開き、カーソル位置の Skill の詳細が一覧の横に表示されます。複数を選択してまとめてインストールでき、何も選択していない場合は `Enter` でカーソル位置の Skill をインストールします。キーは画面下部に表示されます。
 
+結果が複数の Skill を含むリポジトリ全体または ZIP の場合、`search` は続けてどの Skill をインストールするかをたずねます。後で同じ結果を選べば、残りを追加できます。含まれる Agent はインストールされず、追加するためのコマンドが表示されます。
+
 ## オプション
 
 | フラグ | 説明 |
@@ -63,7 +65,7 @@ Interactive selector → Install selected skill
 | `--hub [URL]` | ハブインデックスから検索（デフォルト: [skillshare-hub](https://github.com/runkids/skillshare-hub)。またはカスタムの URL/パス） |
 | `--list`, `-l` | インストールプロンプトなしで結果のみ表示 |
 | `--json` | JSON として出力（スクリプト向け） |
-| `--limit N`, `-n N` | 最大結果数（デフォルト: 20、最大: 100） |
+| `--limit N`, `-n N` | GitHub ではデフォルトで 20 件、最大 100 件。`--hub` では上限を指定しない限り全件を返します。 |
 | `--help`, `-h` | ヘルプを表示 |
 
 :::tip 自動検出

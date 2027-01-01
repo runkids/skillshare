@@ -91,13 +91,15 @@ targets:
     agents:
       global: "~/.claude/agents"
       project: ".claude/agents"
-    # Claude reads ./AGENTS.md only when the project has no CLAUDE.md, and has
-    # no user-level AGENTS.md. Rules are the extra .md files it loads too.
+    # Claude reads ./AGENTS.md only when the project has none of its own files,
+    # and has no user-level AGENTS.md. Rules are the extra .md files it loads too.
+    # Source: https://code.claude.com/docs/en/memory#when-claude-code-reads-agents-md (checked 2026-12-30)
     instructions:
       global: "~/.claude/CLAUDE.md"
       project: "CLAUDE.md"
       import: true
       project_fallback: "AGENTS.md"
+      project_overrides: [".claude/CLAUDE.md", "CLAUDE.local.md"]
       rules:
         global: "~/.claude/rules"
         project: ".claude/rules"
@@ -188,6 +190,8 @@ targets:
     instructions:
       global: "~/.codex/AGENTS.md"
       project: "AGENTS.md"
+      # Read instead of AGENTS.md. Source: codex-rs/core/src/agents_md.rs in openai/codex (checked 2026-12-30)
+      project_overrides: ["AGENTS.override.md"]
     # Sources: codex-rs/ext/skills/src/render.rs and skills.max_context_tokens in
     # https://learn.chatgpt.com/docs/config-file/config-reference (checked 2026-12-05).
     # Without a known context window the budget is 8,000 characters
@@ -234,6 +238,8 @@ targets:
     instructions:
       global: "~/.copilot/copilot-instructions.md"
       project: ".github/copilot-instructions.md"
+      # Copilot CLI reads both files. Seen with 1.0.129 in #1883.
+      project_agents: true
     # VS Code reads these skills too and caps their descriptions while its skill
     # tool is on. Source: computeAutomaticInstructions.ts in microsoft/vscode (checked 2026-12-05)
     # It leaves out a skill with disable-model-invocation: true before the cap, per
@@ -356,6 +362,19 @@ targets:
       global: "~/.forge/AGENTS.md"
       project: "AGENTS.md"
     aliases: [forge-code]
+  - name: freebuff
+    detect: "~/.config/manicode"
+    skills:
+      global: "~/.agents/skills"
+      project: ".agents/skills"
+    also_scans:
+      - {global: "~/.claude/skills", project: ".claude/skills"}
+    one_skill_per_name: true
+    instructions:
+      global: "~/.AGENTS.md"
+      global_fallback: "~/.CLAUDE.md"
+      project: "AGENTS.md"
+    aliases: [codebuff]
   - name: fx
     skills:
       global: "~/.fx/skills"
@@ -418,6 +437,12 @@ targets:
     skills:
       global: "~/.hermes/skills"
       project: ".hermes/skills"
+    # Since 0.20.3 (v2026.8.16.2) Hermes loads <git root>/.hermes/skills and
+    # <git root>/.agents/skills once the repo is trusted (`hermes skills trust`);
+    # earlier releases read no project folder. PROJECT_SKILLS_SUBDIRS in
+    # agent/skill_utils.py at NousResearch/hermes-agent v1.1.2 (ran 1.1.2, 2026-12-31).
+    also_scans:
+      - {project: ".agents/skills"}
     aliases: [hermes-agent]
   - name: iflow
     skills:
@@ -629,6 +654,7 @@ targets:
     also_scans:
       - {global: "~/.openhands/skills", project: ".openhands/skills"}
   - name: pi
+    detect: "~/.pi/agent"
     config_dir: "~/.pi/agent"
     skills:
       global: "~/.pi/agent/skills"
@@ -641,6 +667,16 @@ targets:
       global: "~/.pi/agent/AGENTS.md"
       project: "AGENTS.md"
     files: [APPEND_SYSTEM.md]
+  - name: pi-roam
+    detect: "~/.config/pi/server"
+    skills:
+      global: "~/.config/pi/skills"
+      project: ".pi/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+    instructions:
+      global: "~/.config/pi/AGENTS.md"
+      project: "AGENTS.md"
   - name: pochi
     skills:
       global: "~/.pochi/skills"
@@ -688,6 +724,8 @@ targets:
       global: "~/.qwen/QWEN.md"
       project: "QWEN.md"
       import: true
+      # Both names are read. Source: memory-constants.ts in QwenLM/qwen-code (checked 2026-12-30)
+      project_agents: true
     # Source: environmentContext.ts in QwenLM/qwen-code (checked 2026-12-05)
     skill_listing:
       chars: 8000
@@ -769,6 +807,10 @@ targets:
     skills:
       global: "~/.agents/skills"
       project: ".agents/skills"
+  - name: workbuddy
+    skills:
+      global: "~/.workbuddy/skills"
+      project: ".workbuddy/skills"
   - name: xcode-claude
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills"

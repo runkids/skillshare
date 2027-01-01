@@ -1,10 +1,15 @@
 package oplog
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,7 +21,9 @@ func tempConfigPath(t *testing.T) string {
 	dir := t.TempDir()
 	// Isolate XDG_STATE_HOME so global-mode LogDir() doesn't collide across tests
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	return filepath.Join(dir, "config.yaml")
+	path := filepath.Join(dir, "config.yaml")
+	t.Setenv("SKILLSHARE_CONFIG", path)
+	return path
 }
 
 func TestLogDir_Global(t *testing.T) {
@@ -418,6 +425,20 @@ func TestWriteWithLimit_Truncates(t *testing.T) {
 	}
 }
 
+func TestWriteWithLimit_MaxInt(t *testing.T) {
+	path := tempConfigPath(t)
+	if err := WriteWithLimit(path, OpsFile, Entry{Command: "disable"}, math.MaxInt); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := Read(path, OpsFile, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1", len(entries))
+	}
+}
+
 func TestWriteWithLimit_ZeroMeansUnlimited(t *testing.T) {
 	cfgPath := tempConfigPath(t)
 
@@ -761,5 +782,241 @@ func TestLogDir_SelectedGlobalConfigRoundTrip(t *testing.T) {
 				t.Errorf("global clear changed real project: %v %v", entries, err)
 			}
 		})
+	}
+}
+
+func TestWrite_ConfiguredLimitPerFile(t *testing.T) {
+	cfgPath := tempConfigPath(t)
+	if err := os.WriteFile(cfgPath, []byte("source: /tmp/skills\nlog:\n  max_entries: 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{OpsFile, AuditFile} {
+		for i := 0; i < 4; i++ {
+			if err := Write(cfgPath, file, NewEntry("test", "ok", 0)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, file := range []string{OpsFile, AuditFile} {
+		entries, err := Read(cfgPath, file, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 3 {
+			t.Errorf("%s has %d entries, want 3", file, len(entries))
+		}
+	}
+}
+
+func TestWrite_ConcurrentTrim(t *testing.T) {
+	cfg := tempConfigPath(t)
+	dir := LogDir(cfg)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, AuditFile)
+	seed := strings.Repeat("{\"cmd\":\"seed\"}\n", 1200)
+	if err := os.WriteFile(path, []byte(seed), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	want := make(map[string]int)
+	for i := range 40 {
+		cmd := fmt.Sprintf("audit-%d", i)
+		want[cmd] = 1
+		wg.Go(func() {
+			if err := Write(cfg, AuditFile, NewEntry(cmd, "ok", 0)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(data)) {
+		var e Entry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			t.Fatal(err)
+		}
+		if e.Command != "seed" {
+			want[e.Command]--
+		}
+	}
+	for cmd, remaining := range want {
+		if remaining != 0 {
+			t.Errorf("%s occurred %d times, want once", cmd, 1-remaining)
+		}
+	}
+}
+
+func TestMaxEntriesUnavailableConfig(t *testing.T) {
+	path := tempConfigPath(t)
+	if got := MaxEntries(); got != config.DefaultLogMaxEntries {
+		t.Fatalf("missing config: got %d", got)
+	}
+	// An empty file is what a reader sees while a save is rewriting the config.
+	for _, data := range []string{"log: [", ""} {
+		if err := os.WriteFile(path, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if got := MaxEntries(); got != 0 {
+			t.Fatalf("config %q: got %d, want unlimited", data, got)
+		}
+	}
+}
+
+// holdLock keeps the log's lock, as another process would, and shortens the wait.
+func holdLock(t *testing.T, cfg string) {
+	t.Helper()
+	release, err := lockLog(LogDir(cfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := lockWait
+	lockWait = 50 * time.Millisecond
+	t.Cleanup(func() { lockWait = old; release() })
+}
+
+func TestLockedLog(t *testing.T) {
+	entry := Entry{Timestamp: "t", Command: "sync", Status: "ok"}
+	for name, tc := range map[string]struct {
+		change func(cfg string) error
+		busy   bool
+		want   int
+	}{
+		"write records without trimming": {func(cfg string) error { return WriteWithLimit(cfg, OpsFile, entry, 1) }, false, 3},
+		"clear refuses":                  {func(cfg string) error { return Clear(cfg, OpsFile) }, true, 2},
+		"delete refuses": {func(cfg string) error {
+			_, err := DeleteEntries(cfg, OpsFile, []Entry{entry})
+			return err
+		}, true, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := tempConfigPath(t)
+			for range 2 {
+				if err := Write(cfg, OpsFile, entry); err != nil {
+					t.Fatal(err)
+				}
+			}
+			holdLock(t, cfg)
+			if err := tc.change(cfg); errors.Is(err, ErrBusy) != tc.busy || (err != nil && !tc.busy) {
+				t.Fatalf("got error %v, want busy %v", err, tc.busy)
+			}
+			entries, err := Read(cfg, OpsFile, 0)
+			if err != nil || len(entries) != tc.want {
+				t.Fatalf("got %d entries, want %d: %v", len(entries), tc.want, err)
+			}
+		})
+	}
+}
+
+func TestWrite_ProjectLogsWithoutUsableState(t *testing.T) {
+	root := t.TempDir()
+	state := filepath.Join(root, "state")
+	// A file in place of the state directory: the lock cannot be created.
+	if err := os.WriteFile(state, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", state)
+	cfg := filepath.Join(root, ".skillshare", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if err := WriteWithLimit(cfg, OpsFile, Entry{Command: "sync"}, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := Read(cfg, OpsFile, 0)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("got %d entries, want 2: %v", len(entries), err)
+	}
+}
+
+func TestClear_UnusableLockFile(t *testing.T) {
+	cfg := tempConfigPath(t)
+	path, err := lockPath(LogDir(cfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A folder in its place cannot be opened as the lock, which is not "busy".
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Clear(cfg, OpsFile); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := Read(cfg, OpsFile, 0)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("got %d entries, want 0: %v", len(entries), err)
+	}
+}
+
+func TestWrite_ProjectLogsFolderHoldsOnlyTheLog(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	cfg := filepath.Join(root, ".skillshare", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(LogDir(cfg))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("got %v, want only %s: %v", files, OpsFile, err)
+	}
+}
+
+func TestWrite_NoHomeLeavesCurrentFolderAlone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("HOME does not set the state directory")
+	}
+	root := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("HOME", "")
+	t.Chdir(root)
+	cfg := filepath.Join(root, ".skillshare", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".local")); !os.IsNotExist(err) {
+		t.Fatalf("the lock created .local in the current folder: %v", err)
+	}
+}
+
+// A lock file that another user created stays readable, so it can still be taken.
+func TestWriteLockMatchesLogPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits")
+	}
+	cfg := tempConfigPath(t)
+	if err := Write(cfg, OpsFile, Entry{Command: "sync"}); err != nil {
+		t.Fatal(err)
+	}
+	path, err := lockPath(LogDir(cfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, err := os.Stat(filepath.Join(LogDir(cfg), OpsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lock.Mode().Perm() != log.Mode().Perm() {
+		t.Fatalf("lock mode %v, want %v", lock.Mode(), log.Mode())
 	}
 }

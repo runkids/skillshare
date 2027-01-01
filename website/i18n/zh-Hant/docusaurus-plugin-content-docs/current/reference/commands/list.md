@@ -44,11 +44,13 @@ Skills
   …
 
 Tracked repos
-✓ _superpowers  up to date · 15 skills
+✓ _superpowers  clean · 15 skills
 
 28 skills · 15 tracked, 9 remote, 4 local
   Add -v for sources and install dates
 ```
+
+`Tracked repos` 會把各 repository 與上次 fetch 的內容比較，因此 `list` 可離線使用：`clean` 表示沒有未 commit 的變更，`N commits behind` 是已 fetch 的 commit 數量。要向 remote 查詢，請執行 [`skillshare check`](./check.md)。
 
 ## 互動式 TUI
 
@@ -70,7 +72,7 @@ Tracked repos
   ```
   這會只顯示「security」群組中、名稱包含「audit」的 tracked skills。
 
-- **僅手動切換** — 按 `m` 切換選取 skill `SKILL.md` 中的 `disable-model-invocation`。該 skill 仍保持已安裝，你仍可用名稱呼叫它，但模型不會再自動載入它；詳細面板會顯示 **manual only** 徽章。與 `t` 不同，這會編輯 skill 檔案本身：對於 tracked 或已安裝的 skill，TUI 會先詢問，因為 `skillshare update` 會跳過有本地變更的 tracked repos 和已安裝的 skill，直到你再按一次 `m` 或使用 `--force` 更新，而 `--force` 會丟失這項編輯。再按一次 `m` 會移除該行並完整還原檔案。frontmatter 的 `---` 行有縮排、沒有結尾或位於其他文字之後的 `SKILL.md` 不會被修改，TUI 會顯示原因。Agents 不受影響。[dashboard](/docs/reference/commands/ui) 顯示相同的 **manual only** 標籤，並在其 skill 編輯器中提供切換開關。
+- **僅手動切換** — 按 `m` 切換選取 skill `SKILL.md` 中的 `disable-model-invocation`。該 skill 仍保持已安裝，你仍可用名稱呼叫它，但模型不會再自動載入它；詳細面板會顯示 **manual only** 徽章。與 `t` 不同，這會編輯 skill 檔案本身：對於 tracked 或已安裝的 skill，TUI 會先詢問，因為 `skillshare update` 會跳過有本地變更的 tracked repos 和已安裝的 skill，直到你再按一次 `m` 或使用 `--force` 更新，而 `--force` 會丟失這項編輯。在關閉清單前再按一次 `m` 會完整還原檔案；關閉後再按則會移除該行。frontmatter 的 `---` 行有縮排、沒有結尾或位於其他文字之後的 `SKILL.md` 不會被修改，TUI 會顯示原因。Agents 不受影響。[dashboard](/docs/reference/commands/ui) 顯示相同的 **manual only** 標籤，並在其 skill 編輯器中提供切換開關。
 
 使用 `--no-tui` 跳過 TUI，改印出純文字：
 
@@ -121,7 +123,7 @@ Skills
   old-draft        local · disabled
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 
 8 skills · 3 tracked, 3 remote, 2 local
   Add -v for sources and install dates
@@ -154,7 +156,7 @@ Skills
     Installed  2026-01-15
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 ! _other-repo   has changes · 5 skills
 
 12 skills · 8 tracked, 3 remote, 1 local

@@ -206,7 +206,7 @@ export const fieldDocs: Record<string, FieldDoc> = {
   },
   'hooks.entries.bindings.code': {
     description:
-      'For Agents whose hooks are code (Pi, Amp, OpenCode): one TypeScript or JavaScript extension or plugin. For a whole OpenCode v2 directory, use package instead.',
+      'For Agents whose hooks are code (Pi, Pi Roam, Oh My Pi, Amp, OpenCode): one TypeScript or JavaScript extension or plugin. For a whole OpenCode v2 directory, use package instead.',
     type: 'string',
     example: 'code: |\n  export default function (pi) {}',
   },
@@ -234,6 +234,18 @@ export const fieldDocs: Record<string, FieldDoc> = {
       'Hooks for other projects, keyed by project path, so one sync from the global config reaches each project.',
     type: 'object',
     example: 'projects:\n  /work/app:\n    entries: {}',
+  },
+  'hooks.external': {
+    description:
+      'Hooks another program owns, matched by command or file name. They list as ignored and are never imported or changed.',
+    type: 'object[]',
+    example: "external:\n  - command: '*/tool-hook *'",
+  },
+  'hooks.blocked': {
+    description:
+      'Hooks each sync removes from the Agents, matched by command or file name. Each file is backed up first. v0.38.10 and earlier reject a config with it.',
+    type: 'object[]',
+    example: "blocked:\n  - command: '*/tool-hook *'",
   },
   'mcp.targets': {
     description: 'Default MCP clients. Individual servers can override this list.',
@@ -621,7 +633,7 @@ export const fieldDocs: Record<string, FieldDoc> = {
   // --- Backup ---
   backup: {
     description:
-      'Retention limits for target folder backups. Backups older than 30 days are always removed.',
+      'Retention limits for target folder backups. Backups older than 30 days are always removed, except the newest one.',
     type: 'object',
     example: 'backup:\n  max_count: 20\n  max_size_mb: 1000',
   },

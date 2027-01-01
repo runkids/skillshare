@@ -8,13 +8,15 @@ import { useT } from '../../i18n';
 import { segSlide } from '../../lib/segSlide';
 import Button from '../Button';
 import DialogHeader from '../DialogHeader';
+import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
 import { Select } from '../Input';
 import Switch from '../Switch';
 import { useToast } from '../Toast';
-import { isAgentsExtra } from '../instructions/instructionsView';
+import { dropsLinks, isAgentsExtra } from '../instructions/instructionsView';
 import { FILE_MODES, MODES, applyDraftChange } from './ExtraEditDialogs';
 import MonoText, { marked } from './MonoText';
+import { FileScene, FolderScene } from './ExtraScene';
 import { TargetMark } from './TargetMark';
 import { cleanRelPath, fullExtraName, leavesProject, projectSourceHint } from './projectExtras';
 
@@ -30,7 +32,7 @@ export const isPathLike = (name: string) => /[\\/]/.test(name);
 export interface Draft {
   id: string; // stable key: paths can be empty or repeated while editing
   path: string;
-  mode: string;
+  mode: string; // empty until one is picked, see modeOf
   flatten: boolean;
   extension: string;
   as: string; // single-file extra: target file name, empty keeps the source name
@@ -39,11 +41,15 @@ export interface Draft {
 export const newDraft = (): Draft => ({
   id: crypto.randomUUID(),
   path: '',
-  mode: 'merge',
+  mode: '',
   flatten: false,
   extension: '',
   as: '',
 });
+
+/** The picked mode; until then a copy for a file whose tool ignores links, else merge. */
+const modeOf = (d: Draft, fileName = '') =>
+  d.mode || (dropsLinks(d.as.trim() || fileName) ? 'copy' : 'merge');
 
 /** A single-file extra to start from, as a target page's "Share with Extras" asks for it. */
 export interface FilePrefill {
@@ -149,7 +155,7 @@ function FileDraftFields({
       </span>
       <Select
         className="w-[104px] shrink-0"
-        value={draft.mode}
+        value={modeOf(draft, fileName)}
         onChange={(v) => onChange(applyDraftChange(draft, { mode: v }))}
         options={FILE_MODES.map((m) => ({
           value: m,
@@ -202,7 +208,7 @@ function DraftFields({
       />
       <Select
         className="w-[104px] shrink-0"
-        value={locked ? 'copy' : draft.mode}
+        value={locked ? 'copy' : draft.mode || 'merge'}
         onChange={(v) => onChange(applyDraftChange(draft, { mode: v }))}
         options={MODES.map((m) => ({
           value: m,
@@ -221,34 +227,6 @@ function DraftFields({
         <span className="text-xs text-ink-2">flatten</span>
       </span>
     </>
-  );
-}
-
-function DraftHints({ extensions }: { extensions: string[] }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-0.5 text-[12.5px] text-ink-3">
-      <span>
-        {t('extras.hint.extension')}{' '}
-        {extensions.length === 0 && (
-          <Link to="/config?tab=extensions" className="font-semibold text-ink-2 hover:text-ink">
-            {t('extras.installExtensionHint')}
-          </Link>
-        )}
-      </span>
-      <span>{t('extras.hint.flatten')}</span>
-    </div>
-  );
-}
-
-function FileDraftHints({ fileName }: { fileName: string }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-0.5 text-[12.5px] text-ink-3">
-      <span>{t('extras.hint.fileAs', { file: fileName || '…' })}</span>
-      <span>{t('extras.hint.fileModes')}</span>
-      <span>{t('extras.hint.fileBackup')}</span>
-    </div>
   );
 }
 
@@ -289,7 +267,23 @@ export function AddExtraDialog({
   const [drafts, setDrafts] = useState<Draft[]>(() => [
     { ...newDraft(), path: initial?.target ?? '' },
   ]);
+  // The picture below the list follows the target changed last.
+  const [changed, setChanged] = useState('');
+  const shown = drafts.find((d) => d.id === changed) ?? drafts[0];
+  const changeDraft = (i: number, next: Draft) => {
+    setDrafts(drafts.map((x, j) => (j === i ? next : x)));
+    setChanged(next.id);
+  };
   const [saving, setSaving] = useState(false);
+  const { requestClose, confirmation } = useDraftClose(onClose, {
+    name,
+    single,
+    file,
+    custom,
+    source,
+    folder,
+    drafts,
+  });
   const title = project
     ? t('extras.project.addTitle', { project: project.name })
     : t('extras.addExtraTitle');
@@ -321,7 +315,7 @@ export function AddExtraDialog({
   const switchKind = (toSingle: boolean) => {
     const modes: readonly string[] = toSingle ? FILE_MODES : MODES;
     setSingle(toSingle);
-    setDrafts(drafts.map((d) => (modes.includes(d.mode) ? d : { ...d, mode: 'merge' })));
+    setDrafts(drafts.map((d) => (modes.includes(d.mode) ? d : { ...d, mode: '' })));
   };
 
   const create = async () => {
@@ -336,10 +330,10 @@ export function AddExtraDialog({
         ...(single && { file: fileName }),
         targets: valid.map((d) =>
           single
-            ? { path: rel(d), mode: d.mode, ...(d.as.trim() && { as: d.as.trim() }) }
+            ? { path: rel(d), mode: modeOf(d, fileName), ...(d.as.trim() && { as: d.as.trim() }) }
             : {
                 path: rel(d),
-                mode: d.extension ? 'copy' : d.mode,
+                mode: d.extension ? 'copy' : d.mode || 'merge',
                 flatten: d.flatten,
                 ...(d.extension && { extension: d.extension }),
               },
@@ -356,7 +350,7 @@ export function AddExtraDialog({
   return (
     <DialogShell
       open
-      onClose={onClose}
+      onClose={requestClose}
       padding="none"
       preventClose={saving}
       ariaLabel={title}
@@ -376,7 +370,7 @@ export function AddExtraDialog({
             t('extras.modal.subtitle')
           )
         }
-        onClose={onClose}
+        onClose={requestClose}
         closeDisabled={saving}
       />
       <div className="db">
@@ -583,7 +577,7 @@ export function AddExtraDialog({
                   {single ? (
                     <FileDraftFields
                       draft={d}
-                      onChange={(next) => setDrafts(drafts.map((x, j) => (j === i ? next : x)))}
+                      onChange={(next) => changeDraft(i, next)}
                       fileName={fileName}
                       known={known}
                       project={project?.name}
@@ -592,7 +586,7 @@ export function AddExtraDialog({
                   ) : (
                     <DraftFields
                       draft={d}
-                      onChange={(next) => setDrafts(drafts.map((x, j) => (j === i ? next : x)))}
+                      onChange={(next) => changeDraft(i, next)}
                       extensions={extensions}
                       known={known}
                       project={project?.name}
@@ -624,7 +618,14 @@ export function AddExtraDialog({
               </button>
             </div>
           </div>
-          {single ? <FileDraftHints fileName={fileName} /> : <DraftHints extensions={extensions} />}
+          {!single && extensions.length === 0 && (
+            <span className="text-[12.5px] text-ink-3">
+              {t('extras.hint.extension')}{' '}
+              <Link to="/config?tab=extensions" className="font-semibold text-ink-2 hover:text-ink">
+                {t('extras.installExtensionHint')}
+              </Link>
+            </span>
+          )}
           {project && (
             <span className="text-[12.5px] text-ink-3">
               <MonoText
@@ -642,6 +643,15 @@ export function AddExtraDialog({
             </span>
           )}
         </div>
+        {single ? (
+          <FileScene mode={modeOf(shown, fileName)} />
+        ) : (
+          <FolderScene
+            mode={shown.extension ? 'copy' : shown.mode || 'merge'}
+            flatten={shown.flatten}
+            extension={shown.extension !== ''}
+          />
+        )}
       </div>
       <div className="df">
         {outside >= 0 ? (
@@ -651,13 +661,14 @@ export function AddExtraDialog({
         ) : (
           <span className="flex-1" />
         )}
-        <Button variant="ghost" onClick={onClose} disabled={saving}>
+        <Button variant="ghost" onClick={requestClose} disabled={saving}>
           {t('extras.cancel')}
         </Button>
         <Button variant="primary" loading={saving} disabled={!canCreate} onClick={create}>
           {t('extras.create')}
         </Button>
       </div>
+      {confirmation}
     </DialogShell>
   );
 }
@@ -685,7 +696,7 @@ export function AddTargetRow({
   const add = async () => {
     if (!ready || busy) return;
     setBusy(true);
-    if (!(await onAdd(draft))) setBusy(false);
+    if (!(await onAdd({ ...draft, mode: modeOf(draft, file) }))) setBusy(false);
   };
   return (
     <>

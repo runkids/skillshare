@@ -298,3 +298,14 @@ func TestGuidanceLeavesUnsafeFilesUntouched(t *testing.T) {
 		})
 	}
 }
+
+func TestInstructionsByModeIsWhatEachModeGives(t *testing.T) {
+	root := t.TempDir()
+	texts := InstructionsByMode(root, "")
+	if texts[ModePassive] == texts[ModeActive] || texts[ModePassive] != Instructions(root, "", ModePassive) || texts[ModeActive] != Instructions(root, "", ModeActive) {
+		t.Errorf("%q", texts)
+	}
+	if got := (GuidanceInput{Root: root, Texts: map[string]string{ModeActive: "given"}}).instructions(ModeActive); got != "given" {
+		t.Errorf("the folder was looked at again: %q", got)
+	}
+}

@@ -109,7 +109,7 @@ func (sc hooksUIScope) mutation(fields string) string {
 	return `{"project":"` + sc.project + `",` + fields + `}`
 }
 
-// addAndSync is HookDialog with "Save and sync": preview the mutation, configure with that revision.
+// addAndSync is the hook form with "Save and sync": preview the mutation, configure with that revision.
 func (sc hooksUIScope) addAndSync(t *testing.T, name, command string) {
 	t.Helper()
 	mutation := sc.mutation(`"name":"` + name + `","entry":` + hooksEntryJSON(command))
@@ -192,7 +192,7 @@ func TestHooksUIContract_StopManagingRejectsTheRemovalPreviewRevision(t *testing
 	}
 }
 
-// HookDialog edit: same name, new entry, no replace flag; then save-only edits and HooksScope's
+// HookEditor edit: same name, new entry, no replace flag; then save-only edits and HooksScope's
 // enable switch, which saves the entry with enabled:false.
 func TestHooksUIContract_EditAndToggle(t *testing.T) {
 	for i, newScope := range hooksUIScopes {
@@ -218,8 +218,9 @@ func TestHooksUIContract_EditAndToggle(t *testing.T) {
 	}
 }
 
-// HooksSyncDialog with a takeover (and HookDialog with its takeover box): the source entry
-// with replace:true, previewed and applied with sync, overwrites an outside edit.
+// HooksSyncDialog with a takeover (and HookEditor with its takeover box): the source entry
+// with replace:true, previewed and applied with sync, writes the source hook again. An
+// edited command may be the user's own hook, so it stays.
 func TestHooksUIContract_TakeOverOutsideEdit(t *testing.T) {
 	for i, newScope := range hooksUIScopes {
 		t.Run(hooksUIScopeNames[i], func(t *testing.T) {
@@ -236,7 +237,7 @@ func TestHooksUIContract_TakeOverOutsideEdit(t *testing.T) {
 			if w := hooksUIConfigure(sc.s, takeover, hooksPreviewRevision(t, sc.s, takeover), true); w.Code != http.StatusOK {
 				t.Fatalf("takeover: %d %s", w.Code, w.Body)
 			}
-			if got := readOrEmpty(sc.settings); strings.Contains(got, "edited-outside") || !strings.Contains(got, "contract-guard") {
+			if got := readOrEmpty(sc.settings); !strings.Contains(got, "edited-outside") || strings.Count(got, "contract-guard") != 1 {
 				t.Fatalf("takeover did not restore the source hook:\n%s", got)
 			}
 			if view := hooksUIList(t, sc.s); view.Plan == nil || view.Plan.Blocked {
@@ -332,7 +333,7 @@ func TestHooksUIContract_RestoreBackup(t *testing.T) {
 	}
 }
 
-// HookDialog with its takeover box ticked but saved without sync: replace is not kept in the
+// HookEditor with its takeover box ticked but saved without sync: replace is not kept in the
 // source, so the conflict stays for the next takeover preview to resolve.
 func TestHooksUIContract_TakeOverSaveOnlyKeepsTheConflict(t *testing.T) {
 	sc := hooksUIScopes[0](t)

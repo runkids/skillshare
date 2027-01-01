@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"skillshare/internal/config"
@@ -60,7 +63,7 @@ func printInitUsage() {
 			{"--remote <url>", "Set git remote for cross-machine sync (implies --git)"},
 			{"-p, --project", "Initialize project-level config in current directory"},
 			{"-c, --copy-from <name>", "Copy existing skills from a detected CLI directory"},
-			{"--no-copy", "Start with empty source (skip copy prompt)"},
+			{"--no-copy", "Skip copying skills from tools (keep existing skills)"},
 			{"-t, --targets <list>", "Comma-separated target names to add"},
 			{"--all-targets", "Add all detected targets"},
 			{"--no-targets", "Skip target setup"},
@@ -83,6 +86,16 @@ func printInitUsage() {
 			helpRow{"skillshare init -p", "Project-level init"},
 		),
 	)
+}
+
+func appendInitTargets(targets []string, value string) []string {
+	for _, name := range strings.Split(value, ",") {
+		name = strings.TrimSpace(name)
+		if name != "" && !slices.Contains(targets, name) {
+			targets = append(targets, name)
+		}
+	}
+	return targets
 }
 
 func parseInitArgs(args []string) (*initOptions, error) {
@@ -118,7 +131,8 @@ func parseInitArgs(args []string) (*initOptions, error) {
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("--targets requires a comma-separated list")
 			}
-			opts.targetsArg = args[i+1]
+			targets := appendInitTargets(nil, opts.targetsArg)
+			opts.targetsArg = strings.Join(appendInitTargets(targets, args[i+1]), ",")
 			i++
 		case "--all-targets":
 			opts.allTargets = true
@@ -220,8 +234,36 @@ func validateInitOptions(opts *initOptions, home string) error {
 	if utils.HasTildePrefix(opts.sourcePath) {
 		opts.sourcePath = filepath.Join(home, opts.sourcePath[1:])
 	}
+	// Saved as given, it would mean another folder wherever sync runs later.
+	if opts.sourcePath != "" {
+		abs, err := absFromWorkingDir(opts.sourcePath)
+		if err != nil {
+			return fmt.Errorf("cannot resolve source path: %w", err)
+		}
+		opts.sourcePath = abs
+	}
 
 	return nil
+}
+
+// absFromWorkingDir makes path absolute the way the system reads it. filepath.Abs
+// starts from $PWD, which can lead through a link, where ".." names another folder,
+// and drops the ".." of an absolute path by name too. Windows does so itself.
+func absFromWorkingDir(path string) (string, error) {
+	if runtime.GOOS == "windows" {
+		return filepath.Abs(path)
+	}
+	if filepath.IsAbs(path) {
+		if strings.Contains(path, "..") {
+			return path, nil
+		}
+		return filepath.Clean(path), nil
+	}
+	dir, err := syscall.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, path), nil
 }
 
 func normalizeSyncMode(mode string) string {
@@ -272,7 +314,7 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 		if err != nil {
 			return true, err
 		}
-		if err := switchGitRootScope(cfg, opts.gitRootScope, opts.dryRun); err != nil {
+		if err := switchGitRootScope(cfg, opts); err != nil {
 			return true, err
 		}
 		if opts.remoteURL == "" {
@@ -296,13 +338,13 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 		if opts.noGit {
 			ui.Row(ui.MarkNone, "Git", "skipped"+ui.DimText(" · --no-git"), gitRowWidth)
 		} else {
-			doGitInitIfAbsent(gitRoot, scope, opts.dryRun)
+			doGitInitIfAbsent(gitRoot, scope, opts)
 			if opts.dryRun {
 				printSourceLinkWarnings(gitRoot, cfg.EffectiveSkillsSource(), "init", nil)
 			}
 			// Commit any uncommitted source files so push/pull work cleanly
 			if !opts.dryRun {
-				if err := commitSourceFiles(gitRoot, cfg.EffectiveSkillsSource()); err != nil {
+				if err := commitSourceFiles(gitRoot, cfg); err != nil {
 					ui.Warning("Failed to commit source files: %v", err)
 				}
 			}
@@ -330,10 +372,11 @@ func handleExistingInit(opts *initOptions) (bool, error) {
 // switchGitRootScope is the headless counterpart to POST /api/git/root.
 // It reuses a repo at or above the selected directory, or initializes one
 // if needed, and saves git_root without moving the existing repo.
-func switchGitRootScope(cfg *config.Config, scope string, dryRun bool) error {
+func switchGitRootScope(cfg *config.Config, opts *initOptions) error {
+	scope := opts.gitRootScope
 	dir := config.ScopeDir(cfg, scope)
-	doGitInitIfAbsent(dir, scope, dryRun)
-	if dryRun {
+	doGitInitIfAbsent(dir, scope, opts)
+	if opts.dryRun {
 		ui.Row(ui.MarkNone, "Git root", "would set to "+scope, gitRowWidth)
 		fmt.Println()
 		ui.DryRun()
@@ -416,7 +459,7 @@ func performFreshInit(opts *initOptions, home string) (*initResult, error) {
 			}
 		}
 	}
-	printInitNext(p, synced, interactive)
+	printInitNext(p, res, synced, interactive)
 	return res, nil
 }
 
@@ -525,23 +568,23 @@ func logInitOp(cfgPath string, targetsAdded int, sourceCreated bool, gitInit boo
 // prints when it changes git on an existing setup.
 var gitRowWidth = ui.RowWidth("Git root")
 
-func doGitInitIfAbsent(gitRoot, scope string, dryRun bool) {
+func doGitInitIfAbsent(gitRoot, scope string, opts *initOptions) {
 	if hasGitDir(gitRoot) {
 		ui.Row(ui.MarkNone, "Git", "already set up in "+shortenPath(gitRoot), gitRowWidth)
 		// Still ensure the scope-aware .gitignore (e.g. config.yaml at root scope).
-		if !dryRun {
+		if !opts.dryRun {
 			if err := gitops.WriteScopeGitignore(gitRoot, scope); err != nil {
 				ui.Warning("Failed to update .gitignore: %v", err)
 			}
 		}
 		return
 	}
-	if dryRun {
+	if opts.dryRun {
 		ui.Row(ui.MarkNone, "Git", "would initialize in "+shortenPath(gitRoot), gitRowWidth)
 		return
 	}
 
-	identitySet, err := gitops.InitScopeRepo(gitRoot, scope)
+	identitySet, err := gitops.InitScopeRepo(gitRoot, scope, opts.remoteURL != "")
 	if err != nil {
 		ui.Warning("Failed to initialize git: %v", err)
 		return
@@ -563,23 +606,31 @@ func printGitIdentityNote(dir string) {
 
 // commitSourceFiles creates a single commit with all source files
 // (.gitignore, copied skills, installed skills).
-func commitSourceFiles(sourcePath, skills string) error {
+func commitSourceFiles(sourcePath string, cfg *config.Config) error {
 	gitDir := filepath.Join(sourcePath, ".git")
 	if _, err := os.Stat(gitDir); os.IsNotExist(err) {
 		return nil
 	}
 
+	skills := cfg.EffectiveSkillsSource()
+	folders, _ := cfg.GitRootSources()
+	if err := gitops.CheckMovedSources(sourcePath, folders); err != nil {
+		return err
+	}
+	if err := gitops.CheckConflicts(sourcePath); err != nil {
+		return err
+	}
+	if err := gitops.CheckMemoryChanges(sourcePath, cfg); err != nil {
+		return err
+	}
 	printSourceLinkWarnings(sourcePath, skills, "init", nil)
-	addCmd := gitenv.Command(append([]string{"add", "-A"}, gitops.SourcePathspec(sourcePath, skills)...)...)
-	addCmd.Dir = sourcePath
-	if out, err := addCmd.CombinedOutput(); err != nil {
-		trimmed := strings.TrimSpace(string(out))
-		if trimmed == "" {
-			return fmt.Errorf("git add failed")
-		}
-		return fmt.Errorf("git add failed: %s", trimmed)
+	if err := gitops.StageSource(sourcePath, skills); err != nil {
+		return err
 	}
 
+	if err := gitops.CheckMemoryIndex(sourcePath, cfg); err != nil {
+		return err
+	}
 	// Determine commit message based on content
 	entries, err := os.ReadDir(sourcePath)
 	if err != nil {
@@ -587,7 +638,7 @@ func commitSourceFiles(sourcePath, skills string) error {
 	}
 	hasSkills := false
 	for _, e := range entries {
-		if e.Name() != ".git" && e.Name() != ".gitignore" {
+		if e.Name() != ".git" && e.Name() != ".gitignore" && e.Name() != ".gitattributes" {
 			hasSkills = true
 			break
 		}
@@ -740,8 +791,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 	}
 	if !hasRemoteSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkNone, "Pull", "remote has no skills", gitRowWidth)
-		return false
+		ui.Row(ui.MarkNone, "Pull", "remote has commits but no top-level folders", gitRowWidth)
+		ui.Next("skillshare pull", "merge the remote history before pushing")
+		return true
 	}
 
 	hasLocalSkills, err := gitops.HasLocalContent(sourcePath)
@@ -753,10 +805,9 @@ func tryPullAfterRemoteSetup(sourcePath, remoteURL string, parseOpts install.Par
 
 	if hasLocalSkills {
 		spinner.Stop()
-		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have skills", gitRowWidth)
+		ui.Row(ui.MarkWarn, "Pull", "skipped: both the remote and this machine have files", gitRowWidth)
 		ui.Next(
 			"skillshare pull", "merge both",
-			"skillshare push", "keep this machine's skills",
 			"skillshare pull --force", "replace them with the remote's",
 		)
 		return true
@@ -840,22 +891,20 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 			continue
 		}
 		if isSharedUniversalSkillsAlias(name, target, defaultTargets) {
-			// Detected through its install dir instead; counts for universal.
-			if dir := config.DetectDir(name); dir != "" {
-				if _, err := os.Stat(dir); err == nil {
-					universalAlias = true
-				}
+			// Counts for universal.
+			if installedUniversalAlias(name, target, defaultTargets) {
+				universalAlias = true
 			}
 			continue
 		}
 
-		if _, exists := existingCfg.Targets[name]; exists {
+		if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists {
 			continue
 		}
 
 		sc := target.SkillsConfig()
 		parent := filepath.Dir(sc.Path)
-		if _, err := os.Stat(parent); err != nil {
+		if _, err := os.Stat(parent); err != nil && name != "pi-roam" && name != "gemini" {
 			continue
 		}
 
@@ -872,7 +921,7 @@ func detectNewAgents(existingCfg *config.Config) []agentInfo {
 	// Auto-include universal if any new agent is found but universal isn't
 	// already configured and not yet in the candidate list.
 	if len(newAgents) > 0 || universalAlias {
-		if _, configured := existingCfg.Targets["universal"]; !configured {
+		if _, configured := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, "universal")]; !configured {
 			if !sliceHasName(newAgents, "universal", func(a agentInfo) string { return a.name }) {
 				if target, ok := defaultTargets["universal"]; ok {
 					newAgents = append(newAgents, agentInfo{
@@ -1017,15 +1066,24 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 	var addedNames []string
 
 	for _, name := range names {
-		name = strings.TrimSpace(name)
+		name = config.TargetKey(strings.TrimSpace(name))
 		if name == "" {
 			continue
+		}
+
+		// A tool that reads the universal folder is set up as universal,
+		// unless the config already names it.
+		alias := ""
+		if _, own := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; !own && installedUniversalAlias(name, defaultTargets[name], defaultTargets) {
+			alias, name = name, "universal"
 		}
 
 		// Check if it's in the available new agents
 		if !availableAgents[name] {
 			// Check if it's already in config
-			if _, exists := existingCfg.Targets[name]; exists {
+			if _, exists := existingCfg.Targets[config.ResolveTargetKey(existingCfg.Targets, name)]; exists && alias != "" {
+				fmt.Printf("  %s is set up as universal, which is already in your config (skipped)\n", alias)
+			} else if exists {
 				fmt.Printf("  %s is already set up (skipped)\n", name)
 			} else if _, ok := defaultTargets[name]; !ok {
 				ui.Warning("Unknown AI tool: %s (skipped)", name)
@@ -1039,7 +1097,11 @@ func addSelectedAgentsByName(existingCfg *config.Config, newAgents []agentInfo, 
 		if target, ok := defaultTargets[name]; ok {
 			target.EnsureSkills().Mode = modeOverrideForTarget(mode, existingCfg.Mode)
 			existingCfg.Targets[name] = target
+			delete(availableAgents, name)
 			addedNames = append(addedNames, name)
+			if alias != "" {
+				fmt.Printf("  %s reads the universal skills folder: adding universal\n", alias)
+			}
 		}
 	}
 

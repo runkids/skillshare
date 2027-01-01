@@ -67,6 +67,18 @@ func pullFromRemote(cfg *config.Config, dryRun, force bool) error {
 		return err
 	}
 
+	// Shell profiles start several pulls at once. Hold the checkout from the
+	// dirty check on: a pull that loses git's own lock would otherwise put the
+	// files the winner just updated back to their old version.
+	unlock := func() {}
+	if !dryRun {
+		if unlock, err = install.LockCheckout(source); err != nil {
+			spinner.Fail("Pull failed")
+			return err
+		}
+	}
+	defer unlock()
+
 	// Check for uncommitted changes
 	changes, err := getGitChanges(source, cfg.EffectiveSkillsSource())
 	if err != nil {
@@ -160,7 +172,9 @@ func integrateRemote(source string, force, keepConfig bool, spinner *ui.Spinner,
 	if info, err = gitops.PullWithEnv(source, gitops.AuthEnvForRepo(source, opts)); err != nil {
 		spinner.Fail("git pull failed")
 		fmt.Println(err.Error())
-		hintGitRemoteError(err.Error())
+		if !isAuthError(err.Error()) {
+			hintGitRemoteError(err.Error()) // auth guidance is already part of err
+		}
 		return nil, false, fmt.Errorf("git pull failed: %w", err)
 	}
 	return info, false, nil

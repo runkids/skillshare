@@ -101,6 +101,12 @@ A: いいえ。`--config local` を使うのは作成者のみです。チーム
 A: はい。`skillshare install <repo> -p` は通常通り動作します。インストールされた Skill は git で
 追跡される `.skillshare/skills/` に配置されるため、他の人が使えるようにプッシュできます。
 
+**Q: インストールした Skill を更新できるのは誰ですか？**
+A: インストールした本人です。インストール記録はその人のマシンにだけ残ります。チームメンバーは `git pull` で新しいファイルを受け取ります。共有する Skill は `--track` なしでインストールしてください。Tracked リポジトリはそれ自体が Git の checkout なので、コミットできません。
+
+**Q: 以前のリリースでリポジトリを設定したため、インストールした Skill がチームメンバーに届きません。どうすればよいですか？**
+A: `.skillshare/.gitignore` から `skills/<name>/` の行を削除し、Skill のファイルと一緒にコミットしてください。同じ Skill をインストールして編集しているメンバーは、pull の前に編集内容を保存してください。`git pull` は ignore されたファイルを上書きします。
+
 **Q: チームメンバーが違う Skill を使いたい場合は？**
 A: `.skillshare/skills/` 内の Skill は共有されます。本当に個人的な Skill には
 [Global mode](/docs/understand/project-skills)（`-p` なしの `skillshare install <repo>`）を使って

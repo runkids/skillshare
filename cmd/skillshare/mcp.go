@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/config"
 	"skillshare/internal/mcp"
 	"skillshare/internal/oplog"
 	"skillshare/internal/theme"
@@ -40,6 +41,10 @@ var removedMCPFlags = map[string]string{
 	"--direct-tools":     "--direct-tools was removed in 0.23.0: use --pi-options '{\"exposure\":\"direct\"}' for every tool, or --pi-options '{\"toolExposure\":{\"TOOL\":\"direct\"}}' for single tools in Pi",
 }
 
+func mcpClientName(name string) string {
+	return config.SupportedTargetName(mcp.CanonicalTarget(name), mcp.Targets)
+}
+
 func parseMCPOptions(args []string) (mcpOptions, error) {
 	var o mcpOptions
 	for i := 0; i < len(args); i++ {
@@ -65,7 +70,7 @@ func parseMCPOptions(args []string) (mcpOptions, error) {
 					return o, fmt.Errorf("--replace-entry requires <target>:<server>, such as antigravity:aws-mcp")
 				}
 				o.replaceEntries = append(o.replaceEntries, mcp.Resolution{
-					Target: mcp.CanonicalTarget(target),
+					Target: mcpClientName(target),
 					Name:   name,
 					Action: "replace",
 				})
@@ -80,9 +85,9 @@ func parseMCPOptions(args []string) (mcpOptions, error) {
 			case "--url":
 				o.url = value
 			case "--target":
-				o.targets = append(o.targets, mcp.CanonicalTarget(value))
+				o.targets = append(o.targets, mcpClientName(value))
 			case "--from":
-				o.from = mcp.CanonicalTarget(value)
+				o.from = mcpClientName(value)
 			case "--file":
 				o.file = value
 			case "--revision":
@@ -145,10 +150,55 @@ func (o mcpOptions) applyToolFlags(t mcp.ToolPolicy) mcp.ToolPolicy {
 	return t
 }
 
+func mcpHasJSONFlag(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if arg == "--json" {
+			return true
+		}
+	}
+	return false
+}
+
+func mcpJSONError(err error, asJSON bool) error {
+	var silent *jsonSilentError
+	if err != nil && asJSON && !errors.As(err, &silent) {
+		return writeJSONError(err)
+	}
+	return err
+}
+
+func writeMCPResultJSON(result *mcp.Result, cmdErr error) error {
+	var payload any = result
+	if cmdErr != nil {
+		payload = struct {
+			*mcp.Result
+			Error string `json:"error,omitempty"`
+		}{Result: result, Error: cmdErr.Error()}
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(payload); err != nil {
+		return err
+	}
+	if cmdErr != nil {
+		return &jsonSilentError{cause: cmdErr}
+	}
+	return nil
+}
+
 func cmdMCP(args []string) (resultErr error) {
+	asJSON := mcpHasJSONFlag(args)
+	subCmd := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		subCmd = args[0]
+	}
 	defer func() {
 		if errors.Is(resultErr, errMCPCancelled) {
 			resultErr = nil
+		}
+		if subCmd != "serve" && subCmd != "check" {
+			resultErr = mcpJSONError(resultErr, asJSON)
 		}
 	}()
 	helpArgs := args
@@ -232,11 +282,15 @@ func cmdMCP(args []string) (resultErr error) {
 	}
 }
 
-func cmdSyncMCP(args []string) error {
+func cmdSyncMCP(args []string) (resultErr error) {
 	if wantsHelp(args) {
 		printMCPHelp()
 		return nil
 	}
+	asJSON := mcpHasJSONFlag(args)
+	defer func() {
+		resultErr = mcpJSONError(resultErr, asJSON)
+	}()
 	service, rest, err := mcpContext(args)
 	if err != nil {
 		return err
@@ -262,10 +316,12 @@ func cmdSyncMCP(args []string) error {
 			return err
 		}
 		if p.Blocked {
-			if !o.json {
-				printMCPConflictReplaceHint(service, p, o.replaceEntries)
+			conflictErr := fmt.Errorf("MCP conflicts found; no files changed")
+			if o.json {
+				return &jsonSilentError{cause: conflictErr}
 			}
-			return fmt.Errorf("MCP conflicts found; no files changed")
+			printMCPConflictReplaceHint(service, p, o.replaceEntries)
+			return conflictErr
 		}
 		return nil
 	}
@@ -273,10 +329,13 @@ func cmdSyncMCP(args []string) error {
 	result, err := service.ApplyResolved(o.revision, o.replaceEntries)
 	logMCPOp(service.ConfigPath, "sync mcp", start, err)
 	if result != nil {
-		if outputErr := printMCPResult(result, o.json); outputErr != nil {
+		if o.json {
+			return writeMCPResultJSON(result, err)
+		}
+		if outputErr := printMCPResult(result, false); outputErr != nil {
 			return outputErr
 		}
-		if result.Plan != nil && result.Plan.Blocked && !o.json {
+		if result.Plan != nil && result.Plan.Blocked {
 			printMCPConflictReplaceHint(service, result.Plan, o.replaceEntries)
 		}
 	}
@@ -358,9 +417,7 @@ func printMCPPlan(p *mcp.Plan, asJSON bool) error {
 		return json.NewEncoder(os.Stdout).Encode(p)
 	}
 	printMCPSource(p.SourcePath)
-	for _, notice := range p.Notices {
-		ui.Warning("%s", notice)
-	}
+	printPlanWarnings(p.Notices)
 	// mcp.projects puts one server into several roots; name the file only then.
 	seen := map[string]int{}
 	names := make([]string, len(p.Changes))
@@ -386,7 +443,7 @@ func printMCPPlan(p *mcp.Plan, asJSON bool) error {
 		}
 		ui.Row(mark, c.Name, c.Action+"  "+ui.DimText(detail), width)
 	}
-	if len(p.Changes) == 0 {
+	if len(p.Changes) == 0 && len(p.Notices) == 0 {
 		fmt.Println()
 		ui.Done(ui.MarkNone, "No MCP servers configured", 0)
 		ui.Next("skillshare mcp add", "add one")

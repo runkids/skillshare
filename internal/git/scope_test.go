@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"skillshare/internal/install"
+
+	"skillshare/internal/testutil"
 )
 
 func TestCheckUnpushedConfigHistory(t *testing.T) {
@@ -328,6 +330,11 @@ func TestWriteScopeGitignore_FreshNonRootOmitsConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readGitignore(t, dir)
+	for _, rule := range []string{"__pycache__/", "*.pyc"} {
+		if !gitignoreHasEntry(got, rule) {
+			t.Errorf("missing %q in %q", rule, got)
+		}
+	}
 	if strings.Contains(got, "config.yaml") {
 		t.Errorf("non-root .gitignore must not mention config.yaml, got:\n%s", got)
 	}
@@ -667,7 +674,7 @@ func TestPreviewStatus_MatchesSettledRepo(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			subs := []string{"plain", "with space", filepath.Join("group", "inner")}
+			subs := []string{"plain", "日本語 with space", filepath.Join("group", "inner")}
 			for _, rel := range subs {
 				sub := filepath.Join(dir, rel)
 				if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -1106,6 +1113,64 @@ func TestConfigGitignoreNeedsRepair_ExplicitEntryUnderBroaderRule(t *testing.T) 
 	}
 }
 
+func TestCheckMovedSources(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "$backup")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "init")
+	file := filepath.Join(dir, "extras", "rules", "a.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, dir, "add", ".")
+	moved := map[string]bool{"extras": true, "extras/rules": false}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("uncommitted addition: %v", err)
+	}
+	gitExec(t, dir, "restore", "--worktree", "extras/rules")
+	gitExec(t, dir, "commit", "-m", "initial")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "rules"), file); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, map[string]bool{"extras/rules/a.md": false}); err == nil {
+		t.Error("expected refusal for tracked file replaced by link")
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	for _, staged := range []bool{false, true} {
+		if staged {
+			gitExec(t, dir, "add", "-u")
+		}
+		if err := CheckMovedSources(dir, moved); err == nil || !strings.Contains(err.Error(), "add /extras/rules to .gitignore") || !strings.Contains(err.Error(), "git -C "+shellQuoteLink(dir)+" rm -r --cached -- 'extras/rules'\n") {
+			t.Fatalf("staged=%v: %v", staged, err)
+		}
+		if err := CheckMovedSources(dir, map[string]bool{"extras": false, "extras/rules": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitExec(t, dir, "restore", "--source=HEAD", "--worktree", "extras/rules")
+	if err := CheckMovedSources(dir, moved); err != nil {
+		t.Errorf("restored file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/extras/rules\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckMovedSources(dir, moved); err == nil {
+		t.Fatal("expected refusal for ignored restored file")
+	}
+}
+
 func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 	repo, remote := rootScopeRepoTrackingRemote(t)
 	pushFromOtherClone(t, remote, map[string]string{"config.yaml": "LOCAL-config\n"})
@@ -1118,5 +1183,215 @@ func TestKeepLocalConfig_ReportsTrackedCopyWithSameContent(t *testing.T) {
 	}
 	if tracked, err := restore(); err != nil || !tracked {
 		t.Fatalf("restore() = %v, %v; want true, nil for a tracked copy with identical bytes", tracked, err)
+	}
+}
+
+// A disabled repo that is still a gitlink hides its override from the pathspec,
+// and the commit leaves it out.
+func TestPreviewStatus_LeavesOverrideOfDisabledRepoOut(t *testing.T) {
+	dir := initTestRepo(t)
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitExec(t, sub, "init")
+	gitExec(t, sub, "-c", "user.name=t", "-c", "user.email=t@t.com", "commit", "--allow-empty", "-m", "nested")
+	gitExec(t, dir, "add", "-A")
+	gitExec(t, dir, "commit", "-m", "gitlink")
+	if err := os.WriteFile(filepath.Join(sub, ".skillignore.local"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(sub, ".git"), filepath.Join(sub, ".git.disabled")); err != nil {
+		t.Fatal(err)
+	}
+
+	writeLeftover(t, filepath.Join(sub, "__pycache__"))
+	got, err := PreviewStatus(dir, SourcePathspec(dir, dir)...)
+
+	if err != nil || strings.Contains(got, ".skillignore.local") || strings.Contains(got, "__pycache__") {
+		t.Errorf("preview = %q, %v", got, err)
+	}
+}
+
+func TestInitScopeRepoPreservesAttributes(t *testing.T) {
+	for _, tc := range []struct {
+		name                      string
+		existing, pulling, custom bool
+	}{
+		{"existing repo", true, false, false},
+		{"connecting remote", false, true, false},
+		{"custom rules", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.existing {
+				gitExec(t, dir, "init")
+			}
+			path := filepath.Join(dir, ".gitattributes")
+			const custom = "*.md text eol=lf\n"
+			if tc.custom {
+				if err := os.WriteFile(path, []byte(custom), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := InitScopeRepo(dir, "skills", tc.pulling); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if tc.custom {
+				if local, err := HasLocalContent(dir); err != nil || !local {
+					t.Fatalf("custom attributes must count as local content: %v, %v", local, err)
+				}
+				if err != nil || string(data) != custom {
+					t.Fatalf("existing rules changed: %q, %v", data, err)
+				}
+			} else if !os.IsNotExist(err) {
+				t.Fatalf("unexpected attributes: %q, %v", data, err)
+			}
+		})
+	}
+}
+
+func TestCommitScaffold(t *testing.T) {
+	write := func(t *testing.T, path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, parent, dir string)
+		want  string // commits in the repo that holds dir
+	}{
+		{"only the scaffold", func(*testing.T, string, string) {}, "1"},
+		{"the built-in skill", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "skillshare", "SKILL.md"), "x")
+			write(t, filepath.Join(dir, ".metadata.json"), "{}")
+		}, "1"},
+		{"a skill", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, "mine", "SKILL.md"), "x") }, "0"},
+		{"a file another ignore rule hides in the built-in skill", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "skillshare", "notes.md"), "x")
+			write(t, filepath.Join(dir, "skillshare", ".gitignore"), "notes.md\n")
+		}, "0"},
+		{"a repo in place of the built-in skill", func(t *testing.T, _, dir string) {
+			nested := filepath.Join(dir, "skillshare")
+			write(t, filepath.Join(nested, "SKILL.md"), "x")
+			testutil.RunGit(t, nested, "init", "-q")
+			testutil.RunGit(t, nested, "add", "-A")
+			testutil.RunGit(t, nested, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
+		}, "0"},
+		{"a skill another ignore rule hides", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "mine", "SKILL.md"), "x")
+			write(t, filepath.Join(dir, "mine", ".gitignore"), "*\n")
+		}, "0"},
+		{"an edited .gitignore", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, ".gitignore"), "drafts/\n") }, "0"},
+		{"edited attributes", func(t *testing.T, _, dir string) { write(t, filepath.Join(dir, ".gitattributes"), "* text\n") }, "0"},
+		{"a staged file", func(t *testing.T, _, dir string) {
+			write(t, filepath.Join(dir, "note.md"), "x")
+			testutil.RunGit(t, dir, "init")
+			testutil.RunGit(t, dir, "add", "note.md")
+		}, "0"},
+		{"history", func(t *testing.T, _, dir string) {
+			testutil.RunGit(t, dir, "init")
+			testutil.ConfigureGitUser(t, dir)
+			testutil.RunGit(t, dir, "commit", "--allow-empty", "-m", "mine")
+		}, "1"},
+		{"another repo around it", func(t *testing.T, parent, _ string) { testutil.RunGit(t, parent, "init") }, "0"},
+		{"another repo that ignores it", func(t *testing.T, parent, _ string) {
+			testutil.RunGit(t, parent, "init")
+			write(t, filepath.Join(parent, ".gitignore"), "skills/\n")
+		}, "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "skills")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			tc.setup(t, parent, dir)
+			if _, err := InitScopeRepo(dir, "skills", false); err != nil {
+				t.Fatal(err)
+			}
+			if err := CommitScaffold(dir, "skills"); err != nil {
+				t.Fatal(err)
+			}
+			if got := testutil.RunGit(t, dir, "rev-list", "--count", "--all"); got != tc.want {
+				t.Errorf("commits = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// A commit that fails is tried again when the remote is added again.
+func TestCommitScaffold_RetriesAfterFailure(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := InitScopeRepo(dir, "skills", true); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, dir, "config", "commit.gpgsign", "true")
+	testutil.RunGit(t, dir, "config", "gpg.program", "no-such-program")
+	if err := CommitScaffold(dir, "skills"); err == nil {
+		t.Fatal("want an error from the failed signing")
+	}
+	testutil.RunGit(t, dir, "config", "commit.gpgsign", "false")
+
+	if err := CommitScaffold(dir, "skills"); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.RunGit(t, dir, "ls-tree", "--name-only", "HEAD"); got != ".gitignore" {
+		t.Errorf("committed files = %q", got)
+	}
+}
+
+func TestCommitScaffold_WithoutIdentity(t *testing.T) {
+	for _, key := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"} {
+		t.Setenv(key, "")
+		os.Unsetenv(key)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	dir := t.TempDir()
+	testutil.RunGit(t, dir, "init") // a repo of the user's own gets no local identity
+	testutil.RunGit(t, dir, "config", "user.useConfigOnly", "true")
+	if _, err := InitScopeRepo(dir, "skills", true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CommitScaffold(dir, "skills"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestCommitScaffold_BuiltInSkillByScope(t *testing.T) {
+	for scope, want := range map[string]string{"root": "1", "agents": "0"} {
+		t.Run(scope, func(t *testing.T) {
+			dir := t.TempDir()
+			skill := filepath.Join(dir, "skillshare")
+			if scope == "root" {
+				skill = filepath.Join(dir, "skills", "skillshare")
+				if err := os.WriteFile(filepath.Join(dir, "config.yaml"), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.MkdirAll(skill, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := InitScopeRepo(dir, scope, true); err != nil {
+				t.Fatal(err)
+			}
+			if err := CommitScaffold(dir, scope); err != nil {
+				t.Fatal(err)
+			}
+			if got := testutil.RunGit(t, dir, "rev-list", "--count", "--all"); got != want {
+				t.Errorf("commits = %s, want %s", got, want)
+			}
+		})
 	}
 }

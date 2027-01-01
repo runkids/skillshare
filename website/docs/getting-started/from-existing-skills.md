@@ -102,7 +102,7 @@ Warning: skill-b exists in source
   Skipped: ~/.cursor/skills/skill-b/
 ```
 
-Resolve by hand: diff the two copies, keep whichever you want in source, then either leave the target version alone (it'll be replaced by the symlink on next `sync`) or re-run `collect --force` if the target version is the one you'd rather keep.
+Resolve by hand: diff the two copies, keep whichever you want in source, then either leave the target version alone (it'll be replaced by the symlink on next `sync`) or re-run `collect --force` if the target version is the one you'd rather keep. A source folder that holds other skills is not replaced even then; see [Handling Conflicts](/docs/reference/commands/collect#handling-conflicts).
 
 ---
 
@@ -114,6 +114,8 @@ If you already have a skills repo on GitHub (perhaps from a previous machine), d
 skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
+
+The repo does not include `config.yaml`, so the previous machine's targets, paths and `include` / `exclude` filters do not come with it. See [Targets and filters on the new machine](/docs/how-to/sharing/cross-machine-sync#second-machine-filters).
 
 Tracked dependencies are gitignored and won't come down with the clone. Re-install them after init:
 

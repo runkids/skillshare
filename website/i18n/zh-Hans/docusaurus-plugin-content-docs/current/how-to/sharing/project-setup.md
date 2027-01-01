@@ -108,6 +108,7 @@ git commit -m "Add project-level skills"
 **会被 commit 的内容：**
 - `.skillshare/config.yaml` —— Target 与远端 Skill 清单
 - `.skillshare/skills.lock.json` —— 每个远端 Skill 固定的 commit，让所有人安装到相同版本
+- `.skillshare/agents.lock.json` —— 已安装 agents 的同类文件，project 有 agent 后才会出现
 - `.skillshare/.gitignore` —— 专案日志、trash、backup、安装元数据与克隆 Skill 的忽略规则
 - `.skillshare/skills/<local-skills>/` —— 本地 Skill 内容
 
@@ -161,7 +162,7 @@ Target 同时支持已知名称与自定义路径：
 # .skillshare/config.yaml
 targets:
   - claude                    # 已知名称 → .claude/skills/
-  - cursor                         # 已知名称 → .cursor/skills/
+  - cursor                         # 已知名称 → .agents/skills/
   - name: custom-tool              # 自定义路径
     path: ./tools/ai/skills        # 相对于专案根目录
   - name: another-tool
@@ -238,10 +239,10 @@ Alice 同时负责一个金融应用与一个营销仪表板。她有：
 
 ```bash
 cd ~/finance-app
-skillshare status     # 显示 finance 专案 Skill + 系统全局 Target 中的 org Skill
+skillshare status     # 只显示 finance 专案的 Skill
 
 cd ~/marketing-dash
-skillshare status     # 显示 marketing 专案 Skill + 同样的 org Skill
+skillshare status     # 只显示 marketing 专案的 Skill
 ```
 
 每个专案都有自己的上下文，同时 organization 标准会全局套用。

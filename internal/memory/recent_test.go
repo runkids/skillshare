@@ -10,7 +10,7 @@ import (
 
 func TestRecentNotesCountsVaultAndLimitsContentCandidates(t *testing.T) {
 	root := t.TempDir()
-	if err := Init(root); err != nil {
+	if err := Init(root, false); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 12; i++ {
@@ -50,25 +50,31 @@ func TestRecentNotesStarterAndIncompleteStates(t *testing.T) {
 	if err != nil || empty.Initialized || empty.Count != 0 || len(empty.Notes) != 0 {
 		t.Fatalf("empty: %+v, %v", empty, err)
 	}
-	if err := Init(root); err != nil {
+	if err := Init(root, false); err != nil {
 		t.Fatal(err)
 	}
 	starter, err := Recent(root)
 	if err != nil || !starter.Initialized || starter.Count != 2 || len(starter.Notes) != 2 || !starter.Notes[0].Starter || !starter.Notes[1].Starter {
 		t.Fatalf("starters: %+v, %v", starter, err)
 	}
-	if err := os.Remove(filepath.Join(root, "LEARNED.md")); err != nil {
+	if err := os.Remove(filepath.Join(root, "learned.md")); err != nil {
 		t.Fatal(err)
 	}
-	partialStarter, err := Recent(root)
-	if err != nil || partialStarter.Initialized || partialStarter.Count != 1 || len(partialStarter.Notes) != 1 || !partialStarter.Notes[0].Starter {
-		t.Fatalf("partial starter: %+v, %v", partialStarter, err)
+	indexOnly, err := Recent(root)
+	if err != nil || !indexOnly.Initialized || indexOnly.Count != 1 || len(indexOnly.Notes) != 1 || !indexOnly.Notes[0].Starter {
+		t.Fatalf("index only: %+v, %v", indexOnly, err)
 	}
-	if _, err := Write(root, "INDEX.md", "# Edited index\n", starter.Notes[0].Version); err != nil {
+	if err := os.Rename(filepath.Join(root, "index.md"), filepath.Join(root, "plain.md")); err != nil {
 		t.Fatal(err)
 	}
-	incomplete, err := Recent(root)
-	if err != nil || incomplete.Initialized || incomplete.Count != 1 || len(incomplete.Notes) != 1 || incomplete.Notes[0].Starter {
-		t.Fatalf("incomplete: %+v, %v", incomplete, err)
+	plain, err := Recent(root)
+	if err != nil || !plain.Initialized || plain.Count != 1 || len(plain.Notes) != 1 || plain.Notes[0].Starter {
+		t.Fatalf("no index: %+v, %v", plain, err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "INDEX.md"), []byte{0xff}, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if broken, err := Recent(root); err != nil || broken.Initialized {
+		t.Fatalf("unreadable index: %+v, %v", broken, err)
 	}
 }

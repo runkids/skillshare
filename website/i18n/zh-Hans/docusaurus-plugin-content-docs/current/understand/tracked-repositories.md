@@ -71,7 +71,7 @@ Tracked repos 会以 `_` 为前缀，以便与普通 Skill 区分：
 
 文件夹名称取自所有者和仓库（`_<owner>-<repo>`），因此 `alice/skills` 和 `bob/skills` 会分别安装为 `_alice-skills` 和 `_bob-skills`，不会互相冲突。要换名称可以用 `--name`。之前安装的 repo 保留原来的名称。
 
-用 `--into` 安装的 tracked repo 会放在文件夹里，例如 `devops/_team-skills/`。它仍然被视为一个 repo：其中的 Skill 会归在它下面，`status` 会统计这些 Skill，更新或卸载时使用 `devops/_team-skills` 这个名称。在第一层以下，只有 git clone 得到的 `_` 文件夹才算 tracked repo，因此像 `devops/_drafts/` 这样的普通文件夹仍是普通文件夹。
+用 `--into` 安装的 tracked repo 会放在文件夹里，例如 `devops/_team-skills/`。它仍然被视为一个 repo：其中的 Skill 会归在它下面，`status` 会统计这些 Skill，更新或卸载时使用 `devops/_team-skills` 这个名称。`_` 文件夹只有在是 git clone 得到的，或者位于第一层、缺少 Git 数据但仍被记录为 tracked 时，才算 tracked repo，因此像 `_drafts/` 或 `devops/_drafts/` 这样的普通文件夹仍是普通文件夹。
 
 ---
 
@@ -92,7 +92,7 @@ _team-skills/
 └── devops/
     └── deploy/         ───►   _team-skills__devops__deploy/
 
-• _ prefix = tracked repository
+• Tracked repository names start with _ (local names can too)
 • __ (double underscore) = path separator
 ```
 
@@ -133,7 +133,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all` 和 `doctor` 会报告缺失的 Tracked Repo 克隆，并建议运行 `skillshare install`，而不是默默忽略它们。
+`status --json`、`check`、`update` 和 `doctor --json` 会报告缺少克隆或 `.git` 的 Tracked Repo，并建议运行 `skillshare install`，而不是默默忽略它们。
+
+### 同步后缺少 `.git` 的文件 {#files-without-git}
+
+Syncthing 之类的文件同步工具可能只把 Tracked Repo 的文件带到另一台机器，而没有带上 `.git`。此时同一条 `install` 命令会补上 Git 数据。它会将文件夹与 upstream（使用 `-p` 时为锁定文件中的 commit）比较并进行审计；除被忽略的文件、`.DS_Store` 等未跟踪的操作系统文件以及仓库根目录下未跟踪的 `.skillignore.local`（均原样保留）外，如果所有文件都一致，就会添加 `.git`，不重写仓库的任何文件。否则保持文件夹不变，并列出最多 20 个不一致的路径。`--force` 只能越过审计，不能越过这项比较。
+
+如果文件不一致是因为它们同步自较旧的 commit，请在有 `.git` 的机器上运行 `skillshare update`，等同步完成后再次运行 `install`。如果仓库是从子目录安装的，不要让其文件与整个仓库一致，而应使用 `skillshare install <url>//<subdir> --track --name <name> --force` 重新安装。
 
 ---
 
@@ -183,11 +189,11 @@ skillshare uninstall _team-skills
 2. 将目录移到回收站（保留 7 天）
 3. 下一次 `sync` 会从 Target 中移除对应的符号链接
 
-在 global mode 中，可以按名称明确移除没有 checkout 的追踪声明（路径不存在、普通文件夹或非 checkout 链接）。不会连接源，因此源不可访问时也适用。只移除记录及其审计接受记录，占用路径的内容和 `.gitignore` 不变，不检查 Git，也不移到回收站，无法通过 `trash restore` 撤销。请使用带 `_` 的规范名称或记录的完整路径，如 `skillshare uninstall devops/_team-skills -g`；简写可能选中现有 Skill 或文件夹。glob、`--all` 和 `--group` 不会选中没有 checkout 的声明。
+在 global mode 中，可以按名称明确移除没有 checkout 的追踪声明（路径不存在、普通文件夹或非 checkout 链接）。不会连接源，因此源不可访问时也适用。只移除记录及其审计接受记录，占用路径的内容和 `.gitignore` 不变，不检查 Git，也不移到回收站，无法通过 `trash restore` 撤销。请使用带 `_` 的规范名称或记录的完整路径，如 `skillshare uninstall devops/_team-skills -g`；简写可能选中现有 Skill 或文件夹。glob、`--all` 和 `--group` 不会选中没有 checkout 的声明。project mode 请参见[没有文件夹的 Skill](../reference/commands/uninstall.md#skills-without-a-folder)。
 
-手动删除 checkout 会保留 global 声明。若想恢复而非移除声明，请在源可访问且目标路径空闲时运行 `skillshare install -g`。后续 `install` 或 reconcile 若遍历了声明路径的普通文件夹或被跟随的非 checkout 链接，会将其规范化为普通记录（`Tracked=false`），此后普通卸载会把占用路径的内容移到回收站。不存在的路径、未跟随或不可用的链接不会被这样规范化。
+手动删除 checkout 会保留 global 声明。若想恢复而非移除声明，请在源可访问，且目标路径空闲或存有[缺少 `.git` 的仓库文件](/docs/understand/tracked-repositories#files-without-git)时运行 `skillshare install -g`。后续 `install` 或 reconcile 若遍历了声明路径上被跟随的非 checkout 链接，会将其规范化为普通记录（`Tracked=false`），此后普通卸载会把占用路径的内容移到回收站。普通文件夹、不存在的路径、未跟随或不可用的链接不会被这样规范化。
 
-在 global mode 中，`unlink` 也会移除为该链接名称保留的追踪仓库记录及其审计接受记录；链接目标不受影响。
+`unlink` 也会移除该链接名称及其下的安装记录、审计接受记录和 target 覆盖设置；链接目标不受影响。在 project mode 中，`config.yaml` 条目和 `skills.lock.json` 中的固定记录会保留，因此如果已声明 skill 的文件夹不存在，之后执行 `install -p` 可能会重新安装它，包括装进以同一名称链接的另一个文件夹。
 
 ---
 

@@ -8,7 +8,6 @@ import (
 	"skillshare/internal/install"
 	"skillshare/internal/sourcewalk"
 	ssync "skillshare/internal/sync"
-	"skillshare/internal/utils"
 )
 
 // DraftCandidates offers installed skills without treating local relative paths
@@ -43,7 +42,7 @@ func DraftCandidates(sourcePath string, walk ...sourcewalk.Options) ([]DraftEntr
 				break
 			}
 		}
-		if entry != nil && entry.Source != "" {
+		if entry != nil && entry.Source != "" && !isRelativeLocalSource(entry.Source) {
 			setField(data, "source", installedSource(entry))
 			if selector != "" {
 				setField(data, "skill", selector)
@@ -51,7 +50,7 @@ func DraftCandidates(sourcePath string, walk ...sourcewalk.Options) ([]DraftEntr
 				setField(data, "skill", entry.Subdir)
 			}
 		}
-		if desc := utils.ParseFrontmatterField(filepath.Join(skill.SourcePath, "SKILL.md"), "description"); desc != "" {
+		if desc, _ := readSkillDescription(skill.SourcePath); desc != "" {
 			setField(data, "description", desc)
 		}
 		if tags := readSkillTags(skill.SourcePath); len(tags) > 0 {
@@ -77,8 +76,13 @@ func parseInstalled(entry *install.MetadataEntry) (*install.Source, error) {
 }
 
 // installedSource returns the entry's source pinned at the ref it was
-// installed from, so the hub entry installs the same version.
+// installed from, so the hub entry installs the same version. It holds no login:
+// a hub is made to be shared.
 func installedSource(entry *install.MetadataEntry) string {
+	declared := *entry
+	// Both, since a legacy source is repaired only when they name one repository.
+	declared.Source, declared.RepoURL = install.DeclaredSource(entry.Source), install.DeclaredSource(entry.RepoURL)
+	entry = &declared
 	source := install.RecordedSourceString(entry, install.ParseOptions{})
 	if entry.Branch == "" {
 		return source

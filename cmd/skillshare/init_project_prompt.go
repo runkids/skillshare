@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -48,9 +49,24 @@ func pickerOrder(targets []detectedProjectTarget) []detectedProjectTarget {
 	return ordered
 }
 
+// Pi CLI and Roam share skills but have different capabilities. Keep the
+// existing Pi default for an ambiguous .pi folder and offer Roam separately.
+func projectToolChoices(groups []detectedProjectTarget) []detectedProjectTarget {
+	var choices []detectedProjectTarget
+	for _, g := range groups {
+		if g.name == "pi" && slices.Contains(g.members, "pi-roam") {
+			g.members = nil
+			choices = append(choices, g, detectedProjectTarget{name: "pi-roam", path: g.path})
+		} else {
+			choices = append(choices, g)
+		}
+	}
+	return choices
+}
+
 // promptProjectTargets asks which tools to sync; detected ones start checked.
 func promptProjectTargets(available []detectedProjectTarget) ([]config.ProjectTargetEntry, error) {
-	available = pickerOrder(available)
+	available = pickerOrder(projectToolChoices(available))
 	options := make([]ui.Option, len(available))
 	var checked []string
 	for i, t := range available {

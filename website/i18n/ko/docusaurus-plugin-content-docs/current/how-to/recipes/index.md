@@ -20,3 +20,4 @@ sidebar_position: 1
 | [Team Onboarding](team-onboarding-recipe) | 신규 입사자 Skill 환경 설정 |
 | [Centralized Skills Repo](centralized-skills-repo) | Skill은 하나의 저장소에, Target은 각 개발자의 설정에 |
 | [Many Projects, One Config](many-projects-one-config) | global 설정에서 여러 프로젝트 폴더로 Skill과 MCP 서버 보내기 |
+| [WhatsApp Commerce Skill](whatsapp-commerce-skill) | 정확한 가격의 답장 Skill을 모든 AI 도구에 동기화 |

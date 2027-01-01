@@ -7,6 +7,12 @@ export default function McpRunDiff({ details }: { details: string[] }) {
   const { changes, also, other } = parseRunDiff(details);
   return (
     <span className="flex flex-col gap-2.5">
+      {/* An added server's command or URL comes first, then what it receives. */}
+      {other.map((line) => (
+        <span key={line} className="font-mono text-xs break-all text-ink-2">
+          {line}
+        </span>
+      ))}
       {changes.map((c) => (
         <span key={c.field} className="flex flex-col gap-1">
           <span className="font-mono text-xs text-ink-3">{c.field}</span>
@@ -16,17 +22,19 @@ export default function McpRunDiff({ details }: { details: string[] }) {
                 sign="−"
                 tone="bad"
                 value={c.before}
-                other={c.after}
+                other={c.after ?? ''}
                 label={t('bundle.runDiff.before')}
               />
             )}
-            <Line
-              sign="+"
-              tone="ok"
-              value={c.after}
-              other={c.before ?? ''}
-              label={t('bundle.runDiff.after')}
-            />
+            {c.after !== undefined && (
+              <Line
+                sign="+"
+                tone="ok"
+                value={c.after}
+                other={c.before ?? ''}
+                label={t('bundle.runDiff.after')}
+              />
+            )}
           </span>
         </span>
       ))}
@@ -35,11 +43,6 @@ export default function McpRunDiff({ details }: { details: string[] }) {
           {t('bundle.runDiff.also', { fields: also.join(', ') })}
         </span>
       )}
-      {other.map((line) => (
-        <span key={line} className="font-mono text-xs break-all text-ink-2">
-          {line}
-        </span>
-      ))}
     </span>
   );
 }

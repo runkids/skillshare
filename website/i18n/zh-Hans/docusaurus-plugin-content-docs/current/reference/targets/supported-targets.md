@@ -8,7 +8,7 @@ skillshare 开箱即用支持的 AI CLI 完整列表。
 
 ## 概览
 
-skillshare 提供 **85 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
+skillshare 提供 **88 个内置 target**，其中包括共享的 Universal target。运行 `skillshare init` 时，它会自动检测并配置任何已安装的工具。
 
 ---
 
@@ -50,6 +50,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-droid">Droid</a>
   <a className="target-badge" href="#target-firebender">Firebender</a>
   <a className="target-badge" href="#target-forgecode">ForgeCode</a>
+  <a className="target-badge" href="#target-freebuff">Freebuff</a>
   <a className="target-badge" href="#target-fx">fx</a>
   <a className="target-badge" href="#target-gemini">Gemini CLI</a>
   <a className="target-badge" href="#target-gitlab-duo">GitLab Duo</a>
@@ -79,6 +80,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-opencode">OpenCode</a>
   <a className="target-badge" href="#target-openhands">OpenHands</a>
   <a className="target-badge" href="#target-pi">Pi</a>
+  <a className="target-badge" href="#target-pi-roam">Pi Roam</a>
   <a className="target-badge" href="#target-pochi">Pochi</a>
   <a className="target-badge" href="#target-posit-assistant">Posit Assistant</a>
   <a className="target-badge" href="#target-purecode">Purecode AI</a>
@@ -97,6 +99,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-warp">Warp</a>
   <a className="target-badge" href="#target-windsurf">Windsurf</a>
   <a className="target-badge" href="#target-witsy">Witsy</a>
+  <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
@@ -146,6 +149,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-droid"><td>droid</td><td><code>&#126;/.factory/skills</code></td><td><code>.factory/skills</code></td></tr>
 <tr id="target-firebender"><td>firebender</td><td><code>&#126;/.firebender/skills</code></td><td><code>.firebender/skills</code></td></tr>
 <tr id="target-forgecode"><td>forgecode</td><td><code>&#126;/.forge/skills</code></td><td><code>.forge/skills</code></td></tr>
+<tr id="target-freebuff"><td>freebuff</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-fx"><td>fx</td><td><code>&#126;/.fx/skills</code></td><td><code>.fx/skills</code></td></tr>
 
 <tr id="target-gemini"><td>gemini</td><td><code>&#126;/.gemini/skills</code></td><td><code>.gemini/skills</code></td></tr>
@@ -176,6 +180,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-opencode"><td>opencode</td><td><code>&#126;/.config/opencode/skills</code></td><td><code>.opencode/skills</code></td></tr>
 <tr id="target-openhands"><td>openhands</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-pi"><td>pi</td><td><code>&#126;/.pi/agent/skills</code></td><td><code>.pi/skills</code></td></tr>
+<tr id="target-pi-roam"><td>pi-roam</td><td><code>&#126;/.config/pi/skills</code></td><td><code>.pi/skills</code></td></tr>
 <tr id="target-pochi"><td>pochi</td><td><code>&#126;/.pochi/skills</code></td><td><code>.pochi/skills</code></td></tr>
 <tr id="target-posit-assistant"><td>posit-assistant</td><td><code>&#126;/.posit/assistant/skills</code></td><td><code>.posit/assistant/skills</code></td></tr>
 <tr id="target-purecode"><td>purecode</td><td><code>&#126;/.purecode/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -194,6 +199,7 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-warp"><td>warp</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-windsurf"><td>windsurf</td><td><code>&#126;/.codeium/windsurf/skills</code></td><td><code>.windsurf/skills</code></td></tr>
 <tr id="target-witsy"><td>witsy</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
+<tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
@@ -203,10 +209,21 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 </table>
 
 :::info Universal target
-**universal** target（`&#126;/.agents/skills`）是一个共享的 Agent 目录，多个 AI CLI 都可以从中读取。当检测到任何其他 Agent 存在时，`skillshare init` 会自动检测到它。在 Project mode 下，`amp`、`codex`、`cursor`、`dexto`、`kimi`、`purecode`、`replit`、`warp`、`witsy`、`zed` 和 `zencoder` 共享同一个 `.agents/skills` 路径，并会被自动归类到 `universal` 下。
+**universal** target（`&#126;/.agents/skills`）是一个共享的 Agent 目录，多个 AI CLI 都可以从中读取。当检测到任何其他 Agent 存在时，`skillshare init` 会自动检测到它。在 Project mode 下，`amp`、`codex`、`cursor`、`dexto`、`freebuff`、`kimi`、`purecode`、`replit`、`warp`、`witsy`、`zed` 和 `zencoder` 共享同一个 `.agents/skills` 路径，并会被自动归类到 `universal` 下。
 
 这与 [npx skills CLI](https://github.com/vercel-labs/skills) 使用的路径相同。共存相关细节参见 [FAQ: Using universal alongside npx skills](/docs/troubleshooting/faq#using-universal-alongside-npx-skills)。
 :::
+
+## Pi Roam
+
+[Pi Roam MCP](../commands/mcp.md#pi-roam) · [Pi Roam plugins](../commands/plugin.md#pi-roam) · [Pi Roam hooks](../commands/hooks.md#pi-roam)
+
+在“目标”或“项目”中选择 `pi-roam`。macOS 也会检测 ~/Applications 或 /Applications 中的 Pi Roam.app。Pi CLI 和 Roam 共用项目的 `.pi/skills`，两者都能读取其中的技能。设置 `PI_CODING_AGENT_DIR` 后，Roam 全局技能仍位于 `~/.config/pi/skills`。请单独管理 Roam 插件和 MCP。以下用 Extras 分享已有的 Markdown 提示词。
+
+```bash
+skillshare project add ~/work/shop --target pi-roam --dry-run
+skillshare extras init roam-review --file review.md --source ~/dotfiles/prompts --target ~/.config/pi/prompts
+```
 
 ## Oh My Pi (OMP)
 
@@ -214,11 +231,19 @@ skillshare 提供 **85 个内置 target**，其中包括共享的 Universal targ
 [code hooks](../commands/hooks.md#omp)。
 Skill 默认在全局写入 `~/.omp/agent/skills`，在项目中写入 `.omp/skills`。
 OMP 还会读取全局的 `~/.agents/skills` 和项目中的 `.agents/skills`（`universal` 同步到的文件夹），以及项目中的 `.claude/skills`，因此重叠检查和 `analyze` 的使用次数都按此处理。只有在 `skills.enableClaudeUser` 设置开启时它才会读取 `~/.claude/skills`，默认是关闭的。
-只有省略 skill 路径的全局 OMP 配置条目才遵循 `PI_CODING_AGENT_DIR`。
-会去除前后空白；空值或相对路径使用标准默认路径。如果变量指向已声明的 OMP 账号
-`config_dir`（包括符号链接），普通 `omp` 仍使用 `~/.omp/agent/skills`，使账号筛选条件保持独立。
+全局 skills、`AGENTS.md` 和 `APPEND_SYSTEM.md` 遵循 `PI_CODING_AGENT_DIR`。
+会去除前后空白；空值、相对路径或以 `~` 开头的值使用标准默认路径。
+保存在 `config.yaml` 中的 skill 路径保持原位，`~/.omp/agent/skills` 也一样。
+如果变量指向已声明的 OMP 或 Pi 账号的
+`config_dir`（包括符号链接），普通 `omp` 仍使用 `~/.omp/agent`，使账号筛选条件保持独立。
 因为 Pi 也使用相同变量，自动检测 OMP 需要 `~/.omp` 存在。
-`init` 和 `target add` 会保存选定的目标路径，已保存的路径保持固定。
+
+设置了 `PI_CODING_AGENT_DIR` 且 `pi` 和 `omp` 都开启时，这两个 target 会同步到同一个
+`AGENTS.md`；除非其中一个保存了 skill 路径，也会同步到同一个 skills 文件夹，因为两个工具都从那里读取。如果它们的筛选条件、模式或命名不同，每次同步都会撤销另一方的结果，
+并给出提示。请关闭其中一个的 skills，例如 `skillshare target pi --skills=false`；之后两个工具都会读取
+另一个 target 同步的 skills。Pi 不会读取 `@import` 行，因此在 `pi` 开启时，
+无法把该 `AGENTS.md` 中的共享指令切换为 import 模式。之前已保存的会继续同步，但 Pi 只会看到那一行本身。
+
 明确的 skill 路径和账号 `config_dir` 优先。OMP 只扫描一层
 `<skill>/SKILL.md`，并要求提供描述；skillshare 默认的 flat target 命名正好符合这种布局。
 `oh-my-pi` 是 skill target 的别名；MCP client ID 为 `omp`。
@@ -234,8 +259,9 @@ OMP 的启用/停用列表和原生 server 设置。对于具名 profile，请�
 只有在 skillshare 的所有权记录和文件 hash 都相符时，才会链接回 Hooks。
 
 [OMP plugin 管理](../commands/plugin.md#omp)支持在原生 user/project 作用范围中使用
-以 marketplace 为基础的本地/Git 来源。OMP 账号不会重定向 plugin 存储位置。extension 编辑
-对已验证版本、所有权和原生锁的要求，参见同一份参考文档。
+以 marketplace 为基础的本地/Git 来源。通过 `OMP_PROFILE` 或 `PI_PROFILE` 选择的命名 profile，
+以及 `config_dir` 是 profile 的 agent 目录的 OMP 账号，使用它们各自的 plugin store、marketplace
+注册表和 cache。extension 编辑对已验证版本、所有权和原生锁的要求，参见同一份参考文档。
 
 OMP 没有项目信任提示。同步 hooks 前请先审查代码：写入的 extension 可能会在下一次 OMP
 启动时执行。
@@ -264,6 +290,23 @@ Crow 读取 `universal` 的目录 `~/.agents/skills`。在项目中，它读取 
 
 ForgeCode 把文件放在 `~/.forge`，但如果 `~/forge` 文件夹已经存在，就会改用它。skillshare 对 skills 和 `AGENTS.md` 采用同样的规则。skillshare 不会跟随 `FORGE_CONFIG`，而 ForgeCode 会最先检查它，并将其用作自己的文件夹；如果你设置了它，请为 `forgecode` target 指定明确的 skills 路径；如果你使用共享的 `AGENTS.md` extra，也请为它指定明确的路径。
 
+## Freebuff
+
+Freebuff CLI 也会扫描用户主目录和项目中的 `.claude/skills`。检测使用 `~/.config/manicode` 或 `FREEBUFF_CONFIG_DIR` 指定的绝对路径。文件夹名称必须与 skill 的 `name` 相同，且只能使用小写英文字母、数字和单个连字符分隔，否则 Freebuff 会静默跳过。对于嵌套 skill，可在同步共享目录的 target 上设置 `--target-naming standard`。
+
+全局初始化和项目设置请使用正式名称 `freebuff`。
+
+```bash
+skillshare init --targets freebuff -g
+skillshare target add freebuff -p
+```
+
+## Hermes
+
+Hermes Agent 0.20.3 及更高版本从包含 `.git` 的文件夹中的 `.hermes/skills` 和 `.agents/skills` 加载项目的 skills，而且只有在你信任该仓库之后才会加载：请在其中运行一次 `hermes skills trust`。更早的版本不会读取任何项目文件夹。仅同步文件并不会启用发现功能，`hermes skills list` 也不会提示它跳过了哪些 skill。当项目不是 Git 根目录，或它读取的 Hermes 主目录（`HERMES_HOME` 或 `~/.hermes`）未信任该项目或关闭了项目发现功能时，`skillshare doctor -p` 会发出警告。参见 [Hermes 的项目本地 skills 文档](https://hermesagent.com/docs/user-guide/features/skills)。
+
+由于 Hermes 会读取这两个文件夹，同时配置了 `hermes` 和 `universal` target 的项目会把每个 skill 交给它两次，这时 Hermes 1.1.2 两份副本都不会列出。`skillshare doctor -p` 会报告这种重叠。请只保留这两个 target 中的一个：对另一个运行 `skillshare target remove <name> -p`，然后删除它留在该 target 文件夹中的 skills，因为移除 target 会保留其文件。如果只有 `hermes` target，`sync -p` 还会清除 skillshare 留在 `.agents/skills` 中的 skills。
+
 ## JCode
 
 JCode 还会读取全局的 `~/.agents/skills`，以及项目中的 `.agents/skills` 和 `.claude/skills`，因此重叠检查按此处理。这些文件夹中有同名 skill 时，JCode 只会加载其中一个。skillshare 不会跟随 JCode 用于沙盒运行的 `JCODE_HOME`。它会把 JCode 自己的文件夹移到 `$JCODE_HOME/skills`，把上面的全局文件夹移到 `$JCODE_HOME/external/.agents/skills`；如果你设置了它，请为 `jcode` target 指定明确的 skills 路径，此时 JCode 的重叠检查结果并不准确。
@@ -285,22 +328,33 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `opencode` | `opencode` | 全部 |
 | `zed` | `zed` | Linux |
 
-请使用与该工具相同的 `XDG_CONFIG_HOME` 和下面的文件夹变量运行 skillshare。skillshare 会保留以下 `~/.config` 路径：尚未确认会移动 skills 文件夹的 Amp 和 Devin、不会移动的 Kimi 和 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路径是该 target 的 `~/.config` 默认路径，它也会一起移动；其他路径保持你设置的位置。在设置了这些变量中的任何一个时通过 `skillshare init`、`target add` 或 dashboard 添加 target，保存的是默认路径而不是变量所指的文件夹，因此该 target 会继续跟随该变量。下一次 sync 会在新文件夹中链接 skills，旧文件夹保持原样。
+请使用与该工具相同的 `XDG_CONFIG_HOME` 和下面的文件夹变量运行 skillshare。skillshare 会保留以下 `~/.config` 路径：尚未确认会移动 skills 文件夹的 Amp 和 Devin、不会移动的 Kimi 和 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路径是该 target 的 `~/.config` 默认路径，它也会一起移动；其他路径保持你设置的位置。在设置了这些变量中的任何一个时通过 `skillshare init`、`target add` 或 dashboard 添加 target，保存的是默认路径而不是变量所指的文件夹，因此该 target 会继续跟随该变量。下一次 sync 会在新文件夹中链接 skills，旧文件夹保持原样。在 symlink 模式下，sync 会先备份新文件夹中已有的 skills，再把它们移入 source，因此所有 target 都会得到这些 skills。已写入旧文件夹的指令和记忆说明也会保留；要移除它们，请在未设置该变量的情况下打开 dashboard。
 
 ### 各工具自己的文件夹变量 {#tool-folder-variables}
 
-其中一些工具还会读取自己的变量，用它取代该文件夹，优先于 `XDG_CONFIG_HOME`。当它是绝对路径时，skillshare 会遵循它。Goose 会忽略相对路径的值，其他工具则从各自的启动位置解析相对路径，而 skillshare 无法得知该位置，因此请使用绝对路径：
+许多工具会读取自己的变量来指定自己的文件夹。对于上面的工具，它优先于 `XDG_CONFIG_HOME`。当它是绝对路径时，skillshare 会遵循它。Goose 会忽略相对路径的值，Freebuff 和 Letta Code 会拒绝，其他工具则从各自的启动位置解析相对路径，而 skillshare 无法得知该位置，因此请使用绝对路径：
 
 | 变量 | Target | 移动的内容 |
 |----------|--------|------------|
+| `CLAUDE_CONFIG_DIR` | `claude` | skills、agents、`CLAUDE.md` 和 rules 放入变量所指的文件夹，而不是 `~/.claude` |
+| `CODEX_HOME` | `codex` | `AGENTS.md` 和扫描的 `~/.codex/skills` 放入变量所指的文件夹。skills 保留在 `~/.agents/skills`，Codex 仍会读取该文件夹 |
+| `COPILOT_HOME` | `copilot` | skills、agents 和 `copilot-instructions.md` 放入变量所指的文件夹，而不是 `~/.copilot` |
+| `GROK_HOME` | `grok` | skills、`AGENTS.md` 和 rules 放入变量所指的文件夹，而不是 `~/.grok` |
+| `HERMES_HOME` | `hermes` | skills 放入变量所指的文件夹，而不是 `~/.hermes` |
+| `KIMI_CODE_HOME` | `kimi-code` | skills 和 `AGENTS.md` 放入变量所指的文件夹，而不是 `~/.kimi-code` |
+| `CONTINUE_GLOBAL_DIR` | `continue` | skills 放入变量所指的文件夹，而不是 `~/.continue` |
+| `LETTA_CONFIG_DIR` | `letta` | skills 放入变量所指的文件夹，而不是 `~/.letta` |
+| `VIBE_HOME` | `vibe` | skills 和 `AGENTS.md` 放入变量所指的文件夹，而不是 `~/.vibe` |
 | `OPENCODE_CONFIG_DIR` | `opencode` | skills、agents 和 `AGENTS.md` 放入变量所指的文件夹，而不是 `~/.config/opencode` |
+| `PI_CODING_AGENT_DIR` | `pi`、`omp` | skills、`AGENTS.md` 和 `APPEND_SYSTEM.md` 放入变量所指的文件夹，而不是 `~/.pi/agent` 和 `~/.omp/agent`。两个工具都读取这个变量，因此两个 target 都开启时，它们[共用该文件夹](#oh-my-pi-omp) |
 | `KILO_CONFIG_DIR` | `kilocode` | `AGENTS.md` 放入变量所指的文件夹。skills 保留在 `~/.kilo/skills`，Kilo 仍会读取该文件夹 |
+| `FREEBUFF_CONFIG_DIR` | `freebuff` | 仅改变检测目录，skills 仍在 `~/.agents/skills` |
 | `GOOSE_PATH_ROOT` | `goose` | `.goosehints` 和扫描的 `~/.config/goose/skills` 放入 `<GOOSE_PATH_ROOT>/config`，在所有平台上都是如此。skills 保留在 `~/.agents/skills` |
 | `CRUSH_SKILLS_DIR` | `crush` | skills 放入变量所指的文件夹，该路径可以以 `~` 或 `$HOME` 等变量开头。Crush 不会读取其他全局 skills 文件夹 |
 
 未设置 `CRUSH_SKILLS_DIR` 时，Crush 的 `options.global_skills_paths` 设置也会取代它的默认 skills 文件夹。skillshare 会从 Crush 无论在哪里启动都会读取的配置中读取该设置：非 Windows 系统上的 `/etc/crush/crush.json`、全局 `crush.json` 和 `crushrc`（设置了 `CRUSH_GLOBAL_CONFIG` 时位于该文件夹中）、Crush 数据文件夹（`CRUSH_GLOBAL_DATA`，否则为 `XDG_DATA_HOME/crush`，再否则为 `~/.local/share/crush`，在 Windows 上则为 `%LOCALAPPDATA%\crush`）中的 `crush.json`，以及全局 `plugins` 文件夹中的脚本。如果列表包含 Crush 自己的 skills 文件夹（`~/.config/crush/skills`，或位于 `XDG_CONFIG_HOME` 下），skills 会放入该文件夹，否则放入列出的第一个文件夹。skillshare 不会运行 `crushrc` 或 plugin。它只读取它们位于任何可能 `exit` 或 `return` 的行之前、最外层的普通 `option global-skill-path` 行。其他行都会跳过，例如位于条件、循环或函数中的行，或文件夹需要运行命令、或用到脚本自己设置的变量的行；无法解析的脚本也会跳过。当这样的行设置了文件夹时，请在 target 上设置明确的 `skills` 路径。项目自己的 `crush.json`、`crushrc` 和 plugin 只在 Crush 从该项目启动时生效，因此不会移动 target。如果其中某一项设置了该列表，请把 target 的文件夹也加进去，否则 Crush 在该项目中读不到你的 skills。
 
-当 `OPENCODE_CONFIG_DIR` 指向某个 [OpenCode 账号](configuration.md#agent-config-dir)的 `config_dir` 时，该 shell 属于那个账号，因此普通 `opencode` target 仍使用 OpenCode 自己的文件夹。
+当 `CLAUDE_CONFIG_DIR`、`CODEX_HOME` 或 `OPENCODE_CONFIG_DIR` 指向该工具某个[账号](configuration.md#agent-config-dir)的 `config_dir` 时，该 shell 属于那个账号，因此普通 `claude`、`codex` 或 `opencode` target 仍使用该工具自己的文件夹。`PI_CODING_AGENT_DIR` 也是如此：当它指向 Pi 或 OMP 的某个账号时，`pi` 和 `omp` 都仍使用各自的文件夹。
 
 ## 别名
 
@@ -320,6 +374,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `deep-agents` | `deepagents` | 带连字符的变体 |
 | `factory` | `droid` | 品牌 / 配置目录名 |
 | `forge-code` | `forgecode` | 带连字符的变体 |
+| `codebuff` | `freebuff` | Codebuff |
 | `gemini-cli` | `gemini` | 带 CLI 后缀 |
 | `github-copilot` | `copilot` | 完整产品名称 |
 | `iflow-cli` | `iflow` | 带 CLI 后缀 |
@@ -334,14 +389,14 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `tabnine-cli` | `tabnine` | 带 CLI 后缀 |
 | `zenflow` | `zencoder` | 完整产品名称 |
 
-在所有命令中，你可以使用别名或规范名称：
+选择技能目标时可使用别名或规范名称。以下两条项目命令效果相同。
 
 ```bash
-skillshare target add claude           # 规范名称
-skillshare target add claude-code      # 别名——效果相同
+skillshare target add -p claude           # 规范名称
+skillshare target add -p claude-code      # 别名——效果相同
 ```
 
-别名会被自动解析。配置文件和状态输出中使用的是规范名称。
+新增目标会保存规范名称。现有配置文件中完全匹配的名称优先。MCP 也会优先使用自己的客户端 ID，因此 `factory` 在 MCP 中代表 Factory，在技能目标中则代表 `droid`。
 
 ---
 

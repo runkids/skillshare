@@ -201,6 +201,7 @@ func TestHandleBatchMove_RejectsMalformedRequests(t *testing.T) {
 		{"no names", map[string]any{"names": []string{}, "dest": "grp"}, "invalid_body"},
 		{"agent kind", map[string]any{"names": []string{"demo"}, "dest": "grp", "kind": "agent"}, "unsupported_kind"},
 		{"empty dest", map[string]any{"names": []string{"demo"}, "dest": ""}, "invalid_dest"},
+		{"absolute path matching a skill", map[string]any{"names": []string{"demo"}, "dest": "/demo"}, "invalid_dest"},
 		{"dest outside the source", map[string]any{"names": []string{"demo"}, "dest": "../out"}, "invalid_dest"},
 	}
 	for _, c := range cases {
@@ -294,8 +295,11 @@ func TestHandleBatchMove_ReportsReconcileFailure(t *testing.T) {
 	addSkill(t, skills, "demo")
 	s.skillsStore = install.NewMetadataStore()
 	s.skillsStore.Set("demo", &install.MetadataEntry{Source: "github.com/user/repo/demo"})
-	// A directory where config.yaml belongs: the group change cannot be saved.
-	if err := os.MkdirAll(filepath.Join(root, ".skillshare", "config.yaml"), 0o755); err != nil {
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	// A directory where the lockfile belongs: its pins cannot follow the move.
+	if err := os.MkdirAll(filepath.Join(root, ".skillshare", install.LockFileName), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -334,5 +338,18 @@ func TestHandleBatchMove_RefusesABundleSkill(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(src, "owned", "SKILL.md")); err != nil {
 		t.Errorf("the refused move touched the skill: %v", err)
+	}
+}
+
+func TestHandleBatchMove_ProjectDeclaredDestination(t *testing.T) {
+	s, _ := newProjectTargetServer(t, []config.ProjectTargetEntry{{Name: "claude"}})
+	s.projectCfg.Skills = []config.SkillEntry{{Name: "demo", Group: "grp", Source: "github.com/user/repo/demo"}}
+	if err := s.projectCfg.Save(s.projectRoot); err != nil {
+		t.Fatal(err)
+	}
+	addSkill(t, s.cfg.Source, "demo")
+	rr, resp := postMove(t, s, map[string]any{"names": []string{"demo"}, "dest": "grp", "dryRun": true})
+	if len(resp.Results) != 1 || resp.Results[0].Success || resp.Results[0].ErrorCode != "dest_declared" {
+		t.Fatal(rr.Body.String())
 	}
 }

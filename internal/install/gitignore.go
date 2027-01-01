@@ -3,8 +3,10 @@ package install
 import (
 	"bufio"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -68,6 +70,81 @@ func UpdateGitIgnoreFiles(dir string, entries []string) error {
 		normalized = append(normalized, strings.ReplaceAll(entry, "\\", "/"))
 	}
 	return addGitIgnoreEntries(dir, normalized)
+}
+
+var gitignoreLiteralReplacer = strings.NewReplacer(
+	`\`, `\\`,
+	`*`, `\*`,
+	`?`, `\?`,
+	`[`, `\[`,
+	`]`, `\]`,
+	` `, `\ `,
+)
+
+// GitignoreLiteralPattern returns an anchored .gitignore pattern without a
+// trailing slash for the relative path rel. Unlike a directory-only rule
+// ending in "/", it matches both symlinks and directories at that exact path,
+// and escapes gitignore metacharacters so literal names are ignored reliably.
+func GitignoreLiteralPattern(rel string) string {
+	rel = strings.ReplaceAll(rel, `\`, `/`)
+	rel = strings.TrimPrefix(strings.TrimSuffix(rel, "/"), "/")
+	if rel == "" {
+		return ""
+	}
+	return "/" + gitignoreLiteralReplacer.Replace(rel)
+}
+
+// UpdateGitIgnoreLink adds an anchored literal entry without a trailing slash
+// to the managed .gitignore block in dir, so Git ignores a symlink (or
+// directory) at that path. If a managed directory-only entry (".../") already
+// exists for the same path, it is upgraded in place because a trailing slash
+// does not ignore symlinks in Git.
+func UpdateGitIgnoreLink(dir, entry string) error {
+	if strings.ContainsAny(entry, "\r\n") {
+		return fmt.Errorf("a path containing a line break cannot be ignored")
+	}
+	pattern := GitignoreLiteralPattern(entry)
+	if pattern == "" {
+		return nil
+	}
+	gitignorePath := filepath.Join(dir, ".gitignore")
+
+	lines, err := readGitignoreLines(gitignorePath)
+	if err != nil {
+		return err
+	}
+
+	lines, startIdx, endIdx := ensureMarkerBlock(lines)
+	key := gitignoreKey(pattern)
+	needsEscape := strings.ContainsAny(key, `*?[]\`) || strings.HasSuffix(key, " ")
+
+	replaced := false
+	for i := startIdx + 1; i < endIdx; i++ {
+		if gitignoreKey(lines[i]) != key {
+			continue
+		}
+		trimmed := trimUnescapedSpace(lines[i])
+		if trimmed == pattern {
+			return nil
+		}
+		if !strings.HasSuffix(trimmed, "/") && !needsEscape && !strings.HasPrefix(trimmed, "#") && !strings.HasPrefix(trimmed, "!") {
+			// Keep an existing non-directory rule (e.g. unanchored "skills/_team")
+			// so older versions do not flip it back and forth.
+			return nil
+		}
+		lines[i] = pattern
+		replaced = true
+	}
+	if replaced {
+		return writeGitignoreLines(gitignorePath, lines)
+	}
+
+	updated := make([]string, 0, len(lines)+1)
+	updated = append(updated, lines[:endIdx]...)
+	updated = append(updated, pattern)
+	updated = append(updated, lines[endIdx:]...)
+
+	return writeGitignoreLines(gitignorePath, updated)
 }
 
 // addGitIgnoreEntries is the shared implementation for adding entries to .gitignore.
@@ -208,6 +285,42 @@ func RemoveFromGitIgnoreBatch(dir string, entries []string) (int, error) {
 	return removed, nil
 }
 
+// MoveGitIgnoreEntries renames managed .gitignore entries, a map of old to new
+// path: what moved away is not ignored any more, and what was ignored stays so.
+func MoveGitIgnoreEntries(dir string, moved map[string]string) error {
+	var renamed []string
+	for _, from := range slices.Sorted(maps.Keys(moved)) {
+		removed, err := RemoveFromGitIgnore(dir, from)
+		if err != nil {
+			return err
+		}
+		if removed {
+			renamed = append(renamed, moved[from])
+		}
+	}
+	return UpdateGitIgnoreBatch(dir, renamed)
+}
+
+// ManagedGitIgnoreEntries lists the paths in the managed block of dir's
+// .gitignore, without leading or trailing slashes.
+func ManagedGitIgnoreEntries(dir string) ([]string, error) {
+	lines, err := readGitignoreLines(filepath.Join(dir, ".gitignore"))
+	if err != nil {
+		return nil, err
+	}
+	start, end := findMarkerBlock(lines)
+	if start == -1 || end == -1 {
+		return nil, nil
+	}
+	var entries []string
+	for _, line := range lines[start+1 : end] {
+		if key := gitignoreKey(line); key != "" {
+			entries = append(entries, key)
+		}
+	}
+	return entries, nil
+}
+
 // GitignoreContains checks if an entry exists in .gitignore (with or without trailing slash).
 func GitignoreContains(path, entry string) (bool, error) {
 	f, err := os.Open(path)
@@ -305,7 +418,114 @@ func containsGitignoreEntry(lines []string, entry string) bool {
 
 // gitignoreKey is the path an entry names, so one path has one entry: a
 // leading slash only anchors it (older versions wrote "logs/", newer ones
-// "/logs/") and a trailing slash only marks a directory.
+// "/logs/"), a trailing slash only marks a directory, and backslash escapes
+// (such as "\ " or "\*") refer to their literal characters.
 func gitignoreKey(entry string) string {
-	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(entry), "/"), "/")
+	s := unescapeGitignore(trimUnescapedSpace(entry))
+	return strings.TrimSuffix(strings.TrimPrefix(s, "/"), "/")
+}
+
+// trimUnescapedSpace trims ASCII whitespace from s while preserving trailing
+// spaces escaped by a preceding backslash (as in gitignore's "\ ").
+func trimUnescapedSpace(s string) string {
+	s = strings.TrimLeft(s, " \t\r\n")
+	for len(s) > 0 {
+		last := s[len(s)-1]
+		if last != ' ' && last != '\t' && last != '\r' && last != '\n' {
+			break
+		}
+		bs := 0
+		for i := len(s) - 2; i >= 0 && s[i] == '\\'; i-- {
+			bs++
+		}
+		if bs%2 == 1 {
+			break
+		}
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
+func unescapeGitignore(s string) string {
+	if !strings.ContainsRune(s, '\\') {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) {
+			i++
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+// MergeManagedGitignore combines tracked paths and lets Git merge the user's
+// rules. Missing or ambiguous markers on either side require manual review.
+func MergeManagedGitignore(base, ours, theirs []byte) ([]byte, bool) {
+	type block struct {
+		lines      []string
+		start, end int
+	}
+	var blocks [3]block
+	for i, data := range [][]byte{base, ours, theirs} {
+		text := string(data)
+		if strings.ContainsRune(text, 0) {
+			return nil, false
+		}
+		lines := strings.Split(text, "\n")
+		start, end := findMarkerBlock(lines)
+		if i == 0 && !strings.Contains(text, gitignoreMarkerStart) && !strings.Contains(text, gitignoreMarkerEnd) {
+			// Both machines appended their first block. Give Git the same
+			// insertion point so a one-sided user edit can merge cleanly.
+			for len(lines) > 0 && lines[len(lines)-1] == "" {
+				lines = lines[:len(lines)-1]
+			}
+			lines, start, end = ensureMarkerBlock(lines)
+			lines = append(lines, "")
+			text = strings.Join(lines, "\n")
+		}
+		if start < 0 || end < 0 || strings.Count(text, gitignoreMarkerStart) != 1 || strings.Count(text, gitignoreMarkerEnd) != 1 {
+			return nil, false
+		}
+		blocks[i] = block{lines, start, end}
+	}
+
+	// Retain additions from either machine, but don't resurrect a path
+	// removed from the common ancestor by an uninstall.
+	var entries []string
+	var present [3]map[string]bool
+	for i, b := range blocks {
+		present[i] = make(map[string]bool)
+		for _, line := range b.lines[b.start+1 : b.end] {
+			key := strings.TrimSuffix(line, "\r")
+			if i != 0 && !present[1][key] && !present[2][key] {
+				entries = append(entries, key)
+			}
+			present[i][key] = true
+		}
+	}
+	var merged []string
+	for _, line := range entries {
+		if !present[0][line] || (present[1][line] && present[2][line]) {
+			merged = append(merged, line)
+		}
+	}
+
+	// Give Git identical blocks so only changes outside them can conflict.
+	var versions [3][]byte
+	for i, b := range blocks {
+		lines := append([]string{}, b.lines[:b.start+1]...)
+		for _, line := range merged {
+			if strings.HasSuffix(b.lines[b.start], "\r") {
+				line += "\r"
+			}
+			lines = append(lines, line)
+		}
+		lines = append(lines, b.lines[b.end:]...)
+		versions[i] = []byte(strings.Join(lines, "\n"))
+	}
+	data, conflict, err := mergeFile(versions[0], versions[1], versions[2])
+	return data, err == nil && !conflict
 }

@@ -14,6 +14,7 @@ import (
 
 func TestTrackedAgentCategoriesRemainOrdinarySkills(t *testing.T) {
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	for _, category := range []string{"agents", "continue", "pi", "warp", "factory", "copilot"} {
 		writeSkillMD(t, filepath.Join(src, "_repo/skills", category, category+"-planner"), "# Instructions")
 	}
@@ -46,6 +47,7 @@ func TestTrackedVariantsSharedFolder(t *testing.T) {
 	for _, mode := range []string{"merge", "copy"} {
 		t.Run(mode, func(t *testing.T) {
 			src, dest := t.TempDir(), t.TempDir()
+			markTrackedRepo(t, src, "_repo")
 			for _, agent := range []string{"claude", "codex"} {
 				writeSkillMD(t, filepath.Join(src, "_repo/skills", agent, "fix"), "# Instructions for "+agent)
 			}
@@ -78,6 +80,7 @@ func TestTrackedVariantsSharedFolder(t *testing.T) {
 
 func TestTrackedVariantsRouteAndPreserveBytes(t *testing.T) {
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	for _, agent := range []string{"claude-code", "codex"} {
 		for _, name := range []string{"fix", "review/fix"} {
 			writeSkillMD(t, filepath.Join(src, "_repo/internal/skills", agent, name), "---\nname: fix\ndescription: Review changes\n---\nInstructions for "+agent+"\n")
@@ -128,6 +131,7 @@ func TestTrackedVariantsRouteAndPreserveBytes(t *testing.T) {
 
 func TestTrackedVariantRoutingPrecedence(t *testing.T) {
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	paths := []string{"_repo/claude/skills/codex/inferred", "_repo/skills/codex/explicit", "_repo/skills/codex/all", "_repo/skills/codex/override"}
 	for _, path := range paths {
 		// A second canonical agent distinguishes this family from a category.
@@ -178,6 +182,7 @@ func TestTrackedVariantRoutingPrecedence(t *testing.T) {
 
 func TestTrackedVariantAliasAmbiguity(t *testing.T) {
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	for _, agent := range []string{"claude", "claude-code", "codex"} {
 		writeSkillMD(t, filepath.Join(src, "_repo/skills", agent, "fix"), "# Instructions")
 	}
@@ -238,6 +243,7 @@ func TestTrackedVariantCountsKeepRepositoryPrefixAndSuffix(t *testing.T) {
 
 func TestTrackedVariantIgnoresAndPhysicalContext(t *testing.T) {
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	for _, path := range []string{"_repo/skills/claude/fix", "_repo/skills/codex/fix", "_repo/skills/claude/hidden", "_repo/skills/codex/hidden"} {
 		writeSkillMD(t, filepath.Join(src, path), "---\nname: fix\ndescription: Review changes\n---\n# Instructions")
 	}
@@ -281,6 +287,7 @@ func TestTrackedVariantUpgradeDisclosesPrunedEntries(t *testing.T) {
 	for _, mode := range []string{"merge", "copy"} {
 		t.Run(mode, func(t *testing.T) {
 			src := t.TempDir()
+			markTrackedRepo(t, src, "_repo")
 			store := install.NewMetadataStore()
 			for _, agent := range []string{"claude", "codex"} {
 				rel := "_repo/skills/" + agent + "/fix"
@@ -346,6 +353,7 @@ func TestTrackedVariantAmbiguousPruneExplainsRemoval(t *testing.T) {
 	for _, mode := range []string{"merge", "copy"} {
 		t.Run(mode, func(t *testing.T) {
 			src := t.TempDir()
+			markTrackedRepo(t, src, "_repo")
 			for _, agent := range []string{"claude", "codex"} {
 				writeSkillMD(t, filepath.Join(src, "_repo/skills", agent, "fix"), "# Instructions")
 			}
@@ -372,6 +380,7 @@ func TestTrackedVariantAmbiguousPruneExplainsRemoval(t *testing.T) {
 
 func TestNestedAgentNamedSkillsRemainOrdinary(t *testing.T) {
 	src := t.TempDir()
+	markTrackedRepo(t, src, "_repo")
 	for _, agent := range []string{"codex", "gemini"} {
 		writeSkillMD(t, filepath.Join(src, "_repo/skills", agent), "# Parent skill")
 		writeSkillMD(t, filepath.Join(src, "_repo/skills", agent, "review"), "# Nested skill")

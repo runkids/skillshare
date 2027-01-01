@@ -7,14 +7,33 @@ description: Reference for skillshare hooks, which manages named hooks and syncs
 
 Manage named hooks and synchronize each receiving Agent's or Git's native configuration.
 Use the dashboard's **Hooks** page to add, edit, import, enable or disable entries,
-then preview before syncing. Hooks also appear in destination **Targets** and
+then preview before syncing. It draws every hook it finds, managed or not, as lines from
+the moment that starts it, through the program or Skillshare hook, to the Agent that runs it:
+
+- A solid line runs now, a dashed line waits for a sync, and a line that ends in a cross
+  runs a script file that is not on this computer.
+- Select a program or hook to see where it runs, read its command and scripts, or edit or
+  remove it. Select a moment or an Agent to see only its hooks.
+- **Play a conversation** steps through the moments and shows which hooks run at each.
+- **Who writes hooks** lists the programs that write their own hooks, and when Skillshare
+  first saw each one. There, or in a program's panel, hide it from the page or
+  [block it](#blocked).
+
+Run counts cover the last 7 days and come from Claude's own session records, the only ones
+that hold hook runs, and only for some moments. A narrow window lists the hooks by moment
+instead. Hooks also appear in destination **Targets** and
 **Projects**, **Sync**, and **Settings → Backups**. The **Hooks** page works only
 when the browser opens the dashboard by `localhost`, an IP address or a trusted
 origin; see [Reverse Proxy](/docs/reference/commands/ui#reverse-proxy).
 
-The hook dialog lists its sections on the left, each with what it holds now:
-**Name and description**, **Targets**, then one per ticked target for what it
-runs. While a command target is empty and another ticked target has commands,
+**Add hook** starts from an example or a blank form and asks when it runs, what it runs
+and in which Agents, with a preview of the conversation and of the text sync writes.
+**Let an AI write it** gives you a prompt to paste into any AI, then reads its answer into
+the form; nothing runs until you save and sync. **Paste existing settings** reads hooks
+copied from elsewhere, settings or code.
+
+**Full editor** has every field. Tick the targets on the right; the left shows what each one
+runs, with a tab per target once more than one is ticked. While a command target is empty and another ticked target has commands,
 it offers to copy them. If a `matcher` filter cannot carry over to the receiving
 target, the dialog names the affected events and offers to copy without those filters.
 Claude Code's `Interrupt` filter matches the source (`user`, `session`, or
@@ -52,6 +71,9 @@ skillshare hooks restore BACKUP_ID
 skillshare hooks external
 skillshare hooks external add --command '*/moshi-hook *' --dry-run
 skillshare hooks external remove --file 'moshi-hooks*'
+skillshare hooks blocked
+skillshare hooks blocked add --command '*/pane-status.sh *' --dry-run
+skillshare hooks blocked remove --command '*/pane-status.sh *'
 ```
 
 Without a subcommand, `hooks` lists entries. `add` and `edit` read an Entry JSON
@@ -70,17 +92,18 @@ retiring it. Import only reads configuration or code and never runs it.
 `hooks list` also shows sources an Agent loads that import never reads: Codex
 inline `[hooks]` tables in `config.toml`, OMP's `hooks/pre` and `hooks/post`,
 Droid's legacy `hooks/hooks.json`, Claude's `settings.local.json` in a project,
-the managed file Muse's `managed_hooks_path` names, and Git config hooks. They show as `left as is` instead of `not managed`, carry
+the managed file Muse's `managed_hooks_path` names, Pi Roam plugin folders with a hook in
+`worker.ts` or `src/worker.ts` (`.tsx` too), and Git config hooks. They show as `left as is` instead of `not managed`, carry
 `"importable": false` in `--json`, and appear in the dashboard without a Review
 button.
 
-The dashboard's **Hooks in targets** dialog opens with no hook selected; tick the ones to
-import. It can also edit or remove a hook in its Agent's
+The dashboard's **Hooks in targets** dialog, under **Who writes hooks** when there are hooks or
+ignore rules to list, opens with no hook selected; tick the ones to import. It can also edit or remove a hook in its Agent's
 settings file without importing it. This works for every Agent whose hooks are
 configuration: events in one settings file (Claude, Codex, Gemini, Cursor, Qwen,
 Muse, and Droid's `hooks.json`), an Antigravity named block, or a Copilot hooks file,
 where removing the hook deletes that file. Hooks that are code (Pi, Oh My Pi,
-Amp, OpenCode) must be imported first. The dialog shows the file diff before
+Amp, OpenCode) must be imported first; a Pi Roam plugin folder is only shown. The dialog shows the file diff before
 anything is written and backs the file up; the hook stays unmanaged.
 
 Add, edit, import, enable, disable and remove save source only unless `--sync`
@@ -124,7 +147,7 @@ skillshare hooks remove check --keep-files
 This removes `check` from the source and forgets which native registrations and
 files Skillshare wrote for it. No Agent file changes. From then on those entries
 are yours: sync neither removes nor updates them, and `hooks import` offers them
-again. `--keep-files` cannot be combined with `--sync`. The dashboard's remove
+again, except a Pi Roam plugin folder. `--keep-files` cannot be combined with `--sync`. The dashboard's remove
 dialog offers it as **Stop managing**, on the Hooks page and in a project's
 **Hooks** tab. **Remove from source only** is different: the next sync deletes
 the hook's entries from the Agent files.
@@ -167,13 +190,13 @@ the rule matches; a hook that also has a prompt or HTTP handler stays unmanaged.
 For Copilot, both `bash` and `powershell` must match, and a hooks file counts only
 when every hook in it matches, since it is imported whole. A `file` rule matches the
 name of a code file (Pi, Oh My Pi, Amp, OpenCode), an OpenCode v2 package folder,
-or a Copilot hooks file, not a path. `moshi-hooks*.ts` matches only `.ts` files;
+a Pi Roam plugin folder or a Copilot hooks file, not a path. `moshi-hooks*.ts` matches only `.ts` files;
 `moshi-hooks*` also matches a folder such as `moshi-hooks-tui`.
 
 Matching hooks show as `external` in `hooks list`, without `!`. `--json` lists
 them under `external` instead of `unmanaged`; a settings-file entry there also
-lists, under `commands`, the commands a rule matched in each event. The dashboard
-leaves them out of its notice. `hooks import` does not offer them. To import such a file anyway,
+lists, under `commands`, the commands a rule matched in each event. The dashboard's Hooks page
+does not draw them. `hooks import` does not offer them. To import such a file anyway,
 name it: `hooks import moshi-hooks --from omp`. For a settings file, name
 the event's candidate, such as `claude-stop`. This works only when every
 unmanaged hook of that event matches a rule; otherwise that name is the candidate
@@ -189,8 +212,51 @@ eye-off button on a hook) opens a dialog with the hook's Agent, file and
 commands, and a suggested rule: the tool's file name, or its program in any
 folder with any arguments. When an event runs several commands, you pick the
 one to ignore. The dialog lists every hook the rule would ignore before you add
-it, and adding saves it to the config at once. **Ignored hooks** lists the
+it, and adding saves it to the config at once. On the Hooks page, **Hide on this page**
+adds the same kind of rule for a whole program. **Ignored hooks** lists the
 rules with the hooks each one ignores; removing a rule asks first.
+
+## Keep a tool's hooks out {#blocked}
+
+Some tools add their hooks back every time they start or update. A rule in
+`hooks.blocked` makes each sync take them out again:
+
+```yaml
+hooks:
+  blocked:
+    - command: '*/pane-status.sh *'   # hooks in a settings file, matched by command
+    - file: pane-status*              # hook files or folders, matched by name
+```
+
+```bash
+skillshare hooks blocked add --command '*/pane-status.sh *'   # lists what goes, then adds the rule
+skillshare hooks sync --dry-run                               # the full preview
+skillshare hooks sync                                         # removes them, with a backup of each file
+skillshare hooks blocked                                      # each rule with the hooks it matches now
+skillshare hooks blocked remove --command '*/pane-status.sh *'
+```
+
+Rules match in the same way as [`hooks.external`](#external), and `add` and `remove`
+take the same `--dry-run`, `--json`, `-g` and `-p`. Adding a rule changes only the
+config; the next sync removes the hooks. A hook that any Skillshare config manages is
+never removed by a rule. A hook that matches both lists is removed.
+
+In a group that runs several commands, only the matching ones go. Sync does not write
+through links, delete folders, or edit files it only reads, such as hooks written in Codex's
+`config.toml`. A matching hook there stays: `hooks blocked` lists it with the reason, and
+the sync preview shows it as `inactive`.
+
+Removing a rule does not bring the hooks back. Restore the file from its backup
+with `hooks restore`, or let the tool write them again.
+
+v0.38.10 and earlier do not know `hooks.blocked`. They report the hooks config as invalid,
+so update Skillshare on every machine that shares the config before you add a rule.
+
+In the dashboard, **Block** in a program's panel, or **Blocked** beside it under **Who writes
+hooks**, shows the files that change, then saves the rule and removes the hooks. **Unblock**,
+or **Allow** there, removes the rule.
+To remove hooks without a rule, use **Remove**: it backs up each file, and **Undo** opens
+that backup.
 
 ## Source fields
 
@@ -218,7 +284,7 @@ The file passed to `hooks add check --file check.yaml` contains only the Entry:
 `description`, `enabled` and `bindings`, without the `hooks.entries` wrapper.
 
 Skillshare writes the `hooks` section in indented block style, and each save
-unfolds entries an earlier edit left on one line. The **config.yaml** button on
+unfolds entries an earlier edit left on one line. The **Edit config.yaml** button on
 the Hooks page opens **Settings → Files** at the `hooks:` section. There,
 clicking a `hooks` key explains it in the right panel, and **Beautify** unfolds
 nested one-line sections while short lists such as `targets: [claude, codex]`
@@ -230,13 +296,13 @@ stay on one line.
 | `enabled` | Defaults to true; false retains the source and removes unchanged owned outputs on the next sync |
 | `bindings` | Map of native Agent IDs to bindings |
 | `bindings.AGENT.events` | Native event map for command/configuration Agents |
-| `bindings.AGENT.code` | Supplied native extension/plugin source for Pi, OMP, Amp or OpenCode |
+| `bindings.AGENT.code` | Supplied native extension/plugin source for Pi, Pi Roam, OMP, Amp or OpenCode |
 | `bindings.AGENT.codeFile` | Instead of `code`: a path, relative to the config's folder, whose contents are used as `code` |
 | `bindings.git.commands` | Named Git config hooks: `events`, `command`, optional `parallel` |
 | `bindings.AGENT.files` | Optional UTF-8 script files for command bindings, keyed by relative filename; a value is the contents or `{from: path}`, read like `codeFile` |
 
 Agent IDs are `claude`, `codex`, `gemini`, `copilot`, `cursor`, `droid`, `qwen`,
-`antigravity`, `muse`, `pi`, `omp`, `amp`, `opencode` and `git`. `factory` is accepted as an alias for
+`antigravity`, `muse`, `pi`, `pi-roam`, `omp`, `amp`, `opencode` and `git`. `factory` is accepted as an alias for
 `droid`, and `antigravity-cli` and `agy` for `antigravity`. A binding may also
 name an account target declared under `targets` in global mode.
 Keep event names, matchers, handler types, commands, timeout units and payloads
@@ -244,11 +310,11 @@ in each Agent's native format. Skillshare does not translate one Agent's
 runtime behavior into another's. Event names are checked against each command
 Agent's documented events: an unknown name, such as a misspelled `Stopp`, is a
 warning in previews and in the plan's `warnings`, never a sync blocker, because
-Agents add events over time. Pi, OMP, Amp and OpenCode code is not checked.
+Agents add events over time. Pi, Pi Roam, OMP, Amp and OpenCode code is not checked.
 
-Pi, OMP, Amp and OpenCode use their own extension/plugin APIs. Supply code matching
+Pi, Pi Roam, OMP, Amp and OpenCode use their own extension/plugin APIs. Supply code matching
 the installed Agent version, including its imports. Skillshare writes it to a
-dedicated `skillshare-NAME.ts` file (OpenCode v1), or an OpenCode v2 directory package, without generating a universal hook runtime.
+dedicated `skillshare-NAME.ts` file (OpenCode v1), an OpenCode v2 directory package or a [Pi Roam plugin folder](#pi-roam), without generating a universal hook runtime.
 
 Longer code and scripts can live in their own files, which a tsconfig, shellcheck or
 an editor can check. Use `codeFile` instead of `code`, and `{from: path}` instead of a
@@ -280,6 +346,102 @@ hooks:
           files:
             lint.sh: { from: hooks/lint.sh }
 ```
+
+### Scripts stored with a hook {#files}
+
+A command Agent's `files` are written to its `hooks/skillshare/<entry>/` folder.
+Write `{files}` in the command where that folder goes, and sync fills it in for each
+Agent and each machine:
+
+```yaml
+hooks:
+  entries:
+    lint:
+      bindings:
+        claude:
+          events:
+            PostToolUse:
+              - matcher: Edit|Write
+                hooks:
+                  - type: command
+                    command: sh {files}/lint.sh
+          files:
+            lint.sh: |
+              #!/bin/sh
+              npm run lint >&2 || exit 2
+```
+
+In a project, the path never names your machine: it starts from the Agent's own project
+variable such as `$CLAUDE_PROJECT_DIR`, from the repository root for Codex, or from the
+project folder. The file you commit works on every machine. `{files}` is replaced only in a binding that has `files`; a command that
+names the folder itself keeps working. For Git, see [Git hooks](#git-hooks).
+
+v0.38.10 and earlier replace `{files}` for Git only. Machines that share a config but run
+different versions rewrite such a command in turn, so update them all first.
+
+### Pi Roam code bindings {#pi-roam}
+
+Pi Roam (1.12 or later) runs hooks from plugins: a folder with a `plugin.json` and a
+`worker.ts` that adds a harness extension. Give the `worker.ts` as `bindings.pi-roam.code`
+and Skillshare writes the whole folder, `~/.config/pi/plugins/skillshare-NAME/`
+(`$XDG_CONFIG_HOME/pi/plugins/` on Linux when that variable is set):
+
+| File | Content |
+|---|---|
+| `worker.ts` | Your code, unchanged |
+| `plugin.json` | The plugin's name, title and description |
+| `plugin.ts` | Exports `hookPlugin`, the plugin's own name, for `worker.ts` to import |
+
+```yaml
+hooks:
+  entries:
+    no-rm-rf:
+      bindings:
+        pi-roam:
+          code: |
+            import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
+            import { defineExtension, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+            import { HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
+            import { hookPlugin } from "./plugin.ts";
+
+            const id = hookPlugin.id("hooks");
+
+            export default defineFacet((host) => {
+              contribute(host, id, (self) => {
+                self.contribute(HarnessPlugins, [
+                  defineExtension({
+                    name: id,
+                    hooks: [
+                      hook(ToolTask, {
+                        beforeTool: (call) =>
+                          call.name === "bash" && String(call.arguments.command).includes("rm -rf")
+                            ? { block: "rm -rf is not allowed" }
+                            : undefined,
+                      }),
+                    ],
+                  }),
+                ]);
+              });
+            });
+```
+
+Take ids from `hookPlugin`, as above: Pi Roam skips a plugin whose ids another plugin already uses.
+See its [harness guide](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md)
+for the other hooks.
+
+A running Pi Roam keeps the plugins it has loaded. After a sync, press **Apply** in Pi Roam or run
+`pi-roam apply`; Skillshare does not restart it or check that the code compiles. Pi Roam loads these
+plugins for the whole machine and has none per project, so the binding is refused in project mode,
+under `hooks.projects` and on an account.
+
+Every machine that shares this config needs a Skillshare release that knows `pi-roam`: an older one
+reports an unsupported Agent and syncs no hooks. To bring back a removed hook, add it again;
+each backup restores one file of the folder, not the whole plugin.
+
+Skillshare writes the `worker.ts` of a hook only. A plugin that also has a page, stored data or an
+approval prompt is a complete plugin: install it with
+[`plugin add`](./plugin.md#pi-roam). Plugin folders you made yourself appear in `hooks list` when
+their worker file adds a hook, and are never imported or removed.
 
 ### Oh My Pi code bindings {#omp}
 
@@ -318,6 +480,7 @@ you provide. Inspect the exact paths in the preview.
 | [Antigravity](https://antigravity.google/docs/hooks) | `~/.gemini/config/hooks.json` | `.agents/hooks.json` | Named hook blocks, one per hook |
 | [Muse Code](https://meta-models.github.io/muse-code-sdk/1.4/guides/extend/hooks/) | `$XDG_CONFIG_HOME/muse/settings.json` (default `~/.config/muse/…`) | `.muse/hooks.json` | `hooks` event map with matcher groups |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) | `~/.pi/agent/extensions/skillshare-NAME.ts` | `.pi/extensions/skillshare-NAME.ts` | Native extension code |
+| [Pi Roam](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/harness.md) | `~/.config/pi/plugins/skillshare-NAME/` (Linux: `$XDG_CONFIG_HOME/pi/plugins/…` when set) | none | Plugin folder with `worker.ts` (see above) |
 | [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v18.6.1/docs/extensions.md) | `~/.omp/agent/extensions/skillshare-NAME.ts` | `.omp/extensions/skillshare-NAME.ts` | Native OMP extension code |
 | [Amp](https://ampcode.com/docs/plugin-api) | `~/.config/amp/plugins/skillshare-NAME.ts` | `.amp/plugins/skillshare-NAME.ts` | Native plugin code |
 | [OpenCode](https://opencode.ai/docs/plugins/) | `~/.config/opencode/plugins/skillshare-NAME[.ts]` | `.opencode/plugins/skillshare-NAME[.ts]` | v1 file; v2 directory package (see below) |
@@ -416,7 +579,9 @@ sync never changes trust or executes a hook unless you pass `--trust`.
 Codex runs a user-level hook only after it is trusted, and keeps that trust in
 the same home's `config.toml` as `hooks.state."<hooks.json>:<event>:<group>:<handler>".trusted_hash`.
 The key is the hook's position, so a hook Skillshare adds or moves starts
-untrusted, and `codex exec` skips it.
+untrusted, and `codex exec` skips it. When a change moves other hooks, for
+example because you removed or reordered one before them, Skillshare warns that
+they need trust again.
 
 ```bash
 skillshare hooks sync --trust -g
@@ -541,6 +706,17 @@ operation while preserving unrelated later edits. Source definitions do not
 change during restore. `remove --keep-files` is refused for any Git binding:
 commands share one generated file, so detaching an entry is ambiguous.
 
+If you remove a linked worktree that set up Git hooks, those hooks can keep
+running in the repository's other checkouts, so `hooks list -p` and
+`hooks sync -p` there warn with the generated file and the missing config.
+Check that file, then delete it to stop the hooks, or keep them by declaring
+every one you want in an entry file and running
+`skillshare hooks add <name> -p --file <entry.yaml> --sync --replace`.
+The same warning appears when the config exists but cannot be seen from where
+you are, such as a worktree that is not mounted in a container. Leave the file
+alone then: deleting it stops the hooks in every checkout. If you moved the worktree or the
+repository, run `skillshare hooks sync <name> -p --replace` in its new place instead.
+
 Git config hooks coexist with hooks-directory scripts. Inspect existing
 `core.hooksPath` and hooks-directory registrations before migrating a tool;
 config hooks run before the hooks-directory hook and duplicates can run twice.
@@ -554,6 +730,8 @@ See the [Roborev recipe](../../how-to/recipes/git-hooks.md) for portable wrapper
 
 ## Projects, conflicts and recovery
 
+If a folder listed in `hooks.projects` is missing, sync warns with its path and skips it without creating it. Other projects and global entries still sync. When the folder returns, sync resumes managing its entries.
+
 In a global config, `hooks.projects` maps absolute project roots to an `entries`
 mapping using the same Entry format. Manage these in **Projects → Hooks**; **Stop managing hooks here**
 there takes the root out of `hooks.projects`, and the next sync removes the hooks
@@ -565,7 +743,12 @@ project Entry with a binding for each Agent.
 
 Sync preserves unrelated settings and unowned hooks. Matching content alone
 does not establish ownership. Modified owned outputs are conflicts, including
-on disable, remove and restore. Use the preview to inspect exact actions; an
+on disable, remove and restore. A group that also holds a command you added is a
+conflict even with `--replace`, since replacing the group would delete that
+command: move it into a group of its own. `--replace` recognizes a changed hook
+by its command, with the same matcher or in its old place. When no command
+matches, it adds the hook again and leaves the others, since one of them may be
+yours: remove an edited copy yourself. Use the preview to inspect exact actions; an
 explicit replacement applies only to the named entries, and the sync stays
 blocked while any other entry conflicts. When several hooks conflict, name them
 all: `skillshare hooks sync NAME1 NAME2 --replace`. In the dashboard's sync

@@ -77,4 +77,5 @@ func applyPolicyToSummary(s *auditRunSummary, opts auditOptions) {
 	s.PolicyProfile = opts.PolicyProfile
 	s.PolicyDedupe = opts.PolicyDedupe
 	s.PolicyAnalyzers = opts.PolicyAnalyzers
+	s.BuiltinRulesOff = opts.BuiltinRulesOff
 }

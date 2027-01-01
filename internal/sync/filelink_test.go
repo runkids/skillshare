@@ -75,7 +75,7 @@ func TestSyncAgents_MergeWithoutFileLinksKeepsLocalAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	PruneOrphanAgentLinks(tgt, src, agents, false)
+	PruneOrphanAgentLinks(tgt, src, agents, nil, false)
 
 	if readFile(t, filepath.Join(tgt, "tutor.md")) != "mine" || readFile(t, filepath.Join(tgt, "local.md")) != "local" || len(res.Skipped) != 1 {
 		t.Errorf("local agents changed; result = %+v", res)
@@ -87,7 +87,7 @@ func TestPruneOrphanAgentLinks_RemovesTrackedCopies(t *testing.T) {
 	src, tgt, agents := agentFixture(t)
 	SyncAgents(agents, src, tgt, "merge", false, false)
 
-	removed, _ := PruneOrphanAgentLinks(tgt, src, nil, false)
+	removed, _ := PruneOrphanAgentLinks(tgt, src, nil, nil, false)
 
 	if _, err := os.Stat(filepath.Join(tgt, "tutor.md")); len(removed) != 1 || !os.IsNotExist(err) {
 		t.Errorf("removed = %v, want the orphaned copy pruned", removed)
@@ -249,13 +249,13 @@ func TestSyncedExtensionOutputs_CountsTrackedRenamedOutputs(t *testing.T) {
 	if n := SyncedAgentCopies(tgt, agents); n != 0 {
 		t.Fatalf("source-name count = %d, want 0 (output is tutor.toml)", n)
 	}
-	if n := SyncedExtensionOutputs(tgt, agents); n != 1 {
+	if n := SyncedExtensionOutputs(tgt, spec, agents); n != 1 {
 		t.Fatalf("after sync = %d, want 1", n)
 	}
 
 	os.WriteFile(filepath.Join(tgt, "tutor.toml"), []byte("edited"), 0644)
 
-	if n := SyncedExtensionOutputs(tgt, agents); n != 0 {
+	if n := SyncedExtensionOutputs(tgt, spec, agents); n != 0 {
 		t.Errorf("edited output counted: %d, want 0", n)
 	}
 }
@@ -269,7 +269,7 @@ func TestSyncedExtensionOutputs_OneOutputPerAgent(t *testing.T) {
 	// A second agent flattening to the same name must not reuse the one output.
 	twins := append(agents, agents[0])
 
-	if n := SyncedExtensionOutputs(tgt, twins); n != 1 {
+	if n := SyncedExtensionOutputs(tgt, spec, twins); n != 1 {
 		t.Errorf("colliding agents = %d, want 1", n)
 	}
 }
@@ -283,13 +283,13 @@ func TestSyncedExtensionOutputs_ChangedSourceIsDrift(t *testing.T) {
 
 	os.WriteFile(agents[0].AbsPath, []byte("v2"), 0644)
 
-	if n := SyncedExtensionOutputs(tgt, agents); n != 0 {
+	if n := SyncedExtensionOutputs(tgt, spec, agents); n != 0 {
 		t.Fatalf("output of an old source counted: %d, want 0", n)
 	}
 	if _, err := SyncAgentsTransform(agents, src, tgt, "copy", spec, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if n := SyncedExtensionOutputs(tgt, agents); n != 1 {
+	if n := SyncedExtensionOutputs(tgt, spec, agents); n != 1 {
 		t.Errorf("after resync = %d, want 1", n)
 	}
 }
@@ -302,7 +302,7 @@ func TestSyncAgents_MergeWithoutFileLinksPreservesIdenticalLocalFile(t *testing.
 	if _, err := SyncAgents(agents, src, tgt, "merge", false, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PruneOrphanAgentLinks(tgt, src, nil, false); err != nil {
+	if _, err := PruneOrphanAgentLinks(tgt, src, nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(p); err != nil {
@@ -337,12 +337,12 @@ func TestCopyTracker_PruneOrphansContinuesAfterRemoveFailure(t *testing.T) {
 	os.WriteFile(filepath.Join(locked, "a.md"), []byte("a"), 0644)
 	os.WriteFile(filepath.Join(dir, "b.md"), []byte("b"), 0644)
 	tracker := loadCopyTracker(dir)
-	tracker.record(filepath.Join("locked", "a.md"))
-	tracker.record("b.md")
+	tracker.record(filepath.Join("locked", "a.md"), "")
+	tracker.record("b.md", "")
 	os.Chmod(locked, 0555)
 	t.Cleanup(func() { os.Chmod(locked, 0755) })
 
-	removed, err := tracker.pruneOrphans(nil, false)
+	removed, err := tracker.pruneOrphans(nil, nil, false)
 	if err == nil {
 		t.Error("expected an error for the locked copy")
 	}
@@ -356,12 +356,12 @@ func TestCopyTracker_PruneOrphansPreservesOwnershipOnRemoveFailure(t *testing.T)
 		t.Skip("requires a read-only proc file")
 	}
 	tracker := loadCopyTracker("/proc")
-	tracker.record("version")
+	tracker.record("version", "")
 	if !tracker.owns("version") {
 		t.Fatal("expected readable proc file")
 	}
 	tracker.changed = false
-	removed, err := tracker.pruneOrphans(nil, false)
+	removed, err := tracker.pruneOrphans(nil, nil, false)
 	if err == nil || !strings.Contains(err.Error(), "failed to remove orphaned copy version") {
 		t.Fatalf("expected removal error, got %v", err)
 	}
@@ -382,7 +382,7 @@ func TestCopyFallbackMissingManifestIsSyncedButUnowned(t *testing.T) {
 	if n := SyncedAgentCopies(tgt, agents); n != 1 {
 		t.Errorf("synced=%d", n)
 	}
-	PruneOrphanAgentLinks(tgt, src, nil, false)
+	PruneOrphanAgentLinks(tgt, src, nil, nil, false)
 	if got := readFile(t, filepath.Join(tgt, "tutor.md")); got != "v1" {
 		t.Fatal(got)
 	}
@@ -393,7 +393,7 @@ func TestCopyFallbackMissingManifestIsSyncedButUnowned(t *testing.T) {
 	if err != nil || extra.Synced != 0 || extra.Skipped != 1 || extra.Preserved != 1 {
 		t.Errorf("result=%+v err=%v", extra, err)
 	}
-	if status := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, ""); status != "synced" {
+	if status := CheckSyncStatus([]string{"a.md"}, src, tgt, "merge", false, nil); status != "synced" {
 		t.Errorf("status=%q", status)
 	}
 	os.Remove(filepath.Join(src, "a.md"))
@@ -410,7 +410,7 @@ func TestExtensionOutputStatus_ReportsOrphanOutputs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	synced, orphans := ExtensionOutputStatus(tgt, nil)
+	synced, orphans := ExtensionOutputStatus(tgt, spec, nil)
 
 	if len(synced) != 0 || len(orphans) != 1 || orphans[0] != "tutor.toml" {
 		t.Errorf("orphans = %v, want [tutor.toml]", orphans)
@@ -425,7 +425,7 @@ func TestExtensionOutputStatus_PlainCopyIsNotConverted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	synced, _ := ExtensionOutputStatus(tgt, agents)
+	synced, _ := ExtensionOutputStatus(tgt, &ExtensionSpec{}, agents)
 
 	if synced[0] {
 		t.Error("tracked plain copy tutor.md counted as a converted output")
@@ -477,7 +477,7 @@ func TestAgentCopyActions_ReadsManifestOnce(t *testing.T) {
 	mustWrite(t, filepath.Join(tgt, "edited.md"), "my own")
 
 	defer SetFileLinksForTest(true)()
-	action := AgentCopyActions("merge", tgt)
+	action := AgentCopyActions("merge", tgt, agents)
 	if err := RemoveManifest(tgt); err != nil {
 		t.Fatal(err)
 	}
@@ -485,5 +485,33 @@ func TestAgentCopyActions_ReadsManifestOnce(t *testing.T) {
 		if got := action(agents[i]); got != want {
 			t.Errorf("%s = %q, want %q", agents[i].FlatName, got, want)
 		}
+	}
+}
+
+func TestExtensionOutputStatus_ConfiguredName(t *testing.T) {
+	src, tgt, agents := agentFixture(t)
+	spec := &ExtensionSpec{Run: []string{"cat"}, Dir: src, Name: "id", OutputExt: "txt"}
+	if _, err := SyncAgentsTransform(agents, src, tgt, "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	spec.OutputExt = "md"
+	synced, orphans := ExtensionOutputStatus(tgt, spec, agents)
+	if synced[0] || len(orphans) != 1 || orphans[0] != "tutor.txt" {
+		t.Fatalf("changed suffix: synced=%v orphans=%v", synced, orphans)
+	}
+	spec.OutputExt = "agent.md"
+	if _, err := SyncAgentsTransform(agents, src, tgt, "copy", spec, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PruneOrphanAgentCopies(tgt, agents, spec.OutputExt, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	synced, orphans = ExtensionOutputStatus(tgt, spec, agents)
+	if !synced[0] || len(orphans) != 0 {
+		t.Fatalf("dotted suffix: synced=%v orphans=%v", synced, orphans)
+	}
+	synced, orphans = ExtensionOutputStatus(tgt, nil, agents)
+	if synced[0] || len(orphans) != 0 {
+		t.Fatalf("missing spec: synced=%v orphans=%v", synced, orphans)
 	}
 }
