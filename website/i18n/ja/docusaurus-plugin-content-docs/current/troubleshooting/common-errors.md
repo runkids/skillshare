@@ -30,6 +30,8 @@ skillshare init --source ~/my-skills
 
 **解決策:** メッセージに示されたファイルを開き、挙げられた各パスを絶対パスか `~/` で始まるパスに変更します。保存されていた相対パスの起点は、`init` を実行したフォルダーです。その後 `skillshare sync` を実行します。
 
+`symlink` モードでは、`sync` が `too many levels of symbolic links` で失敗することがあります。その場合は、メッセージに示されたリンク(`~/.claude/skills` など)を削除して、もう一度同期してください。
+
 ```yaml
 # 誤り: 現在のフォルダーによって変わる
 sources:

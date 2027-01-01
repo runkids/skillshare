@@ -30,6 +30,8 @@ skillshare init --source ~/my-skills
 
 **Solution:** 메시지에 표시된 파일을 열고, 나열된 각 경로를 절대 경로나 `~/`로 시작하는 경로로 바꾸세요. 저장된 상대 경로의 기준은 `init`을 실행했던 폴더입니다. 그런 다음 `skillshare sync`를 실행하세요.
 
+`symlink` 모드에서는 `sync`가 `too many levels of symbolic links` 오류로 계속 실패할 수 있습니다. 메시지에 표시된 링크(예: `~/.claude/skills`)를 삭제하고 다시 동기화하세요.
+
 ```yaml
 # 잘못됨: 현재 폴더에 따라 달라짐
 sources:

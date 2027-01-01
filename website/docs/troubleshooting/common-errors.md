@@ -31,6 +31,8 @@ skillshare init --source ~/my-skills
 
 **Solution:** Open the file the message names and change each path it lists to an absolute path, or one that starts with `~/`. The saved paths start from the folder you ran `init` in. Then run `skillshare sync`.
 
+In `symlink` mode, `sync` can still fail with `too many levels of symbolic links`. Delete the link it names, such as `~/.claude/skills`, and sync again.
+
 ```yaml
 # WRONG: depends on the current folder
 sources:

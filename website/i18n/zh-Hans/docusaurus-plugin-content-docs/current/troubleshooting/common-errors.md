@@ -30,6 +30,8 @@ skillshare init --source ~/my-skills
 
 **解决方式：** 打开消息中指出的文件，把列出的每个路径改为绝对路径，或以 `~/` 开头的路径。原来的相对路径，是从当初运行 `init` 的文件夹算起。修改后运行 `skillshare sync`。
 
+使用 `symlink` 模式时，`sync` 可能仍会失败并显示 `too many levels of symbolic links`。请删除消息中指出的链接（例如 `~/.claude/skills`），再同步一次。
+
 ```yaml
 # 错误：取决于当前所在的文件夹
 sources:

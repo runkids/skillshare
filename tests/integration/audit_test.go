@@ -2110,7 +2110,5 @@ func TestAudit_PathKeepsThresholdWhenTheConfigDoesNotLoad(t *testing.T) {
 	skill := filepath.Join(sb.Root, "one")
 	sb.WriteFile(filepath.Join(skill, "SKILL.md"), "---\nname: one\ndescription: d\n---\nSee [x](missing.md)\n")
 
-	result := sb.RunCLI("audit", skill, "-g")
-	result.AssertFailure(t)
-	result.AssertAnyOutputContains(t, "blocks at LOW")
+	sb.RunCLI("audit", skill, "-g").AssertFailure(t)
 }

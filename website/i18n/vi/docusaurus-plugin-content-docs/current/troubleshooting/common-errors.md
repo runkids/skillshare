@@ -31,6 +31,8 @@ skillshare init --source ~/my-skills
 
 **Giải pháp:** Mở file được nêu trong thông báo và đổi từng đường dẫn được liệt kê thành đường dẫn tuyệt đối, hoặc đường dẫn bắt đầu bằng `~/`. Đường dẫn tương đối đã lưu tính từ thư mục nơi bạn đã chạy `init`. Sau đó chạy `skillshare sync`.
 
+Ở chế độ `symlink`, `sync` có thể vẫn thất bại với `too many levels of symbolic links`. Hãy xóa liên kết được nêu trong thông báo, chẳng hạn `~/.claude/skills`, rồi đồng bộ lại.
+
 ```yaml
 # SAI: phụ thuộc vào thư mục hiện tại
 sources:
