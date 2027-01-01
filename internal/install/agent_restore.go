@@ -35,7 +35,13 @@ func RecordTrackedAgentRepo(agentsDir, rel string, source *Source, existed bool)
 	if at, err := currentBranch(dir); err == nil && at != branch && (existed || at != "HEAD") {
 		branch = nonDefaultBranch(dir)
 	}
-	store.Set(rel, trackedAgentEntry(rel, DeclaredSource(source.Raw), branch))
+	raw := source.Raw
+	if source.Path != "" {
+		// Git cloned the file:// form, which is what later commands compare,
+		// and a relative path means nothing from another folder.
+		raw = source.CloneURL
+	}
+	store.Set(rel, trackedAgentEntry(rel, DeclaredSource(raw), branch))
 	return store.Save(agentsDir)
 }
 

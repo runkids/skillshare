@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -272,9 +273,29 @@ func TestDeclaredAgents_AcceptsARepoClonedThroughInsteadOf(t *testing.T) {
 	t.Setenv("GIT_CONFIG_VALUE_0", "https://example.com/o/r.git")
 	const source = "https://example.com/o/r.git"
 	trackAgents(t, dir, source, "", InstallOptions{Name: "up"})
-	declared, failures, err := DeclaredAgents(NewMetadataStore(), dir, []SkillEntryDTO{{Name: "_up", Source: source, Tracked: true}}, &AgentLock{}, ParseOptions{})
+	entries := []SkillEntryDTO{{Name: "_up", Source: source, Tracked: true}}
+	declared, failures, err := DeclaredAgents(NewMetadataStore(), dir, entries, &AgentLock{}, ParseOptions{})
 	if err != nil || len(failures) != 0 || len(declared) != 1 {
 		t.Errorf("declared = %+v, failures = %+v, %v, want the repo accepted", declared, failures, err)
+	}
+
+	store := NewMetadataStore()
+	if !FollowDeclaredAgents(store, dir, entries, &AgentLock{}, nil, ParseOptions{}) || store.GetExact("_up") == nil {
+		t.Error("the repo got no record")
+	}
+
+	store = NewMetadataStore()
+	store.Set("old/_up", trackedAgentEntry("old/_up", source, ""))
+	if got := store.MovedAgentRecord(dir, "_up", true); got != "old/_up" {
+		t.Errorf("moved record = %q, want old/_up", got)
+	}
+
+	parsed, err := ParseSource(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallTrackedRepo(parsed, dir, InstallOptions{Name: "up", Kind: MetadataKindAgent, SkipAudit: true}); !errors.Is(err, ErrSkipSameRepo) {
+		t.Errorf("second install: %v, want the same repo skipped", err)
 	}
 }
 
