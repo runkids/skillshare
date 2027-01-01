@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -73,6 +75,41 @@ func TestHandleAddTarget_Success(t *testing.T) {
 	json.Unmarshal(rr.Body.Bytes(), &resp)
 	if resp["success"] != true {
 		t.Error("expected success true")
+	}
+}
+
+func TestHandleAddTarget_RejectsNamesTheCLIRejects(t *testing.T) {
+	s, _ := newTestServer(t)
+	for _, body := range []string{
+		`{"name":"-work","path":"/tmp/work/skills"}`,
+		`{"name":"-work","agent":"claude","configDir":"/tmp/.claude-work"}`,
+	} {
+		rr := serve(t, s, http.MethodPost, "/api/targets", body)
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "must start with a letter") {
+			t.Errorf("%s: %d %s", body, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+// A target saved under a tool's old name is that tool: adding it again would sync to the
+// same folder twice.
+func TestTargets_OldNameCountsAsTheTool(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"mux": filepath.Join(t.TempDir(), "skills")})
+	rr := serve(t, s, http.MethodGet, "/api/config/available-targets", "")
+	var resp struct {
+		Targets []struct {
+			Name      string `json:"name"`
+			Installed bool   `json:"installed"`
+		} `json:"targets"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	for _, item := range resp.Targets {
+		if item.Name == "xum" && !item.Installed {
+			t.Error("xum should be installed when mux is configured")
+		}
+	}
+	if rr := serve(t, s, http.MethodPost, "/api/targets", `{"name":"xum","path":"/tmp/xum/skills"}`); rr.Code != http.StatusConflict {
+		t.Errorf("add xum: %d %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -651,6 +688,48 @@ func TestHandleAddTarget_MuseDataDir(t *testing.T) {
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/targets", nil))
 	if want, _ := json.Marshal(data); !strings.Contains(rr.Body.String(), `"dataDir":`+string(want)) {
 		t.Errorf("dataDir was not listed: %s", rr.Body.String())
+	}
+}
+
+// Only an account gets the command, and only under a name that run does not read as an option.
+func TestHandleListTargets_RunCommand(t *testing.T) {
+	quote, equals := "'", "'=work'"
+	if runtime.GOOS == "windows" {
+		quote, equals = `"`, "=work" // PowerShell and cmd.exe both take these
+	}
+	s, _ := newTestServer(t)
+	dir := t.TempDir()
+	s.cfg.Targets = map[string]config.TargetConfig{
+		"claude":      {},
+		"claude-work": {Agent: "claude", ConfigDir: filepath.Join(dir, "a")},
+		"my work":     {Agent: "claude", ConfigDir: filepath.Join(dir, "b")},
+		"=work":       {Agent: "claude", ConfigDir: filepath.Join(dir, "c")},
+		"-work":       {Agent: "claude", ConfigDir: filepath.Join(dir, "d")},
+	}
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/targets", nil))
+	var resp struct {
+		Targets []struct{ Name, RunCommand string } `json:"targets"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, target := range resp.Targets {
+		got[target.Name] = target.RunCommand
+	}
+	want := map[string]string{
+		"claude":      "",
+		"claude-work": "skillshare run claude-work",
+		"my work":     "skillshare run " + quote + "my work" + quote,
+		"=work":       "skillshare run " + equals,
+		"-work":       "",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v (%s)", got, want, rr.Body.String())
 	}
 }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { usePairMotion } from '../hooks/usePairMotion';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
 
@@ -27,6 +28,7 @@ export default function SplitDialog({
   footer: ReactNode;
   children: ReactNode;
 }) {
+  const pair = usePairMotion();
   return (
     <DialogShell
       open
@@ -39,7 +41,7 @@ export default function SplitDialog({
       className={`transition-[max-width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${className}`}
     >
       <DialogHeader title={title} onClose={onClose} closeDisabled={busy} />
-      <div className={`ss-pair ${pane ? bodyClassName : 'one'}`}>
+      <div ref={pair} className={`ss-pair ${pane ? bodyClassName : 'one'}`}>
         <div className="l">{children}</div>
         {pane && <div className="r">{pane}</div>}
       </div>

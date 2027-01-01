@@ -218,7 +218,7 @@ These come from single-file extras in `prepend` or `append` mode, which keep the
 
 **Solution:** Copy the edit into the source file to keep it. Then remove the block, including both markers, from the target and sync again. This works in every mode.
 
-For a shared `AGENTS.md` whose target is in `prepend` or `append` mode, the dashboard's **AGENTS.md** tab can do this for you: **Collect block into** keeps the edit in the shared file, and **Rewrite block from** drops it. If you already switched the mode with the CLI or in the config, switch it back the same way first:
+For a shared `AGENTS.md` whose target is in `prepend` or `append` mode, the dashboard's **AGENTS.md** tab can do this for you: **Keep the edit** puts it in the shared file, and **Undo the edit** drops it (in a project, **Collect block into** and **Rewrite block from**). If you already switched the mode with the CLI or in the config, switch it back the same way first:
 
 ```bash
 skillshare extras <name> --mode append --target <path>   # or prepend

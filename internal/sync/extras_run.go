@@ -24,9 +24,9 @@ type ExtraRunOptions struct {
 	// AgentTargetPaths holds cleaned agents sync target paths. Targets of the
 	// extra named "agents" at these paths are skipped. Nil skips nothing.
 	AgentTargetPaths map[string]bool
-	// Previewed holds the files that a preview named as removed or that an extra
-	// takes over, so that extras sharing a folder name each once, as the real run
-	// removes them. Nil names all.
+	// Previewed holds the files that a preview named as removed (false) or that an
+	// extra takes over (true), so that extras sharing a folder name each once, as
+	// the real run removes them. Nil names all.
 	Previewed map[string]bool
 }
 

@@ -6,6 +6,15 @@ const entry = (cmd: string, args: Record<string, unknown>, msg?: string): LogEnt
   ({ ts: '2026-01-01T00:00:00Z', cmd, args, status: 'ok', msg }) as LogEntry;
 
 describe('formatLogDetail', () => {
+  it('shows cleanup statistics and distinguishes same-name trash deletions', () => {
+    const summary = 'cleanup: removed 1, freed 3 B';
+    expect(formatLogDetail(entry('backup', { action: 'cleanup', summary }))).toBe(summary);
+    for (const kind of ['skill', 'agent']) {
+      const args = { action: 'delete', name: 'same', kind };
+      expect(formatLogDetail(entry('trash', args))).toBe(`delete ${kind} same`);
+    }
+  });
+
   it('shows which project changed and how', () => {
     expect(
       formatLogDetail(entry('project', { action: 'edit', root: '~/work/app', scope: 'cli' })),

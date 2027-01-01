@@ -109,7 +109,7 @@ func printTargetHelp() {
 		helpGroup{title: "Commands", rows: []helpRow{
 			{"add <name> [path]", "Add a target (path optional for known project targets)"},
 			{"add <name> --agent <agent> --config-dir <dir> [--cli <executable>] [--data-dir <dir>]", ""},
-			{"", "Add another account of an Agent: its second config directory.\n--cli runs its plugin commands with a compatible CLI instead.\n--data-dir is what a Muse account reads as $XDG_DATA_HOME/muse;\nwithout it a Muse account gets no plugins"},
+			{"", "Add another account of an Agent: its second config directory.\n--cli runs its plugin commands and skillshare run with a compatible CLI.\n--data-dir is what a Muse account reads as $XDG_DATA_HOME/muse;\nwithout it a Muse account gets no plugins"},
 			{"add <name> ... --no-skills", ""},
 			{"", "Add a target without syncing skills to it"},
 			{"remove <name>", "Remove a target"},
@@ -687,6 +687,14 @@ type targetListJSONItem struct {
 	AgentExpectedCount *int     `json:"agentExpectedCount,omitempty"`
 	SkillsEnabled      bool     `json:"skillsEnabled"`
 	Warning            string   `json:"warning,omitempty"`
+
+	// Only an account target has these: the Agent it runs and what selects the account.
+	Agent     string            `json:"agent,omitempty"`
+	ConfigDir string            `json:"configDir,omitempty"`
+	CLI       string            `json:"cli,omitempty"`
+	DataDir   string            `json:"dataDir,omitempty"`
+	Env       map[string]string `json:"env,omitempty"`
+	UnsetEnv  []string          `json:"unsetEnv,omitempty"` // also on a plain target with unset_env
 }
 
 func targetList(jsonOutput bool) error {

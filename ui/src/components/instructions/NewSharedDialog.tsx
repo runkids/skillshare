@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { FileText } from 'lucide-react';
+import { Eye, FileText } from 'lucide-react';
 import { api } from '../../api/client';
 import type { SharedInstructionsFile, SharedInstructionsTarget } from '../../api/client';
 import { plural, useT } from '../../i18n';
@@ -11,6 +11,7 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import CodeEditor from '../CodeEditor';
 import { FilePane } from '../FileChange';
+import IconButton from '../IconButton';
 import OptionList from '../OptionList';
 import SplitDialog from '../SplitDialog';
 import { useToast } from '../Toast';
@@ -342,40 +343,46 @@ export default function NewSharedDialog({
                   <FileText size={15} className="text-ink-3" />
                   {t('instructions.new.seeShared')}
                 </button>
-                {candidates.map((tg) => (
-                  <div
-                    key={tg.name}
-                    className={`ss-r !min-h-14 !gap-3 ${focus === tg.name ? 'sel' : ''}`}
-                  >
-                    <span className="ss-first">
-                      <Checkbox
-                        hideLabel
-                        label={tg.name}
-                        className="ss-lead"
-                        checked={picked(tg)}
-                        disabled={saving || held(tg) || tg.name === from}
-                        onChange={(on) => {
-                          setPicks((prev) => ({ ...prev, [tg.name]: on }));
-                          setFocus(tg.name);
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="ss-first text-start"
-                        title={fileName(tg.path)}
+                {candidates.map((tg) => {
+                  const fixed = saving || held(tg) || tg.name === from;
+                  return (
+                    <div
+                      key={tg.name}
+                      title={fileName(tg.path)}
+                      className={`ss-r !min-h-14 !gap-3 transition-[background-color] duration-150 ease-[ease] ${fixed ? '' : 'link'} ${focus === tg.name ? 'sel' : ''}`}
+                    >
+                      <span className="ss-first">
+                        {/* The box's label covers the row, so a click anywhere in it ticks the target. */}
+                        <Checkbox
+                          hideLabel
+                          label={tg.name}
+                          className="ss-lead !static after:absolute after:inset-0"
+                          checked={picked(tg)}
+                          disabled={fixed}
+                          onChange={(on) => {
+                            setPicks((prev) => ({ ...prev, [tg.name]: on }));
+                            setFocus(tg.name);
+                          }}
+                        />
+                        <span className="ss-first">
+                          <span className="ss-lead">
+                            <AgentTile target={tg.name} />
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="truncate text-[13px] font-semibold">{tg.name}</span>
+                            <span className="text-[12px] text-ink-3">{how(tg)}</span>
+                          </span>
+                        </span>
+                      </span>
+                      <IconButton
+                        icon={<Eye size={15} />}
+                        label={t('instructions.peek.label', { target: tg.name })}
+                        className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${focus === tg.name ? 'invisible opacity-0 focus-visible:visible focus-visible:opacity-100' : ''}`}
                         onClick={() => setFocus(tg.name)}
-                      >
-                        <span className="ss-lead">
-                          <AgentTile target={tg.name} />
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="truncate text-[13px] font-semibold">{tg.name}</span>
-                          <span className="text-[12px] text-ink-3">{how(tg)}</span>
-                        </span>
-                      </button>
-                    </span>
-                  </div>
-                ))}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

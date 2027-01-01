@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -445,7 +446,7 @@ func TestDiff_LeftoverFolderLinkIsOneChange(t *testing.T) {
 	if items := computeAgentTargetDiff("claude", target, source, "", config.ResourceTargetConfig{Mode: "copy"}, nil); len(items) != 1 || items[0].Action != "update" {
 		t.Errorf("agents: want one update, got %+v", items)
 	}
-	if items := buildExtrasDiffItems([]string{"a.md"}, source, target, "copy", false, nil); len(items) != 1 || items[0].File != "target" {
+	if items := buildExtrasDiffItems([]string{"a.md"}, source, "copy", config.ExtraTargetConfig{Path: target}, nil); len(items) != 1 || items[0].File != "target" {
 		t.Errorf("extras: want one update, got %+v", items)
 	}
 }
@@ -534,4 +535,26 @@ func TestComputeAgentTargetDiff_ExtensionUnavailable(t *testing.T) {
 	if items := computeAgentTargetDiff("codex", t.TempDir(), noAgentsFolder, dir, config.ResourceTargetConfig{Extension: "x"}, nil); len(items) != 0 {
 		t.Errorf("without an agents folder: %+v; want none", items)
 	}
+}
+
+func TestComputeAgentTargetDiff_FolderInPlaceOfAnAgent(t *testing.T) {
+	targetDir, extensionsDir := t.TempDir(), t.TempDir()
+	dir := filepath.Join(targetDir, "a.md")
+	if err := errors.Join(os.Mkdir(dir, 0755), os.WriteFile(filepath.Join(extensionsDir, "x"), []byte("#!/bin/sh\ncat\n"), 0755)); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(t.TempDir(), "a.md")}}
+	check := func(extension, reason string) {
+		t.Helper()
+		items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: extension}, agents)
+		if len(items) != 1 || items[0].Action != "skip" || items[0].Reason != reason {
+			t.Errorf("extension %q: got %+v, want %q", extension, items, reason)
+		}
+	}
+	check("", sync.LocalAgentReason) // --force replaces an empty folder
+	if err := os.WriteFile(filepath.Join(dir, "mine.txt"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	check("", sync.FolderBlocksReason)
+	check("x", sync.FolderBlocksReason)
 }

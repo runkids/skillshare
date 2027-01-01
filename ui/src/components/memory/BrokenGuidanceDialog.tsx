@@ -4,7 +4,7 @@ import CopyButton from '../CopyButton';
 import ProblemDialog from '../ProblemDialog';
 import type { GuidanceFile } from './guidanceFiles';
 
-const KNOWN = ['modified', 'malformed', 'unreadable', 'unsupported', 'mixed_modes'];
+const KNOWN = ['modified', 'malformed', 'unreadable', 'unsupported'];
 
 /** Says what is wrong with guidance skillshare leaves alone, and how to set it right by hand. */
 export default function BrokenGuidanceDialog({

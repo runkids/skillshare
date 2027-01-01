@@ -233,11 +233,11 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 **New note** 的 **Link from index.md**（或你的索引實際使用的名稱）在索引可讀取時顯示並預設勾選，於檔案末尾附加連結，檢查 version 並備份。失敗仍保留新筆記。在未索引的筆記上選 **加進去 → 加進 index.md**，確認前先核對連結。失效連結可用 **記憶檢查 → 修正這一項** 套用建議的替換或移除操作，沒有合適建議時請手動編輯。 CLI 寫入不會新增索引連結。
 
-在 **讓目標讀這些筆記** 選 **接上** 或 **設定**，選擇目標和儲存方式。 **先問再存** (`passive`) / **自動存** (`active`). 檢查預覽後按 **改 N 個檔案**。 共用同一檔案的目標會一起變更。可在 **設定** 切換模式或選 **移除指引**。 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。 若同時讀到兩種模式（`mixed_modes`），請在 **Extras → AGENTS.md** 從其中一個檔案移除整段 `skillshare:memory`（含頭尾標記），只留一份。 保留其他內容與指派，修改前會備份。
+在 Memory 分頁最上方，對尚未接上的檔案選 **接上**，或選 **設定** 一次變更多個。選擇目標和儲存方式。 **先問再存** (`passive`) / **自動存** (`active`). 檢查預覽後按 **改 N 個檔案**。 共用同一檔案的目標會一起變更。可在 **設定** 切換模式或選 **移除指引**。 設定狀態只反映檔案內容。共用檔案尚未同步時請先同步。讀不到的檔案會略過，手動修改或格式錯誤的區塊會保留。預覽後若檔案變動，需重新確認。 目標可能從多個檔案讀到指引，例如自己的檔案和共用檔案。若一段要先問、一段自動存（`mixed_modes`），按旁邊的 **處理**，選一種做法並檢查變更：它讀到的檔案中，做法不同的都會改成你選的那種。之後切換共用檔案時，讀它的目標所讀到的其他指引也會一起切換。 保留其他內容與指派，修改前會備份。
 
-先接上至少一個目標，再選 Memory 分頁最上方的 **確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
+先接上至少一個目標，再打開 Memory 分頁最上方的 **詳細內容**，選 **確認讀得到**。 讀取提示不含臨時驗證值。請手動檢查實際讀取事件、完整路徑與回傳值；沒有保證可用的讀取 telemetry。
 
-在 **讓目標讀這些筆記** 開啟 **設定**，選好什麼時候存筆記，按 **複製指引**，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源以 `~` 開頭表示，在家目錄之外時改寫成找出它的指令，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
+在 Memory 分頁最上方開啟 **設定**，選好什麼時候存筆記，按 **複製指引**，再貼到 **Extras → AGENTS.md** 中 Agent 會讀取的檔案。 Project 內的來源路徑相對於 **project root**，不依 instructions 檔案位置；外部或 global 來源以 `~` 開頭表示，在家目錄之外時改寫成找出它的指令，移動後須重新產生。CLI `instructions` 也輸出相同的 scope/hash 區塊。不啟用 native automatic memory、自動學習或 Obsidian 整合。
 
 ### `extras init`
 
@@ -479,6 +479,8 @@ source 檔案會保留。目錄 extra 會把已同步的檔案留在 target 中�
 
 source 中已存在的檔案會被略過。使用 `--force` 可改以 target 版本覆寫它們——例如把直接在 copy 模式 target 中做的修改拉回來。內容已與 source 相同的檔案仍會被略過。
 
+只要有檔案收集失敗，`collect` 就會保留已成功收集的檔案，並回傳結束碼 1。使用 `flatten` 時若發生檔名衝突，即使指定 `--force --dry-run`，也會回傳 1。預覽不會將檔案寫入 source。
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```
@@ -542,7 +544,7 @@ skillshare extras remove app@rules --prune
 
 extra 不能將另一個目錄型 extra 的來源資料夾、`symlink` 目標或兩者下的子資料夾設為目標。即使連結尚未建立或使用 `--force`，這項限制仍然適用。請選擇其他目標，避免私人檔案被同步到另一個 extra 的目的地。
 
-在沒有開啟開發人員模式的 Windows 上，`merge` 會改為複製每個檔案，而不是連結它，`sync` 會印出 `file links need Windows Developer Mode; copying instead`。之後 `extras list` 與 `status` 會把該 target 顯示為 `copy`。這些複本會被追蹤，所以之後的 sync 會更新並清理它們、保留你自己的檔案，並在檔案連結可用後換成連結。請參閱 [Windows 疑難排解](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
+在沒有開啟開發人員模式的 Windows 上，`merge` 會改為複製每個檔案，而不是連結它，`sync` 會印出 `file links need Windows Developer Mode; copying instead`。之後 `extras list` 與 `status` 會把該 target 顯示為 `copy`。這些複本會被追蹤，所以之後的 sync 會更新並清理它們、保留你自己的檔案，並在檔案連結可用後換成連結。如果你搬移了專案，並在下一次 sync 之前刪除來源檔案，它的複本會保留並顯示警告，因為那可能是唯一的一份；執行 `sync extras --force` 才會移除。請參閱 [Windows 疑難排解](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
 
 內容相同的本機檔案會顯示為 `local preserved`；`sync extras` 不會為它們建議使用 `--force`。它們仍是本機檔案，不是受管理的連結。
 
@@ -600,7 +602,7 @@ Pattern 使用 `.gitignore` 語法，比對的是檔案在 source 裡的路徑�
 
 某個 `include` pattern 沒有對到任何檔案時，`sync` 會發出警告，通常代表打錯字。
 
-篩選不再符合某個檔案時，下次 sync 會在 `merge` 模式移除它的連結。`copy` 模式不會刪除之前複製過去的檔案，需要自行刪除。篩選不能與連結整個資料夾的 `symlink` 模式一起使用，也不能用在[單一檔案 extra](#single-file-extras)。`extras collect` 會略過被 target 篩選排除的檔案。
+篩選不再符合某個檔案時，下次 sync 會在 `merge` 模式移除它的連結，`diff` 會把它列為 `still in source, but no longer goes here`。`copy` 模式不會刪除之前複製過去的檔案，需要自行刪除。篩選不能與連結整個資料夾的 `symlink` 模式一起使用，也不能用在[單一檔案 extra](#single-file-extras)。`extras collect` 會略過被 target 篩選排除的檔案。
 
 ---
 
@@ -805,7 +807,7 @@ extras:
   並放回第一次 sync 前原本的檔案或 symlink（若原本沒有，就不留檔案）。`modified` 的 target
   會先保存為 drift backup。不加 `--prune` 的 `--remove-target` 會保留單一檔案 target，停止管理並忘掉還原點。之後的 sync 不會清理它；重新連接才會記錄新的還原點。
 - 不支援 `extras collect`。若要保留在 target 中做的修改，請把它複製回 source 檔案。若是共用的 `AGENTS.md`，
-  dashboard 的 **AGENTS.md** 分頁中的 **收進** 會替你完成這件事。
+  dashboard 的 **AGENTS.md** 分頁中的 **採用修改** 會替你完成這件事（在專案中是 **收進**）。
 
 在 dashboard 中，`file` 為 `AGENTS.md` 的單一檔案 extra 會出現在 **AGENTS.md** 分頁；其他單一檔案 extra
 則出現在 **資料夾與檔案**。在那裡，**新增 Extra** 可選擇 **資料夾** 或 **單一檔案**，每個 target 都有 **檔名**，

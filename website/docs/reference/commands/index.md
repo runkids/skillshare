@@ -16,6 +16,7 @@ Complete reference for all skillshare commands.
 | Install a skill from GitHub | [`install`](./install.md) |
 | Create my own skill | [`new`](./new.md) |
 | Sync skills to all AI CLIs | [`sync`](./sync.md) |
+| Start an Agent on one of its accounts | [`run`](/docs/reference/commands/run) |
 | Check what's out of sync | [`status`](./status.md) / [`diff`](./diff.md) |
 | Search for community skills | [`search`](./search.md) |
 | Update installed skills | [`check`](./check.md) then [`update`](./update.md) |
@@ -43,7 +44,7 @@ Complete reference for all skillshare commands.
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
 | **Hooks** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`, `blocked`) |
 | **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
-| **Target Management** | `target`, `project`, `diff` |
+| **Target Management** | `target`, `run`, `project`, `diff` |
 | **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |
 | **Sync Operations** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **Security & Utilities** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
@@ -81,6 +82,7 @@ Complete reference for all skillshare commands.
 | Command | Description |
 |---------|-------------|
 | [target](./target.md) | Manage targets |
+| [run](/docs/reference/commands/run) | Start a target's Agent on its account |
 | [project](/docs/reference/commands/project) | Manage project folders and sync their skills, agents and extras |
 | [diff](./diff.md) | Show differences between source and targets |
 

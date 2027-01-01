@@ -10,10 +10,12 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/hooks"
+	"skillshare/internal/launch"
 	"skillshare/internal/mcp"
 	"skillshare/internal/plugin"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
+	"skillshare/internal/validate"
 )
 
 type targetItem struct {
@@ -21,8 +23,9 @@ type targetItem struct {
 	Project                     string   `json:"project,omitempty"` // root of the project this target belongs to
 	Agent                       string   `json:"agent,omitempty"`   // the built-in Agent this is another config directory of
 	ConfigDir                   string   `json:"configDir,omitempty"`
-	CLI                         string   `json:"cli,omitempty"`     // the executable that runs its plugin commands, when not the Agent's own
-	DataDir                     string   `json:"dataDir,omitempty"` // what a Muse account reads as $XDG_DATA_HOME/muse
+	CLI                         string   `json:"cli,omitempty"`        // the executable for its plugin commands and skillshare run, when not the Agent's own
+	DataDir                     string   `json:"dataDir,omitempty"`    // what a Muse account reads as $XDG_DATA_HOME/muse
+	RunCommand                  string   `json:"runCommand,omitempty"` // starts the account; absent where launch.Command gives none
 	Path                        string   `json:"path"`
 	Mode                        string   `json:"mode"`
 	TargetNaming                string   `json:"targetNaming"`
@@ -149,6 +152,12 @@ func (s *Server) handleListTargets(w http.ResponseWriter, r *http.Request) {
 			SkillsReadFromOff: config.SkillsReadFromOff(targets, name, projectRoot),
 		}
 
+		// run reads the global config. The Agent may still be missing here: the user's terminal can
+		// have a PATH that this server does not.
+		if !isProjectMode {
+			item.RunCommand = launch.Command(name, target)
+		}
+
 		switch {
 		case !sc.IsEnabled():
 			item.Status = "skills off"
@@ -266,13 +275,17 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
+	if err := validate.TargetName(body.Name); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid target name: "+err.Error())
+		return
+	}
 
 	if body.Agent != "" || body.ConfigDir != "" {
 		if s.IsProjectMode() {
 			writeError(w, http.StatusBadRequest, "a project has no Agent config directory to add")
 			return
 		}
-		if _, exists := s.cfg.Targets[body.Name]; exists {
+		if _, exists := s.cfg.Targets[config.ResolveTargetKey(s.cfg.Targets, body.Name)]; exists {
 			writeError(w, http.StatusConflict, "target already exists: "+body.Name)
 			return
 		}
@@ -310,7 +323,7 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if _, exists := s.cfg.Targets[body.Name]; exists {
+	if _, exists := s.cfg.Targets[config.ResolveTargetKey(s.cfg.Targets, body.Name)]; exists {
 		writeError(w, http.StatusConflict, "target already exists: "+body.Name)
 		return
 	}

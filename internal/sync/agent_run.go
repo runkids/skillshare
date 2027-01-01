@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -204,6 +205,17 @@ func runAgentTarget(t AgentTarget, agents []resource.DiscoveredResource, opts Ag
 	}
 	res.Synced = true
 	res.Linked, res.Updated, res.Skipped = result.Linked, result.Updated, result.Skipped
+	if mode != "symlink" {
+		// Callers say that --force replaces what was skipped, which it never does
+		// with a folder.
+		res.Skipped = slices.DeleteFunc(res.Skipped, func(name string) bool {
+			blocked := FolderBlocksAgent(filepath.Join(t.Path, name))
+			if blocked {
+				res.Warnings = append(res.Warnings, t.Name+": "+name+": "+FolderBlocksReason)
+			}
+			return blocked
+		})
+	}
 
 	// In a dry run a target that left symlink mode is still a link to the
 	// source, and nothing in it is an orphan. Pruning the source is never right.

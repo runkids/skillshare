@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { WandSparkles } from 'lucide-react';
 import { useT } from '../../i18n';
 import { errorLine, formatCode } from '../../lib/formatCode';
+import { isLoadFailure } from '../../lib/loadFailure';
 import IconButton from '../IconButton';
 import { useToast } from '../Toast';
 
@@ -36,10 +37,12 @@ export default function FormatCodeButton({
       else now.current.onChange(code);
     } catch (e) {
       const line = errorLine(e);
-      toast(
-        line ? t('hooks.format.syntax', { line: String(line) }) : (e as Error).message,
-        'error',
-      );
+      if (isLoadFailure(e)) toast(t('pageError.load.text'), 'error');
+      else
+        toast(
+          line ? t('hooks.format.syntax', { line: String(line) }) : (e as Error).message,
+          'error',
+        );
     } finally {
       setBusy(false);
     }

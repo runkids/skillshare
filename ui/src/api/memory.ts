@@ -97,6 +97,8 @@ export interface MemoryGuidanceTarget {
   file?: string;
   detail?: string;
   mode?: MemoryUpdateMode;
+  /** The files that hold guidance, when it reads several. */
+  blocks?: { file: string; mode: MemoryUpdateMode }[];
 }
 
 export interface MemoryGuidance {

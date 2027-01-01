@@ -26,7 +26,7 @@ end
 # Project command
 complete -c skillshare -n __fish_skillshare_no_subcommand -a project -d 'Manage project folders'
 complete -c skillshare -n '__fish_skillshare_using_command project' -a 'list show add edit sync remove localize share'
-complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse mux neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex zcode zed zencoder'
+complete -c skillshare -n '__fish_skillshare_using_command project' -l target -r -a 'adal aiderdesk amp antigravity antigravity-cli astrbot augment autohand-code bob claw claw-code claude cline codearts codebuddy codestudio codex comate commandcode continue copilot cortex crow crush cuga cursor deepagents deepseek-harness devin dexto droid firebender forgecode freebuff fx gemini gitlab-duo goose grok hermes iflow jazz jcode junie kilocode kimchi kimi kimi-code kiro kode letta lingma mcpjam minimax-code muse neovate omp ona openclaw opencode openhands pi pi-roam pochi posit-assistant purecode qoder qoder-cn qwen reasonix replit roo rovodev tabnine trae trae-cn universal verdent vibe warp windsurf witsy workbuddy xcode-claude xcode-codex xum zcode zed zencoder'
 complete -c skillshare -n '__fish_skillshare_using_command project' -l name -r
 complete -c skillshare -n '__fish_skillshare_using_command project' -l skills
 complete -c skillshare -n '__fish_skillshare_using_command project' -l no-skills
@@ -62,6 +62,10 @@ complete -c skillshare -n '__fish_skillshare_using_command project' -l global -s
 # End project command
 
 # Commands
+complete -c skillshare -n __fish_skillshare_no_subcommand -a run -d 'Start the Agent of a target'
+complete -c skillshare -n '__fish_skillshare_using_command run; and test (count (commandline -opc)) -eq 2' -l dry-run -s n -d 'Show what would be started'
+complete -c skillshare -n '__fish_skillshare_using_command run; and test (count (commandline -opc)) -eq 2' -l json -d 'List targets as JSON'
+complete -c skillshare -n '__fish_skillshare_using_command run; and test (count (commandline -opc)) -eq 2' -l help -s h -d 'Show help'
 complete -c skillshare -n __fish_skillshare_no_subcommand -a updates -d 'Control automatic version checks'
 complete -c skillshare -n '__fish_skillshare_using_command updates' -a 'on off check'
 complete -c skillshare -n '__fish_skillshare_using_command updates' -l json
@@ -367,7 +371,7 @@ complete -c skillshare -n '__fish_skillshare_using_command target' -l remove-age
 complete -c skillshare -n '__fish_skillshare_using_command target' -l remove-agent-exclude -r -d 'Remove agent exclude filter'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l agent -r -a 'claude codex opencode pi omp muse' -d 'With add: the Agent this is another account of'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l config-dir -r -F -d 'With add: the config directory of that account'
-complete -c skillshare -n '__fish_skillshare_using_command target' -l cli -r -d 'With add: the executable that runs its plugin commands'
+complete -c skillshare -n '__fish_skillshare_using_command target' -l cli -r -d 'With add: the executable for its plugin commands and skillshare run'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l data-dir -r -a '(__fish_complete_directories)' -d 'With add: the folder a Muse account reads as $XDG_DATA_HOME/muse'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l skills -r -a 'true false' -d 'Sync skills to this target'
 complete -c skillshare -n '__fish_skillshare_using_command target' -l no-skills -d 'With add: do not sync skills'

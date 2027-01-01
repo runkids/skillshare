@@ -320,6 +320,7 @@ const ERRORS: Record<string, string> = {
   memory_no_properties: 'memory.error.noProperties',
   memory_secret: 'memory.error.secret',
   memory_secret_project: 'memory.error.secretProject',
+  memory_guidance_modes: 'memory.error.guidanceModes',
 };
 
 /** What a refused change to a note says. */

@@ -125,7 +125,7 @@ Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name
 
 這些副本會被追蹤，所以對 sync 來說，它們的行為仍然和連結一樣：
 
-- Source 變更時會更新它們，source 被移除時也會移除它們。
+- Source 變更時會更新它們，source 被移除時也會移除它們。如果期間搬移了專案，extras 的複本會保留並顯示警告，直到你執行 `sync extras --force`。
 - 你自己在 target 中建立的檔案不會被動到，與 `merge` 模式相同。
 - 檔案連結可用後，下一次 sync 會把副本換成連結。
 

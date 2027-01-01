@@ -81,6 +81,7 @@
   .ss-secnav .grp > button:focus-visible,
   .ss-counts > a:focus-visible,
   .ss-node:focus-visible,
+  .ss-node:has(> button:focus-visible),
   .ss-map-card:focus-visible,
   .ss-map-label:focus-visible,
   .ss-rel [tabindex]:focus-visible {

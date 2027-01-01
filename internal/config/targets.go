@@ -116,6 +116,13 @@ type targetSpec struct {
 	// targets whose skills path is shared with another target, where the skills
 	// path alone cannot tell the tools apart.
 	Detect string `yaml:"detect,omitempty"`
+	// ProjectDetect replaces the parent-directory fallback with tool-specific
+	// markers. An explicitly empty list disables automatic detection entirely.
+	ProjectDetect []string `yaml:"project_detect,omitempty"`
+	// Command starts the tool's interactive session in a terminal, as its official docs or
+	// installer name it: the executable, then a subcommand if one is needed. Empty for a tool
+	// without a terminal command, such as an editor or a desktop app.
+	Command string `yaml:"command,omitempty"`
 	// ConfigDir is the directory the Agent keeps its files in, where the Agent can be told to
 	// use another one (CLAUDE_CONFIG_DIR). A target may then be such another directory.
 	ConfigDir string          `yaml:"config_dir,omitempty"`
@@ -481,7 +488,7 @@ func AlsoScansGlobal(name string) []string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		if len(spec.AlsoScans.Global) == 0 {
@@ -503,7 +510,7 @@ func AlsoScansProject(name string) []string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		if len(spec.AlsoScans.Project) == 0 {
@@ -526,7 +533,7 @@ func LoadsOneSkillPerName(name string) bool {
 		return false
 	}
 	for _, spec := range specs {
-		if spec.Name == name {
+		if targetSpecMatchesName(spec, name) {
 			return spec.OneSkillPerName
 		}
 	}
@@ -548,7 +555,7 @@ func AlsoScansDisabledBy(name string, isProject bool) map[string][]string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		raw := spec.AlsoScans.Global
@@ -612,6 +619,57 @@ func GeminiCLIInstalled() bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
+// ProjectDetection distinguishes a skills folder from a tool marker alone.
+type ProjectDetection struct {
+	Found           bool
+	SkillsDirExists bool
+}
+
+// DetectProjectTargets checks each shared path once. A marker also selects the
+// group's canonical row (e.g. Codex selects universal), but not its siblings.
+func DetectProjectTargets(root string, groups []GroupedProjectTarget) map[string]ProjectDetection {
+	specs, err := loadTargetTemplates()
+	if err != nil {
+		return nil
+	}
+	markers := make(map[string][]string)
+	for _, spec := range specs {
+		if spec.ProjectDetect != nil {
+			markers[spec.Name] = spec.ProjectDetect
+		}
+	}
+
+	detected := make(map[string]ProjectDetection)
+	for _, g := range groups {
+		if !filepath.IsLocal(g.Path) {
+			continue
+		}
+		exists := dirExists(filepath.Join(root, g.Path))
+		parent := filepath.Dir(g.Path)
+		parentExists := !exists && parent != "." && dirExists(filepath.Join(root, parent))
+		for _, name := range append([]string{g.Name}, g.Members...) {
+			paths, explicit := markers[name]
+			if explicit && len(paths) == 0 {
+				continue // Manual-only, even when another tool created the folder.
+			}
+			found := exists || (!explicit && parentExists)
+			for _, path := range paths {
+				if found {
+					break
+				}
+				if filepath.IsLocal(path) && path != "." {
+					found = fileExists(filepath.Join(root, path))
+				}
+			}
+			if found {
+				detected[name] = ProjectDetection{Found: true, SkillsDirExists: exists}
+				detected[g.Name] = detected[name]
+			}
+		}
+	}
+	return detected
+}
+
 // DetectDir returns the install directory that identifies a target's tool,
 // tilde-expanded and OS-normalised. Returns "" for unknown targets or targets
 // without detect metadata (their skills path already identifies them).
@@ -656,15 +714,12 @@ func roamDetectDir(goos, fallback string) string {
 // default path moves into also_scans (or back), and when the user has pinned
 // the target to a different path in their config.
 func RuntimeScanPaths(name string, isProject bool) []string {
-	var scans []string
-	var primary string
+	scans, defaults := AlsoScansGlobal(name), DefaultTargets()
 	if isProject {
-		scans = AlsoScansProject(name)
-		primary = ProjectTargets()[name].Path
-	} else {
-		scans = AlsoScansGlobal(name)
-		primary = DefaultTargets()[name].Path
+		scans, defaults = AlsoScansProject(name), ProjectTargets()
 	}
+	builtin, _ := builtinTarget(defaults, name)
+	primary := builtin.Path
 	off := make(map[string]bool)
 	for _, s := range ScansTurnedOff(name, isProject) {
 		off[s.Path] = true
@@ -742,8 +797,8 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			if primary := ProjectTargets()[agent].Path; primary != "" {
 				candidatePaths = append(candidatePaths, primary)
 			}
-		} else if primary := ProjectTargets()[name].Path; primary != "" {
-			candidatePaths = append(candidatePaths, primary)
+		} else if builtin, ok := builtinTarget(ProjectTargets(), name); ok {
+			candidatePaths = append(candidatePaths, builtin.Path)
 		}
 	} else {
 		if isAccount {
@@ -755,8 +810,8 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			}
 		} else {
 			candidatePaths = append(candidatePaths, AlsoScansGlobal(agent)...)
-			if primary := DefaultTargets()[name].Path; primary != "" {
-				candidatePaths = append(candidatePaths, primary)
+			if builtin, ok := builtinTarget(DefaultTargets(), name); ok {
+				candidatePaths = append(candidatePaths, builtin.Path)
 			}
 		}
 	}
@@ -819,6 +874,12 @@ func LookupProjectTarget(name string) (TargetConfig, bool) {
 		return target, true
 	}
 
+	// A project saved under Xum's old name keeps the folder its skills are in, which Xum
+	// still reads: moving it would leave the old copies there.
+	if name == "mux" {
+		return TargetConfig{Path: normalizeTargetPath(".mux/skills")}, true
+	}
+
 	// Fallback: check aliases (backward compat — remove once safe)
 	specs, err := loadTargetSpecs()
 	if err != nil {
@@ -834,8 +895,16 @@ func LookupProjectTarget(name string) (TargetConfig, bool) {
 
 // LookupGlobalTarget returns the known global target config for a name.
 func LookupGlobalTarget(name string) (TargetConfig, bool) {
-	targets := DefaultTargets()
-	target, ok := targets[name]
+	return builtinTarget(DefaultTargets(), name)
+}
+
+// builtinTarget finds name in the built-in defaults, by alias when it is not there itself.
+func builtinTarget(defaults map[string]TargetConfig, name string) (TargetConfig, bool) {
+	if target, ok := defaults[name]; ok {
+		return target, true
+	}
+	spec, _ := globalSpec(name)
+	target, ok := defaults[spec.Name]
 	return target, ok
 }
 
@@ -1184,6 +1253,13 @@ func xdgMove(name, goos string) func(string) string {
 	}
 }
 
+// LaunchCommand is the executable and leading arguments that start a built-in tool's
+// interactive session, found by name or alias. nil when it has no known terminal command.
+func LaunchCommand(name string) []string {
+	spec, _ := globalSpec(name)
+	return strings.Fields(spec.Command)
+}
+
 // inFolder reports whether path lies in folder, both as targets.yaml writes them, and
 // where in it.
 func inFolder(path, folder string) (string, bool) {
@@ -1252,6 +1328,16 @@ func toolMove(name string) func(string) string {
 		if os.Getenv("FORGE_CONFIG") == "" && dirExists(normalizeTargetPath("~/forge")) {
 			return func(path string) string {
 				return strings.Replace(path, "~/.forge/", "~/forge/", 1)
+			}
+		}
+		return nil
+	}
+	if name == "xum" {
+		// Xum moves ~/.mux to ~/.xum on its first start, but leaves ~/.mux alone when ~/.xum
+		// already exists. Creating it before then would hide the user's current settings.
+		if dirExists(normalizeTargetPath("~/.mux")) && !dirExists(normalizeTargetPath("~/.xum")) {
+			return func(path string) string {
+				return strings.Replace(path, "~/.xum/", "~/.mux/", 1)
 			}
 		}
 		return nil

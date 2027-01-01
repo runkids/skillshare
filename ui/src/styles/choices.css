@@ -72,13 +72,13 @@
   :root[data-theme='playful'] .ss-tabs > *.on {
     border-bottom-color: #c8372d;
   }
-  /* A row of tabs on one line. The side with more fades out, and an arrow there says it scrolls. */
-  .ss-tabstrip {
+  /* A row on one line. The side with more fades out, and an arrow there says it scrolls. */
+  .ss-strip {
     position: relative;
     display: grid;
     min-width: 0;
   }
-  .ss-tabstrip > .view {
+  .ss-strip > .view {
     --l: 0px;
     --r: 0px;
     display: grid;
@@ -97,25 +97,13 @@
       transparent calc(100% - var(--r))
     );
   }
-  .ss-tabstrip > .view[data-left] {
+  .ss-strip > .view[data-left] {
     --l: 28px;
   }
-  .ss-tabstrip > .view[data-right] {
+  .ss-strip > .view[data-right] {
     --r: 28px;
   }
-  .ss-tabstrip .ss-tabs {
-    width: max-content;
-    min-width: 100%;
-    flex-wrap: nowrap;
-  }
-  .ss-tabstrip .ss-tabs > * {
-    flex: none;
-    /* With the underline, as much above the label as below it: the arrows and what stands beside the
-       strip share its centre. */
-    padding-block: 10px 8px;
-    white-space: nowrap;
-  }
-  .ss-tabstrip > .go {
+  .ss-strip > .go {
     position: absolute;
     top: 50%;
     display: grid;
@@ -135,32 +123,44 @@
       visibility 0.15s,
       background-color 0.15s ease;
   }
-  .ss-tabstrip > .go[data-show] {
+  .ss-strip > .go[data-show] {
     opacity: 1;
     visibility: visible;
   }
-  .ss-tabstrip > .go.left {
+  .ss-strip > .go.left {
     left: 0;
   }
-  .ss-tabstrip > .go.right {
+  .ss-strip > .go.right {
     right: 0;
   }
-  .ss-tabstrip > .go:active {
+  .ss-strip > .go:active {
     transform: translateY(-50%) scale(0.95);
   }
   @media (hover: hover) and (pointer: fine) {
-    .ss-tabstrip > .go:hover {
+    .ss-strip > .go:hover {
       background: var(--sunken);
     }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-strip > .view {
+      scroll-behavior: auto;
+    }
+  }
+  .ss-tabstrip .ss-tabs {
+    width: max-content;
+    min-width: 100%;
+    flex-wrap: nowrap;
+  }
+  .ss-tabstrip .ss-tabs > * {
+    flex: none;
+    /* With the underline, as much above the label as below it: the arrows and what stands beside the
+       strip share its centre. */
+    padding-block: 10px 8px;
+    white-space: nowrap;
   }
   /* The selected pill has a hard shadow, which the strip would cut off. */
   :root[data-theme='playful'] .ss-tabstrip > .view {
     padding-block: 5px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ss-tabstrip > .view {
-      scroll-behavior: auto;
-    }
   }
   .ss-cnt {
     font: 500 12px/1 var(--f);

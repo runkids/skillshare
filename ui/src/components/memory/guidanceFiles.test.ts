@@ -2,10 +2,12 @@ import { expect, it } from 'vitest';
 import type { MemoryGuidanceTarget } from '../../api/memory';
 import {
   affectedTargets,
+  alsoRead,
   guidanceChange,
   guidanceFiles,
   guidanceRequest,
-  guidanceRows,
+  guidanceSummary,
+  settledWay,
 } from './guidanceFiles';
 
 const shared: MemoryGuidanceTarget[] = [
@@ -44,27 +46,43 @@ it('keeps how a connected file saves until another way is chosen', () => {
   expect(guidanceChange(agents, null, true, false).step).toBeNull();
 });
 
-it('shares a row between many files in one state, but not between files with a problem', () => {
+it('shares a row between files in one state, but not between files with a problem', () => {
   const targets: MemoryGuidanceTarget[] = [
-    ...Array.from({ length: 6 }, (_, i) => ({
-      name: `own${i}`,
-      state: 'unconfigured' as const,
-      file: `/${i}/AGENTS.md`,
-    })),
+    { name: 'own1', state: 'unconfigured', file: '/1/AGENTS.md' },
+    { name: 'own2', state: 'unconfigured', file: '/2/AGENTS.md' },
+    { name: 'old1', state: 'outdated', mode: 'active', file: '/3/AGENTS.md' },
+    { name: 'old2', state: 'outdated', mode: 'passive', file: '/4/AGENTS.md' },
     { name: 'a', state: 'broken', detail: 'not_synced', file: '/s/one/AGENTS.md' },
-    { name: 'b', state: 'broken', detail: 'not_synced', file: '/s/two/AGENTS.md' },
-    { name: 'c', state: 'broken', detail: 'modified', file: '/s/three/AGENTS.md' },
-    { name: 'd', state: 'broken', detail: 'modified', file: '/s/four/AGENTS.md' },
+    { name: 'b', state: 'broken', detail: 'modified', file: '/s/two/AGENTS.md' },
   ];
-  expect(
-    guidanceRows(guidanceFiles(targets)).map((row) => [row.targets.length, row.files]),
-  ).toEqual([
-    [6, 6],
-    [1, 1],
-    [1, 1],
-    [1, 1],
-    [1, 1],
+  expect(guidanceSummary(targets).open.map((row) => row.targets)).toEqual([
+    ['a'],
+    ['b'],
+    ['old1', 'old2'],
+    ['own1', 'own2'],
   ]);
+});
+
+it('groups the targets that are set up by how they save', () => {
+  const targets: MemoryGuidanceTarget[] = [
+    { name: 'claude', state: 'configured', mode: 'active', file: '/1/CLAUDE.md' },
+    { name: 'codex', state: 'configured', mode: 'passive', file: '/2/AGENTS.md' },
+    { name: 'pi', state: 'configured', mode: 'active', file: '/3/AGENTS.md' },
+  ];
+  expect(guidanceSummary(targets).configured.map((row) => [row.mode, row.targets])).toEqual([
+    ['active', ['claude', 'pi']],
+    ['passive', ['codex']],
+  ]);
+});
+
+it('counts older guidance as read, and a file nobody connected as no problem', () => {
+  expect(
+    guidanceSummary([
+      ...shared,
+      { name: 'zed', state: 'outdated', mode: 'active', file: '/z/AGENTS.md' },
+      { name: 'pi', state: 'broken', detail: 'not_synced', file: '/p/AGENTS.md' },
+    ]),
+  ).toMatchObject({ reading: ['claude', 'codex', 'zed'], total: 5, attention: 2 });
 });
 
 it('counts a target that reads a changed file another way among the affected ones, once', () => {
@@ -77,4 +95,30 @@ it('counts a target that reads a changed file another way among the affected one
     'gemini',
     'claude',
   ]);
+});
+
+const mixed: MemoryGuidanceTarget = {
+  name: 'pi',
+  state: 'broken',
+  detail: 'mixed_modes',
+  file: '/p/AGENTS.md',
+  blocks: [
+    { file: '/p/AGENTS.md', mode: 'active' },
+    { file: '/s/AGENTS.md', mode: 'passive' },
+  ],
+};
+
+it('settles a target told two things on what the most targets are told', () => {
+  const files = guidanceFiles([mixed, ...shared]);
+  expect(settledWay(files[0], files)).toBe('passive');
+});
+
+it('counts the readers of a shared file only when settling changes that file', () => {
+  const [pi] = guidanceFiles([mixed]);
+  const warnings = [{ code: 'also_read_by', path: '/s/AGENTS.md', targets: ['claude', 'codex'] }];
+  expect(alsoRead(guidanceChange(pi, 'active', true, false), warnings)).toEqual([
+    'claude',
+    'codex',
+  ]);
+  expect(alsoRead(guidanceChange(pi, 'passive', true, false), warnings)).toEqual([]);
 });

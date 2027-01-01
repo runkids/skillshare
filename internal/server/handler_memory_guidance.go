@@ -111,6 +111,13 @@ func decodeGuidanceRequest(w http.ResponseWriter, r *http.Request) (guidanceRequ
 	return body, true
 }
 
+func guidanceErrorCode(err error) string {
+	if errors.Is(err, memory.ErrGuidanceModes) {
+		return "memory_guidance_modes"
+	}
+	return "memory_guidance_invalid"
+}
+
 // handleMemoryGuidancePlan — POST /api/extras/memory/guidance/plan
 func (s *Server) handleMemoryGuidancePlan(w http.ResponseWriter, r *http.Request) {
 	body, ok := decodeGuidanceRequest(w, r)
@@ -127,7 +134,7 @@ func (s *Server) handleMemoryGuidancePlan(w http.ResponseWriter, r *http.Request
 	in.Remove = body.Remove
 	plan, err := memory.PlanGuidance(in, body.Targets, body.Modes)
 	if err != nil {
-		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
+		writeCodedError(w, http.StatusBadRequest, guidanceErrorCode(err), err.Error(), map[string]string{})
 		return
 	}
 	writeJSON(w, plan)
@@ -167,7 +174,7 @@ func (s *Server) handleMemoryGuidanceApply(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err != nil {
-		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
+		writeCodedError(w, http.StatusBadRequest, guidanceErrorCode(err), err.Error(), map[string]string{})
 		return
 	}
 	type failure struct {

@@ -281,7 +281,7 @@ update leaves the new note intact. Choose **Add it**, review the link, and selec
 Open **Memory check** to review suggested link repairs and confirm with **Fix this**. Edit other links manually. CLI
 writes do not add index links.
 
-Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
+At the top of the Memory tab, choose **Connect** on a file that is not connected, or **Settings** to change several. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), choose **Resolve** beside it and pick one: every file it reads that says otherwise switches to it. Switching a file also switches the other guidance its readers get.
 The dashboard appends or updates a managed reading-guidance block in the existing
 instruction file or shared source, preserving all other content and assignments.
 The review shows file changes, shared readers, and known character-limit warnings.
@@ -289,9 +289,9 @@ It backs up existing files and rejects stale plans. Intact outdated blocks can b
 updated after review; manually modified or malformed blocks are preserved.
 Unsynced or unreadable instruction files are skipped.
 
-Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Details**, choose **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** at the top of the Memory tab, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source is written from `~`, or as the command that finds it when it is
@@ -546,6 +546,8 @@ Collect local files from a target back into the extras source directory. Files a
 
 Files that already exist in source are skipped. Use `--force` to overwrite them with the target version — for example, to pull back edits made directly in a copy-mode target. Files whose content already matches source are still skipped.
 
+If any file fails, `collect` keeps the files it collected successfully and exits with code 1. A name collision during `flatten` also returns 1, even with `--force --dry-run`. The preview writes no files to the source.
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```
@@ -610,7 +612,7 @@ skillshare extras remove app@rules --prune
 
 An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
 
-On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
+On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. If you moved the project and deleted a file before the next sync, its copy stays with a warning until you run `sync extras --force`, because it may be the only one left. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
@@ -669,7 +671,8 @@ extension renames it:
 
 `sync` warns when an `include` pattern matches no file, which usually means a typo.
 
-When a filter stops matching a file, the next sync removes its link in `merge` mode. `copy` mode
+When a filter stops matching a file, the next sync removes its link in `merge` mode, and `diff` lists
+it as `still in source, but no longer goes here`. `copy` mode
 does not delete files it copied before; remove them yourself. Filters cannot be used with `symlink`
 mode, which links the whole folder, or with a [single-file extra](#single-file-extras). `extras
 collect` skips files the target's filters leave out.
@@ -936,8 +939,8 @@ Rules:
   unmanaged, and forgets its restore point. Later syncs do not clean it up; attaching it again
   records a new restore point.
 - `extras collect` is not supported. To keep an edit made in a target, copy it back
-  to the source file. For a shared `AGENTS.md`, **Collect into** (or **Collect block
-  into** for a block) on the dashboard's **AGENTS.md** tab does this for you.
+  to the source file. For a shared `AGENTS.md`, **Keep the edit** on the dashboard's **AGENTS.md** tab does this for you
+  (**Collect into** in a project).
 
 In the dashboard, single-file extras whose `file` is `AGENTS.md` appear on the
 **AGENTS.md** tab; all other single-file extras appear on **Folders & files**. There,
