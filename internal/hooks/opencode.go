@@ -1,16 +1,12 @@
 package hooks
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"skillshare/internal/opencode"
@@ -40,26 +36,7 @@ func (s *Service) versionProbe() func(string) (string, error) {
 	if s.OpenCodeVersion != nil {
 		return s.OpenCodeVersion
 	}
-	return probeOpenCodeVersion
-}
-
-func probeOpenCodeVersion(bin string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	path, err := exec.LookPath(bin)
-	if err != nil {
-		return "", err
-	}
-	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Ext(path), ".cmd") {
-		path, err = openCodeNPMExecutable(path)
-		if err != nil {
-			return "", err
-		}
-	}
-	cmd := exec.CommandContext(ctx, path, "--version")
-	cmd.WaitDelay = 100 * time.Millisecond
-	output, err := cmd.Output()
-	return string(output), err
+	return func(bin string) (string, error) { return opencode.Version(bin, nil) }
 }
 
 // memoProbe asks each OpenCode binary once per plan, however many bindings and

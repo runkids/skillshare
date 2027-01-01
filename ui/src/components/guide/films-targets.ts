@@ -305,8 +305,8 @@ export const customTarget: Story = {
 
 /** The same tool twice, each with a config folder of its own. */
 export const account: Story = {
-  beats: [1900, 1300, 900, 500, 1100, 900, 500, 2600, 1500],
-  says: [0, 1, 7],
+  beats: [1900, 1300, 900, 500, 1100, 900, 500, 2100, 1200, 500, 1800, 2000],
+  says: [0, 1, 7, 8, 9],
   gap: 120,
   cols: [
     [
@@ -335,12 +335,36 @@ export const account: Story = {
         w: 270,
       }),
     ],
+    [
+      sheet(
+        'list',
+        'layout.nav.targets',
+        [
+          row('claude', { tool: 'claude' }),
+          row('claude-work', {
+            tool: 'claude',
+            control: { kind: 'go', label: 'targets.col.run', press: 9 },
+          }),
+        ],
+        { icon: Target, from: 8, w: 300 },
+      ),
+      sheet(
+        'term',
+        'guide.demo.terminal',
+        [
+          row('$ skillshare run claude-work', { from: 10, wait: 0.9 }),
+          row('Claude · claude-work', { tool: 'claude', words: true, from: 11 }),
+        ],
+        { icon: Terminal, dark: true, from: 8, w: 300 },
+      ),
+    ],
   ],
   links: [
     { from: 'src', to: 'home', on: 0 },
     { from: 'src', to: 'work', on: 7 },
   ],
-  look: { 0: '' },
+  flies: [{ at: 10, from: 'list.1', to: 'term.0', text: 'skillshare run claude-work' }],
+  look: { 0: 'form go src home work', 8: 'work list term' },
 };
 
 /** Written inside one tool, copied into the source, and then there for the others. */

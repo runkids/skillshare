@@ -164,7 +164,7 @@ func TestPruneCopiesKeepsWhatMayBeUsed(t *testing.T) {
 			writeFile(t, home, "elsewhere/settings.json", names(e))
 		}},
 		"pi fork folder a variable names": {"pi", CopyReferenced, func(t *testing.T, s *Service, home string, e CopyEntry) {
-			t.Setenv(piForkEnv[0], filepath.Join(home, "elsewhere"))
+			t.Setenv(PiForkEnv[0], filepath.Join(home, "elsewhere"))
 			writeFile(t, home, "elsewhere/settings.json", names(e))
 		}},
 		"opencode folder a variable names": {"opencode", CopyReferenced, func(t *testing.T, s *Service, home string, e CopyEntry) {
