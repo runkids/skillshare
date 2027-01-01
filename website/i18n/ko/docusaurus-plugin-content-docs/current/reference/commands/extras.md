@@ -77,7 +77,7 @@ skillshare extras memory doctor --suggest --json -p
 
 메모리 폴더는 공개된다고 생각하세요. 동기화되거나 공유되거나 공개 저장소에 푸시될 수 있습니다. 비밀번호, 토큰, 키, 개인 또는 고객 정보, 비공개 링크·호스트·경로를 노트, 파일 이름, 제목, 색인, 로그, 출처, 인계, 커밋에 쓰지 말고, `AGENTS.md` 같은 지침 파일에도 쓰지 마세요. 요청할 때 저장하든 자동으로 저장하든, 지침 블록과 대시보드가 복사하는 모든 프롬프트는 이 규칙으로 시작합니다.
 
-두 번째 확인으로, 변경이 토큰, 개인 키, `password: <값>`, `Authorization: Bearer <값>`, 로그인 정보가 든 URL처럼 보이는 내용을 더하면 CLI와 대시보드는 그 노트, 이름, 보관 이유, 인계를 저장하지 않습니다. 메시지, `log.md`, 작업 로그는 그 값을 되풀이하지 않습니다. `$TOKEN`이나 `${VAR}` 같은 참조와 `your_password_goes_here` 같은 분명한 자리 표시자는 통과합니다. 인계는 프로젝트의 경로를 기록하므로, 경로가 자격 증명처럼 보일 때도 저장하지 않습니다. 이미 값이 든 노트도 편집할 수 있고 그 값을 지울 수도 있습니다. 그 값을 노트로 되돌리는 백업 복원은 거부되며 백업은 남습니다.
+두 번째 확인으로, 변경이 토큰, 개인 키, `password: <값>`, `Authorization: Bearer <값>`, 로그인 정보가 든 URL처럼 보이는 내용을 더하면 CLI와 대시보드는 그 노트, 이름, 보관 이유, 인계를 저장하지 않습니다. 대시보드는 변경이 그런 값을 더하면 `AGENTS.md` 같은 지침 파일도 저장하지 않습니다. 메시지, `log.md`, 작업 로그는 그 값을 되풀이하지 않습니다. `$TOKEN`이나 `${VAR}` 같은 참조와 `your_password_goes_here` 같은 분명한 자리 표시자는 통과합니다. 인계는 프로젝트의 경로를 기록하므로, 경로가 자격 증명처럼 보일 때도 저장하지 않습니다. 이미 값이 든 노트도 편집할 수 있고 그 값을 지울 수도 있습니다. 그 값을 노트로 되돌리는 백업 복원은 거부되며 백업은 남습니다.
 
 이미 자격 증명이 든 것으로 보이는 노트는 `## Pinned` 항목까지 포함해 `recall`과 `brief`에서 제외되며, 다시 포함하는 플래그는 없습니다. `skipped.sensitive`가 그 개수입니다. 검색어나 작업 자체에 자격 증명이 있으면 거부됩니다. `doctor`는 `sensitive_note`로 경로만 보고하고, 이름이 문제이면 `[hidden]`으로 표시합니다. `git_root`가 `extras` 또는 `root`이면, 공유할 메모리 노트나 지침 파일에 자격 증명이 든 것으로 보일 때 `commit`과 `push`가 `--dry-run`에서도 중단됩니다.
 
@@ -541,6 +541,9 @@ skillshare extras remove app@rules --prune
 | `copy` | 파일별 복사. source 안의 폴더 링크는 경고와 함께 건너뜁니다 |
 | `symlink` | 디렉터리 전체 symlink |
 | `import` | [single-file extra](#single-file-extras) 전용: target 파일 안의 `@<source file>` 한 줄 |
+| `prepend` / `append` | [single-file extra](#single-file-extras) 전용: target 파일의 맨 위 또는 맨 끝 관리 블록에 source의 내용을 넣음 |
+
+`merge`와 `copy` mode에서는 target 폴더가 해당 extra의 source 폴더 안에 있거나 그 source 폴더를 포함할 수 없습니다. `sync extras`와 `extras collect`가 거부합니다.
 
 다른 디렉터리형 extra의 소스 폴더, `symlink` 대상 폴더 또는 두 폴더의 하위 폴더를 대상으로 지정할 수 없습니다. 링크를 만들기 전이나 `--force`를 사용할 때도 마찬가지입니다. 개인 파일이 다른 extra의 동기화 대상에 전달되지 않도록 별도의 대상을 선택하세요.
 
@@ -803,6 +806,7 @@ extras:
 | `merge` (기본값) 또는 `symlink` | source 파일에 대한 symlink (Developer Mode가 없는 Windows에서는 복사본). Goose는 자체 폴더 밖을 가리키는 링크를 무시하므로, `.goosehints`가 링크이면 sync가 경고함(프로젝트 안에 머무는 링크는 제외) |
 | `copy` | source 파일의 복사본. `--mode`를 생략하면 `extras init`과 `--add-target`은 `.goosehints`에 이 mode를 저장함 |
 | `import` | 사용자의 파일 그대로, 맨 위 관리 블록에 `@<source file>` 한 줄 추가 |
+| `prepend` / `append` | 사용자의 파일 그대로, 맨 위 또는 맨 끝 관리 블록에 source의 내용 추가 |
 
 `import`는 `@` 줄을 `<!-- skillshare:instructions:begin -->`과
 `<!-- skillshare:instructions:end -->` 사이에 두며, 파일의 나머지 부분은 절대 바꾸지

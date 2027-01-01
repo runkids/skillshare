@@ -274,6 +274,8 @@ skillshare extras memory archive ci.md --reason "Runner cũ" --version "$version
 skillshare extras memory recap --days 30 -g
 ```
 
+Dùng `restore <note.md> --version <hash>` để hoàn tác việc lưu trữ.
+
 Khi rà soát, đoạn trích chỉ cho phép đọc chính đoạn đó. Muốn tra cứu thêm, hãy chỉ rõ nguồn, dự án và khoảng thời gian. Agent chỉ đọc phần cần thiết, không lưu phiên gốc và không tính nhiều bản tóm tắt của một sự kiện thành nhiều bằng chứng độc lập.
 
 ## Xem các ghi chú liên kết với nhau thế nào {#see-how-notes-are-connected}

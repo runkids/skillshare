@@ -77,7 +77,7 @@ skillshare extras memory doctor --suggest --json -p
 
 請把記憶資料夾當成公開的：它可能被同步、分享，或推送到公開的儲存庫。密碼、token、金鑰、個人或客戶資料、私有連結、主機和路徑，都不要寫進筆記、檔名、標題、索引、變更紀錄、來源、交接和 commit，也不要寫進 `AGENTS.md` 等指令檔。無論筆記是依要求儲存還是自動儲存，指引區塊和儀表板複製的每段 prompt 開頭都是這條規則。
 
-第二道檢查：如果變更加入了看起來像 token、私密金鑰、`password: <值>`、`Authorization: Bearer <值>` 或帶有登入資訊的網址，CLI 和儀表板會拒絕儲存這份筆記、檔名、封存原因或交接。錯誤訊息、`log.md` 和操作紀錄都不會重複那個值。`$TOKEN`、`${VAR}` 這類引用，以及 `your_password_goes_here` 這類明確的佔位文字可以通過。交接會記錄專案的路徑，因此路徑看起來像憑證時也會拒絕儲存。已經含有敏感值的筆記仍然可以編輯，你也可以把值拿掉。如果還原備份會把那個值帶回筆記，還原會被拒絕，備份則保留。
+第二道檢查：如果變更加入了看起來像 token、私密金鑰、`password: <值>`、`Authorization: Bearer <值>` 或帶有登入資訊的網址，CLI 和儀表板會拒絕儲存這份筆記、檔名、封存原因或交接。當變更加入這類值時，儀表板也會拒絕儲存 `AGENTS.md` 等指令檔。錯誤訊息、`log.md` 和操作紀錄都不會重複那個值。`$TOKEN`、`${VAR}` 這類引用，以及 `your_password_goes_here` 這類明確的佔位文字可以通過。交接會記錄專案的路徑，因此路徑看起來像憑證時也會拒絕儲存。已經含有敏感值的筆記仍然可以編輯，你也可以把值拿掉。如果還原備份會把那個值帶回筆記，還原會被拒絕，備份則保留。
 
 已經看起來含有憑證的筆記，`recall` 和 `brief` 會整份略過，包括 `## Pinned` 裡的項目，沒有旗標可以加回來。`skipped.sensitive` 是這類筆記的數量。搜尋字詞或任務本身含有憑證時會被拒絕。`doctor` 以 `sensitive_note` 回報，只列出路徑；問題出在檔名時則顯示 `[hidden]`。`git_root` 設為 `extras` 或 `root` 時，只要要分享的記憶筆記或指令檔看起來含有憑證，`commit` 和 `push` 就會停止，加上 `--dry-run` 也一樣。
 
@@ -541,6 +541,9 @@ skillshare extras remove app@rules --prune
 | `copy` | 逐檔複製；source 中指向資料夾的連結會略過並顯示警告 |
 | `symlink` | 整個目錄的 symlink |
 | `import` | 僅限[單一檔案 extra](#single-file-extras)：在 target 檔案中加入一行 `@<source file>` |
+| `prepend` / `append` | 僅限[單一檔案 extra](#single-file-extras)：在 target 檔案頂端或結尾的受管理區塊中放入 source 的內容 |
+
+在 `merge` 和 `copy` 模式下，target 資料夾不能位於該 extra 的 source 資料夾內，也不能包含它；`sync extras` 和 `extras collect` 會拒絕。
 
 extra 不能將另一個目錄型 extra 的來源資料夾、`symlink` 目標或兩者下的子資料夾設為目標。即使連結尚未建立或使用 `--force`，這項限制仍然適用。請選擇其他目標，避免私人檔案被同步到另一個 extra 的目的地。
 
@@ -785,6 +788,7 @@ extras:
 | `merge`（預設）或 `symlink` | 指向 source 檔案的 symlink（在沒有開啟開發人員模式的 Windows 上為複本）。Goose 會忽略指向自身資料夾之外的連結，所以 `.goosehints` 是連結時 sync 會顯示警告，留在專案內的連結除外 |
 | `copy` | source 檔案的複本。省略 `--mode` 時，`extras init` 和 `--add-target` 會為 `.goosehints` 儲存此模式 |
 | `import` | 你自己的檔案，頂端的受管理區塊中有一行 `@<source file>` |
+| `prepend` / `append` | 你自己的檔案，頂端或結尾的受管理區塊中有 source 的內容 |
 
 `import` 會把 `@` 那一行放在 `<!-- skillshare:instructions:begin -->` 與
 `<!-- skillshare:instructions:end -->` 之間，且絕不更動檔案的其他部分。請只在會展開 `@` 匯入的工具上使用，

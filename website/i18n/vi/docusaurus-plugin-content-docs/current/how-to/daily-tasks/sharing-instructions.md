@@ -91,7 +91,7 @@ skillshare biết các file hướng dẫn này:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (6.000 ký tự đầu tiên) | `AGENTS.md` | Không |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | Không |
 
-Khi `XDG_CONFIG_HOME` hoặc biến thư mục riêng của một công cụ như `OPENCODE_CONFIG_DIR` được đặt, một số đường dẫn `~/.config` ở trên sẽ di chuyển, chẳng hạn đường dẫn của OpenCode; xem [Các target dưới `~/.config`](../../reference/targets/supported-targets.md#targets-under-config).
+Khi `XDG_CONFIG_HOME` hoặc biến thư mục riêng của một công cụ như `OPENCODE_CONFIG_DIR` được đặt, một số đường dẫn ở trên sẽ di chuyển, chẳng hạn `~/.config/opencode/AGENTS.md` của OpenCode và, với `CLAUDE_CONFIG_DIR`, `~/.claude/CLAUDE.md`; xem [Các target dưới `~/.config`](../../reference/targets/supported-targets.md#targets-under-config) và [Biến thư mục riêng của từng công cụ](../../reference/targets/supported-targets.md#tool-folder-variables).
 
 Một [tài khoản thứ hai](../../reference/targets/configuration.md#agent-config-dir) của
 Claude, Codex hoặc Pi đọc cùng file đó bên trong thư mục cấu hình riêng của nó, ví dụ

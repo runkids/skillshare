@@ -90,4 +90,10 @@ targets:
 	doctor := sb.RunCLI("doctor", "-g")
 	doctor.AssertFailure(t)
 	doctor.AssertAnyOutputContains(t, "is the same folder as the source")
+	jsonResult := sb.RunCLI("doctor", "-g", "--json")
+	jsonResult.AssertFailure(t)
+	check := doctorCheckNamed(t, parseDoctorJSON(t, jsonResult.Stdout), "targets")
+	if check.Status != "error" || !strings.Contains(strings.Join(check.Details, "\n"), "is the same folder as the source") {
+		t.Fatalf("targets check = %+v, want an error naming the source overlap", check)
+	}
 }

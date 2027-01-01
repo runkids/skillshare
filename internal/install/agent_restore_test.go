@@ -25,7 +25,7 @@ func agentRemote(t *testing.T) string {
 	return fileURL(remote)
 }
 
-func trackAgents(t *testing.T, agentsDir, raw, branch string, opts InstallOptions) {
+func trackAgents(t *testing.T, agentsDir, raw, branch string, opts InstallOptions) *Source {
 	t.Helper()
 	source, err := ParseSource(raw)
 	if err != nil {
@@ -36,6 +36,7 @@ func trackAgents(t *testing.T, agentsDir, raw, branch string, opts InstallOption
 	if _, err := InstallTrackedRepo(source, agentsDir, opts); err != nil {
 		t.Fatal(err)
 	}
+	return source
 }
 
 func agentRecord(t *testing.T, agentsDir, name string) *MetadataEntry {
@@ -68,6 +69,22 @@ func TestRecordTrackedAgentRepo(t *testing.T) {
 	}
 	if got := agentRecord(t, dir, "team/_up"); got.Branch != "dev" {
 		t.Errorf("branch = %q, want the record of a repo that was already there kept", got.Branch)
+	}
+}
+
+// The record of a repo installed from a folder names it the way its clone does,
+// or the next install takes the clone for another repository.
+func TestRecordTrackedAgentRepo_FromALocalPath(t *testing.T) {
+	dir, remote := t.TempDir(), agentRemote(t)
+	local := filepath.Join(t.TempDir(), "my agents")
+	testutil.RunGit(t, "", "clone", "-q", remote, local)
+	source := trackAgents(t, dir, local, "", InstallOptions{Name: "up"})
+	if err := RecordTrackedAgentRepo(dir, "_up", source, false); err != nil {
+		t.Fatal(err)
+	}
+	declared := []SkillEntryDTO{{Name: "_up", Source: agentRecord(t, dir, "_up").Source, Tracked: true}}
+	if _, failures, err := DeclaredAgents(NewMetadataStore(), dir, declared, &AgentLock{}, ParseOptions{}); err != nil || len(failures) != 0 {
+		t.Errorf("source %q: failures = %+v, %v, want the repo accepted", declared[0].Source, failures, err)
 	}
 }
 

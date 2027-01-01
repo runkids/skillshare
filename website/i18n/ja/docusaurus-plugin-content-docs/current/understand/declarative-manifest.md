@@ -48,7 +48,7 @@ skills:
 
 ### Global Mode のマニフェスト
 
-Global mode では、skill のレコードは `.metadata.json`（一元化されたメタデータストア）に保存されます。このファイルにはランタイムのトラッキングデータ（ハッシュ、タイムスタンプ）も含まれており、自動的に管理されます。
+Global mode では、skill のレコードは `.metadata.json`（一元化されたメタデータストア）に保存されます。このファイルにはランタイムのトラッキングデータ（ハッシュ、タイムスタンプ）も含まれており、自動的に管理されます。Agent は agents の source に専用の `.metadata.json` を持ち、`skillshare install` は両方を読みます。
 
 ## 仕組み
 

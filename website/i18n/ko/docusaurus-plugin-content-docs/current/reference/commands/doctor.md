@@ -118,7 +118,7 @@ Version
 
 | 검사 항목 | 확인 내용 |
 |-------|-----------------|
-| Config | config 파일 존재 여부 및 유효성 |
+| Config | 설정 파일이 존재하고 유효한지 확인합니다. 잘못된 모드나 대상 경로 누락 등 동기화를 막는 설정은 JSON의 `config_sync`에 표시됩니다. 전역 대상이 스킬 소스 폴더 자체를 가리키면 `targets`를 확인하세요. |
 | Source | source 디렉터리 존재 여부 및 읽기 가능 여부 |
 | Agents | agents source 디렉터리 존재 여부 (구성된 경우) 및 읽기 가능 여부 |
 | Skillignore | `.skillignore` (및 `.skillignore.local`) 활성 패턴과 무시된 skill 수 |

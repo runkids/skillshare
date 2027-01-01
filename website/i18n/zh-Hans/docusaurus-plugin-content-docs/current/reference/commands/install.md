@@ -295,6 +295,8 @@ skillshare sync
 
 不可信的锁定文件会在安装任何内容之前失败。只有缺失的 Skill 会按锁定的 commit 安装（照常执行 audit），因此全新的 CI checkout 也能通过。使用本地路径 source 的 Skill 不会被锁定，输出中会如实标明；如果无法安装，命令同样以退出码 1 失败，并与锁定不一致分开报告。
 
+如果 `config.yaml` 没有 `skills:` 列表，但本地安装记录中有尚未安装的远程 skill，`install -p` 会把列表写回（请提交），而 `--frozen` 会失败。
+
 Tracked agent repo 以同样的方式对照 `.skillshare/agents.lock.json` 检查：每个都必须位于锁定的 commit，且没有未提交的改动。已经存在的 agent 文件不做检查，因为 project 自己的 commit 已经说明了它是哪个版本。缺少的 agents 会按锁定的 commit 安装。
 
 ```bash
@@ -439,7 +441,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-整个安装失败时，例如 tracked 仓库、单个 skill，或来源或 config 中的所有 skill 都被安全审计拦截，命令以非零状态退出，`error` 字段列出每个失败的 skill 及原因。只有部分 skill 失败时，它们会列在 `failed` 中，命令以 0 退出。从来源安装时若执行被中断或无法保存记录，`failed` 也会列出还没处理到的 skill，命令以非零状态退出。只要有任何所选 agent 安装失败，命令就以非零状态退出，`error` 字段列出每个失败的 agent，即使 skill 已安装成功。要在有审计发现的情况下仍然安装，请加上 `--force`。 使用 `--frozen` 时，只要有一个不一致或安装失败就以退出码 1 结束，且即使其他 Skill 一致，该 Skill 也会列在 `failed` 中。
+整个安装失败时，例如 tracked 仓库、单个 skill，或来源或 config 中的所有 skill 都被安全审计拦截，命令以非零状态退出，`error` 字段列出每个失败的 skill 及原因。只有部分 skill 失败时，它们会列在 `failed` 中，命令以 0 退出。但如果某个 skill 的 `group` 无法容纳它（group 是一个 skill、位于某个 skill 内、是一个文件，或位于 tracked 仓库内），从 config 安装会以非零状态退出，使用 `--dry-run` 时或其他 skill 已安装成功时也一样。从来源安装时若执行被中断或无法保存记录，`failed` 也会列出还没处理到的 skill，命令以非零状态退出。只要有任何所选 agent 安装失败，命令就以非零状态退出，`error` 字段列出每个失败的 agent，即使 skill 已安装成功。要在有审计发现的情况下仍然安装，请加上 `--force`。 使用 `--frozen` 时，只要有一个不一致或安装失败就以退出码 1 结束，且即使其他 Skill 一致，该 Skill 也会列在 `failed` 中。
 
 ```json
 {
@@ -719,7 +721,7 @@ install-skills:
 
 每个 Skill 在安装期间都会自动扫描安全威胁：
 
-- 达到或超过 `audit.block_threshold` 的发现项会**阻止安装**（默认：`CRITICAL`）。在终端中会先询问你：参见 [交互式确认](#interactive-confirmation)
+- 达到或超过拦截阈值的发现项会**阻止安装**。阈值取 `audit.block_threshold`，未设置时取 `audit.profile` 的级别，两者都没有则为 `CRITICAL`；项目中未设置的项沿用全局 config。在终端中会先询问你：参见 [交互式确认](#interactive-confirmation)
 - 如果扫描无法运行（例如 `audit-rules.yaml` 含有无效的正则表达式），安装会被拦截并移除。`--force` 无法覆盖；请修正原因或使用 `--skip-audit`
 - 较低级别的发现项会以警告形式显示，并附带风险评分上下文
 - `audit.block_threshold` 只控制拦截级别；它**不会**禁用扫描本身

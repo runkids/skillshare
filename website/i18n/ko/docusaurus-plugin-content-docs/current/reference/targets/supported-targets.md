@@ -320,7 +320,7 @@ Muse Code에는 자체 project skills 폴더가 없으므로, project target은 
 
 ## Xum
 
-Xum은 0.28.3 이전에는 Mux라는 이름이었습니다. 처음 시작할 때 `~/.mux`를 `~/.xum`으로 옮기지만, `~/.xum`이 아직 없을 때만 옮깁니다. 그래서 `~/.mux`만 있고 `~/.xum`이 없는 동안 `xum` target은 `~/.mux/skills`를 사용합니다. 이미 있는 `mux` target은 그대로 작동하며, `mux`를 지정한 프로젝트도 Xum이 계속 읽는 `.mux/skills` 폴더를 그대로 사용합니다.
+Xum은 0.28.3 이전에는 Mux라는 이름이었습니다. 처음 시작할 때 `~/.mux`를 `~/.xum`으로 옮기지만, `~/.xum`이 아직 없을 때만 옮깁니다. 그래서 `~/.mux`만 있고 `~/.xum`이 없는 동안 `xum` target은 `~/.mux/skills`를 사용합니다. 이미 있는 `mux` target은 그대로 작동하며, `mux`를 지정한 프로젝트도 Xum이 계속 읽는 `.mux/skills` 폴더를 그대로 사용합니다. `config.yaml`에 저장된 경로는 이동하지 않습니다. Xum이 설정을 `~/.xum`으로 옮긴 뒤에는 `mux` target의 skills 경로를 `~/.xum/skills`로 바꾸고 `skillshare sync`를 실행하세요.
 
 ## `~/.config` 아래의 Target {#targets-under-config}
 
@@ -335,7 +335,7 @@ Xum은 0.28.3 이전에는 Mux라는 이름이었습니다. 처음 시작할 때
 | `opencode` | `opencode` | 전체 |
 | `zed` | `zed` | Linux |
 
-skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴더 변수로 실행하세요. skillshare는 skills 폴더가 이동하는지 확인되지 않은 Amp와 Devin, 이동하지 않는 Kimi와 Kimchi, 그리고 Goose의 `~/.config/agents/skills`는 `~/.config` 경로를 그대로 둡니다. `config.yaml`의 skills 또는 agents 경로가 target의 `~/.config` 기본 경로라면 그것도 함께 이동합니다. 그 밖의 경로는 설정한 그대로 유지됩니다. 이 변수 중 하나가 설정된 상태에서 `skillshare init`, `target add` 또는 대시보드가 target을 추가하면, 변수가 가리키는 폴더 대신 기본 경로를 저장하므로 target은 계속 그 변수를 따릅니다. 다음 sync에서 새 폴더에 skills를 연결하고, 이전 폴더는 그대로 둡니다. symlink 모드에서는 새 폴더에 이미 있는 skills를 백업한 뒤 먼저 source로 옮기므로, 모든 target이 그 skills를 받습니다. 이전 폴더에 이미 작성된 지침과 메모리 안내도 그대로 남습니다. 제거하려면 변수를 설정하지 않은 상태로 대시보드를 여세요.
+skillshare를 도구와 같은 `XDG_CONFIG_HOME`, 그리고 아래의 같은 폴더 변수로 실행하세요. skillshare는 skills 폴더가 이동하는지 확인되지 않은 Amp와 Devin, 이동하지 않는 Kimi와 Kimchi, 그리고 Goose의 `~/.config/agents/skills`는 `~/.config` 경로를 그대로 둡니다. `config.yaml`의 skills 또는 agents 경로가 target의 기본 경로(`~/.config` 아래, 또는 `~/.claude/skills`처럼 아래 표에 있는 폴더)라면 그것도 함께 이동합니다. 그 밖의 경로는 설정한 그대로 유지됩니다. 저장된 OMP skills 경로는 항상 그대로 유지됩니다. 이 변수 중 하나가 설정된 상태에서 `skillshare init`, `target add` 또는 대시보드가 target을 추가하면, 변수가 가리키는 폴더 대신 기본 경로를 저장하므로 target은 계속 그 변수를 따릅니다. 다음 sync에서 새 폴더에 skills를 연결하고, 이전 폴더는 그대로 둡니다. symlink 모드에서는 새 폴더에 이미 있는 skills를 백업한 뒤 먼저 source로 옮기므로, 모든 target이 그 skills를 받습니다. 이전 폴더에 이미 작성된 지침과 메모리 안내도 그대로 남습니다. 제거하려면 변수를 설정하지 않은 상태로 대시보드를 여세요.
 
 ### 각 도구 자체의 폴더 변수 {#tool-folder-variables}
 

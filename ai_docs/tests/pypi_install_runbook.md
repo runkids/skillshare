@@ -12,7 +12,7 @@ Verify issue #236: a binary installed from a `skillshare-cli` wheel by uv, pipx 
 
 ## Environment
 
-Run in the devcontainer with a fresh ssenv and network access: steps fetch uv and pipx, and `upgrade` asks PyPI for the latest `skillshare-cli`. The local build reports version `0.0.1`, so every published release is newer. Until the first release is on PyPI, `upgrade` cannot find a version and steps 3 to 6 print `couldn't check for a newer version` instead.
+Run in the devcontainer with a fresh ssenv and network access: steps fetch uv and pipx, and `upgrade` asks PyPI for the latest `skillshare-cli`. The local build reports version `0.0.1`, so every published release is newer. Without an answer from PyPI, `upgrade --cli` prints `couldn't check for a newer version` and exits 1, so steps 3 to 6 fail.
 
 ## Steps
 

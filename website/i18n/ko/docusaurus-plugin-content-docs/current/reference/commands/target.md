@@ -351,7 +351,7 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
 |------|-------------|
 | `--all, -a` | 모든 target을 제거합니다. target 이름과 함께 사용할 수 없습니다. |
 | `--dry-run, -n` | 변경 없이 미리보기 |
-| `--force, -f` | source 폴더를 사용할 수 없거나 비어 있어도 target을 제거합니다. 해당 skill은 다시 복사되지 않습니다 |
+| `--force, -f` | source 폴더를 사용할 수 없거나 비어 있어도 target을 제거합니다. 해당 skill은 다시 복사되지 않으며 agent 링크는 복사본 없이 제거됩니다 |
 
 ### target list
 

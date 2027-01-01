@@ -1992,7 +1992,7 @@ func checkVersionDoctor(cfg *config.Config, result *doctorResult, isProject bool
 }
 
 // fetchDoctorUpdateResult checks if a newer version is available.
-// Uses the shared versioncheck.Check which handles caching, auth, and
+// Uses the shared versioncheck.Check which handles caching and
 // proper semver comparison. Safe to call from a goroutine.
 func fetchDoctorSkillVersion() string {
 	if !config.AutoUpdateCheckEnabled() {

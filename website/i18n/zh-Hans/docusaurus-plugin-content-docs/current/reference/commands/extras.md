@@ -77,7 +77,7 @@ skillshare extras memory doctor --suggest --json -p
 
 请把记忆文件夹当成公开的：它可能被同步、分享，或推送到公开的仓库。密码、token、密钥、个人或客户数据、私有链接、主机和路径，都不要写进笔记、文件名、标题、索引、日志、来源、交接和 commit，也不要写进 `AGENTS.md` 等指令文件。无论笔记是按要求保存还是自动保存，指引区块和仪表板复制的每段 prompt 开头都是这条规则。
 
-第二道检查：如果变更加入了看起来像 token、私钥、`password: <值>`、`Authorization: Bearer <值>` 或带有登录信息的网址，CLI 和仪表板会拒绝保存这份笔记、文件名、归档原因或交接。错误信息、`log.md` 和操作日志都不会重复那个值。`$TOKEN`、`${VAR}` 这类引用，以及 `your_password_goes_here` 这类明确的占位文字可以通过。交接会记录项目的路径，因此路径看起来像凭据时也会拒绝保存。已经含有敏感值的笔记仍然可以编辑，你也可以把值去掉。如果恢复备份会把那个值带回笔记，恢复会被拒绝，备份则保留。
+第二道检查：如果变更加入了看起来像 token、私钥、`password: <值>`、`Authorization: Bearer <值>` 或带有登录信息的网址，CLI 和仪表板会拒绝保存这份笔记、文件名、归档原因或交接。当变更加入此类值时，仪表板也会拒绝保存 `AGENTS.md` 等指令文件。错误信息、`log.md` 和操作日志都不会重复那个值。`$TOKEN`、`${VAR}` 这类引用，以及 `your_password_goes_here` 这类明确的占位文字可以通过。交接会记录项目的路径，因此路径看起来像凭据时也会拒绝保存。已经含有敏感值的笔记仍然可以编辑，你也可以把值去掉。如果恢复备份会把那个值带回笔记，恢复会被拒绝，备份则保留。
 
 已经看起来含有凭据的笔记，`recall` 和 `brief` 会整篇略过，包括 `## Pinned` 里的条目，没有标志可以加回来。`skipped.sensitive` 是这类笔记的数量。搜索词或任务本身含有凭据时会被拒绝。`doctor` 以 `sensitive_note` 报告，只列出路径；问题出在文件名时则显示 `[hidden]`。`git_root` 设为 `extras` 或 `root` 时，只要要分享的记忆笔记或指令文件看起来含有凭据，`commit` 和 `push` 就会停止，加上 `--dry-run` 也一样。
 
@@ -541,6 +541,9 @@ skillshare extras remove app@rules --prune
 | `copy` | 按文件复制；source 中指向文件夹的链接会被跳过并给出警告 |
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
+| `prepend` / `append` | 仅限[单文件 extras](#single-file-extras)：在 target 文件顶部或末尾的受管区块中放入 source 的内容 |
+
+在 `merge` 和 `copy` mode 下，target 文件夹不能位于该 extra 的 source 文件夹内，也不能包含它；`sync extras` 和 `extras collect` 会拒绝。
 
 extra 不能将另一个目录型 extra 的源文件夹、`symlink` 目标或两者下的子文件夹设为目标。即使链接尚未创建或使用 `--force`，此限制仍然适用。请选择其他目标，避免私人文件被同步到另一个 extra 的目的地。
 
@@ -787,6 +790,7 @@ extras:
 | `merge`（默认）或 `symlink` | 指向 source 文件的 symlink（在未开启 Developer Mode 的 Windows 上为副本）。Goose 会忽略指向自身文件夹之外的链接，所以 `.goosehints` 是链接时 sync 会显示警告，留在项目内的链接除外 |
 | `copy` | source 文件的副本。省略 `--mode` 时，`extras init` 和 `--add-target` 会为 `.goosehints` 保存此 mode |
 | `import` | 你自己的文件，顶部的受管区块中有一行 `@<source file>` |
+| `prepend` / `append` | 你自己的文件，顶部或末尾的受管区块中有 source 的内容 |
 
 `import` 把 `@` 行放在 `<!-- skillshare:instructions:begin -->` 与
 `<!-- skillshare:instructions:end -->` 之间，从不改动文件的其余部分。只对会展开

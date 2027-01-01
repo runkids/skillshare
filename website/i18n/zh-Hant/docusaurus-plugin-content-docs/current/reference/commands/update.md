@@ -92,7 +92,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | 更新所有 tracked 儲存庫/skills，或在 `update agents --all` 中更新所有 agents。位於[已跟進的 source 連結](../targets/configuration.md#follow_source_links)背後的 tracked repo 會被略過並顯示警告，因為那是你自己的 checkout；請以名稱更新它 |
 | `--group, -G <name>` | 更新群組中所有可更新的 skills，或某個 agent 子目錄中所有 agents |
-| `--force, -f` | 捨棄未 commit 的變更與 skill 的編輯內容並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
+| `--force, -f` | 捨棄未 commit 的變更與 skill 或 agent 的編輯內容並強制執行，即使有 audit 發現的問題，並重新安裝已在 upstream commit 的遠端 skill。不會更新檢出分支與所記錄分支不同的 tracked 儲存庫；見[處理衝突](#處理衝突) |
 | `--merge` | 保留從儲存庫安裝的 skill 或 agent 的本機變更，並把 upstream 變更合併進去；見[合併 upstream 變更](#merging-upstream-changes)。不能與 `--force` 併用 |
 | `--dry-run, -n` | 預覽，不做任何變更，也不檢查上游。本機來源不存在或已沒有 skill 時，會回報錯誤並以非零狀態碼結束 |
 | `--skip-audit` | 跳過安全性 audit 關卡 |
@@ -370,7 +370,7 @@ New upstream
 
 ## 清理過期 Skills（`--prune`）
 
-當上游儲存庫重新命名或移除某個 skill 時，`update` 會偵測為 **stale（過期）** 並發出警告：
+當上游儲存庫重新命名或移除某個 skill，或移除其資料夾中的 `SKILL.md`（例如拆分成更小的 skills）時，`update` 會偵測為 **stale（過期）** 並發出警告：
 
 ```
 Deleted upstream
@@ -401,7 +401,7 @@ Tracked 儲存庫（`_repo`）不受 `--prune` 影響。當 tracked 儲存庫內
 
 發布 tracked 更新前，`update` 會稽核隔離的候選 checkout。核准前，正式 checkout 與既有 target 連結仍提供舊內容：
 
-- **Tracked 儲存庫（`git pull`）** 在私有 checkout 中拉取並依生效門檻（`audit.block_threshold`，預設為 `CRITICAL`）掃描，再發布已稽核的確切 commit，不再從上游拉取
+- **Tracked 儲存庫（`git pull`）** 在私有 checkout 中拉取並依生效門檻（`audit.block_threshold`，未設定時取 `audit.profile` 的等級，預設為 `CRITICAL`）掃描，再發布已稽核的確切 commit，不再從上游拉取
 - **一般 skills（重新安裝路徑）** 使用相同的門檻政策
 - 對於所有更新類型，都會顯示風險標籤/分數以供檢視參考
 
@@ -527,7 +527,9 @@ skillshare update my-skill --force
 
 如果某個 skill 的資料夾內還有另一個單獨安裝的 skill，`update` 和 `install --force` 會拒絕取代它，因為取代資料夾會刪除裡面的 skill。若內層 skill 來自解開的 plugin，請用不同的 `--into` 重新解開該 plugin，再用 `skillshare move` 移走留下的已編輯副本。若內層資料夾是 tracked repo，請先 push 或複製其中的變更，將它解除安裝，再安裝到該 skill 之外。其他情況直接用 `skillshare move` 將內層 skill 移出。
 
-安裝後編輯過的 agent 也受到同樣的保護。當新版本會覆寫這些編輯時，更新會被略過：`skillshare check agents` 會將該 agent 回報為 `update available upstream`，`update agents` 會將其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合併；在 dashboard 上則對被略過的列使用 **Merge** 或 **Force Retry**，或從該 agent 自己的頁面更新。從本機資料夾安裝的 agent 沒有可供合併的版本紀錄：要取代你的編輯，請執行 `skillshare update agents <name> --force`，或在 dashboard 上使用 **Force Retry**。
+安裝後編輯過的 agent 也受到同樣的保護。當新版本會覆寫這些編輯時，更新會被略過：`skillshare check agents` 會將該 agent 回報為 `update available upstream`，`update agents` 會將其列在 **Modified locally** 下。可用 `skillshare update agents <name> --merge` 合併；在 dashboard 上則對被略過的列使用 **Merge** 或 **Force Retry**，或從該 agent 自己的頁面更新。從本機資料夾安裝的 agent 沒有可供合併的版本紀錄：要取代你的編輯，請執行 `skillshare update agents <name> --force`，或在 dashboard 上使用 **Force Retry**。`update agents --force` 會還原為 upstream 的版本，即使 upstream 沒有變更。
+
+使用 `skillshare update agents <name> --force --dry-run` 預覽會捨棄哪些修改。Git 會重設整個追蹤中的儲存庫，因此選取範圍外的已追蹤檔案若有未提交的修改，指令就會停止。請先提交或暫存（stash）那些修改。更新若會覆寫未追蹤的檔案（包括 Git 忽略的檔案），也會停止。
 
 ### 合併 upstream 變更 {#merging-upstream-changes}
 

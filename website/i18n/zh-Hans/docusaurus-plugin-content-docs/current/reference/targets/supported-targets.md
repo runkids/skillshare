@@ -317,7 +317,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 
 ## Xum
 
-Xum 在 0.28.3 之前叫 Mux。它第一次启动时会把 `~/.mux` 移到 `~/.xum`，但只在 `~/.xum` 还不存在时才会这样做。因此，当你有 `~/.mux` 而没有 `~/.xum` 时，`xum` target 会使用 `~/.mux/skills`。已有的 `mux` target 可以继续使用；列出 `mux` 的项目也会保留 `.mux/skills` 文件夹，Xum 仍会读取它。
+Xum 在 0.28.3 之前叫 Mux。它第一次启动时会把 `~/.mux` 移到 `~/.xum`，但只在 `~/.xum` 还不存在时才会这样做。因此，当你有 `~/.mux` 而没有 `~/.xum` 时，`xum` target 会使用 `~/.mux/skills`。已有的 `mux` target 可以继续使用；列出 `mux` 的项目也会保留 `.mux/skills` 文件夹，Xum 仍会读取它。保存在 `config.yaml` 中的路径不会移动。Xum 把你的设置移到 `~/.xum` 之后，请把 `mux` target 的 skills 路径改为 `~/.xum/skills`，然后运行 `skillshare sync`。
 
 ## 位于 `~/.config` 下的 Target {#targets-under-config}
 
@@ -332,7 +332,7 @@ Xum 在 0.28.3 之前叫 Mux。它第一次启动时会把 `~/.mux` 移到 `~/.x
 | `opencode` | `opencode` | 全部 |
 | `zed` | `zed` | Linux |
 
-请使用与该工具相同的 `XDG_CONFIG_HOME` 和下面的文件夹变量运行 skillshare。skillshare 会保留以下 `~/.config` 路径：尚未确认会移动 skills 文件夹的 Amp 和 Devin、不会移动的 Kimi 和 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路径是该 target 的 `~/.config` 默认路径，它也会一起移动；其他路径保持你设置的位置。在设置了这些变量中的任何一个时通过 `skillshare init`、`target add` 或 dashboard 添加 target，保存的是默认路径而不是变量所指的文件夹，因此该 target 会继续跟随该变量。下一次 sync 会在新文件夹中链接 skills，旧文件夹保持原样。在 symlink 模式下，sync 会先备份新文件夹中已有的 skills，再把它们移入 source，因此所有 target 都会得到这些 skills。已写入旧文件夹的指令和记忆说明也会保留；要移除它们，请在未设置该变量的情况下打开 dashboard。
+请使用与该工具相同的 `XDG_CONFIG_HOME` 和下面的文件夹变量运行 skillshare。skillshare 会保留以下 `~/.config` 路径：尚未确认会移动 skills 文件夹的 Amp 和 Devin、不会移动的 Kimi 和 Kimchi，以及 Goose 的 `~/.config/agents/skills`。如果 `config.yaml` 中的 skills 或 agents 路径是该 target 的默认路径（位于 `~/.config` 下，或是下表中的文件夹，如 `~/.claude/skills`），它也会一起移动；其他路径保持你设置的位置。已保存的 OMP skills 路径始终保持不变。在设置了这些变量中的任何一个时通过 `skillshare init`、`target add` 或 dashboard 添加 target，保存的是默认路径而不是变量所指的文件夹，因此该 target 会继续跟随该变量。下一次 sync 会在新文件夹中链接 skills，旧文件夹保持原样。在 symlink 模式下，sync 会先备份新文件夹中已有的 skills，再把它们移入 source，因此所有 target 都会得到这些 skills。已写入旧文件夹的指令和记忆说明也会保留；要移除它们，请在未设置该变量的情况下打开 dashboard。
 
 ### 各工具自己的文件夹变量 {#tool-folder-variables}
 

@@ -188,13 +188,13 @@ Settings resolve in this order (first non-empty wins):
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. Profile defaults
 
-`--profile` can only make the threshold in your config files stricter, never looser. `--profile strict` blocks on HIGH+ even with `block_threshold: CRITICAL`, which `skillshare init` writes, and a config file that already blocks on MEDIUM+ keeps doing so. A `profile` set in a config file does not change an explicit `block_threshold`; to always block on HIGH+, set `block_threshold: HIGH`. Choosing **strict** in the dashboard does that for you when the threshold in force is looser; choosing another profile there keeps the threshold that is saved.
+`--profile` can only make the threshold in your config files stricter, never looser. `--profile strict` blocks on HIGH+ even with `block_threshold: CRITICAL`, which `skillshare init` writes, and a config file that already blocks on MEDIUM+ keeps doing so. A `profile` set in a config file does not change an explicit `block_threshold`; to always block on HIGH+, set `block_threshold: HIGH`. Choosing **strict** in the dashboard does that for you when the threshold in force is looser; choosing another profile there keeps the threshold that is saved. A project that sets `profile: strict` without its own `block_threshold` takes `block_threshold` from the global config, and `skillshare init` writes `CRITICAL` there, so set `block_threshold: HIGH` in the project to block on HIGH+.
 
 ## Automatic Scanning
 
 ### Install-time
 
-Skills are automatically scanned during installation. Findings at or above `audit.block_threshold` block installation (default: `CRITICAL`):
+Skills are automatically scanned during installation. Findings at or above the block threshold (`audit.block_threshold`, else the level of `audit.profile`, default `CRITICAL`) block installation:
 
 ```bash
 skillshare install /path/to/evil-skill
@@ -228,11 +228,11 @@ If both are provided, `--skip-audit` effectively wins because audit is not execu
 
 ### Update-time
 
-`skillshare update` pulls tracked repos into an isolated candidate and audits it before publication. Findings at or above the active threshold (`audit.block_threshold` by default, or `--audit-threshold` / `--threshold` / `-T` override) block publication unless explicitly accepted; rejection leaves the active checkout unchanged. See [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) for details.
+`skillshare update` pulls tracked repos into an isolated candidate and audits it before publication. Findings at or above the active threshold (`audit.block_threshold`, else the level of `audit.profile`, by default, or `--audit-threshold` / `--threshold` / `-T` override) block publication unless explicitly accepted; rejection leaves the active checkout unchanged. See [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) for details.
 
 Findings accepted with `--force` or on the dashboard's Audit page are remembered for that skill. Acceptance keys ignore line numbers and include the rule, file, matched text, and any detector-specific evidence. For `whitespace-padding`, changed padded content produces a new key; density findings use all eligible file content as evidence. See [Accepted Findings](/docs/reference/commands/update#accepted-findings).
 
-When updating tracked repos via install (`skillshare install <repo> --track --update`), the gate uses the same threshold policy (`audit.block_threshold` or `--audit-threshold` / `--threshold` / `-T`).
+When updating tracked repos via install (`skillshare install <repo> --track --update`), the gate uses the same threshold policy (`--audit-threshold` / `--threshold` / `-T`, else `audit.block_threshold`, else the level of `audit.profile`).
 
 ## CI/CD Integration
 

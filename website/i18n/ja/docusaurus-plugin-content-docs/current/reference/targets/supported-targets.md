@@ -327,7 +327,7 @@ Muse Code には独自の project の skills フォルダがないため、proje
 
 ## Xum
 
-Xum は 0.28.3 より前は Mux という名前でした。初回起動時に `~/.mux` を `~/.xum` へ移しますが、それは `~/.xum` がまだない場合だけです。そのため、`~/.mux` があって `~/.xum` がない間、`xum` target は `~/.mux/skills` を使います。既存の `mux` target はそのまま使えます。`mux` を指定しているプロジェクトも、Xum が引き続き読み込む `.mux/skills` を使い続けます。
+Xum は 0.28.3 より前は Mux という名前でした。初回起動時に `~/.mux` を `~/.xum` へ移しますが、それは `~/.xum` がまだない場合だけです。そのため、`~/.mux` があって `~/.xum` がない間、`xum` target は `~/.mux/skills` を使います。既存の `mux` target はそのまま使えます。`mux` を指定しているプロジェクトも、Xum が引き続き読み込む `.mux/skills` を使い続けます。`config.yaml` に保存されたパスは移動しません。Xum が設定を `~/.xum` に移したら、`mux` target の skills パスを `~/.xum/skills` に変更して `skillshare sync` を実行してください。
 
 ## `~/.config` 配下の Target {#targets-under-config}
 
@@ -342,7 +342,7 @@ Xum は 0.28.3 より前は Mux という名前でした。初回起動時に `~
 | `opencode` | `opencode` | すべて |
 | `zed` | `zed` | Linux |
 
-skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の `~/.config` の既定パスであれば、それも移動します。それ以外のパスは設定したとおりのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。symlink モードでは、新しいフォルダに既にある skills をバックアップしたうえで先に source へ移すため、すべての Target に入ります。古いフォルダに書き込み済みの指示やメモリの案内も残ります。削除するには、変数を設定せずにダッシュボードを開いてください。
+skillshare はツールと同じ `XDG_CONFIG_HOME`、および下記の同じフォルダ変数で実行してください。skillshare は、skills フォルダが移動することを確認できていない Amp と Devin、移動しない Kimi と Kimchi、そして Goose の `~/.config/agents/skills` については `~/.config` のパスのままにします。`config.yaml` の skills または agents のパスが Target の既定パス（`~/.config` 配下、または下の表にある `~/.claude/skills` などのフォルダ）であれば、それも移動します。それ以外のパスは設定したとおりのままです。保存された OMP の skills パスは常にそのままです。これらの変数のいずれかが設定された状態で `skillshare init`、`target add`、ダッシュボードが Target を追加すると、変数が示すフォルダではなく既定パスを保存するため、Target はその後も変数に従います。次の sync で新しいフォルダに skills をリンクし、古いフォルダはそのまま残します。symlink モードでは、新しいフォルダに既にある skills をバックアップしたうえで先に source へ移すため、すべての Target に入ります。古いフォルダに書き込み済みの指示やメモリの案内も残ります。削除するには、変数を設定せずにダッシュボードを開いてください。
 
 ### 各ツール独自のフォルダ変数 {#tool-folder-variables}
 

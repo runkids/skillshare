@@ -487,7 +487,7 @@ _team-skills/
 
 ### 命名慣例
 
-- `_` 前綴：tracked repository
+- `_` 前綴：tracked repository 使用（只有前綴不會讓資料夾成為 tracked repository）
 - 扁平化名稱中的 `__`：路徑分隔符
 
 **在 source 中：**

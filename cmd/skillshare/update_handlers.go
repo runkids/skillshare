@@ -41,6 +41,7 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 	}
 
 	opts := update.TrackedRepoOptions{
+		CheckReset:   uc.checkReset,
 		ParseOptions: uc.parseOpts,
 		SourceDir:    uc.sourcePath,
 		Force:        uc.opts.force,
@@ -466,7 +467,7 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 	if res.Status == update.StatusDirty {
 		return false, nil, &dirtyRepoError{detail: res.DirtyDetail(), merge: uc.opts.merge}
 	}
-	return res.Status == update.StatusUpdated, res.Audit, nil
+	return res.Status == update.StatusUpdated || (uc.checkReset != nil && res.Discarded), res.Audit, nil
 }
 
 // errMergeTrackedRepo is --merge on a tracked repo with uncommitted changes.

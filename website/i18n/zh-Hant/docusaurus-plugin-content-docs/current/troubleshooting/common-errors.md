@@ -211,6 +211,42 @@ skillshare backup --cleanup
 
 先把要保留的修改複製到來源檔，再從目標檔移除整個區塊（含首尾標記），然後重新同步。
 
+## Extras 錯誤 {#extras-errors}
+
+這些錯誤來自 `prepend` 或 `append` 模式的單一檔案 extra，這兩種模式把 source 的內容放在 target 檔案的受管理區塊中。參見[單一檔案 extra](/docs/reference/commands/extras#single-file-extras)。
+
+### `the managed block of <source> in <target> was edited by hand`
+
+**原因：** 區塊標記之間的文字與 skillshare 寫入的內容不再一致。在 `prepend` 和 `append` 模式下，sync 會停止，而不是覆寫你的修改。如果 target 是 symlink，切換到其他模式後 sync 也會停止，因為備份只能儲存連結本身。
+
+**解決方法：** 要保留修改，請把它複製到 source 檔案。然後從 target 中移除整個區塊（包含兩個標記），再 sync 一次。這個做法在所有模式下都適用。
+
+對於 target 處於 `prepend` 或 `append` 模式的共用 `AGENTS.md`，儀表板的 **AGENTS.md** 分頁可以代你處理：**採用修改** 會把修改寫入共用檔案，**還原** 則捨棄它（在專案中為 **把區塊收進 …** 和 **用 … 重寫區塊**）。如果你已經用 CLI 或在 config 中切換了模式，請先用同樣的方式切換回來：
+
+```bash
+skillshare extras <name> --mode append --target <path>   # 或 prepend
+```
+
+### `<target> has a damaged managed block`
+
+**原因：** 某個區塊標記被手動刪除或改過，例如結束標記 `<!-- /skillshare:extra -->` 被刪掉了。skillshare 無法分辨區塊和你自己的內容，因此該 target 的 sync、模式切換和還原都會停止。
+
+**解決方法：** 把缺少的標記補回去，或刪除整個區塊（包含開始標記），然後再 sync 一次。
+
+### `<target> ends inside an open code fence`
+
+**原因：** target 檔案結束在一個未關閉的 Markdown 程式碼區塊裡（有一行 ```` ``` ```` 沒有配對）。接在後面的區塊會被當成程式碼。
+
+**解決方法：** 關閉 target 檔案中的程式碼區塊，或對該 target 使用 `prepend`。
+
+### `<source> has lines that read as skillshare block markers`
+
+**原因：** source 檔案中有一行看起來像區塊標記，例如程式碼區塊外的 `<!-- /skillshare:extra -->`。寫進區塊後，它會讓區塊提早結束。
+
+**解決方法：** 把範例放進圍欄程式碼區塊，或修改那一行。
+
+---
+
 ## Git 錯誤
 
 ### `Could not read from remote repository`
@@ -550,21 +586,26 @@ skillshare install <source> --skip-audit
 
 ## 升級錯誤
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**原因：** 未驗證身分的 API 請求過多。
+**原因：** skillshare 無法從 github.com 讀取最新版本（從 PyPI 安裝時則是 PyPI）。`CLI` 這一列顯示此訊息時，CLI 會維持原本的版本，指令以失敗結束。只有 `Skill` 這一列顯示時，內建 skill 維持不變，指令仍算成功。
 
-**解決方法：**
+**解決方法：** 檢查網路連線，然後重新執行 `skillshare upgrade`。
+
+v0.39.0 以前（含）的版本會多顯示 `(rate limited)`，而且不報錯就結束。它們使用 GitHub 的 API，沒有 token 時每個網路每小時只能查詢 60 次。可以為這次升級提供 token，或重新執行沒有這個限制的安裝腳本：
+
 ```bash
-# 選項 1：設定 GitHub token（建議）
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# 選項 1：使用 GitHub token（不需要任何 scope）
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# 選項 2：強制升級
-skillshare upgrade --cli --force
+# 選項 2：執行安裝腳本；預設安裝到 ~/.local/bin，可用 INSTALL_DIR 指定其他資料夾
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-在此建立 token：https://github.com/settings/tokens （公開儲存庫不需要任何 scope）
+```powershell
+# Windows 上的選項 2（PowerShell）
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 

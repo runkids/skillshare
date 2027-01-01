@@ -327,7 +327,7 @@ Muse Code không có thư mục skill dự án riêng, nên target dự án củ
 
 ## Xum
 
-Trước bản 0.28.3, Xum có tên là Mux. Ở lần khởi động đầu tiên, nó chuyển `~/.mux` sang `~/.xum`, và chỉ làm vậy khi `~/.xum` chưa tồn tại. Vì thế, khi bạn có `~/.mux` mà chưa có `~/.xum`, target `xum` dùng `~/.mux/skills`. Target `mux` bạn đã có vẫn hoạt động, và dự án liệt kê `mux` vẫn giữ thư mục `.mux/skills`, thư mục mà Xum vẫn đọc.
+Trước bản 0.28.3, Xum có tên là Mux. Ở lần khởi động đầu tiên, nó chuyển `~/.mux` sang `~/.xum`, và chỉ làm vậy khi `~/.xum` chưa tồn tại. Vì thế, khi bạn có `~/.mux` mà chưa có `~/.xum`, target `xum` dùng `~/.mux/skills`. Target `mux` bạn đã có vẫn hoạt động, và dự án liệt kê `mux` vẫn giữ thư mục `.mux/skills`, thư mục mà Xum vẫn đọc. Đường dẫn đã lưu trong `config.yaml` không di chuyển. Sau khi Xum đã chuyển cài đặt của bạn sang `~/.xum`, hãy đổi đường dẫn skill của target `mux` thành `~/.xum/skills` rồi chạy `skillshare sync`.
 
 ## Các target dưới `~/.config` {#targets-under-config}
 
@@ -342,7 +342,7 @@ Một số công cụ chuyển thư mục `~/.config` của chúng tới `$XDG_C
 | `opencode` | `opencode` | Tất cả |
 | `zed` | `zed` | Linux |
 
-Hãy chạy skillshare với cùng `XDG_CONFIG_HOME` như công cụ đó, và cùng các biến thư mục bên dưới. skillshare giữ nguyên đường dẫn `~/.config` của Amp và Devin, những công cụ chưa được xác nhận là có chuyển thư mục skill của chúng hay không, của Kimi và Kimchi, những công cụ không chuyển chúng, và của `~/.config/agents/skills` của Goose. Đường dẫn skill hoặc agent trong `config.yaml` trùng với mặc định `~/.config` của target cũng di chuyển theo; mọi đường dẫn khác giữ nguyên vị trí bạn đã đặt. Khi `skillshare init`, `target add` hoặc dashboard thêm một target trong lúc một trong các biến này đang được đặt, nó lưu mặc định thay vì thư mục mà biến chỉ tới, để target tiếp tục tuân theo biến đó. Lần sync tiếp theo sẽ liên kết skill trong thư mục mới và giữ nguyên thư mục cũ như cũ. Ở chế độ symlink, lần sync đó trước hết sao lưu rồi chuyển các skill đã có trong thư mục mới vào source, nên mọi target đều nhận được chúng. Các chỉ dẫn và hướng dẫn bộ nhớ đã ghi trong thư mục cũ cũng được giữ lại; để xóa chúng, hãy mở dashboard khi không đặt biến.
+Hãy chạy skillshare với cùng `XDG_CONFIG_HOME` như công cụ đó, và cùng các biến thư mục bên dưới. skillshare giữ nguyên đường dẫn `~/.config` của Amp và Devin, những công cụ chưa được xác nhận là có chuyển thư mục skill của chúng hay không, của Kimi và Kimchi, những công cụ không chuyển chúng, và của `~/.config/agents/skills` của Goose. Đường dẫn skill hoặc agent trong `config.yaml` trùng với mặc định của target (dưới `~/.config`, hoặc một thư mục trong bảng bên dưới như `~/.claude/skills`) cũng di chuyển theo; mọi đường dẫn khác giữ nguyên vị trí bạn đã đặt. Đường dẫn skill OMP đã lưu luôn giữ nguyên. Khi `skillshare init`, `target add` hoặc dashboard thêm một target trong lúc một trong các biến này đang được đặt, nó lưu mặc định thay vì thư mục mà biến chỉ tới, để target tiếp tục tuân theo biến đó. Lần sync tiếp theo sẽ liên kết skill trong thư mục mới và giữ nguyên thư mục cũ như cũ. Ở chế độ symlink, lần sync đó trước hết sao lưu rồi chuyển các skill đã có trong thư mục mới vào source, nên mọi target đều nhận được chúng. Các chỉ dẫn và hướng dẫn bộ nhớ đã ghi trong thư mục cũ cũng được giữ lại; để xóa chúng, hãy mở dashboard khi không đặt biến.
 
 ### Biến thư mục riêng của từng công cụ {#tool-folder-variables}
 
@@ -404,14 +404,14 @@ Một số target có tên thay thế để tương thích ngược hoặc cho t
 | `tabnine-cli` | `tabnine` | Có hậu tố CLI |
 | `zenflow` | `zencoder` | Tên sản phẩm đầy đủ |
 
-Bạn có thể dùng alias hoặc tên chuẩn trong mọi lệnh:
+Dùng tên nào cũng được khi chọn một target cho skill. Hai lệnh dự án sau tương đương nhau.
 
 ```bash
-skillshare target add claude           # tên chuẩn
-skillshare target add claude-code      # alias — cùng kết quả
+skillshare target add -p claude           # tên chuẩn
+skillshare target add -p claude-code      # alias — cùng kết quả
 ```
 
-Alias được phân giải tự động. Tên chuẩn được dùng trong file cấu hình và kết quả trạng thái.
+Target mới dùng tên chuẩn. Tên khớp chính xác trong cấu hình hiện có được ưu tiên. ID client MCP cũng được ưu tiên, nên `factory` chọn Factory cho MCP và `droid` cho skill.
 
 ---
 

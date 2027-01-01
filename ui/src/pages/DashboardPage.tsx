@@ -976,6 +976,8 @@ function Versions({ data }: { data: Overview }) {
                   <span className="ss-st warn">
                     {t('dashboard.version.update', { version: formatVersion(v.cliLatest) })}
                   </span>
+                ) : v.cliCheckFailed ? (
+                  <span className="ss-st off">{t('dashboard.version.checkFailed')}</span>
                 ) : (
                   <span className="ss-st ok">{t('dashboard.version.upToDate')}</span>
                 ))}

@@ -91,7 +91,7 @@ skillshare extras memory doctor --suggest --json -p
 
 Hãy coi thư mục bộ nhớ là công khai: nó có thể được đồng bộ, chia sẻ hoặc đẩy lên một repository công khai. Đừng ghi mật khẩu, token, khóa, dữ liệu cá nhân hay khách hàng, liên kết, máy chủ và đường dẫn riêng tư vào ghi chú, tên file, tiêu đề, chỉ mục, nhật ký, nguồn, bàn giao và commit, cũng như vào file chỉ dẫn như `AGENTS.md`. Dù ghi chú được lưu theo yêu cầu hay tự động, khối hướng dẫn và mọi prompt mà dashboard sao chép đều bắt đầu bằng quy tắc này.
 
-Ở lớp kiểm tra thứ hai, CLI và dashboard từ chối lưu ghi chú, tên, lý do lưu trữ hoặc bàn giao khi thay đổi thêm vào thứ trông giống token, khóa riêng tư, `password: <giá trị>`, `Authorization: Bearer <giá trị>` hoặc URL có thông tin đăng nhập. Thông báo, `log.md` và nhật ký thao tác không lặp lại giá trị đó. Các tham chiếu như `$TOKEN`, `${VAR}` và phần giữ chỗ rõ ràng như `your_password_goes_here` vẫn được chấp nhận. Bàn giao ghi lại đường dẫn của dự án, nên cũng bị từ chối khi đường dẫn đó trông giống thông tin xác thực. Ghi chú đã chứa một giá trị như vậy vẫn chỉnh sửa được, và bạn có thể gỡ giá trị đó ra. Việc khôi phục một bản sao lưu sẽ đưa giá trị đó trở lại ghi chú bị từ chối, còn bản sao lưu vẫn được giữ.
+Ở lớp kiểm tra thứ hai, CLI và dashboard từ chối lưu ghi chú, tên, lý do lưu trữ hoặc bàn giao khi thay đổi thêm vào thứ trông giống token, khóa riêng tư, `password: <giá trị>`, `Authorization: Bearer <giá trị>` hoặc URL có thông tin đăng nhập. Dashboard cũng từ chối lưu một file chỉ dẫn, chẳng hạn `AGENTS.md`, khi thay đổi thêm vào một giá trị như vậy. Thông báo, `log.md` và nhật ký thao tác không lặp lại giá trị đó. Các tham chiếu như `$TOKEN`, `${VAR}` và phần giữ chỗ rõ ràng như `your_password_goes_here` vẫn được chấp nhận. Bàn giao ghi lại đường dẫn của dự án, nên cũng bị từ chối khi đường dẫn đó trông giống thông tin xác thực. Ghi chú đã chứa một giá trị như vậy vẫn chỉnh sửa được, và bạn có thể gỡ giá trị đó ra. Việc khôi phục một bản sao lưu sẽ đưa giá trị đó trở lại ghi chú bị từ chối, còn bản sao lưu vẫn được giữ.
 
 Ghi chú trông như đã chứa thông tin xác thực bị loại khỏi `recall` và `brief`, kể cả các mục trong `## Pinned`, và không có cờ nào thêm lại. `skipped.sensitive` đếm những ghi chú này. Nội dung tìm kiếm hoặc tác vụ tự nó chứa thông tin xác thực sẽ bị từ chối. `doctor` báo `sensitive_note` chỉ kèm đường dẫn, hoặc `[hidden]` khi chính tên file có vấn đề. Khi `git_root` là `extras` hoặc `root`, `commit` và `push` dừng lại, kể cả với `--dry-run`, nếu một ghi chú bộ nhớ hoặc file chỉ dẫn sắp được chia sẻ trông như chứa thông tin xác thực.
 
@@ -598,6 +598,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | Symlink toàn bộ thư mục |
 | `import` | Chỉ [extras một file](#single-file-extras): một dòng `@<source file>` trong file target |
 | `prepend` / `append` | Chỉ [extras một file](#single-file-extras): nội dung của source trong một khối được quản lý ở đầu hoặc cuối file target |
+
+Ở chế độ `merge` và `copy`, thư mục target không được nằm bên trong thư mục source của extra hoặc chứa nó; `sync extras` và `extras collect` sẽ từ chối.
 
 Không thể chọn thư mục nguồn, đích `symlink` hoặc thư mục con của một trong hai thư mục này của một extra dạng thư mục khác làm đích. Quy tắc này áp dụng ngay cả khi liên kết chưa tồn tại hoặc khi dùng `--force`. Hãy chọn một đích riêng để tránh đồng bộ tệp riêng tư đến các đích của extra kia.
 

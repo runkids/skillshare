@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -251,6 +252,50 @@ func TestDeclaredAgents_RefusesARepoOfAnotherOrigin(t *testing.T) {
 	if err != nil || len(declared) != 0 || len(failures) != 1 || !strings.Contains(failures[0].Err.Error(), "other.git") ||
 		!strings.Contains(failures[0].Err.Error(), "--name _up --into grp --force") {
 		t.Errorf("declared = %+v, failures = %+v, %v, want the repo refused as a copy from elsewhere", declared, failures, err)
+	}
+}
+
+// Install names a repo's folder after its URL, so the name can hold a dot.
+func TestDeclaredAgents_AcceptsARepoNameWithADot(t *testing.T) {
+	dir, remote := t.TempDir(), agentRemote(t)
+	trackAgents(t, dir, remote, "", InstallOptions{Name: "acme-my.agents"})
+	declared, failures, err := DeclaredAgents(NewMetadataStore(), dir, []SkillEntryDTO{{Name: "_acme-my.agents", Source: remote, Tracked: true}}, &AgentLock{}, ParseOptions{})
+	if err != nil || len(failures) != 0 || len(declared) != 1 || !declared[0].Present {
+		t.Errorf("declared = %+v, failures = %+v, %v, want the installed repo accepted", declared, failures, err)
+	}
+}
+
+// An insteadOf rule sends the clone elsewhere; the source stays the declared one.
+func TestDeclaredAgents_AcceptsARepoClonedThroughInsteadOf(t *testing.T) {
+	dir, remote := t.TempDir(), agentRemote(t)
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url."+remote+".insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "https://example.com/o/r.git")
+	const source = "https://example.com/o/r.git"
+	trackAgents(t, dir, source, "", InstallOptions{Name: "up"})
+	entries := []SkillEntryDTO{{Name: "_up", Source: source, Tracked: true}}
+	declared, failures, err := DeclaredAgents(NewMetadataStore(), dir, entries, &AgentLock{}, ParseOptions{})
+	if err != nil || len(failures) != 0 || len(declared) != 1 {
+		t.Errorf("declared = %+v, failures = %+v, %v, want the repo accepted", declared, failures, err)
+	}
+
+	store := NewMetadataStore()
+	if !FollowDeclaredAgents(store, dir, entries, &AgentLock{}, nil, ParseOptions{}) || store.GetExact("_up") == nil {
+		t.Error("the repo got no record")
+	}
+
+	store = NewMetadataStore()
+	store.Set("old/_up", trackedAgentEntry("old/_up", source, ""))
+	if got := store.MovedAgentRecord(dir, "_up", true); got != "old/_up" {
+		t.Errorf("moved record = %q, want old/_up", got)
+	}
+
+	parsed, err := ParseSource(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallTrackedRepo(parsed, dir, InstallOptions{Name: "up", Kind: MetadataKindAgent, SkipAudit: true}); !errors.Is(err, ErrSkipSameRepo) {
+		t.Errorf("second install: %v, want the same repo skipped", err)
 	}
 }
 

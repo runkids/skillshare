@@ -84,7 +84,7 @@ Nếu bạn loại bỏ tài khoản `work`, hãy kiểm tra cảnh báo về bi
 
 ### target remove
 
-Loại bỏ một target và restore skill của nó thành thư mục thông thường.
+Loại bỏ một target và khôi phục skill và agent của nó thành file thông thường.
 
 ```bash
 skillshare target remove cursor           # Loại bỏ một target
@@ -352,7 +352,7 @@ Trong dashboard web, tắt công tắc **Sync skills to** ở đầu tab Skills 
 |------|-------------|
 | `--all, -a` | Xóa tất cả target. Không thể dùng cùng với tên target. |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi |
-| `--force, -f` | Loại bỏ target ngay cả khi một thư mục source không khả dụng hoặc trống; skill của nó không được sao chép trở lại |
+| `--force, -f` | Loại bỏ target ngay cả khi một thư mục source không khả dụng hoặc trống; skill của nó không được sao chép trở lại và các liên kết agent của nó bị gỡ mà không có bản sao |
 
 ### target list
 

@@ -279,10 +279,12 @@ skillshare uninstall <skill>      # 安全
 
 ### 为什么要加下划线前缀？
 
-`_` 前缀用来标识 tracked repository：
+tracked repository 的名称以 `_` 开头：
 - 帮助你与普通 Skill 区分开
 - 防止名称冲突
 - 在列表中清楚地显示出来
+
+你自己用 `_` 命名的文件夹仍是普通文件夹，除非它是一个 Git clone。
 
 ---
 

@@ -93,7 +93,7 @@ Khi một skill như vậy không có bản ghi cài đặt và CLI của nó c�
 |------|-------------|
 | `--all, -a` | Cập nhật mọi tracked repo/skill, hoặc mọi agent khi dùng dưới dạng `update agents --all`. Một tracked repo phía sau một [followed source link](../targets/configuration.md#follow_source_links) bị bỏ qua kèm cảnh báo, vì nó là bản checkout của chính bạn; hãy cập nhật nó theo tên |
 | `--group, -G <name>` | Cập nhật mọi skill có thể cập nhật trong một nhóm, hoặc mọi agent trong một thư mục con agent |
-| `--force, -f` | Loại bỏ các thay đổi chưa commit và các chỉnh sửa skill, tiếp tục bất chấp các phát hiện audit, và cài đặt lại các skill từ xa hoặc tracked repo đã ở commit upstream. Nó không cập nhật một tracked repo đang checkout ngoài nhánh đã ghi của nó; xem [Xử lý xung đột](#handling-conflicts) |
+| `--force, -f` | Loại bỏ các thay đổi chưa commit và các chỉnh sửa skill hoặc agent, tiếp tục bất chấp các phát hiện audit, và cài đặt lại các skill từ xa hoặc tracked repo đã ở commit upstream. Nó không cập nhật một tracked repo đang checkout ngoài nhánh đã ghi của nó; xem [Xử lý xung đột](#handling-conflicts) |
 | `--merge` | Giữ các thay đổi cục bộ đối với một skill hoặc agent được cài đặt từ một repo và hợp nhất các thay đổi upstream vào chúng; xem [Hợp nhất thay đổi từ upstream](#merging-upstream-changes). Không thể kết hợp với `--force` |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi hoặc kiểm tra upstream. Một skill mà source cục bộ của nó bị thiếu hoặc không còn chứa skill nữa được báo cáo là lỗi, và mã thoát khác 0 |
 | `--skip-audit` | Bỏ qua cổng audit bảo mật |
@@ -371,7 +371,7 @@ New upstream
 
 ## Dọn dẹp skill cũ (`--prune`) {#stale-skill-cleanup---prune}
 
-Khi một repo upstream đổi tên hoặc gỡ một skill, `update` phát hiện nó là **cũ** và cảnh báo bạn:
+Khi một repo upstream đổi tên hoặc gỡ một skill, hoặc gỡ `SKILL.md` khỏi thư mục của skill đó (ví dụ khi skill được tách thành các skill nhỏ hơn), `update` phát hiện nó là **cũ** và cảnh báo bạn:
 
 ```
 Deleted upstream
@@ -402,7 +402,7 @@ Các tracked repo (`_repo`) không bị ảnh hưởng bởi `--prune`. Khi mộ
 
 Trước khi công bố các bản cập nhật tracked, `update` audit một ứng viên cách ly. Bản checkout đang hoạt động và các target link hiện có tiếp tục phục vụ nội dung cũ cho đến khi được phê duyệt:
 
-- **Tracked repo (`git pull`)** kéo và quét trong một bản checkout riêng tư ở ngưỡng đang hoạt động (`audit.block_threshold`, mặc định `CRITICAL`), sau đó công bố đúng commit đã audit mà không kéo upstream lần nữa
+- **Tracked repo (`git pull`)** kéo và quét trong một bản checkout riêng tư ở ngưỡng đang hoạt động (`audit.block_threshold`, nếu không đặt thì mức của `audit.profile`, mặc định `CRITICAL`), sau đó công bố đúng commit đã audit mà không kéo upstream lần nữa
 - **Skill thông thường (đường cài đặt lại)** dùng cùng chính sách ngưỡng
 - Đối với mọi loại cập nhật, nhãn/điểm rủi ro được hiển thị cho ngữ cảnh xem xét
 
@@ -520,13 +520,17 @@ Một skill được cài đặt từ một repo được bảo vệ theo cùng 
 skillshare update my-skill --force
 ```
 
+Khi bạn chỉ định `-g` hoặc `-p`, các lệnh do `update` và `check` gợi ý giữ nguyên phạm vi đó. Trong một dự án, dùng `skillshare update my-skill --force -g` để chỉ bỏ các chỉnh sửa toàn cục. Nếu bỏ `-g`, các chỉnh sửa của dự án sẽ bị bỏ thay vào đó.
+
 Để giữ các chỉnh sửa của bạn và cũng nhận các thay đổi upstream, hãy dùng `--merge` thay vào đó; xem [Hợp nhất thay đổi từ upstream](#merging-upstream-changes).
 
 Trên tab **Cập nhật** của dashboard, skill hiển thị **Đã sửa cục bộ** và một nút **Xem thay đổi** hiển thị các thay đổi của nó và cung cấp **Hợp nhất** hoặc **Buộc ghi đè chỉnh sửa cục bộ**; bạn cũng có thể đánh dấu **Buộc ghi đè chỉnh sửa cục bộ** trước khi cập nhật nó, hoặc dùng **Hợp nhất** hoặc **Thử lại cưỡng bức** trên hàng bị bỏ qua. Việc cập nhật nó từ trang riêng của skill hiển thị các thay đổi và cung cấp **Hợp nhất** bên cạnh việc loại bỏ chúng. `update --dry-run` báo cáo skill là một skill nó sẽ bỏ qua, dù bạn nêu tên nó hay dùng `--all`. Nó không kiểm tra upstream, vì vậy bản xem trước không thể cho biết skill nào trong các skill còn lại đã thay đổi hoặc bị xóa ở đó. Một skill đã sửa cũng đã bị xóa ở upstream được giữ lại cho đến khi bạn thêm `--force`, kể cả với `--prune`.
 
 `update` và `install --force` từ chối thay thế một skill mà thư mục của nó chứa một skill khác được cài đặt riêng, vì việc thay thế thư mục sẽ xóa nó. Nếu một plugin đã giải nén skill bên trong, hãy giải nén plugin lại với một `--into` khác, sau đó dùng `skillshare move` trên mọi bản sao đã chỉnh sửa còn sót lại. Nếu thư mục bên trong là một tracked repo, hãy đẩy hoặc sao chép các thay đổi của bạn trong đó, gỡ cài đặt nó, và cài đặt lại nó bên ngoài skill. Nếu không, hãy chuyển skill bên trong ra ngoài bằng `skillshare move`.
 
-Một agent đã chỉnh sửa kể từ khi cài đặt cũng được bảo vệ. Khi một phiên bản mới hơn sẽ ghi đè các chỉnh sửa, việc cập nhật bị bỏ qua: `skillshare check agents` báo cáo agent với `update available upstream`, và `update agents` liệt kê nó dưới **Đã sửa cục bộ**. Hợp nhất bằng `skillshare update agents <name> --merge`, hoặc trên dashboard dùng **Hợp nhất** hoặc **Thử lại cưỡng bức** trên hàng bị bỏ qua, hoặc cập nhật từ trang riêng của agent. Một agent được cài đặt từ một thư mục cục bộ không có phiên bản đã ghi để hợp nhất từ đó: để thay thế các chỉnh sửa của bạn, hãy chạy `skillshare update agents <name> --force`, hoặc dùng **Thử lại cưỡng bức** trên dashboard.
+Một agent đã chỉnh sửa kể từ khi cài đặt cũng được bảo vệ. Khi một phiên bản mới hơn sẽ ghi đè các chỉnh sửa, việc cập nhật bị bỏ qua: `skillshare check agents` báo cáo agent với `update available upstream`, và `update agents` liệt kê nó dưới **Đã sửa cục bộ**. Hợp nhất bằng `skillshare update agents <name> --merge`, hoặc trên dashboard dùng **Hợp nhất** hoặc **Thử lại cưỡng bức** trên hàng bị bỏ qua, hoặc cập nhật từ trang riêng của agent. Một agent được cài đặt từ một thư mục cục bộ không có phiên bản đã ghi để hợp nhất từ đó: để thay thế các chỉnh sửa của bạn, hãy chạy `skillshare update agents <name> --force`, hoặc dùng **Thử lại cưỡng bức** trên dashboard. `update agents --force` khôi phục phiên bản từ upstream ngay cả khi upstream không thay đổi.
+
+Dùng `skillshare update agents <name> --force --dry-run` để xem trước các chỉnh sửa sẽ bị loại bỏ. Git đặt lại toàn bộ kho lưu trữ đang theo dõi, nên lệnh sẽ dừng nếu các file được theo dõi ngoài phạm vi đã chọn có thay đổi chưa commit. Hãy commit hoặc stash các thay đổi đó trước. Quá trình cập nhật cũng dừng nếu thao tác này sẽ ghi đè một file chưa được theo dõi, kể cả file mà Git bỏ qua.
 
 ### Hợp nhất thay đổi từ upstream {#merging-upstream-changes}
 
