@@ -582,3 +582,21 @@ func TestSyncSkillTarget_SerializesCopyWriters(t *testing.T) {
 		t.Fatalf("first: %+v, second: %+v", a, b)
 	}
 }
+
+func TestSyncSkillTarget_CopiesWithoutALock(t *testing.T) {
+	blocked := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocked, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, state := range map[string]string{"relative": "state", "cannot be created": blocked} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("XDG_STATE_HOME", state)
+			source, skills := skillRunSource(t)
+			target := SkillTarget{Name: "claude", Mode: "copy", Target: config.TargetConfig{Skills: &config.ResourceTargetConfig{Path: t.TempDir()}}}
+			res := SyncSkillTarget(target, skills, SkillRunOptions{Source: source})
+			if res.Err != nil || len(res.Linked) != len(skills) || len(res.Warnings) != 1 {
+				t.Fatalf("want every skill copied with one warning, got %+v", res)
+			}
+		})
+	}
+}

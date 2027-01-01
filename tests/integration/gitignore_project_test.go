@@ -310,3 +310,25 @@ func TestGitignoreProject_PluginSourcePortability(t *testing.T) {
 		})
 	}
 }
+
+func TestGitignoreProject_CommittedPluginSkillsStayVisible(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	testutil.RunGit(t, root, "init", "-q")
+	sb.WriteFile(filepath.Join(root, "pack/plugin.json"), `{"$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json","name":"papers","version":"1.0.0","description":"Write notes"}`)
+	sb.WriteFile(filepath.Join(root, "pack/skills/notes/SKILL.md"), "---\nname: notes\ndescription: Notes\n---\nOriginal\n")
+	sb.RunCLIInDir(root, "plugin", "unpack", "./pack", "-p", "--all-skills", "--no-mcp").AssertSuccess(t)
+	// Versions up to v0.39.0 added no rule, so the skill was committed.
+	if err := os.Remove(filepath.Join(root, ".skillshare/.gitignore")); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, root, "add", ".skillshare/skills/notes")
+
+	sb.WriteFile(filepath.Join(root, "pack/skills/notes/extra.md"), "More\n")
+	sb.RunCLIInDir(root, "plugin", "update", "papers", "-p").AssertSuccess(t)
+	const extra = ".skillshare/skills/notes/extra.md"
+	if got := testutil.RunGit(t, root, "status", "--porcelain", "--", extra); got != "?? "+extra {
+		t.Errorf("git status = %q, want the new file of a committed skill visible", got)
+	}
+}

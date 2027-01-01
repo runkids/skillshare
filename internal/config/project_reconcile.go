@@ -311,6 +311,9 @@ func ReconcileProjectBundleIgnores(projectRoot, sourcePath string, owned, releas
 	if dir == "" {
 		return nil
 	}
+	// Ignoring a skill that the repository already holds would hide the files
+	// a later update adds to it, so teammates would get an incomplete skill.
+	owned = slices.DeleteFunc(slices.Clone(owned), CommittedInProject(projectRoot, sourcePath))
 	stale := make([]string, len(released))
 	for i, rel := range released {
 		stale[i] = prefix + "/" + rel + "/"
