@@ -479,6 +479,8 @@ target의 로컬 파일을 extras source 디렉터리로 다시 수집합니다.
 
 source에 이미 존재하는 파일은 건너뜁니다. `--force`를 사용하면 target 버전으로 덮어씁니다. 예를 들어 copy mode target에서 직접 수정한 내용을 다시 가져올 때 사용합니다. 내용이 이미 source와 같은 파일은 여전히 건너뜁니다.
 
+파일 하나라도 수집에 실패하면 `collect`는 이미 수집한 파일을 유지하고 종료 코드 1을 반환합니다. `flatten`으로 파일 이름이 충돌하면 `--force --dry-run`을 사용해도 1을 반환합니다. 미리보기에서는 source에 파일을 쓰지 않습니다.
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```

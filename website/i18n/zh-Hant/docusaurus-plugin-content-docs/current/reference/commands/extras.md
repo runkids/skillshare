@@ -479,6 +479,8 @@ source 檔案會保留。目錄 extra 會把已同步的檔案留在 target 中�
 
 source 中已存在的檔案會被略過。使用 `--force` 可改以 target 版本覆寫它們——例如把直接在 copy 模式 target 中做的修改拉回來。內容已與 source 相同的檔案仍會被略過。
 
+只要有檔案收集失敗，`collect` 就會保留已成功收集的檔案，並回傳結束碼 1。使用 `flatten` 時若發生檔名衝突，即使指定 `--force --dry-run`，也會回傳 1。預覽不會將檔案寫入 source。
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```

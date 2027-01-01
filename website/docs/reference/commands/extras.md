@@ -546,6 +546,8 @@ Collect local files from a target back into the extras source directory. Files a
 
 Files that already exist in source are skipped. Use `--force` to overwrite them with the target version — for example, to pull back edits made directly in a copy-mode target. Files whose content already matches source are still skipped.
 
+If any file fails, `collect` keeps the files it collected successfully and exits with code 1. A name collision during `flatten` also returns 1, even with `--force --dry-run`. The preview writes no files to the source.
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```

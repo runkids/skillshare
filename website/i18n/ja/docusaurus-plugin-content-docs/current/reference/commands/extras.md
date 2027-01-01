@@ -479,6 +479,8 @@ Target 内のローカルファイルを Extras の Source ディレクトリに
 
 Source にすでに存在するファイルはスキップされます。`--force` を使うと、それらを Target 側のバージョンで上書きします。たとえば、copy モードの Target で直接行った編集を取り込みたい場合に使います。内容がすでに Source と一致するファイルは、この場合もスキップされます。
 
+ファイルの収集に失敗すると、`collect` は収集済みのファイルを残し、終了コード 1 を返します。`flatten` でファイル名が衝突した場合も、`--force --dry-run` を指定していても 1 を返します。プレビューでは Source にファイルを書き込みません。
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```

@@ -535,6 +535,8 @@ Collect các file cục bộ từ một target trở lại thư mục source c�
 
 Các file đã tồn tại trong source bị bỏ qua. Dùng `--force` để ghi đè chúng bằng phiên bản target — ví dụ, để kéo lại các chỉnh sửa được thực hiện trực tiếp trong một target ở copy mode. Các file mà nội dung đã khớp với source vẫn bị bỏ qua.
 
+Nếu không thu thập được một file, `collect` vẫn giữ các file đã thu thập thành công và trả về mã thoát 1. Khi `flatten` gây trùng tên file, lệnh cũng trả về 1 ngay cả với `--force --dry-run`. Bản xem trước không ghi file vào source.
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```
