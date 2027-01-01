@@ -688,6 +688,14 @@
     "note": "Prune MCP backup records"
   },
   {
+    "file": "internal/mcp/dsh.go",
+    "function": "(*Service).ListDSH",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(home, \"profiles\")",
+    "reason": "config",
+    "note": "List DeepSeek Harness's profile folders; never a source folder"
+  },
+  {
     "file": "internal/memory/library.go",
     "function": "rootFiles",
     "callee": "os.ReadDir",

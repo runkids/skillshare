@@ -198,7 +198,8 @@
   :root[data-glass='surfaces']:not([data-theme='playful']) :is(.ss-lh, .ss-gh) {
     background: var(--gs-head);
   }
-  :root[data-glass='surfaces']:not([data-theme='playful']) .ss-list.stick > :is(.ss-lh, .ss-gh) {
+  :root[data-glass='surfaces']:not([data-theme='playful'])
+    :is(.ss-list.stick > .ss-lh, .ss-list.stick > .ss-gh, .ss-gh.sticky) {
     -webkit-backdrop-filter: var(--gs-frost);
     backdrop-filter: var(--gs-frost);
   }

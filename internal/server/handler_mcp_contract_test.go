@@ -38,6 +38,12 @@ type mcpUIView struct {
 		Path  string   `json:"path"`
 		Names []string `json:"names"`
 	} `json:"unmanaged"`
+	DSH []struct {
+		Profile string `json:"profile"`
+		Servers []struct {
+			Name string `json:"name"`
+		} `json:"servers"`
+	} `json:"dsh"`
 }
 
 func mcpPost(handler http.HandlerFunc, path, body string) *httptest.ResponseRecorder {
@@ -435,5 +441,33 @@ func TestMCPUIContract_RestoreBackup(t *testing.T) {
 	}
 	if got := readOrEmpty(sc.file); strings.Contains(got, "example.com/contract") || !strings.Contains(got, `"theme"`) {
 		t.Fatalf("restored file:\n%s", got)
+	}
+}
+
+// The Agents list opens what DeepSeek Harness's own files define, in global mode only.
+func TestMCPUIContract_DeepSeekHarness(t *testing.T) {
+	for i, want := range []string{"desktop/github", "desktop/github", ""} {
+		t.Run(mcpUIScopeNames[i], func(t *testing.T) {
+			sc := mcpUIScopes[i](t)
+			dsh := t.TempDir()
+			t.Setenv("DSH_HOME", dsh)
+			patch := "- insert:\n    - {id: gh, name: '@deepseek-ai/dsh-mcp-client', config: {serverName: github, transport: stdio}}\n"
+			profile := filepath.Join(dsh, "profiles", "desktop")
+			if err := os.MkdirAll(profile, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(profile, "cordis.patch.yml"), []byte(patch), 0644); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, group := range mcpUIList(t, sc.s).DSH {
+				for _, server := range group.Servers {
+					got = append(got, group.Profile+"/"+server.Name)
+				}
+			}
+			if strings.Join(got, " ") != want {
+				t.Fatalf("got %v, want %q", got, want)
+			}
+		})
 	}
 }
