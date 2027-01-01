@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"skillshare/internal/config"
 	"skillshare/internal/install"
@@ -78,7 +80,7 @@ func parseProjectInitArgs(args []string) (projectInitOptions, bool, error) {
 				return opts, false, fmt.Errorf("--targets requires a value")
 			}
 			i++
-			opts.targets = strings.Split(args[i], ",")
+			opts.targets = appendInitTargets(opts.targets, args[i])
 		case arg == "--config":
 			if i+1 >= len(args) {
 				return opts, false, fmt.Errorf("--config requires a value (local)")
@@ -130,6 +132,7 @@ func cmdInitProject(args []string) error {
 }
 
 func performProjectInit(root string, opts projectInitOptions) error {
+	start := time.Now()
 	// An already-initialized or partially-initialized project keeps its own
 	// directory; only a brand new project honours --visible.
 	projectDir, existing := projectdir.Find(root)
@@ -186,9 +189,11 @@ func performProjectInit(root string, opts projectInitOptions) error {
 	} else if len(opts.targets) > 0 {
 		// --targets provided, skip interactive prompt
 		selected = make([]config.ProjectTargetEntry, 0, len(opts.targets))
+		seen := make(map[string]bool)
 		for _, name := range opts.targets {
-			name = strings.TrimSpace(name)
-			if name != "" {
+			name = config.TargetKey(strings.TrimSpace(name))
+			if name != "" && !seen[name] {
+				seen[name] = true
 				selected = append(selected, config.ProjectTargetEntry{Name: name})
 			}
 		}
@@ -230,6 +235,7 @@ func performProjectInit(root string, opts projectInitOptions) error {
 		return nil
 	}
 
+	_, statErr := os.Stat(filepath.Join(projectDir, "skills"))
 	if err := os.MkdirAll(filepath.Join(projectDir, "skills"), 0755); err != nil {
 		return fmt.Errorf("failed to create %s/skills: %w", dirName, err)
 	}
@@ -256,6 +262,8 @@ func performProjectInit(root string, opts projectInitOptions) error {
 	if err := createProjectTargetDirs(root, selected); err != nil {
 		return err
 	}
+
+	logInitOp(configPath, len(selected), os.IsNotExist(statErr), false, false, start, nil)
 
 	fmt.Println()
 	cfgLine := dirName + "/" + projectdir.ConfigFileName
@@ -331,31 +339,21 @@ func entryNames(entries []config.ProjectTargetEntry) []string {
 // only reads the disk and prints nothing.
 func detectProjectCLIDirectories(root string) []detectedProjectTarget {
 	grouped := config.GroupedProjectTargets()
+	matches := config.DetectProjectTargets(root, grouped)
 
 	var detected []detectedProjectTarget
 	for _, g := range grouped {
-		relPath := filepath.FromSlash(g.Path)
-		fullPath := filepath.Join(root, relPath)
-
 		entry := detectedProjectTarget{
 			name:    g.Name,
-			path:    relPath,
+			path:    filepath.FromSlash(g.Path),
 			members: g.Members,
 		}
 
-		if info, err := os.Stat(fullPath); err == nil && info.IsDir() {
-			entry.exists = true
+		match := matches[g.Name]
+		entry.exists = match.SkillsDirExists
+		entry.parentExists = match.Found && !entry.exists
+		if entry.found() {
 			detected = append(detected, entry)
-			continue
-		}
-
-		parentRel := filepath.Dir(relPath)
-		if parentRel != "." {
-			parentPath := filepath.Join(root, parentRel)
-			if _, err := os.Stat(parentPath); err == nil {
-				entry.parentExists = true
-				detected = append(detected, entry)
-			}
 		}
 	}
 
@@ -419,6 +417,7 @@ func createProjectTargetDirs(root string, targets []config.ProjectTargetEntry) e
 // Uses path-based dedup so that e.g. an existing "amp" entry (which maps to .agents/skills)
 // correctly prevents the "agents" group from appearing as "new".
 func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
+	start := time.Now()
 	cfg, err := config.LoadProject(root)
 	if err != nil {
 		return err
@@ -445,7 +444,9 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 	// Filter out targets whose path is already covered
 	var newTargets []detectedProjectTarget
 	for _, d := range detected {
-		if !existingPaths[filepath.FromSlash(d.path)] {
+		key := cfg.ResolveTargetKey(d.name) // a tool saved under its old name can have another path
+		configured := slices.ContainsFunc(cfg.Targets, func(t config.ProjectTargetEntry) bool { return t.Name == key })
+		if !configured && !existingPaths[filepath.FromSlash(d.path)] {
 			newTargets = append(newTargets, d)
 		}
 	}
@@ -462,10 +463,11 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 
 	// Non-interactive: --select (accepts canonical or member names)
 	if opts.selectArg != "" {
+		newTargets = projectToolChoices(newTargets)
 		names := strings.Split(opts.selectArg, ",")
 		seen := make(map[string]bool)
 		for _, name := range names {
-			name = strings.TrimSpace(name)
+			name = config.TargetKey(strings.TrimSpace(name))
 			if name == "" {
 				continue
 			}
@@ -527,6 +529,7 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 	}
 
 	cfgPath := projectdir.ConfigPath(root)
+	logInitOp(cfgPath, len(selected), false, false, false, start, nil)
 	printDiscoverResult(filepath.Base(filepath.Dir(cfgPath))+"/"+projectdir.ConfigFileName, entryNames(selected), asked, false, "skillshare sync -p")
 
 	return nil

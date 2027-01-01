@@ -22,6 +22,9 @@ export const updateApi = {
       force?: boolean;
       merge?: boolean;
       skipAudit?: boolean;
+      /** The names are everything that needs an update, not items picked one by one: a folder of
+       * skills is then skipped when updating it would delete one of them or bring one back. */
+      all?: boolean;
     },
   ): EventSource => {
     const params = new URLSearchParams();
@@ -30,6 +33,7 @@ export const updateApi = {
     if (opts?.force) params.set('force', 'true');
     if (opts?.merge) params.set('merge', 'true');
     if (opts?.skipAudit) params.set('skipAudit', 'true');
+    if (opts?.all) params.set('all', 'true');
     return createSSEStream(
       `${BASE}/update/stream?${params.toString()}`,
       {

@@ -52,13 +52,16 @@ func cmdUpgrade(args []string) error {
 			skillOnly = true
 		case "--cli":
 			cliOnly = true
+		case "--global", "-g": // the only scope there is
 		case "--help", "-h":
 			printUpgradeHelp()
 			return nil
 		default:
-			if v, ok := strings.CutPrefix(arg, replaceBinaryFlag+"="); ok {
-				replaceVersion = v
+			v, ok := strings.CutPrefix(arg, replaceBinaryFlag+"=")
+			if !ok {
+				return unknownArg(arg)
 			}
+			replaceVersion = v
 		}
 	}
 
@@ -99,6 +102,10 @@ func cmdUpgrade(args []string) error {
 
 	logUpgradeOp(config.ConfigPath(), upgradeCLI && cliErr == nil, upgradeSkill && skillErr == nil, version, newCLIVersion, start, cmdErr)
 
+	// The skill can change although the CLI upgrade failed.
+	if skillChanged && !dryRun {
+		ui.Next("skillshare sync", "link the new skill into your targets")
+	}
 	if cmdErr != nil {
 		return cmdErr
 	}
@@ -107,9 +114,6 @@ func cmdUpgrade(args []string) error {
 		fmt.Println()
 		ui.DryRun()
 		return nil
-	}
-	if skillChanged {
-		ui.Next("skillshare sync", "link the new skill into your targets")
 	}
 	fmt.Println()
 	fmt.Println(ui.DimText("If skillshare saved you time, please give us a star on GitHub: https://github.com/runkids/skillshare"))
@@ -182,11 +186,11 @@ func upgradeCLIBinary(dryRun, force bool) (string, error) {
 	spinner.Stop()
 
 	if err != nil {
-		// API failed - try to use cached version
+		// Lookup failed - try to use cached version
 		cachedVersion := versionpkg.GetCachedVersion()
 		if cachedVersion == "" || cachedVersion == version {
-			printUpgradeRow(ui.MarkNone, "CLI", current+ui.DimText(" · couldn't check for a newer version (rate limited)"), time.Time{})
-			return "", nil
+			printUpgradeRow(ui.MarkFail, "CLI", current+ui.DimText(" · couldn't check for a newer version"), time.Time{})
+			return "", fmt.Errorf("could not look up the latest CLI version: %w", err)
 		}
 		latestVersion = cachedVersion
 	}
@@ -292,7 +296,7 @@ func downloadBinary(execPath, targetVersion string) error {
 func upgradeSkillshareSkill(dryRun, force bool) (bool, error) {
 	cfg, err := config.Load()
 	if err != nil {
-		return false, fmt.Errorf("config not found: run 'skillshare init' first")
+		return false, err
 	}
 
 	sourceDir := cfg.EffectiveSkillsSource()

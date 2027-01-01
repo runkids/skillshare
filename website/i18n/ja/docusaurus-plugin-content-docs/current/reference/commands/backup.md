@@ -33,6 +33,8 @@ skillshare backup files        # skillshare が書き換えた単一ファイル
 
 保存場所: `~/.local/share/skillshare/backups/<timestamp>/`（グローバル）、`.skillshare/backups/`（プロジェクトモード、agent のみ）
 
+同じ秒に複数回バックアップすると、内容が変わったバージョンには後のタイムスタンプが付きます。単一の Target に変更がなければ最新のスナップショットを再利用できます。一括バックアップでは全 Target が同じタイムスタンプを共有するため、クリーンアップ時もまとめて保持されます。
+
 保持ポリシーは、自動バックアップのたびに `--cleanup` と同じポリシーで自動的に適用されます。スナップショットを手動で整理する必要はありません。
 
 ## コマンド
@@ -83,7 +85,7 @@ backup:
   max_size_mb: 1000  # デフォルト 500
 ```
 
-最新のスナップショットは、それ単体でサイズ上限を超えていても常に保持されます — 復元ポイントがまったくない状態にはなりません。
+最新のスナップショットは、30 日を過ぎていても、それ単体でサイズ上限を超えていても、常に保持されます — 復元ポイントがまったくない状態にはなりません。1 回の `sync` で作成される target のバックアップはすべて同じスナップショットに入るため、ファイルを置き換える前に、これらの制限によって一部だけが削除されることはありません。
 
 このポリシーはすべての `sync` の後に自動的に実行されるため、`--cleanup` はオンデマンドで整理したいときにのみ必要です。
 
@@ -101,7 +103,7 @@ skillshare backup --delete 2026-01-19_10-00-00 -p         # プロジェクト�
 
 ### ファイル履歴 {#file-history}
 
-skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先、またはダッシュボードのエディター、ダッシュボードの target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) が変更する source 内の Skill や Agent のファイル）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。
+skillshare は、単一ファイル（`AGENTS.md` や `CLAUDE.md` などの指示ファイル、[共有ファイル](/docs/how-to/daily-tasks/sharing-instructions#backups)の配置先、ダッシュボードのエディターで保存する `config.yaml`、またはダッシュボードのエディター、ダッシュボードの target 設定、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) が変更する source 内の Skill や Agent のファイル）を書き換えたり置き換えたりする前に、古い内容を保存します。`backup files` はそれらのバージョンを一覧表示し、復元します。 `sync extras --force` が置き換えるローカルファイルも同じように保存されます。
 
 ```bash
 skillshare backup files                                   # 保存済みバージョンがあるファイル
@@ -134,29 +136,44 @@ Versions  ~/.claude/CLAUDE.md
 | `history` | `edit` | ダッシュボードまたは MCP で編集を保存する前 |
 | `history` | `collect` | ターゲットの変更を共有ファイルに取り込む前 |
 | `history` | `attach` | 最初につないだときに共有ファイルで置き換える前 |
+| `history` | `delete` | ノートまたは完了した引き継ぎを削除する前 |
 | `history` | `restore` | 古いバージョンを復元する前 |
+| `history` | `pull` | `init` が接続先リポジトリのファイルで置き換える前 |
 | `history` | `migrate` | 0.23.0 で廃止された MCP 設定を除いて sync が config を保存する前。[0.22 からの Pi のアップグレード](/docs/reference/commands/mcp#pi-migration)を参照 |
 | `drift` | `overwrite` | ファイルを直接編集し、**上書き** を選んだとき |
 | `drift` | `mode` | 配置先のモードを切り替える前 |
 | `drift` | `restore` | 配置先を復元する前 |
 
-以前のリリースで保存されたバージョンには理由がありません。各ファイルについて、種類ごとに最新 10 件が保持されます。
+以前のリリースで保存されたバージョンには理由がありません。既定ではファイルごとに各種類の最新 10 件を保持します。
 
-`restore` は、まず現在の内容を理由 `restore` の新しいバージョンとして保存してから、選んだバージョンを書き込みます。パスがシンボリックリンクの場合は、`--unlink` を付けない限り拒否されます。`--unlink` はリンクを通常のファイルに置き換えます。
+`restore` は、まず現在の内容を理由 `restore` の新しいバージョンとして保存してから、選んだバージョンを書き込みます。パスがシンボリックリンクの場合は、`--unlink` を付けない限り拒否されます。`--unlink` はリンクを置き換え、リンク先のファイルは変更しません。
 
-`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内と、その skills・agents source（別の場所にある場合もあります）内のファイルのみを一覧表示し、`show` / `restore` はそれ以外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
+`backup files` はモードに従います。プロジェクト内（または `-p` 指定時）では、そのプロジェクト内と、その skills・agents・設定済みの memory source（別の場所にある場合もあります）内のファイルに加え、そのプロジェクトの引き継ぎのバックアップを一覧表示し、`show` / `restore` はそれ以外のパスを拒否します。`-g` はすべてのファイルが対象です。`files` はサブコマンドなので、文字どおり `files` という名前のターゲットをバックアップするには `skillshare backup -t files` を使います。
+
+`retention` で端末の設定を確認できます。変更はグローバルモード `-g` でのみ可能です。`--keep` はファイルごとの種類別件数、`--days` は日数、`--max-mb` は合計容量（MiB）です。0 は無制限です。設定時には削除せず、次回のバックアップ時にそのファイルを、容量制限があれば端末全体を整理します。上限を超えても各種類の最新の 1 件は残ります。
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+`cleanup` で対象範囲の削除候補を確認します。`--missing` を付けると親フォルダーが残っている消失ファイルの全履歴が対象になり、引き継ぎとリンクは除外されます。`delete` は指定の 1 件、`purge` は 1 ファイルの全履歴を対象とします。この 3 操作では最後の 1 件も削除できます。パス、ID、容量を確認し、表示された `--confirm <token>` を付けて再実行します。競合や一部失敗の後は再確認してください。原本、`origin`、Git 履歴は残ります。
 
 ## ダッシュボード {#dashboard}
 
 [`skillshare ui`](/docs/reference/commands/ui) の **設定 › バックアップ** には 3 つのタブがあります。
 
 - **ターゲットフォルダー** — 上記のスナップショットを日付ごとに表示します。ターゲットまたは **agents のみ** でフィルタできます。スナップショットを開くと各フォルダーのファイル数とサイズが表示され、どれか 1 つを **復元**（Skill と agent のエントリのどちらも）したり、**パスをコピー** や **このバックアップを削除** ができます。**今すぐバックアップ** と **古いバックアップを整理** は、`backup` と `--cleanup` に相当します。その横の保持の概要から件数とサイズの上限を変更でき、**すべて削除** は確認後にすべてのスナップショットを削除します。ファイル、MCP、Hooks のバックアップには影響しません。
-- **ファイル** — 上記のファイル履歴。ファイルを選ぶと理由付きでバージョンが表示され、**プレビューして復元** で現在のファイルとの差分、またはバージョン全体を確認できます。リンクされた配置先は、**復元してリンクを切る** を確認した後にのみ通常のファイルに置き換えられます。
+- **ファイル** — 上記のファイル履歴。ファイルを選ぶと理由付きでバージョンが表示され、**プレビューして復元** で現在のファイルとの差分、またはバージョン全体を確認できます。リンクは、**復元してリンクを切る** を確認した後にのみ置き換えられます。グローバルモードでは一覧の上の要約から保持上限を変更できます。プロジェクトモードでは閲覧のみ可能です。**古いバックアップを整理** は上限を超えたバックアップを表示します。**残ったバックアップを削除** は元のファイルがなく、親フォルダーにアクセスできる場合のみバックアップを表示します。引き継ぎファイルとリンクは対象外です。ゴミ箱ボタンは 1 つのバージョンを、**すべて削除** は 1 つのファイルの全バージョンを削除します。どれも先に対象を一覧で示し、ファイルを開くとバージョン ID、日時、サイズを確認できます。接続時の `origin` は残ります。
 - **MCP** — MCP 設定の書き込み前に毎回取られるバックアップ。Agent の設定ごとにグループ化され、それぞれで追加・変更・削除されたサーバーが表示されます。**プレビューして復元** は **MCP** ページと同じ復元ダイアログを開きます（コマンドラインでは [`mcp restore`](/docs/reference/commands/mcp)）。
 
 ![設定 › バックアップ › ファイル: 復元前に以前の CLAUDE.md を確認する](/img/backup-files-preview.png)
 
-プロジェクトモードでは、このページはプロジェクトのみを対象とします。`.skillshare/backups/` にある agent のスナップショット、プロジェクト内のファイル、プロジェクトの MCP 設定のバックアップです。削除した Skill と agent はここにはありません。**スキル** と **エージェント** の **ゴミ箱** タブに移動します。
+プロジェクトモードでは、このページはプロジェクトのみを対象とします。`.skillshare/backups/` にある agent のスナップショット、プロジェクト内のファイル、その引き継ぎ、プロジェクトの MCP 設定のバックアップです。削除した Skill と agent はここにはありません。**スキル** と **エージェント** の **ゴミ箱** タブに移動します。
 
 ## オプション
 
@@ -167,11 +184,20 @@ Versions  ~/.claude/CLAUDE.md
 | `--global, -g` | グローバルモードを使用（Skill のデフォルト） |
 | `--list, -l` | すべてのバックアップを一覧表示（`-p` ではプロジェクトのもの） |
 | `--cleanup, -c` | 古いスナップショットと放置された未完成ディレクトリを削除（`-p` ではプロジェクトのもの） |
-| `--delete <timestamp>` | 1 つのバックアップを削除。`-p` 指定時は `.skillshare/backups/` から削除 |
+| `--delete <timestamp>` | 1 つのバックアップを削除。`-p` 指定時、またはプロジェクト内での `backup agents` では `.skillshare/backups/` から削除 |
 | `--target, -t <name>` | 特定のバックアップを対象にする（位置引数の代替） |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
 
-`backup files` には独自のオプションがあります: `--project, -p`、`--global, -g`、`restore` 用の `--unlink` と `--dry-run, -n`。[ファイル履歴](#file-history) を参照してください。
+[ファイル履歴](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup` は位置引数として種類も受け付けます。`skillshare backup agents` は、バックアップを agent ターゲットのみに限定します。
 
@@ -199,6 +225,7 @@ Versions  ~/.claude/CLAUDE.md
 
 - ターゲット内の通常のファイルやディレクトリはバックアップされます
 - merge モードのターゲットにあるシンボリックリンクは **スキップ** されます — これらはソース（唯一の信頼できる情報源）を指しており、すでに安全だからです。`skillshare sync` がこれらを再作成します
+- それ以外のリンク（作業フォルダの Skill へ自分で張ったリンクや、ローカル Skill の中のリンク）は**リンクのまま**保存されます。リンク先のファイルはコピーされず、`restore` がリンクを作り直します
 
 つまり:
 - merge モードでは: ローカル（シンボリックリンクされていない）Skill のみがバックアップされます。sync 済みの Skill はソースに存在します
@@ -206,7 +233,7 @@ Versions  ~/.claude/CLAUDE.md
 - symlink モードでは: 何もバックアップされません（ディレクトリ全体が単一のシンボリックリンクであるため）
 - target フォルダーが別のツールのリンク（dotfiles manager）である場合は、リンク先のディレクトリからバックアップされます。`restore` はそのディレクトリの内容を置き換え、リンクはそのまま残します
 
-ターゲットにシンボリックリンクしか含まれていない場合、バックアップは作成されず、`backup` は「何もすることがない」と報告します — 中身のない復元ポイントは意味がないからです。
+ターゲットにシンボリックリンク、skillshare 自身の `.skillshare-manifest.json`、`.DS_Store` などの OS ファイルしか含まれていない場合、バックアップは作成されず、`backup` は「何もすることがない」と報告します — 中身のない復元ポイントは意味がないからです。
 
 ## バックアップとディスク容量 {#backups--disk-space}
 
@@ -216,7 +243,7 @@ Versions  ~/.claude/CLAUDE.md
 |-----------|-------|------------------|
 | ソース内の `.gitignore` | Git のみ | Git が追跡する対象。無視されたファイルもディスク上には存在する |
 | `config.yaml` の `ignore:` | `sync` | `sync` がターゲットにコピーするファイル（主に copy モード）。[sync](/docs/reference/commands/sync) を参照 |
-| Backup | スナップショット | ローカルのターゲットコンテンツのみ — シンボリックリンク、したがってソースの成果物は除外される |
+| Backup | スナップショット | ローカルのターゲットコンテンツのみ — シンボリックリンクはたどらないため、ソースの成果物は除外される |
 
 シンボリックリンクされた Skill は辿られないため、ソース Skill 内にある重いアーティファクト（モデルの重み、`.venv`、ブラウザプロファイル、メディアなど）は、`.gitignore` や `ignore:` に記載されているかどうかにかかわらず、スナップショットに **決して** コピーされません。
 
@@ -242,6 +269,8 @@ Agent には、Skill のバックアップと並行して動作する独自の�
 ├── claude-agents/   # Agents backup for claude
 └── cursor/
 ```
+
+各フォルダの隣にある小さな隠しファイル（`.claude-agents.origin.json` など）には、skills と agents のどちらの内容か、どのフォルダから作成されたかが記録されます。`restore` はこれを使い、[別のフォルダに復元する前に確認します](/docs/reference/commands/restore#other-folder)。
 
 **プロジェクトモードは Skill と逆になります。** プロジェクトモード（`-p`）では、`backup` は Skill ターゲットのバックアップを拒否しますが、agent ターゲットのバックアップは **行います**。`agents` フィルタを忘れると、次のエラーが表示されます。
 

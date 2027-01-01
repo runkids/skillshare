@@ -46,6 +46,25 @@ describe('TrashPage', () => {
     });
   });
 
+  it('restores the selected version of a repeated name', async () => {
+    vi.mocked(api.restoreTrash).mockResolvedValue({ success: true, warning: 'Check .gitignore' });
+    const older = {
+      ...trashItem('pack', 'skill'),
+      timestamp: '2026-06-01_10-00-00',
+      date: '2026-06-01T10:00:00Z',
+    };
+    vi.mocked(api.listTrash).mockResolvedValue({
+      totalSize: 20,
+      items: [older, { ...trashItem('pack', 'skill'), date: '2026-06-03T10:00:00Z' }],
+    });
+    const user = userEvent.setup();
+    renderTrashPage('skill');
+    const buttons = await screen.findAllByRole('button', { name: /restore/i });
+    await user.click(buttons[1]);
+    expect(api.restoreTrash).toHaveBeenCalledWith('pack', 'skill', older.timestamp);
+    expect(await screen.findByText('Check .gitignore')).toBeTruthy();
+  });
+
   it('empties only the trash of the tab kind after confirmation', async () => {
     vi.mocked(api.emptyTrash).mockResolvedValue({ success: true, removed: 1 });
     const user = userEvent.setup();

@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
@@ -169,7 +170,8 @@ func (s *Service) Inspect(name string) (*ListItem, error) {
 	return nil, fmt.Errorf("unpacked plugin bundle %q not found", name)
 }
 
-func selectPlugin(plugins []PluginInfo, requested string) (*PluginInfo, error) {
+// SelectPlugin finds the requested plugin, or the only one that can be unpacked when none is requested.
+func SelectPlugin(plugins []PluginInfo, requested string) (*PluginInfo, error) {
 	if requested != "" {
 		for i := range plugins {
 			if plugins[i].Name == requested {
@@ -257,7 +259,7 @@ func (s *Service) Unpack(ctx context.Context, req UnpackRequest) (*UnpackResult,
 	if err != nil {
 		return nil, err
 	}
-	pi, err := selectPlugin(plugins, req.Plugin)
+	pi, err := SelectPlugin(plugins, req.Plugin)
 	if err != nil {
 		return nil, err
 	}
@@ -283,6 +285,13 @@ func (s *Service) Unpack(ctx context.Context, req UnpackRequest) (*UnpackResult,
 	}
 	if err := validateBundle(b); err != nil {
 		return nil, err
+	}
+
+	if b.Skills != nil && b.Into != "" {
+		// Plugin namespaces also allow names such as my.plugin.
+		if err := install.CheckGroup(s.SkillsSource, b.Into, nil); err != nil {
+			return nil, err
+		}
 	}
 
 	// Validate explicit include lists name real items in this plugin.
@@ -419,8 +428,8 @@ type plannedMCP struct {
 	server mcp.Server
 	action string // "install", "update", "up_to_date"
 	detail string
-	// runs lists how an update changes what the server runs ("command: a → b"),
-	// which applies only once confirmed.
+	// runs lists what the server would newly run or receive ("command: a → b"),
+	// which applies only once confirmed. A server the user asked for has none.
 	runs []string
 }
 
@@ -442,7 +451,7 @@ func (s *Service) applyPluginToWorkspace(
 ) (BundleState, []ItemAction, []string, error) {
 	store, err := install.LoadMetadataWithMigration(s.SkillsSource, "")
 	if err != nil {
-		store = install.NewMetadataStore()
+		return prev, nil, nil, err
 	}
 	mcpSrc, mcpLoadErr := mcp.LoadSource(s.ConfigPath)
 	if mcpLoadErr != nil {
@@ -468,13 +477,13 @@ func (s *Service) applyPluginToWorkspace(
 	warnings := append(skillWarnings, mcpWarnings...)
 
 	if opts.dryRun {
-		items = appendDryRunItems(items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
+		items = s.appendDryRunItems(store, opts.force, items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
 		return prev, items, warnings, nil
 	}
-	// A server that would run something else is a change the user reviews first:
+	// A server that is new or would run something else is the user's to review first:
 	// stop before anything is written, with the plan listing what changes.
 	if unconfirmed := unconfirmedMCPs(plannedMCPs, opts); len(unconfirmed) > 0 {
-		items = appendDryRunItems(items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
+		items = s.appendDryRunItems(store, opts.force, items, plannedSkills, skillsToRemove, plannedMCPs, mcpsToRemove)
 		return prev, items, warnings, fmt.Errorf("%w: %s", ErrMCPChangeUnconfirmed, strings.Join(unconfirmed, ", "))
 	}
 
@@ -489,12 +498,6 @@ func (s *Service) applyPluginToWorkspace(
 	if auditErr != nil {
 		return prev, items, warnings, auditErr
 	}
-	// Record --accept-audit acceptances in the store that publishBundleSkills saves:
-	// a separate save of the metadata file would be overwritten by it.
-	for _, stg := range staged {
-		store.AcceptFindings(stg.plan.relPath, stg.accepted)
-	}
-
 	newOwnedSkills, pubItems, pubWarnings, err := s.publishBundleSkills(b, pi, acq, store, plannedSkills, staged, skillsToRemove, items, opts)
 	items = append(items, pubItems...)
 	warnings = append(warnings, pubWarnings...)
@@ -557,6 +560,19 @@ func conflictItem(kind, name, bundleName string) ItemAction {
 		Action: "conflict",
 		Reason: fmt.Sprintf("%s not unpacked by bundle %q already uses this name; skipped", what, bundleName),
 	}
+}
+
+func (s *Service) skillRemoval(store *install.MetadataStore, rel string, force bool) ItemAction {
+	action := ItemAction{Kind: "skill", Name: rel, Action: "remove"}
+	entry := store.GetByPath(rel)
+	if !force && entry != nil && len(entry.FileHashes) > 0 {
+		dir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
+		if hashes, err := install.ComputeFileHashes(dir); err == nil && !maps.Equal(hashes, entry.FileHashes) {
+			action.Action = "modified"
+			action.Reason = "edited locally; kept on disk as your own (skillshare uninstall removes it)"
+		}
+	}
+	return action
 }
 
 func (s *Service) planBundleSkills(
@@ -712,12 +728,17 @@ func (s *Service) planBundleMCPs(
 				runs: mcpRunChanges(existing, srv, curHash == prevHash),
 			})
 		} else {
-			planned = append(planned, plannedMCP{
-				name:   mi.Name,
-				server: srv,
-				action: "install",
-				detail: describeMCPServer(srv),
-			})
+			pm := plannedMCP{name: mi.Name, server: srv, action: "install"}
+			// Only unpack checks collisions; it adds the servers the user chose, by
+			// name or from those the plugin had then. The recorded hash is a server
+			// confirmed before and removed from mcp.servers since, so not new either.
+			chosen := opts.checkCollision && (b.MCP.Include != nil || len(prev.KnownMCPs)+len(prev.KnownSkills) == 0 || slices.Contains(prev.KnownMCPs, mi.Name))
+			if chosen || prevHash == hashMCPServer(srv) {
+				pm.detail = describeMCPServer(srv)
+			} else {
+				pm.runs = append([]string{describeMCPServer(srv)}, mcpRunChanges(mcp.Server{Command: srv.Command, Args: srv.Args, URL: srv.URL}, srv, false)...)
+			}
+			planned = append(planned, pm)
 		}
 	}
 
@@ -730,12 +751,12 @@ func (s *Service) planBundleMCPs(
 	return planned, toRemove, modifiedItems, warnings, nil
 }
 
-func appendDryRunItems(items []ItemAction, plannedSkills []plannedSkill, skillsToRemove []string, plannedMCPs []plannedMCP, mcpsToRemove []string) []ItemAction {
+func (s *Service) appendDryRunItems(store *install.MetadataStore, force bool, items []ItemAction, plannedSkills []plannedSkill, skillsToRemove []string, plannedMCPs []plannedMCP, mcpsToRemove []string) []ItemAction {
 	for _, ps := range plannedSkills {
 		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
 	}
 	for _, rel := range skillsToRemove {
-		items = append(items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
+		items = append(items, s.skillRemoval(store, rel, force))
 	}
 	for _, pm := range plannedMCPs {
 		items = append(items, plannedMCPItem(pm))
@@ -748,7 +769,7 @@ func appendDryRunItems(items []ItemAction, plannedSkills []plannedSkill, skillsT
 
 // plannedMCPItem reports a planned server: its summary, then each change to what it runs.
 func plannedMCPItem(pm plannedMCP) ItemAction {
-	act := ItemAction{Kind: "mcp", Name: pm.name, Action: pm.action}
+	act := ItemAction{Kind: "mcp", Name: pm.name, Action: pm.action, Confirm: len(pm.runs) > 0}
 	if pm.detail != "" {
 		act.Details = []string{pm.detail}
 	}
@@ -756,9 +777,9 @@ func plannedMCPItem(pm plannedMCP) ItemAction {
 	return act
 }
 
-// ErrMCPChangeUnconfirmed reports servers whose update changes what they run,
-// which needs ConfirmMCP; nothing was written.
-var ErrMCPChangeUnconfirmed = errors.New("MCP servers would run something else; review the change and confirm it")
+// ErrMCPChangeUnconfirmed reports servers an update adds, or changes in what they
+// run or receive, which needs ConfirmMCP; nothing was written.
+var ErrMCPChangeUnconfirmed = errors.New("MCP servers would be added or changed; review and confirm them")
 
 func unconfirmedMCPs(planned []plannedMCP, opts applyBundleOptions) []string {
 	if opts.confirmMCP {
@@ -766,46 +787,90 @@ func unconfirmedMCPs(planned []plannedMCP, opts applyBundleOptions) []string {
 	}
 	var names []string
 	for _, pm := range planned {
-		if pm.action == "update" && len(pm.runs) > 0 {
+		if len(pm.runs) > 0 {
 			names = append(names, pm.name)
 		}
 	}
 	return names
 }
 
-// mcpRunChanges lists the fields that decide what a server runs or connects to,
-// for each one an update changes: old → new, or only the new value when the old
+// mcpRunChanges lists what a server runs, connects to and receives, for each
+// field an update changes: old → new, or only the new value when the old
 // one is not the bundle's to show.
 func mcpRunChanges(old, cur mcp.Server, showOld bool) []string {
-	var out []string
-	add := func(field, a, b string) {
-		switch {
-		case a == b:
-		case showOld:
-			out = append(out, fmt.Sprintf("%s: %s → %s", field, orNone(a), orNone(b)))
-		default:
-			out = append(out, fmt.Sprintf("%s: now %s", field, orNone(b)))
+	display := func(s string) string { // unset, not an empty value
+		if s == "" {
+			return ""
 		}
+		return displayText(s)
 	}
-	add("command", old.Command, cur.Command)
-	if !slices.Equal(old.Args, cur.Args) {
-		add("args", displayArgs(old.Args), displayArgs(cur.Args))
+	out := appendMCPChange(nil, "command", display(old.Command), display(cur.Command), showOld)
+	out = appendMCPChange(out, "args", displayArgs(old.Args), displayArgs(cur.Args), showOld)
+	out = appendMCPChange(out, "url", display(old.URL), display(cur.URL), showOld)
+	before, after := mcpReceives(old), mcpReceives(cur)
+	fields := maps.Clone(before)
+	maps.Copy(fields, after)
+	for _, field := range slices.Sorted(maps.Keys(fields)) {
+		out = appendMCPChange(out, field, before[field], after[field], showOld)
 	}
-	add("url", old.URL, cur.URL)
 	return out
 }
 
-// displayArgs joins args for display, quoting an argument that is empty or holds
-// a space or quote, so lists that differ only in where an argument ends differ.
+// mcpReceives is what a server gets from the user's side, for display: its bearer
+// token, environment and headers. They can load other code into the same command,
+// or send the same URL another of the user's variables.
+func mcpReceives(s mcp.Server) map[string]string {
+	out := map[string]string{}
+	if s.BearerToken != nil {
+		out["bearerToken"] = displayValue(*s.BearerToken)
+	}
+	for name, v := range s.Env {
+		out["env."+displayText(name)] = displayValue(v)
+	}
+	for name, v := range s.Headers {
+		out["headers."+displayText(name)] = displayValue(v)
+	}
+	return out
+}
+
+func appendMCPChange(out []string, field, old, cur string, showOld bool) []string {
+	switch {
+	case old == cur:
+		return out
+	case showOld:
+		return append(out, fmt.Sprintf("%s: %s → %s", field, orNone(old), orNone(cur)))
+	default:
+		return append(out, fmt.Sprintf("%s: now %s", field, orNone(cur)))
+	}
+}
+
+func displayValue(v mcp.Value) string {
+	if v.FromEnv != "" {
+		return "${" + v.FromEnv + "}"
+	}
+	return displayText(v.Literal)
+}
+
 func displayArgs(args []string) string {
 	out := make([]string, len(args))
 	for i, a := range args {
-		if a == "" || strings.ContainsAny(a, " \t\n\"'") {
-			a = strconv.Quote(a)
-		}
-		out[i] = a
+		out[i] = displayText(a)
 	}
 	return strings.Join(out, " ")
+}
+
+// displayText quotes plugin text the user confirms when it could show as something
+// else: where it ends is unclear, it holds characters that do not print, or it
+// reads like part of appendMCPChange's own format.
+func displayText(s string) string {
+	switch {
+	case strings.Contains(s, "→"):
+		return strconv.QuoteToASCII(s)
+	case s == "", s == "now", s == "(none)", strings.ContainsAny(s, " \"'"),
+		strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }):
+		return strconv.Quote(s)
+	}
+	return s
 }
 
 func orNone(s string) string {
@@ -861,6 +926,15 @@ func (s *Service) stageAndAuditSkills(plannedSkills []plannedSkill, repoURL stri
 				warnings = append(warnings, fmt.Sprintf("skill %q had audit findings at/above %s; accepted with --accept-audit", ps.relPath, threshold))
 				accepted = scanRes.AcceptKeysAtOrAbove(threshold)
 			}
+			if ps.takeover {
+				// The user's copy goes to trash with its record. Text it accepted let
+				// this copy pass, so that text has to stay accepted.
+				for _, f := range scanRes.Findings {
+					if f.Acknowledged && audit.HasAcceptEvidence(f) {
+						accepted = append(accepted, audit.AcceptKey(f))
+					}
+				}
+			}
 		}
 		staged = append(staged, stagedSkill{plan: ps, stageDir: stageDir, cleanup: cleanup, accepted: accepted})
 	}
@@ -901,76 +975,69 @@ func (s *Service) publishBundleSkills(
 	var items []ItemAction
 	var warnings []string
 
-	// Trashing a replaced copy prunes its audit acceptances. The plugin's copy
-	// keeps the ones this run accepted, and a skill the bundle already owned
-	// (a local edit --force replaces) keeps its earlier ones too.
+	// Moving a skill or its parent to trash prunes its audit acceptances.
+	// Keep earlier acceptances only for copies the bundle already owned.
 	var takeovers []string
 	accepted := map[string][]string{}
 	for _, stg := range staged {
-		if !stg.plan.takeover {
-			continue
-		}
 		rel := stg.plan.relPath
-		takeovers = append(takeovers, rel)
-		accepted[rel] = stg.accepted
+		if stg.plan.takeover {
+			takeovers = append(takeovers, rel)
+		}
 		if e := store.GetByPath(rel); e != nil && e.Bundle == b.Name {
 			accepted[rel] = slices.Clone(store.AuditAccepted[rel])
 		}
 	}
-	if err := s.trashSkills(root, store, takeovers); err != nil {
+	trashWarnings, err := s.trashSkills(root, store, takeovers, opts.force)
+	warnings = append(warnings, trashWarnings...)
+	if err != nil {
 		return nil, items, warnings, err
 	}
-	for rel, keys := range accepted {
-		store.AcceptFindings(rel, keys)
+	// Check and move deselected parents before installing anything under them.
+	var removed []string
+	for _, rel := range skillsToRemove {
+		action := s.skillRemoval(store, rel, opts.force)
+		items = append(items, action)
+		if action.Action == "modified" {
+			s.releaseEditedSkill(store.GetByPath(rel))
+			warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
+		} else {
+			removed = append(removed, rel)
+		}
 	}
+	trashWarnings, trashErr := s.trashSkills(root, store, removed, opts.force)
+	warnings = append(warnings, trashWarnings...)
 
+	var installErr error
 	for _, stg := range staged {
 		ps := stg.plan
 		name := filepath.FromSlash(ps.relPath)
 		if err := root.RemoveAll(name); err != nil {
-			return nil, items, warnings, fmt.Errorf("replace skill %q: %w", ps.relPath, err)
+			installErr = fmt.Errorf("replace skill %q: %w", ps.relPath, err)
+			break
 		}
 		if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
-			return nil, items, warnings, err
+			installErr = err
+			break
 		}
 		if err := root.CopyIn(stg.stageDir, name); err != nil {
-			return nil, items, warnings, fmt.Errorf("install skill %q: %w", ps.relPath, err)
+			installErr = fmt.Errorf("install skill %q: %w", ps.relPath, err)
+			break
 		}
 		hashes, err := install.ComputeFileHashes(ps.destDir)
 		if err != nil {
-			return nil, items, warnings, fmt.Errorf("hash skill %q: %w", ps.relPath, err)
+			installErr = fmt.Errorf("hash skill %q: %w", ps.relPath, err)
+			break
 		}
+		store.AcceptFindings(ps.relPath, accepted[ps.relPath])
+		store.AcceptFindings(ps.relPath, stg.accepted)
 		store.Set(ps.relPath, buildSkillMetadataEntry(b, pi, ps.item, acq, hashes))
 		owned[ps.relPath] = true
 		items = append(items, ItemAction{Kind: "skill", Name: ps.relPath, Action: ps.action})
 	}
 
-	var removed []string
-	for _, rel := range skillsToRemove {
-		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
-		entry := store.GetByPath(rel)
-		if entry != nil && len(entry.FileHashes) > 0 && !opts.force {
-			if curHashes, err := install.ComputeFileHashes(destDir); err == nil && !maps.Equal(curHashes, entry.FileHashes) {
-				items = append(items, ItemAction{
-					Kind:   "skill",
-					Name:   rel,
-					Action: "modified",
-					Reason: "edited locally; kept on disk as your own (skillshare uninstall removes it)",
-				})
-				warnings = append(warnings, fmt.Sprintf("deselected skill %q has local edits and was kept as your own; remove it with: skillshare uninstall %s", rel, rel))
-				// The bundle lets it go, as remove does: it is the user's to uninstall,
-				// and later updates leave it alone.
-				s.releaseEditedSkill(store, rel, entry)
-				continue
-			}
-		}
-		removed = append(removed, rel)
-		items = append(items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
-	}
-	// Save the records of the skills written above even when the move to
-	// trash fails, so the next update does not take them for local edits.
-	trashErr := s.trashSkills(root, store, removed)
-	warnings, err = s.saveBundleSkills(store, owned, skillsToRemove, trashErr, warnings)
+	// Persist releases and completed installs even if a later move or copy failed.
+	warnings, err = s.saveBundleSkills(store, owned, skillsToRemove, errors.Join(trashErr, installErr), warnings)
 	if err != nil {
 		return nil, items, warnings, err
 	}
@@ -1150,7 +1217,10 @@ func (s *Service) Check(ctx context.Context, names ...string) ([]CheckResult, er
 		return []CheckResult{}, nil
 	}
 
-	store := install.LoadMetadataOrNew(s.SkillsSource)
+	store, err := install.LoadMetadata(s.SkillsSource)
+	if err != nil {
+		return nil, err
+	}
 	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
 	if mcpSrc == nil {
 		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
@@ -1202,7 +1272,7 @@ func (s *Service) Check(ctx context.Context, names ...string) ([]CheckResult, er
 			results = append(results, res)
 			continue
 		}
-		pi, err := selectPlugin(plugins, b.Plugin)
+		pi, err := SelectPlugin(plugins, b.Plugin)
 		if err != nil {
 			res.Status = "error"
 			res.Error = err.Error()
@@ -1284,7 +1354,10 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 		return []UpdateResult{}, nil
 	}
 
-	store := install.LoadMetadataOrNew(s.SkillsSource)
+	store, err := install.LoadMetadata(s.SkillsSource)
+	if err != nil {
+		return nil, err
+	}
 	mcpSrc, _ := mcp.LoadSource(s.ConfigPath)
 	if mcpSrc == nil {
 		mcpSrc = &mcp.Source{Servers: map[string]mcp.Server{}}
@@ -1342,7 +1415,7 @@ func (s *Service) Update(ctx context.Context, opts UpdateOptions) ([]UpdateResul
 			results = append(results, res)
 			continue
 		}
-		pi, err := selectPlugin(plugins, b.Plugin)
+		pi, err := SelectPlugin(plugins, b.Plugin)
 		if err != nil {
 			res.Status = "failed"
 			res.Error = err.Error()
@@ -1463,25 +1536,17 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 	res := &RemoveResult{Name: name, DryRun: dryRun, Items: []ItemAction{}}
 	var mutations []mcp.Mutation
 	var removed []string
+
 	for _, rel := range paths {
-		destDir := filepath.Join(s.SkillsSource, filepath.FromSlash(rel))
-		entry := store.GetByPath(rel)
-		if entry != nil && len(entry.FileHashes) > 0 && !force {
-			if curHashes, err := install.ComputeFileHashes(destDir); err == nil && !maps.Equal(curHashes, entry.FileHashes) {
-				res.Items = append(res.Items, ItemAction{
-					Kind:   "skill",
-					Name:   rel,
-					Action: "modified",
-					Reason: "edited locally; kept on disk (use --force to remove)",
-				})
-				res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits and was kept (use --force to remove)", rel))
-				if !dryRun {
-					s.releaseEditedSkill(store, rel, entry)
-				}
-				continue
+		action := s.skillRemoval(store, rel, force)
+		res.Items = append(res.Items, action)
+		if action.Action == "modified" {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("skill %q has local edits. Removing the plugin keeps it as your own. You can then run skillshare uninstall %s", rel, rel))
+			if !dryRun {
+				s.releaseEditedSkill(store.GetByPath(rel))
 			}
+			continue
 		}
-		res.Items = append(res.Items, ItemAction{Kind: "skill", Name: rel, Action: "remove"})
 		removed = append(removed, rel)
 	}
 
@@ -1514,8 +1579,10 @@ func (s *Service) Remove(name string, dryRun, force bool) (*RemoveResult, error)
 		if err != nil {
 			return res, err
 		}
-		trashErr = s.trashSkills(root, store, removed)
+		var warnings []string
+		warnings, trashErr = s.trashSkills(root, store, removed, force)
 		root.Close()
+		res.Warnings = append(res.Warnings, warnings...)
 	}
 	res.Warnings, err = s.saveBundleSkills(store, nil, paths, trashErr, res.Warnings)
 	if err != nil {
@@ -1657,13 +1724,14 @@ func isLocalDir(source string) bool {
 // domain uninstall flow, which prunes their records from store and keeps a
 // copy beside each trash entry so a restore puts it back. Folders above a
 // skill that its move left empty are removed. The caller saves store, which
-// also holds the records of skills whose folders were already gone.
-func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore, rels []string) error {
+// also holds the records of skills whose folders were already gone. force also
+// moves a skill that holds a tracked repo with uncommitted changes.
+func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore, rels []string, force bool) (warnings []string, err error) {
 	if len(rels) == 0 {
-		return nil
+		return nil, nil
 	}
 	if s.TrashDir == "" {
-		return errors.New("no trash directory to move replaced skills into")
+		return nil, errors.New("no trash directory to move replaced skills into")
 	}
 	var items []uninstall.Item
 	for _, rel := range rels {
@@ -1676,9 +1744,9 @@ func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore,
 		items = append(items, uninstall.Item{Name: rel, Path: p, TrashName: rel})
 	}
 	if len(items) == 0 {
-		return nil
+		return nil, nil
 	}
-	out := uninstall.Run(items, uninstall.Options{SourceDir: s.SkillsSource, TrashDir: s.TrashDir, Store: store})
+	out := uninstall.Run(items, uninstall.Options{SourceDir: s.SkillsSource, TrashDir: s.TrashDir, Store: store, Force: force})
 	var errs []error
 	for _, r := range out.Results {
 		if r.Err != nil {
@@ -1695,17 +1763,17 @@ func (s *Service) trashSkills(root *sourcefs.Root, store *install.MetadataStore,
 	if out.SaveErr != nil {
 		errs = append(errs, fmt.Errorf("save skill metadata: %w", out.SaveErr))
 	}
-	return errors.Join(errs...)
+	if out.CommandErr != nil {
+		warnings = append(warnings, fmt.Sprintf("could not withdraw the approval of an unused install command: %v", out.CommandErr))
+	}
+	return warnings, errors.Join(errs...)
 }
 
 func describeMCPServer(s mcp.Server) string {
 	if s.Command != "" {
-		if len(s.Args) > 0 {
-			return s.Command + " " + strings.Join(s.Args, " ")
-		}
-		return s.Command
+		return strings.TrimSuffix(displayText(s.Command)+" "+displayArgs(s.Args), " ")
 	}
-	return s.URL
+	return displayText(s.URL)
 }
 
 // describeMCPDiff names the fields that differ between the existing server and
@@ -1741,29 +1809,28 @@ func mcpServerFields(s mcp.Server) map[string]json.RawMessage {
 	return fields
 }
 
-func (s *Service) releaseEditedSkill(store *install.MetadataStore, rel string, entry *install.MetadataEntry) {
+func (s *Service) releaseEditedSkill(entry *install.MetadataEntry) {
 	if s.ProjectRoot != "" {
-		// A source record would make project reconciliation ignore the local copy again.
-		delete(store.Entries, rel)
+		// Keep the skill boundary, but no source that a later install could redeclare.
+		*entry = install.MetadataEntry{Group: entry.Group, Into: entry.Into}
 		return
 	}
-	entry.Bundle = ""
-	store.Set(rel, entry)
+	entry.Release()
 }
 
-func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[string]bool, removed []string, trashErr error, warnings []string) ([]string, error) {
+func (s *Service) saveBundleSkills(store *install.MetadataStore, owned map[string]bool, removed []string, writeErr error, warnings []string) ([]string, error) {
 	if err := store.Save(s.SkillsSource); err != nil {
-		return warnings, errors.Join(trashErr, fmt.Errorf("save skill metadata: %w", err))
+		return warnings, errors.Join(writeErr, fmt.Errorf("save skill metadata: %w", err))
 	}
 	var released []string
 	for _, rel := range removed {
 		// Failed moves keep their record and their ignore rule.
-		if store.GetExact(rel) == nil {
+		if e := store.GetExact(rel); e == nil || e.Bundle == "" {
 			released = append(released, rel)
 		}
 	}
 	if err := config.ReconcileProjectBundleIgnores(s.ProjectRoot, s.SkillsSource, sortedMapKeys(owned), released); err != nil {
 		warnings = append(warnings, err.Error())
 	}
-	return warnings, trashErr
+	return warnings, writeErr
 }

@@ -1,10 +1,12 @@
 package memory
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,12 +28,16 @@ import (
 // or the config it was made from.
 var ErrGuidanceStale = errors.New("instruction files changed since the preview; review the changes again")
 
+// ErrGuidanceModes means a request asks for two modes in one file.
+var ErrGuidanceModes = errors.New("share its guidance and must use the same mode")
+
 // GuidanceSource is one file in a target's read chain.
 type GuidanceSource struct {
-	Read   string // the path whose content the target gets
-	Write  string // the real file to change for it; empty means Read, or its destination when Read is a link
-	Shared string // the shared instruction file it is, if any
-	Live   bool   // false when the shared file is attached but not synced
+	LocalOnly bool   // inspect local lines separately from embedded shared files
+	Read      string // the path whose content the target gets
+	Write     string // the real file to change for it; empty means Read, or its destination when Read is a link
+	Shared    string // the shared instruction file it is, if any
+	Live      bool   // false when the shared file is attached but not synced
 }
 
 // GuidanceReader is one target and the chain of files it reads. Sources holds
@@ -46,10 +52,13 @@ type GuidanceReader struct {
 // GuidanceInput is what the caller resolved from its config: the memory
 // folder, the scope, and every target's read chain.
 type GuidanceInput struct {
-	Root        string // the memory folder
-	ProjectRoot string // empty in global scope
+	Root        string   // the memory folder
+	ProjectRoot string   // empty in global scope
+	Remove      []string // targets whose managed block should be removed
+	Reset       []string // targets whose hand-edited block goes back to the standard text, in its own mode
 	Readers     []GuidanceReader
-	Config      any // hashed as JSON into the plan token, so a config change makes a plan stale
+	Texts       map[string]string // InstructionsByMode, when the caller has it
+	Config      any               // hashed as JSON into the plan token, so a config change makes a plan stale
 }
 
 type GuidanceTarget struct {
@@ -58,6 +67,14 @@ type GuidanceTarget struct {
 	File   string `json:"file,omitempty"`   // where the block is, or would be written
 	Detail string `json:"detail,omitempty"` // why broken: modified, malformed, mixed_modes, not_synced, unreadable or unsupported
 	Mode   string `json:"mode,omitempty"`   // passive or active, when a block is found
+	// Blocks lists the files that hold a block when there are several.
+	Blocks []GuidanceBlock `json:"blocks,omitempty"`
+}
+
+// GuidanceBlock is one file that holds a block, and the mode it records.
+type GuidanceBlock struct {
+	File string `json:"file"`
+	Mode string `json:"mode"`
 }
 
 type GuidanceChange struct {
@@ -66,6 +83,7 @@ type GuidanceChange struct {
 	After   string   `json:"after"`
 	Targets []string `json:"targets"`
 	Created bool     `json:"created"`
+	Removed bool     `json:"removed,omitempty"`
 	Shared  string   `json:"-"` // the shared instruction file Path is, if any
 }
 
@@ -107,10 +125,37 @@ type GuidanceResult struct {
 type guidanceSite struct {
 	GuidanceTarget
 	sources  []GuidanceSource
-	dest     int    // the source that receives a new block
-	blocks   int    // live sources holding an intact block
+	dest     int // the source that receives a new block
+	blocks   []siteBlock
 	shared   string // shared file of File, for syncing copies
+	unclear  string // why one of its files may hold a block nobody can read, if so
 	maxChars int
+}
+
+// siteBlock is a live source that holds a block with readable markers.
+type siteBlock struct {
+	GuidanceBlock
+	shared, state string
+}
+
+// intact reports whether the block can be rewritten.
+func (b siteBlock) intact() bool { return b.state != StateModified }
+
+// reads reports whether the target gets the content of the real file path.
+func (site guidanceSite) reads(path string) bool {
+	return slices.ContainsFunc(site.sources, func(src GuidanceSource) bool { return src.Live && src.Write == path })
+}
+
+// localView returns the part of content, the text of path, that the target
+// wrote itself when path also holds embedded copies of shared files.
+func (site guidanceSite) localView(path, content string) (string, bool) {
+	for _, src := range site.sources {
+		if src.LocalOnly && src.Write == path {
+			view, _, ok := syncpkg.SplitContentBlocks(src.Read, content)
+			return view, ok
+		}
+	}
+	return content, true
 }
 
 // Scope is ScopeProject when the input has a project root.
@@ -122,6 +167,9 @@ func (in GuidanceInput) Scope() string {
 }
 
 func (in GuidanceInput) instructions(mode string) string {
+	if text, ok := in.Texts[mode]; ok {
+		return text
+	}
 	return Instructions(in.Root, in.ProjectRoot, mode)
 }
 
@@ -155,7 +203,7 @@ func guidanceSites(in GuidanceInput) []guidanceSite {
 			// The file may itself link elsewhere: change, preview and back up its real file.
 			write, err := realFile(src.Read)
 			if err != nil {
-				site.State, site.Detail, site.File = "broken", "unreadable", src.Read
+				site.State, site.Detail, site.File, site.unclear = "broken", "unreadable", src.Read, "unreadable"
 			}
 			site.sources[i].Write = write
 		}
@@ -168,50 +216,98 @@ func guidanceSites(in GuidanceInput) []guidanceSite {
 // target reads wins; then a block it cannot be trusted with; then an
 // outdated one. Without a block, site.dest receives it. Each block is checked
 // against the text of the mode it records; blocks of different modes in one
-// chain contradict each other, and rewriting one file would not fix that.
+// chain contradict each other, which naming the target with a mode settles.
+// The first source that cannot be used breaks the target, but the rest are
+// still read: a switch of a file it shares has to reach its other blocks.
 func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 	if site.State != "" {
 		return site
 	}
 	rank := map[string]int{StateConfigured: 4, StateModified: 3, StateMalformed: 3, StateOutdated: 2}
 	best, bestRank := -1, 0
-	modes := map[string]bool{}
+	var blocks []siteBlock
+	var embedded map[string]string
+	var broken *guidanceSite
+	unclear := ""
+	fail := func(detail string, src GuidanceSource) {
+		if detail != "not_synced" {
+			unclear = cmp.Or(unclear, detail)
+		}
+		if broken != nil {
+			return
+		}
+		at := site
+		at.State, at.Detail, at.File, at.shared = "broken", detail, src.Write, ""
+		if detail == "not_synced" {
+			at.shared = src.Shared
+		}
+		broken = &at
+	}
 	for i, src := range site.sources {
+		// Several project instruction paths can link to the same file.
+		// Keep all paths for preview validation, but inspect its block once.
+		if in.ProjectRoot != "" && slices.ContainsFunc(site.sources[:i], func(prev GuidanceSource) bool {
+			return prev.Write == src.Write
+		}) {
+			continue
+		}
 		data, err := os.ReadFile(src.Read)
 		if err != nil && !os.IsNotExist(err) {
-			site.State, site.Detail, site.File = "broken", "unreadable", src.Write
-			return site
+			fail("unreadable", src)
+			continue
 		}
 		// JSON previews cannot show other encodings byte for byte, so such a
 		// file is never inspected or rewritten.
 		if !utf8.Valid(data) {
-			site.State, site.Detail, site.File = "broken", "unsupported", src.Write
-			return site
+			fail("unsupported", src)
+			continue
 		}
-		mode := Mode(string(data), in.Scope())
-		state := Inspect(string(data), in.instructions(mode))
+		content := string(data)
+		if src.LocalOnly {
+			var ok bool
+			content, embedded, ok = syncpkg.SplitContentBlocks(src.Read, content)
+			if !ok {
+				fail(StateMalformed, src)
+				continue
+			}
+		}
+		mode := Mode(content, in.Scope())
+		state := Inspect(content, in.instructions(mode))
 		if !src.Live {
-			if state != StateUnconfigured {
-				site.State, site.Detail, site.File, site.shared = "broken", "not_synced", src.Write, src.Shared
-				return site
+			// The target can still contain a previous copy after the shared
+			// source removed its guidance. Do not add a second block elsewhere.
+			old, exists := embedded[src.Read]
+			if state != StateUnconfigured || (exists && Inspect(old, in.instructions(mode)) != StateUnconfigured) {
+				fail("not_synced", src)
 			}
 			continue
 		}
 		if state != StateUnconfigured && state != StateMalformed {
-			modes[mode] = true
-			site.blocks++
+			blocks = append(blocks, siteBlock{GuidanceBlock{src.Write, mode}, src.Shared, state})
+		}
+		if state == StateMalformed {
+			unclear = cmp.Or(unclear, state)
 		}
 		if rank[state] > bestRank {
 			best, bestRank = i, rank[state]
 			site.Detail, site.Mode = state, mode
 		}
 	}
+	if broken != nil {
+		broken.blocks, broken.unclear = blocks, unclear
+		return *broken
+	}
+	site.blocks, site.unclear = blocks, unclear
+	if len(blocks) > 1 {
+		for _, b := range blocks {
+			site.Blocks = append(site.Blocks, b.GuidanceBlock)
+		}
+	}
 	if best >= 0 {
 		src := site.sources[best]
 		site.File, site.shared = src.Write, src.Shared
-		if len(modes) > 1 {
-			site.State, site.Detail, site.Mode = "broken", "mixed_modes", ""
-			return site
+		if slices.ContainsFunc(blocks, func(b siteBlock) bool { return b.Mode != blocks[0].Mode }) {
+			return mixedSite(site)
 		}
 		switch site.Detail {
 		case StateConfigured:
@@ -232,9 +328,35 @@ func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 	return site
 }
 
+// mixedSite marks a target whose blocks disagree on the mode. A block edited by
+// hand comes first, as it has to be dealt with before the modes can be settled.
+// The file named is the target's own, when that is one of them.
+func mixedSite(site guidanceSite) guidanceSite {
+	at := slices.IndexFunc(site.blocks, func(b siteBlock) bool { return !b.intact() })
+	site.State, site.Detail, site.Mode = "broken", StateModified, ""
+	if at < 0 {
+		site.Detail = "mixed_modes"
+		at = max(0, slices.IndexFunc(site.blocks, func(b siteBlock) bool { return b.shared == "" }))
+	}
+	site.File, site.shared = site.blocks[at].File, site.blocks[at].shared
+	return site
+}
+
+// guidanceEdit is one file a plan is about to change.
+type guidanceEdit struct {
+	path, shared, mode string
+	site               guidanceSite // whose view of the file is edited
+	targets            []string
+	remove             bool
+	reset              bool // the user agreed to lose the edits in the block
+	switches           bool // its readers' other blocks have to follow
+}
+
 // PlanGuidance builds the changes for the named targets, each in the mode
 // modes gives it; a target left out keeps its block's mode, or gets passive.
-// Targets reading one file share its block, so they must share a mode. The
+// Targets reading one file share its block, so they must share a mode. A mode
+// reaches every block a named target reads, and the other blocks of any target
+// that reads a switched file, so no target is left with two modes. The
 // token hashes everything the plan depends on, so ApplyGuidance can reject a
 // plan whose files or config changed after review.
 func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (GuidancePlan, error) {
@@ -243,17 +365,70 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 	for _, site := range sites {
 		byName[site.Name] = site
 	}
-	names = slices.Compact(slices.Sorted(slices.Values(names)))
+	remove := make(map[string]bool, len(in.Remove))
+	for _, name := range in.Remove {
+		if slices.Contains(names, name) {
+			return GuidancePlan{}, errors.New("cannot add and remove guidance for " + name)
+		}
+		remove[name] = true
+	}
+	reset := make(map[string]bool, len(in.Reset))
+	for _, name := range in.Reset {
+		if remove[name] || slices.Contains(names, name) {
+			return GuidancePlan{}, errors.New("cannot reset and otherwise change guidance for " + name)
+		}
+		reset[name] = true
+	}
+	names = slices.Compact(slices.Sorted(slices.Values(slices.Concat(names, in.Remove, in.Reset))))
 	if len(names) == 0 {
 		return GuidancePlan{}, errors.New("choose at least one target")
 	}
+	// Files about to lose their block have no mode left to agree on.
+	cleared := map[string]bool{}
+	for name := range remove {
+		cleared[byName[name].File] = true
+	}
 	plan := GuidancePlan{Changes: []GuidanceChange{}, Skipped: []GuidanceSkip{}, Warnings: []GuidanceWarning{}}
-	index := map[string]int{}
+	edits := []*guidanceEdit{}
+	byPath := map[string]*guidanceEdit{}
+	add := func(site guidanceSite, b siteBlock, mode string, remove, switches bool) {
+		if e, ok := byPath[b.File]; ok {
+			if !slices.Contains(e.targets, site.Name) {
+				e.targets = append(e.targets, site.Name)
+			}
+			e.switches = e.switches || switches
+			return
+		}
+		e := &guidanceEdit{path: b.File, shared: b.shared, mode: mode, site: site, targets: []string{site.Name}, remove: remove, switches: switches}
+		byPath[b.File] = e
+		edits = append(edits, e)
+	}
 	chosen, fileModes := map[string]string{}, map[string]string{}
+	claim := func(file, mode string) error {
+		if other, ok := fileModes[file]; ok && other != mode && file != "" {
+			return fmt.Errorf("targets reading %s %w", file, ErrGuidanceModes)
+		}
+		fileModes[file] = mode
+		return nil
+	}
 	for _, name := range names {
 		site, ok := byName[name]
 		if !ok {
 			return GuidancePlan{}, errors.New("target has no instruction file: " + name)
+		}
+		if reset[name] {
+			at := slices.IndexFunc(site.blocks, func(b siteBlock) bool { return b.File == site.File && !b.intact() })
+			if at < 0 {
+				plan.Skipped = append(plan.Skipped, GuidanceSkip{name, cmp.Or(site.Detail, site.State)})
+				continue
+			}
+			b := site.blocks[at]
+			if err := claim(b.File, b.Mode); err != nil {
+				return GuidancePlan{}, err
+			}
+			add(site, b, b.Mode, false, false)
+			byPath[b.File].reset = true
+			continue
 		}
 		mode, err := ParseMode(modes[name])
 		if err != nil {
@@ -262,48 +437,124 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 		if modes[name] == "" && site.Mode != "" {
 			mode = site.Mode
 		}
-		if other, ok := fileModes[site.File]; ok && other != mode && site.File != "" {
-			return GuidancePlan{}, errors.New("targets reading " + site.File + " share its guidance and must use the same mode")
+		if remove[name] {
+			mode = "remove"
 		}
-		fileModes[site.File], chosen[name] = mode, mode
+		if err := claim(site.File, mode); err != nil {
+			return GuidancePlan{}, err
+		}
+		chosen[name] = mode
+		settles := site.Detail == "mixed_modes" && modes[name] != "" && !remove[name]
 		switch {
+		case remove[name] && site.State == "unconfigured":
+			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "unconfigured"})
+			continue
 		case site.State == "configured" && site.Mode == mode:
 			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "configured"})
 			continue
-		case site.State == "broken":
+		case site.State == "broken" && !settles:
 			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, site.Detail})
 			continue
-		case site.Mode != mode && site.blocks > 1:
-			// Rewriting only site.File would leave the other blocks in the old mode.
-			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "multiple_blocks"})
+		}
+		at := siteBlock{GuidanceBlock: GuidanceBlock{File: site.File}, shared: site.shared}
+		if remove[name] || len(site.blocks) == 0 || site.Mode == mode {
+			add(site, at, mode, remove[name], len(site.blocks) == 0)
 			continue
 		}
-		if i, ok := index[site.File]; ok {
-			plan.Changes[i].Targets = append(plan.Changes[i].Targets, name)
+		if i := slices.IndexFunc(site.blocks, func(b siteBlock) bool { return !b.intact() }); i >= 0 {
+			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, site.blocks[i].state})
 			continue
 		}
-		want := in.instructions(mode)
-		data, readErr := os.ReadFile(site.File)
+		for _, b := range site.blocks {
+			if cleared[b.File] {
+				continue
+			}
+			if err := claim(b.File, mode); err != nil {
+				return GuidancePlan{}, err
+			}
+			if b.Mode != mode {
+				add(site, b, mode, false, true)
+			}
+		}
+	}
+	// The list grows while it is read: a file that follows can have readers of its own.
+	for i := 0; i < len(edits); i++ {
+		e := edits[i]
+		if !e.switches {
+			continue
+		}
+		for _, site := range sites {
+			if remove[site.Name] || !site.reads(e.path) {
+				continue
+			}
+			if site.unclear != "" {
+				if skip := (GuidanceSkip{site.Name, site.unclear}); !slices.Contains(plan.Skipped, skip) {
+					plan.Skipped = append(plan.Skipped, skip)
+				}
+			}
+			for _, b := range site.blocks {
+				if b.File == e.path || b.Mode == e.mode || cleared[b.File] {
+					continue
+				}
+				if !b.intact() {
+					if skip := (GuidanceSkip{site.Name, b.state}); !slices.Contains(plan.Skipped, skip) {
+						plan.Skipped = append(plan.Skipped, skip)
+					}
+					continue
+				}
+				if err := claim(b.File, e.mode); err != nil {
+					return GuidancePlan{}, err
+				}
+				add(site, b, e.mode, false, true)
+			}
+		}
+	}
+	for _, e := range edits {
+		skip := func(reason string) {
+			for _, name := range e.targets {
+				plan.Skipped = append(plan.Skipped, GuidanceSkip{name, reason})
+			}
+		}
+		data, readErr := os.ReadFile(e.path)
 		if readErr != nil && !os.IsNotExist(readErr) {
-			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "unreadable"})
+			skip("unreadable")
 			continue
 		}
 		if !utf8.Valid(data) {
-			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "unsupported"})
+			skip("unsupported")
 			continue
 		}
-		after, err := Apply(string(data), want)
+		before := string(data)
+		view, ok := e.site.localView(e.path, before)
+		if !ok {
+			skip(StateMalformed)
+			continue
+		}
+		// Whether a block was edited shows only against the text of its own mode.
+		own := in.instructions(Mode(view, in.Scope()))
+		edit, want := applyIn, in.instructions(e.mode)
+		switch {
+		case e.remove:
+			edit, want = removeIn, own
+		case e.reset || Inspect(view, own) == StateOutdated:
+			edit = resetIn
+		}
+		after, err := edit(before, view, want)
 		if err != nil {
-			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, Inspect(string(data), want)})
+			skip(Inspect(view, want))
 			continue
 		}
-		if after == string(data) {
-			plan.Skipped = append(plan.Skipped, GuidanceSkip{name, "configured"})
+		if after == before {
+			skip("configured")
 			continue
 		}
-		index[site.File] = len(plan.Changes)
-		plan.Changes = append(plan.Changes, GuidanceChange{Path: site.File, Before: string(data), After: after, Targets: []string{name}, Created: os.IsNotExist(readErr), Shared: site.shared})
+		plan.Changes = append(plan.Changes, GuidanceChange{Path: e.path, Before: before, After: after, Targets: e.targets, Created: os.IsNotExist(readErr), Shared: e.shared, Removed: e.remove})
 	}
+	// Writing a shared file syncs its copies into the files of its readers, so
+	// those files have to be written first.
+	slices.SortStableFunc(plan.Changes, func(a, b GuidanceChange) int {
+		return cmp.Compare(min(len(a.Shared), 1), min(len(b.Shared), 1))
+	})
 	for _, c := range plan.Changes {
 		// Every reader of the changed file is affected, selected or not.
 		var others []string
@@ -328,13 +579,13 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 	// reviewed text equal while changing which files the block reaches.
 	type route struct {
 		Name, State, Detail, File, Shared string
-		Sources                           [][4]string
+		Sources                           [][5]string
 	}
 	routes := make([]route, 0, len(sites))
 	for _, site := range sites {
 		r := route{site.Name, site.State, site.Detail, site.File, site.shared, nil}
 		for _, src := range site.sources {
-			r.Sources = append(r.Sources, [4]string{src.Read, src.Write, src.Shared, strconv.FormatBool(src.Live)})
+			r.Sources = append(r.Sources, [5]string{src.Read, src.Write, src.Shared, strconv.FormatBool(src.Live), strconv.FormatBool(src.LocalOnly)})
 		}
 		routes = append(routes, r)
 	}

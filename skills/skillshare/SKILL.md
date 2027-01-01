@@ -3,13 +3,15 @@ name: skillshare
 description: |
   Manage skills, agents, extras, hooks, plugins, and MCP connection settings with the Skillshare CLI.
   Use when the user asks to configure or run Skillshare, install or sync resources
-  across AI tools, manage shared memory notes, review a session for lessons or dream over saved memories,
+  across AI tools, manage shared memory notes, hand off project work, review a
+  session for lessons, tidy past notes, dream over saved memories, find decisions,
+  recover deleted notes, handle /skillshare memory requests (整理記憶、做夢、回顧、交接),
   import MCP settings, manage targets and project folders, audit skills, recover backups,
   or troubleshoot Skillshare configuration and sync. Covers global and project modes,
   noninteractive automation, and guidance for the terminal UI.
-argument-hint: "[command] [target] [--json] [--dry-run] [-p|-g]"
+argument-hint: "memory <request> | [command] [target] [--json] [--dry-run] [-p|-g]"
 metadata:
-  version: v0.38.8
+  version: v0.39.0
 ---
 
 # Skillshare CLI
@@ -17,6 +19,15 @@ metadata:
 Use Skillshare to maintain a source and distribute resources to configured targets.
 Read only the reference relevant to the requested operation; the routing table is below.
 Check `skillshare <command> --help` if the installed version differs from these examples.
+
+## Memory requests
+
+For `/skillshare memory 幫我整理過去記憶`, `/skillshare memory 幫我做夢`,
+or any memory request in the user's language, **read [memory.md](references/memory.md)
+first**. Interpret the request in the host agent. Use `skillshare extras memory`
+for CLI operations. Tidy and Dream start with read-only evidence and end with
+proposals for approval. Keep secrets and identifying details out of every output,
+including notes, handoffs, `AGENTS.md` and other instruction files.
 
 ## Scope and resource selection
 
@@ -37,8 +48,16 @@ Check `skillshare <command> --help` if the installed version differs from these 
   flattening/content transformation is required; `extension:` works only on extras targets.
 - Shared memory notes live in the `memory` extra. Use `extras memory` to manage Markdown
   notes and reading guidance; nested paths such as `wiki/architecture.md` are supported.
+  Use `recall` and `show --lines` for passages, `brief` for bounded context and
+  `doctor --suggest` for review candidates. Preview writes with `write --preview`.
+  Replace body lines with `--lines` and the last read `--version`. Ask before merging or archiving.
+  For handoffs use `-p` in the project root or `-g` for work outside one project.
+  For the latest, list `skillshare extras memory handoff -p --json` (or `-g` and
+  exclude entries with `project`), compare `updated_at` and read `resume <id>`
+  in the same scope. Explain the next step before acting.
+  Preview deletion of completed handoffs with `--delete --version <hash>`. Apply only with approval.
   Read [extras.md](references/extras.md) for scope, version checks, and agent setup.
-  For a session retrospective or Dreaming across saved notes, read
+  For retrospectives, Dreaming or reviews with optional session evidence, read
   [memory-review.md](references/memory-review.md). The host agent performs the review;
   Skillshare never launches or schedules an agent.
 - MCP uses its own receiving targets and source definitions. Read [mcp.md](references/mcp.md)
@@ -116,8 +135,11 @@ remote dependencies with `install` without a source. For full flag details and a
 read [install.md](references/install.md) and [sync.md](references/sync.md).
 
 To use a local skills checkout in place, run `skillshare link <path> --enable`, then
-`sync`; `skillshare unlink <name>` moves only the link to trash and, in global mode,
-forgets its tracked-repository record and audit acceptances. A metadata warning means the link
+`sync`; `skillshare unlink <name>` moves only the link to trash and
+forgets the install records, audit acceptances and target overrides at or below that name.
+In project mode, `config.yaml` entries and `skills.lock.json` pins stay, so a later
+`install -p` can install a declared skill again if its folder is missing, including into another folder linked
+under the same name. A metadata warning means the link
 is gone but its record may remain; resolve the metadata error before installing again. Its target stays untouched. Read
 [TROUBLESHOOTING.md](references/TROUBLESHOOTING.md) for how such links are followed.
 
@@ -138,8 +160,8 @@ Skillshare receives them unchanged. Disabling uses ignore rules; when a `✗` li
 "still disabled", another rule decides that state, so edit the file it names.
 Add `--json` to `disable` or `enable` for one JSON document with each argument's result.
 Uninstall of installed
-content uses trash. A global tracked declaration without a checkout is removed as
-metadata only, with no trash undo; see [install.md](references/install.md#uninstall)
+content uses trash. A skill or tracked repo with no folder here is removed as
+metadata only (in project mode also from `config.yaml`), with no trash undo; see [install.md](references/install.md#uninstall)
 for canonical names, occupied paths, and the limit after reconcile.
 
 ### Move skills into folders
@@ -163,6 +185,7 @@ skillshare project add ~/work/app --target claude,codex --skills-mode copy --dry
 skillshare project add ~/work/app --target claude,codex --skills-mode copy --sync
 skillshare project add ~/work/suite --scan . --scan .worktrees --target codex --dry-run
 skillshare project edit app --skills-include 'frontend-*'
+skillshare project edit app --add-exclude legacy-review   # one pattern; keeps the others
 skillshare project sync app --json
 skillshare project remove app --dry-run --json
 ```
@@ -236,6 +259,7 @@ references for a single task.
 | Operation log | [log.md](references/log.md) |
 | Targets | [targets.md](references/targets.md) |
 | Extras (rules/commands/prompts) | [extras.md](references/extras.md) |
+| Natural-language memory requests, recall, cleanup and recovery | [memory.md](references/memory.md) |
 | Session retrospectives and Dreaming over saved notes | [memory-review.md](references/memory-review.md) |
 | Backup/restore | [backup.md](references/backup.md) |
 | Troubleshooting | [TROUBLESHOOTING.md](references/TROUBLESHOOTING.md) |

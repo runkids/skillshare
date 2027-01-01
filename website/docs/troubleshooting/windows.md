@@ -126,7 +126,7 @@ Then restart.
 
 The copies are tracked, so they still behave like links as far as sync is concerned:
 
-- They are updated when the source changes, and removed when the source is removed.
+- They are updated when the source changes, and removed when the source is removed. If you moved the project in between, extras keep the copy with a warning until you run `sync extras --force`.
 - Files you created yourself in the target are left alone, as in `merge` mode.
 - Once file links work, the next sync replaces the copies with links.
 
@@ -158,7 +158,7 @@ Add to your PowerShell profile (`$PROFILE`):
 ```powershell
 Set-Alias -Name ss -Value skillshare
 function sss { skillshare sync }
-function ssp { param($m) skillshare push -m $m }
+function ssp { param($m = "Update skills") skillshare push -m $m }
 function ssl { skillshare pull }
 ```
 

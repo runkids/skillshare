@@ -1,7 +1,6 @@
 import type { ProjectList } from '../../api/client';
 import { useT } from '../../i18n';
-import AgentIcon from '../AgentIcon';
-import { Select } from '../Select';
+import AgentSelect from '../AgentSelect';
 import { targetLabel } from '../mcp/mcpView';
 
 interface Props {
@@ -34,24 +33,15 @@ export default function ProjectTools({
     ...names.filter((x) => !common.includes(x)),
   ];
   return (
-    <Select
+    <AgentSelect
       ariaLabel={t('projects.targets')}
       values={selected}
       onChangeValues={(next) => onChange(names.filter((x) => next.includes(x)))}
       placeholder={t('projects.tools.choose')}
-      options={ordered.map((name) => ({
-        value: name,
-        label: targetLabel(name),
-        icon: <AgentIcon target={name} size={13} />,
-      }))}
+      agents={ordered.map((name) => ({ value: name, label: targetLabel(name) }))}
       disabled={disabled}
       summary={summary}
       className={className}
-      search={{
-        placeholder: t('projects.tools.search'),
-        empty: t('projects.tools.noMatch'),
-        clear: t('resources.search.clear'),
-      }}
     />
   );
 }

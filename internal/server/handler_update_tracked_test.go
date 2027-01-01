@@ -187,6 +187,39 @@ func TestUpdateTrackedRepo_PullErrorSuggestsForce(t *testing.T) {
 	}
 }
 
+// The login in the checkout's origin is used with --force too.
+func TestUpdateTrackedRepo_RefusedLoginDoesNotSuggestForce(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", `Basic realm="git"`)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	testutil.RunGit(t, f.repo, "remote", "set-url", "origin", strings.Replace(srv.URL, "://", "://user:s3cret@", 1)+"/r.git")
+
+	got := f.s.updateSingle("_team", false, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "the login in the source URL did not work") ||
+		strings.Contains(got.Message, "try force") || strings.Contains(got.Message, "s3cret") {
+		t.Fatalf("got %+v, want the refused login named without it or a force hint", got)
+	}
+
+	edited := filepath.Join(f.repo, "child", "SKILL.md")
+	if err := os.WriteFile(edited, []byte(trackedCleanSkill+"mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.s.updateSingle("_team", false, false); got.repoSkip != "dirty" || !strings.Contains(got.Message, "the login in the source URL did not work") {
+		t.Fatalf("with local edits: got %+v, want the refused login named", got)
+	}
+	testutil.RunGit(t, f.repo, "checkout", "-q", "--", ".")
+
+	// The same login from an insteadOf rule is not the source's.
+	testutil.RunGit(t, f.repo, "remote", "set-url", "origin", "https://alias.example/r.git")
+	testutil.RunGit(t, f.repo, "config", "url."+strings.Replace(srv.URL, "://", "://user:s3cret@", 1)+"/.insteadOf", "https://alias.example/")
+	if got := f.s.updateSingle("_team", false, false); got.Action != "error" || strings.Contains(got.Message, "the login in the source URL") {
+		t.Fatalf("insteadOf: got %+v, want an error that does not blame the source URL", got)
+	}
+}
+
 // --force keeps the checkout's own commits, so it cannot settle their conflict
 // and the message must not offer Force Retry.
 func TestUpdateTrackedRepo_CommitConflictDoesNotSuggestForce(t *testing.T) {
@@ -326,6 +359,39 @@ func TestUpdateSingle_MissingTrackedCheckoutIsError(t *testing.T) {
 	if got.Action != "error" || got.Name != "_team" || !strings.Contains(got.Message, "missing on disk") {
 		t.Fatalf("got %+v, want a missing-checkout error for _team", got)
 	}
+	if err := os.Mkdir(filepath.Join(src, "_team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	got = s.updateSingleByKind("_team", "skill", false, true, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "Git data (.git) is missing") {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// The Updates page updates by name through the stream, which must not reinstall
+// over a tracked repo synced without its .git (#1534).
+func TestHandleUpdateStream_TrackedRepoWithoutGitKeepsEdits(t *testing.T) {
+	f := newTrackedUpdateFixture(t)
+	f.s.skillsStore.Set("_team", &install.MetadataEntry{Source: "file://" + f.remote, Tracked: true})
+	if err := f.s.skillsStore.Save(filepath.Dir(f.repo)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(f.repo, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(f.repo, "child", "SKILL.md")
+	if err := os.WriteFile(local, []byte("local edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := runFollowUpdate(t, f.s, true, "_team")
+	if data, _ := os.ReadFile(local); string(data) != "local edit\n" {
+		t.Errorf("local edit was lost: %q", data)
+	}
+	if len(got) != 1 || got[0].Action != "error" ||
+		!strings.Contains(got[0].Message, install.MissingGitReason) || !strings.Contains(got[0].Message, "'skillshare install -g'") {
+		t.Errorf("got %+v, want the missing Git data refusal with skillshare install -g", got)
+	}
 }
 
 // A standalone skill installed as a full checkout is not a tracked repo; its
@@ -438,5 +504,27 @@ func TestUpdateAgent_TrackedRepoByFolder(t *testing.T) {
 	s.handleUpdateStream(rr, httptest.NewRequest(http.MethodGet, "/api/update/stream?kind=agent&names=team%2F_team", nil))
 	if got := updateResults(t, rr, true); len(got) != 1 || got[0] != want {
 		t.Fatalf("stream update = %+v, want %+v", got, want)
+	}
+}
+
+func TestUpdateSkipsUnownedNamesake(t *testing.T) {
+	s, src := newTestServer(t)
+	writeSizedSkill(t, src, "notes", 10)
+	writeSizedSkill(t, src, "tools/notes", 10)
+	s.skillsStore.Set("notes", &install.MetadataEntry{Source: t.TempDir(), Type: "local"})
+	names, _, err := getServerUpdatableSkills(src, s.skillsStore, s.skillsWalk(), nil, s.projectRoot)
+	if err != nil || len(names) != 1 || names[0] != "notes" {
+		t.Errorf("updatable skills = %v, err = %v", names, err)
+	}
+	got := s.updateSingleByKind("tools/notes", "skill", false, true, false)
+	if got.Action != "error" || !strings.Contains(got.Message, "not found as tracked repo or updatable skill") {
+		t.Errorf("expected unowned skill to be rejected, got %+v", got)
+	}
+	if got := s.switchSkillBranch("tools/notes", "dev", true, true); got.Action != "error" || !strings.Contains(got.Message, "only a skill installed") {
+		t.Errorf("branch switch borrowed top-level metadata: %+v", got)
+	}
+	batch := s.newSkillBatch([]string{"tools/notes"}, true, true, false, s.skillsWalk().Follow)
+	if got := batch.update("tools/notes"); got.Action != "error" || got.Message != "no metadata found" {
+		t.Errorf("stream update borrowed top-level metadata: %+v", got)
 	}
 }

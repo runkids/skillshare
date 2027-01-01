@@ -163,6 +163,27 @@ func TestBackup_CleanupBusy(t *testing.T) {
 	}
 }
 
+// The retention limits are in the config; the defaults keep fewer backups.
+func TestBackup_CleanupKeepsBackupsWhenTheConfigDoesNotLoad(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: ./skills\nbackup:\n  max_count: 20\ntargets: {}\n")
+	backups := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
+	snapshot := func(hoursAgo int) string {
+		return filepath.Join(backups, time.Now().Add(-time.Duration(hoursAgo)*time.Hour).Format("2006-01-02_15-04-05"))
+	}
+	oldest := snapshot(12)
+	sb.WriteFile(filepath.Join(oldest, "claude", "mine", "SKILL.md"), "# Mine")
+	for i := 11; i > 0; i-- { // cleanup goes by modification time, so the oldest is written first
+		sb.WriteFile(filepath.Join(snapshot(i), "claude", "mine", "SKILL.md"), "# Mine")
+	}
+
+	sb.RunCLI("backup", "--cleanup").AssertFailure(t)
+	if !sb.FileExists(oldest) {
+		t.Error("cleanup removed a backup without reading its retention limits")
+	}
+}
+
 func TestBackup_CleanupInterruptedSnapshot(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -440,6 +461,34 @@ targets:
 	}
 }
 
+func TestRestore_DryRun_NonEmptyWithoutForce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	targetPath := sb.CreateTarget("claude")
+	skill := filepath.Join(targetPath, "my-skill", "SKILL.md")
+	sb.WriteFile(skill, "# Original")
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + targetPath + `
+`)
+
+	sb.RunCLI("backup").AssertSuccess(t)
+	sb.WriteFile(skill, "# Modified")
+
+	result := sb.RunCLI("restore", "claude", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "restore needs --force")
+	result.AssertAnyOutputContains(t, "Would restore claude ")
+	result.AssertOutputContains(t, "Dry run")
+
+	if got := sb.ReadFile(skill); got != "# Modified" {
+		t.Errorf("dry-run should not modify files, got %q", got)
+	}
+}
+
 func TestRestore_NoForce_NonEmpty_Fails(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -472,4 +521,31 @@ targets:
 	if string(content) != "# Original" {
 		t.Error("failed restore should not modify files")
 	}
+}
+
+func TestBackup_DryRunMatchesMergeBackup(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "# Notes"})
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + target + `
+`)
+	sb.RunCLI("sync").AssertSuccess(t)
+
+	check := func(preview, actual string) {
+		t.Helper()
+		dry := sb.RunCLI("backup", "claude", "--dry-run")
+		dry.AssertSuccess(t)
+		real := sb.RunCLI("backup", "claude")
+		real.AssertSuccess(t)
+		real.AssertOutputContains(t, actual)
+		dry.AssertOutputContains(t, preview)
+	}
+	check("nothing to back up", "Nothing to back up")
+	sb.WriteFile(filepath.Join(target, "local.txt"), "original")
+	check("would back up to", "Backed up 1 target")
 }

@@ -49,7 +49,7 @@ skillshare sync
 1. repo가 `~/.config/skillshare/skills/_team-shared-skills/`로 clone됨
 2. `.git` 디렉터리가 보존됨
 3. clone 디렉터리가 관리되는 `.gitignore` 블록에 추가되어 머신 로컬 상태로 유지되며, 중첩된 git repo로 커밋되지 않음
-4. 활성 install 임계값(`audit.block_threshold` 또는 `--threshold`)을 사용해 전체 repo가 보안 감사됨
+4. 활성 install 임계값(`--threshold`, 없으면 `audit.block_threshold`, 그것도 없으면 `audit.profile`의 레벨)을 사용해 전체 repo가 보안 감사됨
 5. AI CLI를 위해 중첩된 skill이 평탄화됨
 
 발견 사항이 임계값에 도달하면 `--force`를 사용하지 않는 한 설치가 차단됩니다. 스캔을 실행할 수 없는 경우에도 `--force`와 관계없이 차단됩니다. 차단 시 skillshare는 clone된 repo를 자동으로 제거합니다. 정리에 실패하면 수동 정리를 위한 정확한 경로를 명령이 보고합니다.
@@ -71,7 +71,7 @@ Tracked repo는 일반 skill과 구분하기 위해 `_` 접두사가 붙습니�
 
 디렉터리 이름은 소유자와 repo 이름으로 정해집니다(`_<owner>-<repo>`). 그래서 `alice/skills`와 `bob/skills`는 각각 `_alice-skills`, `_bob-skills`로 설치되어 충돌하지 않습니다. 다른 이름을 쓰려면 `--name`을 사용하세요. 이전에 설치한 repo는 기존 이름을 유지합니다.
 
-`--into`로 설치한 tracked repo는 `devops/_team-skills/`처럼 폴더 안에 놓입니다. 그래도 하나의 repo로 취급됩니다. 안에 있는 skill은 그 아래로 묶이고, `status`에서도 집계되며, 업데이트나 제거할 때는 `devops/_team-skills`라는 이름을 사용합니다. 최상위 아래에서는 git clone된 `_` 폴더만 tracked repo로 간주되므로, `devops/_drafts/` 같은 일반 폴더는 그대로 일반 폴더입니다.
+`--into`로 설치한 tracked repo는 `devops/_team-skills/`처럼 폴더 안에 놓입니다. 그래도 하나의 repo로 취급됩니다. 안에 있는 skill은 그 아래로 묶이고, `status`에서도 집계되며, 업데이트나 제거할 때는 `devops/_team-skills`라는 이름을 사용합니다. `_` 폴더는 git clone된 것이거나, 최상위에서 Git 데이터가 없어도 아직 tracked로 기록되어 있는 경우에만 tracked repo로 간주되므로, `_drafts/`나 `devops/_drafts/` 같은 일반 폴더는 그대로 일반 폴더입니다.
 
 ---
 
@@ -92,7 +92,7 @@ _team-skills/
 └── devops/
     └── deploy/         ───►   _team-skills__devops__deploy/
 
-• _ prefix = tracked repository
+• Tracked repository names start with _ (local names can too)
 • __ (double underscore) = path separator
 ```
 
@@ -133,7 +133,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`, `check`, `update --all`, `doctor`는 누락된 tracked repo clone을 보고하며, 조용히 무시하는 대신 `skillshare install`을 제안합니다.
+`status --json`, `check`, `update`, `doctor --json`은 clone이나 `.git`이 누락된 tracked repo를 보고하며, 조용히 무시하는 대신 `skillshare install`을 제안합니다.
+
+### `.git` 없이 동기화된 파일 {#files-without-git}
+
+Syncthing 같은 파일 동기화 도구는 tracked repo의 파일만 다른 머신으로 옮기고 `.git`은 옮기지 않을 수 있습니다. 이때 같은 `install` 명령이 Git 데이터를 추가합니다. 폴더를 upstream(`-p`에서는 잠금 파일의 commit)과 비교하고 감사한 뒤, 무시되는 파일, `.DS_Store` 같은 추적되지 않는 OS 파일, repo 루트의 추적되지 않는 `.skillignore.local`(모두 그대로 남습니다)을 제외한 모든 파일이 일치하면 repo의 파일을 다시 쓰지 않고 `.git`을 추가합니다. 일치하지 않으면 폴더를 그대로 두고 다른 경로를 최대 20개까지 표시합니다. `--force`는 감사만 무시하며 이 비교는 무시하지 않습니다.
+
+이전 commit에서 동기화되어 파일이 다르다면 `.git`이 있는 머신에서 `skillshare update`를 실행하고, 동기화가 끝난 뒤 `install`을 다시 실행하세요. 하위 디렉터리에서 설치한 repo라면 파일을 repo 전체와 일치시키지 말고 `skillshare install <url>//<subdir> --track --name <name> --force`로 다시 설치하세요.
 
 ---
 
@@ -163,7 +169,7 @@ skillshare sync
 **업데이트 중 보안 동작:**
 - 격리된 후보에서 pull과 감사를 실행하며 기존 target 링크는 기존 checkout을 계속 읽습니다.
 - Sparse-checkout 선택 범위와 기존 integrity hashes를 유지합니다. 대상이 후보 안에 있지만 존재하지 않는 symlink(예: sparse checkout이 제외한 디렉터리를 가리키는 루트 파일)는 허용합니다. 후보 밖을 가리키거나 루프 등 다른 이유로 해석할 수 없는 symlink는 스캔 오류로 업데이트를 거부합니다. 후보 밖이나 `.git` 폴더를 가리키는 링크는 첫 설치와 마찬가지로 `--skip-audit`을 지정해도 업데이트를 거부합니다.
-- 차단에는 활성 임계값(`audit.block_threshold` 또는 `--threshold`/`-T`)을 사용합니다.
+- 차단에는 활성 임계값(`--threshold`/`-T`, 없으면 `audit.block_threshold`, 그것도 없으면 `audit.profile`의 레벨)을 사용합니다.
 - TTY 모드에서는 임계값 이상의 findings에 대한 확인을 요청합니다. 비 TTY 모드에서는 기본적으로 후보를 거부합니다.
 - 거부 또는 스캔 오류 시 기존 checkout과 metadata가 유지됩니다. `--force`는 스캔 오류를 무시할 수 없으며 `--skip-audit`는 스캔을 비활성화합니다.
 - 승인한 정확한 commit을 게시하며 upstream에서 다시 pull하지 않습니다. 게시는 여러 파일의 원자적 전환이 아닙니다.
@@ -183,11 +189,11 @@ skillshare uninstall _team-skills
 2. 디렉터리를 휴지통으로 이동 (7일 보관)
 3. 다음 `sync`에서 target의 symlink 제거
 
-Global mode에서는 checkout이 없는 tracked 선언(없는 경로, 일반 폴더, 비 checkout 링크)을 이름으로 명시하여 제거할 수 있습니다. 소스에 연결하지 않으므로 소스에 접근할 수 없어도 됩니다. 기록과 감사 승인 기록만 제거하고 해당 항목과 `.gitignore`는 유지합니다. Git 확인이나 휴지통 이동이 없으며 `trash restore`로 되돌릴 수 없습니다. `skillshare uninstall devops/_team-skills -g`처럼 `_`가 포함된 정식 이름이나 기록된 전체 경로를 쓰세요. 축약 이름은 기존 skill이나 폴더를 선택할 수 있습니다. glob, `--all`, `--group`은 checkout이 없는 선언을 선택하지 않습니다.
+Global mode에서는 checkout이 없는 tracked 선언(없는 경로, 일반 폴더, 비 checkout 링크)을 이름으로 명시하여 제거할 수 있습니다. 소스에 연결하지 않으므로 소스에 접근할 수 없어도 됩니다. 기록과 감사 승인 기록만 제거하고 해당 항목과 `.gitignore`는 유지합니다. Git 확인이나 휴지통 이동이 없으며 `trash restore`로 되돌릴 수 없습니다. `skillshare uninstall devops/_team-skills -g`처럼 `_`가 포함된 정식 이름이나 기록된 전체 경로를 쓰세요. 축약 이름은 기존 skill이나 폴더를 선택할 수 있습니다. glob, `--all`, `--group`은 checkout이 없는 선언을 선택하지 않습니다. project mode는 [폴더가 없는 skill](../reference/commands/uninstall.md#skills-without-a-folder)을 참고하세요.
 
-checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로의 일반 폴더 또는 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 없는 경로와 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
+checkout을 수동으로 삭제해도 global 선언은 남습니다. 선언을 제거하는 대신 복원하려면 소스에 접근할 수 있고 대상 경로가 비어 있거나 [`.git` 없는 repo 파일](/docs/understand/tracked-repositories#files-without-git)이 있을 때 `skillshare install -g`를 실행하세요. 이후 `install`이나 reconcile이 선언된 경로에서 따라가는 비 checkout 링크를 탐색하면 일반 기록(`Tracked=false`)으로 정규화되며, 일반 uninstall이 해당 항목을 휴지통으로 옮깁니다. 일반 폴더, 없는 경로, 따라가지 않거나 사용할 수 없는 링크에는 이 정규화가 적용되지 않습니다.
 
-Global mode에서 `unlink`는 해당 링크 이름의 tracked repository 기록과 감사 승인 기록도 제거합니다. 링크 대상은 그대로 유지됩니다.
+`unlink`는 해당 링크 이름과 그 하위의 설치 기록, 감사 승인 기록, target 재정의도 제거합니다. 링크 대상은 그대로 유지됩니다. Project mode에서는 `config.yaml` 항목과 `skills.lock.json`의 고정이 남으므로, 선언된 skill의 폴더가 없으면 이후 `install -p`가 다시 설치할 수 있습니다. 같은 이름으로 링크한 다른 폴더에도 설치될 수 있습니다.
 
 ---
 

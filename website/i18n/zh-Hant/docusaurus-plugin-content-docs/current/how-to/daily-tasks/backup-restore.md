@@ -108,7 +108,9 @@ flowchart TD
     TITLE --> S1 --> S2 --> S3
 ```
 
-**注意：** 還原之後，target 中會是實際的檔案（而非 symlink）。請執行 `skillshare sync` 以重新建立 symlink。
+**注意：** 還原會帶回你的本機檔案和你自己建立的連結。指向已同步 skills 的連結不在備份裡，請執行 `skillshare sync` 重新建立。
+
+如果 target 現在指向的資料夾和建立備份時不同，restore 會顯示兩者並先詢問。見[其他資料夾的備份](/docs/reference/commands/restore#other-folder)。
 
 ---
 
@@ -136,14 +138,11 @@ skillshare backup --cleanup --dry-run   # 預覽將會被移除的內容
 ### 不小心透過 symlink 刪除了一個 Skill
 
 ```bash
-# 若已初始化 git（建議）
 cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
-
-# 或從備份還原
-skillshare restore claude
-skillshare sync
 ```
+
+`skillshare restore` 無法把它找回來：它寫入的是 target 資料夾而不是 source，而且備份不包含指向已同步 Skill 的連結。只有 Git 能保護 source 免於這種刪除；[trash](/docs/reference/commands/trash) 保留的是 skillshare 自己移除的內容（例如 `uninstall` 或 `update --prune`），不包括手動或透過連結刪除的內容。
 
 ### sync mode 設定錯誤
 
@@ -179,7 +178,9 @@ skillshare restore agents claude --from 2026-01-19_10-00-00
 
 ### 取回檔案的較早版本
 
-skillshare 也會保留它改寫的單一檔案的較早版本，例如 `AGENTS.md`、`CLAUDE.md`、共用檔案的各個位置，以及你從 dashboard 或透過 MCP `apply_skill_edit` 修改的 skill 或 agent 檔案：
+在 dashboard 編輯技能、代理、指令檔或工具設定檔時，如果磁碟上的內容已變更，系統會停止儲存。請先複製草稿，再重新整理頁面，把修改合併到最新檔案後重新儲存。
+
+skillshare 也會保留它改寫的單一檔案的較早版本，例如 `AGENTS.md`、`CLAUDE.md`、共用檔案的各個位置、在 dashboard 編輯器中儲存的 `config.yaml`，以及你從 dashboard 或透過 MCP `apply_skill_edit` 修改的 skill 或 agent 檔案：
 
 ```bash
 skillshare backup files                               # 有保存版本的檔案

@@ -101,3 +101,22 @@ func TestAuditFilesN_MovesToTheNextFinding(t *testing.T) {
 		t.Fatalf("n should move to the second finding in SKILL.md line 3:\n%s", view)
 	}
 }
+
+func TestUnderscoreGroupLabels(t *testing.T) {
+	listed := buildGroupedItems([]skillItem{
+		{entry: skillEntry{RelPath: "_drafts/a"}},
+		{entry: skillEntry{RelPath: "_team/b", RepoName: "_team"}},
+	})
+	scanned := buildGroupedAuditItems([]auditItem{
+		{result: &audit.Result{SkillName: "_drafts/a"}},
+		{result: &audit.Result{SkillName: "_team/b", InRepo: true}},
+	})
+	for i, want := range map[int]string{0: "_drafts", 2: "team"} {
+		if listed[i].(groupItem).label != want || scanned[i].(groupItem).label != want {
+			t.Fatalf("group %d: list %v, audit %v, want %q", i, listed[i], scanned[i], want)
+		}
+	}
+	if compactAuditPath("_draft", false) != "_draft" || compactAuditPath("_team", true) != "team" {
+		t.Fatal("only a repository root should lose its underscore")
+	}
+}

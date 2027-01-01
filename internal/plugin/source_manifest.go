@@ -15,6 +15,21 @@ import (
 
 type manifestSpec struct{ path, target string }
 
+// Scoped marketplaces inspect manifests before hashing each package.
+func readManifestFile(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("manifest is not a regular file")
+	}
+	if info.Size() > maxSourceBytes {
+		return nil, errSourceTooLarge
+	}
+	return os.ReadFile(path)
+}
+
 func inspect(root string, explicit ...string) (Candidate, error) {
 	c := Candidate{Targets: []string{}, Components: []string{}, TargetInfo: map[string]TargetPackage{}}
 	var claudeFields map[string]json.RawMessage
@@ -31,7 +46,10 @@ func inspect(root string, explicit ...string) (Candidate, error) {
 			}
 		}
 		if err == nil {
-			data, err = os.ReadFile(manifest)
+			data, err = readManifestFile(manifest)
+			if errors.Is(err, errSourceTooLarge) {
+				return c, err
+			}
 		}
 		if os.IsNotExist(err) {
 			continue
@@ -300,7 +318,7 @@ func codexUsesClaudeManifest(root string) bool {
 		if err != nil || !info.Mode().IsRegular() {
 			return false
 		}
-		data, err := os.ReadFile(path)
+		data, err := readManifestFile(path)
 		if err != nil {
 			return false
 		}
@@ -339,7 +357,7 @@ func claudeModHooksOnly(root string, claudeFields map[string]json.RawMessage) bo
 		Modules []string                   `json:"modules"`
 		Hooks   map[string]json.RawMessage `json:"hooks"`
 	}
-	data, err := os.ReadFile(filepath.Join(root, "hooks", "hooks.json"))
+	data, err := readManifestFile(filepath.Join(root, "hooks", "hooks.json"))
 	if err != nil || json.Unmarshal(data, &file) != nil || len(file.Modules) == 0 || len(file.Hooks) > 0 {
 		return false
 	}
@@ -437,7 +455,7 @@ func manifestComponents(root, target string, m map[string]json.RawMessage, compo
 		_ = json.Unmarshal(m["extensions"], &extensions)
 		if raw, ok := extensions["com.openai"]; ok {
 			_ = json.Unmarshal(raw, &declaration)
-		} else if data, err := os.ReadFile(filepath.Join(root, ".codex-plugin", "plugin.json")); err == nil {
+		} else if data, err := readManifestFile(filepath.Join(root, ".codex-plugin", "plugin.json")); err == nil {
 			_ = json.Unmarshal(data, &declaration)
 		}
 		if manifestValuePresent(declaration["hooks"]) && !slices.Contains(components, "hooks") {

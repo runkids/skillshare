@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -24,12 +25,13 @@ const (
 
 // Why a scanned folder was skipped, for callers that word the reason themselves.
 const (
-	SkipDifferent = "different"
-	SkipStorage   = "storage"
-	SkipRemoved   = "removed"
-	SkipOwnConfig = "own-config"
-	SkipNameTaken = "name-taken"
-	SkipBadName   = "bad-name"
+	SkipDifferent       = "different"
+	SkipStorage         = "storage"
+	SkipRemoved         = "removed"
+	SkipOwnConfig       = "own-config"
+	SkipStillRegistered = "still-registered"
+	SkipNameTaken       = "name-taken"
+	SkipBadName         = "bad-name"
 )
 
 // ScanRow is one folder a scan considered: the root or a checkout below it.
@@ -156,6 +158,11 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 	for key, p := range cfg.Projects {
 		taken[p.ProjectName(key)] = true
 	}
+	if cmp.Or(storage, cfg.NewProjectOrigin()) == OriginShared {
+		for _, name := range cfg.SharedProjectNames() {
+			taken[name] = true
+		}
+	}
 	adds := map[string]config.ManagedProject{}
 	rootRow, err := registeredRow(cfg, root, entry, false, storage, cwd, home)
 	if err != nil {
@@ -179,8 +186,13 @@ func planScan(cfg *config.Config, root string, entry config.ManagedProject, foun
 		if err != nil {
 			return nil, nil, err
 		}
-		if row == nil && ownsConfig(config.ExpandPath(key)) {
-			row = &ScanRow{Root: key, Name: path.Base(rel), Result: ScanSkipped, Skip: SkipOwnConfig, Reason: "has its own .skillshare/ project config"}
+		if ownsConfig(config.ExpandPath(key)) {
+			const reason = "has its own .skillshare/ project config"
+			if row == nil {
+				row = &ScanRow{Root: key, Name: path.Base(rel), Result: ScanSkipped, Skip: SkipOwnConfig, Reason: reason}
+			} else if row.Skip != SkipRemoved {
+				row.Result, row.Skip, row.Reason = ScanSkipped, SkipStillRegistered, reason+" but is still registered; skillshare sync still writes to it"
+			}
 		}
 		if row != nil {
 			row.Path = rel
@@ -382,8 +394,25 @@ func localFolder(root, path string) (bool, error) {
 }
 
 // isCheckout uses Lstat, unlike install.IsGitRepo, to reject a linked .git,
-// which could point at another checkout.
+// which could point at another checkout. A submodule is no project of its own:
+// it belongs to the repository around it and is usually someone else's code.
 func isCheckout(path string) bool {
-	info, err := os.Lstat(filepath.Join(path, ".git"))
-	return err == nil && (info.IsDir() || info.Mode().IsRegular())
+	git := filepath.Join(path, ".git")
+	info, err := os.Lstat(git)
+	if err != nil || info.IsDir() {
+		return err == nil
+	}
+	if !info.Mode().IsRegular() {
+		return false
+	}
+	data, err := os.ReadFile(git)
+	return err == nil && !isSubmoduleDir(strings.TrimSpace(strings.TrimPrefix(string(data), "gitdir:")))
+}
+
+// isSubmoduleDir reports whether a .git file names a submodule's Git folder,
+// <repo>/.git/modules/<name>. A linked worktree's is <repo>/.git/worktrees/<name>,
+// also when the repo is itself a submodule.
+func isSubmoduleDir(gitDir string) bool {
+	_, inside, ok := strings.Cut(filepath.ToSlash(gitDir), "/.git/")
+	return ok && strings.Contains("/"+inside, "/modules/") && path.Base(path.Dir(inside)) != "worktrees"
 }

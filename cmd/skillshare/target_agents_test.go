@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"skillshare/internal/config"
+	"skillshare/internal/resource"
+	"skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
 	"skillshare/internal/testutil"
 )
@@ -30,6 +33,7 @@ func TestShowTargetInfo_ShowsAgentsSectionForBuiltinTarget(t *testing.T) {
 	agentSource := cfg.EffectiveAgentsSource()
 	agentFile := writeAgentFile(t, agentSource, "reviewer.md")
 	agentTarget := filepath.Join(sb.Home, ".claude", "agents")
+	linkAgentFile(t, agentTarget, "local.md", writeAgentFile(t, t.TempDir(), "local.md"))
 	linkAgentFile(t, agentTarget, "reviewer.md", agentFile)
 
 	output := stripANSIWarnings(captureStdout(t, func() {
@@ -75,6 +79,27 @@ func TestShowTargetInfo_OmitsAgentsSectionWhenTargetHasNoAgentsPath(t *testing.T
 	}
 }
 
+func captureSingleTarget(t *testing.T, run func() error) targetListJSONItem {
+	t.Helper()
+	output := captureStdout(t, func() {
+		if err := run(); err != nil {
+			t.Fatalf("target list: %v", err)
+		}
+	})
+
+	var resp struct {
+		Targets []targetListJSONItem `json:"targets"`
+	}
+	if err := json.Unmarshal([]byte(output), &resp); err != nil {
+		t.Fatalf("decode json: %v\n%s", err, output)
+	}
+	if len(resp.Targets) != 1 {
+		t.Fatalf("expected 1 target, got %d", len(resp.Targets))
+	}
+
+	return resp.Targets[0]
+}
+
 func TestTargetListJSON_IncludesAgentMetadata(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -90,25 +115,10 @@ func TestTargetListJSON_IncludesAgentMetadata(t *testing.T) {
 	agentSource := cfg.EffectiveAgentsSource()
 	agentFile := writeAgentFile(t, agentSource, "reviewer.md")
 	agentTarget := filepath.Join(sb.Home, ".claude", "agents")
+	linkAgentFile(t, agentTarget, "local.md", writeAgentFile(t, t.TempDir(), "local.md"))
 	linkAgentFile(t, agentTarget, "reviewer.md", agentFile)
 
-	output := captureStdout(t, func() {
-		if err := targetListJSON(cfg); err != nil {
-			t.Fatalf("targetListJSON: %v", err)
-		}
-	})
-
-	var resp struct {
-		Targets []targetListJSONItem `json:"targets"`
-	}
-	if err := json.Unmarshal([]byte(output), &resp); err != nil {
-		t.Fatalf("decode json: %v\n%s", err, output)
-	}
-	if len(resp.Targets) != 1 {
-		t.Fatalf("expected 1 target, got %d", len(resp.Targets))
-	}
-
-	target := resp.Targets[0]
+	target := captureSingleTarget(t, func() error { return targetListJSON(cfg) })
 	if target.Path != targetPath {
 		t.Fatalf("target path = %q, want %q", target.Path, targetPath)
 	}
@@ -138,6 +148,93 @@ func TestTargetListJSON_IncludesAgentMetadata(t *testing.T) {
 	}
 }
 
+// A link that only shares an expected agent's name isn't delivery; a copy that
+// sync tracks still is after the target returns to merge mode.
+func TestTargetListJSON_CountsOnlyAgentsDeliveredFromSource(t *testing.T) {
+	check := func(t *testing.T, source, target string, run func() error) {
+		t.Helper()
+		agent := writeAgentFile(t, source, "reviewer.md")
+		agents := []resource.DiscoveredResource{{FlatName: "reviewer.md", AbsPath: agent}}
+		linkAgentFile(t, target, "old.md", agent)
+		foreign := linkAgentFile(t, target, "reviewer.md", writeAgentFile(t, t.TempDir(), "reviewer.md"))
+		if got := captureSingleTarget(t, run).AgentLinkedCount; got == nil || *got != 0 {
+			t.Error("before sync: unrelated same-name link counted as linked")
+		}
+		if err := os.Remove(foreign); err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []string{"merge", "copy"} {
+			if _, err := sync.SyncAgents(agents, source, target, mode, false, false); err != nil {
+				t.Fatalf("sync %s: %v", mode, err)
+			}
+			if got := captureSingleTarget(t, run).AgentLinkedCount; got == nil || *got != 1 {
+				t.Errorf("after %s sync: delivered agent not counted", mode)
+			}
+		}
+	}
+
+	t.Run("global", func(t *testing.T) {
+		sb := testutil.NewSandbox(t)
+		defer sb.Cleanup()
+		writeGlobalTargetConfig(t, sb, "claude", sb.CreateTarget("claude"), "")
+		cfg, err := config.Load()
+		if err != nil {
+			t.Fatalf("load config: %v", err)
+		}
+		check(t, cfg.EffectiveAgentsSource(), filepath.Join(sb.Home, ".claude", "agents"),
+			func() error { return targetListJSON(cfg) })
+	})
+	t.Run("project", func(t *testing.T) {
+		root := writeProjectTargetConfig(t, []config.ProjectTargetEntry{{Name: "claude"}})
+		check(t, filepath.Join(root, ".skillshare", "agents"), filepath.Join(root, ".claude", "agents"),
+			func() error { return targetListProjectWithJSON(root, true) })
+	})
+}
+
+func TestTargetAgentLinks_SharedFlatName(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	nested := writeAgentFile(t, filepath.Join(source, "a"), "b.md")
+	writeAgentFile(t, source, "a__b.md")
+	linkAgentFile(t, target, "a__b.md", nested)
+	checkManagedAgentCount(t, source, target, 1)
+}
+
+func TestTargetAgentLinks_ParentAfterSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// Windows collapses current/.. before following current, so the link opens the expected source.
+		t.Skip("requires following the symlink before resolving ..")
+	}
+
+	source, elsewhere, target := t.TempDir(), t.TempDir(), t.TempDir()
+	writeAgentFile(t, source, "notes.md")
+	writeAgentFile(t, elsewhere, "notes.md")
+	subdir := filepath.Join(elsewhere, "subdir")
+	if err := os.Mkdir(subdir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	current := linkAgentFile(t, source, "current", subdir)
+	// Preserve .. so the filesystem resolves current before walking up.
+	linkAgentFile(t, target, "notes.md", current+filepath.FromSlash("/../notes.md"))
+	checkManagedAgentCount(t, source, target, 0)
+}
+
+func checkManagedAgentCount(t *testing.T, source, target string, want int) {
+	t.Helper()
+	builder, err := targetsummary.NewProjectBuilder(source, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := builder.ProjectTarget(config.ProjectTargetEntry{
+		Name: "claude", Agents: &config.ResourceTargetConfig{Path: target, Mode: "merge"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary == nil || summary.ManagedCount != want {
+		t.Errorf("got %+v, want %d managed", summary, want)
+	}
+}
+
 func TestTargetListJSON_IncludesLocalOnlyAgentCount(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -153,23 +250,7 @@ func TestTargetListJSON_IncludesLocalOnlyAgentCount(t *testing.T) {
 	agentTarget := filepath.Join(sb.Home, ".claude", "agents")
 	writeAgentFile(t, agentTarget, "local-only.md")
 
-	output := captureStdout(t, func() {
-		if err := targetListJSON(cfg); err != nil {
-			t.Fatalf("targetListJSON: %v", err)
-		}
-	})
-
-	var resp struct {
-		Targets []targetListJSONItem `json:"targets"`
-	}
-	if err := json.Unmarshal([]byte(output), &resp); err != nil {
-		t.Fatalf("decode json: %v\n%s", err, output)
-	}
-	if len(resp.Targets) != 1 {
-		t.Fatalf("expected 1 target, got %d", len(resp.Targets))
-	}
-
-	target := resp.Targets[0]
+	target := captureSingleTarget(t, func() error { return targetListJSON(cfg) })
 	if target.AgentLocalCount == nil || *target.AgentLocalCount != 1 {
 		t.Fatalf("agent local = %v, want 1", target.AgentLocalCount)
 	}
@@ -623,4 +704,17 @@ func TestBuildTargetSkillSyncSummary_PlainTextOmitsZeroCounts(t *testing.T) {
 	if summary != "not exist (0 shared, 0 local)" || text != "not exist" {
 		t.Fatalf("got summary %q, text %q", summary, text)
 	}
+}
+
+func TestTargetAgentLinks_SharedCopy(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	nested := writeAgentFile(t, filepath.Join(source, "a"), "b.md")
+	agents := []resource.DiscoveredResource{{FlatName: "a__b.md", AbsPath: nested}}
+	if _, err := sync.SyncAgents(agents, source, target, "copy", false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "a__b.md"), []byte("# b.md"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	checkManagedAgentCount(t, source, target, 1)
 }

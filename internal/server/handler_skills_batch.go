@@ -50,7 +50,7 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if d := findDiscovered(discovered, name); d != nil {
-		if bErr := install.BundleSkillError(name, s.skillEntryExact(filepath.ToSlash(d.RelPath))); bErr != nil {
+		if bErr := install.BundleSkillError(name, s.skillEntry(filepath.ToSlash(d.RelPath))); bErr != nil {
 			writeError(w, http.StatusConflict, bErr.Error())
 			return
 		}
@@ -59,11 +59,16 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			values = []string{req.Target}
 		}
 
-		if d.IsInRepo {
-			// Tracked-repo members keep their SKILL.md untouched so the clone
-			// stays clean for update; the targets live in .metadata.json.
-			s.mu.Lock()
-			s.skillsStore.SetTargetOverride(d.RelPath, values)
+		s.mu.Lock()
+		if d.IsInRepo || s.skillsStore.HasTargetOverrideOwner(source, d.RelPath) {
+			// Tracked-repo and installed skills keep their SKILL.md untouched so
+			// clones stay clean and later updates keep the dashboard choice; the
+			// targets live in .metadata.json.
+			if d.IsInRepo {
+				s.skillsStore.SetTargetOverride(d.RelPath, values)
+			} else {
+				s.skillsStore.SetInstalledTargets(d.RelPath, values)
+			}
 			err := s.skillsStore.Save(s.cfg.EffectiveSkillsSource())
 			s.mu.Unlock()
 
@@ -73,12 +78,18 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			skillMDPath := filepath.Join(d.SourcePath, "SKILL.md")
-
-			s.mu.Lock()
 			before, _ := utils.FileHashFormatted(skillMDPath)
 			changed, err := setSourceFrontmatterList(source, skillMDPath, "metadata.targets", values, walk.Follow)
-			if err == nil && changed {
-				if after, hashErr := utils.FileHashFormatted(skillMDPath); hashErr == nil && s.skillsStore.CarryFileHash(d.RelPath, "SKILL.md", before, after) {
+			if err == nil {
+				key := filepath.ToSlash(d.RelPath)
+				_, dirty := s.skillsStore.TargetOverrides[key]
+				delete(s.skillsStore.TargetOverrides, key)
+				if changed {
+					if after, hashErr := utils.FileHashFormatted(skillMDPath); hashErr == nil {
+						dirty = s.skillsStore.CarryFileHash(d.RelPath, "SKILL.md", before, after) || dirty
+					}
+				}
+				if dirty {
 					err = s.skillsStore.Save(s.cfg.EffectiveSkillsSource())
 				}
 			}
@@ -118,12 +129,21 @@ func (s *Server) handleSetSkillTargets(w http.ResponseWriter, r *http.Request) {
 			}
 
 			s.mu.Lock()
+			_, projectAgents, err := s.trackProjectAgents(true)
+			if err != nil {
+				s.mu.Unlock()
+				writeTargetError(w, "agent", err)
+				return
+			}
 			before, _ := utils.FileHashFormatted(d.SourcePath)
 			changed, err := setSourceFrontmatterList(agentsSource, d.SourcePath, "targets", values, nil)
 			if err == nil && changed {
 				if after, hashErr := utils.FileHashFormatted(d.SourcePath); hashErr == nil && s.agentsStore.CarryFileHash(agentMetaKey(d.RelPath), filepath.Base(d.RelPath), before, after) {
 					err = s.agentsStore.Save(agentsSource)
 				}
+			}
+			if err == nil && projectAgents != nil {
+				err = projectAgents.For(s.projectCfg).Reconcile()
 			}
 			s.mu.Unlock()
 

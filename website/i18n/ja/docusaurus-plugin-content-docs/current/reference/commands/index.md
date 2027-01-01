@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: やりたいことから使う skillshare コマンドを探し、init や sync から mcp、hooks、plugin、extras まで、すべてのコマンドを分類ごとに確認できます。
 ---
 
 # コマンド
@@ -15,15 +16,18 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | GitHub から Skill をインストールする | [`install`](./install.md) |
 | 自分の Skill を作成する | [`new`](./new.md) |
 | すべての AI CLI に Skill を sync する | [`sync`](./sync.md) |
+| Agent をアカウントの 1 つで起動する | [`run`](/docs/reference/commands/run) |
 | 何が同期されていないか確認する | [`status`](./status.md) / [`diff`](./diff.md) |
 | コミュニティの Skill を検索する | [`search`](./search.md) |
 | インストール済みの Skill を更新する | [`check`](./check.md) の後に [`update`](./update.md) |
 | 削除せずに一時的に Skill を隠す | [`enable` / `disable`](./enable.md) |
+| インストール済みの Skill をフォルダーに移動する | [`move`](/docs/reference/commands/move) |
 | git で変更を保存・sync する | [`commit`](./commit.md) / [`push`](./push.md) / [`pull`](./pull.md) |
 | すべてのツールに向けて MCP サーバーを一度だけ設定する | [`mcp`](./mcp.md) |
+| 各ツールのネイティブ hooks をまとめて管理する | [`hooks`](./hooks.md) |
 | サポート対象のツール全体で完全な plugin を管理する | [`plugin`](./plugin.md) |
 | Skill 以外のリソース（rule、command）を管理する | [`extras`](./extras.md) |
-| 単一ファイルの `.md` agent を管理する | ほとんどのコマンドは `agents` または `--kind agent` を受け付けます — [Agents](/docs/understand/agents) を参照 |
+| 単一ファイルの `.md` agent を管理する | ほとんどのコマンドは `agents` を受け付け、`install`、`enable`、`disable` は `--kind agent` を使います — [Agents](/docs/understand/agents) を参照 |
 | どの Skill が最もコンテキストトークンを使っているか確認する | [`analyze`](./analyze.md) |
 | 壊れたものを直す | [`doctor`](./doctor.md) |
 | シェルでタブ補完を有効にする | [`completion`](./completion.md) |
@@ -36,10 +40,11 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | カテゴリ | コマンド |
 |----------|----------|
 | **コア** | `init`, `install`, `uninstall`, `link`, `unlink`, `list`, `search`, `sync`, `status` |
-| **Skill 管理** | `new`, `check`, `update`, `upgrade`, `enable`, `disable` |
+| **Skill 管理** | `new`, `check`, `update`, `upgrade`, `enable`, `disable`, `move` |
 | **MCP 接続** | `mcp`（`add`, `edit`, `import`, `list`, `remove`, `restore`）, `sync mcp` |
+| **Hooks** | `hooks`（`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`, `blocked`） |
 | **Plugin 管理** | `plugin`（`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`） |
-| **ターゲット管理** | `target`, `project`, `diff` |
+| **ターゲット管理** | `target`, `run`, `project`, `diff` |
 | **Extras 管理** | `extras`（`init`, `list`, `remove`, `collect`） |
 | **Sync 操作** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **セキュリティ & ユーティリティ** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
@@ -70,12 +75,14 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 | [updates](/docs/reference/commands/updates) | 自動バージョン確認と更新通知を制御 |
 | [upgrade](./upgrade.md) | CLI または組み込み Skill をアップグレード |
 | [enable / disable](./enable.md) | Skill を一時的に有効化/無効化 |
+| [move](/docs/reference/commands/move) | インストール記録を保ったまま、インストール済みの Skill やフォルダーを移動 |
 
 ## ターゲット管理
 
 | コマンド | 説明 |
 |---------|-------------|
 | [target](./target.md) | ターゲットを管理 |
+| [run](/docs/reference/commands/run) | ターゲットの Agent をそのアカウントで起動 |
 | [project](/docs/reference/commands/project) | プロジェクトフォルダーと Skill・Agent・extras の同期を管理 |
 | [diff](./diff.md) | ソースとターゲットの差分を表示 |
 
@@ -85,7 +92,7 @@ skillshare のすべてのコマンドに関する完全なリファレンスで
 |---------|-------------|
 | [extras](./extras.md) | Skill 以外のリソース（rule、command、prompt）を管理 |
 
-## MCP と Plugin
+## MCP、Hooks、Plugin
 
 | コマンド | 説明 |
 |---------|-------------|

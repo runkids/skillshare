@@ -43,6 +43,7 @@ var commands = map[string]func([]string) error{
 	"project":      cmdProject,
 	"upgrade":      cmdUpgrade,
 	"updates":      cmdUpdates,
+	"run":          cmdRun,
 	"update":       cmdUpdate,
 	"check":        cmdCheck,
 	"new":          cmdNew,
@@ -72,15 +73,16 @@ func main() {
 
 	// Project commands must not migrate or rewrite shared config at startup,
 	// so they all skip opportunistic maintenance.
-	skipMaintenance := len(os.Args) > 1 && (os.Args[1] == "updates" || os.Args[1] == "project" && projectSkipsMaintenance(os.Args[2:]))
+	skipMaintenance := len(os.Args) > 1 && (os.Args[1] == "updates" || os.Args[1] == "run" || os.Args[1] == "project" && projectSkipsMaintenance(os.Args[2:]))
 	if !skipMaintenance {
 		cleanupOldBinary()
 	}
 
 	// Resolve theme early so OSC 11 probe overhead happens at startup,
-	// not inside a TUI render loop.
-	if t := theme.Get(); t.NoColor || t.Plain {
-		ui.DisableColors()
+	// not inside a TUI render loop. run does it only when it prints something: a late
+	// answer from the terminal would land in the Agent it starts.
+	if len(os.Args) < 2 || os.Args[1] != "run" {
+		initTheme()
 	}
 
 	// Migrate Windows legacy ~/.config/skillshare → %AppData%\skillshare
@@ -93,8 +95,10 @@ func main() {
 	}
 	// mcp serve speaks the protocol on stdout, so its errors, notices and trailers stay off it.
 	serving := len(os.Args) > 2 && os.Args[1] == "mcp" && os.Args[2] == "serve"
+	// A redirected snapshot must round-trip and a briefing must fit its budget.
+	memoryText := memoryTextOutput(os.Args[1:])
 	stdout := os.Stdout
-	if serving {
+	if serving || memoryText {
 		os.Stdout = os.Stderr // ui writes through fmt.Printf
 	}
 	reportMigrationResults(results)
@@ -153,7 +157,7 @@ func main() {
 		if errors.As(err, &silent) {
 			os.Exit(exitCode)
 		}
-		if serving {
+		if serving || memoryText {
 			fmt.Fprintf(os.Stderr, "✗ %v\n", err)
 			os.Exit(1)
 		}
@@ -166,10 +170,10 @@ func main() {
 	// --format json/sarif/markdown) must produce only structured data on
 	// stdout and nothing on stderr.  Skip the trailing newline and update
 	// check entirely so machine consumers get a clean payload.
-	if !isStructuredOutput(args) && !serving {
+	if !isStructuredOutput(args) && !serving && !memoryText {
 		fmt.Println()
 
-		// Check for updates (non-blocking, silent on errors)
+		// Check for updates (at most one lookup a day, silent on errors)
 		// Skip for upgrade (just upgraded, old version in process) and doctor (has its own check)
 		if !skipMaintenance && cmd != "upgrade" && cmd != "doctor" && cmd != "updates" && config.AutoUpdateCheckEnabled() {
 			method := versioncheck.DetectCurrentInstallMethod()
@@ -177,6 +181,14 @@ func main() {
 				ui.UpdateNotification(result.CurrentVersion, result.LatestVersion, result.InstallMethod.UpgradeCommand(), versioncheck.NixConfigUpgradeHint)
 			}
 		}
+	}
+}
+
+// initTheme asks the terminal for its background once and turns colors off where they do not
+// belong.
+func initTheme() {
+	if t := theme.Get(); t.NoColor || t.Plain {
+		ui.DisableColors()
 	}
 }
 
@@ -233,6 +245,7 @@ func printUsage() {
 		}},
 		helpGroup{title: "Targets", rows: []helpRow{
 			{"target", "Add, remove and list Targets"},
+			{"run", "Start a Target's Agent on its account"},
 			{"project", "Manage shared and local project folders"},
 			{"diff", "Compare the source with a Target"},
 		}},

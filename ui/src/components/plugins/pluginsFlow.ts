@@ -27,6 +27,7 @@ import { ApiError } from '../../api/client';
 import type { useT } from '../../i18n';
 import { keyedMessage } from './outcomeText';
 import { pluginErrorMessage } from './pluginError';
+import type { RoamSource } from './roamCommand';
 
 type T = ReturnType<typeof useT>;
 type Updates = Record<string, Record<PluginTarget, PluginUpdate>>;
@@ -93,6 +94,8 @@ export interface BatchItem extends UpdatePick {
   failed?: PluginTarget[];
   /** The source moved past what the check showed: nothing was applied, and only a new check can show what it would bring. */
   stale?: boolean;
+  /** The Pi Roam source this row updates, where `name` is its key; it is no package of the inventory. */
+  roam?: RoamSource;
 }
 
 /** Existing declarations awaiting a local binding in this target. */
@@ -166,6 +169,7 @@ export function updatesFound(plan: PluginPlan) {
         sourceRef: c.binding?.sourceRef,
         plugin: c.binding?.plugin,
         entry: c.binding?.entry,
+        addedComponents: c.addedComponents,
       };
   return found;
 }
@@ -209,6 +213,7 @@ export function checkedPlan(
         action: 'update-available',
         message: 'Source content changed; review an update before applying.',
         messageKey: 'plugins.note.sourceChanged',
+        addedComponents: u.addedComponents,
         binding: {
           id: u.id ?? '',
           version: u.version,
@@ -609,7 +614,18 @@ export function usePluginsFlow({
     let broken = '';
     try {
       await pluginsApi.update(
-        picks.map((p) => ({ ...p, seen: updates[p.name] })),
+        picks.map((p) => ({
+          ...p,
+          // The server takes back only what identifies the version.
+          seen:
+            updates[p.name] &&
+            Object.fromEntries(
+              Object.entries(updates[p.name]).map(([target, u]) => [
+                target,
+                { ...u, addedComponents: undefined },
+              ]),
+            ),
+        })),
         (e) => {
           if (e.event === 'start') set(e.name, { status: 'running' });
           // What the Agent is about to do (an npm install, say) shows while it runs.

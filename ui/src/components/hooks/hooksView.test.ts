@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { hookAgents } from '../../api/hooks';
 import {
+  asSaved,
   hookAccounts,
   keyLabel,
   agentOfKey,
@@ -25,9 +27,9 @@ import {
   syncState,
   writes,
   isCodeAgent,
+  scopeAgents,
   hookLabel,
   hookNote,
-  groupChanges,
   scopeProblems,
   applyFix,
   fixText,
@@ -234,6 +236,15 @@ describe('binding validation', () => {
   });
 });
 
+describe('asSaved', () => {
+  it('reads an empty event map as no events, and a filled one as an edit', () => {
+    expect(asSaved({ bindings: { claude: { events: {} } } })).toBe(
+      asSaved({ bindings: { claude: {} } }),
+    );
+    expect(asSaved({ events: { Stop: [] } })).not.toBe(asSaved({}));
+  });
+});
+
 describe('syncState', () => {
   const plan = {
     revision: 'r',
@@ -344,6 +355,49 @@ describe('project isolation', () => {
 
 describe('hookMessage', () => {
   it.each([
+    ['blocked by hooks.blocked', 'blocked', undefined],
+    [
+      'a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it',
+      'changedOutside',
+      undefined,
+    ],
+    [
+      'file changed or removed outside Skillshare; import it or explicitly replace it',
+      'changedOutside',
+      undefined,
+    ],
+    [
+      'a file Skillshare does not manage already exists here; import it or explicitly replace it',
+      'fileExists',
+      undefined,
+    ],
+    ['adding a registration removed outside Skillshare', 'addedBack', undefined],
+    [
+      'adding a registration removed outside Skillshare; the hook now in its place runs something else and stays, so remove it if it is an edited copy',
+      'addedBackBeside',
+      undefined,
+    ],
+    ['replacing a registration changed outside Skillshare', 'replaced', undefined],
+    [
+      'replacing a registration changed outside Skillshare; removes a.sh; b.sh',
+      'replacedRemoves',
+      { commands: 'a.sh; b.sh' },
+    ],
+    [
+      'blocked by hooks.blocked, but reached through a link; remove it from the linked file yourself',
+      'blockedLink',
+      undefined,
+    ],
+    [
+      'blocked by hooks.blocked, but it is a folder; remove it yourself',
+      'blockedFolder',
+      undefined,
+    ],
+    [
+      'blocked by hooks.blocked, but Skillshare does not edit this file; remove it there yourself',
+      'blockedReadOnly',
+      undefined,
+    ],
     [
       'OpenCode server exports must be a string (. or ./server); conditional and fallback exports cannot be verified offline',
       'opencodeExports',
@@ -371,6 +425,11 @@ describe('hookMessage', () => {
     ],
     ['OpenCode package must not contain .git', 'opencodePackageExcluded', { path: '.git' }],
     [
+      'Git 2.39.5 cannot run config hooks; Git 2.54 or later is required',
+      'gitTooOld',
+      { version: '2.39.5' },
+    ],
+    [
       'OpenCode package.json: invalid character at byte 3',
       'opencodeManifest',
       { detail: 'invalid character at byte 3' },
@@ -386,7 +445,7 @@ describe('hookMessage', () => {
       { path: '"./server.js"', detail: 'open /tmp/native/server.js: permission denied' },
     ],
   ] as const)(
-    'localizes package guidance without changing diagnostic parameters: %s',
+    'localizes guidance without changing diagnostic parameters: %s',
     (message, key, params) => {
       const t = (key: string, params?: Record<string, string>) => JSON.stringify({ key, params });
       expect(hookMessage(t, message)).toBe(t(`hooks.message.${key}`, params));
@@ -504,22 +563,6 @@ describe('account target keys', () => {
   });
 });
 
-describe('groupChanges', () => {
-  it('puts one hook with one action together, whatever target it goes to', () => {
-    const c = (name: string, target: string, action: string) => ({ name, target, action });
-    expect(
-      groupChanges([
-        c('lint', 'claude', 'add'),
-        c('lint', 'cursor', 'add'),
-        c('lint', 'codex', 'remove'),
-      ]).map((g) => [g.name, g.action, g.changes.map((x) => x.target)]),
-    ).toEqual([
-      ['lint', 'add', ['claude', 'cursor']],
-      ['lint', 'remove', ['codex']],
-    ]);
-  });
-});
-
 describe('inactive Git sync decisions', () => {
   it('never counts a skipped inactive output as a pending write', () => {
     expect(writes({ action: 'inactive' })).toBe(false);
@@ -618,4 +661,9 @@ describe('hook problems', () => {
     const fix = { binding: 'antigravity', events: { SessionStart: [], Stop: [] } };
     expect(fixText(fix)).toBe('"SessionStart": [],\n"Stop": []');
   });
+});
+
+it('Pi Roam is offered for the whole machine only', () => {
+  expect(scopeAgents(false)).toContain('pi-roam');
+  expect(scopeAgents(true)).toEqual(hookAgents.filter((a) => a !== 'pi-roam'));
 });

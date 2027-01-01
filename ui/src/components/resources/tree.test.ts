@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Skill } from '../../api/client';
-import { buildTree, flattenTree, rangeIds, selectedSkills, treeLines } from './tree';
+import {
+  buildTree,
+  findFolder,
+  flattenTree,
+  isTrackedFolder,
+  rangeIds,
+  selectedSkills,
+  skillsUnder,
+  treeLines,
+} from './tree';
 
 const skill = (relPath: string, extra: Partial<Skill> = {}): Skill => {
   const name = relPath.split('/').pop()!;
@@ -28,6 +37,25 @@ const labels = (rows: ReturnType<typeof flattenTree>) =>
   rows.map(
     (r) => `${'  '.repeat(r.depth)}${r.type === 'folder' ? r.names.join(' / ') : r.skill.name}`,
   );
+
+describe('isTrackedFolder', () => {
+  it('goes by the repo behind a folder, not by its name', () => {
+    const tree = buildTree([
+      skill('_repo/skills/gamma'),
+      skill('_drafts/idea', { isInRepo: false }),
+      skill('org/_team/skills/x', { isInRepo: true, repoPath: 'org/_team' }),
+      skill('_group/_other/y', { isInRepo: true, repoPath: '_group/_other' }),
+    ]);
+    const tracked = (path: string) => {
+      const node = findFolder(tree, path)!;
+      return isTrackedFolder(node, skillsUnder(node));
+    };
+
+    const inRepo = ['_repo', '_repo/skills', 'org/_team', 'org/_team/skills'];
+    expect(inRepo.map(tracked)).toEqual([true, true, true, true]);
+    expect(['_drafts', 'org', '_group'].map(tracked)).toEqual([false, false, false]);
+  });
+});
 
 describe('flattenTree', () => {
   it('gives a repo whose skill is its root SKILL.md its own repo row', () => {

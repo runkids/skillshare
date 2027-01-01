@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -109,6 +110,8 @@ type listTUIModel struct {
 	detailCache      map[string]*detailData // key = RelPath; lazy-populated
 	// resolutions caches sync's per-target skill resolution (key = target name); nil marks a failed one.
 	resolutions map[string]*sync.TargetSkillResolution
+	// manualOnlyEdits holds what m last wrote to each SKILL.md (key = file path), so the next m can undo it.
+	manualOnlyEdits map[string]manualOnlyEdit
 
 	// Async loading — spinner shown until data arrives
 	loading     bool
@@ -205,6 +208,7 @@ func newListTUIModel(loadFn listLoadFn, skills []skillItem, totalCount int, mode
 		tabPinned:        initialKind != kindAll,
 		detailCache:      make(map[string]*detailData),
 		resolutions:      make(map[string]*sync.TargetSkillResolution),
+		manualOnlyEdits:  make(map[string]manualOnlyEdit),
 		loading:          loadFn != nil,
 		loadSpinner:      sp,
 		loadFn:           loadFn,
@@ -633,7 +637,9 @@ func (m listTUIModel) pressModelInvocation() (tea.Model, tea.Cmd) {
 	m.confirmAction = confirmModelInvocation
 	m.confirmSkill = e.RelPath
 	m.confirmKind = e.Kind
-	if e.RepoName != "" {
+	if m.undoesLastPress(m.skillMDPath(e)) {
+		m.confirmNote = "This undoes your last m. 'skillshare update' skips it only if there were local changes before that."
+	} else if e.RepoName != "" {
 		m.confirmNote = "This edits SKILL.md in a tracked repo. 'skillshare update' skips the repo until you press m again."
 	} else {
 		m.confirmNote = "This edits an installed SKILL.md. 'skillshare update' skips the skill as modified until you press m again or use --force."
@@ -647,8 +653,7 @@ func (m listTUIModel) toggleModelInvocation() (tea.Model, tea.Cmd) {
 	if !ok {
 		return m, nil
 	}
-	skillMD := filepath.Join(m.sourcePath, item.entry.RelPath, "SKILL.md")
-	if _, err := utils.ToggleFrontmatterFlag(skillMD, modelInvocationKey); err != nil {
+	if err := m.flipModelInvocation(m.skillMDPath(item.entry)); err != nil {
 		// The selected skill is already visible; keep file errors to one short line.
 		if pathErr, ok := err.(*os.PathError); ok {
 			err = fmt.Errorf("%s: %w", pathErr.Op, pathErr.Err)
@@ -659,6 +664,46 @@ func (m listTUIModel) toggleModelInvocation() (tea.Model, tea.Cmd) {
 	delete(m.detailCache, item.entry.RelPath) // the chip re-reads the file
 	clear(m.resolutions)
 	return m, nil
+}
+
+// manualOnlyEdit is a SKILL.md before and after one press of m.
+type manualOnlyEdit struct{ before, after []byte }
+
+func (m listTUIModel) skillMDPath(e skillEntry) string {
+	return filepath.Join(m.sourcePath, e.RelPath, "SKILL.md")
+}
+
+// undoesLastPress reports whether the next m restores skillMD: the file is still as the last press left it.
+func (m listTUIModel) undoesLastPress(skillMD string) bool {
+	last, ok := m.manualOnlyEdits[skillMD]
+	if !ok {
+		return false
+	}
+	data, err := os.ReadFile(skillMD)
+	return err == nil && bytes.Equal(data, last.after)
+}
+
+// flipModelInvocation toggles the flag, or undoes the last press when the file is still as that
+// press left it. The toggle alone cannot: "true" does not say whether the line was false or absent.
+func (m listTUIModel) flipModelInvocation(skillMD string) error {
+	if m.undoesLastPress(skillMD) {
+		if err := os.WriteFile(skillMD, m.manualOnlyEdits[skillMD].before, 0644); err != nil {
+			return err
+		}
+		delete(m.manualOnlyEdits, skillMD)
+		return nil
+	}
+	before, err := os.ReadFile(skillMD)
+	if err != nil {
+		return err
+	}
+	if _, err := utils.ToggleFrontmatterFlag(skillMD, modelInvocationKey); err != nil {
+		return err
+	}
+	if after, err := os.ReadFile(skillMD); err == nil {
+		m.manualOnlyEdits[skillMD] = manualOnlyEdit{before, after}
+	}
+	return nil
 }
 
 func (m listTUIModel) quitWithAction(action string) (tea.Model, tea.Cmd) {
@@ -1052,7 +1097,7 @@ func (m listTUIModel) syncedTo(name string, tc config.TargetConfig, e skillEntry
 			return false
 		}
 		agent := resource.DiscoveredResource{FlatName: resource.AgentFlatName(e.RelPath), AbsPath: filepath.Join(m.agentsSourcePath, e.RelPath)}
-		return sync.AgentSyncedToTarget(ac.Mode, ac.Extension, dir, m.agentsSourcePath, agent)
+		return sync.AgentSyncedToTarget(ac.Mode, ac.Extension, filepath.Join(filepath.Dir(m.cfgPath), "extensions"), dir, m.agentsSourcePath, agent)
 	}
 	sc := tc.SkillsConfig()
 	if !sc.IsEnabled() {

@@ -41,10 +41,13 @@ export const queryKeys = {
   backups: ['backups'] as const,
   restoreValidate: (timestamp: string, target: string) =>
     ['restore-validate', timestamp, target] as const,
+  /** Not under `file-backups`: what a dialog shows must not change because something else did. */
+  fileCleanup: (request: object) => ['file-cleanup', request] as const,
   fileBackups: {
     all: ['file-backups'] as const,
     versions: (path: string) => ['file-backups', 'versions', path] as const,
     version: (path: string, id: string) => ['file-backups', 'version', path, id] as const,
+    retention: ['file-backups', 'retention'] as const,
   },
   trash: ['trash'] as const,
   gitStatus: ['git-status'] as const,
@@ -73,6 +76,8 @@ export const queryKeys = {
   updateCheck: ['update-check'] as const,
   // Skills the last full check found added upstream, kept client-side (see UpdatePage).
   updateNewSkills: ['update-new-skills'] as const,
+  // Skills that CLIs provide, and the CLIs installed on this computer.
+  cliSkills: ['cli-skills'] as const,
   // The default branch of each remote a check reached, kept client-side (see UpdatePage).
   defaultBranches: ['default-branches'] as const,
   syncMatrix: (target?: string) => ['sync-matrix', target ?? '__all'] as const,
@@ -92,9 +97,21 @@ export const queryKeys = {
   memory: {
     all: ['memory'] as const,
     overview: ['memory', 'overview'] as const,
-    list: (search: string) => ['memory', 'notes', search] as const,
+    list: ['memory', 'notes'] as const,
+    graph: ['memory', 'graph'] as const,
     content: (path: string) => ['memory', 'content', path] as const,
+    properties: (path: string, content: string) => ['memory', 'properties', path, content] as const,
     guidance: ['memory', 'guidance'] as const,
+    recall: (query: string, superseded: boolean, archived: boolean, skipped: boolean) =>
+      ['memory', 'recall', query, superseded, archived, skipped] as const,
+    recap: (days: number) => ['memory', 'recap', days] as const,
+    doctor: ['memory', 'doctor'] as const,
+    briefs: ['memory', 'brief'] as const,
+    brief: (query: string, budget: number, handoffs: boolean, exclude: string[]) =>
+      ['memory', 'brief', query, budget, handoffs, exclude] as const,
+    guidancePlan: (request: object) => ['memory', 'guidance', 'plan', request] as const,
+    fix: (finding: string) => ['memory', 'fix', finding] as const,
+    handoffs: ['memory', 'handoffs'] as const,
   },
   instructions: {
     all: ['instructions'] as const,
@@ -105,6 +122,14 @@ export const queryKeys = {
       ['instructions', 'restore-preview', name, target] as const,
     locationRestorePreview: (name: string, path: string) =>
       ['instructions', 'location-restore-preview', name, path] as const,
+    locationRemovePlan: (name: string, path: string) =>
+      ['instructions', 'location-remove-plan', name, path] as const,
+    assignPreview: (target: string, extras: string[], mode?: string) =>
+      ['instructions', 'assign-preview', target, extras, mode] as const,
+    modePreview: (name: string, on: { target: string } | { path: string }, mode: string) =>
+      ['instructions', 'mode-preview', name, on, mode] as const,
+    syncPreview: (name: string, targets: string[]) =>
+      ['instructions', 'sync-preview', name, targets] as const,
     project: ['instructions', 'project'] as const,
     convert: (target: string, body: unknown) => ['instructions', 'convert', target, body] as const,
   },
@@ -135,12 +160,18 @@ export const queryKeys = {
     ['omp-extensions-preview', name, revision, changes] as const,
   hooks: ['hooks'] as const,
   hooksCatalog: ['hooks', 'catalog'] as const,
+  hooksNative: ['hooks', 'native'] as const,
+  hooksNativeFile: (id: string, path: string) => ['hooks', 'native-file', id, path] as const,
+  hooksDropPreview: (ids: readonly string[]) => ['hooks-drop-preview', ids] as const,
+  hooksBlockPreview: (rule: string) => ['hooks-block-preview', rule] as const,
+  // Outside the hooks root: reading session logs is slow, and saving a hook does not change them.
+  hooksRuns: ['hooks-runs'] as const,
   hooksImport: (project: string, from: string) => ['hooks', 'import', project, from] as const,
   hooksRender: (mutation: string) => ['hooks', 'render', mutation] as const,
   hooksExternalMatch: (rules: string) => ['hooks', 'external', rules] as const,
   hooksCodexTrustPreview: () => ['hooks-codex-trust-preview'] as const,
-  hooksSyncPreview: (project: string, replacing: readonly string[]) =>
-    ['hooks-sync-preview', project, replacing] as const,
+  hooksSyncPreview: (project: string, replacing: readonly string[], rows: readonly string[] = []) =>
+    ['hooks-sync-preview', project, replacing, rows] as const,
   hooksRemovePreview: (project: string | undefined, name: string) =>
     ['hooks-remove-preview', project, name] as const,
   hooksRestorePreview: (id: string) => ['hooks-restore-preview', id] as const,
@@ -151,6 +182,8 @@ export const queryKeys = {
   // Under `plugins`, so writes refresh inventory and update checks together.
   pluginCheck: ['plugins', 'check'] as const,
   pluginPackages: ['plugins', 'packages'] as const,
+  // Not under `plugins`: it hashes every copy, so only the clean-up dialog asks for it.
+  pluginCopies: ['plugin-copies'] as const,
   // Unpacked plugins (bundles:). Under `bundles`, so writes refresh the list and update checks together.
   bundles: ['bundles'] as const,
   bundleCheck: ['bundles', 'check'] as const,

@@ -6,6 +6,7 @@ package instructions
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"skillshare/internal/config"
@@ -45,6 +46,11 @@ func Resolve(it config.InstructionsTarget, projectRoot string) config.Instructio
 		return filepath.Join(projectRoot, p)
 	}
 	it.Path, it.Fallback, it.Rules = abs(it.Path), abs(it.Fallback), abs(it.Rules)
+	it.AdditionalPath = abs(it.AdditionalPath)
+	it.Overrides = slices.Clone(it.Overrides)
+	for i, p := range it.Overrides {
+		it.Overrides[i] = abs(p)
+	}
 	return it
 }
 
@@ -53,10 +59,19 @@ func Resolve(it config.InstructionsTarget, projectRoot string) config.Instructio
 // target with a project fallback does not read.
 func ReadOrder(it config.InstructionsTarget, global bool) []Entry {
 	mainExists := fileExists(it.Path)
-	out := []Entry{{Path: it.Path, Kind: KindMain, Exists: mainExists, Read: mainExists}}
+	hidden := HasProjectOverride(it)
+	out := []Entry{{Path: it.Path, Kind: KindMain, Exists: mainExists, Read: mainExists && !(hidden && filepath.Base(it.Path) == AgentsFile)}}
+	for _, path := range it.Overrides {
+		if fileExists(path) {
+			out = append(out, Entry{Path: path, Kind: KindMain, Exists: true, Read: true})
+		}
+	}
+	if it.AdditionalPath != "" && fileExists(it.AdditionalPath) {
+		out = append(out, Entry{Path: it.AdditionalPath, Kind: KindMain, Exists: true, Read: true})
+	}
 	if it.Fallback != "" {
 		exists := fileExists(it.Fallback)
-		out = append(out, Entry{Path: it.Fallback, Kind: KindFallback, Exists: exists, Read: exists && !mainExists})
+		out = append(out, Entry{Path: it.Fallback, Kind: KindFallback, Exists: exists, Read: exists && !mainExists && !hidden})
 	}
 	if it.Rules != "" {
 		n := countMarkdown(it.Rules)
@@ -69,7 +84,8 @@ func ReadOrder(it config.InstructionsTarget, global bool) []Entry {
 }
 
 // ImportLines returns the 1-based numbers of the lines that are @path
-// imports: tool-specific syntax other tools read as plain text.
+// imports: tool-specific syntax other tools read as plain text. A space in the
+// path is written as "\ ".
 func ImportLines(content string) []int {
 	var out []int
 	fence := false
@@ -87,7 +103,7 @@ func ImportLines(content string) []int {
 }
 
 func isImport(trimmed string) bool {
-	return len(trimmed) > 1 && trimmed[0] == '@' && !strings.ContainsAny(trimmed, " \t")
+	return len(trimmed) > 1 && trimmed[0] == '@' && !strings.ContainsAny(strings.ReplaceAll(trimmed, `\ `, ""), " \t")
 }
 
 func fileExists(path string) bool {

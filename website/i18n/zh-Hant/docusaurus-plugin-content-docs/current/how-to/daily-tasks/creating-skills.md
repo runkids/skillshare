@@ -108,7 +108,7 @@ skillshare sync
 ### 在你的 AI CLI 中測試
 
 嘗試使用該 Skill：
-- 明確呼叫：`/skill:my-skill`
+- 明確呼叫：在 Claude Code 使用 `/my-skill`，在 Pi 使用 `/skill:my-skill`
 - 或描述任務，看看 AI 是否會自動採用它
 
 ### 反覆調整

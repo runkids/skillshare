@@ -101,7 +101,7 @@ Warning: skill-b exists in source
   Skipped: ~/.cursor/skills/skill-b/
 ```
 
-직접 해결하세요. 두 사본을 diff해 보고 원하는 쪽을 Source에 남긴 다음, Target 쪽 버전은 그대로 두거나(다음 `sync`에서 symlink로 대체됩니다), Target 쪽 버전을 쓰고 싶다면 `collect --force`를 다시 실행하세요.
+직접 해결하세요. 두 사본을 diff해 보고 원하는 쪽을 Source에 남긴 다음, Target 쪽 버전은 그대로 두거나(다음 `sync`에서 symlink로 대체됩니다), Target 쪽 버전을 쓰고 싶다면 `collect --force`를 다시 실행하세요. 단, 다른 skill이 들어 있는 Source 폴더는 `--force`로도 교체되지 않습니다. [충돌 처리](/docs/reference/commands/collect#handling-conflicts)를 참고하세요.
 
 ---
 
@@ -113,6 +113,8 @@ GitHub에 이미 Skill 리포지터리가 있다면(예전 머신에서 만든 �
 skillshare init --remote git@github.com:you/skills.git --all-targets --no-skill
 skillshare sync
 ```
+
+리포지터리에는 `config.yaml`이 포함되지 않으므로, 이전 머신의 Target, 경로, `include` / `exclude` 필터는 함께 오지 않습니다. [새 머신의 Target과 필터](/docs/how-to/sharing/cross-machine-sync#second-machine-filters)를 참고하세요.
 
 Tracked 의존성은 gitignore되어 있으므로 클론할 때 함께 내려오지 않습니다. init 이후에 다시 설치하세요.
 

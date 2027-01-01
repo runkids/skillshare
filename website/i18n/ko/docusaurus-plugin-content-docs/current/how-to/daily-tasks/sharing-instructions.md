@@ -49,19 +49,20 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | amp | `~/.config/amp/AGENTS.md` | `AGENTS.md` | No |
 | antigravity | `~/.gemini/GEMINI.md` (gemini와 같은 파일) | `AGENTS.md` | No |
 | antigravity-cli | `~/.gemini/GEMINI.md` (gemini와 같은 파일) | `AGENTS.md` | No |
-| claude | `~/.claude/CLAUDE.md`, 그리고 `~/.claude/rules/` | `CLAUDE.md`, `CLAUDE.md`가 없으면 `AGENTS.md`, 그리고 `.claude/rules/` | Yes |
+| claude | `~/.claude/CLAUDE.md`, 그리고 `~/.claude/rules/` | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`가 모두 없을 때만 `AGENTS.md` (항상 `.claude/rules/`) | Yes |
 | cline | `~/.agents/AGENTS.md` (universal과 같은 파일), 그리고 `~/Documents/Cline/Rules/` | `AGENTS.md`, 그리고 `.clinerules/` | No |
 | codebuddy | `~/.codebuddy/CODEBUDDY.md`, 그리고 `~/.codebuddy/rules/` | `CODEBUDDY.md`, `CODEBUDDY.md`가 없으면 `AGENTS.md`, 그리고 `.codebuddy/rules/` | Yes |
-| codex | `~/.codex/AGENTS.md` | `AGENTS.md` | No |
+| codex | `~/.codex/AGENTS.md` | `AGENTS.override.md`를 우선하며 없으면 `AGENTS.md` | No |
 | commandcode | `~/.commandcode/AGENTS.md` | `AGENTS.md` | Yes |
-| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` | No |
+| copilot | `~/.copilot/copilot-instructions.md` | `.github/copilot-instructions.md` 및 `AGENTS.md` | No |
 | crow | `~/.agents/AGENTS.md` (universal과 같은 파일) | `AGENTS.md` | No |
 | cursor | 없음: 사용자 rules는 Cursor 설정에 있음 | `AGENTS.md` | No |
 | deepagents | `~/.deepagents/agent/AGENTS.md` | `.deepagents/AGENTS.md` | No |
 | devin | `~/.config/devin/AGENTS.md` | `AGENTS.md` | No |
 | droid | `~/.factory/AGENTS.md` | `AGENTS.md` | No |
 | firebender | `~/.firebender/AGENTS.md` | `AGENTS.md` | No |
-| forgecode | `~/forge/AGENTS.md` | `AGENTS.md` | No |
+| forgecode | `~/.forge/AGENTS.md` (`~/forge`가 있으면 `~/forge/AGENTS.md`) | `AGENTS.md` | No |
+| freebuff | `~/.AGENTS.md` (없으면 `~/.CLAUDE.md`) | `AGENTS.md` | No |
 | gemini | `~/.gemini/GEMINI.md` | `GEMINI.md` | No |
 | goose | `~/.config/goose/.goosehints` | `AGENTS.md` | No |
 | grok | `~/.grok/AGENTS.md`, 그리고 `~/.grok/rules/` | `AGENTS.md`, 그리고 `.grok/rules/` | No |
@@ -72,9 +73,10 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | omp | `~/.omp/agent/AGENTS.md` | `AGENTS.md` | Yes |
 | opencode | `~/.config/opencode/AGENTS.md` | `AGENTS.md` | No |
 | pi | `~/.pi/agent/AGENTS.md` | `AGENTS.md` | No |
+| pi-roam | `~/.config/pi/AGENTS.md` | `AGENTS.md` | No |
 | pochi | `~/.pochi/README.pochi.md` | `AGENTS.md` | No |
 | qoder | `~/.qoder/AGENTS.md`, 그리고 `~/.qoder/rules/` | `AGENTS.md`, 그리고 `.qoder/rules/` | Yes |
-| qwen | `~/.qwen/QWEN.md` | `QWEN.md` | Yes |
+| qwen | `~/.qwen/QWEN.md` | `QWEN.md` 및 `AGENTS.md` | Yes |
 | roo | `~/.roo/rules/AGENTS.md` | `AGENTS.md` | No |
 | rovodev | `~/.rovodev/AGENTS.md` | `AGENTS.md` | No |
 | universal | `~/.agents/AGENTS.md` | `AGENTS.md` | No |
@@ -84,7 +86,7 @@ skillshare가 알고 있는 지침 파일은 다음과 같습니다:
 | windsurf | `~/.codeium/windsurf/memories/global_rules.md` (처음 6,000자) | `AGENTS.md` | No |
 | zed | `~/.config/zed/AGENTS.md` | `AGENTS.md` | No |
 
-`XDG_CONFIG_HOME`이나 `OPENCODE_CONFIG_DIR` 같은 도구 자체의 폴더 변수를 설정하면 OpenCode 등 위의 일부 `~/.config` 경로가 이동합니다. [`~/.config` 아래의 Target](../../reference/targets/supported-targets.md#targets-under-config)을 참고하세요.
+`XDG_CONFIG_HOME`이나 `OPENCODE_CONFIG_DIR` 같은 도구 자체의 폴더 변수를 설정하면 OpenCode의 `~/.config/opencode/AGENTS.md`나, `CLAUDE_CONFIG_DIR`을 설정한 경우의 `~/.claude/CLAUDE.md` 등 위의 일부 경로가 이동합니다. [`~/.config` 아래의 Target](../../reference/targets/supported-targets.md#targets-under-config)과 [각 도구 자체의 폴더 변수](../../reference/targets/supported-targets.md#tool-folder-variables)를 참고하세요.
 
 Claude, Codex, Pi의 [두 번째 계정](../../reference/targets/configuration.md#agent-config-dir)은
 자기 config 디렉터리 안의 같은 파일을 읽습니다. 예: `~/.claude-work/CLAUDE.md`. 그 밖의
@@ -110,6 +112,8 @@ Pi는 자기 파일을 읽습니다.
 
 ## CLAUDE.md를 AGENTS.md로 변환하기 {#convert-claudemd-to-agentsmd}
 
+`~/.codex/AGENTS.md`가 `~/.claude/CLAUDE.md`에 연결되어 있으면 Codex를 설정하지 않아도 대시보드에 이 파일을 읽는 도구로 표시됩니다. Codex는 가져오기 구문만 읽게 되므로 이 전역 파일에서는 가져오기 옵션이 비활성화됩니다.
+
 target 탭에서 **변환…** 을 클릭하면 그 내용을 다른 도구도 읽을 수 있게 만듭니다.
 이 버튼은 파일에 옮길 내용이 있고 파일이 이미 `AGENTS.md`가 아닐 때 나타납니다.
 대화상자는 기록하기 전에 모든 변경 사항을 미리 보여 주며, 변경하거나 제거하는 파일은
@@ -118,7 +122,7 @@ target 탭에서 **변환…** 을 클릭하면 그 내용을 다른 도구도 �
 | 방법 | 결과 | 사용 가능 조건 |
 |--------|--------|-----------|
 | **AGENTS.md로 옮기고 CLAUDE.md에서 가져오기** (권장) | 내용이 `AGENTS.md`로 옮겨집니다. `CLAUDE.md`에는 `@AGENTS.md` 한 줄과 claude만 이해하는 줄만 남습니다 | `@` import를 따르는 도구(claude) |
-| **CLAUDE.md 이름을 AGENTS.md로 변경** | `CLAUDE.md`가 제거되고 claude는 대신 `AGENTS.md`를 읽습니다 | 프로젝트에서만, 자기 파일이 없을 때 `AGENTS.md`를 읽는 도구. `CLAUDE.local.md`가 있거나 `CLAUDE.md`가 공유 `AGENTS.md`를 사용 중이면 거부됩니다(다음 sync 때 `CLAUDE.md`가 다시 생김) |
+| **CLAUDE.md 이름을 AGENTS.md로 변경** | `CLAUDE.md`가 제거되고 claude는 대신 `AGENTS.md`를 읽습니다 | 프로젝트에서만, 자기 파일이 없을 때 `AGENTS.md`를 읽는 도구. `.claude/CLAUDE.md` 또는 `CLAUDE.local.md`가 있거나 `CLAUDE.md`가 공유 `AGENTS.md`를 사용 중이면 거부됩니다(다음 sync 때 `CLAUDE.md`가 다시 생김) |
 | **AGENTS.md로 복사** | 두 파일이 모두 남아 따로 편집되므로 내용이 점점 달라집니다 | 항상 |
 
 파일 이름은 target에 따라 바뀝니다. gemini의 경우 대화상자는 **AGENTS.md로 복사**만
@@ -143,10 +147,8 @@ global 모드에서는 첫 번째 방법에 **다른 대상도 쓸 수 있는 �
 **Extras**로 가서 **AGENTS.md** 탭을 여세요. **새 공유 AGENTS.md**는 이름(영문자, 숫자,
 `-`, `_`)과 시작 방식을 묻습니다:
 
-- **빈 파일**: 대화상자에서 첫 버전을 작성합니다.
-- **claude 파일 옮겨 오기**(또는 파일이 있고 아직 공유 파일을 쓰지 않는 다른 target):
-  target의 현재 파일이 공유 파일로 옮겨지고, 이후 target은 공유 파일을 사용합니다.
-  원본은 먼저 백업됩니다.
+- **빈 파일**로 처음부터 작성합니다.
+- **claude의 현재 파일 사용**을 선택하면 아직 연결하지 않은 대상의 파일로 시작합니다. 원본을 백업한 뒤 해당 대상을 공유 파일에 연결합니다.
 
 각 공유 파일은 `<extras source>/<name>/AGENTS.md`에 저장되며, 기본값은
 `~/.config/skillshare/extras/<name>/AGENTS.md`입니다.
@@ -166,9 +168,9 @@ target이 공유 파일을 쓰는 방식은 `@` import를 따르는지에 따라
   Your own Claude-only instructions stay here.
   ```
 
-- **그 밖의 target**(codex, gemini 등)은 공유 파일 하나를 씁니다. 기존 파일은 백업된 뒤
-  공유 파일에 대한 링크(symlink)로 교체됩니다. Developer Mode가 없는 Windows에서는
-  파일 링크를 쓸 수 없으므로 대신 복사본으로 교체됩니다.
+- **`@import`를 지원하지 않는 target**에 이미 자체 파일이 있으면 그 파일을 유지합니다. 공유 내용은 맨 위의
+  블록에 들어갑니다(`prepend`). 파일이 없거나 공유 파일**만**을 고르면 skillshare가 링크를
+  만듭니다. Developer Mode가 꺼진 Windows와, 자체 폴더 밖의 링크를 무시하는 goose에는 복사본을 만듭니다.
 
 전역 모드에서 공유 파일 하나는 다음과 같이 각 target에 전달됩니다.
 
@@ -187,49 +189,70 @@ flowchart LR
     S -->|"symlink / copy"| O
 ```
 
-탭 왼쪽에는 공유 파일 목록이 있고, 각 파일에 연결된 target이 함께 표시됩니다. 하나를
-클릭하면 오른쪽에 그 파일의 경로, 내용(기본은 렌더링된 **미리 보기**이며, **원본**으로 전환하면 원문 텍스트를 표시),
-스위치가 달린 모든 target이 표시됩니다.
+탭 왼쪽에는 공유 파일 목록이 있고, 각 파일을 읽는 target 수가 함께 표시됩니다. 하나를
+클릭하면 오른쪽에 그 파일의 경로, 누가 읽는지 알려 주는 한 줄, 내용(기본은 렌더링된 **미리 보기**이며, **원본**으로 전환하면 원문 텍스트를 표시)이
+표시됩니다. [조치가 필요한](#manage-one-shared-file) 파일은 그 줄 아래에 한 줄이 더 표시되고, 해결하는 버튼이 함께 있습니다.
 선택한 파일은 URL(`/extras?tab=instructions&file=<name>`)에 포함되므로, 링크로 그 파일을
 바로 열 수 있습니다.
 
-- target의 스위치를 켜면 연결됩니다. import target은 import 줄이 하나 더 추가되고 다른
-  공유 파일은 그대로 유지됩니다. 이미 다른 공유 파일을 쓰는 target은 하나만 쓸 수 있으므로
-  먼저 확인을 요청합니다.
-- 스위치를 끄면 target을 [복원](#restore-and-delete)합니다. 먼저 결과 미리보기를
-  보여 줍니다. import target은 이 파일의 import 줄만 제거되고 다른 공유 파일은 유지됩니다.
-- **모두 연결**과 **모두 복원**은 실행하기 전에 바뀌는 target을 모두 나열하고, 각각 어떻게
-  되는지 안내합니다. 일부 target만 바꾸려면 행을 체크하고 선택 막대의 **연결** 또는
-  **복원**을 사용하세요.
+**대상 선택**을 누르면 모든 target과 폴더의 목록이 열립니다:
+
+![team을 누가 읽나요?: target마다 체크박스와, 파일에 담길 내용을 보여 주는 작은 그림이 있는 목록](/img/extras-agents-md-choose.png)
+
+- target을 체크하면 이 파일을 읽고, 체크를 해제하면 [복원](#restore-and-delete)됩니다.
+  **전체**는 모든 target을 한꺼번에 체크하거나 해제하며, 폴더는 건드리지 않습니다. 검색 중에는 표시된 target에만 적용됩니다.
+- **적용**을 누르기 전에는 아무것도 쓰지 않습니다. 그 전까지는 행의 작은 그림이 target 파일에 담길 내용을
+  보여 줍니다. 공유 내용, target 자체 내용, 또는 둘 다입니다. 사라지는 것은 안내문으로 알려 줍니다:
+  **파일을 삭제합니다**, 또는 다른 공유 파일을 **더 이상 읽지 않음**.
+- 이미 파일이 있는 target의 내용은 유지됩니다. 교체하려면 그림을 클릭하고 공유 파일**만**을 고르세요.
+  먼저 백업합니다.
+- 그림을 클릭하거나 바꾸지 않은 행의 **⋯**를 누르면 [target이 읽는 내용](#manage-one-shared-file)을
+  확인하고, 파일을 받는 방식을 바꿀 수 있습니다.
+- 파일이 UTF-8이 아닌 경우처럼 target 하나가 실패하면 그 행에 이유가 표시되고, 나머지는
+  그대로 기록됩니다.
+
+**대상 선택** 옆의 **읽기 경로**는 target이 파일에 도달하는 경로를 그려 줍니다. 상자를 클릭하면 그 경로만 남습니다. 공유 파일이면 나타나는 **열기**로 해당 페이지에 갈 수 있습니다.
 
 특별한 target이 몇 개 있습니다:
 
 - antigravity는 gemini와 같은 `~/.gemini/GEMINI.md`를 읽습니다. 둘 다 target이면
-  antigravity의 행은 gemini를 따르며 따로 바꿀 수 없습니다.
+  행 하나를 함께 쓰며 같이 바뀝니다.
 - cline, crow, jazz, warp는 universal과 같은 `~/.agents/AGENTS.md`를 읽습니다. universal도 target이면
-  이들의 행은 universal을 따릅니다.
+  universal의 행을 함께 씁니다.
 - cursor는 표시되지 않습니다. 사용자 rules가 파일이 아닌 Cursor 설정에 있기 때문입니다.
 
-링크 또는 `copy` mode의 target 파일은 공유 파일 하나만 사용할 수 있으며 다른 공유 파일을 동시에 import할 수 없습니다. **모두 연결**은 직접 만든 링크를 포함해 다른 공유 파일이 사용 중인 target을 건너뜁니다. 다른 파일을 연결하려면 먼저 기존 연결을 복원하세요.
+링크 또는 `copy` mode의 target 파일은 공유 파일 하나만 사용할 수 있으며, 다른 공유 파일의 import 줄이나 블록을 함께 담을 수 없습니다. skillshare가 다른 공유 파일에 링크해 둔 target을 체크하면 이 파일로 옮겨지고, 행에 더 이상 읽지 않는 파일이 표시됩니다. 직접 만든 링크도 백업한 뒤 교체합니다.
 
 ## 공유 파일 하나 관리하기 {#manage-one-shared-file}
 
-연결된 각 target에는 mode 선택기와 상태가 표시됩니다. mode는 target이 공유 파일을
-받는 방식을 정합니다:
+**대상 선택**에서 행의 그림이나 **⋯**를 클릭하면 그 **target이 읽는 내용**이 열립니다. 문제가 있으면 맨 위에 알려 줍니다.
+파일에 다른 내용도 있으면 그림 세 개가 공유 내용을 어디에 둘지 보여 줍니다. target 자체 내용의 **맨 위에**, **맨 끝에**, 또는 공유 파일**만**입니다.
+그 아래에는 공유 파일**이 바뀌면** target에 어떻게 반영되는지가 mode 이름과 함께 표시됩니다. 쓸 수 있는 mode가 두 개면
+하나에 **권장** 표시가 붙습니다. 잘 모르겠으면 그것을 고르세요. 마지막은 target이 실제로 읽게 될 파일이며, 다른 내용도 있으면 공유 내용에 색이 칠해집니다.
+**적용**을 누르면 보이는 대로 기록됩니다.
+
+![claude가 읽는 내용: 공유 내용의 위치를 보여 주는 그림 세 개, mode 두 개, 파일](/img/extras-agents-md-reads.png)
 
 | Mode | target 파일 | 사용 가능 |
 |------|-------------|-----------|
 | `import` | 사용자 자신의 파일이며, 관리 블록 안에 `@import` 줄이 하나 있음. 공유 파일의 변경이 바로 반영됨 | `@` import를 따르는 target |
+| `prepend` | 관리 블록을 파일 앞에 추가하고 동기화 시 업데이트 | 항상 |
+| `append` | 같은 블록을 파일 끝에 추가 | 항상 |
 | `symlink` | 공유 파일에 대한 링크. 변경이 바로 반영됨 | Developer Mode가 없는 Windows에서는 불가 |
 | `copy` | 공유 파일의 복사본. 대시보드에서 공유 파일을 저장하면 복사본도 업데이트됨. 다른 곳에서 공유 파일을 편집한 뒤에는 이 페이지의 **Sync**로 다시 sync해야 함 | 항상 |
 
-![Extras › AGENTS.md: 공유 파일의 target별 모드와 다른 위치](/img/extras-agents-md-shared.png)
+![Extras › AGENTS.md: 공유 파일, 누가 읽는지, 그리고 내용](/img/extras-agents-md-shared.png)
 
-파일 링크를 사용할 수 없으면 **Targets** 옆의 정보 툴팁에 Windows Developer Mode 설명이 표시됩니다. 지침 파일의 경고와 오류는 대시보드 언어로 표시되며, 알 수 없는 코드는 원래 영어 메시지로 표시됩니다.
+파일 링크를 사용할 수 없으면 `copy` 옆의 글에 Windows Developer Mode 설명이 표시됩니다. 지침 파일의 경고와 오류는 대시보드 언어로 표시되며, 알 수 없는 코드는 원래 영어 메시지로 표시됩니다.
 
-선택기는 기본값을 표시합니다. `@` import를 따르는 target은 `import`, 그 밖에는
-`symlink`이며, Developer Mode가 없는 Windows에서는 `copy`입니다. 공유 파일을 둘 이상 쓰는
-target은 `import`만 쓸 수 있습니다. mode를 바꾸면 target이 바로 sync됩니다. `import`로 되돌리면 마지막 `import` mode의 자체 내용(사용한 적이 없다면 연결 전 내용)과 import 블록이 함께 돌아옵니다.
+새로 체크한 target은 `@` import를 따르면 `import`를 사용합니다. 그렇지 않으면 파일에 이미 내용이 있을 때는 `prepend`,
+없을 때는 `symlink`(goose와 Developer Mode가 꺼진 Windows는 `copy`)를 사용합니다. 공유 파일을 여러 개 쓰는 target은
+`import`, `prepend`, `append`만 쓸 수 있으며, `import`는 `@` import를 따르는 target에만 제공됩니다.
+
+대상이나 다른 위치의 모드를 바꾸면 대화 상자의 파일에 결과가 표시됩니다. **적용**을 누른 뒤에만 저장됩니다. 대상 페이지에서 **변경**으로 다른 공유 파일을 선택해도 `prepend` 또는 `append` 방식이 유지됩니다. 링크나 복사본으로 전환했다가 `import`, `prepend`, `append`로 돌아오면 관리 블록 밖에서 마지막으로 편집한 내용이 유지됩니다.
+
+Goose는 자체 폴더 밖의 파일을 가리키는 링크를 무시하므로, `symlink` mode인 goose 파일에는
+이전 버전에서 만든 링크를 포함해 경고가 표시됩니다. **대상 선택**에서 `copy`로 전환하세요.
 
 Windows에서 파일이 폴더로 만들어진 링크인 target에는 도구가 읽을 수 없다는 경고가
 표시됩니다. `copy`로 전환하거나 `skillshare sync extras`를 실행하면 해결됩니다.
@@ -240,16 +263,16 @@ mode 변경으로 편집 내용을 교체하면 dashboard가 백업을 알려 �
 
 | 상태 | 의미 |
 |--------|---------|
-| `synced` (동기화됨) | 링크, 복사본 또는 import 줄이 제자리에 있음 |
-| `modified` | 링크가 내용이 다른 일반 파일로 바뀌었거나 관리 중인 복사본이 편집됨 ([아래 참고](#when-a-linked-file-is-edited)) |
-| `drift` (차이 있음) | target 파일은 있지만 공유 파일에 연결되어 있지 않거나, import 줄이 더 이상 없음 |
+| `synced` (동기화됨) | 링크, 복사본 또는 import 줄이 제자리에 있음, 관리 블록도 올바른 위치에 있음 |
+| `modified` | 링크가 내용이 다른 일반 파일로 바뀌었거나 관리 중인 복사본이 편집됨 ([아래 참고](#when-a-linked-file-is-edited)), 또는 블록을 직접 편집함 |
+| `drift` (차이 있음) | target 파일은 있지만 공유 파일에 연결되어 있지 않거나, import 줄이 더 이상 없음, 또는 블록이 없거나 오래됨 |
 | `not synced` (동기화되지 않음) | target 파일이 아직 없음 |
 | `no source` (소스 없음) | 공유 파일 자체가 없음 |
 
 Target 파일 경로를 폴더가 차지하고 있으면 폴더를 삭제하거나 이름을 바꾼 뒤 동기화하세요. 동기화는 폴더를 교체하지 않습니다.
 
-연결된 target이 `drift` 또는 `not synced`이면, 제목에 sync가 필요한 target 수와 이 파일의
-링크, 복사본, import 줄을 다시 제자리에 두는 **동기화** 버튼이 표시됩니다.
+연결된 target이 `drift` 또는 `not synced`이면, **대상 선택** 아래 줄에 그 이름이 표시되고 이 파일의
+링크, 복사본, import 줄을 다시 제자리에 두는 **동기화** 버튼이 표시됩니다. 관리 블록도 동기화합니다.
 
 **편집**은 **편집**과 **미리 보기** 탭이 있는 큰 편집기에서 파일을 엽니다. 옆 패널에는 저장한 파일을 바로 읽는 target이
 나열되고, 긴 파일의 일부만 읽는 target에 대한 경고가 표시됩니다. ⌘S(Ctrl+S)를 눌러
@@ -263,11 +286,10 @@ Target 파일 경로를 폴더가 차지하고 있으면 폴더를 삭제하거�
 target을 복원하면 공유 파일을 연결하기 전 상태로 돌아갑니다. 원래 있던 파일이나
 symlink가 돌아오고, 원래 없었다면 파일이 제거됩니다.
 
-target의 스위치를 끄면 먼저 복원 결과를 보여 줍니다:
+target을 복원하려면 **대상 선택**에서 체크를 해제하세요. **적용**을 누르기 전에 행의 그림과 그 뒤의 화면에서 복원 결과를 확인할 수 있습니다:
 
-- 기본적으로 복원 후 파일이 갖게 될 내용을 보여 주며, 지금 파일과의 차이를 보여 주는
-  탭이 있습니다.
-- 원래 파일이 없었다면, 복원하면 파일이 삭제된다는 안내.
+- 기본적으로 복원 후 파일이 갖게 될 내용을 보여 줍니다.
+- 원래 파일이 없었다면 **파일을 삭제합니다**.
 - 원래 파일이 링크였다면, 되돌려 놓을 링크.
 - 연결한 뒤 파일을 편집했다면, 그 편집 내용은 복원되지 않고
   [drift 백업](#backups)으로 보관된다는 안내.
@@ -275,6 +297,7 @@ import target의 경우 skillshare의
 import 줄만 제거되며, skillshare가 블록만을 위해 만든 `CLAUDE.md`는 비게 되면 제거됩니다.
 공유 파일 자체는 유지됩니다. target이 여전히 `modified`이면, 편집된 파일을 먼저
 [drift 백업](#backups)으로 보관합니다.
+`prepend` 또는 `append` target은 이 공유 파일의 블록만 제거됩니다. 직접 쓴 줄과 다른 공유 파일의 블록은 남습니다. skillshare가 블록만을 위해 만든 파일은 다른 내용이 없으면 제거됩니다. 직접 편집한 블록은 먼저 drift 백업으로 보관합니다. 끝 마커를 지운 것처럼 블록의 마커가 손상되면 복원이 멈추고, 마커를 고칠 때까지 target은 연결된 상태로 남습니다.
 
 공유 파일을 삭제하면 config에서 제거되고 그것을 쓰던 모든 target이 복원됩니다. 파일은
 extras 폴더에 남습니다.
@@ -285,44 +308,44 @@ Windows에서는 원래 junction을 junction으로 복원하며 Developer Mode�
 
 ## 다른 위치 {#other-locations}
 
-target 아래의 **다른 위치**에는 공유 파일이 쓰이는 곳 중 목록에 있는 도구가 아닌 곳이 표시됩니다. target이
-아닌 폴더(메모나 dotfiles repo 등)나 다른 파일 이름(`instructions.md` 등)입니다.
+공유 파일은 목록에 있는 도구가 아닌 곳에도 쓸 수 있습니다. target이 아닌 폴더(메모나 dotfiles repo 등)나
+다른 파일 이름(`instructions.md` 등)입니다. 위치마다 **대상 선택**에 행이 하나씩 있습니다. 위치를 추가하는 것은
 `skillshare extras <name> --add-target <dir> --as <file>`과 같은 동작이며, 이 명령으로 추가한 위치도
 여기에 표시됩니다.
 
-**위치 추가**는 다음을 묻습니다:
+**대상 선택** → **다른 폴더…**는 다음을 묻습니다:
 
 - **폴더**: 전체 경로 또는 `~`로 시작하는 경로. 없으면 만들어집니다.
 - **파일 이름**: 비워 두면 공유 파일의 이름인 `AGENTS.md`를 사용합니다.
-- 이 위치가 파일을 받는 방식: `symlink`(기본값), `copy`, `import`. `import`는 이 파일을 읽는 도구가
-  `@import`를 지원한다고 체크한 뒤에만 고를 수 있습니다. 지원하지 않는 도구에는 경로 한 줄만 보이기
-  때문입니다. Developer Mode가 꺼진 Windows에서는 `symlink`를 쓸 수 없고 `copy`가 기본값입니다.
+- 공유 내용을 둘 곳: 파일 내용의 **맨 위에**, **맨 끝에**, 또는 공유 파일**만**(기본값).
+- 변경을 받는 방식: 권장 mode가 미리 선택됩니다. 파일 전체이면 `symlink`(`.goosehints`이면 `copy`), 자신의 내용과 함께 두면
+  블록(`prepend` 또는 `append`)입니다. **맨 위에**에서는 `import`도 고를 수 있지만, 파일을 읽는 도구가 `@import`를 지원할 때만
+  작동합니다. `CLAUDE.md`에는 `import`가 권장됩니다. Developer Mode가 꺼진 Windows에서는 `symlink`를 쓸 수 없고 `copy`가
+  사용됩니다.
 
 **추가하고 동기화**는 파일을 바로 씁니다. 쓸 수 없으면 아무것도 저장하지 않습니다. 다음 경우 skillshare는
 위치를 거부합니다:
 
 - 그 파일 경로를 폴더가 차지하고 있음. 다른 파일 이름을 쓰거나 먼저 폴더를 옮기세요.
-- 그 파일이 목록에 있는 도구 자체의 instruction 파일임. 대신 **대상**에서 그 도구를 켜세요.
+- 그 파일이 목록에 있는 도구 자체의 instruction 파일임. 대신 **대상 선택**에서 그 도구를 체크하세요.
 - 그 파일이 이미 다른 공유 파일에 링크되어 있거나 그것을 복사하고 있음. 먼저 그 공유 파일에서 제거하거나,
   양쪽 모두 `import`를 사용하세요.
-- 그 폴더가 이미 이 공유 파일의 위치임. 그 행에서 모드를 바꾸세요.
+- 그 폴더가 이미 이 공유 파일의 위치임. 그 행의 **⋯**에서 모드를 바꾸세요.
 
-각 행에는 파일, 모드 선택, [상태](#manage-one-shared-file)가 표시됩니다. 모드를 바꾸면 그 위치를 바로
-동기화합니다. `drift` 또는 `not synced`인 위치는 제목의 **동기화** 버튼 대상에 포함됩니다. **제거**는 먼저
-[복원 미리보기](#restore-and-delete)를 보여 주고, **제거하고 복원**은 파일을 원래대로 되돌리고 그 위치를
-목록에서 뺍니다. `modified`인 위치에는 target 행과 같은 두 버튼이 있어 편집 내용을 가져오거나 덮어쓸 수
+그 행의 **⋯**를 누르면 target처럼 파일과 모드가 표시되고, 문제가 있으면 [그 내용](#manage-one-shared-file)도 표시됩니다. `drift` 또는 `not synced`인 위치도 **동기화** 줄에 이름이 표시됩니다. 체크를 해제하고 **적용**을 누르면 파일을
+원래대로 되돌리고 그 위치를 목록에서 뺍니다([복원](#restore-and-delete)). `modified`인 위치에는 target과 같은 두 버튼이 있어 편집 내용을 가져오거나 덮어쓸 수
 있습니다([아래 참고](#when-a-linked-file-is-edited)).
 
-프로젝트에서도 위치는 같은 방식으로 동작합니다. [프로젝트의 공유 파일](#shared-files-in-a-project)을 참고하세요.
+프로젝트에서는 위치마다 카드가 따로 있습니다. [프로젝트의 공유 파일](#shared-files-in-a-project)을 참고하세요.
 
 ## 링크된 파일이 편집되었을 때 {#when-a-linked-file-is-edited}
 
 사용자나 도구가 target 파일을 직접 편집해 링크가 내용이 다른 일반 파일로 바뀌면, 상태가
-`modified`가 되고, 행에 두 가지 선택지가 있는 안내가 표시됩니다:
+`modified`가 됩니다. **대상 선택** 아래 줄에 그 이름이 표시되고 두 가지 선택지가 제공됩니다. 둘 다 기록하기 전에 바뀌는 줄을 보여 줍니다:
 
-- **공유 파일에 반영**: 편집 내용이 공유 파일에 반영되고, 그것을 쓰는 모든 target이 변경
+- **수정 내용 반영**: 편집 내용이 공유 파일에 반영되고, 그것을 쓰는 모든 target이 변경
   사항을 받습니다. 현재 공유 파일은 먼저 백업됩니다.
-- **공유 파일로 덮어쓰기**: 편집된 파일은 [drift 백업](#backups)으로 보관되고 링크가
+- **수정 되돌리기**: 편집된 파일은 [drift 백업](#backups)으로 보관되고 링크가
   돌아옵니다. 다른 target은 영향을 받지 않습니다.
 
 어느 쪽이든, 나중에 복원하면 target은 편집된 버전이 아니라 공유 파일을 쓰기 전 상태로
@@ -330,9 +353,17 @@ target 아래의 **다른 위치**에는 공유 파일이 쓰이는 곳 중 목�
 
 `skillshare sync extras`와 **동기화**도 묻지 않고 `modified` 파일에 선택한 mode를 다시 적용합니다.
 편집 내용은 먼저 drift 백업으로 보관되므로, 공유 파일에 반영하려면 sync 전에
-**공유 파일에 반영**을 선택하세요.
+**수정 내용 반영**을 선택하세요.
 
-관리 중인 `copy`를 편집해도 `modified`로 표시되며 동일한 **공유 파일에 반영**과 **공유 파일로 덮어쓰기**를 선택할 수 있습니다. 덮어쓰기나 동기화는 선택한 mode를 다시 적용하므로 `copy` target은 복사본으로 유지됩니다.
+관리 중인 `copy`를 편집해도 `modified`로 표시되며 동일한 두 가지를 선택할 수 있습니다. **수정 되돌리기**나 **동기화**는 선택한 mode를 다시 적용하므로 `copy` target은 복사본으로 유지됩니다.
+
+`prepend` 또는 `append` target은 블록 안의 텍스트가 skillshare가 쓴 것과 달라지면 `modified`가 됩니다.
+안내문에 블록 이름이 표시되며, 두 선택지는 그 블록만 다룹니다:
+
+- **수정 내용 반영**: 블록의 텍스트가 공유 파일의 내용이 되고, 그것을 쓰는 모든 target이 받습니다. 현재 공유 파일은 먼저 백업됩니다.
+- **수정 되돌리기**: 편집된 파일은 [drift 백업](#backups)으로 보관되고 블록을 다시 씁니다. 블록 밖의 줄은 바뀌지 않습니다.
+
+링크나 복사본과 달리, 편집한 블록은 `skillshare sync extras`나 **동기화**가 덮어쓰지 않습니다. 둘 중 하나를 선택할 때까지 동기화는 그 target에서 오류를 내고 멈춥니다.
 
 ## target이 읽는 파일 바꾸기 {#change-which-file-a-target-reads}
 
@@ -397,15 +428,15 @@ target에는 지침 파일을 포함해 파일 탭이 최대 세 개까지 표�
 
 | 읽는 방법 | 의미 |
 |-------------------|---------|
-| 직접 읽음 | 도구의 프로젝트 파일이 `AGENTS.md` |
+| 직접 읽음 | 도구의 프로젝트 파일이 `AGENTS.md`. copilot과 qwen은 자체 파일과 함께 `AGENTS.md`도 읽습니다 |
 | CLAUDE.md이(가) 없어서 AGENTS.md를 읽음 | claude가 `AGENTS.md`로 대체해서 읽음 |
 | CLAUDE.md에서 가져옴 | 도구의 자체 파일에 `@AGENTS.md` 줄이 있음 |
 | GEMINI.md이(가) 링크함 | 도구의 자체 파일이 `AGENTS.md`에 대한 symlink |
-| CLAUDE.md이(가) 있어서 claude은(는) AGENTS.md를 읽지 않습니다 | 도구의 자체 파일이 `AGENTS.md`를 가림 |
+| CLAUDE.md이(가) 있어서 claude은(는) AGENTS.md를 읽지 않습니다 | 도구의 자체 파일이 `AGENTS.md`를 가림. claude의 `.claude/CLAUDE.md` 및 `CLAUDE.local.md`, codex의 `AGENTS.override.md`도 마찬가지입니다 |
 | 기본적으로 GEMINI.md만 읽음 | 도구가 자체 파일을 읽지만 그 파일이 없음 |
 
-자체 파일만 읽는 도구에는 클릭 한 번으로 해결하는 방법이 있습니다. **@AGENTS.md 추가**는
-`CLAUDE.md` 맨 위에 import 줄을 추가하고(먼저 백업), **GEMINI.md 추가**는 `AGENTS.md`에
+codex의 `AGENTS.override.md`에는 자동 수정이 없습니다. **@AGENTS.md 추가**는
+`CLAUDE.md` 맨 위에 import 줄을 추가하고(기존 파일은 먼저 백업하고 없으면 생성), **GEMINI.md 추가**는 `AGENTS.md`에
 대한 링크로 `GEMINI.md`를 만듭니다.
 
 프로젝트에는 `AGENTS.md`가 하나뿐이므로 그룹으로 나눌 수 없습니다. 개인용과 업무용
@@ -421,8 +452,8 @@ project mode의 import는 target 파일 기준 상대 경로를 사용하므로 
 같은 파일을 repository 안의 여러 곳(`./.gemini/GEMINI.md`와 `./docs/ai/instructions.md` 등)에 두려면
 탭 아래쪽의 **공유 파일**을 사용하세요. 공유 파일은 단일 파일 extra로, 하나뿐인 사본이
 `.skillshare/extras/<name>/`에 있고 프로젝트와 함께 commit됩니다. **새 공유 파일**로 만들며, 각 카드에는
-그 위치가 [다른 위치](#other-locations)와 같은 **위치 추가**, 모드 선택, 상태, **제거**와 함께 표시됩니다.
-프로젝트에서 다른 점:
+그 위치가 **위치 추가**, 모드 선택, 상태, **제거**와 함께 표시됩니다. 모드의 동작은
+[다른 위치](#other-locations)와 같고, 편집된 파일의 버튼은 **공유 파일에 반영**과 **공유 파일로 덮어쓰기**입니다. 프로젝트에서 다른 점:
 
 - **폴더**는 프로젝트 루트 기준 상대 경로입니다. 루트 자체는 `.`을 쓰세요. `../notes`나 `~/notes`처럼
   프로젝트 밖의 경로는 거부됩니다.
@@ -435,7 +466,7 @@ project mode의 import는 target 파일 기준 상대 경로를 사용하므로 
 ## 백업 {#backups}
 
 skillshare는 파일을 교체하거나 제거하거나 사용자가 작성한 내용을 바꾸기 전에 백업합니다.
-자체 import 줄을 추가하거나 제거할 때는 백업하지 않습니다. 각 파일의 최근 10개 버전이
+자체 import 줄을 추가하거나 제거할 때는 백업하지 않습니다. 기본적으로 각 파일의 최근 10개 버전이
 skillshare의 state 디렉터리, 즉 macOS와 Linux에서는
 `~/.local/state/skillshare/extras/backups/`(`XDG_STATE_HOME` 변수가 설정되어 있으면
 `$XDG_STATE_HOME/skillshare/extras/backups/`)에 보관됩니다.

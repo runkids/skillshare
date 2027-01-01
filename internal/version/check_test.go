@@ -3,7 +3,10 @@ package version
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -155,5 +158,108 @@ func TestCheckClearsStaleCacheWhenCurrentIsNewer(t *testing.T) {
 	}
 	if res == nil || !res.UpdateAvailable || res.LatestVersion != "1.3.0" {
 		t.Fatalf("Check = %#v, want update to 1.3.0", res)
+	}
+}
+
+func TestCheckGivesUpSoonAndCountsTheFailure(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		<-r.Context().Done() // never answers, like a firewall that drops packets
+	}))
+	defer srv.Close()
+	old := pypiJSONURL
+	pypiJSONURL = srv.URL
+	t.Cleanup(func() { pypiJSONURL = old })
+
+	start := time.Now()
+	for range 2 {
+		if res := Check("1.2.3", InstallPip); res != nil {
+			t.Fatalf("Check = %#v, want nil", res)
+		}
+	}
+	if got := hits.Load(); got != 1 {
+		t.Fatalf("remote fetched %d times within checkInterval, want 1", got)
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Fatalf("Check waited %s for a server that never answers", took)
+	}
+}
+
+func TestCheckKeepsKnownVersionWhenFetchFails(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+	if err := saveCache(&Cache{
+		LastChecked:   time.Now().Add(-2 * checkInterval),
+		LatestVersion: "1.3.0",
+	}); err != nil {
+		t.Fatalf("save cache: %v", err)
+	}
+
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits++
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	old := pypiJSONURL
+	pypiJSONURL = srv.URL
+	t.Cleanup(func() { pypiJSONURL = old })
+
+	for range 2 {
+		if res := Check("1.2.3", InstallPip); res == nil || res.LatestVersion != "1.3.0" {
+			t.Fatalf("Check = %#v, want the known update to 1.3.0", res)
+		}
+	}
+	if hits != 1 {
+		t.Fatalf("remote fetched %d times within checkInterval, want 1", hits)
+	}
+}
+
+// The dashboard's Update now asks Check after a manual check found the update.
+func TestCheckNowReplacesFailedCheck(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+	online := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !online {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte(`{"info": {"version": "1.3.0"}}`))
+	}))
+	defer srv.Close()
+	old := pypiJSONURL
+	pypiJSONURL = srv.URL
+	t.Cleanup(func() { pypiJSONURL = old })
+
+	if res, failed := CheckWithStatus("1.2.3", InstallPip); res != nil || !failed {
+		t.Fatalf("offline check = %#v, %v; want a failed check", res, failed)
+	}
+	online = true
+	if _, err := CheckNow("1.2.3", InstallPip); err != nil {
+		t.Fatalf("CheckNow: %v", err)
+	}
+	if res, failed := CheckWithStatus("1.2.3", InstallPip); res == nil || res.LatestVersion != "1.3.0" || failed {
+		t.Fatalf("check = %#v, %v; want the update CheckNow found", res, failed)
+	}
+}
+
+func TestCheckReportsAFailureItCannotSave(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "cache")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CACHE_HOME", file) // a file, so nothing can be saved below it
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	old := pypiJSONURL
+	pypiJSONURL = srv.URL
+	t.Cleanup(func() { pypiJSONURL = old })
+
+	if res, failed := CheckWithStatus("1.2.3", InstallPip); res != nil || !failed {
+		t.Fatalf("check = %#v, %v; want a failed check", res, failed)
 	}
 }

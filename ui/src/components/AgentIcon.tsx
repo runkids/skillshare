@@ -62,6 +62,8 @@ import mcpjamColor from '../assets/agents/mcpjam-color.svg?url';
 // pi: https://pi.dev/logo-auto.svg, cropped to the mark; its colors are the brand's in the MIT repo,
 // https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/components/pi-logo.ts
 import piColor from '../assets/agents/pi-color.svg?url';
+// Pi Roam 1.12.0, src/web/public/icons/icon-192.png (desktop web app).
+import roamColor from '../assets/agents/pi-roam.png?url';
 // continue: Apache-2.0, https://github.com/continuedev/continue/blob/main/extensions/intellij/src/main/resources/icons/continue.svg
 import continueMono from '../assets/agents/continue.svg?url';
 // pochi: Apache-2.0, https://github.com/TabbyML/pochi/blob/main/packages/vscode/assets/icons/pochi-logo.svg
@@ -139,8 +141,9 @@ const mono: Record<string, string> = {
   hermes: nousresearchMono,
   kimi: kimiMono,
   'kimi-code': kimiMono,
-  // Mux is made by Coder; the parent-company mark stands in.
+  // Xum (Mux before its rename) is made by Coder; the parent-company mark stands in.
   mux: coderMono,
+  xum: coderMono,
   opencode: opencodeMono,
   openhands: openhandsMono,
   pochi: pochiMono,
@@ -169,6 +172,20 @@ export default function AgentIcon({ target, size = 16 }: { target: string; size?
       />
     );
   }
+  // In a stack the app's black background fills the tile, leaving its padding around the mark.
+  if (target === 'pi-roam')
+    return (
+      <span
+        aria-hidden="true"
+        data-logo="pi-roam"
+        className="inline-block shrink-0 rounded-[23%] bg-center bg-no-repeat bg-size-[150%] [.ss-stack_&]:!size-full [.ss-stack_&]:rounded-full [.ss-stack_&]:bg-size-[110%]"
+        style={{
+          width: size,
+          height: size,
+          backgroundImage: `url(${roamColor})`,
+        }}
+      />
+    );
   if (colored[target])
     return (
       <img

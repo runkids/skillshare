@@ -421,7 +421,7 @@ func splitFrontmatterAndBody(content []byte) (fmRaw, body []byte) {
 }
 
 // ToggleFrontmatterFlag flips a top-level boolean frontmatter key and reports the new state.
-// Absent or false becomes "key: true"; true removes the line, so toggling twice hands back
+// Absent or false becomes "key: true"; true removes the line, so toggling an absent key twice hands back
 // the original file byte for byte — which keeps a tracked repo clean once the flag is off again.
 // It edits one line instead of round-tripping YAML: key order, comments, line endings and the
 // body are never touched. In a flow root, other existing true flags become false in place.

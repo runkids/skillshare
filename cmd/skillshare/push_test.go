@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/config"
 	gitops "skillshare/internal/git"
+	"skillshare/internal/ui"
 )
 
 func TestCommitConfigSafety_LeavesOtherEditsUncommitted(t *testing.T) {
@@ -67,5 +69,34 @@ func TestCommitConfigSafety_RefusesOtherGitignoreEdits(t *testing.T) {
 	}
 	if got := runGit(t, repo, "rev-parse", "HEAD"); got != head {
 		t.Fatal("commitConfigSafety() committed despite the concurrent .gitignore edit")
+	}
+}
+
+func TestStageAndCommit_IncludesGitOutput(t *testing.T) {
+	repo := t.TempDir()
+	runGit(t, repo, "init", "-q")
+	runGit(t, repo, "config", "user.email", "t@t.com")
+	runGit(t, repo, "config", "user.name", "t")
+
+	hookPath := filepath.Join(repo, ".git", "hooks", "pre-commit")
+	hook := "#!/bin/sh\necho 'hook refused: signing key missing' >&2\nexit 1\n"
+	if err := os.WriteFile(hookPath, []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	skillDir := filepath.Join(repo, "skills", "demo")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("# Demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{Source: repo}
+	err := stageAndCommit(cfg, repo, "push", "test commit", ui.StartSpinner("test"))
+	if err == nil {
+		t.Fatal("stageAndCommit() = nil; want an error when git commit fails")
+	}
+	if !strings.Contains(err.Error(), "hook refused: signing key missing") {
+		t.Fatalf("stageAndCommit() error = %q; want Git's output in it", err)
 	}
 }

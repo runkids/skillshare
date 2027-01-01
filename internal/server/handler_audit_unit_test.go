@@ -11,6 +11,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcewalk"
 )
 
 func TestHandleAudit_HeaderCoverage(t *testing.T) {
@@ -390,5 +391,57 @@ func TestHandleAuditSkill_AgentInIgnoredFolder(t *testing.T) {
 	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/audit/demo__reviewer.md?kind=agent", nil))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200 for an agent the dashboard lists as disabled, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleAuditAll_RepoMembership(t *testing.T) {
+	s, src := newTestServer(t)
+	addSkill(t, src, "_draft")
+	addTrackedRepo(t, src, "_team")
+	addSkill(t, src, "_team/child")
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/audit", nil))
+	var resp struct {
+		Results []struct {
+			SkillName string `json:"skillName"`
+			IsInRepo  bool   `json:"isInRepo"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, result := range resp.Results {
+		got[result.SkillName] = result.IsInRepo
+	}
+	if draft, ok := got["_draft"]; !ok || draft || !got["child"] {
+		t.Fatalf("unexpected repo membership: %v", got)
+	}
+}
+
+// A target linked to the whole source still reads these folders, so audit scans them.
+func TestDiscoverAuditSkills_IncludesStagingFolders(t *testing.T) {
+	src := t.TempDir()
+	for _, dir := range []string{"notes", "group/.skillshare-guide.old.dnrfdebdvb94"} {
+		os.MkdirAll(filepath.Join(src, dir), 0755)
+		os.WriteFile(filepath.Join(src, dir, "SKILL.md"), []byte("---\nname: x\n---\n"), 0644)
+	}
+
+	skills, err := discoverAuditSkills(src, sourcewalk.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 2 {
+		t.Errorf("skills = %+v, want notes and the leftover", skills)
+	}
+}
+
+func TestDiscoverAuditAgents_RepoMembership(t *testing.T) {
+	src := t.TempDir()
+	addTrackedRepo(t, src, "_team")
+	addAgent(t, src, "_team/reviewer.md")
+	agents, err := discoverAuditAgents(src)
+	if err != nil || len(agents) != 1 || !agents[0].isInRepo {
+		t.Fatalf("expected a tracked agent, got %+v, %v", agents, err)
 	}
 }

@@ -11,28 +11,30 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { TriangleAlert } from 'lucide-react';
 import { api, ApiError, type Skill } from '../../api/client';
-import {
-  composeSkillMarkdown,
-  parseSkillMarkdown,
-  withBody,
-  type Frontmatter,
-} from '../../lib/frontmatter';
+import { parseSkillMarkdown, type Frontmatter } from '../../lib/frontmatter';
+import { applyEdits, sameValue } from '../../lib/frontmatterEdit';
 import { highlightLines } from '../../lib/highlight';
 import { parseRemoteURL } from '../../lib/parseRemoteURL';
-import { folderOf, formatTrackedRepoName } from '../../lib/resourceNames';
+import { folderOf, formatTrackedRepoName, resourceId } from '../../lib/resourceNames';
 import { useI18n, useT, plural } from '../../i18n';
 import Button from '../Button';
+import UnsavedChangesGuard from '../UnsavedChangesGuard';
 import ConfirmDialog from '../ConfirmDialog';
+import { useSaveShortcut } from '../instructions/useSaveShortcut';
 import MarkdownView from '../MarkdownView';
 import PageHeader from '../PageHeader';
 import SegmentedControl from '../SegmentedControl';
 import { useToast } from '../Toast';
 import DiffView from './DiffView';
-import FrontmatterEditor, { DESC_BUDGET } from './FrontmatterEditor';
+import FrontmatterEditor, { DESC_BUDGET, MANUAL_ONLY } from './FrontmatterEditor';
 
 type Pane = 'edit' | 'split' | 'preview';
 
 const TOKEN_BUDGET = 5000;
+
+// The file as it was before the saves made in this page session. It counts only while the file is
+// still the one the last save wrote, so undoing an edit after a save gives the first text back.
+const beforeSaves = new Map<string, { saved: string; original: string }>();
 
 /** ATX headings outside code fences, with their level and line index in the body. */
 function outline(body: string) {
@@ -91,24 +93,42 @@ interface Props {
   resource: Skill;
   docName: string;
   initialContent: string;
+  contentVersion?: string;
   onBack: () => void;
-  onSaved: (next: string) => void;
+  onSaved: (next: string, version?: string) => void;
 }
 
-export default function SkillEditor({ resource, docName, initialContent, onBack, onSaved }: Props) {
+export default function SkillEditor({
+  resource,
+  docName,
+  initialContent: content,
+  contentVersion,
+  onBack,
+  onSaved,
+}: Props) {
   const t = useT();
   const { locale } = useI18n();
   const { toast } = useToast();
   const navigate = useNavigate();
+  // A background refetch must not advance the version of an open draft.
+  const [initialContent] = useState(content);
+  const [version] = useState(contentVersion);
   const initial = useMemo(() => parseSkillMarkdown(initialContent), [initialContent]);
-  const [fm, setFm] = useState<Frontmatter>(() => migrateRootTargets({ ...initial.frontmatter }));
-  const [fmDirty, setFmDirty] = useState(false);
+  const opened = useMemo(() => migrateRootTargets(initial.frontmatter), [initial]);
+  const [fm, setFm] = useState<Frontmatter>(opened);
+  const [original] = useState(() => {
+    const last = beforeSaves.get(resourceId(resource));
+    const text = last?.saved === initialContent ? last.original : initialContent;
+    const parsed = parseSkillMarkdown(text);
+    return { text, body: parsed.body, frontmatter: migrateRootTargets(parsed.frontmatter) };
+  });
+  const manualOnly = original.frontmatter[MANUAL_ONLY];
   const [body, setBody] = useState(initial.body);
   const [source, setSource] = useState(resource.source ?? '');
   const [pane, setPane] = useState<Pane>('edit');
   const [yaml, setYaml] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   const [saving, setSaving] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -119,29 +139,31 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
 
   const kindName = resource.kind === 'agent' ? 'agent' : 'skill';
   const listPath = resource.kind === 'agent' ? '/agents' : '/skills';
-  const dirty = fmDirty || body !== initial.body;
+  // Moving a root `targets` is part of the user's edit, never a change of its own
+  const next =
+    body === original.body && sameValue(fm, original.frontmatter)
+      ? original.text
+      : applyEdits(
+          initial,
+          sameValue(fm, opened) ? initial.frontmatter : migrateRootTargets(fm),
+          body,
+        );
+  const dirty = next !== initialContent;
   const sourceChanged = source !== (resource.source ?? '');
   const pending = dirty || sourceChanged;
-  const next = fmDirty
-    ? composeSkillMarkdown(
-        migrateRootTargets(fm),
-        body,
-        undefined,
-        undefined,
-        initial.bom,
-        initial.rawFrontmatter,
-      )
-    : withBody(initial, body);
 
   const save = async () => {
     setSaving(true);
     try {
       if (sourceChanged)
-        await api.updateSkillSource(resource.flatName, source.trim(), resource.kind);
-      if (dirty) await api.saveSkillContent(resource.flatName, next, resource.kind);
+        await api.updateSkillSource(resourceId(resource), source.trim(), resource.kind, version);
+      const saved = dirty
+        ? await api.saveSkillContent(resourceId(resource), next, resource.kind, version)
+        : undefined;
+      beforeSaves.set(resourceId(resource), { saved: next, original: original.text });
       setReviewing(false);
       toast(t('skillEditor.toast.saved', { name: resource.name }), 'success');
-      onSaved(next);
+      onSaved(next, saved?.contentVersion ?? version);
     } catch (err) {
       toast(
         t('skillEditor.toast.saveFailed', {
@@ -166,26 +188,23 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
     else setReviewing(true);
   };
 
-  /** `null` target means back to the detail view. */
-  const leave = (to: string | null) => {
-    if (pending) setLeaveTo(to ?? '');
-    else if (to) void navigate(to);
+  const leave = () => {
+    if (pending) setDiscarding(true);
     else onBack();
   };
+
+  useSaveShortcut(requestSave);
 
   // Re-registered every render so the handler sees current state
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
-      if (mod && k === 's') {
-        e.preventDefault();
-        requestSave();
-      } else if (mod && k === 'p') {
+      if (mod && k === 'p') {
         e.preventDefault();
         setPane((p) => (p === 'edit' ? 'split' : p === 'split' ? 'preview' : 'edit'));
-      } else if (e.key === 'Escape' && !reviewing && leaveTo === null) {
-        leave(null);
+      } else if (e.key === 'Escape' && !e.defaultPrevented && !reviewing && !discarding) {
+        leave();
       }
     };
     window.addEventListener('keydown', handler);
@@ -255,9 +274,9 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
         crumbs={[
           {
             label: t(resource.kind === 'agent' ? 'layout.nav.agents' : 'layout.nav.skills'),
-            onClick: () => leave(listPath),
+            onClick: () => void navigate(listPath),
           },
-          { label: resource.name, onClick: () => leave(null) },
+          { label: resource.name, onClick: leave },
           { label: t('resourceDetail.actions.edit') },
         ]}
         title={resource.name}
@@ -265,7 +284,7 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
         subtitle={t('skillEditor.editingFile', { file: docName })}
         actions={
           <>
-            <Button variant="ghost" onClick={() => leave(null)} disabled={saving}>
+            <Button variant="ghost" onClick={leave} disabled={saving}>
               {t('skillEditor.discard')}
             </Button>
             <Button variant="primary" onClick={requestSave} disabled={!pending} loading={saving}>
@@ -288,10 +307,9 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
         <section>
           <FrontmatterEditor
             frontmatter={fm}
-            onChange={(v) => {
-              setFm(v);
-              setFmDirty(true);
-            }}
+            onChange={setFm}
+            manualOnlyOff={manualOnly === true ? null : (manualOnly ?? null)}
+            fileText={next}
             yaml={yaml}
             onYaml={setYaml}
           />
@@ -410,20 +428,16 @@ export default function SkillEditor({ resource, docName, initialContent, onBack,
           onCancel={() => setReviewing(false)}
         />
       )}
+      {pending && <UnsavedChangesGuard onDiscard={onBack} />}
       <ConfirmDialog
-        open={leaveTo !== null}
+        open={discarding}
         title={t('skillEditor.discardConfirmTitle')}
         message={t('skillEditor.leaveMessage', { name: resource.name })}
         confirmText={t('skillEditor.discardButton')}
         cancelText={t('skillEditor.keepEditingButton')}
         variant="danger"
-        onConfirm={() => {
-          const to = leaveTo;
-          setLeaveTo(null);
-          if (to) void navigate(to);
-          else onBack();
-        }}
-        onCancel={() => setLeaveTo(null)}
+        onConfirm={onBack}
+        onCancel={() => setDiscarding(false)}
       />
     </div>
   );

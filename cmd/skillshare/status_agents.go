@@ -24,6 +24,9 @@ type statusJSONAgentTarget struct {
 	// FilterWarnings are the include/exclude problems sync agents reports
 	// for the target.
 	FilterWarnings []string `json:"filter_warnings,omitempty"`
+	// ExtensionError is why the agents extension cannot be loaded; sync fails
+	// for the target until it can.
+	ExtensionError string `json:"extension_error,omitempty"`
 }
 
 // buildAgentStatusJSON builds the agents section for status --json output.
@@ -56,7 +59,7 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 		if err != nil {
 			expected = resource.ActiveAgents(agents) // invalid include/exclude: keep .agentignore at least
 		}
-		linked := countLinkedAgents(ac, agentPath, expected)
+		linked := countLinkedAgents(ac, agentPath, agentsSource, globalExtensionsDir(), expected)
 		result.Targets = append(result.Targets, statusJSONAgentTarget{
 			Name:     name,
 			Path:     agentPath,
@@ -65,6 +68,7 @@ func buildAgentStatusJSON(cfg *config.Config) *statusJSONAgents {
 			Drift:    linked != len(expected) && len(expected) > 0,
 
 			FilterWarnings: agentFilterWarnings(ac, agents, discoverErr == nil),
+			ExtensionError: agentExtensionError(ac, globalExtensionsDir()),
 		})
 	}
 
@@ -80,17 +84,37 @@ func expectedAgentsForTarget(ac config.ResourceTargetConfig, targetName string, 
 	if err != nil {
 		return nil, fmt.Errorf("target %s has invalid agent include/exclude config: %w", targetName, err)
 	}
-	return sync.FilterAgentsByTarget(filtered, targetName), nil
+	expected, _ := sync.SelectTargetAgents(filtered, targetName, ac)
+	return expected, nil
+}
+
+// agentExtensionError is why a target's agents extension cannot be loaded, or "".
+func agentExtensionError(ac config.ResourceTargetConfig, extensionsDir string) string {
+	if ac.Extension == "" {
+		return ""
+	}
+	if _, err := resolveExtension(ac.Extension, extensionsDir); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // countLinkedAgents counts healthy .md symlinks in the target agent directory,
 // plus up-to-date copies made where file links are unavailable. With an
-// extension, it counts the tracked converted outputs instead.
-func countLinkedAgents(ac config.ResourceTargetConfig, targetDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
+// extension, it counts the tracked converted outputs instead, and in symlink
+// mode the link of the whole folder counts for every agent.
+func countLinkedAgents(ac config.ResourceTargetConfig, targetDir, sourceDir, extensionsDir string, agents []resource.DiscoveredResource, preserved ...*int) int {
 	if ac.Extension != "" {
-		return sync.SyncedExtensionOutputs(targetDir, agents)
+		spec, _ := resolveExtension(ac.Extension, extensionsDir)
+		return sync.SyncedExtensionOutputs(targetDir, spec, agents)
 	}
-	linked, _ := countAgentLinksAndBroken(targetDir, agents)
+	if sync.EffectiveMode(ac.Mode) == "symlink" {
+		if sync.AgentsFolderLinked(targetDir, sourceDir) {
+			return len(agents)
+		}
+		return 0 // the next sync links the whole folder
+	}
+	linked, _ := countAgentLinksAndBroken(targetDir, sourceDir, agents, nil)
 	return linked + sync.SyncedAgentCopies(targetDir, agents, preserved...)
 }
 

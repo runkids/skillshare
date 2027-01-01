@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/gitenv"
 	"skillshare/internal/oplog"
 	"skillshare/internal/ui"
@@ -30,14 +31,17 @@ func cmdCommit(args []string) error {
 	}
 
 	start := time.Now()
-	opts := parsePushArgs(args)
+	opts, err := parsePushArgs(args)
+	if err != nil {
+		return err
+	}
 	if opts.pull {
 		return fmt.Errorf("--pull is only supported by push: skillshare push --pull")
 	}
 
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("config not found: run 'skillshare init' first")
+		return err
 	}
 
 	spinner := ui.StartSpinner("Checking repository...")
@@ -50,7 +54,8 @@ func cmdCommit(args []string) error {
 		return err
 	}
 
-	sweep := rootScopeSafetySweep(cfg, source, opts.dryRun)
+	sweep := gitSafetySweep(cfg, source, opts.dryRun)
+	folders, _ := cfg.GitRootSources()
 	if sweep.hasNotice() {
 		spinner.Stop()
 		sweep.printNotices(source)
@@ -60,7 +65,15 @@ func cmdCommit(args []string) error {
 		spinner = ui.StartSpinner("Checking changes...")
 	}
 
-	changes, err := getGitChanges(source)
+	if err := gitops.CheckMovedSources(source, folders); err != nil {
+		spinner.Stop()
+		return err
+	}
+	if err := gitops.CheckMemoryChanges(source, cfg); err != nil {
+		spinner.Stop()
+		return err
+	}
+	changes, err := changesToCommit(source, cfg.EffectiveSkillsSource(), opts.dryRun, spinner)
 	if err != nil {
 		spinner.Fail("Failed to check git status")
 		return err
@@ -70,6 +83,10 @@ func cmdCommit(args []string) error {
 		spinner.Stop()
 		ui.Done(ui.MarkNone, "Nothing to commit", 0)
 		return nil
+	}
+	if err := gitops.CheckConflicts(source); err != nil {
+		spinner.Stop()
+		return err
 	}
 
 	if opts.dryRun {
@@ -85,7 +102,7 @@ func cmdCommit(args []string) error {
 		return nil
 	}
 
-	if err := stageAndCommit(source, cfg.EffectiveSkillsSource(), "commit", opts.message, spinner); err != nil {
+	if err := stageAndCommit(cfg, source, "commit", opts.message, spinner); err != nil {
 		return err
 	}
 

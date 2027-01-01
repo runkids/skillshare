@@ -34,7 +34,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 
 	cliVersion := versioncheck.Version
 	method := detectUIInstallMethod()
-	cliUpdateAvailable := false
+	cliUpdateAvailable, cliCheckFailed := false, false
 	var cliLatest *string
 	cliDevMode := cliVersion == "" || cliVersion == "dev"
 
@@ -53,7 +53,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			result = versioncheck.Check(cliVersion, method)
+			result, cliCheckFailed = versioncheck.CheckWithStatus(cliVersion, method)
 		}
 		if result != nil {
 			// CLI version check (uses 24h cache)
@@ -84,7 +84,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 	skill, _ := versioncheck.FindLocalSkill(skillSourceDir, skillWalk)
 	skillVersion, skillDisabled := skill.Version, skill.Disabled
 
-	// Skill version (remote) — uses 24h cache, network call with 3s timeout
+	// Skill version (remote) — uses 24h cache unless manual
 	var skillLatest *string
 	skillUpdateAvailable := false
 	if check && skillVersion != "" && (manual || config.AutoUpdateCheckEnabled()) {
@@ -95,6 +95,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusBadGateway, "failed to check built-in skill version")
 				return
 			}
+			versioncheck.SaveRemoteSkillVersion(remote)
 		} else {
 			remote = versioncheck.CachedRemoteSkillVersion()
 		}
@@ -108,7 +109,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 		policy, err = config.ReadUpdatePolicy()
 		if err != nil || !policy.Enabled {
 			cliLatest, skillLatest = nil, nil
-			cliUpdateAvailable, skillUpdateAvailable = false, false
+			cliUpdateAvailable, skillUpdateAvailable, cliCheckFailed = false, false, false
 		}
 	}
 	writeJSON(w, map[string]any{
@@ -118,6 +119,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 		"cliVersion":           cliVersion,
 		"cliLatest":            cliLatest,
 		"cliUpdateAvailable":   cliUpdateAvailable,
+		"cliCheckFailed":       cliCheckFailed,
 		"cliDevMode":           cliDevMode,
 		"nixUpgradeCommand":    nixUpgradeCommand,
 		"pypiUpgradeCommand":   pypiUpgradeCommand,

@@ -30,7 +30,9 @@ skillshare hub add <url> [options]
 
 hub URL には、HTTP(S) URL、ローカルファイルパス、または SSH URL（`git@host:org/repo.git` の scp 形式、または `ssh://git@host/org/repo.git` のスキーム形式）を指定できます。SSH source の場合、インデックスファイルは `//path` サフィックス経由でリポジトリから読み込まれ、デフォルトはリポジトリルートの `skillshare-hub.json` です。SSH source は自分の SSH agent/鍵を使ってクローンされるため、プライベートリポジトリや GitHub Enterprise ホストでも動作します。
 
-SSH hub に同一ホストの GitHub または GitHub Enterprise ドメインプレフィックス付きエントリが含まれる場合、Skillshare はその hub の SSH identity 経由でインストールを行います。例えば、`acme@acme.ghe.com:Org/skills.git//hubs/team.json` として追加された hub には `acme.ghe.com/Org/skills/skills/reviewer` を含めることができ、検索結果ではそれを `acme@acme.ghe.com:Org/skills.git//skills/reviewer` としてインストールします。SSH hub の外では、ドメインプレフィックス付きの source は引き続き HTTPS を意味します。
+SSH hub に同一ホストの GitHub または GitHub Enterprise ドメインプレフィックス付きエントリが含まれる場合、Skillshare はその hub の SSH identity 経由でインストールを行います。例えば、`acme@acme.ghe.com:Org/skills.git//hubs/team.json` として追加された hub には `acme.ghe.com/Org/skills/skills/reviewer` を含めることができ、検索結果ではそれを `acme@acme.ghe.com:Org/skills.git//skills/reviewer` としてインストールします。SSH hub の外では、ドメインプレフィックス付きの source は引き続き HTTPS を意味します。`github.com/Org/skills/tree/v1.2.0/skills/reviewer` のようにブランチ、タグ、またはコミットに固定した `github.com` のエントリは、HTTPS URL のままです。SSH URL では ref を指定できないためです。SSH でしかアクセスできない場合は、代わりに `--branch` を使ってインストールしてください: `skillshare install git@github.com:Org/skills.git//skills/reviewer --branch v1.2.0`
+
+`hub add` は global config に相対パスを絶対パスとして保存するため、どのフォルダーからでもその hub を使えます。ダッシュボードで hub を追加したときも同様で、ダッシュボードのサーバーを起動したフォルダーが基準になります。project の hub は入力したパスのまま保存されます。
 
 ```bash
 skillshare hub add https://internal.corp/hub.json --label team
@@ -55,7 +57,7 @@ skillshare hub list [options]
 ```
 $ skillshare hub list
   team      https://internal.corp/hub.json · default
-  local     ./local-hub.json
+  local     /home/user/local-hub.json
 
 2 hubs
 ```
@@ -231,7 +233,7 @@ hub:
     - label: team
       url: https://internal.corp/hub.json
     - label: local
-      url: ./local-hub.json
+      url: /home/user/local-hub.json
     - label: ghe
       url: git@ghe.corp.com:team/skills.git//hubs/team.json
 ```

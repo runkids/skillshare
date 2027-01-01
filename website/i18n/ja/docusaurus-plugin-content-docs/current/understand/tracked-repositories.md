@@ -49,7 +49,7 @@ skillshare sync
 1. リポジトリが `~/.config/skillshare/skills/_team-shared-skills/` にクローンされます
 2. `.git` ディレクトリが保持されます
 3. クローンディレクトリは管理対象の `.gitignore` ブロックに追加され、マシンローカルにとどまり、ネストされた git リポジトリとしてコミットされないようになります
-4. リポジトリ全体が、有効なインストールしきい値（`audit.block_threshold` または `--threshold`）を使ってセキュリティ監査されます
+4. リポジトリ全体が、有効なインストールしきい値（`--threshold`、指定がなければ `audit.block_threshold`、それもなければ `audit.profile` のレベル）を使ってセキュリティ監査されます
 5. ネストされた Skill は AI CLI 向けにフラット化されます
 
 検出結果がしきい値に達した場合、`--force` を使わない限りインストールはブロックされます。スキャンを実行できない場合も、`--force` を使ってもブロックされます。ブロックされた場合、skillshare はクローンされたリポジトリを自動的に削除します。クリーンアップに失敗した場合は、手動でクリーンアップするための正確なパスがコマンドから報告されます。
@@ -71,7 +71,7 @@ skillshare sync
 
 ディレクトリ名はオーナーとリポジトリ名から付けられます（`_<owner>-<repo>`）。そのため `alice/skills` と `bob/skills` はそれぞれ `_alice-skills` と `_bob-skills` としてインストールされ、衝突しません。別の名前にするには `--name` を使います。以前にインストールしたリポジトリは今の名前のままです。
 
-`--into` でインストールした追跡リポジトリは、`devops/_team-skills/` のようにフォルダの中に置かれます。それでも 1 つのリポジトリとして扱われます。中の Skill はその下にまとめられ、`status` でも数えられ、更新やアンインストールには `devops/_team-skills` という名前を使います。最上位より下では、git clone された `_` フォルダだけが追跡リポジトリとみなされるため、`devops/_drafts/` のような普通のフォルダは通常のフォルダのままです。
+`--into` でインストールした追跡リポジトリは、`devops/_team-skills/` のようにフォルダの中に置かれます。それでも 1 つのリポジトリとして扱われます。中の Skill はその下にまとめられ、`status` でも数えられ、更新やアンインストールには `devops/_team-skills` という名前を使います。`_` フォルダが追跡リポジトリとみなされるのは、git clone されたものか、最上位にあり Git データがなくても追跡対象として記録が残っている場合だけなので、`_drafts/` や `devops/_drafts/` のような普通のフォルダは通常のフォルダのままです。
 
 ---
 
@@ -92,7 +92,7 @@ _team-skills/
 └── devops/
     └── deploy/         ───►   _team-skills__devops__deploy/
 
-• _ prefix = tracked repository
+• Tracked repository names start with _ (local names can too)
 • __ (double underscore) = path separator
 ```
 
@@ -133,7 +133,13 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all`、`doctor` は、不足している追跡リポジトリのクローンを黙って無視するのではなく報告し、`skillshare install` の実行を提案します。
+`status --json`、`check`、`update`、`doctor --json` は、クローンまたは `.git` が不足している追跡リポジトリを黙って無視するのではなく報告し、`skillshare install` の実行を提案します。
+
+### `.git` なしで同期されたファイル {#files-without-git}
+
+Syncthing などのファイル同期は、追跡リポジトリのファイルだけを別のマシンに運び、`.git` を運ばないことがあります。その場合は、同じ `install` コマンドで Git データを追加できます。フォルダを upstream（`-p` ではロックファイルの commit）と比較して監査し、無視対象のファイル、`.DS_Store` などの未追跡の OS ファイル、リポジトリ直下の未追跡の `.skillignore.local`（いずれもそのまま残ります）を除くすべてのファイルが一致すれば、リポジトリのファイルを書き換えずに `.git` を追加します。一致しなければフォルダには手を加えず、異なるパスを最大 20 件表示します。`--force` で上書きできるのは監査だけで、この比較は上書きできません。
+
+古い commit から同期されたためにファイルが異なる場合は、`.git` のあるマシンで `skillshare update` を実行し、同期が終わってから、もう一度 `install` を実行してください。サブディレクトリからインストールしたリポジトリの場合は、ファイルをリポジトリ全体に一致させるのではなく、`skillshare install <url>//<subdir> --track --name <name> --force` で再インストールしてください。
 
 ---
 
@@ -163,7 +169,7 @@ skillshare sync
 **更新時のセキュリティ動作:**
 - 隔離された候補で pull と監査を実行し、既存の target リンクは既存の checkout を読み続けます。
 - Sparse-checkout の選択範囲と既存の integrity hashes は維持されます。リンク先が候補内にあって存在しない symlink（sparse checkout で除外されたディレクトリを指すルートのファイルなど）は受け入れます。候補の外を指すリンクや、ループなど別の理由で解決できない symlink はスキャンエラーとして更新を拒否します。候補の外や `.git` フォルダを指すリンクは、初回インストールと同様に `--skip-audit` を指定しても更新を拒否します。
-- ブロックには有効なしきい値を使用します（デフォルトは `audit.block_threshold`、または `--threshold`/`-T`）。
+- ブロックには有効なしきい値を使用します（デフォルトは `audit.block_threshold`、未設定なら `audit.profile` のレベル。または `--threshold`/`-T`）。
 - TTY モードでは、しきい値以上の検出結果について確認を求めます。非 TTY モードではデフォルトで候補を拒否します。
 - 拒否またはスキャンエラーの場合、既存の checkout と metadata は変更されません。`--force` でスキャンエラーは上書きできず、`--skip-audit` はスキャンを無効にします。
 - 承認された正確な commit を公開し、上流から再度 pull しません。公開は複数ファイルのアトミックな切り替えではありません。
@@ -183,11 +189,11 @@ skillshare uninstall _team-skills
 2. ディレクトリをゴミ箱に移動します（7 日間保持）
 3. 次の `sync` で Target からシンボリックリンクが削除されます
 
-Global mode では、checkout のない tracked 宣言（パスが存在しない、通常フォルダ、Git checkout ではないリンク）を名前で明示して削除できます。ソースへの接続は不要で、アクセスできない場合も使えます。記録と監査の承認記録だけを削除し、その場所の内容と `.gitignore` は変更しません。Git の確認も trash への移動もなく、`trash restore` では元に戻せません。`skillshare uninstall devops/_team-skills -g` のように `_` を含む正式名または記録された完全なパスを指定してください。省略名は既存の Skill やフォルダを選択することがあります。glob、`--all`、`--group` は checkout のない宣言を選択しません。
+Global mode では、checkout のない tracked 宣言（パスが存在しない、通常フォルダ、Git checkout ではないリンク）を名前で明示して削除できます。ソースへの接続は不要で、アクセスできない場合も使えます。記録と監査の承認記録だけを削除し、その場所の内容と `.gitignore` は変更しません。Git の確認も trash への移動もなく、`trash restore` では元に戻せません。`skillshare uninstall devops/_team-skills -g` のように `_` を含む正式名または記録された完全なパスを指定してください。省略名は既存の Skill やフォルダを選択することがあります。glob、`--all`、`--group` は checkout のない宣言を選択しません。 project mode については[フォルダーのない Skill](../reference/commands/uninstall.md#skills-without-a-folder)を参照してください。
 
-checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いている状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスの通常フォルダや追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
+checkout を手動で削除しても global の宣言は残ります。宣言の削除ではなく復元を望む場合は、ソースにアクセスでき、復元先が空いているか、[`.git` のないリポジトリのファイル](/docs/understand/tracked-repositories#files-without-git)がある状態で `skillshare install -g` を実行してください。その後の `install` や reconcile が宣言のパスにある追跡対象の非 checkout リンクを走査すると、通常の記録（`Tracked=false`）に正規化されます。その後の通常の uninstall はその場所の内容を trash に移動します。通常フォルダ、存在しないパス、追跡しないリンク、利用できないリンクはこの正規化の対象外です。
 
-Global mode では、`unlink` はそのリンク名に対応する tracked リポジトリの記録と監査の承認記録も削除します。リンク先の内容は変更しません。
+`unlink` はそのリンク名とその配下のインストール記録、監査の承認記録、target の上書き設定も削除します。リンク先の内容は変更しません。Project mode では `config.yaml` のエントリと `skills.lock.json` の固定は残るため、宣言済みの Skill のフォルダーがなければ、後の `install -p` で再びインストールされることがあります。同じ名前でリンクした別のフォルダーに入ることもあります。
 
 ---
 

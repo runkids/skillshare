@@ -10,6 +10,7 @@ var riskWeights = map[string]int{
 
 // Result holds all findings for a single skill.
 type Result struct {
+	InRepo         bool        `json:"-"` // Repository membership for terminal display.
 	SkillName      string      `json:"skillName"`
 	Kind           string      `json:"kind,omitempty"` // "skill" or "agent" — set by caller
 	Findings       []Finding   `json:"findings"`
@@ -25,6 +26,12 @@ type Result struct {
 	SkippedFiles   int         `json:"skippedFiles"`  // Files excluded from full text analysis (includes binaries and oversized files).
 	OversizedFiles int         `json:"oversizedFiles"`
 	TierProfile    TierProfile `json:"tierProfile"`
+}
+
+// ScanFailure is a resource that could not be scanned, and why.
+type ScanFailure struct {
+	Name  string `json:"name"`
+	Error string `json:"error"`
 }
 
 func (r *Result) updateRisk() {
@@ -99,7 +106,7 @@ func (r *Result) CountBySeverityAll() (critical, high, medium, low, info int) {
 }
 
 // CountOpenBySeverity is CountBySeverityAll for the findings that still count:
-// those accepted earlier with --force are counted as accepted instead.
+// those accepted earlier are counted as accepted instead.
 func (r *Result) CountOpenBySeverity() (critical, high, medium, low, info, accepted int) {
 	return r.countSeverities(true)
 }

@@ -21,6 +21,7 @@ export const hookLabel = (agent: string) =>
     antigravity: 'Antigravity',
     muse: 'Muse Code',
     pi: 'Pi',
+    'pi-roam': 'Pi Roam',
     omp: 'Oh My Pi',
     amp: 'Amp',
     opencode: 'OpenCode',
@@ -30,6 +31,10 @@ export const hookLabel = (agent: string) =>
 /** The dashboard's own wording of an Agent's native loading and trust guidance. Only an Agent this build does not know falls back to the server's English note. */
 export const hookNote = (t: (key: string) => string, agent: string, fallback?: string) =>
   (hookAgents as readonly string[]).includes(agent) ? t(`hooks.native.${agent}`) : fallback;
+
+/** The Agents a hook can go to. Pi Roam loads plugins for the whole machine only, so a project has no place for one. */
+export const scopeAgents = (inProject: boolean): readonly string[] =>
+  hookAgents.filter((a) => !inProject || a !== 'pi-roam');
 
 export const isCodeAgent = (agent: string) => hookCodeAgents.includes(agent);
 
@@ -62,18 +67,6 @@ const order = (agent: string) => {
 /** A change Sync applies; `adopt` only records a registration the Agent already has. */
 export const writes = (change: { action: string }) =>
   ['add', 'adopt', 'update', 'remove', 'restore'].includes(change.action);
-
-/** The changes of one hook and one action together, in plan order. */
-export function groupChanges<C extends { name: string; action: string }>(changes: readonly C[]) {
-  const groups = new Map<string, { name: string; action: string; changes: C[] }>();
-  for (const c of changes) {
-    const key = `${c.name}\0${c.action}`;
-    const group = groups.get(key) ?? { name: c.name, action: c.action, changes: [] };
-    group.changes.push(c);
-    groups.set(key, group);
-  }
-  return [...groups.values()];
-}
 
 /** The synchronized state of one entry in one Agent, from the plan. `none` when the plan says nothing (not published). */
 export type SyncState = 'synced' | 'pending' | 'conflict' | 'inactive' | 'none';
@@ -126,6 +119,22 @@ const messageKeys: Record<string, string> = {
     'hooks.message.opencodeExports',
   'OpenCode v2 package requires name and exports, or a root server/index .ts, .tsx or .js file; --entry cannot override the directory loader':
     'hooks.message.opencodeEntry',
+  'blocked by hooks.blocked': 'hooks.message.blocked',
+  'a hook Skillshare wrote was changed or removed outside Skillshare; import it or explicitly replace it':
+    'hooks.message.changedOutside',
+  'file changed or removed outside Skillshare; import it or explicitly replace it':
+    'hooks.message.changedOutside',
+  'a file Skillshare does not manage already exists here; import it or explicitly replace it':
+    'hooks.message.fileExists',
+  'adding a registration removed outside Skillshare': 'hooks.message.addedBack',
+  'adding a registration removed outside Skillshare; the hook now in its place runs something else and stays, so remove it if it is an edited copy':
+    'hooks.message.addedBackBeside',
+  'replacing a registration changed outside Skillshare': 'hooks.message.replaced',
+  'blocked by hooks.blocked, but reached through a link; remove it from the linked file yourself':
+    'hooks.message.blockedLink',
+  'blocked by hooks.blocked, but it is a folder; remove it yourself': 'hooks.message.blockedFolder',
+  'blocked by hooks.blocked, but Skillshare does not edit this file; remove it there yourself':
+    'hooks.message.blockedReadOnly',
 };
 const UNKNOWN_EVENT = /^hook (.+): (\S+) does not document the event "(.+)"; check its spelling$/;
 export const hookMessage = (
@@ -133,6 +142,14 @@ export const hookMessage = (
   message: string,
 ): string => {
   if (messageKeys[message]) return t(messageKeys[message]);
+  const replaced = /^replacing a registration changed outside Skillshare; removes ([\s\S]+)$/.exec(
+    message,
+  );
+  if (replaced) return t('hooks.message.replacedRemoves', { commands: replaced[1] });
+  const oldGit = /^Git (\S+) cannot run config hooks; Git 2\.54 or later is required$/.exec(
+    message,
+  );
+  if (oldGit) return t('hooks.message.gitTooOld', { version: oldGit[1] });
   const importedPackage =
     /^(.+) keeps loading; remove its original files and directory registration after syncing so the plugin does not run twice$/.exec(
       message,
@@ -492,6 +509,29 @@ export interface BindingCheck {
   empty: boolean;
 }
 
+/** A script's name must be a plain file name, and its own. */
+export const fileNameBad = (files: readonly FileRow[], i: number) => {
+  const names = files.map((f) => f.name.trim());
+  const n = names[i];
+  return !SCRIPT_NAME.test(n) || n === '.' || n === '..' || names.indexOf(n) !== i;
+};
+
+/** Text to compare two entries by. No events and an empty event map save the same. */
+export const asSaved = (value: unknown) =>
+  JSON.stringify(value, (key, v) =>
+    key === 'events' && isObject(v) && !Object.keys(v).length ? undefined : v,
+  );
+
+/** Everything typed for one Agent, with what `draftToBinding` cannot save yet, to tell an edit. */
+export const typedIn = (agent: string, d: BindingDraft) =>
+  asSaved([
+    draftToBinding(agent, d),
+    d.rows.filter((r) => !rowBlank(r)).map((r) => ({ ...r, id: '' })),
+    d.files.map((f) => [f.name, f.content]),
+    d.code,
+    checkBinding(agent, d).nativeError ? d.native.trim() : '',
+  ]);
+
 export function checkBinding(agent: string, d: BindingDraft): BindingCheck {
   if (agent === 'git') {
     const parsed = parseGitBinding(d.native);
@@ -528,10 +568,7 @@ export function checkBinding(agent: string, d: BindingDraft): BindingCheck {
     d.mode === 'simple'
       ? active.filter((r) => Object.values(rowProblems(r)).some(Boolean)).length
       : 0;
-  const names = d.files.map((f) => f.name.trim());
-  const fileErrors =
-    names.some((n) => !SCRIPT_NAME.test(n) || n === '.' || n === '..') ||
-    new Set(names).size !== names.length;
+  const fileErrors = d.files.some((_, i) => fileNameBad(d.files, i));
   const events = d.mode === 'native' ? parseNative(d.native).value : rowsToEvents(d.rows);
   return {
     nativeError,

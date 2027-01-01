@@ -30,6 +30,8 @@ skillshare target <name> --skills=false    # 停止同步 skills
 
 ### target add
 
+全域模式下，CLI 會將目標相對路徑轉成以目前目錄為基準的絕對路徑儲存。在儀表板或設定檔中，請使用絕對路徑或以 `~/` 開頭的路徑。
+
 新增一個新的 skill 同步 target。
 
 ```bash
@@ -61,7 +63,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 
 你有幾個帳號就新增幾個，每個各用自己的名稱。這個名稱也可以當作 [MCP target](./mcp.md#accounts) 使用，因此一次 sync 就能涵蓋每個帳號的 skills、agents 與 MCP servers。
 
-如果這個帳號使用相容的 CLI，例如 Pi 的 omo，`--cli` 會讓它的 [plugin 指令](./plugin.md#accounts)改用那個 CLI：
+如果這個帳號使用相容的 CLI，例如 Pi 的 omo，`--cli` 會讓它的 [plugin 指令](./plugin.md#accounts)和 [`skillshare run`](./run.md) 改用那個 CLI：
 
 ```bash
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
@@ -73,18 +75,21 @@ Muse 帳號只有使用 `--data-dir`（該帳號的 Muse 讀取為 `$XDG_DATA_HO
 skillshare target add muse-work --agent muse --config-dir ~/.muse-work/muse --data-dir ~/.local/share/muse-work/muse
 ```
 
-`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 與 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`），以及 `muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄）。Codex、OpenCode、Pi、OMP 或 Muse 帳號會把 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 另外有 agents 目錄。Muse 帳號支援 skills、agents、MCP 與 hooks，有 `--data-dir` 時還支援 plugins。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，但不支援 plugin 指令。該目錄必須是絕對路徑或以 `~` 開頭，不能是該 Agent 的預設目錄，也不能由兩個 targets 共用。
+`--agent` 接受 `claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 與 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`），以及 `muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄）。Codex、OpenCode、Pi、OMP 或 Muse 帳號會把 skills 同步到 `<config_dir>/skills`；Claude、OpenCode 和 Muse 另外有 agents 目錄。Muse 帳號支援 skills、agents、MCP 與 hooks，有 `--data-dir` 時還支援 plugins。OMP 帳號支援 skills、instructions、files、MCP、原生程式碼 hooks，並且當 `config_dir` 是命名 profile 的 agent 目錄 `~/.omp/profiles/<name>/agent` 時也支援 plugins。該目錄必須是絕對路徑或以 `~` 開頭，不能是該 Agent 的預設目錄，也不能由兩個 targets 共用。
 
 移除這類 target 不會因為 MCP 而失敗：即使 `mcp.targets` 或某個 server 的 `targets` 仍然指名它，`skillshare target remove` 還是會移除該 target，並提醒你把那邊的名稱也一併移除。
 
+移除帳號 `work` 時，請留意 Plugin 綁定與 MCP 目標的警告。執行 `skillshare plugin remove review --target work -g` 只會解除該綁定，原帳號已安裝的 Plugin 會保留。針對每個受影響的 MCP server，執行 `skillshare mcp edit docs --target cursor -g` 重新指定目標，或執行 `skillshare mcp remove docs -g` 移除該 server。請將範例名稱換成實際名稱。若 `mcp.targets` 包含 `work`，請先從該處移除。全部修正後再同步。
+
 ### target remove
 
-移除某個 target，並將其 skills 還原為一般目錄。
+移除某個 target，並將其 skills 和 agents 還原為一般檔案。
 
 ```bash
 skillshare target remove cursor           # 移除單一 target
 skillshare target remove --all            # 移除所有 targets
 skillshare target remove cursor --dry-run # 預覽
+skillshare target remove cursor --force   # source 資料夾已經永久消失
 ```
 
 **執行內容：**
@@ -95,11 +100,19 @@ skillshare target remove cursor --dry-run # 預覽
    - **Copy 模式：** 移除 `.skillshare-manifest.json`。受管理的複本與本機 skills 會保留為一般目錄。
 3. 從設定中移除該 target
 
+如果第 2 步無法複製某個 skill，連結和該 target 都會保留，指令會以錯誤結束。使用 `--all` 時，沒有失敗的 target 仍會被移除。
+
+如果 source 資料夾或其中的某個資料夾（例如用 [`link`](/docs/reference/commands/link) 加入的資料夾）無法使用或是空的（例如所在的磁碟沒有連接），就無法複製回其中的 skill。連結到它的 target 會保留連結和設定，指令會以錯誤結束。請讓 source 恢復可用，或加上 `--force`，在不複製這些 skill 的情況下移除連結和該 target。在 symlink 模式下，新專案（其 `config.yaml` 沒有列出任何 skill）的空 source 資料夾只表示還沒有 skill，因此會照常移除該 target。
+
 如果還有其他 target 寫入同一個 skills 資料夾（例如 `codex` 和 `universal` 都用 `~/.agents/skills`），會略過第 2 步：skills 仍為那個 target 保持連結，只有被移除的 target 從設定中拿掉。
 
 如果 skills 資料夾是另一個工具的連結（dotfiles manager），該連結會保留，第 2 步會在它指向的目錄中執行。資料夾指向的目錄與另一個 target 相同時，視為與該 target 共用。
 
-[關閉 skills](#skills-off) 的 target 沒有任何同步內容，因此同樣會略過第 2 步，其資料夾維持原樣。
+[關閉 skills](#skills-off) 的 target 沒有任何同步內容，因此同樣會略過第 2 步，其 skills 資料夾維持原樣。
+
+Agent 連結會變成一般副本，但與 skills 分開判斷：只有另一個 target 也將 agents 同步到同一個資料夾，或該資料夾就是 agents source 時，它們才會維持原樣。共用 skills 資料夾或關閉 skills 都不影響 agents。
+
+如果 target 的 skills 無法解除連結，或 agents 無法複製，該 target 會保留在設定中，指令以錯誤結束。如果之後無法取代 agent 連結，指令同樣以錯誤結束，但 target 已被移除。如果 agents 來源無法存取或為空，請重新連接來源，或使用 `--force` 移除連結而不保留副本。
 
 如果另一個 target 的工具也會讀這個資料夾（例如 goose 會讀 project 的 `.claude/skills`），它會繼續載入第 2 步留下的 skills，而這些 skills 不再跟隨你的 source。`target remove` 會警告哪些 target 讀取它們，`--dry-run` 也會先顯示同樣的警告；不想讓那些工具載入的話，請刪除它們。
 
@@ -136,7 +149,7 @@ codex
 3 targets
 ```
 
-#### JSON 輸出
+#### JSON 輸出 {#json-output}
 
 ```bash
 skillshare target list --json
@@ -167,7 +180,28 @@ skillshare target list --json
 }
 ```
 
-只有 sync 會拒絕該 target 時才會出現 `warning`，例如在 copy 以外的 mode 下使用 `prefixed` naming；文字中會說明如何修正。
+只有 target 的設定有錯時才會出現 `warning`：sync 會拒絕它，例如在 copy 以外的 mode 下使用 `prefixed` naming；或是 `unset_env` 裡有一項不是變數名稱，`skillshare run` 因此無法啟動它。
+
+一個 target 如果是[某個 Agent 的另一個帳號](/docs/reference/targets/configuration#agent-config-dir)，還會帶有腳本自行啟動該 Agent 所需的資訊：
+
+```json
+{
+  "name": "claude-work",
+  "agent": "claude",
+  "configDir": "/home/me/.claude-work",
+  "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" },
+  "unsetEnv": ["ANTHROPIC_API_KEY"]
+}
+```
+
+| 欄位 | 說明 |
+|-------|-------------|
+| `agent`, `configDir` | Agent 與帳號的資料夾（絕對路徑） |
+| `cli`, `dataDir` | target 的 `cli` 和 `data_dir`（有設定才有） |
+| `env` | 要設定的變數。OpenCode 帳號沒有這個欄位，因為只靠變數可能開到錯的帳號；請用 [`skillshare run`](/docs/reference/commands/run) 啟動 |
+| `unsetEnv` | 設定 `env` 之前要移除的變數，包括該 target 的 [`unset_env`](/docs/reference/commands/run#unset-env)。設定了 `unset_env` 的一般 target 也有這個欄位 |
+
+要從終端機啟動 Agent，請使用 [`skillshare run`](/docs/reference/commands/run)。
 
 ### target info / settings
 
@@ -307,7 +341,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--agent <agent>` | 新增這個 Agent 的[另一個帳號](#another-account)，而不是指定路徑。需搭配 `--config-dir` |
 | `--config-dir <dir>` | 該帳號使用的 config 目錄 |
-| `--cli <executable>` | 用這個相容的 CLI 取代 Agent 本身來執行該帳號的 plugin 指令。填 `PATH` 上的名稱或絕對路徑 |
+| `--cli <executable>` | 用這個相容的 CLI 取代 Agent 本身來執行該帳號的 plugin 指令，以及用 `skillshare run` 啟動它。填 `PATH` 上的名稱或絕對路徑 |
 | `--data-dir <dir>` | 用於 Muse 帳號：它的 Muse 讀取為 `$XDG_DATA_HOME/muse` 的資料夾，名稱為 `muse`。讓該帳號成為 plugin target |
 | `--no-skills` | 以[關閉 skills](#skills-off) 的狀態新增 target |
 
@@ -315,8 +349,9 @@ skillshare target pi --skills=false
 
 | Flag | 說明 |
 |------|-------------|
-| `--all, -a` | 移除所有 targets |
+| `--all, -a` | 移除所有目標，不能同時指定目標名稱。 |
 | `--dry-run, -n` | 預覽而不做任何變更 |
+| `--force, -f` | 即使 source 資料夾無法使用或是空的也移除該 target；不會複製回其中的 skill，其 agent 連結會直接移除而不保留複本 |
 
 ### target list
 

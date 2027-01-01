@@ -53,6 +53,7 @@ H1 --> H2["make devc / Reopen in Container"]
 | Devcontainer（重启） | `mise run devc:restart` | `make devc-restart` |
 | Devcontainer（完全重置） | `mise run devc:reset` | `make devc-reset` |
 | Devcontainer（状态） | `mise run devc:status` | `make devc-status` |
+| Devcontainer（磁盘用量） | `mise run devc:disk` | `make devc-disk` |
 | Dev API 服务器 | `mise run dev:docker` | `make dev-docker` |
 | Dev 停止 | `mise run dev:docker:down` | `make dev-docker-down` |
 | Docker 构建 | `mise run docker:build` | `make docker-build` |
@@ -209,7 +210,13 @@ metadata:
   name: skillshare
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: skillshare
   template:
+    metadata:
+      labels:
+        app: skillshare
     spec:
       containers:
         - name: skillshare
@@ -227,7 +234,19 @@ spec:
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: home
+              mountPath: /home/skillshare
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ```
+
+`home` 卷使用的是 `emptyDir`，因此 Pod 被替换后，配置和已安装的 Skill 会丢失。如需保留，请改用 UID 10001 可写入的 PersistentVolumeClaim。
 
 ---
 
@@ -297,6 +316,7 @@ make devc-down       # 停止容器
 make devc-restart    # 重启并重新运行 start-dev.sh
 make devc-reset      # 完全重置（移除卷），之后运行 make devc 重新初始化
 make devc-status     # 显示容器状态
+make devc-disk       # 显示磁盘用量，不删除文件
 ```
 
 **从 VS Code：**
@@ -462,7 +482,10 @@ CI 镜像的入口点就是 `skillshare` 本身，因此你可以直接传入子
 docker run --rm -v ./skills:/skills ghcr.io/runkids/skillshare-ci audit /skills --threshold HIGH
 
 # 试运行 install 以验证仓库
-docker run --rm ghcr.io/runkids/skillshare-ci install org/repo --dry-run
+docker run --rm --entrypoint sh ghcr.io/runkids/skillshare-ci -c '
+  skillshare init --no-copy --all-targets --no-git --no-skill &&
+  skillshare install org/repo --dry-run
+'
 ```
 
 ### Sandbox 镜像

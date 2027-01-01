@@ -55,6 +55,7 @@ export XDG_CONFIG_HOME=~/my-config
 
 :::note
 如果你在初始设置之后才设置 `XDG_CONFIG_HOME`，需要手动将现有的 `~/.config/skillshare/` 目录移动到新位置。
+在 `config.yaml` 的 `sources:` 下，只修改指向旧目录的路径。运行 `skillshare sync -g` 更新全局链接。
 :::
 
 ---
@@ -282,7 +283,7 @@ NO_COLOR=1 skillshare status
 GitHub 个人访问令牌（personal access token）。
 
 **用途：**
-- GitHub API 请求（`skillshare search`、`skillshare upgrade`、版本检查）
+- GitHub API 请求（`skillshare search`、`skillshare install`）
 - **Git clone 认证** — 通过 HTTPS 安装私有仓库时会自动注入
 
 **创建令牌：**
@@ -477,7 +478,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ### SKILLSHARE_CODEX_CLI
 
-[Plugin 命令](/docs/reference/commands/plugin)要运行的 Codex CLI，只对这台机器有效。Skillshare 自己找不到 Codex 时再设置。它从环境变量读取，所以 macOS 和 Windows 共用同一份 `config.yaml` 时，不需要写一个在另一台机器上错误的路径。
+[Plugin 命令](/docs/reference/commands/plugin)和 [`skillshare run`](/docs/reference/commands/run) 使用的 Codex CLI，只对这台机器有效。Skillshare 自己找不到 Codex 时再设置。它从环境变量读取，所以 macOS 和 Windows 共用同一份 `config.yaml` 时，不需要写一个在另一台机器上错误的路径。
 
 没有设置时，Skillshare 先从 `PATH` 运行 `codex`，再依次尝试这些位置：
 
@@ -499,7 +500,7 @@ $env:SKILLSHARE_CODEX_CLI = "C:\Tools\codex.exe"
 
 ### SKILLSHARE_OPENCODE_CLI
 
-[Plugin 命令](/docs/reference/commands/plugin)和 [hooks](/docs/reference/commands/hooks) 要运行的 OpenCode CLI，只对这台机器有效。两者都会向它查询版本，以在 OpenCode v1 和 v2 之间选择。Skillshare 自己找不到 OpenCode 时再设置，例如使用 AppImage 的情况。它从环境变量读取，所以多台机器共用的 `config.yaml` 不需要写某台机器专用的路径。
+[Plugin 命令](/docs/reference/commands/plugin)、[hooks](/docs/reference/commands/hooks) 和 [`skillshare run`](/docs/reference/commands/run) 使用的 OpenCode CLI，只对这台机器有效。它们都会向它查询版本，以在 OpenCode v1 和 v2 之间选择。Skillshare 自己找不到 OpenCode 时再设置，例如使用 AppImage 的情况。它从环境变量读取，所以多台机器共用的 `config.yaml` 不需要写某台机器专用的路径。
 
 没有设置时，Skillshare 先从 `PATH` 运行 `opencode`，再尝试 OpenCode Desktop 内置的 CLI，顺序是：先稳定版应用，再 Beta 和 Dev，最后是更早版本安装到的文件夹。
 
@@ -606,13 +607,15 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 
 | 变量 | 工具 | skillshare 的行为 |
 |----------|------|----------------------|
-| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` 及其他 Agent home | Claude Code、Codex、OpenCode、Pi、Oh My Pi、Grok、Copilot 等 | 在变量所指的 home 中写入该 Agent 的全局 MCP 和 hook 文件；[原生目标位置](/docs/reference/commands/mcp#native-destinations)列出了这些文件。对于 Claude Code、Codex、OpenCode、Pi 和 Oh My Pi，当变量值与已声明的 [account 的 `config_dir`](/docs/reference/targets/configuration#agent-config-dir) 一致时，普通 target 仍保持使用其默认 home |
+| `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `GROK_HOME`, `COPILOT_HOME` 及其他 Agent home | Claude Code、Codex、OpenCode、Pi、Oh My Pi、Grok、Copilot 等 | 在变量所指的 home 中写入该 Agent 的全局 MCP 和 hook 文件；[原生目标位置](/docs/reference/commands/mcp#native-destinations)列出了这些文件。对于 Claude Code、Codex、OpenCode、Pi 和 Oh My Pi，当变量值与已声明的 [account 的 `config_dir`](/docs/reference/targets/configuration#agent-config-dir) 一致时，普通 target 仍保持使用其默认 home。对于[此表](/docs/reference/targets/supported-targets#tool-folder-variables)中的工具，skills、agents 和指令文件也会跟随该变量 |
 | `OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT` | OpenCode | 全局 [plugin](/docs/reference/commands/plugin) 同步会遵循绝对路径的 `OPENCODE_CONFIG`。设置了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_DIR` 时，项目 plugin 同步会拒绝执行；设置了 `OPENCODE_CONFIG_CONTENT` 时，任何 plugin 同步都会拒绝执行。设置了 `OPENCODE_CONFIG` 或 `OPENCODE_CONFIG_CONTENT` 时，[Hooks](/docs/reference/commands/hooks) 会拒绝管理 OpenCode 注册 |
 | `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_EXTERNAL_SKILLS` | OpenCode | skillshare 不再把 OpenCode 此时会跳过的文件夹（如 `~/.claude/skills` 和 `.claude/skills`）算作 OpenCode 会读取的文件夹；[`doctor`](/docs/reference/commands/doctor) 会报告它们 |
 | `PI_CODING_AGENT_SESSION_DIR` | Pi | [`analyze`](/docs/reference/commands/analyze#skill-usage) 也会统计这个绝对路径文件夹中 Pi 会话日志里的 skill 加载 |
-| `PI_CONFIG_DIR`, `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 与 `PI_CODING_AGENT_DIR` 一样，会阻止 OMP [plugin 管理](/docs/reference/commands/plugin) |
+| `PI_CONFIG_DIR`, `PI_CODING_AGENT_DIR` | Oh My Pi | 会阻止 OMP [plugin 管理](/docs/reference/commands/plugin)；命名 profile 会忽略 `PI_CODING_AGENT_DIR` |
+| `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | 选择 OMP [plugin 管理](/docs/reference/commands/plugin) 使用的命名 profile 及其 plugin store（定义 `OMP_PROFILE` 时优先） |
 | `PI_CONFIG_FILES` | Oh My Pi | 由于配置叠加层可能改变它，会把已启用的 OMP 扩展报告为未知 |
 | `XDG_DATA_HOME` | Muse Code | Muse 把已安装的 plugin 保存在 `$XDG_DATA_HOME/muse` 下。Skillshare 会把它安装到那里的 [plugin](/docs/reference/commands/plugin) 绑定到该文件夹，因此变量改变后，在你改回之前会阻止它们。Muse 账号的 [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) 只会为该账号设为 `XDG_DATA_HOME`；当该变量指向某个账号的 store 时，普通的 `muse` target 会被阻止 |
+| 选择账号的变量 | Claude Code、Codex、OpenCode、Pi、Oh My Pi、Muse Code | [`skillshare run`](/docs/reference/commands/run#accounts) 为它启动的 Agent 设置该变量 |
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，代替 `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode、Kilo Code、Goose、Crush | 全局 skills、agents、指示文件以及 Goose 的 MCP `config.yaml` 放入该工具读取它们的位置；参见[各工具自己的文件夹变量](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | 全局 skills 放入 `<CLAW_CONFIG_HOME>/skills`；参见[支持的 target](/docs/reference/targets/supported-targets) |
@@ -684,8 +687,8 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `GITEA_TOKEN` | Gitea git clone + Contents API 认证 | 无 |
 | `CNB_TOKEN` | CNB git clone + contents API 认证 | 无 |
 | `SKILLSHARE_GIT_TOKEN` | 通用 git clone 认证（回退） | 无 |
-| `SKILLSHARE_CODEX_CLI` | 这台机器上 plugin 命令使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安装位置 |
-| `SKILLSHARE_OPENCODE_CLI` | 这台机器上 plugin 命令和 hooks 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
+| `SKILLSHARE_CODEX_CLI` | 这台机器上 plugin 命令和 `skillshare run` 使用的 Codex CLI | `PATH` 上的 `codex`，再找已知的安装位置 |
+| `SKILLSHARE_OPENCODE_CLI` | 这台机器上 plugin 命令、hooks 和 `skillshare run` 使用的 OpenCode CLI | `PATH` 上的 `opencode`，再找 OpenCode Desktop |
 | `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | HTTPS 归档下载的最大大小，单位为字节 | `10485760`（10 MiB） |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | HTTPS 归档解压后的最大大小，单位为字节 | `26214400`（25 MiB） |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | HTTPS 归档的最大条目数 | `1000` |

@@ -32,7 +32,7 @@ export default function HubView({ title, draftId, url, actions }: Props) {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState('');
   const [tag, setTag] = useState('');
-  const [installing, setInstalling] = useState<string | null>(null);
+  const [installing, setInstalling] = useState<SearchResult | null>(null);
   // The bar draws its bottom line once it pins to the top.
   const [sentinel, stuck] = useStuck();
 
@@ -199,11 +199,7 @@ export default function HubView({ title, draftId, url, actions }: Props) {
                 ) : installed.has(r.name) ? (
                   <span className="ss-st ok">{t('hubs.browse.installed')}</span>
                 ) : (
-                  <button
-                    type="button"
-                    className="ss-btn sm"
-                    onClick={() => setInstalling(r.source)}
-                  >
+                  <button type="button" className="ss-btn sm" onClick={() => setInstalling(r)}>
                     {t('hubs.browse.install')}
                   </button>
                 )}
@@ -217,7 +213,8 @@ export default function HubView({ title, draftId, url, actions }: Props) {
         <InstallDialog
           kind="skill"
           initialTab="url"
-          initialSource={installing}
+          initialSource={installing.source}
+          initialSkill={installing.skill}
           onClose={() => {
             setInstalling(null);
             void invalidate(queryClient, 'installDialogClosed');

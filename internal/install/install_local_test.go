@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/audit"
+	"skillshare/internal/sourcewalk"
 )
 
 func createLocalSkillSource(t *testing.T, dir, name string) string {
@@ -178,35 +179,98 @@ func TestInstall_LocalPath_WritesFileHashes(t *testing.T) {
 	}
 }
 
-func TestInstall_LocalPath_NoSKILLMD(t *testing.T) {
-	tmp := t.TempDir()
-	// Create a source without SKILL.md
-	srcDir := filepath.Join(tmp, "no-skill")
-	os.MkdirAll(srcDir, 0755)
-	os.WriteFile(filepath.Join(srcDir, "README.md"), []byte("readme"), 0644)
-	destDir := filepath.Join(tmp, "dest", "no-skill")
+// A mistyped path must not copy private files into the source, which the next
+// push uploads (#1790).
+func TestInstall_LocalPath_WithoutSkill_Refused(t *testing.T) {
+	origInstall, origWalk := TargetDotDirs, sourcewalk.TargetDotDirs
+	TargetDotDirs = map[string]bool{".claude": true, ".agents": true}
+	sourcewalk.TargetDotDirs = TargetDotDirs
+	defer func() { TargetDotDirs, sourcewalk.TargetDotDirs = origInstall, origWalk }()
 
-	source := &Source{
-		Type: SourceTypeLocalPath,
-		Raw:  srcDir,
-		Path: srcDir,
-		Name: "no-skill",
-	}
-
-	result, err := Install(source, destDir, InstallOptions{SkipAudit: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Should have a warning about missing SKILL.md
-	hasWarning := false
-	for _, w := range result.Warnings {
-		if w == "no SKILL.md found in skill directory" {
-			hasWarning = true
-			break
+	write := func(t *testing.T, path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if !hasWarning {
-		t.Errorf("expected warning about missing SKILL.md, got warnings: %v", result.Warnings)
+	for name, files := range map[string][]string{
+		"no skill": {"diary.md"},
+		// Sync skips tool folders, so these copies are no skill to install.
+		"only synced copies": {"diary.md", ".claude/skills/pdf/SKILL.md", ".agents/skills/pdf/SKILL.md"},
+	} {
+		for optsName, opts := range map[string]InstallOptions{
+			"new":     {},
+			"dry run": {DryRun: true},
+			"force":   {Force: true},
+			"update":  {Update: true},
+		} {
+			t.Run(name+"/"+optsName, func(t *testing.T) {
+				tmp := t.TempDir()
+				src := filepath.Join(tmp, "notes")
+				for _, f := range files {
+					write(t, filepath.Join(src, filepath.FromSlash(f)), "made up")
+				}
+				root := filepath.Join(tmp, "source")
+				dest := filepath.Join(root, "notes")
+				installed := opts.Force || opts.Update
+				if installed {
+					write(t, filepath.Join(dest, "SKILL.md"), "# installed")
+				}
+
+				opts.SkipAudit = true
+				source := &Source{Type: SourceTypeLocalPath, Raw: src, Path: src, Name: "notes"}
+				_, err := Install(source, dest, opts)
+				if err == nil || !strings.Contains(err.Error(), "no skill found in "+src) {
+					t.Fatalf("error = %v, want a refusal that names %s", err, src)
+				}
+				if _, err := os.Stat(filepath.Join(dest, "diary.md")); !os.IsNotExist(err) {
+					t.Errorf("a file of the refused folder is in the source: %v", err)
+				}
+				if data, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); installed && (err != nil || string(data) != "# installed") {
+					t.Errorf("the installed skill changed: %q, %v", data, err)
+				}
+				if store := LoadMetadataOrNew(root); store.Has("notes") {
+					t.Error("the refused folder was recorded")
+				}
+			})
+		}
+	}
+}
+
+// A folder of skills has no SKILL.md of its own, and copying it also copies
+// what its links lead to.
+func TestInstall_LocalPath_FolderOfSkills(t *testing.T) {
+	t.Run("nested", func(t *testing.T) {
+		tmp := t.TempDir()
+		createLocalSkillSource(t, filepath.Join(tmp, "pack"), "pdf")
+		assertInstallsFolder(t, filepath.Join(tmp, "pack"), "pdf")
+	})
+	t.Run("linked from elsewhere", func(t *testing.T) {
+		tmp := t.TempDir()
+		target := createLocalSkillSource(t, filepath.Join(tmp, "dev"), "pdf")
+		pack := filepath.Join(tmp, "pack")
+		if err := os.MkdirAll(pack, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(pack, "pdf")); err != nil {
+			t.Skipf("cannot create a link: %v", err)
+		}
+		assertInstallsFolder(t, pack, "pdf")
+	})
+}
+
+func assertInstallsFolder(t *testing.T, src, skill string) {
+	t.Helper()
+	dest := filepath.Join(t.TempDir(), "pack")
+	source := &Source{Type: SourceTypeLocalPath, Raw: src, Path: src, Name: "pack"}
+	if _, err := Install(source, dest, InstallOptions{SkipAudit: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, skill, "SKILL.md")); err != nil {
+		t.Errorf("the skill in the folder was not installed: %v", err)
 	}
 }
 

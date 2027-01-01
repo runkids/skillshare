@@ -320,9 +320,10 @@ func TestMergeAgentUpdate(t *testing.T) {
 		}
 		dest = filepath.Join(root, "reviewer.md")
 		update = func() (*InstallResult, error) {
-			discovery, agent := discoverAgent()
-			opts.MergeBase = LoadMetadataOrNew(root).Get("reviewer")
-			return UpdateAgentFromDiscovery(discovery, agent, root, opts)
+			discovery, _ := discoverAgent()
+			store := LoadMetadataOrNew(root)
+			opts.MergeBase = store.Get("reviewer")
+			return UpdateInstalledAgent(discovery, store, root, "reviewer", opts)
 		}
 		return repo, root, dest, update
 	}

@@ -39,7 +39,7 @@ Skill은 `.skillshare/skills/`에 배치됩니다.
 skillshare sync -p
 ```
 
-이 명령은 `.skillshare/skills/`에서 프로젝트 레벨 Target 디렉터리(예: `.claude/skills/`, `.cursor/skills/`)로 심볼릭 링크를 생성합니다.
+이 명령은 `.skillshare/skills/`에서 프로젝트 레벨 Target 디렉터리(예: `.claude/skills/`, `.agents/skills/`)로 심볼릭 링크를 생성합니다.
 
 ### 4단계: 버전 관리에 커밋
 

@@ -19,7 +19,63 @@ const errAgentsEnabled = "agents.enabled is not supported (only skills.enabled)"
 func ValidateConfig(cfg *Config) (warnings []string, err error) {
 	warnings, invalid, err := ValidateConfigForSync(cfg)
 	// A raw config (the dashboard's config save) has not expanded projects into targets yet.
-	return warnings, errors.Join(joinTargetErrors(err, invalid), cfg.ProjectNamingError(cfg.Projects, cfg.Mode), ProjectFilterError(cfg.Projects))
+	return warnings, errors.Join(globalConfigPathError(cfg), joinTargetErrors(err, invalid), cfg.ProjectNamingError(cfg.Projects, cfg.Mode), ProjectFilterError(cfg.Projects))
+}
+
+// GlobalPathError checks a supplied global path before saving it.
+func GlobalPathError(path string) error {
+	if path != "" && !filepath.IsAbs(ExpandPath(path)) {
+		return fmt.Errorf("folder must be an absolute path or start with ~: %s", path)
+	}
+	return nil
+}
+
+// relativeSourceError refuses the global source folders that would be another
+// folder in each directory a command runs in. init saved such paths up to v0.38.9.
+func (c *Config) relativeSourceError(configPath string) error {
+	var relative []string
+	for _, s := range []struct{ key, dir, legacyKey, legacyDir string }{
+		{"sources.skills", c.Sources.Skills, "source", c.Source},
+		{"sources.agents", c.Sources.Agents, "agents_source", c.AgentsSource},
+		{"sources.extras", c.Sources.Extras, "extras_source", c.ExtrasSource},
+	} {
+		if s.dir == "" {
+			s.key, s.dir = s.legacyKey, s.legacyDir
+		}
+		// On Windows a path such as /skills is not absolute, but only its drive can change.
+		if GlobalPathError(s.dir) != nil && !os.IsPathSeparator(s.dir[0]) {
+			relative = append(relative, s.key+": "+s.dir)
+		}
+	}
+	if len(relative) == 0 {
+		return nil
+	}
+	return fmt.Errorf("relative source folder in %s (%s): it would be a different folder wherever you run skillshare; change it to an absolute path or one that starts with ~/", configPath, strings.Join(relative, ", "))
+}
+
+func globalConfigPathError(cfg *Config) error {
+	for name, target := range cfg.Targets {
+		if err := GlobalPathError(target.SkillsConfig().Path); err != nil {
+			return fmt.Errorf("target %q skills: %w", name, err)
+		}
+		if err := GlobalPathError(target.AgentsConfig().Path); err != nil {
+			return fmt.Errorf("target %q agents: %w", name, err)
+		}
+	}
+	for _, extra := range cfg.Extras {
+		if err := GlobalPathError(extra.Source); err != nil {
+			return fmt.Errorf("extra %q source: %w", extra.Name, err)
+		}
+		for _, target := range extra.Targets {
+			if target.Path == "" {
+				return fmt.Errorf("extra %q target: an absolute path is required", extra.Name)
+			}
+			if err := GlobalPathError(target.Path); err != nil {
+				return fmt.Errorf("extra %q target: %w", extra.Name, err)
+			}
+		}
+	}
+	return nil
 }
 
 // ValidateConfigForSync validates a global config for sync, which runs every
@@ -27,6 +83,9 @@ func ValidateConfig(cfg *Config) (warnings []string, err error) {
 // problems, and err holds the problems that stop the whole sync.
 func ValidateConfigForSync(cfg *Config) (warnings []string, invalid map[string]error, err error) {
 	var errs []string
+
+	// A key the reader does not know is ignored silently; name it instead.
+	warnings = append(warnings, cfg.UnknownKeyWarnings()...)
 
 	// Source path validation checks the effective source, including the default
 	// <BaseDir>/skills fallback when source/sources.skills are omitted.

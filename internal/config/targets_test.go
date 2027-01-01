@@ -3,7 +3,9 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -332,14 +334,6 @@ func TestDetectDir_Codex(t *testing.T) {
 	// identifies the tool.
 	if got, want := DetectDir("codex"), normalizeTargetPath("~/.codex"); got != want {
 		t.Errorf("DetectDir(codex) = %q, want %q", got, want)
-	}
-}
-
-func TestMatchesTargetName_CodexMatchesUniversal(t *testing.T) {
-	// A skill with frontmatter `targets: [codex]` must still sync for users who
-	// only have the universal target — both resolve to the same directory.
-	if !MatchesTargetName("codex", "universal") {
-		t.Error("MatchesTargetName(codex, universal) = false, want true")
 	}
 }
 
@@ -703,7 +697,7 @@ func TestTargetInstructions_CustomProjectStaysRelative(t *testing.T) {
 func TestTargetInstructions_CustomOverridesBuiltin(t *testing.T) {
 	tc := TargetConfig{Instructions: &TargetInstructionsConfig{Path: "/elsewhere/NOTES.md"}}
 	got, ok := TargetInstructions("claude", tc, false)
-	if !ok || got != (InstructionsTarget{Path: filepath.Clean("/elsewhere/NOTES.md")}) {
+	if !ok || !reflect.DeepEqual(got, InstructionsTarget{Path: filepath.Clean("/elsewhere/NOTES.md")}) {
 		t.Errorf("override = %+v, %v", got, ok)
 	}
 }
@@ -742,5 +736,289 @@ func TestToolReadsSkills_OMPReadsProjectClaudeSkillsOnly(t *testing.T) {
 	}
 	if ToolReadsSkills("omp", normalizeTargetPath("~/.claude/skills"), "") {
 		t.Error("omp should not read ~/.claude/skills by default")
+	}
+}
+
+func TestForgeCodeHome(t *testing.T) {
+	t.Setenv("FORGE_CONFIG", "")
+	for _, tc := range []struct {
+		name string
+		dirs []string
+		want string
+	}{
+		{"fresh", nil, ".forge"},
+		{"current", []string{".forge"}, ".forge"},
+		{"legacy", []string{"forge"}, "forge"},
+		{"both", []string{".forge", "forge"}, "forge"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			setHome(t, home)
+			for _, dir := range tc.dirs {
+				if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			target, _ := LookupGlobalTarget("forgecode")
+			if want := filepath.Join(home, tc.want, "skills"); target.Path != want {
+				t.Errorf("skills = %q, want %q", target.Path, want)
+			}
+			instructions, _ := LookupInstructions("forgecode", false)
+			if want := filepath.Join(home, tc.want, "AGENTS.md"); instructions.Path != want {
+				t.Errorf("instructions = %q, want %q", instructions.Path, want)
+			}
+		})
+	}
+}
+
+func TestForgeCodeExplicitHome(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	for _, dir := range []string{".forge", "forge"} {
+		if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("FORGE_CONFIG", filepath.Join(home, ".forge"))
+	if moved := movedDefault("forgecode", "~/.forge/skills", true, func(s targetSpec) string { return s.Skills.Global }); moved != "" {
+		t.Errorf("explicit ~/.forge/skills moved to %q", moved)
+	}
+}
+
+func TestXumHome(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		dirs []string
+		want string
+	}{
+		{"fresh", nil, ".xum"},
+		{"not renamed yet", []string{".mux"}, ".mux"},
+		{"renamed", []string{".xum"}, ".xum"},
+		{"both", []string{".mux", ".xum"}, ".xum"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			setHome(t, home)
+			for _, dir := range tc.dirs {
+				if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, name := range []string{"xum", "mux"} {
+				target, _ := LookupGlobalTarget(name)
+				if want := filepath.Join(home, tc.want, "skills"); target.Path != want {
+					t.Errorf("%s skills = %q, want %q", name, target.Path, want)
+				}
+			}
+		})
+	}
+}
+
+func TestLookupProjectTarget_MuxKeepsItsFolder(t *testing.T) {
+	// Checks across scopes look the tool up as xum.
+	if !slices.Contains(RuntimeScanPaths("xum", true), filepath.Join(".mux", "skills")) {
+		t.Error("xum should also read a project's .mux/skills")
+	}
+	// The old name reads what the tool reads.
+	for _, project := range []bool{false, true} {
+		want := RuntimeScanPaths("xum", project)
+		if got := RuntimeScanPaths("mux", project); !slices.Equal(got, want) {
+			t.Errorf("RuntimeScanPaths(mux, %v) = %q, want %q", project, got, want)
+		}
+		if got := TargetScanPaths("mux", TargetConfig{}, project); !slices.Equal(got, TargetScanPaths("xum", TargetConfig{}, project)) {
+			t.Errorf("TargetScanPaths(mux, %v) = %q", project, got)
+		}
+	}
+	for name, want := range map[string]string{"mux": ".mux", "xum": ".xum"} {
+		if target, ok := LookupProjectTarget(name); !ok || target.Path != filepath.Join(want, "skills") {
+			t.Errorf("%s = %+v, want %s/skills", name, target, want)
+		}
+	}
+}
+
+func TestFreebuffPaths(t *testing.T) {
+	if target, ok := LookupProjectTarget("codebuff"); !ok || target.Path != filepath.Join(".agents", "skills") {
+		t.Errorf("codebuff project alias = %+v", target)
+	}
+	t.Setenv("FREEBUFF_CONFIG_DIR", "")
+	if got := DetectDir("freebuff"); got != normalizeTargetPath("~/.config/manicode") {
+		t.Errorf("default detection directory = %q", got)
+	}
+	dir := t.TempDir()
+	t.Setenv("FREEBUFF_CONFIG_DIR", dir)
+	if got := DetectDir("freebuff"); got != dir {
+		t.Errorf("detection directory = %q, want %q", got, dir)
+	}
+	global, ok := LookupInstructions("codebuff", false)
+	if !ok || global.Path != normalizeTargetPath("~/.AGENTS.md") || global.Fallback != normalizeTargetPath("~/.CLAUDE.md") {
+		t.Errorf("global instructions = %+v", global)
+	}
+	if project, ok := LookupInstructions("freebuff", true); !ok || project.Path != "AGENTS.md" {
+		t.Errorf("project instructions = %+v", project)
+	}
+	for _, project := range []bool{false, true} {
+		paths := RuntimeScanPaths("freebuff", project)
+		want := []string{filepath.Join(".claude", "skills"), filepath.Join(".agents", "skills")}
+		if !project {
+			want = []string{normalizeTargetPath("~/.claude/skills"), normalizeTargetPath("~/.agents/skills")}
+		}
+		if !slices.Equal(paths, want) {
+			t.Errorf("project=%t: paths = %v, want %v", project, paths, want)
+		}
+	}
+}
+
+func TestTargetAliasResolution(t *testing.T) {
+	targets := map[string]TargetConfig{"claude": {}, "work@claude": {}, "custom": {}, "cursor": {}}
+	for input, want := range map[string]string{
+		"claude-code": "claude", "work@claude-code": "work@claude",
+		"other@claude-code": "other@claude-code", "custom": "custom",
+		"codex": "codex", "unknown": "unknown",
+	} {
+		if got := ResolveTargetKey(targets, input); got != want {
+			t.Errorf("ResolveTargetKey(%q) = %q, want %q", input, got, want)
+		}
+	}
+	targets["claude-code"] = TargetConfig{}
+	if got := ResolveTargetKey(targets, "claude-code"); got != "claude-code" {
+		t.Errorf("exact configured name lost to %q", got)
+	}
+}
+
+func TestTargetAliasAmbiguousLegacyNames(t *testing.T) {
+	targets := map[string]TargetConfig{"xai": {}, "grok-cli": {}}
+	for _, name := range []string{"grok", "xai", "grok-cli"} {
+		if got := ResolveTargetKey(targets, name); got != name {
+			t.Errorf("ResolveTargetKey(%q) selected %q", name, got)
+		}
+	}
+}
+
+// A project's .github/ exists for workflows in most repositories, so copilot is
+// only found through files Copilot itself reads (issue #1774).
+func TestProjectTargetDetected_CopilotNeedsItsOwnFiles(t *testing.T) {
+	workflows := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(workflows, ".github", "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if DetectProjectTargets(workflows, GroupedProjectTargets())["copilot"].Found {
+		t.Error("copilot found through .github/workflows alone")
+	}
+
+	for _, marker := range []string{".github/copilot-instructions.md", ".github/instructions", ".github/mcp.json", ".github/agents", ".github/hooks", ".github/skills"} {
+		root := t.TempDir()
+		path := filepath.Join(root, filepath.FromSlash(marker))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if marker == ".github/copilot-instructions.md" || marker == ".github/mcp.json" {
+			if err := os.WriteFile(path, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if !DetectProjectTargets(root, GroupedProjectTargets())["copilot"].Found {
+			t.Errorf("copilot not found through %s", marker)
+		}
+	}
+
+	// Other tools' project folders do not mark Copilot.
+	others := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(others, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if DetectProjectTargets(others, GroupedProjectTargets())["copilot"].Found {
+		t.Error("copilot found through .claude/")
+	}
+}
+
+// A project's .codex/ (config.toml, hooks.json) belongs to Codex. init -p used
+// to set up xcode-codex, the assistant inside Xcode, instead (issues #1904, #1774).
+func TestProjectGroupDetected_CodexFindsUniversalNotXcode(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".codex", "config.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	groups := GroupedProjectTargets()
+	matches := DetectProjectTargets(root, groups)
+	var detected []string
+	for _, g := range groups {
+		if matches[g.Name].Found {
+			detected = append(detected, g.Name)
+		}
+	}
+	if !slices.Equal(detected, []string{"universal"}) {
+		t.Errorf("detected %v, want only universal for a .codex/ project", detected)
+	}
+	if !matches["codex"].Found || matches["universal"].SkillsDirExists {
+		t.Errorf("expected Codex marker without an existing shared skills folder")
+	}
+}
+
+// The Xcode assistants never mark a project: .claude/ and .codex/ belong to
+// Claude Code and Codex.
+func TestProjectGroupDetected_XcodeTargetsNeverDetected(t *testing.T) {
+	for _, dir := range []string{".claude", ".codex", ".claude/skills", ".codex/skills"} {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		matches := DetectProjectTargets(root, GroupedProjectTargets())
+		if matches["xcode-claude"].Found || matches["xcode-codex"].Found {
+			t.Errorf("found an Xcode target with only %s/", dir)
+		}
+		if strings.HasPrefix(dir, ".claude") && !matches["claude"].Found {
+			t.Errorf("claude not found through %s/", dir)
+		}
+	}
+}
+
+func TestTargetSpecs_ProjectDetectMetadata(t *testing.T) {
+	specs, err := loadTargetSpecs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]targetSpec{}
+	for _, s := range specs {
+		byName[s.Name] = s
+	}
+	for name, want := range map[string][]string{
+		"codex":        {".codex"},
+		"copilot":      {".github/copilot-instructions.md", ".github/instructions", ".github/agents", ".github/hooks", ".github/mcp.json"},
+		"xcode-codex":  {},
+		"xcode-claude": {},
+	} {
+		got := byName[name].ProjectDetect
+		if got == nil {
+			t.Errorf("%s has no project_detect metadata", name)
+			continue
+		}
+		if !slices.Equal(got, want) && len(got)+len(want) > 0 {
+			t.Errorf("%s project_detect = %v, want %v", name, got, want)
+		}
+	}
+	if byName["claude"].ProjectDetect != nil {
+		t.Errorf("claude project_detect = %v, want none (parent .claude/ still finds it)", byName["claude"].ProjectDetect)
+	}
+}
+
+func TestTargetSpec_ParsesProjectDetect(t *testing.T) {
+	var file targetsFile
+	if err := yaml.Unmarshal([]byte("targets:\n  - name: codex\n    project_detect: [\".codex\"]\n  - name: xcode-codex\n    project_detect: []\n  - name: claude\n"), &file); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got := file.Targets[0].ProjectDetect; !slices.Equal(got, []string{".codex"}) {
+		t.Errorf("codex ProjectDetect = %v", got)
+	}
+	if got := file.Targets[1].ProjectDetect; got == nil || len(got) != 0 {
+		t.Errorf("xcode-codex ProjectDetect = %#v, want declared empty", got)
+	}
+	if got := file.Targets[2].ProjectDetect; got != nil {
+		t.Errorf("claude ProjectDetect = %#v, want nil", got)
 	}
 }

@@ -7,12 +7,14 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
+	"skillshare/internal/utils"
 )
 
 // ExtraRunOptions holds what differs between the callers of RunExtraTargets.
 type ExtraRunOptions struct {
-	DryRun bool
-	Force  bool
+	CheckDir config.ExtraDirectoryCheck
+	DryRun   bool
+	Force    bool
 	// ProjectRoot is passed to the sync; empty in global mode.
 	ProjectRoot string
 	// ResolvePath turns a configured target path into the path to sync.
@@ -22,6 +24,10 @@ type ExtraRunOptions struct {
 	// AgentTargetPaths holds cleaned agents sync target paths. Targets of the
 	// extra named "agents" at these paths are skipped. Nil skips nothing.
 	AgentTargetPaths map[string]bool
+	// Previewed holds the files that a preview named as removed (false) or that an
+	// extra takes over (true), so that extras sharing a folder name each once, as
+	// the real run removes them. Nil names all.
+	Previewed map[string]bool
 }
 
 // AgentTargetPaths returns the cleaned agentPaths, the folders the agents sync
@@ -86,10 +92,16 @@ func RunExtraTargets(extra config.ExtraConfig, sourceDir string, opts ExtraRunOp
 	return run
 }
 
+// leavesToAgents reports whether the agents sync manages the folder at path, so
+// that the extra named "agents" is left out there.
+func (o ExtraRunOptions) leavesToAgents(extra, path string) bool {
+	return extra == config.AgentsExtraName && o.AgentTargetPaths[filepath.Clean(path)]
+}
+
 func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, sourceDir string, opts ExtraRunOptions) ExtraTargetRun {
 	tr := ExtraTargetRun{Target: t, Path: opts.ResolvePath(t.Path), Mode: EffectiveMode(t.Mode)}
 
-	if extra.Name == config.AgentsExtraName && opts.AgentTargetPaths[filepath.Clean(tr.Path)] {
+	if opts.leavesToAgents(extra.Name, tr.Path) {
 		tr.SkippedBy = config.AgentsExtraName
 		return tr
 	}
@@ -107,7 +119,7 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 		}
 	}
 
-	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot})
+	tr.Result, tr.Err = SyncExtraTarget(extra, t, sourceDir, tr.Path, tr.Mode, spec, ExtraSyncOptions{CheckDir: opts.CheckDir, DryRun: opts.DryRun, Force: opts.Force, ProjectRoot: opts.ProjectRoot, ResolvePath: opts.ResolvePath, previewed: opts.Previewed})
 	tr.Mode = ExtraTargetMode(tr.Mode, extra.File != "")
 	return tr
 }
@@ -115,11 +127,24 @@ func runExtraTarget(extra config.ExtraConfig, t config.ExtraTargetConfig, source
 // SyncExtraTarget syncs one target of an extra. Single-file extras (file:)
 // sync just that file to <target>/<as or file>; others sync the directory.
 func SyncExtraTarget(extra config.ExtraConfig, target config.ExtraTargetConfig, sourceDir, targetPath, mode string, spec *ExtensionSpec, opts ExtraSyncOptions) (*ExtraResult, error) {
+	if opts.CheckDir != nil {
+		replaceDir := extra.File == "" && mode == "symlink" && opts.Force && !utils.IsSymlinkOrJunction(targetPath)
+		if err := opts.CheckDir(extra.Name, targetPath, replaceDir); err != nil {
+			return nil, err
+		}
+		opts.extraName = extra.Name
+	}
 	if extra.File == "" {
 		return syncExtraDir(sourceDir, targetPath, mode, target, spec, opts)
 	}
 	if spec != nil {
 		return nil, fmt.Errorf("extensions are not supported for single-file extras")
 	}
-	return SyncExtraFile(NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode), opts.DryRun, opts.ProjectRoot)
+	f := NewExtraFile(sourceDir, extra.File, targetPath, target.As, mode)
+	f = f.WithSiblings(extra, opts.ResolvePath)
+	result, err := SyncExtraFile(f, opts.DryRun, opts.ProjectRoot)
+	if err == nil && opts.DryRun {
+		claimPreviewedFile(f, result, opts.previewed)
+	}
+	return result, err
 }

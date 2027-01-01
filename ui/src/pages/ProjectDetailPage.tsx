@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Folders, Plug, RefreshCw, Webhook } from 'lucide-react';
 import { hooksApi, type HookInventory } from '../api/hooks';
-import { api, type ProjectList, type ProjectResource } from '../api/client';
-import { mcpApi, mcpTargets } from '../api/mcp';
+import { api, ApiError, type ProjectList, type ProjectResource } from '../api/client';
+import { mcpApi, mcpTargets, projectMCPClients } from '../api/mcp';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
@@ -146,6 +146,7 @@ function ProjectEditor({
   const [draft, setDraft] = useState(saved);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [sourceUnavailable, setSourceUnavailable] = useState('');
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -221,6 +222,7 @@ function ProjectEditor({
         project,
         { mcp: Boolean(mcpEntry), hooks: Boolean(hooksEntry) },
         alsoShared,
+        sourceUnavailable !== '',
       );
       refresh();
       if (sharedStays) {
@@ -233,7 +235,9 @@ function ProjectEditor({
       toast(t('projects.removed', { name: project.name }), 'success');
       void navigate('/projects');
     } catch (e) {
-      toast((e as Error).message, 'error');
+      if (e instanceof ApiError && e.code === 'source_unavailable')
+        setSourceUnavailable(String(e.params?.path));
+      else toast((e as Error).message, 'error');
       setBusy(false);
     }
   };
@@ -251,7 +255,7 @@ function ProjectEditor({
   const manageMCP = async () => {
     setBusy(true);
     try {
-      const clients = mcpTargets.filter((x) => project.targets.includes(x));
+      const clients = projectMCPClients(project.targets);
       await mcpApi.save({
         project: project.path,
         settings: { targets: clients.length > 0 ? clients : undefined },
@@ -282,7 +286,7 @@ function ProjectEditor({
   );
 
   return (
-    <div className="animate-page-in">
+    <div className="ss-map-host animate-page-in">
       <PageHeader
         crumbs={[{ label: t('projects.title'), to: '/projects' }, { label: project.name }]}
         title={project.name}
@@ -310,7 +314,13 @@ function ProjectEditor({
                 {t('analyze.open')}
               </Link>
             )}
-            <Button variant="ghost" onClick={() => setRemoving(true)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSourceUnavailable('');
+                setRemoving(true);
+              }}
+            >
               {t('projects.remove')}
             </Button>
             {!OTHER_TABS.includes(tab) && (
@@ -463,6 +473,7 @@ function ProjectEditor({
           project={project}
           keeps={{ mcp: Boolean(mcpEntry), hooks: Boolean(hooksEntry) }}
           loading={busy}
+          unavailable={sourceUnavailable}
           onCancel={() => setRemoving(false)}
           onConfirm={(alsoShared) => void remove(alsoShared)}
         />

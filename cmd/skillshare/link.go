@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"skillshare/internal/config"
 	"skillshare/internal/oplog"
+	"skillshare/internal/projects"
 	"skillshare/internal/sourcelink"
 	"skillshare/internal/trash"
 	"skillshare/internal/ui"
@@ -19,14 +21,16 @@ import (
 
 // linkScope is what link and unlink need from the global or project config.
 type linkScope struct {
-	global     bool
-	source     string
-	targets    []string // skills paths of the active sync targets
-	trashDir   string
-	configPath string // oplog location
-	follow     bool   // follow_source_links
-	enable     func() error
-	flags      string // appended to suggested commands
+	source       string
+	targets      []string // skills paths of the active sync targets
+	trashDir     string
+	configPath   string // oplog location
+	follow       bool   // follow_source_links
+	enable       func() error
+	ignoreLink   func(name string) (string, error)
+	unignoreLink func(name string) error
+	flags        string // appended to suggested commands
+	release      func() // gives the project back to other commands
 }
 
 // splitLinkArgs separates the mode flags from the command's own arguments.
@@ -53,7 +57,8 @@ func linkConfigPath(mode runMode) string {
 }
 
 // loadLinkScope loads, and in project mode initializes, the config. Callers
-// check their arguments first, so a usage error leaves a fresh folder alone.
+// check their arguments first, so a usage error leaves a fresh folder alone,
+// and call release when they are done.
 func loadLinkScope(mode runMode) (*linkScope, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -63,26 +68,17 @@ func loadLinkScope(mode runMode) (*linkScope, error) {
 	applyModeLabel(mode)
 
 	if mode == modeProject {
-		if err := ensureProjectConfig(cwd); err != nil {
+		release, err := lockProjectChange(cwd, false, false)
+		if err != nil {
 			return nil, err
 		}
-		cfg, err := config.LoadProject(cwd)
+		scope, err := loadProjectLinkScope(cwd)
 		if err != nil {
-			return nil, fmt.Errorf("failed to load project config: %w", err)
+			release()
+			return nil, err
 		}
-		resolved, _ := config.ResolveValidProjectTargets(cwd, cfg)
-		return &linkScope{
-			source:     cfg.EffectiveSkillsSource(cwd),
-			targets:    config.SkillsTargetPaths(resolved),
-			trashDir:   trash.ProjectTrashDir(cwd),
-			configPath: config.ProjectConfigPath(cwd),
-			follow:     cfg.FollowSourceLinks,
-			enable: func() error {
-				cfg.FollowSourceLinks = true
-				return cfg.Save(cwd)
-			},
-			flags: " --project",
-		}, nil
+		scope.release = release
+		return scope, nil
 	}
 
 	cfg, err := config.Load()
@@ -90,7 +86,6 @@ func loadLinkScope(mode runMode) (*linkScope, error) {
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 	return &linkScope{
-		global:     true,
 		source:     cfg.EffectiveSkillsSource(),
 		targets:    config.SkillsTargetPaths(cfg.Targets),
 		trashDir:   trash.TrashDir(),
@@ -100,6 +95,37 @@ func loadLinkScope(mode runMode) (*linkScope, error) {
 			cfg.FollowSourceLinks = true
 			return cfg.Save()
 		},
+		release: func() {},
+	}, nil
+}
+
+func loadProjectLinkScope(cwd string) (*linkScope, error) {
+	if err := ensureProjectConfig(cwd); err != nil {
+		return nil, err
+	}
+	cfg, err := config.LoadProject(cwd)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load project config: %w", err)
+	}
+	resolved, _ := config.ResolveValidProjectTargets(cwd, cfg)
+	source := cfg.EffectiveSkillsSource(cwd)
+	return &linkScope{
+		source:     source,
+		targets:    config.SkillsTargetPaths(resolved),
+		trashDir:   trash.ProjectTrashDir(cwd),
+		configPath: config.ProjectConfigPath(cwd),
+		follow:     cfg.FollowSourceLinks,
+		enable: func() error {
+			cfg.FollowSourceLinks = true
+			return cfg.Save(cwd)
+		},
+		ignoreLink: func(name string) (string, error) {
+			return config.IgnoreProjectSourceLink(cwd, source, name)
+		},
+		unignoreLink: func(name string) error {
+			return config.UnignoreProjectSourceLink(cwd, source, name, cfg)
+		},
+		flags: " --project",
 	}, nil
 }
 
@@ -150,8 +176,12 @@ func cmdLink(args []string) error {
 	}
 	scope, err := loadLinkScope(mode)
 	if err != nil {
+		if errors.Is(err, projects.ErrBusy) {
+			logLinkOp(linkConfigPath(mode), "link", map[string]any{"name": name, "target": path}, start, statusFromErr(err), err)
+		}
 		return err
 	}
+	defer scope.release()
 
 	res, err := sourcelink.Create(scope.source, scope.targets, path, name)
 	if err == nil && enable && !scope.follow {
@@ -162,12 +192,30 @@ func cmdLink(args []string) error {
 			err = fmt.Errorf("failed to enable follow_source_links: %w", err)
 		}
 	}
-	logLinkOp(scope.configPath, "link", map[string]any{"name": name, "target": path}, start, statusFromErr(err), err)
 	if err != nil {
+		logLinkOp(scope.configPath, "link", map[string]any{"name": name, "target": path}, start, statusFromErr(err), err)
 		return fmt.Errorf("cannot link %s: %w", path, err)
 	}
 	linkName := filepath.Base(res.Path)
+	status := "ok"
+	var opErr error
+	var gitignorePath string
+	if scope.ignoreLink != nil {
+		var igErr error
+		gitignorePath, igErr = scope.ignoreLink(linkName)
+		if igErr != nil {
+			status = "partial"
+			opErr = fmt.Errorf("Linked, but .gitignore may not protect this link: %w", igErr)
+		}
+	}
+	logLinkOp(scope.configPath, "link", map[string]any{"name": name, "target": path}, start, status, opErr)
 	fmt.Printf("%s Linked %s %s\n", ui.StyledMark(ui.MarkOK), linkName, ui.DimText("→ "+utils.FoldHomePath(res.Target)+" · "+res.Kind))
+	if gitignorePath != "" {
+		fmt.Printf("%s Ignored %s in %s\n", ui.StyledMark(ui.MarkOK), linkName, ui.DimText(utils.FoldHomePath(gitignorePath)))
+	}
+	if opErr != nil {
+		ui.Warning("%v", opErr)
+	}
 	if res.Warning != "" {
 		ui.Warning("%s; skillshare update cannot pull it", res.Warning)
 	}
@@ -195,50 +243,51 @@ func cmdUnlink(args []string) error {
 		return err
 	}
 
-	var name string
-	options := true
-	for _, arg := range rest {
-		switch {
-		case options && arg == "--":
-			options = false
-		case options && (arg == "--help" || arg == "-h"):
-			printUnlinkHelp()
-			return nil
-		case options && strings.HasPrefix(arg, "-"):
-			return fmt.Errorf("unknown option: %s", arg)
-		case name != "":
-			return fmt.Errorf("unexpected argument: %s", arg)
-		default:
-			name = arg
-		}
-	}
-	if name == "" {
-		printUnlinkHelp()
-		return fmt.Errorf("link name is required")
-	}
-	scope, err := loadLinkScope(mode)
+	name, err := parseSingleName(rest, "link", printUnlinkHelp)
 	if err != nil {
 		return err
 	}
+	scope, err := loadLinkScope(mode)
+	if err != nil {
+		if errors.Is(err, projects.ErrBusy) {
+			logLinkOp(linkConfigPath(mode), "unlink", map[string]any{"name": name}, start, statusFromErr(err), err)
+		}
+		return err
+	}
+	defer scope.release()
 
 	opArgs := map[string]any{"name": name}
-	res, err := uninstall.Unlink(scope.source, scope.trashDir, name, scope.global)
+	res, err := uninstall.Unlink(scope.source, scope.trashDir, name)
 	if err != nil {
 		logLinkOp(scope.configPath, "unlink", opArgs, start, statusFromErr(err), err)
 		return fmt.Errorf("cannot unlink %s: %w", name, err)
 	}
-	name = strings.TrimRight(name, `/\`)
+	name = res.Name
+	opArgs["name"] = name
 	status := "ok"
+	var warnings []string
 	if res.MetadataErr != nil {
-		status = "partial"
-		err = fmt.Errorf("Unlinked, but could not update metadata: %w", res.MetadataErr)
-		ui.Warning("%v", err)
+		msg := fmt.Sprintf("Unlinked, but could not update metadata: %v", res.MetadataErr)
+		warnings = append(warnings, msg)
+		ui.Warning("%s", msg)
 	}
-	logLinkOp(scope.configPath, "unlink", opArgs, start, status, err)
+	if scope.unignoreLink != nil {
+		if igErr := scope.unignoreLink(name); igErr != nil {
+			msg := fmt.Sprintf("Unlinked, but could not update .gitignore: %v", igErr)
+			warnings = append(warnings, msg)
+			ui.Warning("%s", msg)
+		}
+	}
+	var opErr error
+	if len(warnings) > 0 {
+		status = "partial"
+		opErr = errors.New(strings.Join(warnings, "; "))
+	}
+	logLinkOp(scope.configPath, "unlink", opArgs, start, status, opErr)
 	fmt.Printf("%s Unlinked %s %s\n", ui.StyledMark(ui.MarkOK), name, ui.DimText("→ trash, kept 7 days; its target is untouched"))
 	ui.Next(
 		"skillshare sync"+scope.flags, "remove its skills from your targets",
-		"skillshare trash restore "+name+scope.flags, "undo",
+		trashRestoreCommand(name, scope.flags), "undo",
 	)
 	return nil
 }
@@ -253,7 +302,7 @@ func logLinkOp(cfgPath, op string, args map[string]any, start time.Time, status 
 }
 
 func printLinkHelp() {
-	printHelp("skillshare link <path> [options]", "Link a folder, such as your own skills checkout, directly under the skills source.\nWith follow_source_links on, skillshare lists and syncs the skills inside it.\nThe link is refused when the folder is the source or a parent of it, sits\ninside the source, overlaps a sync target, or is not a directory.\nOn Windows a junction is created, or a directory symlink when that fails.",
+	printHelp("skillshare link <path> [options]", "Link a folder, such as your own skills checkout, directly under the skills source.\nWith follow_source_links on, skillshare lists and syncs the skills inside it.\nFor a source inside the project, link -p adds a managed .gitignore rule.\nGit still tracks previously committed links until you untrack them.\nThe link is refused when the folder is the source or a parent of it, sits\ninside the source, overlaps a sync target, or is not a directory.\nOn Windows a junction is created, or a directory symlink when that fails.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"--name <name>", "Link name in the source (default: _<folder name>)"},
 			{"--enable", "Also set follow_source_links: true"},
@@ -271,7 +320,7 @@ func printLinkHelp() {
 }
 
 func printUnlinkHelp() {
-	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nIn global mode it also removes the tracked-repository record kept for that name.",
+	printHelp("skillshare unlink <name> [options]", "Remove a link created by skillshare link, or any first-level link in the\nskills source. Only the link moves to trash; the folder it points at is kept.\nThe leading _ prefix is optional when _<name> is a link and no exact entry\nexists. It also forgets the install records, audit acceptances and target\noverrides kept under that name. In project mode it removes the link's managed\n.gitignore entry while keeping config.yaml entries and lockfile pins, so\ninstall -p can install a missing skill again.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-p, --project", "Use project-level config in current directory"},
 			{"-g, --global", "Use global config (~/.config/skillshare)"},
@@ -279,6 +328,7 @@ func printUnlinkHelp() {
 		}},
 		helpExamples(
 			helpRow{"skillshare unlink _my-skills", "Remove the link"},
+			helpRow{"skillshare unlink my-skills", "Remove _my-skills (leading _ optional)"},
 			helpRow{"skillshare unlink _team -p", "Remove a project source link"},
 			helpRow{"skillshare unlink -- -local", "Remove a link whose name starts with -"},
 		),

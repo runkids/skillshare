@@ -16,9 +16,11 @@ import (
 // skill outside any tracked repo, and returns the copy-mode target path.
 func prefixedFixture(t *testing.T, sb *testutil.Sandbox) string {
 	t.Helper()
+	grMkdir(t, filepath.Join(sb.SourcePath, "_emil-design", ".git"))
 	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{
 		"SKILL.md": "---\nname: prototype\ndescription: Emil\n---\n# Emil prototype",
 	})
+	grMkdir(t, filepath.Join(sb.SourcePath, "_mattpocock-skills", ".git"))
 	sb.CreateNestedSkill("_mattpocock-skills/skills/engineering/prototype", map[string]string{
 		"SKILL.md": "---\nname: prototype\ndescription: Matt\n---\n# Matt prototype",
 	})
@@ -97,7 +99,9 @@ func TestSync_TargetNamingPrefixed_KeepsSkillNamedApartFromItsFolder(t *testing.
 	defer sb.Cleanup()
 	// A tracked repo that is itself a skill lives in _ooux, so its name: never
 	// matches the folder.
+	grMkdir(t, filepath.Join(sb.SourcePath, "_ooux", ".git"))
 	sb.CreateSkill("_ooux", map[string]string{"SKILL.md": "---\nname: ooux\n---\n# OOUX"})
+	grMkdir(t, filepath.Join(sb.SourcePath, "_vercel", ".git"))
 	sb.CreateNestedSkill("_vercel/skills/react-best-practices", map[string]string{
 		"SKILL.md": "---\nname: vercel-react-best-practices\n---\n# React",
 	})
@@ -171,6 +175,7 @@ func TestSync_TargetNamingPrefixed_SwitchesRenameInPlace(t *testing.T) {
 func TestSync_TargetNamingPrefixed_StandardToPrefixedRenamesAndRewritesName(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	grMkdir(t, filepath.Join(sb.SourcePath, "_emil-design", ".git"))
 	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{
 		"SKILL.md": "---\nname: prototype\n---\n# Emil prototype",
 	})
@@ -198,6 +203,7 @@ func TestSync_TargetNamingPrefixed_StandardToPrefixedRenamesAndRewritesName(t *t
 func TestSync_TargetNamingPrefixed_MigratesManifestWithoutNamingRecords(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	grMkdir(t, filepath.Join(sb.SourcePath, "_emil-design", ".git"))
 	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{
 		"SKILL.md": "---\nname: prototype\n---\n# Emil prototype",
 	})
@@ -287,7 +293,9 @@ func TestSync_TargetNamingPrefixed_ProjectMode(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	projectRoot := sb.SetupProjectDir("claude")
+	grMkdir(t, filepath.Join(projectRoot, ".skillshare", "skills", "_emil-design", ".git"))
 	sb.CreateProjectSkill(projectRoot, "_emil-design/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# Emil"})
+	grMkdir(t, filepath.Join(projectRoot, ".skillshare", "skills", "_mattpocock-skills", ".git"))
 	sb.CreateProjectSkill(projectRoot, "_mattpocock-skills/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# Matt"})
 	sb.WriteProjectConfig(projectRoot, `target_naming: prefixed
 targets:
@@ -308,6 +316,7 @@ func TestDiff_TargetNamingChange_ReportsRename(t *testing.T) {
 		t.Run(tc.mode, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
+			grMkdir(t, filepath.Join(sb.SourcePath, "_emil-design", ".git"))
 			sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{
 				"SKILL.md": "---\nname: prototype\n---\n# Emil prototype",
 			})
@@ -362,6 +371,7 @@ func TestSync_TargetNamingPrefixed_ReportsCollisionsOnlyThePrefixCreates(t *test
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	// Different names, but _a's b-c becomes a-b-c, the local skill's name.
+	grMkdir(t, filepath.Join(sb.SourcePath, "_a", ".git"))
 	sb.CreateNestedSkill("_a/b-c", map[string]string{"SKILL.md": "---\nname: b-c\n---\n# A"})
 	sb.CreateSkill("a-b-c", map[string]string{"SKILL.md": "---\nname: a-b-c\n---\n# Local"})
 	targetPath := sb.CreateTarget("claude")
@@ -381,6 +391,7 @@ func TestSync_TargetNamingPrefixed_CollisionHintStaysWhenSourceAlreadyHasDuplica
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	// Two ordinary skills already share a name; the tracked skill joins them once prefixed.
+	grMkdir(t, filepath.Join(sb.SourcePath, "_alpha", ".git"))
 	sb.CreateNestedSkill("_alpha/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# A"})
 	sb.CreateSkill("alpha-prototype", map[string]string{"SKILL.md": "---\nname: alpha-prototype\n---\n# One"})
 	sb.CreateNestedSkill("team/alpha-prototype", map[string]string{"SKILL.md": "---\nname: alpha-prototype\n---\n# Two"})
@@ -398,6 +409,7 @@ func TestSync_TargetNamingPrefixed_CollisionPrintsBothHintsAcrossTargets(t *test
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	// On the prefixed target the tracked skill joins the clash; on the standard one only the ordinary pair clashes.
+	grMkdir(t, filepath.Join(sb.SourcePath, "_alpha", ".git"))
 	sb.CreateNestedSkill("_alpha/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# A"})
 	sb.CreateSkill("alpha-prototype", map[string]string{"SKILL.md": "---\nname: alpha-prototype\n---\n# One"})
 	sb.CreateNestedSkill("team/alpha-prototype", map[string]string{"SKILL.md": "---\nname: alpha-prototype\n---\n# Two"})
@@ -424,6 +436,7 @@ func TestSync_TargetNamingPrefixed_SameRepoDuplicateStillOffersFilters(t *testin
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	// Re-tracking cannot separate two skills of one repo, so filters must be offered.
+	grMkdir(t, filepath.Join(sb.SourcePath, "_repo", ".git"))
 	sb.CreateNestedSkill("_repo/a/dup", map[string]string{"SKILL.md": "---\nname: dup\n---\n# A"})
 	sb.CreateNestedSkill("_repo/b/dup", map[string]string{"SKILL.md": "---\nname: dup\n---\n# B"})
 	writeNamingConfig(sb, sb.CreateTarget("claude"), "prefixed", "copy")
@@ -449,6 +462,7 @@ func TestSync_TargetNamingPrefixed_FromMergeFlatPrunesLinksAndCopies(t *testing.
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 	targetPath := prefixedFixture(t, sb)
+	grMkdir(t, filepath.Join(sb.SourcePath, "_bmad", ".git"))
 	sb.CreateNestedSkill("_bmad/skills/bmad-ux", map[string]string{"SKILL.md": "---\nname: bmad-ux\n---\n# UX"})
 	writeNamingConfig(sb, targetPath, "flat", "merge")
 	sb.RunCLI("sync").AssertSuccess(t)
@@ -488,6 +502,7 @@ func TestTarget_SetModeAndNamingInOneCommand(t *testing.T) {
 func TestSync_TargetNamingPrefixed_FromMergeKeepsLinkWhenLocalSkillTakesNewName(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	grMkdir(t, filepath.Join(sb.SourcePath, "_bmad", ".git"))
 	sb.CreateNestedSkill("_bmad/skills/ux", map[string]string{"SKILL.md": "---\nname: ux\n---\n# UX"})
 	targetPath := sb.CreateTarget("claude")
 	writeNamingConfig(sb, targetPath, "flat", "merge")
@@ -517,6 +532,7 @@ func TestDiff_LocalFolderOnNewName_ReportsKeptLegacyEntry(t *testing.T) {
 		t.Run(tc.mode, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
+			grMkdir(t, filepath.Join(sb.SourcePath, "_emil-design", ".git"))
 			sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{
 				"SKILL.md": "---\nname: prototype\n---\n# Emil prototype",
 			})
@@ -547,6 +563,7 @@ func TestDiff_LocalFolderOnNewName_ReportsKeptLegacyEntry(t *testing.T) {
 func TestSync_TargetNamingPrefixed_LeavesUnmanagedLinkAlone(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	grMkdir(t, filepath.Join(sb.SourcePath, "_bmad", ".git"))
 	sb.CreateNestedSkill("_bmad/skills/ux", map[string]string{"SKILL.md": "---\nname: ux\n---\n# UX"})
 	targetPath := sb.CreateTarget("claude")
 	// The user's own link, under the flat name, with no manifest record.
@@ -599,6 +616,7 @@ func diffJSONActions(t *testing.T, sb *testutil.Sandbox) map[string]string {
 func TestDiff_KeptOnlyTargetIsCountedInSummary(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	grMkdir(t, filepath.Join(sb.SourcePath, "_emil-design", ".git"))
 	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# Emil"})
 	claude := sb.CreateTarget("claude")
 	cursor := sb.CreateTarget("cursor")
@@ -620,11 +638,13 @@ targets:
 }
 
 // A merge-made link renamed by a copy-mode migration points at the source,
-// so the rename has no file changes to show, and a dry run copies to the new name.
-func TestDiff_RenamedMergeLinkShowsNoFileChanges(t *testing.T) {
+// so only the name: rewrite shows as a file change, and a dry run copies to the
+// new name.
+func TestDiff_RenamedMergeLinkShowsOnlyNameChange(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
-	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# Emil"})
+	grMkdir(t, filepath.Join(sb.SourcePath, "_emil-design", ".git"))
+	sb.CreateNestedSkill("_emil-design/skills/prototype", map[string]string{"SKILL.md": "---\nname: prototype\n---\n# Emil", "notes.md": "same"})
 	targetPath := sb.CreateTarget("claude")
 	writeNamingConfig(sb, targetPath, "flat", "merge")
 	sb.RunCLI("sync").AssertSuccess(t)
@@ -633,12 +653,73 @@ func TestDiff_RenamedMergeLinkShowsNoFileChanges(t *testing.T) {
 	result := sb.RunCLI("diff", "--no-tui")
 	result.AssertSuccess(t)
 	result.AssertRowContains(t, "Renamed", "emil-design-prototype")
-	result.AssertOutputNotContains(t, "bytes")
+	// The link stands for its folder: only the name: rewrite is a change.
+	result.AssertOutputContains(t, "~ SKILL.md (30 → 42 bytes)")
+	if n := strings.Count(result.Stdout, " bytes)"); n != 1 {
+		t.Errorf("expected only SKILL.md to change, got %d files:\n%s", n, result.Stdout)
+	}
 
 	dryRun := sb.RunCLI("sync", "--dry-run")
 	dryRun.AssertSuccess(t)
-	dryRun.AssertAnyOutputContains(t, "-> "+filepath.Join(targetPath, "emil-design-prototype"))
+	source := filepath.Join(sb.SourcePath, "_emil-design", "skills", "prototype")
+	dryRun.AssertAnyOutputContains(t, "Would copy: "+source+" -> "+filepath.Join(targetPath, "emil-design-prototype")+"\n")
 	if out := dryRun.Stdout + dryRun.Stderr; strings.Contains(out, "-> "+filepath.Join(targetPath, "_emil-design__skills__prototype")+"\n") {
 		t.Errorf("dry run copies to the old name:\n%s", out)
 	}
+}
+
+func TestSync_TargetNamingPrefixedToFlat_DifferentFolder(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateSkill("notes", map[string]string{"SKILL.md": "---\nname: diary\ndescription: Notes\n---\n"})
+	target := sb.CreateTarget("claude")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	assertEntries(t, sb, target, "diary")
+
+	writeNamingConfig(sb, target, "flat", "copy")
+	for cmd, want := range map[string]string{"status": "1 copied", "doctor": "1 managed"} {
+		result := sb.RunCLI(cmd)
+		result.AssertOutputContains(t, want)
+		result.AssertOutputNotContains(t, "not synced")
+	}
+	sb.RunCLI("sync", "--dry-run").AssertAnyOutputContains(t, "diary -> notes")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := filterVisible(sb.ListDir(target)); strings.Join(got, ",") != "notes" {
+		t.Fatalf("target entries = %v, want only notes", got)
+	}
+}
+
+func TestSync_TargetNamingPrefixedToFlatOutsideRepo(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.CreateNestedSkill("red/notes", map[string]string{"SKILL.md": "---\nname: notes\ndescription: Notes\n---\n# Notes"})
+	target := sb.CreateTarget("claude")
+	writeNamingConfig(sb, target, "prefixed", "copy")
+	sb.RunCLI("sync").AssertSuccess(t)
+	assertEntries(t, sb, target, "notes")
+
+	writeNamingConfig(sb, target, "flat", "copy")
+	preview := sb.RunCLI("sync", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "Would rename managed target entry: notes -> red__notes")
+	sb.RunCLI("sync").AssertSuccess(t)
+	if got := filterVisible(sb.ListDir(target)); len(got) != 1 || got[0] != "red__notes" {
+		t.Fatalf("after flat: entries = %v, want only red__notes", got)
+	}
+}
+
+func TestSync_TrackedRootsSharedNameAdvice(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for _, repo := range []string{"_tools", "_extras"} {
+		dir := sb.CreateSkill(repo, map[string]string{"SKILL.md": "---\nname: pr\n---\n# PR"})
+		sb.WriteFile(filepath.Join(dir, ".git", "HEAD"), "ref: refs/heads/main\n")
+	}
+	writeNamingConfig(sb, sb.CreateTarget("claude"), "standard", "merge")
+	result := sb.RunCLI("sync")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "include/exclude filters")
+	result.AssertOutputContains(t, "prefixed naming in copy mode")
+	result.AssertOutputNotContains(t, "Rename one of them")
 }

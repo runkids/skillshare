@@ -39,7 +39,7 @@ Targets                        skills                 agents
 
 Extras
   rules     ~/.claude/rules     2 files · merge
-  rules     ~/.cursor/rules     2 files · merge
+  rules     ~/shared/rules     2 files · merge
   commands  ~/.claude/commands  1 file · merge
   team      ~/.codex            1 file · symlink
   team      ~/.claude           1 file · import
@@ -110,7 +110,7 @@ Extras
 
 ### Version
 
-CLI と skill のバージョンを表示します。新しい skill がリリースされている場合は、更新方法を示す行が加わります。`.skillignore` で skill が無効になっていて sync がどの target にも配置しない場合は、有効にする方法を示す行が加わります。（global mode のみ）
+CLI と skill のバージョンを表示します。新しい skill がリリースされている場合は、更新方法を示す行が加わります。`.skillignore` で skill が無効になっていて sync が symlink mode 以外のどの target にも配置しない場合は、有効にする方法を示す行が加わります。（global mode のみ）
 
 ## オプション
 
@@ -181,6 +181,8 @@ skillshare status --json
 Target の `warning` は、copy 以外の mode での `prefixed` naming などの設定エラーや、symlink mode のエージェントルーティング制限を示します。対処方法も表示します。
 
 `targets` または `agents.targets` の target には `filter_warnings` が付くことがあります。`sync` がその target について報告する include/exclude の問題で、source のどれにも一致しない include フィルター、または include フィルターが選んだものをすべて除外する exclude フィルターです。テキスト出力では targets 表の下に表示されます。フィルターを無視する symlink mode と、source を完全に読み取れなかった場合は含まれません。`include` と `*` だけの `exclude` の組み合わせは sync がスキップする無効な設定で、mode にかかわらず `invalid config, sync skips this target: ...` としてここに表示されます。
+
+`agents.targets` の target には、agent 用 extension を読み込めない理由を示す `extension_error` が付くことがあります。読み込めるようになるまで、その agent の `sync` は失敗します。テキスト出力では targets 表の下に表示されます。
 
 git status を読み取れない tracked repo は `"status": "unknown"` となり、`message` にエラーが入ります。この場合 `dirty` は false で、意味を持ちません。
 

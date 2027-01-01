@@ -135,6 +135,30 @@ describe('Add target dialog', () => {
     );
   });
 
+  it('refuses a name the CLI could not use, and suggests one it can', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <AddTargetDialog
+            available={available}
+            existing={['claude']}
+            onClose={vi.fn()}
+            onAdded={vi.fn()}
+          />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Another account/ }));
+    await user.type(screen.getByLabelText('Config folder'), '~/-claude.work');
+    const name = screen.getByLabelText('Name');
+    expect(name).toHaveValue('claude-work');
+    await user.clear(name);
+    await user.type(name, '-work');
+    expect(name).toHaveAccessibleDescription(/Start with a letter/);
+    expect(screen.getByRole('button', { name: 'Add -work' })).toBeDisabled();
+  });
+
   // Muse reads $XDG_CONFIG_HOME/muse, so its folder is named muse and the name comes from above it.
   it('names a Muse account after the folder that holds its muse folder', async () => {
     const user = userEvent.setup();
@@ -159,6 +183,36 @@ describe('Add target dialog', () => {
     await user.type(screen.getByLabelText('Config folder'), '~/.muse-work/muse');
     expect(screen.getByLabelText('Name')).toHaveValue('muse-work');
     expect(screen.getByText('~/.muse-work/muse/skills')).toBeInTheDocument();
+  });
+
+  // OMP keeps plugins per named profile, so another folder would leave the account without them.
+  it('suggests a named profile folder for an OMP account', async () => {
+    const user = userEvent.setup();
+    const omp = {
+      name: 'omp',
+      path: '/home/me/.omp/agent/skills',
+      configDir: '/home/me/.omp/agent',
+      installed: true,
+      detected: false,
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <AddTargetDialog
+            available={[...available, omp]}
+            existing={[]}
+            onClose={vi.fn()}
+            onAdded={vi.fn()}
+          />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Another account/ }));
+    await user.click(screen.getByRole('radio', { name: 'omp' }));
+    expect(screen.getByLabelText('Config folder')).toHaveAttribute(
+      'placeholder',
+      '~/.omp/profiles/work/agent',
+    );
   });
 
   // Muse reads plugins from $XDG_DATA_HOME/muse, which an account only has when given that folder.
@@ -220,7 +274,7 @@ describe('Add target dialog', () => {
     expect(screen.getByRole('button', { name: 'Add claude-work' })).toBeDisabled();
     await user.clear(screen.getByLabelText('Executable'));
     await user.type(screen.getByLabelText('Executable'), 'claude-beta');
-    expect(screen.getByText('claude-beta')).toBeInTheDocument();
+    expect(screen.getByLabelText('Executable')).toHaveValue('claude-beta');
     await user.click(screen.getByRole('button', { name: 'Add claude-work' }));
     await waitFor(() =>
       expect(api.addAgentConfigDir).toHaveBeenCalledWith(

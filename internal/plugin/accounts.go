@@ -21,12 +21,20 @@ type Account struct {
 }
 
 // accountEnv names, for each Agent whose plugins follow its config directory, the
-// environment variable that points its CLI at another one. Only these Agents have accounts.
+// environment variable that points its CLI at another one. OMP profiles use OMP_PROFILE instead.
 var accountEnv = map[string]string{"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME", "opencode": "OPENCODE_CONFIG_DIR", "pi": "PI_CODING_AGENT_DIR"}
 
-// piForkEnv are the variables Pi forks read before PI_CODING_AGENT_DIR (senpi, and omo
+// PiForkEnv are the variables Pi forks read before PI_CODING_AGENT_DIR (senpi, and omo
 // built on it). One left in the user's environment would win over the account's directory.
-var piForkEnv = []string{"SENPI_CODING_AGENT_DIR", "OMO_CODING_AGENT_DIR"}
+var PiForkEnv = []string{"SENPI_CODING_AGENT_DIR", "OMO_CODING_AGENT_DIR"}
+
+// ompProfile is the named OMP profile a config_dir belongs to, if any.
+func (a Account) ompProfile() (string, bool) {
+	if a.Agent != "omp" {
+		return "", false
+	}
+	return OMPProfile(a.Dir)
+}
 
 // env points an account's CLI at the account's directory.
 func (a Account) env() []string {
@@ -35,9 +43,12 @@ func (a Account) env() []string {
 	if a.Agent == "muse" {
 		return []string{"XDG_CONFIG_HOME=" + filepath.Dir(filepath.Clean(a.Dir)), "XDG_DATA_HOME=" + filepath.Dir(filepath.Clean(a.DataDir))}
 	}
+	if name, ok := a.ompProfile(); ok {
+		return []string{"OMP_PROFILE=" + name}
+	}
 	env := []string{accountEnv[a.Agent] + "=" + a.Dir}
 	if a.Agent == "pi" {
-		for _, name := range piForkEnv {
+		for _, name := range PiForkEnv {
 			env = append(env, name+"="+a.Dir)
 		}
 	}
@@ -62,6 +73,10 @@ func (s *Service) account(target string) (Account, bool) {
 func (a Account) plugins() bool {
 	if a.Agent == "muse" {
 		return a.DataDir != ""
+	}
+	if a.Agent == "omp" {
+		_, ok := a.ompProfile()
+		return ok
 	}
 	_, ok := accountEnv[a.Agent]
 	return ok
@@ -94,6 +109,11 @@ func (s *Service) accountAgents() map[string]string {
 		agents[name] = s.Accounts[name].Agent
 	}
 	return agents
+}
+
+func (s *Service) supportsTarget(target string) bool {
+	_, ok := s.account(target)
+	return ok || slices.Contains(Targets, target)
 }
 
 // targets are the plugin targets of this configuration: the built-in Agents and its accounts.

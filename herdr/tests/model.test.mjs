@@ -28,6 +28,15 @@ test("drift keeps only what a sync would change", () => {
   assert.deepEqual([...d.keys()], ["skills:x"]);
 });
 
+test("an agent waits by its file, whatever it is named inside or converted to", () => {
+  const items = buildItems("global", {
+    list: [{ name: "Guide", relPath: "guide.md", kind: "agent" }, { name: "rev", relPath: "team/reviewer.md", kind: "agent" }],
+    diff: { targets: [{ name: "codex", items: [{ action: "add", name: "guide.toml", source: "guide.md", kind: "agent", is_sync: true }] },
+      { name: "claude", items: [{ action: "add", name: "team__reviewer.md", kind: "agent", is_sync: true }] }] },
+  });
+  assert.deepEqual(items.map((i) => [i.state, i.targets]), [["missing", ["codex"]], ["missing", ["claude"]]]);
+});
+
 test("rows get update, sync and missing states", () => {
   const items = buildItems("global", {
     list: [{ name: "a", relPath: "a" }, { name: "b", relPath: "b" }, { name: "c", relPath: "c" }, { name: "d", relPath: "d", disabled: true }],
@@ -434,6 +443,24 @@ test("metadata keeps every skill either side absorbed in a source's upstream bas
   const theirs = '{"version":1,"entries":{},"source_baselines":[{"repo_url":"u","skills":["a","d"]}]}';
   const got = JSON.parse(mergeMetadata("", ours, theirs)).source_baselines;
   assert.deepEqual(got, [{ repo_url: "u", skills: ["a", "b", "d"] }, { repo_url: "v", skills: ["x"] }]);
+});
+
+test("metadata keeps the findings accepted and the targets chosen on this machine", () => {
+  const base = '{"version":1,"entries":{},"audit_accepted":{"both":["a"],"removed-here":["r"]},"target_overrides":{"both":["claude"],"removed-here":["claude"]}}';
+  const ours = '{"version":1,"entries":{},"audit_accepted":{"both":["a","b"],"_team":["k"]},"target_overrides":{"both":["cursor"],"_team/one":[]},"installed_targets":{"notes":[]}}';
+  const theirs = '{"version":1,"entries":{},"audit_accepted":{"both":["a","c"],"removed-here":["r"],"remote":["y"]},"target_overrides":{"both":["codex"],"removed-here":["claude"]}}';
+  const got = JSON.parse(mergeMetadata(base, ours, theirs));
+  assert.deepEqual(got.audit_accepted, { both: ["a", "b", "c"], _team: ["k"], remote: ["y"] });
+  assert.deepEqual(got.installed_targets, { notes: [] });
+  assert.deepEqual(got.target_overrides, { both: ["codex"], "_team/one": [] });
+});
+
+test("metadata does not bring back an accepted finding one side took back", () => {
+  const base = '{"version":1,"entries":{},"audit_accepted":{"a":["k1","k2"],"b":["k1"]}}';
+  const ours = '{"version":1,"entries":{},"audit_accepted":{"a":["k2","k4"]}}';
+  const theirs = '{"version":1,"entries":{},"audit_accepted":{"a":["k1","k2","k3"],"b":["k1","k3"]}}';
+  for (const [mine, remote] of [[ours, theirs], [theirs, ours]])
+    assert.deepEqual(JSON.parse(mergeMetadata(base, mine, remote)).audit_accepted, { a: ["k2", "k3", "k4"], b: ["k3"] });
 });
 
 test("metadata treats HTTPS and SSH clone URLs of one repository as one upstream baseline", () => {

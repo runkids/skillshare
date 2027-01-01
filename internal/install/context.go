@@ -50,9 +50,9 @@ type InstallContext interface {
 	// (e.g. ReconcileGlobalSkills or ReconcileProjectSkills).
 	Reconcile() error
 
-	// PostInstallSkill is a per-skill hook called after a successful install.
+	// PostInstallSkills runs after a batch of successful plain installs.
 	// For example, project mode uses this to update .skillshare/.gitignore.
-	PostInstallSkill(displayName string) error
+	PostInstallSkills(names []string) error
 
 	// Mode returns "global" or "project".
 	Mode() string
@@ -77,10 +77,12 @@ type ConfigInstallResult struct {
 	// Tracked repos counted within Installed/Skipped, so the summary can tell
 	// a whole repo apart from a single skill.
 	InstalledRepos      int
+	RestoredRepos       int // subset of InstalledRepos that only regained .git
 	InstalledRepoSkills int // skills inside InstalledRepos
 	SkippedRepos        int
 	InstalledSkills     []string
 	SkippedSkills       []string
+	MovedSkills         []string // moved to this path, and also in one of the other lists
 	FailedSkills        []string
 	Failures            []SkillFailure // why each FailedSkills entry failed
 }
