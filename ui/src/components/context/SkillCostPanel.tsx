@@ -12,6 +12,7 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import DialogShell from '../DialogShell';
 import EmptyState from '../EmptyState';
+import ContextPicture from './ContextPicture';
 import { Select } from '../Select';
 import Spinner from '../Spinner';
 import { formatRelativeTime, plural, useI18n, useT } from '../../i18n';
@@ -115,9 +116,14 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
     return (
       errorNote || (
         <EmptyState
-          icon={Puzzle}
+          picture={<ContextPicture kind="skills" />}
           title={t('analyze.empty.title')}
-          description={t('analyze.empty.description')}
+          pictureText={t('analyze.intro')}
+          action={
+            <Link to="/targets" className="ss-btn">
+              {t('targets.title')}
+            </Link>
+          }
         />
       )
     );
@@ -315,7 +321,13 @@ export default function SkillCostPanel({ actions }: { actions: HTMLElement | nul
         )}
       </div>
 
-      {filtered.length === 0 ? (
+      {current.skills.length === 0 ? (
+        <EmptyState
+          picture={<ContextPicture kind="skills" />}
+          title={t('resources.skills.empty.title')}
+          pictureText={t('analyze.intro')}
+        />
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={Search}
           title={t('analyze.noMatch.title')}

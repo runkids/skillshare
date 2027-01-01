@@ -158,8 +158,7 @@ skillshare install ./local-skill
 skillshare install D:\skills\my-skill
 ```
 
-ローカルインストールはファイルを**コピー**します（シンボリックリンクではありません）。また
-`skillshare update` では更新できません。
+ローカルインストールはファイルを**コピー**します。[`skillshare update`](../commands/update.md) で元のパスからコピーを更新できます。更新する前に、コピーへの変更を別の場所に保存してください。
 
 `-` で始まる Source や制御文字を含む Source は、git がオプションとして解釈してしまうため拒否されます。ユーザーまたはホストが `-` で始まる `ssh://` URL も同様です。名前が `-` で始まるローカルフォルダは、`skillshare install ./-my-skill` のように `./` を前に付けてください。
 

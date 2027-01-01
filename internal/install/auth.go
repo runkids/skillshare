@@ -188,8 +188,10 @@ func authEnvWithOptions(cloneURL string, cnbHosts, giteaHosts []string) []string
 		return nil
 	}
 
-	host := extractHost(cloneURL)
-	if host == "" {
+	// Not extractHost: git matches the setting by port too, and an IPv6 host
+	// needs its brackets.
+	u, err := url.Parse(strings.TrimSpace(cloneURL))
+	if err != nil || u.Hostname() == "" {
 		return nil
 	}
 
@@ -199,7 +201,7 @@ func authEnvWithOptions(cloneURL string, cnbHosts, giteaHosts []string) []string
 	// The empty entry clears the user's helpers for this host, so git never
 	// asks their keychain or erases from it.
 	base := existingConfigCount()
-	key := fmt.Sprintf("credential.https://%s.helper", host)
+	key := fmt.Sprintf("credential.https://%s.helper", u.Host)
 	return []string{
 		fmt.Sprintf("GIT_CONFIG_COUNT=%d", base+2),
 		fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", base, key),
@@ -288,38 +290,55 @@ func sanitizeTokens(text string) string {
 	return text
 }
 
-// RedactRepoURL returns repoURL without its userinfo, query and fragment, plus
-// a replacer that removes those parts from text echoing the URL. Userinfo is
-// taken up to the last "@" before the first "/", so a "?" or "#" inside a
-// password cannot hide it while an "@" in the path stays. A source without a
-// scheme, such as "user:token@host/owner/repo", is cloned over HTTPS (see
-// expandGitHubShorthand) and redacted as such; scp-style URLs and local paths
-// come back unchanged. So does the login of an SSH URL without a password: it
-// is no secret, and advice such as "ssh -T git@host" needs it.
-func RedactRepoURL(repoURL string) (string, *strings.Replacer) {
+// cutLogin returns repoURL without its userinfo, and that userinfo. It is taken
+// up to the last "@" before the first "/", so a "?" or "#" inside a password
+// cannot hide it while an "@" in the path stays. A source without a scheme, such
+// as "user:token@host/owner/repo", is cloned over HTTPS (see
+// expandGitHubShorthand) and read as such; scp-style URLs and local paths come
+// back unchanged. So does the login of an SSH URL without a password: it is no
+// secret, and advice such as "ssh -T git@host" needs it.
+func cutLogin(repoURL string) (clean, login string) {
+	if strings.HasPrefix(repoURL, commandPrefix) {
+		return repoURL, ""
+	}
 	scheme, rest, ok := strings.Cut(repoURL, "://")
 	if !ok {
 		if isLocalPath(repoURL) || gitSSHPattern.MatchString(repoURL) {
-			return repoURL, strings.NewReplacer()
+			return repoURL, ""
 		}
-		clean, redact := RedactRepoURL("https://" + repoURL)
-		return strings.TrimPrefix(clean, "https://"), redact
+		clean, login = cutLogin("https://" + repoURL)
+		return strings.TrimPrefix(clean, "https://"), login
 	}
-	var pairs []string
-	host, path := rest, ""
-	if i := strings.IndexByte(rest, '/'); i >= 0 {
-		host, path = rest[:i], rest[i:]
-	}
+	host, _, _ := strings.Cut(rest, "/")
 	at := strings.LastIndex(host, "@")
-	if at > 0 && !(strings.HasSuffix(scheme, "ssh") && !strings.Contains(host[:at], ":")) {
-		userinfo := host[:at]
-		host = host[at+1:]
-		pairs = append(pairs, userinfo+"@", "")
-		if _, password, ok := strings.Cut(userinfo, ":"); ok && password != "" {
+	if at <= 0 || strings.HasSuffix(scheme, "ssh") && !strings.Contains(host[:at], ":") {
+		return repoURL, ""
+	}
+	return scheme + "://" + rest[at+1:], host[:at]
+}
+
+// RedactRepoURL returns repoURL without its login (see cutLogin), query and
+// fragment, plus a replacer that removes those parts from text echoing the URL.
+// It is for messages: a "#" or "?" may also be part of a skill's path, so a
+// source to install from comes from DeclaredSource.
+func RedactRepoURL(repoURL string) (string, *strings.Replacer) {
+	if !strings.Contains(repoURL, "://") && (isLocalPath(repoURL) || gitSSHPattern.MatchString(repoURL)) {
+		return repoURL, strings.NewReplacer()
+	}
+	clean, login := cutLogin(repoURL)
+	var pairs []string
+	if login != "" {
+		pairs = append(pairs, login+"@", "")
+		if _, password, ok := strings.Cut(login, ":"); ok && password != "" {
 			pairs = append(pairs, password, "[REDACTED]")
 		}
 	}
-	rest = host + path
+	scheme, rest, ok := strings.Cut(clean, "://")
+	if ok {
+		scheme += "://"
+	} else {
+		scheme, rest = "", clean
+	}
 	if i := strings.IndexByte(rest, '#'); i >= 0 {
 		if len(rest)-i > 1 {
 			pairs = append(pairs, rest[i:], "")
@@ -332,7 +351,29 @@ func RedactRepoURL(repoURL string) (string, *strings.Replacer) {
 		}
 		rest = rest[:i]
 	}
-	return scheme + "://" + rest, strings.NewReplacer(pairs...)
+	return scheme + rest, strings.NewReplacer(pairs...)
+}
+
+// DeclaredSource is what a file that others read, such as a project's
+// config.yaml, writes for a source: the source without a login. The install
+// record keeps what was typed, because updates need it.
+func DeclaredSource(source string) string {
+	clean, _ := cutLogin(source)
+	return clean
+}
+
+// SameSource reports whether two sources differ at most in their login.
+func SameSource(a, b string) bool {
+	return a == b || DeclaredSource(a) == DeclaredSource(b)
+}
+
+// withRecordedLogin returns the source to fetch declared from: that of entry
+// when it is the same one with the login the project's config leaves out.
+func withRecordedLogin(declared string, entry *MetadataEntry) string {
+	if entry != nil && declared == DeclaredSource(entry.Source) {
+		return entry.Source
+	}
+	return declared
 }
 
 // urlUsername extracts the username from an HTTPS URL, if present.

@@ -24,6 +24,35 @@ const (
 	modeGlobal
 )
 
+// Preserve explicit scope in suggestions before auto detection.
+func (mode runMode) hintSuffix() string {
+	switch mode {
+	case modeGlobal:
+		return " -g"
+	case modeProject:
+		return " -p"
+	default:
+		return ""
+	}
+}
+
+// Like ui.ModeLabel, this is presentation state for a single CLI invocation.
+var hintFlag string
+
+func useHintScope(mode runMode) func() {
+	previous := hintFlag
+	hintFlag = mode.hintSuffix()
+	return func() { hintFlag = previous }
+}
+
+// scopedNext is for commands that accept the same scope as the caller.
+func scopedNext(pairs ...string) {
+	for i := 0; i < len(pairs); i += 2 {
+		pairs[i] += hintFlag
+	}
+	ui.Next(pairs...)
+}
+
 // parseModeArgs preserves the next token of each value-taking option for the
 // command parser, even when that value looks like a mode flag.
 func parseModeArgs(args []string, valueFlags ...string) (runMode, []string, error) {
@@ -172,6 +201,20 @@ func prepareProjectConfig(root string, jsonOutput, allowFresh bool) error {
 	return performProjectInit(root, projectInitOptions{})
 }
 
+// regeneratesProjectConfig reports whether prepareProjectConfig writes a config
+// even for a command that only reads: the project ignores it and it is missing.
+func regeneratesProjectConfig(root string) bool {
+	if projectConfigExists(root) {
+		return false
+	}
+	dir, ok := projectdir.FindPartial(root)
+	if !ok {
+		return false
+	}
+	gitignored, err := isConfigGitignored(dir)
+	return err == nil && gitignored
+}
+
 // projectDirHasContent reports whether the project directory holds authored
 // skills or agents that a regenerated config would no longer describe.
 func projectDirHasContent(dir string) bool {
@@ -187,4 +230,27 @@ func projectDirHasContent(dir string) bool {
 		}
 	}
 	return false
+}
+
+func parseSingleName(args []string, noun string, printHelp func()) (string, error) {
+	var names []string
+	options := true
+	for _, arg := range args {
+		switch {
+		case options && arg == "--":
+			options = false
+		case options && strings.HasPrefix(arg, "-"):
+			return "", fmt.Errorf("unknown option: %s", arg)
+		default:
+			names = append(names, arg)
+		}
+	}
+	if len(names) > 1 {
+		return "", fmt.Errorf("unexpected argument: %s", names[1])
+	}
+	if len(names) == 0 || names[0] == "" {
+		printHelp()
+		return "", fmt.Errorf("%s name is required", noun)
+	}
+	return names[0], nil
 }

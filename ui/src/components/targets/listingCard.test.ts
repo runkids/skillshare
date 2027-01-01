@@ -12,31 +12,46 @@ const codex = {
   limitUnit: 'tokens' as const,
 };
 
+const on = { name: 'codex', skillsEnabled: true };
+const reading = { name: 'codex', skillsReadFrom: ['universal'] };
+
 describe('cardUsage', () => {
   it("takes the target's own listing for its Agent", () => {
-    const got = cardUsage(
-      [analyzed('codex', usage('pi', 1000), usage('codex', 4000))],
-      'codex',
-      codex,
-    );
+    const got = cardUsage([analyzed('codex', usage('pi', 1000), usage('codex', 4000))], on, codex);
     expect(got?.limit).toBe(4000);
   });
 
   it('counts the folder the Agent reads when skills are off', () => {
-    const got = cardUsage([analyzed('universal', usage('codex', 4000))], 'codex', codex, [
-      'universal',
-    ]);
+    const got = cardUsage(
+      [analyzed('universal', usage('codex', 4000))],
+      { ...reading, skillsEnabled: false },
+      codex,
+    );
     expect(got).toMatchObject({ listing: 3100, limit: 3000, from: 'universal' });
+  });
+
+  it('leaves that folder out when skills are on and none reach the target', () => {
+    expect(
+      cardUsage(
+        [analyzed('universal', usage('codex', 4000))],
+        { ...reading, skillsEnabled: true },
+        codex,
+      ),
+    ).toBeUndefined();
   });
 
   it('ignores a target it does not read from', () => {
     expect(
-      cardUsage([analyzed('universal', usage('codex', 4000))], 'codex', codex),
+      cardUsage(
+        [analyzed('universal', usage('codex', 4000))],
+        { ...on, skillsEnabled: false },
+        codex,
+      ),
     ).toBeUndefined();
   });
 
   it('is undefined when nothing analyzed reads for the Agent', () => {
-    expect(cardUsage([analyzed('cursor')], 'codex', codex)).toBeUndefined();
+    expect(cardUsage([analyzed('cursor')], on, codex)).toBeUndefined();
   });
 });
 

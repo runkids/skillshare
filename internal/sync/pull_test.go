@@ -1,12 +1,42 @@
 package sync
 
 import (
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"skillshare/internal/sourcewalk"
 )
+
+func TestFindLocalSkills_NestedFolders(t *testing.T) {
+	tmp := t.TempDir()
+	src := filepath.Join(tmp, "source")
+	tgt := filepath.Join(tmp, "target")
+	for _, path := range []string{"mlops/axolotl", "devops/k8s", "top", "top/child", ".hidden/notes", "devops/draft", "managed/child"} {
+		writeAnalyzeSkill(t, tgt, path, path)
+	}
+	writeFile(t, filepath.Join(src, ".skillignore"), "devops__draft\n")
+	if err := WriteManifest(tgt, &Manifest{Managed: map[string]string{"axolotl": "abc", "managed": "def"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	skills, err := FindLocalSkills(tgt, src, "copy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, skill := range skills {
+		names = append(names, skill.Name)
+	}
+	if !slices.Equal(names, []string{"devops__k8s", "mlops__axolotl", "top"}) {
+		t.Fatalf("unexpected local skills: %v", names)
+	}
+}
 
 func TestFindLocalSkills_EmptyTarget(t *testing.T) {
 	tmp := t.TempDir()
@@ -603,6 +633,145 @@ func TestPullSkill_ForceReplacesDanglingLink(t *testing.T) {
 	assertOnlyEntries(t, src, "notes")
 }
 
+func TestPullSkills_KeepsChildren(t *testing.T) {
+	orig := sourcewalk.TargetDotDirs
+	sourcewalk.TargetDotDirs = map[string]bool{".agents": true, ".claude": true}
+	defer func() { sourcewalk.TargetDotDirs = orig }()
+
+	for _, tc := range []struct {
+		name, child                 string
+		root, matching, force, skip bool
+	}{
+		{"disabled child", "alpha", false, false, false, true},
+		{"disabled child with force", "alpha", false, false, true, true},
+		{"matching child of group", "alpha", false, true, false, true},
+		{"matching child of group with force", "alpha", false, true, true, true},
+		{"missing child of root skill", "group/writer", true, false, true, true},
+		{"matching child of root skill", "group/writer", true, true, true, false},
+		{"bundled target", ".claude/skills/writer", true, false, true, false},
+		{"group with only a skill under .agents/skills", ".agents/skills/alpha", false, false, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, local := t.TempDir(), t.TempDir()
+			dest := filepath.Join(source, "team")
+			if tc.root {
+				writeFile(t, filepath.Join(dest, "SKILL.md"), "old")
+			} else if !tc.matching {
+				writeFile(t, filepath.Join(dest, ".skillignore"), "alpha\n")
+			}
+			child := filepath.Join(dest, tc.child, "SKILL.md")
+			writeFile(t, child, "edited")
+			writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+			if tc.matching {
+				writeFile(t, filepath.Join(local, tc.child, "SKILL.md"), "updated")
+			}
+			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: tc.force})
+			if err != nil || len(result.Failed) > 0 {
+				t.Fatalf("pull: %+v, %v", result, err)
+			}
+			if tc.skip {
+				if !slices.Contains(result.Skipped, "team") || result.Warnings["team"] != ErrHoldsSkills.Error() {
+					t.Errorf("expected group warning: %+v", result)
+				}
+				if !tc.root {
+					if _, err := os.Stat(filepath.Join(dest, "SKILL.md")); !os.IsNotExist(err) {
+						t.Errorf("expected group without SKILL.md, got %v", err)
+					}
+				}
+				if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+					t.Errorf("child: %q, %v", got, err)
+				}
+			} else if !slices.Contains(result.Pulled, "team") {
+				t.Errorf("expected replacement: %+v", result)
+			} else if got, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(got) != "new" {
+				t.Errorf("replacement: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestPullSkills_ForceReplacesLinkToGroup(t *testing.T) {
+	source, group, local := t.TempDir(), t.TempDir(), t.TempDir()
+	child := filepath.Join(group, "alpha", "SKILL.md")
+	writeFile(t, child, "edited")
+	writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+	if err := os.Symlink(group, filepath.Join(source, "team")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: true})
+	if err != nil || !slices.Equal(result.Pulled, []string{"team"}) {
+		t.Fatalf("expected the link to be replaced: %+v, %v", result, err)
+	}
+	if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+		t.Errorf("skill behind the link: %q, %v", got, err)
+	}
+}
+
+func TestPullSkills_PreviewMatchesApplyForSameName(t *testing.T) {
+	for _, force := range []bool{false, true} {
+		t.Run(fmt.Sprintf("force=%v", force), func(t *testing.T) {
+			first, second, source := t.TempDir(), t.TempDir(), t.TempDir()
+			writeFile(t, filepath.Join(first, "SKILL.md"), "first")
+			writeFile(t, filepath.Join(first, "nested", "SKILL.md"), "nested")
+			writeFile(t, filepath.Join(second, "SKILL.md"), "second")
+			for _, skills := range [][]LocalSkillInfo{
+				{{Name: "team", Path: first}, {Name: "team", Path: second}},
+				{{Name: "other", Path: second}, {Name: "other", Path: first}},
+			} {
+				preview, err := PullSkills(skills, source, PullOptions{Force: force, DryRun: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				applied, err := PullSkills(skills, source, PullOptions{Force: force})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(preview.Pulled, applied.Pulled) || !slices.Equal(preview.Skipped, applied.Skipped) || !maps.Equal(preview.Warnings, applied.Warnings) {
+					t.Errorf("preview %+v, applied %+v", preview, applied)
+				}
+			}
+		})
+	}
+}
+
+func TestPullSkills_UnreadableGroup(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("requires Unix permissions and a non-root user")
+	}
+	for _, tc := range []struct {
+		name          string
+		dryRun, force bool
+	}{{"preview", true, true}, {"apply", false, true}, {"preview without force", true, false}, {"apply without force", false, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, local := t.TempDir(), t.TempDir()
+			dest := filepath.Join(source, "team")
+			child := filepath.Join(dest, "alpha", "SKILL.md")
+			writeFile(t, child, "edited")
+			writeFile(t, filepath.Join(local, "SKILL.md"), "new")
+			if err := os.Chmod(dest, 0311); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(dest, 0755); err != nil {
+					t.Error(err)
+				}
+			})
+			result, err := PullSkills([]LocalSkillInfo{{Name: "team", Path: local}}, source, PullOptions{Force: tc.force, DryRun: tc.dryRun})
+			if err != nil || len(result.Pulled) != 0 || (result.Failed["team"] != nil) != tc.force || slices.Contains(result.Skipped, "team") == tc.force {
+				t.Errorf("unexpected result for team: %+v, %v", result, err)
+			}
+			if err := os.Chmod(dest, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(child); err != nil || string(got) != "edited" {
+				t.Errorf("child: %q, %v", got, err)
+			}
+			assertOnlyEntries(t, source, "team")
+			assertOnlyEntries(t, dest, "alpha")
+		})
+	}
+}
+
 func TestFindLocalSkills_DisabledBeforeAndAfterScan(t *testing.T) {
 	src, tgt := t.TempDir(), t.TempDir()
 	writeAnalyzeSkill(t, src, "ignored", "original")
@@ -677,4 +846,166 @@ func TestPullSkills_ForceSkipsDisabledCaseAlias(t *testing.T) {
 		t.Errorf("disabled skill = %q, %v; want original", data, err)
 	}
 	assertOnlyEntries(t, src, ".skillignore", "ignored")
+}
+
+func TestFindLocalAgents_DisabledBeforeAndAfterScan(t *testing.T) {
+	src, tgt := t.TempDir(), t.TempDir()
+	write := func(dir, name, content string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(src, "tutor.md", "original")
+	write(src, "frontend/review.md", "original")
+	write(src, "vendor/helper.md", "original")
+	for _, name := range []string{"allowed.md", "draft-local.md", "frontend__review.md", "tutor.md", "vendor__helper.md"} {
+		write(tgt, name, "local")
+	}
+	scan := func() []LocalAgentInfo {
+		t.Helper()
+		agents, err := FindLocalAgents(tgt, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return agents
+	}
+
+	// A dashboard selection can predate a change to the source rules.
+	selected := scan()
+	write(src, ".agentignore", "tutor.md\nreview.md\nvendor/\n")
+	write(src, ".agentignore.local", "draft-*\n")
+	if got := scan(); len(got) != 1 || got[0].Name != "allowed.md" {
+		t.Errorf("expected only allowed.md, got %v", got)
+	}
+	disabled := []string{"draft-local.md", "frontend__review.md", "tutor.md", "vendor__helper.md"}
+	for _, dryRun := range []bool{true, false} {
+		result, err := PullAgents(selected, src, PullOptions{Force: true, DryRun: dryRun})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(result.Pulled, []string{"allowed.md"}) || !slices.Equal(result.Skipped, disabled) {
+			t.Errorf("dryRun=%v: unexpected collect result %+v", dryRun, result)
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(src, "tutor.md")); err != nil || string(data) != "original" {
+		t.Errorf("disabled agent = %q, %v; want original", data, err)
+	}
+}
+
+// Without the manifest nothing says which copies are skillshare's, so none may
+// be offered as the user's own.
+func TestFindLocalSkills_UnreadableManifest(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(target, ManifestFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if skills, err := FindLocalSkills(target, source, "copy"); err == nil {
+		t.Errorf("want an error, got %+v", skills)
+	}
+}
+
+func TestPullSkills_SharedName(t *testing.T) {
+	t.Run("failed copy", func(t *testing.T) {
+		src := t.TempDir()
+		first := brokenSkill(t)
+		first.TargetName = "claude"
+		second := LocalSkillInfo{Name: "notes", TargetName: "cursor", Path: t.TempDir()}
+		writeSkillMD(t, second.Path, "cursor")
+		got, err := PullSkills([]LocalSkillInfo{first, second}, src, PullOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Failed["notes"] == nil || !slices.Equal(got.Skipped, []string{"notes"}) || len(got.Pulled) != 0 {
+			t.Errorf("unexpected result: %+v", got)
+		}
+		assertOnlyEntries(t, src)
+	})
+	first, second := t.TempDir(), t.TempDir()
+	writeSkillMD(t, first, "claude")
+	writeSkillMD(t, second, "cursor")
+	skills := []LocalSkillInfo{
+		{Name: "notes", TargetName: "claude", Path: first},
+		{Name: "notes", TargetName: "cursor", Path: second},
+	}
+	t.Run("self collect", func(t *testing.T) {
+		src := t.TempDir()
+		dest := filepath.Join(src, "notes")
+		if err := os.Symlink(first, dest); err != nil {
+			t.Skipf("symlink unavailable: %v", err)
+		}
+		for _, dry := range []bool{true, false} {
+			got, err := PullSkills(skills, src, PullOptions{Force: true, DryRun: dry})
+			assertBothSkipped(t, got, err, "notes", dry, ErrSelfCollect.Error())
+		}
+		if path, err := os.Readlink(dest); err != nil || path != first {
+			t.Errorf("source link = %q, %v", path, err)
+		}
+	})
+	t.Run("already exists", func(t *testing.T) {
+		src := t.TempDir()
+		dest := filepath.Join(src, "notes")
+		writeSkillMD(t, dest, "existing")
+		for _, dry := range []bool{true, false} {
+			got, err := PullSkills(skills, src, PullOptions{DryRun: dry})
+			assertBothSkipped(t, got, err, "notes", dry, "")
+			if data, err := os.ReadFile(filepath.Join(dest, "SKILL.md")); err != nil || string(data) != "existing" {
+				t.Errorf("dryRun=%v: source = %q, %v", dry, data, err)
+			}
+		}
+	})
+}
+
+func TestPullAgents_SharedName(t *testing.T) {
+	first := filepath.Join(t.TempDir(), "tutor.md")
+	second := filepath.Join(t.TempDir(), "tutor.md")
+	os.WriteFile(first, []byte("claude"), 0644)
+	os.WriteFile(second, []byte("cursor"), 0644)
+	agents := []LocalAgentInfo{
+		{Name: "tutor.md", TargetName: "claude", Path: first},
+		{Name: "tutor.md", TargetName: "cursor", Path: second},
+	}
+	t.Run("self collect", func(t *testing.T) {
+		src := t.TempDir()
+		dest := filepath.Join(src, "tutor.md")
+		if err := os.Symlink(first, dest); err != nil {
+			t.Skipf("symlink unavailable: %v", err)
+		}
+		for _, dry := range []bool{true, false} {
+			got, err := PullAgents(agents, src, PullOptions{Force: true, DryRun: dry})
+			assertBothSkipped(t, got, err, "tutor.md", dry, ErrSelfCollect.Error())
+		}
+		if data, err := os.ReadFile(dest); err != nil || string(data) != "claude" {
+			t.Errorf("source agent = %q, %v", data, err)
+		}
+	})
+	t.Run("already exists", func(t *testing.T) {
+		src := t.TempDir()
+		dest := filepath.Join(src, "tutor.md")
+		if err := os.WriteFile(dest, []byte("existing"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		for _, dry := range []bool{true, false} {
+			got, err := PullAgents(agents, src, PullOptions{DryRun: dry})
+			assertBothSkipped(t, got, err, "tutor.md", dry, "")
+			if data, err := os.ReadFile(dest); err != nil || string(data) != "existing" {
+				t.Errorf("dryRun=%v: source = %q, %v", dry, data, err)
+			}
+		}
+	})
+}
+
+func assertBothSkipped(t *testing.T, got *PullResult, err error, name string, dry bool, warning string) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pulled) != 0 || len(got.Failed) != 0 || !slices.Equal(got.Skipped, []string{name, name}) || got.Warnings[name] != warning || (warning == "" && len(got.Warnings) != 0) {
+		t.Errorf("dryRun=%v: unexpected result: %+v", dry, got)
+	}
 }

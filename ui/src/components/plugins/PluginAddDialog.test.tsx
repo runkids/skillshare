@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../Toast';
 import PluginAddDialog from './PluginAddDialog';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { bundlesApi } from '../../api/bundles';
 import { pluginsApi } from '../../api/plugins';
 
 const context = vi.hoisted(() => ({ isProjectMode: false }));
@@ -11,10 +14,78 @@ vi.mock('../../i18n', async (importOriginal) => ({
 }));
 vi.mock('../../api/plugins', async (original) => ({
   ...(await original<typeof import('../../api/plugins')>()),
-  pluginsApi: { discover: vi.fn() },
+  pluginsApi: { discover: vi.fn(), roamPreview: vi.fn(), roamConfirm: vi.fn() },
 }));
 
 describe('PluginAddDialog targets', () => {
+  it.each([
+    ['example/suite', 'https://github.com/example/suite.git'],
+    ['npm:@acme/polls', 'npm:@acme/polls'],
+    ['pi-roam plugin install npm:@acme/polls', 'npm:@acme/polls'],
+  ])('installs %s only after confirming its native preview', async (source, arg) => {
+    vi.mocked(pluginsApi.roamPreview).mockResolvedValue({
+      version: '1.12.0',
+      previewID: 'review',
+      preview: {
+        source: arg,
+        artifact: { version: '1' },
+        warnings: ['review warning'],
+        plugins: ['demo.one', 'demo.two'].map((name) => ({
+          name,
+          title: name,
+          version: '1',
+          description: '',
+          requires: [],
+        })),
+      },
+    });
+    vi.mocked(pluginsApi.discover).mockResolvedValue({
+      roamSource: arg,
+      source: arg,
+      digest: '',
+      candidates: [],
+    });
+    const preview = vi.fn();
+    render(
+      <ToastProvider>
+        <PluginAddDialog showRoam onClose={() => {}} onPreview={preview} />
+      </ToastProvider>,
+    );
+    const input = screen.getByPlaceholderText('owner/repo');
+    fireEvent.change(input, { target: { value: source } });
+    fireEvent.submit(input.closest('form')!);
+    if (source.startsWith('npm:')) {
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Pi Roam' }));
+      fireEvent.click(screen.getByText('plugins.preview'));
+    }
+    expect(await screen.findByRole('checkbox', { name: 'demo.one' })).toBeTruthy();
+    expect(screen.getByText('review warning')).toBeTruthy();
+    expect(pluginsApi.roamPreview).toHaveBeenCalledWith(arg);
+    expect(pluginsApi.roamConfirm).not.toHaveBeenCalled();
+    expect(screen.getByText('plugins.roamInstallManage').closest('button')?.disabled).toBe(true);
+    fireEvent.click(screen.getByText('resources.select.selectAll'));
+    expect((screen.getByRole('checkbox', { name: 'demo.two' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByText('resources.select.clear'));
+    expect(screen.getByText('plugins.roamInstallManage').closest('button')?.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'demo.one' }));
+    fireEvent.click(screen.getByText('plugins.roamInstallManage'));
+    await waitFor(() =>
+      expect(pluginsApi.roamConfirm).toHaveBeenCalledWith('install', 'review', ['demo.one']),
+    );
+    if (source.includes('npm:')) expect(pluginsApi.discover).not.toHaveBeenCalled();
+    else
+      expect(pluginsApi.discover).toHaveBeenCalledWith(
+        source,
+        undefined,
+        undefined,
+        undefined,
+        true,
+      );
+    expect(preview).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     context.isProjectMode = false;
@@ -37,6 +108,26 @@ describe('PluginAddDialog targets', () => {
         },
       ],
     });
+  });
+  it('protects the entered source while the bundle tab loads', async () => {
+    const onClose = vi.fn();
+    const list = vi.spyOn(bundlesApi, 'list').mockResolvedValue({ bundles: [] });
+    const discover = vi
+      .spyOn(bundlesApi, 'discover')
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PluginAddDialog onClose={onClose} onPreview={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('plugins.source'), { target: { value: '/demo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'plugins.discover' }));
+    fireEvent.click(await screen.findByText('bundle.add.tabBundle'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('config.discard.title')).toBeVisible();
+    list.mockRestore();
+    discover.mockRestore();
   });
   it('shows the Claude folder and release ref before preview', async () => {
     vi.mocked(pluginsApi.discover).mockResolvedValue({

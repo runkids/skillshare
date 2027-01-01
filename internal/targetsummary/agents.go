@@ -128,45 +128,55 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 		if err != nil {
 			return nil, err
 		}
-		expectedAgents = ssync.FilterAgentsByTarget(filtered, targetName)
+		expectedAgents, _ = ssync.SelectTargetAgents(filtered, targetName, ac)
 	}
 
 	if b.sourceExists {
 		summary.ExpectedCount = len(expectedAgents)
 	}
-	summary.ManagedCount = countManagedAgents(path, mode, ac.Extension, b.sourcePath, summary.ExpectedCount, expectedAgents)
-	// Extension output is managed, not local, even when it keeps the .md name.
-	if ac.Extension == "" {
-		summary.LocalCount = countLocalAgents(path, b.sourcePath)
+	summary.ManagedCount = b.countManagedAgents(path, mode, ac.Extension, summary.ExpectedCount, expectedAgents)
+	summary.LocalCount = countLocalAgents(path, b.sourcePath)
+	if ac.Extension == "" { // an extension replaces what has its output's name
+		summary.LocalCount += countKeptAgentLinks(path, b.sourcePath, expectedAgents)
 	}
 
 	return summary, nil
 }
 
-func countManagedAgents(targetPath, mode, extension, sourcePath string, expectedCount int, agents []resource.DiscoveredResource) int {
+func (b *Builder) countManagedAgents(targetPath, mode, extension string, expectedCount int, agents []resource.DiscoveredResource) int {
 	if extension != "" {
-		return ssync.SyncedExtensionOutputs(targetPath, agents)
+		cfgPath := config.ConfigPath()
+		if b.projectRoot != "" {
+			cfgPath = config.ProjectConfigPath(b.projectRoot)
+		}
+		spec, _ := ssync.ResolveExtensionSpec(extension, filepath.Join(filepath.Dir(cfgPath), "extensions"))
+		return ssync.SyncedExtensionOutputs(targetPath, spec, agents)
 	}
 	switch mode {
 	case "copy":
-		_, managed, _ := ssync.CheckStatusCopy(targetPath, sourcePath)
+		_, managed, _ := ssync.CheckStatusCopy(targetPath, b.sourcePath)
 		return managed + ssync.SyncedAgentCopies(targetPath, agents)
 	case "symlink":
-		if ssync.CheckStatus(targetPath, sourcePath) == ssync.StatusLinked {
+		if ssync.CheckStatus(targetPath, b.sourcePath) == ssync.StatusLinked {
 			return expectedCount
 		}
 		return 0
 	default:
-		return countHealthyAgentLinks(targetPath)
+		return countHealthyAgentLinks(targetPath, b.sourcePath, agents)
 	}
 }
 
-func countHealthyAgentLinks(dir string) int {
+// countHealthyAgentLinks leaves out links to files of the user's own.
+func countHealthyAgentLinks(dir, sourcePath string, agents []resource.DiscoveredResource) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0
 	}
 
+	byName := make(map[string]resource.DiscoveredResource, len(agents))
+	for _, a := range agents {
+		byName[a.FlatName] = a
+	}
 	linked := 0
 	for _, entry := range entries {
 		if entry.IsDir() {
@@ -178,12 +188,26 @@ func countHealthyAgentLinks(dir string) int {
 		if !utils.IsLinkMode(filepath.Join(dir, entry.Name()), entry.Type()) {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(dir, entry.Name())); err == nil {
+		path := filepath.Join(dir, entry.Name())
+		if _, err := os.Stat(path); err == nil && !ssync.KeepsAgentLink(path, sourcePath, byName[entry.Name()]) {
 			linked++
 		}
 	}
 
 	return linked
+}
+
+// countKeptAgentLinks counts links of the user's own on the names of agents,
+// which sync reports as local.
+func countKeptAgentLinks(dir, sourcePath string, agents []resource.DiscoveredResource) int {
+	kept := 0
+	for _, a := range agents {
+		path := filepath.Join(dir, a.FlatName)
+		if utils.IsSymlinkOrJunction(path) && ssync.KeepsAgentLink(path, sourcePath, a) {
+			kept++
+		}
+	}
+	return kept
 }
 
 func countLocalAgents(targetPath, sourcePath string) int {

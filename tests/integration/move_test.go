@@ -394,3 +394,32 @@ func TestInstallInto_BatchDryRunRefusesLikeTheInstall(t *testing.T) {
 	result.AssertFailure(t)
 	result.AssertAnyOutputContains(t, "dest_is_skill")
 }
+
+func TestMoveProject_DeclaredDestination(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteProjectConfig(root, "targets:\n  - claude\nskills:\n  - name: guide\n    group: red\n    source: github.com/user/repo/guide\n")
+	sb.CreateProjectSkill(root, "blue/guide", map[string]string{"SKILL.md": "---\nname: guide\n---\n# Guide"})
+	result := sb.RunCLIInDir(root, "move", "blue/guide", "red", "-p", "--json")
+	result.AssertFailure(t)
+	if out := parseMoveJSON(t, result); len(out.Failed) != 1 || out.Failed[0].Code != "dest_declared" {
+		t.Fatalf("unexpected move result: %+v", out)
+	}
+}
+
+func TestMove_InheritedSymlinkModeAllowsFlatNameCollision(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	target := sb.CreateTarget("claude")
+	sb.WriteConfig("source: " + sb.SourcePath + "\nmode: symlink\ntargets:\n  claude:\n    path: " + target + "\n")
+	for _, name := range []string{"team__notes", "notes"} {
+		sb.CreateSkill(name, map[string]string{"SKILL.md": "---\nname: " + name + "\n---\n# Notes"})
+	}
+
+	sb.RunCLI("move", "notes", "team", "-g", "--dry-run").AssertSuccess(t)
+	sb.RunCLI("move", "notes", "team", "-g").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(sb.SourcePath, "team", "notes", "SKILL.md")) {
+		t.Fatal("notes did not move on disk")
+	}
+}

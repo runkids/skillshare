@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"skillshare/internal/config"
+	"skillshare/internal/install"
+	"skillshare/internal/projectdir"
 )
 
 func cmdCheckProject(root string, opts *checkOptions) error {
@@ -14,6 +16,9 @@ func cmdCheckProject(root string, opts *checkOptions) error {
 	projectCfg, err := config.LoadProject(root)
 	if err != nil {
 		return fmt.Errorf("failed to load project config: %w", err)
+	}
+	if _, err := install.LoadLock(projectdir.Resolve(root)); err != nil {
+		return checkFailure(opts, err)
 	}
 
 	var extraNames []string
@@ -36,6 +41,9 @@ func cmdCheckProject(root string, opts *checkOptions) error {
 		agentsDir := ""
 		if opts.allKinds {
 			agentsDir = projectCfg.EffectiveAgentsSource(root)
+			if _, opts.agentsStore, err = openProjectAgents(root, projectCfg, true); err != nil {
+				return checkFailure(opts, err)
+			}
 		}
 		return runCheck(sourcePath, agentsDir, root, opts, extraNames, projectSkillsWalk(root, projectCfg))
 	}

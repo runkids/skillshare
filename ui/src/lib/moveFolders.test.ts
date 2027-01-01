@@ -180,13 +180,14 @@ describe('canMove', () => {
 describe('canMoveFolder', () => {
   it('takes a plain folder', () => {
     expect(canMoveFolder('frontend/svelte')).toBe(true);
+    expect(canMoveFolder('_drafts', {}, ['_team'])).toBe(true);
+    expect(canMoveFolder('_team/plugins', {}, ['_team'])).toBe(false);
   });
 
   it.each([
     ['the root', '', {}],
     ['a tracked repo root', 'org/_team', { repo: true }],
     ['a followed link', 'mine', { link: {} }],
-    ['a folder inside a tracked repo', '_team/plugins', {}],
   ])('refuses %s', (_, path, node) => expect(canMoveFolder(path, node)).toBe(false));
 
   it('refuses a folder below a followed link', () => {

@@ -104,6 +104,7 @@ func TestHandleDiffChanges_DifferentCopiesSplitIntoGroups(t *testing.T) {
 func TestHandleDiffChanges_PrefixedNameIsNotAChange(t *testing.T) {
 	s, src := newTestServer(t)
 	copyTargets(t, s, "prefixed", "codex")
+	addTrackedRepo(t, src, "_emil-design")
 	addSkillNested(t, src, "_emil-design/skills/prototype")
 	syncCopy(t, s, src, "codex")
 	writeSkillFile(t, src, "_emil-design/skills/prototype/notes.md", "new notes")
@@ -288,5 +289,29 @@ func TestHandleDiffChanges_ProjectAgentUsesTheProjectsFolders(t *testing.T) {
 	rr, resp := getChanges(t, s, "kind=agent&name=reviewer.md&target=claude")
 	if rr.Code != http.StatusOK || len(resp.Groups) != 1 || len(resp.Groups[0].Files) != 1 || !strings.Contains(resp.Groups[0].Files[0].Diff, "old reviewer") {
 		t.Fatalf("expected the project's agent copy diffed, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleDiffChanges_LargePrefixedCopiesSplitIntoGroups(t *testing.T) {
+	s, src := newTestServer(t)
+	copyTargets(t, s, "prefixed", "codex", "cursor")
+	addTrackedRepo(t, src, "_emil-design")
+	addSkillNested(t, src, "_emil-design/skills/prototype")
+	const path = "_emil-design/skills/prototype/SKILL.md"
+	body := "---\nname: prototype\n---\n" + strings.Repeat("x", 1_000_000) + "\n"
+	writeSkillFile(t, src, path, body+"first\n")
+	syncCopy(t, s, src, "codex")
+	writeSkillFile(t, src, path, body+"second\n")
+	syncCopy(t, s, src, "cursor")
+	writeSkillFile(t, src, path, body+"third\n")
+
+	_, resp := getChanges(t, s, "name=emil-design-prototype&target=codex&target=cursor")
+	if len(resp.Groups) != 2 {
+		t.Fatalf("expected separate groups, got %d", len(resp.Groups))
+	}
+	for _, group := range resp.Groups {
+		if len(group.Files) != 1 || !strings.Contains(group.Files[0].Diff, "+ third") {
+			t.Errorf("missing body edit for %v", group.Targets)
+		}
 	}
 }

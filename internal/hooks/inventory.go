@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -23,7 +24,7 @@ func (s *Service) List() (*Inventory, error) {
 	}
 	inv := &Inventory{
 		ProjectGit:     map[string]*GitInfo{},
-		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems, External: source.External},
+		Source:         SourceInfo{Path: source.ConfigPath, ConfigPath: source.ConfigPath, Entries: source.Entries, Projects: source.Projects, Problems: source.Problems, External: source.External, Blocked: source.Blocked},
 		Targets:        s.targetDefs(),
 		Paths:          s.Paths(),
 		Unmanaged:      []Unmanaged{},
@@ -67,6 +68,12 @@ func (s *Service) sortNative(source *Source, state ledger, ext externalRules) (u
 			continue
 		}
 		plain, theirs := s.scoped(root).unmanaged(state, ext)
+		// Git reads the user's own config in every repository; its hooks are not this project's.
+		plain = slices.DeleteFunc(plain, func(u Unmanaged) bool {
+			return u.Target == "git" && slices.ContainsFunc(unmanaged, func(g Unmanaged) bool {
+				return g.Target == "git" && g.Project == "" && g.Path == u.Path
+			})
+		})
 		for i := range plain {
 			plain[i].Project = root
 		}
@@ -139,7 +146,8 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 			plain, owned := ext.copilotFiles(path, sc.unownedFiles(agent, path, state))
 			add(t.Name, path, plain, owned, true)
 		case t.Kind == KindCode:
-			addFiles(t.Name, path, sc.unownedFiles(agent, path, state), true)
+			// A Pi Roam plugin can hold more than hooks, so it is listed and never taken over.
+			addFiles(t.Name, path, sc.unownedFiles(agent, path, state), agent != "pi-roam")
 		default:
 			doc, _, err := sc.readDoc(agent, path)
 			if err != nil || doc == nil {
@@ -173,8 +181,8 @@ func (s *Service) unmanaged(state ledger, ext externalRules) (out, external []Un
 // museManagedHooks is the managed hooks file a Muse settings file names, resolved
 // against the settings file's folder, or "" when it names none.
 func museManagedHooks(settings string) string {
-	data, exists, _, err := safeRead(settings)
-	if err != nil || !exists {
+	data, _, ok := readLinked(settings)
+	if !ok {
 		return ""
 	}
 	v, err := hujson.Parse(data)
@@ -206,7 +214,7 @@ func (s *Service) readDoc(target, path string) (*nativeDoc, bool, error) {
 // unownedEvents names the events holding elements no record locates: plain ones,
 // and ones holding elements another tool owns, by ext. An event can be in both.
 func unownedEvents(doc *nativeDoc, path string, state ledger, ext externalRules) (plain, external []string, commands map[string][]string) {
-	items := unownedItems(doc, path, state)
+	items := unownedItems(doc, path, state, nil)
 	for _, event := range sortedKeys(items) {
 		var mine, theirs bool
 		for _, i := range items[event] {
@@ -234,7 +242,7 @@ func unownedEvents(doc *nativeDoc, path string, state ledger, ext externalRules)
 }
 
 // unownedItems lists, per event, the indexes of the elements no record locates.
-func unownedItems(doc *nativeDoc, path string, state ledger) map[string][]int {
+func unownedItems(doc *nativeDoc, path string, state ledger, replacing func(record) bool) map[string][]int {
 	records := map[string]record{}
 	for key, r := range state.Records {
 		if r.Path == path && r.Event != "" {
@@ -243,6 +251,9 @@ func unownedItems(doc *nativeDoc, path string, state ledger) map[string][]int {
 	}
 	owned := map[string]map[int]bool{}
 	for key, i := range locate(doc, records) {
+		if replacing != nil && replacing(records[key]) {
+			continue
+		}
 		event := records[key].Event
 		if owned[event] == nil {
 			owned[event] = map[int]bool{}
@@ -272,6 +283,14 @@ func (s *Service) unownedFiles(target, dir string, state ledger) []string {
 	for _, e := range entries {
 		name := e.Name()
 		ext := filepath.Ext(name)
+		if target == "pi-roam" {
+			worker := roamWorkerPath(filepath.Join(dir, name))
+			owned := func(key string) bool { return sameExistingFile(state.Records[key].Path, worker) }
+			if worker != "" && !slices.ContainsFunc(sortedKeys(state.Records), owned) {
+				names = append(names, name)
+			}
+			continue
+		}
 		if target == "opencode" && e.IsDir() {
 			// Only OpenCode v2 loads a directory as a plugin.
 			if packages == nil {
@@ -344,8 +363,8 @@ func candidateName(parts ...string) string {
 
 // Import reads native hooks without executing them. Without Content it reads the
 // Agent's files in scope and offers only hooks no Skillshare config owns. A Name that
-// matches a candidate picks that one; any other Name merges everything found into one
-// candidate.
+// matches a candidate picks that one. Other names group the events unless a
+// native import requires an exact candidate.
 func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 	s = s.memoProbe()
 	target := canonicalTarget(req.From)
@@ -386,12 +405,20 @@ func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 	// checks a name against each event's candidate.
 	shared := def.Kind == KindCommand && target != "copilot"
 	var ext externalRules
+	var replacing func(record) bool
 	if req.Content == "" && (req.Name == "" || shared) {
 		source, err := s.readSource()
 		if err != nil {
 			return nil, err
 		}
 		ext = source.External
+		// Keep unchanged siblings in their native order when replacing a named
+		// entry. Omitting them would assign an edited hook a sibling's ordinal.
+		if shared && req.Replace && req.Name != "" {
+			replacing = func(r record) bool {
+				return r.Owner == source.ConfigPath && r.Root == req.Root && r.Entry == req.Name && r.Target == target
+			}
+		}
 	}
 	found := []Candidate{}
 	switch {
@@ -400,7 +427,7 @@ func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 	case target == "copilot":
 		found, err = scope.importCopilot(req, state, ext)
 	default:
-		found, err = scope.importShared(agent, req, state, ext)
+		found, err = scope.importShared(agent, req, state, ext, replacing)
 	}
 	if err != nil {
 		return nil, err
@@ -411,7 +438,7 @@ func (s *Service) Import(req ImportRequest) ([]Candidate, error) {
 			picked = append(picked, c)
 		}
 	}
-	if req.Name != "" && (len(picked) > 0 || req.Content == "" && !shared) {
+	if req.Name != "" && (len(picked) > 0 || req.Content == "" && (!shared || req.RequireCandidate)) {
 		// Candidates are per event or per file; a name picks one of them.
 		found = picked
 	} else if req.Name != "" && len(found) > 1 {
@@ -494,7 +521,7 @@ func (s *Service) fileAdoptWarning(agent, name, path string) string {
 	return fmt.Sprintf(adoptFileWarning, path)
 }
 
-func (s *Service) importShared(target string, req ImportRequest, state ledger, ext externalRules) ([]Candidate, error) {
+func (s *Service) importShared(target string, req ImportRequest, state ledger, ext externalRules, replacing func(record) bool) ([]Candidate, error) {
 	path, err := s.nativePath(target)
 	if err != nil {
 		return nil, err
@@ -534,7 +561,7 @@ func (s *Service) importShared(target string, req ImportRequest, state ledger, e
 			return []Candidate{}, nil
 		}
 	}
-	unowned := unownedItems(doc, path, state)
+	unowned := unownedItems(doc, path, state, replacing)
 	out := []Candidate{}
 	for _, event := range sortedKeys(unowned) {
 		var items, theirs []any
@@ -608,6 +635,21 @@ func copilotHooks(name string, data []byte) (map[string]any, error) {
 	if err := json.Unmarshal(data, &doc); err != nil || doc.Version != float64(1) {
 		return nil, fmt.Errorf("%s: Copilot hooks files need version 1 and a hooks object", name)
 	}
+	// Native edits and adoption can delete the whole file. Do not let
+	// encoding/json merge duplicate keys or case variants into the snapshot.
+	v, err := hujson.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := uniqueJSON(&v); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	for _, m := range v.Value.(*hujson.Object).Members {
+		key := literalString(m.Name)
+		if key != "hooks" && strings.EqualFold(key, "hooks") {
+			return nil, fmt.Errorf("%s: expected %q instead of %q", name, "hooks", key)
+		}
+	}
 	return doc.Hooks, nil
 }
 
@@ -672,6 +714,9 @@ func (s *Service) importCode(target string, req ImportRequest, state ledger, ext
 		return nil, err
 	}
 	out := []Candidate{}
+	if target == "pi-roam" {
+		return out, nil
+	}
 	files, _ := ext.files(s.unownedFiles(target, dir, state))
 	for _, file := range files {
 		path := filepath.Join(dir, file)

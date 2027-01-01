@@ -51,7 +51,7 @@ func (s *Service) prepareOMPInstall(ctx context.Context, h Host, c *Change, clea
 		if err != nil {
 			return err
 		}
-		if d.Digest != c.Binding.Digest {
+		if d.digestFor(c.Binding.Plugin) != c.Binding.Digest {
 			return fmt.Errorf("OMP source changed; preview again")
 		}
 		for _, candidate := range d.Candidates {
@@ -272,7 +272,7 @@ func ompFreshCache(h Host, c *Change) error {
 		info, err := os.Lstat(ompCachePath(h.ompCacheRoot, candidate, c.Binding.Version))
 		if os.IsNotExist(err) {
 			if attempt > 0 {
-				_, market, _ := strings.Cut(candidate, "@")
+				market := marketOf(candidate)
 				if _, registered := h.Marketplaces[market]; registered {
 					continue
 				}

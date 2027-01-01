@@ -224,13 +224,18 @@ func runCollectPlan(plan collectPlan, opts collectOptions, start time.Time, scop
 }
 
 func renderCollectPreview(resourceLabel string, result *sync.PullResult) {
+	failed := slices.Sorted(maps.Keys(result.Failed))
+	width := ui.RowWidth(append(failed, result.Skipped...)...)
 	fmt.Println()
 	for _, name := range result.Skipped {
 		reason := result.Warnings[name]
 		if reason == "" {
 			reason = "already exists in source " + ui.DimText("· use --force to overwrite")
 		}
-		ui.Row(ui.MarkWarn, name, reason, ui.RowWidth(result.Skipped...))
+		ui.Row(ui.MarkWarn, name, reason, width)
+	}
+	for _, name := range failed {
+		ui.Row(ui.MarkFail, name, result.Failed[name].Error(), width)
 	}
 	ui.Done(ui.MarkNone, "Would collect "+plural(len(result.Pulled), strings.TrimSuffix(resourceLabel, "s")), 0)
 	ui.DryRun()

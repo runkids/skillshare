@@ -201,6 +201,59 @@ func hasBackup(t *testing.T, path, content string) bool {
 	return found
 }
 
+func TestTargetInstructions_IndependentCopyKeepsImports(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("CODEX_HOME", "")
+	s, home := newInstructionsServer(t, "claude", "codex")
+	writeHome(t, home, ".claude/CLAUDE.md", "Be brief.")
+	writeHome(t, home, ".codex/AGENTS.md", "Be brief.")
+	got := decodeBody[instructionsFileResponse](t, instructionsRequest(t, s, http.MethodGet, "/api/targets/claude/instructions", ""))
+	if !got.Import || len(got.ReadBy) != 0 {
+		t.Errorf("import = %v, readers = %v", got.Import, got.ReadBy)
+	}
+}
+
+func TestSharedInstructions_LinkedReaderKeepsRules(t *testing.T) {
+	for _, targets := range [][]string{{"claude"}, {"claude", "codex"}} {
+		t.Run(strings.Join(targets, "-"), func(t *testing.T) {
+			t.Setenv("CLAUDE_CONFIG_DIR", "")
+			t.Setenv("CODEX_HOME", "")
+			s, home := newInstructionsServer(t, targets...)
+			const rules = "Be brief.\n"
+			claude := writeHome(t, home, ".claude/CLAUDE.md", rules)
+			codex := filepath.Join(home, ".codex", "AGENTS.md")
+			if err := os.MkdirAll(filepath.Dir(codex), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(claude, codex); err != nil {
+				t.Skip(err)
+			}
+			const endpoint = "/api/targets/claude/instructions"
+			got := decodeBody[instructionsFileResponse](t, instructionsRequest(t, s, http.MethodGet, endpoint, ""))
+			if got.Import || got.NoImport != "codex" || strings.Join(got.ReadBy, ",") != "codex" || got.Blocked["import"] != "no_import" {
+				t.Errorf("import = %v, blocked by %q, readers = %v, blocked = %v", got.Import, got.NoImport, got.ReadBy, got.Blocked)
+			}
+			list := decodeBody[struct {
+				Targets []sharedInstructionsTarget `json:"targets"`
+			}](t, instructionsRequest(t, s, http.MethodGet, "/api/instructions", ""))
+			if len(list.Targets) == 0 || list.Targets[0].Name != "claude" || list.Targets[0].Import || list.Targets[0].NoImport != "codex" {
+				t.Errorf("shared targets = %+v", list.Targets)
+			}
+			rr := instructionsRequest(t, s, http.MethodPost, endpoint+"/convert", `{"method":"import","apply":true}`)
+			if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "instructions_method_unavailable") {
+				t.Errorf("convert: %d %s", rr.Code, rr.Body.String())
+			}
+			rr = instructionsRequest(t, s, http.MethodPost, "/api/instructions", `{"name":"personal","from_target":"claude"}`)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("move: %d %s", rr.Code, rr.Body.String())
+			}
+			if got := readFile(t, codex); got != rules {
+				t.Errorf("Codex reads %q, want %q", got, rules)
+			}
+		})
+	}
+}
+
 func TestSharedInstructions_CreateFromTargetMovesContent(t *testing.T) {
 	s, home := newInstructionsServer(t, "claude")
 	claude := writeHome(t, home, ".claude/CLAUDE.md", "# Me\nBe brief.\n@~/.claude/rules/a.md\n")
@@ -490,5 +543,64 @@ func TestSharedInstructions_OnlyAgentsFileExtras(t *testing.T) {
 	rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["claude"],"extras":["prompt"]}`)
 	if rr.Code != http.StatusNotFound {
 		t.Errorf("assign prompt: %d %s, want 404", rr.Code, rr.Body.String())
+	}
+}
+
+func TestTargetInstructionsRefuseCredential(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	token := "gh" + "p_" + strings.Repeat("a1B2", 9)
+	rr := instructionsRequest(t, s, http.MethodPut, "/api/targets/codex/instructions", `{"content":"`+token+`"}`)
+	if rr.Code != http.StatusBadRequest || strings.Contains(rr.Body.String(), token) {
+		t.Fatalf("unsafe instruction response %d", rr.Code)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".codex", "AGENTS.md")); !os.IsNotExist(err) {
+		t.Fatal("wrote instructions")
+	}
+}
+
+func TestProjectInstructions_ResolvedSharedPath(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "qwen"}, {Name: "copilot"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(root, "shared.md")
+	if err := os.WriteFile(shared, []byte("rules"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "AGENTS.md")
+	if err := os.Symlink("shared.md", path); err != nil {
+		t.Fatal(err)
+	}
+	got := decodeBody[struct {
+		Path     string
+		Resolved string
+	}](t, instructionsRequest(t, s, http.MethodGet, "/api/instructions/project", ""))
+	if got.Path != path || got.Resolved != shared {
+		t.Fatalf("paths = %+v", got)
+	}
+}
+
+func TestProjectInstructions_RenameBlockedByNestedClaude(t *testing.T) {
+	s, root := newTestProjectServerWithExtras(t, nil)
+	s.projectCfg.Targets = []config.ProjectTargetEntry{{Name: "claude"}}
+	if err := s.projectCfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".claude"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"CLAUDE.md", ".claude/CLAUDE.md"} {
+		if err := os.WriteFile(filepath.Join(root, file), []byte("rules\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := "/api/targets/claude/instructions"
+	got := decodeBody[instructionsFileResponse](t, instructionsRequest(t, s, http.MethodGet, path, ""))
+	if got.Blocked["rename"] == "" {
+		t.Errorf("rename offered: %v", got.Convert)
+	}
+	if rr := instructionsRequest(t, s, http.MethodPost, path+"/convert", `{"method":"rename","apply":false}`); rr.Code == http.StatusOK {
+		t.Error("rename allowed")
 	}
 }

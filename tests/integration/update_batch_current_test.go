@@ -293,3 +293,79 @@ func TestUpdate_GlobLeavesDeletedSkillDeleted(t *testing.T) {
 		t.Error("update brought back a deleted skill")
 	}
 }
+
+// A skill installed from a whole repository is a plain copy. Updating it by
+// name, or installing it again from the config, must not leave a .git folder:
+// commit and push stop at a repository inside the skills folder.
+func TestWholeRepoSkill_StaysAPlainCopy(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	project := sb.SetupProjectDir("claude")
+	remote, work := filepath.Join(sb.Root, "solo.git"), filepath.Join(sb.Root, "solo-work")
+	gitInit(t, remote, true)
+	gitClone(t, remote, work)
+	publish := func(version string) {
+		sb.WriteFile(filepath.Join(work, "SKILL.md"), "---\nname: solo\n---\n# "+version+"\n")
+		gitAddCommit(t, work, version)
+		gitPush(t, work)
+	}
+	assertCopy := func(step, dir, version string) {
+		t.Helper()
+		if got := sb.ReadFile(filepath.Join(dir, "SKILL.md")); !strings.Contains(got, version) {
+			t.Errorf("%s: SKILL.md = %q, want %s", step, got, version)
+		}
+		if sb.FileExists(filepath.Join(dir, ".git")) {
+			t.Errorf("%s: left a .git folder in the skill", step)
+		}
+	}
+
+	publish("v1")
+	global, local := filepath.Join(sb.SourcePath, "solo"), filepath.Join(project, ".skillshare", "skills", "solo")
+	sb.RunCLI("install", "file://"+remote, "--name", "solo", "--skip-audit").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", "file://"+remote, "--name", "solo", "--skip-audit", "-p").AssertSuccess(t)
+	gitInit(t, sb.SourcePath, false)
+
+	// The second update starts from what the first left behind.
+	for _, version := range []string{"v2", "v3"} {
+		publish(version)
+		sb.RunCLI("update", "solo", "--skip-audit").AssertSuccess(t)
+		assertCopy("update to "+version, global, version)
+	}
+	sb.RunCLI("commit", "-m", "update solo").AssertSuccess(t)
+
+	if err := os.RemoveAll(local); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(project, "install", "--skip-audit", "-p").AssertSuccess(t)
+	assertCopy("install from config", local, "v1")
+}
+
+// The config install of a repository that holds more skills copies all of it.
+// Updating the root skill by name reduces it to SKILL.md, as a discovery
+// install leaves it.
+func TestUpdate_ConfigInstalledRootSkillIsReducedToItsFile(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	remote, work := filepath.Join(sb.Root, "suite"), filepath.Join(sb.Root, "suite-work")
+	gitInit(t, remote, true)
+	gitClone(t, remote, work)
+	sb.WriteFile(filepath.Join(work, "SKILL.md"), "---\nname: suite\n---\n# v1\n")
+	sb.WriteFile(filepath.Join(work, "skills", "child", "SKILL.md"), "---\nname: child\n---\n# child\n")
+	gitAddCommit(t, work, "v1")
+	gitPush(t, work)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", "file://"+remote, "-s", "suite", "--skip-audit", "-p").AssertSuccess(t)
+	dir := filepath.Join(project, ".skillshare", "skills", "suite")
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	sb.RunCLIInDir(project, "install", "--skip-audit", "-p").AssertSuccess(t)
+	if !sb.FileExists(filepath.Join(dir, "skills", "child", "SKILL.md")) {
+		t.Fatal("the config install no longer copies the whole repository; this test needs another setup")
+	}
+	sb.RunCLIInDir(project, "update", "suite", "--skip-audit", "-p").AssertSuccess(t)
+	if sb.FileExists(filepath.Join(dir, "skills", "child", "SKILL.md")) {
+		t.Error("the update kept the other skills of the repository")
+	}
+}

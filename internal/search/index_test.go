@@ -329,6 +329,29 @@ func TestSearchIndex_SSHHubRewriteBoundaries(t *testing.T) {
 	}
 }
 
+// An SSH source cannot name a ref, so a pinned entry would install the default
+// branch instead.
+func TestSearchIndex_SSHHubKeepsPinnedRef(t *testing.T) {
+	for source, want := range map[string]string{
+		"github.com/acme/kit/tree/v1/skills/review":          "github.com/acme/kit/tree/v1/skills/review",
+		"github.com/acme/kit/tree/feat/new/skills/review":    "github.com/acme/kit/tree/feat/new/skills/review",
+		"github.com/acme/kit/blob/v1/skills/review/SKILL.md": "github.com/acme/kit/blob/v1/skills/review/SKILL.md",
+		"github.com/acme/kit/tree/v1":                        "github.com/acme/kit/tree/v1",
+		// HEAD is the default branch.
+		"github.com/acme/kit/tree/HEAD/skills/review": "git@github.com:acme/kit.git//skills/review",
+		"github.com/acme/kit/skills/review":           "git@github.com:acme/kit.git//skills/review",
+	} {
+		doc := &indexDocument{Skills: []indexSkill{{Name: "review", Source: source}}}
+		results, err := searchIndex("", 0, doc, hubSourceContextFromURL("git@github.com:acme/kit.git"))
+		if err != nil {
+			t.Fatalf("searchIndex: %v", err)
+		}
+		if len(results) != 1 || results[0].Source != want {
+			t.Errorf("results for %q = %+v, want source %q", source, results, want)
+		}
+	}
+}
+
 func TestSearchFromIndexJSON_DoesNotRewriteDomainPrefix(t *testing.T) {
 	results, err := SearchFromIndexJSON("", 20, []byte(`{
 		"schemaVersion": 1,
@@ -389,6 +412,57 @@ func TestIsRelativeSource(t *testing.T) {
 				t.Errorf("isRelativeSource(%q) = %v, want %v", tt.source, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestLoadIndex_ExpandsHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.WriteFile(filepath.Join(home, "hub.json"), []byte(`{"skills":[{"name":"alpha"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []string{"~/hub.json", "file://~/hub.json"} {
+		if doc, err := loadIndex(in, install.ParseOptions{}); err != nil || len(doc.Skills) != 1 {
+			t.Errorf("loadIndex(%q) = %+v, %v", in, doc, err)
+		}
+	}
+
+	// A file whose own name starts with "~" is not in the home folder.
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("~hub.json", []byte(`{"skills":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if doc, err := loadIndex("~hub.json", install.ParseOptions{}); err != nil || len(doc.Skills) != 0 {
+		t.Errorf("~hub.json = %+v, %v; want the file in the current folder", doc, err)
+	}
+}
+
+func TestAbsoluteHubURL(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	abs := filepath.Join(cwd, "hub.json")
+	for in, want := range map[string]string{
+		"./hub.json":        abs,
+		"hub.json":          abs,
+		"file://./hub.json": "file://" + abs,
+		abs:                 abs,
+		"~/hub.json":        "~/hub.json",
+		"~hub.json":         filepath.Join(cwd, "~hub.json"),
+
+		"https://internal.corp/hub.json":                  "https://internal.corp/hub.json",
+		"git@host:org/repo.git":                           "git@host:org/repo.git",
+		"deploy@host:org/repo.git":                        "deploy@host:org/repo.git",
+		"acme@acme.ghe.com:Org/skills.git//hubs/hub.json": "acme@acme.ghe.com:Org/skills.git//hubs/hub.json",
+		"ssh://git@host/org/repo.git":                     "ssh://git@host/org/repo.git",
+	} {
+		if got, err := AbsoluteHubURL(in); err != nil || got != want {
+			t.Errorf("AbsoluteHubURL(%q) = %q, %v; want %q", in, got, err, want)
+		}
 	}
 }
 
@@ -646,5 +720,38 @@ func TestBuildHubRequest_ConfiguredHostAuthorization(t *testing.T) {
 				t.Fatalf("Authorization = %q, want %q", got, tt.auth)
 			}
 		})
+	}
+}
+
+func TestSearchFromIndexURL_DottedAndRelativeLocalSources(t *testing.T) {
+	publisherSource := t.TempDir()
+	indexPath := writeTestIndex(t, t.TempDir(), "catalog.json", `{
+		"schemaVersion": 1,
+		"sourcePath": "`+filepath.ToSlash(publisherSource)+`",
+		"skills": [
+			{"name": "authored", "source": "./team.one/authored"},
+			{"name": "relative", "source": "./guide"},
+			{"name": "remote", "source": "gitlab.com/team/repo/remote"},
+			{"name": "short-remote", "source": "git.example.com/repo"}
+		]
+	}`)
+
+	results, err := SearchFromIndexURL("", 20, indexPath, install.ParseOptions{})
+	if err != nil {
+		t.Fatalf("SearchFromIndexURL: %v", err)
+	}
+	got := make(map[string]string, len(results))
+	for _, r := range results {
+		got[r.Name] = r.Source
+	}
+	for name, want := range map[string]string{
+		"authored":     filepath.Join(publisherSource, "team.one", "authored"),
+		"relative":     filepath.Join(publisherSource, "guide"),
+		"remote":       "gitlab.com/team/repo/remote",
+		"short-remote": "git.example.com/repo",
+	} {
+		if got[name] != want {
+			t.Errorf("%s source = %q, want %q", name, got[name], want)
+		}
 	}
 }

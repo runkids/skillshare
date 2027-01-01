@@ -70,3 +70,62 @@ func TestUnknownArguments_StopBeforeWriting(t *testing.T) {
 		}
 	}
 }
+
+// Regression for #2012: these commands ran for real when --dry-run, which they
+// do not offer, was added.
+func TestUnsupportedDryRun_StopsBeforeWriting(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	config := "source: " + sb.SourcePath + "\ntargets: {}\nhub:\n  default: team\n  hubs:\n    - label: team\n      url: https://example.com/hub.json\n"
+	sb.WriteConfig(config)
+	rules := filepath.Join(filepath.Dir(sb.ConfigPath), "audit-rules.yaml")
+	const ownRules = "rules:\n  - id: sudo-0\n    enabled: false\n"
+	sb.WriteFile(rules, ownRules)
+	log := filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log")
+	const entry = `{"ts":"2026-01-01T00:00:00Z","cmd":"sync","status":"ok"}` + "\n"
+
+	for _, tt := range []struct{ args, want string }{
+		{"audit rules reset --dry-run", "unknown option: --dry-run"},
+		{"audit rules init --dry-run", "unknown option: --dry-run"},
+		{"audit rules disable sudo-1 --dry-run", "unknown option: --dry-run"},
+		{"audit rules enable sudo-0 --dry-run", "unknown option: --dry-run"},
+		{"audit rules severity sudo-1 low --dry-run", "unknown option: --dry-run"},
+		{"log --clear --dry-run", "unknown option: --dry-run"},
+		{"hub remove team --dry-run", "unknown option: --dry-run"},
+		{"hub remove team other", "unexpected argument: other"},
+		{"tui off --dry-run", "unknown option: --dry-run"},
+		{"completion bash --install --dry-run", "unknown option: --dry-run"},
+		{"upgrade --dryrun", "unknown option: --dryrun"},
+	} {
+		t.Run(tt.args, func(t *testing.T) {
+			sb.WriteFile(log, entry)
+			r := sb.RunCLI(strings.Fields(tt.args)...)
+			r.AssertFailure(t)
+			r.AssertAnyOutputContains(t, tt.want)
+			if got := sb.ReadFile(sb.ConfigPath); got != config {
+				t.Fatalf("the config changed:\n%s", got)
+			}
+			if got := sb.ReadFile(rules); got != ownRules {
+				t.Fatalf("the audit rules changed:\n%s", got)
+			}
+			if got := sb.ReadFile(log); !strings.HasPrefix(got, entry) {
+				t.Fatalf("the log was cleared:\n%s", got)
+			}
+			if _, err := os.Stat(filepath.Join(sb.Home, ".local", "share", "bash-completion")); !os.IsNotExist(err) {
+				t.Fatal("the completion file was written")
+			}
+		})
+	}
+
+	// These have one scope, and our own shell completion offers to name it.
+	for _, args := range []string{"upgrade -g --skill --dry-run", "upgrade --global --skill --dry-run", "tui on -g", "completion bash -g", "completion bash --global"} {
+		sb.RunCLI(strings.Fields(args)...).AssertSuccess(t)
+	}
+
+	// Asking for help must not reset the rules either.
+	r := sb.RunCLI("audit", "rules", "reset", "--help")
+	r.AssertSuccess(t)
+	if got := sb.ReadFile(rules); got != ownRules {
+		t.Fatalf("--help changed the audit rules:\n%s", got)
+	}
+}

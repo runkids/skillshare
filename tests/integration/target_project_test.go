@@ -288,3 +288,160 @@ func TestTargetProject_RemoveDryRunPreviewsTheCopiesWarning(t *testing.T) {
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "goose also reads .claude/skills")
 }
+
+func TestTargetProject_RemoveAllOmitsRemovedReader(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("claude", "cursor")
+	sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	result := sb.RunCLIInDir(root, "target", "remove", "--all", "-p")
+	result.AssertSuccess(t)
+	result.AssertOutputNotContains(t, "also reads")
+}
+
+func TestTargetProject_RemoveAllWarnsAboutFailedReader(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	root := sb.SetupProjectDir("claude", "cursor")
+	sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "# Alpha"})
+	beta := sb.CreateProjectSkill(root, "beta", map[string]string{"SKILL.md": "# Beta"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+	// Only cursor still links to the skill that cannot be copied.
+	if err := os.Remove(filepath.Join(root, ".claude", "skills", "beta")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "missing"), filepath.Join(beta, "broken")); err != nil {
+		t.Fatal(err)
+	}
+	result := sb.RunCLIInDir(root, "target", "remove", "--all", "-p")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "broken")
+	result.AssertAnyOutputContains(t, "cursor also reads .claude/skills")
+}
+
+func TestTargetProject_RemoveSharedSkills(t *testing.T) {
+	for _, mode := range []string{"merge", "copy"} {
+		t.Run(mode, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			root := sb.SetupProjectDir("cursor", "codex")
+			sb.WriteProjectConfig(root, `targets:
+  - name: cursor
+    mode: `+mode+`
+  - name: codex
+    mode: `+mode+`
+`)
+			sb.CreateProjectSkill(root, "notes", map[string]string{"SKILL.md": "# Notes"})
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+
+			preview := sb.RunCLIInDir(root, "target", "remove", "cursor", "-p", "--dry-run")
+			preview.AssertSuccess(t)
+			preview.AssertAnyOutputContains(t, "skills kept, codex uses the same folder")
+			removed := sb.RunCLIInDir(root, "target", "remove", "cursor", "-p")
+			removed.AssertSuccess(t)
+			removed.AssertAnyOutputContains(t, "skills kept, codex uses the same folder")
+
+			cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+			if strings.Contains(cfg, "cursor") || !strings.Contains(cfg, "codex") {
+				t.Fatal("expected only codex to remain in project config")
+			}
+			skills := filepath.Join(root, ".agents", "skills")
+			notes := filepath.Join(skills, "notes")
+			if mode == "merge" {
+				if !sb.IsSymlink(notes) {
+					t.Fatal("removing cursor should preserve the shared notes link")
+				}
+			} else if !sb.FileExists(filepath.Join(skills, sync.ManifestFile)) {
+				t.Fatal("removing cursor should preserve the shared copy manifest")
+			}
+			if got := sb.ReadFile(filepath.Join(notes, "SKILL.md")); got != "# Notes" {
+				t.Fatalf("shared skill after removal got %q", got)
+			}
+
+			sb.WriteFile(filepath.Join(root, ".skillshare", "skills", "notes", "SKILL.md"), "# Revised notes")
+			sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(notes, "SKILL.md")); got != "# Revised notes" {
+				t.Fatalf("remaining target got %q", got)
+			}
+
+			sb.RunCLIInDir(root, "target", "remove", "codex", "-p").AssertSuccess(t)
+			if sb.IsSymlink(notes) || sb.FileExists(filepath.Join(skills, sync.ManifestFile)) {
+				t.Fatal("removing the last target should detach the folder")
+			}
+		})
+	}
+}
+
+func TestTargetProject_RemoveDetachesAgents(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	source := filepath.Join(root, ".skillshare", "agents", "reviewer.md")
+	link := filepath.Join(root, ".claude", "agents", "reviewer.md")
+	const original = "---\nname: reviewer\ndescription: Review notes\n---\nOriginal\n"
+	// Project sync writes relative links to the physical source.
+	if err := os.Symlink(t.TempDir(), filepath.Dir(source)); err != nil {
+		t.Fatal(err)
+	}
+	sb.WriteFile(source, original)
+	sb.RunCLIInDir(root, "sync", "agents", "-p").AssertSuccess(t)
+	preview := sb.RunCLIInDir(root, "target", "remove", "claude", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertOutputContains(t, "would detach agents")
+	if !sb.IsSymlink(link) {
+		t.Fatal("expected agent link after preview")
+	}
+	sb.RunCLIInDir(root, "target", "remove", "claude", "-p").AssertSuccess(t)
+	sb.WriteFile(source, original+"revision\n")
+	if sb.IsSymlink(link) || sb.ReadFile(link) != original {
+		t.Fatal("removed target still follows agent source")
+	}
+}
+
+func TestTargetProject_RemoveFailedSaveKeepsAgentLinks(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(root, ".skillshare", "agents", "reviewer.md"), "---\nname: reviewer\ndescription: Review notes\n---\n")
+	sb.RunCLIInDir(root, "sync", "agents", "-p").AssertSuccess(t)
+	link := filepath.Join(root, ".claude", "agents", "reviewer.md")
+	want := sb.SymlinkTarget(link)
+	// A project config that leads out of the project is read, never written.
+	config := filepath.Join(root, ".skillshare", "config.yaml")
+	outside := filepath.Join(t.TempDir(), "config.yaml")
+	sb.WriteFile(outside, sb.ReadFile(config))
+	if err := os.Remove(config); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, config); err != nil {
+		t.Fatal(err)
+	}
+
+	sb.RunCLIInDir(root, "target", "remove", "claude", "-p").AssertFailure(t)
+
+	if !sb.IsSymlink(link) || sb.SymlinkTarget(link) != want {
+		t.Fatal("failed save left the agent detached")
+	}
+}
+
+func TestTargetProject_RemoveAgentFailure(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := sb.SetupProjectDir("claude", "codex")
+	sb.CreateProjectSkill(root, "alpha", map[string]string{"SKILL.md": "---\nname: alpha\n---\n# Alpha"})
+	sb.RunCLIInDir(root, "sync", "-p").AssertSuccess(t)
+	brokenAgentFolder(t, filepath.Join(root, ".skillshare", "agents"), filepath.Join(root, ".claude", "agents"))
+	sb.RunCLIInDir(root, "target", "remove", "--all", "-p").AssertFailure(t)
+	if !sb.IsSymlink(filepath.Join(root, ".claude", "skills", "alpha")) {
+		t.Error("failed removal detached Claude skills")
+	}
+	cfg := sb.ReadFile(filepath.Join(root, ".skillshare", "config.yaml"))
+	if !strings.Contains(cfg, "claude") || strings.Contains(cfg, "codex") {
+		t.Errorf("expected only Claude to remain configured, got %s", cfg)
+	}
+}

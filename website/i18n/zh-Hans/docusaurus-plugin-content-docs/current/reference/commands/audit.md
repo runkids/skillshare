@@ -46,13 +46,13 @@ skillshare audit --respect-accepted
 skillshare audit --respect-accepted --threshold high --format json
 ```
 
-你在 `install` 或 `update` 时用 `--force` 接受的 findings 会记录在 `.metadata.json` 中（见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)）。普通的 `audit` 仍会因它们而失败。加上 `--respect-accepted` 后，audit 会像 update 的 gate 一样套用这些接受记录：findings 仍留在报告中，但不再导致失败。其余 findings 都低于阈值的资源计为警告；只要没有其他 finding 达到阈值，退出码就是 `0`。内容改变的 finding 需要重新接受。
+你在 `install` 或 `update` 时用 `--force` 接受，或在仪表板的 [Audit 页面](#web-ui)接受的 findings 会记录在 `.metadata.json` 中（见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)）。普通的 `audit` 仍会因它们而失败。加上 `--respect-accepted` 后，audit 会像 update 的 gate 一样套用这些接受记录：findings 仍留在报告中，但不再导致失败。其余 findings 都低于阈值的资源计为警告；只要没有其他 finding 达到阈值，退出码就是 `0`。内容改变的 finding 需要重新接受。
 
 已接受的 findings 在每种输出格式中都有标记：
 
 | 格式 | 标记 |
 |------|------|
-| 文本与 TUI | finding 下方显示 `accepted earlier with --force`；文本摘要会多一行 **Accepted** |
+| 文本与 TUI | finding 下方显示 `accepted earlier`；文本摘要会多一行 **Accepted** |
 | JSON | finding 带有 `"acknowledged": true`；`summary.accepted` 统计其数量，`summary.critical` 等严重程度计数不包含它们 |
 | Markdown | 消息后加上 `(accepted earlier)`；摘要表会多一行 **Accepted** |
 | SARIF | 一条 kind 为 `external` 的 `suppressions` |
@@ -102,7 +102,7 @@ Next
   skillshare audit suspicious-skill  see its findings
 ```
 
-`Failed` 统计的是发现结果达到或超过当前阈值（`--threshold` 或配置项 `audit.block_threshold`；默认 `CRITICAL`）的 skills 数量。
+`Failed` 统计的是发现结果达到或超过当前阈值（`--threshold`、`--profile` 或配置项 `audit.block_threshold`；默认 `CRITICAL`）的 skills 数量。
 
 `Threats` 用简称展示所有发现结果的类别分布：`inj`（注入）、`exfil`（外泄）、`cred`（凭证）、`obfusc`（混淆）、`priv`（权限提升）、`integ`（完整性）、`struct`（结构）、`risk`（风险）。当没有任何发现结果时，此行会被省略。在终端输出中，每个类别都有对应的颜色编码。
 
@@ -152,7 +152,7 @@ skillshare audit --profile strict --threshold medium  # 使用 strict profile，
 | `global` | 跨所有发现结果的完整复合键去重（默认） |
 | `legacy` | 仅按分析器去重（pre-v0.16.9 行为） |
 
-### 分析器选择
+### 分析器选择 {#analyzer-selection}
 
 默认情况下会运行所有分析器。使用 `--analyzer` 可仅运行指定的分析器：
 
@@ -168,7 +168,7 @@ skillshare audit --analyzer static --analyzer dataflow # 使用多个分析器
 | `tier` | 逐 skill | 能力分级组合风险分析 |
 | `integrity` | 逐 skill | 内容哈希校验（SKILL.md 中的 `file_hashes`） |
 | `metadata` | 逐 skill | 供应链信任校验（发布者不匹配、权威性声明） |
-| `structure` | 逐 skill | 检查本地 Markdown 链接/图片和显式声明的捆绑路径是否缺失，并检测指向根目录外的引用; [随附的 hooks 与设置](/docs/understand/audit-engine#bundled-hooks-and-settings) |
+| `structure` | 逐 skill | 检查本地 Markdown 链接/图片和显式声明的捆绑路径是否缺失，并检测指向根目录外的引用; [随附的 hooks 与设置](/docs/understand/audit-engine#bundled-hooks-and-settings); skill 中的 `node_modules` 文件夹 |
 | `cross-skill` | 整批 | 跨 skill 的外泄与权限提升分析 |
 
 你也可以在配置中设置：
@@ -187,6 +187,8 @@ audit:
 3. Global 配置（`~/.config/skillshare/config.yaml`）
 4. Profile 默认值
 
+`--profile` 只会让配置文件中的阈值更严格，不会放宽。即使有 `skillshare init` 写入的 `block_threshold: CRITICAL`，`--profile strict` 仍会阻止 HIGH 及以上；已经阻止 MEDIUM 及以上的配置则保持不变。写在配置文件里的 `profile` 不会改变写明的 `block_threshold`；若要始终阻止 HIGH 及以上，请设置 `block_threshold: HIGH`。在 dashboard 选择 **strict** 时，如果当前生效的阈值较宽松，会自动设为 `HIGH`；选择其他 profile 会保留已保存的阈值。
+
 ## 自动扫描
 
 ### 安装时
@@ -195,7 +197,7 @@ Skills 会在安装过程中自动扫描。达到或超过 `audit.block_threshol
 
 ```bash
 skillshare install /path/to/evil-skill
-# Error: security audit failed: critical threats detected in skill
+# ✗ blocked by security audit (use --force to override)
 
 skillshare install /path/to/evil-skill --force
 # Installs with warnings (use with caution)
@@ -227,7 +229,7 @@ skillshare install /path/to/skill --skip-audit
 
 `skillshare update` 会将 tracked 仓库拉取到隔离的候选副本中，并在发布前运行安全 audit。达到或超过当前阈值（默认为 `audit.block_threshold`，或通过 `--audit-threshold` / `--threshold` / `-T` 覆盖）的发现结果会阻止发布，除非明确接受；拒绝时实际 checkout 保持不变。详情参见 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)。
 
-用 `--force` 接受的 findings 会针对该 skill 被记住。接受密钥忽略行号，并包含规则、文件、匹配文本及检测器专属证据。对于 `whitespace-padding`，填充隐藏的内容变化会生成新密钥；密度 finding 使用文件中所有符合条件的内容作为证据。详情参见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
+用 `--force` 或在仪表板的 Audit 页面接受的 findings 会针对该 skill 被记住。接受密钥忽略行号，并包含规则、文件、匹配文本及检测器专属证据。对于 `whitespace-padding`，填充隐藏的内容变化会生成新密钥；密度 finding 使用文件中所有符合条件的内容作为证据。详情参见 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
 
 当通过 install 更新 tracked 仓库时（`skillshare install <repo> --track --update`），会使用相同的阈值策略（`audit.block_threshold` 或 `--audit-threshold` / `--threshold` / `-T`）。
 
@@ -321,7 +323,9 @@ skillshare ui
 
 Dashboard 页面包含一个 Security Audit 区块，提供快速扫描摘要。
 
-Audit 页面始终套用[已接受的 findings](#accepted-findings)：以淡化样式显示并注明之前已用 `--force` 接受，计入 **已接受** 而非原本的严重程度，且不计为已阻止。取消勾选 **显示已接受** 即可隐藏。skill 的 Audit 标签页会把它们收合在单独的展开按钮后面，仪表板的“需要处理”卡片不把它们计入高风险数量。
+Audit 页面始终套用[已接受的 findings](#accepted-findings)：以淡化样式显示并注明之前已接受，计入 **已接受** 而非原本的严重程度，且不计为已阻止。取消勾选 **显示已接受** 即可隐藏。skill 的 Audit 标签页会把它们收合在单独的展开按钮后面，仪表板的“需要处理”卡片不把它们计入高风险数量。
+
+在 Audit 页面，**接受** 只接受该 skill 或 agent 的这一个 finding：规则仍会在所有地方运行，匹配文本一旦改变就会重新计入。**撤销接受** 会撤回接受记录，包括用 `--force` 记录的。同一文件中相同文本的多处匹配会一起接受、一起撤回（`whitespace-padding` 的每处匹配则各自独立）。没有引用文本的 finding（例如 `tier-stealth` 或 `disguised-executable`）在文件之后改变时仍维持接受，对话框会说明这一点。`content-*` 和 `low-analyzability` 不能在这里接受，因为那会隐藏之后的所有变更。针对整个 skill 的 finding（例如 `tier-stealth`）只对该 skill 接受。tracked 仓库、存放 skill 的文件夹、带有子 skill 的 skill 也会作为整体扫描，其中同样的 finding 仍会计入：更新这样的仓库需要用一次 `--force`（或 Updates 标签页的 **Force Retry**）。要对所有资源关闭某条规则，请用 **忽略规则**。
 
 ### 自定义规则编辑器
 
@@ -330,6 +334,7 @@ web dashboard 在 `/audit/rules` 提供了专门的 **Audit Rules** 页面，可
 - **创建**：如果不存在 `audit-rules.yaml`，点击 "Create Rules File" 生成一个初始文件
 - **编辑**：带语法高亮和校验的 YAML 编辑器
 - **保存**：保存前会校验 YAML 格式和正则表达式模式
+- **内置规则**：规则列表上方的开关在你确认警告后关闭所有[内置规则](/docs/reference/commands/audit-rules#builtin-rules)，重新开启时不再询问；**Settings → General** 中也有同一个开关
 
 可从 Audit 页面通过 "Custom Rules" 按钮进入。
 
@@ -341,22 +346,23 @@ web dashboard 在 `/audit/rules` 提供了专门的 **Audit Rules** 页面，可
 | `1` | 存在一个或多个达到或超过当前阈值的发现结果，且没有扫描错误 |
 | `2` | 审计执行、用法或配置错误，包括扫描失败 |
 
-使用 `--respect-accepted` 时，先前用 `--force` 接受的 findings 不计入 `1`。拒绝大型扫描确认会以 `0` 退出，不执行扫描。从 `list` 启动的审计使用相同的退出码。
+扫描失败时，每种报告都会列出未扫描的对象和原因：Markdown 在 **Not Scanned** 下，JSON 在 `summary.scanFailures` 中，SARIF 则是一条 `executionSuccessful: false` 的 invocation。除非其他 findings 决定了风险，否则风险为 `unknown`，而不是 `clean`。
+
+使用 `--respect-accepted` 时，先前已接受的 findings 不计入 `1`。拒绝大型扫描确认会以 `0` 退出，不执行扫描。从 `list` 启动的审计使用相同的退出码。
 
 扫描错误优先于发现结果；有可用结果时仍会输出部分结构化报告。
 
 ## 扫描的文件
 
-audit 会扫描 skill 目录中的文本类文件：
+audit 会读取 skill 目录中的所有文本文件，不论扩展名，最深六层。只要前 512 字节中没有 NUL 字节，文件就视为文本。`SKILL.md`、`references/*.md`、`scripts/*.sh`、`.env`、`page.html` 和 `data.dat` 都会被检查；图片、字体及其他二进制文件不会。
 
-- `.md`、`.txt`、`.yaml`、`.yml`、`.json`、`.toml`
-- `.sh`、`.bash`、`.zsh`、`.fish`
-- `.py`、`.js`、`.mjs`、`.cjs`、`.jsx`、`.ts`、`.mts`、`.cts`、`.tsx`、`.rb`、`.php`、`.php3`、`.php4`、`.php5`、`.phtml`、`.go`、`.rs`、`.swift`
-- 没有扩展名的文件（例如 `Makefile`、`Dockerfile`）
+skill 内的隐藏目录（例如 `.notes/` 或 `.github/`）也会读取，因为它们会随 skill 一起进入你的工具。以下三处不做文本扫描：
 
-文本扫描跳过隐藏目录，在其余 skill 目录内递归进行，因此 `SKILL.md`、嵌套的 `references/*.md` 以及 `scripts/*.sh` 只要匹配受支持的文本文件类型，都会被检查。扫描整个仓库时（`install --track` 和 tracked repo 更新时的审计），隐藏目录以仓库中的各个 skill 为基准判断，因此 `.agents/skills/` 或 `.curated/` 中的 skill 也会进行完整文本扫描，而 `.claude/skills/` 等目标副本仍只检查头部。
+- `.git` 和 `.skillshare`。
+- 扫描整个仓库时（`install --track` 和 tracked repo 更新时的审计），不属于任何 skill 的隐藏目录。仓库自身的 `.github/` 或 `.claude/skills/` 中的目标副本不属于 skill，除非仓库本身就是 skill（根目录有 `SKILL.md`）；`.agents/skills/` 或 `.curated/` 中的 skill 则属于。
+- 文件超过 200 个或总计超过 2 MB 的隐藏目录，通常是 `.venv` 之类的本地环境。`skillshare audit` 和仪表板不读取其内容，而是以 `hidden-folder-not-scanned`（MEDIUM）报告。如果该目录是随 skill 一起提供的，安装和更新时会完整读取它，因此往目录里填充内容也藏不住任何东西。超过 1 MB 的文件不会读取，也不计入这里。
 
-文本过滤前，audit 对每个普通文件读取前 512 字节头部，分类可执行格式、CPython 字节码、ZIP/JAR 和伪装的 shebang 脚本。skill 内的隐藏目录仅进行头部分类，`__pycache__` 也在范围内。指向非特殊文件的链接保留原有文本扫描；特殊目标会被跳过，直接审计会返回错误；`.git`、`.skillshare`、内部及操作系统元数据、链接和特殊文件不读取头部。二进制及超大文件不进行全文文本分析。摘要报告 `binaryFiles`、`skippedFiles`、`oversizedFiles`，计数可重叠。分类不分析运行行为或归档内容。格式、严重性及限制见[可执行文件和归档头部](../../understand/audit-engine.md#executable-headers)。 PE 头部超出窗口时，在指定偏移处额外读取有限字节。 structure 分析器还会读取 skill 内的 `.claude/settings.json` 和 `.claude/settings.local.json`，用于[随附的 hooks 与设置](../../understand/audit-engine.md#bundled-hooks-and-settings)。
+文本过滤前，audit 对每个普通文件读取前 512 字节头部，分类可执行格式、CPython 字节码、ZIP/JAR 和伪装的 shebang 脚本。隐藏目录和 `__pycache__` 也在范围内，包括文本扫描不会进入的位置。指向非特殊文件的链接无论大小都会做文本扫描；特殊目标会被跳过，直接审计会返回错误；`.git`、`.skillshare`、内部及操作系统元数据、链接和特殊文件不读取头部。二进制及超大文件不进行全文文本分析。摘要报告 `binaryFiles`、`skippedFiles`、`oversizedFiles`，计数可重叠。分类不分析运行行为或归档内容。格式、严重性及限制见[可执行文件和归档头部](../../understand/audit-engine.md#executable-headers)。 PE 头部超出窗口时，在指定偏移处额外读取有限字节。 structure 分析器还会读取 skill 内的 `.claude/settings.json` 和 `.claude/settings.local.json`，用于[随附的 hooks 与设置](../../understand/audit-engine.md#bundled-hooks-and-settings)。
 
 ## 选项
 
@@ -375,7 +381,7 @@ audit 会扫描 skill 目录中的文本类文件：
 | `--yes`, `-y` | 跳过大规模扫描确认提示（自动确认） |
 | `--quiet`, `-q` | 仅显示有发现结果的 skills 及摘要（隐藏干净的 ✓ 行） |
 | `--no-tui` | 禁用交互式 TUI，打印纯文本输出 |
-| `--respect-accepted` | 不因先前用 `--force` 接受的 findings 而失败，并将其标记为已接受。见 [已接受的 findings](#accepted-findings) |
+| `--respect-accepted` | 不因先前用 `--force` 或在仪表板接受的 findings 而失败，并将其标记为已接受。见 [已接受的 findings](#accepted-findings) |
 | `--init-rules` | 创建一个初始 `audit-rules.yaml`（遵循 `-p`/`-g`） |
 | `-h`, `--help` | 显示帮助 |
 

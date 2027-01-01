@@ -1,0 +1,1197 @@
+@layer components {
+  /* The guides (components/guide): a list of all of them, and a player, straight on the darkened
+     page. The page's own colors are for what a clip shows; words on the dark are always light. */
+  /* As specific as the dark mode's own scrim, which is lighter. */
+  /* Playful has no blur, so there the backdrop alone has to hide the page behind the text. */
+  :root .ss-scrim:has(.ss-film) {
+    background: rgba(13, 13, 12, 0.98);
+    padding: 0 !important;
+  }
+  :root:not([data-theme='playful']) .ss-scrim:has(.ss-film) {
+    background: rgba(13, 13, 12, 0.92);
+    backdrop-filter: blur(14px);
+  }
+  .ss-film {
+    --out: cubic-bezier(0.23, 1, 0.32, 1);
+    --move: cubic-bezier(0.77, 0, 0.175, 1);
+    --on-dark: #f4f2ed;
+    /* A folder as in the macOS Finder: light blue, with the front lighter than the back. */
+    --folder-back: linear-gradient(#77b3e3, #5595cf);
+    --folder-front: linear-gradient(#97cbf3, #6ea9df);
+    --folder-ink: #0d2b47;
+    --on-dark-2: rgba(244, 242, 237, 0.66);
+    height: 100dvh;
+    max-height: none;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: var(--on-dark);
+  }
+  .ss-film button:focus-visible,
+  .ss-film a:focus-visible,
+  .ss-film input:focus-visible {
+    outline: 2px solid var(--on-dark);
+    outline-offset: 2px;
+  }
+  .ss-film h2 {
+    font: 700 28px/1.2 var(--fh);
+    letter-spacing: var(--h1-track);
+    color: var(--on-dark);
+  }
+  .ss-film-btn,
+  .ss-film-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--on-dark);
+    border-radius: var(--r-btn);
+    transition:
+      background-color 0.15s ease,
+      transform 0.16s var(--out);
+  }
+  .ss-film-btn {
+    padding: 0 18px;
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .ss-film-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .ss-film-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .ss-film-btn .lucide-star {
+    color: #f5b83d;
+    fill: currentColor;
+  }
+  .ss-film-icon {
+    width: 40px;
+    flex: none;
+  }
+  .ss-film-icon:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .ss-film-btn:active,
+  .ss-film-icon:active {
+    transform: scale(0.96);
+  }
+  .ss-film-x {
+    position: absolute;
+    z-index: 2;
+    top: 20px;
+    right: 24px;
+  }
+
+  /* As wide as the window, so that it scrolls from anywhere; it fades out where it goes on. */
+  .ss-film-list {
+    margin: auto 0;
+    max-height: 100%;
+    overflow: auto;
+    padding: 64px max(32px, calc((100% - 1440px) / 2)) 32px;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  }
+  .ss-film-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 0 10px;
+  }
+  .ss-film-part {
+    margin-top: 30px;
+    padding: 0 10px 12px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .ss-highlights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(max(280px, 30%), 1fr));
+    gap: 12px;
+    padding: 0 10px 6px;
+  }
+  .ss-highlights button {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    place-content: start stretch;
+    align-items: start;
+    gap: 4px 12px;
+    padding: 16px 18px;
+    text-align: start;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    transition:
+      background-color 0.15s ease,
+      transform 0.16s var(--out);
+  }
+  .ss-highlights button:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+  .ss-highlights button:active {
+    transform: scale(0.98);
+  }
+  .ss-highlights b {
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .ss-highlights span {
+    grid-area: 2 / 2 / auto / -1;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--on-dark-2);
+  }
+  .ss-highlights small {
+    grid-area: 1 / 3;
+    font: 500 12px/1.8 var(--fm);
+    color: var(--on-dark-2);
+  }
+  .ss-chapters {
+    columns: 4 240px;
+    column-gap: 40px;
+  }
+  .ss-chapters section {
+    break-inside: avoid;
+    padding-bottom: 20px;
+  }
+  .ss-chapters h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--on-dark-2);
+  }
+  .ss-chapters button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: start;
+    border-radius: var(--r-ctl);
+  }
+  .ss-chapters button svg {
+    flex: none;
+    fill: currentColor;
+  }
+  .ss-chapters button span {
+    flex: 1;
+  }
+  .ss-chapters button small {
+    font: 500 12px var(--fm);
+    color: var(--on-dark-2);
+  }
+  .ss-chapters button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .ss-chapters button:disabled {
+    opacity: 0.42;
+  }
+  .ss-player {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .ss-player-h {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 20px 80px 0 18px;
+  }
+  .ss-film .ss-player-h h2 {
+    min-width: 0;
+    font-size: 20px;
+  }
+  .ss-player-f {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: min(760px, 100%);
+    margin: 0 auto;
+    padding: 0 24px 28px;
+    font: 500 13px var(--fm);
+    color: var(--on-dark-2);
+  }
+  .ss-player-f input {
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    appearance: none;
+    background: none;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  [dir='rtl'] .ss-player-f input {
+    --ahead: to left;
+  }
+  .ss-player-f input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 4px;
+    background: linear-gradient(
+      var(--ahead, to right),
+      var(--on-dark) var(--p, 0%),
+      rgba(255, 255, 255, 0.22) var(--p, 0%)
+    );
+  }
+  .ss-player-f input::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--on-dark);
+  }
+  .ss-player-f input::-moz-range-track {
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .ss-player-f input::-moz-range-progress {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--on-dark);
+  }
+  .ss-player-f input::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--on-dark);
+  }
+
+  /* The subtitles; room for two lines, so that the picture never moves. */
+  .ss-film-say {
+    display: grid;
+    place-items: center;
+    min-height: 68px;
+    padding: 0 24px 14px;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    text-wrap: balance;
+    animation: ss-film-say 0.3s ease;
+  }
+  @keyframes ss-film-say {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .ss-film-stage {
+    /* What the camera leaves behind fades at the edges instead of being cut. */
+    mask-image: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent);
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ss-film-stage-fit {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    perspective: 1400px;
+  }
+  .ss-world,
+  .ss-spot {
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+  }
+  .ss-world {
+    transition: transform 1.25s var(--move);
+  }
+  /* A spot is a point; what stands there is centered on it at its own size. */
+  .ss-thing,
+  .ss-hand svg {
+    position: absolute;
+    width: max-content;
+    translate: -50% -50%;
+  }
+  .ss-thing {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+    transition:
+      opacity 0.35s var(--out),
+      transform 0.5s var(--out);
+  }
+  .ss-thing.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-go {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 44px;
+    padding: 0 18px;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: #141312;
+    background: #f4f2ed;
+    border-radius: var(--r-btn);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+    transition:
+      opacity 0.35s var(--out),
+      transform 0.16s var(--out);
+  }
+  .ss-go.down {
+    transform: scale(0.94);
+  }
+  .ss-go svg {
+    transition: transform 0.9s var(--move);
+  }
+  .ss-go.down svg {
+    transform: rotate(360deg);
+  }
+  .ss-flyer svg {
+    color: var(--c-skill);
+  }
+
+  .ss-flyer {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 40px;
+    padding: 0 15px;
+    font: 600 15px var(--fm);
+    white-space: nowrap;
+    color: var(--ink);
+    background: var(--surface);
+    border-radius: 10px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.4) inset,
+      0 18px 40px rgba(0, 0, 0, 0.45);
+    offset-rotate: 0deg;
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  .ss-flyer.go {
+    animation: ss-fly 1.15s var(--move) var(--d) both;
+  }
+  @keyframes ss-fly {
+    0% {
+      offset-distance: 0%;
+      opacity: 0;
+    }
+    8%,
+    88% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      offset-distance: 100%;
+      opacity: 0;
+      transform: scale(0.62);
+    }
+  }
+
+  .ss-bigfolder {
+    position: relative;
+    width: 230px;
+    height: 160px;
+    perspective: 900px;
+    transform-style: preserve-3d;
+  }
+  .ss-bigfolder > span {
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+  }
+  .ss-bigfolder .back {
+    background: var(--folder-back);
+    box-shadow: 0 26px 50px rgba(0, 0, 0, 0.5);
+  }
+  .ss-bigfolder .back::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -16px;
+    width: 94px;
+    height: 40px;
+    background: inherit;
+    border-radius: 13px 16px 0 0;
+  }
+  /* Its top edge always shows a little above the front. */
+  .ss-bigfolder .paper {
+    inset: 17px 14px 20px;
+    background: #fff;
+    border-radius: 9px;
+  }
+  .ss-bigfolder .front {
+    display: grid;
+    align-items: end;
+    top: 26px;
+    padding: 14px 16px;
+    font-size: 16px;
+    color: var(--folder-ink);
+    background: var(--folder-front);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+    transform-origin: 50% 100%;
+    transition: transform 0.7s var(--out);
+  }
+  .ss-bigfolder.open .front {
+    transform: rotateX(-34deg);
+  }
+
+  /* What a tool's own file says, and what is written into it. */
+  .ss-file,
+  .ss-talk,
+  .ss-doc {
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--surface);
+    border-radius: 14px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.4) inset,
+      0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+  .ss-file {
+    width: 330px;
+    padding: 13px 16px;
+  }
+  .ss-file > div,
+  .ss-talk > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .ss-file b,
+  .ss-talk b {
+    flex: 1;
+    font-size: 16px;
+  }
+  .ss-file code,
+  .ss-talk small {
+    font: 500 13px var(--fm);
+    color: var(--ink-3);
+  }
+  .ss-talk small {
+    font-family: var(--f);
+  }
+  .ss-wrote {
+    display: block;
+    margin-top: 7px;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ok);
+    opacity: 0;
+    transform: translateX(-10px);
+    transition:
+      opacity 0.35s var(--out) var(--d, 0s),
+      transform 0.45s var(--out) var(--d, 0s);
+  }
+  .ss-wrote.code {
+    font-family: var(--fm);
+  }
+  .ss-wrote.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-doc {
+    width: 330px;
+    min-height: 200px;
+    padding: 0 18px 16px;
+  }
+  .ss-doc > b {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 46px;
+    margin-bottom: 10px;
+    font: 700 16px var(--fm);
+    border-bottom: var(--sep);
+  }
+  .ss-doc > span {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    padding: 5px 7px;
+    font-size: 16px;
+    border-radius: 6px;
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 0.8s linear;
+  }
+  .ss-doc > span.on {
+    clip-path: inset(0);
+  }
+  .ss-doc > span.new {
+    color: var(--ok);
+    background: var(--ok-bg);
+  }
+  .ss-doc.short {
+    min-height: 0;
+  }
+  .ss-doc.hook {
+    width: 300px;
+    min-height: 0;
+    padding-bottom: 12px;
+  }
+  .ss-file.small {
+    width: 230px;
+  }
+  .ss-wrote.out {
+    color: var(--ink-3);
+  }
+  .ss-talk {
+    width: 330px;
+    min-height: 190px;
+    padding: 14px 16px 18px;
+  }
+  .ss-talk p {
+    width: fit-content;
+    max-width: 88%;
+    margin-top: 14px;
+    font-size: 16px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 0.3s var(--out),
+      transform 0.4s var(--out);
+  }
+  .ss-talk p.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-talk p.me {
+    margin-left: auto;
+    padding: 8px 13px;
+    background: var(--sunken);
+    border-radius: 14px 14px 4px 14px;
+  }
+  .ss-stop {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    color: var(--on-dark-2);
+    transition: color 0.3s ease;
+  }
+  .ss-stop.tall {
+    width: 240px;
+    justify-items: start;
+    grid-template-columns: 64px 1fr;
+    align-items: center;
+  }
+  .ss-stop i {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    background: #2b2b29;
+    border: 2px solid rgba(244, 242, 237, 0.4);
+    border-radius: 50%;
+    transition:
+      background-color 0.3s ease,
+      color 0.3s ease,
+      transform 0.4s var(--out);
+  }
+  .ss-stop b {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .ss-stop.past,
+  .ss-stop.here {
+    color: var(--on-dark);
+  }
+  .ss-stop.past i {
+    color: #141312;
+    background: var(--on-dark);
+  }
+  .ss-stop.here i {
+    transform: scale(1.18);
+  }
+  .ss-hook-tools {
+    display: flex;
+    gap: 10px;
+  }
+  .ss-act {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 42px;
+    padding: 0 16px;
+    font: 600 15px var(--fm);
+    color: var(--ink);
+    background: var(--surface);
+    border-radius: 10px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4);
+  }
+  .ss-act svg {
+    color: var(--ink-3);
+  }
+  .ss-act.no {
+    color: var(--bad);
+    text-decoration: line-through;
+  }
+  .ss-act.no svg {
+    color: var(--bad);
+  }
+
+  .ss-line {
+    position: absolute;
+    overflow: visible;
+  }
+  .ss-line path {
+    fill: none;
+    stroke: rgba(244, 242, 237, 0.75);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 1 1.02;
+    stroke-dashoffset: 1.01;
+  }
+  .ss-line path.on {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.6s var(--move);
+  }
+  .ss-line.dash path {
+    stroke-dasharray: 2 9;
+    stroke-dashoffset: 0;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .ss-line.dash path.on {
+    opacity: 1;
+  }
+
+  /* Things of a clip that is written as data (story.ts, which knows these sizes). */
+  .ss-paper-card {
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--surface);
+    border-radius: 14px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.4) inset,
+      0 18px 40px rgba(0, 0, 0, 0.45);
+    transition: box-shadow 0.3s ease;
+  }
+  .ss-paper-card.lit {
+    box-shadow:
+      0 0 0 3px #f4f2ed,
+      0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+  .ss-paper-card .head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 50px;
+    padding: 0 16px;
+    border-bottom: var(--sep);
+  }
+  .ss-paper-card.bare .head {
+    border: 0;
+  }
+  .ss-paper-card .head > svg {
+    flex: none;
+  }
+  .ss-paper-card b {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* In a longer language a note takes two lines before the name beside it is cut. */
+  .ss-paper-card small {
+    flex: 0 99999 auto;
+    margin-left: auto;
+    font: 500 12.5px/1.15 var(--fm);
+    text-align: end;
+    color: var(--ink-3);
+  }
+  .ss-paper-card .rows {
+    padding: 9px 7px;
+  }
+  .ss-paper-card .row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 7px;
+    transition: background-color 0.3s ease;
+  }
+  .ss-paper-card .row.lit {
+    background: var(--sunken);
+  }
+  .ss-paper-card .stack,
+  .ss-meter .stack {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .ss-paper-card .says {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    height: 28px;
+    font: 500 14.5px var(--fm);
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-8px);
+    transition:
+      opacity 0.3s var(--out) var(--d, 0s),
+      transform 0.4s var(--out) var(--d, 0s);
+  }
+  .ss-paper-card .says.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-paper-card .says.words {
+    font-family: var(--f);
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .ss-paper-card .says > svg {
+    flex: none;
+    color: var(--ink-3);
+  }
+  .ss-paper-card .says .n {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ss-paper-card .says .typed {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 0.9s steps(18) var(--d, 0s);
+  }
+  .ss-paper-card .says.on .typed {
+    clip-path: inset(0);
+  }
+  .ss-paper-card .says .end {
+    flex: 0 99999 auto;
+    margin-left: auto;
+    font: 500 13px/1.1 var(--f);
+    text-align: end;
+    white-space: normal;
+    color: var(--ink-3);
+  }
+  .ss-paper-card .new,
+  .ss-paper-card .says.new > svg {
+    color: var(--ok) !important;
+  }
+  .ss-paper-card .bad,
+  .ss-paper-card .says.bad > svg {
+    color: var(--bad) !important;
+  }
+  .ss-paper-card .warn {
+    color: var(--warn) !important;
+  }
+  .ss-paper-card .dim {
+    color: var(--ink-3);
+  }
+  .ss-paper-card .struck .n {
+    color: var(--ink-3);
+    text-decoration: line-through;
+  }
+  .ss-paper-card .says.me {
+    justify-self: end;
+    padding: 0 12px;
+    background: var(--sunken);
+    border-radius: 12px 12px 3px 12px;
+  }
+  .ss-paper-card .tick,
+  .ss-paper-card .radio {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    color: var(--on-pri);
+    border: 1.5px solid var(--ink-3);
+    border-radius: 5px;
+    transition:
+      background-color 0.15s ease,
+      opacity 0.3s var(--out) var(--d, 0s);
+  }
+  .ss-paper-card .away {
+    opacity: 0;
+  }
+  .ss-paper-card .radio {
+    border-radius: 50%;
+  }
+  .ss-paper-card .tick svg {
+    opacity: 0;
+  }
+  .ss-paper-card .tick.on {
+    background: var(--pri);
+    border-color: var(--pri);
+  }
+  .ss-paper-card .tick.on svg {
+    opacity: 1;
+  }
+  .ss-paper-card .radio.on {
+    border: 6px solid var(--pri);
+  }
+  .ss-paper-card .row .go {
+    flex: none;
+    padding: 4px 11px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--on-pri);
+    background: var(--pri);
+    border-radius: 7px;
+    opacity: 0;
+    transition:
+      opacity 0.25s ease,
+      transform 0.16s var(--out);
+  }
+  .ss-paper-card .row .go.on {
+    opacity: 1;
+  }
+  .ss-paper-card .row .go.down {
+    transform: scale(0.92);
+  }
+  .ss-paper-card.dark {
+    color: #f4f2ed;
+    background: #050505;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.16),
+      0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+  .ss-paper-card.dark .head {
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+  /* A folder that shows what is in it: cards that stand on its front. */
+  .ss-holder {
+    position: relative;
+    padding: 18px 16px 0;
+    background: var(--folder-back);
+    border-radius: 16px;
+    box-shadow: 0 26px 50px rgba(0, 0, 0, 0.5);
+    transition: opacity 0.4s ease;
+  }
+  .ss-holder::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    top: -14px;
+    width: 96px;
+    height: 40px;
+    background: inherit;
+    border-radius: 13px 16px 0 0;
+  }
+  .ss-holder.faded {
+    opacity: 0.38;
+  }
+  .ss-holder .slot {
+    height: 44px;
+  }
+  .ss-holder .ss-paper-card {
+    height: 38px;
+    padding: 2px 4px;
+    border-radius: 9px;
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transform: translateY(-22px);
+    transition:
+      opacity 0.3s var(--out) var(--d, 0s),
+      transform 0.5s var(--out) var(--d, 0s);
+  }
+  .ss-holder .ss-paper-card.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-holder .says:not(.dim) > svg {
+    color: var(--c-skill);
+  }
+  .ss-holder .inner {
+    height: auto;
+    margin: 0 -7px 6px;
+    padding: 0 7px 2px;
+    background: #a9d6f8;
+    border-radius: 12px;
+    opacity: 0;
+    transform: translateY(-26px);
+    transition:
+      opacity 0.3s var(--out),
+      transform 0.6s var(--out);
+  }
+  .ss-holder .inner.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-holder .inner > b {
+    display: flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 6px;
+    font: 700 14px var(--fm);
+    color: var(--folder-ink);
+  }
+  .ss-holder .front {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 72px;
+    margin: 0 -16px;
+    padding: 0 16px;
+    color: var(--folder-ink);
+    background: var(--folder-front);
+    border-radius: 14px 14px 16px 16px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.5) inset,
+      0 -6px 14px rgba(0, 0, 0, 0.18);
+  }
+  .ss-holder .front > svg {
+    flex: none;
+  }
+  .ss-holder .front b {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 17px;
+    line-height: 1.2;
+  }
+  .ss-holder .front small {
+    flex: none;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .ss-holder .tool {
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity 0.25s var(--out),
+      transform 0.45s var(--out);
+  }
+  .ss-holder .tool.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-holder .done {
+    position: absolute;
+    right: -12px;
+    top: -12px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    color: #fff;
+    background: var(--ok-solid, #2f8f57);
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity 0.2s var(--out),
+      transform 0.4s var(--out);
+  }
+  .ss-holder .done.on {
+    opacity: 1;
+    transform: none;
+  }
+  .ss-frame > div {
+    padding: 13px 20px;
+    color: var(--on-dark);
+    border: 1.5px solid rgba(244, 242, 237, 0.28);
+    border-radius: 20px;
+  }
+  .ss-frame b {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 15px;
+  }
+  .ss-meter {
+    width: 330px;
+    height: 92px;
+    font-size: 15px;
+    color: var(--on-dark);
+  }
+  .ss-meter .bar {
+    position: relative;
+    display: flex;
+    height: 22px;
+    margin: 9px 0 8px;
+    background: rgba(255, 255, 255, 0.13);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .ss-meter .bar i {
+    height: 100%;
+    background: var(--on-dark);
+    border-right: 2px solid #141312;
+    transition: width 0.7s var(--move);
+  }
+  .ss-meter .bar i.bad {
+    background: #e2725f;
+  }
+  .ss-meter .bar i.dim {
+    background: rgba(244, 242, 237, 0.45);
+  }
+  .ss-meter .bar i.new {
+    background: #6cc08b;
+  }
+  .ss-meter .bar u {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: #f5b83d;
+    transition: left 0.6s var(--move);
+  }
+  .ss-meter .stack span {
+    grid-area: 1 / 1;
+    font-size: 14px;
+    color: var(--on-dark-2);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .ss-meter .stack span.on {
+    opacity: 1;
+  }
+
+  .ss-hand {
+    transition: transform 0.75s var(--move);
+  }
+  .ss-hand svg {
+    width: 30px;
+    translate: 0 0;
+    fill: #fff;
+    color: #141312;
+    opacity: 0;
+    transition:
+      opacity 0.25s ease,
+      scale 0.16s var(--out);
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+  }
+  .ss-hand svg.on {
+    opacity: 1;
+  }
+  .ss-hand svg.down {
+    scale: 0.86;
+  }
+
+  /* Until the guides are opened once, their compass hops, and its needle swings until it settles. */
+  .ss-compass-new svg {
+    animation: ss-hop 3s infinite;
+  }
+  .ss-compass-new svg path {
+    transform-origin: 12px 12px;
+    animation: ss-needle 3s ease-in-out infinite;
+  }
+  /* Up slows down, and down speeds up, as things thrown do. */
+  @keyframes ss-hop {
+    0%,
+    26%,
+    42%,
+    100% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    }
+    13% {
+      transform: translateY(-11px);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+    }
+    34% {
+      transform: translateY(-4px);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+    }
+  }
+  @keyframes ss-needle {
+    0%,
+    100% {
+      transform: none;
+    }
+    13% {
+      transform: rotate(6deg);
+    }
+    26% {
+      transform: rotate(-36deg);
+    }
+    36% {
+      transform: rotate(20deg);
+    }
+    46% {
+      transform: rotate(-14deg);
+    }
+    55% {
+      transform: rotate(8deg);
+    }
+    63% {
+      transform: rotate(-4deg);
+    }
+    70% {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ss-film-list {
+      padding: 64px 14px 24px;
+    }
+    .ss-film-x {
+      top: 12px;
+      right: 12px;
+    }
+    .ss-player-h {
+      padding: 12px 60px 0 12px;
+    }
+    .ss-film-say {
+      min-height: 66px;
+      padding: 0 18px 12px;
+      font-size: 18px;
+    }
+    .ss-player-f {
+      padding: 0 14px 18px;
+    }
+  }
+  /* A phone on its side: the picture needs all the height there is, so the title is only read out. */
+  @media (max-height: 480px) {
+    .ss-player-h {
+      position: absolute;
+      z-index: 1;
+      inset: 0 0 auto;
+      padding: 12px 64px 0 12px;
+    }
+    .ss-player-h h2 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .ss-film-x {
+      top: 12px;
+      right: 12px;
+    }
+    .ss-film-say {
+      min-height: 30px;
+      padding-bottom: 4px;
+      font-size: 16px;
+    }
+    .ss-player-f {
+      padding-bottom: 8px;
+    }
+  }
+  /* The clip goes from picture to picture, without the way in between. */
+  @media (prefers-reduced-motion: reduce) {
+    .ss-film-stage * {
+      transition: none !important;
+    }
+    .ss-flyer.go,
+    .ss-compass-new svg,
+    .ss-compass-new svg path {
+      animation: none;
+    }
+  }
+}

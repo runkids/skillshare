@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+/** A wait up to this many ms ends before a spinner could be more than a blink. */
+export const SHORT_WAIT = 300;
+
 /** True once `active` has lasted `ms`, so a hint appears only for a wait the user would notice. */
 export function useSlow(active: boolean, ms: number) {
   const [slow, setSlow] = useState(false);

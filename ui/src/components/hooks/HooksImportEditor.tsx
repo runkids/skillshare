@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Trash2 } from 'lucide-react';
-import { hooksApi } from '../../api/hooks';
 import { useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
-import { queryKeys } from '../../lib/queryKeys';
 import Button from '../Button';
 import IconButton from '../IconButton';
 import HookBindingEditor from './HookBindingEditor';
+import { catalogQuery } from './hookCatalog';
 import { sameEvents } from './hooksImport';
 import type { HookEvents } from './hooksImport';
 import { bindingInvalid, bindingToDraft, checkBinding, draftToBinding } from './hooksView';
@@ -44,13 +43,9 @@ export default function HooksImportEditor({
   onRemove,
 }: Props) {
   const t = useT();
-  const { data: catalog } = useQuery({
-    queryKey: queryKeys.hooksCatalog,
-    queryFn: () => hooksApi.catalog(),
-    staleTime: Infinity,
-  });
+  const { data: catalog } = useQuery(catalogQuery);
   const [draft, setDraft] = useState(() => bindingToDraft(agent, { events }));
-  const [tabsHost, setTabsHost] = useState<HTMLElement | null>(null);
+  const [modeHost, setModeHost] = useState<HTMLElement | null>(null);
   const check = checkBinding(agent, draft);
   const done = () => {
     const edited = draftToBinding(agent, draft).events ?? {};
@@ -70,12 +65,12 @@ export default function HooksImportEditor({
           <span className="text-ink-2">{label} / </span>
           <span className="font-mono text-[13px] font-semibold">{title}</span>
         </span>
-        <span ref={setTabsHost} className="shrink-0" />
+        <span ref={setModeHost} className="shrink-0" />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <HookBindingEditor
           cards
-          tabsHost={tabsHost}
+          modeHost={modeHost}
           agent={agent}
           name={title}
           draft={draft}

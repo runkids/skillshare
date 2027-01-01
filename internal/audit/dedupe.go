@@ -3,6 +3,7 @@ package audit
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +18,40 @@ func normalizeSnippet(s string) string {
 	s = strings.TrimSpace(s)
 	s = whitespaceRun.ReplaceAllString(s, " ")
 	return s
+}
+
+// HidesText reports whether r, which follows prev, is a variation selector that
+// a reader should see named: any of them except the first of the two that emoji
+// use (U+FE0E, U+FE0F).
+func HidesText(prev, r rune) bool {
+	if r == 0xFE0E || r == 0xFE0F {
+		return isVariationSelector(prev)
+	}
+	return isVariationSelector(r)
+}
+
+func isVariationSelector(r rune) bool {
+	return r >= 0xFE00 && r <= 0xFE0F || r >= 0xE0100 && r <= 0xE01EF
+}
+
+// QuoteSnippet quotes a snippet for the terminal. strconv.Quote escapes the
+// characters that render nothing except variation selectors, which it treats as
+// printable.
+func QuoteSnippet(s string) string {
+	var b strings.Builder
+	var prev rune
+	for _, r := range strconv.Quote(s) {
+		switch {
+		case !HidesText(prev, r):
+			b.WriteRune(r)
+		case r > 0xFFFF:
+			fmt.Fprintf(&b, `\U%08x`, r)
+		default:
+			fmt.Fprintf(&b, `\u%04x`, r)
+		}
+		prev = r
+	}
+	return b.String()
 }
 
 // ComputeFingerprint returns a stable sha256 hex hash for a finding.

@@ -60,7 +60,6 @@ svg.lucide {
 .ss-chk svg.lucide {
   stroke-width: 3;
 }
-:root:not([data-theme='playful']) .ss-only-playful,
-:root[data-theme='playful'] .ss-only-clean {
+:root:not([data-theme='playful']) .ss-only-playful {
   display: none !important;
 }

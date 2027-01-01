@@ -26,7 +26,9 @@ skillshare collect agents claude    # Skill の代わりに agent を収集
 - Skill: `~/.claude/skills/my-skill/`
 - Agent: `~/.claude/agents/tutor.md`
 
-スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。フォルダ名が Source ルートの `.skillignore` または `.skillignore.local` で[無効化](/docs/reference/commands/enable)されている Skill は、`--force` を付けても collect されません。[Target の命名規則](/docs/understand/sync-modes#target-naming)が `standard` または `prefixed` の場合、`frontend/foo` のようにパスで無効化されたネストした Skill はターゲットのフォルダ名からは認識されないため、ローカルの `foo` は別の Skill として collect されます。
+スキルのフォルダには `SKILL.md` が必要です。ターゲット内のそれ以外のフォルダ（作業用ディレクトリなど）は collect されません。別のツールがインストールしたものなど、skillshare が作成していない、Source 外の Skill へのリンクはそのツールのものとして残り、同様に collect されません。`diff` とダッシュボードでは **From another tool** として表示されます。ターゲットを copy mode から merge mode に切り替えた後は、次の `sync` の前でも、元の Skill が Source に残っていなくても、skillshare が作った未編集のコピーは collect されません。`target_naming: prefixed` のために `name:` が書き換えられたコピーは編集済みとして扱われます。先に `sync` すれば編集ごと削除されますが、同名の Skill があるか Source のリンクが切れていれば残ります。フォルダ名が Source ルートの `.skillignore` または `.skillignore.local` で[無効化](/docs/reference/commands/enable)されている Skill は、`--force` を付けても collect されません。[Target の命名規則](/docs/understand/sync-modes#target-naming)が `standard` または `prefixed` の場合、`frontend/foo` のようにパスで無効化されたネストした Skill はターゲットのフォルダ名からは認識されないため、ローカルの `foo` は別の Skill として collect されます。Agent の Source の `.agentignore` または `.agentignore.local` で無効化されている agent も、同様に collect されません。
+
+Collect はスキルが見つかるまでサブフォルダーを再帰的に検索します。`mlops/axolotl` は `mlops__axolotl` としてソースにコピーされます。同じターゲット内の 2 つのパスから同じ名前が生成されると、そのターゲットのスキャンは失敗します。片方のフォルダー名を変更して再試行してください。
 
 ## 何が起きるか
 
@@ -41,10 +43,6 @@ flowchart TD
 
 :::tip
 `.git/` ディレクトリは収集時に自動的に除外されます。Skill リポジトリをターゲットディレクトリに直接 git clone していた場合、Skill のコンテンツのみがコピーされ、リポジトリのメタデータは残されません。
-:::
-
-:::note
-web ダッシュボードの **Collect** ページは現在 Skill のみに対応しています。`collect agents` には CLI を使用してください。
 :::
 
 ## オプション
@@ -107,7 +105,7 @@ Next
 
 コピーに失敗してもソースは元のままです。新しいアイテムは何も追加されず、`--force` を付けた場合も既存のアイテムが残ります。原因を直してから、もう一度 `collect` を実行してください。
 
-## 競合の処理
+## 競合の処理 {#handling-conflicts}
 
 アイテムがすでにソースに存在する場合、収集はデフォルトでスキップされます。
 
@@ -133,6 +131,12 @@ Local agents in targets
 
 ! Collected 0 agents, 1 skipped · 0.0s
 ```
+
+ソース側のフォルダがグループ（自身の `SKILL.md` を持たず、Skill をまとめたフォルダ）の場合、またはターゲット側のコピーにはない Skill を内包する Skill の場合、置き換えると中の Skill が削除されるおそれがあるため、`collect` は `--force` を付けてもスキップします。それでも収集するには、ターゲット側のフォルダ名を変更し、`SKILL.md` の `name:` も同じ名前にしてください。
+
+複数のターゲットに同じ名前のアイテムがある場合、`collect --all` はターゲット名の順で最初のターゲットのものを収集し、残りをスキップします。`--force` を付けても同じです。
+
+別のターゲットのものを使うには、`skillshare collect cursor`（agent は `skillshare collect agents cursor`）のようにそのターゲットを指定して収集します。ソースに同じ名前がすでにある場合は `--force` を付けてください。
 
 ## ワークフロー
 

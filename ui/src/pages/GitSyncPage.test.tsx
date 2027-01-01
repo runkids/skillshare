@@ -195,11 +195,11 @@ describe('updates from another computer', () => {
   });
 
   it('stops before pushing when syncing both ways hits a conflict', async () => {
-    vi.mocked(api.gitStatus).mockResolvedValue({
-      ...status,
-      hasRemote: true,
-      isDirty: false,
-      files: [],
+    vi.mocked(api.gitStatus).mockResolvedValue({ ...status, hasRemote: true });
+    vi.mocked(api.gitCommit).mockResolvedValueOnce({
+      success: true,
+      message: 'committed successfully',
+      warnings: ['source link skills/notes'],
     });
     vi.mocked(api.pull).mockRejectedValueOnce(
       new ApiError(409, 'conflict', { code: 'pull_conflict', params: conflicts }),
@@ -212,7 +212,8 @@ describe('updates from another computer', () => {
       }),
     );
     expect(await screen.findByRole('dialog', { name: 'Resolve pull conflicts' })).toBeTruthy();
-    expect(api.gitCommit).not.toHaveBeenCalled();
+    // The commit went through, so its warnings stay visible.
+    expect(screen.getByText('source link skills/notes')).toBeTruthy();
     expect(api.push).not.toHaveBeenCalled();
   });
 

@@ -44,6 +44,7 @@ type AnalyzeContext struct {
 	MDLinks            map[string][]markdownLink // pre-extracted links per md relPath
 	AllFiles           map[string]bool           // all walked file relPaths (for integrity)
 	BundledDiagnostics []Finding                 // bounded collection failures, without raw input/errors
+	metaStores         *metaStores               // .metadata.json files already read in this run; nil reads from disk
 
 	// --- Bundle-scope fields (populated after all skills scanned) ---
 	Results []*Result

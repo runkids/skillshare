@@ -119,6 +119,7 @@ func TestHandleOverviewAndTargets_LogicalVariants(t *testing.T) {
 
 func TestTrackedVariantAmbiguityReachesPreviews(t *testing.T) {
 	s, src := newTestServerWithTargets(t, map[string]string{"claude": t.TempDir()})
+	addTrackedRepo(t, src, "_repo")
 	for _, agent := range []string{"claude", "claude-code", "codex"} {
 		addSkill(t, src, "_repo/skills/"+agent+"/fix")
 	}

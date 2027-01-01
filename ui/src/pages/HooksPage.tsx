@@ -9,7 +9,7 @@ export default function HooksPage() {
   const { data, error, isPending } = useHooksQuery();
   if (isPending) return <PageSkeleton />;
   return (
-    <div className="animate-page-in">
+    <div className="ss-map-host animate-page-in">
       {error && (
         <div className="ss-note bad mb-4">
           <span className="flex-1 whitespace-pre-wrap">{error.message}</span>
@@ -18,8 +18,12 @@ export default function HooksPage() {
       {data ? (
         <HooksScope
           data={data}
-          header={(actions) => (
-            <PageHeader title={t('hooks.title')} subtitle={t('hooks.subtitle')} actions={actions} />
+          header={(actions, subtitle) => (
+            <PageHeader
+              title={t('hooks.title')}
+              subtitle={subtitle ?? t('hooks.subtitle')}
+              actions={actions}
+            />
           )}
         />
       ) : (

@@ -57,8 +57,8 @@ describe('MCP override dialog', () => {
   it('keeps the settings it does not show when Pi gets another tool exposure', async () => {
     const user = userEvent.setup();
     open(docs, { piOptions: { timeout: 30 }, options: { claude: { alwaysLoad: true } } });
-    await user.click(screen.getByRole('combobox', { name: 'Pi tool exposure' }));
-    await user.click(screen.getByRole('option', { name: /^direct\b/ }));
+    await user.click(screen.getByRole('combobox', { name: "How Pi uses this MCP's tools" }));
+    await user.click(screen.getByRole('option', { name: /^Load tools at the start/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenLastCalledWith({
@@ -75,8 +75,8 @@ describe('MCP override dialog', () => {
   it('saves only Pi tool exposure for a global server', async () => {
     const user = userEvent.setup();
     open({ url: 'https://docs.example/mcp', targets: ['claude', 'pi'] });
-    await user.click(screen.getByRole('combobox', { name: 'Pi tool exposure' }));
-    await user.click(screen.getByRole('option', { name: /^direct\b/ }));
+    await user.click(screen.getByRole('combobox', { name: "How Pi uses this MCP's tools" }));
+    await user.click(screen.getByRole('option', { name: /^Load tools at the start/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenLastCalledWith({
@@ -104,8 +104,8 @@ describe('MCP override dialog', () => {
   it('keeps saved Agents this page does not offer when another setting changes', async () => {
     const user = userEvent.setup();
     open(docs, { targets: ['cursor', 'pi'] });
-    await user.click(screen.getByRole('combobox', { name: 'Pi tool exposure' }));
-    await user.click(screen.getByRole('option', { name: /^direct\b/ }));
+    await user.click(screen.getByRole('combobox', { name: "How Pi uses this MCP's tools" }));
+    await user.click(screen.getByRole('option', { name: /^Load tools at the start/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(mcpApi.save).toHaveBeenLastCalledWith({

@@ -316,7 +316,10 @@ func buildGroupedItems(skills []skillItem) []list.Item {
 			flush()
 			label := "standalone"
 			if top != "" {
-				label = strings.TrimPrefix(top, "_")
+				label = top
+				if s.entry.RepoName != "" {
+					label = strings.TrimPrefix(top, "_")
+				}
 			}
 			// Prefix with kind when mixed to visually separate skills/agents
 			if hasMultiKinds {

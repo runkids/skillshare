@@ -159,7 +159,7 @@ func TestHandleUninstallSkill_PrunesMetadata(t *testing.T) {
 			}
 
 			assertPruned(t, s, src, pruneCase{gone: []string{"foo"}, kept: []string{"frontend/foo"}})
-			if overrides := install.LoadTargetOverrides(src); len(overrides) != 0 {
+			if overrides := install.LoadMetadataOrNew(src).TargetOverrides; len(overrides) != 0 {
 				t.Errorf("target override of the removed skill should be gone, got %v", overrides)
 			}
 		})

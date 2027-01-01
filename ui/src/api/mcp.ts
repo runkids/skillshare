@@ -25,8 +25,14 @@ export const mcpTargets = [
   'warp',
   'windsurf',
   'pi',
+  'pi-roam',
   'omp',
 ] as const;
+// Pi and Roam read the same project file. Default to the more restrictive
+// writer if both tools were selected. Owners can edit this in MCP settings.
+export function projectMCPClients(tools: string[]) {
+  return mcpTargets.filter((x) => tools.includes(x) && !(x === 'pi' && tools.includes('pi-roam')));
+}
 export type MCPValue = string | { fromEnv: string };
 /** A scope's defaults. A save replaces them, so a value left out is cleared. */
 export interface MCPSettings {
@@ -74,7 +80,14 @@ export interface MCPServer {
 /** A server of the global config that loads only in the projects that use it. */
 export const isShared = (server?: MCPServer) => server?.global === false;
 /** Agents with a per-project switch: a field merged over the global entry, or Claude Code's own off list. */
-export const mcpOffTargets: readonly string[] = ['claude', 'opencode', 'kilocode', 'pi', 'omp'];
+export const mcpOffTargets: readonly string[] = [
+  'claude',
+  'opencode',
+  'kilocode',
+  'pi',
+  'pi-roam',
+  'omp',
+];
 export interface MCPMutation {
   /** A root under mcp.projects; with `remove` and no `name`, the project itself. */
   project?: string;
@@ -95,6 +108,7 @@ export interface MCPPlan {
   revision: string;
   sourcePath: string;
   blocked: boolean;
+  saveOnly?: boolean;
   /** The source's notices, then one per Agent and set of tool policy parts it does not apply, worded in English. */
   notices?: string[];
   /** Syncing also saves the config without the settings 0.23.0 retired, even when no Agent file changes. */

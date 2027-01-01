@@ -343,3 +343,116 @@ func TestFetchRemoteTreeHashes_SkillPaths(t *testing.T) {
 		t.Errorf("skill paths = %v, want %v", trees.SkillPaths, want)
 	}
 }
+
+func TestRemoteTrees_HasSkillFile(t *testing.T) {
+	trees := &RemoteTrees{
+		Hashes: map[string]string{
+			"split":                     "t1",
+			"split/js":                  "t2",
+			"split/js/SKILL.md":         "b2",
+			".claude/skills/c":          "t3",
+			".claude/skills/c/SKILL.md": "b3",
+			"store/real":                "t6",
+			"store/real/SKILL.md":       "b5",
+			"store/empty":               "t7",
+			"link/real":                 "",
+			"link/empty":                "",
+			"symfile":                   "",
+			"symfile/SKILL.md":          "",
+			"shared/GUIDE.md":           "b7",
+			"lower/skill.md":            "b8",
+		},
+		Links: map[string]string{
+			"link/real":        "../store/real",
+			"link/empty":       "../store/empty",
+			"symfile/SKILL.md": "../shared/GUIDE.md",
+		},
+	}
+
+	for subdir, want := range map[string]bool{
+		"split":            false,
+		"split/js":         true,
+		".claude/skills/c": true, // a target dot-dir, which discovery skips
+		"link/real":        true,
+		"link/empty":       false,
+		"symfile":          true,
+		"Split/JS":         true, // a case-insensitive disk finds it
+		"lower":            true,
+		"":                 false,
+		"missing":          false,
+	} {
+		if got := trees.HasSkillFile(subdir); got != want {
+			t.Errorf("HasSkillFile(%q) = %v, want %v", subdir, got, want)
+		}
+	}
+
+	unread := &RemoteTrees{LinksUnread: map[string]bool{"link": true}}
+	if !unread.HasSkillFile("link") {
+		t.Error("a folder behind an unread link must not count as without SKILL.md")
+	}
+}
+
+func TestFetchRemoteTreeHashes_SplitSkillFolderBecomesStale(t *testing.T) {
+	dir := t.TempDir()
+	work := filepath.Join(dir, "work")
+	bare := filepath.Join(dir, "bare.git")
+
+	gitRun(t, "", "init", "--bare", bare)
+	gitRun(t, "", "clone", bare, work)
+	gitConfig(t, work)
+
+	// Initial commit: split/SKILL.md + split/README.md.
+	os.MkdirAll(filepath.Join(work, "split"), 0755)
+	os.WriteFile(filepath.Join(work, "split", "SKILL.md"), []byte("# Split\n"), 0644)
+	os.WriteFile(filepath.Join(work, "split", "README.md"), []byte("docs\n"), 0644)
+	gitRun(t, work, "add", "-A")
+	gitRun(t, work, "commit", "-m", "initial split skill")
+	gitRun(t, work, "push", "origin", "HEAD")
+
+	firstTrees := FetchRemoteTreeHashes("file://"+bare, install.ParseOptions{})
+	if firstTrees == nil {
+		t.Fatal("expected initial trees")
+	}
+	if !firstTrees.HasSkillFile("split") {
+		t.Fatal("expected initial split/SKILL.md to be found")
+	}
+	oldTreeHash, ok := firstTrees.Hash("split")
+	if !ok || oldTreeHash == "" {
+		t.Fatalf("expected tree hash for split, got %q (%v)", oldTreeHash, ok)
+	}
+
+	// Upstream splits the skill: split/SKILL.md moves to split/js/SKILL.md,
+	// while split/README.md remains in split/.
+	os.Remove(filepath.Join(work, "split", "SKILL.md"))
+	os.MkdirAll(filepath.Join(work, "split", "js"), 0755)
+	os.WriteFile(filepath.Join(work, "split", "js", "SKILL.md"), []byte("# Split JS\n"), 0644)
+	gitRun(t, work, "add", "-A")
+	gitRun(t, work, "commit", "-m", "split into sub-skill")
+	gitRun(t, work, "push", "origin", "HEAD")
+
+	secondTrees := FetchRemoteTreeHashes("file://"+bare, install.ParseOptions{})
+	if secondTrees == nil {
+		t.Fatal("expected updated trees")
+	}
+	if _, ok := secondTrees.Hash("split"); !ok {
+		t.Fatal("expected split directory to still exist in tree")
+	}
+	if secondTrees.HasSkillFile("split") {
+		t.Error("expected HasSkillFile(split) == false after SKILL.md moved to split/js/")
+	}
+	if !secondTrees.HasSkillFile("split/js") {
+		t.Error("expected HasSkillFile(split/js) == true")
+	}
+	entry := &install.MetadataEntry{
+		Source:   "file://" + bare + "//split",
+		RepoURL:  "file://" + bare,
+		Subdir:   "split",
+		Version:  "old-commit",
+		TreeHash: oldTreeHash,
+		// Recorded with a SKILL.md, so it is a skill and not a folder of skills.
+		FileHashes: map[string]string{"SKILL.md": "sha256:old"},
+	}
+	if got := remoteStatus(Skill{Entry: entry, Dir: t.TempDir()}, "new-commit", secondTrees); got != "stale" {
+		t.Errorf("remoteStatus(split) = %q, want stale", got)
+	}
+}

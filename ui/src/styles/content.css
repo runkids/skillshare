@@ -8,7 +8,8 @@
     line-height: 1.7;
     overflow-wrap: anywhere;
   }
-  .ss-prose > * {
+  .ss-prose > *,
+  .ss-prose > :where([data-passage]) > * {
     margin: 0;
   }
   .ss-prose :is(h1, h2, h3, h4, h5, h6) {
@@ -242,6 +243,112 @@
   .ss-prose p > img {
     display: inline-block;
     vertical-align: top;
+  }
+  /* What a search led to. The bar stands in the margin, so no text moves. */
+  .ss-prose > [data-passage] {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-margin-block: 56px;
+  }
+  .ss-prose > [data-passage]::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -13px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    transition: opacity 0.2s ease;
+  }
+  @starting-style {
+    .ss-prose > [data-passage]::before {
+      opacity: 0;
+    }
+  }
+  /* What a note says about itself, on a ground of its own above its text. Two to a line where there is
+     room; every label takes the width of the longest above or below it, so the values line up. */
+  /* What is known about a note, read like the line under a headline: no box, one type size. */
+  .ss-notehead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin: 0 0 6px;
+    padding-bottom: 16px;
+    border-bottom: var(--sep);
+    font-size: 13px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+  .ss-notehead > div {
+    min-width: 0;
+  }
+  .ss-notehead > .row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-basis: 100%;
+  }
+  /* One run of text, so a long value goes on under its name. */
+  .ss-notehead > div:not(.row) > * {
+    display: inline;
+  }
+  .ss-notehead > .lead {
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+  .ss-notehead > .tags {
+    flex-wrap: wrap;
+    margin: 4px 0;
+  }
+  .ss-notehead dt {
+    flex: none;
+    margin-inline-end: 6px;
+    color: var(--ink-3);
+  }
+  .ss-notehead > .row > dt {
+    margin: 0;
+  }
+  .ss-notehead dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--ink);
+  }
+  .ss-notehead > .lead dd {
+    color: var(--ink-2);
+  }
+  .ss-notehead > div > .ss-st {
+    display: inline-flex;
+    vertical-align: top;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .ss-notehead > .tags dd {
+    padding: 0 8px;
+    background: var(--sunken);
+    border-radius: var(--r-tag);
+    color: var(--ink-2);
+    font-size: 12px;
+  }
+  .ss-notehead .list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ss-notehead .list > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .ss-notehead .list :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+  .ss-notehead .more {
+    color: var(--ink-3);
   }
   .ss-prose mark {
     padding: 0 3px;

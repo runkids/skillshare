@@ -58,6 +58,7 @@ export function SkillContextMenu({
   onClose,
 }: SkillContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const [position, setPosition] = useState({ top: 0, left: 0, origin: 'top left' });
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const menu = useMenuPresence(open);
@@ -95,12 +96,20 @@ export function SkillContextMenu({
   useEffect(() => {
     if (!open) return;
     const back = document.activeElement as HTMLElement | null;
+    trigger.current = back;
     const node = menuRef.current;
     node?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus({ preventScroll: true });
     return () => {
       if (!node?.isConnected || node.contains(document.activeElement)) back?.focus();
     };
   }, [open]);
+
+  // The item goes with the menu: a dialog it opens has to find the trigger focused, to go back to it.
+  const pick = (run?: () => void) => {
+    trigger.current?.focus({ preventScroll: true });
+    run?.();
+    onClose();
+  };
 
   // Close on Escape (submenu first, then parent); arrows move between items
   useEffect(() => {
@@ -172,7 +181,7 @@ export function SkillContextMenu({
                 onExpand={() => setExpandedKey(item.key)}
                 // A late timer from a submenu left earlier must not close the one open now
                 onCollapse={() => setExpandedKey((k) => (k === item.key ? null : k))}
-                onClose={onClose}
+                onPick={pick}
                 parentMenuRef={menuRef}
                 closing={menu.closing}
               />
@@ -184,14 +193,12 @@ export function SkillContextMenu({
                 aria-checked={item.checked}
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  item.onSelect?.();
-                  onClose();
+                  pick(item.onSelect);
                 }}
                 // Enter or Space on a focused item: a mouse press already acted on mousedown.
                 onClick={(e) => {
                   if (e.detail !== 0) return;
-                  item.onSelect?.();
-                  onClose();
+                  pick(item.onSelect);
                 }}
                 onMouseEnter={() => setExpandedKey(null)}
               >
@@ -227,7 +234,7 @@ function SubmenuTrigger({
   expanded,
   onExpand,
   onCollapse,
-  onClose,
+  onPick,
   parentMenuRef,
   closing,
 }: {
@@ -235,7 +242,7 @@ function SubmenuTrigger({
   expanded: boolean;
   onExpand: () => void;
   onCollapse: () => void;
-  onClose: () => void;
+  onPick: (run: () => void) => void;
   parentMenuRef: React.RefObject<HTMLDivElement | null>;
   closing: boolean;
 }) {
@@ -321,8 +328,7 @@ function SubmenuTrigger({
                 aria-checked={!!sub.selected}
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  sub.onSelect();
-                  onClose();
+                  onPick(sub.onSelect);
                 }}
               >
                 <span className="w-4 shrink-0 flex items-center justify-center">

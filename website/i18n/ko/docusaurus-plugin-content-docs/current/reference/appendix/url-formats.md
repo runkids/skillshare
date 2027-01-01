@@ -156,7 +156,7 @@ skillshare install ./local-skill
 skillshare install D:\skills\my-skill
 ```
 
-로컬 설치는 파일을 (심볼릭 링크가 아니라) **복사**하며, `skillshare update`로 업데이트할 수 없습니다.
+로컬 설치는 파일을 **복사**합니다. [`skillshare update`](../commands/update.md)로 원래 경로에서 복사본을 업데이트할 수 있습니다. 업데이트하기 전에 복사본의 변경 사항을 다른 곳에 저장하세요.
 
 `-`로 시작하거나 제어 문자를 포함한 source는 git이 옵션으로 읽을 수 있으므로 거부됩니다. user나 host가 `-`로 시작하는 `ssh://` URL도 마찬가지입니다. 이름이 `-`로 시작하는 로컬 폴더는 `skillshare install ./-my-skill`처럼 앞에 `./`를 붙이세요.
 

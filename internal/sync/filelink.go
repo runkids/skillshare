@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"skillshare/internal/resource"
 	"skillshare/internal/utils"
@@ -62,6 +64,8 @@ type copyTracker struct {
 	dir     string
 	m       *Manifest
 	changed bool
+
+	sourceFiles map[string][]string // files of other extras' source folders, for heldByOther
 }
 
 func loadCopyTracker(dir string) *copyTracker {
@@ -72,20 +76,111 @@ func loadCopyTracker(dir string) *copyTracker {
 	return &copyTracker{dir: dir, m: m}
 }
 
-// owns reports whether rel is a tracked copy the user has not edited.
-func (t *copyTracker) owns(rel string) bool {
-	sum, ok := t.m.Managed[filepath.ToSlash(rel)]
-	if !ok {
+// tracks reports whether rel is recorded as a copy, edited since or not.
+func (t *copyTracker) tracks(rel string) bool {
+	_, ok := t.m.Managed[filepath.ToSlash(rel)]
+	return ok
+}
+
+func differOnlyInCase(a, b string) bool { return a != b && strings.EqualFold(a, b) }
+
+// oneFile reports whether names a and b in dir differ only in case and the disk
+// takes both for one file.
+func oneFile(dir, a, b string) bool {
+	if !differOnlyInCase(a, b) {
 		return false
 	}
-	h, err := utils.FileHash(filepath.Join(t.dir, rel))
+	infoA, errA := os.Lstat(filepath.Join(dir, a))
+	infoB, errB := os.Lstat(filepath.Join(dir, b))
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
+// AgentNameOf returns the name of the agent that the file name in targetDir is
+// for. The two differ after a rename that only changes case, on a disk that takes
+// both names for one file.
+func AgentNameOf(targetDir, name string, agents []resource.DiscoveredResource) string {
+	for _, a := range agents {
+		if a.FlatName == name {
+			return name
+		}
+	}
+	for _, a := range agents {
+		if oneFile(targetDir, name, a.FlatName) {
+			return a.FlatName
+		}
+	}
+	return name
+}
+
+// followCaseRenames gives the copy of an agent whose name only changed case its
+// new name, in the record and, unless readOnly, on the disk. Where the disk takes
+// both names for one file, the copy would otherwise look like the user's under
+// the new name and like a leftover under the old.
+func (t *copyTracker) followCaseRenames(agents []resource.DiscoveredResource, outputExt string, readOnly bool) {
+	expected := make(map[string]bool, len(agents))
+	for _, a := range agents {
+		expected[ApplyOutputExt(a.FlatName, outputExt)] = true
+	}
+	for name := range expected {
+		if _, ok := t.m.Managed[name]; ok {
+			continue
+		}
+		for key := range t.m.Managed {
+			if expected[key] || !oneFile(t.dir, key, name) {
+				continue
+			}
+			if !readOnly {
+				if err := os.Rename(filepath.Join(t.dir, key), filepath.Join(t.dir, name)); err != nil {
+					break // the sync reports a folder it cannot write to
+				}
+			}
+			for _, m := range []map[string]string{t.m.Managed, t.m.Sources, t.m.SourceDirs, t.m.Origins} {
+				if v, ok := m[key]; ok {
+					m[name] = v
+				}
+			}
+			t.forget(key)
+			break
+		}
+	}
+}
+
+// finish saves what an agent sync recorded, also when the sync failed: a copy
+// already made but not recorded would pass for the user's own from then on.
+func (t *copyTracker) finish(agents []resource.DiscoveredResource, dryRun bool, result **AgentSyncResult, err *error) {
+	if dryRun {
+		return
+	}
+	t.recordOrigins(agents, "")
+	if saveErr := t.save(); saveErr != nil {
+		*result = nil
+		*err = errors.Join(*err, fmt.Errorf("failed to update agent manifest: %w", saveErr))
+	}
+}
+
+// owns reports whether rel is a tracked copy the user has not edited. A link is
+// not a copy, even to a file with the same content.
+func (t *copyTracker) owns(rel string) bool {
+	path := filepath.Join(t.dir, rel)
+	sum, ok := t.m.Managed[filepath.ToSlash(rel)]
+	if !ok || utils.IsSymlinkOrJunction(path) {
+		return false
+	}
+	h, err := utils.FileHash(path)
 	return err == nil && h == sum
 }
 
-func (t *copyTracker) record(rel string) {
+// record tracks rel as copied. sourceDir is the source folder of the extra
+// that converted or copied it, or "" for an agent.
+func (t *copyTracker) record(rel, sourceDir string) {
 	key := filepath.ToSlash(rel)
+	if t.m.SourceDirs[key] != sourceDir {
+		delete(t.m.Sources, key)
+		t.recordSourceDir(key, sourceDir)
+	}
 	if h, err := utils.FileHash(filepath.Join(t.dir, rel)); err == nil && t.m.Managed[key] != h {
 		t.m.Managed[key] = h
+		delete(t.m.Sources, key)
 		t.changed = true
 	}
 }
@@ -106,30 +201,53 @@ func (t *copyTracker) recordSource(rel, srcPath string) {
 	t.changed = true
 }
 
-// recordSourceDir remembers which extra's source folder rel was converted
-// from, so a merge extra sharing the folder can tell it from its own.
-func (t *copyTracker) recordSourceDir(rel, sourceDir string) {
-	key := filepath.ToSlash(rel)
-	if t.m.SourceDirs[key] == sourceDir {
+// recordSourceDir remembers which extra's source folder an output came from, so
+// a merge extra sharing the folder can tell it from its own.
+func (t *copyTracker) recordSourceDir(key, sourceDir string) {
+	t.changed = true
+	if sourceDir == "" {
+		delete(t.m.SourceDirs, key)
 		return
 	}
+	delete(t.m.Origins, key)
 	if t.m.SourceDirs == nil {
 		t.m.SourceDirs = make(map[string]string)
 	}
 	t.m.SourceDirs[key] = sourceDir
-	t.changed = true
 }
 
-// sourceMatches reports whether rel was converted from srcPath's current
-// content. An output recorded before source fingerprints existed has no
-// entry and is taken as current; the next sync records it.
-func (t *copyTracker) sourceMatches(rel, srcPath string) bool {
+// convertedMatches requires both the output and its source to match
+// their recorded fingerprints. Plain copies have no source fingerprint.
+func (t *copyTracker) convertedMatches(rel, srcPath string) bool {
 	sum, ok := t.m.Sources[filepath.ToSlash(rel)]
-	if !ok {
-		return true
+	if !ok || !t.owns(rel) {
+		return false
 	}
 	h, err := utils.FileHash(srcPath)
 	return err == nil && h == sum
+}
+
+// ConvertedFileMatches returns a func that tells whether the converted file rel
+// in targetDir and its source are both unchanged since sync. When they are not,
+// recorded says that sync wrote or found the output before, so only --force
+// writes it; otherwise a sync may find it current. The manifest is read once, here.
+func ConvertedFileMatches(targetDir string) func(rel, srcPath string) (current, recorded bool) {
+	copies := loadCopyTracker(targetDir)
+	return func(rel, srcPath string) (current, recorded bool) {
+		_, recorded = copies.m.Sources[filepath.ToSlash(rel)]
+		return copies.convertedMatches(rel, srcPath), recorded
+	}
+}
+
+// ReplacesExtraCopy returns a func that tells whether sync replaces the regular
+// file rel in targetDir without --force. Only merge mode, given as configured,
+// records the copies it makes where file links are unavailable; in copy mode a
+// file that differs may be the user's own. The manifest is read once, here.
+func ReplacesExtraCopy(targetDir, mode string) func(rel string) bool {
+	if EffectiveMode(mode) != "merge" {
+		return func(string) bool { return false }
+	}
+	return loadCopyTracker(targetDir).owns
 }
 
 func (t *copyTracker) forget(rel string) {
@@ -146,11 +264,131 @@ func (t *copyTracker) forget(rel string) {
 		delete(t.m.SourceDirs, key)
 		t.changed = true
 	}
+	if _, ok := t.m.Origins[key]; ok {
+		delete(t.m.Origins, key)
+		t.changed = true
+	}
+}
+
+// recordOrigins remembers where in the source each agent's copy came from. The
+// flat name does not tell: a__b.md is the agent a__b or b of the folder a.
+func (t *copyTracker) recordOrigins(agents []resource.DiscoveredResource, outputExt string) {
+	origins := make(map[string]string)
+	for _, a := range agents {
+		if name := ApplyOutputExt(a.FlatName, outputExt); t.m.Managed[name] != "" && t.m.SourceDirs[name] == "" {
+			origins[name] = filepath.ToSlash(a.RelPath) // of two with one name, the last is the copy
+		}
+	}
+	for name, origin := range origins {
+		if t.m.Origins[name] == origin {
+			continue
+		}
+		if t.m.Origins == nil {
+			t.m.Origins = make(map[string]string)
+		}
+		t.m.Origins[name] = origin
+		t.changed = true
+	}
+}
+
+// keepOtherExtraOutputs protects what other extras put in a shared target.
+// Agents pass an empty sourceDir because they own no extra outputs.
+func (t *copyTracker) keepOtherExtraOutputs(expected map[string]bool, sourceDir string) {
+	own := map[string]bool{sourceDir: true}
+	for key, dir := range t.m.SourceDirs {
+		same, known := own[dir]
+		if !known {
+			// A project opened through a link spells its source another way.
+			same = sourceDir != "" && utils.SameDir(dir, sourceDir)
+			own[dir] = same
+		}
+		if !same {
+			expected[filepath.FromSlash(key)] = true
+		}
+	}
+}
+
+// heldByOther reports whether rel is an agent's copy, was converted by another
+// extra, or was copied from another extra's source that still has it. Such a copy stays with
+// its maker, as a link would, when this extra has the same content for it.
+func (t *copyTracker) heldByOther(rel, sourceDir string) bool {
+	key := filepath.ToSlash(rel)
+	if t.m.Origins[key] != "" {
+		return true
+	}
+	dir := t.m.SourceDirs[key]
+	if dir == "" || dir == sourceDir {
+		return false
+	}
+	if utils.SameDir(dir, sourceDir) {
+		return false
+	}
+	if _, converted := t.m.Sources[key]; converted {
+		return true
+	}
+	if _, err := os.Stat(filepath.Join(dir, rel)); err == nil {
+		return true
+	}
+	if filepath.Base(rel) != rel {
+		return false
+	}
+	// With flatten, the file is in a subfolder of its source.
+	files, known := t.sourceFiles[dir]
+	if !known {
+		files, _ = DiscoverExtraFiles(dir)
+		if t.sourceFiles == nil {
+			t.sourceFiles = make(map[string][]string)
+		}
+		t.sourceFiles[dir] = files
+	}
+	return slices.ContainsFunc(files, func(file string) bool {
+		return filepath.Base(file) == rel && contentEqual(filepath.Join(dir, file), filepath.Join(t.dir, rel))
+	})
+}
+
+// linkCopiesFrom returns the copies made in place of links into sourceDir. One
+// whose folder is now a link is left out: the file it leads to is not a copy.
+func (t *copyTracker) linkCopiesFrom(sourceDir string) map[string]bool {
+	copies := make(map[string]bool)
+	root := utils.ResolveExisting(t.dir)
+	for key, dir := range t.m.SourceDirs {
+		if _, converted := t.m.Sources[key]; converted || !utils.SameDir(dir, sourceDir) {
+			continue
+		}
+		rel := filepath.FromSlash(key)
+		if parent := filepath.Dir(rel); utils.PathsEqual(utils.ResolveExisting(filepath.Join(t.dir, parent)), filepath.Join(root, parent)) {
+			copies[rel] = true
+		}
+	}
+	return copies
+}
+
+// pruneLinkCopies removes the copies made in place of links into sourcePath.
+// Edited ones stay and are the user's from then on.
+func pruneLinkCopies(targetPath, sourcePath string) (int, error) {
+	copies := loadCopyTracker(targetPath)
+	ours := copies.linkCopiesFrom(sourcePath)
+	if len(ours) == 0 {
+		return 0, nil
+	}
+	ours = withoutLinkedSources(ours, sourcePath, targetPath)
+	keep := make(map[string]bool)
+	for key := range copies.m.Managed {
+		if rel := filepath.FromSlash(key); !ours[rel] {
+			keep[rel] = true
+		}
+	}
+	removed, err := copies.pruneOrphans(keep, nil, false)
+	for _, rel := range removed {
+		cleanEmptyParents(filepath.Dir(filepath.Join(targetPath, rel)), targetPath)
+	}
+	return len(removed), errors.Join(err, copies.save())
 }
 
 // pruneOrphans removes tracked copies whose name is not in expected, keeping
-// edited ones, and forgets them. It returns the removed names.
-func (t *copyTracker) pruneOrphans(expected map[string]bool, dryRun bool) ([]string, error) {
+// edited ones, and forgets them. A copy that empty keeps stays tracked, so it is
+// still skillshare's when its source is back. It returns the removed names.
+func (t *copyTracker) pruneOrphans(expected map[string]bool, empty *EmptySources, dryRun bool) ([]string, error) {
 	var removed []string
 	var errs []error
 	for key := range t.m.Managed {
@@ -159,6 +397,9 @@ func (t *copyTracker) pruneOrphans(expected map[string]bool, dryRun bool) ([]str
 			continue
 		}
 		if t.owns(rel) {
+			if empty.Keeps(rel) {
+				continue
+			}
 			if !dryRun {
 				if err := os.Remove(filepath.Join(t.dir, rel)); err != nil {
 					errs = append(errs, fmt.Errorf("failed to remove orphaned copy %s: %w", rel, err))
@@ -190,21 +431,26 @@ func (t *copyTracker) save() error {
 // copy made while file links were unavailable with a link; "skip" keeps it as a
 // local file unless sync is forced. The manifest is read once, here, so ask one
 // func about all agents of a target.
-func AgentCopyActions(mode, targetDir string) func(agent resource.DiscoveredResource) string {
+func AgentCopyActions(mode, targetDir string, agents []resource.DiscoveredResource) func(agent resource.DiscoveredResource) string {
 	mode = EffectiveMode(mode)
 	var copies *copyTracker
-	if mode == "merge" {
+	if mode == "merge" || mode == "copy" {
 		copies = loadCopyTracker(targetDir)
+		copies.followCaseRenames(agents, "", true)
 	}
 	return func(agent resource.DiscoveredResource) string {
+		same := func() bool { return contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) }
 		switch {
-		case mode == "copy": // copy mode overwrites any file that differs
+		case mode == "copy": // takes over a file that already matches
+			if !copies.tracks(agent.FlatName) && !same() {
+				return "skip"
+			}
 		case mode != "merge" || !copies.owns(agent.FlatName):
 			return "skip"
 		case canCreateFileLink():
 			return "relink"
 		}
-		if contentEqual(agent.AbsPath, filepath.Join(targetDir, agent.FlatName)) {
+		if same() {
 			return ""
 		}
 		return "update"

@@ -112,7 +112,7 @@ func (s *Service) nativeChange(name, target string, decl declaration, b Binding,
 		return c
 	}
 	c.Action, c.nativeMarket = "install", decl.Marketplace
-	_, market, _ := strings.Cut(decl.Native, "@")
+	market := marketOf(decl.Native)
 	// Approval also fetches a missing marketplace, so the review names where from;
 	// when the list could not be read, it names it too.
 	if _, known := h.Marketplaces[market]; !known && decl.Marketplace != "" {
@@ -152,7 +152,7 @@ func (s *Service) addNativeMarketplace(ctx context.Context, target string, c Cha
 	if err != nil {
 		return err
 	}
-	_, market, _ := strings.Cut(c.ID, "@")
+	market := marketOf(c.ID)
 	if _, ok := markets[market]; ok {
 		return nil
 	}

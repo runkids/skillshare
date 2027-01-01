@@ -184,6 +184,7 @@ func TestEdit_APreviewAppliesOnceAndExpires(t *testing.T) {
 func TestEdit_RefusesSkillsThatAreNotListedOrThatUpdateWouldOverwrite(t *testing.T) {
 	src := t.TempDir()
 	writeFile(t, filepath.Join(src, "review", "SKILL.md"), skillMD("review"))
+	writeFile(t, filepath.Join(src, "_team/.git/HEAD"), "ref: refs/heads/main")
 	writeFile(t, filepath.Join(src, "_team", "pdf", "SKILL.md"), skillMD("pdf"))
 	writeFile(t, filepath.Join(src, "installed", "SKILL.md"), skillMD("installed"))
 	writeFile(t, filepath.Join(src, "installed", "nested", "SKILL.md"), skillMD("nested"))

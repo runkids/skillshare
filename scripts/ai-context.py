@@ -1,37 +1,24 @@
 #!/usr/bin/env python3
-"""Print only the doc sections a task needs.
-
-usage: ai-context.py list | <topic> [<topic>...] | check | --version
-
-Topics live in wiki/ai-context.json. A source is a whole file or one exact
-heading (the section runs to the next heading of the same or higher level).
-check also fails on orphans, so docs cannot silently drift out of the router:
-wiki pages no topic loads, history files missing from the router index, and
-nested AGENTS.md files no topic loads, opted-in indexed pages no instructions name, and relative Markdown links are checked.
-List bulky trees that hold no instructions under "skipDirs" (exact paths or
-case-sensitive fnmatch globs) to keep check from walking them; the wiki is always walked.
-List deliberate routing exceptions under
-"unrouted" in the config as exact paths or case-sensitive fnmatch globs,
-each with a reason. Keys match themselves and other names via fnmatch, regardless
-of existence; use wiki/file[[]1].md to exempt the literal wiki/file[1].md
-without matching wiki/file1.md.
-Keys normalize backslashes to /; * also matches /.
-Copy this file to <repo>/scripts/ai-context.py; the repo root is its parent's parent.
-A symlink outside a scripts/ directory (e.g. on PATH) whose own parent's parent
-has no wiki/ai-context.json uses its target's parent's parent, unless
-AI_CONTEXT_CONFIG is set; only runs that would fail on a missing config change.
-For a shared installation, set AI_CONTEXT_ROOT and optionally AI_CONTEXT_CONFIG
-(default: <root>/wiki/ai-context.json). Explicit relative overrides resolve from
-the invocation cwd independently; relative paths inside the config resolve from ROOT.
-Empty or unset overrides use the defaults.
-No dependencies beyond the Python 3.8+ standard library.
-"""
-import fnmatch, json, os, re, sys
+"""Print the project documentation a task needs. Python 3.8+, standard library only."""
+from collections import Counter
+import difflib
+import fnmatch
+import functools
+import io
+import json
+import math
+import os
+from pathlib import Path
+import posixpath
+import re
+import stat
+import subprocess
+import sys
+import unicodedata
 from urllib.parse import unquote
-from html import unescape
-from html.entities import html5
 
-VERSION = '0.2.1'  # x-release-please-version
+VERSION = '1.1.0'  # x-release-please-version
+RESERVED = ('check', 'list', '--version')
 
 
 def script_root():
@@ -47,801 +34,975 @@ def script_root():
 
 ROOT = os.path.realpath(os.environ.get('AI_CONTEXT_ROOT') or script_root())
 CFG_PATH = os.path.realpath(os.environ.get('AI_CONTEXT_CONFIG') or os.path.join(ROOT, 'wiki', 'ai-context.json'))
-HEAD = re.compile(r'^(#{1,6})\s+(.+?)\s*#*\s*$')
-FENCE = re.compile(r'^\s{0,3}(`{3,}|~{3,})')
-LINK_FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})')
-BLOCK_HTML = re.compile(r'^ {0,3}</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:\s|/?>|$)', re.I)
-THEMATIC = re.compile(r' {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})')
-LIST_MARKER = re.compile(r'^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)')
-CONTAINER_LEAD = re.compile(r'(?:[ \t>]|(?:[-+*]|[0-9]{1,9}[.)])(?=[ \t]|$))*')
-BLOCK_HEADING = re.compile(r'^ {0,3}#{1,6}(?:[ \t]|$)')
-TITLE = r'(?:"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\((?:\\.|[^)\\])*\))'
-HTML_ATTRIBUTE = r"[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t\r\n]*=[ \t\r\n]*(?:[^ \t\r\n\"'=<>`]+|'[^']*'|\"[^\"]*\"))?"
-HTML_TAG = re.compile(r'</[A-Za-z][A-Za-z0-9-]*[ \t\r\n]*>|<[A-Za-z][A-Za-z0-9-]*(?:[ \t\r\n]+' + HTML_ATTRIBUTE + r')*[ \t\r\n]*/?>')
 
-PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'
-BACKTICKS = re.compile(r'`+')
-BLANK_LINE = re.compile(r'\n[ \t]*\n')
-WHITESPACE = re.compile(r'[ \t\r\n]*')
-INLINE_END = re.compile(r'(?:\s+' + TITLE + r')?\s*\)')
-AUTOLINK = re.compile(r'<(?:[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\x00-\x20]*|[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+)>')
-INLINE_HTML = re.compile(r'<!--(?:(?!-->)[\s\S])*-->|<\?[\s\S]*?\?>|<![A-Z][\s\S]*?>|<!\[CDATA\[[\s\S]*?\]\]>|' + HTML_TAG.pattern)
-DEFINITION_START = re.compile(r'^ {0,3}\[((?:\\.|[^\]\\])+)\]:')
-DEFINITION_END = re.compile(r'(?:(?=[ \t\n])[ \t]*(?:\n[ \t]*)?' + TITLE + r')?[ \t]*(?:\n|$)')
+USAGE = """usage: ai-context.py list | --find <text> | <topic> [<topic>...] | check
+  list          show topics and descriptions (default)
+  --find        locate literal text in routed sections
+  <topic>       print the selected files or sections
+  check         validate paths, headings, required text, byte limits and coverage
+  --suggest <query>  rank up to three topics without printing their content
+  --pack --suggest <query> [--budget N]  pack local recommendations directly
+  --pack <topic>... [--budget N]  reuse overlapping sections within N UTF-8 bytes
+  --diff <ref>  compare routed topics with a local Git revision
+  --version     identify this copy
+  -h, --help    print this help"""
+
+# Old templates included empty options even on projects that never used them.
+LEGACY = {'mounts': {}, 'indexed': [], 'warnings': {}, 'compactPathLinks': False,
+          'okfReservedPages': False}
+OLD_FLAGS = {'--json', '--preview', '--dedupe', '--strict'}
 
 
-def load_cfg():
-    if not os.path.exists(CFG_PATH):
-        sys.exit(f'missing {CFG_PATH}; copy this script to <repo>/scripts/ and create wiki/ai-context.json, or set AI_CONTEXT_ROOT and AI_CONTEXT_CONFIG for a shared installation')
-    with open(CFG_PATH, encoding='utf-8') as f:
-        return json.load(f)
+def migration(fields):
+    raise ValueError('Legacy option(s): ' + ', '.join(fields) +
+                     '. Keep the 0.x router or see https://github.com/runkids/agents-context-router/blob/main/skills/agents-context-router/references/migration.md')
 
 
-def headings(lines):
-    """Yield (index, level, text), skipping headings inside fenced code (e.g. shell comments)."""
-    fence = None
-    for i, ln in enumerate(lines):
-        m = FENCE.match(ln)
-        if m:
-            mark = m.group(1)
-            if fence is None:
-                fence = mark[0] * len(mark)
-            elif mark.startswith(fence):
-                fence = None
-            continue
-        if fence is None and (h := HEAD.match(ln)):
-            yield i, len(h.group(1)), h.group(2)
+def unique_keys(pairs):
+    """Refuse a repeated key: json would keep its last value and silently drop the others."""
+    seen = set()
+    for key, _ in pairs:
+        if key in seen:
+            raise KeyError(key)
+        seen.add(key)
+    return dict(pairs)
 
 
-def section(src):
-    path = os.path.realpath(os.path.join(ROOT, src['path'].replace('\\', '/')))
-    if not path.startswith(os.path.join(ROOT, '')):
-        raise ValueError(f'{src["path"]}: outside repo')
-    with open(path, encoding='utf-8') as f:
-        lines = f.read().split('\n')
-    if 'heading' not in src:
-        return '\n'.join(lines).strip()
-    hs = list(headings(lines))
-    hits = [(i, lv) for i, lv, t in hs if t == src['heading']]
-    if len(hits) != 1:  # fail closed: a renamed or duplicated heading must not load the wrong text
-        raise ValueError(f'{src["path"]}: heading {src["heading"]!r} found {len(hits)}x')
-    start, level = hits[0]
-    end = next((i for i, lv, _ in hs if i > start and lv <= level), len(lines))
-    return '\n'.join(lines[start:end]).strip()
-
-
-def render(cfg, name):
-    out = []
-    for s in cfg['topics'][name]['sources']:
-        where = s['path'] + (f' § {s["heading"]}' if 'heading' in s else '')
-        out.append(f'<!-- {where} -->\n{section(s)}')
-    return '\n\n'.join(out)
-
-
-def indexed_prefixes(indexed):
-    """The literal text each indexed pattern starts with; every match starts with it."""
-    return [os.path.normcase(re.split(r'[*?\[]', p, maxsplit=1)[0]) for p in indexed]
-
-
-def may_hold_indexed(rel_dir, prefixes):
-    """Whether a file below repo-relative rel_dir could match an indexed pattern."""
-    path = os.path.normcase(rel_dir + '/')
-    return any(path.startswith(p) or p.startswith(path) for p in prefixes)
-
-
-def skip_patterns(cfg):
-    """Configured skipDirs as forward-slash patterns, or None when the value is invalid."""
-    value = cfg.get('skipDirs', [])
-    if not isinstance(value, list) or any(not isinstance(p, str) for p in value):
-        return None
-    return [p.replace('\\', '/').rstrip('/') for p in value]
-
-
-def skipped_dir(rel, patterns, wiki, traversing=False):
-    """Whether a directory is skipped; traversal may retain the path to the wiki."""
-    if (rel == wiki or rel.startswith(wiki + '/')
-            or (traversing and wiki.startswith(rel + '/'))):
-        return False
-    parts = rel.split('/')
-    return any(path == p or fnmatch.fnmatchcase(path, p)
-               for path in ('/'.join(parts[:i]) for i in range(1, len(parts) + 1)) for p in patterns)
-
-
-def child_dir(base, name):
-    """The repo-relative path of directory name under walk directory base."""
-    return name if base == '.' else f'{base}/{name}'
-
-
-def orphans(cfg, reference_text=''):
-    """Docs that exist on disk but that no agent can reach through the router."""
-    indexed = cfg.get('indexed', [])
-    if not isinstance(indexed, list) or any(not isinstance(p, str) for p in indexed):
-        return ['indexed: expected a list of strings']
-    skip_dirs = skip_patterns(cfg)
-    if skip_dirs is None:
-        return ['skipDirs: expected a list of strings']
-    wiki = cfg.get('wikiDir', 'wiki')
-    history = cfg.get('historyDir', f'{wiki}/history')
-    router = cfg.get('routerFile', f'{wiki}/README.md')
-    root_file = cfg.get('rootInstructions', 'AGENTS.md')
-    routed = {s['path'].replace('\\', '/') for t in cfg['topics'].values() for s in t['sources']}
-    allowed = {p.replace('\\', '/'): reason for p, reason in cfg.get('unrouted', {}).items()}
+def load_cfg(text=None):
+    if text is None and not os.path.exists(CFG_PATH):
+        raise ValueError(f'missing {CFG_PATH}. Check AI_CONTEXT_ROOT and AI_CONTEXT_CONFIG.')
     try:
-        router_text = section({'path': router})
-    except (ValueError, OSError):
-        router_text = ''  # link_problems reports the invalid or unreadable router.
-    reference_text += '\n' + router_text
-    bad = []
-    skip = {'.git', 'node_modules', 'dist', 'build', 'vendor', '.venv', 'target'}
-    prefixes = indexed_prefixes(indexed)
-    for d, dirs, files in os.walk(ROOT):
-        base = os.path.relpath(d, ROOT).replace(os.sep, '/')
-        dirs[:] = [x for x in dirs if x != '.git' and
-                   ((x not in skip and not x.startswith('.')) or
-                    may_hold_indexed(child_dir(base, x), prefixes)) and
-                   not skipped_dir(child_dir(base, x), skip_dirs, wiki, traversing=True)]
-        if base != '.' and skipped_dir(base, skip_dirs, wiki):
-            continue
-        for f in files:
-            rel = os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, '/')
-            if not f.endswith('.md'):
-                continue
-            reasons = [reason for pattern, reason in allowed.items()
-                       if rel == pattern or fnmatch.fnmatchcase(rel, pattern)]
-            if (any(fnmatch.fnmatch(rel, pattern) for pattern in indexed)
-                    and rel not in routed and rel not in reference_text
-                    and not any(isinstance(reason, str) and reason.strip() for reason in reasons)):
-                bad.append(f'{rel}: indexed page not named (name it in a topic page, route it, or list it under "unrouted" with a reason)')
-            if (reasons or any(x in skip or x.startswith('.') for x in rel.split('/')[:-1])):
-                continue
-            if rel.startswith(history + '/'):
-                if os.path.relpath(rel, wiki).replace(os.sep, '/') not in router_text and rel not in router_text:
-                    bad.append(f'{rel}: history file not indexed in {router}')
-            elif rel.startswith(wiki + '/'):
-                if rel != router and rel not in routed:
-                    bad.append(f'{rel}: wiki page no topic loads (map it, or list it under "unrouted" with a reason)')
-            elif f == 'AGENTS.md' and rel != root_file and rel not in routed:
-                bad.append(f'{rel}: scoped instructions no topic loads')
-    return bad
+        if text is None:
+            text = Path(CFG_PATH).read_text(encoding='utf-8')
+        cfg = json.loads(text, object_pairs_hook=unique_keys)
+    except OSError as error:
+        raise ValueError(f'config {CFG_PATH}: {error.strerror}') from error
+    except UnicodeError as error:
+        raise ValueError(f'config {CFG_PATH}: invalid UTF-8: {error}') from error
+    except json.JSONDecodeError as error:
+        raise ValueError(f'config {CFG_PATH}: invalid JSON: {error}') from error
+    except KeyError as error:
+        raise ValueError(f'config {CFG_PATH}: duplicate key {error}') from error
+    if not isinstance(cfg, dict):
+        raise ValueError(f'config {CFG_PATH}: expected an object')
+    removed = [key for key, default in LEGACY.items()
+               if key in cfg and (type(cfg[key]) is not type(default) or cfg[key] != default)]
+    if os.environ.get('AI_CONTEXT_LOG'):
+        removed.append('AI_CONTEXT_LOG')
+    if removed:
+        migration(removed)
+    if not isinstance(cfg.get('topics'), dict):
+        raise ValueError(f'config {CFG_PATH}: topics: expected an object')
+    if not isinstance(cfg.get('stripFrontmatter', False), bool):
+        raise ValueError('stripFrontmatter: expected a boolean')
+    return cfg
 
 
-MARKDOWN_ESCAPE = re.compile(r'\\([' + re.escape(PUNCTUATION) + r'])|&(?:\#(?:[xX][0-9A-Fa-f]{1,6}|[0-9]{1,7})|[A-Za-z][A-Za-z0-9]{1,31});')
+def validate_topic_shape(cfg, name):
+    """Reject only topic shapes that cannot render."""
+    topic, field = cfg['topics'][name], f'config {CFG_PATH}: topics.{name}'
+    if not isinstance(topic, dict):
+        raise ValueError(f'{field}: expected an object')
+    if not isinstance(topic.get('sources'), list) or not topic['sources']:
+        raise ValueError(f'{field}.sources: expected a list with at least one source')
+    for source in topic['sources']:
+        if not isinstance(source, dict):
+            raise ValueError(f'{field}.sources: expected source objects')
+        if not isinstance(source.get('path'), str) or not source['path']:
+            raise ValueError(f'{field}.sources.path: expected a string with a file path')
 
 
-def decode_markdown_token(match):
-    """Decode a Markdown escape or a complete, recognized character reference."""
-    token = match.group()
-    if match.group(1):
-        return match.group(1)
-    return unescape(token) if token.startswith('&#') or token[1:] in html5 else token
+def topic_aliases(topic, name):
+    aliases = topic.get('aliases', [])
+    if not isinstance(aliases, list) or any(not isinstance(a, str) or not a.strip() for a in aliases):
+        raise ValueError(f'topics.{name}.aliases: expected a list of nonempty strings')
+    return aliases
 
 
-def markdown_unescape(value):
-    return MARKDOWN_ESCAPE.sub(decode_markdown_token, value)
-
-
-def destination(text, start, end=None):
-    """Read an angle-wrapped or balanced bare Markdown destination."""
-    end = len(text) if end is None else end
-    start = WHITESPACE.match(text, start, end).end()
-    angle = text[start:start + 1] == '<'
-    pos, depth = start + angle, 0
-    begin = pos
-    while pos < end:
-        char = text[pos]
-        if char == '\\' and pos + 1 < end and text[pos + 1] in PUNCTUATION:
-            pos += 2
-            continue
-        if angle:
-            if char == '>':
-                return text[begin:pos], pos + 1
-            if char in '<\n':
-                break
-        else:
-            if char.isspace() or (char == ')' and depth == 0):
-                return (text[begin:pos], pos) if depth == 0 else None
-            if char == '(':
-                depth += 1
-            elif char == ')':
-                depth -= 1
-        pos += 1
-    if not angle and depth == 0:
-        return text[begin:pos], pos
-    return None
-
-
-def reference_definition(text):
-    """Read one complete definition and its exact consumed line count."""
-    match = DEFINITION_START.match(text)
-    found = destination(text, match.end()) if match and valid_label(match[1]) else None
-    # Only <> may be empty; a definition needs a bare destination.
-    if not found or (not found[0] and not text[:found[1]].endswith('>')) or BLANK_LINE.search(text, 0, found[1]):
-        return None
-    tail = DEFINITION_END.match(text, found[1], len(text))
-    if tail:
-        end = tail.end()
-        return match[1], found[0], text.count('\n', 0, end) + (text[end - 1:end] != '\n')
-    return None
-
-
-def indent_prefix(text, minimum=None, start=0):
-    """Return consumed characters and indentation columns without expanding text."""
-    pos, column = 0, start
-    while pos < len(text) and text[pos] in ' \t' and (minimum is None or column - start < minimum):
-        column += 1 if text[pos] == ' ' else 4 - column % 4
-        pos += 1
-    return pos, column - start
-
-
-def list_padding(content, marker, base=0):
-    """Return marker prefix, list indentation, and any partially consumed tab."""
-    start = re.match(r'^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])', content).end()
-    padding, columns = indent_prefix(content[start:marker.end()], start=base + start)
-    if columns <= 4:
-        return marker.end(), base + start + max(columns, 1), base + start + columns, 0
-    first_columns = indent_prefix(content[start:start + 1], start=base + start)[1]
-    return start + 1, base + start + 1, base + start + first_columns, first_columns - 1
-
-
-def list_interrupts(content, marker):
-    """A new list interrupts a paragraph only with content and start number 1."""
-    if not content[marker.end():].strip():
-        return False
-    ordered = re.match(r'([0-9]{1,9})[.)]', content.lstrip())
-    return not ordered or ordered[1].lstrip('0') == '1'
-
-
-def title_continuations(lines):
-    """A title continuation cannot consume a line starting a new block."""
-    for line in lines:
-        fence = LINK_FENCE.match(line)
-        if (BLOCK_HEADING.match(line) or THEMATIC.fullmatch(line) or LIST_MARKER.match(line)
-                or re.fullmatch(r' {0,3}(?:=+|-+)[ \t]*', line)
-                or (fence and (fence[1][0] == '~' or '`' not in line[fence.end():]))
-                or BLOCK_HTML.match(line)
-                or re.match(r'^ {0,3}<(?:pre|script|style|textarea)(?:\s|>|$)', line, re.I)
-                or re.match(r'^ {0,3}(?:<!--|<\?|<![A-Z]|<!\[CDATA\[)', line)):
-            return
-        yield line
-
-
-def title_closed(line, closing):
-    """Match a trailing title delimiter preceded by an even backslash run."""
-    line = line.rstrip(' \t')
-    if not line.endswith(closing):
-        return False
-    prefix = line[:-1]
-    return (len(prefix) - len(prefix.rstrip('\\'))) % 2 == 0
-
-
-def definition_candidate(lines, index, content, depth, list_indent):
-    """Collect only a possible definition and its optional continuation title."""
-    candidate = [content]
-    def following():
-        for following_index in range(index + 1, len(lines)):
-            line = container_prefix(lines[following_index], list_indent)[0]
-            quote = re.match(r'^(?: {0,3}>[ \t]?)+', line)
-            end = quote.end() if quote else 0
-            text = line[end:]
-            if line[:end].count('>') != depth or not text.strip():
-                return
-            characters, columns = indent_prefix(text, list_indent)
-            if columns < list_indent:
-                return
-            yield text[characters:]
-    rest = iter(following())
-    text = content
-    # A label may span lines, but CommonMark limits it to 999 characters.
-    while not DEFINITION_START.match(text) and len(text) <= 1002:
-        if not text.lstrip().startswith('[') or ']' in re.sub(r'\\.', '', text):
-            return None
-        next_line = next(rest, None)
-        if next_line is None:
-            return None
-        candidate.append(next_line)
-        text = '\n'.join(candidate)
-    match = DEFINITION_START.match(text)
-    if not match or not valid_label(match[1]):
-        return None
-    if not text[match.end():].strip():
-        next_line = next(rest, None)
-        if next_line is not None:
-            candidate.append(next_line)
-            text = '\n'.join(candidate)
-    definition = reference_definition(text)
-    if not definition:
-        found = destination(text, match.end())
-        tail = text[found[1]:].lstrip() if found else ''
-        if not tail.startswith(('"', "'", '(')):
-            return None
-        closing = ')' if tail[0] == '(' else tail[0]
-        for next_line in title_continuations(rest):
-            candidate.append(next_line)
-            if title_closed(next_line, closing):
-                break
-        return reference_definition('\n'.join(candidate))
-    # A title can start on the following line and span more than one line.
-    title_rest = iter(title_continuations(rest))
-    next_line = next(title_rest, None)
-    if next_line is not None and next_line.lstrip().startswith(('"', "'", '(')):
-        candidate.append(next_line)
-        closing = ')' if next_line.lstrip()[0] == '(' else next_line.lstrip()[0]
-        fragment = next_line.lstrip()[1:]
-        while not title_closed(fragment, closing):
-            next_line = next(title_rest, None)
-            if next_line is None:
-                break
-            candidate.append(next_line)
-            fragment = next_line
-        extended = reference_definition('\n'.join(candidate))
-        if extended:
-            return extended
-    return definition
-
-
-def leading_quote(line, list_indent, open_lists=None):
-    """Keep an outer quote's indentation ahead of a nested list quote.
-
-    With open_lists, measure against the list opened inside those outer quotes.
-    """
-    if open_lists is not None:
-        ends = [0]
-        while True:
-            token = re.match(r' {0,3}>[ \t]?', line[ends[-1]:])
-            if not token:
-                break
-            ends.append(ends[-1] + token.end())
-        # Try the deepest split first: k outer quotes, then a list's spaces, then another '>'.
-        for depth in range(len(ends) - 1, 0, -1):
-            space = re.match(r'[ \t]+(?=>)', line[ends[depth]:])
-            inside = [width for width, quote_at in open_lists if quote_at == depth]
-            if space and inside and indent_prefix(space.group())[1] >= inside[-1]:
-                return ends[depth], [line[:ends[depth]]], inside[-1]
-        return 0, [], list_indent
-    match = re.match(r'^((?: {0,3}>[ \t]?)+)([ \t]+)>', line)
-    if match and list_indent and indent_prefix(match[2])[1] >= list_indent:
-        return match.end(1), [match[1]], list_indent
-    return 0, [], list_indent
-
-
-def container_prefix(line, list_indent, open_lists=None):
-    """Put quote markers before list prefixes while retaining source offsets.
-
-    Also return, per list marker, how many quote markers precede it and its content indent,
-    and the length of the quote prefix. open_lists, as (indent, quote depth) pairs, lets
-    leading quotes use the list opened inside them; list_indent is the list ahead of them.
-    """
-    pos, quotes, inner = leading_quote(line, list_indent, open_lists)
-    if quotes:  # Spaces after the leading quotes belong to the list inside them.
-        list_indent = inner
-    lists, saw_list, saw_quote, nested, indentation, markers = [], False, False, False, 0, []
-    while pos < len(line):
-        start = pos
-        pos += indent_prefix(line[pos:])[0]
-        space = line[start:pos]
-        indentation += indent_prefix(space)[1]
-        if line[pos:pos + 1] == '>' and not (list_indent and not saw_list and not saw_quote and
-                                             indentation >= list_indent + 4):
-            nested |= saw_list or (list_indent > 0 and indentation >= list_indent)
-            saw_quote = True
-            end = pos + 1
-            if line[end:end + 1] in (' ', '\t'):
-                end += 1
-            keep = indent_prefix(space, list_indent)[0] if list_indent and not lists and not saw_list else len(space)
-            quotes.append(space[keep:] + line[pos:end])  # Columns past the list indent stay before the marker.
-            lists.append(space[:keep])
-            pos = end
-        else:
-            match = LIST_MARKER.match(line[pos:])
-            if not match or (not saw_list and not quotes and indent_prefix(space)[1] >= 4):
-                pos = start
-                break
-            end, width, _, extra = list_padding(line[pos:], match, len(line[:pos].expandtabs(4)))
-            lists.append(space + line[pos:pos + end])
-            markers.append((len(quotes), width))
-            saw_list, pos = True, pos + end
-            if extra or end < match.end():
-                break
-    return (''.join(quotes + lists) + line[pos:] if nested else line), nested, markers, len(''.join(quotes))
-
-
-def block_regions(result, eligible):
-    """Combine adjacent eligible lines belonging to the same paragraph."""
-    offsets = [0]
-    for ln in result:
-        offsets.append(offsets[-1] + len(ln) + 1)
-    regions, previous, ended = [], -2, True
-    for index, starts, ends in eligible:
-        end = offsets[index] + len(result[index])
-        if index == previous + 1 and not starts and not ended:
-            regions[-1] = (regions[-1][0], end, regions[-1][2])
-        else:
-            regions.append((offsets[index], end, index + 1))
-        previous, ended = index, ends
-    return regions
-
-
-def open_indent(lists):
-    """Return the content indent of the innermost open list item, or 0."""
-    return lists[-1][0] if lists else 0
-
-
-def markdown_text(lines):
-    """Mask inactive Markdown contexts without changing line numbers."""
-    # Expand tabs among leading container markers so block parsing only sees spaces.
-    lines = [line[:CONTAINER_LEAD.match(line).end()].expandtabs(4) + line[CONTAINER_LEAD.match(line).end():]
-             for line in lines]
-    blank = lambda value: re.sub(r'[^\n]', ' ', value)
-    result, definitions, eligible = [], [], []
-    consumed, owner = 0, (0, 0)
-    fence, raw = None, None
-    paragraph, quote_depth = False, 0
-    lists = []  # (content indent, quote depth it opened at) of open list items, innermost last.
-    for line_index, ln in enumerate(lines):
-        if line_index < consumed:
-            result.append(blank(ln))
-            continue
-        column = indent_prefix(ln)[1]
-        if re.match(r'[ \t]*>', ln) and any(not quote_at and width > column for width, quote_at in lists):
-            # A quote marker left of an outer list item closes that item and everything inside it.
-            lists = [(width, quote_at) for width, quote_at in lists if not quote_at and width <= column]
-            if owner[1] > column:
-                fence, raw = None, None
-            if quote_depth:  # The quote inside the closed item ends; this line starts another.
-                paragraph, quote_depth = False, 0
-        outer = [width for width, quote_at in lists if not quote_at]  # Only these sit ahead of the quote markers.
-        source = ln
-        ln, nested, markers, quote_end = container_prefix(ln, outer[-1] if outer else 0, lists)
-        quote = re.match(r'^(?: {0,3}>[ \t]?)+', ln)
-        # The regex would read a moved list indent as the optional space after a bare '>'.
-        prefix = quote_end if nested else quote.end() if quote else 0
-        depth = ln[:prefix].count('>')
-        if fence or raw is not None:
-            block = ln if owner[0] else source  # A '>' inside a code block outside quotes is literal.
-            inside = None
-            if depth >= owner[0]:
-                inside = (prefix if owner[0] == depth else
-                          re.match(r'^(?: {0,3}>[ \t]?){' + str(owner[0]) + '}', block).end())
-            rest = block[inside:] if inside is not None else ''
-            # A list marker ahead of the quote starts a new item, which ends a block owned by the old quote.
-            new_item = nested and markers and markers[0][0] < owner[0]
-            if inside is not None and not new_item and not (
-                    owner[1] and rest.strip() and indent_prefix(rest)[1] < owner[1]):
-                ln, prefix, depth = block, inside, owner[0]
-            else:
-                fence, raw, paragraph = None, None, False
-        content = ln[prefix:]
-        indentation = indent_prefix(content)[1]
-        base_column, extra_indent = 0, 0
-        reopened = bool(nested and markers and markers[0][0] < depth)  # An item opened before its quote.
-        if reopened and not (fence or raw is not None):
-            paragraph, quote_depth = False, markers[0][0]  # The new item's quote is a new quote.
-        lazy = None
-        if paragraph and depth < quote_depth and content.strip():
-            # A lazy line keeps the quote open but sits outside the lists opened inside it.
-            lazy = lists
-            lists = [(width, quote_at) for width, quote_at in lists if quote_at <= depth]
-        elif depth != quote_depth:
-            if not nested:
-                # Leaving a quote keeps the items around it; entering one closes the items it interrupts.
-                keep = depth if depth < quote_depth else quote_depth - 1
-                lists = [(width, quote_at) for width, quote_at in lists if quote_at <= keep]
-            paragraph, quote_depth = False, depth
-        sibling = indentation < open_indent(lists) or lazy is not None
-        if sibling and content.strip():
-            if lazy is None and paragraph:
-                lazy = lists  # Restored if the line continues the paragraph.
-            lists = [(width, quote_at) for width, quote_at in lists if width <= indentation]
-        list_indent = open_indent(lists)
-        if list_indent:
-            characters, columns = indent_prefix(content, list_indent)
-            if columns >= list_indent:
-                prefix += characters
-                base_column, extra_indent = columns, columns - list_indent
-                content = ln[prefix:]
-        # A marker moved after the quotes can join the quoted text into a false thematic break.
-        thematic = THEMATIC.fullmatch(content) and not reopened
-        marker = None if thematic else LIST_MARKER.match(content)
-        while (marker and not (fence or raw is not None) and
-               (not paragraph or sibling or list_interrupts(content, marker))):
-            end, list_indent, base_column, extra_indent = list_padding(content, marker, base_column)
-            quote_at, width = markers.pop(0) if markers else (depth, list_indent)
-            if not quote_at:  # Reordering moves a quote's padding after an enclosing marker; use the source indent.
-                list_indent = width
-            lists.append((list_indent, quote_at))
-            prefix += end
-            content = ln[prefix:]
-            paragraph = False
-            thematic = THEMATIC.fullmatch(content)
-            indent = indent_prefix(content, start=base_column)[1] + extra_indent
-            marker = None if thematic or indent >= 4 else LIST_MARKER.match(content)
-        indent = indent_prefix(content, start=base_column)[1] + extra_indent
-        mark = LINK_FENCE.match(content)
-        if fence:
-            result.append(blank(ln))
-            if mark and mark[1].startswith(fence) and not content[mark.end():].strip():
-                fence = None
-            paragraph = False
-            continue
-        if raw is not None:
-            result.append(blank(ln))
-            if (not raw and not content.strip()) or (raw and re.search(raw, content, re.I)):
-                raw = None
-            continue
-        if indent >= 4 and not paragraph:
-            result.append(blank(ln))
-            continue
-        mark = LINK_FENCE.match(content)
-        html = re.match(r'^ {0,3}<(pre|script|style|textarea)(?:\s|>|$)', content, re.I)
-        if mark and (mark[1][0] == '~' or '`' not in content[mark.end():]):
-            fence = mark[1]
-            owner = (depth, list_indent)
-            result.append(blank(ln))
-            paragraph = False
-        elif html:
-            raw = r'</' + html[1] + r'\s*>'
-            owner = (depth, list_indent)
-            if re.search(raw, content, re.I):
-                raw = None
-            result.append(blank(ln))
-            paragraph = False
-        elif re.match(r'^ {0,3}(?:<!--|<\?|<![A-Z]|<!\[CDATA\[)', content):
-            raw = (r'-->' if content.lstrip().startswith('<!--') else r'\?>' if content.lstrip().startswith('<?')
-                   else r'\]\]>' if content.lstrip().startswith('<![CDATA[') else '>')
-            owner = (depth, list_indent)
-            if re.search(raw, content):
-                raw = None
-            result.append(blank(ln))
-            paragraph = False
-        elif (BLOCK_HTML.match(content)
-              or (not paragraph and HTML_TAG.fullmatch(content.strip()))):
-            raw = ''  # Ordinary HTML blocks end at a blank line.
-            owner = (depth, list_indent)
-            result.append(blank(ln))
-            paragraph = False
-        else:
-            if not paragraph and content.lstrip().startswith('['):
-                definition = definition_candidate(lines, line_index, content, depth, list_indent)
-                if definition:
-                    label, dest, count = definition
-                    definitions.append((label, line_index + 1, dest))
-                    consumed = line_index + count
-                    result.append(blank(ln))
-                    continue
-            result.append(' ' * prefix + content)
-            boundary = (thematic or BLOCK_HEADING.match(content) or
-                        (paragraph and lazy is None and re.fullmatch(r' {0,3}(?:=+|-+)[ \t]*', content)))
-            if lazy is not None and paragraph and not boundary:
-                lists = lazy
-            if content.strip():
-                eligible.append((line_index, not paragraph or bool(boundary), bool(boundary)))
-            paragraph = bool(content.strip()) and not boundary
-    return '\n'.join(result), definitions, block_regions(result, eligible)
-
-
-def link_destinations(lines):
-    """Resolve inline syntax once, in source order, inside eligible blocks."""
-    text, collected, regions = markdown_text(lines)
-    normalize = lambda value: re.sub(r'[ \t\r\n]+', ' ', value.strip(' \t\r\n')).casefold()
-    definitions, used = {}, set()
-    for label, line, dest in collected:
-        definitions.setdefault(normalize(label), (line, dest))
-    for begin, end, line in regions:
-        # Index exact backtick-run closers without assigning token ownership yet.
-        closers, latest = {}, {}
-        runs = list(BACKTICKS.finditer(text, begin, end))
-        for run in reversed(runs):
-            size = run.end() - run.start()
-            # An escaped first backtick may leave a shorter opening run.
-            for width in range(1, size + 1):
-                closers[run.end() - width] = latest.get(width)
-            latest[size] = run.start()
-        stack, generation, pos = [], 0, begin
-        while pos < end:
-            char, stop = text[pos], pos + 1
-            if char == '\\' and pos + 1 < end and text[pos + 1] in PUNCTUATION:
-                stop = pos + 2
-            elif char == '`':
-                run = BACKTICKS.match(text, pos, end)
-                close = closers.get(pos)
-                stop = close + run.end() - pos if close is not None else run.end()
-            elif char == '<':
-                token = AUTOLINK.match(text, pos, end) or INLINE_HTML.match(text, pos, end)
-                if token:
-                    stop = token.end()
-            elif char == '[' or (char == '!' and text[pos + 1:pos + 2] == '['):
-                image = char == '!'
-                opening = pos + image
-                stack.append((opening, line, image, generation))
-                stop = opening + 1
-            elif char == ']' and stack:
-                opening, source_line, image, opened_generation = stack.pop()
-                if image or opened_generation == generation:
-                    target, reference = None, None
-                    if stop < end and text[stop] == '(':
-                        found = destination(text, stop + 1, end)
-                        tail = INLINE_END.match(text, found[1], end) if found else None
-                        if tail:
-                            target, stop = found[0], tail.end()
-                    if target is None:
-                        label = reference_label(text, stop, end) if text[stop:stop + 1] == '[' else None
-                        own = text[opening + 1:pos] if pos - opening <= 1000 else ''
-                        value = (label[0] or own) if label else own
-                        if valid_label(value):
-                            key = normalize(value)
-                            if key in definitions:
-                                reference = key
-                                if label:
-                                    stop = label[1]
-                    if target is not None or reference is not None:
-                        if not image:
-                            generation += 1  # Earlier link openers become inactive; images remain active.
-                        if reference is not None:
-                            used.add(reference)
-                        else:
-                            yield source_line, target
-            line += text.count('\n', pos, stop)
-            pos = stop
-    for name, value in definitions.items():
-        if name in used:
-            yield value
-
-
-def valid_label(value):
-    if not value.strip(' \t\r\n') or len(value) > 999 or BLANK_LINE.search(value):
-        return False
-    pos = 0
-    while pos < len(value):
-        if value[pos] == '\\' and pos + 1 < len(value) and value[pos + 1] in PUNCTUATION:
-            pos += 2
-            continue
-        if value[pos] in '[]':
-            return False
-        pos += 1
-    return True
-
-
-def reference_label(text, start, end):
-    pos = start + 1
-    while pos < end and pos - start <= 1000:
-        if text[pos] == '\\' and pos + 1 < end and text[pos + 1] in PUNCTUATION:
-            pos += 2
-            continue
-        if text[pos] == ']':
-            value = text[start + 1:pos]
-            return (value, pos + 1) if not value or valid_label(value) else None
-        if text[pos] == '[':
-            break
-        pos += 1
-    return None
-
-
-def link_problems(cfg):
-    """Check links in routed sources, wiki pages, and indexed pages."""
-    paths = {s['path'].replace('\\', '/') for t in cfg['topics'].values() for s in t['sources']}
-    sources = {os.path.abspath(os.path.join(ROOT, p)) for p in paths}
-    wiki = cfg.get('wikiDir', 'wiki')
-    router = os.path.abspath(os.path.join(ROOT, cfg.get('routerFile', f'{wiki}/README.md')))
-    paths.add(router)
-    indexed = cfg.get('indexed', [])
-    if isinstance(indexed, list) and indexed and all(isinstance(pattern, str) for pattern in indexed):
-        prefixes, skip_dirs = indexed_prefixes(indexed), skip_patterns(cfg) or []
-        for directory, dirs, files in os.walk(ROOT):
-            base = os.path.relpath(directory, ROOT).replace(os.sep, '/')
-            dirs[:] = [name for name in dirs if name != '.git' and
-                       may_hold_indexed(child_dir(base, name), prefixes) and
-                       not skipped_dir(child_dir(base, name), skip_dirs, wiki, traversing=True)]
-            if base != '.' and skipped_dir(base, skip_dirs, wiki):
-                continue
-            for name in files:
-                if not name.endswith('.md'):
-                    continue
-                rel = os.path.relpath(os.path.join(directory, name), ROOT).replace(os.sep, '/')
-                if any(fnmatch.fnmatch(rel, pattern) for pattern in indexed):
-                    paths.add(rel)
-    paths = {os.path.abspath(os.path.join(ROOT, p)) for p in paths}
-    wiki_paths, bad = set(), []
-    pending = [(os.path.join(ROOT, wiki), frozenset())]
-    while pending:
-        directory, ancestors = pending.pop()
-        canonical = os.path.realpath(directory)
-        if not (canonical == ROOT or canonical.startswith(os.path.join(ROOT, ''))):
-            bad.append(f'{os.path.relpath(directory, ROOT).replace(os.sep, "/")}: wiki directory is outside repo')
-            continue
-        if canonical in ancestors:
-            continue
-        try:
-            with os.scandir(directory) as entries:
-                for entry in entries:
-                    if entry.is_dir():
-                        pending.append((entry.path, ancestors | {canonical}))
-                    elif entry.name.endswith('.md'):
-                        wiki_paths.add(os.path.abspath(entry.path))
-        except OSError as error:
-            bad.append(f'{os.path.relpath(directory, ROOT).replace(os.sep, "/")}: cannot scan wiki directory: {error}')
-    for path in sorted(paths | wiki_paths):
-        rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
-        canonical = os.path.realpath(path)
-        if not canonical.startswith(os.path.join(ROOT, '')) or not os.path.isfile(path):
-            if path == router:
-                bad.append(f'{rel}: router is not a file inside repo')
-            elif path in wiki_paths and path not in sources:
-                bad.append(f'{rel}: wiki page is not a file inside repo')
-            continue  # Rendering retains ownership of invalid configured sources.
-        try:
-            with open(path, encoding='utf-8') as source:
-                lines = source.read().split('\n')
-        except (ValueError, OSError) as error:
-            bad.append(f'{rel}: {error}')
-            continue
-        for line, raw in link_destinations(lines):
-            dest = markdown_unescape(raw)
-            if re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', dest) or dest.startswith(('/', '\\', '#', '?')):
-                continue
-            dest = unquote(re.split(r'[?#]', dest, maxsplit=1)[0])
-            if not dest:
-                continue
-            try:
-                target = os.path.realpath(os.path.normpath(os.path.join(os.path.dirname(path), dest)))
-            except (OSError, ValueError):
-                target = ''
-            if not target.startswith(os.path.join(ROOT, '')) or not os.path.isfile(target):
-                bad.append(f'{rel}:{line}: relative link {raw!r} is not a file inside repo')
-    return bad
-
-
-def check(cfg):
-    bad = link_problems(cfg)
+def validate_check(cfg):
+    where = f'config {CFG_PATH}: '
+    for field in ('budgets', 'unrouted'):
+        if not isinstance(cfg.get(field, {}), dict):
+            raise ValueError(f'{where}{field}: expected an object')
+    for field in ('rootInstructions', 'wikiDir', 'historyDir', 'routerFile'):
+        if not isinstance(cfg.get(field, ''), str):
+            raise ValueError(f'{where}{field}: expected a string')
     budgets = cfg.get('budgets', {})
-    root_file = cfg.get('rootInstructions', 'AGENTS.md')
-    root_text = open(os.path.join(ROOT, root_file), encoding='utf-8').read()
-    reference_text = [root_text]
-    root_size = len(root_text.encode())
-    root_cap = budgets.get('rootInstructionsMaxBytes', 8192)
-    print(f'{root_file:18} {root_size:6} B  (cap {root_cap})')
-    if root_size > root_cap:
-        bad.append(f'{root_file} {root_size} B > {root_cap}')
-    for name, t in cfg['topics'].items():
-        if f'`{name}`' not in root_text:
-            bad.append(f'{name}: not listed in {root_file} (agents will not know it exists)')
-        try:
-            rendered = render(cfg, name)
-            size = len(rendered.encode())
-        except (ValueError, OSError) as e:
-            bad.append(f'{name}: {e}')
-            continue
-        reference_text.append(rendered)
-        cap = t.get('maxBytes', budgets.get('defaultTopicMaxBytes', 16384))
-        print(f'{name:18} {size:6} B  (cap {cap})')
-        if size > cap:
-            bad.append(f'{name}: {size} B > {cap} (split the topic; do not raise the cap)')
-    bad = orphans(cfg, '\n'.join(reference_text)) + bad
-    for b in bad:
-        print('FAIL', b)
-    print('ok' if not bad else f'{len(bad)} problem(s)')
-    return 1 if bad else 0
+    caps = [('budgets.' + field, budgets.get(field, 0))
+            for field in ('rootInstructionsMaxBytes', 'defaultTopicMaxBytes')]
+    for name, topic in cfg['topics'].items():
+        if name in RESERVED:
+            raise ValueError(f'{where}topic {name!r} is a reserved command; rename the topic')
+        if not name or name != name.strip():
+            raise ValueError(f'{where}topic {name!r}: use a nonempty name without leading or trailing whitespace')
+        validate_topic_shape(cfg, name)
+        topic_aliases(topic, name)
+        caps.append((f'topics.{name}.maxBytes', topic.get('maxBytes', 0)))
+    for field, value in caps:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f'{where}{field}: expected a number')
 
 
-def main(argv):
-    sys.stdout.reconfigure(encoding='utf-8')  # section markers and CJK pages break cp1252/cp950 consoles on Windows
-    sys.stderr.reconfigure(encoding='utf-8')  # error messages can carry non-ASCII paths
-    args = argv[1:] or ['list']
-    if args == ['--version']:
-        print(f'agents-context-router {VERSION}')
+def diagnostic(value):
+    """Keep a diagnostic on one line without changing ordinary Unicode."""
+    text = str(value).replace('\u2028', r'\u2028').replace('\u2029', r'\u2029')
+    return ''.join(f'\\x{ord(c):02x}' if unicodedata.category(c) == 'Cc' else c
+                   for c in text).encode('utf-8', 'backslashreplace').decode('utf-8')
+
+
+def resolve(name):
+    """Check the physical boundary, even with an external configuration."""
+    path = Path(ROOT, name.replace('\\', '/')).resolve()
+    root = Path(os.path.realpath(ROOT))
+    prefix = Path(*path.parts[:len(root.parts)])
+    # A case-insensitive volume may preserve the spelling of an absolute alias.
+    if prefix != root and not (prefix.exists() and prefix.samefile(root)):
+        raise ValueError(f'{name}: outside repo')
+    return root / path.relative_to(prefix)
+
+
+def read_text(name, *, newline=None):
+    path = resolve(name)
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise ValueError(f'{name}: expected a regular file')
+    try:
+        with path.open(encoding='utf-8', newline=newline) as stream:
+            return stream.read()
+    except UnicodeDecodeError as error:
+        raise ValueError(f'{name}: invalid UTF-8: {error}') from error
+
+
+def frontmatter_end(lines):
+    """Return the end of a closed leading frontmatter envelope, without parsing YAML."""
+    if not lines or lines[0].lstrip('\ufeff').rstrip(' \t\r') != '---':
         return 0
-    cfg = load_cfg()
-    if args == ['list']:
-        for n, t in cfg['topics'].items():
-            print(f'{n:18} {t["description"]}')
-        return 0
-    if args == ['check']:
-        return check(cfg)
-    unknown = [a for a in args if a not in cfg['topics']]
-    if unknown:
-        sys.exit(f'unknown topic {unknown[0]!r}; rerun this script with list')
-    print('\n\n'.join(render(cfg, a) for a in args))
+    for i in range(1, len(lines)):
+        if lines[i].rstrip(' \t\r') in ('---', '...'):
+            return i + 1
+    # A leading thematic break without a closing delimiter is ordinary Markdown.
     return 0
 
 
+def page_description(lines):
+    """Read a supported single-line YAML string from a closed envelope."""
+    end = frontmatter_end(lines)
+    for index in range(1, end - 1):
+        match = re.match(r'^description:[ \t]+(.*)$', lines[index])
+        if not match:
+            continue
+        for following in lines[index + 1:end - 1]:
+            if not following.strip() or following.lstrip().startswith('#'):
+                continue
+            if following.startswith((' ', '\t')):
+                return ''
+            break
+        value = match.group(1).strip(' \t\r')
+        if value.startswith(('"', "'")):
+            if value[0] == '"':
+                try:
+                    result, end_value = json.JSONDecoder().raw_decode(value)
+                except ValueError:
+                    return ''
+            else:
+                quoted = re.match(r"'((?:[^']|'')*)'", value)
+                if not quoted:
+                    return ''
+                result, end_value = quoted.group(1).replace("''", "'"), quoted.end()
+            if not re.fullmatch(r'(?:[ \t]+(?:#.*)?)?', value[end_value:]):
+                return ''
+        else:
+            result = re.split(r'[ \t]+#', value, maxsplit=1)[0].strip(' \t')
+            if (not result or result[0] in '[]{},#&*!|>%@`'
+                    or re.match(r'^[-?:](?:[ \t]|$)', result)
+                    or re.search(r':(?:[ \t]|$)', result)
+                    or result.lower() in ('~', 'null')):
+                return ''
+        if any(unicodedata.category(c) in ('Cc', 'Cs', 'Zl', 'Zp') and c != '\t' for c in result):
+            return ''
+        return result
+    return ''
+
+
+def topic_description(topic):
+    try:
+        if 'description' in topic:
+            return diagnostic(topic['description'])
+        return page_description(read_text(topic['sources'][0]['path']).split('\n'))
+    except (OSError, ValueError, RuntimeError, TypeError, LookupError, AttributeError):
+        return ''
+
+
+HEAD = re.compile(r'^ {0,3}(#{1,6})([ \t].*)?$')
+FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})')
+BLOCK_HTML = re.compile(r'^ {0,3}</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:\s|/?>|$)', re.I)
+LIST_MARKER = re.compile(r'^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)')
+THEMATIC_BREAK = re.compile(r' {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*')
+HTML_ATTRIBUTE = r"[A-Za-z_:][A-Za-z0-9_.:-]*(?:[ \t\r\n]*=[ \t\r\n]*(?:[^ \t\r\n\"'=<>`]+|'[^']*'|\"[^\"]*\"))?"
+HTML_TAG = re.compile(r'</[A-Za-z][A-Za-z0-9-]*[ \t\r\n]*>|<[A-Za-z][A-Za-z0-9-]*(?:[ \t\r\n]+' + HTML_ATTRIBUTE + r')*[ \t\r\n]*/?>')
+
+
+def list_item_indent(item):
+    prefix = item[0].rstrip(' \t')
+    padding = len(item[0].expandtabs(4)) - len(prefix)
+    return len(prefix) + (padding if 1 <= padding <= 4 else 1)
+
+
+def opening_fence(line):
+    mark = FENCE.match(line)
+    if mark and (mark[1][0] == '~' or '`' not in line[mark.end():]):
+        return mark[1]
+
+
+def closes_fence(line, fence):
+    mark = FENCE.match(line)
+    return mark and mark[1].startswith(fence) and not line[mark.end():].strip(' \t')
+
+
+def headings(lines, frontmatter=False):
+    return iter(page_headings('\n'.join(lines), frontmatter))
+
+
+@functools.lru_cache(maxsize=16)
+def page_headings(text, frontmatter):
+    """Cache offsets when several topics select different parts of one page."""
+    lines = text.split('\n')
+    start = frontmatter_end(lines) if frontmatter else 0
+    return tuple(scan_headings(lines, start))
+
+
+def scan_headings(lines, start):
+    """Only top-level ATX headings can start or end a routed section."""
+    fence = html_end = None
+    list_indent = 0
+    paragraph = False
+    for i in range(start, len(lines)):
+        line = lines[i]
+        if i == 0 and line.startswith('\ufeff'):
+            line = line[1:]
+        if fence:
+            if closes_fence(line, fence):
+                fence = None
+            continue
+        if html_end is not None:
+            if (html_end and re.search(html_end, line, re.I)) or (not html_end and not line.strip()):
+                html_end = None
+            continue
+        if not line.strip():
+            paragraph = False
+            continue
+        # A list's indented blocks, including open fences, end on dedent.
+        indent = len(line) - len(line.lstrip(' '))
+        if list_indent and (indent >= list_indent or line.startswith('\t')):
+            continue
+        # A wrapped paragraph can continue a list item without indentation.
+        continuation = list_indent if paragraph else 0
+        list_indent = 0
+        item = LIST_MARKER.match(line)
+        if item and not THEMATIC_BREAK.fullmatch(line):
+            list_indent = list_item_indent(item)
+            paragraph = bool(line[item.end():].strip())
+            continue
+        fence = opening_fence(line)
+        if fence:
+            paragraph = False
+            continue
+        if line.lstrip(' ').startswith('<') and indent <= 3:
+            tag = re.match(r'^ {0,3}<(pre|script|style|textarea)(?:\s|>|$)', line, re.I)
+            if tag:
+                html_end = r'</' + tag[1] + r'\s*>'
+            elif re.match(r'^ {0,3}(?:<!--|<\?|<![A-Z]|<!\[CDATA\[)', line):
+                html_end = (r'-->' if line.lstrip().startswith('<!--') else r'\?>' if line.lstrip().startswith('<?')
+                            else r'\]\]>' if line.lstrip().startswith('<![CDATA[') else '>')
+            elif BLOCK_HTML.match(line) or (not paragraph and HTML_TAG.fullmatch(line.strip())):
+                html_end = ''
+            if html_end is not None:
+                if html_end and re.search(html_end, line, re.I):
+                    html_end = None
+                paragraph = False
+                continue
+        heading = HEAD.match(line)
+        paragraph = not heading
+        if paragraph and not line.lstrip().startswith('>'):
+            list_indent = continuation
+        if heading:
+            title = re.sub(r'[ \t]#+$', '', (heading[2] or '').rstrip()).strip()
+            yield i, len(heading[1]), title
+
+
+def spelling_hint(value, choices):
+    choices = list(choices)
+    folded = value.casefold()
+    matches = [name for name in choices if name.casefold() == folded]
+    if len(matches) != 1:
+        matches = difflib.get_close_matches(value, choices, 1)
+    return f' (did you mean {matches[0]!r}?)' if matches else ''
+
+
+def select_section(src, strip_default=False, read=read_text):
+    """Return original line offset, selected lines and active headings."""
+    frontmatter = src.get('frontmatter', False)
+    if not isinstance(frontmatter, bool):
+        raise ValueError(f'{src["path"]}: frontmatter: expected a boolean')
+    strip = src.get('stripFrontmatter', strip_default)
+    if not isinstance(strip, bool):
+        where = f'{src["path"]}: ' if 'stripFrontmatter' in src else ''
+        raise ValueError(f'{where}stripFrontmatter: expected a boolean')
+    frontmatter = frontmatter or strip
+    lines = read(src['path']).split('\n')
+    if 'heading' not in src:
+        start = frontmatter_end(lines) if strip else 0
+        return start, lines[start:], None
+    hs = list(headings(lines, frontmatter=frontmatter))
+    hits = [(i, lv) for i, lv, t in hs if t == src['heading']]
+    if len(hits) != 1:  # fail closed: a renamed or duplicated heading must not load the wrong text
+        message = f'{src["path"]}: heading {src["heading"]!r} found {len(hits)}x'
+        if hits:
+            message += ' (lines ' + ', '.join(str(i + 1) for i, _ in hits) + ')'
+        elif isinstance(src['heading'], str):
+            counts = Counter(title for _, _, title in hs)
+            message += spelling_hint(src['heading'], (title for title in counts if counts[title] == 1))
+        raise ValueError(message)
+    start, level = hits[0]
+    end = next((i for i, lv, _ in hs if i > start and lv <= level), len(lines))
+    return start, lines[start:end], hs
+
+
+def trimmed(lines):
+    """Join lines as stripped text, but keep a first line's code indentation (four columns or a tab)."""
+    first = next((i for i, line in enumerate(lines) if line.strip()), len(lines))
+    text = '\n'.join(lines[first:]).rstrip()
+    return text if re.match(r' {0,3}\t| {4}', text) else text.lstrip()
+
+
+def topic_sections(cfg, name, read=read_text):
+    """Load and search must agree on whether the selected topic has content."""
+    sources = cfg['topics'][name]['sources']
+    has_content = False
+    for src in sources:
+        start, lines, found = select_section(src, cfg.get('stripFrontmatter', False), read)
+        # Neither the source marker nor a selected heading alone supplies a body.
+        body = lines[1:] if 'heading' in src else lines
+        has_content = has_content or any(line.lstrip('\ufeff').strip() for line in body)
+        yield src, start, lines, found
+    if not has_content:
+        paths = ', '.join(src['path'] for src in sources)
+        raise ValueError(f'empty topic {name!r}: check the selected content in {paths}')
+
+
+def render_section(section):
+    src, _, lines, _ = section
+    label = src['path'] + (f' § {src["heading"]}' if 'heading' in src else '')
+    return f'<!-- {label} -->\n{trimmed(lines)}'
+
+
+def loss_hint(cfg, sections, text, read):
+    """Report literal evidence, without assuming another occurrence was moved."""
+    local = {src['path']: src for src, *_ in sections}
+    sources = dict(local)
+    if cfg:
+        for topic in cfg['topics'].values():
+            for src in topic['sources']:
+                sources.setdefault(src['path'], src)
+    incomplete = False
+    for path, src in sources.items():
+        try:
+            lines = read(path).split('\n')
+        except (OSError, ValueError, RuntimeError):
+            incomplete = True
+            continue
+        line = next((i for i, value in enumerate(lines) if text in value), None)
+        if line is None:
+            continue
+        front = src.get('frontmatter') or src.get('stripFrontmatter', cfg and cfg.get('stripFrontmatter'))
+        heading = next((title for i, _, title in reversed(page_headings('\n'.join(lines), bool(front)))
+                        if i <= line), None)
+        location = f'{path}:{line + 1}' + (f' under {heading!r}' if heading else '')
+        reason = 'outside selected range' if path in local else 'in another document'
+        return f'{reason} (found at {location})'
+    if incomplete or not cfg:
+        return 'not found in readable topic sources'
+    return 'possibly deleted or edited (not found in configured documents)'
+
+
+def required_errors(topic, sections, read, cfg=None):
+    required = topic.get('required', [])
+    if not isinstance(required, list) or any(
+            not isinstance(t, str) or not t.strip() or '\n' in t or '\r' in t for t in required):
+        raise ValueError('required: expected a list of nonempty single-line strings')
+    if not required:
+        return []
+    bodies = [trimmed(lines) for _, _, lines, _ in sections]
+    errors = []
+    for text in required:
+        if any(text in body for body in bodies):
+            continue
+        errors.append(f'missing required text {text!r}: {loss_hint(cfg, sections, text, read)}')
+    return errors
+
+
+def terms(text):
+    # Character pairs allow unsegmented CJK queries without a dictionary.
+    for word in re.findall(r'[一-鿿ぁ-ヿ가-힣]+|[^\W一-鿿ぁ-ヿ가-힣]+', text.casefold()):
+        if len(word) > 1 and re.match('[一-鿿ぁ-ヿ가-힣]', word):
+            yield from (word[i:i+2] for i in range(len(word)-1))
+        else:
+            yield word
+
+
+def recommendations(cfg, args, read):
+    if len(args) != 1 or not args[0].strip():
+        raise ValueError('--suggest requires one nonempty query')
+    query = list(dict.fromkeys(terms(args[0])))
+    long_prompt = len(args[0].split()) >= 5
+    # Keep literal single-word lookups possible, including names like "if".
+    common = set('a an and are as at be both by do else for from if in is it its of on or that the then this to with'.split())
+    query = [term for term in query if term not in common] or query
+    documents, frequency = [], Counter()
+    for name, topic in cfg['topics'].items():
+        validate_topic_shape(cfg, name)
+        sections = list(topic_sections(cfg, name, read))
+        parts = list(map(render_section, sections))
+        body = Counter()
+        titles = set()
+        for src, start, lines, hs in sections:
+            body.update(terms(trimmed(lines)))
+            if hs is None:
+                hs = headings(lines, frontmatter=src.get('frontmatter', False))
+                start = 0
+            for i, _, title in hs:
+                if start <= i < start + len(lines):
+                    titles.update(terms(title))
+        description = topic.get('description')
+        if description is None:
+            description = page_description(read(topic['sources'][0]['path']).split('\n'))
+        metadata = set(terms(str(description))) | titles
+        labels = set(terms(' '.join([name, *topic_aliases(topic, name)])))
+        hits = [t for t in query if t in labels or t in metadata or t in body]
+        frequency.update(hits)
+        matches = {t: (body[t], t in metadata, t in labels) for t in hits}
+        documents.append((name, len('\n\n'.join(parts).encode()), sum(body.values()), matches))
+
+    # Prefer a complete kernel match to partial hits in unrelated guides.
+    if len(query) > 1 and frequency and not any(len(d[3]) == len(query) for d in documents):
+        try:
+            rules = read(cfg.get('rootInstructions', 'AGENTS.md'))
+        except (OSError, ValueError, RuntimeError):
+            rules = ''
+        if any(set(query).issubset(terms(line)) for line in rules.splitlines()):
+            return []
+
+    count = len(documents)
+    average = sum(d[2] for d in documents) / max(count, 1) or 1
+    ranked = []
+    for name, size, length, hits in documents:
+        # Long prompts often share incidental words with a large manual.
+        prose_only = not any(meta or label for _, meta, label in hits.values())
+        if not hits or (long_prompt and 4 * len(hits) < len(query) and prose_only):
+            continue
+        scores = {}
+        for term, (tf, metadata, label) in hits.items():
+            # BM25 body score with explicit boosts for curated routing signals.
+            weight = math.log((count + 1) / (frequency[term] + 0.5))
+            bm25 = tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / average))
+            scores[term] = weight * (bm25 + 3 * metadata + 6 * label)
+        ranked.append((scores, name, size))
+    # Re-score uncovered terms so repeated examples in a manual cannot
+    # overwhelm the next guide once its other terms have been explained.
+    best, covered = [], set()
+
+    def marginal(row):
+        relevance = sum(value for key, value in row[0].items() if key not in covered)
+        return relevance / math.sqrt(max(row[2], 1024))
+
+    # Ignore weak residual matches after selecting the strongest guide.
+    minimum = 0
+    if long_prompt:
+        minimum = max(map(marginal, ranked), default=0) * 0.2
+    while ranked and len(best) < 3:
+        row = max(ranked, key=marginal)
+        if not marginal(row) or marginal(row) < minimum:
+            break
+        best.append(row)
+        covered.update(row[0])
+    return best
+
+
+def suggest(cfg, args):
+    best = recommendations(cfg, args, functools.lru_cache(maxsize=None)(read_text))
+    for hits, name, size in best:
+        print(f"{diagnostic(name):18} {size:6} B  matched: {', '.join(hits)}")
+    if best:
+        print(f"Context cost: {sum(row[2] for row in best) + 2 * (len(best)-1)} B")
+    return 0
+
+
+def pack(cfg, args):
+    budget = None
+    if '--budget' in args:
+        if len(args) < 2 or args.index('--budget') != len(args) - 2 or not re.fullmatch('[0-9]+', args[-1]):
+            raise ValueError('--budget requires a nonnegative byte count after the topics')
+        budget = int(args[-1])
+        args = args[:-2]
+    if not args:
+        raise ValueError('--pack requires at least one topic')
+    read = functools.lru_cache(maxsize=None)(read_text)
+    if args[0] == '--suggest' and '--suggest' not in cfg['topics']:
+        args = [name for _, name, _ in recommendations(cfg, args[1:], read)]
+        if not args:
+            print('No topic recommended. Check the shared rules or select topics manually.', file=sys.stderr)
+            return 0
+        print('Recommended: ' + ', '.join(map(diagnostic, args)), file=sys.stderr)
+    original, packed = [], []
+    for name in args:
+        if name not in cfg['topics']:
+            raise ValueError(f'unknown topic {name!r}')
+        validate_topic_shape(cfg, name)
+        sections = list(topic_sections(cfg, name, read))
+        errors = required_errors(cfg['topics'][name], sections, read)
+        if errors:
+            raise ValueError(f'{name}: ' + ', '.join(errors))
+        # A topic must still be readable in order. Reuse a parent section
+        # for consecutive children only when their original offsets increase.
+        cursor, offset = 0, 0
+        for section in sections:
+            src, start, lines, _ = section
+            original.append(render_section(section))
+            path, end = resolve(src['path']), start + len(lines)
+            for i in range(cursor, len(packed)):
+                other, left, right, _ = packed[i]
+                if path != other or (i == cursor and start < offset):
+                    continue
+                if left <= start and end <= right:
+                    break
+                if start <= left and right <= end:
+                    # A whole page may subsume several consecutive siblings.
+                    j = i + 1
+                    while j < len(packed):
+                        other, following, stop, _ = packed[j]
+                        if other != path or following < right or stop > end:
+                            break
+                        right = stop
+                        j += 1
+                    packed[i:j] = [(path, start, end, section)]
+                    break
+            else:
+                i = len(packed)
+                packed.append((path, start, end, section))
+            cursor, offset = i, start
+    output = ('\n\n'.join(render_section(entry[3]) for entry in packed) + '\n').encode('utf-8')
+    size = len(output)
+    before = len(('\n\n'.join(original) + '\n').encode('utf-8'))
+    if budget is not None and size > budget:
+        raise ValueError(f'context budget exceeded: required {size} B, budget {budget} B, excess {size-budget} B')
+    print(f'Original {before} B, packed {size} B, saved {before-size} B ({1-size/before:.1%})', file=sys.stderr)
+    sys.stdout.buffer.write(output)
+    return 0
+
+
+def diff_topics(cfg, args):
+    if len(args) != 1 or not args[0] or args[0].startswith('-'):
+        raise ValueError('--diff requires one Git revision')
+
+    def git(*command):
+        result = subprocess.run(['git', *command], cwd=ROOT, capture_output=True)
+        if result.returncode:
+            raise ValueError(result.stderr.decode('utf-8', 'replace').strip() or 'Git comparison failed')
+        return result.stdout.decode('utf-8')
+
+    commit = git('rev-parse', '--verify', args[0] + '^{commit}').strip()
+
+    @functools.lru_cache(maxsize=None)
+    def historical(name):
+        path = posixpath.normpath(name.replace('\\', '/'))
+        if path.startswith(('/', '../')) or path == '..' or os.path.isabs(path):
+            raise ValueError(f'{name}: expected a repository-relative path for --diff')
+        tree = git('ls-tree', '-z', commit, '--', ':(literal)' + path)
+        if not tree.startswith('100'):
+            raise ValueError(f'{name}: missing or not a regular file at {commit[:12]}')
+        blob = tree.split('\t', 1)[0].split()[-1]
+        return git('cat-file', 'blob', blob).replace('\r\n', '\n').replace('\r', '\n')
+
+    old = load_cfg(historical(Path(CFG_PATH).relative_to(ROOT).as_posix()))
+    current = functools.lru_cache(maxsize=None)(read_text)
+
+    def selected(config, name, read):
+        if name not in config['topics']:
+            return []
+        validate_topic_shape(config, name)
+        return list(topic_sections(config, name, read))
+
+    def rendered(sections):
+        return '\n\n'.join(map(render_section, sections)).split('\n') if sections else []
+
+    changes = []
+    for name in cfg['topics']:
+        validate_topic_shape(cfg, name)
+    for name in dict.fromkeys([*old['topics'], *cfg['topics']]):
+        before = selected(old, name, historical)
+        after = selected(cfg, name, current)
+        previous = rendered(before)
+        present = rendered(after)
+        if previous == present:
+            continue
+        # Inspect the baseline even when a change also drops its contract.
+        bodies = [trimmed(lines) for _, _, lines, _ in before]
+        remaining = [trimmed(lines) for _, _, lines, _ in after]
+        required = old['topics'].get(name, {}).get('required', [])
+        if not isinstance(required, list):
+            raise ValueError(f'{name}: invalid historical required list')
+        snippets = [t for t in required if isinstance(t, str) and any(t in body for body in bodies)]
+        for body in bodies:
+            snippets.extend(re.findall(r'(?<!`)`([^`\n]*[ \t][^`\n]*)`(?!`)', body))
+        for text in dict.fromkeys(snippets):
+            if text.strip() and not any(text in body for body in remaining):
+                hint = loss_hint(cfg, after, text, current)
+                changes.append(diagnostic(f'{name}: lost {text!r}: {hint}'))
+        changes.extend(difflib.unified_diff(previous, present, f'{commit[:12]}/{diagnostic(name)}',
+                                            f'working/{diagnostic(name)}', lineterm=''))
+    if changes:
+        print('\n'.join(changes))
+    return 0
+
+
+def first_match(query, cfg, topic_name):
+    """Keep the first match but validate every source before returning it."""
+    match = None
+    for src, start, lines, found in topic_sections(cfg, topic_name):
+        if match is not None:
+            continue
+        index = next((i for i, line in enumerate(lines) if query in line), None)
+        if index is None:
+            continue
+        name = src['path'].replace('\\', '/')
+        if '..' in name.split('/') or os.path.isabs(name):
+            name = resolve(name).relative_to(ROOT).as_posix()
+        if found is None:
+            found = [(start + i, level, text) for i, level, text in
+                     headings(lines, frontmatter=start == 0 and src.get('frontmatter', False))]
+        title = ''
+        for i, _, text in found:
+            if i > start + index:
+                break
+            if i >= start:
+                title = '  ' + text
+        match = f'{name}:{start + index + 1}{title}'
+    return match
+
+
+def relative_pattern(pattern):
+    pattern = pattern.replace('\\', '/')
+    while pattern.startswith('./'):
+        pattern = pattern[2:]
+    return pattern
+
+
+def history_index(text, directory):
+    """Separate local Markdown destinations from literal paths in the index."""
+    links = set()
+
+    def destination(match):
+        target = match[1] or match[2]
+        path = re.split(r'[?#]', target, maxsplit=1)[0]
+        if path and not re.match(r'^(?:/|[a-zA-Z][\w+.-]*:)', path):
+            links.add(posixpath.normpath(posixpath.join(directory, unquote(path))))
+        return ' '
+
+    plain = re.sub(r'(?m)(?:\[[^\]\n]*\]\(|^ {0,3}\[[^\]\n]+\]:)[ \t]*'
+                   r'(?:<([^>\n]+)>|((?:[^\s()]|\([^()\n]*\))+))', destination, text)
+    # A reference link's label can name a different file from its destination.
+    return links, re.sub(r'\[[^\]\n]*\]\[[^\]\n]*\]', ' ', plain)
+
+
+def mentions_path(text, path):
+    def boundary(char, punctuation):
+        return (char.isspace() or char in punctuation or
+                (not char.isascii() and unicodedata.category(char).startswith('P')))
+
+    start = text.find(path)
+    while start >= 0:
+        left = start - 2 if text.endswith('./', 0, start) else start
+        end = start + len(path)
+        before = text[left - 1] if left else ' '
+        after = text[end:end + 1] or ' '
+        if after == '.' and (end + 1 == len(text) or text[end + 1].isspace()):
+            after = ' '
+        if boundary(before, "'\"`[({<|*") and boundary(after, "'\"`])}>|*,:;!?"):
+            return True
+        start = text.find(path, start + 1)
+    return False
+
+
+def orphans(cfg):
+    """Find wiki pages, historical records and nested instructions with no route."""
+    @functools.lru_cache(maxsize=None)
+    def entries(directory):
+        return set(os.listdir(directory))
+
+    def disk_path(name):
+        # resolve() may retain the caller's case while os.walk reports the disk spelling.
+        path = resolve(name)
+        parent = Path(ROOT)
+        for part in path.relative_to(ROOT).parts:
+            child = parent / part
+            names = entries(parent)
+            if part not in names:
+                if not child.exists():
+                    return path
+                child = next((parent / n for n in names if n.casefold() == part.casefold()
+                              and child.samefile(parent / n)), child)
+            parent = child
+        return parent
+
+    wiki = disk_path(cfg.get('wikiDir', 'wiki'))
+    history = disk_path(cfg.get('historyDir', str(wiki / 'history')))
+    router = cfg.get('routerFile', str(wiki / 'README.md'))
+    index_path = disk_path(router)
+    links, plain = history_index(read_text(router), index_path.parent.relative_to(ROOT).as_posix())
+    exempt = {index_path, disk_path(cfg.get('rootInstructions', 'AGENTS.md'))}
+    routed = set()
+    for topic in cfg['topics'].values():
+        for src in topic['sources']:
+            try:
+                routed.add(disk_path(src['path']))
+            except (OSError, ValueError, RuntimeError):
+                continue  # Rendering reports the invalid source.
+    allowed = [relative_pattern(key) for key in cfg.get('unrouted', {})]
+    skip = cfg.get('skipDirs', [])
+    if not isinstance(skip, list) or not all(isinstance(p, str) for p in skip):
+        raise ValueError('skipDirs: expected a list of strings')
+    patterns = [relative_pattern(p).rstrip('/') for p in skip]
+    ignored = {'node_modules', 'dist', 'build', 'vendor', 'target'}
+
+    def matches(path, patterns):
+        name = path.relative_to(ROOT).as_posix()
+        return any(name == pat or fnmatch.fnmatchcase(name, pat) for pat in patterns)
+
+    def skipped(path):
+        if wiki == path or wiki in path.parents:
+            return False
+        while path != Path(ROOT):
+            if path.name.startswith('.') or path.name in ignored or matches(path, patterns):
+                return True
+            path = path.parent
+        return False
+
+    def report(error):
+        raise error
+
+    for directory, dirs, files in os.walk(ROOT, onerror=report):
+        base = Path(directory)
+        dirs[:] = [d for d in dirs if d != '.git' and
+                   (base / d in wiki.parents or not skipped(base / d))]
+        if skipped(base):
+            continue
+        for name in files:
+            if not name.lower().endswith('.md'):
+                continue
+            path = base / name
+            if path in exempt or matches(path, allowed):
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            if history in path.parents:
+                short = os.path.relpath(path, wiki).replace(os.sep, '/')
+                if rel not in links and not mentions_path(plain, short) and not mentions_path(plain, rel):
+                    yield f'{rel}: history file not indexed in {router}'
+            elif wiki in path.parents or name.lower() == 'agents.md':
+                if resolve(rel) not in routed:
+                    kind = 'wiki page' if wiki in path.parents else 'scoped instructions'
+                    yield f'{rel}: {kind} no topic loads'
+
+
+# Equal-length backtick runs can span lines within a paragraph.
+CODE_OR_COMMENT = re.compile(r'\\[\\`<]|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--', re.S)
+
+
+def visible_fragments(text, comment):
+    """Yield text outside comments and return whether a comment remains open."""
+    while text:
+        if comment:
+            _, end, text = text.partition('-->')
+            comment = not end
+            continue
+        opener = next((m for m in CODE_OR_COMMENT.finditer(text) if m[0] == '<!--'), None)
+        if not opener:
+            yield text
+            break
+        yield text[:opener.start()]
+        text = text[opener.end():]
+        comment = True
+    return comment
+
+
+def kernel_listings(rules):
+    """Keep visible fragments separate so comments cannot splice a topic name."""
+    fence = None
+    indents = [0]
+    comment = False
+    paragraph = []
+    # Preserve CR/LF inside topic names and treat Unicode separators as text.
+    for line in io.StringIO(rules.lstrip('\ufeff'), newline=''):
+        content = line.rstrip('\r\n').expandtabs(4)
+        leading = len(content) - len(content.lstrip(' '))
+        blank = leading == len(content)
+        if fence and (blank or leading >= indents[-1]):
+            if closes_fence(content[indents[-1]:], fence):
+                fence = None
+            continue
+        fence = None
+        depth = len(indents) - 1
+        while leading < indents[depth]:
+            depth -= 1
+        content = content[indents[depth]:]
+        if paragraph and (blank or LIST_MARKER.match(content) or opening_fence(content)
+                          or THEMATIC_BREAK.fullmatch(content) or HEAD.match(content)
+                          or content.lstrip(' ').startswith(('>', '<!--'))):
+            comment = yield from visible_fragments(''.join(paragraph), False)
+            paragraph.clear()
+        if comment:
+            comment = yield from visible_fragments(line, True)
+            continue
+        if blank:
+            continue
+        # Wrapped prose can continue a list item without indentation.
+        if not paragraph:
+            del indents[depth + 1:]
+            while (item := LIST_MARKER.match(content)) and not THEMATIC_BREAK.fullmatch(content):
+                width = list_item_indent(item)
+                indents.append(indents[-1] + width)
+                content = content[width:]
+            fence = opening_fence(content)
+            if fence:
+                continue
+            if HEAD.match(content):
+                comment = yield from visible_fragments(line, False)
+                continue
+        paragraph.append(line)
+    yield from visible_fragments(''.join(paragraph), comment)
+
+
+def budget_advice(sources, parts, excess):
+    seen = {}
+    for i, source in enumerate(sources):
+        first = seen.setdefault(json.dumps(source, sort_keys=True), i)
+        # Removing one repeated block also removes its two separating newlines.
+        if first != i and len(parts[i].encode('utf-8')) + 2 >= excess:
+            return f'Duplicate source: {source["path"]} (sources[{first}], sources[{i}])'
+    return 'split the content'
+
+
+def check(cfg):
+    validate_check(cfg)
+    errors = []
+    budgets = cfg.get('budgets', {})
+
+    def measure(name, parts, cap, sources=()):
+        size = len('\n\n'.join(parts).encode('utf-8'))
+        print(f'{diagnostic(name):18} {size:6} B  (cap {cap})')
+        if size > cap:
+            advice = budget_advice(sources, parts, size - cap)
+            errors.append(f'{name} {size} B > {cap} ({advice})')
+
+    kernel = cfg.get('rootInstructions', 'AGENTS.md')
+    rules = read_text(kernel, newline='')  # Count the original line endings in the file budget.
+    measure(kernel, [rules], budgets.get('rootInstructionsMaxBytes', 8192))
+    read = functools.lru_cache(maxsize=None)(read_text)
+    listings = tuple(kernel_listings(rules))
+    for name, topic in cfg['topics'].items():
+        spelling = f'`{name}`'
+        if not any(spelling in part for part in listings):
+            errors.append(f'{name}: not listed in {kernel}. Add {spelling} in backticks '
+                          'outside HTML comments and fenced code.')
+        try:
+            sections = list(topic_sections(cfg, name, read))
+            errors.extend(f'{name}: {error}' for error in required_errors(topic, sections, read, cfg))
+            parts = list(map(render_section, sections))
+        except (ValueError, OSError, RuntimeError) as error:
+            errors.append(f'{name}: {error}')
+            continue
+        cap = topic.get('maxBytes', budgets.get('defaultTopicMaxBytes', 16384))
+        measure(name, parts, cap, topic['sources'])
+    errors.extend(orphans(cfg))
+    for error in errors:
+        print('FAIL', diagnostic(error))
+    print(f'{len(errors)} problem(s)' if errors else 'ok')
+    return int(bool(errors))
+
+
+def run(args):
+    if args == ['--version']:
+        print(f'agents-context-router {VERSION}')
+        return 0
+    help_requested = args in (['--help'], ['-h'])
+    try:
+        cfg = load_cfg()
+    except (ValueError, OSError):
+        if not help_requested:
+            raise
+        print(USAGE)
+        return 0
+    topics = cfg['topics']
+    if help_requested and args[0] not in topics:
+        print(USAGE)
+        return 0
+    if args == ['list']:
+        for name, topic in topics.items():
+            print(f'{diagnostic(name):18} {topic_description(topic)}')
+        return 0
+    if args[0] == '--suggest' and '--suggest' not in topics:
+        return suggest(cfg, args[1:])
+    if args[0] == '--pack' and '--pack' not in topics:
+        return pack(cfg, args[1:])
+    if args[0] == '--diff' and '--diff' not in topics:
+        return diff_topics(cfg, args[1:])
+    if args == ['check']:
+        return check(cfg)
+    # Buffer results so a bad final source never produces a partial task context.
+    results = []
+    if args[0] == '--find' and '--find' not in topics:
+        if len(args) != 2 or not args[1]:
+            raise ValueError('--find requires one nonempty query')
+        for name in topics:
+            validate_topic_shape(cfg, name)
+            match = first_match(args[1], cfg, name)
+            if match is not None:
+                results.append(f'{diagnostic(name)}  {diagnostic(match)}')
+        if results:
+            print('\n'.join(results))
+    else:
+        removed = [a for a in args if a in OLD_FLAGS and (a not in topics or args[0] in ('list', 'check'))]
+        if removed:
+            migration(removed)
+        for name in args:
+            if name not in topics:
+                hint = spelling_hint(name, (key for key in topics if key not in RESERVED))
+                print(f'unknown topic {name!r}; rerun this script with list{hint}', file=sys.stderr)
+                return 1
+            validate_topic_shape(cfg, name)
+            results.extend(map(render_section, topic_sections(cfg, name)))
+        print('\n\n'.join(results))
+    return 0
+
+
+def main(argv):
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+    args = argv[1:] or ['list']
+    try:
+        return run(args)
+    except BrokenPipeError:
+        raise
+    except (OSError, ValueError, RuntimeError) as error:
+        print('FAIL', diagnostic(error), file=sys.stdout if args == ['check'] else sys.stderr)
+        return 1
+
+
 if __name__ == '__main__':
-    sys.exit(main(sys.argv))
+    try:
+        status = main(sys.argv)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader closed the pipe early, as `| head` does. Leave quietly with the status a shell
+        # gives SIGPIPE, and point stdout elsewhere so that exiting does not flush into the pipe again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        status = 141
+    sys.exit(status)

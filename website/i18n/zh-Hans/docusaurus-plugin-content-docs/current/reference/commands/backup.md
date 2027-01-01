@@ -33,6 +33,8 @@ Backup 会在以下操作之前**自动**创建：
 
 位置：`~/.local/share/skillshare/backups/<timestamp>/`（global）、`.skillshare/backups/`（project mode，仅 agents）
 
+同一秒内多次备份时，内容发生变化的版本会使用较晚的时间戳。单个目标的内容未变时，可以沿用最新快照。同一批目标共用一个时间戳，清理时会一起保留或移除。
+
 每次自动 Backup 之后都会自动应用 Retention 策略，使用与 `--cleanup` 相同的规则。你不需要手动清理快照。
 
 ## Commands
@@ -83,7 +85,7 @@ backup:
   max_size_mb: 1000  # 默认 500
 ```
 
-即使最新的快照单独就超过了大小上限，它也始终会被保留——你永远不会失去恢复点。
+即使最新的快照已超过 30 天，或单独就超过了大小上限，它也始终会被保留——你永远不会失去恢复点。同一次 `sync` 的所有 target 备份都放在同一个快照里，因此在替换文件之前，这些限制不会先删掉其中一部分。
 
 这个策略在每次 `sync` 之后都会自动运行，因此 `--cleanup` 只在你想按需清理时才需要用到。
 
@@ -101,7 +103,7 @@ timestamp 就是 `--list` 显示的文件夹名称。整个快照都会被删除
 
 ### 文件历史 {#file-history}
 
-skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。
+skillshare 在改写或替换单个文件之前——例如 `AGENTS.md`、`CLAUDE.md` 这类指令文件，[共享文件](/docs/how-to/daily-tasks/sharing-instructions#backups)的某个位置，在 dashboard 编辑器中保存的 `config.yaml`，或是 dashboard 编辑器、dashboard 的 target 设置、MCP [`apply_skill_edit`](/docs/reference/commands/mcp#edit-skills-over-mcp) 改动的 source 中的 skill 或 agent 文件——会先保存旧内容。`backup files` 用于列出并还原这些版本。`sync extras --force` 替换的本地文件也会以同样方式保存。
 
 ```bash
 skillshare backup files                                   # 有已保存版本的文件
@@ -134,29 +136,44 @@ reason 说明 skillshare 当时要做什么：
 | `history` | `edit` | 从 dashboard 或通过 MCP 保存编辑之前 |
 | `history` | `collect` | 把某个 target 的修改收进共享文件之前 |
 | `history` | `attach` | 共享文件第一次接上并替换它之前 |
+| `history` | `delete` | 删除笔记或已完成的交接之前 |
 | `history` | `restore` | 还原某个较早版本之前 |
+| `history` | `pull` | `init` 用所连接 repo 中的文件替换它之前 |
 | `history` | `migrate` | 同步保存不含 0.23.0 已停用 MCP 设置的配置之前。参见[从 0.22 升级 Pi](/docs/reference/commands/mcp#pi-migration) |
 | `drift` | `overwrite` | 你直接编辑了该文件，然后选择了 **覆盖** |
 | `drift` | `mode` | 切换该位置的模式之前 |
 | `drift` | `restore` | 还原该位置之前 |
 
-旧版本保存的版本没有 reason。每个文件的每种类型保留最近 10 个版本。
+旧版本保存的版本没有 reason。默认每个文件的每种类型保留最近 10 个版本。
 
-`restore` 会先把当前内容保存为一个 reason 为 `restore` 的新版本，然后写入所选版本。如果路径是 symlink，除非加上 `--unlink`（把链接替换为常规文件），否则会拒绝执行。
+`restore` 会先把当前内容保存为一个 reason 为 `restore` 的新版本，然后写入所选版本。如果路径是 symlink，除非加上 `--unlink`（替换链接，但不改动它指向的文件），否则会拒绝执行。
 
-`backup files` 跟随当前模式：在项目内（或使用 `-p`）时只列出该项目中，以及它的 skills 和 agents source（可能位于其他位置）中的文件，`show` / `restore` 会拒绝其他路径；`-g` 涵盖所有文件。由于 `files` 是一个子命令，要备份名称恰好为 `files` 的 target，请使用 `skillshare backup -t files`。
+`backup files` 跟随当前模式：在项目内（或使用 `-p`）时只列出该项目中，以及它的 skills、agents 和已配置的 memory source（可能位于其他位置）中的文件，另含这个项目自己的交接备份，`show` / `restore` 会拒绝其他路径；`-g` 涵盖所有文件。由于 `files` 是一个子命令，要备份名称恰好为 `files` 的 target，请使用 `skillshare backup -t files`。
+
+用 `retention` 查看本机设置，只有全局模式 `-g` 能修改。`--keep` 限制每个文件各类备份的数量，`--days` 限制天数，`--max-mb` 限制总容量（MiB）。设为 0 表示不限。保存设置时不会删除备份。下次备份时会清理该文件，若有容量上限则会检查整台机器。即使超出上限，各类最新一份仍会保留。
+
+```bash
+skillshare backup files retention -g
+skillshare backup files retention --keep 10 --days 30 --max-mb 500 -g
+skillshare backup files cleanup -p
+skillshare backup files cleanup --missing -p
+skillshare backup files delete ./AGENTS.md 1769000000000000000.shim -p
+skillshare backup files purge ./AGENTS.md -p
+```
+
+`cleanup` 预览当前范围内超出上限的备份。加上 `--missing` 则改列原文件消失、父目录仍在的全部版本，跳过交接与链接。`delete` 删除指定版本，`purge` 清除单个文件的所有版本。这三种操作都可能删掉最后一份。核对路径、版本 ID 和容量后，在原命令加上预览提供的 `--confirm <token>` 才会执行。遇到冲突或部分失败请重新预览。原文件、`origin` 和 Git 历史会保留。
 
 ## Dashboard {#dashboard}
 
 [`skillshare ui`](/docs/reference/commands/ui) 中的 **设置 › 备份** 有三个标签页：
 
 - **目标文件夹**——上文的快照，按日期分组。可以按 target 或 **只看 agents** 过滤。展开某个快照可以看到每个文件夹的文件数和大小，并可 **恢复** 其中任意一个（skill 和 agent 条目都可以）、**复制路径** 或 **删除这份备份**。**立即备份** 和 **清理旧备份** 分别对应 `backup` 和 `--cleanup`。旁边的保留摘要可以打开面板调整份数和大小上限，**全部删除** 会在你确认后删除所有快照，文件、MCP 和 Hooks 的备份不受影响。
-- **文件**——上文的文件历史。选择一个文件即可查看它的各个版本及其 reason，然后 **预览并还原** 会显示与当前文件的差异，或完整的版本内容。链接形式的位置只有在你确认 **还原并断开链接** 之后，才会被替换为常规文件。
+- **文件**——上文的文件历史。选择一个文件即可查看它的各个版本及其 reason，然后 **预览并还原** 会显示与当前文件的差异，或完整的版本内容。链接只有在你确认 **还原并断开链接** 之后才会被替换。在全局模式下，点击列表上方的摘要即可调整保留上限。项目模式只能查看设置。**清理旧备份**会列出超过上限的备份。**清除遗留备份**只列出原文件已不存在、上级文件夹仍可访问的备份，并跳过交接文件和链接。垃圾桶按钮删除一个版本，**全部删除**删除一个文件的所有版本。每种删除都会先列出内容，展开文件可以看到版本 ID、时间和大小。首次连接时留下的 `origin` 会保留。
 - **MCP**——每次写入 MCP 配置之前做的备份，按 Agent 配置分组，并列出每份备份新增、修改或移除的 server。**预览并还原** 会打开与 **MCP** 页面相同的还原对话框（命令行中则使用 [`mcp restore`](/docs/reference/commands/mcp)）。
 
 ![设置 › 备份 › 文件：恢复前预览较早的 CLAUDE.md 版本](/img/backup-files-preview.png)
 
-在 project mode 下，此页面只涵盖该项目：`.skillshare/backups/` 中的 agent 快照、项目内的文件，以及其 MCP 配置的备份。已删除的 skills 和 agents 不在这里；它们会进入 **Skill** 和 **Agent** 页面的 **回收站** 标签页。
+在 project mode 下，此页面只涵盖该项目：`.skillshare/backups/` 中的 agent 快照、项目内的文件、该项目的交接，以及其 MCP 配置的备份。已删除的 skills 和 agents 不在这里；它们会进入 **Skill** 和 **Agent** 页面的 **回收站** 标签页。
 
 ## Options
 
@@ -167,11 +184,20 @@ reason 说明 skillshare 当时要做什么：
 | `--global, -g` | 使用 global mode（skills 的默认值） |
 | `--list, -l` | 列出所有 Backup；加 `-p` 时列出项目的 |
 | `--cleanup, -c` | 移除旧快照和遗留的不完整目录；加 `-p` 时处理项目的 |
-| `--delete <timestamp>` | 删除一个 Backup；搭配 `-p` 时从 `.skillshare/backups/` 中删除 |
+| `--delete <timestamp>` | 删除一个 Backup；搭配 `-p`，或在 project 内使用 `backup agents` 时，从 `.skillshare/backups/` 中删除 |
 | `--target, -t <name>` | 针对指定 target 备份（作为位置参数的替代方式） |
 | `--dry-run, -n` | 预览而不做任何变更 |
 
-`backup files` 有自己的选项：`--project, -p`、`--global, -g`，以及 `restore` 专用的 `--unlink` 和 `--dry-run, -n`。参见[文件历史](#file-history)。
+[文件历史](#file-history)
+
+```text
+backup files [-p | -g]
+backup files restore <path> <id> [--unlink] [--dry-run | -n]
+backup files retention [--keep N] [--days N] [--max-mb N]
+backup files cleanup [--missing] [--dry-run | -n | --confirm <token>]
+backup files delete <path> <id> [--dry-run | -n | --confirm <token>]
+backup files purge <path> [--dry-run | -n | --confirm <token>]
+```
 
 `backup` 还接受一个位置形式的 kind 参数：`skillshare backup agents` 会把备份范围限定为仅 agent target。
 
@@ -199,6 +225,7 @@ reason 说明 skillshare 当时要做什么：
 
 - target 中的常规文件和目录会被备份
 - merge 模式 target 中的逐个 skill symlink 会被**跳过**——它们指向你的 source（唯一的真实来源），本身已经是安全的。`skillshare sync` 会重新创建它们
+- 其他链接（例如你自己指向工作目录中 skill 的链接，或本地 skill 内部的链接）会**以链接形式**保留。链接指向的文件不会被复制，`restore` 会重新创建这些链接
 
 这意味着：
 - 在 merge 模式下：只有本地（非 symlink）的 skills 会被备份。被同步的 skills 存放在 source 中
@@ -216,7 +243,7 @@ reason 说明 skillshare 当时要做什么：
 |-----------|-------|------------------|
 | source 中的 `.gitignore` | 仅限 Git | Git 追踪的内容。被忽略的文件仍然存在于磁盘上 |
 | `config.yaml` 中的 `ignore:` | `sync` | `sync` 复制到 target 的文件（主要是 copy 模式）。参见 [sync](/docs/reference/commands/sync) |
-| Backup | 快照 | 仅限本地 target 内容——symlink 以及因此对应的 source 内容会被排除 |
+| Backup | 快照 | 仅限本地 target 内容——不会跟随 symlink，因此 source 内容会被排除 |
 
 因为 symlink 的 skills 不会被跟随，存放在 source skill 内部的重量级产物（模型权重、`.venv`、浏览器 profile、媒体文件）**永远不会**被复制进快照，无论 `.gitignore` 或 `ignore:` 是否提到它们。
 
@@ -242,6 +269,8 @@ Agents 有自己的 Backup 流程，与 skill Backup 并行运行，有两点值
 ├── claude-agents/   # claude 的 agents 备份
 └── cursor/
 ```
+
+每个文件夹旁边有一个小的隐藏文件，例如 `.claude-agents.origin.json`，记录其中是 skills 还是 agents，以及它是从哪个文件夹创建的。`restore` 会用它来[在恢复到其他文件夹之前询问](/docs/reference/commands/restore#other-folder)。
 
 **Project mode 与 skills 相反。** 在 project mode（`-p`）下，`backup` 会拒绝备份 skill target，但**会**备份 agent target。如果你忘了加 `agents` 过滤条件，会看到这样的错误：
 

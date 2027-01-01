@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -14,6 +16,7 @@ import (
 
 	"skillshare/internal/gitenv"
 	"skillshare/internal/install"
+	"skillshare/internal/sourcefs"
 	"skillshare/internal/utils"
 )
 
@@ -37,11 +40,15 @@ func WriteScopeGitignore(dir, scope string) error {
 		return nil
 	}
 
-	lines := []string{".DS_Store"}
+	return os.WriteFile(gitignore, []byte(defaultGitignore(scope)), 0o644)
+}
+
+func defaultGitignore(scope string) string {
+	lines := []string{".DS_Store", "__pycache__/", "*.pyc"}
 	if scope == "root" {
 		lines = append([]string{ConfigIgnoreRule}, lines...)
 	}
-	return os.WriteFile(gitignore, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // ConfigIgnoreRule is the .gitignore line that keeps skillshare's own
@@ -130,8 +137,9 @@ func gitConfigValue(dir, key string) string {
 // present: it creates dir, runs `git init`, writes a scope-aware .gitignore,
 // and ensures a local identity. If dir is already a repo it only ensures the
 // scope-aware .gitignore (so an existing root repo gains config.yaml exclusion).
+// When the remote supplies or may supply attributes, leave its rules alone.
 // identitySet reports whether a fallback git identity was applied.
-func InitScopeRepo(dir, scope string) (identitySet bool, err error) {
+func InitScopeRepo(dir, scope string, remoteAttributes bool) (identitySet bool, err error) {
 	if IsRepo(dir) {
 		return false, WriteScopeGitignore(dir, scope)
 	}
@@ -146,7 +154,104 @@ func InitScopeRepo(dir, scope string) (identitySet bool, err error) {
 	if err := WriteScopeGitignore(dir, scope); err != nil {
 		return false, err
 	}
+	if !remoteAttributes && (scope == "skills" || scope == "root") {
+		if err := writeDefaultAttributes(dir); err != nil {
+			return false, err
+		}
+	}
 	return EnsureLocalIdentity(dir)
+}
+
+// Install records and audits pin exact bytes. Keep Git from changing them
+// on either add or checkout when machines disagree on core.autocrlf.
+const defaultAttributes = "# Preserve file bytes for skillshare integrity checks.\n* -text\n"
+
+func writeDefaultAttributes(dir string) error {
+	root, err := sourcefs.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	f, err := root.OpenFile(".gitattributes", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if errors.Is(err, fs.ErrExist) || errors.Is(err, sourcefs.ErrLink) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, writeErr := f.WriteString(defaultAttributes)
+	return errors.Join(writeErr, f.Close())
+}
+
+// Only the unedited scaffold may be discarded when connecting an empty
+// local repository to a remote that already has skills.
+func hasDefaultAttributes(dir string) bool {
+	path := filepath.Join(dir, ".gitattributes")
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() != int64(len(defaultAttributes)) {
+		return false
+	}
+	data, err := os.ReadFile(path)
+	return err == nil && string(data) == defaultAttributes
+}
+
+// CommitScaffold makes the first commit of a repo that holds only what
+// skillshare put there: the files InitScopeRepo wrote and the built-in skill.
+// Left untracked they count as local changes, and the first pull refuses. With
+// anything else in the repo it does nothing: a first commit lets Discard delete
+// the files left out of it, and lets a pull replace the ones an ignore rule hides.
+func CommitScaffold(dir, scope string) error {
+	if _, err := GetCurrentFullHash(dir); err == nil {
+		return nil // has history
+	}
+	// A source inside another repo must not add a commit to that one.
+	prefix := gitenv.Command("rev-parse", "--show-prefix")
+	prefix.Dir = dir
+	if out, err := prefix.Output(); err != nil || strings.TrimSpace(string(out)) != "" {
+		return err
+	}
+	if !hasDefaultGitignore(dir, scope) {
+		return nil
+	}
+	skills := ""
+	if scope == "root" {
+		skills = "skills/"
+	}
+	files, err := listLocalFiles(dir, "--cached", "--others", "--exclude-from=.gitignore")
+	if err != nil {
+		return err
+	}
+	shown, err := listLocalFiles(dir, "--cached", "--others", "--exclude-standard")
+	if err != nil || !slices.Equal(files, shown) {
+		return err // a rule besides the default .gitignore hides a file
+	}
+	for _, path := range files {
+		switch {
+		case path == ".gitignore":
+		case path == ".gitattributes" && hasDefaultAttributes(dir):
+		case strings.HasSuffix(path, "/"): // another repo
+			return nil
+		case scope != "skills" && scope != "root":
+			return nil
+		case path == skills+install.MetadataFileName, strings.HasPrefix(path, skills+"skillshare/"):
+		default:
+			return nil
+		}
+	}
+	for _, args := range [][]string{{"add", "--all"}, {"commit", "-m", "Initial commit"}} {
+		cmd := gitenv.Command(args...)
+		cmd.Dir = dir
+		cmd.Env = append(cmd.Env, FallbackIdentityEnv(dir)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("git %s failed: %w: %s", args[0], err, strings.TrimSpace(string(out)))
+		}
+	}
+	return nil
+}
+
+func hasDefaultGitignore(dir, scope string) bool {
+	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
+	return err == nil && string(data) == defaultGitignore(scope)
 }
 
 // ensureGitignoreEntry appends entry as a line to dir/.gitignore when absent,
@@ -211,10 +316,7 @@ func IsConfigTracked(dir string) bool {
 
 // IsTracked reports whether path (relative to dir) is tracked in the repo at dir.
 func IsTracked(dir, path string) bool {
-	cmd := gitenv.Command("ls-files", "--", path)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	return err == nil && strings.TrimSpace(string(out)) != ""
+	return gitenv.IsTracked(dir, path)
 }
 
 // RemoteTracksConfig reports whether the remote ref (e.g. "origin/main")
@@ -262,39 +364,14 @@ func (e *UnpushedConfigHistoryError) Error() string {
 // diffs check new resolutions without treating config inherited from upstream
 // as a new local change. The check never changes the index, worktree, or refs.
 func CheckUnpushedConfigHistory(dir string, opts install.ParseOptions) error {
-	head := gitenv.Command("rev-parse", "--verify", "--quiet", "HEAD")
-	head.Dir = dir
-	if err := head.Run(); err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() == 1 {
-			return nil // no commits yet
-		}
-		return fmt.Errorf("check config.yaml history: %w", err)
-	}
-	remote, branch := pushTarget(dir)
-	// Replacement refs change what log reads but not what push uploads.
+	return (&pushHistory{dir: dir, opts: opts}).checkConfig()
+}
+
+func (h *pushHistory) checkConfig() error {
+	dir := h.dir
 	args := []string{"--no-replace-objects", "log", "--format=%x00%h", "--full-history", "--root",
 		"-c", "--diff-filter=AMT", "--no-renames", "--no-show-signature", "--raw"}
-	cmd := gitenv.Command()
-	live, rejected, ok := liveRemoteCommits(dir, remote, branch, opts)
-	if rejected {
-		return nil
-	}
-	if ok {
-		args = append(args, "--stdin")
-		// "^<id>" lines, not "--not": git before 2.42 rejects options on stdin.
-		var revs strings.Builder
-		revs.WriteString("HEAD\n")
-		for _, id := range live {
-			revs.WriteString("^" + id + "\n")
-		}
-		cmd.Stdin = strings.NewReader(revs.String())
-	} else {
-		args = append(args, "HEAD", "--not", "--remotes="+remote)
-	}
-	cmd.Args = append(cmd.Args, append(args, "--", ":(top,literal)config.yaml")...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	out, err := h.log(args, ":(top,literal)config.yaml")
 	if err != nil {
 		return fmt.Errorf("check config.yaml history: %w", err)
 	}
@@ -318,6 +395,57 @@ func CheckUnpushedConfigHistory(dir string, opts install.ParseOptions) error {
 		return histErr
 	}
 	return nil
+}
+
+// pushHistory takes one snapshot of the remote refs per preflight. The
+// preflight just before upload gets fresh refs and includes the new commit.
+type pushHistory struct {
+	dir          string
+	opts         install.ParseOptions
+	remote       string
+	live         []string
+	rejected, ok bool
+}
+
+// log excludes only commits the push destination already has.
+// Callers disable replacement refs because push uploads the original objects.
+func (h *pushHistory) log(args []string, paths ...string) ([]byte, error) {
+	dir := h.dir
+	head := gitenv.Command("rev-parse", "--verify", "--quiet", "HEAD")
+	head.Dir = dir
+	if err := head.Run(); err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil, nil // no commits yet
+		}
+		return nil, err
+	}
+	if h.remote == "" {
+		remote, branch := pushTarget(dir)
+		h.remote = remote
+		h.live, h.rejected, h.ok = liveRemoteCommits(dir, remote, branch, h.opts)
+	}
+	cmd := gitenv.Command()
+	if h.rejected {
+		return nil, nil
+	}
+	if h.ok {
+		args = append(args, "--stdin")
+		// "^<id>" lines, not "--not": git before 2.42 rejects options on stdin.
+		var revs strings.Builder
+		revs.WriteString("HEAD\n")
+		for _, id := range h.live {
+			revs.WriteString("^" + id + "\n")
+		}
+		cmd.Stdin = strings.NewReader(revs.String())
+	} else {
+		args = append(args, "HEAD", "--not", "--remotes="+h.remote)
+	}
+	cmd.Args = append(cmd.Args, args...)
+	cmd.Args = append(cmd.Args, "--")
+	cmd.Args = append(cmd.Args, paths...)
+	cmd.Dir = dir
+	return cmd.Output()
 }
 
 // liveRemoteCommits returns the objects that the refs of every push URL of
@@ -706,22 +834,50 @@ func disabledRepos(dir string) (root string, subs []string, err error) {
 	return root, subs, err
 }
 
-// PreviewStatus returns what GetStatus would after SettleDisabledRepos, without
-// changing the repo: the gitlinks are dropped from a copy of the index.
+// PreviewStatus previews a source commit using a copy of the index for
+// disabled gitlinks and tracked Python caches. Pass SourcePathspec.
 func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	root, subs, err := disabledRepos(dir)
 	if err != nil || len(subs) == 0 {
-		return GetStatus(dir, pathspec...)
+		return CommitStatus(dir, pathspec...)
 	}
+	remove, err := indexedCaches(root)
+	if err != nil {
+		return "", err
+	}
+	if remove != "" {
+		// A disabled repo can remain on disk after its gitlink was settled.
+		if status, err := GetStatus(root, pathspec...); err == nil && status == "" {
+			remove = ""
+		}
+	}
+	return previewIndex(root, subs, pathspec, remove)
+}
+
+// CommitStatus is the preview after SettleDisabledRepos. Wait for the next
+// commit to remove old caches so a clean checkout can still pull.
+func CommitStatus(dir string, pathspec ...string) (string, error) {
+	status, err := GetStatus(dir, pathspec...)
+	if err != nil || status == "" {
+		return status, err
+	}
+	remove, err := indexedCaches(dir)
+	if err != nil || remove == "" {
+		return status, err
+	}
+	return previewIndex(dir, nil, pathspec, remove)
+}
+
+func previewIndex(root string, subs, pathspec []string, remove string) (string, error) {
 	env := []string{}
 	run := func(args ...string) (string, error) {
 		cmd := gitenv.Command(args...)
 		cmd.Dir = root
 		cmd.Env = append(cmd.Env, env...)
 		out, err := cmd.Output()
-		return strings.TrimSpace(string(out)), err
+		return strings.TrimSuffix(string(out), "\n"), err
 	}
-	if links := slices.DeleteFunc(slices.Clone(subs), func(sub string) bool { return !isGitlink(root, sub) }); len(links) > 0 {
+	if links := slices.DeleteFunc(slices.Clone(subs), func(sub string) bool { return !isGitlink(root, sub) }); len(links) > 0 || len(remove) > 0 {
 		index, err := run("rev-parse", "--git-path", "index")
 		if err != nil {
 			return "", err
@@ -743,11 +899,16 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 			return "", err
 		}
 		env = append(env, "GIT_INDEX_FILE="+copied)
-		if _, err := run(append([]string{"rm", "--cached", "-f", "-q", "--"}, links...)...); err != nil {
+		if len(links) > 0 {
+			if _, err := run(append([]string{"rm", "--cached", "-f", "-q", "--"}, links...)...); err != nil {
+				return "", err
+			}
+		}
+		if err := untrackCaches(root, remove, env); err != nil {
 			return "", err
 		}
 	}
-	status, err := run(append([]string{"status", "--porcelain"}, pathspec...)...)
+	status, err := run(previewStatusArgs(pathspec)...)
 	if err != nil {
 		return "", err
 	}
@@ -755,11 +916,19 @@ func PreviewStatus(dir string, pathspec ...string) (string, error) {
 	gitignoreListed := false
 	for _, line := range strings.Split(status, "\n") {
 		path, untracked := strings.CutPrefix(line, "?? ")
-		if line == "" || untracked && slices.Contains(strings.Split(strings.Trim(path, `"`), "/"), ".git.disabled") {
+		parts := strings.Split(strings.Trim(path, `"`), "/")
+		if line == "" || untracked && slices.Contains(parts, ".git.disabled") {
+			continue
+		}
+		// The original index may have hidden these from SourcePathspec.
+		if name := parts[len(parts)-1]; untracked && (name == ".skillignore.local" || name == ".agentignore.local" || untrackedCache(line)) {
 			continue
 		}
 		gitignoreListed = gitignoreListed || strings.HasSuffix(line, " .gitignore")
 		kept = append(kept, line)
+	}
+	if len(subs) == 0 {
+		return strings.Join(kept, "\n"), nil
 	}
 	content, err := os.ReadFile(filepath.Join(root, ".gitignore"))
 	if !gitignoreListed && !gitignoreHasEntry(string(content), ".git.disabled") {
@@ -801,4 +970,47 @@ func isGitlink(dir, sub string) bool {
 		return false
 	}
 	return strings.HasPrefix(strings.TrimSpace(string(out)), "160000")
+}
+
+// CheckMovedSources refuses deletions owned by a moved source before staging.
+func CheckMovedSources(dir string, folders map[string]bool) error {
+	if !slices.Contains(slices.Collect(maps.Values(folders)), false) {
+		return nil
+	}
+	changes, err := LocalChanges(dir)
+	if err != nil {
+		return fmt.Errorf("check moved sources: %w", err)
+	}
+	untracked := make(map[string]bool)
+	for _, change := range changes {
+		if change.Code == "??" {
+			untracked[change.Path] = true
+		}
+	}
+	var deleted, moved []string
+	for _, change := range changes {
+		if change.Code[0] == 'A' || !strings.ContainsAny(change.Code, "DT") || untracked[change.Path] {
+			continue
+		}
+		// The most specific configured source owns the file.
+		for p := change.Path; ; p = path.Dir(p) {
+			if active, ok := folders[p]; ok || p == "." {
+				if ok && !active {
+					deleted = append(deleted, change.Path)
+					moved = append(moved, p)
+				}
+				break
+			}
+		}
+	}
+	if len(deleted) == 0 {
+		return nil
+	}
+	slices.Sort(moved)
+	moved = slices.Compact(moved)
+	quoted := make([]string, len(moved))
+	for i, p := range moved {
+		quoted[i] = shellQuoteLink(p)
+	}
+	return fmt.Errorf("refusing to commit: this would delete %[1]d file(s) from the Git repository %[3]s, including %[2]q, because their source is now outside it. Other machines would lose these files on their next pull.\nTo keep backing them up here, move the source back, replacing any link at its old location, and restore its path in config.yaml if you changed it.\nTo stop backing them up here and delete them from the repository, run the last two commands below (the first of them also commits every other pending change to tracked files). If a link remains at the old location, push would upload it, so first add /%[4]s to .gitignore, without a trailing slash, and run:\ngit -C %[3]s rm -r --cached -- %[5]s\nThen, in every case:\ngit -C %[3]s commit -a -m \"Stop tracking moved sources\"\nskillshare push", len(deleted), deleted[0], shellQuoteLink(dir), strings.Join(moved, " and /"), strings.Join(quoted, " "))
 }

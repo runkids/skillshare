@@ -45,11 +45,13 @@ Skills
   …
 
 Tracked repos
-✓ _superpowers  up to date · 15 skills
+✓ _superpowers  clean · 15 skills
 
 28 skills · 15 tracked, 9 remote, 4 local
   Add -v for sources and install dates
 ```
+
+`Tracked repos` compares each repository with the last fetch, so `list` works offline: `clean` means no uncommitted changes, and `N commits behind` counts the commits already fetched. Run [`skillshare check`](./check.md) to ask the remote.
 
 ## Interactive TUI
 
@@ -71,7 +73,7 @@ On a TTY, `skillshare list` opens an interactive view with skills and agents in 
   ```
   This shows only tracked skills in the "security" group whose name contains "audit".
 
-- **Manual only toggle** — press `m` to toggle `disable-model-invocation` in the selected skill's `SKILL.md`. The skill stays installed and you can still invoke it by name, but the model stops loading it on its own; the detail panel shows **manual only**. Unlike `t`, this edits the skill file itself: for a tracked or installed skill the TUI asks first, because `skillshare update` skips tracked repos and installed skills with local changes until you press `m` again or update with `--force`, which drops the edit. Pressing `m` again removes the line and restores the file exactly. A `SKILL.md` whose frontmatter `---` lines are indented, not closed or below other text is left unchanged, and the TUI says why. Agents are not affected. The [dashboard](/docs/reference/commands/ui) shows the same **manual only** tag and has the switch in its skill editor.
+- **Manual only toggle** — press `m` to toggle `disable-model-invocation` in the selected skill's `SKILL.md`. The skill stays installed and you can still invoke it by name, but the model stops loading it on its own; the detail panel shows **manual only**. Unlike `t`, this edits the skill file itself: for a tracked or installed skill the TUI asks first, because `skillshare update` skips tracked repos and installed skills with local changes until you press `m` again or update with `--force`, which drops the edit. Pressing `m` again before you close the list restores the file exactly; later, it removes the line. A `SKILL.md` whose frontmatter `---` lines are indented, not closed or below other text is left unchanged, and the TUI says why. Agents are not affected. The [dashboard](/docs/reference/commands/ui) shows the same **manual only** tag and has the switch in its skill editor.
 
 Use `--no-tui` to skip the TUI and print plain text instead:
 
@@ -123,7 +125,7 @@ Skills
   old-draft        local · disabled
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 
 8 skills · 3 tracked, 3 remote, 2 local
   Add -v for sources and install dates
@@ -156,7 +158,7 @@ Skills
     Installed  2026-01-15
 
 Tracked repos
-✓ _team-skills  up to date · 3 skills, 5 variants
+✓ _team-skills  clean · 3 skills, 5 variants
 ! _other-repo   has changes · 5 skills
 
 12 skills · 8 tracked, 3 remote, 1 local
@@ -233,7 +235,7 @@ Skills · project
   Add -v for sources and install dates
 ```
 
-Project list uses the same visual format as global list, with `· project` label in the header. Skills are grouped by directory and categorized as `local` (no metadata) or by source URL (remote).
+Project list uses the same visual format as global list, with `· project` label in the header. Skills are grouped by directory and categorized as `local` (created locally or installed from a local path) or by source URL (remote).
 
 ## Options
 
@@ -282,6 +284,7 @@ For more details, see [Organizing Skills with Folders](/docs/how-to/daily-tasks/
 | Label | Meaning |
 |-------|---------|
 | `local` | Created locally, no metadata |
+| `./my-skill` | Installed from a local path; counts as `local` |
 | `github.com/...` | Installed from GitHub |
 | `tracked: <repo>` | Part of a tracked repository |
 | `[disabled]` | Skill is excluded via `.skillignore` (see [enable/disable](./enable.md)) |

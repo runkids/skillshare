@@ -90,7 +90,7 @@ skillshare sync -g       # Force global mode
 │   ├── config.yaml              # Targets + settings (incl. extras)
 │   ├── skills.lock.json         # 各リモート skill が固定されているコミット（自動管理、コミットしてください）
 │   ├── skills/.metadata.json     # Runtime metadata (hashes, timestamps — auto-managed, gitignored)
-│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and cloned remote/tracked skill dirs
+│   ├── .gitignore               # Ignores logs/, trash/, backups/, .metadata.json, and the skills that install -p fetches
 │   ├── extras/                  # Extras source directories
 │   │   └── rules/               # e.g. extras init rules --target .claude/rules -p
 │   │       └── coding.md
@@ -144,7 +144,7 @@ skillshare init -p --visible
 
 - 既存のプロジェクトには影響しません。
 - 両方のディレクトリが存在する場合、`.skillshare/` が優先されます。
-- 既存のプロジェクトを移行するには、`mv .skillshare skillshare` を実行し、次に `skillshare sync -p` を実行して、まだ古いディレクトリを指している target の symlink を修復してください。`sources` の設定が `.skillshare/` を明示的に参照している場合は、sync する前に `config.yaml` 内のそれらのパスを更新してください。
+- 既存のプロジェクトを移行するには、`mv .skillshare skillshare` を実行し、次に `skillshare sync -p --all` を実行して、まだ古いディレクトリを指している target を修復してください。`sources` の設定が `.skillshare/` を明示的に参照している場合は、sync する前に `config.yaml` 内のそれらのパスを更新してください。
 
 `--visible` を付けない `init -p` は、これまでどおり `.skillshare/` を作成します。
 
@@ -200,7 +200,9 @@ skills:
     group: frontend
 ```
 
-**Skills** リストが宣言するのはリモートインストールのみです。ローカル skill にはここへのエントリは不要です。
+**Skills** リストが宣言するのは、`install -p` が取得できるものです。リポジトリの skill と、`./vendor/review` のような相対パスで指定したローカルフォルダーが該当します。それ以外の skill はチームメイトが Git からファイルを受け取るため、エントリは不要です。`.skillshare/skills/` に自分で書いた skill と、絶対パスからインストールした skill がこれにあたります（シェルは `~/Downloads/review` も絶対パスに展開します）。ダッシュボードのように `~/review` のまま渡されたパスはそのまま宣言され、同じフォルダーを持つチームメイトだけが使えます。インストール後、コミットすべきフォルダーが表示されます。
+
+自分のマシンのパスがすでに記載されているエントリはそのまま残ります。その skill を共有するには、アンインストールして再度インストールし、ファイルをコミットしてください。
 
 - `tracked: true`: `--track` でインストールされた（`.git/` が保持された git リポジトリ）ことを示します。誰かが `skillshare install -p` を実行すると、tracked skill は完全な git 履歴とともに clone されるため、`skillshare update` が正しく機能します。
 - `group`: サブディレクトリのパス（インストール時の `--into` に対応）。
@@ -228,6 +230,8 @@ skills:
 }
 ```
 
+Skillshare はソース URL のログイン情報をどちらのファイルにも書き込まないため、プライベートリポジトリにはチームメイトが[自分自身のアクセス権](/docs/reference/commands/install#private-repositories)を用意する必要があります。
+
 このファイルはあなたの代わりに書き込まれます。自分で編集することはありません。
 
 | コマンド | ロックファイルへの効果 |
@@ -241,11 +245,19 @@ skills:
 
 Tracked リポジトリも固定されます。固定されたコミットにリセットされますが、ブランチ上には留まるため、`skillshare update` は引き続き pull できます。`config.yaml` 内の skill の `source` が一致しなくなると、固定は無視されます。ローカルパスの source にはコミットがなく、固定されません。
 
-固定が動くのは、`update` または強制再インストールで skill を動かしたときだけです。チームメイトの固定が手元のコピーより新しい場合、他のコマンドはその固定を変更せず、`skillshare install -p` を実行すると手元のコピーがそのコミットに揃います。`install -p` は、手元で編集した skill や独自のコミットがある Tracked リポジトリを移動せず、その理由を表示します。`skillshare install -p --force` を実行すると、手元の変更は固定されたコミットで置き換えられます。Git チェックアウト（Tracked リポジトリ、またはリポジトリ全体からインストールした skill）にコミットされていない変更がある場合は、`--force` でも移動されません。先にコミットするか破棄してください。インストール記録のない同名のフォルダー（自分で書いた skill など）もそのまま残り、失敗として報告されます。両方を残すには名前を変更し、置き換えるには `skillshare install -p --force` を実行してください。`--force` は audit がブロックする skill もインストールします。フォルダーを削除して `skillshare install -p` を実行する場合は、ブロックされたままです。
+固定が動くのは、`update` または強制再インストールで skill を動かしたときだけです。チームメイトの固定が手元のコピーより新しい場合、他のコマンドはその固定を変更せず、`skillshare install -p` を実行すると手元のコピーがそのコミットに揃います。`install -p` は、手元で編集した skill や独自のコミットがある Tracked リポジトリを移動せず、その理由を表示します。`install -p --dry-run` は fetch を行わないため、独自のコミットがあるリポジトリについては、移動が拒否される可能性があると警告するだけです。`skillshare install -p --force` を実行すると、手元の変更は固定されたコミットで置き換えられます。Git チェックアウト（Tracked リポジトリ、または独自の `.git` を持つ skill フォルダー）にコミットされていない変更がある場合は、`--force` でも移動されません。先にコミットするか破棄してください。インストール記録のない同名のフォルダー（自分で書いた skill など）もそのまま残り、失敗として報告されます。ファイルがプロジェクトにコミットされている場合は、`--frozen` を除きエラーにせずスキップします。自分や pull が変更したコミット済みのコピーも同様です。両方を残すには名前を変更し、置き換えるには `skillshare install -p --force` を実行してください。`--force` は audit がブロックする skill もインストールします。フォルダーを削除して `skillshare install -p` を実行する場合は、ブロックされたままです。
+
+追跡対象のリポジトリに `.git` がない場合、`install -p` は `.metadata.json` がなくてもファイルを固定コミットと比較します。一致すれば `.git` だけを復元します。差異があれば `--force` を指定してもフォルダーを変更しません。
 
 以前のバージョンの skillshare でインストールした skill にはコミットが記録されていません。次に更新または再インストールしたときに固定されます。
 
+agent には専用のロックファイル `.skillshare/agents.lock.json` があります。[プロジェクトの agent をチームで共有する](./agents.md#share-project-agents)を参照してください。
+
 ロックファイルは `--branch <sha>` とは異なります。そのフラグは skill を恒久的に固定し、`update` は同じリビジョンを再インストールします。ロックファイルを使う場合、skill はブランチに追従し続け、明示的な `update` だけが移動させます。
+
+### チームメイトが skill を移動した場合 {#teammate-moves}
+
+チームメイトが skill を別のフォルダーへ移動した場合、`skillshare install -p` は手元のインストール済みコピーも同じ場所へ移動します。手元の編集と承認済みの audit 結果はそのまま残り、固定が新しくなっていない限り何もダウンロードしません。対象になるのは、同じソースからインストールされ、`config.yaml` がそのパスに記載しなくなったコピーです。複数ある場合は、フォルダー名が同じものを移動します。名前からどれが移動されたかを判断できない場合、Tracked リポジトリ・リンク・展開したプラグインの一部である場合、フォルダーにチームがコミットしたファイルやそこにまだ宣言されている skill がある場合、コピーは元の場所に残り、skill は新しいパスにインストールされます。`--frozen` はコピーを移動しません。`install -p` は、`config.yaml` にないインストール済みの skill を、削除するコマンドとともに一覧表示し、`config.yaml` に書き戻しません。
 
 ---
 

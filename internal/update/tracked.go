@@ -38,6 +38,7 @@ const (
 	StageDiscard Stage = "discard"
 	StagePull    Stage = "pull"
 	StageLinks   Stage = "links"
+	StageFolders Stage = "folders"
 )
 
 // Error is a failure before the audit gate. A blocked audit is reported as
@@ -53,7 +54,7 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("failed to check git status: %v", e.Err)
 	case StageDiscard:
 		return fmt.Sprintf("failed to discard changes: %v", e.Err)
-	case StageLinks:
+	case StageLinks, StageFolders:
 		return fmt.Sprintf("update refused: %v", e.Err)
 	}
 	return fmt.Sprintf("git pull failed: %v", e.Err)
@@ -213,7 +214,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			if ownCommits && errors.As(err, &conflict) {
 				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
 			}
-			return res, &Error{Stage: StagePull, Err: err}
+			return res, &Error{Stage: StagePull, Err: install.NameRefusedOriginLogin(repoPath, err)}
 		}
 	}
 	res.Info = info
@@ -222,8 +223,11 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	}
 
 	// Checked before the audit, whose block offers --force and --skip-audit,
-	// neither of which lets such a link through.
+	// neither of which lets such an update through.
 	if !info.UpToDate {
+		if err := candidate.HoldsTrackedFolders(info.AfterHash); err != nil {
+			return res, &Error{Stage: StageFolders, Err: err}
+		}
 		if err := candidate.LinksWithin(); err != nil {
 			return res, &Error{Stage: StageLinks, Err: err}
 		}
@@ -264,7 +268,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 func adoptUpstream(candidatePath, repoPath string, res *TrackedRepoResult, opts TrackedRepoOptions) *git.UpdateInfo {
 	info, differing, err := git.AdoptUpstream(candidatePath, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
 	if err != nil && !errors.Is(err, git.ErrUnpushed) {
-		res.DirtyReason = notCompared(err)
+		res.DirtyReason = notCompared(install.NameRefusedOriginLogin(repoPath, err))
 		return nil
 	}
 	differs := make(map[string]bool, len(differing))

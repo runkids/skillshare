@@ -33,7 +33,7 @@ type EditOptions struct {
 	// Skills are patterns matched like a target's include filter.
 	Skills     []string
 	PreviewTTL time.Duration
-	// Threshold is audit.block_threshold; a new finding at or above it refuses the edit.
+	// Threshold is the resolved block threshold; a finding at or above it refuses the edit.
 	Threshold string
 	// ProjectRoot is set in project mode, for the project's audit rules.
 	ProjectRoot string
@@ -269,7 +269,7 @@ func installed(store *install.MetadataStore, source, rel string) bool {
 
 // check validates the skill with the new content in a copy and audits the
 // copy the way install does: a finding at or above the threshold refuses the
-// edit unless it was accepted with --force. Findings are marked new or
+// edit unless it was accepted earlier. Findings are marked new or
 // existing against the skill as it is.
 func (s *service) check(skill ssync.DiscoveredSkill, rel string, content []byte) (marked []markedFinding, err error) {
 	start := time.Now()
@@ -323,7 +323,7 @@ func (s *service) check(skill ssync.DiscoveredSkill, rel string, content []byte)
 			}
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "audit_blocked: with this change the skill has findings at or above audit.block_threshold (%s). %s\n", s.edit.Threshold, notWritten)
+		fmt.Fprintf(&b, "audit_blocked: with this change the skill has findings at or above the block threshold (%s). %s\n", s.edit.Threshold, notWritten)
 		writeFindings(&b, blocking)
 		return nil, errors.New(strings.TrimSpace(b.String()))
 	}

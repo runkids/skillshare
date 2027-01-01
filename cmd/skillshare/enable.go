@@ -68,6 +68,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 		return fmt.Errorf("cannot determine working directory: %w", err)
 	}
 
+	defer useHintScope(mode)()
 	mode = resolveAutoMode(mode, cwd)
 	applyModeLabel(mode)
 
@@ -108,7 +109,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 	if err != nil {
 		return err
 	}
-	toggleArgs, err := collectToggleArgs(set, patterns, enable, kind.SingularNoun())
+	toggleArgs, err := collectToggleArgs(set, ignorePath, patterns, enable, kind.SingularNoun())
 	if err != nil {
 		return err
 	}
@@ -269,7 +270,7 @@ func cmdToggleSkill(args []string, enable bool) error {
 	printRows()
 
 	if applied > 0 {
-		ui.Next("skillshare sync", "apply the change")
+		scopedNext("skillshare sync", "apply the change")
 	}
 	return cmdErr
 }

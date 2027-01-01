@@ -114,7 +114,7 @@ extension を使う場合の `X is the source file itself, which the converted f
 
 ## Target エラー
 
-### `target add: path does not exist`
+### `invalid path: path does not exist`
 
 **原因:** Skill ディレクトリがまだ存在しません。
 
@@ -124,7 +124,7 @@ mkdir -p ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills
 ```
 
-### `target path does not end with 'skills'`
+### `path doesn't end with 'skills' or 'skill'`
 
 **原因:** パスが規約に従っていないという警告。
 
@@ -133,7 +133,7 @@ skillshare target add myapp ~/.myapp/skills
 skillshare target add myapp ~/.myapp/skills  # 推奨
 ```
 
-### `target directory already exists with files`
+### Target ディレクトリに既存のファイルがある
 
 **原因:** Target に上書きされる可能性のある既存のファイルがある。
 
@@ -236,6 +236,10 @@ skillshare backup --cleanup
 
 ---
 
+### `the managed block of <source> in <target> was edited by hand`
+
+残したい変更をソースファイルにコピーしてから、ターゲットのブロックを開始・終了マーカーごと削除し、再度同期してください。
+
 ## Git エラー
 
 ### `Could not read from remote repository`
@@ -255,7 +259,7 @@ ssh-keygen -t ed25519 -C "you@example.com"
 # その後、公開鍵を GitHub → Settings → SSH keys に追加する
 ```
 
-### `push: remote has changes`
+### `Remote may have newer changes`
 
 **原因:** リモートリポジトリがローカルより先行している。
 
@@ -265,21 +269,9 @@ skillshare pull   # まずリモートの変更を取得する
 skillshare push   # これで push できる
 ```
 
-### `pull: local has uncommitted changes`
+### `local changes must be pushed or stashed before pulling`
 
-**原因:** push されていないローカルの変更がある。
-
-**解決策:**
-```bash
-# オプション1: 先に変更を push する
-skillshare push -m "Local changes"
-skillshare pull
-
-# オプション2: ローカルの変更を破棄する
-cd ~/.config/skillshare/skills
-git checkout -- .
-skillshare pull
-```
+ソースリポジトリに未コミットの変更があります。変更を確認してから `skillshare push` を実行し、`skillshare pull` を再試行してください。変更をローカルに残す場合は、CLI に表示されたリポジトリで `git stash -u` を実行し、pull 後に同じ場所で `git stash pop` を実行します。
 
 ### `pull stopped: this machine and the remote both changed ...`
 
@@ -352,16 +344,24 @@ skillshare install -p
 skillshare sync -p
 ```
 
-`status`、`check`、`update --all`、`doctor` はこの状態を報告し、`skillshare install` を
+`status --json`、`check`、`update`、`doctor --json` はこの状態を報告し、`skillshare install` を
 提案します。
 
-Global の checkout を手動で削除しても、宣言と監査の承認記録は残ります。再び使いたい場合だけ、ソースにアクセスでき、復元先が空いている状態で復元してください。ソースにアクセスできなくても、宣言を削除できます。
+Global の checkout を手動で削除しても、宣言と監査の承認記録は残ります。再び使いたい場合だけ、ソースにアクセスでき、復元先が空いているか、[`.git` のないリポジトリのファイル](#tracked-files-without-git)がある状態で復元してください。ソースにアクセスできなくても、宣言を削除できます。
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-通常のフォルダや Git checkout ではないリンクがパスを占めている場合は、`devops/_team-skills` など `_` を含む記録された完全な正式名を指定してください。tracked 宣言のままであればメタデータのみが削除され、その場所のフォルダやリンクと `.gitignore` は変更されず、復元できる trash エントリも作られません。`install` などの reconcile がそのフォルダや追跡対象の非 checkout リンクを走査した後は通常の記録となり、通常の uninstall はその内容を trash に移動します。[uninstall](../reference/commands/uninstall.md) を参照してください。
+通常のフォルダや Git checkout ではないリンクがパスを占めている場合は、`devops/_team-skills` など `_` を含む記録された完全な正式名を指定してください。tracked 宣言のままであればメタデータのみが削除され、その場所のフォルダやリンクと `.gitignore` は変更されず、復元できる trash エントリも作られません。`install` などの reconcile がその追跡対象の非 checkout リンクを走査した後は通常の記録となり、通常の uninstall はその内容を trash に移動します。[uninstall](../reference/commands/uninstall.md) を参照してください。
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**原因:** Tracked リポジトリのファイルはこのマシンにあるが、`.git` がない。多くの場合、Syncthing などのファイル同期がファイルだけをコピーしたことが原因です。
+
+**解決策:** `skillshare install -g`、プロジェクトでは `skillshare install -p` を実行してください。ファイルが upstream と一致すれば、ファイルを書き換えずに `.git` を追加します。
+
+`files differ from upstream: ...` で止まった場合、何も変更されていません。表示されたファイルを upstream と一致させてから、もう一度実行してください。サブディレクトリからインストールしたリポジトリの場合は、ファイルをリポジトリ全体に一致させるのではなく、`skillshare install <url>//<subdir> --track --name <name> --force` で再インストールしてください。[`.git` なしで同期されたファイル](../understand/tracked-repositories.md#files-without-git)を参照してください。
 
 ### `nested git repositories must be disabled first`
 
@@ -381,6 +381,21 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 （マシン固有のパスを保持しているため）`config.yaml` を root スコープのリポジトリから自動的に
 除外します。
 
+### `refusing to commit: this would delete N file(s)` {#source-moved-out-of-git}
+
+**原因:** Source（Skill、Agent、extras、または `sources.mcp` が指す `mcp.yaml`）を、Git リポジトリの
+外へ移動した。Git からは元のファイルが削除されたように見えるため、コミットするとリポジトリから削除され、
+他のマシンでも次の `pull` で失われます。`commit` と `push` は何もステージせずに中止し、既存の
+セットアップでの `init --remote` はコミットをスキップします。
+
+**解決策:** ここでのバックアップを続けるには、元の場所に戻し（リンクが残っていれば置き換え）、
+`config.yaml` のパスを変更した場合は元に戻してください。やめる場合は、エラーの最後に表示された
+2 つのコマンドを実行してください。元の場所にリンクが残っていると `push` がそれをアップロードするため、
+先にエラーに示されたパスを末尾のスラッシュなしで `.gitignore` に追加し、表示された
+`git rm -r --cached` コマンドを実行してください。`git commit -a` は、追跡中のファイルに対する他の未コミットの変更もすべてコミットします。移動した
+ファイルはそのまま残りますが、他のマシンでは次の `pull` で元のファイルが失われます。以後、`push` は
+成功し、その Source をバックアップしないことを警告します（移動した `mcp.yaml` には警告しません）。
+
 ### `Invalid git_root`
 
 **原因:** `config.yaml` の `git_root` が認識できない値に設定されている（例: タイプミス）。
@@ -392,7 +407,7 @@ mv <git root>/<dir>/.git <git root>/<dir>/.git.disabled
 
 ## Install エラー
 
-### `skill already exists`
+### `already exists. To overwrite, run the same install again with --force`
 
 **原因:** 同じ名前の Skill がすでにインストールされている。
 
@@ -404,6 +419,8 @@ skillshare install <source> --update
 # または強制的に上書きする
 skillshare install <source> --force
 ```
+
+`--update` が使えるのは、インストール済みの Skill が同じ source から来ている場合だけです。自分で作成した Skill を残すには、`--name` で別の名前を付けてインストールしてください。
 
 ### `git failed (exit 128): repository not found or authentication required`
 
@@ -522,7 +539,7 @@ Git for Windows には Git LFS が含まれています。
 
 メッセージが *could not be downloaded* の場合は、Git LFS はインストール済みですが、リポジトリのストレージがダウンロードを拒否しています。たとえば所有者の Git LFS 容量が上限に達している場合です。時間をおいて再試行するか、リポジトリの所有者に連絡してください。
 
-### `invalid skill: SKILL.md not found`
+### `no skill found in <path>, so nothing was installed`
 
 **原因:** Source に有効な SKILL.md ファイルがない。
 
@@ -532,20 +549,25 @@ Git for Windows には Git LFS が含まれています。
 
 ## Update エラー
 
-### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+### `your commits conflict with upstream in ...`（Tracked リポジトリ）
 
-**原因:** Tracked リポジトリに、リモートと競合するローカルコミットがある。`update` は分岐した履歴をマージするが、競合するファイルがあると停止し、マージは取り消される。
+**原因:** Tracked リポジトリに自分のコミットがあり、upstream が同じ行を変更した。`update` は何も変更せず、エラーで終了する。`--force` は自分のコミットを残すため、同じ競合で停止する。
 
-**解決策:**
+**解決策:** メッセージに示されたフォルダで git を使ってマージする:
 ```bash
-# 強制的に更新する（ローカルをリモートで置き換える）
-skillshare update --force
-
-# または手動で解決する
 cd ~/.config/skillshare/skills/_repo-name
 git pull --no-rebase
 # 競合したファイルを編集してから
 git add . && git commit --no-edit
+```
+
+### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+
+**原因:** Upstream が履歴を書き換え、古いバージョンと新しいバージョンが競合している。リポジトリに自分のコミットはない。マージは取り消された。
+
+**解決策:** リポジトリを新しい upstream のバージョンに移す。未コミットの変更も破棄され、監査の検出があってもインストールされる:
+```bash
+skillshare update _repo-name --force
 ```
 
 ### `checked out <branch>, tracking <branch>`（Tracked リポジトリ）
@@ -568,21 +590,11 @@ skillshare update _repo-name
 
 ## Audit エラー
 
-### `security audit failed — critical threats detected`
+### `blocked by security audit (use --force to override)`
 
-**原因:** Skill に重大なセキュリティ脅威（プロンプトインジェクション、データ持ち出し、認証情報への
-アクセス）にマッチするパターンが含まれている。
+検出結果がブロックのしきい値（既定値は `CRITICAL`）に達しました。再試行する前に、ソースの該当ファイルと行を確認してください。ローカルフォルダなら `skillshare audit /path/to/skill` を実行します。
 
-**解決策:**
-```bash
-# 検出結果を確認する
-skillshare audit <skill-name>
-
-# Source を信頼する場合は強制インストールする
-skillshare install <source> --force
-```
-
-### `audit HIGH: Hidden zero-width Unicode characters detected`
+### `HIGH: Hidden zero-width Unicode characters detected`
 
 **原因:** Skill にコピー&ペーストの痕跡、または意図的な難読化である可能性のある不可視の
 Unicode 文字が含まれている。2 つの絵文字の間にあるゼロ幅接合子（家族などの絵文字の組み立てに使われる）は報告されない（[Audit エンジン](/docs/understand/audit-engine)を参照）。
@@ -689,12 +701,10 @@ skillshare sync -g
 
 `extras` のパスを変更した場合は、`skillshare sync extras -g` も実行してください。
 
-### `skill name 'X' is defined in multiple places`
+### `duplicate skill names`
 
-**原因:** 複数の Skill が同じ `name` フィールドを持ち、同じ Target に配置されている。
+同じ Target で複数の Skill が同じ名前に解決されます。`prefixed` では元の名前が違っても衝突することがあります。ローカルの Skill の名前を変更するか、`include` と `exclude` で絞り込んでください。追跡中の Skill にはフィルターを使います。`prefixed` の場合に限り、`--name` を指定してリポジトリを再追跡し、接頭辞を変更します。
 
-**解決策:** 一方の名前（フォルダ名と SKILL.md の名前）を変更するか、`include`/`exclude` フィルターを使って異なる
-Target にルーティングしてください。
 ```yaml
 # オプション1: フォルダ名と SKILL.md の名前を一緒に変える
 name: team-a-skill-name
@@ -729,7 +739,7 @@ targets:
 
 ### 警告: `No agents folder: <targets>`
 
-**原因:** `skillshare sync`、`skillshare sync agents`、または `skillshare project add`、`edit`、`sync` を実行したが、Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
+**原因:** `skillshare sync --all`、`skillshare sync agents`、または `skillshare project add`、`edit`、`sync` を実行したが、Target のうち1つ以上に Agent ディレクトリが定義されていない。組み込みの Agent パスを持つのは
 [Agents — Supported Targets](/docs/understand/agents#supported-targets) に載っている Target のみで、他の Target はスキップされます。
 
 **解決策:**
@@ -767,13 +777,9 @@ skillshare backup -p --all           # 上と同じ（Agent に絞り込まれ�
 同じルールが `restore` にも適用されます:
 `restore is not supported in project mode (except for agents)`
 
-### `agent name 'X' has invalid characters`
+### `invalid agent name`
 
-**原因:** Agent のファイル名または `name:` frontmatter フィールドに、許可された文字セット外の
-文字が含まれている。
-
-**解決策:** Agent 名には `a-z`、`0-9`、`_`、`-`、`.` のみを使用できます。ファイル名を変更し
-（`name:` フィールドも一致するよう更新して）、同じ正規名を共有するようにしてください。
+プロジェクトの `config.yaml` でエージェントの設定を確認してください。個別のエージェント名は空にせず、先頭のドットや名前に含まれるスラッシュ、バックスラッシュを取り除きます。フォルダは `group` に指定します。
 
 ### `source was lost by an earlier update; reinstall this agent` {#agent-source-lost}
 
@@ -823,9 +829,30 @@ skillshare install <repo> --kind agent --all --force
 1. そのマシンに Codex app または Codex CLI をインストールします。
 2. Codex が別の場所にある場合は、Skillshare を起動する環境（スケジュールされたジョブなど）で [`SKILLSHARE_CODEX_CLI`](/docs/reference/appendix/environment-variables#skillshare_codex_cli) にそのパスを設定します。この設定はそのマシンだけに残るため、他の OS と共有する config には影響しません。
 
+### `<agent> timed out or was cancelled` {#plugin-agent-timeout}
+
+**原因:** Skillshare は Agent の CLI 呼び出しを 3 分で打ち切ります。Codex の場合は、プラグインカタログのダウンロードが原因のことがあります。キャッシュが 3 時間より古いと `codex plugin list` はカタログ全体をダウンロードし直し、途中で止まったダウンロードは何も保存されません。
+
+プラグインの追加、sync、check、update、削除はこのカタログを読みません。ただし、対象のプラグインに Codex 自身の `openai-curated-remote` marketplace のものが含まれる場合や、Codex が marketplace を 1 つずつ一覧表示できない場合は読みます。`plugin list`、`plugin inspect`、プラグイン TUI の一覧とインポートの画面、dashboard の Plugins ページは、Skillshare の外でインストールされたものも表示するため、引き続きカタログを読みます。
+
+**解決策:**
+
+1. Codex の場合は、ターミナルで `codex plugin list --json` を実行し、完了するまで待ちます。ターミナルでは時間制限がありません。Codex アカウントの場合は、カタログのキャッシュがアカウントごとに分かれているため、先に `CODEX_HOME` をそのフォルダに設定します。その後、3 時間以内に再試行してください。ターミナルに `codex` コマンドがない場合は、Codex デスクトップアプリに含まれる CLI をフルパスで実行します。場所は [Skillshare が検索する場所](/docs/reference/appendix/environment-variables#skillshare_codex_cli)にあります。
+2. 他の Agent の場合は、その CLI をターミナルで実行し、何を待っているのかを確認します。
+
 ### `The native marketplace X is gone` {#plugin-marketplace-gone}
 
 このマシンにはローカルのインポート記録がありますが、元の marketplace が登録されていません。Skillshare は処理をスキップします。記録だけではレビュー済みの再インストール元にはなりません。ネイティブクライアントで marketplace を復元し、プラグインをインストールまたは更新してください。再関連付けが必要なら、宣言されたパッケージ名でローカル ID をインポートします。または、その Agent の関連付けを削除してソースから追加し直します。別のマシンにローカル記録がない場合はインポートが必要と表示され、sync はスキップします。そこでネイティブにインストールし、宣言されたパッケージ名でローカル ID をインポートしてください。Claude または Codex の plugin は、代わりに[ネイティブ ID を共有](/docs/reference/commands/plugin#native-ids)すれば、sync が各マシンにインストールします。
+
+---
+
+## Command エラー
+
+### `unknown option: ...` / `unexpected argument: ...` {#unknown-option}
+
+**原因:** そのコマンドにはそのオプションや引数がありません。0.38.9 より前は、無視してそのまま実行するコマンドがあったため、以前は動いていたスクリプトがここで止まることがあります。たとえば `skillshare sync --dryrun` は実際に sync を行い、`skillshare sync claude` はすべての target を sync していました。
+
+**解決策:** 削除するか、正しいものに直してください。使えるオプションは、コマンドに `--help` を付けて確認できます。
 
 ---
 

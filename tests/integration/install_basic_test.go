@@ -323,23 +323,28 @@ targets: {}
 	result.AssertAnyOutputContains(t, "does not exist")
 }
 
-func TestInstall_NoSKILLmd_ShowsWarning(t *testing.T) {
+// A mistyped local path must fail in both modes and leave nothing in the
+// source, which the next push uploads (#1790).
+func TestInstall_LocalFolderWithoutSkill_WritesNothing(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	project := sb.SetupProjectDir("claude")
 
-	sb.WriteConfig(`source: ` + sb.SourcePath + `
-targets: {}
-`)
+	notes := filepath.Join(t.TempDir(), "notes")
+	sb.WriteFile(filepath.Join(notes, "diary.md"), "made up")
 
-	// Create local skill without SKILL.md
-	localSkillPath := filepath.Join(sb.Root, "no-skillmd")
-	os.MkdirAll(localSkillPath, 0755)
-	os.WriteFile(filepath.Join(localSkillPath, "README.md"), []byte("# Readme"), 0644)
-
-	result := sb.RunCLI("install", localSkillPath)
-
-	result.AssertSuccess(t)
-	result.AssertOutputContains(t, "no SKILL.md")
+	for mode, source := range map[string]string{
+		"-g": sb.SourcePath,
+		"-p": filepath.Join(project, ".skillshare", "skills"),
+	} {
+		result := sb.RunCLIInDir(project, "install", notes, mode, "--json")
+		result.AssertFailure(t)
+		result.AssertOutputContains(t, "no skill found in ")
+		if _, err := os.Stat(filepath.Join(source, "notes")); !os.IsNotExist(err) {
+			t.Errorf("install %s left the folder in the source: %v", mode, err)
+		}
+	}
 }
 
 func TestInstall_Help_ShowsUsage(t *testing.T) {
@@ -353,6 +358,55 @@ func TestInstall_Help_ShowsUsage(t *testing.T) {
 	result.AssertOutputContains(t, "--force")
 	result.AssertOutputContains(t, "--dry-run")
 	result.AssertOutputContains(t, "--name")
+}
+
+func TestInstallProject_RebuildsAMissingSkillsListFromMetadata(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source := filepath.Join(sb.Root, "team-skill")
+	sb.WriteFile(filepath.Join(source, "SKILL.md"), "---\nname: sub\n---\n# sub")
+
+	project := sb.SetupProjectDir("claude")
+	skills := filepath.Join(project, ".skillshare", "skills")
+	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
+		Source: source,
+		Type:   "local",
+	})
+	// An absolute path is this machine's folder, not a remote skill.
+	plainLocal := sb.RunCLIInDir(project, "install", "-p")
+	plainLocal.AssertSuccess(t)
+	plainLocal.AssertAnyOutputContains(t, "No remote skills defined")
+
+	repo := filepath.Join(sb.Root, "remote")
+	sb.WriteFile(filepath.Join(repo, "sub", "SKILL.md"), "---\nname: sub\n---\n# sub")
+	initGitRepo(t, repo)
+	remote := "file://" + repo + "//sub"
+	writeMetaEntry(t, filepath.Join(skills, "sub"), &install.MetadataEntry{
+		Source: remote,
+		Type:   "git",
+		Group:  "team",
+	})
+	configPath := filepath.Join(project, ".skillshare", "config.yaml")
+	before := sb.ReadFile(configPath)
+	preview := sb.RunCLIInDir(project, "install", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	if sb.ReadFile(configPath) != before {
+		t.Fatal("--dry-run changed config.yaml")
+	}
+	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	frozen.AssertFailure(t)
+	frozen.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
+	if sb.ReadFile(configPath) != before {
+		t.Fatal("--frozen wrote the skills list into config.yaml")
+	}
+
+	plain := sb.RunCLIInDir(project, "install", "-p")
+	plain.AssertSuccess(t)
+	plain.AssertAnyOutputContains(t, "config.yaml has no skills list, but .metadata.json names 1 remote skill")
+	if cfg := sb.ReadFile(configPath); !strings.Contains(cfg, remote) {
+		t.Fatalf("config.yaml was not rebuilt:\n%s", cfg)
+	}
+	sb.ReadFile(filepath.Join(skills, "team", "sub", "SKILL.md"))
 }
 
 func TestInstall_NoArgs_InstallsFromConfig(t *testing.T) {

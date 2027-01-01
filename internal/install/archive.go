@@ -47,7 +47,7 @@ func archiveLimit(name string, def int64) int64 {
 // installs an unmanaged copy that check and update skip, as Vercel's skills
 // CLI does. Userinfo is refused when the source is parsed.
 func ArchiveURLRecordable(raw string) bool {
-	return !strings.Contains(archiveURL(raw), "?")
+	return strings.HasPrefix(raw, commandPrefix) || !strings.Contains(archiveURL(raw), "?")
 }
 
 func parseArchiveSource(u *url.URL, source *Source) (*Source, error) {
@@ -122,6 +122,9 @@ func archiveRelativePath(name string) error {
 }
 
 func archiveURL(raw string) string {
+	if command, ok := SourceCommand(raw); ok {
+		return commandPrefix + command
+	}
 	base, _, _ := strings.Cut(raw, "#")
 	return base
 }
@@ -232,7 +235,7 @@ func memberContentHash(raw, root string) (string, error) {
 	}
 	defer os.RemoveAll(dir)
 	dest := filepath.Join(dir, "skill")
-	if err := copyDiscoveredSkill(discovery, skill, dest); err != nil {
+	if err := copyDiscoveredSkill(discovery, skill, dest, dest); err != nil {
 		return "", err
 	}
 	return contentHash(dest)
@@ -424,6 +427,14 @@ func (b *boundedReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// DiscoverPackage lists the skills of an archive or a command.
+func DiscoverPackage(source *Source, runner *CommandRunner, progress ProgressCallback) (*DiscoveryResult, error) {
+	if source.Type == SourceTypeCommand {
+		return DiscoverCommand(source, runner, progress)
+	}
+	return DiscoverArchive(source, progress)
+}
+
 // DiscoverArchive prepares an owned tree, then uses local discovery's naming,
 // ignore and nested-skill rules. Archive sources expose skills only.
 func DiscoverArchive(source *Source, progress ProgressCallback) (*DiscoveryResult, error) {
@@ -454,6 +465,9 @@ func discoverExtractedArchive(source *Source, root string) (*DiscoveryResult, er
 	if source.Subdir != "" {
 		local.Path = filepath.Join(root, filepath.FromSlash(source.Subdir))
 		if _, err := os.Stat(filepath.Join(local.Path, "SKILL.md")); err != nil {
+			if source.Type == SourceTypeCommand {
+				return nil, fmt.Errorf("the command no longer provides the skill %q", source.Subdir)
+			}
 			return nil, fmt.Errorf("archive member %q has no SKILL.md", source.Subdir)
 		}
 	}
@@ -473,13 +487,20 @@ func selectArchiveSkill(discovery *DiscoveryResult, source *Source) (SkillInfo, 
 		}
 	}
 	if len(discovery.Skills) != 1 {
-		return SkillInfo{}, fmt.Errorf("archive contains %d skills; select one with --skill", len(discovery.Skills))
+		what := "archive"
+		if source.Type == SourceTypeCommand {
+			what = "command output"
+		}
+		return SkillInfo{}, fmt.Errorf("%s contains %d skills; select one with --skill", what, len(discovery.Skills))
 	}
 	return discovery.Skills[0], nil
 }
 
-func installArchive(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
-	discovery, err := DiscoverArchive(source, opts.OnProgress)
+func installPackage(source *Source, destPath string, opts InstallOptions) (*InstallResult, error) {
+	if command, ok := SourceCommand(source.Raw); ok && opts.DryRun {
+		return &InstallResult{SkillName: filepath.Base(destPath), SkillPath: destPath, Source: source.Raw, Action: "would run " + command}, nil
+	}
+	discovery, err := DiscoverPackage(source, opts.Commands, opts.OnProgress)
 	if err != nil {
 		return nil, err
 	}

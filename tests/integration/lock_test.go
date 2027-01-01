@@ -68,6 +68,15 @@ func teammate(t *testing.T, sb *testutil.Sandbox, project string) string {
 	return other
 }
 
+// replaceWithClone turns the installed skill at dir into a Git checkout.
+func replaceWithClone(t *testing.T, dir, remote, branch string) {
+	t.Helper()
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	testutil.RunGit(t, filepath.Dir(dir), "clone", "-b", branch, "file://"+remote, dir)
+}
+
 func skillBody(t *testing.T, project string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(project, ".skillshare", "skills", "demo", "SKILL.md"))
@@ -397,8 +406,9 @@ func TestLock_RelockKeepsLocalChangesUnlessForced(t *testing.T) {
 	}
 }
 
-// A skill installed from a whole repository is a Git checkout. --force does not
-// move it over uncommitted edits, so the message must not suggest that.
+// A skill can be a Git checkout: one the user cloned, or one an earlier version
+// left as a clone. --force does not move it over uncommitted edits, so the
+// message must not suggest that.
 func TestLock_RelockOfEditedRepoSkillAsksToCommit(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -409,9 +419,7 @@ func TestLock_RelockOfEditedRepoSkillAsksToCommit(t *testing.T) {
 	other := teammate(t, sb, project)
 	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
 	dir := filepath.Join(other, ".skillshare", "skills", "solo")
-	if !install.IsGitRepo(dir) {
-		t.Fatal("the skill is not a Git checkout")
-	}
+	replaceWithClone(t, dir, remote, "main")
 	mine := filepath.Join(dir, "mine.md")
 	sb.WriteFile(mine, "my notes\n")
 
@@ -523,6 +531,12 @@ func TestLock_RelockMovesACleanCopyOfAnotherBranch(t *testing.T) {
 			// The first copy is on the branch, the teammate's on a bare commit.
 			for _, root := range []string{project, other} {
 				dir := filepath.Join(root, ".skillshare", "skills", skill)
+				if extra == nil {
+					replaceWithClone(t, dir, remote, "dev")
+					if root == other {
+						testutil.RunGit(t, dir, "checkout", "--detach")
+					}
+				}
 				testutil.ConfigureGitUser(t, dir)
 				sb.WriteFile(filepath.Join(dir, "mine.md"), "my notes\n")
 				testutil.RunGit(t, dir, "add", "-A")
@@ -650,6 +664,24 @@ func TestLock_InstallKeepsAHandMadeGitFolder(t *testing.T) {
 	}
 }
 
+// --frozen only checks, so it does not add the record that a plain install adds.
+func TestLock_FrozenRefusesTheSameFolderWithoutARecord(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source, _ := lockRemote(t, sb)
+	project := sb.SetupProjectDir("claude")
+	sb.RunCLIInDir(project, "install", source, "-p").AssertSuccess(t)
+	records := filepath.Join(project, ".skillshare", "skills", install.MetadataFileName)
+	if err := os.Remove(records); err != nil {
+		t.Fatal(err)
+	}
+	frozen := sb.RunCLIInDir(project, "install", "-p", "--frozen")
+	frozen.AssertFailure(t)
+	frozen.AssertAnyOutputContains(t, "no install record")
+	sb.RunCLIInDir(project, "install", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(project, "install", "-p", "--frozen").AssertSuccess(t)
+}
+
 // git pull leaves such a folder behind when it deletes a skill's files.
 func TestLock_InstallFillsAnEmptyFolder(t *testing.T) {
 	sb := testutil.NewSandbox(t)
@@ -669,28 +701,53 @@ func TestLock_InstallFillsAnEmptyFolder(t *testing.T) {
 	}
 }
 
-// A tracked entry whose folder is no checkout cannot be updated, so --force
-// clones it anew.
-func TestLock_ForceReplacesAnUnrecordedTrackedFolder(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	source, _ := lockRemote(t, sb)
-	project := sb.SetupProjectDir("claude")
-	sb.RunCLIInDir(project, "install", strings.TrimSuffix(source, "//skills/demo"), "--track", "--name", "team", "-p").AssertSuccess(t)
-	other := teammate(t, sb, project)
-	dir := filepath.Join(other, ".skillshare", "skills", "_team")
-	mine := filepath.Join(dir, "mine.md")
-	sb.WriteFile(mine, "my notes\n")
-
-	sb.RunCLIInDir(other, "install", "-p").AssertAnyOutputContains(t, "no install record")
-	if !sb.FileExists(mine) {
-		t.Fatal("install -p removed the user's file")
+// A teammate may sync the files and lock but neither .git nor the local
+// install record. Even --force must not replace their files during recovery.
+func TestLock_RestoreGitWithoutInstallRecord(t *testing.T) {
+	for _, flag := range []string{"", "--frozen", "--force"} {
+		t.Run("install"+flag, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			source, bump := lockRemote(t, sb)
+			project := sb.SetupProjectDir("claude")
+			sb.RunCLIInDir(project, "install", strings.TrimSuffix(source, "//skills/demo"), "--track", "--name", "team", "-p").AssertSuccess(t)
+			other := teammate(t, sb, project)
+			dir := filepath.Join(other, ".skillshare", "skills", "_team")
+			for _, path := range []string{"skills/demo/SKILL.md", "skills/other/SKILL.md"} {
+				sb.WriteFile(filepath.Join(dir, path), sb.ReadFile(filepath.Join(project, ".skillshare", "skills", "_team", path)))
+			}
+			bump("newer than the lock")
+			args := []string{"install", "-p"}
+			if flag != "" {
+				args = append(args, flag)
+			}
+			file := filepath.Join(dir, "skills/demo/SKILL.md")
+			original := sb.ReadFile(file)
+			mine := filepath.Join(dir, "mine.md")
+			sb.WriteFile(mine, "my notes\n")
+			sb.WriteFile(file, "my edit\n")
+			refused := sb.RunCLIInDir(other, args...)
+			refused.AssertFailure(t)
+			refused.AssertAnyOutputContains(t, "files differ from upstream")
+			if sb.FileExists(filepath.Join(dir, ".git")) || sb.ReadFile(mine) != "my notes\n" || sb.ReadFile(file) != "my edit\n" {
+				t.Fatal("recovery changed the mismatched folder")
+			}
+			if err := os.Remove(mine); err != nil {
+				t.Fatal(err)
+			}
+			sb.WriteFile(file, original)
+			before, err := os.Stat(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sb.RunCLIInDir(other, args...).AssertSuccess(t)
+			after, err := os.Stat(file)
+			if err != nil || !os.SameFile(before, after) || !sb.FileExists(filepath.Join(dir, ".git")) {
+				t.Fatal("expected only .git to be restored")
+			}
+			sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
+		})
 	}
-	sb.RunCLIInDir(other, "install", "-p", "--force").AssertSuccess(t)
-	if sb.FileExists(mine) || !sb.FileExists(filepath.Join(dir, ".git")) {
-		t.Error("--force did not replace the folder with a checkout")
-	}
-	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
 }
 
 // The record follows a skill moved by hand, so its old path has none; there is
@@ -757,4 +814,87 @@ func TestLock_ForceUpdateLeavesAPinUpstreamRemoved(t *testing.T) {
 	if head := testutil.RunGit(t, clone, "rev-parse", "HEAD"); head != upstream {
 		t.Fatalf("head = %s, want upstream %s", head, upstream)
 	}
+}
+
+func TestLock_DryRunChecksTrackedRepoForLocalWork(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project, other, bump := trackedPair(t, sb)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	bump("v2")
+	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
+	sb.WriteFile(
+		filepath.Join(other, ".skillshare", install.LockFileName),
+		sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)),
+	)
+
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+
+	// Clean tracked repo preview succeeds and shows planned move.
+	cleanDry := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
+	cleanDry.AssertSuccess(t)
+	cleanDry.AssertAnyOutputContains(t, "would move to locked commit")
+
+	// Uncommitted edits refuse even with --force, matching the real run.
+	mine := filepath.Join(clone, "mine.md")
+	sb.WriteFile(mine, "my notes\n")
+	for _, args := range [][]string{{"install", "-p", "--dry-run"}, {"install", "-p", "--dry-run", "--force"}} {
+		res := sb.RunCLIInDir(other, args...)
+		res.AssertFailure(t)
+		res.AssertAnyOutputContains(t, "uncommitted changes")
+		res.AssertOutputNotContains(t, "would move to locked commit")
+	}
+
+	// Local commits: only the fetch of the real run tells whether they are lost,
+	// so the preview warns, and it shows the move with --force.
+	testutil.ConfigureGitUser(t, clone)
+	testutil.RunGit(t, clone, "add", "-A")
+	testutil.RunGit(t, clone, "commit", "-m", "mine")
+	headBefore := testutil.RunGit(t, clone, "rev-parse", "HEAD")
+
+	dryWarned := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
+	dryWarned.AssertSuccess(t)
+	dryWarned.AssertAnyOutputContains(t, "has local commits")
+	dryWarned.AssertAnyOutputContains(t, "may be refused")
+	dryWarned.AssertOutputNotContains(t, "would move to locked commit")
+	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != headBefore {
+		t.Fatalf("dry-run changed HEAD: got %s, want %s", got, headBefore)
+	}
+
+	dryForced := sb.RunCLIInDir(other, "install", "-p", "--dry-run", "--force")
+	dryForced.AssertSuccess(t)
+	dryForced.AssertAnyOutputContains(t, "would move to locked commit")
+	if got := testutil.RunGit(t, clone, "rev-parse", "HEAD"); got != headBefore {
+		t.Fatalf("forced dry-run changed HEAD: got %s, want %s", got, headBefore)
+	}
+}
+
+// My commit was merged upstream and a teammate's lock holds it. The clone does
+// not know that before a fetch, so the preview must not fail where the install works.
+func TestLock_DryRunDoesNotFailOnCommitsMergedUpstream(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	project, other, _ := trackedPair(t, sb)
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
+	clone := filepath.Join(other, ".skillshare", "skills", "_remote.git")
+	testutil.ConfigureGitUser(t, clone)
+	sb.WriteFile(filepath.Join(clone, "mine.md"), "my notes\n")
+	testutil.RunGit(t, clone, "add", "-A")
+	testutil.RunGit(t, clone, "commit", "-m", "mine")
+	testutil.RunGit(t, clone, "push", "origin", "HEAD:refs/heads/mine")
+
+	seed := filepath.Join(sb.Root, "seed-main")
+	testutil.RunGit(t, seed, "fetch", "origin", "mine")
+	testutil.RunGit(t, seed, "merge", "--no-ff", "-m", "merge mine", "FETCH_HEAD")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+	sb.RunCLIInDir(project, "update", "_remote.git", "-p").AssertSuccess(t)
+	sb.WriteFile(
+		filepath.Join(other, ".skillshare", install.LockFileName),
+		sb.ReadFile(filepath.Join(project, ".skillshare", install.LockFileName)),
+	)
+
+	preview := sb.RunCLIInDir(other, "install", "-p", "--dry-run")
+	preview.AssertSuccess(t)
+	preview.AssertAnyOutputContains(t, "may be refused")
+	sb.RunCLIInDir(other, "install", "-p").AssertSuccess(t)
 }
