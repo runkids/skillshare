@@ -129,8 +129,10 @@ Read ~/.config/herdr-app/AGENTS.md, then update only the installed skillshare mo
   exception: a pending or failed memory read leaves sync states and counts confirmed; skillshare
   before 0.24 has no memory list. Read errors stay visible beside the available data; the next
   refresh retries.
-  `check` and `check agents` run every 10 minutes. Git state comes from `git status` in the
-  source repository, because the CLI has no JSON for it.
+  `check` and `check agents` run every 10 minutes. When a skill, agent or tracked repo check
+  reports an error, affected entries show `check failed` (with the error message) under Need a
+  look instead of In sync, and Overview reports the failed source checks. Git state comes from
+  `git status` in the source repository, because the CLI has no JSON for it.
 - The install dialog reads canonical names, repository-relative paths, and the resolved Git
   `clone_url` and `branch` from `skillshare install <source> --dry-run --json --kind skill`
   (`planned`), so its pick list follows the CLI's discovery and ignore rules without pre-cloning.

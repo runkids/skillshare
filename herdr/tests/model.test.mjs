@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, inSyncPage, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, AUDIT, needsLook, waitsForSync, READ_EXTRA, toggleLook } from "../skillshare/mods/skillshare/model.js";
+import { parseGitStatus, sourceLine, driftFrom, targetDrift, buildItems, hookArgs, counts, groupItems, filterItems, sourceGroups, inSyncPage, cloneUrl, installResult, newerVersion, parseDiscover, parseAudit, parsePreview, diffSides, mergeMetadata, START, ALIVE, SWEEP, rowState, previewTargets, splitFrontmatter, mcpServer, targetList, mapLanes, needsBothWays, READ_SKILL, eligibleTargets, syncScopes, overviewAnswer, failedCheckSources, resourceProgress, remoteLine, waitingNames, releaseTag, panelUpdate, updateState, PANEL_UPDATE, toggleArgs, optimistic, shownRows, endedRequests, afterRead, afterChecks, DISCOVER, AUDIT, needsLook, waitsForSync, READ_EXTRA, toggleLook } from "../skillshare/mods/skillshare/model.js";
 import { VERSION } from "../skillshare/mods/skillshare/version.js";
 
 test("git status reads branch, ahead/behind and files", () => {
@@ -618,6 +618,49 @@ test("Overview does not call everything in sync while an extra's source is missi
   assert.equal(overviewAnswer({ broken: 2 }).headline, "2 extras need a look");
   // Something Sync can fix comes first.
   assert.equal(overviewAnswer({ pending: 1, broken: 1 }).kind, "waiting");
+});
+
+test("source check errors report check failed instead of in sync and count unique sources", () => {
+  const items = buildItems("global", {
+    list: [
+      { name: "review", relPath: "_team/review", repoName: "_team" },
+      { name: "lint", relPath: "_team/lint", repoName: "_team" },
+      { name: "deploy", relPath: "_team/deploy", repoName: "_team" },
+      { name: "solo", relPath: "solo" },
+      { name: "waiting", relPath: "waiting" },
+      { name: "rev", relPath: "rev.md", kind: "agent" },
+    ],
+    diff: { targets: [{ name: "claude", items: [{ action: "add", name: "waiting", kind: "skill", is_sync: true }] }] },
+    check: {
+      tracked_repos: [{ name: "_team", status: "error", message: "repository not found" }],
+      skills: [
+        { name: "solo", status: "error", message: "permission denied" },
+        { name: "waiting", status: "error", message: "network timeout" },
+      ],
+    },
+    checkAgents: [{ name: "rev", status: "error", message: "remote removed" }],
+  });
+  const by = Object.fromEntries(items.map((i) => [i.name, i]));
+  assert.deepEqual([by.review.state, by.review.reason, needsLook(by.review), waitsForSync(by.review)], ["check_failed", "repository not found", true, false]);
+  assert.deepEqual([by.lint.state, by.deploy.state], ["check_failed", "check_failed"]);
+  assert.deepEqual([by.solo.state, by.solo.reason, needsLook(by.solo)], ["check_failed", "permission denied", true]);
+  assert.deepEqual([by.rev.state, by.rev.reason, needsLook(by.rev)], ["check_failed", "remote removed", true]);
+  // A skill that also waits for sync stays waiting while keeping the check error.
+  assert.deepEqual([by.waiting.state, by.waiting.checkError, waitsForSync(by.waiting)], ["missing", "network timeout", true]);
+  // Three skills from one tracked repo count as 1 failed source, plus solo and rev = 3.
+  assert.equal(failedCheckSources(items.filter((i) => i.repo === "_team")), 1);
+  assert.equal(failedCheckSources(items), 3);
+  assert.equal(rowState(by.review, false), "check failed · repository not found");
+  assert.equal(rowState(by.review, true), "global · check failed · repository not found");
+  assert.deepEqual(groupItems(items).ok, []);
+  assert.deepEqual(overviewAnswer({ total: 2, targets: 1, checkFailed: 1 }), {
+    kind: "look", headline: "1 source check failed", sub: "update status could not be checked",
+  });
+  assert.equal(overviewAnswer({ checkFailed: 2 }).headline, "2 source checks failed");
+  assert.deepEqual(overviewAnswer({ broken: 1, checkFailed: 2 }), {
+    kind: "look", headline: "3 resources need a look", sub: "1 extra missing source · 2 source checks failed",
+  });
+  assert.equal(overviewAnswer({ pending: 1, checkFailed: 1 }).kind, "waiting");
 });
 
 test("memory notes never wait for a sync, so a failed memory read leaves sync states confirmed", () => {

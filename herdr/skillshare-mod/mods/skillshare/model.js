@@ -284,8 +284,9 @@ export function targetList(raw, scope = "all", items = []) {
 
 // A row Sync would act on: a waiting resource, or a hook notice with native changes.
 export const waitsForSync = (i) => (i.notice ? Boolean(i.pending) : i.state === "sync" || i.state === "missing");
-// A row that needs a person rather than a sync: a hook notice, or an extra whose source is gone.
-export const needsLook = (i) => Boolean(i.notice) || i.state === "broken";
+// A row that needs a person rather than a sync: a hook notice, an extra whose source is gone,
+// or a skill or agent whose upstream check failed.
+export const needsLook = (i) => Boolean(i.notice) || i.state === "broken" || i.state === "check_failed";
 
 // The scopes Sync runs in for the shown scope: every one with a waiting row or a waiting target
 // (a target can wait with no row left, as after an uninstall); with nothing waiting, the shown ones.
@@ -315,8 +316,8 @@ const andMore = (list) => (list.length <= 2 ? list.map((x) => x.name).join(" and
 
 // Overview's answer in two lines: { kind, headline, sub }, kind one of loading, failed, moving,
 // waiting, look, ok. pending: rows Sync would act on; lag: targets with something waiting;
-// broken: extras whose source is missing, which no sync fixes.
-export function overviewAnswer({ loading, failed, error, moving, reading = [], incomplete = false, pending = 0, lag = [], total = 0, targets = 0, broken = 0 }) {
+// broken: extras whose source is missing, which no sync fixes; checkFailed: skills/agents whose upstream check errored.
+export function overviewAnswer({ loading, failed, error, moving, reading = [], incomplete = false, pending = 0, lag = [], total = 0, targets = 0, broken = 0, checkFailed = 0 }) {
   if (loading) return { kind: "loading", headline: "Reading skillshare", sub: "one moment" };
   if (failed) return { kind: "failed", headline: "skillshare could not be read", sub: error ?? "" };
   if (moving) return { kind: "moving", headline: lag.length ? `Syncing ${plural(lag.length, "target")}` : "Syncing", sub: lag.length ? andMore(lag) : "every target" };
@@ -326,8 +327,27 @@ export function overviewAnswer({ loading, failed, error, moving, reading = [], i
     return { kind: "waiting", headline: lag.length ? `${plural(lag.length, "target")} need${lag.length === 1 ? "s" : ""} a sync` : `${plural(pending, "resource")} to sync`,
       sub: pending ? `${plural(pending, "resource")} waiting${lag.length ? ` for ${andMore(lag)}` : ""}` : `waiting on ${andMore(lag)}` };
   }
+  if (broken && checkFailed) {
+    return { kind: "look", headline: `${plural(broken + checkFailed, "resource")} need${broken + checkFailed === 1 ? "s" : ""} a look`,
+      sub: `${plural(broken, "extra")} missing source · ${plural(checkFailed, "source check")} failed` };
+  }
+  if (checkFailed) {
+    return { kind: "look", headline: `${plural(checkFailed, "source check")} failed`,
+      sub: "update status could not be checked" };
+  }
   if (broken) return { kind: "look", headline: `${plural(broken, "extra")} need${broken === 1 ? "s" : ""} a look`, sub: broken === 1 ? "its source is missing, so a sync can't fix it" : "their sources are missing, so a sync can't fix them" };
   return { kind: "ok", headline: "Everything is in sync", sub: `${plural(total, "resource")} · ${plural(targets, "target")}` };
+}
+
+// Unique sources whose update check failed: a tracked repo counts once regardless of how
+// many skills it holds, while standalone skills and agents count individually.
+export function failedCheckSources(items) {
+  const sources = new Set();
+  for (const i of items) {
+    if (i.state !== "check_failed") continue;
+    sources.add(i.repo ? `${i.scope}:${i.kind}:repo:${i.repo}` : i.key);
+  }
+  return sources.size;
 }
 
 // Loading/error state for the shown scopes. A kind's count is unknown until all its
@@ -383,10 +403,18 @@ export function buildItems(scope, raw) {
       src: shortSource(check?.source ?? s.source) || (s.repoName ? `tracked repo ${s.repoName}` : rel.includes("/") ? rel : "local"),
       disabled: Boolean(s.disabled), version: check?.version ?? null, state: "ok", repo: s.repoName || null,
     };
+    const checkError = check?.status === "error" ? (check.message || "source check failed")
+      : repo?.status === "error" ? (repo.message || "source check failed")
+        : null;
     if (item.disabled) item.state = "off";
     else if (check?.status === "update_available" || repo?.status === "behind") {
       item.state = "update"; item.behind = repo?.behind ?? 0; item.update = repo ? repo.name : rel;
-    } else if (d) { item.state = d.action === "add" ? "missing" : "sync"; item.reason = d.reason; item.targets = d.targets; }
+    } else if (d) {
+      item.state = d.action === "add" ? "missing" : "sync"; item.reason = d.reason; item.targets = d.targets;
+      if (checkError) item.checkError = checkError;
+    } else if (checkError) {
+      item.state = "check_failed"; item.checkError = checkError; item.reason = checkError;
+    }
     items.push(item);
   }
 
@@ -559,8 +587,8 @@ export function rowState(item, showScope) {
   const pre = showScope ? `${item.scope} · ` : "";
   if (item.notice) return item.scope;
   if (item.doing) return `${pre}${item.doing}…`;
-  const state = { update: "update available", missing: "new", sync: "changed", unknown: "sync status unknown" }[item.state];
-  if (state) return pre + state;
+  const state = { update: "update available", missing: "new", sync: "changed", unknown: "sync status unknown", check_failed: "check failed" }[item.state];
+  if (state) return item.state === "check_failed" && item.reason ? `${pre}${state} · ${item.reason}` : pre + state;
   if (item.state === "off") return `${pre}disabled`;
   if (item.diagnostic) return `${pre}inactive on an agent`;
   if (item.kind === "mcp" || item.kind === "hooks") { const n = item.targets?.length ?? 0; return `${pre}${n} ${item.kind === "mcp" ? "target" : "agent"}${n === 1 ? "" : "s"}`; }
