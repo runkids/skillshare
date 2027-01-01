@@ -7,7 +7,7 @@ import { api } from '../api/client';
 import { useAppContext } from '../context/AppContext';
 import { useMeasure } from '../hooks/useMeasure';
 import { plural, useT } from '../i18n';
-import { fileName, shortenHome } from '../lib/paths';
+import { fileName } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { MEMORY, MEMORY_KEY, ROW, readingPath } from '../lib/readingPath';
 import type { PathFile, PathHub, PathLine, PathPicture, PathSource } from '../lib/readingPath';
@@ -361,18 +361,11 @@ export default function ReadingPath({
 /** The reading path of the instruction files, opened from the AGENTS.md tab. */
 export function ReadingPathDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { isProjectMode, projectRoot } = useAppContext();
+  const { isProjectMode } = useAppContext();
   const title = t('readingPath.title');
   return (
     <DialogShell open onClose={onClose} maxWidth="5xl" padding="none" ariaLabel={title}>
-      <DialogHeader
-        className="sep"
-        title={title}
-        subtitle={t(`readingPath.scope.${isProjectMode ? 'project' : 'global'}`, {
-          path: shortenHome(projectRoot ?? ''),
-        })}
-        onClose={onClose}
-      />
+      <DialogHeader className="sep" title={title} onClose={onClose} />
       {/* A box in the picture leads to its page, which is behind the dialog. */}
       <div
         className="min-h-[120px] overflow-y-auto"

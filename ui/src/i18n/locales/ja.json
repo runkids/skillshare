@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "{path} を {name} に追加して同期しました。",
   "instructions.locations.held": "{target} はすでに {name} にリンクまたはコピーされています。1 つのファイルがリンク・コピーできる共有ファイルは 1 つだけです。先に {name} からこの場所を削除するか、両方で import を使ってください。",
   "instructions.locations.dialog.title": "場所を追加",
-  "instructions.locations.dialog.subtitle": "{name} の {file} を任意のフォルダーに、好きなファイル名で置きます。",
-  "instructions.locations.dialog.projectSubtitle": "{name} の {file} をプロジェクト内の任意のフォルダーに、好きなファイル名で置きます。",
   "instructions.locations.dialog.folder": "フォルダー",
   "instructions.locations.dialog.folderHint": "~ で始めてもかまいません。存在しない場合は作成されます。",
   "instructions.locations.dialog.projectFolderHint": "プロジェクトのルートからの相対パス（ルート自体は .）。存在しない場合は作成されます。",

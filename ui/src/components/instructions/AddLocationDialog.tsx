@@ -98,17 +98,7 @@ export default function AddLocationDialog({
       ariaLabel={title}
       className="!max-w-[640px]"
     >
-      <DialogHeader
-        title={title}
-        subtitle={t(
-          project
-            ? 'instructions.locations.dialog.projectSubtitle'
-            : 'instructions.locations.dialog.subtitle',
-          { name, file },
-        )}
-        onClose={onClose}
-        closeDisabled={saving}
-      />
+      <DialogHeader title={title} onClose={onClose} closeDisabled={saving} />
       <div className="db flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3.5">
           <div className="ss-fld">

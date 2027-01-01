@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "{path} adicionado a {name} e sincronizado.",
   "instructions.locations.held": "{target} já aponta para {name} ou é uma cópia dele. Um arquivo só guarda um arquivo compartilhado vinculado ou copiado: remova antes este local de {name}, ou use import nos dois.",
   "instructions.locations.dialog.title": "Adicionar local",
-  "instructions.locations.dialog.subtitle": "Coloque o {file} de {name} em qualquer pasta, com qualquer nome de arquivo.",
-  "instructions.locations.dialog.projectSubtitle": "Coloque o {file} de {name} em qualquer pasta do projeto, com qualquer nome de arquivo.",
   "instructions.locations.dialog.folder": "Pasta",
   "instructions.locations.dialog.folderHint": "Pode começar com ~. É criada se não existir.",
   "instructions.locations.dialog.projectFolderHint": "Relativo à raiz do projeto (. para a raiz); criado se não existir.",

@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "Se añadió {path} a {name} y se sincronizó.",
   "instructions.locations.held": "{target} ya enlaza o copia {name}. Un archivo solo contiene un archivo compartido enlazado o copiado: quita primero esta ubicación de {name}, o usa import en ambos.",
   "instructions.locations.dialog.title": "Añadir ubicación",
-  "instructions.locations.dialog.subtitle": "Pon el {file} de {name} en cualquier carpeta, con el nombre que quieras.",
-  "instructions.locations.dialog.projectSubtitle": "Pon el {file} de {name} en cualquier carpeta del proyecto, con cualquier nombre de archivo.",
   "instructions.locations.dialog.folder": "Carpeta",
   "instructions.locations.dialog.folderHint": "Puede empezar por ~. Se crea si no existe.",
   "instructions.locations.dialog.projectFolderHint": "Relativa a la raíz del proyecto (. para la raíz); se crea si no existe.",

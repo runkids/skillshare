@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "{path} ditambahkan ke {name} dan disinkronkan.",
   "instructions.locations.held": "{target} sudah menautkan atau menyalin {name}. Satu file hanya memuat satu file bersama yang ditautkan atau disalin: hapus dulu lokasi ini dari {name}, atau gunakan import di keduanya.",
   "instructions.locations.dialog.title": "Tambah lokasi",
-  "instructions.locations.dialog.subtitle": "Taruh {file} milik {name} di folder mana pun, dengan nama file apa pun.",
-  "instructions.locations.dialog.projectSubtitle": "Taruh {file} milik {name} di folder mana pun dalam proyek, dengan nama file apa pun.",
   "instructions.locations.dialog.folder": "Folder",
   "instructions.locations.dialog.folderHint": "Boleh diawali ~. Dibuat jika belum ada.",
   "instructions.locations.dialog.projectFolderHint": "Relatif terhadap root proyek (. untuk root); dibuat jika belum ada.",

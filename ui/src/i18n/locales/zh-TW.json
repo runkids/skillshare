@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "已把 {path} 加進 {name} 並同步。",
   "instructions.locations.held": "{target} 已經連到或複製了 {name}。一個檔案只能連到或複製一份共用檔案：先到 {name} 移除這個位置，或兩邊都改用 import。",
   "instructions.locations.dialog.title": "新增位置",
-  "instructions.locations.dialog.subtitle": "把 {name} 的 {file} 放到任何資料夾，檔名可以自訂。",
-  "instructions.locations.dialog.projectSubtitle": "把 {name} 的 {file} 放到專案裡的任何資料夾，檔名可以自訂。",
   "instructions.locations.dialog.folder": "資料夾",
   "instructions.locations.dialog.folderHint": "可以用 ~ 開頭；資料夾不存在會自動建立。",
   "instructions.locations.dialog.projectFolderHint": "相對於專案根目錄（根目錄本身用 .）；資料夾不存在會自動建立。",

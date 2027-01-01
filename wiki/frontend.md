@@ -38,6 +38,7 @@ Operation hooks such as `useResourceToggle` and `useResourceMove` own requests a
 - Prefer `ss-list` and `ss-r` for lists, `ss-note bad` for errors, and `EmptyState` for empty states.
 - Reuse `Button`, `IconButton`, `Card`, `DialogShell`, `ConfirmDialog`, `Input`, `DateField`, `Select`, `Checkbox`, `Pagination`, and `Tooltip`.
 - Route destructive actions through `ConfirmDialog`; never use `window.confirm()`.
+- Give a dialog no subtitle unless it is needed.
 - Use `lucide-react` icons. Use `AgentIcon` for real agents/tools rather than emoji or generic icons.
 - Icon-only controls require accessible names, and interactive targets must be at least 24 px.
 - Route user-visible strings through `useT()`. Preserve existing English technical labels for status, mode, and kind values. Choose between a counted sentence's `.one` and `.other` keys with `plural(key, count)` from `ui/src/i18n`. Tests fail on a key that is not in `en.json`, whether the dashboard or `internal/plugin` refers to it; `ui/src/i18n/README.md` describes them and their escape hatch.

@@ -130,8 +130,8 @@
     inset: 0;
     z-index: 2;
     padding: 1px 7px;
-    background: var(--accent-bg);
-    color: var(--accent);
+    background: var(--c-extra-bg);
+    color: var(--ink);
     font: 600 10.5px/14px var(--fm);
     text-align: left;
     white-space: nowrap;
@@ -144,13 +144,14 @@
     height: 2px;
     margin-top: 4px;
     border-radius: 2px;
-    background: color-mix(in srgb, var(--accent) 38%, transparent);
+    background: color-mix(in srgb, var(--c-extra) 40%, transparent);
   }
   .ss-mini-file .own,
   .ss-way .pic .own {
     background: var(--surface);
   }
   .ss-mini-file .own > i,
+  .ss-leaf > i,
   .ss-way .pic .own i {
     background: color-mix(in srgb, var(--ink-3) 45%, transparent);
   }
@@ -204,13 +205,13 @@
     border: 1px solid var(--line-2);
     border-radius: var(--r-tag);
     background: var(--surface);
-    color: var(--accent);
+    color: var(--ink);
     font: 600 11.5px/15px var(--fm);
   }
   .ss-way .pic > span {
     padding: 3px 9px 7px;
     overflow: hidden;
-    background: var(--accent-bg);
+    background: var(--c-extra-bg);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -247,7 +248,7 @@
     gap: 5px;
     height: 20px;
     overflow: hidden;
-    color: var(--accent);
+    color: var(--ink);
     font: 600 11.5px/1 var(--fm);
     white-space: nowrap;
   }
@@ -256,7 +257,7 @@
     margin-top: 5px;
   }
   .ss-leaf > i.new {
-    background: var(--accent);
+    background: var(--c-extra);
     transform: scaleX(0);
     transform-origin: left;
   }
@@ -267,7 +268,7 @@
   .ss-pass > .rail {
     flex: 1;
     min-width: 8px;
-    border-top: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-top: 2px solid color-mix(in srgb, var(--ink-3) 55%, transparent);
   }
   .ss-pass > .rail.copy {
     border-top-style: dashed;
@@ -307,7 +308,7 @@
     background: var(--surface);
   }
   .ss-whose > section.shared {
-    background: var(--accent-bg);
+    background: color-mix(in srgb, var(--c-extra-bg) 60%, var(--surface));
   }
   .ss-whose h4 {
     color: var(--ink-2);
@@ -315,7 +316,7 @@
     font-weight: 700;
   }
   .ss-whose .shared h4 {
-    color: var(--accent);
+    color: var(--ink);
   }
   .ss-whose pre {
     margin-top: 6px;

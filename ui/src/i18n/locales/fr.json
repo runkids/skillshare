@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "{path} ajouté à {name} et synchronisé.",
   "instructions.locations.held": "{target} pointe déjà vers {name} ou en est une copie. Un fichier ne contient qu'un seul fichier partagé lié ou copié : retirez d'abord cet emplacement de {name}, ou utilisez import des deux côtés.",
   "instructions.locations.dialog.title": "Ajouter un emplacement",
-  "instructions.locations.dialog.subtitle": "Placez le {file} de {name} dans n'importe quel dossier, sous le nom de votre choix.",
-  "instructions.locations.dialog.projectSubtitle": "Placez le {file} de {name} dans n'importe quel dossier du projet, sous n'importe quel nom.",
   "instructions.locations.dialog.folder": "Dossier",
   "instructions.locations.dialog.folderHint": "Peut commencer par ~. Créé s'il n'existe pas.",
   "instructions.locations.dialog.projectFolderHint": "Relatif à la racine du projet (. pour la racine) ; créé s'il n'existe pas.",

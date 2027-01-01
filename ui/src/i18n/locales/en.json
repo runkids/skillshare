@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "Added {path} to {name} and synced it.",
   "instructions.locations.held": "{target} already links to or copies {name}. A file holds only one linked or copied shared file: remove this location from {name} first, or use import on both.",
   "instructions.locations.dialog.title": "Add location",
-  "instructions.locations.dialog.subtitle": "Put {name}'s {file} in any folder, under any file name.",
-  "instructions.locations.dialog.projectSubtitle": "Put {name}'s {file} in any folder of the project, under any file name.",
   "instructions.locations.dialog.folder": "Folder",
   "instructions.locations.dialog.folderHint": "May start with ~. Created if missing.",
   "instructions.locations.dialog.projectFolderHint": "Relative to the project root (. for the root); created if missing.",

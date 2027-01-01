@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "Đã thêm {path} vào {name} và đã sync.",
   "instructions.locations.held": "{target} đã liên kết tới hoặc sao chép {name}. Một file chỉ giữ một file dùng chung liên kết hoặc sao chép: xóa vị trí này khỏi {name} trước, hoặc dùng import cho cả hai.",
   "instructions.locations.dialog.title": "Thêm vị trí",
-  "instructions.locations.dialog.subtitle": "Đặt {file} của {name} vào bất kỳ thư mục nào, với bất kỳ tên file nào.",
-  "instructions.locations.dialog.projectSubtitle": "Đặt {file} của {name} vào bất kỳ thư mục nào của dự án, với bất kỳ tên file nào.",
   "instructions.locations.dialog.folder": "Thư mục",
   "instructions.locations.dialog.folderHint": "Có thể bắt đầu bằng ~. Được tạo nếu chưa có.",
   "instructions.locations.dialog.projectFolderHint": "Tương đối với thư mục gốc dự án (. là thư mục gốc); được tạo nếu chưa có.",

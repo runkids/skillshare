@@ -121,6 +121,8 @@ One primary per view. A destructive action always goes through `ConfirmDialog`.
 | `ConfirmDialog` | Yes or no, especially destructive |
 | `DialogShell` | Forms, multi-step flows, previews. Use `padding="none"` with `.dh` / `.db` / `.df` (render `.dh` with `DialogHeader`) so header, scrolling body and footer match every other dialog |
 
+A dialog has a title and no subtitle by default. Add one only when the user would go wrong without it, such as the exact item a destructive form acts on. What the page behind, the fields or the picture already say is left out. Without `subtitle`, the header is also lower.
+
 ### Empty, loading, error
 
 `EmptyState` with an action that fixes the emptiness; `PageSkeleton` while the first query is pending; `.ss-note bad` for a failed query; a toast for the result of an action.

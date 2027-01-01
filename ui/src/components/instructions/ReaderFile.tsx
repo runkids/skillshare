@@ -257,7 +257,7 @@ export default function ReaderFile({
           <FileText size={14} className="shrink-0 text-ink-3" aria-hidden="true" />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{shortenHome(path)}</span>
           {on && !replaced && fresher.parts.some((p) => p.shared === name) && (
-            <span className="shrink-0 font-[family-name:var(--f)] font-semibold text-link">
+            <span className="shrink-0 font-[family-name:var(--f)] font-semibold text-ink-2">
               {t(`instructions.who.is.${blockMode(mode) ? 'block' : mode}`, { name })}
             </span>
           )}

@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "已把 {path} 加入 {name} 并同步。",
   "instructions.locations.held": "{target} 已经链接或复制了 {name}。一个文件只能链接或复制一份共享文件：先到 {name} 移除这个位置，或两边都改用 import。",
   "instructions.locations.dialog.title": "添加位置",
-  "instructions.locations.dialog.subtitle": "把 {name} 的 {file} 放到任意文件夹，文件名可以自定义。",
-  "instructions.locations.dialog.projectSubtitle": "把 {name} 的 {file} 放到项目里的任意文件夹，文件名可以自定义。",
   "instructions.locations.dialog.folder": "文件夹",
   "instructions.locations.dialog.folderHint": "可以用 ~ 开头；文件夹不存在会自动创建。",
   "instructions.locations.dialog.projectFolderHint": "相对于项目根目录（根目录本身用 .）；文件夹不存在会自动创建。",

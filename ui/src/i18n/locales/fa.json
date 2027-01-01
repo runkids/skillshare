@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "{path} به {name} اضافه و همگام شد.",
   "instructions.locations.held": "{target} از قبل به {name} پیوند دارد یا کپی آن است. هر فایل فقط یک فایل مشترک پیوندی یا کپی‌شده می‌پذیرد: اول این مکان را از {name} حذف کنید، یا در هر دو از import استفاده کنید.",
   "instructions.locations.dialog.title": "افزودن مکان",
-  "instructions.locations.dialog.subtitle": "{file} مربوط به {name} را با هر نام فایلی در هر پوشه‌ای بگذارید.",
-  "instructions.locations.dialog.projectSubtitle": "{file} مربوط به {name} را در هر پوشه‌ای از پروژه، با هر نام فایلی بگذارید.",
   "instructions.locations.dialog.folder": "پوشه",
   "instructions.locations.dialog.folderHint": "می‌تواند با ~ شروع شود. اگر نباشد ساخته می‌شود.",
   "instructions.locations.dialog.projectFolderHint": "نسبت به ریشه پروژه (برای خود ریشه .)؛ اگر نباشد ساخته می‌شود.",

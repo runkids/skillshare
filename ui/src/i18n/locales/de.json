@@ -3857,8 +3857,6 @@
   "instructions.locations.added": "{path} zu {name} hinzugefügt und synchronisiert.",
   "instructions.locations.held": "{target} verlinkt oder kopiert bereits {name}. Eine Datei hält nur eine verlinkte oder kopierte geteilte Datei: Entferne diesen Ort zuerst aus {name} oder nutze auf beiden Seiten import.",
   "instructions.locations.dialog.title": "Ort hinzufügen",
-  "instructions.locations.dialog.subtitle": "Lege {file} von {name} in einen beliebigen Ordner, unter einem beliebigen Dateinamen.",
-  "instructions.locations.dialog.projectSubtitle": "Lege {file} von {name} in einen beliebigen Ordner des Projekts, unter einem beliebigen Dateinamen.",
   "instructions.locations.dialog.folder": "Ordner",
   "instructions.locations.dialog.folderHint": "Darf mit ~ beginnen. Wird bei Bedarf angelegt.",
   "instructions.locations.dialog.projectFolderHint": "Relativ zum Projektstamm (. für den Stamm selbst); wird bei Bedarf angelegt.",
