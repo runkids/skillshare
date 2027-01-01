@@ -242,6 +242,7 @@ Update installed skills or tracked repositories.
 ```bash
 # Global
 skillshare update my-skill       # Update from stored source
+skillshare update ./my-skill     # Only the one at the top of the source
 skillshare update a b c          # Update multiple at once
 skillshare update _team-skills   # Git pull tracked repo
 skillshare update --group front  # Update all in a group
