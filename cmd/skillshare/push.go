@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -109,6 +110,15 @@ func changesToCommit(sourcePath, skills string, dryRun bool, spinner *ui.Spinner
 	return changes, nil
 }
 
+// Git hooks can print private file contents. Only show their output to the caller.
+type commitFailure struct {
+	cause  error
+	detail string
+}
+
+func (e *commitFailure) Error() string { return e.cause.Error() + ": " + e.detail }
+func (e *commitFailure) Unwrap() error { return e.cause }
+
 // stageAndCommit stages all changes and commits
 func stageAndCommit(cfg *config.Config, sourcePath, operation, message string, spinner *ui.Spinner) error {
 	skills := cfg.EffectiveSkillsSource()
@@ -126,9 +136,13 @@ func stageAndCommit(cfg *config.Config, sourcePath, operation, message string, s
 	spinner.Update("Committing...")
 	cmd := gitenv.Command("commit", "-m", message)
 	cmd.Dir = sourcePath
-	if err := cmd.Run(); err != nil {
+	if out, err := cmd.CombinedOutput(); err != nil {
 		spinner.Fail("Failed to commit")
-		return fmt.Errorf("failed to commit: %w", err)
+		failure := fmt.Errorf("failed to commit: %w", err)
+		if detail := strings.TrimSpace(string(out)); detail != "" {
+			return &commitFailure{cause: failure, detail: detail}
+		}
+		return failure
 	}
 
 	return nil
@@ -274,7 +288,12 @@ func cmdPush(args []string) (err error) {
 			e := oplog.NewEntry("push", statusFromErr(err), time.Since(start))
 			e.Args = map[string]any{"message": opts.message, "pull": opts.pull}
 			if err != nil {
-				e.Message = err.Error()
+				var failure *commitFailure
+				if errors.As(err, &failure) {
+					e.Message = failure.cause.Error()
+				} else {
+					e.Message = err.Error()
+				}
 			}
 			oplog.WriteWithLimit(config.ConfigPath(), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
 		}()
