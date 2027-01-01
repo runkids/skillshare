@@ -127,6 +127,7 @@ type guidanceSite struct {
 	dest     int // the source that receives a new block
 	blocks   []siteBlock
 	shared   string // shared file of File, for syncing copies
+	unclear  string // why one of its files may hold a block nobody can read, if so
 	maxChars int
 }
 
@@ -201,7 +202,7 @@ func guidanceSites(in GuidanceInput) []guidanceSite {
 			// The file may itself link elsewhere: change, preview and back up its real file.
 			write, err := realFile(src.Read)
 			if err != nil {
-				site.State, site.Detail, site.File = "broken", "unreadable", src.Read
+				site.State, site.Detail, site.File, site.unclear = "broken", "unreadable", src.Read, "unreadable"
 			}
 			site.sources[i].Write = write
 		}
@@ -215,6 +216,8 @@ func guidanceSites(in GuidanceInput) []guidanceSite {
 // outdated one. Without a block, site.dest receives it. Each block is checked
 // against the text of the mode it records; blocks of different modes in one
 // chain contradict each other, which naming the target with a mode settles.
+// The first source that cannot be used breaks the target, but the rest are
+// still read: a switch of a file it shares has to reach its other blocks.
 func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 	if site.State != "" {
 		return site
@@ -223,6 +226,22 @@ func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 	best, bestRank := -1, 0
 	var blocks []siteBlock
 	var embedded map[string]string
+	var broken *guidanceSite
+	unclear := ""
+	fail := func(detail string, src GuidanceSource) {
+		if detail != "not_synced" {
+			unclear = cmp.Or(unclear, detail)
+		}
+		if broken != nil {
+			return
+		}
+		at := site
+		at.State, at.Detail, at.File, at.shared = "broken", detail, src.Write, ""
+		if detail == "not_synced" {
+			at.shared = src.Shared
+		}
+		broken = &at
+	}
 	for i, src := range site.sources {
 		// Several project instruction paths can link to the same file.
 		// Keep all paths for preview validation, but inspect its block once.
@@ -233,22 +252,22 @@ func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 		}
 		data, err := os.ReadFile(src.Read)
 		if err != nil && !os.IsNotExist(err) {
-			site.State, site.Detail, site.File = "broken", "unreadable", src.Write
-			return site
+			fail("unreadable", src)
+			continue
 		}
 		// JSON previews cannot show other encodings byte for byte, so such a
 		// file is never inspected or rewritten.
 		if !utf8.Valid(data) {
-			site.State, site.Detail, site.File = "broken", "unsupported", src.Write
-			return site
+			fail("unsupported", src)
+			continue
 		}
 		content := string(data)
 		if src.LocalOnly {
 			var ok bool
 			content, embedded, ok = syncpkg.SplitContentBlocks(src.Read, content)
 			if !ok {
-				site.State, site.Detail, site.File = "broken", StateMalformed, src.Write
-				return site
+				fail(StateMalformed, src)
+				continue
 			}
 		}
 		mode := Mode(content, in.Scope())
@@ -258,20 +277,26 @@ func resolveSite(site guidanceSite, in GuidanceInput) guidanceSite {
 			// source removed its guidance. Do not add a second block elsewhere.
 			old, exists := embedded[src.Read]
 			if state != StateUnconfigured || (exists && Inspect(old, in.instructions(mode)) != StateUnconfigured) {
-				site.State, site.Detail, site.File, site.shared = "broken", "not_synced", src.Write, src.Shared
-				return site
+				fail("not_synced", src)
 			}
 			continue
 		}
 		if state != StateUnconfigured && state != StateMalformed {
 			blocks = append(blocks, siteBlock{GuidanceBlock{src.Write, mode}, src.Shared, state})
 		}
+		if state == StateMalformed {
+			unclear = cmp.Or(unclear, state)
+		}
 		if rank[state] > bestRank {
 			best, bestRank = i, rank[state]
 			site.Detail, site.Mode = state, mode
 		}
 	}
-	site.blocks = blocks
+	if broken != nil {
+		broken.blocks, broken.unclear = blocks, unclear
+		return *broken
+	}
+	site.blocks, site.unclear = blocks, unclear
 	if len(blocks) > 1 {
 		for _, b := range blocks {
 			site.Blocks = append(site.Blocks, b.GuidanceBlock)
@@ -438,6 +463,11 @@ func PlanGuidance(in GuidanceInput, names []string, modes map[string]string) (Gu
 		for _, site := range sites {
 			if remove[site.Name] || !site.reads(e.path) {
 				continue
+			}
+			if site.unclear != "" {
+				if skip := (GuidanceSkip{site.Name, site.unclear}); !slices.Contains(plan.Skipped, skip) {
+					plan.Skipped = append(plan.Skipped, skip)
+				}
 			}
 			for _, b := range site.blocks {
 				if b.File == e.path || b.Mode == e.mode || cleared[b.File] {

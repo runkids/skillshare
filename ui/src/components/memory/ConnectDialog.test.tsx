@@ -270,4 +270,26 @@ describe('a target that is told two things', () => {
     expect(codex).toBeChecked();
     expect(codex).toBeDisabled();
   });
+
+  it('says what becomes of a mixed file that follows, and lets it be viewed', async () => {
+    vi.mocked(api.getMemoryGuidance).mockResolvedValue({
+      scope: 'global',
+      instructions,
+      targets: [
+        ...team,
+        {
+          name: 'codex',
+          state: 'broken',
+          detail: 'mixed_modes',
+          file: '/x/AGENTS.md',
+          blocks: [...blocks('active'), { file: '/y/AGENTS.md', mode: 'passive' as const }],
+        },
+      ],
+    });
+    plan(file('/x/AGENTS.md', ['codex']), file('/s/AGENTS.md', ['amp', 'gemini']));
+    renderDialog({ preselect: ['amp'] });
+    await userEvent.click(await screen.findByRole('radio', { name: /^Ask before saving/ }));
+    expect(await screen.findAllByText('Changes to “Ask before saving”')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: "Show codex's file" })).not.toHaveClass('invisible');
+  });
 });

@@ -335,6 +335,50 @@ func TestGuidanceSwitchSaysWhichReaderItCannotTakeAlong(t *testing.T) {
 	}
 }
 
+func TestGuidanceSwitchTakesAlongAReaderThatIsNotSynced(t *testing.T) {
+	dir := t.TempDir()
+	own, shared, pending := filepath.Join(dir, "own.md"), filepath.Join(dir, "shared.md"), filepath.Join(dir, "pending.md")
+	for _, order := range [][]string{{own, shared, pending}, {pending, own, shared}} {
+		in := guidanceInput(t, guidanceReader("gemini", shared), guidanceReader("codex", order...))
+		for _, path := range order {
+			writeText(t, path, in.instructions(ModePassive))
+		}
+		sources := in.Readers[1].Sources
+		sources[slices.Index(order, pending)].Live = false
+
+		plan, err := PlanGuidance(in, []string{"gemini"}, map[string]string{"gemini": ModeActive})
+		paths := []string{}
+		for _, c := range plan.Changes {
+			paths = append(paths, c.Path)
+		}
+		if err != nil || !slices.Equal(slices.Sorted(slices.Values(paths)), []string{own, shared}) {
+			t.Fatalf("changes = %v, %v", paths, err)
+		}
+		if got := GuidanceStatus(in)[1]; got.Detail != "not_synced" || got.File != pending {
+			t.Fatalf("status = %+v", got)
+		}
+	}
+}
+
+func TestGuidanceSwitchSaysWhichReaderItCannotCheck(t *testing.T) {
+	block := Instructions("/notes", "", ModePassive)
+	for reason, content := range map[string]string{
+		"unsupported":  "caf\xe9 rules\n",
+		StateMalformed: strings.Replace(block, "<!-- /skillshare:memory -->", "", 1),
+	} {
+		dir := t.TempDir()
+		shared, own := filepath.Join(dir, "shared.md"), filepath.Join(dir, "own.md")
+		in := guidanceInput(t, guidanceReader("gemini", shared), guidanceReader("codex", own, shared))
+		writeText(t, shared, in.instructions(ModePassive))
+		writeText(t, own, content)
+
+		plan, err := PlanGuidance(in, []string{"gemini"}, map[string]string{"gemini": ModeActive})
+		if err != nil || len(plan.Changes) != 1 || !slices.Equal(plan.Skipped, []GuidanceSkip{{"codex", reason}}) {
+			t.Fatalf("%s: plan = %+v, %v", reason, plan, err)
+		}
+	}
+}
+
 func TestGuidanceRefusesTwoModesForAFileReadByBoth(t *testing.T) {
 	dir := t.TempDir()
 	shared, own := filepath.Join(dir, "shared.md"), filepath.Join(dir, "own.md")

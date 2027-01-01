@@ -176,9 +176,9 @@ export default function ConnectDialog({
   const what = (change: GuidanceChange) => {
     const { file, step } = change;
     if (step === 'settle') return t('memory.connect.step.settle', { to: t(`memory.way.${way}`) });
-    if (step === null && isMixed(file)) return t('memory.connectionDetail.mixed_modes');
     if (step === 'mode' || follows(change))
       return t('memory.connect.step.mode', { to: t(`memory.way.${way}`) });
+    if (step === null && isMixed(file)) return t('memory.connectionDetail.mixed_modes');
     if (step) return t(`memory.connect.step.${step}`);
     if (file.state === 'unconfigured') return t('memory.connect.step.leave');
     return t(picked(file) ? 'memory.connect.step.same' : 'memory.connect.step.keep');
@@ -356,7 +356,8 @@ export default function ConnectDialog({
               const gone = removing.includes(fileId(file));
               const others = alsoRead(change, warnings);
               const along = follows(change) && !picked(file);
-              const seeable = change.step !== null || file.state === 'configured';
+              const seeable =
+                change.step !== null || follows(change) || file.state === 'configured';
               return (
                 <div
                   key={file.key}
@@ -385,7 +386,7 @@ export default function ConnectDialog({
                           </span>
                         </span>
                         <span
-                          className={`text-[12px] text-balance ${isMixed(file) && change.step === null ? 'text-warn' : 'text-ink-3'}`}
+                          className={`text-[12px] text-balance ${isMixed(file) && change.step === null && !follows(change) ? 'text-warn' : 'text-ink-3'}`}
                         >
                           {what(change)}
                         </span>
