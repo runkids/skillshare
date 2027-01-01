@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "نام فایل",
   "instructions.locations.dialog.fileNameHint": "برای استفاده از {file} خالی بگذارید",
   "instructions.locations.dialog.projectFooter": "بلافاصله همگام می‌شود؛ فایل همراه پروژه commit می‌شود.",
+  "instructions.locations.dialog.backup": "اگر فایلی آنجا باشد، ابتدا از آن پشتیبان گرفته می‌شود",
   "instructions.locations.dialog.submit": "افزودن و همگام‌سازی",
   "instructions.error.instructions_location_required": "یک پوشه وارد کنید.",
   "instructions.error.instructions_location_exists": "{path} از قبل یکی از مکان‌های این فایل است. حالت آن را در همان‌جا تغییر دهید.",

@@ -66,8 +66,26 @@ it('reads only the block of the shared file, as it is written', () => {
   const block = (name: string, text: string) =>
     `<!-- skillshare:extra src="/h/extras/${name}/AGENTS.md" sha256=0123456789abcdef -->\n${text}\n<!-- /skillshare:extra -->`;
   const file = `${block('team', 'Team')}\n${block('general', '<!-- kept -->\nRule')}\nMine\n`;
-  expect(blockOf(file, 'general')).toBe('<!-- kept -->\nRule');
-  expect(blockOf('Mine\n', 'general')).toBe('');
+  const path = '/h/extras/general/AGENTS.md';
+  expect(blockOf(file, 'general', path)).toBe('<!-- kept -->\nRule');
+  expect(blockOf('Mine\n', 'general', path)).toBe('');
+  // The server takes Windows line ends out of a block too.
+  expect(blockOf(file.replaceAll('\n', '\r\n'), 'general', path)).toBe('<!-- kept -->\nRule');
+});
+
+it('knows a shared file kept in a folder of another name by its path', () => {
+  const block = (src: string) =>
+    `<!-- skillshare:extra src="${src}" sha256=0123456789abcdef -->\nRule\n<!-- /skillshare:extra -->\n`;
+  expect(blockOf(block('/h/dots/agents/AGENTS.md'), 'notes', '/h/dots/agents/AGENTS.md')).toBe(
+    'Rule',
+  );
+  expect(blockOf(block('agents/AGENTS.md'), 'notes', '/h/dots/agents/AGENTS.md')).toBe('Rule');
+  expect(blockOf(block('../dots/agents/AGENTS.md'), 'notes', '/h/dots/agents/AGENTS.md')).toBe(
+    'Rule',
+  );
+  expect(blockOf(block('C:/dots/agents/AGENTS.md'), 'notes', 'C:\\dots\\agents\\AGENTS.md')).toBe(
+    'Rule',
+  );
 });
 
 describe('lineDiff', () => {

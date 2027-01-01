@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "ファイル名",
   "instructions.locations.dialog.fileNameHint": "空欄なら {file} を使います",
   "instructions.locations.dialog.projectFooter": "追加するとすぐに同期し、ファイルはプロジェクトと一緒にコミットされます。",
+  "instructions.locations.dialog.backup": "同名のファイルがある場合は先にバックアップします",
   "instructions.locations.dialog.submit": "追加して同期",
   "instructions.error.instructions_location_required": "フォルダーを入力してください。",
   "instructions.error.instructions_location_exists": "{path} はすでにこのファイルの場所です。モードは既存の場所で変更してください。",

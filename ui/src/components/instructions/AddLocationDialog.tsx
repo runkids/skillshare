@@ -199,7 +199,10 @@ export default function AddLocationDialog({
       </div>
       <div className="df">
         <span className="flex-1 text-[12.5px] text-ink-3">
-          {project && t('instructions.locations.dialog.projectFooter')}
+          {project && (
+            <span className="block">{t('instructions.locations.dialog.projectFooter')}</span>
+          )}
+          {way === 'only' && t('instructions.locations.dialog.backup')}
         </span>
         <Button variant="ghost" onClick={onClose} disabled={saving}>
           {t('common.cancel')}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Ellipsis, Folder, FolderPlus, Search } from 'lucide-react';
 import { ApiError } from '../../api/client';
@@ -8,6 +8,7 @@ import type {
   SharedInstructionsTarget,
 } from '../../api/client';
 import { useT } from '../../i18n';
+import { topDialog } from '../../lib/topDialog';
 import { invalidate } from '../../lib/queryEvents';
 import AgentStack from '../AgentStack';
 import Button from '../Button';
@@ -329,6 +330,21 @@ export default function ReaderPicker({
     );
   };
 
+  // Escape goes one step back at a time, so the ticks are not lost with it. It is heard before the
+  // dialog hears it, and wherever the focus is: a click on plain text leaves it on the page.
+  const stepBack = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || busy || !(page || query)) return;
+    if (!topDialog()?.contains(box.current)) return;
+    e.preventDefault();
+    if (page) setOpened(undefined);
+    else setQuery('');
+  });
+  useEffect(() => {
+    const hear = (e: KeyboardEvent) => stepBack(e);
+    document.addEventListener('keydown', hear, true);
+    return () => document.removeEventListener('keydown', hear, true);
+  }, []);
+
   const title = page
     ? t('instructions.who.page', { target: readerNames(page, t) })
     : t('instructions.who.title', { name });
@@ -341,17 +357,7 @@ export default function ReaderPicker({
       ariaLabel={title}
       className="!h-[700px] !max-w-[640px]"
     >
-      <div
-        ref={box}
-        className="contents"
-        onKeyDown={(e) => {
-          // One step back at a time, so the ticks are not lost with it.
-          if (e.key !== 'Escape' || busy || !(page || query)) return;
-          e.preventDefault();
-          if (page) setOpened(undefined);
-          else setQuery('');
-        }}
-      >
+      <div ref={box} className="contents">
         {page ? (
           <div className="dh !items-center !justify-start !gap-2 !pt-3 !pb-2.5">
             <button

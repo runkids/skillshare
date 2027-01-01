@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "Tên file",
   "instructions.locations.dialog.fileNameHint": "Để trống để dùng {file}",
   "instructions.locations.dialog.projectFooter": "Sync ngay; file được commit cùng dự án.",
+  "instructions.locations.dialog.backup": "File đã có sẵn ở đó sẽ được sao lưu trước",
   "instructions.locations.dialog.submit": "Thêm và sync",
   "instructions.error.instructions_location_required": "Nhập một thư mục.",
   "instructions.error.instructions_location_exists": "{path} đã là một vị trí của file này. Hãy đổi chế độ ngay tại vị trí đó.",

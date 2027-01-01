@@ -224,4 +224,15 @@ describe('whose content is where in a file', () => {
       { text: '# Mine' },
     ]);
   });
+
+  it('names a shared file kept in a folder of another name', () => {
+    const src = '/h/dots/agents/AGENTS.md';
+    const texts = { notes: '# Shared' };
+    const written = block('general', '# Shared').replace('/h/extras/general/AGENTS.md', src);
+    const line = `<!-- skillshare:instructions:begin -->\n@${src}\n<!-- skillshare:instructions:end -->\n`;
+    expect(fileParts(written, texts, { notes: src })).toEqual([
+      { shared: 'notes', text: '# Shared' },
+    ]);
+    expect(fileParts(line, texts, { notes: src })).toEqual([{ shared: 'notes', text: '# Shared' }]);
+  });
 });

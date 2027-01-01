@@ -107,9 +107,24 @@ export function managedBlock(lines: string[]): [number, number] | null {
 }
 
 /** The shared file an import line of the managed block points at: its folder under extras. */
-export function sharedOfImport(line: string, names: string[]): string | undefined {
-  const parts = importPath(line).split(/[\\/]/);
-  return names.find((n) => n === parts[parts.length - 2]);
+export function sharedOfImport(
+  line: string,
+  names: string[],
+  paths: Record<string, string> = {},
+): string | undefined {
+  const path = importPath(line);
+  const parts = path.split(/[\\/]/);
+  return (
+    names.find((n) => paths[n] && leadsTo(path, paths[n])) ??
+    names.find((n) => n === parts[parts.length - 2])
+  );
+}
+
+/** Whether a path written into a file, in full or relative to it, is that of a shared file. */
+function leadsTo(written: string, path: string): boolean {
+  const [from, to] = [written, path].map((p) => p.replaceAll('\\', '/'));
+  const full = /^(\/|[a-z]:)/i.test(from);
+  return from === to || (!full && to.endsWith(`/${from.replace(/^(\.\.?\/)+/, '')}`));
 }
 
 /**
@@ -421,18 +436,27 @@ export function managedBlocks(content: string): ManagedBlock[] {
   return out;
 }
 
-/** The shared file a block was written from, by the extras folder named in its source path. */
-export const blockOwner = (block: ManagedBlock, names: string[]) =>
-  names.find((n) => block.src.split('/').slice(0, -1).at(-1) === n) ?? null;
+/** The shared file a block was written from: by its path where that is known, as it can be kept
+ *  anywhere, else by the extras folder named in the block. */
+export const blockOwner = (
+  block: ManagedBlock,
+  names: string[],
+  paths: Record<string, string> = {},
+) =>
+  names.find((n) => paths[n] && leadsTo(block.src, paths[n])) ??
+  names.find((n) => block.src.split('/').slice(0, -1).at(-1) === n) ??
+  null;
 
-/** What a file holds of a shared file's block, as it is written; nothing without one. */
-export function blockOf(content: string, name: string): string {
-  const block = managedBlocks(content).find((b) => blockOwner(b, [name]));
+/** What a file holds of a shared file's block, with the line ends the server reads it with; nothing
+ *  without one. */
+export function blockOf(content: string, name: string, path: string): string {
+  const block = managedBlocks(content).find((b) => blockOwner(b, [name], { [name]: path }));
   return block
     ? content
         .split('\n')
         .slice(block.start, block.end - 1)
         .join('\n')
+        .replaceAll('\r', '')
     : '';
 }
 

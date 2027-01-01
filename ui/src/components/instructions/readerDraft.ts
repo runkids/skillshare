@@ -193,8 +193,12 @@ export type FilePart = { shared?: string; text: string };
 const clean = (text: string) => text.replace(/<!--[\s\S]*?-->/g, '').trim();
 
 /** An instruction file split by whose content is where, in its own order.
- *  `texts` holds the shared files an @import line can stand for. */
-export function fileParts(content: string, texts: Record<string, string>): FilePart[] {
+ *  `texts` holds the shared files an @import line can stand for, `paths` where they are if known. */
+export function fileParts(
+  content: string,
+  texts: Record<string, string>,
+  paths: Record<string, string> = {},
+): FilePart[] {
   const lines = content.split('\n');
   const names = Object.keys(texts);
   const found = managedBlocks(content).map((b) => ({
@@ -202,7 +206,7 @@ export function fileParts(content: string, texts: Record<string, string>): FileP
     end: b.end,
     parts: [
       {
-        shared: blockOwner(b, names) ?? b.src.split('/').at(-2) ?? '',
+        shared: blockOwner(b, names, paths) ?? b.src.split('/').at(-2) ?? '',
         text: clean(lines.slice(b.start, b.end - 1).join('\n')),
       },
     ] as FilePart[],
@@ -216,7 +220,7 @@ export function fileParts(content: string, texts: Record<string, string>): FileP
         .slice(imports[0], imports[1] - 1)
         .filter(isImportLine)
         .map((line) => {
-          const shared = sharedOfImport(line, names);
+          const shared = sharedOfImport(line, names, paths);
           return shared ? { shared, text: clean(texts[shared]) } : { text: line.trim() };
         }),
     });

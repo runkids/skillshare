@@ -143,7 +143,9 @@ export default function ReaderFile({
         };
     }
     const text = change?.after ?? now.data?.current ?? '';
-    return { parts: on && !managedMode(mode) ? whole(text) : fileParts(text, texts) };
+    return {
+      parts: on && !managedMode(mode) ? whole(text) : fileParts(text, texts, { [name]: file.path }),
+    };
   };
   // The next preview takes a moment; what was on screen stays until it is there.
   const [held, setHeld] = useState<ReturnType<typeof view> | null>(null);
@@ -253,7 +255,7 @@ export default function ReaderFile({
         <header>
           <FileText size={14} className="shrink-0 text-ink-3" aria-hidden="true" />
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{shortenHome(path)}</span>
-          {on && !replaced && fresher.parts.length > 0 && (
+          {on && !replaced && fresher.parts.some((p) => p.shared === name) && (
             <span className="shrink-0 font-[family-name:var(--f)] font-semibold text-link">
               {t(`instructions.who.is.${blockMode(mode) ? 'block' : mode}`, { name })}
             </span>
@@ -263,7 +265,7 @@ export default function ReaderFile({
           <Part
             key={`${part.shared ?? ''}:${i}`}
             part={part}
-            alone={on && !!part.shared && fresher.parts.length === 1}
+            alone={on && part.shared === name && fresher.parts.length === 1}
           />
         ))}
         {fresher.note && (

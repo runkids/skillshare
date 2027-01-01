@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "檔名",
   "instructions.locations.dialog.fileNameHint": "留空就用 {file}",
   "instructions.locations.dialog.projectFooter": "新增後馬上同步，檔案會一起進版控。",
+  "instructions.locations.dialog.backup": "原本有同名檔案，會先備份",
   "instructions.locations.dialog.submit": "新增並同步",
   "instructions.error.instructions_location_required": "請輸入資料夾。",
   "instructions.error.instructions_location_exists": "{path} 已經是這個檔案的位置了。要換模式請直接改原本那個。",

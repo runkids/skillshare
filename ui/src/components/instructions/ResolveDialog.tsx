@@ -19,6 +19,10 @@ import {
 /** Unchanged lines shown around each change. */
 const CONTEXT = 3;
 
+/** Git's words for a last line without a line end, which a list of lines does not show. */
+const markEnd = (text: string) =>
+  !text || text.endsWith('\n') ? text : `${text}\n\\ No newline at end of file`;
+
 /** Settles an edited file, with what that changes: in the shared file when the edit is kept, else in the edited one. */
 export default function ResolveDialog({
   name,
@@ -44,12 +48,15 @@ export default function ResolveDialog({
       target
         ? api.getSharedRestorePreview(name, target.name)
         : api.getLocationRestorePreview(name, location.path),
+    // The file page may have read it a while ago; what is confirmed here is what is there now.
+    staleTime: 0,
     gcTime: 0,
     retry: false,
   });
   const shared = useQuery({
     queryKey: [...queryKeys.instructions.sharedContent(name), 'resolve'],
     queryFn: () => api.getSharedInstructionsContent(name),
+    staleTime: 0,
     gcTime: 0,
     retry: false,
   });
@@ -57,10 +64,16 @@ export default function ResolveDialog({
   const ready = edited.data && shared.data && !edited.isFetching && !shared.isFetching;
 
   const diff = () => {
-    const now = edited.data!.current;
-    // Only its block is read from a file that holds other content too.
-    const theirs = blockMode(readerUse(reader, name).mode) ? blockOf(now, name) : now;
-    const ours = shared.data!.content;
+    let theirs = edited.data!.current;
+    let ours = shared.data!.content;
+    if (blockMode(readerUse(reader, name).mode)) {
+      // Only its block is read from a file that holds other content too, whatever its line ends.
+      theirs = blockOf(theirs, name, path);
+      ours = ours.replaceAll('\r\n', '\n');
+    } else if (theirs.endsWith('\n') !== ours.endsWith('\n')) {
+      theirs = markEnd(theirs);
+      ours = markEnd(ours);
+    }
     const lines = action === 'collect' ? gitDiff(ours, theirs) : gitDiff(theirs, ours);
     const near = (i: number) =>
       lines.slice(Math.max(0, i - CONTEXT), i + CONTEXT + 1).some((l) => l.kind !== 'same');

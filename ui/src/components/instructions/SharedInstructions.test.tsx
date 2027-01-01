@@ -374,6 +374,85 @@ describe('Choosing who reads a file', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('leaves a file first on Escape after a click on its text too', async () => {
+    vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
+      kind: 'content' as const,
+      path: '',
+      content: '',
+      current: '# Edited\n',
+      drift: false,
+    });
+    serve(target('codex', { assigned: [{ ...reads('symlink'), status: 'modified' }] }));
+    renderAt('/extras?tab=instructions');
+    await open();
+    await openFile('codex');
+    await userEvent.click(within(await screen.findByRole('article')).getByText(/Edited/));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('shows the edit as it is now, not as it was when the file was opened', async () => {
+    vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
+      kind: 'content' as const,
+      path: '',
+      content: '',
+      current: '# personal\nFirst edit\n',
+      drift: false,
+    });
+    serve(target('codex', { assigned: [{ ...reads('symlink'), status: 'modified' }] }));
+    renderAt('/extras?tab=instructions');
+    client.setDefaultOptions({ queries: { retry: false, staleTime: 120_000 } });
+    await open();
+    await openFile('codex');
+    await within(await screen.findByRole('article')).findByText(/First edit/);
+    vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
+      kind: 'content' as const,
+      path: '',
+      content: '',
+      current: '# personal\nSecond edit\n',
+      drift: false,
+    });
+    await userEvent.click(screen.getAllByRole('button', { name: 'Keep the edit' }).at(-1)!);
+    expect(await screen.findByText(/^\+ Second edit/)).toBeInTheDocument();
+  });
+
+  it('shows that only the line end at the end of the file differs', async () => {
+    vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
+      kind: 'content' as const,
+      path: '',
+      content: '',
+      current: '# personal',
+      drift: false,
+    });
+    serve(target('codex', { assigned: [{ ...reads('symlink'), status: 'modified' }] }));
+    renderAt('/extras?tab=instructions');
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep the edit' }));
+    expect(await screen.findByText(/No newline at end of file/)).toBeInTheDocument();
+  });
+
+  it('does not show what another shared file left as this one', async () => {
+    vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
+      kind: 'content' as const,
+      path: '',
+      content: '',
+      current:
+        '<!-- skillshare:extra src="/h/extras/team/AGENTS.md" sha256=0123456789abcdef -->\nTeam rule\n<!-- /skillshare:extra -->\n',
+      drift: false,
+    });
+    serve(
+      target('codex', {
+        assigned: [{ ...reads('prepend'), status: 'drift' }, reads('prepend', 'team')],
+      }),
+    );
+    renderAt('/extras?tab=instructions');
+    await open();
+    await openFile('codex');
+    const file = within(await screen.findByRole('article'));
+    expect(file.getByRole('heading', { name: 'team' })).toBeInTheDocument();
+    expect(file.queryByText(/copy of personal/i)).not.toBeInTheDocument();
+  });
+
   it('does not pass off what another link leads to as the shared file', async () => {
     vi.mocked(api.getSharedRestorePreview).mockResolvedValue({
       kind: 'content',

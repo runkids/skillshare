@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "파일 이름",
   "instructions.locations.dialog.fileNameHint": "비워 두면 {file}을(를) 사용합니다",
   "instructions.locations.dialog.projectFooter": "추가하면 바로 동기화되고, 파일은 프로젝트와 함께 커밋됩니다.",
+  "instructions.locations.dialog.backup": "같은 이름의 파일이 있으면 먼저 백업합니다",
   "instructions.locations.dialog.submit": "추가하고 동기화",
   "instructions.error.instructions_location_required": "폴더를 입력하세요.",
   "instructions.error.instructions_location_exists": "{path}은(는) 이미 이 파일의 위치입니다. 모드는 기존 위치에서 바꾸세요.",

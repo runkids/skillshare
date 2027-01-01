@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "文件名",
   "instructions.locations.dialog.fileNameHint": "留空则使用 {file}",
   "instructions.locations.dialog.projectFooter": "添加后立即同步，文件会随项目纳入版本控制。",
+  "instructions.locations.dialog.backup": "原本有同名文件，会先备份",
   "instructions.locations.dialog.submit": "添加并同步",
   "instructions.error.instructions_location_required": "请输入文件夹。",
   "instructions.error.instructions_location_exists": "{path} 已经是这个文件的位置了。要换模式请直接修改原来那个。",

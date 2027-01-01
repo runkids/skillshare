@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "Nama file",
   "instructions.locations.dialog.fileNameHint": "Kosongkan untuk memakai {file}",
   "instructions.locations.dialog.projectFooter": "Langsung disinkronkan; file di-commit bersama proyek.",
+  "instructions.locations.dialog.backup": "File yang sudah ada di sana dicadangkan dulu",
   "instructions.locations.dialog.submit": "Tambah dan sinkronkan",
   "instructions.error.instructions_location_required": "Masukkan folder.",
   "instructions.error.instructions_location_exists": "{path} sudah menjadi lokasi file ini. Ubah modenya di lokasi yang sudah ada.",

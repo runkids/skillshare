@@ -3865,6 +3865,7 @@
   "instructions.locations.dialog.fileName": "Nome do arquivo",
   "instructions.locations.dialog.fileNameHint": "Deixe vazio para usar {file}",
   "instructions.locations.dialog.projectFooter": "Sincroniza na hora; o arquivo é versionado com o projeto.",
+  "instructions.locations.dialog.backup": "Se já houver um arquivo ali, ele é salvo em backup primeiro",
   "instructions.locations.dialog.submit": "Adicionar e sincronizar",
   "instructions.error.instructions_location_required": "Informe uma pasta.",
   "instructions.error.instructions_location_exists": "{path} já é um local deste arquivo. Altere o modo nele.",

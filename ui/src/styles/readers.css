@@ -40,6 +40,11 @@
     position: relative;
     z-index: 1;
   }
+  /* What it says can be cut off; hovering it shows all. */
+  .ss-reader-row > label.who [title] {
+    position: relative;
+    z-index: 1;
+  }
   .ss-reader-row > .end {
     pointer-events: none;
   }

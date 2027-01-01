@@ -105,6 +105,15 @@ describe('Add location dialog', () => {
     );
   });
 
+  it('says that a file already there is backed up when it is replaced', async () => {
+    renderDialog();
+    const line = 'A file already there is backed up first';
+
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'On top' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
   it('recommends @import on top only for the file Claude Code reads', async () => {
     renderDialog();
     const user = userEvent.setup();
