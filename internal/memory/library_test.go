@@ -99,6 +99,17 @@ func TestFolderIndexesListTheirNotes(t *testing.T) {
 	}
 }
 
+func TestInstructionsBeforeInitHoldAfterIt(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "memory")
+	before := Instructions(root, "", ModeActive)
+	if err := Init(root, false); err != nil {
+		t.Fatal(err)
+	}
+	if after := Instructions(root, "", ModeActive); after != before {
+		t.Errorf("guidance changed with the folder:\n%s\n---\n%s", before, after)
+	}
+}
+
 func TestFolderWithoutAnIndexWorks(t *testing.T) {
 	root := recallCorpus(t, map[string]string{"a.md": "# Upload\nRetry.\n"})
 	if brief, err := Brief(root, "", "upload", 2000, false); err != nil || !strings.Contains(brief.Text, "Retry.") {
