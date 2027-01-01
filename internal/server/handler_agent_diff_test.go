@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -537,13 +538,23 @@ func TestComputeAgentTargetDiff_ExtensionUnavailable(t *testing.T) {
 }
 
 func TestComputeAgentTargetDiff_FolderInPlaceOfAnAgent(t *testing.T) {
-	targetDir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(targetDir, "a.md"), 0755); err != nil {
+	targetDir, extensionsDir := t.TempDir(), t.TempDir()
+	dir := filepath.Join(targetDir, "a.md")
+	if err := errors.Join(os.Mkdir(dir, 0755), os.WriteFile(filepath.Join(extensionsDir, "x"), []byte("#!/bin/sh\ncat\n"), 0755)); err != nil {
 		t.Fatal(err)
 	}
 	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(t.TempDir(), "a.md")}}
-	items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), "", config.ResourceTargetConfig{}, agents)
-	if len(items) != 1 || items[0].Action != "skip" || items[0].Reason != sync.FolderBlocksReason {
-		t.Errorf("want a.md blocked, got %+v", items)
+	check := func(extension, reason string) {
+		t.Helper()
+		items := computeAgentTargetDiff("claude", targetDir, t.TempDir(), extensionsDir, config.ResourceTargetConfig{Extension: extension}, agents)
+		if len(items) != 1 || items[0].Action != "skip" || items[0].Reason != reason {
+			t.Errorf("extension %q: got %+v, want %q", extension, items, reason)
+		}
 	}
+	check("", sync.LocalAgentReason) // --force replaces an empty folder
+	if err := os.WriteFile(filepath.Join(dir, "mine.txt"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	check("", sync.FolderBlocksReason)
+	check("x", sync.FolderBlocksReason)
 }

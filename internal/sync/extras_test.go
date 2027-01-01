@@ -1971,11 +1971,15 @@ func TestExtraRemovals_CaseOnlyRenameIsNotOne(t *testing.T) {
 // disk takes both names for one. The target's folder follows, unless it holds a
 // file of the user's too.
 func TestRunExtraTargets_CaseOnlyRename(t *testing.T) {
-	for _, links := range []bool{true, false} {
+	for _, placed := range []string{"links", "copies", "converted"} {
 		for _, own := range []bool{false, true} {
-			t.Run(fmt.Sprintf("links %v, own file %v", links, own), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s, own file %v", placed, own), func(t *testing.T) {
+				links, converted := placed == "links", placed == "converted"
 				if links && !CanCreateFileLink() {
 					t.Skip("file links unavailable")
+				}
+				if converted && runtime.GOOS == "windows" {
+					t.Skip("no cat")
 				}
 				defer SetFileLinksForTest(links)()
 				src, tgt := setupExtrasTest(t, map[string]string{"Sub/Deep/x.md": "x", "Sub/Y.md": "y"})
@@ -1983,9 +1987,17 @@ func TestRunExtraTargets_CaseOnlyRename(t *testing.T) {
 					t.Skip("the disk tells names apart by case")
 				}
 				target := config.ExtraTargetConfig{Path: tgt}
+				if converted {
+					target.Extension = "same"
+				}
 				extra := config.ExtraConfig{Name: "rules", Targets: []config.ExtraTargetConfig{target}}
 				run := func(dryRun bool) *ExtraResult {
-					r := RunExtraTargets(extra, src, ExtraRunOptions{DryRun: dryRun, ResolvePath: config.ExpandPath}).Targets[0]
+					r := RunExtraTargets(extra, src, ExtraRunOptions{DryRun: dryRun, ResolvePath: config.ExpandPath, ResolveExtension: func(ext string) (*ExtensionSpec, error) {
+						if ext == "" {
+							return nil, nil
+						}
+						return &ExtensionSpec{Run: []string{"cat"}}, nil
+					}}).Targets[0]
 					if r.Err != nil {
 						t.Fatal(r.Err)
 					}
@@ -2005,8 +2017,10 @@ func TestRunExtraTargets_CaseOnlyRename(t *testing.T) {
 				if entries, err := os.ReadDir(src); err != nil || entries[0].Name() != "sub" {
 					t.Skipf("the disk does not rename by case: %v, %v", entries, err)
 				}
-				if err := os.WriteFile(filepath.Join(src, "sub", "y.md"), []byte("new"), 0644); err != nil {
-					t.Fatal(err)
+				content := "y"
+				if !converted { // a conversion that differs needs --force
+					content = "new"
+					mustWrite(t, filepath.Join(src, "sub", "y.md"), content)
 				}
 				files, _, err := DiscoverExtraTargetFiles(src, "", target)
 				if err != nil {
@@ -2015,7 +2029,7 @@ func TestRunExtraTargets_CaseOnlyRename(t *testing.T) {
 				if got, _ := ExtraRemovals("rules", src, target, files, ExtraRunOptions{}); len(got) != 0 {
 					t.Errorf("listed %v, but sync keeps them", got)
 				}
-				if !links && !ReplacesExtraCopy(target, src, files)(filepath.Join("sub", "y.md")) {
+				if placed == "copies" && !ReplacesExtraCopy(target, src, files)(filepath.Join("sub", "y.md")) {
 					t.Error("the diff takes the renamed copy for the user's own")
 				}
 				for _, dryRun := range []bool{true, false} {
@@ -2037,7 +2051,7 @@ func TestRunExtraTargets_CaseOnlyRename(t *testing.T) {
 				if !slices.Equal(got, want) {
 					t.Errorf("target holds %q, want %q", got, want)
 				}
-				if data, err := os.ReadFile(filepath.Join(tgt, "sub", "y.md")); err != nil || string(data) != "new" {
+				if data, err := os.ReadFile(filepath.Join(tgt, "sub", "y.md")); err != nil || string(data) != content {
 					t.Errorf("y.md = %q, %v", data, err)
 				}
 				if n, err := ReadManifest(tgt); err != nil || !links && (len(n.Managed) != 2 || n.Managed["sub/deep/x.md"] == "" || n.Managed["sub/y.md"] == "") {
