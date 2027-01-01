@@ -99,7 +99,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		// Before owner-repo naming the clone was _<basename>; keep using that
 		// checkout when it is the same repo, so a repeat install does not clone twice.
 		legacy := filepath.Join(sourceDir, opts.Into, "_"+strings.TrimPrefix(source.Name, "_"))
-		if source.Name != "" && repoURLsMatch(getRemoteURL(legacy), source.CloneURL) {
+		if source.Name != "" && clonedFrom(legacy, source.CloneURL) {
 			repoName = source.Name
 		}
 	}
@@ -158,7 +158,7 @@ func installTrackedRepoImpl(source *Source, sourceDir string, opts InstallOption
 		// A sparse checkout of the same repo holds only the subdirectories
 		// installed with it, so the same URL does not mean the requested part is
 		// here (#1262). An update only pulls, so it cannot add the part either.
-		sameRepo := existingURL != "" && repoURLsMatch(existingURL, source.CloneURL)
+		sameRepo := clonedFrom(destPath, source.CloneURL)
 		var held []string
 		if sameRepo {
 			held = sparseCheckoutPaths(destPath)
