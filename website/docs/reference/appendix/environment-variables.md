@@ -625,7 +625,7 @@ These belong to the tools skillshare syncs to. Set them as each tool documents; 
 | `HERDR_APP_HOME` | Herdr | The home of the [`herdr-app`](/docs/reference/commands/plugin) target, instead of `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | Global skills, agents and instruction files, and Goose's MCP `config.yaml`, go where the tool reads them; see [each tool's own folder variable](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | Global skills go to `<CLAW_CONFIG_HOME>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
-| `DSH_HOME` | DeepSeek Harness | Global skills go to `<DSH_HOME>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
+| `DSH_HOME` | DeepSeek Harness | Global skills go to `<DSH_HOME>/skills`, and the dashboard reads [its MCP servers](/docs/reference/commands/mcp#deepseek-harness) there; see [supported targets](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | Global skills go to `<GLAB_CONFIG_DIR>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
 | `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) add their include to this file instead of the usual global Git config |
 

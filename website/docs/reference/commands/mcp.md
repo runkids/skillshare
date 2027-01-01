@@ -1165,6 +1165,28 @@ and writes no files until you choose for that entry:
 If Agents hold different versions of the server, import the one you want first. The
 import adopts that Agent's entry even while others still conflict; replace those next.
 
+## See the servers in DeepSeek Harness {#deepseek-harness}
+
+Skillshare does not write MCP servers to DeepSeek Harness, but the dashboard can show the
+ones its own files define, so you can check for a name before you add it there again. On
+the MCP page in global mode, choose **DeepSeek Harness** in the **Agents** list. The
+entry appears only when there is something to show.
+
+The dialog lists each server's name and transport by profile. It reads
+`~/.dsh/profiles/<name>/cordis.patch.yml` for each profile, and `~/.dsh/cordis.patch.yml`,
+which every profile shares and which wins over them. `DSH_HOME` replaces `~/.dsh`.
+
+- **Off** is a server its own file turns off. **Turned off by the shared settings** is one
+  from a profile that the shared file turns off or removes.
+- **Can't tell if it's on** means the switch is an expression that only DeepSeek Harness
+  can evaluate.
+- A file with a format error, or one you may not read, is named in place of its servers.
+
+The list is never complete: servers that bundles or plugins add are not in these files. A
+missing name does not mean DeepSeek Harness lacks the server. Skillshare only reads the
+files. It does not run DeepSeek Harness, and it does not show commands, URLs, headers or
+credentials.
+
 ## Serve skills over MCP {#serve-skills-over-mcp}
 
 ```bash
