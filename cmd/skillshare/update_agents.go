@@ -113,7 +113,7 @@ func checkAgentDiscard(agentsDir, repoPath string, members []check.AgentCheckRes
 	}
 	selected := make(map[string]string, len(members))
 	for _, m := range members {
-		selected[filepath.Join(agentsDir, m.Name+".md")] = m.Name
+		selected[filepath.Join(agentsDir, m.TrackedRelPath)] = m.Name
 	}
 	edited := make(map[string]bool)
 	for _, change := range changes {

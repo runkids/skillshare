@@ -23,6 +23,8 @@ type AgentCheckResult struct {
 	RepoPath string `json:"repoPath,omitempty"`
 	Status   string `json:"status"` // "up_to_date", "drifted", "dirty", "local", "error", "update_available"
 	Message  string `json:"message,omitempty"`
+	// TrackedRelPath preserves the discovered filename, including extension case.
+	TrackedRelPath string `json:"-"`
 	// UpstreamChanged marks a drifted agent whose remote has moved on, so
 	// update agents --merge has upstream changes to merge into it.
 	UpstreamChanged bool `json:"upstreamChanged,omitempty"`
@@ -92,6 +94,7 @@ func CheckDiscoveredAgents(agentsDir string, store *install.MetadataStore, disco
 			result = checkTrackedAgentRepo(agentsDir, d.RepoRelPath)
 			repos[d.RepoRelPath] = result
 		}
+		result.TrackedRelPath = d.RelPath
 		result.Name = d.RelPath[:len(d.RelPath)-len(".md")]
 		results = append(results, result)
 	}

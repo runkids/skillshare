@@ -1199,11 +1199,11 @@ func TestUpdate_Agents_ForceDiscardsEditsInATrackedRepo(t *testing.T) {
 	defer sb.Cleanup()
 	sb.WriteConfig(`source: ` + sb.SourcePath + "\ntargets: {}\n")
 	repoDir := filepath.Join(sb.Home, "team")
-	sb.WriteFile(filepath.Join(repoDir, "agents", "one.md"), "# One\n")
+	sb.WriteFile(filepath.Join(repoDir, "agents", "one.MD"), "# One\n")
 	sb.WriteFile(filepath.Join(repoDir, "agents", "two.md"), "# Two\n")
 	initGitRepo(t, repoDir)
 	sb.RunCLI("install", "file://"+repoDir, "--kind", "agent", "--track", "--skip-audit").AssertSuccess(t)
-	installed := filepath.Join(filepath.Dir(sb.SourcePath), "agents", "_team", "agents", "one.md")
+	installed := filepath.Join(filepath.Dir(sb.SourcePath), "agents", "_team", "agents", "one.MD")
 
 	sb.WriteFile(installed, "# My edit\n")
 	result := sb.RunCLI("update", "agents", "--all", "--skip-audit")
