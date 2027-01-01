@@ -3,7 +3,6 @@ package targetsummary
 import (
 	"os"
 	"path/filepath"
-	"strings"
 
 	"skillshare/internal/config"
 	"skillshare/internal/resource"
@@ -143,6 +142,26 @@ func (b *Builder) buildSummary(targetName, path, displayPath string, ac config.R
 	return summary, nil
 }
 
+// A stale link can still point into the source after an agent is excluded
+// or renamed. Check each expected output against the file it should deliver.
+func countDeliveredAgentLinks(dir string, agents []resource.DiscoveredResource) int {
+	linked := make(map[string]bool)
+	for _, agent := range agents {
+		path := filepath.Join(dir, agent.FlatName)
+		if linked[agent.FlatName] || !utils.IsSymlinkOrJunction(path) {
+			continue
+		}
+		got, err := os.Stat(path)
+		if err != nil {
+			continue
+		}
+		if want, err := os.Stat(agent.AbsPath); err == nil && os.SameFile(got, want) {
+			linked[agent.FlatName] = true
+		}
+	}
+	return len(linked)
+}
+
 func (b *Builder) countManagedAgents(targetPath, mode, extension string, expectedCount int, agents []resource.DiscoveredResource) int {
 	if extension != "" {
 		cfgPath := config.ConfigPath()
@@ -162,39 +181,8 @@ func (b *Builder) countManagedAgents(targetPath, mode, extension string, expecte
 		}
 		return 0
 	default:
-		return countHealthyAgentLinks(targetPath, b.sourcePath, agents)
+		return countDeliveredAgentLinks(targetPath, agents) + ssync.SyncedAgentCopies(targetPath, agents)
 	}
-}
-
-// countHealthyAgentLinks leaves out links to files of the user's own.
-func countHealthyAgentLinks(dir, sourcePath string, agents []resource.DiscoveredResource) int {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return 0
-	}
-
-	byName := make(map[string]resource.DiscoveredResource, len(agents))
-	for _, a := range agents {
-		byName[a.FlatName] = a
-	}
-	linked := 0
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		if !strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {
-			continue
-		}
-		if !utils.IsLinkMode(filepath.Join(dir, entry.Name()), entry.Type()) {
-			continue
-		}
-		path := filepath.Join(dir, entry.Name())
-		if _, err := os.Stat(path); err == nil && !ssync.KeepsAgentLink(path, sourcePath, byName[entry.Name()]) {
-			linked++
-		}
-	}
-
-	return linked
 }
 
 // countKeptAgentLinks counts links of the user's own on the names of agents,
