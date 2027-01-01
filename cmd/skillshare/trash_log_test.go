@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"skillshare/internal/config"
@@ -46,6 +47,9 @@ func TestTrashDelete_LogsOperation(t *testing.T) {
 	if got := e.Args["action"]; got != "delete" {
 		t.Errorf("args.action = %v, want delete", got)
 	}
+	if e.Args["kind"] != "skill" || !strings.Contains(formatLogDetail(e, false), "delete skill") {
+		t.Errorf("missing skill kind: %+v", e)
+	}
 	if got := e.Args["name"]; got != "myskill" {
 		t.Errorf("args.name = %v, want myskill", got)
 	}
@@ -78,5 +82,30 @@ func TestTrashDelete_MissingItemLogsError(t *testing.T) {
 	}
 	if got := e.Args["action"]; got != "delete" {
 		t.Errorf("args.action = %v, want delete", got)
+	}
+}
+
+func TestTrashDelete_ProjectSameName(t *testing.T) {
+	root := t.TempDir()
+	for _, base := range []string{trash.ProjectTrashDir(root), trash.ProjectAgentTrashDir(root)} {
+		if _, err := trash.MoveToTrash(t.TempDir(), "same", base); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := trashDelete(modeProject, root, []string{"same"}, kindSkills); err != nil {
+		t.Fatal(err)
+	}
+	if err := trashDelete(modeProject, root, []string{"same"}, kindAll); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := oplog.Read(config.ProjectConfigPath(root), oplog.OpsFile, 0)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("project log = %v, err = %v", entries, err)
+	}
+	for i, want := range []string{"agent", "skill"} {
+		e := entries[i]
+		if e.Args["kind"] != want || !strings.Contains(formatLogDetail(e, false), "delete "+want) {
+			t.Errorf("want %s deletion, got %+v", want, e)
+		}
 	}
 }

@@ -379,30 +379,31 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	return nil
 }
 
-func backupCleanup(mode runMode, cwd, backupDir string, cfg backup.CleanupConfig) error {
+func backupCleanup(mode runMode, cwd, backupDir string, cfg backup.CleanupConfig) (err error) {
 	start := time.Now()
-	logCleanup := func(removed int, freed int64, err error) {
+	var removed int
+	var freed int64
+	defer func() {
 		e := oplog.NewEntry("backup", statusFromErr(err), time.Since(start))
-		e.Args = map[string]any{"action": "cleanup", "removed": removed, "freed": freed}
+		e.Args = map[string]any{"action": "cleanup", "removed": removed, "freed": freed,
+			"summary": fmt.Sprintf("cleanup: removed %d, freed %s", removed, formatBytes(freed)),
+		}
 		if err != nil {
 			e.Message = err.Error()
 		}
 		oplog.WriteWithLimit(backupOplogConfigPath(mode, cwd), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
-	}
+	}()
 
 	backups, err := backup.ListInDir(backupDir)
 	if err != nil {
-		logCleanup(0, 0, err)
 		return err
 	}
 
 	totalSize, err := backup.TotalSizeInDir(backupDir)
 	if err != nil {
-		logCleanup(0, 0, err)
 		return err
 	}
-	removed, freed, err := backup.CleanupWithStatsInDir(backupDir, cfg)
-	logCleanup(removed, freed, err)
+	removed, freed, err = backup.CleanupWithStatsInDir(backupDir, cfg)
 	if err != nil {
 		return err
 	}
