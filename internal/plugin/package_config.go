@@ -309,6 +309,21 @@ var (
 	openCodeLoadWait    = 3 * time.Second
 )
 
+// retryOpenCodeLoad runs update again while OpenCode has not loaded the folder's plugins. The
+// update itself makes OpenCode load them, which takes seconds.
+func retryOpenCodeLoad(ctx context.Context, update func() error) error {
+	err := update()
+	for retry := 0; retry < openCodeLoadRetries && errors.Is(err, errOpenCodeNotLoaded); retry++ {
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(openCodeLoadWait):
+		}
+		err = update()
+	}
+	return err
+}
+
 func (s *Service) applyOpenCode(ctx context.Context, c Change, b Binding) error {
 
 	version, err := s.run(ctx, c.Target, "--version")
@@ -323,17 +338,7 @@ func (s *Service) applyOpenCode(ctx context.Context, c Change, b Binding) error 
 		if key != "plugins" || s.ProjectRoot != "" {
 			return fmt.Errorf("imported package updates require OpenCode v2 global scope")
 		}
-		// The update itself makes OpenCode load the folder's plugins, which takes seconds.
-		_, err := s.run(ctx, c.Target, "plugin", "update", b.ID)
-		for retry := 0; retry < openCodeLoadRetries && errors.Is(err, errOpenCodeNotLoaded); retry++ {
-			select {
-			case <-ctx.Done():
-				return err
-			case <-time.After(openCodeLoadWait):
-			}
-			_, err = s.run(ctx, c.Target, "plugin", "update", b.ID)
-		}
-		return err
+		return s.updateOpenCode(ctx, c.Target, b.ID)
 	}
 	if b.Source != "" && (c.Action == "install" || c.Action == "update") {
 		root := openCodeImportPath(b.ID)

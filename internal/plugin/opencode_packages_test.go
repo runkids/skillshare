@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -223,6 +224,48 @@ func TestOpenCodeImportedUpdateWaitsForOpenCodeToLoadItsPlugins(t *testing.T) {
 				t.Fatalf("err = %v (key %q), updates = %d; want key %q after %d updates", err, key, updates, tt.key, tt.updates)
 			}
 		})
+	}
+}
+
+// OpenCode's shared background server keeps the folder it was started with, so an account's
+// update goes to a server of its own, and that server is gone afterwards.
+func TestOpenCodeAccountUpdateUsesItsOwnServer(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake opencode is a shell script")
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("OPENCODE_PASSWORD", "the user's own")
+	wait := openCodeLoadWait
+	openCodeLoadWait = 0
+	t.Cleanup(func() { openCodeLoadWait = wait })
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	writePluginFile(t, dir, "opencode", `#!/bin/sh
+say() { echo "$* $OPENCODE_CONFIG_DIR" >> "`+log+`"; }
+[ "$1" = --version ] && { echo "opencode v2.7.0"; exit 0; }
+if [ "$1" = serve ]; then
+	say "$@"
+	echo "{\"url\":\"http://127.0.0.1:1/$OPENCODE_SERVER_PASSWORD\"}"
+	cat > /dev/null
+	say stopped
+	exit 0
+fi
+[ "$4" = "http://127.0.0.1:1/$OPENCODE_PASSWORD" ] || { say "wrong server $4"; exit 1; }
+say "$1 $2 $3 $5"
+[ "$(grep -c "^plugin update" "`+log+`")" -gt 1 ] || { echo "Plugin is not configured: $5" >&2; exit 1; }
+`)
+	bin := filepath.Join(dir, "opencode")
+	if err := os.Chmod(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{Accounts: map[string]Account{"opencode-work": {Agent: "opencode", Dir: "/work", CLI: bin}}}
+	if err := s.applyOpenCode(context.Background(), Change{Action: "update", Target: "opencode-work"}, Binding{ID: "demo-pkg"}); err != nil {
+		t.Error(err)
+	}
+	got, _ := os.ReadFile(log)
+	want := "serve --stdio --port 0 /work\nplugin update --server demo-pkg /work\nplugin update --server demo-pkg /work\nstopped /work\n"
+	if string(got) != want {
+		t.Errorf("opencode ran:\n%s\nwant:\n%s", got, want)
 	}
 }
 
