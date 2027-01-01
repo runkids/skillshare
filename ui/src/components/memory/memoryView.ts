@@ -7,6 +7,7 @@ import type {
   MemoryRecap,
 } from '../../api/memory';
 import type { useT } from '../../i18n';
+import { shortenHome } from '../../lib/paths';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { isCurrent } from './noteProperties';
 
@@ -331,6 +332,24 @@ export function memoryErrorMessage(error: unknown, t: ReturnType<typeof useT>): 
   if (log) return t('memory.log.refused', { reason: t(`memory.log.failed.${log}`) });
   return key ? t(key) : instructionsErrorMessage(error, t);
 }
+
+/** What a refused change of the reading guidance says. */
+export const guidanceErrorMessage = (error: unknown, t: ReturnType<typeof useT>) =>
+  error instanceof ApiError && error.code === 'memory_guidance_stale'
+    ? t('memory.guidanceStale')
+    : memoryErrorMessage(error, t);
+
+/** The files a change of the reading guidance could not write, one per line. */
+export const guidanceFailures = (
+  errors: { path: string; error: string; code?: string }[],
+  t: ReturnType<typeof useT>,
+) =>
+  errors
+    .map(
+      ({ path, error, code }) =>
+        `${shortenHome(path)}: ${code === 'memory_guidance_stale' ? t('memory.guidanceStale') : error}`,
+    )
+    .join('\n');
 
 /** What a refused search or brief says. What was typed is not repeated. */
 export const searchErrorMessage = (error: unknown, t: ReturnType<typeof useT>) =>

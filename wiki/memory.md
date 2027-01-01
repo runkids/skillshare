@@ -170,13 +170,13 @@ rejected. A target whose live chain holds blocks of both modes is
 broken/`mixed_modes` (files in `blocks`); naming it with a mode rewrites every
 block it reads that differs. A switched or added block takes along its readers'
 other blocks; a hand-edited one is skipped as `modified`.
-Intact outdated blocks can be updated after review; modified/malformed blocks
-are protected. Non-UTF-8 instruction files are reported as broken/unsupported
-and skipped without rewriting their bytes; instruction files have no size
-cap, and known character limits are review warnings. Guidance paths inside a project are relative to the project root;
+Outdated blocks, also ones hand-edited into the current text, update after
+review. Modified/malformed blocks are protected; only `reset` puts a modified
+one back to its mode's text. Non-UTF-8 files are broken/unsupported and left
+unchanged; instruction files have no size cap, and known character limits are review warnings. Guidance paths inside a project are relative to the project root;
 other folders start with `~/`, and one outside home is
-described by the command that prints it (`folderName`), so a committed file holds no private path. GET reports file-based configuration state,
-never agent reads. Fresh-session read events verify by hand.
+described by the command that prints it (`folderName`), so a committed file holds no private path. GET reports
+configuration in files, never agent reads.
 
 The Memory tab puts the notes first. One line above them says how many targets
 read them; files to decide on show under it. Its **Details** hold

@@ -122,6 +122,10 @@ func Inspect(content, want string) string {
 	switch {
 	case found == nil:
 		return StateUnconfigured
+	case bodyHash(found.body) != found.hash && found.body == wantBody:
+		// Edited into the current text: only the recorded hash is behind, so
+		// an update loses nothing.
+		return StateOutdated
 	case bodyHash(found.body) != found.hash:
 		return StateModified
 	case found.body != wantBody || found.mode != wantMode:
@@ -157,25 +161,38 @@ func applyIn(content, view, want string) (string, error) {
 		scope, mode, body := splitWant(want)
 		return content + eol + renderBlock(scope, mode, body, eol), nil
 	case StateOutdated:
-		scope, mode, body := splitWant(want)
-		lines := strings.Split(content, "\n")
-		blocks, _ := parseBlocks(strings.Split(view, "\n"))
-		for _, b := range blocks {
-			if b.scope != scope {
-				continue
-			}
-			eol := "\n"
-			if strings.HasSuffix(lines[b.start], "\r") {
-				eol = "\r\n"
-			}
-			block := strings.Split(strings.TrimSuffix(renderBlock(scope, mode, body, eol), "\n"), "\n")
-			next := append(append(append([]string{}, lines[:b.start]...), block...), lines[b.end+1:]...)
-			return strings.Join(next, "\n"), nil
-		}
-		return "", fmt.Errorf("memory guidance block not found")
+		return replaceBlock(content, view, want)
 	default:
 		return "", fmt.Errorf("memory guidance block is %s; edit it by hand or remove it first", state)
 	}
+}
+
+// resetIn is applyIn for a block the user agreed to lose their edits in.
+func resetIn(content, view, want string) (string, error) {
+	if Inspect(view, want) == StateModified {
+		return replaceBlock(content, view, want)
+	}
+	return applyIn(content, view, want)
+}
+
+// replaceBlock sets the block of want's scope, found in view as applyIn does.
+func replaceBlock(content, view, want string) (string, error) {
+	scope, mode, body := splitWant(want)
+	lines := strings.Split(content, "\n")
+	blocks, _ := parseBlocks(strings.Split(view, "\n"))
+	for _, b := range blocks {
+		if b.scope != scope {
+			continue
+		}
+		eol := "\n"
+		if strings.HasSuffix(lines[b.start], "\r") {
+			eol = "\r\n"
+		}
+		block := strings.Split(strings.TrimSuffix(renderBlock(scope, mode, body, eol), "\n"), "\n")
+		next := append(append(append([]string{}, lines[:b.start]...), block...), lines[b.end+1:]...)
+		return strings.Join(next, "\n"), nil
+	}
+	return "", fmt.Errorf("memory guidance block not found")
 }
 
 // Mode returns the mode of the scope's block in content, passive when there

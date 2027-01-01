@@ -72,7 +72,7 @@ the review warns you about these tools and any known character limits.
 
 Open **Details** on that line to see every connected target. **Reading path**, on the same line, draws the way from each target’s instruction file through any shared file to the index. The agent opens linked notes as needed.
 
-The connection status describes the guidance files. To verify a read, run the check below. Sync stale shared instructions first. Skillshare skips unreadable files and preserves modified or malformed blocks for manual repair. If a file changes after preview, review it again.
+The connection status describes the guidance files. To verify a read, run the check below. Sync stale shared instructions first. Skillshare skips unreadable files and preserves modified or malformed blocks. To drop the edits in a block you changed, choose **How to fix it** beside it, review the difference and select **Use the standard text**. The file is backed up first. Repair malformed markers by hand. If a file changes after preview, review it again.
 
 A target can read guidance from several files, such as its own and a shared one. If one says to ask and another to save automatically (`mixed_modes`), choose **Resolve** beside it, pick one way, and review the change: every file it reads that says otherwise switches to that way. Switching a shared file later takes the other guidance of its readers along, so the two stay the same.
 
@@ -223,7 +223,8 @@ replacement warnings in [Share one AGENTS.md across your tools](./sharing-instru
 ![English shared instructions page with connected tools](/img/memory-agents-demo.png)
 
 Keep the scope and hash markers intact. Manually changing the generated block's
-body marks it as modified; a later connection review will preserve it.
+body marks it as modified; a later connection review will preserve it. An edit that
+matches the current text, such as a renamed index, shows as an update instead.
 
 ## Find a lesson and pass on unfinished work
 
