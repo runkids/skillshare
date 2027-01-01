@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: 하려는 작업에 맞는 skillshare 명령어를 찾고, init과 sync부터 mcp, hooks, plugin, extras까지 모든 명령어를 분류별로 확인합니다.
 ---
 
 # Commands
@@ -20,8 +21,10 @@ sidebar_position: 1
 | 커뮤니티 skill 검색하기 | [`search`](./search.md) |
 | 설치된 skill 업데이트하기 | [`check`](./check.md) 후 [`update`](./update.md) |
 | skill을 제거하지 않고 임시로 숨기기 | [`enable` / `disable`](./enable.md) |
+| 설치된 skill을 폴더로 옮기기 | [`move`](/docs/reference/commands/move) |
 | git으로 변경사항 저장 또는 동기화하기 | [`commit`](./commit.md) / [`push`](./push.md) / [`pull`](./pull.md) |
 | 모든 도구에 대해 MCP 서버를 한 번에 설정하기 | [`mcp`](./mcp.md) |
+| 여러 도구의 네이티브 hooks 관리하기 | [`hooks`](./hooks.md) |
 | 지원되는 도구 전반에서 완전한 plugin 관리하기 | [`plugin`](./plugin.md) |
 | skill이 아닌 리소스(rules, commands) 관리하기 | [`extras`](./extras.md) |
 | 단일 파일 `.md` agent 관리하기 | 대부분의 명령어는 `agents`를, `install`, `enable`, `disable`은 `--kind agent`를 사용합니다 — [Agents](/docs/understand/agents) 참고 |
@@ -37,8 +40,9 @@ sidebar_position: 1
 | 카테고리 | 명령어 |
 |----------|----------|
 | **Core** | `init`, `install`, `uninstall`, `link`, `unlink`, `list`, `search`, `sync`, `status` |
-| **Skill Management** | `new`, `check`, `update`, `upgrade`, `enable`, `disable` |
+| **Skill Management** | `new`, `check`, `update`, `upgrade`, `enable`, `disable`, `move` |
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
+| **Hooks** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`, `blocked`) |
 | **Plugin Management** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
 | **Target Management** | `target`, `run`, `project`, `diff` |
 | **Extras Management** | `extras` (`init`, `list`, `remove`, `collect`) |
@@ -71,6 +75,7 @@ sidebar_position: 1
 | [updates](/docs/reference/commands/updates) | 자동 버전 확인과 업데이트 알림 제어 |
 | [upgrade](./upgrade.md) | CLI 또는 built-in skill 업그레이드 |
 | [enable / disable](./enable.md) | skill을 임시로 활성화/비활성화 |
+| [move](/docs/reference/commands/move) | 설치 기록을 유지한 채 설치된 skill이나 폴더 이동 |
 
 ## Target Management
 
@@ -87,7 +92,7 @@ sidebar_position: 1
 |---------|-------------|
 | [extras](./extras.md) | skill이 아닌 리소스(rules, commands, prompts) 관리 |
 
-## MCP and Plugins
+## MCP, Hooks and Plugins
 
 | 명령어 | 설명 |
 |---------|-------------|

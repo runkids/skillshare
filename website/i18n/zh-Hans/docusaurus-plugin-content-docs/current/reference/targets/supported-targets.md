@@ -72,7 +72,6 @@ skillshare 提供 **88 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
   <a className="target-badge" href="#target-muse">Muse Code</a>
-  <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
   <a className="target-badge" href="#target-ona">Ona</a>
@@ -102,6 +101,7 @@ skillshare 提供 **88 个内置 target**，其中包括共享的 Universal targ
   <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
+  <a className="target-badge" href="#target-xum">Xum</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
   <a className="target-badge" href="#target-zed">Zed</a>
   <a className="target-badge" href="#target-zencoder">Zencoder</a>
@@ -172,7 +172,6 @@ skillshare 提供 **88 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
 <tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
-<tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
 <tr id="target-ona"><td>ona</td><td>—</td><td><code>.ona/skills</code></td></tr>
@@ -202,6 +201,7 @@ skillshare 提供 **88 个内置 target**，其中包括共享的 Universal targ
 <tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
+<tr id="target-xum"><td>xum</td><td><code>&#126;/.xum/skills</code></td><td><code>.xum/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
 <tr id="target-zed"><td>zed</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-zencoder"><td>zencoder</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -315,6 +315,10 @@ JCode 还会读取全局的 `~/.agents/skills`，以及项目中的 `.agents/ski
 
 Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是共享的 `.agents/skills`。Muse 还会读取全局的 `~/.agents/skills`、`~/.claude/skills` 和 `~/.codex/skills`，以及项目中的 `.claude/skills` 和 `.codex/skills`，因此重叠检查按此处理；Muse 的一项偏好设置可以关闭 `~/.claude` 和 `~/.codex` 文件夹。它的 skills 和 agents 会随 `XDG_CONFIG_HOME` 移动，与它的 MCP server 相同（参见[位于 `~/.config` 下的 Target](#targets-under-config) 和 [`skillshare mcp`](../commands/mcp.md)）；skillshare 扫描 Codex 文件夹时不会跟随 `CODEX_HOME`。如需第二个 Muse 主目录，请添加一个 target，设置 `agent: muse`，并让 `config_dir` 指向该 Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录（参见[某个 Agent 的另一个账号](configuration.md#agent-config-dir)）；它支持 skills、agents、MCP server 和 hooks，若把 `data_dir` 设为该 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹，也支持 plugin。请在 `XDG_CONFIG_HOME` 不是该主目录的 shell 中运行 skillshare，否则普通的 `muse` target 也会随之移到那里。Muse 的 hooks 参见 [`skillshare hooks`](../commands/hooks.md#native-destinations)；Muse 的 plugins 仅限 global 模式，参见 [`skillshare plugin`](../commands/plugin.md)。参见 [Muse Code 的扩展指南](https://dev.meta.ai/docs/muse-code/extending)。
 
+## Xum
+
+Xum 在 0.28.3 之前叫 Mux。它第一次启动时会把 `~/.mux` 移到 `~/.xum`，但只在 `~/.xum` 还不存在时才会这样做。因此，当你有 `~/.mux` 而没有 `~/.xum` 时，`xum` target 会使用 `~/.mux/skills`。已有的 `mux` target 可以继续使用；列出 `mux` 的项目也会保留 `.mux/skills` 文件夹，Xum 仍会读取它。
+
 ## 位于 `~/.config` 下的 Target {#targets-under-config}
 
 某些工具在 `XDG_CONFIG_HOME` 设为绝对路径时，会把自己的 `~/.config` 文件夹移到 `$XDG_CONFIG_HOME`。对于这些 target，skillshare 会让 skills、agents、指示文件和扫描的文件夹随之移动：
@@ -382,6 +386,7 @@ Muse Code 没有自己的项目 skills 文件夹，因此它的项目 target 是
 | `kimi-cli` | `kimi` | 带 CLI 后缀 |
 | `kiro-cli` | `kiro` | 带 CLI 后缀 |
 | `mistral-vibe` | `vibe` | 完整产品名称 |
+| `mux` | `xum` | 旧名称 |
 | `oh-my-pi` | `omp` | 完整产品名称 |
 | `purecode-ai` | `purecode` | 带连字符的变体 |
 | `qwen-code` | `qwen` | 带 code 后缀 |

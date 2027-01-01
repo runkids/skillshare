@@ -488,7 +488,7 @@ func AlsoScansGlobal(name string) []string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		if len(spec.AlsoScans.Global) == 0 {
@@ -510,7 +510,7 @@ func AlsoScansProject(name string) []string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		if len(spec.AlsoScans.Project) == 0 {
@@ -533,7 +533,7 @@ func LoadsOneSkillPerName(name string) bool {
 		return false
 	}
 	for _, spec := range specs {
-		if spec.Name == name {
+		if targetSpecMatchesName(spec, name) {
 			return spec.OneSkillPerName
 		}
 	}
@@ -555,7 +555,7 @@ func AlsoScansDisabledBy(name string, isProject bool) map[string][]string {
 		return nil
 	}
 	for _, spec := range specs {
-		if spec.Name != name {
+		if !targetSpecMatchesName(spec, name) {
 			continue
 		}
 		raw := spec.AlsoScans.Global
@@ -714,15 +714,12 @@ func roamDetectDir(goos, fallback string) string {
 // default path moves into also_scans (or back), and when the user has pinned
 // the target to a different path in their config.
 func RuntimeScanPaths(name string, isProject bool) []string {
-	var scans []string
-	var primary string
+	scans, defaults := AlsoScansGlobal(name), DefaultTargets()
 	if isProject {
-		scans = AlsoScansProject(name)
-		primary = ProjectTargets()[name].Path
-	} else {
-		scans = AlsoScansGlobal(name)
-		primary = DefaultTargets()[name].Path
+		scans, defaults = AlsoScansProject(name), ProjectTargets()
 	}
+	builtin, _ := builtinTarget(defaults, name)
+	primary := builtin.Path
 	off := make(map[string]bool)
 	for _, s := range ScansTurnedOff(name, isProject) {
 		off[s.Path] = true
@@ -800,8 +797,8 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			if primary := ProjectTargets()[agent].Path; primary != "" {
 				candidatePaths = append(candidatePaths, primary)
 			}
-		} else if primary := ProjectTargets()[name].Path; primary != "" {
-			candidatePaths = append(candidatePaths, primary)
+		} else if builtin, ok := builtinTarget(ProjectTargets(), name); ok {
+			candidatePaths = append(candidatePaths, builtin.Path)
 		}
 	} else {
 		if isAccount {
@@ -813,8 +810,8 @@ func TargetScanPaths(name string, target TargetConfig, isProject bool) []string 
 			}
 		} else {
 			candidatePaths = append(candidatePaths, AlsoScansGlobal(agent)...)
-			if primary := DefaultTargets()[name].Path; primary != "" {
-				candidatePaths = append(candidatePaths, primary)
+			if builtin, ok := builtinTarget(DefaultTargets(), name); ok {
+				candidatePaths = append(candidatePaths, builtin.Path)
 			}
 		}
 	}
@@ -877,6 +874,12 @@ func LookupProjectTarget(name string) (TargetConfig, bool) {
 		return target, true
 	}
 
+	// A project saved under Xum's old name keeps the folder its skills are in, which Xum
+	// still reads: moving it would leave the old copies there.
+	if name == "mux" {
+		return TargetConfig{Path: normalizeTargetPath(".mux/skills")}, true
+	}
+
 	// Fallback: check aliases (backward compat — remove once safe)
 	specs, err := loadTargetSpecs()
 	if err != nil {
@@ -892,8 +895,16 @@ func LookupProjectTarget(name string) (TargetConfig, bool) {
 
 // LookupGlobalTarget returns the known global target config for a name.
 func LookupGlobalTarget(name string) (TargetConfig, bool) {
-	targets := DefaultTargets()
-	target, ok := targets[name]
+	return builtinTarget(DefaultTargets(), name)
+}
+
+// builtinTarget finds name in the built-in defaults, by alias when it is not there itself.
+func builtinTarget(defaults map[string]TargetConfig, name string) (TargetConfig, bool) {
+	if target, ok := defaults[name]; ok {
+		return target, true
+	}
+	spec, _ := globalSpec(name)
+	target, ok := defaults[spec.Name]
 	return target, ok
 }
 
@@ -1317,6 +1328,16 @@ func toolMove(name string) func(string) string {
 		if os.Getenv("FORGE_CONFIG") == "" && dirExists(normalizeTargetPath("~/forge")) {
 			return func(path string) string {
 				return strings.Replace(path, "~/.forge/", "~/forge/", 1)
+			}
+		}
+		return nil
+	}
+	if name == "xum" {
+		// Xum moves ~/.mux to ~/.xum on its first start, but leaves ~/.mux alone when ~/.xum
+		// already exists. Creating it before then would hide the user's current settings.
+		if dirExists(normalizeTargetPath("~/.mux")) && !dirExists(normalizeTargetPath("~/.xum")) {
+			return func(path string) string {
+				return strings.Replace(path, "~/.xum/", "~/.mux/", 1)
 			}
 		}
 		return nil

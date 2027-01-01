@@ -2217,6 +2217,7 @@
   "targets.add.name": "Nama",
   "targets.add.nameHint": "Nama yang Anda pakai di CLI",
   "targets.add.nameTaken": "Target dengan nama ini sudah ada.",
+  "targets.add.nameInvalid": "Awali dengan huruf (a–z), lalu gunakan hanya huruf, angka, - dan _.",
   "targets.add.customAgentsHint": "Kosongkan jika alat tidak punya agent",
   "targets.add.optional": "Opsional",
   "targets.add.instructionsFile": "File AGENTS.md",

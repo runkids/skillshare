@@ -785,6 +785,57 @@ func TestForgeCodeExplicitHome(t *testing.T) {
 	}
 }
 
+func TestXumHome(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		dirs []string
+		want string
+	}{
+		{"fresh", nil, ".xum"},
+		{"not renamed yet", []string{".mux"}, ".mux"},
+		{"renamed", []string{".xum"}, ".xum"},
+		{"both", []string{".mux", ".xum"}, ".xum"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			setHome(t, home)
+			for _, dir := range tc.dirs {
+				if err := os.Mkdir(filepath.Join(home, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, name := range []string{"xum", "mux"} {
+				target, _ := LookupGlobalTarget(name)
+				if want := filepath.Join(home, tc.want, "skills"); target.Path != want {
+					t.Errorf("%s skills = %q, want %q", name, target.Path, want)
+				}
+			}
+		})
+	}
+}
+
+func TestLookupProjectTarget_MuxKeepsItsFolder(t *testing.T) {
+	// Checks across scopes look the tool up as xum.
+	if !slices.Contains(RuntimeScanPaths("xum", true), filepath.Join(".mux", "skills")) {
+		t.Error("xum should also read a project's .mux/skills")
+	}
+	// The old name reads what the tool reads.
+	for _, project := range []bool{false, true} {
+		want := RuntimeScanPaths("xum", project)
+		if got := RuntimeScanPaths("mux", project); !slices.Equal(got, want) {
+			t.Errorf("RuntimeScanPaths(mux, %v) = %q, want %q", project, got, want)
+		}
+		if got := TargetScanPaths("mux", TargetConfig{}, project); !slices.Equal(got, TargetScanPaths("xum", TargetConfig{}, project)) {
+			t.Errorf("TargetScanPaths(mux, %v) = %q", project, got)
+		}
+	}
+	for name, want := range map[string]string{"mux": ".mux", "xum": ".xum"} {
+		if target, ok := LookupProjectTarget(name); !ok || target.Path != filepath.Join(want, "skills") {
+			t.Errorf("%s = %+v, want %s/skills", name, target, want)
+		}
+	}
+}
+
 func TestFreebuffPaths(t *testing.T) {
 	if target, ok := LookupProjectTarget("codebuff"); !ok || target.Path != filepath.Join(".agents", "skills") {
 		t.Errorf("codebuff project alias = %+v", target)

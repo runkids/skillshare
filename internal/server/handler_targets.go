@@ -15,6 +15,7 @@ import (
 	"skillshare/internal/plugin"
 	ssync "skillshare/internal/sync"
 	"skillshare/internal/targetsummary"
+	"skillshare/internal/validate"
 )
 
 type targetItem struct {
@@ -274,13 +275,17 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
 	}
+	if err := validate.TargetName(body.Name); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid target name: "+err.Error())
+		return
+	}
 
 	if body.Agent != "" || body.ConfigDir != "" {
 		if s.IsProjectMode() {
 			writeError(w, http.StatusBadRequest, "a project has no Agent config directory to add")
 			return
 		}
-		if _, exists := s.cfg.Targets[body.Name]; exists {
+		if _, exists := s.cfg.Targets[config.ResolveTargetKey(s.cfg.Targets, body.Name)]; exists {
 			writeError(w, http.StatusConflict, "target already exists: "+body.Name)
 			return
 		}
@@ -318,7 +323,7 @@ func (s *Server) handleAddTarget(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if _, exists := s.cfg.Targets[body.Name]; exists {
+	if _, exists := s.cfg.Targets[config.ResolveTargetKey(s.cfg.Targets, body.Name)]; exists {
 		writeError(w, http.StatusConflict, "target already exists: "+body.Name)
 		return
 	}

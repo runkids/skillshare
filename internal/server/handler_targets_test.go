@@ -78,6 +78,41 @@ func TestHandleAddTarget_Success(t *testing.T) {
 	}
 }
 
+func TestHandleAddTarget_RejectsNamesTheCLIRejects(t *testing.T) {
+	s, _ := newTestServer(t)
+	for _, body := range []string{
+		`{"name":"-work","path":"/tmp/work/skills"}`,
+		`{"name":"-work","agent":"claude","configDir":"/tmp/.claude-work"}`,
+	} {
+		rr := serve(t, s, http.MethodPost, "/api/targets", body)
+		if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), "must start with a letter") {
+			t.Errorf("%s: %d %s", body, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+// A target saved under a tool's old name is that tool: adding it again would sync to the
+// same folder twice.
+func TestTargets_OldNameCountsAsTheTool(t *testing.T) {
+	s, _ := newTestServerWithTargets(t, map[string]string{"mux": filepath.Join(t.TempDir(), "skills")})
+	rr := serve(t, s, http.MethodGet, "/api/config/available-targets", "")
+	var resp struct {
+		Targets []struct {
+			Name      string `json:"name"`
+			Installed bool   `json:"installed"`
+		} `json:"targets"`
+	}
+	json.Unmarshal(rr.Body.Bytes(), &resp)
+	for _, item := range resp.Targets {
+		if item.Name == "xum" && !item.Installed {
+			t.Error("xum should be installed when mux is configured")
+		}
+	}
+	if rr := serve(t, s, http.MethodPost, "/api/targets", `{"name":"xum","path":"/tmp/xum/skills"}`); rr.Code != http.StatusConflict {
+		t.Errorf("add xum: %d %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestHandleAddTarget_SavesInstructionFile(t *testing.T) {
 	s, _ := newTestServer(t)
 	body := `{"name":"myagent","path":"/tmp/myagent/skills","instructions":{"path":"~/.myagent/AGENTS.md","import":true}}`

@@ -2217,6 +2217,7 @@
   "targets.add.name": "名前",
   "targets.add.nameHint": "CLI で使う名前です",
   "targets.add.nameTaken": "この名前のターゲットは既にあります。",
+  "targets.add.nameInvalid": "先頭は英字にし、その後は英数字、-、_ だけを使ってください。",
   "targets.add.customAgentsHint": "ツールに agents がなければ空のままにします",
   "targets.add.optional": "任意",
   "targets.add.instructionsFile": "AGENTS.md ファイル",

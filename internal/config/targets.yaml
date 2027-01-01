@@ -679,10 +679,6 @@ targets:
       - {global: "~/.codex/skills", project: ".codex/skills"}
     instructions:
       project: "AGENTS.md"
-  - name: mux
-    skills:
-      global: "~/.mux/skills"
-      project: ".mux/skills"
   - name: neovate
     # Source: https://github.com/neovateai/neovate-code (README.md) (checked 2027-01-01)
     command: neovate
@@ -946,6 +942,18 @@ targets:
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/codex/skills"
       project: ".codex/skills"
+  - name: xum
+    # Mux before 0.28.3. It moves ~/.mux to ~/.xum on its first start and
+    # still reads a project's .mux/skills; toolMove and LookupProjectTarget keep both working.
+    # Source: https://github.com/coder/xum (docs/reference/mux-compatibility.mdx,
+    # docs/agents/agent-skills.mdx) (checked 2027-01-01)
+    skills:
+      global: "~/.xum/skills"
+      project: ".xum/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+      - {project: ".mux/skills"}
+    aliases: [mux]
   - name: zcode
     # Source: https://github.com/zai-org/ZCode (README.md) (checked 2027-01-01)
     command: zcode

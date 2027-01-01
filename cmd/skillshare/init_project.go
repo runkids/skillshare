@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -443,7 +444,9 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 	// Filter out targets whose path is already covered
 	var newTargets []detectedProjectTarget
 	for _, d := range detected {
-		if !existingPaths[filepath.FromSlash(d.path)] {
+		key := cfg.ResolveTargetKey(d.name) // a tool saved under its old name can have another path
+		configured := slices.ContainsFunc(cfg.Targets, func(t config.ProjectTargetEntry) bool { return t.Name == key })
+		if !configured && !existingPaths[filepath.FromSlash(d.path)] {
 			newTargets = append(newTargets, d)
 		}
 	}

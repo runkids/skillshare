@@ -2217,6 +2217,7 @@
   "targets.add.name": "Name",
   "targets.add.nameHint": "The name you use in the CLI",
   "targets.add.nameTaken": "A target with this name already exists.",
+  "targets.add.nameInvalid": "Start with a letter (a–z), then use only letters, numbers, - and _.",
   "targets.add.customAgentsHint": "Leave empty if the tool has no agents",
   "targets.add.optional": "Optional",
   "targets.add.instructionsFile": "AGENTS.md file",
