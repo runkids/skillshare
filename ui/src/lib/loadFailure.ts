@@ -32,9 +32,11 @@ export function canReload(): boolean {
  */
 export async function reloadOnce(reload = () => window.location.reload()): Promise<boolean> {
   try {
+    // Not a GET: the service worker would answer that from its cache when the server is down.
     const page = await fetch(window.location.href, {
+      method: 'HEAD',
       cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(2000),
     });
     if (!page.ok) return false;
     sessionStorage.setItem(RELOADED, build());

@@ -29,6 +29,11 @@ it('reloads a build once', async () => {
   expect(canReload()).toBe(true);
   expect(await reloadOnce(reload)).toBe(true);
   expect(reload).toHaveBeenCalledOnce();
+  // The service worker answers a GET from its cache, server or not.
+  expect(fetch).toHaveBeenCalledWith(
+    window.location.href,
+    expect.objectContaining({ method: 'HEAD' }),
+  );
   expect(canReload()).toBe(false);
 });
 
