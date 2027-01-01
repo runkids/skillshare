@@ -134,10 +134,9 @@ skillshare sync
 # git이 초기화되어 있다면
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# 또는 백업에서 복원
-skillshare restore <target>
 ```
+
+`skillshare restore`로는 파일을 되돌릴 수 없습니다. restore는 source가 아니라 Target 폴더에 쓰며, symlink 모드의 Target은 링크일 뿐이라 `backup`이 아무것도 저장하지 않기 때문입니다. 이런 삭제로부터 source를 지켜 주는 것은 Git뿐입니다. trash에는 skillshare가 직접 제거한 것(예: `uninstall`, `update --prune`)만 남고, 손으로 또는 링크를 통해 삭제한 것은 남지 않습니다.
 
 **Prevention:** 수동 삭제 대신 `skillshare target remove`를 사용하세요.
 

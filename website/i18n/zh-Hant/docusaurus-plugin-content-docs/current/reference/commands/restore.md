@@ -48,7 +48,7 @@ flowchart TD
 | `--from, -f <timestamp>` | Restore from specific backup |
 | `--force` | Overwrite without confirmation |
 | `--yes, -y` | 不詢問，直接還原從其他資料夾建立的備份（見[其他資料夾的備份](#other-folder)） |
-| `--dry-run, -n` | Preview without making changes |
+| `--dry-run, -n` | 預覽還原內容，不會變更檔案，也無需加上 `--force` |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
 
 `restore` 也接受一個位置參數（positional kind argument）：`skillshare restore agents claude` 會還原 `claude` target 的 agent 備份。
@@ -105,7 +105,7 @@ skillshare sync              # Recreate symlinks for synced skills
 每個備份都會記錄它是從哪個資料夾建立的。如果 target 現在指向另一個資料夾，例如路徑改了，或同一個名稱被用在另一個專案，`restore` 會顯示兩個資料夾，並在取代之前詢問。`--force` 不會回答這個問題，`--yes` 才會；沒有終端機的腳本需要加上它。
 
 ```bash
-skillshare restore claude --force --dry-run # 顯示兩個資料夾，不詢問
+skillshare restore claude --dry-run # 顯示兩個資料夾，不詢問
 skillshare restore claude --force --yes     # 還原到新資料夾
 ```
 
@@ -115,11 +115,13 @@ skillshare restore claude --force --yes     # 還原到新資料夾
 
 ### 意外刪除
 
-如果你不小心刪除了某個 skill：
+如果你不小心刪除了某個只存在於 target 資料夾中的 skill：
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
+
+在 `merge` 模式下，同步的 skill 只是一個連結，所以備份中沒有它：請用 Git 復原；如果執行過 `skillshare uninstall`，則從 [trash](/docs/reference/commands/trash) 還原。在 `copy` 模式下，備份保存了一份副本，`restore` 會把它放回 target，而不是 source。
 
 ### 復原變更
 

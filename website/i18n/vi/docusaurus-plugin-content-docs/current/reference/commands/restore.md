@@ -49,7 +49,7 @@ Nếu việc hoán đổi thất bại, restore cố gắng đặt bản gốc t
 | `--from, -f <timestamp>` | Restore từ backup cụ thể |
 | `--force` | Ghi đè mà không xác nhận |
 | `--yes, -y` | Restore backup được tạo từ thư mục khác mà không hỏi (xem [Backup từ thư mục khác](#other-folder)) |
-| `--dry-run, -n` | Xem trước mà không thay đổi |
+| `--dry-run, -n` | Xem trước mà không thay đổi; không cần `--force` |
 | `--no-tui` | Bỏ qua TUI tương tác, hiển thị danh sách backup thay vào đó |
 
 `restore` cũng chấp nhận một đối số loại ở vị trí: `skillshare restore agents claude` restore backup agent cho target `claude`.
@@ -106,7 +106,7 @@ Các file cục bộ đã restore là file thông thường, và các liên kế
 Mỗi backup ghi lại thư mục nó được tạo từ. Khi target giờ trỏ tới một thư mục khác, ví dụ vì đường dẫn của nó đã đổi hoặc tên của nó được dùng lại cho dự án khác, `restore` hiển thị cả hai thư mục và hỏi trước khi thay thế bất cứ thứ gì. `--force` không trả lời câu hỏi này; `--yes` thì có, và các script không có terminal cần nó.
 
 ```bash
-skillshare restore claude --force --dry-run # Hiển thị cả hai thư mục mà không hỏi
+skillshare restore claude --dry-run # Hiển thị cả hai thư mục mà không hỏi
 skillshare restore claude --force --yes     # Restore vào thư mục mới
 ```
 
@@ -116,11 +116,13 @@ Một dự án được di chuyển hoặc đổi tên cùng với thư mục `.
 
 ### Xóa vô tình {#accidental-deletion}
 
-Nếu bạn vô tình xóa một skill:
+Nếu bạn vô tình xóa một skill chỉ có trong thư mục target:
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
+
+Ở chế độ `merge`, skill đã sync chỉ là một liên kết nên backup không chứa nó: hãy khôi phục bằng Git, hoặc từ [trash](/docs/reference/commands/trash) nếu bạn đã chạy `skillshare uninstall`. Ở chế độ `copy`, backup giữ một bản sao, và `restore` đặt nó lại vào target, không phải vào source.
 
 ### Hoàn lại thay đổi {#reverting-changes}
 

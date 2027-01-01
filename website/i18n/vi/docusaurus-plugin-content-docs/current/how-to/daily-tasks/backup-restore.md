@@ -139,14 +139,11 @@ Xem [Backups & Dung lượng đĩa](/docs/reference/commands/backup#backups--dis
 ### Vô tình xóa một skill qua symlink
 
 ```bash
-# Nếu git đã được khởi tạo (khuyến nghị)
 cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
-
-# Hoặc restore từ backup
-skillshare restore claude
-skillshare sync
 ```
+
+`skillshare restore` không khôi phục được skill này: lệnh này ghi vào thư mục target chứ không phải source, và backup không chứa các liên kết tới skill đã sync. Chỉ Git bảo vệ được source trong trường hợp này; [trash](/docs/reference/commands/trash) giữ những gì chính skillshare gỡ đi (ví dụ `uninstall` hoặc `update --prune`), không giữ những gì bạn xóa bằng tay hoặc qua một liên kết.
 
 ### Làm rối chế độ sync
 
