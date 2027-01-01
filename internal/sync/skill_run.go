@@ -95,13 +95,15 @@ func (res *SkillTargetResult) addLinkWarnings(warnings ...string) {
 
 // Keep the manifest read, copies and orphan cleanup in one transaction across
 // processes. A source link is replaced, so key that case by its own location.
-func lockCopyTarget(path, source string) (func(), error) {
+// Where the lock cannot be created, as in a sandbox that only allows writes
+// below the project, the sync goes on and the returned warning says so.
+func lockCopyTarget(path, source string) (unlock func(), warning string, err error) {
 	dir := filepath.Join(config.StateDir(), "sync")
 	if !filepath.IsAbs(dir) {
-		return nil, fmt.Errorf("cannot lock copy target without an absolute state directory")
+		return func() {}, copyNotLocked(errors.New("the state directory is not an absolute path")), nil
 	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
-		return nil, err
+		return func() {}, copyNotLocked(err), nil
 	}
 	path = filepath.Clean(ResolveTargetRoot(path, source))
 	key := filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
@@ -111,12 +113,16 @@ func lockCopyTarget(path, source string) (func(), error) {
 	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)
 	if !ok || err != nil {
 		_ = lock.Close()
-		if err == nil {
-			err = ctx.Err()
+		if err != nil && ctx.Err() == nil {
+			return func() {}, copyNotLocked(err), nil
 		}
-		return nil, fmt.Errorf("lock copy target %s: %w", path, err)
+		return nil, "", fmt.Errorf("lock copy target %s: %w", path, ctx.Err())
 	}
-	return func() { _ = lock.Close() }, nil
+	return func() { _ = lock.Close() }, "", nil
+}
+
+func copyNotLocked(err error) string {
+	return fmt.Sprintf("this copy is not protected from another sync that runs at the same time: %v", err)
 }
 
 // SyncSkillTarget links, copies, or symlinks skills into one target, then
@@ -138,12 +144,15 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 	}
 
 	if t.Mode == "copy" && sc.IsEnabled() && !opts.DryRun {
-		unlock, err := lockCopyTarget(sc.Path, opts.Source)
+		unlock, warning, err := lockCopyTarget(sc.Path, opts.Source)
 		if err != nil {
 			res.Err = err
 			return res
 		}
 		defer unlock()
+		if warning != "" {
+			res.Warnings = append(res.Warnings, res.Name+": "+warning)
+		}
 	}
 
 	for _, skill := range skills {
