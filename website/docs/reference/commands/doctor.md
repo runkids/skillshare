@@ -119,7 +119,7 @@ Version
 
 | Check | What It Verifies |
 |-------|-----------------|
-| Config | Config file exists and is valid |
+| Config | Config file exists and is valid. Settings `skillshare sync` refuses (an unknown mode or target naming, a missing path, a target folder that is the source folder itself, and so on) make this row an error that names each problem; `--json` reports them as `config_sync`. A target whose folder is the source folder is also an error on its target row, as `sync` refuses it |
 | Source | Source directory exists and is readable |
 | Agents | Agents source directory exists (if configured) and is readable |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |
