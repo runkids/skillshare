@@ -42,7 +42,7 @@ Next
 
 에이전트 변형이 모호하면 진단과 함께 `(skill selection)` 건너뛰기 행이 표시됩니다. `include`/`exclude` 또는 소스의 대상 재정의로 원하는 변형을 선택하세요. 이 행은 선택을 건너뛴 이유를 설명하며 sync로 적용할 변경 사항이 아닙니다.
 
-`(empty source folder)` 건너뛰기 행은 안에 아무것도 없는 source 폴더와, 그 폴더의 skill, agent 또는 extras 파일 중 `sync`가 target에 유지하는 개수를 알려 줍니다. 예를 들어 그 폴더의 드라이브가 연결되지 않은 경우입니다. [빈 source 폴더](../targets/configuration.md#empty-source-folders)를 참고하세요. `(unreadable source folder)` 행은 권한 등의 이유로 읽을 수 없는 폴더에 대해 같은 내용을 알려 줍니다.
+`(empty source folder)` 건너뛰기 행은 안에 아무것도 없는 source 폴더와, 그 폴더의 skill, agent 또는 extras 파일 중 `sync`가 target에 유지하는 개수를 알려 줍니다. 예를 들어 그 폴더의 드라이브가 연결되지 않은 경우입니다. [빈 source 폴더](../targets/configuration.md#empty-source-folders)를 참고하세요. `(unreadable source folder)` 행은 권한 등의 이유로 읽을 수 없는 폴더에 대해 같은 내용을 알려 줍니다. `(missing source folder)` 행은 프로젝트를 옮긴 경우처럼 extras 복사본이 온 폴더가 더 이상 없을 때 그 폴더를 알려 줍니다. `sync extras --force`가 그 복사본을 제거합니다.
 
 `(agent extension)` 건너뛰기 행은 폴더가 삭제된 경우처럼 target의 agent용 [extension](./extras.md#extension-transforms)을 불러올 수 없다는 뜻입니다. 불러올 수 있을 때까지 이 agent들의 `sync`는 실패하므로 변경 사항이 표시되지 않습니다. extension이 변환하는 agent는 변환된 파일 이름으로 표시됩니다. `--json`에서는 `source`에 원본 파일 이름이 들어갑니다.
 

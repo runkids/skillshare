@@ -201,8 +201,13 @@ func (t *copyTracker) recordRelative(sourceDir string) {
 		return
 	}
 	rel = filepath.ToSlash(rel)
+	checked := make(map[string]bool)
 	for _, dir := range t.m.SourceDirs {
-		if t.m.RelativeDirs[dir] == rel || !sameExtraSource(dir, sourceDir) {
+		if checked[dir] || t.m.RelativeDirs[dir] == rel {
+			continue
+		}
+		checked[dir] = true
+		if !sameExtraSource(dir, sourceDir) {
 			continue
 		}
 		if t.m.RelativeDirs == nil {
