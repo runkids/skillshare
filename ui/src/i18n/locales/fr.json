@@ -3207,6 +3207,8 @@
   "hubs.browse.allTags": "Toutes",
   "plugins.roamChoose": "Choisir les plugins à activer",
   "plugins.roamSwitchError": "Source installée. Vérifiez l’activation des plugins dans Pi Roam.",
+  "plugins.roamNotRunning": "Pi Roam est installé, mais n’est pas en cours d’exécution. Démarrez Pi Roam, puis réessayez.",
+  "plugins.roamStopped": "À l’arrêt",
   "plugins.roamAddHelp": "Pi Roam installe toute la source. Les plugins non sélectionnés peuvent s’exécuter avant leur désactivation. Le code serveur peut accéder à toutes les données de l’instance par défaut.",
   "plugins.roamRequires": "Sélectionnez les plugins requis ou activez les dépendances dans Pi Roam au préalable.",
   "plugins.roamInvalid": "Saisissez owner/repo, une URL HTTPS ou git: sans identifiants, un paquet npm: ou le chemin absolu d’un dossier.",

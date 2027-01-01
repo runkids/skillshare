@@ -3207,6 +3207,8 @@
   "hubs.browse.allTags": "전체",
   "plugins.roamChoose": "활성화할 플러그인 선택",
   "plugins.roamSwitchError": "소스가 설치되었습니다. Pi Roam에서 플러그인 활성화 상태를 확인하세요.",
+  "plugins.roamNotRunning": "Pi Roam이 설치되어 있지만 실행 중이 아닙니다. Pi Roam을 시작한 뒤 다시 시도하세요.",
+  "plugins.roamStopped": "실행 중 아님",
   "plugins.roamAddHelp": "Pi Roam은 소스 전체를 설치합니다. 선택하지 않은 플러그인도 꺼지기 전에 실행될 수 있습니다. 서버 코드는 기본 인스턴스의 모든 데이터에 접근할 수 있습니다.",
   "plugins.roamRequires": "필수 플러그인을 선택하거나 먼저 Pi Roam에서 종속 항목을 활성화하세요.",
   "plugins.roamInvalid": "owner/repo, 인증 정보가 없는 HTTPS 또는 git: URL, npm: 패키지 또는 절대 폴더 경로를 입력하세요.",

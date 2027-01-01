@@ -3207,6 +3207,8 @@
   "hubs.browse.allTags": "全部",
   "plugins.roamChoose": "選擇要啟用的外掛",
   "plugins.roamSwitchError": "來源已安裝，請在 Pi Roam 確認外掛的啟用狀態。",
+  "plugins.roamNotRunning": "Pi Roam 已安裝，但沒有在執行。請先啟動 Pi Roam，再重試。",
+  "plugins.roamStopped": "沒有在執行",
   "plugins.roamAddHelp": "Pi Roam 會安裝整個來源。未勾選的外掛可能在關閉前先執行。伺服器程式碼可存取預設實例的所有資料。",
   "plugins.roamRequires": "請一併勾選相依外掛，或先在 Pi Roam 啟用缺少的相依項目。",
   "plugins.roamInvalid": "請輸入 owner/repo、不含憑證的 HTTPS 或 git: 網址、npm: 套件或資料夾絕對路徑。",

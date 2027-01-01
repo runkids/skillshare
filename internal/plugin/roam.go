@@ -1,8 +1,10 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -212,6 +214,9 @@ func roamCommand(ctx context.Context, args ...string) (*exec.Cmd, error) {
 	return nil, fmt.Errorf("install Pi Roam 1.12 or make pi-roam available on PATH")
 }
 
+// ErrRoamNotRunning means Pi Roam is installed, but its default instance is stopped.
+var ErrRoamNotRunning = errors.New("Pi Roam is installed but not running. Start Pi Roam, then try again")
+
 func roamRead(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -221,6 +226,10 @@ func roamRead(ctx context.Context, args ...string) ([]byte, error) {
 	}
 	data, err := cmd.Output()
 	if err != nil {
+		// The CLI prints this refusal on stdout. A server that runs but does not answer gets another one.
+		if bytes.HasPrefix(data, []byte("pi-roam: not running")) {
+			return nil, ErrRoamNotRunning
+		}
 		return nil, fmt.Errorf("cannot query Pi Roam; start the default instance and check owner access")
 	}
 	return data, nil
@@ -341,6 +350,9 @@ func (s *Service) RoamList(ctx context.Context, check bool) (RoamInventory, erro
 				response.V = 0
 				err = json.Unmarshal(data, &response)
 			}
+		}
+		if err == ErrRoamNotRunning {
+			return inv, err
 		}
 		if err != nil || response.V != 1 {
 			return inv, fmt.Errorf("cannot read Pi Roam inventory; check the running instance")

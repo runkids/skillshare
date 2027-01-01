@@ -3207,6 +3207,8 @@
   "hubs.browse.allTags": "All",
   "plugins.roamChoose": "Choose plugins to enable",
   "plugins.roamSwitchError": "Source installed. Check plugin activation in Pi Roam.",
+  "plugins.roamNotRunning": "Pi Roam is installed but not running. Start Pi Roam, then try again.",
+  "plugins.roamStopped": "Not running",
   "plugins.roamAddHelp": "Pi Roam installs the whole source. Unselected plugins may run before being switched off. Server code can access all data in the default instance.",
   "plugins.roamRequires": "Select the required plugins or enable missing dependencies in Pi Roam first.",
   "plugins.roamInvalid": "Enter owner/repo, an HTTPS or git: URL without credentials, an npm: package, or an absolute folder path.",

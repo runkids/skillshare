@@ -1,3 +1,5 @@
+import type { RoamInventory } from '../../api/plugins';
+
 // Keep the source a single shell argument, including local paths with spaces.
 export function quoteArg(value: string) {
   return /^[A-Za-z0-9._:/@+-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\\''") + "'";
@@ -29,4 +31,24 @@ export function roamSourceLabel(source: string) {
     .replace(/\.git$/, '');
   const name = rest.split(/[\\/]/).pop() || source;
   return { name, detail: scheme ? `${scheme[1]} · ${rest}` : rest };
+}
+
+export type RoamSource = RoamInventory['sources'][number];
+
+/** A source goes by its plugin when it has only one; the line under it names the rest. */
+export const roamSourceText = ({ source, plugins }: RoamSource) =>
+  plugins.length === 1
+    ? { title: plugins[0], detail: source }
+    : { title: roamSourceLabel(source).name, detail: plugins.join(', ') };
+
+/** From what a source runs to what its update brings; a source without versions goes by commit. */
+export function roamMove({ running, update }: RoamSource) {
+  const to = update?.result.to;
+  return {
+    target: 'pi-roam',
+    from: running?.version ?? running?.commit?.slice(0, 7),
+    to: to?.version ?? to?.commit?.slice(0, 7),
+    fromCommit: running?.commit,
+    toCommit: to?.commit,
+  };
 }

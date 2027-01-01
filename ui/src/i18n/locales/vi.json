@@ -3207,6 +3207,8 @@
   "hubs.browse.allTags": "Tất cả",
   "plugins.roamChoose": "Chọn plugin để bật",
   "plugins.roamSwitchError": "Đã cài nguồn. Kiểm tra trạng thái plugin trong Pi Roam.",
+  "plugins.roamNotRunning": "Pi Roam đã được cài nhưng không chạy. Hãy khởi động Pi Roam rồi thử lại.",
+  "plugins.roamStopped": "Không chạy",
   "plugins.roamAddHelp": "Pi Roam cài cả nguồn. Plugin không được chọn có thể chạy trước khi bị tắt. Mã máy chủ có thể truy cập mọi dữ liệu của phiên bản mặc định.",
   "plugins.roamRequires": "Chọn các plugin bắt buộc hoặc bật các phần phụ thuộc trong Pi Roam trước.",
   "plugins.roamInvalid": "Nhập owner/repo, URL HTTPS hoặc git: không chứa thông tin xác thực, gói npm: hoặc đường dẫn thư mục tuyệt đối.",
