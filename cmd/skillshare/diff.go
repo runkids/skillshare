@@ -182,8 +182,9 @@ type copyDiffEntry struct {
 	dstDir  string          // target directory path (for lazy diff)
 	// copyIgnore holds a copy-mode target's ignore patterns, so the file
 	// diff leaves out source files sync does not copy.
-	copyIgnore []string
-	copyName   string
+	copyIgnore    []string
+	copyName      string
+	convertedFrom string // original agent path, never used to generate a patch against converted output
 }
 
 // ensureFiles lazily populates file-level diffs on first access.
