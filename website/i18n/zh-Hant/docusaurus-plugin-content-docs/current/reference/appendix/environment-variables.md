@@ -619,7 +619,7 @@ SKILLSHARE_TEST_BINARY=/path/to/skillshare go test ./tests/integration
 | `HERDR_APP_HOME` | Herdr | [`herdr-app`](/docs/reference/commands/plugin) target 的 home，取代 `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode、Kilo Code、Goose、Crush | 全域 skills、agents、指令檔以及 Goose 的 MCP `config.yaml` 放入工具讀取它們的位置；參見[各工具自己的資料夾變數](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | 全域 skills 放入 `<CLAW_CONFIG_HOME>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
-| `DSH_HOME` | DeepSeek Harness | 全域 skills 放入 `<DSH_HOME>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
+| `DSH_HOME` | DeepSeek Harness | 全域 skills 放入 `<DSH_HOME>/skills`，dashboard 也從這裡讀取[它的 MCP servers](/docs/reference/commands/mcp#deepseek-harness)；參見[支援的 target](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | 全域 skills 放入 `<GLAB_CONFIG_DIR>/skills`；參見[支援的 target](/docs/reference/targets/supported-targets) |
 | `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) 把 include 加到這個檔案，而不是平常的全域 Git 設定 |
 

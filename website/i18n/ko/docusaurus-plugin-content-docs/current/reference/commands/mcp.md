@@ -1025,6 +1025,27 @@ plan은 `existing entry is not managed` 충돌을 보고하고, 그 항목에 �
 Agent마다 서버 버전이 다르면 원하는 것을 먼저 import하세요. import는 다른 Agent가 아직
 충돌 중이어도 그 Agent의 항목을 채택합니다. 나머지는 그다음에 교체하세요.
 
+## DeepSeek Harness에 있는 서버 보기 {#deepseek-harness}
+
+Skillshare는 DeepSeek Harness에 MCP 서버를 쓰지 않지만, 대시보드는 DeepSeek Harness 자체
+파일이 정의한 서버를 보여줄 수 있습니다. 같은 이름을 다시 추가하기 전에 확인할 수 있습니다.
+전역 모드의 MCP 페이지에서 **에이전트** 목록의 **DeepSeek Harness**를 선택하세요. 이 항목은
+보여줄 내용이 있을 때만 나타납니다.
+
+대화 상자는 각 서버의 이름과 전송 방식을 profile별로 표시합니다. 각 profile의
+`~/.dsh/profiles/<name>/cordis.patch.yml`과, 모든 profile이 공유하며 우선 적용되는
+`~/.dsh/cordis.patch.yml`을 읽습니다. `DSH_HOME`을 설정하면 `~/.dsh`를 대신합니다.
+
+- **꺼짐**은 자체 파일에서 끈 서버입니다. **공유 설정에서 꺼짐**은 profile의 서버 중 공유 파일이
+  끄거나 제거한 서버입니다.
+- **켜져 있는지 알 수 없음**은 스위치가 DeepSeek Harness만 계산할 수 있는 표현식이라는 뜻입니다.
+- 형식이 잘못되었거나 읽을 권한이 없는 파일은 서버 대신 파일 이름이 표시됩니다.
+
+이 목록은 완전하지 않습니다. 번들이나 플러그인이 추가한 서버는 이 파일에 없습니다. 이름이
+보이지 않는다고 해서 DeepSeek Harness에 그 서버가 없다는 뜻은 아닙니다. Skillshare는 파일을
+읽기만 합니다. DeepSeek Harness를 실행하지 않으며 명령, URL, 헤더, 자격 증명을 표시하지
+않습니다.
+
 ## Serve skills over MCP {#serve-skills-over-mcp}
 
 ```bash

@@ -139,6 +139,19 @@ export interface MCPUnmanaged {
   path: string;
   names: string[];
 }
+/** One server DeepSeek Harness's own file defines. No state means it is on. */
+export interface DSHServer {
+  name: string;
+  transport?: 'stdio' | 'http';
+  state?: 'off' | 'shared-off' | 'unknown';
+}
+/** What one DeepSeek Harness file says; without a `profile`, the file every profile shares. */
+export interface DSHGroup {
+  profile?: string;
+  path: string;
+  problem?: 'invalid' | 'unreadable';
+  servers: DSHServer[];
+}
 /** `servers`: what the write the backup was taken before changed; `time`: when it was taken. */
 export interface MCPBackup {
   id: string;
@@ -194,6 +207,8 @@ export const mcpApi = {
       importSources?: Record<string, MCPImportSource[]>;
       backups: MCPBackup[];
       unmanaged: MCPUnmanaged[];
+      /** DeepSeek Harness servers, for reading only. Empty in project mode. */
+      dsh?: DSHGroup[];
     }>('/mcp'),
   preview: (mutation: MCPMutation = {}) => http.post<MCPPlan>('/mcp/preview', { mutation }),
   configure: (mutation: MCPMutation, revision: string, sync: boolean) =>
