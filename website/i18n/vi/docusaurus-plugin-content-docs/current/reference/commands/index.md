@@ -16,6 +16,7 @@ Tài liệu tham khảo đầy đủ cho mọi lệnh của skillshare.
 | Cài đặt một skill từ GitHub | [`install`](./install.md) |
 | Tạo skill của riêng tôi | [`new`](./new.md) |
 | Sync skill tới mọi AI CLI | [`sync`](./sync.md) |
+| Khởi động một Agent trên một trong các tài khoản của nó | [`run`](/docs/reference/commands/run) |
 | Kiểm tra những gì chưa sync | [`status`](./status.md) / [`diff`](./diff.md) |
 | Tìm kiếm skill của cộng đồng | [`search`](./search.md) |
 | Cập nhật các skill đã cài đặt | [`check`](./check.md) rồi [`update`](./update.md) |
@@ -43,7 +44,7 @@ Tài liệu tham khảo đầy đủ cho mọi lệnh của skillshare.
 | **MCP Connections** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
 | **Hook** | `hooks` (`list`, `add`, `edit`, `import`, `enable`, `disable`, `remove`, `sync`, `restore`, `external`, `blocked`) |
 | **Quản lý plugin** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
-| **Quản lý target** | `target`, `project`, `diff` |
+| **Quản lý target** | `target`, `run`, `project`, `diff` |
 | **Quản lý extras** | `extras` (`init`, `list`, `remove`, `collect`) |
 | **Thao tác sync** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **Bảo mật & Tiện ích** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
@@ -81,6 +82,7 @@ Tài liệu tham khảo đầy đủ cho mọi lệnh của skillshare.
 | Lệnh | Mô tả |
 |---------|-------------|
 | [target](./target.md) | Quản lý targets |
+| [run](/docs/reference/commands/run) | Khởi động Agent của một target trên tài khoản của nó |
 | [project](/docs/reference/commands/project) | Quản lý các thư mục dự án và sync skill, agent và extras của chúng |
 | [diff](./diff.md) | Hiển thị khác biệt giữa source và các target |
 

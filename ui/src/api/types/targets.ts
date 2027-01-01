@@ -135,6 +135,8 @@ export interface Target {
   cli?: string;
   /** A Muse account's plugin data folder, read as $XDG_DATA_HOME/muse */
   dataDir?: string;
+  /** Starts this account in a terminal; absent for a target `skillshare run` does not cover, and on Windows */
+  runCommand?: string;
   path: string;
   mode: string;
   targetNaming: string;

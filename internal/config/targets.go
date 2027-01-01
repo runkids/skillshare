@@ -116,6 +116,10 @@ type targetSpec struct {
 	// targets whose skills path is shared with another target, where the skills
 	// path alone cannot tell the tools apart.
 	Detect string `yaml:"detect,omitempty"`
+	// Command starts the tool's interactive session in a terminal, as its official docs or
+	// installer name it: the executable, then a subcommand if one is needed. Empty for a tool
+	// without a terminal command, such as an editor or a desktop app.
+	Command string `yaml:"command,omitempty"`
 	// ConfigDir is the directory the Agent keeps its files in, where the Agent can be told to
 	// use another one (CLAUDE_CONFIG_DIR). A target may then be such another directory.
 	ConfigDir string          `yaml:"config_dir,omitempty"`
@@ -1182,6 +1186,13 @@ func xdgMove(name, goos string) func(string) string {
 		}
 		return path
 	}
+}
+
+// LaunchCommand is the executable and leading arguments that start a built-in tool's
+// interactive session, found by name or alias. nil when it has no known terminal command.
+func LaunchCommand(name string) []string {
+	spec, _ := globalSpec(name)
+	return strings.Fields(spec.Command)
 }
 
 // inFolder reports whether path lies in folder, both as targets.yaml writes them, and

@@ -353,8 +353,9 @@ Codex 也会读取共享的 `~/.agents/skills`，但一个账号只拥有它自�
 |-------|-------------|
 | `agent` | 内置 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（两者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 读取为 `$XDG_CONFIG_HOME/muse` 的目录，因此是名为 `muse` 的文件夹，例如 `~/.muse-work/muse`） |
 | `config_dir` | 该账号的配置目录。绝对路径或以 `~` 开头，不能是该 Agent 的默认目录，且只能被一个 Target 使用 |
-| `cli` | 可选。用兼容的 CLI 代替 Agent 本身来运行这个账号的 [plugin 命令](/docs/reference/commands/plugin#accounts)，例如 Pi 用 `omo`。填写 `PATH` 中的名称，或绝对路径（可以以 `~` 开头）。只能是一个可执行文件、不带参数；shell alias 不会生效 |
+| `cli` | 可选。运行这个账号的 [plugin 命令](/docs/reference/commands/plugin#accounts)，以及用 [`skillshare run`](/docs/reference/commands/run) 启动它时，都用兼容的 CLI 代替 Agent 本身的 CLI，例如 Pi 用 `omo`。填写 `PATH` 中的名称，或绝对路径（可以以 `~` 开头）。只能是一个可执行文件、不带参数；shell alias 不会生效 |
 | `data_dir` | 仅限 Muse 账号，可选。该账号的 Muse 读取为 `$XDG_DATA_HOME/muse` 的文件夹，也是它安装 [plugin](/docs/reference/commands/plugin#accounts) 的位置：名为 `muse` 的文件夹，例如 `~/.local/share/muse-work/muse`，而不是 `~/.local/share/muse`，并且只能被一个 target 使用。没有它，该账号就没有 plugin |
+| `unset_env` | 可选，任何 target 都能用。[`skillshare run`](/docs/reference/commands/run#unset-env) 在启动 Agent 之前移除的环境变量名称，例如 `[ANTHROPIC_API_KEY]` |
 
 沿用 Agent 命令的兼容 CLI 可以运行这个账号的 plugin。例如 omo 基于 Pi：
 
@@ -366,7 +367,9 @@ targets:
     cli: omo
 ```
 
-`cli` 只改变由哪个程序安装和移除 plugin。Skills、agents 和 MCP server 仍照常写入 `config_dir`。
+`cli` 会改变由哪个程序安装和移除 plugin、[`skillshare run`](/docs/reference/commands/run) 启动哪个程序，以及 hooks 按哪个 OpenCode 版本写入。Skills、agents 和 MCP server 仍照常写入 `config_dir`。
+
+用 `skillshare run claude-work` 在某个账号上启动 Agent；参见 [`run`](/docs/reference/commands/run)。
 
 `mode`、`include`、`exclude` 以及其他 Target 设置的用法与任何 Target 相同。你自己写的 `skills.path` 或 `agents.path` 优先于推导出的路径。Target 名称也可以用作 [MCP target](/docs/reference/commands/mcp#accounts)。对于支持这些资源的 Agent，它也可以作为 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 账号支持 skills、指示文件、files、MCP 和原生 code hooks，并且当 `config_dir` 是命名 profile 的 agent 目录 `~/.omp/profiles/<name>/agent` 时也是 plugin target。它的 Extensions 标签页会盘点原生模块，只有在原生版本、文件身份和设置作用域都经过验证时才提供[选择编辑](/docs/reference/commands/plugin#omp)；它不是运行时状态监视器。
 

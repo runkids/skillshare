@@ -15,6 +15,7 @@ skillshare 所有指令的完整參考。
 | 從 GitHub 安裝一個 skill | [`install`](./install.md) |
 | 建立自己的 skill | [`new`](./new.md) |
 | 把 skills 同步到所有 AI CLI | [`sync`](./sync.md) |
+| 用某個帳號啟動 Agent | [`run`](/docs/reference/commands/run) |
 | 檢查哪裡不同步 | [`status`](./status.md) / [`diff`](./diff.md) |
 | 搜尋社群 skills | [`search`](./search.md) |
 | 更新已安裝的 skills | [`check`](./check.md) 然後 [`update`](./update.md) |
@@ -39,7 +40,7 @@ skillshare 所有指令的完整參考。
 | **Skill 管理** | `new`, `check`, `update`, `upgrade`, `enable`, `disable` |
 | **MCP 連線** | `mcp` (`add`, `edit`, `import`, `list`, `remove`, `restore`), `sync mcp` |
 | **Plugin 管理** | `plugin` (`list`, `discover`, `add`, `import`, `unimport`, `inspect`, `sync`, `check`, `update`, `enable`, `disable`, `remove`, `prune`) |
-| **Target 管理** | `target`, `project`, `diff` |
+| **Target 管理** | `target`, `run`, `project`, `diff` |
 | **Extras 管理** | `extras` (`init`, `list`, `remove`, `collect`) |
 | **同步操作** | `collect`, `backup`, `restore`, `trash`, `commit`, `push`, `pull` |
 | **安全與工具** | `analyze`, `audit`, `hub`, `log`, `doctor`, `tui`, `ui`, `completion`, `version` |
@@ -76,6 +77,7 @@ skillshare 所有指令的完整參考。
 | 指令 | 說明 |
 |---------|-------------|
 | [target](./target.md) | 管理 targets |
+| [run](/docs/reference/commands/run) | 用 target 的帳號啟動它的 Agent |
 | [project](/docs/reference/commands/project) | 管理專案資料夾並同步其 skills、agents 與 extras |
 | [diff](./diff.md) | 顯示 source 與 targets 之間的差異 |
 

@@ -21,7 +21,7 @@ export type FeatureGroup = {
 const C = '/docs/reference/commands/';
 const D = '/docs/';
 
-export const COMMAND_COUNT = 40;
+export const COMMAND_COUNT = 41;
 export const TARGET_COUNT = 86;
 
 export const FEATURE_GROUPS: FeatureGroup[] = [
@@ -100,6 +100,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       {cmd: '-p / project mode', what: 'Skills that ship with a repo, in .skillshare/', kw: 'project mode local repo team', href: D + 'understand/project-skills'},
       {cmd: 'project', what: 'Manage project folders from the global config', kw: 'projects folder register skills agents sync', href: C + 'project'},
       {cmd: 'target', what: 'Add, remove or configure sync targets', kw: 'custom tool path add', href: C + 'target'},
+      {cmd: 'run', what: 'Start an Agent on the account of a target', kw: 'launch start account profile second login claude codex opencode pi muse', href: C + 'run'},
     ],
     guides: [
       {label: 'Organization-wide skills', href: D + 'how-to/sharing/organization-sharing'},
