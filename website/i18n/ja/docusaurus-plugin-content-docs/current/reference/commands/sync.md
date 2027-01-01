@@ -126,7 +126,7 @@ skillshare sync -f           # 短縮形
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
 | `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)が Target に残したものも削除。Agent と extras には `sync agents --force`、`sync extras --force`、または `--all` が必要 |
 | `--json` | | JSON として出力 |
-| `--quiet` | `-q` | トークンサマリーと budget 警告を抑制 |
+| `--quiet` | `-q` | トークンの概要、予算の警告、未同期の agent のヒントを非表示にする |
 
 ### JSON 出力
 
@@ -586,6 +586,8 @@ skillshare sync              # skills のみを sync（デフォルト）
 skillshare sync agents       # agents のみを sync
 skillshare sync --all        # skills + agents + extras + MCP + hooks を sync
 ```
+
+`skillshare sync` が成功した後、追加や更新が必要な agent があれば `skillshare sync agents` の実行を案内します。複数のターゲットに同じ agent がない場合も 1 件と数えます。`--quiet`、`--json`、`--dry-run` または明示的な `sync skills` では案内を表示しません。
 
 Agent sync は 3 つすべての mode（merge、copy、symlink）をサポートし、target に設定された mode に一致します。Developer Mode がオフの Windows では、merge mode は agent ファイルをリンクする代わりにコピーし、`! <target>: agents file links need Windows Developer Mode; copying instead` と表示します。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。`agents` パス定義を持つ target のみが agent sync を受け取ります。全リストは [Agents — Supported Targets](/docs/understand/agents#supported-targets) を参照してください。
 

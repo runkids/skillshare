@@ -276,3 +276,66 @@ func TestSync_Agents_MuseProjectTargets(t *testing.T) {
 		t.Fatalf("expected one agent in status: %s", result.Stdout)
 	}
 }
+
+func TestSync_PendingAgentHint(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	source := filepath.Join(filepath.Dir(sb.SourcePath), "agents")
+	target := filepath.Join(sb.Home, ".claude", "agents")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    skills:
+      path: ` + filepath.Join(sb.Home, ".claude", "skills") + `
+    agents:
+      path: ` + target + `
+      mode: copy
+`)
+	sb.WriteFile(filepath.Join(source, "review.md"), "# Review")
+	sb.WriteFile(filepath.Join(source, "ignored.md"), "# Ignored")
+	sb.WriteFile(filepath.Join(source, ".agentignore"), "ignored.md\n")
+	sb.WriteFile(filepath.Join(source, "other.md"), "---\ntargets: cursor\n---\n# Other")
+	sb.WriteFile(filepath.Join(source, "local.md"), "# Source")
+	sb.WriteFile(filepath.Join(target, "local.md"), "# My own")
+
+	for _, flag := range []string{"--quiet", "--json", "--dry-run", "skills"} {
+		result := sb.RunCLI("sync", "-g", flag)
+		result.AssertSuccess(t)
+		result.AssertOutputNotContains(t, "not synced. Run skillshare sync agents")
+	}
+	check := func() {
+		t.Helper()
+		result := sb.RunCLI("sync", "-g")
+		result.AssertSuccess(t)
+		result.AssertOutputContains(t, "1 agent not synced. Run skillshare sync agents -g")
+	}
+	check()
+	if _, err := os.Lstat(filepath.Join(target, "review.md")); !os.IsNotExist(err) {
+		t.Fatalf("plain sync wrote an agent: %v", err)
+	}
+	sb.RunCLI("sync", "agents", "-g").AssertSuccess(t)
+	synced := sb.RunCLI("sync", "-g")
+	synced.AssertSuccess(t)
+	synced.AssertOutputNotContains(t, "not synced. Run skillshare sync agents")
+	sb.WriteFile(filepath.Join(source, "review.md"), "# Updated")
+	check()
+}
+
+func TestSyncProject_PendingAgentHintCountsEachAgentOnce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	root := setupProjectWithMultipleAgentTargets(t, sb)
+	source := filepath.Join(root, ".skillshare", "agents")
+	sb.WriteFile(filepath.Join(source, "both.md"), "# Both")
+	// These flatten to the same name but go to different targets.
+	sb.WriteFile(filepath.Join(source, "team", "guide.md"), "---\ntargets: claude\n---\n# Claude")
+	sb.WriteFile(filepath.Join(source, "team__guide.md"), "---\ntargets: cursor\n---\n# Cursor")
+	result := sb.RunCLIInDir(root, "sync")
+	result.AssertSuccess(t)
+	result.AssertOutputContains(t, "3 agents not synced. Run skillshare sync agents -p")
+	for _, args := range [][]string{{"-q"}, {"--json"}, {"--all"}, {}} {
+		got := sb.RunCLIInDir(root, append([]string{"sync"}, args...)...)
+		got.AssertSuccess(t)
+		got.AssertOutputNotContains(t, "not synced. Run skillshare sync agents")
+	}
+}
