@@ -40,9 +40,9 @@ func BuildChecksumsURL(ver string) string {
 	return fmt.Sprintf("https://github.com/%s/releases/download/v%s/checksums.txt", githubRepo, ver)
 }
 
-// FetchLatestVersionOnly reads the latest version from where GitHub redirects
+// FetchGitHubLatestVersion reads the latest version from where GitHub redirects
 // the latest release page.
-func FetchLatestVersionOnly(timeout time.Duration) (string, error) {
+func FetchGitHubLatestVersion(timeout time.Duration) (string, error) {
 	client := &http.Client{
 		Timeout:       timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },

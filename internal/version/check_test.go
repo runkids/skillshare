@@ -3,6 +3,8 @@ package version
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -233,20 +235,31 @@ func TestCheckNowReplacesFailedCheck(t *testing.T) {
 	pypiJSONURL = srv.URL
 	t.Cleanup(func() { pypiJSONURL = old })
 
-	if res := Check("1.2.3", InstallPip); res != nil {
-		t.Fatalf("offline Check = %#v, want nil", res)
-	}
-	if !LastCheckFailed() {
-		t.Fatal("LastCheckFailed() = false after an offline Check, want true")
+	if res, failed := CheckWithStatus("1.2.3", InstallPip); res != nil || !failed {
+		t.Fatalf("offline check = %#v, %v; want a failed check", res, failed)
 	}
 	online = true
 	if _, err := CheckNow("1.2.3", InstallPip); err != nil {
 		t.Fatalf("CheckNow: %v", err)
 	}
-	if LastCheckFailed() {
-		t.Fatal("LastCheckFailed() = true after CheckNow answered, want false")
+	if res, failed := CheckWithStatus("1.2.3", InstallPip); res == nil || res.LatestVersion != "1.3.0" || failed {
+		t.Fatalf("check = %#v, %v; want the update CheckNow found", res, failed)
 	}
-	if res := Check("1.2.3", InstallPip); res == nil || res.LatestVersion != "1.3.0" {
-		t.Fatalf("Check = %#v, want the update CheckNow found", res)
+}
+
+func TestCheckReportsAFailureItCannotSave(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "cache")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CACHE_HOME", file) // a file, so nothing can be saved below it
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	old := pypiJSONURL
+	pypiJSONURL = srv.URL
+	t.Cleanup(func() { pypiJSONURL = old })
+
+	if res, failed := CheckWithStatus("1.2.3", InstallPip); res != nil || !failed {
+		t.Fatalf("check = %#v, %v; want a failed check", res, failed)
 	}
 }

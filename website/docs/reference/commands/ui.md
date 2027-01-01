@@ -211,7 +211,7 @@ The web dashboard exposes a REST API at `/api/`. All endpoints return JSON.
 | GET | `/api/doctor` | Run all health checks (JSON) |
 | GET | `/api/doctor/stream` | Run all health checks as Server-Sent Events: a `check` event for each check as it is found, then `done` with the same JSON as `/api/doctor`. A slow check first arrives with status `pending`; a later `check` event with the same name replaces it. Checks that do not need its result stream in the meantime |
 | GET | `/api/health` | Liveness probe; returns `200` once the server is ready |
-| GET | `/api/version` | Current/latest version, whether an upgrade is available, and, for a Nix, PyPI or pixi install, the command that updates the CLI (`nixUpgradeCommand`, `pypiUpgradeCommand` or `pixiUpgradeCommand`); `skillDisabled` is true when `.skillignore` disables the built-in skill |
+| GET | `/api/version` | Current/latest version, whether an upgrade is available (`cliCheckFailed` is true when the last automatic check got no answer), and, for a Nix, PyPI or pixi install, the command that updates the CLI (`nixUpgradeCommand`, `pypiUpgradeCommand` or `pixiUpgradeCommand`); `skillDisabled` is true when `.skillignore` disables the built-in skill |
 | POST | `/api/upgrade` | Run `skillshare upgrade` in place (returns `devMode: true` when the binary is a dev build, and `409` with code `upgrade.nix`, `upgrade.pypi` or `upgrade.pixi` when a Nix, PyPI or pixi install has a newer CLI waiting) |
 | POST | `/api/restart` | Restart the local UI server; optional `{ "clearCache": true }` body clears cached UI assets first |
 

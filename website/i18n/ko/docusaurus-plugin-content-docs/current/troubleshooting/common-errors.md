@@ -588,7 +588,7 @@ skillshare install <source> --skip-audit
 
 ### `couldn't check for a newer version`
 
-**Cause:** skillshare가 github.com(PyPI로 설치한 경우 PyPI)에서 최신 버전을 읽지 못했습니다. CLI 버전은 그대로이고 명령은 실패로 끝납니다.
+**Cause:** skillshare가 github.com(PyPI로 설치한 경우 PyPI)에서 최신 버전을 읽지 못했습니다. `CLI` 행에 표시되면 CLI 버전은 그대로이고 명령은 실패로 끝납니다. `Skill` 행에만 표시되면 내장 스킬은 그대로이고 명령은 성공합니다.
 
 **Solution:** 네트워크 연결을 확인한 뒤 `skillshare upgrade`를 다시 실행하세요.
 
@@ -598,8 +598,13 @@ v0.39.0까지의 버전은 `(rate limited)`도 표시하고 오류 없이 종료
 # 옵션 1: GitHub 토큰 사용 (scope 필요 없음)
 GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# 옵션 2: 최신 버전을 덮어써서 설치
+# 옵션 2: 설치 스크립트 실행 (기본 위치는 ~/.local/bin, INSTALL_DIR로 다른 폴더 지정 가능)
 curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
+```
+
+```powershell
+# Windows에서의 옵션 2 (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
 ```
 
 ---

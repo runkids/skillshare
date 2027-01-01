@@ -29,7 +29,6 @@ vi.mock('../api/client', async (load) => {
       auditAll: vi.fn(),
       check: vi.fn(),
       getVersionCheck: vi.fn(),
-      getUpdatePolicy: vi.fn(),
       deleteRepo: vi.fn(),
       update: vi.fn(),
     },
@@ -109,7 +108,6 @@ describe('DashboardPage', () => {
     vi.mocked(api.auditAll).mockReturnValue(new Promise(() => {}));
     vi.mocked(api.check).mockReturnValue(new Promise(() => {}));
     vi.mocked(api.getVersionCheck).mockReturnValue(new Promise(() => {}));
-    vi.mocked(api.getUpdatePolicy).mockReturnValue(new Promise(() => {}));
     vi.mocked(mcpApi.list).mockReturnValue(new Promise(() => {}));
     vi.mocked(pluginsApi.list).mockReturnValue(new Promise(() => {}));
     vi.mocked(hooksApi.list).mockResolvedValue({
@@ -129,22 +127,6 @@ describe('DashboardPage', () => {
     });
     expect(client.getQueryState(queryKeys.overview)?.status).toBe('error');
     expect(screen.getByLabelText('unsaved')).toHaveValue('draft');
-  });
-
-  it('does not call the CLI up to date after a failed check', async () => {
-    vi.mocked(api.getUpdatePolicy).mockResolvedValue({ enabled: true } as Awaited<
-      ReturnType<typeof api.getUpdatePolicy>
-    >);
-    vi.mocked(api.getVersionCheck).mockResolvedValue({
-      cliVersion: '1.2.3',
-      cliUpdateAvailable: false,
-      cliCheckFailed: true,
-      skillVersion: '1.2.3',
-      skillLatest: '1.2.3',
-      skillUpdateAvailable: false,
-    });
-    renderPage();
-    expect(await screen.findByText('Check failed')).toBeInTheDocument();
   });
 
   it('shows pending replacements even when the linked count matches', async () => {

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestFetchLatestVersionOnlyReadsTheReleaseRedirect(t *testing.T) {
+func TestFetchGitHubLatestVersionReadsTheReleaseRedirect(t *testing.T) {
 	tests := []struct {
 		name     string
 		location string
@@ -31,9 +31,9 @@ func TestFetchLatestVersionOnlyReadsTheReleaseRedirect(t *testing.T) {
 			latestReleaseURL = srv.URL
 			t.Cleanup(func() { latestReleaseURL = old })
 
-			got, err := FetchLatestVersionOnly(time.Second)
+			got, err := FetchGitHubLatestVersion(time.Second)
 			if got != tt.want || (err == nil) != (tt.want != "") {
-				t.Fatalf("FetchLatestVersionOnly() = %q, %v; want %q", got, err, tt.want)
+				t.Fatalf("FetchGitHubLatestVersion() = %q, %v; want %q", got, err, tt.want)
 			}
 		})
 	}

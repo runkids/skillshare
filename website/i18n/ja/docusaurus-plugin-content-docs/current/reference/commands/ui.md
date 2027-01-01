@@ -210,7 +210,7 @@ Web ダッシュボードは `/api/` に REST API を公開しています。す
 | GET | `/api/doctor` | すべてのヘルスチェックを実行（JSON） |
 | GET | `/api/doctor/stream` | すべてのヘルスチェックを Server-Sent Events で実行。チェックが見つかるたびに `check` イベントを送る。時間のかかるチェックはまず状態 `pending` で届き、同じ名前の後続の `check` イベントで置き換えられる。その結果を必要としないチェックは先に届く。最後に `/api/doctor` と同じ JSON を `done` で送る |
 | GET | `/api/health` | 死活監視プローブ。サーバーの準備ができると `200` を返す |
-| GET | `/api/version` | 現在/最新バージョン、アップグレードの可否、Nix、PyPI、pixi でのインストールでは CLI を更新するコマンド（`nixUpgradeCommand`、`pypiUpgradeCommand`、`pixiUpgradeCommand`）。`.skillignore` で組み込みスキルが無効なら `skillDisabled` が true |
+| GET | `/api/version` | 現在/最新バージョン、アップグレードの可否（直近の自動チェックで結果を得られなければ `cliCheckFailed` が true）、Nix、PyPI、pixi でのインストールでは CLI を更新するコマンド（`nixUpgradeCommand`、`pypiUpgradeCommand`、`pixiUpgradeCommand`）。`.skillignore` で組み込みスキルが無効なら `skillDisabled` が true |
 | POST | `/api/upgrade` | `skillshare upgrade` をその場で実行（バイナリが開発ビルドの場合は `devMode: true` を返し、Nix、PyPI、pixi でのインストールで新しい CLI が待機中の場合はコード `upgrade.nix`、`upgrade.pypi`、`upgrade.pixi` の `409` を返す） |
 | POST | `/api/restart` | ローカル UI サーバーを再起動。任意の `{ "clearCache": true }` ボディでキャッシュされた UI アセットを先にクリア |
 

@@ -654,7 +654,7 @@ skillshare install <source> --skip-audit
 
 ### `couldn't check for a newer version`
 
-**原因:** skillshare が github.com（PyPI からのインストールでは PyPI）から最新バージョンを読み取れませんでした。CLI のバージョンは変わらず、コマンドは失敗で終了します。
+**原因:** skillshare が github.com（PyPI からのインストールでは PyPI）から最新バージョンを読み取れませんでした。`CLI` の行に表示された場合、CLI のバージョンは変わらず、コマンドは失敗で終了します。`Skill` の行だけに表示された場合、組み込みスキルは変わらず、コマンドは成功します。
 
 **解決策:** ネットワーク接続を確認し、`skillshare upgrade` を再実行してください。
 
@@ -664,8 +664,13 @@ v0.39.0 までのバージョンは `(rate limited)` も表示し、エラーに
 # オプション1: GitHub トークンを使う（スコープ不要）
 GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# オプション2: 最新バージョンを上書きインストールする
+# オプション2: インストールスクリプトを実行する（既定は ~/.local/bin、INSTALL_DIR で別のフォルダーを指定可能）
 curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
+```
+
+```powershell
+# Windows でのオプション2（PowerShell）
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
 ```
 
 ---

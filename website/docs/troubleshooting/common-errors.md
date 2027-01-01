@@ -591,7 +591,7 @@ skillshare install <source> --skip-audit
 
 ### `couldn't check for a newer version`
 
-**Cause:** skillshare could not read the latest version from github.com, or from PyPI for a PyPI install. The CLI stays on its version and the command fails.
+**Cause:** skillshare could not read the latest version from github.com, or from PyPI for a PyPI install. When the `CLI` row says this, the CLI stays on its version and the command fails. When only the `Skill` row says it, the built-in skill stays as it is and the command still succeeds.
 
 **Solution:** Check your connection, then run `skillshare upgrade` again.
 
@@ -601,8 +601,13 @@ Versions up to v0.39.0 add `(rate limited)` and exit without an error. They ask 
 # Option 1: use a GitHub token (no scopes needed)
 GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# Option 2: install the latest version over the old one
+# Option 2: run the install script; it installs to ~/.local/bin unless INSTALL_DIR names another folder
 curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
+```
+
+```powershell
+# Option 2 on Windows (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
 ```
 
 ---

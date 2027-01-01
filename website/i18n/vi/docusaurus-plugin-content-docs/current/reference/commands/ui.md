@@ -211,7 +211,7 @@ Dashboard web cung cấp REST API tại `/api/`. Mọi endpoint trả về JSON.
 | GET | `/api/doctor` | Chạy mọi kiểm tra sức khỏe (JSON) |
 | GET | `/api/doctor/stream` | Chạy mọi kiểm tra sức khỏe dưới dạng Server-Sent Events: sự kiện `check` cho mỗi kiểm tra khi nó được tìm thấy, rồi `done` với cùng JSON như `/api/doctor`. Kiểm tra chậm đầu tiên đến với trạng thái `pending`; sự kiện `check` sau với cùng tên thay thế nó. Kiểm tra không cần kết quả của nó stream trong lúc đó |
 | GET | `/api/health` | Đầu dò liveness; trả về `200` khi máy chủ sẵn sàng |
-| GET | `/api/version` | Phiên bản hiện tại/mới nhất, liệu có bản nâng cấp không, và, đối với bản cài đặt Nix, PyPI hoặc pixi, lệnh cập nhật CLI (`nixUpgradeCommand`, `pypiUpgradeCommand` hoặc `pixiUpgradeCommand`); `skillDisabled` là true khi `.skillignore` tắt skill tích hợp |
+| GET | `/api/version` | Phiên bản hiện tại/mới nhất, liệu có bản nâng cấp không (`cliCheckFailed` là true khi lần kiểm tra tự động gần nhất không nhận được kết quả), và, đối với bản cài đặt Nix, PyPI hoặc pixi, lệnh cập nhật CLI (`nixUpgradeCommand`, `pypiUpgradeCommand` hoặc `pixiUpgradeCommand`); `skillDisabled` là true khi `.skillignore` tắt skill tích hợp |
 | POST | `/api/upgrade` | Chạy `skillshare upgrade` tại chỗ (trả về `devMode: true` khi binary là bản dựng dev, và `409` với mã `upgrade.nix`, `upgrade.pypi` hoặc `upgrade.pixi` khi bản cài đặt Nix, PyPI hoặc pixi có CLI mới hơn đang chờ) |
 | POST | `/api/restart` | Khởi động lại máy chủ UI cục bộ; body `{ "clearCache": true }` tùy chọn xóa tài sản UI đã lưu trong bộ nhớ đệm trước |
 

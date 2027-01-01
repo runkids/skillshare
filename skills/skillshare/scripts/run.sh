@@ -119,7 +119,7 @@ main() {
     fi
 
     # Try to update, but fall back to cached version on failure
-    if download_binary 2>/dev/null; then
+    if (download_binary) 2>/dev/null; then # error() exits, so keep it in a subshell
       exec "$BINARY" "$@"
     else
       warn "Update check failed, using cached version"

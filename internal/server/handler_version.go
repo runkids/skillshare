@@ -53,8 +53,7 @@ func (s *Server) handleVersionCheck(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			result = versioncheck.Check(cliVersion, method)
-			cliCheckFailed = versioncheck.LastCheckFailed()
+			result, cliCheckFailed = versioncheck.CheckWithStatus(cliVersion, method)
 		}
 		if result != nil {
 			// CLI version check (uses 24h cache)

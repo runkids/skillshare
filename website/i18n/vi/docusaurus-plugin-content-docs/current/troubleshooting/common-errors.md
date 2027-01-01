@@ -591,7 +591,7 @@ skillshare install <source> --skip-audit
 
 ### `couldn't check for a newer version`
 
-**Nguyên nhân:** skillshare không đọc được phiên bản mới nhất từ github.com, hoặc từ PyPI nếu cài từ PyPI. CLI giữ nguyên phiên bản và lệnh kết thúc với lỗi.
+**Nguyên nhân:** skillshare không đọc được phiên bản mới nhất từ github.com, hoặc từ PyPI nếu cài từ PyPI. Khi dòng `CLI` hiển thị thông báo này, CLI giữ nguyên phiên bản và lệnh kết thúc với lỗi. Khi chỉ dòng `Skill` hiển thị, skill tích hợp giữ nguyên và lệnh vẫn thành công.
 
 **Giải pháp:** Kiểm tra kết nối mạng rồi chạy lại `skillshare upgrade`.
 
@@ -601,8 +601,13 @@ Các phiên bản đến v0.39.0 hiển thị thêm `(rate limited)` và kết t
 # Lựa chọn 1: dùng token GitHub (không cần scope nào)
 GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# Lựa chọn 2: cài phiên bản mới nhất đè lên bản cũ
+# Lựa chọn 2: chạy script cài đặt; mặc định cài vào ~/.local/bin, trừ khi INSTALL_DIR chỉ định thư mục khác
 curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
+```
+
+```powershell
+# Lựa chọn 2 trên Windows (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
 ```
 
 ---
