@@ -70,7 +70,7 @@ _your-org-internal-skills/
 
 ```bash
 skillshare check    # 上流の変更を検出する
-skillshare update --all   # 最新を取得する
+skillshare update _your-org-internal-skills  # 最新を取得する
 skillshare sync     # Target にプッシュする
 ```
 

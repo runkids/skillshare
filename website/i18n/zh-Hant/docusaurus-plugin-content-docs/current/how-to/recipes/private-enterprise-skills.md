@@ -68,7 +68,7 @@ _your-org-internal-skills/
 
 ```bash
 skillshare check    # 偵測上游變更
-skillshare update --all   # 拉取最新版本
+skillshare update _your-org-internal-skills  # 拉取最新版本
 skillshare sync     # 推送到 targets
 ```
 
