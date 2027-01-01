@@ -1,7 +1,7 @@
 package plugin
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -56,42 +56,69 @@ func (s *Service) updateOpenCode(ctx context.Context, target, id string) error {
 // startOpenCodeServer starts `opencode serve --stdio`, which prints its address as JSON and
 // exits when its input closes, so it never outlives skillshare.
 func startOpenCodeServer(ctx context.Context, dir string, env []string, bin string) (url string, stop func(), err error) {
-	failed := agentError{key: "plugins.error.commandFailed", message: fmt.Sprintf("%s command failed; open the native client to resolve authentication, trust, or configuration", bin)}
 	ctx, cancel := context.WithCancel(ctx)
 	cmd := exec.CommandContext(ctx, bin, "serve", "--stdio", "--port", "0")
 	cmd.Dir = dir
-	cmd.Env = append(gitenv.Environ(), env...)
+	cmd.Env = append(append(gitenv.Environ(), "GIT_TERMINAL_PROMPT=0"), env...) // the server runs git for the update
+	// As in runCommand: a CLI that is a shim can leave the real one holding its output.
 	cmd.WaitDelay = 2 * time.Second
+	line := make(chan []byte, 1)
+	cmd.Stdout = &lineWriter{line: line}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()
 		return "", nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		cancel()
-		return "", nil, err
-	}
+	failed := agentError{key: "plugins.error.commandFailed", message: fmt.Sprintf("%s command failed; open the native client to resolve authentication, trust, or configuration", bin)}
 	if err := cmd.Start(); err != nil {
 		cancel()
 		return "", nil, failed
 	}
+	exited := make(chan struct{})
+	go func() {
+		cmd.Wait() // it was told to exit; the update's own result is what counts
+		close(exited)
+	}()
 	stop = func() {
 		stdin.Close()
 		kill := time.AfterFunc(openCodeServerWait, cancel)
-		cmd.Wait() // it was told to exit; the update's own result is what counts
+		<-exited
 		kill.Stop()
 		cancel()
 	}
-	timeout := time.AfterFunc(openCodeServerWait, cancel)
-	defer timeout.Stop()
+	startCtx, done := context.WithTimeout(ctx, openCodeServerWait)
+	defer done()
 	var ready struct {
 		URL string `json:"url"`
 	}
-	line, _ := bufio.NewReader(stdout).ReadBytes('\n')
-	if json.Unmarshal(line, &ready) != nil || ready.URL == "" {
-		stop()
-		return "", nil, failed
+	select {
+	case text := <-line:
+		if json.Unmarshal(text, &ready) == nil && ready.URL != "" {
+			return ready.URL, stop, nil
+		}
+	case <-exited:
+	case <-startCtx.Done():
+		failed = agentError{key: "plugins.error.timeout", message: fmt.Sprintf("%s timed out or was cancelled; inspect native status before retrying", bin)}
 	}
-	return ready.URL, stop, nil
+	cancel()
+	stop()
+	return "", nil, failed
+}
+
+// lineWriter sends the first line written to it and drops the rest, so the writer never blocks.
+type lineWriter struct {
+	line chan []byte
+	text []byte
+	sent bool
+}
+
+func (w *lineWriter) Write(p []byte) (int, error) {
+	if !w.sent {
+		w.text = append(w.text, p...)
+		if text, _, ok := bytes.Cut(w.text, []byte("\n")); ok {
+			w.line <- text
+			w.sent = true
+		}
+	}
+	return len(p), nil
 }

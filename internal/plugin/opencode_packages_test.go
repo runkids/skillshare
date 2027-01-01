@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func openCodePackageService(t *testing.T, version *string) *Service {
@@ -266,6 +267,26 @@ say "$1 $2 $3 $5"
 	want := "serve --stdio --port 0 /work\nplugin update --server demo-pkg /work\nplugin update --server demo-pkg /work\nstopped /work\n"
 	if string(got) != want {
 		t.Errorf("opencode ran:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A cli that is a script leaves the real server holding its output when it is killed.
+func TestOpenCodeAccountUpdateCancelledWhileTheServerStarts(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake opencode is a shell script")
+	}
+	dir := t.TempDir()
+	writePluginFile(t, dir, "opencode", "#!/bin/sh\nsleep 20\necho\n")
+	bin := filepath.Join(dir, "opencode")
+	if err := os.Chmod(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, _, err := startOpenCodeServer(ctx, dir, nil, bin)
+	if key, _ := ErrorKey(err); key != "plugins.error.timeout" || time.Since(start) > 10*time.Second {
+		t.Errorf("err = %v (key %q) after %s, want plugins.error.timeout soon", err, key, time.Since(start))
 	}
 }
 
