@@ -91,7 +91,7 @@ skillshare extras memory doctor --suggest --json -p
 
 Treat a memory folder as public: it can be synced, shared or pushed to a public repository. Keep passwords, tokens, keys, personal or customer data, private links, hosts and paths out of notes, file names, titles, indexes, logs, sources, handoffs and commits, and out of instruction files such as `AGENTS.md`. The guidance block and every prompt the dashboard copies start with this rule, whether notes are saved on request or automatically.
 
-As a second check, the CLI and dashboard refuse to save a note, name, archive reason or handoff when the change adds what looks like a token, a private key, `password: <value>`, `Authorization: Bearer <value>` or a URL with a login. The message, `log.md` and the operation log do not repeat the value. References such as `$TOKEN` and `${VAR}` and clear placeholders such as `your_password_goes_here` pass. A handoff records its project's path, so one is refused when that path looks like a credential. A note that already holds a value can still be edited, and you can take the value out. Restoring a backup that would bring it back into the note is refused, and the backup stays.
+As a second check, the CLI and dashboard refuse to save a note, name, archive reason or handoff when the change adds what looks like a token, a private key, `password: <value>`, `Authorization: Bearer <value>` or a URL with a login. The dashboard also refuses to save an instruction file, such as `AGENTS.md`, when the change adds one. The message, `log.md` and the operation log do not repeat the value. References such as `$TOKEN` and `${VAR}` and clear placeholders such as `your_password_goes_here` pass. A handoff records its project's path, so one is refused when that path looks like a credential. A note that already holds a value can still be edited, and you can take the value out. Restoring a backup that would bring it back into the note is refused, and the backup stays.
 
 A note that already looks like it holds a credential is left out of `recall` and `brief`, its `## Pinned` entries included, and no flag adds it. `skipped.sensitive` counts such notes. A search or task that itself contains one is refused. `doctor` reports `sensitive_note` with the path only, or `[hidden]` when the name is the problem. With `git_root` set to `extras` or `root`, `commit` and `push` stop, also with `--dry-run`, when a memory note or instruction file to be shared looks like it holds a credential.
 
@@ -609,6 +609,8 @@ skillshare extras remove app@rules --prune
 | `symlink` | Entire directory symlink |
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
+
+In `merge` and `copy` mode, a target folder cannot be inside the extra's source folder or contain it; `sync extras` and `extras collect` refuse it.
 
 An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
 

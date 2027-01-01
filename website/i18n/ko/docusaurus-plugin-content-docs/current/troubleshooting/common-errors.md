@@ -211,6 +211,42 @@ Backup 범위가 `.gitignore` 및 `ignore:`와 어떻게 다른지는 [Backups &
 
 보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
 
+## Extras Errors {#extras-errors}
+
+`prepend` 또는 `append` mode의 single-file extra에서 발생합니다. 이 mode는 source의 내용을 target 파일의 관리 블록에 유지합니다. [single-file extra](/docs/reference/commands/extras#single-file-extras)를 참고하세요.
+
+### `the managed block of <source> in <target> was edited by hand`
+
+**Cause:** 블록 마커 사이의 텍스트가 skillshare가 쓴 내용과 더 이상 일치하지 않습니다. `prepend`와 `append` mode에서 sync는 편집 내용을 덮어쓰지 않고 멈춥니다. target이 symlink이면 다른 mode로 전환한 뒤에도 sync가 멈춥니다. 백업에는 링크만 저장되기 때문입니다.
+
+**Solution:** 편집 내용을 남기려면 source 파일에 복사하세요. 그런 다음 두 마커를 포함한 블록을 target에서 제거하고 다시 sync하세요. 이 방법은 모든 mode에서 동작합니다.
+
+target이 `prepend` 또는 `append` mode인 공유 `AGENTS.md`의 경우 대시보드의 **AGENTS.md** 탭에서 처리할 수 있습니다. **수정 내용 반영**은 편집 내용을 공유 파일에 넣고, **수정 되돌리기**는 버립니다(프로젝트에서는 **블록을 …에 수집**과 **…으로 블록 다시 쓰기**). CLI나 config에서 이미 mode를 바꿨다면 먼저 같은 방법으로 되돌리세요.
+
+```bash
+skillshare extras <name> --mode append --target <path>   # 또는 prepend
+```
+
+### `<target> has a damaged managed block`
+
+**Cause:** 블록 마커가 손으로 삭제되거나 변경되었습니다. 예를 들어 끝 마커 `<!-- /skillshare:extra -->`가 삭제된 경우입니다. skillshare가 블록과 사용자의 줄을 구분할 수 없으므로 해당 target의 sync, mode 변경, 복원이 모두 멈춥니다.
+
+**Solution:** 빠진 마커를 되돌려 놓거나 시작 마커를 포함한 블록 전체를 삭제한 뒤 다시 sync하세요.
+
+### `<target> ends inside an open code fence`
+
+**Cause:** target 파일이 닫히지 않은 Markdown 코드 블록 안에서 끝납니다(짝이 없는 ```` ``` ```` 줄). 그 뒤에 덧붙인 블록은 코드로 읽힙니다.
+
+**Solution:** target 파일의 코드 블록을 닫거나 해당 target에 `prepend`를 사용하세요.
+
+### `<source> has lines that read as skillshare block markers`
+
+**Cause:** source 파일에 코드 블록 밖의 `<!-- /skillshare:extra -->`처럼 블록 마커로 읽히는 줄이 있습니다. 블록 안에 쓰면 블록이 일찍 끝납니다.
+
+**Solution:** 예시를 fenced 코드 블록 안에 넣거나 해당 줄을 바꾸세요.
+
+---
+
 ## Git Errors
 
 ### `Could not read from remote repository`

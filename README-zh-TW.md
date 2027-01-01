@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.10 — 來源資料夾為空時，同步會保留已部署的檔案。 預覽未使用的外掛副本 (`skillshare plugin prune --dry-run`) · 搜尋共用筆記中的段落 (`skillshare extras memory recall "build"`). [更新紀錄 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.39.0 — 用 `skillshare run claude-work` 以你選擇的帳號啟動工具。同步與更新現在會保留你編輯過的副本，儀表板也會顯示你的 skills、工具與專案之間如何連結。 [更新紀錄 →](https://skillshare.runkids.cc/changelog)
 
 ## 為什麼用 skillshare
 

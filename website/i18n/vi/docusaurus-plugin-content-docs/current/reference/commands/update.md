@@ -371,7 +371,7 @@ New upstream
 
 ## Dọn dẹp skill cũ (`--prune`) {#stale-skill-cleanup---prune}
 
-Khi một repo upstream đổi tên hoặc gỡ một skill, `update` phát hiện nó là **cũ** và cảnh báo bạn:
+Khi một repo upstream đổi tên hoặc gỡ một skill, hoặc gỡ `SKILL.md` khỏi thư mục của skill đó (ví dụ khi skill được tách thành các skill nhỏ hơn), `update` phát hiện nó là **cũ** và cảnh báo bạn:
 
 ```
 Deleted upstream
@@ -402,7 +402,7 @@ Các tracked repo (`_repo`) không bị ảnh hưởng bởi `--prune`. Khi mộ
 
 Trước khi công bố các bản cập nhật tracked, `update` audit một ứng viên cách ly. Bản checkout đang hoạt động và các target link hiện có tiếp tục phục vụ nội dung cũ cho đến khi được phê duyệt:
 
-- **Tracked repo (`git pull`)** kéo và quét trong một bản checkout riêng tư ở ngưỡng đang hoạt động (`audit.block_threshold`, mặc định `CRITICAL`), sau đó công bố đúng commit đã audit mà không kéo upstream lần nữa
+- **Tracked repo (`git pull`)** kéo và quét trong một bản checkout riêng tư ở ngưỡng đang hoạt động (`audit.block_threshold`, nếu không đặt thì mức của `audit.profile`, mặc định `CRITICAL`), sau đó công bố đúng commit đã audit mà không kéo upstream lần nữa
 - **Skill thông thường (đường cài đặt lại)** dùng cùng chính sách ngưỡng
 - Đối với mọi loại cập nhật, nhãn/điểm rủi ro được hiển thị cho ngữ cảnh xem xét
 
@@ -519,6 +519,8 @@ Một skill được cài đặt từ một repo được bảo vệ theo cùng 
 ```bash
 skillshare update my-skill --force
 ```
+
+Khi bạn chỉ định `-g` hoặc `-p`, các lệnh do `update` và `check` gợi ý giữ nguyên phạm vi đó. Trong một dự án, dùng `skillshare update my-skill --force -g` để chỉ bỏ các chỉnh sửa toàn cục. Nếu bỏ `-g`, các chỉnh sửa của dự án sẽ bị bỏ thay vào đó.
 
 Để giữ các chỉnh sửa của bạn và cũng nhận các thay đổi upstream, hãy dùng `--merge` thay vào đó; xem [Hợp nhất thay đổi từ upstream](#merging-upstream-changes).
 

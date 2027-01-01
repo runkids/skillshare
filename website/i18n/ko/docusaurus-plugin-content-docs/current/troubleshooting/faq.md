@@ -279,10 +279,12 @@ skillshare uninstall <skill>      # 안전함
 
 ### Why the underscore prefix?
 
-`_` 접두사는 tracked repository를 식별합니다.
+tracked repository의 이름은 `_`로 시작합니다.
 - 일반 skill과 구분하는 데 도움
 - 이름 충돌 방지
 - 목록에서 명확하게 표시
+
+직접 `_`를 붙여 만든 폴더는 Git 클론이 아닌 한 일반 폴더로 남습니다.
 
 ---
 

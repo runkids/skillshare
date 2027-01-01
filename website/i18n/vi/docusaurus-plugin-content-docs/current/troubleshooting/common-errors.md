@@ -339,13 +339,21 @@ skillshare sync -p
 
 `status`, `check`, `update --all` và `doctor` báo cáo trạng thái này và gợi ý `skillshare install`.
 
-Xóa thủ công một bản checkout toàn cục để lại khai báo và các chấp thuận audit của nó. Chỉ restore nó nếu bạn muốn nó trở lại và source của nó có thể truy cập được và đích trống. Để bỏ khai báo thay vào đó, ngay cả khi source không thể truy cập:
+Xóa thủ công một bản checkout toàn cục để lại khai báo và các chấp thuận audit của nó. Chỉ restore nó nếu bạn muốn nó trở lại và source của nó có thể truy cập được và đích trống hoặc chứa [các file của repo mà không có `.git`](#tracked-files-without-git). Để bỏ khai báo thay vào đó, ngay cả khi source không thể truy cập:
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-Dùng tên chuẩn đầy đủ đã ghi với `_` (ví dụ `devops/_team-skills`) khi một thư mục thông thường hoặc liên kết tới một thứ không phải bản checkout chiếm đường dẫn. Trong khi khai báo tracked còn tồn tại, việc này chỉ gỡ siêu dữ liệu; thứ đang chiếm chỗ và `.gitignore` giữ nguyên không bị chạm, và không có mục trash nào để restore. Sau khi `install` hoặc một lần đối chiếu khác duyệt qua thư mục đó hoặc liên kết không phải bản checkout đã theo dõi, nó trở thành một bản ghi thông thường và việc gỡ cài đặt thông thường chuyển thứ đang chiếm chỗ vào trash. Xem [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+Dùng tên chuẩn đầy đủ đã ghi với `_` (ví dụ `devops/_team-skills`) khi một thư mục thông thường hoặc liên kết tới một thứ không phải bản checkout chiếm đường dẫn. Trong khi khai báo tracked còn tồn tại, việc này chỉ gỡ siêu dữ liệu; thứ đang chiếm chỗ và `.gitignore` giữ nguyên không bị chạm, và không có mục trash nào để restore. Sau khi `install` hoặc một lần đối chiếu khác duyệt qua liên kết được đi theo tới nơi không phải bản checkout đó, nó trở thành một bản ghi thông thường và việc gỡ cài đặt thông thường chuyển thứ đang chiếm chỗ vào trash. Xem [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**Nguyên nhân:** File của một tracked repo có trên máy này nhưng `.git` của nó thì không, thường là vì một công cụ đồng bộ file như Syncthing đã sao chép cái này mà không sao chép cái kia.
+
+**Giải pháp:** Chạy `skillshare install -g`, hoặc `skillshare install -p` trong một dự án. Nếu các file khớp với upstream, lệnh thêm `.git` và không ghi lại file nào.
+
+Nếu lệnh dừng với `files differ from upstream: ...`, không có gì bị thay đổi. Hãy làm cho các file được liệt kê khớp với upstream rồi chạy lại. Nếu repo được cài đặt từ một thư mục con, đừng làm cho file của nó khớp với toàn bộ repo; hãy cài đặt lại bằng `skillshare install <url>//<subdir> --track --name <name> --force`. Xem [File được đồng bộ mà không có `.git`](../understand/tracked-repositories.md#files-without-git).
 
 ### `nested git repositories must be disabled first`
 

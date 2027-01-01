@@ -48,7 +48,7 @@ Manifest 记录的是要安装*什么*。每个 Skill 实际解析到的确切 c
 
 ### Global Mode Manifest
 
-在 Global mode 中,Skill 记录存储在 `.metadata.json`(集中式元数据存储)中。这个文件还包含运行时追踪数据(哈希、时间戳),并且是自动管理的。
+在 Global mode 中,Skill 记录存储在 `.metadata.json`(集中式元数据存储)中。这个文件还包含运行时追踪数据(哈希、时间戳),并且是自动管理的。Agent 在 agents source 中有自己的 `.metadata.json`,`skillshare install` 会读取这两个文件。
 
 ## 工作原理
 

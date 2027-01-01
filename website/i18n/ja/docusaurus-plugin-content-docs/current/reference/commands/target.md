@@ -351,7 +351,7 @@ Web ダッシュボードでは、Target の Skills タブ上部にある **Skil
 |------|-------------|
 | `--all, -a` | すべての Target を削除します。Target 名とは併用できません。 |
 | `--dry-run, -n` | 変更を加えずにプレビュー |
-| `--force, -f` | source フォルダーを利用できない、または空の場合でも Target を削除（その Skill はコピーし直されない） |
+| `--force, -f` | source フォルダーを利用できない、または空の場合でも Target を削除（その Skill はコピーし直されず、agent のリンクはコピーを残さず削除される） |
 
 ### target list
 

@@ -370,7 +370,7 @@ New upstream
 
 ## 陈旧 Skill 清理（`--prune`）
 
-当上游 repository 重命名或删除某个 skill 时，`update` 会将其检测为**陈旧（stale）**并向你发出警告：
+当上游 repository 重命名或删除某个 skill，或从其文件夹中删除 `SKILL.md`（例如拆分成更小的 skills）时，`update` 会将其检测为**陈旧（stale）**并向你发出警告：
 
 ```
 Deleted upstream
@@ -401,7 +401,7 @@ Tracked repositories（`_repo`）不受 `--prune` 影响。当某个 tracked rep
 
 发布 tracked 更新前，`update` 会审计隔离的候选 checkout。通过审核前，正式 checkout 和已有 target 链接仍提供旧内容：
 
-- **Tracked repos（`git pull`）**在私有 checkout 中拉取并按生效阈值（`audit.block_threshold`，默认 `CRITICAL`）扫描，再发布已审计的确切 commit，不再从上游拉取
+- **Tracked repos（`git pull`）**在私有 checkout 中拉取并按生效阈值（`audit.block_threshold`，未设置时取 `audit.profile` 的级别，默认 `CRITICAL`）扫描，再发布已审计的确切 commit，不再从上游拉取
 - **普通 skills（重新安装路径）**使用相同的阈值策略
 - 对于所有更新类型，都会显示风险标签/分数以供审阅参考
 

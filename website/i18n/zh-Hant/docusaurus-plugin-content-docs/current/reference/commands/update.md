@@ -370,7 +370,7 @@ New upstream
 
 ## 清理過期 Skills（`--prune`）
 
-當上游儲存庫重新命名或移除某個 skill 時，`update` 會偵測為 **stale（過期）** 並發出警告：
+當上游儲存庫重新命名或移除某個 skill，或移除其資料夾中的 `SKILL.md`（例如拆分成更小的 skills）時，`update` 會偵測為 **stale（過期）** 並發出警告：
 
 ```
 Deleted upstream
@@ -401,7 +401,7 @@ Tracked 儲存庫（`_repo`）不受 `--prune` 影響。當 tracked 儲存庫內
 
 發布 tracked 更新前，`update` 會稽核隔離的候選 checkout。核准前，正式 checkout 與既有 target 連結仍提供舊內容：
 
-- **Tracked 儲存庫（`git pull`）** 在私有 checkout 中拉取並依生效門檻（`audit.block_threshold`，預設為 `CRITICAL`）掃描，再發布已稽核的確切 commit，不再從上游拉取
+- **Tracked 儲存庫（`git pull`）** 在私有 checkout 中拉取並依生效門檻（`audit.block_threshold`，未設定時取 `audit.profile` 的等級，預設為 `CRITICAL`）掃描，再發布已稽核的確切 commit，不再從上游拉取
 - **一般 skills（重新安裝路徑）** 使用相同的門檻政策
 - 對於所有更新類型，都會顯示風險標籤/分數以供檢視參考
 

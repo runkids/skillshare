@@ -55,8 +55,8 @@ skillshare hooks blocked remove --command '*/pane-status.sh *'
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | 追加／編集の Entry JSON/YAML、またはインポートのネイティブ設定／コード。`external` と併用: パスではなく hook のファイルまたはフォルダの名前 |
-| `--command PATTERN` | `external` と併用: hook の command。[下記](#external)を参照 |
+| `--file PATH` | 追加／編集の Entry JSON/YAML、またはインポートのネイティブ設定／コード。`external` または `blocked` と併用: パスではなく hook のファイルまたはフォルダの名前 |
+| `--command PATTERN` | `external` または `blocked` と併用: hook の command。[下記](#external)を参照 |
 | `--from AGENT` | `codex-2` などのアカウント target も可。  インポート元 Agent またはネイティブ形式 |
 | `--sync` | 保存して同期 |
 | `--keep-files` | `remove` と併用: hook の管理をやめ、ネイティブのエントリはそのまま残す。`--sync` とは併用できない。[下記](#stop-managing-a-hook)を参照 |

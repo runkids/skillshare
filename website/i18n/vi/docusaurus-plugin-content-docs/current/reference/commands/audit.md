@@ -188,13 +188,13 @@ Cài đặt được phân giải theo thứ tự này (giá trị không rỗng
 3. Cấu hình toàn cục (`~/.config/skillshare/config.yaml`)
 4. Mặc định của hồ sơ
 
-`--profile` chỉ có thể làm ngưỡng trong các tệp cấu hình chặt hơn, không bao giờ nới lỏng. `--profile strict` chặn từ HIGH trở lên ngay cả khi có `block_threshold: CRITICAL` do `skillshare init` ghi, còn cấu hình đã chặn từ MEDIUM trở lên thì giữ nguyên. `profile` đặt trong tệp cấu hình không thay đổi `block_threshold` được ghi rõ; để luôn chặn từ HIGH trở lên, hãy đặt `block_threshold: HIGH`. Khi bạn chọn **strict** trong dashboard và ngưỡng đang áp dụng lỏng hơn, dashboard tự đặt `HIGH`; chọn hồ sơ khác vẫn giữ nguyên ngưỡng đã lưu.
+`--profile` chỉ có thể làm ngưỡng trong các tệp cấu hình chặt hơn, không bao giờ nới lỏng. `--profile strict` chặn từ HIGH trở lên ngay cả khi có `block_threshold: CRITICAL` do `skillshare init` ghi, còn cấu hình đã chặn từ MEDIUM trở lên thì giữ nguyên. `profile` đặt trong tệp cấu hình không thay đổi `block_threshold` được ghi rõ; để luôn chặn từ HIGH trở lên, hãy đặt `block_threshold: HIGH`. Khi bạn chọn **strict** trong dashboard và ngưỡng đang áp dụng lỏng hơn, dashboard tự đặt `HIGH`; chọn hồ sơ khác vẫn giữ nguyên ngưỡng đã lưu. Dự án đặt `profile: strict` mà không có `block_threshold` riêng sẽ lấy `block_threshold` từ cấu hình toàn cục, nơi `skillshare init` ghi `CRITICAL`, nên hãy đặt `block_threshold: HIGH` trong dự án để chặn từ HIGH trở lên.
 
 ## Quét tự động
 
 ### Khi cài đặt
 
-Skill tự động được quét trong lúc cài đặt. Phát hiện ở `audit.block_threshold` trở lên chặn việc cài đặt (mặc định: `CRITICAL`):
+Skill tự động được quét trong lúc cài đặt. Phát hiện ở ngưỡng chặn (`audit.block_threshold`, nếu không đặt thì mức của `audit.profile`, mặc định `CRITICAL`) trở lên chặn việc cài đặt:
 
 ```bash
 skillshare install /path/to/evil-skill
@@ -228,11 +228,11 @@ Nếu cả hai đều được cung cấp, `--skip-audit` thực tế thắng v�
 
 ### Khi cập nhật
 
-`skillshare update` kéo các tracked repo vào một ứng viên bị cô lập và audit nó trước khi xuất bản. Phát hiện ở ngưỡng đang áp dụng trở lên (`audit.block_threshold` theo mặc định, hoặc ghi đè `--audit-threshold` / `--threshold` / `-T`) chặn việc xuất bản trừ khi được chấp nhận rõ ràng; việc từ chối giữ nguyên bản sao đang hoạt động không thay đổi. Xem [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) để biết chi tiết.
+`skillshare update` kéo các tracked repo vào một ứng viên bị cô lập và audit nó trước khi xuất bản. Phát hiện ở ngưỡng đang áp dụng trở lên (mặc định là `audit.block_threshold`, nếu không đặt thì mức của `audit.profile`, hoặc ghi đè `--audit-threshold` / `--threshold` / `-T`) chặn việc xuất bản trừ khi được chấp nhận rõ ràng; việc từ chối giữ nguyên bản sao đang hoạt động không thay đổi. Xem [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate) để biết chi tiết.
 
 Các phát hiện được chấp nhận bằng `--force` hoặc trên trang Audit của dashboard được ghi nhớ cho skill đó. Khóa chấp nhận bỏ qua số dòng và bao gồm rule, file, văn bản khớp và mọi bằng chứng riêng của bộ phát hiện. Đối với `whitespace-padding`, nội dung đệm đã thay đổi tạo ra một khóa mới; phát hiện mật độ dùng mọi nội dung file đủ điều kiện làm bằng chứng. Xem [Phát hiện đã chấp nhận](/docs/reference/commands/update#accepted-findings).
 
-Khi cập nhật tracked repo qua cài đặt (`skillshare install <repo> --track --update`), cổng dùng cùng chính sách ngưỡng (`audit.block_threshold` hoặc `--audit-threshold` / `--threshold` / `-T`).
+Khi cập nhật tracked repo qua cài đặt (`skillshare install <repo> --track --update`), cổng dùng cùng chính sách ngưỡng (`--audit-threshold` / `--threshold` / `-T`, nếu không có thì `audit.block_threshold`, nếu không nữa thì mức của `audit.profile`).
 
 ## Tích hợp CI/CD
 

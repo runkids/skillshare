@@ -329,7 +329,7 @@ Muse Code has no project skills folder of its own, so its project target is the 
 
 ## Xum
 
-Xum was called Mux before 0.28.3. On its first start it moves `~/.mux` to `~/.xum`, and only when `~/.xum` does not exist yet. So while you have `~/.mux` and no `~/.xum`, the `xum` target uses `~/.mux/skills`. A `mux` target you already have keeps working, and a project that lists `mux` keeps its `.mux/skills` folder, which Xum still reads.
+Xum was called Mux before 0.28.3. On its first start it moves `~/.mux` to `~/.xum`, and only when `~/.xum` does not exist yet. So while you have `~/.mux` and no `~/.xum`, the `xum` target uses `~/.mux/skills`. A `mux` target you already have keeps working, and a project that lists `mux` keeps its `.mux/skills` folder, which Xum still reads. A path saved in `config.yaml` does not move. After Xum has moved your settings to `~/.xum`, change the `mux` target's skills path to `~/.xum/skills` and run `skillshare sync`.
 
 ## Targets under `~/.config` {#targets-under-config}
 
@@ -344,7 +344,7 @@ Some tools move their `~/.config` folder to `$XDG_CONFIG_HOME` when that is set 
 | `opencode` | `opencode` | All |
 | `zed` | `zed` | Linux |
 
-Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's `~/.config` default moves too; any other path stays where you set it. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is. In symlink mode it first moves skills already in the new folder into the source, with a backup, so every target gets them. Instructions and memory guidance already written in the old folder stay there too; to remove them, open the dashboard without the variable set.
+Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's default (under `~/.config`, or a folder in the table below such as `~/.claude/skills`) moves too; any other path stays where you set it. A saved OMP skills path always stays. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is. In symlink mode it first moves skills already in the new folder into the source, with a backup, so every target gets them. Instructions and memory guidance already written in the old folder stay there too; to remove them, open the dashboard without the variable set.
 
 ### Each tool's own folder variable {#tool-folder-variables}
 

@@ -351,7 +351,7 @@ skillshare target pi --skills=false
 |------|-------------|
 | `--all, -a` | 移除所有目標，不能同時指定目標名稱。 |
 | `--dry-run, -n` | 預覽而不做任何變更 |
-| `--force, -f` | 即使 source 資料夾無法使用或是空的也移除該 target；不會複製回其中的 skill |
+| `--force, -f` | 即使 source 資料夾無法使用或是空的也移除該 target；不會複製回其中的 skill，其 agent 連結會直接移除而不保留複本 |
 
 ### target list
 

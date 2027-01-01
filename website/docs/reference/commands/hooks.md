@@ -115,8 +115,8 @@ not one transaction.
 
 | Option | Meaning |
 |---|---|
-| `--file PATH` | Entry JSON/YAML for add/edit; native configuration or code for import. With `external`: a hook file or folder name, not a path |
-| `--command PATTERN` | With `external`: a hook's command. See [below](#external) |
+| `--file PATH` | Entry JSON/YAML for add/edit; native configuration or code for import. With `external` or `blocked`: a hook file or folder name, not a path |
+| `--command PATTERN` | With `external` or `blocked`: a hook's command. See [below](#external) |
 | `--from AGENT` | Native Agent format or existing Agent/account configuration to import |
 | `--sync` | Save and synchronize the mutation |
 | `--keep-files` | With `remove`: stop managing the hook and leave its native entries as they are. Not with `--sync`. See [below](#stop-managing-a-hook) |

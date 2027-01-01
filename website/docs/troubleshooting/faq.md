@@ -280,10 +280,12 @@ skillshare uninstall <skill>      # Safe
 
 ### Why the underscore prefix?
 
-The `_` prefix identifies tracked repositories:
+Tracked repository names start with `_`:
 - Helps you distinguish from regular skills
 - Prevents name collisions
 - Shows in listings clearly
+
+A folder you name with `_` yourself stays a regular folder unless it is a Git clone.
 
 ---
 

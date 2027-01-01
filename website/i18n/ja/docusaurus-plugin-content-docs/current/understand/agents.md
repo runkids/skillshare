@@ -90,7 +90,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Agent ごとの targets：** 任意の `targets` に名前またはリストを指定すると、その agent は列挙された Target のみに同期されます（`claude-code` のようなエイリアスも `claude` にマッチします）。それ以外の Target は、Sync するモード（project または global）で、列挙された Target とデフォルトの agents フォルダが同じ場合にのみマッチします。skills フォルダが同じだけではマッチしません。省略するとすべての場所に同期されます。それ以外の frontmatter フィールドはそのまま渡されます — Target が [extension](#extensions) を使用しない限り、skillshare はツール間で変換を行わないため、あるハーネス向けに書かれた agent が別のハーネスでは理解されないことがあります。同じ agent のハーネスごとのバリアントを並存させるには `targets` を使ってください（例：`targets: claude` を指定した `reviewer.md` と `targets: [opencode]` を指定した `reviewer-opencode.md`）。
+**Agent ごとの targets：** 任意の `targets` に名前またはリストを指定すると、その agent は列挙された Target のみに同期されます（`claude-code` のようなエイリアスも `claude` にマッチします）。ツール名は、`claude-work` のように `--agent` で追加したそのツールのアカウントにもマッチします。特定のアカウントに限定するには、そのアカウントの target 名を指定してください。それ以外の Target は、Sync するモード（project または global）で、列挙された Target とデフォルトの agents フォルダが同じ場合にのみマッチします。skills フォルダが同じだけではマッチしません。省略するとすべての場所に同期されます。それ以外の frontmatter フィールドはそのまま渡されます — Target が [extension](#extensions) を使用しない限り、skillshare はツール間で変換を行わないため、あるハーネス向けに書かれた agent が別のハーネスでは理解されないことがあります。同じ agent のハーネスごとのバリアントを並存させるには `targets` を使ってください（例：`targets: claude` を指定した `reviewer.md` と `targets: [opencode]` を指定した `reviewer-opencode.md`）。
 
 **命名ルール：**
 - ファイル名が agent 名を決定します：`tutor.md` = "tutor"
