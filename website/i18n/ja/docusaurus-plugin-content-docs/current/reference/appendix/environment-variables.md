@@ -294,7 +294,7 @@ Windows 以外では、stdin と stdout がどちらもターミナルで、`CI`
 GitHub の personal access token です。
 
 **用途:**
-- GitHub API リクエスト（`skillshare search`、`skillshare upgrade`、バージョンチェック）
+- GitHub API リクエスト（`skillshare search`、`skillshare install`）
 - **Git clone 認証** — HTTPS 経由でプライベートリポジトリをインストールする際に自動的に注入される
 
 **トークンの作成方法:**

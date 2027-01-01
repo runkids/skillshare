@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"skillshare/internal/oplog"
 	"skillshare/internal/testutil"
 )
 
@@ -159,6 +160,29 @@ targets: {}
 
 	result.AssertSuccess(t)
 	result.AssertOutputContains(t, "Custom commit message")
+}
+
+func TestPush_CommitHookOutputStaysOutOfLog(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	initGitRepo(t, sb.SourcePath)
+	testutil.RunGit(t, sb.SourcePath, "remote", "add", "origin", filepath.Join(sb.Home, "remote.git"))
+	hook := filepath.Join(sb.SourcePath, ".git", "hooks", "pre-commit")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'hook diagnostic: private-fixture' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sb.CreateSkill("new", map[string]string{"SKILL.md": "# New"})
+	result := sb.RunCLI("push", "-m", "test")
+	result.AssertFailure(t)
+	result.AssertAnyOutputContains(t, "hook diagnostic: private-fixture")
+	entries, err := oplog.Read(sb.ConfigPath, oplog.OpsFile, 1)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("push log: %v, %v", entries, err)
+	}
+	if msg := entries[0].Message; !strings.Contains(msg, "failed to commit") || strings.Contains(msg, "private-fixture") {
+		t.Fatalf("unexpected push log message: %q", msg)
+	}
 }
 
 func TestPush_ActualPush_ToLocalBareRepo(t *testing.T) {

@@ -102,6 +102,10 @@ func cmdUpgrade(args []string) error {
 
 	logUpgradeOp(config.ConfigPath(), upgradeCLI && cliErr == nil, upgradeSkill && skillErr == nil, version, newCLIVersion, start, cmdErr)
 
+	// The skill can change although the CLI upgrade failed.
+	if skillChanged && !dryRun {
+		ui.Next("skillshare sync", "link the new skill into your targets")
+	}
 	if cmdErr != nil {
 		return cmdErr
 	}
@@ -110,9 +114,6 @@ func cmdUpgrade(args []string) error {
 		fmt.Println()
 		ui.DryRun()
 		return nil
-	}
-	if skillChanged {
-		ui.Next("skillshare sync", "link the new skill into your targets")
 	}
 	fmt.Println()
 	fmt.Println(ui.DimText("If skillshare saved you time, please give us a star on GitHub: https://github.com/runkids/skillshare"))
@@ -185,11 +186,11 @@ func upgradeCLIBinary(dryRun, force bool) (string, error) {
 	spinner.Stop()
 
 	if err != nil {
-		// API failed - try to use cached version
+		// Lookup failed - try to use cached version
 		cachedVersion := versionpkg.GetCachedVersion()
 		if cachedVersion == "" || cachedVersion == version {
-			printUpgradeRow(ui.MarkNone, "CLI", current+ui.DimText(" · couldn't check for a newer version (rate limited)"), time.Time{})
-			return "", nil
+			printUpgradeRow(ui.MarkFail, "CLI", current+ui.DimText(" · couldn't check for a newer version"), time.Time{})
+			return "", fmt.Errorf("could not look up the latest CLI version: %w", err)
 		}
 		latestVersion = cachedVersion
 	}
