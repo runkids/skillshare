@@ -318,21 +318,28 @@ func trashRestore(mode runMode, cwd string, args []string, kind resourceKindFilt
 }
 
 func trashDelete(mode runMode, cwd string, args []string, kind resourceKindFilter) error {
+	start := time.Now()
 	name, err := parseSingleName(args, "skill", printTrashHelp)
 	if err != nil {
 		return err
 	}
 
+	cfgPath := resolveTrashCfgPath(mode, cwd)
+
 	entry, _, err := findTrashItem(mode, cwd, name, kind)
 	if err != nil {
+		logTrashOp(cfgPath, "delete", 0, name, start, err)
 		return err
 	}
 
 	if err := trash.Delete(entry.Path); err != nil {
-		return fmt.Errorf("failed to delete '%s': %w", name, err)
+		cmdErr := fmt.Errorf("failed to delete '%s': %w", name, err)
+		logTrashOp(cfgPath, "delete", 0, name, start, cmdErr)
+		return cmdErr
 	}
 
-	ui.Done(ui.MarkOK, "Permanently deleted "+name, 0)
+	ui.Done(ui.MarkOK, "Permanently deleted "+name, time.Since(start))
+	logTrashOp(cfgPath, "delete", 1, name, start, nil)
 	return nil
 }
 
