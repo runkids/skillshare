@@ -45,14 +45,15 @@ func (r ResolvedTargetSkill) CopyName() string {
 // target after include/exclude filters, target filters, standard validation,
 // and collision handling are applied.
 type TargetSkillResolution struct {
-	Skills             []ResolvedTargetSkill
-	heldSkills         []DiscoveredSkill
-	Warnings           []string
-	SelectionWarnings  []string // Ambiguity diagnostics, separate from naming validation
-	Collisions         []NameCollision
-	UnmatchedIncludes  []UnmatchedInclude
-	SkippedCount       int // Physical candidates rejected by selection or validation
-	NamingSkippedCount int // Subset rejected by naming validation
+	Skills            []ResolvedTargetSkill
+	heldSkills        []DiscoveredSkill
+	Warnings          []string
+	SelectionWarnings []string // Ambiguity diagnostics, separate from naming validation
+	Collisions        []NameCollision
+	UnmatchedIncludes []UnmatchedInclude
+	SkippedCount      int // Physical candidates rejected by selection or validation
+	// NamingSkippedCount is the subset rejected by naming validation.
+	NamingSkippedCount int
 	// SharedNameSkippedCount is the subset whose name and full path name
 	// another skill both takes.
 	SharedNameSkippedCount int
@@ -118,14 +119,50 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 		return result, nil
 	}
 
+	namingResult := resolveNaming(targetName, naming, filtered)
+	result.Skills = namingResult.Skills
+	result.Collisions = namingResult.Collisions
+	result.Warnings = append(result.Warnings, namingResult.Warnings...)
+	result.NamingSkippedCount = namingResult.NamingSkippedCount
+	result.SharedNameSkippedCount = namingResult.SharedNameSkippedCount
+	result.SkippedCount += len(filtered) - len(result.Skills)
+	return result, nil
+}
+
+// namingOutcome is what the target naming policy did to a target's selected
+// skills: the skills it keeps (under their target-visible names), the ones it
+// skips with the warning that says why, and the name collisions it saw.
+type namingOutcome struct {
+	Skills                 []ResolvedTargetSkill
+	Skipped                map[string]string // RelPath → warning, for the skills naming left out
+	Warnings               []string
+	Collisions             []NameCollision
+	NamingSkippedCount     int
+	SharedNameSkippedCount int
+}
+
+// resolveNaming applies a target's target_naming policy to the skills its
+// selection kept. Standard naming keeps a skill under its SKILL.md name, which
+// must pass the Agent Skills naming rules; prefixed naming puts the tracked
+// repository's name in front. Skills that share a name move to their flat name,
+// and one whose flat name is another's too is skipped.
+func resolveNaming(targetName, naming string, filtered []DiscoveredSkill) namingOutcome {
+	out := namingOutcome{}
+	skip := func(relPath, warning string) {
+		out.Warnings = append(out.Warnings, warning)
+		if out.Skipped == nil {
+			out.Skipped = make(map[string]string)
+		}
+		out.Skipped[relPath] = warning
+	}
+
 	candidates := make([]ResolvedTargetSkill, 0, len(filtered))
 	collisionMap := make(map[string][]string)
 
 	for _, skill := range filtered {
 		skillName, nameErr := utils.ParseSkillName(skill.SourcePath)
 		if nameErr != nil {
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("Target '%s': skipped %s because SKILL.md name could not be read: %v", targetName, skill.RelPath, nameErr))
+			skip(skill.RelPath, fmt.Sprintf("Target '%s': skipped %s because SKILL.md name could not be read: %v", targetName, skill.RelPath, nameErr))
 			continue
 		}
 
@@ -138,8 +175,7 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 			folder = skillName
 		}
 		if reason := skillpkg.ValidateName(skillName, folder); reason != "" {
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("Target '%s': skipped %s because %s", targetName, skill.RelPath, reason))
+			skip(skill.RelPath, fmt.Sprintf("Target '%s': skipped %s because %s", targetName, skill.RelPath, reason))
 			continue
 		}
 
@@ -147,8 +183,7 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 		if prefixed {
 			entryName = PrefixedTargetName(skill, skillName)
 			if reason := skillpkg.ValidateName(entryName, entryName); reason != "" {
-				result.Warnings = append(result.Warnings,
-					fmt.Sprintf("Target '%s': skipped %s because its prefixed name is invalid: %s", targetName, skill.RelPath, reason))
+				skip(skill.RelPath, fmt.Sprintf("Target '%s': skipped %s because its prefixed name is invalid: %s", targetName, skill.RelPath, reason))
 				continue
 			}
 		}
@@ -168,14 +203,14 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 			continue
 		}
 		slices.Sort(paths)
-		result.Collisions = append(result.Collisions, NameCollision{
+		out.Collisions = append(out.Collisions, NameCollision{
 			Name:  name,
 			Paths: paths,
 		})
 	}
 
-	if len(result.Collisions) > 0 {
-		slices.SortFunc(result.Collisions, func(a, b NameCollision) int {
+	if len(out.Collisions) > 0 {
+		slices.SortFunc(out.Collisions, func(a, b NameCollision) int {
 			return strings.Compare(a.Name, b.Name)
 		})
 	}
@@ -195,20 +230,18 @@ func ResolveTargetSkillsForTarget(targetName string, sc config.ResourceTargetCon
 	}
 	// A flat name can still equal another skill's name. Both would write one
 	// entry, so a moved skill that clashes is skipped, as every collision was.
-	result.Skills = make([]ResolvedTargetSkill, 0, len(candidates))
+	out.Skills = make([]ResolvedTargetSkill, 0, len(candidates))
 	for i, c := range candidates {
 		if moved[i] && uses[c.TargetName] > 1 {
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("Target '%s': skipped %s because its name and its full path name %s are both taken", targetName, c.Skill.RelPath, c.TargetName))
-			result.SharedNameSkippedCount++
+			skip(c.Skill.RelPath, fmt.Sprintf("Target '%s': skipped %s because its name and its full path name %s are both taken", targetName, c.Skill.RelPath, c.TargetName))
+			out.SharedNameSkippedCount++
 			continue
 		}
-		result.Skills = append(result.Skills, c)
+		out.Skills = append(out.Skills, c)
 	}
 
-	result.NamingSkippedCount = len(result.Warnings) - result.SharedNameSkippedCount
-	result.SkippedCount += len(filtered) - len(result.Skills)
-	return result, nil
+	out.NamingSkippedCount = len(out.Warnings) - out.SharedNameSkippedCount
+	return out
 }
 
 // ValidTargetNames returns the target-visible names that are valid for the

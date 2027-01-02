@@ -997,6 +997,16 @@ source에서 `docs`를 제거하고, Skillshare가 이 서버를 위해 작성�
 제거한 범위만 바뀝니다. global 서버의 관리를 멈춰도 같은 이름의 프로젝트 서버는 계속
 관리되며, 반대도 마찬가지입니다. 항목을 다시 관리하려면 import하세요.
 
+## unpack된 plugin의 서버 {#unpacked-plugin-servers}
+
+[unpack된 plugin](../commands/plugin.md#unpack-ownership)이 소유한 서버는 해당 bundle이 `bundles:`에 남아 있는 동안 `mcp remove`로 제거할 수 없습니다. 다음 `skillshare plugin update`가 다시 써 넣기 때문입니다. `--force`도 통하지 않으며 dashboard의 제거 대화상자도 같은 이유로 거부합니다. 명령은 다음과 같이 실패합니다.
+
+```text
+MCP server "docs" comes from unpacked plugin bundle "demo" and cannot be removed; deselect it from the bundle with: skillshare plugin unpack <source> --name demo --skills <the skills to keep> --mcp <the servers to keep>
+```
+
+서버를 없애려면 `plugin unpack`으로 bundle의 선택을 바꾸고(bundle 전체를 없애려면 `plugin remove`), 어떤 bundle도 소유하지 않은 서버는 이전처럼 제거됩니다.
+
 ## Servers Skillshare does not manage {#unmanaged-servers}
 
 대시보드는 현재 범위의 Agent 설정 파일과 `mcp.projects` 아래 모든 폴더의 Agent 설정

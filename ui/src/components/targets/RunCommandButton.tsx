@@ -38,7 +38,9 @@ export default function RunCommandButton({
       content={
         <>
           {t('targetDetail.runTip')}
-          <span className="mt-1 block break-all font-mono">{command}</span>
+          <span dir="ltr" className="mt-1 block break-all font-mono rtl:text-right">
+            {command}
+          </span>
         </>
       }
     >

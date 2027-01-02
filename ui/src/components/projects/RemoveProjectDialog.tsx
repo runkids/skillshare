@@ -76,7 +76,9 @@ export default function RemoveProjectDialog({
               name: project.name,
               action: t('targets.remove.anyway'),
             })}
-            <code className="mt-1.5 block font-mono text-xs break-all">{unavailable}</code>
+            <code dir="ltr" className="mt-1.5 block font-mono text-xs break-all rtl:text-right">
+              {unavailable}
+            </code>
           </span>
         </div>
       )}

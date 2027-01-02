@@ -305,7 +305,10 @@ export default function AuditRulesYaml({ isProjectMode, onSaveStateChange }: Aud
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 @3xl:flex-nowrap">
-        <span className="min-w-0 break-all font-mono text-[13px] text-ink-3">
+        <span
+          dir="ltr"
+          className="min-w-0 break-all font-mono text-[13px] text-ink-3 rtl:text-right"
+        >
           {rawQuery.data!.path}
         </span>
         <span className="text-[13px] text-ink-3">{t('config.saveShortcutHint')}</span>

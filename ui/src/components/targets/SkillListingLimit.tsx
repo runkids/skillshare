@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, FileCog, Lock } from 'lucide-react';
 import { api, type Target, type TargetSkillListing } from '../../api/client';
-import { formatNumber, useI18n, useT } from '../../i18n';
+import { isolatedPath, formatNumber, useI18n, useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
@@ -64,7 +64,7 @@ export default function SkillListingLimit({
   // path are detail, not something to read on every visit.
   const settingName = l.setting && [
     l.setting,
-    ...(l.settingFile ? [shortenHome(l.settingFile)] : []),
+    ...(l.settingFile ? [isolatedPath(shortenHome(l.settingFile))] : []),
   ];
   const settingTip = settingName && (
     <Tooltip side="top" content={<span className="font-mono">{settingName.join('\n')}</span>}>

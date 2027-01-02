@@ -1134,6 +1134,16 @@ Only the scope you remove it from changes. Stopping a global server leaves a pro
 server of the same name managed, and the other way round. To manage an entry again,
 import it.
 
+## Servers of an unpacked plugin {#unpacked-plugin-servers}
+
+A server that an [unpacked plugin](../commands/plugin.md#unpack-ownership) owns cannot be removed with `mcp remove` while its bundle is still listed under `bundles:`, because the next `skillshare plugin update` would write it back. There is no override in `mcp remove`, and the dashboard's remove dialog refuses the same way. The command fails with:
+
+```text
+MCP server "docs" comes from unpacked plugin bundle "demo" and cannot be removed; deselect it from the bundle with: skillshare plugin unpack <source> --name demo --skills <the skills to keep> --mcp <the servers to keep>
+```
+
+To drop the server, change the bundle's selection with `plugin unpack` (or `plugin remove` for the whole bundle). A server no bundle owns removes as before.
+
 ## Servers Skillshare does not manage {#unmanaged-servers}
 
 The dashboard reads the Agent config files of the current scope, and of every folder

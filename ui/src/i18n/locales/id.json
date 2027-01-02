@@ -5154,6 +5154,7 @@
   "plugins.note.noLocalBinding": "Hapus deklarasi. Tidak ada instalasi lokal yang terkait.",
   "sync.skipped.openCodeTools": "OpenCode memerlukan pemetaan di kolom tools. Periksa berkas agen.",
   "sync.skipped.ambiguousVariant": "Varian agen ambigu; gunakan include/exclude atau penggantian target untuk memilih satu.",
+  "sync.skipped.naming": "Dilewati oleh aturan penamaan target ini: nama SKILL.md tidak valid atau tidak sama dengan foldernya. Penamaan flat mempertahankannya.",
   "dashboard.trackedRepos.variantCount": "{count} varian",
   "plugins.importRetained": "Resep bersama berubah; impor lokal dipertahankan",
   "plugins.error.importRecipeMismatch": "Plugin native tidak cocok dengan resep deklarasi",

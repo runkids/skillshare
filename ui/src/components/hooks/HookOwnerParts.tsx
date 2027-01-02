@@ -60,6 +60,7 @@ export function HookCommand({ text }: { text: string }) {
       <div className="flex items-start gap-1 py-2 pl-3 pr-3">
         <code
           ref={code}
+          dir="ltr"
           className="ss-tok max-h-[calc(6*1.6*12px)] min-w-0 flex-1 overflow-hidden whitespace-pre-wrap font-mono text-[12px] leading-[1.6] [overflow-wrap:anywhere]"
         >
           {lines.map((line, i) => (

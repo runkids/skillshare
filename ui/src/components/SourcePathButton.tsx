@@ -31,7 +31,9 @@ export default function SourcePathButton({
       content={
         <>
           <span className="font-sans">{t('mcp.source')}: </span>
-          <span className="font-mono">{path}</span>
+          <span dir="ltr" className="font-mono">
+            {path}
+          </span>
         </>
       }
     >

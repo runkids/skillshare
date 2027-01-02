@@ -155,9 +155,11 @@ skillshare doctor     # chẩn đoán — symlink hỏng, target bị thiếu, v
 Vì bạn đã chạy `backup` trước, `collect` có thể đảo ngược:
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` thay thế toàn bộ thư mục, nên các tệp được thêm sau khi backup sẽ bị xóa. Hãy chạy lệnh với `--dry-run` trước để kiểm tra.
 
 Mỗi target trở về trạng thái trước collect — file thật, không symlink.
 

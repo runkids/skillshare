@@ -95,6 +95,23 @@ describe('i18n dictionaries', () => {
     expect(translate('zh-TW', 'missing.key', undefined, 'Fallback')).toBe('Fallback');
   });
 
+  it('keeps a path in one piece in a right-to-left sentence', () => {
+    const path = '~/work/پروژه/.claude';
+    expect(translate('fa', 'extras.toast.targetAdded', { path })).toContain(`\u2066${path}\u2069`);
+    expect(translate('fa', 'extras.project.emptyDescription')).toContain(
+      '\u2066.cursor/rules\u2069',
+    );
+  });
+
+  it('marks nothing but paths, and nothing in a left-to-right language', () => {
+    const marks = /[\u2066\u2069]/;
+    expect(translate('fa', 'extras.toast.targetAdded', { path: 'docs' })).not.toMatch(marks);
+    expect(translate('fa', 'resources.groupTargets.count', { on: 1, total: 2 })).not.toMatch(marks);
+    expect(translate('fa', 'newSkill.category.cicd.label')).not.toMatch(marks);
+    expect(translate('en', 'extras.toast.targetAdded', { path: '~/a' })).not.toMatch(marks);
+    expect(translate('en', 'extras.project.emptyDescription')).not.toMatch(marks);
+  });
+
   it('localizes resource, extra, and Kilo project status copy', () => {
     expect(translate('zh-TW', 'resources.status.enabled')).toBe('已啟用');
     expect(translate('zh-TW', 'extras.status.synced')).toBe('已同步');

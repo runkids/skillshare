@@ -3,7 +3,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { Eye, FileText } from 'lucide-react';
 import { api } from '../../api/client';
 import type { SharedInstructionsFile, SharedInstructionsTarget } from '../../api/client';
-import { plural, useT } from '../../i18n';
+import { isolatedPath, plural, useT } from '../../i18n';
 import { fileName, shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
 import AgentTile from '../AgentTile';
@@ -202,7 +202,10 @@ export default function NewSharedDialog({
   const newPath = `${name.trim() || '…'}/AGENTS.md`;
   const words = (path: string, lines: string[]) => (
     <>
-      <div className="bg-sunken px-[18px] py-[11px] font-mono text-[12.5px] font-semibold [border-bottom:var(--sep)] [overflow-wrap:anywhere]">
+      <div
+        dir="ltr"
+        className="bg-sunken px-[18px] py-[11px] font-mono text-[12.5px] font-semibold [border-bottom:var(--sep)] [overflow-wrap:anywhere] rtl:text-right"
+      >
         {path}
       </div>
       {lines.map((line) => (
@@ -293,7 +296,7 @@ export default function NewSharedDialog({
     description: (
       <span className="font-mono text-[12px]">
         {count(tg.name) === undefined
-          ? shortenHome(tg.path)
+          ? isolatedPath(shortenHome(tg.path))
           : t(plural('instructions.new.lines', count(tg.name)!), {
               path: shortenHome(tg.path),
               count: count(tg.name)!,

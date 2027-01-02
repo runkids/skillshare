@@ -53,7 +53,7 @@ skillshare sync
 skillshare backup
 
 # Nếu thứ gì đó hỏng
-skillshare restore claude
+skillshare restore claude --force
 
 # Kiểm tra sức khỏe
 skillshare doctor

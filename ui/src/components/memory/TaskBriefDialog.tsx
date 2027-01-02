@@ -6,7 +6,7 @@ import { ApiError, api } from '../../api/client';
 import { useHeightMotion } from '../../hooks/useHeightMotion';
 import { useSettled } from '../../hooks/useSettled';
 import { useTooltip } from '../../hooks/useTooltip';
-import { formatNumber, plural, useI18n } from '../../i18n';
+import { formatNumber, plural, useI18n, withoutIsolates } from '../../i18n';
 import { queryKeys } from '../../lib/queryKeys';
 import { Checkbox } from '../Checkbox';
 import DialogHeader from '../DialogHeader';
@@ -77,7 +77,9 @@ export default function TaskBriefDialog({ onClose }: { onClose: () => void }) {
   }, [data]);
   // The task goes out as it was typed or pasted, its indentation and blank lines too: only the
   // search leaves the blanks around it out. A text still on screen for another task keeps that one.
-  const head = data ? t('memory.brief.head', { task: data.task === query ? task : data.task }) : '';
+  const head = data
+    ? withoutIsolates(t('memory.brief.head', { task: data.task === query ? task : data.task }))
+    : '';
   const text = notes ? `${head}\n\n${notes}` : '';
   // Kept between renders: a block that stays is the same element, and only a new one moves.
   const shown = useMemo(
@@ -527,7 +529,11 @@ function BriefBlock({ text, whole }: { text: string; whole: boolean }) {
   return (
     <div className="pb-2">
       <div className="rounded-[var(--r-inner)] border border-line bg-surface px-3.5 py-2.5">
-        {source && <span className="font-mono text-[12px] font-semibold">{source}</span>}
+        {source && (
+          <span dir="ltr" className="font-mono text-[12px] font-semibold">
+            {source}
+          </span>
+        )}
         {text.slice(source.length)}
       </div>
     </div>

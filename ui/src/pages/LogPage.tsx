@@ -6,15 +6,14 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import CopyButton from '../components/CopyButton';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
+import ScopeSubtitle from '../components/ScopeSubtitle';
 import Pagination from '../components/Pagination';
 import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
-import { useAppContext } from '../context/AppContext';
 import { formatDateTime, formatRelativeTime, useI18n, useT, plural } from '../i18n';
 import { formatLogDetail } from '../lib/logFormat';
-import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { SettingsTabs } from './SettingsPage';
 import { useOverviewQuery } from '../hooks/useSharedQueries';
@@ -50,7 +49,6 @@ export default function LogPage() {
   const t = useT();
   const { locale } = useI18n();
   const { toast } = useToast();
-  const { isProjectMode } = useAppContext();
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<LogTab>('all');
@@ -159,7 +157,7 @@ export default function LogPage() {
       <PageHeader
         className="!mb-0"
         title={t('layout.nav.settings')}
-        subtitle={`${t(isProjectMode ? 'app.project' : 'app.global')}${overview.data?.configDir ? ` · ${shortenHome(overview.data.configDir)}` : ''}`}
+        subtitle={<ScopeSubtitle path={overview.data?.configDir} />}
       />
       <SettingsTabs current="log" />
 
@@ -279,7 +277,8 @@ export default function LogPage() {
                       </span>
                     </span>
                     <span
-                      className={`order-last w-full truncate pl-[27px] text-[13px] text-ink-2 @2xl:order-none @2xl:block @2xl:w-auto @2xl:min-w-0 @2xl:flex-1 @2xl:pl-0 ${detail ? '' : 'hidden'}`}
+                      dir={detail ? 'ltr' : undefined}
+                      className={`order-last w-full truncate rtl:text-right pl-[27px] text-[13px] text-ink-2 @2xl:order-none @2xl:block @2xl:w-auto @2xl:min-w-0 @2xl:flex-1 @2xl:pl-0 ${detail ? '' : 'hidden'}`}
                     >
                       {detail || '—'}
                     </span>
@@ -302,7 +301,10 @@ export default function LogPage() {
                               {Object.entries(entry.args).map(([k, v]) => (
                                 <div key={k} className="contents">
                                   <dt>{argLabel(k)}</dt>
-                                  <dd className="break-words font-mono text-[12.5px]">
+                                  <dd
+                                    dir="auto"
+                                    className="break-words font-mono text-[12.5px] rtl:text-right"
+                                  >
                                     {argValue(v)}
                                   </dd>
                                 </div>

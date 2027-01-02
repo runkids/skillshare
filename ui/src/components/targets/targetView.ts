@@ -39,9 +39,9 @@ export function targetHealth(target: Target): { state: TargetState; pending: num
 export function previewReason(t: T, entry: SyncMatrixEntry, filtered: boolean) {
   switch (entry.status) {
     case 'skipped':
-      return entry.reasonCode === 'sync_matrix.opencode_tools'
-        ? t('sync.skipped.openCodeTools')
-        : t('sync.skipped.ambiguousVariant');
+      if (entry.reasonCode === 'sync_matrix.opencode_tools') return t('sync.skipped.openCodeTools');
+      if (entry.reasonCode === 'sync_matrix.naming') return t('sync.skipped.naming');
+      return t('sync.skipped.ambiguousVariant');
     case 'synced':
       return t(filtered ? 'targetDetail.reason.included' : 'targetDetail.reason.noFilter');
     case 'excluded':

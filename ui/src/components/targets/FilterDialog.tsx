@@ -303,7 +303,12 @@ function RuleField({
               onPointerEnter={hover(p)}
               onPointerLeave={() => setLit('')}
             >
-              <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{p}</span>
+              <span
+                dir="ltr"
+                className="min-w-0 flex-1 truncate font-mono text-[12px] rtl:text-right"
+              >
+                {p}
+              </span>
               {count === 0 ? (
                 <span className="ss-tag warn shrink-0 !font-sans">
                   {t(`targetDetail.pattern.noMatch.${part}`)}

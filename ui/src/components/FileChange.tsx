@@ -51,7 +51,10 @@ export function FilePane({ path, before, after, note, mark }: FileChangeProps) {
   return (
     <>
       <div className="sticky top-0 z-1 flex flex-wrap items-center gap-2 bg-sunken px-[18px] py-[11px] [border-bottom:var(--sep)]">
-        <b className="min-w-0 flex-[1_1_160px] font-mono text-[12.5px] [overflow-wrap:anywhere]">
+        <b
+          dir="ltr"
+          className="min-w-0 flex-[1_1_160px] font-mono text-[12.5px] [overflow-wrap:anywhere] rtl:text-right"
+        >
           {/* Short of room, it breaks between folders, not inside the file's name. */}
           {shortenHome(path)
             .split('/')
@@ -79,7 +82,8 @@ export default function FileChange({ path, before, after, note }: FileChangeProp
     <div className="ss-list !shadow-none">
       <div className="ss-lh !normal-case">
         <span
-          className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-semibold text-ink"
+          dir="ltr"
+          className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-semibold text-ink rtl:text-right"
           title={path}
         >
           {shortenHome(path)}

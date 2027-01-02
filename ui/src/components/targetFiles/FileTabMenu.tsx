@@ -47,7 +47,9 @@ export default function FileTabMenu({
               title={f.label}
               onClick={() => setOpen(false)}
             >
-              <span className="min-w-0 flex-1 truncate font-mono">{f.label}</span>
+              <span dir="ltr" className="min-w-0 flex-1 truncate font-mono rtl:text-right">
+                {f.label}
+              </span>
             </Link>
           ))}
         </div>

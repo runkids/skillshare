@@ -81,13 +81,13 @@ Trong dashboard, **Cài đặt → Backup → Thư mục target** liệt kê cù
 ### Từ backup mới nhất
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 ```
 
 ### Từ backup cụ thể
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
 
 ### Xem trước
@@ -96,16 +96,18 @@ skillshare restore claude --from 2026-01-19_10-00-00
 skillshare restore claude --dry-run
 ```
 
+Nếu thư mục target đã có tệp, `restore` sẽ dừng trừ khi bạn thêm `--force`. Tùy chọn này thay thế toàn bộ thư mục, nên các tệp được thêm sau khi backup sẽ bị xóa. Hãy chạy lệnh với `--dry-run` trước để xem backup nào sẽ được dùng. Target ở chế độ `symlink` không cần `--force`.
+
 ---
 
 ## Restore làm gì
 
 ```mermaid
 flowchart TD
-    TITLE["skillshare restore claude"]
+    TITLE["skillshare restore claude --force"]
     S1["1. Tìm backup mới nhất"]
-    S2["2. Xóa target hiện tại"]
-    S3["3. Sao chép backup tới target"]
+    S2["2. Chuẩn bị một bản sao bên cạnh target"]
+    S3["3. Di chuyển target sang một bên và cài đặt bản sao"]
     TITLE --> S1 --> S2 --> S3
 ```
 
@@ -148,7 +150,7 @@ git checkout -- deleted-skill/
 ### Làm rối chế độ sync
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 skillshare target claude --mode merge
 skillshare sync
 ```
@@ -157,7 +159,7 @@ skillshare sync
 
 ```bash
 skillshare backup --list
-skillshare restore claude --from <earlier-timestamp>
+skillshare restore claude --from <earlier-timestamp> --force
 ```
 
 ### Phục hồi một agent
@@ -169,10 +171,10 @@ Agent có mục backup riêng (`<target>-agents`) và theo cùng luồng như sk
 skillshare backup agents claude
 
 # Restore từ bản mới nhất
-skillshare restore agents claude
+skillshare restore agents claude --force
 
 # Restore từ dấu thời gian cụ thể
-skillshare restore agents claude --from 2026-01-19_10-00-00
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
 ```
 
 Ở chế độ dự án, chỉ agent mới có thể được backup hoặc restore — `skillshare backup -p agents` hoạt động, nhưng `skillshare backup -p` đơn thuần thì báo lỗi. Xem [backup](/docs/reference/commands/backup#agent-backup) để biết rule chế độ dự án.

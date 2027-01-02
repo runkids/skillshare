@@ -97,7 +97,10 @@ function DSHDialog({ groups, onClose }: { groups: DSHGroup[]; onClose: () => voi
               {group.problem && (
                 <div className="px-[22px] py-2.5">
                   <span className="ss-st warn wrap">{t(dshProblemKey(group))}</span>
-                  <span className="block break-all pl-3.5 font-mono text-xs text-ink-3">
+                  <span
+                    dir="ltr"
+                    className="block break-all pl-3.5 font-mono text-xs text-ink-3 rtl:text-right"
+                  >
                     {shortenHome(group.path)}
                   </span>
                 </div>

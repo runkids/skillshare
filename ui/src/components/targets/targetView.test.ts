@@ -100,6 +100,10 @@ describe('previewReason', () => {
     const entry = { ...row('a.md', 'skipped', 'agent'), reasonCode: 'sync_matrix.opencode_tools' };
     expect(previewReason(t, entry, false)).toBe('sync.skipped.openCodeTools');
   });
+  it('says a skill skipped by the target naming rules is not synced, not that its variant is ambiguous', () => {
+    const entry = { ...row('frontend__dev', 'skipped'), reasonCode: 'sync_matrix.naming' };
+    expect(previewReason(t, entry, false)).toBe('sync.skipped.naming');
+  });
   it('names the exclude pattern that skipped a row', () => {
     expect(previewReason(t, { ...row('a', 'excluded'), reason: 'old-*' }, true)).toBe(
       'targetDetail.reason.excluded {"pattern":"old-*"}',

@@ -1127,6 +1127,16 @@ Chỉ phạm vi bạn loại bỏ nó khỏi thay đổi. Ngừng một máy ch�
 cùng tên được quản lý, và ngược lại. Để quản lý một mục lại,
 hãy nhập nó.
 
+## Các máy chủ của plugin đã giải nén {#unpacked-plugin-servers}
+
+Một máy chủ được [plugin đã giải nén](../commands/plugin.md#unpack-ownership) sở hữu không thể bị gỡ bằng `mcp remove` khi bundle của nó còn được khai báo trong `bundles:`, vì lần `skillshare plugin update` kế tiếp sẽ ghi nó trở lại. `--force` không ghi đè điều này, và hộp thoại gỡ của dashboard cũng từ chối như vậy. Lệnh sẽ thất bại với:
+
+```text
+MCP server "docs" comes from unpacked plugin bundle "demo" and cannot be removed; deselect it from the bundle with: skillshare plugin unpack <source> --name demo --skills <the skills to keep> --mcp <the servers to keep>
+```
+
+Để loại bỏ máy chủ, hãy thay đổi lựa chọn của bundle bằng `plugin unpack` (hoặc `plugin remove` để bỏ cả bundle). Một máy chủ không bundle nào sở hữu vẫn được gỡ như trước.
+
 ## Các máy chủ Skillshare không quản lý {#unmanaged-servers}
 
 Dashboard đọc các file cấu hình Agent của phạm vi hiện tại, và của mọi thư mục

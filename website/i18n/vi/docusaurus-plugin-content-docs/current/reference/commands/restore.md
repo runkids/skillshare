@@ -8,11 +8,13 @@ description: Tài liệu tham chiếu cho skillshare restore, lệnh restore m�
 Restore một target từ một backup.
 
 ```bash
-skillshare restore                                     # TUI tương tác (duyệt + restore)
-skillshare restore claude                              # Backup mới nhất
-skillshare restore claude --from 2026-01-19_10-00-00   # Backup cụ thể
-skillshare restore claude --dry-run                    # Xem trước
+skillshare restore                                            # TUI tương tác (duyệt + restore)
+skillshare restore claude --force                             # Backup mới nhất
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # Backup cụ thể
+skillshare restore claude --dry-run                           # Xem trước
 ```
+
+Nếu thư mục target đã có tệp, `restore` sẽ dừng trừ khi bạn thêm `--force`. Tùy chọn này thay thế toàn bộ thư mục, nên các tệp được thêm sau khi backup sẽ bị xóa. Hãy chạy lệnh với `--dry-run` trước để xem backup nào sẽ được dùng. Target ở chế độ `symlink` không cần `--force`.
 
 ## Khi nào nên dùng {#when-to-use}
 
@@ -30,7 +32,7 @@ Dùng `--no-tui` để bỏ qua TUI và hiển thị một danh sách backup đ�
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Tìm backup mới nhất"]
     STAGE["2. Chuẩn bị một bản sao bên cạnh target"]
     SWAP["3. Di chuyển target sang một bên và cài đặt bản sao"]
@@ -47,7 +49,7 @@ Nếu việc hoán đổi thất bại, restore cố gắng đặt bản gốc t
 | `--project, -p` | Dùng chế độ dự án (`.skillshare/backups/`); **chỉ agent** |
 | `--global, -g` | Dùng chế độ toàn cục (mặc định cho skill) |
 | `--from, -f <timestamp>` | Restore từ backup cụ thể |
-| `--force` | Ghi đè mà không xác nhận |
+| `--force` | Thay thế nội dung trong thư mục target. Bắt buộc khi thư mục không trống |
 | `--yes, -y` | Restore backup được tạo từ thư mục khác mà không hỏi (xem [Backup từ thư mục khác](#other-folder)) |
 | `--dry-run, -n` | Xem trước mà không thay đổi; không cần `--force` |
 | `--no-tui` | Bỏ qua TUI tương tác, hiển thị danh sách backup thay vào đó |
@@ -78,16 +80,13 @@ Next
 
 ```bash
 # Restore từ backup mới nhất
-skillshare restore claude
+skillshare restore claude --force
 
 # Restore từ backup cụ thể
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 
 # Xem trước restore
 skillshare restore claude --dry-run
-
-# Restore cưỡng bức (bỏ qua xác nhận)
-skillshare restore claude --force
 ```
 
 ## Sau khi restore {#after-restoring}
@@ -95,8 +94,8 @@ skillshare restore claude --force
 `restore` thay thế thư mục target bằng nội dung của ảnh chụp. Các backup bỏ qua các liên kết tới skill đã sync (xem [Những gì được backup](/docs/reference/commands/backup#what-gets-backed-up)), nên hãy chạy `sync` sau đó để mang chúng trở lại:
 
 ```bash
-skillshare restore claude    # Restore nội dung cục bộ từ backup
-skillshare sync              # Tạo lại symlink cho các skill đã sync
+skillshare restore claude --force  # Restore nội dung cục bộ từ backup
+skillshare sync                    # Tạo lại symlink cho các skill đã sync
 ```
 
 Các file cục bộ đã restore là file thông thường, và các liên kết bạn tự tạo trở lại dưới dạng liên kết. Nếu target chỉ từng chứa skill cục bộ, chỉ restore là đủ.
@@ -129,16 +128,18 @@ skillshare restore claude --from 2026-01-19_10-00-00 --force
 Nếu một lần sync gặp trục trặc:
 
 ```bash
-skillshare restore claude  # Quay lại trạng thái trước sync
+skillshare restore claude --force  # Quay lại trạng thái trước sync
 ```
 
 ### Kiểm thử {#testing}
 
-Restore để kiểm thử các phiên bản skill cũ:
+Restore để kiểm thử các phiên bản skill cũ. Hãy backup trạng thái hiện tại trước: `--force` xóa các tệp được thêm sau backup cũ, và chỉ chạy `sync` thì không lấy lại được chúng. Nếu `backup` không có gì để lưu, hãy bỏ qua lần restore thứ hai.
 
 ```bash
-skillshare restore claude --from 2026-01-15_10-00-00
+skillshare backup claude  # Ghi lại timestamp được in ra
+skillshare restore claude --from 2026-01-15_10-00-00 --force
 # Kiểm thử các skill cũ...
+skillshare restore claude --from <new-timestamp> --force
 skillshare sync  # Quay lại trạng thái hiện tại
 ```
 
@@ -147,11 +148,11 @@ skillshare sync  # Quay lại trạng thái hiện tại
 Restore agent phản chiếu restore skill nhưng hoạt động trên các mục backup `<target>-agents` song song do `backup agents` tạo (và backup tự động chạy trước `sync agents`):
 
 ```bash
-skillshare restore agents claude                       # Backup agent mới nhất cho claude
-skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents claude -p                    # Agent của dự án
-skillshare restore --all claude -p                     # Chỉ agent của dự án
-skillshare restore --all claude                        # Skill + agent trong một lần
+skillshare restore agents claude --force               # Backup agent mới nhất cho claude
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
+skillshare restore agents claude -p --force            # Agent của dự án
+skillshare restore --all claude -p --force             # Chỉ agent của dự án
+skillshare restore --all claude --force                # Skill + agent trong một lần
 ```
 
 Với `--all -g`, skill hoặc agent không có backup được báo là không có gì để restore, và cái còn lại vẫn chạy. Ví dụ, một target chỉ chứa các liên kết tới skill đã sync không có backup skill. Lệnh chỉ thất bại khi cả hai đều không có.

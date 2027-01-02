@@ -53,7 +53,7 @@ skillshare sync
 skillshare backup
 
 # If something breaks
-skillshare restore claude
+skillshare restore claude --force
 
 # Check health
 skillshare doctor

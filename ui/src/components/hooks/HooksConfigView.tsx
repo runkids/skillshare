@@ -82,7 +82,8 @@ export function HooksConfigView({
         </span>
         {hint && (
           <span
-            className={`truncate font-mono text-[11px] ${shown === key ? 'opacity-70' : 'text-ink-3'}`}
+            dir="ltr"
+            className={`truncate font-mono text-[11px] rtl:text-right ${shown === key ? 'opacity-70' : 'text-ink-3'}`}
             title={title}
           >
             {hint}
@@ -115,9 +116,13 @@ export function HooksConfigView({
         >
           <Folder size={13} aria-hidden="true" />
           <span className="truncate">
-            {root
-              ? `${t('app.project')} ${fileName(root)} · ${shortenHome(root)}`
-              : t('app.global')}
+            {root ? (
+              <>
+                {t('app.project')} {fileName(root)} · <bdi dir="ltr">{shortenHome(root)}</bdi>
+              </>
+            ) : (
+              t('app.global')
+            )}
           </span>
         </span>
       </div>
@@ -169,7 +174,11 @@ export function HooksConfigView({
             ) : (
               <Folder size={16} className="shrink-0 text-ink-2" aria-hidden="true" />
             )}
-            <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>
+            <span
+              dir={path ? 'ltr' : undefined}
+              className="min-w-0 flex-1 truncate font-mono text-xs rtl:text-right"
+              title={path}
+            >
               {path ? shortenHome(path) : file ? hookLabel(file.target) : t('mcp.sourceConfig')}
             </span>
             {content !== undefined && <CopyButton value={content} />}
