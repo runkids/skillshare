@@ -74,7 +74,7 @@ func createAgentBackups(backupDir string, targets []agentTarget, targetName stri
 		ui.DryRun()
 		return nil
 	}
-	printBackupDone(created, failed, "agents of ", start)
+	printBackupDone(created, failed, kindAgents, start)
 	return errors.Join(errs...)
 }
 

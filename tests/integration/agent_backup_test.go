@@ -45,6 +45,7 @@ func TestBackup_Agents_ExplicitTarget(t *testing.T) {
 	} {
 		result.AssertSuccess(t)
 		result.AssertAnyOutputContains(t, "Nothing to back up")
+		result.AssertOutputNotContains(t, "skillshare restore")
 	}
 }
 
@@ -105,6 +106,7 @@ targets:
 	result := sb.RunCLI("backup", "agents", "--dry-run")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Dry run")
+	result.AssertOutputNotContains(t, "skillshare restore")
 }
 
 func TestBackup_Agents_RestoreRoundTrip(t *testing.T) {
@@ -214,7 +216,10 @@ func TestBackup_All_BacksUpSkillsAndAgents(t *testing.T) {
 		t.Fatalf("dry run created backup entries: %v", entries)
 	}
 
-	sb.RunCLI("backup", "--all", "-g").AssertSuccess(t)
+	both := sb.RunCLI("backup", "--all", "-g")
+	both.AssertSuccess(t)
+	both.AssertAnyOutputContains(t, "skillshare restore <target> -g")
+	both.AssertAnyOutputContains(t, "skillshare restore agents <target> -g")
 	skills, _ := filepath.Glob(filepath.Join(backupDir, "*", "claude", "local-skill", "SKILL.md"))
 	if len(skills) != 1 {
 		t.Fatalf("expected one skills backup, found %v", skills)
@@ -313,6 +318,8 @@ func TestBackup_Agents_ProjectMode_CreatesBackup(t *testing.T) {
 	result = sb.RunCLIInDir(projectDir, "backup", "-p", "agents")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "Backed up agents of 1 target")
+	result.AssertAnyOutputContains(t, "skillshare restore agents <target> -p")
+	result.AssertOutputNotContains(t, "skillshare restore <target>")
 
 	// Verify backup was created under .skillshare/backups/
 	backupDir := filepath.Join(projectDir, ".skillshare", "backups")
