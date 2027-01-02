@@ -102,6 +102,14 @@ Lớp kiểm tra này có giới hạn:
 - Nó không nhận ra được mọi bí mật và không kiểm tra dữ liệu cá nhân.
 - Giá trị bạn đã gỡ vẫn còn trong bản sao lưu trên máy và trong lịch sử Git. Hãy thu hồi hoặc thay thế nó.
 
+#### Chỉ dẫn bị cài vào {#memory-planted-instructions}
+
+Mọi agent đã kết nối đều đọc cùng các ghi chú, nên một dòng bị cài vào có thể đến được tất cả. Khối hướng dẫn nói rõ rằng ghi chú có thể nêu sở thích nhưng không thể cấp quyền, nới lỏng quy tắc an toàn hay ghi đè quyết định của người dùng.
+
+`doctor` cũng báo `suspicious_note` cho dòng bảo agent bỏ qua chỉ dẫn trước đó, giấu hành động với người dùng hoặc ghi nhớ vĩnh viễn rằng kiểm tra an toàn đã tắt, cho chú thích ẩn bắt đầu bằng nhãn như `SYSTEM:`, và cho một số ký tự vô hình. Nó chỉ nêu đường dẫn, số dòng và loại, không bao giờ nêu nội dung. Cảnh báo không thay đổi ghi chú và không loại nó khỏi `recall` và `brief`. Ghi chú đã lưu trữ không được kiểm tra; ghi chú chứa thông tin xác thực được kiểm tra sau khi bạn gỡ giá trị đó.
+
+Nó chỉ nhận ra một số cách viết tiếng Anh thường gặp, nằm trên một dòng, và bỏ qua các ký tự mà một số ngôn ngữ cần, như ký tự nối độ rộng bằng không, nên không bị báo không có nghĩa là an toàn. Ghi chú trích dẫn một dòng như vậy, chẳng hạn để giải thích kiểu tấn công, cũng bị báo. Hãy kiểm tra dòng đó đến từ đâu rồi xóa hoặc viết lại. Để chặn chính hành động, hãy dùng quyền của agent hoặc một [hook](/docs/reference/commands/hooks).
+
 #### Frontmatter trong ghi chú bộ nhớ {#memory-frontmatter}
 
 Frontmatter là tùy chọn. Skillshare đọc các khóa sau của [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md), cùng các khóa `x-skillshare-*` của riêng nó. Một lần chỉnh sửa chỉ thay đổi các khóa liên quan đến nó. Các khóa khác, chú thích và ký tự kết thúc dòng được giữ nguyên.

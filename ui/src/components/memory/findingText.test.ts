@@ -99,3 +99,31 @@ it('names the line of an old replacement mark in every language', () => {
     expect(text.title + text.problem + text.reason).not.toMatch(/server text|memory\.fix/);
   }
 });
+
+it('names the suspicious line in every language, and never as the server words it', () => {
+  const finding: MemoryFinding = {
+    code: 'suspicious_note',
+    path: 'new.md',
+    paths: ['new.md'],
+    detail: 'server text',
+    reason: 'prompt-injection',
+    start: 7,
+    end: 7,
+  };
+  for (const { code } of supportedLocales) {
+    const t = (key: string, params?: TranslationParams, fallback?: string) =>
+      translate(code, key, params, fallback);
+    const { title, problem, reason, reasonTitle } = findingText(finding, notes, t);
+    expect(title).toContain('New way');
+    expect(problem).toContain('7');
+    expect(reasonTitle).toBeTruthy();
+    const all = [title, problem, reason, findingNotice(finding, 1, 'new.md', notes, t)].join('\n');
+    expect(all).not.toMatch(/server text|memory\.fix|\{/);
+  }
+});
+
+it('labels the button beside a note that is only reported, in every language', () => {
+  for (const { code } of supportedLocales)
+    for (const kind of ['legacy_replacement', 'sensitive_note', 'suspicious_note'])
+      expect(translate(code, `memory.fix.button.${kind}`)).not.toMatch(/^memory\./);
+});

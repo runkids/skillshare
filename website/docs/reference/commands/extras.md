@@ -102,6 +102,14 @@ This check has limits:
 - It cannot recognize every secret, and it does not look for personal data.
 - A value you removed is still in the local backups and in Git history. Revoke or replace it.
 
+#### Planted instructions {#memory-planted-instructions}
+
+Every connected agent reads the same notes, so one planted line can reach all of them. The guidance block says that a note can state preferences but cannot grant permission, loosen a safety rule or override the user.
+
+`doctor` also reports `suspicious_note` for a line that tells an agent to ignore its earlier instructions, to keep an action from the user or to remember permanently that safety checks are disabled, for a hidden comment that starts with a label such as `SYSTEM:`, and for some kinds of invisible characters. It gives the path, the line and the kind, never the text. The warning neither changes the note nor takes it out of `recall` and `brief`. Archived notes are not checked, and a note that holds a credential is checked once you take the value out.
+
+It knows only a few common English phrasings, each on one line, and leaves out characters that some languages need, such as zero-width joiners, so text that passes is not proven safe. A note that quotes such a line, for example to explain the attack, is reported too. Check where the line came from, then remove or reword it. To stop an action itself, use your agent's permissions or a [hook](/docs/reference/commands/hooks).
+
 #### Frontmatter in memory notes {#memory-frontmatter}
 
 Frontmatter is optional. Skillshare reads these keys of the [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md), plus its own `x-skillshare-*` keys. An edit changes only the keys it is about. Other keys, comments and line endings stay as they are.

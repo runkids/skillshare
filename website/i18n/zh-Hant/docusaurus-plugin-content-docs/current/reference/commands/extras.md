@@ -88,6 +88,14 @@ skillshare extras memory doctor --suggest --json -p
 - 它無法認出所有祕密，也不會檢查個人資料。
 - 已經拿掉的值仍然在本機備份和 Git 歷史裡。請撤銷或更換它。
 
+#### 被植入的指示 {#memory-planted-instructions}
+
+每個已連接的 Agent 都讀同一份筆記，所以只要一行被植入的指示，就可能影響全部。指引會寫明：筆記可以記錄偏好，但不能授權操作、放寬安全規則或推翻使用者的決定。
+
+`doctor` 也會用 `suspicious_note` 回報可疑的行：要 Agent 忽略先前的指示、對使用者隱瞞動作，或永久記住安全檢查已停用；另外也包括以 `SYSTEM:` 這類標籤開頭的隱藏註解，以及某些看不見的字元。它只列出路徑、行號和類型，不會列出內容。這項警告不會修改筆記，也不會讓它從 `recall` 和 `brief` 消失。已封存的筆記不檢查；含有憑證的筆記要先拿掉那個值，才會檢查。
+
+它只認得少數常見的英文寫法，而且要寫在同一行，也不檢查某些語言需要的字元（例如零寬連字），沒被回報不代表安全。為了說明攻擊手法而引用這類文字的筆記也會被回報。請先確認那一行從哪裡來，再刪除或改寫。要擋下動作本身，請用 Agent 的權限設定或 [hook](/docs/reference/commands/hooks)。
+
 #### 記憶筆記的 Frontmatter {#memory-frontmatter}
 
 Frontmatter 可有可無。Skillshare 會讀取 [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) 的這些鍵，以及自己的 `x-skillshare-*` 鍵。編輯時只改動相關的鍵。其他鍵、註解和換行字元維持原樣。

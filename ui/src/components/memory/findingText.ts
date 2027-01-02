@@ -54,6 +54,7 @@ export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate)
     'source_missing',
     'legacy_replacement',
     'sensitive_note',
+    'suspicious_note',
   ];
   // The reason of a watched source picks its strings below; it has no line of its own to look up.
   const source = isSourceFinding(f);
@@ -106,7 +107,10 @@ export function findingText(f: MemoryFinding, notes: MemoryNote[], t: Translate)
         : t(`${key}.reason${ended}`, values, f.detail),
     /** What the second part is called where it says what to do next: nothing here fixes these. */
     reasonTitle:
-      source || f.code === 'legacy_replacement' || f.code === 'sensitive_note'
+      source ||
+      f.code === 'legacy_replacement' ||
+      f.code === 'sensitive_note' ||
+      f.code === 'suspicious_note'
         ? t('memory.fix.sourceAdvice')
         : undefined,
     /** The button that goes ahead. */

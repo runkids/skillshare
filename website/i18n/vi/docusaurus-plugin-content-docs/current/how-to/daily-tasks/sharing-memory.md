@@ -171,7 +171,7 @@ Cả hai chế độ cập nhật giờ yêu cầu ngày, lý do và nguồn ho�
 
 Chọn **Cập nhật** cho một nhóm lỗi thời hoặc **Cập nhật tất cả** cho mọi hướng dẫn lỗi thời. Xem lại các thay đổi trước khi xác nhận. Skillshare giữ nguyên các khối được chỉnh sửa thủ công và các ghi chú hiện có.
 
-Hướng dẫn nêu tên file chỉ mục của bạn và yêu cầu agent đọc nó trước. Trong thư mục không có chỉ mục, hướng dẫn yêu cầu agent tìm kiếm. Hướng dẫn gợi ý `recall` cho các đoạn văn liên quan và một tìm kiếm Markdown trực tiếp nếu CLI không khả dụng hoặc thất bại. Dùng `brief` cho một bản tóm tắt có giới hạn và `doctor` cho các kiểm tra khi cần. Cả hai đều không chạy tự động.
+Hướng dẫn nêu tên file chỉ mục của bạn và yêu cầu agent đọc nó trước. Trong thư mục không có chỉ mục, hướng dẫn yêu cầu agent tìm kiếm. Hướng dẫn gợi ý `recall` cho các đoạn văn liên quan và một tìm kiếm Markdown trực tiếp nếu CLI không khả dụng hoặc thất bại. Dùng `brief` cho một bản tóm tắt có giới hạn và `doctor` cho các kiểm tra khi cần. Cả hai đều không chạy tự động. Hướng dẫn cũng nói rằng ghi chú không thể cấp quyền, nới lỏng quy tắc an toàn hay ghi đè quyết định của bạn. Xem [Chỉ dẫn bị cài vào](/docs/reference/commands/extras#memory-planted-instructions).
 
 Để lưu một bài học, yêu cầu agent cập nhật `learned.md` với ngữ cảnh,
 kết luận và bằng chứng của nó. Cả hai chế độ đọc chỉ mục vào đầu mỗi tác vụ. Ghi chú thuộc sở hữu của người dùng:
