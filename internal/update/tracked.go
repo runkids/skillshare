@@ -37,6 +37,7 @@ const (
 	StageStatus  Stage = "status"
 	StageDiscard Stage = "discard"
 	StagePull    Stage = "pull"
+	StageBranch  Stage = "branch"
 	StageLinks   Stage = "links"
 	StageFolders Stage = "folders"
 )
@@ -54,13 +55,22 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("failed to check git status: %v", e.Err)
 	case StageDiscard:
 		return fmt.Sprintf("failed to discard changes: %v", e.Err)
-	case StageLinks, StageFolders:
+	case StageLinks, StageFolders, StageBranch:
 		return fmt.Sprintf("update refused: %v", e.Err)
 	}
 	return fmt.Sprintf("git pull failed: %v", e.Err)
 }
 
 func (e *Error) Unwrap() error { return e.Err }
+
+// trackedPullError leaves the Git error alone unless origin confirms the
+// checkout's tracked branch is missing and names a different default.
+func trackedPullError(repoPath string, opts install.ParseOptions, err error) error {
+	if missing, head := git.MissingOriginBranch(repoPath, err, opts); missing != "" {
+		return &Error{Stage: StageBranch, Err: fmt.Errorf("origin no longer has tracked branch %q; its default branch is %q. To follow it, save any local work before reinstalling the same repository with --track --force", missing, head)}
+	}
+	return &Error{Stage: StagePull, Err: err}
+}
 
 // CommitsConflictError is a pull that stopped because upstream changed the same
 // lines as the checkout's own commits. Force keeps those commits, so it stops too.
@@ -188,7 +198,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			res.Status, res.DirtyReason = StatusDirty, notCompared(err)
 			return res, nil
 		}
-		return res, &Error{Stage: StagePull, Err: err}
+		return res, trackedPullError(repoPath, opts.ParseOptions, err)
 	}
 	defer candidate.Close()
 
@@ -216,7 +226,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			if ownCommits && errors.As(err, &conflict) {
 				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
 			}
-			return res, &Error{Stage: StagePull, Err: install.NameRefusedOriginLogin(repoPath, err)}
+			return res, trackedPullError(repoPath, opts.ParseOptions, install.NameRefusedOriginLogin(repoPath, err))
 		}
 	}
 	res.Info = info

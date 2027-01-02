@@ -234,3 +234,29 @@ func TestInstallBranch_UpdatePreservesBranch(t *testing.T) {
 		t.Errorf("expected V2 dev content, got: %s", content)
 	}
 }
+
+func TestUpdate_TrackedBranchNoLongerOnOrigin(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"guide/SKILL.md": "---\nname: guide\ndescription: Write notes\n---\n# Guide\n"})
+	args := []string{"install", "file://" + remote, "--track", "--name", "team"}
+	sb.RunCLI(args...).AssertSuccess(t)
+	testutil.RunGit(t, remote, "branch", "-m", "main", "trunk")
+
+	for _, flags := range [][]string{nil, {"--force"}} {
+		r := sb.RunCLI(append([]string{"update", "_team"}, flags...)...)
+		r.AssertFailure(t)
+		r.AssertAnyOutputContains(t, "origin no longer has tracked branch \"main\"")
+		r.AssertAnyOutputContains(t, "default branch is \"trunk\"")
+		r.AssertOutputNotContains(t, "try --force")
+	}
+	// Report the rename, don't switch branches or discard local work implicitly.
+	repo := filepath.Join(sb.SourcePath, "_team")
+	if branch := testutil.RunGit(t, repo, "branch", "--show-current"); branch != "main" {
+		t.Fatalf("checkout switched to %q", branch)
+	}
+	sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
+	sb.RunCLI("update", "_team").AssertSuccess(t)
+}

@@ -1100,6 +1100,36 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	return n, nil
 }
 
+// MissingOriginBranch checks a failed pull against origin before suggesting
+// its current default. A healthy pull and unrelated failures do no extra I/O.
+func MissingOriginBranch(dir string, pullErr error, opts install.ParseOptions) (missing, currentDefault string) {
+	_, reported, found := strings.Cut(pullErr.Error(), "couldn't find remote ref refs/heads/")
+	if !found {
+		return "", ""
+	}
+	local, err := GetCurrentBranch(dir)
+	if err != nil {
+		return "", ""
+	}
+	remote, branch, ok := upstreamRef(dir, local)
+	if !ok || remote != "origin" || reported != branch {
+		return "", ""
+	}
+	url, err := GetRemoteURL(dir)
+	if err != nil {
+		return "", ""
+	}
+	ref := "refs/heads/" + branch
+	out, err := runRemoteLsRemote([]string{"--symref", "--", url, "HEAD", ref}, install.AuthEnvForURL(url, opts))
+	if err != nil || strings.Contains(out, "\t"+ref+"\n") {
+		return "", ""
+	}
+	if head := remoteHeadBranch(out); head != "" && head != branch {
+		return branch, head
+	}
+	return "", ""
+}
+
 // GetRemoteHeadHash returns the HEAD hash of a remote repo without cloning
 func GetRemoteHeadHash(repoURL string) (string, error) {
 	return GetRemoteHeadHashWithEnv(repoURL, nil)
