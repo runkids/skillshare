@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.39.2] - 2027-01-02
+
+
+### Bug Fixes
+
+* **audit:** accept agent list names and keep relative paths for symlinked agents dir ([#2434](https://github.com/runkids/skillshare/issues/2434)) ([43b9746](https://github.com/runkids/skillshare/commit/43b97460dd69da0a7ba4f4426f7c1b54d669a4d7))
+* **audit:** name SARIF artifact URIs from the repository root and encode them ([#2429](https://github.com/runkids/skillshare/issues/2429)) ([b445389](https://github.com/runkids/skillshare/commit/b445389f16442d1c052d5388ff364031f6bc9306))
+* **install:** restore recorded skill directory names containing dots ([#2444](https://github.com/runkids/skillshare/issues/2444)) ([feb4622](https://github.com/runkids/skillshare/commit/feb46228076a4c3d53fb4cfb8962568688dacbae))
+* **mcp:** refuse removing a server an unpacked plugin bundle owns ([#2431](https://github.com/runkids/skillshare/issues/2431)) ([a8da3f2](https://github.com/runkids/skillshare/commit/a8da3f2af09c9c0f7b51245b5368aee5ca09de00))
+* **plugin:** report missing or non-executable launcher entry explicitly ([#2435](https://github.com/runkids/skillshare/issues/2435)) ([674104b](https://github.com/runkids/skillshare/commit/674104b2b1bacb8c6b47cba630c75939e60f0564)), refs [#1870](https://github.com/runkids/skillshare/issues/1870)
+* **server:** keep the repository folder and repo record when editing a skill's source URL ([#2393](https://github.com/runkids/skillshare/issues/2393)) ([5f57b8b](https://github.com/runkids/skillshare/commit/5f57b8bf873456fb01e01da81a4f49c6e9293c27))
+* **sync:** mark skills skipped by target naming as skipped in the sync matrix ([#2438](https://github.com/runkids/skillshare/issues/2438)) ([6a59ab8](https://github.com/runkids/skillshare/commit/6a59ab8f2d3be60175fc93ead0240032aebb75aa))
+* **ui:** count skills and agents from the active relation map source ([#2450](https://github.com/runkids/skillshare/issues/2450)) ([ab0c2d1](https://github.com/runkids/skillshare/commit/ab0c2d15f309589d6f6b029da450a94c85359309))
+* **ui:** keep every path left-to-right in Persian ([#2455](https://github.com/runkids/skillshare/issues/2455)) ([ee3479c](https://github.com/runkids/skillshare/commit/ee3479cb0eea3c5582a54c9dcb4d8cddca910a16))
+* **update:** keep untracked local ignore overrides during tracked updates ([#2440](https://github.com/runkids/skillshare/issues/2440)) ([de0bb9b](https://github.com/runkids/skillshare/commit/de0bb9b0f7f887c97526bb5349ca4c38a74966ac))
+* **update:** refuse updates when the tracked branch disappears ([#2439](https://github.com/runkids/skillshare/issues/2439)) ([20c55a9](https://github.com/runkids/skillshare/commit/20c55a9ac5362fafec841107833a20d5fe03eeb5))
+
 ## [0.39.1] - 2027-01-01
 
 ### Behavior Changes
