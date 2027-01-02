@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.39.2](https://github.com/runkids/skillshare/compare/v0.39.1...v0.39.2) (2027-01-02)
+## [0.39.2] - 2027-01-02
 
 
 ### Bug Fixes
