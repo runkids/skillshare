@@ -417,7 +417,8 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 		if len(explicit) > 0 && explicit[0] != "" {
 			return nil, errHerdrModLink
 		}
-		for _, c := range herdrCandidates(root, "") {
+		herdrMods, _ := herdrCandidates(root, "")
+		for _, c := range herdrMods {
 			if c.Name == herdrModName(link) && noSymlink(root, filepath.Join(root, c.Path)) == nil {
 				c.HerdrPanel = supportsHerdrPanel(source, c.Name)
 				result.Candidates = append(result.Candidates, c)
@@ -623,8 +624,12 @@ func discoverRoot(root, source string, explicit ...string) (*Discovery, error) {
 			if len(explicit) > 0 {
 				entry = explicit[0]
 			}
-			result.Candidates = herdrCandidates(root, entry)
+			candidates, herdrErr := herdrCandidates(root, entry)
+			result.Candidates = candidates
 			if len(result.Candidates) == 0 {
+				if herdrErr != nil && !errors.Is(err, errSourceTooLarge) {
+					return nil, herdrErr
+				}
 				return nil, err
 			}
 		} else {
