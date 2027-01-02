@@ -373,3 +373,36 @@ func TestAgentExtension_ProjectsEntryReportsLikeSync(t *testing.T) {
 	statusJSON := sb.RunCLI("status", "--json")
 	statusJSON.AssertOutputContains(t, `"extension_error": "extension \"review\" not found`)
 }
+
+// A UTF-8 signature from an editor is not part of the frontmatter delimiter
+// (#1763). Each standalone converter must accept the same source file.
+func TestSync_AgentsExtension_UTF8Signature(t *testing.T) {
+	for _, tc := range []struct {
+		name, suffix string
+		extension    func(*testing.T) string
+	}{{"codex", ".toml", codexAgentsExtension}, {"opencode", ".md", opencodeAgentsExtension}} {
+		t.Run(tc.name, func(t *testing.T) {
+			ext := tc.extension(t)
+			var plain string
+			for _, signature := range []string{"", "\uFEFF"} {
+				sb := testutil.NewSandbox(t)
+				t.Cleanup(sb.Cleanup)
+				createAgentSource(t, sb, map[string]string{
+					"reviewer.md": signature + "---\r\ndescription: Reviews changes\r\n---\r\nKeep A\uFEFFB intact.\r\n",
+				})
+				target := createAgentTarget(t, sb, tc.name)
+				sb.WriteConfig(agentExtensionConfig(sb, target, "      extension: "+ext+"\n"))
+				sb.RunCLI("sync", "agents").AssertSuccess(t)
+				out := sb.ReadFile(filepath.Join(target, "reviewer"+tc.suffix))
+				if !strings.Contains(out, "Reviews changes") || !strings.Contains(out, "Keep A\uFEFFB intact.") {
+					t.Fatalf("description or body changed: %q", out)
+				}
+				if signature == "" {
+					plain = out
+				} else if out != plain {
+					t.Errorf("signed and unsigned sources produced different output: %q vs %q", out, plain)
+				}
+			}
+		})
+	}
+}

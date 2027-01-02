@@ -32,7 +32,7 @@ process.stdin.on("end", () => {
 });
 
 function convert(text) {
-  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n?/);
+  const match = text.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n?/);
   const body = match ? text.slice(match[0].length) : text;
   const entries = parseEntries(match ? match[1] : "");
   const has = (key) => entries.some((e) => e.key === key);

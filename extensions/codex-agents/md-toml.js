@@ -39,7 +39,7 @@ function parseMarkdown(input) {
 }
 
 function splitFrontmatter(input) {
-  const match = input.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n?/);
+  const match = input.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n?/);
   if (!match) return { frontmatterText: "", body: input };
 
   return {
