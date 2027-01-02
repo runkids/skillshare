@@ -867,6 +867,19 @@ var ErrMergeFailed = errors.New("merging remote history failed")
 // which would overwrite or corrupt machine-local configuration at root scope.
 var ErrRemoteTracksConfig = errors.New("remote tracks config.yaml")
 
+// CheckLocalOverrides reports a machine-local file that the incoming revision
+// would put under version control. Git must not replace the user's copy.
+func CheckLocalOverrides(dir, revision string, paths []string) error {
+	for _, path := range paths {
+		has := gitenv.Command("cat-file", "-e", revision+":./"+path)
+		has.Dir = dir
+		if has.Run() == nil {
+			return fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, revision)
+		}
+	}
+	return nil
+}
+
 // FirstPull attaches a branch without upstream tracking to origin's default
 // branch. Local content is kept by merging the remote history (it may be
 // unrelated); with force, or with nothing local, the branch is reset to the
@@ -897,12 +910,8 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	}
 	// No status shows these. A reset replaces them without asking, and a merge does
 	// so with the ones .gitignore names.
-	for _, path := range listOverrides(dir, "--others") {
-		has := gitenv.Command("cat-file", "-e", remote+":./"+path)
-		has.Dir = dir
-		if has.Run() == nil {
-			return nil, fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, remote)
-		}
+	if err := CheckLocalOverrides(dir, remote, listOverrides(dir, "--others")); err != nil {
+		return nil, err
 	}
 	if hasLocal && !force {
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)

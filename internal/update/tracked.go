@@ -215,6 +215,14 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			if ownCommits && errors.As(err, &conflict) {
 				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
 			}
+			// An ordinary pull can keep local override files until upstream
+			// adds the same path. Surface that refusal to agent batches,
+			// which otherwise skip a failed pull as if nothing changed.
+			if !opts.Force {
+				if conflict := git.CheckLocalOverrides(candidate.Path, "@{upstream}", overrides); conflict != nil {
+					return res, fmt.Errorf("%v: %w", conflict, install.NameRefusedOriginLogin(repoPath, err))
+				}
+			}
 			return res, &Error{Stage: StagePull, Err: install.NameRefusedOriginLogin(repoPath, err)}
 		}
 	}
