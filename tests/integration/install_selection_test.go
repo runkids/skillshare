@@ -13,6 +13,26 @@ import (
 	"skillshare/internal/testutil"
 )
 
+func TestInstall_NonTTYMultiSkillRepoRequiresSelection(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	names := []string{"first", "second"}
+	repo := createMultiSkillGitRepo(t, sb, "pack", names)
+
+	r := sb.RunCLI("install", "file://"+repo, "-g")
+	r.AssertFailure(t)
+	r.AssertAnyOutputContains(t, "--all, --yes, or --skill <names>")
+	if strings.Contains(r.Stdout+r.Stderr, "\x1b[?") {
+		t.Error("the terminal picker wrote control codes outside a terminal")
+	}
+	for _, name := range names {
+		if sb.FileExists(filepath.Join(sb.SourcePath, name)) {
+			t.Errorf("%s was installed without a selection", name)
+		}
+	}
+}
+
 func TestInstall_SkillFlag_SelectsSpecific(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

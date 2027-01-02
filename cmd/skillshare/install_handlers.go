@@ -471,8 +471,8 @@ func handleGitInstall(source *install.Source, cfg *config.Config, opts install.I
 		return logSummary, nil
 	}
 
-	// Non-TTY with large repo: require explicit flags
-	if !ui.IsTTY() && len(skills) >= largeRepoThreshold {
+	// Without a terminal the caller must choose which skills to install.
+	if !ui.IsTTY() {
 		ui.Note(fmt.Sprintf("Found %d skills. Non-interactive mode requires --all, --yes, or --skill <names>", len(skills)))
 		return logSummary, fmt.Errorf("interactive selection not available in non-TTY mode")
 	}
