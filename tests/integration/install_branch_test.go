@@ -301,3 +301,19 @@ func TestUpdate_TrackedBranchNoLongerOnOrigin(t *testing.T) {
 		})
 	}
 }
+
+// A tag at a different revision can pass the agent's update precheck after
+// the branch it tracks is gone. Don't turn the failed pull into "up-to-date".
+func TestUpdate_TrackedAgentBranchNoLongerOnOrigin(t *testing.T) {
+	a := newAgentTeam(t)
+	old := testutil.RunGit(t, a.org, "branch", "--show-current")
+	testutil.RunGit(t, a.org, "branch", "-m", old, old+"-next")
+	a.change(a.org, "reviewer.md", "# Revised upstream reviewer\n")
+	testutil.RunGit(t, a.org, "tag", old)
+
+	r := a.sb.RunCLIInDir(a.ann, "update", "agents", "_org/reviewer", "-p", "--json")
+	r.AssertFailure(t)
+	r.AssertOutputContains(t, `"status": "failed"`)
+	r.AssertOutputContains(t, "origin no longer has tracked branch")
+	r.AssertOutputNotContains(t, "up-to-date")
+}
