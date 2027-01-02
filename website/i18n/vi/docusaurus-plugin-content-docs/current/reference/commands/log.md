@@ -167,11 +167,11 @@ Nếu `.gitignore` ở thư mục gốc của repo cũng bỏ qua `.skillshare/`
 | Flag | Mô tả |
 |------|-------------|
 | `-a`, `--audit` | Chỉ hiển thị nhật ký audit |
-| `-t`, `--tail <N>` | Hiển thị N mục cuối (mặc định: 20) |
+| `-t`, `--tail <N>` | Hiển thị N mục cuối (mặc định: 20; tất cả khi dùng `--json`) |
 | `--cmd <name>` | Lọc theo tên lệnh (ví dụ: `sync`, `install`, `audit`) |
 | `--status <status>` | Lọc theo trạng thái (`ok`, `error`, `partial`, `blocked`) |
 | `--since <dur\|date>` | Lọc theo thời gian (`30m`, `2h`, `2d`, `1w`, hoặc `2006-01-02`) |
-| `--stats` | Hiển thị thống kê tóm tắt (tổng số, tỷ lệ thành công, phân tích theo từng lệnh) |
+| `--stats` | Hiển thị thống kê tóm tắt (tổng số, tỷ lệ thành công, phân tích theo từng lệnh); không dùng cùng `--json` |
 | `--json` | Xuất JSONL thô (mỗi dòng một đối tượng JSON) |
 | `--no-tui` | Tắt TUI tương tác, dùng đầu ra văn bản thuần |
 | `-c`, `--clear` | Xóa file nhật ký đã chọn (thao tác theo mặc định, audit khi dùng `--audit`). Không kết hợp với `--cmd`, `--status` hoặc `--since` |
