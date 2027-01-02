@@ -911,7 +911,9 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
   // Many repos share a basename such as "skills"; the owner/repo tells them apart.
   const repoOrigin = (repo: string, origin?: string) =>
     origin && origin !== formatTrackedRepoName(repo) ? (
-      <span className="min-w-0 truncate font-mono text-xs text-ink-3">{origin}</span>
+      <span dir="ltr" className="min-w-0 truncate font-mono text-xs text-ink-3">
+        {origin}
+      </span>
     ) : null;
 
   /**
@@ -922,7 +924,11 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
     <span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
       {origin}
       {target && (
-        <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={target}>
+        <span
+          dir="ltr"
+          className="min-w-0 truncate font-mono text-xs text-ink-3 rtl:text-right"
+          title={target}
+        >
           {target}
         </span>
       )}
@@ -1222,7 +1228,11 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
             </span>
             {(sub || desc) && (
               <span className="flex min-w-0 items-baseline gap-2 text-xs text-ink-3">
-                {sub && <span className="font-mono shrink-0 max-w-[50%] truncate">{sub}</span>}
+                {sub && (
+                  <span dir="auto" className="font-mono shrink-0 max-w-[50%] truncate">
+                    {sub}
+                  </span>
+                )}
                 {desc && (
                   <span
                     className={`ss-desc min-w-0 ${context(s) ? '' : 'text-ink-2'}`}
@@ -1236,7 +1246,12 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           </span>
         </span>
         {showSource && (
-          <span className="w-[150px] font-mono text-xs text-ink-3 truncate">{sourceName(s)}</span>
+          <span
+            dir="auto"
+            className="w-[150px] font-mono text-xs text-ink-3 truncate rtl:text-right"
+          >
+            {sourceName(s)}
+          </span>
         )}
         {/* Narrow: a second line under the name. */}
         <span className="order-last flex w-full items-center gap-3 pl-7 @md:contents">
@@ -1380,7 +1395,7 @@ export default function ResourcesPage({ kind }: { kind: Kind }) {
           </span>
           {actionsButton(s)}
         </div>
-        <span className="ds text-[13px] text-ink-2">
+        <span dir="auto" className="ds text-[13px] text-ink-2 rtl:text-right">
           {group === 'source'
             ? parentPath(s, true)
             : group === 'folder'

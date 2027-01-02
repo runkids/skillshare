@@ -120,6 +120,7 @@ export default function DuplicatesDialog({ sets, busy, onDisable, onClose }: Pro
                         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                           <span className="flex items-center gap-2">
                             <span
+                              dir="ltr"
                               className={`truncate font-mono text-[13px] font-semibold ${on ? '' : 'text-ink-3 line-through'}`}
                             >
                               {c.relPath}

@@ -115,7 +115,10 @@ export default function InstructionsEditorDialog({
         title={title}
         titleClassName="font-mono"
         subtitle={shortenHome(path)}
-        subtitleProps={{ className: 'truncate font-mono text-[12.5px] text-ink-3' }}
+        subtitleProps={{
+          className: 'truncate font-mono text-[12.5px] text-ink-3 rtl:text-right',
+          dir: 'ltr',
+        }}
         onClose={close}
         closeDisabled={saving}
       />
@@ -150,7 +153,9 @@ export default function InstructionsEditorDialog({
                 {readers.map((name) => (
                   <span key={name} className="flex items-center gap-2.5">
                     <AgentTile target={name} size="md" />
-                    <span className="font-mono text-[13px] font-semibold">{name}</span>
+                    <span dir="ltr" className="font-mono text-[13px] font-semibold">
+                      {name}
+                    </span>
                   </span>
                 ))}
               </div>

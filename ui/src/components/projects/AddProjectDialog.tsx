@@ -260,7 +260,9 @@ export default function AddProjectDialog({
         {review ? (
           <>
             <div className="flex flex-col gap-1">
-              <span className="font-mono text-[13px] font-semibold">{root}</span>
+              <span dir="ltr" className="font-mono text-[13px] font-semibold">
+                {root}
+              </span>
               <span className="text-[13px] text-ink-2">
                 {t('projects.scan.same', {
                   targets: targets.join(', '),
@@ -345,6 +347,7 @@ export default function AddProjectDialog({
                 <Folder size={15} className="shrink-0 text-ink-3" />
                 <input
                   id="add-project-path"
+                  dir="ltr"
                   autoFocus
                   value={path}
                   onChange={(e) => setPath(e.target.value)}

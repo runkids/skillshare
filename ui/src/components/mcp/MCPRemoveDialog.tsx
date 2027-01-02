@@ -102,7 +102,11 @@ export default function MCPRemoveDialog({
               <div key={c.path} className="ss-r !min-h-10">
                 <AgentTile target={c.target} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-mono text-[13px]" title={c.path}>
+                  <span
+                    dir="ltr"
+                    className="truncate font-mono text-[13px] rtl:text-right"
+                    title={c.path}
+                  >
                     {shortenHome(c.path)}
                   </span>
                   {c.message && (

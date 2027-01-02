@@ -95,7 +95,7 @@ export default function StructureTree({
   }
 
   return (
-    <div role="tree" aria-label="YAML structure" className="flex flex-col">
+    <div role="tree" dir="ltr" aria-label="YAML structure" className="flex flex-col">
       {nodes.map((node, i) => (
         <TreeNodeItem key={i} node={node} cursorLine={cursorLine} onClickNode={onClickNode} />
       ))}

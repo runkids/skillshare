@@ -8,7 +8,7 @@ import type {
   FileCleanup,
 } from '../../api/client';
 import type { MCPBackup } from '../../api/mcp';
-import { formatNumber } from '../../i18n';
+import { formatNumber, isolatedPath } from '../../i18n';
 import type { useT } from '../../i18n';
 import type { Locale } from '../../i18n/locales';
 import { shortenHome } from '../../lib/paths';
@@ -74,7 +74,9 @@ export function handoffPlace(
 ): string {
   if (!handoffName(f.path)) return '';
   const what = t('memory.handoff.title');
-  return isProjectMode ? what : `${what} · ${f.project ? shortenHome(f.project) : t('app.global')}`;
+  return isProjectMode
+    ? what
+    : `${what} · ${f.project ? isolatedPath(shortenHome(f.project)) : t('app.global')}`;
 }
 
 /** One row per file, in the order the server gave them. */

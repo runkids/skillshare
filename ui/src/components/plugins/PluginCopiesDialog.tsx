@@ -93,7 +93,8 @@ export default function PluginCopiesDialog({
                   <div key={c.name} className="ss-r">
                     <span className="nm m min-w-0 truncate">{c.plugin || c.name}</span>
                     <span
-                      className="min-w-0 flex-1 basis-0 truncate text-[13px] text-ink-3"
+                      dir="ltr"
+                      className="min-w-0 flex-1 basis-0 truncate text-[13px] text-ink-3 rtl:text-right"
                       title={c.path}
                     >
                       {shortenHome(c.source ?? '')}

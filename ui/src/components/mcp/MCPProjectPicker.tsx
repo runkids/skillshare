@@ -112,7 +112,7 @@ export default function MCPProjectPicker({
           {rows.map((root) => (
             <div key={root} className="ss-r !min-h-[42px] gap-2.5" title={root}>
               <Checkbox
-                label={shortenHome(root)}
+                label={<bdi dir="ltr">{shortenHome(root)}</bdi>}
                 checked={picked.includes(root)}
                 onChange={(on) => tick(root, on)}
                 disabled={disabled}
@@ -156,6 +156,7 @@ export default function MCPProjectPicker({
                     setAdding(null);
                   }
                 }}
+                dir="ltr"
                 placeholder="~/work/my-project"
               />
             </span>

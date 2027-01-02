@@ -531,7 +531,9 @@ function SkillDialog({
         <div className="flex flex-col gap-1">
           <h2 className="ss-h2 font-mono">{skillLabel(skill)}</h2>
           {skill.local && (
-            <p className="font-mono text-[12.5px] text-ink-3 break-all">{skill.path}</p>
+            <p dir="ltr" className="font-mono text-[12.5px] text-ink-3 break-all rtl:text-right">
+              {skill.path}
+            </p>
           )}
           <p className="text-[13px] text-ink-2">{t('analyze.detail.subtitle')}</p>
         </div>

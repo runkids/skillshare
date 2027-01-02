@@ -6,7 +6,7 @@ import type {
   MemoryNote,
   MemoryRecap,
 } from '../../api/memory';
-import type { useT } from '../../i18n';
+import { isolatedPath, withoutIsolates, type useT } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { instructionsErrorMessage } from '../instructions/instructionsView';
 import { isCurrent } from './noteProperties';
@@ -297,8 +297,9 @@ export function topicAbove(topic = '', heading = '') {
 }
 
 /** Every text offered for pasting into an agent starts with what must never be written down. A
- *  folder the server gives no label for stands as <root> or <project>, explained here. */
-export const agentPrompt = (text: string, t: ReturnType<typeof useT>, inProject = false) =>
+ *  folder the server gives no label for stands as <root> or <project>, explained here. This one
+ *  is for the screen: its paths still carry the marks `t()` puts around them. */
+export const shownPrompt = (text: string, t: ReturnType<typeof useT>, inProject = false) =>
   [
     t('memory.privacyRule'),
     text.includes('<root>') && t('memory.promptRoot', { scope: inProject ? '-p' : '-g' }),
@@ -307,6 +308,10 @@ export const agentPrompt = (text: string, t: ReturnType<typeof useT>, inProject 
   ]
     .filter(Boolean)
     .join('\n\n');
+
+/** `shownPrompt` as it is copied, without those marks. */
+export const agentPrompt = (...args: Parameters<typeof shownPrompt>) =>
+  withoutIsolates(shownPrompt(...args));
 
 const ERRORS: Record<string, string> = {
   memory_conflict: 'memory.conflict',
@@ -347,7 +352,7 @@ export const guidanceFailures = (
   errors
     .map(
       ({ path, error, code }) =>
-        `${shortenHome(path)}: ${code === 'memory_guidance_stale' ? t('memory.guidanceStale') : error}`,
+        `${isolatedPath(shortenHome(path))}: ${code === 'memory_guidance_stale' ? t('memory.guidanceStale') : error}`,
     )
     .join('\n');
 

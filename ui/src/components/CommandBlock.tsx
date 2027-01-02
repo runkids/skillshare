@@ -5,7 +5,7 @@ export default function CommandBlock({ label, commands }: { label: string; comma
       <span className="text-[13px] font-semibold">{label}</span>
       <div className="flex flex-col gap-1 rounded-[var(--r-ctl)] border border-line bg-sunken px-3 py-2.5">
         {commands.map((command) => (
-          <code key={command} className="font-mono text-[13px] [overflow-wrap:anywhere]">
+          <code key={command} dir="ltr" className="font-mono text-[13px] [overflow-wrap:anywhere]">
             {command}
           </code>
         ))}

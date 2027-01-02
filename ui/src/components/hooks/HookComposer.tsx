@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { hooksApi } from '../../api/hooks';
 import type { HookCandidate, HookMutation } from '../../api/hooks';
-import { plural, useI18n, useT } from '../../i18n';
+import { isolatedPath, plural, useI18n, useT } from '../../i18n';
 import { joinNames } from '../../lib/cliCommand';
 import { useStepMove } from '../../hooks/useStepMove';
 import { queryKeys } from '../../lib/queryKeys';
@@ -1058,7 +1058,7 @@ function Composer(props: Props & { catalog: HookCatalog }) {
                   ...(machineOnly ? [] : roots).map((r) => ({
                     value: r,
                     label: rootName(r),
-                    description: shortenHome(r),
+                    description: isolatedPath(shortenHome(r)),
                   })),
                 ]}
               />

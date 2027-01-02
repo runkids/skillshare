@@ -477,6 +477,13 @@ it('puts what must never be written down first in every text for an agent, in ev
   }
 });
 
+it('gives an agent paths without the marks that keep them left-to-right on screen', () => {
+  const fa = (key: string, params?: TranslationParams) => translate('fa', key, params);
+  const shown = fa('memory.trial.save.prompt', { root: '~/notes', file: 'a.md', marker: 'x' });
+  expect(shown).toContain('\u2066~/notes/a.md\u2069');
+  expect(agentPrompt(shown, fa)).not.toMatch(/[\u2066\u2069]/);
+});
+
 it('tells an agent how to find a folder that is not named', () => {
   expect(agentPrompt('Read <root>/a.md.', en, true)).toMatch(/list --json -p`[^]*\n\nRead <root>/);
   expect(agentPrompt('Read <root>/a.md.', en)).toContain('list --json -g`');

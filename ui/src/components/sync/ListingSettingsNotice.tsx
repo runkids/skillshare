@@ -47,7 +47,7 @@ export default function ListingSettingsNotice({ settings, error }: Props) {
                       </span>
                     ))}
                   </span>
-                  <span className="break-all font-mono text-xs text-ink-3">
+                  <span dir="ltr" className="break-all font-mono text-xs text-ink-3 rtl:text-right">
                     {c.key} · {shortenHome(c.file)}
                   </span>
                 </div>

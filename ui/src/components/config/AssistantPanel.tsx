@@ -74,7 +74,12 @@ export default function AssistantPanel({
           <div className="ss-list !shadow-none max-h-[420px] overflow-y-auto">
             {items.map((item) => (
               <div key={item} className="ss-r !min-h-[34px] !px-2.5">
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{item}</span>
+                <span
+                  dir="ltr"
+                  className="min-w-0 flex-1 truncate font-mono text-[13px] rtl:text-right"
+                >
+                  {item}
+                </span>
               </div>
             ))}
           </div>

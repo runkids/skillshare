@@ -118,7 +118,10 @@ export default function HooksDropDialog({
                   }
                 />
                 <AgentTile target={own[0].agent} size="md" />
-                <code className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere]">
+                <code
+                  dir="ltr"
+                  className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere] rtl:text-right"
+                >
                   {shortenHome(path)}
                 </code>
                 <span className="shrink-0 text-xs text-ink-2">

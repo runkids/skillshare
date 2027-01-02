@@ -236,7 +236,7 @@ export function SyncFiles({
         ))}
       </span>
       {files.length === 1 ? (
-        <code>{files[0]}</code>
+        <code dir="ltr">{files[0]}</code>
       ) : (
         <span>{t(plural('hooks.compose.fileCount', files.length), { count: files.length })}</span>
       )}

@@ -176,6 +176,8 @@ export default function SourceSuggestInput({
       <input
         ref={inputRef}
         {...inputProps}
+        // A source is a path or URL; an empty field shows its translated hint.
+        dir={value ? 'ltr' : undefined}
         value={value}
         role="combobox"
         aria-autocomplete="list"
@@ -249,7 +251,7 @@ export default function SourceSuggestInput({
                     {!row.sub && (
                       <span className="flex shrink-0 items-center text-ink-3">{icon(row)}</span>
                     )}
-                    <span className="min-w-0 truncate font-mono">
+                    <span dir="ltr" className="min-w-0 truncate font-mono">
                       {marked(row.sub ? row.label : row.value, needle)}
                     </span>
                     {row.branch && (

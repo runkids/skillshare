@@ -503,17 +503,23 @@ function RuleRow({
           <div className="ss-r !items-start bg-sunken !py-3.5 !pl-[58px]">
             <dl className="ss-kv flex-1 !grid-cols-[110px_minmax(0,1fr)]">
               <dt>{t('auditRules.detail.regex')}</dt>
-              <dd className="break-all font-mono text-ink-2">{rule.regex}</dd>
+              <dd dir="ltr" className="break-all font-mono text-ink-2 rtl:text-right">
+                {rule.regex}
+              </dd>
               {rule.exclude && (
                 <>
                   <dt>{t('auditRules.detail.exclude')}</dt>
-                  <dd className="break-all font-mono text-ink-2">{rule.exclude}</dd>
+                  <dd dir="ltr" className="break-all font-mono text-ink-2 rtl:text-right">
+                    {rule.exclude}
+                  </dd>
                 </>
               )}
               {!!rule.files?.length && (
                 <>
                   <dt>{t('auditRules.detail.files')}</dt>
-                  <dd className="break-all font-mono text-ink-2">{rule.files.join(', ')}</dd>
+                  <dd dir="ltr" className="break-all font-mono text-ink-2 rtl:text-right">
+                    {rule.files.join(', ')}
+                  </dd>
                 </>
               )}
               <dt>{t('auditRules.detail.confidence')}</dt>

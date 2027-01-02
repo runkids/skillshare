@@ -680,6 +680,7 @@ function RowPath({ path, dir, missing, t }: { path: string; dir: string; missing
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span
+        dir="ltr"
         className={`truncate font-mono text-[13px] font-semibold ${missing ? 'text-ink-3 line-through' : ''}`}
         title={path}
       >
@@ -771,7 +772,9 @@ function RowOrigin({
     <>
       <span>{t(`targetDetail.piExtensions.origin.${row.origin}`, { rule: row.rule ?? '' })}</span>
       {row.globs && row.globs.length > 0 && (
-        <span className="font-mono">{row.globs.join(' ')}</span>
+        <span dir="ltr" className="font-mono">
+          {row.globs.join(' ')}
+        </span>
       )}
       {canRemove && (
         <button
@@ -859,7 +862,9 @@ function ReviewDialog({
                 key={keyOf(r.scope ?? 'global', r.index, r.path)}
                 className="flex flex-wrap items-center gap-x-2"
               >
-                <span className="font-mono text-[13px] font-semibold">{r.path}</span>
+                <span dir="ltr" className="font-mono text-[13px] font-semibold">
+                  {r.path}
+                </span>
                 <span className="text-[12px] text-ink-3">{pkgName(r.scope, r.index)}</span>
                 <span className="flex-1" />
                 <span>
