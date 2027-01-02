@@ -27,8 +27,6 @@ func cmdBackup(args []string) error {
 		return err
 	}
 
-	defer useHintScope(mode)()
-
 	if len(args) > 0 && args[0] == "files" {
 		return cmdBackupFiles(mode, args[1:])
 	}
@@ -37,6 +35,12 @@ func cmdBackup(args []string) error {
 
 	// Extract kind filter (e.g. "skillshare backup agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
+	hintMode := mode
+	if mode == modeAuto && kind == kindAll {
+		// An unqualified --all backs up globally, even inside a project.
+		hintMode = modeGlobal
+	}
+	defer useHintScope(hintMode)()
 
 	start := time.Now()
 	var targetName, deleteTimestamp string

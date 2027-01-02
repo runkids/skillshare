@@ -199,6 +199,7 @@ func TestBackup_All_BacksUpSkillsAndAgents(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
 
+	project := setupProjectWithAgents(t, sb)
 	claudeSkills, claudeAgents := setupClaudeBackupTargets(t, sb)
 	sb.WriteFile(filepath.Join(claudeSkills, "local-skill", "SKILL.md"), "# Local skill")
 	sb.WriteFile(filepath.Join(claudeAgents, ".skillshare-manifest.json"), "{}")
@@ -216,7 +217,8 @@ func TestBackup_All_BacksUpSkillsAndAgents(t *testing.T) {
 		t.Fatalf("dry run created backup entries: %v", entries)
 	}
 
-	both := sb.RunCLI("backup", "--all", "-g")
+	// Without a flag, --all still uses the global backup directory from a project.
+	both := sb.RunCLIInDir(project, "backup", "--all")
 	both.AssertSuccess(t)
 	both.AssertAnyOutputContains(t, "skillshare restore <target> -g")
 	both.AssertAnyOutputContains(t, "skillshare restore agents <target> -g")
@@ -228,6 +230,9 @@ func TestBackup_All_BacksUpSkillsAndAgents(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(snapshot, "claude-agents", "local-helper.md")); err != nil {
 		t.Errorf("expected the agent backup in the same snapshot: %v", err)
 	}
+	previewRestore := sb.RunCLIInDir(project, "restore", "agents", "claude", "-g", "--dry-run")
+	previewRestore.AssertSuccess(t)
+	previewRestore.AssertAnyOutputContains(t, "Would restore claude-agents from the latest backup, "+filepath.Base(snapshot))
 }
 
 func TestBackup_All_StillBacksUpAgentsWhenSkillsFail(t *testing.T) {
