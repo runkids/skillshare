@@ -285,11 +285,12 @@ When extras are configured, verifies:
 
 ### MCP
 
-Runs the static part of [`mcp check`](./mcp.md): referenced environment variables are set, `command` resolves on `PATH`, a package or image launched by `npx`, `uvx`, `pipx run`, `docker run` or `podman run` has a pinned version, client rules accept the server, and every entry is synced. Doctor does not resolve hosts or start servers; run `skillshare mcp check` or `skillshare mcp check --live` for that. Shows `info` when no server is configured.
+Runs the static part of [`mcp check`](./mcp.md): referenced environment variables are set, `command` resolves on `PATH`, a package or image launched by `npx`, `uvx`, `pipx run`, `docker run` or `podman run` has a pinned version, client rules accept the server, and every entry is synced. Doctor does not resolve hosts or start servers; run `skillshare mcp check` or `skillshare mcp check --live` for that. A server you removed that is still in an Agent's file is a warning until `skillshare sync mcp` removes it, or an error when the entry was edited there and sync refuses to. Shows `info` when no server is configured and none is left to remove.
 
 ```text
 ✗ MCP          docs: command no-such-mcp-binary was not found on PATH
 !              docs → claude: not synced yet; run skillshare sync mcp
+!              old → claude: not synced yet; the next sync removes it from this Agent
 ```
 
 ### Hooks

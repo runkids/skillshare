@@ -52,6 +52,89 @@ func TestDoctor_JSON_MCPMissingVariableIsError(t *testing.T) {
 	}
 }
 
+// A server removed from the config stays in the Agent's file, and still starts, until a sync.
+func TestDoctor_MCPPendingRemovalIsWarning(t *testing.T) {
+	const wiki = "    wiki:\n      url: https://example.com/wiki\n"
+	for _, test := range []struct {
+		name, servers, synced string
+	}{
+		{"one of two", wiki, "pass"},
+		{"the last one", "", "info"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nmcp:\n  targets: [claude]\n  servers:\n    docs:\n      url: https://example.com/mcp\n" + test.servers)
+			sb.RunCLI("sync", "mcp", "-g").AssertSuccess(t)
+			sb.RunCLI("mcp", "remove", "docs", "--no-tui", "-g").AssertSuccess(t)
+
+			r := sb.RunCLI("doctor", "-g")
+			r.AssertSuccess(t)
+			r.AssertOutputContains(t, "docs → claude: not synced yet; the next sync removes it from this Agent")
+			r.AssertOutputContains(t, "skillshare sync mcp")
+			r.AssertOutputNotContains(t, "skillshare mcp check")
+
+			out := parseDoctorJSON(t, sb.RunCLI("doctor", "--json", "-g").Stdout)
+			c := doctorCheckNamed(t, out, "mcp")
+			if c.Status != "warning" || strings.Join(c.Details, "\n") != "docs → claude: not synced yet; the next sync removes it from this Agent" {
+				t.Errorf("want one MCP warning naming the removed server, got %+v", c)
+			}
+
+			sb.RunCLI("sync", "mcp", "-g").AssertSuccess(t)
+			out = parseDoctorJSON(t, sb.RunCLI("doctor", "--json", "-g").Stdout)
+			if c := doctorCheckNamed(t, out, "mcp"); c.Status != test.synced {
+				t.Errorf("after the sync want %s, got %+v", test.synced, c)
+			}
+		})
+	}
+}
+
+func TestDoctor_JSON_MCPRemovedServerEditedInAgentIsError(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\nmcp:\n  targets: [claude]\n  servers:\n    docs:\n      url: https://example.com/mcp\n")
+	sb.RunCLI("sync", "mcp", "-g").AssertSuccess(t)
+	sb.RunCLI("mcp", "remove", "docs", "--no-tui", "-g").AssertSuccess(t)
+	sb.WriteFile(filepath.Join(sb.Home, ".claude.json"), `{"mcpServers":{"docs":{"type":"http","url":"https://changed.example/mcp"}}}`)
+
+	r := sb.RunCLI("doctor", "--json", "-g")
+
+	r.AssertExitCode(t, 1)
+	c := doctorCheckNamed(t, parseDoctorJSON(t, r.Stdout), "mcp")
+	if c.Status != "error" || !strings.Contains(strings.Join(c.Details, "\n"), "docs → claude: Agent configuration changed") {
+		t.Fatalf("want the conflict that blocks the removal as an error, got %+v", c)
+	}
+}
+
+func TestDoctor_JSON_MCPPendingRemovalInProjects(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	const servers = "  targets: [claude]\n  servers:\n    docs:\n      url: https://example.com/mcp\n"
+
+	projectRoot := sb.SetupProjectDir("claude")
+	sb.WriteFile(filepath.Join(projectRoot, ".skillshare", "config.yaml"), "targets:\n  - claude\nmcp:\n"+servers)
+	sb.RunCLIInDir(projectRoot, "sync", "mcp", "-p").AssertSuccess(t)
+	sb.RunCLIInDir(projectRoot, "mcp", "remove", "docs", "--no-tui", "-p").AssertSuccess(t)
+	c := doctorCheckNamed(t, parseDoctorJSON(t, sb.RunCLIInDir(projectRoot, "doctor", "--json", "-p").Stdout), "mcp")
+	if c.Status != "warning" || strings.Join(c.Details, "\n") != "docs → claude: not synced yet; the next sync removes it from this Agent" {
+		t.Errorf("project mode: want a warning naming the removed server, got %+v", c)
+	}
+
+	// The same name stays in the global list, so the row has to name the project.
+	root := filepath.Join(sb.Home, "work", "app")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := "source: " + sb.SourcePath + "\ntargets: {}\nmcp:\n" + servers + "  projects:\n    ~/work/app:\n      servers:"
+	sb.WriteConfig(config + "\n        docs:\n          url: https://example.com/app-docs\n")
+	sb.RunCLI("sync", "mcp", "-g").AssertSuccess(t)
+	sb.WriteConfig(config + " {}\n")
+	c = doctorCheckNamed(t, parseDoctorJSON(t, sb.RunCLI("doctor", "--json", "-g").Stdout), "mcp")
+	if c.Status != "warning" || strings.Join(c.Details, "\n") != "docs (project ~/work/app) → claude: not synced yet; the next sync removes it from this Agent" {
+		t.Errorf("mcp.projects: want a warning naming the server and its project, got %+v", c)
+	}
+}
+
 func TestDoctor_JSON_HooksPendingSyncIsWarning(t *testing.T) {
 	sb := newHooksSandbox(t)
 	defer sb.Cleanup()

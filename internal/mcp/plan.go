@@ -27,6 +27,8 @@ type Change struct {
 	Action  string        `json:"action"`
 	Message string        `json:"message,omitempty"`
 	Fields  *FieldChanges `json:"fields,omitempty"`
+	// dropped marks an entry the source no longer asks for, whatever the action.
+	dropped bool
 }
 
 // switchOnly reports an entry holding nothing but the switch renderDisabled writes. It reads
@@ -861,7 +863,7 @@ func (s *Service) previewResolved(source *Source, resolutions []Resolution) (*Pl
 				change.Root = changeRoot(target, path, s.ProjectRoot, projectRoots)
 			}
 			if change.Switch = switchOnly(target, want); want == nil {
-				change.Switch = switchOnly(target, current)
+				change.Switch, change.dropped = switchOnly(target, current), true
 			}
 			switch {
 			case target == "pi" && current != nil && piOverride(current) && (change.Root != "" || s.ProjectRoot != "") && entryHash(current) != entryHash(want) &&
