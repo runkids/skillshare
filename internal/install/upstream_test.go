@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -437,5 +438,54 @@ func TestInstallTrackedRepo_RecordsNoBaseline(t *testing.T) {
 	}
 	if store := LoadMetadataOrNew(root); len(store.Baselines) != 0 {
 		t.Errorf("a tracked repository got baselines %+v", store.Baselines)
+	}
+}
+
+// An update that finds its skill gone upstream, perhaps renamed, still says what
+// is new there. Only a caller that reports it may move the baseline.
+func TestInstall_UpdateOfAGoneSkillReportsNewUpstream(t *testing.T) {
+	for _, keepFolder := range []bool{false, true} {
+		t.Run(fmt.Sprintf("folder kept=%t", keepFolder), func(t *testing.T) {
+			repo, add := upstreamRepo(t)
+			url := localFileURL(repo)
+			dir := t.TempDir()
+			run := func(opts InstallOptions) (*InstallResult, error) {
+				source, err := ParseSource(url + "//skills/a")
+				if err != nil {
+					t.Fatal(err)
+				}
+				opts.SourceDir, opts.SkipAudit = dir, true
+				return Install(source, filepath.Join(dir, "a"), opts)
+			}
+			if _, err := run(InstallOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			if keepFolder {
+				writeRepoFile(t, repo, "skills/a/notes.md", "notes")
+			}
+			if err := os.Remove(filepath.Join(repo, "skills", "a", "SKILL.md")); err != nil {
+				t.Fatal(err)
+			}
+			add("n")
+
+			for _, record := range []bool{false, true} {
+				result, err := run(InstallOptions{Update: true, RecordGone: record})
+				if err == nil || !strings.Contains(err.Error(), "does not exist in repository") {
+					t.Fatalf("err = %v, want the skill reported as gone", err)
+				}
+				var fresh []string
+				if result != nil {
+					for _, n := range result.NewUpstream {
+						fresh = append(fresh, n.Path)
+					}
+				}
+				if got := slices.Equal(fresh, []string{"skills/n"}); got != record {
+					t.Errorf("RecordGone %t: new upstream = %v", record, fresh)
+				}
+				if moved := slices.Contains(baselineOf(t, dir, url), "skills/n"); moved != record {
+					t.Errorf("RecordGone %t: baseline moved = %t", record, moved)
+				}
+			}
+		})
 	}
 }

@@ -206,7 +206,10 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	})
 	if err != nil {
 		// Installation failed - original skill is preserved
-		return nil, err
+		if innerResult != nil {
+			result.upstream = innerResult.upstream
+		}
+		return result, err
 	}
 	if unlessAt != nil && innerResult.Action == "up-to-date" {
 		result.upstream = innerResult.upstream
@@ -249,7 +252,8 @@ func handleUpdate(source *Source, destPath string, result *InstallResult, opts I
 	// with a plain folder.
 	if skillFileExists(destPath) && !skillFileExists(tempDest) {
 		if source.IsGit() && !holdsRenamedSkillFile(tempDest) {
-			return nil, errSkillFileGoneUpstream
+			result.upstream = innerResult.upstream
+			return result, errSkillFileGoneUpstream
 		}
 		return nil, errSkillFileGone
 	}

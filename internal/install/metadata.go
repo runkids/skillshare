@@ -395,9 +395,9 @@ func rekeyPathPrefix(m map[string][]string, from, to string) {
 }
 
 // Extract returns a copy of what RemoveByNames drops for relPath: the
-// entries, the accepted audit findings and the target overrides. Legacy
-// basename keys become full paths, so a later Merge cannot mistake them for
-// another skill of the same name.
+// entries, the baselines of their sources, the accepted audit findings and the
+// target overrides. Legacy basename keys become full paths, so a later Merge
+// cannot mistake them for another skill of the same name.
 func (s *MetadataStore) Extract(relPath string) *MetadataStore {
 	return s.extract(relPath, removedWith)
 }
@@ -426,6 +426,9 @@ func (s *MetadataStore) extract(relPath string, matches func(string, *MetadataEn
 				key = KeyToRelPath(key, entry)
 			}
 			out.Entries[key] = &e
+			if b := s.Baseline(e.RepoURL, e.Branch); b != nil && !e.Tracked {
+				out.addBaseline(b)
+			}
 		}
 	}
 	under := func(k string) bool { return k == relPath || strings.HasPrefix(k, relPath+"/") }
@@ -457,13 +460,17 @@ func (s *MetadataStore) IsEmpty() bool {
 
 // Merge copies other's entries, accepted audit findings and target overrides
 // into s, replacing what s holds under the same keys. An entry of s whose key
-// names a different path, such as a legacy basename key, is kept.
+// names a different path, such as a legacy basename key, is kept. So is a
+// baseline of s: it was recorded later than the one other holds.
 func (s *MetadataStore) Merge(other *MetadataStore) {
 	for key, entry := range other.Entries {
 		if live := s.Entries[key]; live != nil && KeyToRelPath(key, live) != KeyToRelPath(key, entry) {
 			continue
 		}
 		s.Entries[key] = entry
+	}
+	for _, b := range other.Baselines {
+		s.addBaseline(b)
 	}
 	if len(other.AuditAccepted) > 0 && s.AuditAccepted == nil {
 		s.AuditAccepted = map[string][]string{}

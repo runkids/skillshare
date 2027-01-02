@@ -317,6 +317,9 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 	result, err := install.Install(source, skillPath, installOpts)
 	if err != nil {
 		spinner.Stop()
+		if result != nil {
+			uc.noteNewUpstream(result.NewUpstream) // before a prune drops the baseline
+		}
 
 		var conflict *install.MergeConflictError
 		if errors.As(err, &conflict) {
@@ -539,10 +542,12 @@ func updateSkillFromMeta(uc *updateContext, skillPath string, cachedMeta *instal
 		opts.MergeBase = meta
 	}
 	result, err := install.Install(source, skillPath, opts)
+	if result != nil {
+		uc.noteNewUpstream(result.NewUpstream)
+	}
 	if err != nil {
 		return false, nil, err
 	}
-	uc.noteNewUpstream(result.NewUpstream)
 
 	return true, result, nil
 }

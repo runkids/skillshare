@@ -17,13 +17,38 @@ import (
 	"skillshare/internal/utils"
 )
 
-// noteNewUpstream remembers skills an update found added upstream, once each.
+// noteNewUpstream remembers skills an update found added upstream, once each,
+// and the groups of the skills installed from their source.
 func (uc *updateContext) noteNewUpstream(fresh []install.NewUpstreamSkill) {
+	if len(fresh) == 0 {
+		return
+	}
+	store := install.LoadMetadataOrNew(uc.sourcePath)
 	for _, n := range fresh {
 		if !slices.Contains(uc.newUpstream, n) {
 			uc.newUpstream = append(uc.newUpstream, n)
 		}
+		key := urlBranchKey(n.RepoURL, n.Branch)
+		if _, ok := uc.upstreamGroups[key]; !ok {
+			if uc.upstreamGroups == nil {
+				uc.upstreamGroups = map[string][]string{}
+			}
+			uc.upstreamGroups[key] = store.InstalledGroups(n.RepoURL, n.Branch)
+		}
 	}
+}
+
+// newSkillGroup is the group a new skill goes in: that of the skills installed
+// from its source, or of those --prune just removed, when they agree.
+func (uc *updateContext) newSkillGroup(store *install.MetadataStore, repoURL, branch string) string {
+	groups := store.InstalledGroups(repoURL, branch)
+	if len(groups) == 0 {
+		groups = uc.upstreamGroups[urlBranchKey(repoURL, branch)]
+	}
+	if len(groups) != 1 {
+		return ""
+	}
+	return groups[0]
 }
 
 // updateSingleSkill is updateRegularSkill that also reports the skills added
@@ -161,8 +186,8 @@ func (uc *updateContext) upstreamNext() []string {
 		if n.Branch != "" {
 			cmd += " --branch " + n.Branch
 		}
-		if groups := store.InstalledGroups(n.RepoURL, n.Branch); len(groups) == 1 && groups[0] != "" {
-			cmd += " --into " + groups[0]
+		if group := uc.newSkillGroup(store, n.RepoURL, n.Branch); group != "" {
+			cmd += " --into " + group
 		}
 		next = append(next, cmd, verb+skillNameOf(n.RepoURL, n.Path))
 	}
@@ -277,10 +302,7 @@ func (uc *updateContext) installFromRepo(repoURL, branch string, paths []string)
 	// carry over: the audit stays on unless --skip-audit says otherwise.
 	opts.Force, opts.Update, opts.Reinstall, opts.AuditOverride = false, false, false, false
 	opts.AuditConfirm = interactiveAuditConfirm(uc.opts.jsonOutput, "Install anyway?", "installed")
-	// Beside the skills already installed from this source, when they agree.
-	if groups := install.LoadMetadataOrNew(uc.sourcePath).InstalledGroups(repoURL, branch); len(groups) == 1 {
-		opts.Into = groups[0]
-	}
+	opts.Into = uc.newSkillGroup(install.LoadMetadataOrNew(uc.sourcePath), repoURL, branch)
 	taken, err := installedSkillNames(uc.sourcePath, uc.follow)
 	if err != nil {
 		err = fmt.Errorf("cannot check installed skill names: %w", err)
