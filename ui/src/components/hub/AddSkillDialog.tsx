@@ -326,7 +326,10 @@ export default function AddSkillDialog({ hubName, entries, onAdd, onManual, onCl
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="nm m font-mono">{c.data.name || c.id}</span>
-                        <span className="truncate font-mono text-[11.5px] text-ink-3">
+                        <span
+                          dir="ltr"
+                          className="truncate font-mono text-[11.5px] text-ink-3 rtl:text-right"
+                        >
                           {c.data.source || c.id}
                         </span>
                       </span>

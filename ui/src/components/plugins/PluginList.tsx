@@ -211,7 +211,9 @@ function Group({ members, ...props }: Props & { members: string[] }) {
               title={expanded ? source : members.join(', ')}
             >
               {expanded ? (
-                <span className="font-mono">{shortenPath(source)}</span>
+                <span dir="ltr" className="font-mono">
+                  {shortenPath(source)}
+                </span>
               ) : (
                 members.join(', ')
               )}
@@ -426,7 +428,11 @@ function Row({
               <span className="truncate text-xs text-ink-3" title={source}>
                 {meta}
                 {meta && source && !nested && ' · '}
-                {source && !nested && <span className="font-mono">{shortenPath(source)}</span>}
+                {source && !nested && (
+                  <span dir="ltr" className="font-mono">
+                    {shortenPath(source)}
+                  </span>
+                )}
               </span>
             )}
             {/* Here too, as the selection bar updates without opening the review. */}

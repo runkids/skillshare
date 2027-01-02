@@ -6,7 +6,7 @@ import type { ChangeGroup } from './sync/syncView';
 import { hookLabel } from './hooks/hooksView';
 import { targetLabel } from './mcp/mcpView';
 import { baseName } from './projects/projectView';
-import { useT, plural } from '../i18n';
+import { isolatedPath, useT, plural } from '../i18n';
 import { shortenHome } from '../lib/paths';
 
 /** Friendly empty state for a sync with nothing to write. */
@@ -35,7 +35,9 @@ export default function SyncResultList({
   // A folder name is enough unless two projects share it.
   const projects = [...new Set(groups.flatMap((g) => g.project ?? []))];
   const projectLabel = (p: string) =>
-    projects.some((q) => q !== p && baseName(q) === baseName(p)) ? shortenHome(p) : baseName(p);
+    projects.some((q) => q !== p && baseName(q) === baseName(p))
+      ? isolatedPath(shortenHome(p))
+      : baseName(p);
 
   return (
     <div className={`ss-list ${className}`}>

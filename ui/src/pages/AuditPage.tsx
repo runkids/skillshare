@@ -665,7 +665,7 @@ function ResultGroup({
           </span>
         )}
         <span className="truncate font-mono text-[12px] text-ink-3" title={f.file}>
-          {f.file}:{f.line}
+          <bdi dir="ltr">{`${f.file}:${f.line}`}</bdi>
           {(f.ruleId || f.pattern) && ` · ${t('audit.rule', { rule: f.ruleId || f.pattern })}`}
         </span>
         {!!f.relatedLocations?.length && <RelatedLocations locations={f.relatedLocations} />}

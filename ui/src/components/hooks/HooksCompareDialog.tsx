@@ -136,7 +136,11 @@ export default function HooksCompareDialog({
             <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-ink-2">
               <AgentIcon target={agentOfKey(accounts, key)} size={14} />
               {keyLabel(accounts, key)}
-              <code className="truncate font-mono text-xs text-ink-3" title={change.path}>
+              <code
+                dir="ltr"
+                className="truncate font-mono text-xs text-ink-3 rtl:text-right"
+                title={change.path}
+              >
                 {shortenHome(change.path)}
               </code>
             </span>

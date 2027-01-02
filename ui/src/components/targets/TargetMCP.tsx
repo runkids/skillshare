@@ -175,7 +175,8 @@ export default function TargetMCP({ name, data }: { name: string; data: MCPList 
                   )}
                 </span>
                 <span
-                  className="w-[320px] shrink-0 truncate font-mono text-[12px] text-ink-2"
+                  dir="ltr"
+                  className="w-[320px] shrink-0 truncate font-mono text-[12px] text-ink-2 rtl:text-right"
                   title={endpoint}
                 >
                   {endpoint}

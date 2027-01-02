@@ -413,7 +413,9 @@ export function Select({
                   )}
                   {opt.detail && (
                     <span
-                      className="mt-0.5 block truncate font-mono text-xs text-ink-3"
+                      // With a title it is a path, cut short.
+                      dir={opt.detailTitle ? 'ltr' : undefined}
+                      className="mt-0.5 block truncate font-mono text-xs text-ink-3 rtl:text-right"
                       title={opt.detailTitle}
                     >
                       {opt.detail}

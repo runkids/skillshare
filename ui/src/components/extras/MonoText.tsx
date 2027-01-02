@@ -14,11 +14,15 @@ export const marked = (params: Record<string, string>, mono: string[]) =>
   );
 
 export default function MonoText({ text }: { text: string }): ReactNode {
-  return text
-    .split(new RegExp(`${OPEN}(.*?)${CLOSE}`))
-    .map((part, i) => (
-      <Fragment key={i}>
-        {i % 2 ? <span className="font-mono text-ink">{part}</span> : part}
-      </Fragment>
-    ));
+  return text.split(new RegExp(`${OPEN}(.*?)${CLOSE}`)).map((part, i) => (
+    <Fragment key={i}>
+      {i % 2 ? (
+        <bdi dir="ltr" className="font-mono text-ink">
+          {part}
+        </bdi>
+      ) : (
+        part
+      )}
+    </Fragment>
+  ));
 }

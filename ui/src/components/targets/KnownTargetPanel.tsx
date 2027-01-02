@@ -54,7 +54,7 @@ function EditablePath({
     );
   return (
     <span className="flex min-w-0 items-center gap-1 pl-2.5">
-      <span className="truncate font-mono text-[13px]" title={value}>
+      <span dir="ltr" className="truncate font-mono text-[13px] rtl:text-right" title={value}>
         {shortenHome(value)}
       </span>
       <button
@@ -155,7 +155,7 @@ export default function KnownTargetPanel({
     rows.push(
       <JoinRow key="mcp" icon={Plug} label="MCP" on delay={delay()}>
         <span className="path" title={mcpPath}>
-          {mcpPath ? shortenHome(mcpPath) : t('targets.add.mcpConfig')}
+          {mcpPath ? <bdi dir="ltr">{shortenHome(mcpPath)}</bdi> : t('targets.add.mcpConfig')}
         </span>
       </JoinRow>,
     );
@@ -163,7 +163,7 @@ export default function KnownTargetPanel({
     rows.push(
       <JoinRow key="instructions" icon={FileText} label="AGENTS.md" on delay={delay()}>
         <span className="path" title={tool.instructionsPath ?? tool.instructionsFile}>
-          {shortenHome(tool.instructionsPath ?? tool.instructionsFile)}
+          <bdi dir="ltr">{shortenHome(tool.instructionsPath ?? tool.instructionsFile)}</bdi>
         </span>
       </JoinRow>,
     );

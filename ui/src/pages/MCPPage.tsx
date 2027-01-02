@@ -367,7 +367,10 @@ function MCPContent({
                   {conflictText(c)}
                   {/* One server can conflict in several folders, so a project's row says which. */}
                   {projectOf(roots, c) && (
-                    <span className="text-ink-2"> · {shortenHome(projectOf(roots, c)!)}</span>
+                    <span className="text-ink-2">
+                      {' · '}
+                      <bdi dir="ltr">{shortenHome(projectOf(roots, c)!)}</bdi>
+                    </span>
                   )}
                 </span>
                 {isResolvable(c) && (

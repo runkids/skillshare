@@ -247,10 +247,16 @@ function ThisHook({
           <span className="flex min-w-0 flex-1 flex-col gap-px">
             <span className="text-[13px]">
               <span className="font-semibold">{labelOf(row.target)}</span>{' '}
-              <span className="font-mono">{kind === 'file' ? ruleFile(row) : rowTitle(row)}</span>
+              <span dir="ltr" className="font-mono">
+                {kind === 'file' ? ruleFile(row) : rowTitle(row)}
+              </span>
             </span>
             {path && (
-              <span className="truncate font-mono text-xs text-ink-3" title={path}>
+              <span
+                dir="ltr"
+                className="truncate font-mono text-xs text-ink-3 rtl:text-right"
+                title={path}
+              >
                 {shortenHome(path)}
               </span>
             )}
@@ -276,14 +282,19 @@ function ThisHook({
                   disabled={saving || !ok}
                 >
                   <span className={`ss-chk rad ${on ? 'on' : ''}`} />
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs" title={command}>
+                  <span
+                    dir="ltr"
+                    className="min-w-0 flex-1 truncate font-mono text-xs rtl:text-right"
+                    title={command}
+                  >
                     {command}
                   </span>
                 </button>
               ) : (
                 <div
+                  dir="ltr"
                   key={command}
-                  className="truncate px-3.5 py-2 font-mono text-xs text-ink-2 [border-top:var(--sep)]"
+                  className="truncate px-3.5 py-2 font-mono text-xs text-ink-2 [border-top:var(--sep)] rtl:text-right"
                   title={command}
                 >
                   {command}
@@ -323,7 +334,11 @@ export function IgnoredHooks({
             {labelOf(hook.target)}
           </span>
           <span className="font-mono text-ink">{hook.name}</span>
-          <span className="truncate font-mono text-ink-3" title={hook.commands.join('\n')}>
+          <span
+            dir="ltr"
+            className="truncate font-mono text-ink-3 rtl:text-right"
+            title={hook.commands.join('\n')}
+          >
             {hook.commands.join(' · ')}
           </span>
         </li>

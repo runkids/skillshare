@@ -131,7 +131,8 @@ export default function MCPConfigView({
         {/* On the selection colour the hint keeps its ink; --ink-3 fades out on Playful's amber. */}
         {hint && (
           <span
-            className={`truncate font-mono text-[11px] ${shown === key ? 'opacity-70' : 'text-ink-3'}`}
+            dir="ltr"
+            className={`truncate font-mono text-[11px] rtl:text-right ${shown === key ? 'opacity-70' : 'text-ink-3'}`}
             title={title}
           >
             {hint}
@@ -165,9 +166,13 @@ export default function MCPConfigView({
         >
           <Folder size={13} aria-hidden="true" />
           <span className="truncate">
-            {root
-              ? `${t('app.project')} ${fileName(root)} · ${shortenHome(root)}`
-              : t('app.global')}
+            {root ? (
+              <>
+                {t('app.project')} {fileName(root)} · <bdi dir="ltr">{shortenHome(root)}</bdi>
+              </>
+            ) : (
+              t('app.global')
+            )}
           </span>
         </span>
       </div>
@@ -207,7 +212,11 @@ export default function MCPConfigView({
             ) : (
               <AgentIcon target={current?.target ?? shown} size={18} />
             )}
-            <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>
+            <span
+              dir={path ? 'ltr' : undefined}
+              className="min-w-0 flex-1 truncate font-mono text-xs rtl:text-right"
+              title={path}
+            >
               {path
                 ? shortenHome(path)
                 : shown === SOURCE

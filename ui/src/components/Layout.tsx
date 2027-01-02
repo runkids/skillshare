@@ -37,7 +37,7 @@ import ThemePopover from './ThemePopover';
 import LanguagePopover from './LanguagePopover';
 import UpdateDialog from './UpdateDialog';
 import { useT } from '../i18n';
-import { shortenHome } from '../lib/paths';
+import ScopeSubtitle from './ScopeSubtitle';
 import {
   useDiffQuery,
   useExtrasDiffQuery,
@@ -201,13 +201,7 @@ export default function Layout() {
         </svg>
         <div className="group flex items-center gap-1 min-w-0">
           <span className="truncate" title={home}>
-            {t(isProjectMode ? 'app.project' : 'app.global')}
-            {home && (
-              <>
-                {' · '}
-                <bdi dir="ltr">{shortenHome(home)}</bdi>
-              </>
-            )}
+            <ScopeSubtitle path={home} />
           </span>
           {/* The label is truncated, so the tooltip is the only place the full path shows — copying saves retyping it. */}
           {home && (
