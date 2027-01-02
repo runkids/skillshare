@@ -501,11 +501,10 @@ func parseAuditArgs(args []string) (auditOptions, bool, error) {
 
 // auditSkillRef is a lightweight name+path pair used during audit discovery.
 type auditSkillRef struct {
-	inRepo      bool
-	name        string
-	displayName string
-	path        string
-	rel         string
+	inRepo bool
+	name   string
+	path   string
+	rel    string
 }
 
 func collectInstalledSkillPaths(sourcePath string, walk sourcewalk.Options) ([]auditSkillRef, error) {
@@ -620,18 +619,21 @@ func collectInstalledAgentPaths(agentsSourcePath string) ([]auditSkillRef, error
 	if err != nil {
 		return nil, fmt.Errorf("failed to discover agents: %w", err)
 	}
+	return agentAuditRefs(discovered), nil
+}
+
+func agentAuditRefs(discovered []resource.DiscoveredResource) []auditSkillRef {
 	var agentPaths []auditSkillRef
 	// Audit scans ALL agents including disabled ones — security risks don't respect .agentignore.
 	for _, d := range discovered {
 		agentPaths = append(agentPaths, auditSkillRef{
-			inRepo:      d.IsInRepo,
-			name:        d.FlatName,
-			displayName: d.Name,
-			path:        d.SourcePath,
-			rel:         filepath.ToSlash(d.RelPath),
+			inRepo: d.IsInRepo,
+			name:   d.FlatName,
+			path:   d.SourcePath,
+			rel:    filepath.ToSlash(d.RelPath),
 		})
 	}
-	return agentPaths, nil
+	return agentPaths
 }
 
 // printAuditSourceLinkWarnings reports source links discovery did not follow,
@@ -839,19 +841,45 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	}
 
 	scanRoot := auditScanRoot(kind, sourcePath, agentsSourcePath)
-	allSkills, err := discoverForKind(kind, scanRoot, opts.skillsWalk)
-	if err != nil {
-		return nil, base, err
+	var allSkills []auditSkillRef
+	resolvedNames := make(map[string]bool)
+	nameSet := make(map[string]bool, len(names))
+	if kind == kindAgents && len(names) > 0 {
+		// Resolve each name once, with the same path and display-name precedence
+		// as a single-agent audit. A display name can also be another agent's path.
+		agents, err := resource.AgentKind{}.DiscoverAll(scanRoot)
+		if err != nil {
+			return nil, base, fmt.Errorf("failed to discover agents: %w", err)
+		}
+		for _, n := range names {
+			if agent, ok := resource.FindAgent(agents, n); ok {
+				nameSet[agent.SourcePath] = true
+				resolvedNames[n] = true
+				continue
+			}
+			// Multi-name audits also accept a nested agent's basename.
+			for _, agent := range agents {
+				if filepath.Base(agent.SourcePath) == n {
+					nameSet[agent.SourcePath] = true
+					resolvedNames[n] = true
+				}
+			}
+		}
+		allSkills = agentAuditRefs(agents)
+	} else {
+		var err error
+		allSkills, err = discoverForKind(kind, scanRoot, opts.skillsWalk)
+		if err != nil {
+			return nil, base, err
+		}
+		for _, n := range names {
+			nameSet[n] = true
+		}
 	}
 	if !jsonOutput {
 		printAuditSourceLinkWarnings(opts.skillsWalk)
 	}
 
-	// Build match sets for O(1) lookup.
-	nameSet := make(map[string]bool, len(names))
-	for _, n := range names {
-		nameSet[n] = true
-	}
 	normGroups := make([]auditGroupFilter, 0, len(groups))
 	for _, g := range groups {
 		if ng := normalizeAuditGroup(g); ng.prefix != "" {
@@ -862,25 +890,20 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	// Filter skills by names and groups.
 	seen := make(map[string]bool)
 	var matched []auditSkillRef
-	resolvedNames := make(map[string]bool)
 
 	for _, sp := range allSkills {
-		// Name match: flat name or basename (plus relPath/without-.md/display name for agents).
-		candidates := auditRefNames(sp, kind)
-		nameMatched := false
-		for _, c := range candidates {
-			if nameSet[c] {
-				nameMatched = true
-				break
+		nameMatched := nameSet[sp.path]
+		if kind != kindAgents {
+			nameMatched = nameSet[sp.name] || nameSet[filepath.Base(sp.path)]
+			if nameMatched {
+				resolvedNames[sp.name] = true
+				resolvedNames[filepath.Base(sp.path)] = true
 			}
 		}
 		if nameMatched {
 			if !seen[sp.path] {
 				seen[sp.path] = true
 				matched = append(matched, sp)
-			}
-			for _, c := range candidates {
-				resolvedNames[c] = true
 			}
 			continue
 		}
@@ -989,27 +1012,6 @@ func auditFiltered(sourcePath, agentsSourcePath string, names, groups []string, 
 	}
 
 	return results, summary, nil
-}
-
-// auditRefNames returns the lookup keys accepted when matching an audit target
-// by name. For agents, this mirrors list/disable/uninstall so plain names
-// without .md and frontmatter names are accepted alongside filenames.
-func auditRefNames(sp auditSkillRef, kind resourceKindFilter) []string {
-	base := filepath.Base(sp.path)
-	if kind != kindAgents {
-		return []string{sp.name, base}
-	}
-	names := []string{
-		sp.name,
-		base,
-		strings.TrimSuffix(base, filepath.Ext(base)),
-		sp.rel,
-		strings.TrimSuffix(sp.rel, filepath.Ext(sp.rel)),
-	}
-	if sp.displayName != "" {
-		names = append(names, sp.displayName)
-	}
-	return names
 }
 
 func auditSkillByName(sourcePath, name, mode, projectRoot, threshold, format, policyLine string, kind resourceKindFilter, reg *audit.Registry, skillsWalk sourcewalk.Options, minSeverity string, markAccepted func(*audit.Result)) ([]*audit.Result, auditRunSummary, error) {

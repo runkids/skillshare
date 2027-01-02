@@ -93,16 +93,36 @@ func TestAuditFiltered_AgentsAcceptsListNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// An exact path wins over a different agent's display name, even in a list.
+	if err := os.WriteFile(filepath.Join(agents, "other.md"), []byte("---\nname: r\n---\n# other\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Mkdir(filepath.Join(agents, "team"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agents, "team", "helper.md"), []byte("# helper\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
 	var results []*audit.Result
 	captureStdout(t, func() {
 		var err error
-		results, _, err = auditFiltered(skills, agents, []string{"r", "custom-s"}, nil, "global", "", "medium", kindAgents, auditOptions{Format: formatJSON}, audit.DefaultRegistry())
+		results, _, err = auditFiltered(skills, agents, []string{"r", "custom-s", "helper.md"}, nil, "global", "", "medium", kindAgents, auditOptions{Format: formatJSON}, audit.DefaultRegistry())
 		if err != nil {
 			t.Errorf("auditFiltered: %v", err)
 		}
 	})
-	if len(results) != 2 {
-		t.Fatalf("expected 2 agent results, got %d", len(results))
+	want := map[string]bool{"r.md": true, "s.md": true, "helper.md": true}
+	for _, result := range results {
+		base := filepath.Base(result.ScanTarget)
+		if !want[base] {
+			t.Errorf("unexpected agent %s", base)
+		}
+		delete(want, base)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing agents: %v", want)
 	}
 }
 
@@ -154,4 +174,3 @@ func TestAuditAgents_SymlinkedAgentsFolderKeepsRelativeSkillName(t *testing.T) {
 		t.Fatalf("auditSkillByName(r) SkillName = %q, want %q", single[0].SkillName, "r.md")
 	}
 }
-
