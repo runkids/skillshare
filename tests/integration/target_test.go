@@ -36,6 +36,39 @@ targets: {}
 	}
 }
 
+func TestTargetAdd_NoninteractiveConfirmation(t *testing.T) {
+	for _, scope := range []string{"-g", "-p"} {
+		t.Run(scope, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			project := sb.SetupProjectDir("claude")
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+			cfg := sb.ConfigPath
+			if scope == "-p" {
+				cfg = filepath.Join(project, ".skillshare", "config.yaml")
+			}
+			path := filepath.Join(sb.Home, "prompts")
+			if err := os.Mkdir(path, 0755); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"target", "add", "myapp", path, scope}
+			before := sb.ReadFile(cfg)
+			for _, answer := range []string{"", "n\n"} {
+				result := sb.RunCLIInDirWithInput(project, answer, args...)
+				result.AssertFailure(t)
+				result.AssertAnyOutputContains(t, "path was not confirmed")
+				if sb.ReadFile(cfg) != before {
+					t.Fatal("declined confirmation changed the config")
+				}
+			}
+			sb.RunCLIInDirWithInput(project, "y\n", args...).AssertSuccess(t)
+			if !strings.Contains(sb.ReadFile(cfg), "myapp") {
+				t.Fatal("confirmed target was not added")
+			}
+		})
+	}
+}
+
 func TestTargetAdd_InvalidName_ReturnsError(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
