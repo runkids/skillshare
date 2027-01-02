@@ -300,6 +300,20 @@ export type Source = (typeof SOURCES)[number];
 
 const cameFrom = (map: RelationMap, kind: Kind) => map.items[kind].filter((item) => item.from);
 
+// Only skills and agents can come from either source. Keep the full map for edits and sync.
+export function forSource(map: RelationMap, source?: Source): RelationMap {
+  if (!source || source === 'config') return map;
+  const matches = (item: Item) => !!item.from === (source === 'repos');
+  return {
+    ...map,
+    items: {
+      ...map.items,
+      skill: map.items.skill.filter(matches),
+      agent: map.items.agent.filter(matches),
+    },
+  };
+}
+
 /** The kinds each source brings. One that brings nothing is left off the map. */
 export function feedsOf(map: RelationMap): Record<Source, Kind[]> {
   return {
@@ -336,10 +350,8 @@ export function reposOf(map: RelationMap): { name: string; count: number }[] {
 /** How many things a source brings. */
 export function broughtBy(map: RelationMap, source: Source): number {
   if (source === 'repos') return reposOf(map).reduce((sum, repo) => sum + repo.count, 0);
-  return feedsOf(map)[source].reduce(
-    (sum, kind) => sum + map.items[kind].length - cameFrom(map, kind).length,
-    0,
-  );
+  const { items } = forSource(map, source);
+  return feedsOf(map)[source].reduce((sum, kind) => sum + items[kind].length, 0);
 }
 
 /* ── One destination, with the draft on top ── */
