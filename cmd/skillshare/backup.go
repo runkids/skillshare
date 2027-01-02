@@ -35,6 +35,12 @@ func cmdBackup(args []string) error {
 
 	// Extract kind filter (e.g. "skillshare backup agents" or "--all").
 	kind, args := parseKindArgWithAll(args)
+	hintMode := mode
+	if mode == modeAuto && kind == kindAll {
+		// An unqualified --all backs up globally, even inside a project.
+		hintMode = modeGlobal
+	}
+	defer useHintScope(hintMode)()
 
 	start := time.Now()
 	var targetName, deleteTimestamp string
@@ -257,13 +263,16 @@ func createSkillBackups(cfg *config.Config, targetName string, dryRun bool, run 
 	}
 
 	fmt.Println()
-	printBackupDone(created, failed, "", spinner.Started())
+	printBackupDone(created, failed, kindSkills, spinner.Started())
 	return errors.Join(errs...)
 }
 
-// printBackupDone closes a backup run; what names the backed-up folders
-// ("" for skills, "agents of " for agent backups).
-func printBackupDone(created, failed int, what string, start time.Time) {
+// printBackupDone names the folders backed up and the command that restores them.
+func printBackupDone(created, failed int, kind resourceKindFilter, start time.Time) {
+	what, restore := "", "skillshare restore <target>"
+	if kind == kindAgents {
+		what, restore = "agents of ", "skillshare restore agents <target>"
+	}
 	switch {
 	case failed > 0:
 		ui.Done(ui.MarkFail, fmt.Sprintf("Backed up %s%s, %d failed", what, plural(created, "target"), failed), time.Since(start))
@@ -271,7 +280,7 @@ func printBackupDone(created, failed int, what string, start time.Time) {
 		ui.Done(ui.MarkNone, "Nothing to back up", 0)
 	default:
 		ui.Done(ui.MarkOK, fmt.Sprintf("Backed up %s%s", what, plural(created, "target")), time.Since(start))
-		ui.Next("skillshare restore <target>", "roll a target back")
+		scopedNext(restore, "roll a target back")
 	}
 }
 
