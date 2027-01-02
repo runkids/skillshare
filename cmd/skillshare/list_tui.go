@@ -145,7 +145,7 @@ type listTUIModel struct {
 	confirming    bool   // true when confirmation overlay is shown
 	confirmAction string // "audit", "update", "uninstall", or confirmModelInvocation
 	confirmNote   string // consequence shown above the confirmation line
-	confirmSkill  string // skill name for confirmation display
+	confirmSkill  string // confirmed action target (a whole repo for tracked skill updates)
 	confirmKind   string // "skill" or "agent"
 
 	// Content viewer overlay — dual-pane: left tree + right content
@@ -505,6 +505,13 @@ func (m listTUIModel) enterConfirm(action string) (tea.Model, tea.Cmd) {
 	name := item.entry.RelPath
 	if name == "" {
 		name = item.entry.Name
+	}
+	if action == "update" && item.entry.Kind == "skill" && item.entry.RepoName != "" {
+		name = item.entry.RepoName
+		if !strings.Contains(name, "/") {
+			name = "./" + name // Select this checkout, not a namesake in another folder.
+		}
+		m.confirmNote = "This updates the whole tracked repository."
 	}
 	m.confirming = true
 	m.confirmAction = action
@@ -1142,18 +1149,8 @@ func runListTUI(loadFn listLoadFn, modeLabel, cfgPath, sourcePath, agentsSourceP
 		return "", "", "", nil
 	}
 
-	// Extract skill name and kind from selected item
-	var skillName string
-	var skillKind string
-	if item, ok := m.list.SelectedItem().(skillItem); ok {
-		if item.entry.RelPath != "" {
-			skillName = item.entry.RelPath
-		} else {
-			skillName = item.entry.Name
-		}
-		skillKind = item.entry.Kind
-	}
-	return m.action, skillName, skillKind, nil
+	// Run the same action on the same target that the user confirmed.
+	return m.action, m.confirmSkill, m.confirmKind, nil
 }
 
 // wordWrapLines splits text into lines that fit within maxWidth, breaking at word boundaries.

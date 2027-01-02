@@ -335,3 +335,43 @@ func TestRenderKeyLine_KeepsTheKeysHintWhenNarrow(t *testing.T) {
 		t.Fatalf("narrow key line = %q, want it to fit 40 columns and keep '? keys' and the position", got)
 	}
 }
+
+func TestListUpdateOfTrackedSkillConfirmsTheWholeRepo(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode, key, kind, path, repo, target string
+		whole                                     bool
+	}{
+		{"project nested checkout", "project", "u", "skill", "org/_team/child", "org/_team", "org/_team", true},
+		{"global top-level checkout", "global", "u", "skill", "_team/child", "_team", "./_team", true},
+		{"ordinary skill", "global", "u", "skill", "docs/child", "", "docs/child", false},
+		{"tracked agent", "global", "u", "agent", "_team/reviewer", "_team", "_team/reviewer", false},
+		{"audit only the skill", "global", "!", "skill", "_team/child", "_team", "_team/child", false},
+		{"uninstall only the skill", "global", "d", "skill", "_team/child", "_team", "_team/child", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			kind := kindSkills
+			if tc.kind == "agent" {
+				kind = kindAgents
+			}
+			items := []skillItem{{entry: skillEntry{Name: "member", Kind: tc.kind, RelPath: tc.path, RepoName: tc.repo}}}
+			m := newListTUIModel(nil, items, 1, tc.mode, t.TempDir(), "", nil, kind)
+			m.termWidth, m.termHeight = 150, 35
+			m.syncListSize()
+			m = pressKey(t, m, tc.key)
+			if !m.confirming || m.confirmSkill != tc.target || m.confirmKind != tc.kind {
+				t.Fatalf("confirmation target = %q %q, want %q %q", m.confirmKind, m.confirmSkill, tc.kind, tc.target)
+			}
+			if got := strings.Contains(xansi.Strip(m.View()), "whole tracked repository"); got != tc.whole {
+				t.Errorf("whole-repository warning = %t, want %t", got, tc.whole)
+			}
+			cancel := pressKey(t, m, "n")
+			if cancel.action != "" || cancel.confirming {
+				t.Fatal("cancel left an action pending")
+			}
+			done := pressKey(t, m, "y")
+			if !done.quitting || done.action != m.confirmAction || done.confirmSkill != tc.target {
+				t.Error("confirmed action did not retain the displayed target")
+			}
+		})
+	}
+}
