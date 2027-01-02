@@ -91,6 +91,10 @@ type InstallOptions struct {
 	UpdateScopeFlag string // Explicit CLI scope for folder replacement advice
 	// UpdateName spells a source-relative path for the update command in that advice; nil leaves it as it is
 	UpdateName func(rel string) string
+	// RecordGone makes an update whose skill is gone upstream record what the
+	// repository holds now, as a batch update does. The caller must report
+	// NewUpstream, since check then no longer lists those skills.
+	RecordGone bool
 	// CatchBatchSignals lets CLI updates finish saving a batch on interrupt.
 	// A server must leave process signals alone.
 	CatchBatchSignals bool
@@ -208,7 +212,8 @@ type InstallResult struct {
 	AuditSkipped   bool
 	// NewUpstream lists the skills added to the source repository since the
 	// last install or update from it, which this update did not install. It
-	// is set by an update of a git skill whose repository was listed.
+	// is set by an update of a git skill whose repository was listed, and
+	// with RecordGone also beside the error for a skill gone from there.
 	NewUpstream []NewUpstreamSkill
 
 	// upstream is what the clone behind this install said the repository
@@ -461,7 +466,7 @@ func Install(source *Source, destPath string, opts InstallOptions) (*InstallResu
 		return nil, err
 	}
 	result, err := installImpl(source, destPath, opts)
-	if err == nil && result != nil && result.upstream != nil && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
+	if (err == nil || opts.Update && opts.RecordGone) && result != nil && result.upstream != nil && !opts.DryRun && !opts.NoMetadata && !opts.noBaseline {
 		result.NewUpstream = recordUpstreamListing(skillsRootFor(destPath, opts), result.upstream)
 	}
 	return result, err

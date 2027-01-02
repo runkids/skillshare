@@ -35,6 +35,9 @@ type updateContext struct {
 	// newUpstream collects the skills this run found added to the sources it
 	// updated; --discover installs them.
 	newUpstream []install.NewUpstreamSkill
+	// upstreamGroups holds the groups of the skills installed from a source
+	// when its new skills were found, for when --prune removes all of them.
+	upstreamGroups map[string][]string
 	// newLeft is the new skills --discover could not install, because the
 	// audit blocked them or the install failed; Next names an install for each.
 	newLeft []install.NewUpstreamSkill
@@ -108,6 +111,7 @@ func (uc *updateContext) makeInstallOpts() install.InstallOptions {
 		SourceDir:       uc.sourcePath,
 		SourceFollow:    uc.follow,
 		UpdateAll:       uc.opts.all,
+		RecordGone:      true,
 		UpdateScopeFlag: hintFlag,
 		UpdateName:      func(rel string) string { return suggestedName(uc.sourcePath, rel, uc.follow) },
 		AuditConfirm:    uc.recordDeclined(interactiveAuditConfirm(uc.opts.jsonOutput, "Apply anyway?", "applied")),
@@ -753,7 +757,7 @@ func pruneSkill(skillPath, name string, uc *updateContext) error {
 	if err := sourcefs.CheckMoveOut(uc.sourcePath, skillPath, uc.follow); err != nil {
 		return err
 	}
-	if _, err := trash.MoveToTrash(skillPath, name, skillTrashDir(uc.projectRoot)); err != nil {
+	if _, err := trash.MoveToTrash(skillPath, filepath.ToSlash(name), skillTrashDir(uc.projectRoot)); err != nil {
 		return err
 	}
 	sourcefs.RemoveEmptyParents(uc.sourcePath, skillPath, uc.follow)
@@ -768,7 +772,10 @@ func pruneRegistry(prunedNames []string, uc *updateContext) {
 	}
 
 	changed := false
-	for _, name := range prunedNames {
+	// Both the metadata store and project declarations use slash-form keys.
+	for i, name := range prunedNames {
+		name = filepath.ToSlash(name)
+		prunedNames[i] = name
 		if entry := store.Get(name); entry != nil {
 			store.RemoveTargetOverrides(install.KeyToRelPath(name, entry))
 			store.Remove(name)

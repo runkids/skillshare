@@ -1214,7 +1214,8 @@ func installFromGitSubdir(source *Source, destPath string, result *InstallResult
 		var err error
 		resolved, err = resolveUpdateSubdir(tempRepoPath, source.Subdir, opts.recordedSubdir)
 		if err != nil {
-			return nil, err
+			result.upstream = listUpstream(source, tempRepoPath) // it may be renamed there
+			return result, err
 		}
 		if resolved != source.Subdir {
 			source.Subdir = resolved

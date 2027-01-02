@@ -76,6 +76,17 @@ func (f *discoverFixture) publish(t *testing.T, name, body string) {
 	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
 }
 
+// unpublish removes skills from the remote.
+func (f *discoverFixture) unpublish(t *testing.T, names ...string) {
+	t.Helper()
+	seed := filepath.Join(f.root, "seed-main")
+	for _, name := range names {
+		testutil.RunGit(t, seed, "rm", "-r", "skills/"+name)
+	}
+	testutil.RunGit(t, seed, "commit", "-m", "remove skills")
+	testutil.RunGit(t, seed, "push", "origin", "HEAD:main")
+}
+
 func (f *discoverFixture) update(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var err error
@@ -146,6 +157,68 @@ func TestUpdateDiscover_InstallsSkillsAddedUpstream(t *testing.T) {
 					t.Errorf("second run: err = %v, output:\n%s", err, output)
 				}
 			})
+		}
+	}
+}
+
+// A rename upstream is a stale skill and a new one. The new one is found and
+// installed beside the old one, even when the prune removes the last skill
+// installed from the repository.
+func TestUpdateDiscover_PruneInstallsARenamedSkill(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		for _, tc := range []struct {
+			name      string
+			installed []string
+			group     string
+		}{{"single", []string{"a"}, ""}, {"single in a group", []string{"a"}, "team/"}, {"batch in a group", []string{"a", "b"}, "team/"}} {
+			t.Run(fmt.Sprintf("project=%t/%s", project, tc.name), func(t *testing.T) {
+				f := newDiscoverFixture(t, project, tc.installed, tc.group)
+				f.unpublish(t, tc.installed...)
+				f.publish(t, "c", skillC)
+
+				output, err := f.update(t, "--all", "--prune", "--discover")
+				if err != nil {
+					t.Fatalf("update --all --prune --discover: %v\n%s", err, output)
+				}
+				for _, name := range tc.installed {
+					if f.installed(tc.group + name) {
+						t.Errorf("%s was not pruned:\n%s", name, output)
+					}
+				}
+				if !f.installed(tc.group + "c") {
+					t.Fatalf("%sc was not installed:\n%s", tc.group, output)
+				}
+				store := install.LoadMetadataOrNew(f.source)
+				for _, name := range tc.installed {
+					if store.GetByPath(tc.group+name) != nil {
+						t.Errorf("pruned skill %s still has metadata", tc.group+name)
+					}
+				}
+				if store.Baseline("file://"+filepath.ToSlash(f.remote), "") == nil {
+					t.Error("the source of c has no baseline, so check cannot find the next new skill")
+				}
+			})
+		}
+	}
+}
+
+// Without --discover the prune still names the skill it leaves, because the
+// record that tells it is new goes with the last skill of the repository.
+func TestUpdatePrune_NamesARenamedSkillItLeaves(t *testing.T) {
+	f := newDiscoverFixture(t, false, []string{"a"}, "team/")
+	f.unpublish(t, "a")
+	f.publish(t, "c", skillC)
+
+	output, err := f.update(t, "--all", "--prune")
+	if err != nil {
+		t.Fatalf("update --all --prune: %v\n%s", err, output)
+	}
+	if f.installed("team/a") || f.installed("team/c") {
+		t.Errorf("a installed = %t, c installed = %t, want neither", f.installed("team/a"), f.installed("team/c"))
+	}
+	for _, want := range []string{"1 new skill upstream was not installed", "skills/c --into team"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output missing %q:\n%s", want, output)
 		}
 	}
 }

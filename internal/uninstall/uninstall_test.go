@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -371,6 +372,54 @@ func TestRestore_PutsBackWhatUninstallRemoved(t *testing.T) {
 	}
 	if exists(trash.MetadataFile(entry.Path)) {
 		t.Error("saved metadata should leave the trash with the entry")
+	}
+}
+
+// The baseline tells check which skills are new upstream. It goes with the last
+// skill of its repository and comes back with it, unless a later install from
+// the repository recorded a fresher one.
+func TestRestore_PutsBackTheBaselineOfItsSource(t *testing.T) {
+	const url = "https://github.com/acme/skills.git"
+	for _, tc := range []struct {
+		name string
+		live []string // recorded again before the restore
+		want []string
+	}{{"gone", nil, []string{"k1", "k2"}}, {"recorded again since", []string{"k1", "k2", "k3"}, []string{"k1", "k2", "k3"}}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			item := f.skill(t, "k1")
+			f.opts.Store.Set("k1", &install.MetadataEntry{Source: "github.com/acme/skills/k1", RepoURL: url, Subdir: "k1", Branch: "dev"})
+			f.opts.Store.SetBaseline(url, "dev", []string{"k1", "k2"})
+			f.opts.Store.Set("other", &install.MetadataEntry{Source: "github.com/acme/other/x", RepoURL: "https://github.com/acme/other.git", Subdir: "x"})
+			f.opts.Store.SetBaseline("https://github.com/acme/other.git", "", []string{"x"})
+			if out := Run([]Item{item}, f.opts); out.Results[0].Err != nil || out.SaveErr != nil {
+				t.Fatalf("unexpected outcome: %+v", out)
+			}
+			saved := readTrashedMetadata(trash.FindByName(f.opts.TrashDir, "k1"))
+			if len(saved.Baselines) != 1 {
+				t.Errorf("trash holds %d baselines, want only that of k1", len(saved.Baselines))
+			}
+			if tc.live != nil {
+				if _, err := install.RecordUpstream(f.source, url, "dev", tc.live); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := Restore(trash.FindByName(f.opts.TrashDir, "k1"), f.source, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			store, err := install.LoadMetadata(f.source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := store.Baseline(url, "dev")
+			if b == nil || !slices.Equal(b.Skills, tc.want) {
+				t.Errorf("baseline after restore = %+v, want %v", b, tc.want)
+			}
+			if len(store.Baselines) != 2 {
+				t.Errorf("store holds %d baselines, want one per source", len(store.Baselines))
+			}
+		})
 	}
 }
 
