@@ -3453,6 +3453,8 @@
   "plugins.error.herdrModLink": "请粘贴 GitHub 文件夹或 Herdr mod 的 mods/<name>/main.js 链接。若要安装 mod，请将启动器路径留空。",
   "plugins.error.sourceFolder": "此版本中没有找到插件文件夹 {folder}。请在 GitHub 打开软件包文件夹并复制链接。",
   "plugins.error.herdrLauncherEntry": "未找到启动器。请输入可执行文件路径，例如 bin/lantern-app。若要安装 mod，请将启动器路径留空。",
+  "plugins.error.herdrLauncherNotFound": "在来源中未找到启动器 {entry}。",
+  "plugins.error.herdrLauncherNotExecutable": "启动器 {entry} 不可执行。",
   "plugins.error.commandFailed": "这个工具的命令执行失败，目前还不能判断原因。请在运行 Skillshare 的电脑打开该工具，查看它的错误信息，处理后再回来重试。",
   "plugins.error.museInstall": "Muse 没有安装这个 plugin。请运行 muse plugins validate {path} 查看原因。如果 plugin 的 MCP server 不是 stdio，或设置了 env，Muse 会拒绝安装。",
   "plugins.error.museAccountStore": "XDG_DATA_HOME 让 Muse 指向 {account} 账号的 plugin 存储。要管理你自己的 Muse plugin，请在没有设置它的 shell 中运行 Skillshare。",

@@ -3453,6 +3453,8 @@
   "plugins.error.herdrModLink": "Pega el enlace a una carpeta de GitHub o al archivo mods/<name>/main.js de un mod de Herdr. Para un mod, deja vacía la ruta del lanzador.",
   "plugins.error.sourceFolder": "La carpeta del plugin {folder} no está disponible en esta revisión. Abre la carpeta del paquete en GitHub y copia su enlace.",
   "plugins.error.herdrLauncherEntry": "No se encontró el lanzador. Introduce la ruta a un ejecutable, como bin/lantern-app. Para un mod, deja vacía la ruta del lanzador.",
+  "plugins.error.herdrLauncherNotFound": "No se encontró el lanzador {entry} en la fuente.",
+  "plugins.error.herdrLauncherNotExecutable": "El lanzador {entry} no es ejecutable.",
   "plugins.error.commandFailed": "El comando falló; abre el Agent para resolver la autenticación, la confianza o la configuración.",
   "plugins.error.museInstall": "Muse no instaló el plugin. Ejecuta muse plugins validate {path} para ver el motivo. Muse rechaza un plugin cuyo servidor MCP no es stdio o define env.",
   "plugins.error.museAccountStore": "XDG_DATA_HOME hace que Muse use el almacén de plugins de la cuenta {account}. Ejecuta Skillshare desde una shell sin ella para gestionar tus propios plugins de Muse.",

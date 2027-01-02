@@ -3453,6 +3453,8 @@
   "plugins.error.herdrModLink": "پیوند پوشهٔ GitHub یا mods/<name>/main.js یک مود Herdr را وارد کنید. برای مود، مسیر راه‌انداز را خالی بگذارید.",
   "plugins.error.sourceFolder": "پوشهٔ افزونهٔ {folder} در این نسخه موجود نیست. پوشهٔ بسته را در GitHub باز کنید و پیوند آن را کپی کنید.",
   "plugins.error.herdrLauncherEntry": "راه‌اندازی پیدا نشد. مسیر فایل اجرایی، مانند bin/lantern-app، را وارد کنید. برای مود، مسیر راه‌انداز را خالی بگذارید.",
+  "plugins.error.herdrLauncherNotFound": "راه‌انداز {entry} در منبع پیدا نشد.",
+  "plugins.error.herdrLauncherNotExecutable": "راه‌انداز {entry} قابل اجرا نیست.",
   "plugins.error.commandFailed": "اجرای فرمان ناموفق بود؛ برای حل احراز هویت، اعتماد یا پیکربندی، Agent را باز کنید.",
   "plugins.error.museInstall": "Muse این plugin را نصب نکرد. برای دیدن دلیل، muse plugins validate {path} را اجرا کنید. Muse pluginی را که سرور MCP آن stdio نیست یا env تنظیم می‌کند رد می‌کند.",
   "plugins.error.museAccountStore": "XDG_DATA_HOME باعث می‌شود Muse از محل ذخیره افزونه‌های حساب {account} استفاده کند. برای مدیریت افزونه‌های Muse خودتان، Skillshare را در شلی اجرا کنید که این متغیر را ندارد.",
