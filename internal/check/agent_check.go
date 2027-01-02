@@ -134,7 +134,7 @@ func checkTrackedAgentRepo(agentsDir, repoRel string) AgentCheckResult {
 		return result
 	}
 
-	if isDirty, _ := git.IsDirty(result.RepoPath); isDirty {
+	if changes, _, _ := git.ChangesForUpdate(result.RepoPath, false); len(changes) != 0 {
 		result.Status = "dirty"
 		result.Message = "tracked repo has uncommitted changes"
 		return result

@@ -25,6 +25,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**Nguyên nhân:** Một thư mục source trong `config.yaml` toàn cục là đường dẫn tương đối, nên nó trỏ tới thư mục khác nhau tùy nơi bạn chạy `skillshare`, kể cả `skills/` của một repository khác. `init --source ./skills` đã lưu đường dẫn như vậy cho đến v0.38.9, cả với thư mục agents. Cho đến khi bạn sửa, các lệnh dùng thư mục source, như `sync` và `install`, sẽ dừng lại, và dashboard cũng không khởi động.
+
+**Giải pháp:** Mở file được nêu trong thông báo và đổi từng đường dẫn được liệt kê thành đường dẫn tuyệt đối, hoặc đường dẫn bắt đầu bằng `~/`. Đường dẫn tương đối đã lưu tính từ thư mục nơi bạn đã chạy `init`. Sau đó chạy `skillshare sync`.
+
+Ở chế độ `symlink`, `sync` có thể vẫn thất bại với `too many levels of symbolic links`. Hãy xóa liên kết được nêu trong thông báo, chẳng hạn `~/.claude/skills`, rồi đồng bộ lại.
+
+```yaml
+# SAI: phụ thuộc vào thư mục hiện tại
+sources:
+  skills: ./skills
+  agents: agents
+
+# ĐÚNG
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **Nguyên nhân:** `.skillshare/config.yaml` tồn tại nhưng không phân tích được (YAML sai định dạng, sai kiểu, v.v.). Các lệnh thay đổi dữ liệu (`uninstall`, `new`, `enable`/`disable`, `check`) từ chối tiếp tục trong trạng thái này để không vô tình chạm vào thư mục `.skillshare/skills/` mặc định khi bạn có cấu hình `sources` tùy chỉnh.
@@ -135,10 +157,9 @@ skillshare sync
 # Nếu git đã được khởi tạo
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# Hoặc restore từ backup
-skillshare restore <target>
 ```
+
+`skillshare restore` không khôi phục được các file này: lệnh này ghi vào thư mục target chứ không phải source, và target ở chế độ symlink chỉ là một liên kết, nên `backup` không lưu gì cho nó. Chỉ Git bảo vệ được source trong trường hợp này; trash giữ những gì chính skillshare gỡ đi (ví dụ `uninstall` hoặc `update --prune`), không giữ những gì bạn xóa bằng tay hoặc qua một liên kết.
 
 **Phòng tránh:** Dùng `skillshare target remove` thay vì xóa thủ công.
 

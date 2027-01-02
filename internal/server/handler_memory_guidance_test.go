@@ -674,3 +674,47 @@ func TestMemoryGuidance_ProjectClaudeSharedAliases(t *testing.T) {
 		t.Fatalf("expected one change to the shared file: %+v", removal)
 	}
 }
+
+func TestMemoryGuidance_ResetsAnEditedSharedBlockAndItsCopies(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	writeHome(t, home, ".codex/AGENTS.md", "codex own\n")
+	instructionsRequest(t, s, http.MethodPost, "/api/instructions", `{"name":"personal","content":"personal\n"}`)
+	if rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["codex"],"extras":["personal"]}`); rr.Code != http.StatusOK {
+		t.Fatalf("assign: %d %s", rr.Code, rr.Body)
+	}
+	plan := planGuidanceFor(t, s, `["codex"]`)
+	applyGuidance(t, s, `["codex"]`, plan.Token)
+	shared, standard := plan.Changes[0].Path, plan.Changes[0].After
+	if err := os.WriteFile(shared, []byte(strings.Replace(standard, "Open only", "Always open", 1)), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/plan", `{"reset":["codex"]}`)
+	reset := decodeBody[memory.GuidancePlan](t, rr)
+	if rr.Code != http.StatusOK || len(reset.Changes) != 1 {
+		t.Fatalf("plan: %d %s", rr.Code, rr.Body)
+	}
+	if rr := instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/apply", `{"reset":["codex"],"token":"`+reset.Token+`"}`); rr.Code != http.StatusOK {
+		t.Fatalf("apply: %d %s", rr.Code, rr.Body)
+	}
+	if got := readFile(t, filepath.Join(home, ".codex", "AGENTS.md")); got != standard {
+		t.Errorf("codex reads %q", got)
+	}
+	if got := guidanceState(t, s)["codex"]; got.State != "configured" {
+		t.Errorf("after = %+v", got)
+	}
+}
+
+func TestMemoryGuidance_MarksToolsThatAreNotTargets(t *testing.T) {
+	s, home := newInstructionsServer(t, "universal")
+	useAgentsSkills(t, s, home)
+	os.MkdirAll(filepath.Join(home, ".codex"), 0755)
+
+	state := guidanceState(t, s)
+	if got := state["codex"].RiderPath; got != "~/.agents/skills" {
+		t.Errorf("codex rider path = %q", got)
+	}
+	if got := state["universal"].RiderPath; got != "" {
+		t.Errorf("universal rider path = %q", got)
+	}
+}

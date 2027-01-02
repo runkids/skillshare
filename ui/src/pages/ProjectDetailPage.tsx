@@ -290,7 +290,11 @@ function ProjectEditor({
       <PageHeader
         crumbs={[{ label: t('projects.title'), to: '/projects' }, { label: project.name }]}
         title={project.name}
-        subtitle={<span className="font-mono">{shortenHome(project.path)}</span>}
+        subtitle={
+          <bdi dir="ltr" className="font-mono">
+            {shortenHome(project.path)}
+          </bdi>
+        }
         actions={
           <>
             <Button variant="secondary" onClick={() => setSyncing(true)} disabled={project.missing}>

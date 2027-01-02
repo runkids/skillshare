@@ -23,6 +23,9 @@ type RestoreOptions struct {
 	OtherFolder bool
 }
 
+// ErrNotEmpty reports a destination that only a forced restore replaces.
+var ErrNotEmpty = errors.New("destination is not empty")
+
 // ValidateRestore checks if a restore would succeed without modifying the destination.
 // A snapshot from another folder is reported last, as an *OtherFolderError: it is
 // the only thing left to agree to.
@@ -62,7 +65,7 @@ func checkDestination(destPath string, opts RestoreOptions) error {
 			if !opts.Force {
 				entries, _ := os.ReadDir(destPath)
 				if len(entries) > 0 {
-					return fmt.Errorf("destination is not empty: %s (use --force to overwrite)", destPath)
+					return fmt.Errorf("%w: %s (use --force to overwrite)", ErrNotEmpty, destPath)
 				}
 			}
 			return nil

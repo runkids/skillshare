@@ -9,6 +9,7 @@ Cập nhật một hoặc nhiều skill hoặc tracked repo lên phiên bản m�
 
 ```bash
 skillshare update my-skill           # Cập nhật một skill
+skillshare update ./my-skill         # Chỉ cập nhật skill ở cấp cao nhất của source
 skillshare update a b c              # Cập nhật nhiều skill cùng lúc
 skillshare update --group frontend   # Cập nhật mọi skill trong một nhóm
 skillshare update team-skills        # Cập nhật tracked repo
@@ -16,6 +17,8 @@ skillshare update --all              # Cập nhật mọi thứ
 skillshare update my-skill --merge   # Giữ các chỉnh sửa của bạn và hợp nhất thay đổi từ upstream vào chúng
 skillshare update agents --all       # Cập nhật mọi agent tracked/có thể cập nhật
 ```
+
+Với `./name`, thư mục `name` ở cấp cao nhất của source được ưu tiên hơn tracked repo `_name`.
 
 ## Khi nào nên dùng {#when-to-use}
 

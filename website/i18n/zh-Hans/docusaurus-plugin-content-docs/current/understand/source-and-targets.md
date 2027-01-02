@@ -161,7 +161,7 @@ targets:
       path: ~/.claude/skills
 ```
 
-每个键都是可选的 — 省略某个键即可保留其内置默认值。路径支持 `~`（家目录展开）和绝对路径。
+每个键都是可选的 — 省略某个键即可保留其内置默认值。路径支持 `~`（家目录展开）和绝对路径。全局配置不接受相对路径，因为在不同文件夹运行 `skillshare` 时，它会指向不同的位置。请参阅[常见错误](/docs/troubleshooting/common-errors#relative-source-folder)。
 
 **常见布局：**
 

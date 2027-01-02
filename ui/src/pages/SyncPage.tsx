@@ -489,12 +489,13 @@ export default function SyncPage() {
           </span>
         )}
         {g.part !== 'target' && g.path && (
-          <span
+          <bdi
+            dir="ltr"
             className="min-w-0 max-w-[30%] truncate font-mono text-[12px] text-ink-3"
             title={g.path}
           >
             {shortenHome(g.path)}
-          </span>
+          </bdi>
         )}
         {g.part !== 'extra' && <SyncTargets targets={targetsOf(i)} />}
         <span className="flex w-4 shrink-0 justify-center text-ink-3">

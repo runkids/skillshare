@@ -162,7 +162,7 @@ targets:
       path: ~/.claude/skills
 ```
 
-Mỗi khóa là tùy chọn — bỏ qua một khóa để giữ mặc định tích hợp của nó. Đường dẫn hỗ trợ `~` (mở rộng thư mục home) và đường dẫn tuyệt đối.
+Mỗi khóa là tùy chọn — bỏ qua một khóa để giữ mặc định tích hợp của nó. Đường dẫn hỗ trợ `~` (mở rộng thư mục home) và đường dẫn tuyệt đối. Cấu hình toàn cục không chấp nhận đường dẫn tương đối, vì nó trỏ tới thư mục khác nhau tùy nơi bạn chạy `skillshare`. Xem [Lỗi thường gặp](/docs/troubleshooting/common-errors#relative-source-folder).
 
 **Các bố cục phổ biến:**
 

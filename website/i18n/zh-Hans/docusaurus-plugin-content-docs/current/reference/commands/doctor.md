@@ -118,7 +118,7 @@ Version
 
 | Check | What It Verifies |
 |-------|-----------------|
-| Config | Config file exists and is valid |
+| Config | 检查配置文件是否存在且有效。同步模式无效或缺少目标路径等阻止同步的配置问题会列在 JSON 的 `config_sync` 中。如果全局目标指向 skills 源目录本身，请查看 `targets`。 |
 | Source | Source directory exists and is readable |
 | Agents | Agents source directory exists (if configured) and is readable |
 | Skillignore | `.skillignore` (and `.skillignore.local`) active patterns and ignored skill count |

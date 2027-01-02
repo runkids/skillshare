@@ -1,5 +1,76 @@
 # Changelog
 
+## [0.39.1] - 2027-01-01
+
+### Behavior Changes
+
+#### Run once if it applies to you
+
+- **Use an absolute source path** — if you set up skillshare with a relative path, such as `skillshare init --source ./skills`, in v0.38.9 or earlier. That path meant another folder in every directory, so a sync from another repository could replace your skills. Commands that use the source now stop and name the settings in `config.yaml` to change to an absolute path or one that starts with `~/`. See [Common errors](https://skillshare.runkids.cc/docs/troubleshooting/common-errors#relative-source-folder). (#2412)
+
+#### More commands exit 1
+
+- **`upgrade`** — when it cannot find out the latest version. It said "rate limited" and exited 0 before. (#2409)
+- **`doctor`** — when `config.yaml` holds a setting that `sync` refuses, such as an unknown mode or a target path that is not a folder. (#2404)
+
+#### New defaults
+
+- **Unpacked plugin skills stay out of Git** — in a project, `plugin unpack` and `plugin update` now add the skills to `.gitignore`. Teammates get them with `skillshare plugin update --all -p`. Skills you already committed stay visible, and so do those from a plugin folder outside the project. (#1695, #2430)
+
+### New Features
+
+- **See when agents still wait** — plain `skillshare sync` only delivers skills. It now ends with a line such as `2 agents not synced` and the command to run. `--quiet` and `--json` leave the line out. (#2427)
+
+```bash
+skillshare sync          # skills
+skillshare sync agents   # agents
+skillshare sync --all    # everything
+```
+
+- **Find the skills that set your targets apart** — in the relation map, open the search on the Skills card and check **Not on every target**. Each skill names the targets that have it, or the ones that do not. (#2406)
+- **See the MCP servers in DeepSeek Harness** — on the MCP page, **DeepSeek Harness** lists the servers its own files define, so you do not add one twice. Skillshare only reads these files. See [MCP](https://skillshare.runkids.cc/docs/reference/commands/mcp#deepseek-harness). (#2424)
+- **Put the standard memory guidance back** — if you edited the guidance block in an instruction file, choose **How to fix it** in the Memory tab, review the difference and select **Use the standard text**. The file is backed up first. (#2417)
+
+### Bug Fixes
+
+#### Sync, update and restore
+
+- **Several syncs at once** — opening several terminals that each run `skillshare sync` no longer damages or undoes skills in a copy target. (#2413)
+- **Agents after a switch to copy** — links left over from merge mode are removed for agents you disabled or removed. Links you made yourself stay. (#2414)
+- **`update agents --force`** — it now discards your local edits also when there is no newer version. Add `--dry-run` to see which edits would go. (#2074)
+- **Two skills with one name** — `./notes` means the one at the top of your source when `team/notes` exists too. It works with `check`, `update` and `uninstall`. (#1692)
+
+```bash
+skillshare update ./notes
+```
+
+- **`restore --dry-run`** — it shows the preview without `--force`. The guides now say that a backup does not hold your source folder. (#2411)
+- **Agent counts** — `target list` and the dashboard no longer count links to other files as delivered agents. (#1603)
+- **`commit` and `push`** — when Git refuses a commit, the error includes what Git or your hook printed. (#2410)
+- **Accounts inside a project** — `target add --agent` now says to use `-g`, instead of only printing its usage. (#2419)
+
+#### Plugins and installs
+
+- **Unpacked plugins in a project** — `.gitignore` no longer depends on the order in which you installed things, and a skill you edited stays visible to Git after `plugin remove`. Plugin folders inside the project are recorded relative to it. (#1695)
+- **`plugin prune`** — unused copies of a plugin from a very large source are removed too. (#2407)
+- **Finding new versions** — `upgrade` and the dashboard no longer run into GitHub's API limit. The dashboard says **Check failed** instead of calling an old version up to date. (#2409)
+- **Docker** — an image built with `make docker-build` shows the dashboard, and release images no longer download it at first start. (#2420)
+- **`--json` output** — `install --dry-run --json` returns `clone_url` and `branch`, and `diff --json` returns `source` for nested skills. (#2421, #2423)
+
+#### Dashboard
+
+- **Tools you did not add** — the Memory and AGENTS.md tabs no longer count tools that only read `~/.agents/skills`, or select them for you. They have their own group at the end of the list, and count once you connect one. (#2428)
+- **First memory setup** — creating the notes and connecting your tools works in one go. It stopped with "Instruction files changed since the preview" before. (#2428)
+- **Hooks** — a hook written as a shell script is named after its program, and its command is shown line by line in color. (#2425)
+- **Pi Roam** — its plugins update together with the others, and the dashboard says when Pi Roam is not running. (#2415)
+- **Persian** — switches and paths are drawn the right way round. (#2426)
+
+#### Herdr panel
+
+- **Failed checks** — a source that cannot be checked is listed under **NEED A LOOK** instead of being shown as in sync. (#2422)
+- **Waiting skills** — with `standard` naming, a nested skill that waits for a sync is no longer shown as in sync. (#2423)
+- **Install box** — it accepts the same sources as `skillshare install`, including GitLab subgroups and branches with a slash. (#2421)
+
 ## [0.39.0] - 2027-01-01
 
 ### Behavior Changes

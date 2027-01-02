@@ -55,8 +55,6 @@ Nếu cấu hình của bạn được tạo trước tính năng này, hãy th�
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
 ```
 
-Hoặc đơn giản là chạy lại `skillshare init --force` (toàn cục) hoặc `skillshare init -p --force` (dự án) để tạo lại cấu hình kèm comment schema.
-
 ### Trình soạn thảo được hỗ trợ
 
 | Trình soạn thảo | Extension cần thiết |

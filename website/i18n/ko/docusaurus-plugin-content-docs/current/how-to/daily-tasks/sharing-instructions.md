@@ -104,7 +104,7 @@ global 모드에서는 universal의 **AGENTS.md** 탭 왼쪽에 관리하는 파
 자체 파일이 먼저 오고, 그다음 설치된 이런 도구가 나옵니다. skillshare는 `~/.codex`나 `~/.gemini`
 같은 폴더가 있는지로 판단합니다. 각 행에는 파일이 이미 있는지가 표시됩니다. 하나를 고르면 그
 도구의 파일을 보고 편집할 수 있으며, 선택은 URL에 `?tool=<name>`으로 남습니다. **Extras**의 공유
-AGENTS.md 목록에도 나타나므로 공유 파일을 연결할 수도 있습니다. 이 값을 저장할 target 설정이 없으므로
+AGENTS.md 대화 상자에서는 target 다음에 별도 그룹으로 나오고 미리 선택되지 않습니다. 선택하면 공유 파일을 연결합니다. 이 값을 저장할 target 설정이 없으므로
 파일 위치는 바꿀 수 없습니다. 목록에 없는 도구는 별도의 target으로 추가할 수 있습니다.
 
 Cline, Warp Agent CLI처럼 `~/.agents/AGENTS.md` 자체를 읽는 도구도 있습니다. Codex, Gemini CLI,

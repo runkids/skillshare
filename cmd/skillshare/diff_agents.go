@@ -127,6 +127,11 @@ func mergeAgentDiffsProject(root string, results []targetDiffResult, targetName 
 		return results
 	}
 
+	return mergeAgentResults(results, projectAgentDiffs(rt, targetName))
+}
+
+func projectAgentDiffs(rt *projectRuntime, targetName string) []targetDiffResult {
+	root := rt.root
 	agentsSource := rt.agentsSourcePath
 	agents, _ := resource.AgentKind{}.Discover(agentsSource)
 
@@ -143,7 +148,7 @@ func mergeAgentDiffsProject(root string, results []targetDiffResult, targetName 
 		agentResults = append(agentResults, computeAgentDiff(entry.Name, agentPath, agentsSource, projectExtensionsDir(root), entry.AgentsConfig(), agents))
 	}
 
-	return mergeAgentResults(results, agentResults)
+	return agentResults
 }
 
 // mergeAgentResults merges agent diff results into skill results by target name.
@@ -236,7 +241,7 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 			r.items = []copyDiffEntry{{action: "skip", name: "(agent extension)", kind: "agent", reason: "extension unavailable: " + err.Error()}}
 			return r
 		}
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, kept)
+		synced, orphans := sync.AgentExtensionDiff(targetDir, sourceDir, spec, kept)
 		for i, a := range agents {
 			if synced[i] {
 				continue
@@ -246,12 +251,13 @@ func computeAgentDiff(targetName, targetDir, sourceDir, extensionsDir string, ac
 				continue
 			}
 			r.items = append(r.items, copyDiffEntry{
-				action: "add",
-				name:   sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
-				source: a.FlatName,
-				kind:   "agent",
-				reason: "output missing or outdated",
-				isSync: true,
+				action:        "add",
+				name:          sync.ApplyOutputExt(a.FlatName, spec.OutputExt),
+				source:        a.FlatName,
+				convertedFrom: a.AbsPath,
+				kind:          "agent",
+				reason:        "output missing or outdated",
+				isSync:        true,
 			})
 			r.syncCount++
 		}

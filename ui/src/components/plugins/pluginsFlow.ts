@@ -27,6 +27,7 @@ import { ApiError } from '../../api/client';
 import type { useT } from '../../i18n';
 import { keyedMessage } from './outcomeText';
 import { pluginErrorMessage } from './pluginError';
+import type { RoamSource } from './roamCommand';
 
 type T = ReturnType<typeof useT>;
 type Updates = Record<string, Record<PluginTarget, PluginUpdate>>;
@@ -93,6 +94,8 @@ export interface BatchItem extends UpdatePick {
   failed?: PluginTarget[];
   /** The source moved past what the check showed: nothing was applied, and only a new check can show what it would bring. */
   stale?: boolean;
+  /** The Pi Roam source this row updates, where `name` is its key; it is no package of the inventory. */
+  roam?: RoamSource;
 }
 
 /** Existing declarations awaiting a local binding in this target. */

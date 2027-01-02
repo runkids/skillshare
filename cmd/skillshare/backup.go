@@ -101,7 +101,11 @@ func cmdBackup(args []string) error {
 		// Retention limits come from the global config; project snapshots keep the defaults.
 		retention := backup.DefaultCleanupConfig()
 		if mode != modeProject {
-			if cfg, err := config.Load(); err == nil {
+			cfg, err := loadGlobalConfigIfAny()
+			if err != nil {
+				return fmt.Errorf("%w; no backup was removed", err)
+			}
+			if cfg != nil {
 				retention = backup.RetentionConfig(cfg)
 			}
 		}
@@ -701,6 +705,12 @@ func restoreEntry(backupDir string, entry backup.Entry, dest string, ownName boo
 	}
 
 	err := run()
+	// A preview replaces nothing, so it goes on and says what the restore needs.
+	if o.dryRun && errors.Is(err, backup.ErrNotEmpty) {
+		ui.Note("restore needs --force to replace what is in " + utils.FoldHomePath(dest))
+		opts.Force = true
+		err = run()
+	}
 	var other *backup.OtherFolderError
 	if !errors.As(err, &other) {
 		return err

@@ -242,6 +242,7 @@ Update installed skills or tracked repositories.
 ```bash
 # Global
 skillshare update my-skill       # Update from stored source
+skillshare update ./my-skill     # Only the one at the top of the source
 skillshare update a b c          # Update multiple at once
 skillshare update _team-skills   # Git pull tracked repo
 skillshare update --group front  # Update all in a group
@@ -308,6 +309,7 @@ Remove one or more skills from source. Installed content moves to trash (7-day r
 ```bash
 # Single skill
 skillshare uninstall my-skill              # With confirmation → moves to trash
+skillshare uninstall ./my-skill            # Only the one at the top of the source
 skillshare uninstall my-skill --force      # Skip confirmation
 
 # Multiple skills

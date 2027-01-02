@@ -258,7 +258,7 @@ func TestUninstallProject_GroupDirWithTrailingSlash_RemovesConfigEntries(t *test
 }
 
 func TestUninstall_Overlap(t *testing.T) {
-	for _, name := range []string{"team/../other", ".//team"} {
+	for _, name := range []string{"team/../other", "./team/../other"} {
 		t.Run(name, func(t *testing.T) {
 			sb := testutil.NewSandbox(t)
 			defer sb.Cleanup()
@@ -276,6 +276,7 @@ func TestUninstall_Overlap(t *testing.T) {
 		{[]string{"org/team/alpha", "org//team"}, []string{"org//team"}},
 		{[]string{"Team/alpha", "team"}, []string{"team"}},
 		{[]string{"team", "--group", "team"}, []string{"team"}},
+		{[]string{"team/alpha", ".//team"}, []string{"team"}},
 		{[]string{"team", "team-b"}, []string{"team", "team-b"}},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {

@@ -256,8 +256,8 @@ func cmdAudit(args []string) (err error) {
 			}
 		} else {
 			cfgPath = config.ConfigPath()
+			ac = config.GlobalAuditDefaults()
 			if cfg, err := config.LoadReadOnly(); err == nil {
-				ac = cfg.Audit
 				opts.skillsWalk = cfg.SkillsWalk()
 				opts.acceptRoots = []string{cfg.EffectiveSkillsSource(), cfg.EffectiveAgentsSource()}
 			}

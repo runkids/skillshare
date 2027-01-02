@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.39.0 — `skillshare run claude-work` で、選んだアカウントでツールを起動できます。同期と更新は編集したコピーを残すようになり、ダッシュボードでは Skill、ツール、プロジェクトのつながりを確認できます。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.39.1 — `skillshare sync` は、まだ同期していない Agent があると知らせます。関連図では、一部の Target にしかない Skill を一覧できます。複数のターミナルを同時に開いても、コピーした Skill が壊れなくなりました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

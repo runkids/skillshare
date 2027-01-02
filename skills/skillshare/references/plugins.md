@@ -160,6 +160,13 @@ trashes the skills and removes the servers; edited ones are kept. If a native pl
 the name, `check`, `update` and `remove` with `--target` act on it instead. `plugin sync` does not
 cover unpacked plugins, and `skillshare update`/`check` skip them.
 
+For a skills source inside the project, Git ignores `.metadata.json` and unpacked skills.
+Local plugin paths inside the project are saved relative to its root. With `--config local`
+or a local plugin outside the project, the skills stay visible so you can commit them. Already committed skills stay visible too. After a fresh clone,
+`skillshare plugin update --all -p` restores the skills while the plugin source is
+reachable. An edited skill kept by `plugin remove` or a changed selection becomes a
+local skill that Git sees.
+
 ## Sync selection
 
 ```bash

@@ -139,14 +139,11 @@ See [Backups & Disk Space](/docs/reference/commands/backup#backups--disk-space) 
 ### Accidentally deleted a skill through symlink
 
 ```bash
-# If git is initialized (recommended)
 cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
-
-# Or restore from backup
-skillshare restore claude
-skillshare sync
 ```
+
+`skillshare restore` does not bring it back: it writes to target folders, not to the source, and a backup leaves out the links to synced skills. Only Git protects the source from this; the [trash](/docs/reference/commands/trash) keeps what skillshare itself removes (for example `uninstall` or `update --prune`), not what you delete by hand or through a link.
 
 ### Messed up sync mode
 

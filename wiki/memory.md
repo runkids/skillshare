@@ -140,7 +140,7 @@ content APIs remain available to the Memory browser. More actions switches betwe
 `memory.Instructions` generates CLI and dashboard guidance for both modes.
 It names the index as it is on disk (or says there is none, or two), scopes recall and explains both handoff scopes.
 Brief and doctor are optional. Agents can read Markdown
-directly without CLI access. Existing blocks go through the normal review flow.
+without the CLI. Existing blocks go through the normal review flow.
 
 `handler_memory_guidance.go` only resolves existing target read chains and
 instruction assignments into `memory.GuidanceInput` (including which file
@@ -170,17 +170,17 @@ rejected. A target whose live chain holds blocks of both modes is
 broken/`mixed_modes` (files in `blocks`); naming it with a mode rewrites every
 block it reads that differs. A switched or added block takes along its readers'
 other blocks; a hand-edited one is skipped as `modified`.
-Intact outdated blocks can be updated after review; modified/malformed blocks
-are protected. Non-UTF-8 instruction files are reported as broken/unsupported
-and skipped without rewriting their bytes; instruction files have no size
-cap, and known character limits are review warnings. Guidance paths inside a project are relative to the project root;
+Outdated blocks, also ones hand-edited into the current text, update after
+review. Modified/malformed blocks are protected; only `reset` puts a modified
+one back to its mode's text. Non-UTF-8 files are broken/unsupported and left
+unchanged; instruction files have no size cap, and known character limits are review warnings. Guidance paths inside a project are relative to the project root;
 other folders start with `~/`, and one outside home is
-described by the command that prints it (`folderName`), so a committed file holds no private path. GET reports file-based configuration state,
-never agent reads. Fresh-session read events verify by hand.
+described by the command that prints it (`folderName`), so a committed file holds no private path. GET reports
+configuration in files, never agent reads.
 
-The Memory tab puts the notes first. One line above them says how many targets
-read them; files to decide on show under it. Its **Details** hold
-connected targets and the read check; **Reading path** opens the
+The Memory tab puts the notes first. One line above them counts who
+reads them (riders: once connected); files to decide on show under it. Its
+**Details** hold connected targets and the read check; **Reading path** opens the
 AGENTS.md tab's dialog. The task preview
 (2,000, 6,000 and 20,000 character budgets), review prompts and read-only recap
 sit beside the **Notes** heading, guidance copy in the connection settings.

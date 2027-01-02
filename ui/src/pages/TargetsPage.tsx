@@ -210,9 +210,13 @@ export default function TargetsPage() {
                         </span>
                       )}
                     </span>
-                    <span className="truncate font-mono text-[12px] text-ink-3" title={tg.path}>
+                    <bdi
+                      dir="ltr"
+                      className="max-w-full self-start truncate font-mono text-[12px] text-ink-3"
+                      title={tg.path}
+                    >
                       {shortenHome(tg.path)}
-                    </span>
+                    </bdi>
                   </span>
                 </Link>
                 {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
@@ -287,9 +291,12 @@ export default function TargetsPage() {
                 <AgentTile target={a.name} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold">{targetDisplay(a.name)}</span>
-                  <span className="truncate font-mono text-[12px] text-ink-3">
+                  <bdi
+                    dir="ltr"
+                    className="max-w-full self-start truncate font-mono text-[12px] text-ink-3"
+                  >
                     {shortenHome(a.path)}
-                  </span>
+                  </bdi>
                 </span>
                 <Button
                   variant="secondary"

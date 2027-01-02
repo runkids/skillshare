@@ -41,7 +41,7 @@ func cmdCommit(args []string) error {
 
 	cfg, err := config.Load()
 	if err != nil {
-		return fmt.Errorf("config not found: run 'skillshare init' first")
+		return err
 	}
 
 	spinner := ui.StartSpinner("Checking repository...")

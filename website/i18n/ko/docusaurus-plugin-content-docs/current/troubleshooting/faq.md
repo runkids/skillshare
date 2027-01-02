@@ -110,10 +110,7 @@ cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
 ```
 
-또는 백업에서 복원하세요.
-```bash
-skillshare restore claude
-```
+`skillshare restore`로는 되돌릴 수 없습니다. restore는 source가 아니라 Target 폴더에 쓰며, 백업에는 sync된 skill의 링크가 포함되지 않기 때문입니다. 이런 삭제로부터 source를 지켜 주는 것은 Git뿐입니다. [trash](/docs/reference/commands/trash)에는 skillshare가 직접 제거한 것(예: `uninstall`, `update --prune`)만 남고, 손으로 또는 링크를 통해 삭제한 것은 남지 않습니다.
 
 ### What if I accidentally uninstall a skill?
 

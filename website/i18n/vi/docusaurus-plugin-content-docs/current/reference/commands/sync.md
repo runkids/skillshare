@@ -133,7 +133,7 @@ skillshare sync -f           # Dạng ngắn
 | `--dry-run` | `-n` | Xem trước thay đổi mà không ghi |
 | `--force` | `-f` | Ghi đè mọi mục được quản lý bất kể checksum (chế độ `copy`) hoặc thay thư mục hiện có bằng symlink (chế độ `merge`), và loại bỏ những gì một [thư mục source trống](../targets/configuration.md#empty-source-folders) để lại trong các target. Agent và extras cần `sync agents --force`, `sync extras --force` hoặc `--all` |
 | `--json` | | Đầu ra dạng JSON |
-| `--quiet` | `-q` | Ẩn tóm tắt token và cảnh báo ngân sách |
+| `--quiet` | `-q` | Ẩn tóm tắt token, cảnh báo ngân sách và gợi ý đồng bộ agent |
 
 ### Đầu ra JSON {#json-output}
 
@@ -594,6 +594,8 @@ skillshare sync              # Chỉ sync skill (mặc định)
 skillshare sync agents       # Chỉ sync agent
 skillshare sync --all        # Sync skill + agent + extras + MCP + hook
 ```
+
+Sau khi `skillshare sync` thành công, nếu còn agent cần thêm hoặc cập nhật, CLI sẽ gợi ý chạy `skillshare sync agents`. Một agent bị thiếu ở nhiều đích chỉ được tính một lần. Gợi ý không xuất hiện khi dùng `--quiet`, `--json`, `--dry-run` hoặc chỉ định rõ `sync skills`.
 
 Sync agent hỗ trợ cả ba chế độ (`merge`, `copy`, `symlink`), khớp với chế độ đã cấu hình của target. Trên Windows không có Developer Mode, chế độ `merge` sao chép file agent thay vì liên kết chúng và in `! <target>: agents file links need Windows Developer Mode; copying instead`; xem [xử lý sự cố Windows](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead). Chỉ các target có định nghĩa đường dẫn `agents` mới nhận sync agent. Xem [Agent — Target được hỗ trợ](/docs/understand/agents#supported-targets) để có danh sách đầy đủ.
 

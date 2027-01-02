@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Undo2, Unlink } from 'lucide-react';
-import { ApiError, api } from '../../api/client';
+import { api } from '../../api/client';
 import type { MemoryUpdateMode } from '../../api/memory';
 import { useSizeMotion } from '../../hooks/useSizeMotion';
 import { SHORT_WAIT, useSlow } from '../../hooks/useSlow';
 import { plural, useT } from '../../i18n';
-import { fileName, shortenHome } from '../../lib/paths';
+import { fileName } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
 import { queryKeys } from '../../lib/queryKeys';
 import AgentStack from '../AgentStack';
@@ -32,7 +32,7 @@ import {
   isMixed,
   settledWay,
 } from './guidanceFiles';
-import { memoryErrorMessage } from './memoryView';
+import { guidanceErrorMessage, guidanceFailures, memoryErrorMessage } from './memoryView';
 import type { GuidanceChange, GuidanceFile } from './guidanceFiles';
 
 const WAYS: MemoryUpdateMode[] = ['passive', 'active'];
@@ -59,10 +59,13 @@ export default function ConnectDialog({
     queryFn: api.getMemoryGuidance,
     staleTime: 0,
   });
-  // What needs a hand comes first.
+  // What needs a hand comes first, and the tools that are not targets last.
   const files = guidanceFiles(guidance.data?.targets ?? [])
     .filter(canChange)
-    .sort((a, b) => Number(isMixed(b)) - Number(isMixed(a)));
+    .sort(
+      (a, b) =>
+        Number(!!a.riderPath) - Number(!!b.riderPath) || Number(isMixed(b)) - Number(isMixed(a)),
+    );
   const [picks, setPicks] = useState<Record<string, boolean>>({});
   const [removing, setRemoving] = useState<string[]>([]);
   const [chosenWay, setWay] = useState<MemoryUpdateMode | null>(null);
@@ -72,7 +75,8 @@ export default function ConnectDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const picked = (file: GuidanceFile) =>
-    picks[fileId(file)] ?? (fresh || file.targets.some((name) => preselect.includes(name)));
+    picks[fileId(file)] ??
+    ((fresh && !file.riderPath) || file.targets.some((name) => preselect.includes(name)));
   const mixed = files.find((file) => isMixed(file) && picked(file));
   const way =
     chosenWay ??
@@ -163,9 +167,12 @@ export default function ConnectDialog({
     setPicks((prev) => ({ ...prev, [id]: on }));
     setRemoving((prev) => prev.filter((f) => f !== id));
   };
+  // All is about the targets; a tool that is not one is picked by itself.
+  const own = files.filter((file) => !file.riderPath);
+  const outside = steps.filter(({ file }) => file.riderPath);
   const pickAll = (on: boolean) => {
-    setPicks(Object.fromEntries(files.map((file) => [fileId(file), on])));
-    setRemoving([]);
+    setPicks((prev) => ({ ...prev, ...Object.fromEntries(own.map((file) => [fileId(file), on])) }));
+    setRemoving((prev) => prev.filter((id) => !own.some((file) => fileId(file) === id)));
   };
   const flipRemove = (file: GuidanceFile) => {
     setFocus(file.file);
@@ -212,24 +219,13 @@ export default function ConnectDialog({
       if (changing.length > 0) {
         const result = await api.applyMemoryGuidance(request, token);
         if (!result.success) {
-          setError(
-            result.errors
-              .map(
-                ({ path, error, code }) =>
-                  `${shortenHome(path)}: ${code === 'memory_guidance_stale' ? t('memory.guidanceStale') : error}`,
-              )
-              .join('\n'),
-          );
+          setError(guidanceFailures(result.errors, t));
           return;
         }
       }
       onClose();
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.code === 'memory_guidance_stale'
-          ? t('memory.guidanceStale')
-          : memoryErrorMessage(err, t),
-      );
+      setError(guidanceErrorMessage(err, t));
     } finally {
       // Also after a refusal: the preview has to show the files as they are now.
       void invalidate(client, 'managedFilesChanged');
@@ -257,6 +253,77 @@ export default function ConnectDialog({
         {slow ? <Spinner /> : t('memory.connect.pickHint')}
       </div>
     );
+  const row = (change: GuidanceChange) => {
+    const { file } = change;
+    const names = targetNames(file.targets, t);
+    const gone = removing.includes(fileId(file));
+    const others = alsoRead(change, warnings);
+    const along = follows(change) && !picked(file);
+    const seeable = change.step !== null || follows(change) || file.state === 'configured';
+    return (
+      <div
+        key={file.key}
+        className={`ss-r !min-h-14 transition-[background-color] duration-150 ease-[ease] ${busy ? '' : 'link'} ${showFiles && file === shown ? 'sel' : ''}`}
+        title={file.file}
+      >
+        <span className="ss-first">
+          {/* The box's label covers the row, so a click anywhere in it ticks the file. */}
+          <Checkbox
+            hideLabel
+            label={names}
+            className="ss-lead !static after:absolute after:inset-0"
+            checked={(picked(file) || along) && !gone}
+            disabled={busy || along}
+            onChange={(on) => pick(file, on)}
+          />
+          <span className="ss-first">
+            <span className="ss-lead">
+              <AgentStack targets={file.targets} max={3} showRest />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-semibold [overflow-wrap:anywhere]">
+                <span>{names}</span>
+                <span className="font-mono text-[12px] font-normal text-ink-3">
+                  {fileName(file.file)}
+                </span>
+              </span>
+              <span
+                className={`text-[12px] text-balance ${isMixed(file) && change.step === null && !follows(change) ? 'text-warn' : 'text-ink-3'}`}
+              >
+                {what(change)}
+              </span>
+              <Reveal open={others.length > 0} still>
+                <span className="mt-1 flex items-center gap-2 text-[12px] text-ink-2">
+                  <AgentStack targets={others} max={3} size="sm" showRest />
+                  {t('memory.alsoReadBy', { targets: targetNames(others, t) })}
+                </span>
+              </Reveal>
+            </span>
+          </span>
+        </span>
+        {showFiles && (
+          <IconButton
+            icon={<Eye size={15} />}
+            label={t('instructions.peek.label', { target: names })}
+            className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${seeable && file !== shown ? '' : 'invisible opacity-0 focus-visible:visible focus-visible:opacity-100'}`}
+            onClick={() => setFocus(fileId(file))}
+          />
+        )}
+        {/* An icon, so that in every language the words beside it have the room. */}
+        {file.mode ? (
+          <IconButton
+            icon={gone ? <Undo2 size={15} /> : <Unlink size={15} />}
+            label={t(gone ? 'memory.connect.undo' : 'memory.connect.remove')}
+            className="relative"
+            disabled={busy}
+            onClick={() => flipRemove(file)}
+          />
+        ) : (
+          removable && <span className="w-[30px] shrink-0" />
+        )}
+      </div>
+    );
+  };
   const title = t(fresh ? 'memory.init' : 'memory.connect.title');
   const count = Math.max(changing.length, ready ? changes.length : 0);
   const applyLabel =
@@ -320,111 +387,42 @@ export default function ConnectDialog({
       )}
       {/* The one part that gives up height, so its list scrolls and the rest stays in view. A narrow
           window stacks the two sides and has no height to share, so the list is capped there. */}
-      <div
-        className={`flex flex-col gap-2 ${files.length > 3 ? 'min-h-[212px] shrink max-md:max-h-[280px]' : ''}`}
-      >
-        <div className="flex min-h-7 shrink-0 flex-wrap items-center gap-1">
-          <h3 className="flex-1 text-[13px] font-semibold">
-            {t(fresh ? 'memory.connect.who' : 'memory.connect.where')}
-          </h3>
-          {files.length > MANY && (
-            <>
-              <span className="text-[12px] text-ink-3">
-                {t('memory.connect.picked', {
-                  count: files.filter(picked).length,
-                  total: files.length,
-                })}
-              </span>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => pickAll(true)}>
-                {t('memory.connect.all')}
-              </Button>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => pickAll(false)}>
-                {t('memory.connect.none')}
-              </Button>
-            </>
+      {(own.length > 0 || files.length === 0) && (
+        <div
+          className={`flex flex-col gap-2 ${own.length > 3 ? 'min-h-[212px] shrink max-md:max-h-[280px]' : ''}`}
+        >
+          <div className="flex min-h-7 shrink-0 flex-wrap items-center gap-1">
+            <h3 className="flex-1 text-[13px] font-semibold">
+              {t(fresh ? 'memory.connect.who' : 'memory.connect.where')}
+            </h3>
+            {own.length > MANY && (
+              <>
+                <span className="text-[12px] text-ink-3">
+                  {t('memory.connect.picked', {
+                    count: own.filter(picked).length,
+                    total: own.length,
+                  })}
+                </span>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => pickAll(true)}>
+                  {t('memory.connect.all')}
+                </Button>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => pickAll(false)}>
+                  {t('memory.connect.none')}
+                </Button>
+              </>
+            )}
+          </div>
+          {guidance.isPending ? (
+            <Spinner className="self-center" />
+          ) : own.length === 0 ? (
+            <p className="text-[13px] text-ink-3">{t('memory.noTargets')}</p>
+          ) : (
+            <ScrollList more={(count) => t(plural('memory.connect.below', count), { count })}>
+              {steps.filter(({ file }) => !file.riderPath).map(row)}
+            </ScrollList>
           )}
         </div>
-        {guidance.isPending ? (
-          <Spinner className="self-center" />
-        ) : files.length === 0 ? (
-          <p className="text-[13px] text-ink-3">{t('memory.noTargets')}</p>
-        ) : (
-          <ScrollList more={(count) => t(plural('memory.connect.below', count), { count })}>
-            {steps.map((change) => {
-              const { file } = change;
-              const names = targetNames(file.targets, t);
-              const gone = removing.includes(fileId(file));
-              const others = alsoRead(change, warnings);
-              const along = follows(change) && !picked(file);
-              const seeable =
-                change.step !== null || follows(change) || file.state === 'configured';
-              return (
-                <div
-                  key={file.key}
-                  className={`ss-r !min-h-14 transition-[background-color] duration-150 ease-[ease] ${busy ? '' : 'link'} ${showFiles && file === shown ? 'sel' : ''}`}
-                  title={file.file}
-                >
-                  <span className="ss-first">
-                    {/* The box's label covers the row, so a click anywhere in it ticks the file. */}
-                    <Checkbox
-                      hideLabel
-                      label={names}
-                      className="ss-lead !static after:absolute after:inset-0"
-                      checked={(picked(file) || along) && !gone}
-                      disabled={busy || along}
-                      onChange={(on) => pick(file, on)}
-                    />
-                    <span className="ss-first">
-                      <span className="ss-lead">
-                        <AgentStack targets={file.targets} max={3} showRest />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-semibold [overflow-wrap:anywhere]">
-                          <span>{names}</span>
-                          <span className="font-mono text-[12px] font-normal text-ink-3">
-                            {fileName(file.file)}
-                          </span>
-                        </span>
-                        <span
-                          className={`text-[12px] text-balance ${isMixed(file) && change.step === null && !follows(change) ? 'text-warn' : 'text-ink-3'}`}
-                        >
-                          {what(change)}
-                        </span>
-                        <Reveal open={others.length > 0} still>
-                          <span className="mt-1 flex items-center gap-2 text-[12px] text-ink-2">
-                            <AgentStack targets={others} max={3} size="sm" showRest />
-                            {t('memory.alsoReadBy', { targets: targetNames(others, t) })}
-                          </span>
-                        </Reveal>
-                      </span>
-                    </span>
-                  </span>
-                  {showFiles && (
-                    <IconButton
-                      icon={<Eye size={15} />}
-                      label={t('instructions.peek.label', { target: names })}
-                      className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${seeable && file !== shown ? '' : 'invisible opacity-0 focus-visible:visible focus-visible:opacity-100'}`}
-                      onClick={() => setFocus(fileId(file))}
-                    />
-                  )}
-                  {/* An icon, so that in every language the words beside it have the room. */}
-                  {file.mode ? (
-                    <IconButton
-                      icon={gone ? <Undo2 size={15} /> : <Unlink size={15} />}
-                      label={t(gone ? 'memory.connect.undo' : 'memory.connect.remove')}
-                      className="relative"
-                      disabled={busy}
-                      onClick={() => flipRemove(file)}
-                    />
-                  ) : (
-                    removable && <span className="w-[30px] shrink-0" />
-                  )}
-                </div>
-              );
-            })}
-          </ScrollList>
-        )}
-      </div>
+      )}
       <OptionList
         label={t(fresh ? 'memory.connect.whenAsk' : 'memory.connect.when')}
         value={way}
@@ -436,6 +434,14 @@ export default function ConnectDialog({
           description: t(`memory.wayHint.${value}`),
         }))}
       />
+      {outside.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-[13px] font-semibold">
+            {t('instructions.who.outside', { path: outside[0].file.riderPath! })}
+          </h3>
+          <div className="ss-list !shadow-none">{outside.map(row)}</div>
+        </div>
+      )}
       {warnings
         .filter(({ code }) => code !== 'also_read_by')
         .map((warning) => (

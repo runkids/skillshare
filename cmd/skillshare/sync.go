@@ -154,12 +154,15 @@ func cmdSync(args []string) error {
 	}); i > 0 {
 		rest = append([]string{rest[i]}, slices.Delete(slices.Clone(rest), i, i+1)...)
 	}
-	kind, rest := parseKindArg(rest)
+	kind, flags := parseKindArg(rest)
+	plainSync := !hasAll && len(flags) == len(rest)
+	rest = flags
 
 	dryRun, force, jsonOutput, quiet, err := parseSyncFlags(rest)
 	if err != nil {
 		return err
 	}
+	showAgentHint := plainSync && !quiet && !dryRun && !jsonOutput
 	if mode == modeProject {
 		if err := prepareProject(cwd, jsonOutput, !dryRun); err != nil {
 			return err
@@ -333,7 +336,7 @@ func cmdSync(args []string) error {
 		if hasAll && !jsonOutput {
 			ui.Section("Skills")
 		}
-		stats, results, projIgnoreStats, projCtxCost, invalid, linkWarnings, err := cmdSyncProject(cwd, dryRun, force, jsonOutput, quiet)
+		stats, results, projIgnoreStats, projCtxCost, invalid, linkWarnings, err := cmdSyncProject(cwd, dryRun, force, jsonOutput, quiet, showAgentHint)
 		stats.ProjectScope = true
 
 		// Append agent sync when kind=all or --all
@@ -643,6 +646,10 @@ func cmdSync(args []string) error {
 		if extrasErr = syncExtras(append([]string{"-g"}, rest...), true); extrasErr != nil {
 			ui.Warning("Extras sync: %v", extrasErr)
 		}
+	}
+
+	if showAgentHint && syncErr == nil && dirExists(syncCfg.EffectiveAgentsSource()) {
+		printPendingAgentHint(mergeAgentDiffsGlobal(syncCfg, nil, ""), modeGlobal)
 	}
 
 	syncGitExclude(cfg, dryRun, false)
@@ -1034,7 +1041,7 @@ func printSyncHelp() {
 			{"-n, --dry-run", "Preview changes without applying"},
 			{"-f, --force", "Force sync (overwrite local changes, remove what an empty source folder left)"},
 			{"--json", "Output results as JSON"},
-			{"-q, --quiet", "Suppress token summary and budget warnings"},
+			{"-q, --quiet", "Suppress token summary, budget warnings and the pending agent hint"},
 			{"-p, --project", "Use project-level config"},
 			{"-g, --global", "Use global config"},
 		}},

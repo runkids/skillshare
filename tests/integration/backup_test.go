@@ -163,6 +163,27 @@ func TestBackup_CleanupBusy(t *testing.T) {
 	}
 }
 
+// The retention limits are in the config; the defaults keep fewer backups.
+func TestBackup_CleanupKeepsBackupsWhenTheConfigDoesNotLoad(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: ./skills\nbackup:\n  max_count: 20\ntargets: {}\n")
+	backups := filepath.Join(sb.Home, ".local", "share", "skillshare", "backups")
+	snapshot := func(hoursAgo int) string {
+		return filepath.Join(backups, time.Now().Add(-time.Duration(hoursAgo)*time.Hour).Format("2006-01-02_15-04-05"))
+	}
+	oldest := snapshot(12)
+	sb.WriteFile(filepath.Join(oldest, "claude", "mine", "SKILL.md"), "# Mine")
+	for i := 11; i > 0; i-- { // cleanup goes by modification time, so the oldest is written first
+		sb.WriteFile(filepath.Join(snapshot(i), "claude", "mine", "SKILL.md"), "# Mine")
+	}
+
+	sb.RunCLI("backup", "--cleanup").AssertFailure(t)
+	if !sb.FileExists(oldest) {
+		t.Error("cleanup removed a backup without reading its retention limits")
+	}
+}
+
 func TestBackup_CleanupInterruptedSnapshot(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
@@ -437,6 +458,34 @@ targets:
 	content, _ := os.ReadFile(filepath.Join(skillPath, "SKILL.md"))
 	if string(content) != "# Modified" {
 		t.Error("dry-run should not modify files")
+	}
+}
+
+func TestRestore_DryRun_NonEmptyWithoutForce(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	targetPath := sb.CreateTarget("claude")
+	skill := filepath.Join(targetPath, "my-skill", "SKILL.md")
+	sb.WriteFile(skill, "# Original")
+
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets:
+  claude:
+    path: ` + targetPath + `
+`)
+
+	sb.RunCLI("backup").AssertSuccess(t)
+	sb.WriteFile(skill, "# Modified")
+
+	result := sb.RunCLI("restore", "claude", "--dry-run")
+	result.AssertSuccess(t)
+	result.AssertAnyOutputContains(t, "restore needs --force")
+	result.AssertAnyOutputContains(t, "Would restore claude ")
+	result.AssertOutputContains(t, "Dry run")
+
+	if got := sb.ReadFile(skill); got != "# Modified" {
+		t.Errorf("dry-run should not modify files, got %q", got)
 	}
 }
 

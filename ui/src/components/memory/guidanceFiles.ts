@@ -10,6 +10,8 @@ export interface GuidanceFile {
   key: string;
   file: string;
   targets: string[];
+  /** Only tools that are not targets read it; they were found through this skills folder. */
+  riderPath?: string;
   state: MemoryGuidanceTarget['state'];
   detail: string;
   mode?: MemoryUpdateMode;
@@ -20,17 +22,19 @@ export interface GuidanceFile {
 export function guidanceFiles(targets: MemoryGuidanceTarget[]): GuidanceFile[] {
   const files = new Map<string, GuidanceFile>();
   for (const target of targets) {
-    const { state, file = '', detail = '', mode, blocks = [] } = target;
+    const { rider_path, state, file = '', detail = '', mode, blocks = [] } = target;
     const key = [file || target.name, state, detail, mode ?? ''].join('\0');
     const known = files.get(key);
     if (known) {
       known.targets.push(target.name);
+      known.riderPath &&= rider_path;
       known.blocks.push(...blocks.filter((b) => !known.blocks.some((k) => k.file === b.file)));
     } else
       files.set(key, {
         key,
         file,
         targets: [target.name],
+        riderPath: rider_path,
         state,
         detail,
         mode,
@@ -47,6 +51,17 @@ export const isMixed = (file: Pick<MemoryGuidanceTarget, 'state' | 'detail'>) =>
 /** Can be connected, switched or disconnected here. The rest needs something else done first. */
 export const canChange = (file: GuidanceFile) =>
   (file.state !== 'broken' || isMixed(file)) && file.file !== '';
+
+/** A tool that is not a target and has no guidance that is known of: nobody asked for it, so nothing is missing. */
+export const isOptional = ({
+  rider_path,
+  state,
+  detail = '',
+  blocks = [],
+}: Pick<MemoryGuidanceTarget, 'rider_path' | 'state' | 'detail' | 'blocks'>) =>
+  !!rider_path &&
+  (state === 'unconfigured' ||
+    (blocks.length === 0 && ['unreadable', 'unsupported'].includes(detail)));
 
 /** Names a file among the ones that can be changed. A mixed one can be another row's file too. */
 export const fileId = (file: GuidanceFile) => (isMixed(file) ? file.key : file.file);
@@ -170,13 +185,14 @@ function guidanceRows(files: GuidanceFile[]): GuidanceRow[] {
 
 /** What the Memory tab says about its targets: one line, and the rows that need a hand. */
 export function guidanceSummary(targets: MemoryGuidanceTarget[]): GuidanceSummary {
-  const files = guidanceFiles(targets);
+  const shown = targets.filter((target) => !isOptional(target));
+  const files = guidanceFiles(shown);
   const rows = guidanceRows(files);
   return {
-    reading: targets
+    reading: shown
       .filter(({ state }) => state === 'configured' || state === 'outdated')
       .map(({ name }) => name),
-    total: targets.length,
+    total: shown.length,
     attention: files.filter(({ state }) => state === 'outdated' || state === 'broken').length,
     open: rows
       .filter(({ state }) => state !== 'configured')

@@ -55,9 +55,6 @@ targets:
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
 ```
 
-または単純に `skillshare init --force`（グローバル）や `skillshare init -p --force`（プロジェクト）を
-再実行して、スキーマコメント付きで Config を再生成してください。
-
 ### 対応エディタ
 
 | エディタ | 必要な拡張機能 |

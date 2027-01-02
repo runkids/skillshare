@@ -130,6 +130,9 @@
   .hb-foot {
     position: relative;
   }
+  .hb-foot .ss-btn.ghost {
+    padding: 0 8px;
+  }
   .hb-body > .hb-foot {
     position: sticky;
     bottom: 0;

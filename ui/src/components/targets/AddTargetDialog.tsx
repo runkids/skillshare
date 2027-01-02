@@ -244,7 +244,12 @@ export default function AddTargetDialog({
                 <span className="ss-tag">{t('targets.add.readsTag', { target: reads[0] })}</span>
               )}
             </span>
-            <span className="truncate font-mono text-[12px] text-ink-3">{shortenHome(a.path)}</span>
+            <bdi
+              dir="ltr"
+              className="max-w-full self-start truncate font-mono text-[12px] text-ink-3"
+            >
+              {shortenHome(a.path)}
+            </bdi>
           </span>
           {on && (
             <span className="ml-auto grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-ink text-surface">

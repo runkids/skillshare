@@ -151,7 +151,10 @@ func folderGuidance(root string) (read, save string) {
 		kept = "gets its own kebab-case `.md` file, starting with YAML frontmatter that has a short `type` and then `# Title`,"
 	}
 	read = "Read `" + index + "` at the start of each task and follow its links to a folder's own index when there is one. If a folder has it in two spellings, read both, tell the user and change neither until they are merged."
-	if err == nil && lib.log {
+	// Before Init the text is already the one that holds after it, so that what a
+	// preview showed is what gets written.
+	logs, _ := rootFiles(root, logName)
+	if err == nil && (lib.log || len(indexes) == 0 && startsEmpty(root, logs)) {
 		read += " `log.md` only records that files changed: it is no evidence for a claim, and Skillshare writes it."
 	}
 	return read,

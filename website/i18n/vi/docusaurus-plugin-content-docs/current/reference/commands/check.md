@@ -10,6 +10,7 @@ Kiểm tra các bản cập nhật khả dụng cho tracked repos và skill đã
 ```bash
 skillshare check                      # Kiểm tra mọi repo và skill
 skillshare check my-skill             # Kiểm tra một skill
+skillshare check ./my-skill           # Chỉ kiểm tra skill ở cấp cao nhất của source
 skillshare check a b c                # Kiểm tra nhiều skill
 skillshare check --group frontend     # Kiểm tra mọi skill trong frontend/
 skillshare check x -G backend         # Kết hợp tên và nhóm

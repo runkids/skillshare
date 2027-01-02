@@ -407,7 +407,9 @@ function PackageCard({
           className="ss-r !min-h-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-[12.5px]"
         >
           <span className="text-ink-3">{t('targetDetail.piExtensions.details.source')}</span>
-          <span className="break-all font-mono">{pkg.source}</span>
+          <bdi dir="ltr" className="break-all font-mono rtl:text-right">
+            {pkg.source}
+          </bdi>
           <span className="text-ink-3">{t('targetDetail.piExtensions.details.rules')}</span>
           <span className="break-all font-mono">{list(pkg.rules)}</span>
           {pkg.globalRules && (
@@ -491,9 +493,13 @@ function FolderCard({ folder: f, t }: { folder: PiExtensionFolder; t: T }) {
               </span>
             )}
           </span>
-          <span className="truncate font-mono text-[12px] text-ink-3" title={f.path}>
+          <bdi
+            dir="ltr"
+            className="max-w-full self-start truncate font-mono text-[12px] text-ink-3"
+            title={f.path}
+          >
             {shortenHome(f.path)}
-          </span>
+          </bdi>
         </span>
         {empty ? (
           <span className="shrink-0 text-[13px] text-ink-3">
@@ -547,7 +553,11 @@ function FolderCard({ folder: f, t }: { folder: PiExtensionFolder; t: T }) {
 function RowGrid({ dir, children }: { dir: string; children: ReactNode }) {
   return (
     <div className="ss-r !block !min-h-0 !p-0">
-      {dir && <div className="px-4 pt-3 font-mono text-[12px] text-ink-3">{dir}</div>}
+      {dir && (
+        <bdi dir="ltr" className="block px-4 pt-3 font-mono text-[12px] text-ink-3 rtl:text-right">
+          {dir}
+        </bdi>
+      )}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(440px,1fr))] gap-x-4 px-2 pb-2 pt-1">
         {children}
       </ul>

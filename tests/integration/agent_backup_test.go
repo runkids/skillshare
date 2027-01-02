@@ -847,8 +847,9 @@ func TestRestore_Agents_DryRun(t *testing.T) {
 			result.AssertFailure(t)
 			result.AssertAnyOutputContains(t, "backup not found")
 			result = preview()
-			result.AssertFailure(t)
-			result.AssertAnyOutputContains(t, "destination is not empty")
+			result.AssertSuccess(t)
+			result.AssertAnyOutputContains(t, "restore needs --force")
+			result.AssertAnyOutputContains(t, "Would restore claude-agents from the latest backup, "+latest)
 
 			result = preview("--force")
 			result.AssertSuccess(t)

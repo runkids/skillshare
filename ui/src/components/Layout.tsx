@@ -202,7 +202,12 @@ export default function Layout() {
         <div className="group flex items-center gap-1 min-w-0">
           <span className="truncate" title={home}>
             {t(isProjectMode ? 'app.project' : 'app.global')}
-            {home && ` · ${shortenHome(home)}`}
+            {home && (
+              <>
+                {' · '}
+                <bdi dir="ltr">{shortenHome(home)}</bdi>
+              </>
+            )}
           </span>
           {/* The label is truncated, so the tooltip is the only place the full path shows — copying saves retyping it. */}
           {home && (

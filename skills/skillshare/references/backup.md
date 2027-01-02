@@ -80,7 +80,7 @@ For native agents, use `restore agents <target>` (and `-p` for project agents).
 backup (it fails when neither has one); with `-p` it restores project agents only.
 Backups record what they hold and the folder they were made from. When the target now
 points to another folder, restore names both and asks. `--force` does not answer that and
-a run without a terminal fails, so preview with `--force --dry-run`, show the user both folders,
+a run without a terminal fails, so preview with `--dry-run`, show the user both folders,
 and add `--yes` only after they agree. Backups are never used for the other kind; an older
 backup that could be either is refused, and the error names the folder to copy from.
 MCP recovery is separate: `mcp restore <backup-id>` restores managed native entries

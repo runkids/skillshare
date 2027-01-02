@@ -452,19 +452,27 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         subtitle={
           (subtitle || target.cli || target.dataDir) && (
             <span className="flex flex-wrap items-center gap-x-2">
-              {subtitle && <span className="font-mono">{shortenHome(subtitle)}</span>}
+              {subtitle && (
+                <bdi dir="ltr" className="font-mono">
+                  {shortenHome(subtitle)}
+                </bdi>
+              )}
               {subtitle && target.cli && <span aria-hidden>·</span>}
               {target.cli && (
                 <span>
                   {t('targets.add.accountCli')}{' '}
-                  <span className="font-mono">{shortenHome(target.cli)}</span>
+                  <bdi dir="ltr" className="font-mono">
+                    {shortenHome(target.cli)}
+                  </bdi>
                 </span>
               )}
               {(subtitle || target.cli) && target.dataDir && <span aria-hidden>·</span>}
               {target.dataDir && (
                 <span>
                   {t('targets.add.accountDataDir')}{' '}
-                  <span className="font-mono">{shortenHome(target.dataDir)}</span>
+                  <bdi dir="ltr" className="font-mono">
+                    {shortenHome(target.dataDir)}
+                  </bdi>
                 </span>
               )}
             </span>
@@ -515,8 +523,10 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
             <span>
               {diagnostic ? (
                 <>
-                  <span className="font-mono">{diagnostic.path}</span>:{' '}
-                  {t(diagnostic.key, { name: targetDisplay(target.name) })}
+                  <bdi dir="ltr" className="font-mono">
+                    {diagnostic.path}
+                  </bdi>
+                  : {t(diagnostic.key, { name: targetDisplay(target.name) })}
                 </>
               ) : (
                 warning

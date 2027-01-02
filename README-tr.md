@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.39.0 — `skillshare run claude-work` ile bir aracı seçtiğiniz hesapla başlatın. Eşitleme ve güncelleme artık düzenlediğiniz kopyaları koruyor; kontrol paneli de skill'lerinizin, araçlarınızın ve projelerinizin nasıl bağlandığını gösteriyor. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.39.1 — `skillshare sync` artık eşitlenmeyi bekleyen agent'lar olduğunda bunu söylüyor; ilişki haritası da her hedefte bulunmayan skill'leri listeliyor. Aynı anda birkaç terminal açmak artık kopyalanan skill'lere zarar vermiyor. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

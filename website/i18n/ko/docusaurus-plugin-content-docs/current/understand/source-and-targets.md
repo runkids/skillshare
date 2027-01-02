@@ -161,7 +161,7 @@ targets:
       path: ~/.claude/skills
 ```
 
-각 키는 선택 사항입니다 — 키를 생략하면 내장 기본값이 유지됩니다. 경로는 `~`(home 확장)와 절대 경로를 지원합니다.
+각 키는 선택 사항입니다 — 키를 생략하면 내장 기본값이 유지됩니다. 경로는 `~`(home 확장)와 절대 경로를 지원합니다. 전역 설정에서는 상대 경로를 사용할 수 없습니다. `skillshare`를 실행하는 위치에 따라 다른 폴더를 가리키기 때문입니다. [일반적인 오류](/docs/troubleshooting/common-errors#relative-source-folder)를 참고하세요.
 
 **일반적인 구성:**
 

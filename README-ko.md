@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.39.0 — `skillshare run claude-work`로 원하는 계정에서 도구를 시작하세요. 이제 동기화와 업데이트는 직접 편집한 복사본을 유지하며, 대시보드는 skill, 도구, 프로젝트가 어떻게 연결되는지 보여 줍니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.39.1 — `skillshare sync`는 아직 동기화하지 않은 agent가 있으면 알려 줍니다. 관계도에서는 일부 대상에만 있는 skill을 모아 볼 수 있습니다. 터미널을 여러 개 동시에 열어도 복사된 skill이 손상되지 않습니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

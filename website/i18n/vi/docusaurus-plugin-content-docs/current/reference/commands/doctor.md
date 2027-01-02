@@ -119,7 +119,7 @@ Version
 
 | Kiểm tra | Nó xác minh điều gì |
 |-------|-----------------|
-| Config | File config tồn tại và hợp lệ |
+| Config | Kiểm tra tệp cấu hình có tồn tại và hợp lệ hay không. Các lỗi cấu hình ngăn đồng bộ như chế độ không hợp lệ hoặc thiếu đường dẫn đích xuất hiện trong `config_sync` của JSON. Nếu đích toàn cục trỏ đến chính thư mục nguồn của skill, hãy xem `targets`. |
 | Source | Thư mục source tồn tại và đọc được |
 | Agents | Thư mục source agent tồn tại (nếu được cấu hình) và đọc được |
 | Skillignore | Các mẫu đang hoạt động của `.skillignore` (và `.skillignore.local`) và số skill bị bỏ qua |

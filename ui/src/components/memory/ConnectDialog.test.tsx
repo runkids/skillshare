@@ -123,6 +123,20 @@ it('makes the folder first, then writes what the preview showed under a new toke
   expect(vi.mocked(api.applyMemoryGuidance).mock.lastCall?.[1]).toBe('plan-2');
 });
 
+it('picks the targets for a new folder, but not a tool that is none', async () => {
+  vi.mocked(api.getMemoryGuidance).mockResolvedValue({
+    scope: 'global',
+    instructions,
+    targets: [
+      { name: 'gemini', state: 'unconfigured', file: '/g/GEMINI.md' },
+      { name: 'zed', rider_path: '~/.agents/skills', state: 'unconfigured', file: '/z/AGENTS.md' },
+    ],
+  });
+  renderDialog({ fresh: true });
+  expect(await screen.findByRole('checkbox', { name: 'zed' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'gemini' })).toBeChecked();
+});
+
 it('writes nothing when a file changed while the folder was made', async () => {
   vi.mocked(api.initMemory).mockImplementation(async () => {
     vi.mocked(api.planMemoryGuidance).mockResolvedValue({

@@ -1,11 +1,11 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { roamKey } from './useRoamChecks';
-import { pluginErrorMessage } from './pluginError';
+import { isRoamNotRunning, pluginErrorMessage } from './pluginError';
 import { quoteArg, roamSourceLabel } from './roamCommand';
 import { pluginsApi } from '../../api/plugins';
 import { useT } from '../../i18n';
-import { ChevronRight, RefreshCw, LockKeyhole, Search, Terminal } from 'lucide-react';
+import { ChevronRight, RefreshCw, LockKeyhole, Power, Search, Terminal } from 'lucide-react';
 import Reveal from '../Reveal';
 import Skeleton from '../Skeleton';
 import Button from '../Button';
@@ -17,6 +17,7 @@ import AgentTile from '../AgentTile';
 import DialogHeader from '../DialogHeader';
 import ConfirmDialog from '../ConfirmDialog';
 import DialogShell from '../DialogShell';
+import EmptyState from '../EmptyState';
 
 export function RoamDisclosure({
   summary,
@@ -65,13 +66,21 @@ export default function RoamPlugins({
   const [adopt, setAdopt] = useState<{ source: string; count: number; revision: string }>();
   const [changing, setChanging] = useState(false);
   const [failure, setFailure] = useState('');
-  const { data, error, isFetching, refetch } = useQuery({
+  const {
+    data: latest,
+    error,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: roamKey,
     queryFn: () => pluginsApi.roam(),
     enabled: open,
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const stopped = isRoamNotRunning(error);
+  // What a stopped Pi Roam last reported cannot be changed from here.
+  const data = stopped ? undefined : latest;
   const [search, setSearch] = useState<string>();
   const [commandsOpen, setCommandsOpen] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -82,7 +91,8 @@ export default function RoamPlugins({
     try {
       await pluginsApi.roamChange(action, source, data.revision);
     } catch (e) {
-      setFailure(pluginErrorMessage(e, t));
+      // The refetch below shows a stopped Pi Roam.
+      if (!isRoamNotRunning(e)) setFailure(pluginErrorMessage(e, t));
     } finally {
       await refetch();
       setChanging(false);
@@ -194,7 +204,13 @@ export default function RoamPlugins({
       >
         <AgentTile target="pi-roam" iconSize={16} className="!h-[22px] !w-[22px] !rounded-md" />
         <span className="flex-1 text-[13.5px] font-medium">Pi Roam</span>
-        <span className="text-xs text-ink-3">default</span>
+        <span className="text-xs text-ink-3">
+          {stopped
+            ? t('plugins.roamStopped')
+            : dialog?.failed
+              ? t('plugins.unverified')
+              : 'default'}
+        </span>
         <ChevronRight size={14} className="text-ink-3" aria-hidden="true" />
       </button>
       <DialogShell
@@ -233,7 +249,7 @@ export default function RoamPlugins({
             icon={<RefreshCw size={15} className={isFetching ? 'animate-spin' : ''} />}
           />
         </DialogHeader>
-        {dialog?.failed && (
+        {dialog?.failed && !stopped && (
           <p role="alert" className="mx-[22px] mt-3 text-sm text-danger">
             {t('plugins.unverified')}
           </p>
@@ -292,7 +308,20 @@ export default function RoamPlugins({
               </section>
             )}
           </Reveal>
-          {error && (
+          {stopped && (
+            <div role="status">
+              <EmptyState
+                icon={Power}
+                description={t('plugins.roamNotRunning')}
+                action={
+                  <Button variant="secondary" disabled={isFetching} onClick={() => void refetch()}>
+                    {t('syncPreview.retryButton')}
+                  </Button>
+                }
+              />
+            </div>
+          )}
+          {error && !stopped && (
             <div
               role="alert"
               className="flex flex-wrap items-center justify-between gap-2 break-all text-danger"

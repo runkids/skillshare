@@ -156,12 +156,13 @@ export default function SettingsPage() {
                   <b>{t('settings.source.folder')}</b>
                   <span>{t('settings.source.folderHint')}</span>
                 </div>
-                <span
+                <bdi
+                  dir="ltr"
                   className="truncate font-mono text-[13px] text-ink-2"
                   title={overview.data?.source}
                 >
                   {shortenHome(overview.data?.source ?? '')}
-                </span>
+                </bdi>
                 <Link to="/config" className="ss-btn sm shrink-0">
                   {t('settings.source.change')}
                 </Link>

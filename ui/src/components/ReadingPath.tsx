@@ -16,6 +16,7 @@ import AgentTile from './AgentTile';
 import DialogHeader from './DialogHeader';
 import DialogShell from './DialogShell';
 import { instructionsErrorMessage } from './instructions/instructionsView';
+import { isOptional } from './memory/guidanceFiles';
 import Pile from './Pile';
 import Tooltip from './Tooltip';
 import Wire from './Wire';
@@ -71,6 +72,7 @@ function useSources(): { found?: { sources: PathSource[]; hubs: PathHub[] }; err
       hubs: shared.data.files.map(({ name, path }) => ({ key: name, name, path })),
       sources: shared.data.targets.map((target) => ({
         target: target.name,
+        rider: !!target.rider_of,
         file: fileName(target.path),
         path: target.path,
         missing: !target.exists,
@@ -380,9 +382,14 @@ function ReadingPath({
       <p className="px-[22px] py-5 text-[13px] text-bad">{instructionsErrorMessage(error, t)}</p>
     );
   if (isPending || !found) return null;
-  if (found.sources.length === 0) return empty;
-  const picture =
-    width > 0 && readingPath(found.sources, found.hubs, guidance?.targets ?? [], width);
+  const guided = guidance?.targets ?? [];
+  // A tool that is not a target is drawn once it is connected to something.
+  const connected = (name: string) => guided.some((g) => g.name === name && !isOptional(g));
+  const sources = found.sources.filter(
+    (s) => !s.rider || s.reads.length > 0 || connected(s.target),
+  );
+  if (sources.length === 0) return empty;
+  const picture = width > 0 && readingPath(sources, found.hubs, guided, width);
   const steps = t(`readingPath.${page}`).split(/[→←]/);
   return (
     <section

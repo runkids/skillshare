@@ -296,7 +296,7 @@ func downloadBinary(execPath, targetVersion string) error {
 func upgradeSkillshareSkill(dryRun, force bool) (bool, error) {
 	cfg, err := config.Load()
 	if err != nil {
-		return false, fmt.Errorf("config not found: run 'skillshare init' first")
+		return false, err
 	}
 
 	sourceDir := cfg.EffectiveSkillsSource()

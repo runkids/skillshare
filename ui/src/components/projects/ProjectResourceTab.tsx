@@ -166,9 +166,12 @@ export default function ProjectResourceTab({
                       title={f.tools.map(targetLabel).join(', ')}
                     >
                       <AgentStack targets={f.tools} max={3} showRest className="shrink-0" />
-                      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">
+                      <bdi
+                        dir="ltr"
+                        className="min-w-0 flex-1 truncate font-mono text-[12.5px] rtl:text-right"
+                      >
                         {f.path}
-                      </span>
+                      </bdi>
                       {f.tools.length > 1 && (
                         <span className="ss-tag shrink-0">
                           {t(plural('projects.writes.sharedBy', f.tools.length), {

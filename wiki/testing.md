@@ -42,6 +42,18 @@ git worktree add -b runkids/<topic> ../skillshare-<topic> origin/main
 
 Keep all edits, tests, and commits in that worktree. Never switch the shared checkout's branch or copy task changes into it to run tests.
 
+All worktrees share one `.git`, so these commands can damage another session's work or your own commit:
+
+- Do not use `git stash`. The stash list is shared, and a `pop` after a failed `stash` applies someone else's entry (2026-12-31, #1962).
+- Do not copy a worktree and run `git checkout <ref> -- <file>` in the copy. The copy uses the original's index, so the old version lands in your next commit (2026-12-07).
+- Do not run `git worktree prune` in a container. It cannot see the host paths and drops the registration of every worktree (2026-12-03, #1155). To drop one you created there, run `git worktree remove <path>` on that path only, after the checks under Protect local data in AGENTS.md.
+
+To build or test the code before your change, extract the branch point into a new directory instead. `origin/main` may already contain other people's commits:
+
+```sh
+BASELINE=$(mktemp -d) && git archive "$(git merge-base origin/main HEAD)" | tar -x -C "$BASELINE"
+```
+
 ### Share the Linux Toolchain
 
 Before using a worktree in the shared container, verify that it is mounted and that its `.git` reference resolves there. The current compose configuration mounts only the main checkout at `/workspace`; sibling and Orca worktrees are not automatically available. Arrange worktree mounts and the main repository's Git metadata at a coordinated container restart. Do not recreate an active shared container or change its mounts underneath other sessions. If the task cannot wait for that setup, use a temporary container as described below.

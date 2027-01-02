@@ -188,3 +188,121 @@ func TestRunAgentSync_FlatNameCollisionAfterConversion(t *testing.T) {
 		t.Fatalf("expected a conflict on the converted path: %+v", r)
 	}
 }
+
+func TestRunAgentSync_CopyPrunesPreviousMergeLinks(t *testing.T) {
+	source, target, other := t.TempDir(), t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "paused.md"), []byte("paused"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for name, dir := range map[string]string{"paused.md": source, "gone.md": source, "foreign.md": other} {
+		rel, err := filepath.Rel(target, filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(rel, filepath.Join(target, name)); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	for _, preview := range []bool{true, false} {
+		r := RunAgentSync([]AgentTarget{{Name: "claude", Path: target, Config: config.ResourceTargetConfig{Mode: "copy"}}}, nil,
+			AgentRunOptions{Source: source, ResolveExtension: noExtension, DryRun: preview})[0]
+		if r.PruneErr != nil || !slices.Equal(r.Pruned, []string{"gone.md", "paused.md"}) {
+			t.Fatalf("preview=%v: %+v", preview, r)
+		}
+		for _, name := range []string{"paused.md", "gone.md", "foreign.md"} {
+			_, err := os.Lstat(filepath.Join(target, name))
+			if preview || name == "foreign.md" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if !os.IsNotExist(err) {
+				t.Fatalf("expected %s removed, got %v", name, err)
+			}
+		}
+	}
+}
+
+func TestCopyKeepsUnrelatedAgentLinks(t *testing.T) {
+	source, target, outside := t.TempDir(), t.TempDir(), t.TempDir()
+	sub := filepath.Join(outside, "sub")
+	if err := os.Mkdir(sub, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "notes.md"), []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	current := filepath.Join(source, "current")
+	if err := os.Symlink(sub, current); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	// Windows can normalize ".." in absolute destinations when creating
+	// the link. Use a relative destination to retain the traversal.
+	rel, err := filepath.Rel(target, current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, dest := range map[string]string{
+		"notes.md": rel + filepath.FromSlash("/../notes.md"),
+		"alias.md": filepath.Join(source, "removed.md"),
+	} {
+		path := filepath.Join(target, name)
+		if err := os.Symlink(dest, path); err != nil {
+			t.Fatal(err)
+		}
+		if PrunesAgentLink("copy", path, source) {
+			t.Errorf("copy would remove unrelated link %s", name)
+		}
+	}
+}
+
+func TestRunAgentSync_ConvertedMergeLinks(t *testing.T) {
+	source, agents, spec := agentTransformFixture(t)
+	target := t.TempDir()
+	spec.OutputExt = "toml"
+	spec.Run = []string{"grep", "body"}
+	for _, name := range []string{"failed.md", "blocked.md"} {
+		path := filepath.Join(source, name)
+		if err := os.WriteFile(path, []byte("other"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		agents = append(agents, resource.DiscoveredResource{FlatName: name, RelPath: name, AbsPath: path})
+	}
+	for _, a := range agents {
+		if err := os.Symlink(a.AbsPath, filepath.Join(target, a.FlatName)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(target, "blocked.toml", "child"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(dry bool) AgentTargetResult {
+		return RunAgentSync([]AgentTarget{{Name: "codex", Path: target, Config: config.ResourceTargetConfig{Mode: "copy", Extension: "test"}}}, agents,
+			AgentRunOptions{Source: source, DryRun: dry, ResolveExtension: func(string) (*ExtensionSpec, error) { return spec, nil }})[0]
+	}
+	_, orphans := AgentExtensionDiff(target, source, spec, agents)
+	want := []string{"failed.md", "tutor.md"}
+	if r := run(true); !slices.Equal(r.Pruned, want) || !slices.Equal(orphans, want) {
+		t.Errorf("preview: %v, diff: %v, want %v", r.Pruned, orphans, want)
+	}
+	if _, err := os.Readlink(filepath.Join(target, "tutor.md")); err != nil {
+		t.Fatal(err)
+	}
+	if r := run(false); r.SyncErr == nil || !slices.Equal(r.Pruned, []string{"tutor.md"}) {
+		t.Fatalf("partial conversion: %+v", r)
+	}
+	if _, err := os.Lstat(filepath.Join(target, "tutor.md")); !os.IsNotExist(err) {
+		t.Fatalf("old link left behind: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(target, "tutor.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if r := run(false); len(r.Pruned) != 0 || r.SyncErr == nil {
+		t.Fatalf("repeat: %+v", r)
+	}
+	for _, a := range agents[1:] {
+		if _, err := os.Readlink(filepath.Join(target, a.FlatName)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertSourceUntouched(t, source)
+}

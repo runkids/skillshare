@@ -416,18 +416,20 @@ func wantBundleRefusal(t *testing.T, output string, err error) {
 
 func TestUpdate_RefusesABundleSkillByName(t *testing.T) {
 	for _, project := range []bool{false, true} {
-		t.Run(fmt.Sprintf("project=%v", project), func(t *testing.T) {
-			f := newDiscoverFixture(t, project, []string{"a"}, "")
-			markBundleSkill(t, f.source, "a")
+		for _, name := range []string{"a", "./a"} {
+			t.Run(fmt.Sprintf("project=%v %s", project, name), func(t *testing.T) {
+				f := newDiscoverFixture(t, project, []string{"a"}, "")
+				markBundleSkill(t, f.source, "a")
 
-			output, err := f.update(t, "a")
+				output, err := f.update(t, name)
 
-			// Like a name that is not found, the refusal is a warning; with
-			// nothing left to update the command fails.
-			if err == nil || !strings.Contains(output, `unpacked plugin "demo"`) || !strings.Contains(output, "skillshare plugin update demo") {
-				t.Fatalf("err = %v, want a failed update that names bundle demo\n%s", err, output)
-			}
-		})
+				// Like a name that is not found, the refusal is a warning; with
+				// nothing left to update the command fails.
+				if err == nil || !strings.Contains(output, `unpacked plugin "demo"`) || !strings.Contains(output, "skillshare plugin update demo") {
+					t.Fatalf("err = %v, want a failed update that names bundle demo\n%s", err, output)
+				}
+			})
+		}
 	}
 }
 
@@ -610,11 +612,13 @@ func TestCheckFiltered_NamesTheBundleOfABundleSkill(t *testing.T) {
 	setupUpdatableSkill(t, src, "a")
 	markBundleSkill(t, src, "a")
 
-	var err error
-	out := captureStdoutStderr(t, func() { err = runCheckFiltered(src, "", &checkOptions{names: []string{"a"}}) })
+	for _, name := range []string{"a", "./a"} {
+		var err error
+		out := captureStdoutStderr(t, func() { err = runCheckFiltered(src, "", &checkOptions{names: []string{name}}) })
 
-	if !strings.Contains(out, "skillshare plugin check demo") {
-		t.Fatalf("err = %v, want a pointer to plugin check demo\n%s", err, out)
+		if !strings.Contains(out, "skillshare plugin check demo") {
+			t.Errorf("%s: err = %v, want a pointer to plugin check demo\n%s", name, err, out)
+		}
 	}
 }
 
@@ -773,6 +777,72 @@ func TestUseRecordedFolder(t *testing.T) {
 
 		if source.Name != "docx" || opts.Into != want {
 			t.Errorf("--into %q: name = %q, into = %q; want docx in %q", into, source.Name, opts.Into, want)
+		}
+	}
+}
+
+func TestIsGroupDir_ExplicitRootWithoutSkillFile(t *testing.T) {
+	src := t.TempDir()
+	if err := os.Mkdir(filepath.Join(src, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	store := install.NewMetadataStore()
+	store.Set("notes", &install.MetadataEntry{Source: "github.com/example/notes"})
+
+	if isGroupDir("./notes", src, store) {
+		t.Error("./notes is an installed skill even without SKILL.md")
+	}
+}
+
+// ./name is the item at the top of the source, never a namesake in a folder.
+func TestUpdatableItems_ExplicitRoot(t *testing.T) {
+	src := t.TempDir()
+	for _, name := range []string{"notes", "team/notes", "team/nested"} {
+		setupUpdatableSkill(t, src, name)
+	}
+	for _, name := range []string{"_notes", "_docs", "team/_docs"} {
+		setupTrackedRepo(t, src, name)
+	}
+	setupSyncedRepo(t, src, "_absent")
+	setupSyncedRepo(t, src, "team/_absent")
+	setupSyncedRepo(t, src, "team/_elsewhere")
+
+	for input, want := range map[string]string{
+		"./notes": "notes", ".//notes/": "notes", "./_notes": "_notes", "./docs": "_docs", "./absent": "_absent",
+		"./nested": "", "./elsewhere": "",
+	} {
+		m, err := newUpdatableItems(src).byBasename(input)
+		if (err != nil) != (want == "") || m.name != want {
+			t.Errorf("%s = %q, %v; want %q", input, m.name, err, want)
+		}
+		if want == "notes" && m.meta == nil {
+			t.Errorf("%s has no install record, so an update would overwrite local edits", input)
+		}
+	}
+}
+
+// Project update resolves names on its own, so the same rule is checked there.
+func TestUpdateProject_ExplicitRootIgnoresNestedItems(t *testing.T) {
+	f := newDiscoverFixture(t, true, nil, "")
+	setupSyncedRepo(t, f.source, "team/_absent")
+	setupUpdatableSkill(t, f.source, "team/core-one")
+
+	for name, want := range map[string]string{"./absent": "skill 'absent' not found", "./core-*": "no skills match pattern"} {
+		if output, err := f.update(t, name, "--dry-run"); err == nil || !strings.Contains(output, want) {
+			t.Errorf("%s: err = %v, want %q\n%s", name, err, want, output)
+		}
+	}
+}
+
+func TestSuggestedName(t *testing.T) {
+	src := t.TempDir()
+	for _, name := range []string{"notes", "team/notes", "solo"} {
+		setupUpdatableSkill(t, src, name)
+	}
+
+	for name, want := range map[string]string{"notes": "./notes", "team/notes": "team/notes", "solo": "solo"} {
+		if got := suggestedName(src, name, nil); got != want {
+			t.Errorf("suggestedName(%s) = %s, want %s", name, got, want)
 		}
 	}
 }

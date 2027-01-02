@@ -1158,6 +1158,27 @@ và không ghi file nào cho đến khi bạn chọn cho mục đó:
 Nếu các Agent chứa các phiên bản khác nhau của máy chủ, hãy nhập phiên bản bạn muốn trước. Import
 nhận mục của Agent đó ngay cả trong khi những cái khác vẫn xung đột; thay thế những cái đó tiếp theo.
 
+## Xem các máy chủ trong DeepSeek Harness {#deepseek-harness}
+
+Skillshare không ghi máy chủ MCP vào DeepSeek Harness, nhưng dashboard có thể hiển thị những
+máy chủ mà các file của chính nó định nghĩa, để bạn kiểm tra một tên trước khi thêm lại. Trên
+trang MCP ở chế độ toàn cục, chọn **DeepSeek Harness** trong danh sách **Agents**. Dòng này chỉ
+xuất hiện khi có nội dung để hiển thị.
+
+Hộp thoại liệt kê tên và transport của từng máy chủ theo profile. Nó đọc
+`~/.dsh/profiles/<name>/cordis.patch.yml` của từng profile, và `~/.dsh/cordis.patch.yml`, file
+dùng chung cho mọi profile và được ưu tiên hơn. `DSH_HOME` thay thế `~/.dsh`.
+
+- **Đã tắt** là máy chủ bị file của chính nó tắt. **Bị cài đặt chung tắt** là máy chủ của một
+  profile bị file dùng chung tắt hoặc gỡ bỏ.
+- **Không rõ có đang bật không** nghĩa là công tắc là một biểu thức chỉ DeepSeek Harness tính được.
+- File sai định dạng, hoặc file bạn không có quyền đọc, được nêu tên thay cho các máy chủ của nó.
+
+Danh sách này không bao giờ đầy đủ: các máy chủ do bundle hoặc plugin thêm vào không có trong
+những file này. Không thấy một tên không có nghĩa là DeepSeek Harness thiếu máy chủ đó. Skillshare
+chỉ đọc các file. Nó không chạy DeepSeek Harness, và không hiển thị lệnh, URL, header hay thông
+tin xác thực.
+
 ## Phục vụ skill qua MCP {#serve-skills-over-mcp}
 
 ```bash

@@ -201,8 +201,11 @@ export default function ReaderPicker({
     (r.target ? [r.target, ...r.riders].map((tg) => tg.name) : [r.key]).some((n) =>
       n.toLowerCase().includes(wanted),
     );
-  // All is about what the search leaves on screen.
-  const choices = rows.filter((r) => r.target && shown(r));
+  // All is about the targets the search leaves on screen; a tool that is not one is ticked by itself.
+  // The tools that are not targets are a group of their own, after everything else.
+  const own = rows.filter((r) => !r.target?.rider_of);
+  const outside = rows.filter((r) => r.target?.rider_of);
+  const choices = own.filter((r) => r.target && shown(r));
   const ticked = choices.filter((r) => rowOn(r, draft));
   const allOn = choices.length > 0 && ticked.length === choices.length;
   const loses = memory && changed.some((c) => !rowOn(c.row, draft));
@@ -385,7 +388,7 @@ export default function ReaderPicker({
         {/* Hidden, not gone: coming back finds it scrolled where it was. */}
         <div className={page ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-[30px] pb-2.5">
-            {rows.some((r) => r.target) && (
+            {own.some((r) => r.target) && (
               <span className="flex min-h-[34px] items-center gap-2 text-[13px] text-ink-3">
                 <Checkbox
                   size="sm"
@@ -414,7 +417,7 @@ export default function ReaderPicker({
             </label>
           </div>
           <div className="relative flex min-h-0 flex-1 flex-col gap-px overflow-y-auto border-t border-line-soft px-4 pt-1.5 pb-2.5 [&>*]:shrink-0">
-            {rows.map(line)}
+            {own.map(line)}
             {!rows.some(shown) && (
               <p className="px-3.5 py-3 text-[13px] text-ink-2">{t('instructions.search.none')}</p>
             )}
@@ -427,6 +430,12 @@ export default function ReaderPicker({
               <FolderPlus size={17} className="text-ink-3" aria-hidden="true" />
               {t('instructions.who.folder')}
             </button>
+            {outside.some(shown) && (
+              <h3 className="px-3.5 pt-4 pb-1 text-[13px] font-semibold">
+                {t('instructions.who.outside', { path: outside[0].target!.rider_path ?? '' })}
+              </h3>
+            )}
+            {outside.map(line)}
           </div>
         </div>
         <div className="df">

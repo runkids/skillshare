@@ -167,6 +167,8 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 
 `unpack` は `-g` と `-p` に従います。どちらもない場合、カレントディレクトリに project config があれば project モード、なければ global を使います。unpack した plugin は、そのスコープの `config.yaml` の `bundles:` に記録され（[`bundles`](../targets/configuration.md#bundles) を参照）、書き込んだ内容はこのマシンの state ディレクトリで追跡されます。
 
+skill の保存先がプロジェクト内にある場合、unpack した skill と `.metadata.json` は `.gitignore` に追加されるため、Git には表示されません。プロジェクト内のローカル plugin のソースはプロジェクトルートからの相対パスで記録されます。`--config local` を使う場合やローカル plugin がプロジェクト外にある場合は、メタデータのみが無視され、skill をコミットできます。すでにコミットした unpack 済みの skill も、Git に表示されたままです。新しく clone した後は `skillshare plugin update --all -p` で skill を復元します。plugin のソースにアクセスできる必要があります。`plugin remove` や選択の変更で残された編集済みの skill はローカル skill になり、Git に表示されます。
+
 ### 日常のコマンド {#unpack-commands}
 
 | コマンド | unpack 済み plugin に対する動作 |
@@ -174,7 +176,7 @@ unpack した plugin は、自分が書き込んだ skill とサーバーを所�
 | `plugin list`, `plugin inspect NAME` | 追加した skill とサーバーとともに **Unpacked plugins (bundles)** の下に一覧される。`--json` には `bundles` キーがある。`plugins:` でネイティブにもインストールされている plugin には、Agent が重複して読み込む可能性があるため印が付く |
 | `plugin check [NAME]` | `up_to_date`、`update_available`、`conflict`、`modified` と、新しい upstream の項目を報告する。何も変更しない。同名のネイティブ plugin がある場合、`NAME --target` はそちらを確認する |
 | `plugin update NAME` または `--all` | ソースを読み直し、audit して、変更を書き込む。`--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold` を受け付ける。`--all` はネイティブ plugin とともに unpack 済み plugin も更新する。同名のネイティブ plugin がある場合、`NAME --target` はそちらを更新する |
-| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる。git またはアーカイブの source から来た skill は、引き続きそこから更新できる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる。`--target` を付けるとネイティブ plugin の紐付けだけを削除し、同名の展開済み plugin は残します。 |
+| `plugin remove NAME` | plugin の skill を trash に移し、サーバーと `bundles:` のエントリを削除する。編集した skill やサーバーは残る（自分のものになる。グローバルモードでは、git またはアーカイブの source から来た skill は、引き続きそこから更新できる）。`--force` ならそれらも削除する。`--dry-run` でプレビューできる。`--target` を付けるとネイティブ plugin の紐付けだけを削除し、同名の展開済み plugin は残します。 |
 | `sync`, `sync plugins` | `sync plugins` はネイティブ plugin のみを扱う。unpack した skill とサーバーを届けるには `skillshare sync`（または `sync --all`）を実行する |
 
 `skillshare update` と `skillshare check` は unpack した skill に触れません。そこで plugin 名を指定すると、`plugin update` または `plugin check` を使うよう促すヒントとともに失敗します。dashboard では [Plugins ページ](./ui.md)で管理できます。

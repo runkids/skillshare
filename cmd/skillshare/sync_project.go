@@ -14,7 +14,7 @@ import (
 )
 
 // The returned map holds the targets skipped for invalid settings.
-func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLogStats, []syncTargetResult, *skillignore.IgnoreStats, *contextCostJSON, map[string]error, []string, error) {
+func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet, showAgentHint bool) (syncLogStats, []syncTargetResult, *skillignore.IgnoreStats, *contextCostJSON, map[string]error, []string, error) {
 	start := time.Now()
 	stats := syncLogStats{
 		DryRun:       dryRun,
@@ -178,6 +178,9 @@ func cmdSyncProject(root string, dryRun, force, jsonOutput, quiet bool) (syncLog
 		return stats, results, ignoreStats, ctxCost, invalid, linkWarnings, fmt.Errorf("some targets failed to sync")
 	}
 
+	if showAgentHint && dirExists(runtime.agentsSourcePath) {
+		printPendingAgentHint(projectAgentDiffs(runtime, ""), modeProject)
+	}
 	return stats, results, ignoreStats, ctxCost, invalid, linkWarnings, nil
 }
 

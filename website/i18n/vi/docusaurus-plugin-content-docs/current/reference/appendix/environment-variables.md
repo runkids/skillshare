@@ -624,7 +624,7 @@ Các biến này thuộc về các công cụ mà skillshare sync tới. Hãy đ
 | `HERDR_APP_HOME` | Herdr | Home của target [`herdr-app`](/docs/reference/commands/plugin), thay vì `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | Skill, agent và file chỉ dẫn toàn cục, cùng `config.yaml` MCP của Goose, đi tới nơi công cụ đọc chúng; xem [biến thư mục riêng của mỗi công cụ](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | Skill toàn cục đi tới `<CLAW_CONFIG_HOME>/skills`; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
-| `DSH_HOME` | DeepSeek Harness | Skill toàn cục đi tới `<DSH_HOME>/skills`; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
+| `DSH_HOME` | DeepSeek Harness | Skill toàn cục đi tới `<DSH_HOME>/skills`, và dashboard đọc [các máy chủ MCP của nó](/docs/reference/commands/mcp#deepseek-harness) ở đó; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | Skill toàn cục đi tới `<GLAB_CONFIG_DIR>/skills`; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
 | `GIT_CONFIG_GLOBAL` | Git | [Hook Git](/docs/reference/commands/hooks#git-hooks) thêm include của chúng vào file này thay vì cấu hình Git toàn cục thông thường |
 

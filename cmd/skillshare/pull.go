@@ -210,9 +210,9 @@ func pulledScopeSyncArgs(gitRoot string) [][]string {
 	case "extras":
 		return [][]string{{"extras", "--global"}}
 	case "root":
-		return [][]string{{"--global"}, {"agents", "--global"}, {"extras", "--global"}}
+		return [][]string{{"skills", "--global"}, {"agents", "--global"}, {"extras", "--global"}}
 	}
-	return [][]string{{"--global"}}
+	return [][]string{{"skills", "--global"}}
 }
 
 // pullSummary says what a pull brought in, like update does for a tracked

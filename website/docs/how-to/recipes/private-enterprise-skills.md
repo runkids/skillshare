@@ -68,9 +68,9 @@ _your-org-internal-skills/
 ### Step 4: Update cycle
 
 ```bash
-skillshare check    # Detect upstream changes
-skillshare update   # Pull latest
-skillshare sync     # Push to targets
+skillshare check                             # Detect upstream changes
+skillshare update _your-org-internal-skills  # Pull latest
+skillshare sync                              # Push to targets
 ```
 
 ## Verification

@@ -24,6 +24,10 @@ func IgnoreProjectSkills(projectRoot, sourcePath string, names []string) error {
 	if dir == "" {
 		return nil
 	}
+	return install.UpdateGitIgnoreFiles(dir, projectSkillIgnoreEntries(projectRoot, sourcePath, prefix, names))
+}
+
+func projectSkillIgnoreEntries(projectRoot, sourcePath, prefix string, names []string) []string {
 	configIsLocal := ProjectConfigIsLocal(projectRoot)
 	entries := make([]string, 0, len(names)+1)
 	for _, name := range names {
@@ -32,7 +36,7 @@ func IgnoreProjectSkills(projectRoot, sourcePath string, names []string) error {
 		}
 		entries = append(entries, prefix+"/"+name+"/")
 	}
-	return install.UpdateGitIgnoreFiles(dir, append(entries, prefix+"/"+install.MetadataFileName))
+	return append(entries, prefix+"/"+install.MetadataFileName)
 }
 
 func projectSourceLinkGitignoreEntry(projectRoot, sourcePath, linkName string) (dir, rel string) {
@@ -296,6 +300,44 @@ func ForgetProjectSkills(projectRoot string, cfg *ProjectConfig, removed, record
 	}
 	maps.DeleteFunc(lock.Skills, func(name string, _ install.LockEntry) bool { return gone(name) })
 	return lock.Save(dir)
+}
+
+// ReconcileProjectBundleIgnores updates only the rules affected by a plugin write.
+func ReconcileProjectBundleIgnores(projectRoot, sourcePath string, owned, released []string) error {
+	if projectRoot == "" {
+		return nil
+	}
+	dir, prefix := ProjectGitignoreTarget(projectRoot, sourcePath)
+	if dir == "" {
+		return nil
+	}
+	// Ignoring a skill that the repository already holds would hide the files
+	// a later update adds to it, so teammates would get an incomplete skill.
+	owned = slices.DeleteFunc(slices.Clone(owned), CommittedInProject(projectRoot, sourcePath))
+	stale := make([]string, len(released))
+	for i, rel := range released {
+		stale[i] = prefix + "/" + rel + "/"
+	}
+	wanted := projectSkillIgnoreEntries(projectRoot, sourcePath, prefix, owned)
+	_, err := install.RemoveFromGitIgnoreBatch(dir, stale)
+	if err == nil {
+		err = install.UpdateGitIgnoreFiles(dir, wanted)
+	}
+	if err == nil {
+		return nil
+	}
+	for i := range wanted {
+		wanted[i] = install.GitignorePathPattern(wanted[i])
+	}
+	for i := range stale {
+		stale[i] = install.GitignorePathPattern(stale[i])
+	}
+	cleanup := ""
+	if len(stale) > 0 {
+		cleanup = " Delete these lines if present, or Git will keep ignoring those folders: " + strings.Join(stale, ", ") + "."
+	}
+	return fmt.Errorf("could not update the ignore rules in %s: %w. Fix the problem with that file first.%s Then check that it has these lines, which keep installed files out of Git: %s. The next skillshare install, or plugin unpack of this plugin, in this project adds any that are missing",
+		filepath.Join(dir, ".gitignore"), err, cleanup, strings.Join(wanted, ", "))
 }
 
 // ignoreProjectMetadata keeps each source's .metadata.json out of Git. It

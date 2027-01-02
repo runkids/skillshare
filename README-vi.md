@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Mới nhất**: v0.39.0 — Khởi động một công cụ bằng tài khoản bạn chọn với `skillshare run claude-work`. Sync và update giờ giữ lại các bản sao bạn đã chỉnh sửa, và dashboard cho thấy skill, công cụ và dự án của bạn liên kết với nhau thế nào. [Tất cả các bản phát hành →](https://github.com/runkids/skillshare/releases)
+> **Mới nhất**: v0.39.1 — `skillshare sync` giờ cho biết khi còn agent chưa được sync, và bản đồ quan hệ liệt kê các skill mà không phải target nào cũng có. Mở nhiều terminal cùng lúc không còn làm hỏng các skill đã sao chép. [Tất cả các bản phát hành →](https://github.com/runkids/skillshare/releases)
 
 ## Vì sao dùng skillshare
 

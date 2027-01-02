@@ -129,16 +129,20 @@ Read ~/.config/herdr-app/AGENTS.md, then update only the installed skillshare mo
   exception: a pending or failed memory read leaves sync states and counts confirmed; skillshare
   before 0.24 has no memory list. Read errors stay visible beside the available data; the next
   refresh retries.
-  `check` and `check agents` run every 10 minutes. Git state comes from `git status` in the
-  source repository, because the CLI has no JSON for it.
-- The install dialog reads canonical names and repository-relative paths from
-  `skillshare install <source> --dry-run --json --kind skill` (`planned`), so its pick list
-  follows the CLI's discovery and ignore rules. Older CLIs without `planned` must be
-  upgraded on that machine before installing through the panel. Ambiguous names are refused.
-  A separate shallow clone is kept for `skillshare audit <path> --json`, so a block shows
-  findings before anything is written; "Install anyway" runs the install with `--force`.
-  Any non-zero install exit is shown as a failure, even when an older CLI omits `error`.
-  Preview, audit and install fetch separately; a moving upstream branch can change between them.
+  `check` and `check agents` run every 10 minutes. When a skill, agent or tracked repo check
+  reports an error, affected entries show `check failed` (with the error message) under Need a
+  look instead of In sync, and Overview reports the failed source checks. Git state comes from
+  `git status` in the source repository, because the CLI has no JSON for it.
+- The install dialog reads canonical names, repository-relative paths, and the resolved Git
+  `clone_url` and `branch` from `skillshare install <source> --dry-run --json --kind skill`
+  (`planned`), so its pick list follows the CLI's discovery and ignore rules without pre-cloning.
+  Older CLIs without `planned` must be upgraded on that machine before installing through the
+  panel. Ambiguous names are refused. During the audit step, a temporary shallow clone of that
+  resolved URL and branch is created for `skillshare audit <path> --json` (and removed when audit
+  finishes), so a block shows findings before anything is written; "Install anyway" runs the
+  install with `--force`. Any non-zero install exit is shown as a failure, even when an older CLI
+  omits `error`. Preview, audit and install fetch separately; a moving upstream branch can change
+  between them.
 - The panel's version is `mods/skillshare/version.js`, the skillshare release it shipped with.
   Once an hour while shown, the panel asks where `github.com/runkids/skillshare/releases/latest`
   lands (`curl`, on this computer) and offers the update when that release is newer. The update
