@@ -107,8 +107,8 @@ func recordedSource(entry *MetadataEntry, opts ParseOptions) (source *Source, re
 	if err != nil || repo.HasSubdir() || !repoURLsMatch(repo.CloneURL, entry.RepoURL) {
 		return source, false, nil
 	}
-	rebuilt, err := ParseSourceWithOptions(buildDiscoverySkillSource(repo, entry.Subdir), opts)
-	if err != nil || rebuilt.Subdir != entry.Subdir {
+	rebuilt, err := WithSubdir(repo, entry.Subdir, opts)
+	if err != nil {
 		return source, false, nil
 	}
 	return rebuilt, true, nil
