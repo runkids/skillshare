@@ -13,20 +13,45 @@ If you've been manually copying skills between AI CLIs:
 
 ### Step 1: Initialize skillshare
 
+Already initialized? Skip to Step 2. For a **new setup** with existing skills in `~/.codex/skills`, import from the directory, not the target name:
+
+```bash
+skillshare init -g --no-targets --no-skill --copy-from "$HOME/.codex/skills"
+skillshare init --discover --select codex -g
+```
+
+This imports the visible folders from that path without syncing and skips installing Skillshare’s own skill. The second command adds `universal`, Codex’s shared `~/.agents/skills` target. For other new setups, use:
+
 ```bash
 skillshare init
 ```
 
 ### Step 2: Collect existing skills
 
+Collect from configured targets only. For Codex, `collect universal` reads `~/.agents/skills`, not `~/.codex/skills`.
+
 ```bash
 # Collect from each AI CLI
 skillshare collect claude
 skillshare collect pi
-skillshare collect codex
+skillshare collect universal -g
 
 # Or collect from all at once
 skillshare collect --all
+```
+
+If you still need to import real skill directories from `~/.codex/skills` into an existing setup, register that folder temporarily. Choose an unused target name. If a target already points there, collect from its name instead and keep the target. Do not sync while the temporary target exists.
+
+```bash
+skillshare target add codex-legacy "$HOME/.codex/skills" -g &&
+  skillshare collect codex-legacy -g --dry-run
+```
+
+If the preview is not what you want, remove just the temporary target before any sync. Otherwise, collect without `--force` (same-named skills in the source are kept), then remove the temporary target:
+
+```bash
+skillshare collect codex-legacy -g --json &&
+  skillshare target remove codex-legacy -g
 ```
 
 ### Step 3: Handle duplicates

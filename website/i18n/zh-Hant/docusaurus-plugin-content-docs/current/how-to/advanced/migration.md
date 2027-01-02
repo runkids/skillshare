@@ -12,20 +12,45 @@ sidebar_position: 5
 
 ### 步驟 1：初始化 skillshare
 
+如果已經初始化，請直接看步驟 2。**首次設定**時，如果 `~/.codex/skills` 已有 Skill，請以目錄路徑匯入，不要使用 Target 名稱：
+
+```bash
+skillshare init -g --no-targets --no-skill --copy-from "$HOME/.codex/skills"
+skillshare init --discover --select codex -g
+```
+
+第一個指令匯入該路徑下非隱藏的資料夾，不執行同步，也不安裝 Skillshare 內建的 Skill。第二個指令會新增 `universal`，也就是 Codex 使用的共用目錄 `~/.agents/skills` 所對應的 Target。其他首次設定請執行：
+
 ```bash
 skillshare init
 ```
 
 ### 步驟 2：收集既有的 Skills
 
+只能從已設定的 Target 收集。對 Codex 來說，`collect universal` 讀取的是 `~/.agents/skills`，而不是 `~/.codex/skills`。
+
 ```bash
 # 從各個 AI CLI 收集
 skillshare collect claude
 skillshare collect pi
-skillshare collect codex
+skillshare collect universal -g
 
 # 或一次從所有 CLI 收集
 skillshare collect --all
+```
+
+如果仍需從 `~/.codex/skills` 將 Skill 的實際目錄匯入既有設定，請用未使用的 Target 名稱暫時註冊該資料夾。如果已有 Target 指向它，請直接用其名稱收集並保留該 Target。暫時的 Target 存在期間不要同步。
+
+```bash
+skillshare target add codex-legacy "$HOME/.codex/skills" -g &&
+  skillshare collect codex-legacy -g --dry-run
+```
+
+如果預覽不符預期，請在同步前僅移除暫時的 Target。否則請勿使用 `--force`，以保留 Source 中既有的同名 Skill；收集完成後再移除暫時的 Target：
+
+```bash
+skillshare collect codex-legacy -g --json &&
+  skillshare target remove codex-legacy -g
 ```
 
 ### 步驟 3：處理重複項目
