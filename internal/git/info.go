@@ -1107,7 +1107,7 @@ func MissingOriginBranch(dir string, pullErr error, opts install.ParseOptions) (
 	if !found {
 		return "", ""
 	}
-	local, err := GetCurrentBranch(dir)
+	local, err := ComparisonBranch(dir)
 	if err != nil {
 		return "", ""
 	}
@@ -1115,12 +1115,8 @@ func MissingOriginBranch(dir string, pullErr error, opts install.ParseOptions) (
 	if !ok || remote != "origin" || reported != branch {
 		return "", ""
 	}
-	url, err := GetRemoteURL(dir)
-	if err != nil {
-		return "", ""
-	}
 	ref := "refs/heads/" + branch
-	out, err := runRemoteLsRemote([]string{"--symref", "--", url, "HEAD", ref}, install.AuthEnvForURL(url, opts))
+	out, err := runRemoteLsRemote(dir, []string{"--symref", "--", "origin", "HEAD", ref}, AuthEnvForRepo(dir, opts))
 	if err != nil || strings.Contains(out, "\t"+ref+"\n") {
 		return "", ""
 	}
@@ -1155,7 +1151,7 @@ func GetRemoteHeadHashWithEnv(repoURL string, extraEnv []string) (string, error)
 // --symref only prints what git already asks the remote for, so it adds no
 // round trip.
 func GetRemoteHeadWithEnv(repoURL string, extraEnv []string) (hash, branch string, err error) {
-	out, err := runRemoteLsRemote([]string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
+	out, err := runRemoteLsRemote("", []string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
 	if err != nil {
 		return "", "", err
 	}
@@ -1203,7 +1199,7 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 		args = []string{"--", repoURL, "refs/heads/" + branch, "refs/tags/" + branch, "refs/tags/" + branch + "^{}"}
 	}
 
-	out, err := runRemoteLsRemote(args, extraEnv)
+	out, err := runRemoteLsRemote("", args, extraEnv)
 	if err != nil {
 		return "", err
 	}
@@ -1215,11 +1211,12 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 	return hash, err
 }
 
-func runRemoteLsRemote(args []string, extraEnv []string) (string, error) {
+func runRemoteLsRemote(dir string, args []string, extraEnv []string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), remoteHashTimeout)
 	defer cancel()
 
 	cmd := gitenv.CommandContext(ctx, append([]string{"ls-remote"}, args...)...)
+	cmd.Dir = dir
 	cmd.Env = append(cmd.Env,
 		"LC_ALL=C", // WrapGitError reads English
 		"GIT_TERMINAL_PROMPT=0",
