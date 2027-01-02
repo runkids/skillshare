@@ -80,13 +80,13 @@ All backups in ~/.local/share/skillshare/backups (56.3 KB total)
 ### 從最新的備份還原
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 ```
 
 ### 從特定的備份還原
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
 
 ### 預覽
@@ -95,16 +95,18 @@ skillshare restore claude --from 2026-01-19_10-00-00
 skillshare restore claude --dry-run
 ```
 
+如果 target 資料夾裡已經有檔案，不加 `--force` 時 `restore` 會停止。`--force` 會取代整個資料夾，因此備份之後新增的檔案會被刪除。請先加上 `--dry-run` 執行，看看會使用哪個備份。`symlink` 模式的 target 不需要 `--force`。
+
 ---
 
 ## 還原做了什麼
 
 ```mermaid
 flowchart TD
-    TITLE["skillshare restore claude"]
+    TITLE["skillshare restore claude --force"]
     S1["1. 尋找最新的備份"]
-    S2["2. 移除目前的 target"]
-    S3["3. 將備份複製到 target"]
+    S2["2. 在 target 旁邊準備副本"]
+    S3["3. 移開 target 並換上副本"]
     TITLE --> S1 --> S2 --> S3
 ```
 
@@ -147,7 +149,7 @@ git checkout -- deleted-skill/
 ### sync mode 設定錯誤
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 skillshare target claude --mode merge
 skillshare sync
 ```
@@ -156,7 +158,7 @@ skillshare sync
 
 ```bash
 skillshare backup --list
-skillshare restore claude --from <earlier-timestamp>
+skillshare restore claude --from <earlier-timestamp> --force
 ```
 
 ### 復原一個 agent
@@ -168,10 +170,10 @@ Agents 有自己的備份項目（`<target>-agents`），流程與 Skills 相同
 skillshare backup agents claude
 
 # 從最新的備份還原
-skillshare restore agents claude
+skillshare restore agents claude --force
 
 # 從特定時間戳記還原
-skillshare restore agents claude --from 2026-01-19_10-00-00
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
 ```
 
 在 Project mode 中，只有 agents 可以備份或還原 — `skillshare backup -p agents` 可以正常執行，但單純的 `skillshare backup -p` 會回傳錯誤。Project mode 的規則請參閱 [backup](/docs/reference/commands/backup#agent-backup)。

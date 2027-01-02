@@ -390,7 +390,7 @@ _skillshare() {
                         '1:scope:(agents)' \
                         '--from[Restore from timestamp]:timestamp:' \
                         '-f[Restore from timestamp]:timestamp:' \
-                        '--force[Overwrite without confirmation]' \
+                        '--force[Overwrite non-empty target directory]' \
                         '(-y --yes)'{-y,--yes}'[Restore a backup of another folder without asking]' \
                         '--all[Restore skills + agents]' \
                         '--dry-run[Preview changes]' \

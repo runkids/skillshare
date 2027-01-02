@@ -410,9 +410,11 @@ Nếu chuyển đổi gặp trục trặc:
 ### Restore từ backup
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` thay thế toàn bộ thư mục, nên các tệp được thêm sau khi backup sẽ bị xóa. Hãy chạy lệnh với `--dry-run` trước để kiểm tra.
 
 ### Bắt đầu lại từ đầu
 

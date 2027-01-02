@@ -7,11 +7,13 @@ sidebar_position: 3
 백업으로부터 target을 복원합니다.
 
 ```bash
-skillshare restore                                     # Interactive TUI (browse + restore)
-skillshare restore claude                              # Latest backup
-skillshare restore claude --from 2026-01-19_10-00-00   # Specific backup
-skillshare restore claude --dry-run                    # Preview
+skillshare restore                                            # Interactive TUI (browse + restore)
+skillshare restore claude --force                             # Latest backup
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # Specific backup
+skillshare restore claude --dry-run                           # Preview
 ```
+
+target 폴더에 이미 파일이 있으면 `--force`를 붙이지 않는 한 `restore`가 중단됩니다. `--force`는 폴더 전체를 교체하므로 백업 이후에 추가한 파일은 삭제됩니다. 먼저 `--dry-run`으로 실행해 어떤 백업이 사용되는지 확인하세요. `symlink` 모드의 target에는 `--force`가 필요 없습니다.
 
 ## 언제 사용하나요
 
@@ -29,7 +31,7 @@ TUI를 건너뛰고 일반 백업 목록을 보려면 `--no-tui`를 사용하세
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Find latest backup"]
     STAGE["2. Prepare a copy beside the target"]
     SWAP["3. Move the target aside and install the copy"]
@@ -46,7 +48,7 @@ flowchart TD
 | `--project, -p` | project mode 사용(`.skillshare/backups/`); **agent 전용** |
 | `--global, -g` | global mode 사용(skill의 기본값) |
 | `--from, -f <timestamp>` | 특정 백업에서 복원 |
-| `--force` | 확인 없이 덮어쓰기 |
+| `--force` | target 폴더의 내용을 교체합니다. 폴더가 비어 있지 않으면 필요합니다 |
 | `--yes, -y` | 다른 폴더에서 만든 백업을 확인 없이 복원([다른 폴더의 백업](#other-folder) 참고) |
 | `--dry-run, -n` | 변경 없이 미리보기(`--force` 불필요) |
 | `--no-tui` | 대화형 TUI 건너뛰고 백업 목록 표시 |
@@ -77,16 +79,13 @@ Next
 
 ```bash
 # Restore from latest backup
-skillshare restore claude
+skillshare restore claude --force
 
 # Restore from specific backup
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 
 # Preview restore
 skillshare restore claude --dry-run
-
-# Force restore (skip confirmation)
-skillshare restore claude --force
 ```
 
 ## 복원 후
@@ -94,8 +93,8 @@ skillshare restore claude --force
 `restore`는 target 디렉터리를 스냅샷의 내용으로 교체합니다. 백업에는 동기화된 skill로 연결되는 링크가 포함되지 않으므로([What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) 참고), 이를 다시 가져오려면 이후에 `sync`를 실행하세요.
 
 ```bash
-skillshare restore claude    # Restore local content from backup
-skillshare sync              # Recreate symlinks for synced skills
+skillshare restore claude --force  # Restore local content from backup
+skillshare sync                    # Recreate symlinks for synced skills
 ```
 
 복원된 로컬 파일은 일반 파일이며, 직접 만든 링크는 링크로 복원됩니다. target이 로컬 skill만 보유했던 경우 restore만으로 충분합니다.
@@ -128,16 +127,18 @@ skillshare restore claude --from 2026-01-19_10-00-00 --force
 sync가 잘못된 경우:
 
 ```bash
-skillshare restore claude  # Go back to pre-sync state
+skillshare restore claude --force  # Go back to pre-sync state
 ```
 
 ### 테스트
 
-이전 skill 버전을 테스트하기 위해 복원합니다.
+이전 skill 버전을 테스트하기 위해 복원합니다. 먼저 현재 상태를 백업하세요. `--force`는 이전 백업 이후에 추가한 파일을 삭제하며, `sync`만으로는 되돌릴 수 없습니다. `backup`이 저장할 내용을 찾지 못했다면 두 번째 복원은 건너뛰세요.
 
 ```bash
-skillshare restore claude --from 2026-01-15_10-00-00
+skillshare backup claude  # 출력된 타임스탬프를 기록
+skillshare restore claude --from 2026-01-15_10-00-00 --force
 # Test old skills...
+skillshare restore claude --from <new-timestamp> --force
 skillshare sync  # Return to current state
 ```
 
@@ -146,11 +147,11 @@ skillshare sync  # Return to current state
 Agent 복원은 skill 복원과 유사하게 동작하며, `backup agents`(및 `sync agents` 실행 전에 자동으로 실행되는 자동 백업)로 생성된 병렬 `<target>-agents` 백업 항목에 대해 작동합니다.
 
 ```bash
-skillshare restore agents claude                       # Latest agent backup for claude
-skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents claude -p                    # Project agents
-skillshare restore --all claude -p                     # Project agents only
-skillshare restore --all claude                        # Skills + agents in one shot
+skillshare restore agents claude --force               # Latest agent backup for claude
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
+skillshare restore agents claude -p --force            # Project agents
+skillshare restore --all claude -p --force             # Project agents only
+skillshare restore --all claude --force                # Skills + agents in one shot
 ```
 
 `--all -g`에서 skill과 agent 중 한쪽에 백업이 없으면 그쪽은 복원할 항목이 없다고 표시되고, 다른 쪽 복원은 그대로 실행됩니다. 예를 들어 동기화된 skill로 연결되는 링크만 있는 target에는 skill 백업이 없습니다. 둘 다 백업이 없을 때만 명령이 실패합니다.
