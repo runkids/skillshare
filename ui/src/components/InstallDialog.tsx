@@ -717,7 +717,7 @@ export default function InstallDialog({
               ) : (
                 <Library size={13} className="shrink-0" />
               )}
-              <span className="truncate font-mono">
+              <span dir="ltr" className="truncate font-mono">
                 {searchIn !== GITHUB && hubName ? `${hubName} · ${p.source}` : p.source}
               </span>
               {searchIn === GITHUB && p.owner && p.repo && (
@@ -1278,7 +1278,12 @@ export default function InstallDialog({
                       <span className="nm m w-[170px] shrink-0 truncate">{item.name}</span>
                       <span className="flex min-w-0 flex-1 flex-col text-[13px] text-ink-2">
                         {sharesName(item) && (
-                          <span className="font-mono [overflow-wrap:anywhere]">{item.path}</span>
+                          <span
+                            dir="ltr"
+                            className="font-mono [overflow-wrap:anywhere] rtl:text-right"
+                          >
+                            {item.path}
+                          </span>
                         )}
                         <span className="truncate">{item.description}</span>
                       </span>
@@ -1490,11 +1495,11 @@ function InstallsTo({ folder, skill }: { folder: string; skill: string | null })
     <>
       {parts.map((part, i) =>
         part === '\u241Fp' ? (
-          <code key={i} className="font-mono">
+          <code dir="ltr" key={i} className="font-mono">
             {folder ? `${folder}/${name}` : name}
           </code>
         ) : part === '\u241Fl' ? (
-          <code key={i} className="font-mono">
+          <code dir="ltr" key={i} className="font-mono">
             {linkPrefix(folder)}
             {name}
           </code>

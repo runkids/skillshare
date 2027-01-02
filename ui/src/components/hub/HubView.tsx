@@ -180,7 +180,12 @@ export default function HubView({ title, draftId, url, actions }: Props) {
                 {r.description && (
                   <span className="truncate text-[13px] text-ink-2">{r.description}</span>
                 )}
-                <span className="truncate font-mono text-[11.5px] text-ink-3">{r.source}</span>
+                <span
+                  dir="ltr"
+                  className="truncate font-mono text-[11.5px] text-ink-3 rtl:text-right"
+                >
+                  {r.source}
+                </span>
               </span>
               {/* Narrow: a second line under the name. */}
               <span className="order-last flex w-full items-center @md:order-none @md:w-[120px] @md:shrink-0">

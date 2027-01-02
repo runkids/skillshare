@@ -7,7 +7,7 @@ import Button from '../Button';
 import EmptyState from '../EmptyState';
 import Reveal from '../Reveal';
 import PasteDialog, { PasteText } from './PasteDialog';
-import { agentPrompt } from './memoryView';
+import { shownPrompt } from './memoryView';
 import { useDialogStep } from './useDialogStep';
 
 const STEPS = ['save', 'read', 'cleanup'] as const;
@@ -73,7 +73,7 @@ export default function TrialDialog({
   const prompt =
     step === 'done'
       ? ''
-      : agentPrompt(
+      : shownPrompt(
           t(`memory.trial.${step}.prompt`, {
             root: rootLabel || '<root>',
             file: file ?? '',

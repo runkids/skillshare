@@ -118,7 +118,9 @@ export default function RoamPlugins({
     data?.sources.filter((s) => matches(s.source) || (!focused && s.plugins.some(matches))) ?? [];
   const command = (value: string) => (
     <div className="flex items-center gap-2 rounded-[var(--r-ctl)] bg-sunken px-3 py-2">
-      <code className="min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">{value}</code>
+      <code dir="ltr" className="min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">
+        {value}
+      </code>
       <CopyButton title={t('common.copy')} value={value} />
     </div>
   );
@@ -387,7 +389,12 @@ export default function RoamPlugins({
                         }
                       >
                         <div className="space-y-2 pb-3 pl-8 pr-3">
-                          <code className="block break-all text-xs text-ink-2">{s.source}</code>
+                          <code
+                            dir="ltr"
+                            className="block break-all text-xs text-ink-2 rtl:text-right"
+                          >
+                            {s.source}
+                          </code>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
                             <Badge variant={s.state.kind === 'ready' ? 'success' : 'warning'}>
                               {s.state.kind === 'ready' ? t('plugins.roamReady') : s.state.kind}
@@ -510,7 +517,9 @@ export default function RoamPlugins({
           title={t('plugins.roamManage')}
           message={
             <div className="space-y-2">
-              <p className="break-all font-medium text-ink">{adopt.source}</p>
+              <p dir="ltr" className="break-all font-medium text-ink rtl:text-right">
+                {adopt.source}
+              </p>
               <p>{t('plugins.roamManageHelp', { count: adopt.count })}</p>
             </div>
           }

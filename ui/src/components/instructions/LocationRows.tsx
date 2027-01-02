@@ -96,7 +96,11 @@ export default function LocationRows({
                   <Folder size={15} className="text-ink-3" />
                 </span>
                 <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-                  <span className="truncate font-mono text-[13px] font-semibold" title={l.file}>
+                  <span
+                    dir="ltr"
+                    className="truncate font-mono text-[13px] font-semibold rtl:text-right"
+                    title={l.file}
+                  >
                     {path}
                   </span>
                   {text && (

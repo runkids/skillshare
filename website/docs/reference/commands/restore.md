@@ -8,11 +8,13 @@ description: Reference for skillshare restore, which restores a target from its 
 Restore a target from a backup.
 
 ```bash
-skillshare restore                                     # Interactive TUI (browse + restore)
-skillshare restore claude                              # Latest backup
-skillshare restore claude --from 2026-01-19_10-00-00   # Specific backup
-skillshare restore claude --dry-run                    # Preview
+skillshare restore                                            # Interactive TUI (browse + restore)
+skillshare restore claude --force                             # Latest backup
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # Specific backup
+skillshare restore claude --dry-run                           # Preview
 ```
+
+If the target folder already has files in it, `restore` stops unless you add `--force`. That replaces the whole folder, so files added after the backup are removed. Run the command with `--dry-run` first to see which backup it would use. A target in `symlink` mode does not need `--force`.
 
 ## When to Use
 
@@ -30,7 +32,7 @@ Use `--no-tui` to skip the TUI and show a plain backup list instead.
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Find latest backup"]
     STAGE["2. Prepare a copy beside the target"]
     SWAP["3. Move the target aside and install the copy"]
@@ -47,7 +49,7 @@ If the swap fails, restore tries to put the original back. If that fails too, th
 | `--project, -p` | Use project mode (`.skillshare/backups/`); **agents only** |
 | `--global, -g` | Use global mode (default for skills) |
 | `--from, -f <timestamp>` | Restore from specific backup |
-| `--force` | Overwrite without confirmation |
+| `--force` | Replace what is in the target folder. Required when it is not empty |
 | `--yes, -y` | Restore a backup made from another folder without asking (see [Backups From Another Folder](#other-folder)) |
 | `--dry-run, -n` | Preview without making changes; no `--force` needed |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
@@ -78,16 +80,13 @@ Next
 
 ```bash
 # Restore from latest backup
-skillshare restore claude
+skillshare restore claude --force
 
 # Restore from specific backup
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 
 # Preview restore
 skillshare restore claude --dry-run
-
-# Force restore (skip confirmation)
-skillshare restore claude --force
 ```
 
 ## After Restoring
@@ -95,8 +94,8 @@ skillshare restore claude --force
 `restore` replaces the target directory with the snapshot's contents. Backups leave out the links to synced skills (see [What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up)), so run `sync` afterwards to bring them back:
 
 ```bash
-skillshare restore claude    # Restore local content from backup
-skillshare sync              # Recreate symlinks for synced skills
+skillshare restore claude --force  # Restore local content from backup
+skillshare sync                    # Recreate symlinks for synced skills
 ```
 
 Restored local files are regular files, and links you made yourself come back as links. If the target only ever held local skills, the restore alone is enough.
@@ -129,16 +128,18 @@ In `merge` mode a synced skill is only a link, so the backup does not hold it: r
 If a sync went wrong:
 
 ```bash
-skillshare restore claude  # Go back to pre-sync state
+skillshare restore claude --force  # Go back to pre-sync state
 ```
 
 ### Testing
 
-Restore to test old skill versions:
+Restore to test old skill versions. Back up the current state first: `--force` removes files added after the old backup, and `sync` alone does not bring them back. If `backup` finds nothing to save, skip the second restore.
 
 ```bash
-skillshare restore claude --from 2026-01-15_10-00-00
+skillshare backup claude  # Note the timestamp it prints
+skillshare restore claude --from 2026-01-15_10-00-00 --force
 # Test old skills...
+skillshare restore claude --from <new-timestamp> --force
 skillshare sync  # Return to current state
 ```
 
@@ -147,11 +148,11 @@ skillshare sync  # Return to current state
 Agent restore mirrors skill restore but operates on the parallel `<target>-agents` backup entries created by `backup agents` (and the auto-backup that runs before `sync agents`):
 
 ```bash
-skillshare restore agents claude                       # Latest agent backup for claude
-skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents claude -p                    # Project agents
-skillshare restore --all claude -p                     # Project agents only
-skillshare restore --all claude                        # Skills + agents in one shot
+skillshare restore agents claude --force               # Latest agent backup for claude
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
+skillshare restore agents claude -p --force            # Project agents
+skillshare restore --all claude -p --force             # Project agents only
+skillshare restore --all claude --force                # Skills + agents in one shot
 ```
 
 With `--all -g`, skills or agents without a backup are reported as nothing to restore, and the other still runs. For example, a target that holds only links to synced skills has no skills backup. The command fails only when neither has one.

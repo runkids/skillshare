@@ -197,6 +197,7 @@ An unpacked plugin owns the skills and servers it wrote. Skills are marked in th
 - An update that adds a server, or changes what one runs or receives (its command, args, URL, `env`, headers or bearer token), stops until you confirm it. `unpack` adds the servers you select without asking, except one the plugin added since you last unpacked it, unless you name it with `--mcp`. In a terminal Skillshare asks; otherwise rerun with `--yes`. The confirmation applies to the commit shown, so a source that moved is refused.
 - Without a terminal, as in CI or a scheduled script, or with `--json`, Skillshare cannot ask. An `update` or `unpack` that needs the confirmation then exits non-zero and writes nothing for that plugin; `update --all` still updates the others. `skillshare plugin update --all --yes` accepts the changes without anyone seeing them, so list them first with `skillshare plugin update --all --dry-run`.
 - `skillshare uninstall`, `move`, per-skill `update` and the dashboard's SKILL.md editor refuse an unpacked skill and point back here. To drop one, change the selection with `unpack`.
+- `skillshare mcp remove` and the dashboard's MCP remove dialog refuse a server the bundle owns and point back here. To drop one, change the selection with `unpack`; `plugin remove` drops the bundle's skills and servers together.
 
 ### Audit {#unpack-audit}
 

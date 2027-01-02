@@ -306,7 +306,7 @@ export default function ProjectsPage() {
         })}
         message={
           <>
-            <p className="font-mono text-[13px]">
+            <p dir="ltr" className="font-mono text-[13px] rtl:text-right">
               {converting?.targets.join(', ')} → {shortenHome(converting?.root ?? '')}
             </p>
             <p>{t('projects.convert.keeps')}</p>

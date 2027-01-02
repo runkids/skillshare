@@ -75,7 +75,12 @@ export default function MCPPreview({ plan, onResolve, busy = false }: Props) {
             <header className="flex flex-wrap items-center gap-2 px-3 py-2 bg-paper text-sm">
               <AgentIcon target={file.target} />
               <span className="font-semibold">{file.target}</span>
-              <span className="font-mono text-xs text-pencil-light break-all">{file.path}</span>
+              <span
+                dir="ltr"
+                className="font-mono text-xs text-pencil-light break-all rtl:text-right"
+              >
+                {file.path}
+              </span>
               {file.offListFor ? (
                 <span className="text-xs text-pencil-light">
                   {t('sync.mcp.offList', { project: file.offListFor })}

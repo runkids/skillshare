@@ -10,7 +10,7 @@ import { useDraftClose } from '../../hooks/useDraftClose';
 import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
 import { Select } from '../Input';
-import { useT, plural } from '../../i18n';
+import { isolatedPath, useT, plural } from '../../i18n';
 import { useAppContext } from '../../context/AppContext';
 import AgentOptionsFields from './AgentOptionsFields';
 import PiSettingsFields from './PiSettingsFields';
@@ -325,7 +325,7 @@ function LoadsIn({
         <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
           {t('mcp.shared.usedBy')}
           {users.map((root) => (
-            <span key={root} className="ss-tag font-mono" title={root}>
+            <span dir="ltr" key={root} className="ss-tag font-mono" title={root}>
               {shortenHome(root)}
             </span>
           ))}
@@ -506,7 +506,7 @@ function ServerForm({
                     // Every folder is in the label, so search finds a shared server by any of them; the count stays visible when it is cut off.
                     ...copyFrom.map((c) => ({
                       value: copyKey(c),
-                      label: `${c.name} · ${c.roots.map(shortenHome).join(', ')}`,
+                      label: `${c.name} · ${c.roots.map((root) => isolatedPath(shortenHome(root))).join(', ')}`,
                       trailing:
                         c.roots.length > 1
                           ? t(plural('mcp.copy.projects', c.roots.length), {

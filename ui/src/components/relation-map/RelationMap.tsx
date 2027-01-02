@@ -65,6 +65,7 @@ import {
   entryOf,
   fate,
   fits,
+  forSource,
   groupDests,
   isFiltered,
   modeOf,
@@ -89,7 +90,7 @@ import { useDraftPreviews, useRelationMap } from './useRelationMap';
 
 /** The way relations from one source, kind or card light up, and which menu is open. */
 type Menu =
-  | { type: 'find'; kind: Kind; at: Anchor }
+  | { type: 'find'; kind: Kind; source?: Source; at: Anchor }
   | { type: 'group'; group: string; at: Anchor }
   | { type: 'repos'; at: Anchor }
   | { type: 'line'; edge: string; at: Anchor };
@@ -239,6 +240,10 @@ function LoadedMap({
   );
   usePressOutside(box, menu !== null, () => setMenu(null));
 
+  const act = picked ?? hover;
+  const source = act?.startsWith('s:') ? (act.slice(2) as Source) : undefined;
+  const view = useMemo(() => forSource(map, source), [map, source]);
+
   /* What each card stands for, and what reaches it. */
   const cards = useMemo(
     () =>
@@ -248,16 +253,16 @@ function LoadedMap({
           const out = solo?.group === g.id ? base.byId.get(solo.dest) : undefined;
           const who = out ? [out] : together;
           const got = Object.fromEntries(
-            KINDS.map((k) => [k, taken(map, who[0], k, draft).length]),
+            KINDS.map((k) => [k, taken(view, who[0], k, draft).length]),
           ) as Record<Kind, number>;
-          const reads = readsOf(map, who, draft);
+          const reads = readsOf(view, who, draft);
           return [
             g.id,
             { group: g, who, apart: out ? [] : apart, solo: !!out, got, reads },
           ] as const;
         }),
       ),
-    [groups, alone, draft, solo, base, map],
+    [groups, alone, draft, solo, base, view],
   );
   const label = (who: Dest[]) =>
     who.length > 1 ? t('relationMap.targets.other', { count: who.length }) : who[0].name;
@@ -271,7 +276,6 @@ function LoadedMap({
   const warnings = useOffWarnings(map, draft);
 
   /* What is lit. */
-  const act = picked ?? hover;
   const here = (e: Edge) => {
     if (!e.out || e.kind !== 'mcp') return true;
     const card = cards.get(e.to.slice(2))!;
@@ -291,6 +295,7 @@ function LoadedMap({
     };
     for (const e of shown) {
       if (e.from !== act && e.to !== act) continue;
+      if (source && !view.items[e.kind].length) continue;
       take(e);
       // A source lights what its kinds feed; a card lights the sources behind its kinds.
       if (act[0] === 's') shown.filter((x) => x.from === e.to).forEach(take);
@@ -321,7 +326,7 @@ function LoadedMap({
       nodes.add(`d:${from}`);
       nodes.add(`d:${to}`);
     }
-  const crowded = act?.[0] === 's' && layout.feeds[act.slice(2) as Source].length > 1;
+  const crowded = source && layout.feeds[source].length > 1;
   // An MCP server that could be connected shows its line only while a card on it is picked.
   const offered = (e: Edge) =>
     map.items.mcp.length > 0 &&
@@ -539,7 +544,7 @@ function LoadedMap({
   const chips = lines.flatMap(({ edge, card, shown }) => {
     if (!card || !shown || one || !isFiltered(edge.kind)) return [];
     const count = card.got[edge.kind];
-    const total = map.items[edge.kind].length;
+    const total = view.items[edge.kind].length;
     return count < total ? [{ edge, card, count, total }] : [];
   });
   const spots = chipSpots(chips.map((c) => c.edge));
@@ -582,7 +587,7 @@ function LoadedMap({
     if (f) text = fateText(f, kind, dest, direct, say);
     else if (kind === 'skill' && !skillsOn(dest, draft)) text = t('targets.skillsOff');
     else {
-      const total = map.items[kind].length;
+      const total = view.items[kind].length;
       text = isFiltered(kind)
         ? modeOf(dest, kind, draft) +
           (got[kind] < total
@@ -650,6 +655,7 @@ function LoadedMap({
     const to = mine && spread(map, kind, mine.key, draft);
     const y = layout.kindY[kind];
     const h = layout.kindH[kind];
+    const count = view.items[kind].length;
     const none = map.items[kind].length === 0;
     const opacity = dim(id);
     return (
@@ -689,9 +695,7 @@ function LoadedMap({
                       ? t('relationMap.reachOf', { to: to.to, of: to.of })
                       : t('relationMap.reach', { to: to.to })
                   }`
-                : t(plural('relationMap.items', map.items[kind].length), {
-                    count: map.items[kind].length,
-                  })}
+                : t(plural('relationMap.items', count), { count })}
             </small>
           </span>
         </button>
@@ -704,7 +708,7 @@ function LoadedMap({
             onClick={clear}
           />
         ) : (
-          map.items[kind].length > 0 && (
+          count > 0 && (
             <IconButton
               className="side"
               style={pct(opacity)}
@@ -714,6 +718,7 @@ function LoadedMap({
               onClick={() =>
                 openMenu({
                   type: 'find',
+                  source,
                   kind,
                   at: anchor(MAP.kind.x + 150, y, y + h, 300),
                 })
@@ -767,7 +772,7 @@ function LoadedMap({
     const gets = KINDS.flatMap((k) => {
       if (k === 'skill' && first.targets.length > 0 && !skillsOn(first, draft))
         return [t('targets.skillsOff')];
-      const all = map.items[k].length;
+      const all = view.items[k].length;
       // A filter that stops all of a kind is worth saying; a kind that never goes there is not.
       const held = isFiltered(k) && got[k] < all && fits(map, k, first);
       if (got[k] === 0 && !held) return [];
@@ -913,6 +918,9 @@ function LoadedMap({
     );
   };
 
+  // The finder can stay open after picking an item replaces the source selection.
+  const findSource = menu?.type === 'find' ? menu.source : undefined;
+  const findMap = useMemo(() => forSource(map, findSource), [map, findSource]);
   const menuLine = menu?.type === 'line' ? layout.edges.find((e) => e.id === menu.edge) : undefined;
   const menuCard = menuLine && cards.get(menuLine.to.slice(2));
   const menuGroup = menu?.type === 'group' ? cards.get(menu.group) : undefined;
@@ -1054,7 +1062,7 @@ function LoadedMap({
           <FindMenu
             key={menu.kind}
             at={menu.at}
-            map={map}
+            map={findMap}
             kind={menu.kind}
             one={one?.kind === menu.kind ? one.key : null}
             draft={draft}
@@ -1083,6 +1091,7 @@ function LoadedMap({
             key={menu.edge}
             at={menu.at}
             map={map}
+            view={view}
             kind={menuLine.kind}
             who={menuCard.who}
             where={label(menuCard.who)}

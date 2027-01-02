@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import type { MemoryHandoff } from '../../api/memory';
 import { useAppContext } from '../../context/AppContext';
-import { formatRelativeTime, useI18n, useT } from '../../i18n';
+import { isolatedPath, formatRelativeTime, useI18n, useT } from '../../i18n';
 import { fileName, shortenHome } from '../../lib/paths';
 import { invalidate } from '../../lib/queryEvents';
 import Button from '../Button';
@@ -67,7 +67,7 @@ export default function MemoryHandoffs({
   /** Two projects whose folders have one name are told apart by their paths. */
   const projectName = ({ project = '' }: MemoryHandoff) =>
     folders.filter((name) => name === fileName(project)).length > 1
-      ? shortenHome(project)
+      ? isolatedPath(shortenHome(project))
       : fileName(project);
   const place = (handoff: MemoryHandoff) =>
     isProjectMode ? '' : handoff.project ? projectName(handoff) : t('app.global');
@@ -179,7 +179,9 @@ export default function MemoryHandoffs({
                 {(file) => (
                   <div className="ss-r !min-h-[56px]">
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="nm m truncate">{fileName(file.path)}</span>
+                      <span dir="ltr" className="nm m truncate rtl:text-right">
+                        {fileName(file.path)}
+                      </span>
                       <span className="text-[12.5px] text-ink-2" title={file.error}>
                         {t('memory.handoff.invalid')}
                       </span>

@@ -964,6 +964,16 @@ skillshare mcp remove docs --keep-files
 只有你移除它的那个作用范围会改变。停止管理某个 global server，不会影响项目中同名的
 server，反之亦然。若要重新管理某个条目，请 import 它。
 
+## 已解包 plugin 的 server {#unpacked-plugin-servers}
+
+被[已解包的 plugin](../commands/plugin.md#unpack-ownership) 拥有的 server 在其 bundle 仍列于 `bundles:` 时不能用 `mcp remove` 移除，因为下一次 `skillshare plugin update` 会把它写回来。`--force` 不能绕过这一限制，仪表盘的移除对话框也同样拒绝。命令会如下失败：
+
+```text
+MCP server "docs" comes from unpacked plugin bundle "demo" and cannot be removed; deselect it from the bundle with: skillshare plugin unpack <source> --name demo --skills <the skills to keep> --mcp <the servers to keep>
+```
+
+要移除该 server，请用 `plugin unpack` 更改 bundle 的选择（移除整个 bundle 则用 `plugin remove`）。没有 bundle 拥有的 server 仍按原方式移除。
+
 ## Skillshare 未管理的 server {#unmanaged-servers}
 
 仪表盘会读取当前作用范围以及 `mcp.projects` 下每个文件夹的 Agent 配置文件，

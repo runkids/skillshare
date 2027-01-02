@@ -935,6 +935,16 @@ Agent 檔案不會有任何變動。從此之後，這些項目就歸你管理�
 只有你移除它的那個範圍會變動。停止管理某個 global server，不影響 project 中同名的
 server，反之亦然。若要重新管理某個項目，請匯入它。
 
+## 已解開 plugin 的 server {#unpacked-plugin-servers}
+
+由[已解開的 plugin](../commands/plugin.md#unpack-ownership) 擁有的 server，在其 bundle 仍列於 `bundles:` 時不能用 `mcp remove` 移除，因為下一次 `skillshare plugin update` 會把它寫回來。`--force` 無法繞過這項限制，dashboard 的移除對話框也同樣拒絕。命令會如下失敗：
+
+```text
+MCP server "docs" comes from unpacked plugin bundle "demo" and cannot be removed; deselect it from the bundle with: skillshare plugin unpack <source> --name demo --skills <the skills to keep> --mcp <the servers to keep>
+```
+
+要移除該 server，請用 `plugin unpack` 變更 bundle 的選擇（移除整個 bundle 則用 `plugin remove`）。沒有 bundle 擁有的 server 仍依原方式移除。
+
 ## Skillshare 未管理的 servers {#unmanaged-servers}
 
 dashboard 會讀取目前範圍的 Agent 設定檔，以及 `mcp.projects` 底下每個資料夾的設定檔，

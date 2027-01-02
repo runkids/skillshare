@@ -94,7 +94,12 @@ export default function BrokenGuidanceDialog({
           {t(`memory.broken.${known ? detail : 'unreadable'}.how`, values)}
         </p>
         {file.file && !edited && (
-          <p className="font-mono text-[12px] text-ink-3 [overflow-wrap:anywhere]">{file.file}</p>
+          <p
+            dir="ltr"
+            className="font-mono text-[12px] text-ink-3 [overflow-wrap:anywhere] rtl:text-right"
+          >
+            {file.file}
+          </p>
         )}
       </div>
       {edited && (

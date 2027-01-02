@@ -580,18 +580,20 @@ Backups
 Restore targets from backup.
 
 ```bash
-skillshare restore claude                              # Latest backup
-skillshare restore claude --from 2026-01-19_10-00-00   # Specific backup
-skillshare restore claude --dry-run                    # Preview
+skillshare restore claude --force                             # Latest backup
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # Specific backup
+skillshare restore claude --dry-run                           # Preview
 ```
+
+`--force` replaces the whole folder, so files added after the backup are removed. Run the command with `--dry-run` first to check.
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
 
 ---

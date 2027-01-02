@@ -46,7 +46,9 @@ export function applyDraftChange<T extends TargetFields>(
 }
 
 const Mono = ({ children }: { children: ReactNode }) => (
-  <span className="font-mono">{children}</span>
+  <bdi dir="ltr" className="font-mono">
+    {children}
+  </bdi>
 );
 
 /** Reports a save: the sync it ran when files moved, else a plain saved toast. */
@@ -218,14 +220,15 @@ export function EditTargetDialog({
     <DialogFrame
       title={t('extras.edit.targetTitle')}
       subtitle={
-        <>
+        // One piece, so the arrow still points at the folder in a right-to-left page.
+        <bdi dir="ltr">
           <Mono>{bareExtraName(extra)}</Mono> →{' '}
           <Mono>
             {project
               ? projectDest(project, original, single ? target.as || extra.file : undefined)
               : shortenHome(target.path)}
           </Mono>
-        </>
+        </bdi>
       }
       saving={saving}
       canSave={canSave}
@@ -237,7 +240,7 @@ export function EditTargetDialog({
         <span className="mt-[27px]">{markFor(project ? '' : trimmed)}</span>
         <div className="ss-fld min-w-0 flex-1">
           <label htmlFor="edit-target-path">{t('extras.modal.colPath')}</label>
-          <span className={`ss-inp ${outside ? 'err' : ''}`}>
+          <span dir="ltr" className={`ss-inp ${outside ? 'err' : ''}`}>
             {project && (
               <span className="shrink-0 font-mono text-[13px] text-ink-3">{project}/</span>
             )}
@@ -503,6 +506,7 @@ export function EditExtraDialog({
           {custom ? (
             <span className="ss-inp">
               <input
+                dir={source ? 'ltr' : undefined}
                 className="font-mono"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
@@ -512,7 +516,9 @@ export function EditExtraDialog({
               />
             </span>
           ) : (
-            <span className="hp truncate font-mono">{sharedPath}</span>
+            <span dir="ltr" className="hp truncate font-mono rtl:text-right">
+              {sharedPath}
+            </span>
           )}
           {sourceChanged && (
             <span className="hp font-mono">

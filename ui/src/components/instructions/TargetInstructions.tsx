@@ -245,6 +245,7 @@ function useSetupForm(data: Data, onDone?: () => void) {
         </label>
         <Input
           id={id}
+          dir="ltr"
           value={path}
           onChange={(e) => setPath(e.target.value)}
           placeholder={example}
@@ -430,7 +431,11 @@ function Editor({ data }: { data: Data }) {
 
       {/* The page header shows the target's own file; another tool's file (picked on universal's page) names itself here. */}
       {data.rider_of && (
-        <span className="min-w-0 truncate font-mono text-[14px] font-semibold" title={path}>
+        <span
+          dir="ltr"
+          className="min-w-0 truncate font-mono text-[14px] font-semibold rtl:text-right"
+          title={path}
+        >
           {shortenHome(path)}
         </span>
       )}

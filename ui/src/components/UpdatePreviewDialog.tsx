@@ -227,7 +227,8 @@ function RepoChangeList({
           {data.files.map((f) => (
             <div key={f.path} className="ss-r !min-h-0 gap-3 py-2">
               <span
-                className="flex-1 min-w-0 font-mono text-[12.5px] text-ink truncate"
+                dir="ltr"
+                className="flex-1 min-w-0 font-mono text-[12.5px] text-ink truncate rtl:text-right"
                 title={f.path}
               >
                 {f.path}

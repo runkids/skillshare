@@ -2,6 +2,9 @@ package audit
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -355,5 +358,86 @@ func TestToSARIF_SuppressesAcceptedFinding(t *testing.T) {
 	got := log.Runs[0].Results
 	if len(got) != 2 || len(got[0].Suppressions) != 1 || got[0].Suppressions[0].Kind != "external" || got[1].Suppressions != nil {
 		t.Fatalf("suppressions = %+v", got)
+	}
+}
+
+// SARIF artifact URIs name files from the top of the git repository the scan
+// is in, as GitHub Code Scanning expects, instead of the path inside each
+// skill folder (#1829). A file target names the file itself; a result outside
+// the repository keeps the path inside its skill folder.
+func TestToSARIF_URIRelativeToRepositoryRoot(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	one := filepath.Join(root, "skills", "one")
+	two := filepath.Join(root, "skills", "two")
+	agentDir := filepath.Join(root, "agents", "demo")
+	for _, dir := range []string{one, two, agentDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	agentFile := filepath.Join(agentDir, "dirty.md")
+	if err := os.WriteFile(agentFile, []byte("# dirty"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	results := []*Result{
+		{SkillName: "one", ScanTarget: one, Findings: []Finding{
+			{Severity: SeverityHigh, Pattern: "p", Message: "m", File: "SKILL.md", Line: 3},
+			{Severity: SeverityHigh, Pattern: "p", Message: "m", File: "docs/run #1.md", Line: 1},
+			{Severity: SeverityHigh, Pattern: "p", Message: "m", File: ".", Line: 0},
+		}},
+		{SkillName: "two", ScanTarget: two, Findings: []Finding{
+			{Severity: SeverityHigh, Pattern: "p", Message: "m", File: "SKILL.md", Line: 7},
+		}},
+		{SkillName: "dirty.md", Kind: "agent", ScanTarget: agentFile, Findings: []Finding{
+			{Severity: SeverityHigh, Pattern: "p", Message: "m", File: "dirty.md", Line: 2},
+		}},
+		{SkillName: "outside", ScanTarget: t.TempDir(), Findings: []Finding{
+			{Severity: SeverityHigh, Pattern: "p", Message: "m", File: "SKILL.md", Line: 1},
+		}},
+		{SkillName: CrossSkillResultName, Findings: []Finding{
+			{Severity: SeverityHigh, Pattern: "p", Message: "m", File: ".", Line: 0},
+		}},
+	}
+
+	log := ToSARIF(results, SARIFOptions{RepoRoot: root})
+	var got []string
+	for _, r := range log.Runs[0].Results {
+		got = append(got, r.Locations[0].PhysicalLocation.ArtifactLocation.URI)
+	}
+	want := []string{
+		"skills/one/SKILL.md",
+		"skills/one/docs/run%20%231.md",
+		"skills/one",
+		"skills/two/SKILL.md",
+		"agents/demo/dirty.md",
+		"SKILL.md",
+		".",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("URIs = %q\nwant     %q", got, want)
+	}
+}
+
+// A SARIF artifact URI is a URI: spaces, '#' and '%' are percent-encoded even
+// when the files are not in a repository.
+func TestToSARIF_PercentEncodesURIPath(t *testing.T) {
+	t.Parallel()
+
+	log := ToSARIF([]*Result{{SkillName: "s", Findings: []Finding{
+		{Severity: SeverityHigh, Pattern: "p", File: "run #1.md", Line: 1},
+		{Severity: SeverityHigh, Pattern: "p", File: "sub/100%.md", Line: 1},
+		{Severity: SeverityHigh, Pattern: "p", File: "café.md", Line: 1},
+	}}}, SARIFOptions{})
+
+	var got []string
+	for _, r := range log.Runs[0].Results {
+		got = append(got, r.Locations[0].PhysicalLocation.ArtifactLocation.URI)
+	}
+	want := []string{"run%20%231.md", "sub/100%25.md", "caf%C3%A9.md"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("URIs = %q\nwant     %q", got, want)
 	}
 }

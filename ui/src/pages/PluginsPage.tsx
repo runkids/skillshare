@@ -874,7 +874,7 @@ export default function PluginsPage() {
                         <span className="nm m truncate" title={s.source}>
                           {roamSourceText(s).title}
                         </span>
-                        <span className="truncate text-xs text-ink-3">
+                        <span dir="auto" className="truncate text-xs text-ink-3 rtl:text-right">
                           {roamSourceText(s).detail}
                         </span>
                       </span>

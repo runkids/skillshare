@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -490,7 +491,34 @@ func (c LocalChange) Staged() bool { return c.Code[0] != ' ' && c.Code[0] != '?'
 
 // LocalChanges lists the uncommitted paths in repoPath, untracked files one by one.
 func LocalChanges(repoPath string) ([]LocalChange, error) {
-	cmd := gitenv.Command("status", "--porcelain", "-z", "-uall", "--no-renames")
+	return localChanges(repoPath, true)
+}
+
+// ChangesForUpdate leaves untracked per-machine rules in place during a pull.
+// Unlike an update, uninstall must still see those files before deleting a repo.
+// Set listFiles to list each file in an untracked directory instead of its name.
+func ChangesForUpdate(repoPath string, listFiles bool) (changes []LocalChange, overrides []string, err error) {
+	changes, err = localChanges(repoPath, listFiles)
+	changes = slices.DeleteFunc(changes, func(c LocalChange) bool {
+		if c.Code != "??" || (c.Path != ".skillignore.local" && c.Path != ".agentignore.local") {
+			return false
+		}
+		info, err := os.Lstat(filepath.Join(repoPath, c.Path))
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		overrides = append(overrides, c.Path)
+		return true
+	})
+	return changes, overrides, err
+}
+
+func localChanges(repoPath string, listFiles bool) ([]LocalChange, error) {
+	untracked := "-unormal"
+	if listFiles {
+		untracked = "-uall"
+	}
+	cmd := gitenv.Command("status", "--porcelain", "-z", untracked, "--no-renames")
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -547,7 +575,7 @@ var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
 // that are not the files of that commit. ErrUnpushed means they all are, but the
 // branch had commits of its own. It drops what is staged, so it must never run
 // in a checkout the user works in.
-func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
+func AdoptUpstream(candidatePath string, overrides, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
 	run := func(args ...string) (string, error) {
 		cmd := gitenv.Command(args...)
 		cmd.Dir = candidatePath
@@ -589,6 +617,11 @@ func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(stri
 		return nil, nil, err
 	}
 	for _, c := range changes {
+		// The index now describes upstream. A tracked edit deleted upstream
+		// now looks untracked too; keep it unless it was an override before.
+		if c.Code == "??" && slices.Contains(overrides, c.Path) {
+			continue
+		}
 		differing = append(differing, c.Path)
 	}
 	switch {
@@ -623,6 +656,28 @@ func IsRepo(dir string) bool {
 	cmd := gitenv.Command("rev-parse", "--git-dir")
 	cmd.Dir = dir
 	return cmd.Run() == nil
+}
+
+// TopLevel returns the top of the working tree that dir is in, the path paths
+// from the repository root are relative to. ok is false when dir is not in a
+// git work tree or git is unavailable. A linked worktree reports its own top.
+func TopLevel(dir string) (top string, ok bool) {
+	cmd := gitenv.Command("rev-parse", "--show-toplevel")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return "", false
+	}
+	top = strings.TrimRight(strings.TrimSpace(string(out)), `\/`)
+	// A repository at a Windows drive root reports "C:/": keep the separator,
+	// since "C:" alone names the drive's current folder, not its root.
+	if len(top) == 2 && top[1] == ':' {
+		top += string(os.PathSeparator)
+	}
+	if top == "" {
+		return "", false
+	}
+	return top, true
 }
 
 // IsInstalled reports whether the git executable is available on PATH. Every
@@ -834,6 +889,19 @@ var ErrMergeFailed = errors.New("merging remote history failed")
 // which would overwrite or corrupt machine-local configuration at root scope.
 var ErrRemoteTracksConfig = errors.New("remote tracks config.yaml")
 
+// CheckLocalOverrides reports a machine-local file that the incoming revision
+// would put under version control. Git must not replace the user's copy.
+func CheckLocalOverrides(dir, revision string, paths []string) error {
+	for _, path := range paths {
+		has := gitenv.Command("cat-file", "-e", revision+":./"+path)
+		has.Dir = dir
+		if has.Run() == nil {
+			return fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, revision)
+		}
+	}
+	return nil
+}
+
 // FirstPull attaches a branch without upstream tracking to origin's default
 // branch. Local content is kept by merging the remote history (it may be
 // unrelated); with force, or with nothing local, the branch is reset to the
@@ -864,12 +932,8 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	}
 	// No status shows these. A reset replaces them without asking, and a merge does
 	// so with the ones .gitignore names.
-	for _, path := range listOverrides(dir, "--others") {
-		has := gitenv.Command("cat-file", "-e", remote+":./"+path)
-		has.Dir = dir
-		if has.Run() == nil {
-			return nil, fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, remote)
-		}
+	if err := CheckLocalOverrides(dir, remote, listOverrides(dir, "--others")); err != nil {
+		return nil, err
 	}
 	if hasLocal && !force {
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)
@@ -1100,6 +1164,60 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	return n, nil
 }
 
+// RequireFullCloneBranch makes a standard full clone's fetch require the
+// tracked branch, just as a single-branch clone's fetch already does. Without
+// it, a fetch can succeed after the branch is deleted and a forced update
+// can reset to an obsolete remote-tracking ref. Only the candidate is changed.
+func RequireFullCloneBranch(c *install.GitUpdateCandidate) error {
+	specs, err := gitenv.Command("-C", c.Path, "config", "--get-all", "remote.origin.fetch").Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil // no configured origin refspec
+		}
+		return err
+	}
+	if strings.TrimSpace(string(specs)) != "+refs/heads/*:refs/remotes/origin/*" {
+		return nil // leave custom fetch policies unchanged
+	}
+	local, err := ComparisonBranch(c.Path)
+	if err != nil {
+		return err
+	}
+	remote, branch, ok := upstreamRef(c.Path, local)
+	if !ok || remote != "origin" {
+		return nil
+	}
+	ref := "+refs/heads/" + branch + ":refs/remotes/origin/" + branch
+	return gitenv.Command("-C", c.Path, "config", "--add", "remote.origin.fetch", ref).Run()
+}
+
+// MissingOriginBranch checks a failed pull against origin before suggesting
+// its current default. A healthy pull and unrelated failures do no extra I/O.
+func MissingOriginBranch(dir string, pullErr error, opts install.ParseOptions) (missing, currentDefault string) {
+	_, reported, found := strings.Cut(pullErr.Error(), "couldn't find remote ref refs/heads/")
+	if !found {
+		return "", ""
+	}
+	local, err := ComparisonBranch(dir)
+	if err != nil {
+		return "", ""
+	}
+	remote, branch, ok := upstreamRef(dir, local)
+	if !ok || remote != "origin" || reported != branch {
+		return "", ""
+	}
+	ref := "refs/heads/" + branch
+	out, err := runRemoteLsRemote(dir, []string{"--symref", "--", "origin", "HEAD", ref}, AuthEnvForRepo(dir, opts))
+	if err != nil || strings.Contains(out, "\t"+ref+"\n") {
+		return "", ""
+	}
+	if head := remoteHeadBranch(out); head != "" && head != branch {
+		return branch, head
+	}
+	return "", ""
+}
+
 // GetRemoteHeadHash returns the HEAD hash of a remote repo without cloning
 func GetRemoteHeadHash(repoURL string) (string, error) {
 	return GetRemoteHeadHashWithEnv(repoURL, nil)
@@ -1125,7 +1243,7 @@ func GetRemoteHeadHashWithEnv(repoURL string, extraEnv []string) (string, error)
 // --symref only prints what git already asks the remote for, so it adds no
 // round trip.
 func GetRemoteHeadWithEnv(repoURL string, extraEnv []string) (hash, branch string, err error) {
-	out, err := runRemoteLsRemote([]string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
+	out, err := runRemoteLsRemote("", []string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
 	if err != nil {
 		return "", "", err
 	}
@@ -1173,7 +1291,7 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 		args = []string{"--", repoURL, "refs/heads/" + branch, "refs/tags/" + branch, "refs/tags/" + branch + "^{}"}
 	}
 
-	out, err := runRemoteLsRemote(args, extraEnv)
+	out, err := runRemoteLsRemote("", args, extraEnv)
 	if err != nil {
 		return "", err
 	}
@@ -1185,11 +1303,12 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 	return hash, err
 }
 
-func runRemoteLsRemote(args []string, extraEnv []string) (string, error) {
+func runRemoteLsRemote(dir string, args []string, extraEnv []string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), remoteHashTimeout)
 	defer cancel()
 
 	cmd := gitenv.CommandContext(ctx, append([]string{"ls-remote"}, args...)...)
+	cmd.Dir = dir
 	cmd.Env = append(cmd.Env,
 		"LC_ALL=C", // WrapGitError reads English
 		"GIT_TERMINAL_PROMPT=0",

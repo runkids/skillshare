@@ -562,18 +562,20 @@ Backups
 Backup으로부터 target을 복원합니다.
 
 ```bash
-skillshare restore claude                              # 최신 backup
-skillshare restore claude --from 2026-01-19_10-00-00   # 특정 backup
-skillshare restore claude --dry-run                    # 미리보기
+skillshare restore claude --force                             # 최신 backup
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # 특정 backup
+skillshare restore claude --dry-run                           # 미리보기
 ```
+
+`--force`는 폴더 전체를 교체하므로 백업 이후에 추가한 파일은 삭제됩니다. 먼저 `--dry-run`으로 실행해 확인하세요.
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
 
 ---

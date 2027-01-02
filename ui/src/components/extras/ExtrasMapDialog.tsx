@@ -289,14 +289,21 @@ export default function ExtrasMapDialog({
             className={`s text-[11.5px] leading-[17px] ${gone ? 'text-bad' : 'text-ink-3'} ${item.side === 'target' ? 'font-mono' : ''}`}
             style={{ left: nameX, right: 12, top: h / 2 + 1 - up }}
           >
-            <span className="block truncate">
+            <span
+              dir={item.side === 'extra' || (more > 0 && !two) ? undefined : 'ltr'}
+              className="block truncate rtl:text-right"
+            >
               {item.side === 'extra'
                 ? files(item)
                 : more > 0 && !two
                   ? t(plural('extras.map.more', more), { path, count: more })
                   : path}
             </span>
-            {two && <span className="block truncate">{link?.paths[1]}</span>}
+            {two && (
+              <span dir="ltr" className="block truncate rtl:text-right">
+                {link?.paths[1]}
+              </span>
+            )}
           </span>
         )}
         {box.main && (

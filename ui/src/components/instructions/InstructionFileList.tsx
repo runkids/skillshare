@@ -77,7 +77,10 @@ export default function InstructionFileList({
                 >
                   {item.label}
                 </span>
-                <span className="truncate font-mono text-[11px] text-ink-3">
+                <span
+                  dir="ltr"
+                  className="truncate font-mono text-[11px] text-ink-3 rtl:text-right"
+                >
                   {item.path.split(/[\\/]/).pop()}
                 </span>
               </span>

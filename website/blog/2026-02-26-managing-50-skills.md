@@ -128,7 +128,7 @@ skillshare backup
 Backups are stored in `~/.local/share/skillshare/backups/` with timestamps. To restore a specific target:
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 ```
 
 ## Key Takeaways

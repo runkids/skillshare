@@ -109,7 +109,11 @@ export default function FileBackups() {
                 >
                   <AgentTile target={f.target} iconSize={16} fallback={<FileText size={15} />} />
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
-                    <span className="truncate font-mono text-[13px] font-semibold" title={f.path}>
+                    <span
+                      dir="ltr"
+                      className="truncate font-mono text-[13px] font-semibold rtl:text-right"
+                      title={f.path}
+                    >
                       {fileLabel(f.path)}
                     </span>
                     <span className="truncate text-xs text-ink-3">{ownerLine(f)}</span>
@@ -282,7 +286,11 @@ function Versions({
     <div className="ss-list">
       <div className="ss-gh !min-h-[52px]">
         <span className="flex min-w-0 flex-1 flex-col gap-px">
-          <span className="truncate font-mono font-semibold" title={file.path}>
+          <span
+            dir="ltr"
+            className="truncate font-mono font-semibold rtl:text-right"
+            title={file.path}
+          >
             {fileLabel(file.path)}
           </span>
           <span className="text-xs text-ink-3">

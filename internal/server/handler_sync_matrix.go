@@ -40,6 +40,17 @@ func syncMatrixReason(status, reason string) (string, map[string]string) {
 	}
 }
 
+// newSkillSyncMatrixEntry is newSyncMatrixEntry for a skill row: a classification
+// that carries its own ReasonCode (a target_naming skip) keeps it.
+func newSkillSyncMatrixEntry(skill, target, status, reason, reasonCode string) syncMatrixEntry {
+	entry := newSyncMatrixEntry(skill, target, status, reason, "")
+	if reasonCode != "" {
+		entry.ReasonCode = reasonCode
+		entry.ReasonParams = nil
+	}
+	return entry
+}
+
 // agentFilterName is the name agent filter patterns match against, mirroring ssync.FilterAgents.
 func agentFilterName(flatName string) string {
 	return strings.TrimSuffix(flatName, ".md")
@@ -110,7 +121,7 @@ func (s *Server) handleSyncMatrix(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, skill := range skills {
 				row := classified[skill.RelPath]
-				entries = append(entries, newSyncMatrixEntry(skill.FlatName, name, row.Status, row.Reason, ""))
+				entries = append(entries, newSkillSyncMatrixEntry(skill.FlatName, name, row.Status, row.Reason, row.ReasonCode))
 			}
 		}
 		// Agents — resolve path from user config or builtin defaults
@@ -193,7 +204,7 @@ func (s *Server) handleSyncMatrixPreview(w http.ResponseWriter, r *http.Request)
 	}
 	for _, skill := range skills {
 		row := classified[skill.RelPath]
-		entries = append(entries, newSyncMatrixEntry(skill.FlatName, body.Target, row.Status, row.Reason, ""))
+		entries = append(entries, newSkillSyncMatrixEntry(skill.FlatName, body.Target, row.Status, row.Reason, row.ReasonCode))
 	}
 
 	// Agents — resolve path from config or builtin defaults

@@ -5154,6 +5154,7 @@
   "plugins.note.noLocalBinding": "移除声明。未绑定本机安装。",
   "sync.skipped.openCodeTools": "OpenCode 要求 tools 字段使用映射。请检查 Agent 文件。",
   "sync.skipped.ambiguousVariant": "代理变体不明确；请用 include/exclude 或目标覆盖选择一个。",
+  "sync.skipped.naming": "因该目标的命名规则被跳过：SKILL.md 的名称不合规则，或与文件夹名称不同。改为 flat 命名即可保留。",
   "dashboard.trackedRepos.variantCount": "{count} 个变体",
   "plugins.importRetained": "共享安装配方已更改；已保留本机导入",
   "plugins.error.importRecipeMismatch": "原生插件与声明的安装配方不匹配",

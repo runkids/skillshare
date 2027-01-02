@@ -192,7 +192,11 @@ function SharedFileCard({ file, fileLinks }: { file: SharedInstructionsFile; fil
               })}
             </span>
           </span>
-          <span className="truncate font-mono text-[12px] text-ink-3" title={file.path}>
+          <span
+            dir="ltr"
+            className="truncate font-mono text-[12px] text-ink-3 rtl:text-right"
+            title={file.path}
+          >
             {projectSourcePath(file.path)}
           </span>
         </span>

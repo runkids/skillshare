@@ -248,7 +248,11 @@ export default function SkillTree({
             {folder?.repo && !link && <span className="ss-tag shrink-0">tracked</span>}
             {link && skills.length === 0 && (
               <>
-                <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={link.target}>
+                <span
+                  dir="ltr"
+                  className="min-w-0 truncate font-mono text-xs text-ink-3 rtl:text-right"
+                  title={link.target}
+                >
                   {link.target}
                 </span>
                 <span className="text-xs text-ink-3">{link.warning ?? countLabel(t, kind, 0)}</span>

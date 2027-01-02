@@ -7,10 +7,13 @@ import (
 )
 
 // SkillTargetClassification is a physical skill's selection result for previews.
-type SkillTargetClassification struct{ Status, Reason string }
+// ReasonCode is set when the status alone does not say why, such as a skill
+// that target_naming skips (see syncMatrixReason in the server).
+type SkillTargetClassification struct{ Status, Reason, ReasonCode string }
 
 // ClassifySkillsForTarget evaluates the full source selection once so preview
-// rows share exact-agent routing, account identity, and ambiguity handling with sync.
+// rows share exact-agent routing, account identity, ambiguity handling, and
+// target_naming validation with sync.
 func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.ResourceTargetConfig) (map[string]SkillTargetClassification, error) {
 	selection, err := selectTargetSkills(skills, name, sc)
 	if err != nil {
@@ -19,6 +22,12 @@ func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.Re
 	selected := make(map[string]bool, len(selection.Skills))
 	for _, skill := range selection.Skills {
 		selected[skill.RelPath] = true
+	}
+	// Sync renames or skips the selected skills by the target's naming policy;
+	// a skill naming skips is not delivered, so previews report the same skip.
+	var namingSkipped map[string]string
+	if naming := config.EffectiveTargetNaming(sc.TargetNaming); naming != "flat" {
+		namingSkipped = resolveNaming(name, naming, selection.Skills).Skipped
 	}
 	rows := make(map[string]SkillTargetClassification, len(skills))
 	for _, skill := range skills {
@@ -35,6 +44,11 @@ func ClassifySkillsForTarget(skills []DiscoveredSkill, name string, sc config.Re
 				status, reason = "skipped", "disabled by .skillignore"
 			} else {
 				status, reason = "skill_target_mismatch", strings.Join(skill.Targets, ", ")
+			}
+		} else if status == "synced" {
+			if warning, ok := namingSkipped[skill.RelPath]; ok {
+				rows[skill.RelPath] = SkillTargetClassification{Status: "skipped", Reason: warning, ReasonCode: "sync_matrix.naming"}
+				continue
 			}
 		}
 		rows[skill.RelPath] = SkillTargetClassification{Status: status, Reason: reason}

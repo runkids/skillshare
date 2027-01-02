@@ -417,7 +417,8 @@ export default function ExtrasList({
                 {extra.file ? (
                   <>
                     <span
-                      className="min-w-0 truncate font-mono text-ink-3"
+                      dir="ltr"
+                      className="min-w-0 truncate font-mono text-ink-3 rtl:text-right"
                       title={joinFile(extra.source_dir, extra.file)}
                     >
                       {joinFile(shortenHome(extra.source_dir), '')}
@@ -430,7 +431,8 @@ export default function ExtrasList({
                 ) : (
                   <>
                     <span
-                      className="min-w-0 truncate font-mono text-ink-3"
+                      dir="ltr"
+                      className="min-w-0 truncate font-mono text-ink-3 rtl:text-right"
                       title={extra.source_dir}
                     >
                       {shortenHome(extra.source_dir)}
@@ -456,7 +458,11 @@ export default function ExtrasList({
               return (
                 <div key={tg.path} className="ss-r !min-h-[46px]">
                   <TargetMark path={tg.path} known={known} />
-                  <span className="min-w-0 flex-1 truncate font-mono text-[13px]" title={dest}>
+                  <span
+                    dir="ltr"
+                    className="min-w-0 flex-1 truncate font-mono text-[13px] rtl:text-right"
+                    title={dest}
+                  >
                     {onProjectPage ? (
                       <>
                         <span className="text-ink-3">{extra.project}/</span>

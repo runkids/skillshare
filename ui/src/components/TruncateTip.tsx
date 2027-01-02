@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { isLocalPath } from '../i18n';
 
 const DELAY = 300;
 // From the cursor, as Tooltip's followCursor places its tip.
@@ -13,9 +14,13 @@ const MARGIN = 8;
  * It sits by the cursor and follows it, like the browser's own.
  */
 export default function TruncateTip() {
-  const [tip, setTip] = useState<{ text: string; mono: boolean; x: number; y: number } | null>(
-    null,
-  );
+  const [tip, setTip] = useState<{
+    text: string;
+    mono: boolean;
+    dir: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,10 +64,12 @@ export default function TruncateTip() {
       const cut = el.scrollWidth > el.clientWidth;
       const full = title || text;
       if (!cut && (!title || text.includes(title))) return;
-      const mono = /mono|menlo|consolas|courier/i.test(getComputedStyle(el).fontFamily);
+      // A path reads from left to right, also as the title of a line that runs the other way.
+      const { fontFamily, direction: dir } = getComputedStyle(el);
+      const mono = /mono|menlo|consolas|courier/i.test(fontFamily);
       timer = setTimeout(() => {
         shown = true;
-        setTip({ text: full, mono, ...cursor });
+        setTip({ text: full, mono, dir: isLocalPath(full) ? 'ltr' : dir, ...cursor });
       }, DELAY);
     };
     const move = (e: MouseEvent) => {
@@ -108,6 +115,7 @@ export default function TruncateTip() {
     <div
       ref={ref}
       role="tooltip"
+      dir={tip.dir}
       // Wide enough for a long command. A command or path keeps its monospace, and may break anywhere:
       // it has few spaces to wrap at.
       className={`ss-tip pointer-events-none fixed z-[9999] max-w-[min(40rem,calc(100vw-16px))] animate-fade-in ${tip.mono ? 'break-all font-mono' : 'break-words'}`}

@@ -30,10 +30,13 @@ func mcpContext(args []string) (*mcp.Service, []string, error) {
 		}
 	}
 	service := &mcp.Service{ConfigPath: config.ConfigPath(), StateDir: config.StateDir(), ConfigDirs: mcp.ConfigDirsFromEnv(), BackupSource: backupMCPSource}
+	scopeRoot := ""
 	if mode == modeProject {
 		service.ConfigPath = config.ProjectConfigPath(cwd)
 		service.ProjectRoot = cwd
+		scopeRoot = cwd
 	}
+	service.BundleOwner = mcpBundleOwnerForScope(scopeRoot)
 	applyModeLabel(mode)
 	return service, rest, nil
 }

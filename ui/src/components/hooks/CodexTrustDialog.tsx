@@ -117,14 +117,21 @@ export default function CodexTrustDialog({ onClose }: { onClose: () => void }) {
                       {h.entry}
                     </span>
                     <span className="shrink-0 text-xs text-ink-2">{h.target}</span>
-                    {h.home && <code className="break-all text-xs">{h.home}</code>}
+                    {h.home && (
+                      <code dir="ltr" className="break-all text-xs">
+                        {h.home}
+                      </code>
+                    )}
                     {h.disabled && (
                       <span className="shrink-0 font-mono text-xs text-warn">
                         {t('hooks.codexTrust.disabled')}
                       </span>
                     )}
                   </span>
-                  <pre className="m-0 whitespace-pre-wrap break-all rounded-[var(--r-inner)] border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-ink">
+                  <pre
+                    dir="ltr"
+                    className="m-0 whitespace-pre-wrap break-all rounded-[var(--r-inner)] border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-ink"
+                  >
                     {h.command}
                   </pre>
                 </div>
