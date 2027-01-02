@@ -267,3 +267,25 @@ func TestRenamePatterns_AnchorsPathMovedToRoot(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestEditIgnoreFileKeepsBOM(t *testing.T) {
+	p := filepath.Join(t.TempDir(), ".skillignore")
+	if err := os.WriteFile(p, []byte("\uFEFFfoo\nbar\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !HasPattern(p, "foo") {
+		t.Error("first rule missing")
+	}
+	if added, err := AddPattern(p, "foo"); err != nil || added {
+		t.Fatalf("add an existing first rule: added=%v, err=%v", added, err)
+	}
+	if got, changed := RenamePatterns("\uFEFFfoo\nbar\n", map[string]string{"foo": "new"}); !changed || got != "\uFEFFnew\nbar\n" {
+		t.Errorf("rename first rule: %q, changed=%v", got, changed)
+	}
+	if removed, err := RemovePattern(p, "foo"); err != nil || !removed {
+		t.Fatalf("remove first rule: removed=%v, err=%v", removed, err)
+	}
+	if b, err := os.ReadFile(p); err != nil || string(b) != "\uFEFFbar\n" {
+		t.Errorf("edited bytes = %q, %v", b, err)
+	}
+}

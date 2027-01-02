@@ -333,7 +333,7 @@ func (src Source) Apply(enable bool, lines, relPaths []string) (Result, error) {
 // a tracked repo's own .skillignore, as discovery would read them.
 func (src Source) Preview(set *Set, enable bool, lines, relPaths []string) Result {
 	data, _ := os.ReadFile(src.IgnorePath())
-	content := strings.Split(string(data), "\n")
+	content := skillignore.FileLines(string(data))
 	present := make(map[string]bool, len(content))
 	for _, l := range content {
 		present[strings.TrimRight(l, " \t\r")] = true
@@ -352,7 +352,7 @@ func (src Source) Preview(set *Set, enable bool, lines, relPaths []string) Resul
 		content = slices.DeleteFunc(content, func(l string) bool { return changed[strings.TrimRight(l, " \t\r")] })
 	}
 	local, _ := os.ReadFile(src.IgnorePath() + ".local")
-	m := skillignore.Compile(append(content, strings.Split(string(local), "\n")...))
+	m := skillignore.Compile(append(content, skillignore.FileLines(string(local))...))
 	after := &Set{src: src, byRelPath: map[string]Item{}}
 	for _, rel := range relPaths {
 		if it, ok := set.byRelPath[rel]; ok {

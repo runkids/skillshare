@@ -949,3 +949,29 @@ func TestMatcherMatch_EarlierNegationDoesNotOverrideLaterFolderIgnore(t *testing
 		})
 	}
 }
+
+func TestIgnoreFilesWithBOM(t *testing.T) {
+	for _, tc := range []struct {
+		file string
+		read func(string) *Matcher
+	}{{".skillignore", ReadMatcher}, {".agentignore", ReadAgentIgnoreMatcher}} {
+		t.Run(tc.file, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, text := range map[string]string{
+				tc.file:            "\uFEFFhidden*\r\n\uFEFFliteral\n",
+				tc.file + ".local": "\uFEFF!hidden-keep\r\n",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			m := tc.read(dir)
+			if !m.Match("hidden", false) || m.Match("hidden-keep", false) {
+				t.Fatal("first rules of base and local files must both apply")
+			}
+			if m.Match("literal", false) || !m.Match("\uFEFFliteral", false) {
+				t.Fatal("a signature after the first line is part of the pattern")
+			}
+		})
+	}
+}

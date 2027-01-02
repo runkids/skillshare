@@ -710,7 +710,7 @@ func readIgnoreFiles(dir string) ignoreFiles {
 // of .skillignore renamed. The local file is a machine's own and never follows.
 func (f ignoreFiles) matcher(renames map[string]string) *skillignore.Matcher {
 	base, _ := skillignore.RenamePatterns(f.base, renames)
-	return skillignore.Compile(strings.Split(base+"\n"+f.local, "\n"))
+	return skillignore.Compile(append(skillignore.FileLines(base), skillignore.FileLines(f.local)...))
 }
 
 // ignoreWarnings predicts whether the rules still decide the same for each
