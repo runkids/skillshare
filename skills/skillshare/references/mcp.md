@@ -73,6 +73,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   A local `command` starting with `~/` is expanded only for lookup. Sync writes it
   literally, so `mcp check` reports an error for Claude Code and a warning for
   other Agents. Use an absolute path or a command on `PATH`.
+  A project server's relative `command`, such as `./scripts/db-mcp`, is looked up in its
+  project folder, and a shared server's in each project it is written to. A missing
+  project folder is skipped.
 - `mcp check --live [--timeout 10s]` also starts each local server (your environment plus
   its `env`) and POSTs to each remote one, skipping servers with a static error. A local server that exits before it answers
   anything is started a second time. A 401 is a

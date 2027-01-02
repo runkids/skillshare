@@ -247,7 +247,11 @@ func ProbeDraft(server Server, root string, opts CheckOptions) (DraftProbe, erro
 	if missing := checkEnv(server, opts.LookupEnv); len(missing) > 0 {
 		return DraftProbe{ErrorKind: "auth", Error: missing[0].Message}, nil
 	}
-	for _, f := range checkLaunch(server, CheckOptions{SkipDNS: true, LookPath: opts.LookPath}) {
+	var dirs []string
+	if root != "" {
+		dirs = []string{root}
+	}
+	for _, f := range checkLaunch(server, dirs, CheckOptions{SkipDNS: true, LookPath: opts.LookPath}) {
 		if f.Level == "error" {
 			return DraftProbe{ErrorKind: "command", Error: f.Message}, nil
 		}

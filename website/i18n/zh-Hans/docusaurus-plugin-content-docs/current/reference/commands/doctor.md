@@ -288,7 +288,7 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 与 `.cl
 
 ### MCP
 
-执行 [`mcp check`](./mcp.md) 的静态检查：引用的环境变量已设置、`command` 能在 `PATH` 中找到、`npx`、`uvx`、`pipx run`、`docker run`、`podman run` 启动的包或镜像已锁定版本、client 规则接受该 server，以及每个条目都已同步。Doctor 不解析 host，也不启动 server；需要时请运行 `skillshare mcp check` 或 `skillshare mcp check --live`。未配置任何 server 时显示 `info`。
+执行 [`mcp check`](./mcp.md) 的静态检查：引用的环境变量已设置、`command` 能在 `PATH` 中找到（项目 server 的相对路径则在其项目文件夹中查找）、`npx`、`uvx`、`pipx run`、`docker run`、`podman run` 启动的包或镜像已锁定版本、client 规则接受该 server，以及每个条目都已同步。Doctor 不解析 host，也不启动 server；需要时请运行 `skillshare mcp check` 或 `skillshare mcp check --live`。未配置任何 server 时显示 `info`。
 
 ```text
 ✗ MCP          docs: command no-such-mcp-binary was not found on PATH

@@ -135,7 +135,7 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		result := CheckServer{Name: k.name, Project: k.root, Findings: []CheckFinding{}}
 		result.Findings = append(result.Findings, checkEnv(server, opts.LookupEnv)...)
 		if !server.Disabled {
-			result.Findings = append(result.Findings, checkLaunch(server, opts)...)
+			result.Findings = append(result.Findings, checkLaunch(server, k.launchDirs(source), opts)...)
 			result.Findings = append(result.Findings, checkPin(server)...)
 		}
 		result.Findings = append(result.Findings, preflight[k]...)
@@ -283,10 +283,25 @@ func checkEnv(server Server, lookup func(string) (string, bool)) []CheckFinding 
 	return out
 }
 
-// checkLaunch resolves a stdio command on PATH, or a remote host through DNS.
-func checkLaunch(server Server, opts CheckOptions) []CheckFinding {
+// checkLaunch resolves a stdio command on PATH, or a remote host through DNS. A command that
+// is a relative path is looked up in each of dirs, the project folders the server starts in;
+// nil dirs mean a server outside any project, looked up in the current folder.
+func checkLaunch(server Server, dirs []string, opts CheckOptions) []CheckFinding {
 	if server.Command != "" {
 		command, err := expandHome(server.Command)
+		if err == nil && dirs != nil && isRelativePath(command) {
+			var missing []string
+			for _, dir := range dirs {
+				// Not filepath.Join: it would resolve a leading .. without following a linked dir.
+				if _, err := opts.LookPath(dir + string(filepath.Separator) + command); err != nil {
+					missing = append(missing, dir)
+				}
+			}
+			if len(missing) > 0 {
+				return []CheckFinding{{Level: "error", Check: "command", Subject: server.Command, Message: fmt.Sprintf("command %s was not found in %s", server.Command, strings.Join(missing, ", "))}}
+			}
+			return nil
+		}
 		if err == nil {
 			_, err = opts.LookPath(command)
 		}
@@ -309,6 +324,12 @@ func checkLaunch(server Server, opts CheckOptions) []CheckFinding {
 		return []CheckFinding{{Level: "warning", Check: "dns", Subject: host, Message: fmt.Sprintf("host %s did not resolve", host)}}
 	}
 	return nil
+}
+
+// isRelativePath reports a command that is found from the folder it starts in. A bare name is
+// looked up on PATH; \tool and C:tool name a drive or its root on Windows, so they are excluded.
+func isRelativePath(command string) bool {
+	return filepath.Base(command) != command && !os.IsPathSeparator(command[0]) && filepath.VolumeName(command) == ""
 }
 
 // checkHomeCommand reports a command that starts with ~. checkLaunch expands it to find the
@@ -604,6 +625,31 @@ func (k checkKey) server(source *Source) Server {
 		return source.Servers[k.name]
 	}
 	return source.Projects[k.root].Servers[k.name]
+}
+
+// launchDirs are the project folders the server starts in: its own project, or each one sync
+// writes a shared server to, without the missing folders sync skips. The list can be empty;
+// it is nil only for a global server, which has no folder of its own.
+func (k checkKey) launchDirs(source *Source) []string {
+	server := k.server(source)
+	roots := []string{k.root}
+	if k.root == "" {
+		if !server.Shared() {
+			return nil
+		}
+		roots = source.Users(k.name)
+	}
+	dirs := []string{}
+	for _, root := range roots {
+		if k.root == "" && len(source.inRoot(root, k.name, server).Targets) == 0 {
+			continue
+		}
+		if _, err := os.Stat(root); os.IsNotExist(err) {
+			continue
+		}
+		dirs = append(dirs, root)
+	}
+	return dirs
 }
 
 // knownNames lists each server name once, whichever scopes declare it.

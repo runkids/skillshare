@@ -285,7 +285,7 @@ When extras are configured, verifies:
 
 ### MCP
 
-Runs the static part of [`mcp check`](./mcp.md): referenced environment variables are set, `command` resolves on `PATH`, a package or image launched by `npx`, `uvx`, `pipx run`, `docker run` or `podman run` has a pinned version, client rules accept the server, and every entry is synced. Doctor does not resolve hosts or start servers; run `skillshare mcp check` or `skillshare mcp check --live` for that. Shows `info` when no server is configured.
+Runs the static part of [`mcp check`](./mcp.md): referenced environment variables are set, `command` resolves on `PATH` (a project server's relative path, in its project folder), a package or image launched by `npx`, `uvx`, `pipx run`, `docker run` or `podman run` has a pinned version, client rules accept the server, and every entry is synced. Doctor does not resolve hosts or start servers; run `skillshare mcp check` or `skillshare mcp check --live` for that. Shows `info` when no server is configured.
 
 ```text
 ✗ MCP          docs: command no-such-mcp-binary was not found on PATH
