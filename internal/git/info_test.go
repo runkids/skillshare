@@ -1354,7 +1354,7 @@ func TestChangesForUpdate_OnlyUntrackedRootOverrides(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if changes, err := ChangesForUpdate(dir, true); err != nil || len(changes) != 0 {
+	if changes, _, err := ChangesForUpdate(dir, true); err != nil || len(changes) != 0 {
 		t.Fatalf("untracked overrides: %v, %v", changes, err)
 	}
 	if dirty, err := IsDirty(dir); err != nil || !dirty {
@@ -1366,7 +1366,7 @@ func TestChangesForUpdate_OnlyUntrackedRootOverrides(t *testing.T) {
 	}
 	want := []LocalChange{{Code: "A ", Path: ".agentignore.local"}, {Code: "??", Path: "mine"}}
 	for _, list := range []bool{false, true} {
-		if changes, err := ChangesForUpdate(dir, list); err != nil || !slices.Equal(changes, want) {
+		if changes, _, err := ChangesForUpdate(dir, list); err != nil || !slices.Equal(changes, want) {
 			t.Errorf("listFiles=%v: got %v, %v; want %v", list, changes, err, want)
 		}
 	}

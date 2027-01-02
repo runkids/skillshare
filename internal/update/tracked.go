@@ -162,7 +162,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	}
 
 	// Force resets the checkout anyway, so it does not need a readable status.
-	changes, err := git.ChangesForUpdate(repoPath, !opts.Force)
+	changes, overrides, err := git.ChangesForUpdate(repoPath, !opts.Force)
 	if err != nil && !opts.Force {
 		return res, &Error{Stage: StageStatus, Err: err}
 	}
@@ -194,7 +194,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	publish := candidate.Publish
 	var info *git.UpdateInfo
 	if compare {
-		if info = adoptUpstream(candidate.Path, repoPath, res, opts); info == nil {
+		if info = adoptUpstream(candidate.Path, repoPath, overrides, res, opts); info == nil {
 			res.Status = StatusDirty
 			return res, nil
 		}
@@ -274,8 +274,8 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 // adoptUpstream compares res.LocalChanges with upstream in the candidate. It
 // returns nil, with the reason in res, unless the whole checkout already is the
 // upstream commit and moving to it loses nothing.
-func adoptUpstream(candidatePath, repoPath string, res *TrackedRepoResult, opts TrackedRepoOptions) *git.UpdateInfo {
-	info, differing, err := git.AdoptUpstream(candidatePath, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
+func adoptUpstream(candidatePath, repoPath string, overrides []string, res *TrackedRepoResult, opts TrackedRepoOptions) *git.UpdateInfo {
+	info, differing, err := git.AdoptUpstream(candidatePath, overrides, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
 	if err != nil && !errors.Is(err, git.ErrUnpushed) {
 		res.DirtyReason = notCompared(install.NameRefusedOriginLogin(repoPath, err))
 		return nil

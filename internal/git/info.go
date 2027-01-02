@@ -497,15 +497,20 @@ func LocalChanges(repoPath string) ([]LocalChange, error) {
 // ChangesForUpdate leaves untracked per-machine rules in place during a pull.
 // Unlike an update, uninstall must still see those files before deleting a repo.
 // Set listFiles to list each file in an untracked directory instead of its name.
-func ChangesForUpdate(repoPath string, listFiles bool) ([]LocalChange, error) {
-	changes, err := localChanges(repoPath, listFiles)
-	return slices.DeleteFunc(changes, func(c LocalChange) bool {
+func ChangesForUpdate(repoPath string, listFiles bool) (changes []LocalChange, overrides []string, err error) {
+	changes, err = localChanges(repoPath, listFiles)
+	changes = slices.DeleteFunc(changes, func(c LocalChange) bool {
 		if c.Code != "??" || (c.Path != ".skillignore.local" && c.Path != ".agentignore.local") {
 			return false
 		}
 		info, err := os.Lstat(filepath.Join(repoPath, c.Path))
-		return err == nil && info.Mode().IsRegular()
-	}), err
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		overrides = append(overrides, c.Path)
+		return true
+	})
+	return changes, overrides, err
 }
 
 func localChanges(repoPath string, listFiles bool) ([]LocalChange, error) {
@@ -570,7 +575,7 @@ var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
 // that are not the files of that commit. ErrUnpushed means they all are, but the
 // branch had commits of its own. It drops what is staged, so it must never run
 // in a checkout the user works in.
-func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
+func AdoptUpstream(candidatePath string, overrides, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
 	run := func(args ...string) (string, error) {
 		cmd := gitenv.Command(args...)
 		cmd.Dir = candidatePath
@@ -607,11 +612,16 @@ func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(stri
 	if _, err := run("reset", "--quiet", "--mixed", info.AfterHash); err != nil {
 		return nil, nil, err
 	}
-	changes, err := ChangesForUpdate(candidatePath, true)
+	changes, err := LocalChanges(candidatePath)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, c := range changes {
+		// The index now describes upstream. A tracked edit deleted upstream
+		// now looks untracked too; keep it unless it was an override before.
+		if c.Code == "??" && slices.Contains(overrides, c.Path) {
+			continue
+		}
 		differing = append(differing, c.Path)
 	}
 	switch {

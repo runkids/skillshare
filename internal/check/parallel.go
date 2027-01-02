@@ -97,7 +97,7 @@ func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 		return out
 	}
 
-	changes, err := git.ChangesForUpdate(r.RepoPath, false)
+	changes, _, err := git.ChangesForUpdate(r.RepoPath, false)
 	if err != nil {
 		out.Status = "error"
 		out.Message = err.Error()
