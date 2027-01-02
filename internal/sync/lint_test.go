@@ -209,6 +209,35 @@ func TestLintSkill_EmptyDescriptionNoDoubleReport(t *testing.T) {
 	assertNoIssue(t, issues, "no-trigger-phrase")
 }
 
+func TestLintSkill_NameFormat(t *testing.T) {
+	desc := "Use this skill when formatting markdown tables and aligning columns across files."
+
+	for _, name := range []string{"good", "my-skill", "pdf_tools", "_internal", "v2-helper"} {
+		t.Run("valid/"+name, func(t *testing.T) {
+			issues := lintSkillOrFail(t, name, desc, 100)
+			assertNoIssue(t, issues, "invalid-name-format")
+		})
+	}
+
+	for _, name := range []string{"Table Formatter", "MySkill", "my skill", "123-skill", "my.skill"} {
+		t.Run("invalid/"+name, func(t *testing.T) {
+			issues := lintSkillOrFail(t, name, desc, 100)
+			assertHasIssue(t, issues, "invalid-name-format", LintWarning)
+			for _, issue := range issues {
+				if issue.Rule == "invalid-name-format" && !strings.Contains(issue.Message, name) {
+					t.Errorf("expected message to mention %q, got: %s", name, issue.Message)
+				}
+			}
+		})
+	}
+
+	t.Run("empty-no-double-report", func(t *testing.T) {
+		issues := lintSkillOrFail(t, "", desc, 100)
+		assertHasIssue(t, issues, "missing-name", LintError)
+		assertNoIssue(t, issues, "invalid-name-format")
+	})
+}
+
 func TestLintSkill_CategoryField(t *testing.T) {
 	issues := lintSkillOrFail(t, "", "", 0)
 	for _, issue := range issues {
