@@ -154,9 +154,11 @@ skillshare doctor     # diagnostics — broken symlinks, missing targets, etc.
 因为你事先执行了 `backup`，所以 `collect` 是可逆的：
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` 会替换整个文件夹，因此备份之后新增的文件会被删除。请先用 `--dry-run` 运行确认。
 
 每个 Target 都会回到 collect 之前的状态 —— 真实文件，没有 symlink。
 

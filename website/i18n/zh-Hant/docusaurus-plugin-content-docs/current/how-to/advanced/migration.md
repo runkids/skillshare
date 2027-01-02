@@ -409,9 +409,11 @@ skillshare install github.com/team/skills --track
 ### 從備份還原
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` 會取代整個資料夾，因此備份之後新增的檔案會被刪除。請先加上 `--dry-run` 執行確認。
 
 ### 重新開始
 

@@ -80,13 +80,13 @@ All backups in ~/.local/share/skillshare/backups (56.3 KB total)
 ### 최신 백업에서
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 ```
 
 ### 특정 백업에서
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
 
 ### 미리보기
@@ -95,16 +95,18 @@ skillshare restore claude --from 2026-01-19_10-00-00
 skillshare restore claude --dry-run
 ```
 
+target 폴더에 이미 파일이 있으면 `--force`를 붙이지 않는 한 `restore`가 중단됩니다. `--force`는 폴더 전체를 교체하므로 백업 이후에 추가한 파일은 삭제됩니다. 먼저 `--dry-run`으로 실행해 어떤 백업이 사용되는지 확인하세요. `symlink` 모드의 target에는 `--force`가 필요 없습니다.
+
 ---
 
 ## Restore가 수행하는 작업
 
 ```mermaid
 flowchart TD
-    TITLE["skillshare restore claude"]
+    TITLE["skillshare restore claude --force"]
     S1["1. 최신 백업 찾기"]
-    S2["2. 현재 target 제거"]
-    S3["3. 백업을 target으로 복사"]
+    S2["2. target 옆에 복사본 준비"]
+    S3["3. target을 옮겨 두고 복사본 설치"]
     TITLE --> S1 --> S2 --> S3
 ```
 
@@ -147,7 +149,7 @@ git checkout -- deleted-skill/
 ### sync 모드가 엉망이 된 경우
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 skillshare target claude --mode merge
 skillshare sync
 ```
@@ -156,7 +158,7 @@ skillshare sync
 
 ```bash
 skillshare backup --list
-skillshare restore claude --from <earlier-timestamp>
+skillshare restore claude --from <earlier-timestamp> --force
 ```
 
 ### Agent 복구
@@ -168,10 +170,10 @@ Agent는 자체 백업 항목(`<target>-agents`)을 가지며 skill과 동일한
 skillshare backup agents claude
 
 # 최신 항목에서 복원
-skillshare restore agents claude
+skillshare restore agents claude --force
 
 # 특정 timestamp에서 복원
-skillshare restore agents claude --from 2026-01-19_10-00-00
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
 ```
 
 Project mode에서는 agent만 백업하거나 복원할 수 있습니다 — `skillshare backup -p agents`는 작동하지만, 단순 `skillshare backup -p`는 오류가 발생합니다. project-mode 규칙은 [backup](/docs/reference/commands/backup#agent-backup)을 참고하세요.

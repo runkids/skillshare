@@ -80,13 +80,13 @@ All backups in ~/.local/share/skillshare/backups (56.3 KB total)
 ### 从最新备份恢复
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 ```
 
 ### 从指定备份恢复
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
 
 ### 预览
@@ -95,16 +95,18 @@ skillshare restore claude --from 2026-01-19_10-00-00
 skillshare restore claude --dry-run
 ```
 
+如果 target 文件夹里已经有文件，不加 `--force` 时 `restore` 会停止。`--force` 会替换整个文件夹，因此备份之后新增的文件会被删除。请先用 `--dry-run` 运行，查看会使用哪个备份。`symlink` 模式的 target 不需要 `--force`。
+
 ---
 
 ## Restore 的执行过程
 
 ```mermaid
 flowchart TD
-    TITLE["skillshare restore claude"]
+    TITLE["skillshare restore claude --force"]
     S1["1. 找到最新备份"]
-    S2["2. 移除当前 Target"]
-    S3["3. 将备份复制到 Target"]
+    S2["2. 在 Target 旁边准备副本"]
+    S3["3. 移开 Target 并换上副本"]
     TITLE --> S1 --> S2 --> S3
 ```
 
@@ -147,7 +149,7 @@ git checkout -- deleted-skill/
 ### Sync 模式配置错误
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 skillshare target claude --mode merge
 skillshare sync
 ```
@@ -156,7 +158,7 @@ skillshare sync
 
 ```bash
 skillshare backup --list
-skillshare restore claude --from <earlier-timestamp>
+skillshare restore claude --from <earlier-timestamp> --force
 ```
 
 ### 恢复某个 agent
@@ -168,10 +170,10 @@ Agent 有各自的备份记录（`<target>-agents`），流程与 Skill 相同�
 skillshare backup agents claude
 
 # 从最新备份恢复
-skillshare restore agents claude
+skillshare restore agents claude --force
 
 # 从指定时间戳恢复
-skillshare restore agents claude --from 2026-01-19_10-00-00
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
 ```
 
 在 Project mode 中，只有 agent 能被备份或恢复 — `skillshare backup -p agents` 可以执行，但单独的 `skillshare backup -p` 会报错。Project mode 的相关规则请参见 [backup](/docs/reference/commands/backup#agent-backup)。
