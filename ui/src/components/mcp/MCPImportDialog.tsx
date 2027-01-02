@@ -20,7 +20,7 @@ import DialogShell from '../DialogShell';
 import SegmentedControl from '../SegmentedControl';
 import { Checkbox, Select } from '../Input';
 import { useToast } from '../Toast';
-import { useT, plural } from '../../i18n';
+import { isolatedPath, useT, plural } from '../../i18n';
 import { useAppContext } from '../../context/AppContext';
 import { shortenHome } from '../../lib/paths';
 import {
@@ -422,7 +422,8 @@ function ImportCandidateList({
             <span className="flex min-w-0 flex-1 flex-col gap-px">
               <span className="font-mono text-[13px] font-semibold">{c.name}</span>
               <span
-                className="truncate font-mono text-xs text-ink-3"
+                dir="ltr"
+                className="truncate font-mono text-xs text-ink-3 rtl:text-right"
                 title={describeEndpoint(c.server)}
               >
                 {describeEndpoint(c.server)}
@@ -727,7 +728,7 @@ export default function MCPImportDialog(props: Props) {
               }}
               options={sources.map((s) => ({
                 value: sourceKey(s),
-                label: `${targetLabel(s.target)}  ${shortenHome(s.path)}`,
+                label: `${targetLabel(s.target)}  ${isolatedPath(shortenHome(s.path))}`,
                 icon: <AgentIcon target={s.target} size={16} />,
               }))}
               disabled={saving}

@@ -53,7 +53,10 @@ function Scripts({ owner, hook }: { owner: HookOwner; hook: ModelHook }) {
   const written = hook.native?.files?.filter((f) => !f.missing);
   const named = (name: string) => (
     <span className="text-xs font-semibold text-ink-2">
-      {t('hooks.board.read.script')} <code className="font-mono font-normal">{name}</code>
+      {t('hooks.board.read.script')}{' '}
+      <code dir="ltr" className="font-mono font-normal">
+        {name}
+      </code>
     </span>
   );
   if (hook.native && written?.length)
@@ -108,7 +111,11 @@ export default function HooksReadDialog({
             <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-ink-2">
               <AgentIcon target={first.agent} size={14} />
               <span className="shrink-0">{keyLabel(accounts, first.key)}</span>
-              <code className="truncate font-mono text-xs text-ink-3" title={first.path}>
+              <code
+                dir="ltr"
+                className="truncate font-mono text-xs text-ink-3 rtl:text-right"
+                title={first.path}
+              >
                 {shortenHome(first.path)}
               </code>
             </span>
@@ -127,7 +134,11 @@ export default function HooksReadDialog({
                   <span className="min-w-0 flex-1">
                     {t('hooks.board.read.missing')}
                     {lost.map((file) => (
-                      <code key={file} className="block font-mono text-xs [overflow-wrap:anywhere]">
+                      <code
+                        dir="ltr"
+                        key={file}
+                        className="block font-mono text-xs [overflow-wrap:anywhere] rtl:text-right"
+                      >
                         {shortenHome(file)}
                       </code>
                     ))}

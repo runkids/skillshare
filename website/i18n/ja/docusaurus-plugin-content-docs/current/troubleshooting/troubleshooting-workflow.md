@@ -140,10 +140,13 @@ skillshare sync
 ### 中程度の復旧
 
 ```bash
-# バックアップから復元する
-skillshare restore claude
+# 問題が起きる前のバックアップから復元する
+skillshare backup --list
+skillshare restore claude --from <timestamp> --force
 skillshare sync
 ```
+
+`--force` はフォルダ全体を置き換えるため、バックアップ後に追加したファイルは削除されます。先に `--dry-run` を付けて実行し、確認してください。
 
 ### 重度の復旧（最初からやり直す）
 

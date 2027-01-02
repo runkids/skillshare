@@ -410,9 +410,11 @@ If migration goes wrong:
 ### Restore from backup
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` replaces the whole folder, so files added after the backup are removed. Run the command with `--dry-run` first to check.
 
 ### Start fresh
 

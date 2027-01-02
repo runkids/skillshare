@@ -176,7 +176,8 @@ export default function HooksPreview({
                   <span className="min-w-0 truncate font-mono text-[13px]">{single.name}</span>
                 )}
                 <span
-                  className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3"
+                  dir="ltr"
+                  className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3 rtl:text-right"
                   title={file.path}
                 >
                   {shortenHome(file.path)}

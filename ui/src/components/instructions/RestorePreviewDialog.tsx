@@ -5,7 +5,7 @@ import Button from '../Button';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
 import Spinner from '../Spinner';
-import { useT, plural } from '../../i18n';
+import { isolatedPath, useT, plural } from '../../i18n';
 import { shortenHome } from '../../lib/paths';
 import { queryKeys } from '../../lib/queryKeys';
 import { instructionsErrorMessage, formatSize, lineCount, lineDiff } from './instructionsView';
@@ -81,7 +81,9 @@ export default function RestorePreviewDialog({
         ) : data.kind === 'link' ? (
           <p className="text-[13px]">
             {t('instructions.restorePreview.link')}{' '}
-            <span className="font-mono">{shortenHome(data.link_to ?? '')}</span>
+            <span dir="ltr" className="font-mono">
+              {shortenHome(data.link_to ?? '')}
+            </span>
           </p>
         ) : (
           <>
@@ -100,7 +102,7 @@ export default function RestorePreviewDialog({
                         lines: lineCount(data.content),
                         size: formatSize(new TextEncoder().encode(data.content).length),
                       })
-                    : shortenHome(data.path)}
+                    : isolatedPath(shortenHome(data.path))}
                 </span>
               </div>
               {tab === 'content' ? (

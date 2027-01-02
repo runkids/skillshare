@@ -140,7 +140,11 @@ export default function TreeDetailPane({
           )}
         </div>
         {meta && <div className="text-[13px] text-ink-2">{meta}</div>}
-        {link && <p className="break-all font-mono text-xs text-ink-3">{link.target}</p>}
+        {link && (
+          <p dir="ltr" className="break-all font-mono text-xs text-ink-3 rtl:text-right">
+            {link.target}
+          </p>
+        )}
       </div>
 
       <div className="ss-tree-props">

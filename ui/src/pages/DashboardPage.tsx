@@ -728,7 +728,10 @@ function RecentLog() {
             >
               {e.cmd}
             </span>
-            <span className="flex-1 min-w-0 truncate text-[13px] text-ink-2">
+            <span
+              dir="ltr"
+              className="flex-1 min-w-0 truncate text-[13px] text-ink-2 rtl:text-right"
+            >
               {formatLogDetail(e)}
             </span>
           </div>

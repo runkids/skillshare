@@ -2472,3 +2472,28 @@ func TestUpdate_LegacyGroupedInstall(t *testing.T) {
 		})
 	}
 }
+
+// A machine's own ignore rules are not edits to a tracked repository (#1756).
+func TestUpdateAll_LeavesUntrackedIgnoreOverrides(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	setupGlobalConfig(sb)
+	name := setupCleanTrackedRepo(t, sb, "overrides")
+	dir := filepath.Join(sb.SourcePath, name)
+	for _, file := range []string{".skillignore.local", ".agentignore.local"} {
+		sb.WriteFile(filepath.Join(dir, file), "!my-own\n")
+	}
+	check := sb.RunCLI("check", "--json")
+	check.AssertSuccess(t)
+	check.AssertOutputNotContains(t, `"status": "dirty"`)
+	check.AssertOutputContains(t, `"behind": 1`)
+	sb.RunCLI("update", "--all").AssertSuccess(t)
+	if !strings.Contains(sb.ReadFile(filepath.Join(dir, "my-skill", "SKILL.md")), "Updated clean") {
+		t.Error("upstream change was not applied")
+	}
+	for _, file := range []string{".skillignore.local", ".agentignore.local"} {
+		if got := sb.ReadFile(filepath.Join(dir, file)); got != "!my-own\n" {
+			t.Errorf("%s = %q, want the local override", file, got)
+		}
+	}
+}

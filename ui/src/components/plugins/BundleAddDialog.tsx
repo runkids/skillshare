@@ -108,7 +108,11 @@ function Frame({ title, plugin, source, busy, onPlugin, onClose, children }: Fra
               {plugin.version && <span className="ss-tag font-mono">{plugin.version}</span>}
             </>
           )}
-          <span className="min-w-0 truncate font-mono text-xs text-ink-3" title={source}>
+          <span
+            dir="ltr"
+            className="min-w-0 truncate font-mono text-xs text-ink-3 rtl:text-right"
+            title={source}
+          >
             {shortenPath(source)}
           </span>
         </span>

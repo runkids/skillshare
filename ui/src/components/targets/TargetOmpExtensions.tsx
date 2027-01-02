@@ -406,7 +406,9 @@ function ExtensionGroup({
           className="ss-r !min-h-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-[12.5px]"
         >
           <span className="text-ink-3">{t('targetDetail.piExtensions.details.source')}</span>
-          <span className="break-all font-mono">{first.pluginRoot || group.dir}</span>
+          <span dir="ltr" className="break-all font-mono rtl:text-right">
+            {first.pluginRoot || group.dir}
+          </span>
           {first.pluginName && (
             <>
               <span className="text-ink-3">{t('resources.col.name')}</span>
@@ -516,7 +518,11 @@ function Row({
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span title={row.path} className="truncate font-mono text-[13px] font-semibold">
+          <span
+            dir="auto"
+            title={row.path}
+            className="truncate font-mono text-[13px] font-semibold"
+          >
             {row.path.slice(dir.length) || guidance(row.name, t)}
           </span>
           {hooksLink && (

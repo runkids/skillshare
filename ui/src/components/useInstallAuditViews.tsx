@@ -44,7 +44,11 @@ export function useInstallAuditViews() {
     a: { forcing: boolean; locked: boolean; onForce: () => void; onCancel: () => void },
   ): AuditView => ({
     title: t('install.blocked.title'),
-    sub: <span className="font-mono">{b.source}</span>,
+    sub: (
+      <bdi dir="ltr" className="font-mono">
+        {b.source}
+      </bdi>
+    ),
     body: (
       <>
         <div className="ss-note bad">

@@ -170,7 +170,10 @@ function PathLine({ text }: { text: string }) {
   const t = useT();
   return (
     <div className="flex items-center gap-1 rounded-[var(--r-inner)] bg-sunken py-1.5 pl-3 pr-1">
-      <code className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere]">
+      <code
+        dir="ltr"
+        className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere] rtl:text-right"
+      >
         {shortenHome(text)}
       </code>
       <CopyButton value={text} title={t('mcp.copyPath')} copiedLabel={t('mcp.copied')} />

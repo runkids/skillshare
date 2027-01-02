@@ -334,7 +334,8 @@ function ChangePreview({ change, label }: { change: InstructionsChange; label: s
     <div className="ss-list !shadow-none">
       <div className="ss-lh !normal-case">
         <span
-          className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-semibold text-ink"
+          dir={label === shortenHome(change.path) ? 'ltr' : undefined}
+          className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-semibold text-ink rtl:text-right"
           title={change.path}
         >
           {label}

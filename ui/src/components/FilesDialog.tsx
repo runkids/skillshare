@@ -53,10 +53,14 @@ export default function FilesDialog({
       maxWidth={Array.isArray(files) && files.length === 1 ? '4xl' : '6xl'}
     >
       <DialogHeader
-        title={title}
+        title={<bdi dir="ltr">{title}</bdi>}
         titleClassName="font-mono"
         subtitle={subtitle ? shortenPath(subtitle) : null}
-        subtitleProps={{ className: 'truncate font-mono text-xs text-ink-3', title: subtitle }}
+        subtitleProps={{
+          className: 'truncate font-mono text-xs text-ink-3 rtl:text-right',
+          dir: 'ltr',
+          title: subtitle,
+        }}
         onClose={onClose}
       />
       <div className="db">
@@ -142,7 +146,9 @@ function FileBrowser({
           const inner = (
             <>
               <Icon size={15} className="shrink-0" />
-              <span className="truncate font-mono text-[13px]">{row.label}</span>
+              <span dir="ltr" className="truncate font-mono text-[13px]">
+                {row.label}
+              </span>
             </>
           );
           const style = { paddingLeft: 10 + row.depth * 20 };
@@ -194,7 +200,11 @@ function FilePane({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
       {(titled || markdown) && (
         <div className="flex min-h-8 items-center justify-between gap-3">
-          {titled && <span className="truncate font-mono text-[13px] font-semibold">{name}</span>}
+          {titled && (
+            <span dir="ltr" className="truncate font-mono text-[13px] font-semibold">
+              {name}
+            </span>
+          )}
           {markdown && content !== undefined && <ViewToggle raw={raw} onChange={setRaw} />}
         </div>
       )}

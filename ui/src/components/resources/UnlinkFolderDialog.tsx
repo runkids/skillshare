@@ -54,7 +54,9 @@ export default function UnlinkFolderDialog({
           <div className="ss-list !shadow-none">
             <div className="ss-r items-start gap-3">
               <span className="w-16 shrink-0 text-xs text-ink-3">{t('sourceLinks.target')}</span>
-              <span className="min-w-0 break-all font-mono text-xs">{link.target}</span>
+              <span dir="ltr" className="min-w-0 break-all font-mono text-xs rtl:text-right">
+                {link.target}
+              </span>
             </div>
             <div className="ss-r items-start gap-3">
               <span className="w-16 shrink-0 text-xs text-ink-3">{t('layout.nav.skills')}</span>

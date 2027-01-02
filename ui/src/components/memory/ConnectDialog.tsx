@@ -283,7 +283,7 @@ export default function ConnectDialog({
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-semibold [overflow-wrap:anywhere]">
                 <span>{names}</span>
-                <span className="font-mono text-[12px] font-normal text-ink-3">
+                <span dir="ltr" className="font-mono text-[12px] font-normal text-ink-3">
                   {fileName(file.file)}
                 </span>
               </span>

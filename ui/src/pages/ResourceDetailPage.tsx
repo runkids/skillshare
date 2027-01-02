@@ -1296,7 +1296,9 @@ function FilesTab({
           below for the scroll-to-top button (bottom right) */}
       <div className="sticky top-6 flex h-[calc(100vh-104px)] min-h-[360px] min-w-0 flex-col gap-2.5">
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <span className="truncate font-mono text-[13px] font-semibold">{selected}</span>
+          <span dir="ltr" className="truncate font-mono text-[13px] font-semibold">
+            {selected}
+          </span>
           <div className="flex shrink-0 items-center gap-2">
             {markdown && content !== undefined && <ViewToggle raw={showRaw} onChange={setView} />}
             <Button variant="ghost" size="sm" onClick={copyPath}>
@@ -1468,7 +1470,11 @@ function AuditTab({
                 {t('audit.accepted')}
               </span>
             )}
-            {where && <span className="truncate font-mono text-xs text-ink-3">{where}</span>}
+            {where && (
+              <span dir="auto" className="truncate font-mono text-xs text-ink-3 rtl:text-right">
+                {where}
+              </span>
+            )}
             {open && !!f.relatedLocations?.length && (
               <RelatedLocations locations={f.relatedLocations} inline />
             )}

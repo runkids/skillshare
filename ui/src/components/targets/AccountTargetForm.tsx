@@ -114,6 +114,7 @@ export default function AccountTargetForm({
           <Folder size={15} className="shrink-0 text-ink-3" />
           <input
             id="target-config-dir"
+            dir="ltr"
             className="font-mono"
             autoFocus
             value={account.dir}

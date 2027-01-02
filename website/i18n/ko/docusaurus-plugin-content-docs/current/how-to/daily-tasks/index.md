@@ -52,7 +52,7 @@ skillshare sync
 skillshare backup
 
 # 문제가 생기면
-skillshare restore claude
+skillshare restore claude --force
 
 # 상태 확인
 skillshare doctor

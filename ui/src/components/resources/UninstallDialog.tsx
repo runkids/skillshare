@@ -208,7 +208,9 @@ export function UninstallDialog({
                   })}
                 </span>
               )}
-              <span className="font-mono text-xs text-ink-3 truncate">{parentPath(s)}</span>
+              <span dir="ltr" className="font-mono text-xs text-ink-3 truncate">
+                {parentPath(s)}
+              </span>
             </div>
           ))}
         </div>

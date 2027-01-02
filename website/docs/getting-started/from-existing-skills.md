@@ -155,9 +155,11 @@ skillshare doctor     # diagnostics — broken symlinks, missing targets, etc.
 Because you ran `backup` first, `collect` is reversible:
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` replaces the whole folder, so files added after the backup are removed. Run the command with `--dry-run` first to check.
 
 Each target returns to its pre-collect state — real files, no symlinks.
 

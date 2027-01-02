@@ -14,6 +14,7 @@ import DialogHeader from '../components/DialogHeader';
 import DialogShell from '../components/DialogShell';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/PageHeader';
+import ScopeSubtitle from '../components/ScopeSubtitle';
 import ProgressBar from '../components/ProgressBar';
 import Reveal from '../components/Reveal';
 import { Select } from '../components/Select';
@@ -83,7 +84,6 @@ function dayGroups<T extends { backup: BackupInfo }>(rows: T[], locale: Locale) 
 
 export default function BackupPage() {
   const t = useT();
-  const { isProjectMode } = useAppContext();
   const [params] = useSearchParams();
   const tab = TABS.find((k) => k === params.get('tab')) ?? 'folders';
 
@@ -113,7 +113,7 @@ export default function BackupPage() {
       <PageHeader
         className="!mb-0"
         title={t('layout.nav.settings')}
-        subtitle={`${t(isProjectMode ? 'app.project' : 'app.global')}${overview.data?.configDir ? ` · ${shortenHome(overview.data.configDir)}` : ''}`}
+        subtitle={<ScopeSubtitle path={overview.data?.configDir} />}
       />
       <SettingsTabs current="backup" />
 

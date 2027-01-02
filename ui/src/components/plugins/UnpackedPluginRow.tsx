@@ -83,7 +83,9 @@ export default function UnpackedPluginRow({ item }: { item: BundleListItem }) {
             )}
           </span>
           <span className="truncate text-xs text-ink-3" title={bundle.source}>
-            <span className="font-mono">{bundle.source}</span>
+            <span dir="ltr" className="font-mono">
+              {bundle.source}
+            </span>
           </span>
         </span>
         <BundleVersion name={name} />

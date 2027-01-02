@@ -259,7 +259,10 @@ export default function MCPServerList({
                   </span>
                 )}
                 {!row.server && <span className="ss-st bad">{t('mcp.removedFromSource')}</span>}
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
+                <span
+                  dir="ltr"
+                  className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3 rtl:text-right"
+                >
                   {row.server && !row.server.disabled && describeEndpoint(row.server)}
                 </span>
                 {row.server && targetPill}
@@ -291,7 +294,7 @@ export default function MCPServerList({
               )}
               {unsynced && <RowNote icon={<Ban size={13} />}>{t('mcp.notSynced')}</RowNote>}
               {row.server && users[row.name] && users[row.name].length > 0 && (
-                <span className="truncate font-mono text-xs text-ink-3">
+                <span dir="ltr" className="truncate font-mono text-xs text-ink-3 rtl:text-right">
                   {users[row.name].map(shortenHome).join(', ')}
                 </span>
               )}
@@ -308,11 +311,13 @@ export default function MCPServerList({
                           disabled={disabled || waitsForSave}
                           onClick={() => onOpenProject(root)}
                         >
-                          <span className="truncate">{shortenHome(root)}</span>
+                          <span dir="ltr" className="truncate rtl:text-right">
+                            {shortenHome(root)}
+                          </span>
                           <ArrowUpRight size={12} className="shrink-0" />
                         </Button>
                       ) : (
-                        <span className="truncate font-mono" title={root}>
+                        <span dir="ltr" className="truncate font-mono rtl:text-right" title={root}>
                           {shortenHome(root)}
                         </span>
                       )}

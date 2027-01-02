@@ -87,7 +87,7 @@ function isHerdrOnly(candidate: PluginCandidate | undefined) {
 function ClaudeFolder({ candidate }: { candidate: PluginCandidate }) {
   const folder = candidate.targetInfo?.claude?.gitSubdir;
   return folder ? (
-    <span className="break-all font-mono text-xs text-ink-2">
+    <span dir="ltr" className="break-all font-mono text-xs text-ink-2 rtl:text-right">
       {folder.repo} · {folder.path} · {folder.ref || 'HEAD'}
     </span>
   ) : null;
@@ -421,7 +421,7 @@ export default function PluginAddDialog({
             : npmSource ||
               (discovery ? (
                 <>
-                  {shortenPath(discovery.source)}
+                  <bdi dir="ltr">{shortenPath(discovery.source)}</bdi>
                   {discovery.commit && ` · ${discovery.commit.slice(0, 7)}`}
                 </>
               ) : extending && busy ? (
@@ -655,6 +655,7 @@ export default function PluginAddDialog({
           >
             <Input
               label={t('plugins.source')}
+              dir="ltr"
               placeholder="owner/repo"
               className={`font-mono ${error ? '!border-bad' : ''}`}
               aria-invalid={error ? true : undefined}

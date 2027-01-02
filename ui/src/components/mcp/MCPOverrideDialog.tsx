@@ -117,7 +117,10 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
         title={
           <>
             <span className="font-mono">{name}</span>
-            <span className="font-normal text-ink-3"> · {shortenHome(root)}</span>
+            <span className="font-normal text-ink-3">
+              {' · '}
+              <bdi dir="ltr">{shortenHome(root)}</bdi>
+            </span>
           </>
         }
         titleClassName="min-w-0 truncate"
@@ -134,7 +137,9 @@ export default function MCPOverrideDialog({ name, root, source, paths, onClose, 
           <h3 className="text-[13px] font-semibold">{t('mcp.override.inherited')}</h3>
           <dl className="ss-kv">
             <dt>{t('mcp.override.connection')}</dt>
-            <dd className="font-mono">{describeEndpoint(server)}</dd>
+            <dd dir="ltr" className="font-mono rtl:text-right">
+              {describeEndpoint(server)}
+            </dd>
             {headers.length > 0 && (
               <>
                 <dt>{t('mcp.override.headers')}</dt>

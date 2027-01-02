@@ -102,7 +102,7 @@ function ServersBox({
         {paths.length > 0 && (
           <span className="mb-1 pb-1.5 font-mono text-[11px] text-ink-3 [border-bottom:var(--sep)] [overflow-wrap:anywhere]">
             {paths.map((path) => (
-              <span key={path} className="block">
+              <span dir="ltr" key={path} className="block rtl:text-right">
                 {path}
               </span>
             ))}
@@ -352,7 +352,10 @@ export default function MCPFlowDialog({
                   <AgentTile target={file} />
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-[13px]">{targetLabel(file)}</b>
-                    <span className="block truncate font-mono text-[11.5px] text-ink-3">
+                    <span
+                      dir="ltr"
+                      className="block truncate font-mono text-[11.5px] text-ink-3 rtl:text-right"
+                    >
                       {pathsOf(file)[0]}
                     </span>
                   </span>
@@ -384,7 +387,10 @@ export default function MCPFlowDialog({
                     >
                       <AgentIcon target={file} size={15} />
                       <span className="whitespace-nowrap text-[13px]">{targetLabel(file)}</span>
-                      <span className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-3">
+                      <span
+                        dir="ltr"
+                        className="min-w-0 flex-1 truncate text-right font-mono text-[11px] text-ink-3"
+                      >
                         {pathsOf(file)[0]}
                       </span>
                       <span className="shrink-0 text-xs text-ink-2">{countOf(servers)}</span>

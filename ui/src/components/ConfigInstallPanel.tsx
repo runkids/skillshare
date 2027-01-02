@@ -187,7 +187,10 @@ export function MissingEntries({
                         : 'tracked'}
                     </span>
                   )}
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
+                  <span
+                    dir="ltr"
+                    className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3 rtl:text-right"
+                  >
                     {sourceCommand(e.source) ?? parseRemoteURL(e.source)?.ownerRepo ?? e.source}
                   </span>
                   <span className="w-5 grid place-items-center">

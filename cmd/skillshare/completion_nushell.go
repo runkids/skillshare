@@ -626,7 +626,7 @@ export extern "skillshare backup files restore" [
 export extern "skillshare restore" [
     target?: string@"nu-complete skillshare kind" # agents or a target name
     --from(-f): string       # Restore from timestamp
-    --force                  # Overwrite without confirmation
+    --force                  # Overwrite non-empty target directory
     --yes(-y)                # Restore a backup of another folder without asking
     --all                    # Restore skills + agents
     --dry-run(-n)            # Preview changes

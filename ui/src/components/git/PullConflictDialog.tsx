@@ -64,7 +64,9 @@ export default function PullConflictDialog({ conflict, onCancel, onConfirm }: Pr
         </div>
         {conflict.files.map((file, index) => (
           <section key={file.path} className="flex min-w-0 flex-col gap-3">
-            <h3 className="break-all font-mono text-[13px] font-semibold">{file.path}</h3>
+            <h3 dir="ltr" className="break-all font-mono text-[13px] font-semibold rtl:text-right">
+              {file.path}
+            </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {(['local', 'remote'] as const).map((side) => (
                 <div key={side} className="flex min-w-0 flex-col gap-2">

@@ -140,10 +140,13 @@ skillshare sync
 ### 中度復原
 
 ```bash
-# 從備份還原
-skillshare restore claude
+# 從問題發生前的備份還原
+skillshare backup --list
+skillshare restore claude --from <timestamp> --force
 skillshare sync
 ```
+
+`--force` 會取代整個資料夾，因此備份之後新增的檔案會被刪除。請先加上 `--dry-run` 執行確認。
 
 ### 重度復原（從頭開始）
 

@@ -106,6 +106,7 @@ export default function AddLocationDialog({
             <span className={`ss-inp ${problem?.field === 'folder' ? 'err' : ''}`}>
               <input
                 id="location-folder"
+                dir="ltr"
                 className="font-mono"
                 autoFocus
                 value={folder}

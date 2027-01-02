@@ -141,10 +141,13 @@ skillshare sync
 ### Medium recovery
 
 ```bash
-# Restore from backup
-skillshare restore claude
+# Restore from a backup made before the problem
+skillshare backup --list
+skillshare restore claude --from <timestamp> --force
 skillshare sync
 ```
+
+`--force` replaces the whole folder, so files added after the backup are removed. Run the command with `--dry-run` first to check.
 
 ### Heavy recovery (start fresh)
 

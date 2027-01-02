@@ -222,7 +222,10 @@ function CommandCards({
                   <span className="shrink-0 font-mono text-xs text-ink-2">{r.matcher}</span>
                 )}
                 {!on && (
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3">
+                  <span
+                    dir="ltr"
+                    className="min-w-0 flex-1 truncate font-mono text-xs text-ink-3 rtl:text-right"
+                  >
                     {commandSummary(r.command)}
                   </span>
                 )}
