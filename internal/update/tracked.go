@@ -202,6 +202,9 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		return failedPull(err)
 	}
 	defer candidate.Close()
+	if err := git.RequireFullCloneBranch(candidate); err != nil {
+		return failedPull(err)
+	}
 
 	publish := candidate.Publish
 	var info *git.UpdateInfo

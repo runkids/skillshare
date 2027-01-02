@@ -236,46 +236,68 @@ func TestInstallBranch_UpdatePreservesBranch(t *testing.T) {
 }
 
 func TestUpdate_TrackedBranchNoLongerOnOrigin(t *testing.T) {
-	sb := testutil.NewSandbox(t)
-	defer sb.Cleanup()
-	setupGlobalConfig(sb)
-	remote := testutil.SetupBareRemoteRepo(t, sb.Root)
-	testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"guide/SKILL.md": "---\nname: guide\ndescription: Write notes\n---\n# Guide\n"})
-	args := []string{"install", "file://" + remote, "--track", "--name", "team"}
-	sb.RunCLI(args...).AssertSuccess(t)
-	repo := filepath.Join(sb.SourcePath, "_team")
-	rel, err := filepath.Rel(repo, remote)
-	if err != nil {
-		t.Fatal(err)
-	}
-	testutil.RunGit(t, repo, "remote", "set-url", "origin", filepath.ToSlash(rel))
-	testutil.RunGit(t, repo, "tag", "main") // rev-parse --abbrev-ref HEAD would report heads/main
-	testutil.RunGit(t, remote, "branch", "-m", "main", "trunk")
-	file := filepath.Join(repo, "guide", "SKILL.md")
-	sb.WriteFile(file, "my local edit")
+	for _, clone := range []string{"single branch", "full"} {
+		t.Run(clone, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			setupGlobalConfig(sb)
+			remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+			testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{"guide/SKILL.md": "---\nname: guide\ndescription: Write notes\n---\n# Guide\n"})
+			args := []string{"install", "file://" + remote, "--track", "--name", "team"}
+			sb.RunCLI(args...).AssertSuccess(t)
+			repo := filepath.Join(sb.SourcePath, "_team")
+			rel, err := filepath.Rel(repo, remote)
+			if err != nil {
+				t.Fatal(err)
+			}
+			testutil.RunGit(t, repo, "remote", "set-url", "origin", filepath.ToSlash(rel))
+			if clone == "full" {
+				testutil.RunGit(t, repo, "config", "--replace-all", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+			} else {
+				testutil.RunGit(t, repo, "tag", "main") // rev-parse --abbrev-ref HEAD would report heads/main
+			}
+			fetch := testutil.RunGit(t, repo, "config", "--get-all", "remote.origin.fetch")
+			testutil.RunGit(t, remote, "branch", "trunk", "refs/heads/main")
+			testutil.RunGit(t, remote, "symbolic-ref", "HEAD", "refs/heads/trunk")
+			// A changed default isn't an error if the tracked branch still exists.
+			sb.RunCLI("update", "_team").AssertSuccess(t)
+			if clone == "full" {
+				sb.RunCLI("update", "_team", "--force").AssertSuccess(t)
+			}
+			testutil.RunGit(t, remote, "branch", "-D", "main")
 
-	for _, flags := range [][]string{nil, {"--force"}} {
-		r := sb.RunCLI(append([]string{"update", "_team"}, flags...)...)
-		r.AssertFailure(t)
-		r.AssertAnyOutputContains(t, "origin no longer has tracked branch \"main\"")
-		r.AssertAnyOutputContains(t, "default branch is \"trunk\"")
-		r.AssertOutputNotContains(t, "try --force")
-		r.AssertOutputNotContains(t, "discard them and update")
-		if got := sb.ReadFile(file); got != "my local edit" {
-			t.Fatalf("failed update changed the local edit: %q", got)
-		}
+			refused := func(flags ...string) {
+				t.Helper()
+				r := sb.RunCLI(append([]string{"update", "_team"}, flags...)...)
+				r.AssertFailure(t)
+				r.AssertAnyOutputContains(t, "origin no longer has tracked branch \"main\"")
+				r.AssertAnyOutputContains(t, "default branch is \"trunk\"")
+				r.AssertOutputNotContains(t, "try --force")
+				r.AssertOutputNotContains(t, "discard them and update")
+			}
+			refused() // the reporter's clean checkout
+			file := filepath.Join(repo, "guide", "SKILL.md")
+			sb.WriteFile(file, "my local edit")
+			refused()
+			refused("--force")
+			if got := sb.ReadFile(file); got != "my local edit" {
+				t.Fatalf("failed update changed the local edit: %q", got)
+			}
+			if branch := testutil.RunGit(t, repo, "branch", "--show-current"); branch != "main" {
+				t.Fatalf("checkout switched to %q", branch)
+			}
+			if got := testutil.RunGit(t, repo, "config", "--get-all", "remote.origin.fetch"); got != fetch {
+				t.Fatalf("changed the checkout's fetch rules: %q, want %q", got, fetch)
+			}
+			sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
+			store, err := install.LoadMetadata(sb.SourcePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if entry := store.Get("_team"); entry == nil || entry.Branch != "trunk" {
+				t.Fatalf("stored branch after reinstall: %+v", entry)
+			}
+			sb.RunCLI("update", "_team").AssertSuccess(t)
+		})
 	}
-	// Report the rename, don't switch branches or discard local work implicitly.
-	if branch := testutil.RunGit(t, repo, "branch", "--show-current"); branch != "main" {
-		t.Fatalf("checkout switched to %q", branch)
-	}
-	sb.RunCLI(append(args, "--force")...).AssertSuccess(t)
-	store, err := install.LoadMetadata(sb.SourcePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if entry := store.Get("_team"); entry == nil || entry.Branch != "trunk" {
-		t.Fatalf("stored branch after reinstall: %+v", entry)
-	}
-	sb.RunCLI("update", "_team").AssertSuccess(t)
 }

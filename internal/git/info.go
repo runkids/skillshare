@@ -1100,6 +1100,34 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	return n, nil
 }
 
+// RequireFullCloneBranch makes a standard full clone's fetch require the
+// tracked branch, just as a single-branch clone's fetch already does. Without
+// it, a fetch can succeed after the branch is deleted and a forced update
+// can reset to an obsolete remote-tracking ref. Only the candidate is changed.
+func RequireFullCloneBranch(c *install.GitUpdateCandidate) error {
+	specs, err := gitenv.Command("-C", c.Path, "config", "--get-all", "remote.origin.fetch").Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil // no configured origin refspec
+		}
+		return err
+	}
+	if strings.TrimSpace(string(specs)) != "+refs/heads/*:refs/remotes/origin/*" {
+		return nil // leave custom fetch policies unchanged
+	}
+	local, err := ComparisonBranch(c.Path)
+	if err != nil {
+		return err
+	}
+	remote, branch, ok := upstreamRef(c.Path, local)
+	if !ok || remote != "origin" {
+		return nil
+	}
+	ref := "+refs/heads/" + branch + ":refs/remotes/origin/" + branch
+	return gitenv.Command("-C", c.Path, "config", "--add", "remote.origin.fetch", ref).Run()
+}
+
 // MissingOriginBranch checks a failed pull against origin before suggesting
 // its current default. A healthy pull and unrelated failures do no extra I/O.
 func MissingOriginBranch(dir string, pullErr error, opts install.ParseOptions) (missing, currentDefault string) {
