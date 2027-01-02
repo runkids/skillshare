@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/bundle"
 	"skillshare/internal/config"
 	"skillshare/internal/filepreview"
 	"skillshare/internal/mcp"
@@ -22,9 +23,17 @@ import (
 )
 
 func (s *Server) mcpService() *mcp.Service {
-	return &mcp.Service{ConfigPath: s.configPath(), ProjectRoot: s.projectRoot, StateDir: config.StateDir(), ConfigDirs: mcp.ConfigDirsFromEnv(), BackupSource: func(path string) (string, error) {
-		return syncpkg.StoreBackup(path, syncpkg.BackupReasonMigrate)
-	}}
+	cfgPath, projectRoot := s.configPath(), s.projectRoot
+	return &mcp.Service{
+		ConfigPath: cfgPath, ProjectRoot: projectRoot, StateDir: config.StateDir(), ConfigDirs: mcp.ConfigDirsFromEnv(),
+		BackupSource: func(path string) (string, error) {
+			return syncpkg.StoreBackup(path, syncpkg.BackupReasonMigrate)
+		},
+		BundleOwner: func(name string) string {
+			// Only the config and state files are read, so the lookup needs no server lock.
+			return (&bundle.Service{ConfigPath: cfgPath, StateDir: config.StateDir(), ProjectRoot: projectRoot}).MCPServerOwner(name)
+		},
+	}
 }
 
 type mcpRequest struct {

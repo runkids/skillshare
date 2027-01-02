@@ -70,10 +70,13 @@ The dashboard's **Settings › Backup** has the same in three tabs: **Target fol
 Restore prepares a copy beside the target before moving the original aside. If replacement fails, it tries to put the original back and reports its location if that also fails.
 
 ```bash
-skillshare restore claude                            # Latest backup
-skillshare restore claude --from 2026-01-14_21-22   # Specific backup
-skillshare restore claude --force --yes             # Also when the backup was made from another folder
+skillshare restore claude --force                          # Latest backup
+skillshare restore claude --from 2026-01-14_21-22 --force  # Specific backup
+skillshare restore claude --force --yes                    # Also when the backup was made from another folder
 ```
+
+A target folder that is not empty needs `--force`, which replaces the whole folder:
+files added after the backup are removed. Preview with `--dry-run` and get approval first.
 
 For native agents, use `restore agents <target>` (and `-p` for project agents).
 `restore --all <target> -g` restores global skills + agents, skipping the one without a

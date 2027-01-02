@@ -597,6 +597,7 @@ export default function MemoryNotes({
           <Input
             autoFocus
             label={t('memory.newPath')}
+            dir="ltr"
             value={newPath}
             onChange={(e) => setNewPath(e.target.value)}
             disabled={busy}

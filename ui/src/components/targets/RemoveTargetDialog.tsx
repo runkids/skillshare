@@ -77,7 +77,11 @@ export default function RemoveTargetDialog({
       />
       <div className="db !gap-2.5 text-[13.5px] leading-relaxed">
         <p>{effect}</p>
-        {missing && <code className="font-mono text-xs break-all">{missing}</code>}
+        {missing && (
+          <code dir="ltr" className="font-mono text-xs break-all rtl:text-right">
+            {missing}
+          </code>
+        )}
         <p>{t('targets.remove.untouched')}</p>
         {error && (
           <div className="ss-note bad">

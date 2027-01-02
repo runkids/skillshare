@@ -66,7 +66,10 @@ export default function RuleDetailCard({ rule, onTestRegex, onEditInYaml }: Rule
           <span className="text-xs uppercase tracking-wider text-pencil-light">Regex</span>
           <CopyButton value={rule.regex} />
         </div>
-        <div className="bg-paper border border-dashed border-pencil-light/30 rounded-lg p-2 font-mono text-xs break-all">
+        <div
+          dir="ltr"
+          className="bg-paper border border-dashed border-pencil-light/30 rounded-lg p-2 font-mono text-xs break-all rtl:text-right"
+        >
           {rule.regex}
         </div>
       </div>
@@ -78,7 +81,10 @@ export default function RuleDetailCard({ rule, onTestRegex, onEditInYaml }: Rule
             <span className="text-xs uppercase tracking-wider text-pencil-light">Exclude</span>
             <CopyButton value={rule.exclude} />
           </div>
-          <div className="bg-paper border border-dashed border-pencil-light/30 rounded-lg p-2 font-mono text-xs break-all">
+          <div
+            dir="ltr"
+            className="bg-paper border border-dashed border-pencil-light/30 rounded-lg p-2 font-mono text-xs break-all rtl:text-right"
+          >
             {rule.exclude}
           </div>
         </div>

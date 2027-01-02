@@ -27,6 +27,7 @@ import { useCursorField } from '../hooks/useCursorField';
 import { useEditableFile } from '../hooks/useEditableFile';
 import Button from '../components/Button';
 import PageHeader from '../components/PageHeader';
+import ScopeSubtitle from '../components/ScopeSubtitle';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import AssistantPanel from '../components/config/AssistantPanel';
@@ -448,7 +449,7 @@ export default function ConfigPage() {
           <Info size={16} className="mt-0.5 shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span>{t('config.ignore.localNote', { path: shortenHome(localIgnore.path) })}</span>
-            <pre className="whitespace-pre-wrap break-all font-mono text-xs">
+            <pre dir="ltr" className="whitespace-pre-wrap break-all font-mono text-xs">
               {localIgnore.raw.trimEnd()}
             </pre>
           </div>
@@ -545,7 +546,7 @@ export default function ConfigPage() {
       <PageHeader
         className="!mb-0"
         title={t('layout.nav.settings')}
-        subtitle={`${t(isProjectMode ? 'app.project' : 'app.global')}${configDir ? ` · ${shortenHome(configDir)}` : ''}`}
+        subtitle={<ScopeSubtitle path={configDir} />}
       />
       <SettingsTabs current={tab === 'extensions' ? 'extensions' : 'files'} />
 
@@ -593,7 +594,12 @@ export default function ConfigPage() {
                     onClick={() => handleTabChange(value)}
                   >
                     <FileCode size={15} className="shrink-0" />
-                    <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{label}</span>
+                    <span
+                      dir="ltr"
+                      className="min-w-0 flex-1 truncate font-mono text-[13px] rtl:text-right"
+                    >
+                      {label}
+                    </span>
                     {dirtyOf(value) && (
                       <span
                         className="n"
@@ -625,7 +631,7 @@ export default function ConfigPage() {
         ariaLabel={t('config.expand')}
       >
         <DialogHeader
-          title={FILES.find((f) => f.value === tab)?.label}
+          title={<bdi dir="ltr">{FILES.find((f) => f.value === tab)?.label}</bdi>}
           titleClassName="font-mono"
           onClose={() => setExpanded(false)}
         />
@@ -810,7 +816,9 @@ function ExtensionsSection({ isProjectMode }: { isProjectMode: boolean }) {
             <div className="ss-sec">
               <h2>{t('config.extensions.installedHeading', {}, 'Installed')}</h2>
               <span className="ss-cnt">{installed.length}</span>
-              <span className="ml-auto font-mono text-xs text-ink-3">{dirLabel}</span>
+              <span dir="ltr" className="ml-auto font-mono text-xs text-ink-3">
+                {dirLabel}
+              </span>
             </div>
             {installed.length > 0 ? (
               <div className="ss-list">

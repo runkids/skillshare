@@ -81,13 +81,13 @@ In the dashboard, **Settings → Backup → Target folders** lists the same snap
 ### From latest backup
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 ```
 
 ### From specific backup
 
 ```bash
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 ```
 
 ### Preview
@@ -96,16 +96,18 @@ skillshare restore claude --from 2026-01-19_10-00-00
 skillshare restore claude --dry-run
 ```
 
+If the target folder already has files in it, `restore` stops unless you add `--force`. That replaces the whole folder, so files added after the backup are removed. Run the command with `--dry-run` first to see which backup it would use. A target in `symlink` mode does not need `--force`.
+
 ---
 
 ## What Restore Does
 
 ```mermaid
 flowchart TD
-    TITLE["skillshare restore claude"]
+    TITLE["skillshare restore claude --force"]
     S1["1. Find latest backup"]
-    S2["2. Remove current target"]
-    S3["3. Copy backup to target"]
+    S2["2. Prepare a copy beside the target"]
+    S3["3. Move the target aside and install the copy"]
     TITLE --> S1 --> S2 --> S3
 ```
 
@@ -148,7 +150,7 @@ git checkout -- deleted-skill/
 ### Messed up sync mode
 
 ```bash
-skillshare restore claude
+skillshare restore claude --force
 skillshare target claude --mode merge
 skillshare sync
 ```
@@ -157,7 +159,7 @@ skillshare sync
 
 ```bash
 skillshare backup --list
-skillshare restore claude --from <earlier-timestamp>
+skillshare restore claude --from <earlier-timestamp> --force
 ```
 
 ### Recover an agent
@@ -169,10 +171,10 @@ Agents have their own backup entries (`<target>-agents`) and follow the same flo
 skillshare backup agents claude
 
 # Restore from latest
-skillshare restore agents claude
+skillshare restore agents claude --force
 
 # Restore from a specific timestamp
-skillshare restore agents claude --from 2026-01-19_10-00-00
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
 ```
 
 In project mode, only agents can be backed up or restored — `skillshare backup -p agents` works, but plain `skillshare backup -p` errors. See [backup](/docs/reference/commands/backup#agent-backup) for the project-mode rule.

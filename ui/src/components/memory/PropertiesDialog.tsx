@@ -298,6 +298,7 @@ function SourceField({
             required={!!typed.title.trim()}
             pattern={typed.title.trim() ? '.*\\S.*' : undefined}
             placeholder={t('memory.properties.sourceResource')}
+            dir={typed.resource ? 'ltr' : undefined}
             value={typed.resource}
             onChange={(e) => onTyped({ ...typed, resource: e.target.value })}
             disabled={disabled}

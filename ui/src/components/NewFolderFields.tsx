@@ -67,7 +67,7 @@ export default function NewFolderFields({
           <span className="w-[88px] shrink-0 text-[13px] text-ink-2">
             {t('folderPicker.resultFolder')}
           </span>
-          <span className="min-w-0 truncate font-mono text-[13px] font-semibold">
+          <span dir="ltr" className="min-w-0 truncate font-mono text-[13px] font-semibold">
             {path ?? '—'}
           </span>
         </div>

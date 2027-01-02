@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useT } from '../../i18n';
+import { pathParts, useT, withoutIsolates } from '../../i18n';
 import CopyButton from '../CopyButton';
 import DialogHeader from '../DialogHeader';
 import DialogShell from '../DialogShell';
@@ -67,7 +67,7 @@ export function PasteText({
       >
         <h3 className="min-w-0 flex-1 text-[13px] font-semibold @max-md:flex-none">{title}</h3>
         <CopyButton
-          value={value}
+          value={withoutIsolates(value)}
           disabled={!ready}
           title={copyLabel}
           label={copyLabel}
@@ -87,7 +87,16 @@ export function PasteText({
         aria-busy={!ready}
         className={`ss-old ${fill ? 'px-5 py-4 md:min-h-0 md:flex-1 md:overflow-y-auto' : `${children ? 'h-[min(300px,26dvh)]' : 'max-h-[min(300px,26dvh)] min-h-[72px]'} overflow-y-auto px-4 py-3`} text-[13px] leading-[1.7] whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:!-outline-offset-2`}
       >
-        {children ?? value}
+        {children ??
+          pathParts(value).map((part, i) =>
+            i % 2 ? (
+              <bdi key={i} dir="ltr">
+                {part}
+              </bdi>
+            ) : (
+              part
+            ),
+          )}
       </div>
     </div>
   );

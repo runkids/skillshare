@@ -2,13 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AvailableTarget, Extra, Skill, SyncMatrixEntry, Target } from '../../api/client';
 import {
   NO_DRAFT,
+  broughtBy,
   fate,
+  forSource,
   groupDests,
   readsOf,
   reposOf,
   needsPreview,
   relationMap,
   spread,
+  taken,
   unevenSkills,
   withPreviews,
   type Dest,
@@ -654,4 +657,61 @@ describe('reposOf', () => {
     });
     expect(reposOf(map)).toEqual([{ name: 'Team/kit', count: 3 }]);
   });
+});
+
+it('counts only the active source in the library, finder and target totals', () => {
+  const map = build({
+    skills: [
+      skill('pdf'),
+      skill('notes'),
+      { ...skill('remote'), type: 'github', source: 'https://github.com/team/kit' },
+      { ...skill('writer.md'), kind: 'agent' },
+      { ...skill('editor.md'), kind: 'agent', isInRepo: true, repoPath: '_team__kit' },
+    ],
+    extras: [extra('rules', [])],
+    matrix: [entry('pdf', 'claude'), entry('remote', 'claude')],
+  });
+  const local = forSource(map, 'local');
+  const installed = forSource(map, 'repos');
+  expect(broughtBy(map, 'local')).toBe(4);
+  expect(local.items.skill.map((i) => i.key)).toEqual(['notes', 'pdf']);
+  expect(local.items.agent.map((i) => i.key)).toEqual(['writer.md']);
+  expect(local.items.extra).toHaveLength(1);
+  expect(installed.items.skill.map((i) => i.key)).toEqual(['remote']);
+  expect(installed.items.agent.map((i) => i.key)).toEqual(['editor.md']);
+  expect(taken(local, map.dests[0], 'skill', NO_DRAFT).map((i) => i.key)).toEqual(['pdf']);
+  expect(unevenSkills(local, NO_DRAFT).some((row) => row.item.key === 'remote')).toBe(false);
+  expect(forSource(map).items.skill).toHaveLength(3);
+});
+
+it('keeps empty source categories empty and omits disabled resources', () => {
+  const map = build({
+    skills: [
+      { ...skill('remote'), type: 'github' },
+      { ...skill('writer.md'), kind: 'agent' },
+      { ...skill('hidden'), disabled: true },
+      { ...skill('hidden.md'), kind: 'agent', type: 'github', disabled: true },
+    ],
+    matrix: [],
+    mcp,
+  });
+  expect(forSource(map, 'local').items.skill).toEqual([]);
+  expect(forSource(map, 'repos').items.agent).toEqual([]);
+  expect(broughtBy(map, 'local')).toBe(1);
+  expect(broughtBy(map, 'repos')).toBe(1);
+  expect(broughtBy(map, 'config')).toBe(2);
+});
+
+it('scopes indirect reads to the source after target filters', () => {
+  const map = build({
+    targets: [
+      target('universal'),
+      target('codex', { skillsEnabled: false, skillsReadFrom: ['universal'] }),
+    ],
+    skills: [skill('pdf'), { ...skill('remote'), type: 'github' }],
+    matrix: [entry('pdf', 'universal'), entry('remote', 'universal', 'excluded', 'remote')],
+  });
+  const who = [at(map, 'codex')];
+  expect(readsOf(forSource(map, 'local'), who, NO_DRAFT)[0].items).toHaveLength(1);
+  expect(readsOf(forSource(map, 'repos'), who, NO_DRAFT)).toEqual([]);
 });

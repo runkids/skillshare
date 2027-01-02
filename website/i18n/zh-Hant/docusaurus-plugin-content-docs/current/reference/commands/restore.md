@@ -7,11 +7,13 @@ sidebar_position: 3
 從備份還原 target。
 
 ```bash
-skillshare restore                                     # Interactive TUI (browse + restore)
-skillshare restore claude                              # Latest backup
-skillshare restore claude --from 2026-01-19_10-00-00   # Specific backup
-skillshare restore claude --dry-run                    # Preview
+skillshare restore                                            # Interactive TUI (browse + restore)
+skillshare restore claude --force                             # Latest backup
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # Specific backup
+skillshare restore claude --dry-run                           # Preview
 ```
+
+如果 target 資料夾裡已經有檔案，不加 `--force` 時 `restore` 會停止。`--force` 會取代整個資料夾，因此備份之後新增的檔案會被刪除。請先加上 `--dry-run` 執行，看看會使用哪個備份。`symlink` 模式的 target 不需要 `--force`。
 
 ## 何時使用
 
@@ -29,7 +31,7 @@ skillshare restore claude --dry-run                    # Preview
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Find latest backup"]
     STAGE["2. Prepare a copy beside the target"]
     SWAP["3. Move the target aside and install the copy"]
@@ -46,7 +48,7 @@ flowchart TD
 | `--project, -p` | Use project mode (`.skillshare/backups/`); **agents only** |
 | `--global, -g` | Use global mode (default for skills) |
 | `--from, -f <timestamp>` | Restore from specific backup |
-| `--force` | Overwrite without confirmation |
+| `--force` | 取代 target 資料夾裡的內容。資料夾不是空的時候必須加上 |
 | `--yes, -y` | 不詢問，直接還原從其他資料夾建立的備份（見[其他資料夾的備份](#other-folder)） |
 | `--dry-run, -n` | 預覽還原內容，不會變更檔案，也無需加上 `--force` |
 | `--no-tui` | Skip interactive TUI, show backup list instead |
@@ -77,16 +79,13 @@ Next
 
 ```bash
 # Restore from latest backup
-skillshare restore claude
+skillshare restore claude --force
 
 # Restore from specific backup
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 
 # Preview restore
 skillshare restore claude --dry-run
-
-# Force restore (skip confirmation)
-skillshare restore claude --force
 ```
 
 ## 還原之後
@@ -94,8 +93,8 @@ skillshare restore claude --force
 `restore` 會用快照的內容取代整個 target 目錄。備份不包含指向已同步 skills 的連結（參見[備份內容](/docs/reference/commands/backup#what-gets-backed-up)），所以之後請執行 `sync` 把它們帶回來：
 
 ```bash
-skillshare restore claude    # Restore local content from backup
-skillshare sync              # Recreate symlinks for synced skills
+skillshare restore claude --force  # Restore local content from backup
+skillshare sync                    # Recreate symlinks for synced skills
 ```
 
 還原後的本機檔案是一般檔案，你自己建立的連結則會還原成連結。如果 target 一直以來只存放本機的 skills，單獨執行 restore 就已經足夠。
@@ -128,16 +127,18 @@ skillshare restore claude --from 2026-01-19_10-00-00 --force
 如果 sync 出了問題：
 
 ```bash
-skillshare restore claude  # Go back to pre-sync state
+skillshare restore claude --force  # Go back to pre-sync state
 ```
 
 ### 測試
 
-還原以測試舊版本的 skill：
+還原以測試舊版本的 skill。請先備份目前的狀態：`--force` 會刪除舊備份之後新增的檔案，只執行 `sync` 救不回來。如果 `backup` 沒有東西可以儲存，就略過第二次還原。
 
 ```bash
-skillshare restore claude --from 2026-01-15_10-00-00
+skillshare backup claude  # 記下它顯示的時間戳記
+skillshare restore claude --from 2026-01-15_10-00-00 --force
 # Test old skills...
+skillshare restore claude --from <new-timestamp> --force
 skillshare sync  # Return to current state
 ```
 
@@ -146,11 +147,11 @@ skillshare sync  # Return to current state
 Agent 還原的方式與 skill 還原相同，但操作的是由 `backup agents`（以及 `sync agents` 前的自動備份）建立的並行 `<target>-agents` 備份條目：
 
 ```bash
-skillshare restore agents claude                       # Latest agent backup for claude
-skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents claude -p                    # Project agents
-skillshare restore --all claude -p                     # Project agents only
-skillshare restore --all claude                        # Skills + agents in one shot
+skillshare restore agents claude --force               # Latest agent backup for claude
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
+skillshare restore agents claude -p --force            # Project agents
+skillshare restore --all claude -p --force             # Project agents only
+skillshare restore --all claude --force                # Skills + agents in one shot
 ```
 
 使用 `--all -g` 時，如果 skills 或 agents 其中一方沒有備份，會顯示該方沒有可還原的內容，另一方仍會照常還原。例如，只包含已同步 skills 連結的 target 沒有 skills 備份。只有兩者都沒有備份時，指令才會失敗。

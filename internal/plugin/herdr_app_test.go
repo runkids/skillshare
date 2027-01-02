@@ -262,6 +262,17 @@ func TestHerdrLauncherDiscovery(t *testing.T) {
 	}
 	if _, err := DiscoverOptions(context.Background(), root, "", "bin/lantern-app"); err == nil {
 		t.Fatal("non-executable launcher accepted")
+	} else if !strings.Contains(err.Error(), "bin/lantern-app") || !strings.Contains(err.Error(), "not executable") {
+		t.Fatalf("unexpected non-executable launcher error: %v", err)
+	} else if key, _ := ErrorKey(err); key != "plugins.error.herdrLauncherNotExecutable" {
+		t.Fatalf("unexpected error key %q for %v", key, err)
+	}
+	if _, err := DiscoverOptions(context.Background(), root, "", "bin/missing-app"); err == nil {
+		t.Fatal("missing launcher accepted")
+	} else if !strings.Contains(err.Error(), "bin/missing-app") || !strings.Contains(err.Error(), "not found in the source") {
+		t.Fatalf("unexpected missing launcher error: %v", err)
+	} else if key, _ := ErrorKey(err); key != "plugins.error.herdrLauncherNotFound" {
+		t.Fatalf("unexpected error key %q for %v", key, err)
 	}
 	if err := os.Chmod(filepath.Join(root, "bin/lantern-app"), 0755); err != nil {
 		t.Fatal(err)
@@ -272,6 +283,42 @@ func TestHerdrLauncherDiscovery(t *testing.T) {
 	}
 	if len(d.Candidates) != 1 || d.Candidates[0].Name != "lantern-app" {
 		t.Fatalf("unexpected launcher: %+v", d.Candidates)
+	}
+}
+
+func TestHerdrLauncherUpdateRenamedEntryReportsNotFound(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("isolated HOME does not override the Windows user profile")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("HERDR_APP_HOME", filepath.Join(home, "herdr"))
+	if err := os.Mkdir(filepath.Join(home, "herdr"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	source := t.TempDir()
+	writePluginFile(t, source, "bin/lantern-app", "#!/bin/sh\necho first\n")
+	if err := os.Chmod(filepath.Join(source, "bin/lantern-app"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{ConfigPath: filepath.Join(home, "config.yaml"), StateDir: filepath.Join(home, "state")}
+	applyPluginRequest(t, s, Request{Action: "add", Source: source, Name: "lantern", Entry: "bin/lantern-app", Targets: []string{"herdr-app"}})
+
+	if err := os.Rename(filepath.Join(source, "bin/lantern-app"), filepath.Join(source, "bin/lantern-v2")); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.Preview(context.Background(), Request{Action: "update", Name: "lantern"})
+	if err != nil {
+		t.Fatalf("unexpected top-level error: %v", err)
+	}
+	if !p.Blocked || len(p.Changes) != 1 || p.Changes[0].Action != "blocked" {
+		t.Fatalf("expected 1 blocked update change after launcher rename, got blocked=%v changes=%+v", p.Blocked, p.Changes)
+	}
+	if msg := p.Changes[0].Message; !strings.Contains(msg, "bin/lantern-app") || !strings.Contains(msg, "not found in the source") {
+		t.Fatalf("unexpected update error after rename: %q", msg)
+	}
+	if p.Changes[0].MessageKey != "plugins.error.herdrLauncherNotFound" {
+		t.Fatalf("unexpected update MessageKey after rename: %q", p.Changes[0].MessageKey)
 	}
 }
 

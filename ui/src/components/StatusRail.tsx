@@ -267,7 +267,11 @@ export function RailRow({
             <span className="block truncate text-xs text-ink-3">{sub}</span>
           </Reveal>
         )}
-        {path && <span className="break-all font-mono text-xs text-ink-3">{path}</span>}
+        {path && (
+          <span dir="ltr" className="break-all font-mono text-xs text-ink-3 rtl:text-right">
+            {path}
+          </span>
+        )}
       </span>
       {right}
     </>

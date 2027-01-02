@@ -139,6 +139,46 @@ export function plural(key: string, count: number | undefined): string {
   return `${key}.${count === 1 ? 'one' : 'other'}`;
 }
 
+/** A local path: from the root, home, a dot, a shortened start or a Windows drive, or a folder ending in a separator. */
+const LOCAL_PATH = /^(?:[~/\\]|\.{1,2}[\w\\/]|…[\\/]|[A-Za-z]:[\\/])|[\\/]$/;
+
+/** A run of path characters written into a text, such as `.cursor/rules`, `{dir}/` or `https://`, that no letter touches. */
+const PATH_RUN = /(?<![\p{L}\p{N}\u200c:_./~<>{}*-])[\w:./~<>{}*-]*[\w/>}*](?!\p{L})/gu;
+/** One that starts or ends with a mark the sentence would move. */
+const WRITTEN_PATH = /^\{root\}\/|^(?:~|\.{1,2})?\/.*[a-z]|^\.[a-z]|^~\/$|[a-z}:]\/+$/i;
+
+export const isLocalPath = (text: string) => LOCAL_PATH.test(text);
+
+export const isRightToLeft = (locale: Locale) =>
+  supportedLocales.some((entry) => entry.code === locale && 'dir' in entry);
+
+/**
+ * In a right-to-left sentence the `~`, `/` or `.` a path starts with is drawn at its other end.
+ * Invisible isolates (U+2066, U+2069) keep each path in one piece, also in toasts and labels,
+ * which hold no markup. `withoutIsolates` takes them out of a text that is copied.
+ */
+const isolate = (path: string) => `\u2066${path}\u2069`;
+
+const isolateWritten = (text: string) =>
+  text.replace(PATH_RUN, (run) => (WRITTEN_PATH.test(run) ? isolate(run) : run));
+
+/** A `t()` result cut around its marked paths, which are the odd entries, to show them as markup. */
+export const pathParts = (text: string) => text.split(/\u2066([^\u2069]*)\u2069/);
+
+/** A path for a string that puts it after translated words. */
+export const isolatedPath = (path: string) =>
+  document.documentElement.dir === 'rtl' ? isolate(path) : path;
+
+const isolatePaths = (params: TranslationParams): TranslationParams =>
+  Object.fromEntries(
+    Object.entries(params).map(([name, value]) => [
+      name,
+      typeof value === 'string' && isLocalPath(value) ? isolate(value) : value,
+    ]),
+  );
+
+export const withoutIsolates = (text: string) => text.replace(/[\u2066\u2069]/g, '');
+
 export function translate(
   locale: Locale,
   key: string,
@@ -147,5 +187,10 @@ export function translate(
 ): string {
   const template =
     messagesByLocale[locale][key] ?? messagesByLocale[DEFAULT_LOCALE][key] ?? fallback ?? key;
-  return interpolate(template, params);
+  if (!isRightToLeft(locale)) return interpolate(template, params);
+  // A path that holds a parameter is one piece: its parameters get no marks of their own.
+  const marked = params && isolatePaths(params);
+  return pathParts(isolateWritten(template))
+    .map((part, i) => (i % 2 ? isolate(interpolate(part, params)) : interpolate(part, marked)))
+    .join('');
 }

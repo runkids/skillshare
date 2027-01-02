@@ -1,6 +1,6 @@
 import type { MCPToolCostGroup, MCPToolCostServer } from '../../api/mcpCheck';
 import type { AnalyzeSkill } from '../../api/types/diagnostics';
-import { formatNumber } from '../../i18n';
+import { formatNumber, isolatedPath } from '../../i18n';
 import type { Locale } from '../../i18n/locales';
 import { shortenHome } from '../../lib/paths';
 import { targetLabel } from '../mcp/mcpView';
@@ -36,7 +36,9 @@ export const groupKey = (g: Pick<MCPToolCostGroup, 'root' | 'target'>) =>
   g.root ? `${g.root}@${g.target}` : g.target;
 
 export const groupLabel = (g: MCPToolCostGroup) =>
-  g.root ? `${targetLabel(g.target)} · ${shortenHome(g.root)}` : targetLabel(g.target);
+  g.root
+    ? `${targetLabel(g.target)} · ${isolatedPath(shortenHome(g.root))}`
+    : targetLabel(g.target);
 
 export type SortDirection = 'ascending' | 'descending';
 type CostSort<Column> = { column: Column; direction: SortDirection };

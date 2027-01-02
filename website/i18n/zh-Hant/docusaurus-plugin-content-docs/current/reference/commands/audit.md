@@ -376,7 +376,7 @@ skill 內的隱藏目錄（例如 `.notes/` 或 `.github/`）也會讀取，因�
 | `--profile` `<p>` | Audit profile preset: `default`, `strict`, `permissive` |
 | `--dedupe` `<mode>` | Dedup mode: `legacy`, `global` (default) |
 | `--analyzer` `<id>` | Only run specified analyzer (repeatable). IDs: `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill` |
-| `--format` `<f>` | Output format: `text` (default), `json`, `sarif`, `markdown`. 當某個[已跟進的 source 連結](../targets/configuration.md#follow_source_links)無法讀取時，JSON 會加入 `warnings` 與 `incomplete: true`，以免把部分掃描誤認為完整掃描；Markdown 會在 **Source links not followed** 下列出這些連結，TUI 的摘要行則顯示其數量 |
+| `--format` `<f>` | Output format: `text` (default), `json`, `sarif`, `markdown`. SARIF 的 artifact URI 是從被掃描的 git 儲存庫頂層開始的百分號編碼路徑（`skills/one/SKILL.md`、`skills/my%20docs/run%20%231.md`），儲存庫外的 skill 保留 skill 資料夾內的路徑。當某個[已跟進的 source 連結](../targets/configuration.md#follow_source_links)無法讀取時，JSON 會加入 `warnings` 與 `incomplete: true`，以免把部分掃描誤認為完整掃描；Markdown 會在 **Source links not followed** 下列出這些連結，TUI 的摘要行則顯示其數量 |
 | `--json` | Output JSON (**deprecated**: use `--format json`) |
 | `--yes`, `-y` | Skip large-scan confirmation prompt (auto-confirms) |
 | `--quiet`, `-q` | Only show skills with findings + summary (suppress clean ✓ lines) |

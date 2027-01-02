@@ -537,6 +537,8 @@ Fields `ruleId`, `analyzer`, `category`, `confidence`, `fingerprint`, `severityC
 
 In SARIF output, `ruleId` maps to the SARIF `ruleId` field, and `fingerprint` is included in the `fingerprints` property of each result. `severityContext` appears in each result's `properties`.
 
+A SARIF result's `artifactLocation.uri` is the finding's file as a percent-encoded path from the top of the git repository the scan is in, such as `skills/one/SKILL.md` or `skills/my%20docs/run%20%231.md`, so GitHub Code Scanning attaches the result to that file. A skill or agent outside the repository, and a scan outside any repository, keep the path inside the skill folder, as does the JSON report's `file` field.
+
 ## See Also
 
 - [`audit`](/docs/reference/commands/audit) — CLI command reference

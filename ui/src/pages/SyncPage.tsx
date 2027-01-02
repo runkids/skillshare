@@ -555,7 +555,9 @@ export default function SyncPage() {
               >
                 {chevron(isOpenNow)}
                 <Folder size={15} className="shrink-0 text-ink-3" />
-                <span className="truncate font-mono font-semibold">{folder}</span>
+                <span dir="ltr" className="truncate font-mono font-semibold rtl:text-right">
+                  {folder}
+                </span>
                 <span className="flex-1 truncate text-ink-2">
                   <Tally marks={tally(inFolder.map(({ i }) => i.row))} />
                 </span>

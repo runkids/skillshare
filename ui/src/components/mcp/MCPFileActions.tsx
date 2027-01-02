@@ -31,7 +31,7 @@ export default function MCPFileActions({
   return (
     <>
       {/* The file name is enough to recognise; the full path is one hover or one copy away. */}
-      <span className="max-w-[130px] truncate font-mono text-xs text-ink-3" title={path}>
+      <span dir="ltr" className="max-w-[130px] truncate font-mono text-xs text-ink-3" title={path}>
         {baseName(path)}
       </span>
       <span className="flex">

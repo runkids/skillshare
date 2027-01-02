@@ -58,7 +58,12 @@ export default function HubList({
               )}
               {hub.mine && <span className="ss-tag inf">{t('hubs.mine')}</span>}
             </span>
-            <span className="w-full truncate font-mono text-[11.5px] text-ink-3">{hub.sub}</span>
+            <span
+              dir="auto"
+              className="w-full truncate font-mono text-[11.5px] text-ink-3 rtl:text-right"
+            >
+              {hub.sub}
+            </span>
           </button>
         ))}
       </div>

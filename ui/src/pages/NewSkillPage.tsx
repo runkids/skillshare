@@ -9,7 +9,7 @@ import { Checkbox, Select } from '../components/Input';
 import { PageSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import { api } from '../api/client';
-import { useT } from '../i18n';
+import { isolatedPath, useT } from '../i18n';
 import { useOverviewQuery, useSkillsQuery } from '../hooks/useSharedQueries';
 import { invalidate } from '../lib/queryEvents';
 
@@ -245,7 +245,7 @@ export default function NewSkillPage() {
                 {dirOptions.map((d) => (
                   <Checkbox
                     key={d}
-                    label={`${d}/`}
+                    label={<bdi dir="ltr">{`${d}/`}</bdi>}
                     checked={dirs.has(d)}
                     onChange={() => toggleDir(d)}
                     className="font-mono text-[13px]"
@@ -262,7 +262,7 @@ export default function NewSkillPage() {
               onChange={setInto}
               options={[
                 { value: '', label: t('newSkill.folder.top', { dir: sourceDir }) },
-                ...folders.map((f) => ({ value: f, label: `${f}/` })),
+                ...folders.map((f) => ({ value: f, label: isolatedPath(`${f}/`) })),
               ]}
             />
           </div>
@@ -288,7 +288,11 @@ export default function NewSkillPage() {
             className="max-h-[calc(100vh-134px)] min-h-[330px]"
           />
           {preview && (
-            <p className="mt-2.5 truncate font-mono text-[13px] text-ink-3" title={preview.path}>
+            <p
+              dir="ltr"
+              className="mt-2.5 truncate font-mono text-[13px] text-ink-3 rtl:text-right"
+              title={preview.path}
+            >
               {preview.path}
             </p>
           )}

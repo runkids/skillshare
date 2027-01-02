@@ -4,7 +4,7 @@ import type { MemoryIndex } from '../../api/memory';
 import { useT } from '../../i18n';
 import OptionList from '../OptionList';
 import PasteDialog, { PasteText } from './PasteDialog';
-import { agentPrompt } from './memoryView';
+import { shownPrompt } from './memoryView';
 
 const MODES = ['dream', 'organize'] as const;
 
@@ -34,7 +34,7 @@ export default function OrganizeDialog({
       : t('memory.reviewRead.none');
   const folder = rootLabel || '<root>';
   const prompt = ready
-    ? agentPrompt(
+    ? shownPrompt(
         `${t('memory.reviewContext', {
           root: folder,
           scope: t(overview.isProjectMode ? 'app.project' : 'app.global'),
