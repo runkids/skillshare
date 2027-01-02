@@ -445,6 +445,12 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			failEntry(e, fmt.Errorf("invalid source: %w", err))
 			continue
 		}
+		if !skill.Tracked {
+			if err := recordedSkillName(bareName, source.Name); err != nil {
+				failEntry(e, fmt.Errorf("invalid name: %w", err))
+				continue
+			}
+		}
 		source.Name = bareName
 		source.ApplyRecordedBranch(skill.Branch)
 		source.Commit = locked
@@ -546,7 +552,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			if batch.Halted() {
 				break
 			}
-			groupDir, bareName := e.dto.EffectiveParts()
+			groupDir, _ := e.dto.EffectiveParts()
 			displayName := e.dto.FullName()
 			destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
 
@@ -554,11 +560,6 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 			if !found {
 				// Can't match — fall back to Phase 3 individual install.
 				fallback = append(fallback, e)
-				continue
-			}
-
-			if err := validate.SkillName(bareName); err != nil {
-				failEntry(e, fmt.Errorf("invalid name: %w", err))
 				continue
 			}
 
@@ -603,7 +604,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 
 	// ── Phase 3: singles ──
 	for _, e := range singles {
-		groupDir, bareName := e.dto.EffectiveParts()
+		groupDir, _ := e.dto.EffectiveParts()
 		displayName := e.dto.FullName()
 		destPath := filepath.Join(sourcePath, filepath.FromSlash(displayName))
 
@@ -613,7 +614,7 @@ func InstallFromConfig(ctx InstallContext, opts InstallOptions) (ConfigInstallRe
 		if batch.Halted() {
 			break
 		}
-		err := installPlainFromConfig(e.source, sourcePath, destPath, displayName, bareName, groupDir, e.optsFor(opts))
+		err := installPlainFromConfig(e.source, sourcePath, destPath, displayName, groupDir, e.optsFor(opts))
 		if err != nil {
 			failEntry(e, err)
 			continue
@@ -752,6 +753,20 @@ func installTrackedFromConfig(
 	return trackedInstallOutcome{skills: skills, skillCount: trackedResult.SkillCount}
 }
 
+// recordedSkillName accepts an interior dot only when replaying the name the
+// source itself supplied. Check all other characters, length and prefix just
+// as for an explicit name; never rewrite the actual destination.
+func recordedSkillName(name, sourceName string) error {
+	// Newer Windows versions allow extensions on device names. Check the
+	// stem separately so the recorded name also works on older versions.
+	stem, _, dotted := strings.Cut(name, ".")
+	if name == sourceName && dotted && !strings.HasSuffix(name, ".") &&
+		!strings.Contains(name, "..") && filepath.IsLocal(stem) && filepath.IsLocal(name) {
+		return validate.SkillName(strings.ReplaceAll(name, ".", "-"))
+	}
+	return validate.SkillName(name)
+}
+
 // installPlainFromConfig installs a single non-tracked skill from config.
 // It returns why the install failed; the caller reports it.
 func installPlainFromConfig(
@@ -759,14 +774,9 @@ func installPlainFromConfig(
 	sourcePath string,
 	destPath string,
 	displayName string,
-	bareName string,
 	groupDir string,
 	opts InstallOptions,
 ) error {
-	if err := validate.SkillName(bareName); err != nil {
-		return fmt.Errorf("invalid name: %w", err)
-	}
-
 	if err := CheckGroup(sourcePath, groupDir, opts.SourceFollow); err != nil {
 		return err
 	}
