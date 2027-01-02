@@ -249,6 +249,7 @@ const MODES = ['merge', 'copy', 'symlink'] as const;
 export function LineMenu({
   at,
   map,
+  view,
   kind,
   who,
   where,
@@ -260,6 +261,7 @@ export function LineMenu({
 }: {
   at: Anchor;
   map: RelationMap;
+  view: RelationMap;
   kind: Kind;
   /** The targets the card stands for. */
   who: Dest[];
@@ -324,7 +326,7 @@ export function LineMenu({
     notes.push(
       on ? filters.join(' · ') || t('relationMap.menu.everything') : t('relationMap.menu.off'),
     );
-    const gone = on && mode !== 'symlink' ? missing(map, dest, kind, draft) : [];
+    const gone = on && mode !== 'symlink' ? missing(view, dest, kind, draft) : [];
     // What the filters leave out also goes there in symlink mode.
     const filtered = missing(map, dest, kind, on && mode !== 'symlink' ? draft : NO_DRAFT).length;
     door = !(kind === 'skill' && editable);
@@ -415,7 +417,7 @@ export function LineMenu({
     );
   }
   if (kind === 'skill')
-    for (const read of readsOf(map, who, draft, one ?? undefined)) {
+    for (const read of readsOf(view, who, draft, one ?? undefined)) {
       const text = t(plural('relationMap.menu.reads', read.items.length), {
         count: read.items.length,
         from: joinList(
