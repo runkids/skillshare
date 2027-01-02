@@ -284,11 +284,12 @@ JCode（`jcode`）在 `~/.agents/skills`、project 的 `.agents/skills` 與 `.cl
 
 ### MCP
 
-執行 [`mcp check`](./mcp.md) 的靜態檢查：引用的環境變數有設定、`command` 能在 `PATH` 找到、`npx`、`uvx`、`pipx run`、`docker run`、`podman run` 啟動的套件或映像檔已鎖定版本、client 規則接受這個 server，以及每個項目都已同步。Doctor 不解析 host，也不啟動 server；需要時請執行 `skillshare mcp check` 或 `skillshare mcp check --live`。沒有設定任何 server 時顯示 `info`。
+執行 [`mcp check`](./mcp.md) 的靜態檢查：引用的環境變數有設定、`command` 能在 `PATH` 找到、`npx`、`uvx`、`pipx run`、`docker run`、`podman run` 啟動的套件或映像檔已鎖定版本、client 規則接受這個 server，以及每個項目都已同步。Doctor 不解析 host，也不啟動 server；需要時請執行 `skillshare mcp check` 或 `skillshare mcp check --live`。已移除的 server 如果還留在 Agent 的檔案裡，會顯示為警告，直到 `skillshare sync mcp` 把它移除；如果該項目在 Agent 裡被改過，sync 拒絕移除，則顯示為錯誤。沒有設定任何 server，也沒有待移除的 server 時顯示 `info`。
 
 ```text
 ✗ MCP          docs: command no-such-mcp-binary was not found on PATH
 !              docs → claude: not synced yet; run skillshare sync mcp
+!              old → claude: not synced yet; the next sync removes it from this Agent
 ```
 
 ### Hooks

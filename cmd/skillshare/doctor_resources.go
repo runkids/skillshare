@@ -81,13 +81,14 @@ func checkMCPServers(service *mcp.Service, result *doctorResult) {
 		addResourceCheck(result, "mcp", "MCP", "", []string{err.Error()}, nil)
 		return
 	}
-	if len(report.Servers) == 0 {
+	if len(report.Servers) == 0 && len(report.Removed) == 0 {
 		ui.Row(ui.MarkNone, "MCP", "no servers configured", doctorWidth)
 		result.addInfo("mcp", "No MCP servers configured")
 		return
 	}
 	var errors, warnings []string
-	for _, server := range report.Servers {
+	// A removed server stays in the Agent's file, and still starts, until a sync.
+	for _, server := range slices.Concat(report.Servers, report.Removed) {
 		name := server.Name
 		if server.Project != "" {
 			name += " (project " + shortenPath(server.Project) + ")"
@@ -108,8 +109,12 @@ func checkMCPServers(service *mcp.Service, result *doctorResult) {
 	ok := fmt.Sprintf("All %d MCP server(s) OK", len(report.Servers))
 	if len(errors)+len(warnings) == 0 {
 		ui.Row(ui.MarkOK, "MCP", "all "+plural(len(report.Servers), "server")+" OK", doctorWidth)
-	} else {
+	}
+	if report.Summary.Errors+report.Summary.Warnings > 0 {
 		result.suggest("skillshare mcp check", "see the MCP details")
+	}
+	if len(report.Removed) > 0 {
+		result.suggest("skillshare sync mcp", "sync the MCP servers")
 	}
 	printResourceFindings("MCP", doctorWidth, errors, warnings)
 	addResourceCheck(result, "mcp", "MCP", ok, errors, warnings)

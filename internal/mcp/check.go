@@ -48,6 +48,9 @@ type CheckReport struct {
 	SourcePath string        `json:"-"`
 	Servers    []CheckServer `json:"servers"`
 	Summary    CheckSummary  `json:"summary"`
+	// Removed has the sync finding of each entry whose server the source no longer has, for
+	// doctor. Servers and Summary leave them out.
+	Removed []CheckServer `json:"-"`
 }
 
 // CheckOptions selects servers and supplies the lookups, which tests replace.
@@ -228,6 +231,9 @@ func (s *Service) Check(opts CheckOptions) (*CheckReport, error) {
 		k := keyOf(c)
 		if byKey[k] != nil && !slices.Contains(refused[k], c.Target) {
 			synced = append(synced, c)
+		}
+		if c.dropped && !slices.Contains(all, k) {
+			report.Removed = append(report.Removed, CheckServer{Name: c.Name, Project: c.Root, Findings: []CheckFinding{syncFinding(c)}})
 		}
 	}
 	slices.SortStableFunc(synced, func(a, b Change) int { return strings.Compare(a.Target, b.Target) })

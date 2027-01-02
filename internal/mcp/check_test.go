@@ -191,6 +191,61 @@ func TestCheckServerWithoutTargets(t *testing.T) {
 	}
 }
 
+func TestCheckRemovedLeavesOutDeclaredServers(t *testing.T) {
+	const url = "      url: https://example.com/mcp\n"
+	s := checkService(t, "mcp:\n  targets: [claude]\n  servers:\n    docs:\n"+url+"      targets: [claude, cursor]\n    wiki:\n"+url+"      targets: [claude, cursor]\n    old:\n"+url)
+	p, err := s.Preview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Apply(p.Revision); err != nil {
+		t.Fatal(err)
+	}
+	// docs and wiki only leave Cursor, which their own findings say. Claude refuses workspace,
+	// which stops a whole preview; old must be reported anyway.
+	if err := os.WriteFile(s.ConfigPath, []byte("mcp:\n  targets: [claude]\n  servers:\n    docs:\n"+url+"    wiki:\n"+url+"    workspace:\n"+url), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, opts := range []CheckOptions{offlineCheck(), offlineCheck("docs")} {
+		report, err := s.Check(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !hasFinding(findings(t, report, "docs"), "warning", "sync", "cursor") {
+			t.Errorf("names %v: docs must still report its own removal from Cursor: %+v", opts.Names, report.Servers)
+		}
+		if len(report.Removed) != 1 || report.Removed[0].Name != "old" || !hasFinding(report.Removed[0].Findings, "warning", "sync", "claude") {
+			t.Errorf("names %v: want only old as removed, got %+v", opts.Names, report.Removed)
+		}
+	}
+}
+
+// A project inside another one is planned under the outer root, where its server is not declared.
+func TestCheckRemovedLeavesOutNestedProjectServers(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "app")
+	nested := filepath.Join(root, "web")
+	if err := os.MkdirAll(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+	s := checkService(t, "mcp:\n  targets: [claude]\n  projects:\n    "+root+":\n      servers:\n        api:\n          url: https://example.com/api\n    "+nested+":\n      servers:\n        docs:\n          url: https://example.com/mcp\n")
+	for range 2 {
+		report, err := s.Check(offlineCheck())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(report.Removed) != 0 {
+			t.Fatalf("both servers are still in the source: %+v", report.Removed)
+		}
+		p, err := s.Preview()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Apply(p.Revision); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestCheckUnknownNameListsKnown(t *testing.T) {
 	s := checkService(t, "mcp:\n  targets: [claude]\n  servers:\n    docs:\n      url: https://example.com/mcp\n")
 	_, err := s.Check(offlineCheck("missing"))

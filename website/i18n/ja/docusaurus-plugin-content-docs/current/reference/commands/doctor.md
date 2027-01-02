@@ -284,11 +284,12 @@ Extras が設定されている場合、以下を検証します。
 
 ### MCP
 
-[`mcp check`](./mcp.md) の静的チェックを実行します。参照している環境変数が設定されていること、`command` が `PATH` で見つかること、`npx`・`uvx`・`pipx run`・`docker run`・`podman run` で起動するパッケージやイメージのバージョンが固定されていること、クライアントのルールがサーバーを受け入れること、各エントリが同期済みであることを確認します。Doctor はホストを解決せず、サーバーも起動しません。必要な場合は `skillshare mcp check` または `skillshare mcp check --live` を実行してください。サーバーが設定されていない場合は `info` を表示します。
+[`mcp check`](./mcp.md) の静的チェックを実行します。参照している環境変数が設定されていること、`command` が `PATH` で見つかること、`npx`・`uvx`・`pipx run`・`docker run`・`podman run` で起動するパッケージやイメージのバージョンが固定されていること、クライアントのルールがサーバーを受け入れること、各エントリが同期済みであることを確認します。Doctor はホストを解決せず、サーバーも起動しません。必要な場合は `skillshare mcp check` または `skillshare mcp check --live` を実行してください。削除したサーバーが Agent のファイルに残っている場合は、`skillshare sync mcp` が取り除くまで警告になります。そのエントリが Agent 側で編集されていて sync が削除を拒否する場合はエラーです。サーバーが設定されておらず、取り除くものも残っていない場合は `info` を表示します。
 
 ```text
 ✗ MCP          docs: command no-such-mcp-binary was not found on PATH
 !              docs → claude: not synced yet; run skillshare sync mcp
+!              old → claude: not synced yet; the next sync removes it from this Agent
 ```
 
 ### Hooks

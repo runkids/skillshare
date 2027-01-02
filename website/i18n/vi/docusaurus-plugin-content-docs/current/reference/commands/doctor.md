@@ -285,11 +285,12 @@ Khi extras được cấu hình, xác minh:
 
 ### MCP
 
-Chạy phần tĩnh của [`mcp check`](./mcp.md): các biến môi trường được tham chiếu đã được đặt, `command` phân giải trên `PATH`, một gói hoặc image được khởi chạy bởi `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` có phiên bản được ghim, client rules chấp nhận máy chủ, và mọi mục đã được sync. Doctor không phân giải host hoặc khởi động máy chủ; hãy chạy `skillshare mcp check` hoặc `skillshare mcp check --live` cho việc đó. Hiển thị `info` khi không có máy chủ nào được cấu hình.
+Chạy phần tĩnh của [`mcp check`](./mcp.md): các biến môi trường được tham chiếu đã được đặt, `command` phân giải trên `PATH`, một gói hoặc image được khởi chạy bởi `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` có phiên bản được ghim, client rules chấp nhận máy chủ, và mọi mục đã được sync. Doctor không phân giải host hoặc khởi động máy chủ; hãy chạy `skillshare mcp check` hoặc `skillshare mcp check --live` cho việc đó. Một máy chủ bạn đã xóa nhưng vẫn còn trong tệp của Agent là cảnh báo cho đến khi `skillshare sync mcp` xóa nó, hoặc là lỗi khi mục đó đã bị sửa ở đó và sync từ chối xóa. Hiển thị `info` khi không có máy chủ nào được cấu hình và không còn máy chủ nào cần xóa.
 
 ```text
 ✗ MCP          docs: command no-such-mcp-binary was not found on PATH
 !              docs → claude: not synced yet; run skillshare sync mcp
+!              old → claude: not synced yet; the next sync removes it from this Agent
 ```
 
 ### Hook {#hooks}
