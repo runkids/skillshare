@@ -558,9 +558,9 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
-### `pull stopped: this machine and the remote both changed ...` (tracked repo)
+### `the installed commit is not on the upstream branch ...` (tracked repo)
 
-**Nguyên nhân:** Thượng nguồn viết lại lịch sử của nó, và phiên bản cũ và mới xung đột. Bạn không có commit riêng nào trong repo. Việc hợp nhất đã bị hoàn tác.
+**Nguyên nhân:** Thượng nguồn viết lại lịch sử của nó, hoặc `skills.lock.json` ghim một commit của nhánh khác, và hai phiên bản xung đột. Bạn không có commit riêng nào trong repo. Việc hợp nhất đã bị hoàn tác.
 
 **Giải pháp:** Chuyển repo tới phiên bản thượng nguồn mới. Việc này cũng bỏ các thay đổi chưa commit trong đó và cài đặt nó bất chấp các phát hiện audit:
 ```bash

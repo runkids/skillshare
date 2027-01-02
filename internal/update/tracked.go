@@ -213,8 +213,14 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		}
 		if info, err = pull(candidate.Path, authEnv, opts.OnProgress); err != nil {
 			var conflict *git.PullConflictError
-			if ownCommits && errors.As(err, &conflict) {
-				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
+			if errors.As(err, &conflict) {
+				if ownCommits {
+					err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
+				} else {
+					// Every commit here came from origin, but not all are on its branch:
+					// a rewrite dropped them, or a lock pins a commit of another branch.
+					err = fmt.Errorf("the installed commit is not on the upstream branch, which may have rewritten its history; the two versions conflict in %s, and %s was not changed", strings.Join(conflict.Paths(), ", "), repoPath)
+				}
 			}
 			return res, &Error{Stage: StagePull, Err: install.NameRefusedOriginLogin(repoPath, err)}
 		}
