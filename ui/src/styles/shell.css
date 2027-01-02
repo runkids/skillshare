@@ -66,7 +66,7 @@
   :root[data-theme='playful'] .ss-nv.on {
     border-color: var(--line);
     border-radius: 10px;
-    box-shadow: 2px 2px 0 var(--line);
+    box-shadow: var(--sh-btn);
   }
   .ss-nv .n {
     margin-left: auto;

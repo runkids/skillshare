@@ -189,10 +189,6 @@
   --r-float: 14px;
   --r-dlg: 16px;
   --bw: 1.5px;
-  --sh-box: 3px 3px 0 #3a342d;
-  --sh-btn: 2px 2px 0 #3a342d;
-  --sh-float: 4px 4px 0 #3a342d;
-  --sh-dialog: 6px 6px 0 #3a342d;
   --isw: 2.1;
   --dots: #2b272212;
   --on-pa: #2b2722;
@@ -236,17 +232,21 @@
   --c-target-bg: #17281e;
   --c-plugin: #f2a6d1;
   --c-plugin-bg: #321a2a;
-  --sh-box: 3px 3px 0 #0d0c0b;
-  --sh-btn: 2px 2px 0 #0d0c0b;
-  --sh-float: 4px 4px 0 #0d0c0b;
-  --sh-dialog: 6px 6px 0 #0d0c0b;
   --dots: #2a2723;
   --on-pa: #1b1916;
+}
+:root[data-theme='playful'],
+:root[data-theme='playful'] .ss-mini[data-mode] {
+  --sh-box: 3px 3px 0 var(--sh-ink);
+  --sh-btn: 2px 2px 0 var(--sh-ink);
+  --sh-float: 4px 4px 0 var(--sh-ink);
+  --sh-dialog: 6px 6px 0 var(--sh-ink);
 }
 /* Playful's lines, apart from its colours: the custom theme editor's preview sets them for the mode
    it shows, which can differ from the page's, while a custom theme on Playful keeps them. */
 :root[data-theme='playful'],
 :root[data-theme='playful'] .ss-mini[data-mode='light'] {
+  --sh-ink: #3a342d;
   --line: #3a342d;
   --line-soft: #e4ddcf;
   --line-2: #3a342d;
@@ -255,6 +255,7 @@
 }
 :root[data-theme='playful'].dark,
 :root[data-theme='playful'] .ss-mini[data-mode='dark'] {
+  --sh-ink: #0d0c0b;
   --line: #6b6458;
   --line-soft: #38342e;
   --line-2: #6b6458;

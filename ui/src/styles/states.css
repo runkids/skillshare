@@ -213,7 +213,7 @@
   @media (hover: hover) and (pointer: fine) {
     :root[data-theme='playful'] .ss-counts > a:hover {
       transform: translate(-1px, -1px);
-      box-shadow: 5px 5px 0 var(--line);
+      box-shadow: 5px 5px 0 var(--sh-ink);
     }
   }
   /* A count that filters lights on hover, gives under the press and stays tinted while its filter is on. */
