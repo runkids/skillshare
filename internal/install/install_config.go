@@ -757,8 +757,11 @@ func installTrackedFromConfig(
 // source itself supplied. Check all other characters, length and prefix just
 // as for an explicit name; never rewrite the actual destination.
 func recordedSkillName(name, sourceName string) error {
-	if name == sourceName && strings.Contains(name, ".") && !strings.HasSuffix(name, ".") &&
-		!strings.Contains(name, "..") && filepath.IsLocal(name) {
+	// Newer Windows versions allow extensions on device names. Check the
+	// stem separately so the recorded name also works on older versions.
+	stem, _, dotted := strings.Cut(name, ".")
+	if name == sourceName && dotted && !strings.HasSuffix(name, ".") &&
+		!strings.Contains(name, "..") && filepath.IsLocal(stem) && filepath.IsLocal(name) {
 		return validate.SkillName(strings.ReplaceAll(name, ".", "-"))
 	}
 	return validate.SkillName(name)

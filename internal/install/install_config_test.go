@@ -28,8 +28,12 @@ func TestRecordedSkillName(t *testing.T) {
 			t.Errorf("accepted invalid source basename %q", name)
 		}
 	}
-	if runtime.GOOS == "windows" && recordedSkillName("CON.js", "CON.js") == nil {
-		t.Error("accepted a Windows device name")
+	if runtime.GOOS == "windows" {
+		for _, name := range []string{"CON.js", "nul.d.ts", "Com1.foo"} {
+			if recordedSkillName(name, name) == nil {
+				t.Errorf("accepted Windows device name %q", name)
+			}
+		}
 	}
 }
 
