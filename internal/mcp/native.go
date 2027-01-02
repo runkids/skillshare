@@ -30,18 +30,44 @@ type Native struct {
 	museStale    map[string]map[string]any
 	museShadowed map[string]map[string]any
 	museDrop     map[string]bool
+	// openCodeV2 marks an OpenCode config that keeps its servers under mcp.servers;
+	// openCodeFlat names any legacy flat entries under mcp beside it.
+	openCodeV2   bool
+	openCodeFlat map[string]bool
 }
 
 // museLegacyKey is the servers key Muse Code's user manual names. Muse still reads it, but a
 // settings.json with both it and mcpServers turns MCP off for the session.
 const museLegacyKey = "mcp_servers"
 
+// openCodeV2Key is where OpenCode 2 nests servers inside opencode.json.
+const openCodeV2Key = "mcp/servers"
+
 // key is where this file keeps its servers.
 func (n *Native) key() string {
 	if n.museLegacy {
 		return museLegacyKey
 	}
+	if n.openCodeV2 {
+		return openCodeV2Key
+	}
 	return nativeKey(n.Target)
+}
+
+// openCodeServersSection reports whether an OpenCode mcp section nests its servers under
+// mcp.servers: an object whose values are all objects. A V1 server literally named
+// "servers" holds non-object fields such as type, command, url or enabled.
+func openCodeServersSection(section map[string]any) bool {
+	nested, ok := section["servers"].(map[string]any)
+	if !ok {
+		return false
+	}
+	for _, value := range nested {
+		if !isObject(value) {
+			return false
+		}
+	}
+	return true
 }
 
 // claudeOffPrefix names the one destination that is not a map of servers: the list of
@@ -203,6 +229,15 @@ func ParseNative(target string, data []byte) (*Native, error) {
 			}
 		}
 	}
+	var openCodeMCP map[string]any
+	if target == "opencode" {
+		var err error
+		openCodeMCP, err = nativeSection(document, "mcp")
+		if err != nil {
+			return nil, err
+		}
+		n.openCodeV2 = openCodeServersSection(openCodeMCP)
+	}
 	servers, err := nativeSection(document, n.key())
 	if err != nil {
 		return nil, err
@@ -219,6 +254,25 @@ func ParseNative(target string, data []byte) (*Native, error) {
 					entry["toolExposure"] = options["toolExposure"]
 				}
 			}
+			n.Entries[name] = entry
+		}
+	}
+	if n.openCodeV2 {
+		for _, name := range sortedKeys(openCodeMCP) {
+			if name == "servers" || name == "timeout" {
+				continue
+			}
+			entry, ok := openCodeMCP[name].(map[string]any)
+			if !ok {
+				continue
+			}
+			if _, both := n.Entries[name]; both {
+				return nil, fmt.Errorf("MCP server %s is in both mcp and mcp.servers; keep one", name)
+			}
+			if n.openCodeFlat == nil {
+				n.openCodeFlat = map[string]bool{}
+			}
+			n.openCodeFlat[name] = true
 			n.Entries[name] = entry
 		}
 	}
@@ -338,10 +392,17 @@ func (n *Native) Edit(changes map[string]map[string]any) ([]byte, error) {
 				_, exists = n.museShadowed[name]
 			}
 			if exists {
-				patches = append(patches, map[string]any{"op": "remove", "path": key + "/" + pointerKey(name)})
+				if n.openCodeFlat[name] {
+					patches = append(patches, map[string]any{"op": "remove", "path": "/mcp/" + pointerKey(name)})
+				} else {
+					patches = append(patches, map[string]any{"op": "remove", "path": key + "/" + pointerKey(name)})
+				}
 			}
 		} else {
 			patches = append(patches, map[string]any{"op": "add", "path": key + "/" + pointerKey(name), "value": entry})
+			if n.openCodeFlat[name] {
+				patches = append(patches, map[string]any{"op": "remove", "path": "/mcp/" + pointerKey(name)})
+			}
 		}
 	}
 	// A server Skillshare writes or drops leaves mcp_servers, and the key goes once it holds none.
@@ -427,7 +488,11 @@ func (n *Native) cramped(name string) bool {
 	if isTOMLTarget(n.Target) || isYAMLTarget(n.Target) || n.json.Value == nil || strings.HasPrefix(n.Target, claudeOffPrefix) {
 		return false
 	}
-	v := n.json.Find("/" + n.key() + "/" + pointerKey(name))
+	path := "/" + n.key() + "/" + pointerKey(name)
+	if n.openCodeFlat[name] {
+		path = "/mcp/" + pointerKey(name)
+	}
+	v := n.json.Find(path)
 	if v == nil {
 		return false
 	}
@@ -611,6 +676,10 @@ func sectionDigest(n *Native) string {
 	if n.Target == "muse" {
 		// Which key holds the servers decides how they are written.
 		keys, _ := json.Marshal([]any{n.museLegacy, n.museStale})
+		data = append(data, keys...)
+	}
+	if n.Target == "opencode" {
+		keys, _ := json.Marshal([]any{n.openCodeV2, n.openCodeFlat})
 		data = append(data, keys...)
 	}
 	return digest(data)
