@@ -355,7 +355,11 @@ func cmdAudit(args []string) (err error) {
 
 	switch opts.Format {
 	case formatSARIF:
-		repoRoot := sarifRepoRoot(results)
+		root := auditScanRoot(kind, sourcePath, agentsSourcePath)
+		if isSinglePath {
+			root = opts.Targets[0]
+		}
+		repoRoot := sarifRepoRoot(root)
 		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures, BuiltinRulesOff: summary.BuiltinRulesOff, RepoRoot: repoRoot})
 		out, _ := json.MarshalIndent(log, "", "  ")
 		fmt.Println(string(out))
@@ -384,27 +388,17 @@ func cmdAudit(args []string) (err error) {
 	return nil
 }
 
-// sarifRepoRoot is the top of the git work tree the scanned files are in, for
-// SARIF artifact URIs that GitHub Code Scanning resolves from the repository
-// root. An audit scans one source, so the first result's location decides; a
-// skill or agent outside that work tree keeps its path inside its own folder.
-// Empty outside a work tree, or without git, so every URI stays relative to
-// the skill folder as before.
-func sarifRepoRoot(results []*audit.Result) string {
-	for _, r := range results {
-		if r.ScanTarget == "" {
-			continue
-		}
-		dir := r.ScanTarget
-		if info, err := os.Stat(dir); err == nil && !info.IsDir() {
-			dir = filepath.Dir(dir)
-		}
-		if top, ok := gitops.TopLevel(dir); ok {
-			return top
-		}
+// Resolve the scan root before looking inside it. The first result may belong
+// to a tracked checkout nested in the repository being scanned.
+func sarifRepoRoot(root string) string {
+	if root == "" {
 		return ""
 	}
-	return ""
+	if info, err := os.Stat(root); err == nil && !info.IsDir() {
+		root = filepath.Dir(root)
+	}
+	top, _ := gitops.TopLevel(root)
+	return top
 }
 
 func projectAuditConfig(project *config.ProjectConfig) config.AuditConfig {
