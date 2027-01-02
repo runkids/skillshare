@@ -52,7 +52,7 @@ skillshare sync
 skillshare backup
 
 # 何かが壊れたら
-skillshare restore claude
+skillshare restore claude --force
 
 # 健全性を確認する
 skillshare doctor

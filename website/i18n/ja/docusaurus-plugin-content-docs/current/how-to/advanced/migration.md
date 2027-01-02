@@ -409,9 +409,11 @@ skillshare install github.com/team/skills --track
 ### バックアップから復元する
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` はフォルダ全体を置き換えるため、バックアップ後に追加したファイルは削除されます。先に `--dry-run` を付けて実行し、確認してください。
 
 ### 最初からやり直す
 
