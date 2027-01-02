@@ -688,6 +688,14 @@
     "note": "Prune MCP backup records"
   },
   {
+    "file": "internal/mcp/dsh.go",
+    "function": "(*Service).ListDSH",
+    "callee": "os.ReadDir",
+    "root": "filepath.Join(home, \"profiles\")",
+    "reason": "config",
+    "note": "List DeepSeek Harness's profile folders; never a source folder"
+  },
+  {
     "file": "internal/memory/library.go",
     "function": "rootFiles",
     "callee": "os.ReadDir",
@@ -1081,7 +1089,7 @@
   },
   {
     "file": "internal/sync/agent_sync.go",
-    "function": "PruneOrphanAgentLinks",
+    "function": "pruneAgentSymlinks",
     "callee": "os.ReadDir",
     "root": "targetDir",
     "reason": "agents",
@@ -1158,6 +1166,22 @@
     "root": "walkRoot",
     "reason": "extras",
     "note": "Discover extra source files"
+  },
+  {
+    "file": "internal/sync/extras.go",
+    "function": "followFolderCases",
+    "callee": "os.ReadDir",
+    "root": "parent",
+    "reason": "extras",
+    "note": "Find a target folder whose name differs from the source folder's only in case"
+  },
+  {
+    "file": "internal/sync/extras.go",
+    "function": "holdsOnlyExtra",
+    "callee": "filepath.WalkDir",
+    "root": "filepath.Join(targetPath, dir)",
+    "reason": "extras",
+    "note": "Check that a target folder holds only what an extra placed before renaming it"
   },
   {
     "file": "internal/sync/extras.go",
@@ -1312,14 +1336,6 @@
     "note": "Tell whether a folder where an extra's file belongs is empty"
   },
   {
-    "file": "internal/targetsummary/agents.go",
-    "function": "countHealthyAgentLinks",
-    "callee": "os.ReadDir",
-    "root": "dir",
-    "reason": "agents",
-    "note": "Count healthy target agent links"
-  },
-  {
     "file": "internal/testutil/testutil.go",
     "function": "(*Sandbox).ListDir",
     "callee": "os.ReadDir",
@@ -1425,18 +1441,10 @@
   },
   {
     "file": "internal/utils/empty_folder.go",
-    "function": "EmptyFolderAt",
-    "callee": "os.ReadDir",
-    "root": "path",
+    "function": "isEmptyFolder",
+    "callee": "(*os.File).ReadDir",
+    "root": "dir",
     "reason": "safety",
-    "note": "Find the empty source folder a target entry or record leads into, so prune keeps it"
-  },
-  {
-    "file": "internal/utils/empty_folder.go",
-    "function": "UnreadableFolderAt",
-    "callee": "os.ReadDir",
-    "root": "path",
-    "reason": "safety",
-    "note": "Find the unreadable source folder a target entry or record leads into, so prune keeps it"
+    "note": "Find the empty or unreadable source folder a target entry or record leads into, so prune keeps it"
   }
 ]

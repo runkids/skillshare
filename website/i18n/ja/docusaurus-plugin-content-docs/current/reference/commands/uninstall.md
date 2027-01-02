@@ -10,11 +10,14 @@ source ディレクトリから 1 つ以上の skill または tracked repositor
 
 ```bash
 skillshare uninstall my-skill              # 単一の skill を削除
+skillshare uninstall ./my-skill            # ソース直下のものだけを削除
 skillshare uninstall a b c --force         # 複数の skill を一度に削除
 skillshare uninstall --all                 # すべての有効な skill を削除
 skillshare uninstall --group frontend      # グループ内のすべての skill を削除
 skillshare uninstall team-repo             # tracked repository を削除（_ prefix は省略可能）
 ```
+
+`./name` では、ソース直下の `name` フォルダが tracked repo の `_name` より優先されます。
 
 ## 使うタイミング
 

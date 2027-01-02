@@ -59,7 +59,7 @@ import PluginShareDialog from '../components/plugins/PluginShareDialog';
 import PluginUpdateDialog from '../components/plugins/PluginUpdateDialog';
 import UnpackedPluginRow from '../components/plugins/UnpackedPluginRow';
 import { useAvailableTargetsQuery, useSyncedTargetsQuery } from '../hooks/useSharedQueries';
-import { roamSourceLabel } from '../components/plugins/roamCommand';
+import { roamSourceText } from '../components/plugins/roamCommand';
 import PluginAgents from '../components/plugins/PluginAgents';
 import CheckProgress from '../components/plugins/CheckProgress';
 import DrawnCheck from '../components/DrawnCheck';
@@ -185,7 +185,7 @@ export default function PluginsPage() {
     });
   const refresh = () => void invalidate(cache, 'pluginsChanged');
   const {
-    busy,
+    busy: changing,
     working,
     failure,
     review,
@@ -224,6 +224,7 @@ export default function PluginsPage() {
       setImporting(false);
     },
   });
+  const busy = changing || roam.busy;
   const [updating, setUpdating] = useState(false);
   // A check the user started that found nothing to update or look at says so on its button for a
   // moment; anything else opens the update dialog. A later check or update found takes the button back.
@@ -283,12 +284,11 @@ export default function PluginsPage() {
     .filter((p) => p.command)
     .sort((a, b) => Number(a.pi) - Number(b.pi));
   const pending = todo.length;
-  const updatable = pendingUpdates.length;
+  const updatable = pendingUpdates.length + roam.updates.length;
   // "All current" counts the unpacked plugins too, whose check runs beside the native one.
   const showCurrent =
     allCurrent &&
     !roam.failed &&
-    !roam.updates &&
     updatable === 0 &&
     !bundles.some((b) => bundleUpdateAvailable(bundleChecks.get(b.bundle.name)));
   const actionTone = (action: string) =>
@@ -716,14 +716,6 @@ export default function PluginsPage() {
                 {t('plugins.share')}
               </Button>
             )}
-            {showRoam && !roam.checking && (roam.updates > 0 || roam.failed) && (
-              <Button variant="ghost" onClick={() => setRoamOpen(true)}>
-                Pi Roam ·{' '}
-                {roam.updates > 0
-                  ? t(plural('plugins.updateCount', roam.updates), { count: roam.updates })
-                  : t('plugins.unverified')}
-              </Button>
-            )}
             {(packages.length > 0 || bundles.length > 0 || roam.count > 0) &&
               (checking || roam.checking ? (
                 <CheckProgress
@@ -755,13 +747,14 @@ export default function PluginsPage() {
                     void recheckBundles();
                     if (updatable > 0) setUpdating(true);
                     else
-                      void Promise.all([check(), roam.count ? roam.recheck() : undefined]).then(
-                        ([found]) => {
-                          if (found === 'review') return setUpdating(true);
-                          setImportsLeft(found === 'imported');
-                          setAllCurrent(found === 'current' || found === 'imported');
-                        },
-                      );
+                      void Promise.all([
+                        check(),
+                        roam.count || roam.failed ? roam.recheck() : undefined,
+                      ]).then(([found, roamFound]) => {
+                        if (found === 'review' || roamFound) return setUpdating(true);
+                        setImportsLeft(found === 'imported');
+                        setAllCurrent(found === 'current' || found === 'imported');
+                      });
                   }}
                 >
                   {showCurrent ? (
@@ -789,6 +782,12 @@ export default function PluginsPage() {
       {(failure || error) && (
         <div role="alert" className="ss-note bad">
           <span className="flex-1">{failure || (error as Error).message}</span>
+        </div>
+      )}
+      {roam.failure && (
+        <div role="alert" className="ss-note bad">
+          <AgentTile target="pi-roam" size="md" role="img" aria-label="Pi Roam" />
+          <span className="flex-1 leading-6">{roam.failure}</span>
         </div>
       )}
 
@@ -873,13 +872,13 @@ export default function PluginsPage() {
                       <AgentTile target="pi-roam" />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="nm m truncate" title={s.source}>
-                          {s.plugins.length === 1 ? s.plugins[0] : roamSourceLabel(s.source).name}
+                          {roamSourceText(s).title}
                         </span>
                         <span className="truncate text-xs text-ink-3">
-                          {s.plugins.length === 1 ? s.source : s.plugins.join(', ')}
+                          {roamSourceText(s).detail}
                         </span>
                       </span>
-                      {s.update?.result.kind === 'available' && (
+                      {!roam.notRunning && s.update?.result.kind === 'available' && (
                         <span className="text-xs text-ink-2">
                           {t('resourceDetail.actions.update')}
                         </span>
@@ -1022,19 +1021,32 @@ export default function PluginsPage() {
           plan={checked}
           pending={pendingUpdates}
           inventory={data}
-          batch={batch}
+          batch={batch || roam.batch ? [...(batch ?? []), ...(roam.batch ?? [])] : null}
           busy={busy}
           isPi={isPi}
-          onUpdate={(picks) => void updateMany(picks)}
+          roam={roam}
+          onUpdate={(picks, sources) => {
+            const plugins = picks.length > 0 ? updateMany(picks) : undefined;
+            if (sources.length > 0) void roam.update(sources, plugins);
+          }}
+          onRoamManage={(source) => {
+            setUpdating(false);
+            setRoamSource(source);
+            setRoamOpen(true);
+          }}
           onManage={(name, target) => {
             setUpdating(false);
             closeBatch();
             begin({ action: 'manage', name, targets: [target] }, name);
           }}
-          onStop={stopBatch}
+          onStop={() => {
+            roam.stop();
+            if (changing) stopBatch();
+          }}
           onClose={() => {
             setUpdating(false);
             closeBatch();
+            roam.closeBatch();
           }}
         />
       )}

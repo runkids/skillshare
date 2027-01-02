@@ -229,6 +229,12 @@ func emptyFolder(root string) bool {
 	return err == nil && empty
 }
 
+// startsEmpty reports whether Init starts the folder in full, with a log. A link
+// or a folder named log.md is no note, and a log could not be kept there.
+func startsEmpty(root string, logs []string) bool {
+	return len(logs) == 0 && emptyFolder(root)
+}
+
 // Init adds a missing index and lessons file. Only an empty folder declares the
 // format: in a folder that already holds notes, that would hide some of them.
 // An empty folder also starts a log. Another keeps one once keepLog asks for it,
@@ -255,8 +261,7 @@ func Init(root string, keepLog bool) error {
 	if err != nil {
 		return err
 	}
-	// A link or a folder of that name is no note, and a log could not be kept there.
-	empty := emptyFolder(root) && len(logs) == 0
+	empty := startsEmpty(root, logs)
 	keepLog = keepLog && !empty && !lib.log
 	if keepLog {
 		if err := checkLog(root, lib); err != nil {

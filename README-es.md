@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **Última versión**: v0.38.10 — Si el origen está vacío, se conservan los archivos sincronizados. Ver copias de plugins sin usar (`skillshare plugin prune --dry-run`) · Buscar en las notas compartidas (`skillshare extras memory recall "build"`). [Todas las versiones →](https://github.com/runkids/skillshare/releases)
+> **Última versión**: v0.39.1 — `skillshare sync` ahora avisa cuando quedan agents por sincronizar, y el mapa de relaciones muestra las skills que no están en todos los destinos. Abrir varias terminales a la vez ya no daña las skills copiadas. [Todas las versiones →](https://github.com/runkids/skillshare/releases)
 
 ## Por qué skillshare
 

@@ -19,6 +19,7 @@ func TestResolveName(t *testing.T) {
 		{name: "exact absent declaration", input: "_absent", want: "_absent", fatal: true, noDisk: true},
 		{name: "disk before shorthand", input: "team", disk: "org/team", want: "org/team"},
 		{name: "declaration shorthand", input: "team", want: "org/_team"},
+		{name: "explicit root skips nested declaration", input: "./team", wantErr: ErrNotDeclared.Error()},
 		{name: "disk before ambiguous declarations", input: "team", disk: "org/team", want: "org/team", ambiguous: true},
 		{name: "ambiguous declarations", input: "team", ambiguous: true, wantErr: "multiple tracked repositories match"},
 		{name: "disk refusal", input: "team", fatal: true, wantErr: "disk refusal"},

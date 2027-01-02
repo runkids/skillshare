@@ -122,6 +122,8 @@ export const queryKeys = {
       ['instructions', 'restore-preview', name, target] as const,
     locationRestorePreview: (name: string, path: string) =>
       ['instructions', 'location-restore-preview', name, path] as const,
+    locationRemovePlan: (name: string, path: string) =>
+      ['instructions', 'location-remove-plan', name, path] as const,
     assignPreview: (target: string, extras: string[], mode?: string) =>
       ['instructions', 'assign-preview', target, extras, mode] as const,
     modePreview: (name: string, on: { target: string } | { path: string }, mode: string) =>

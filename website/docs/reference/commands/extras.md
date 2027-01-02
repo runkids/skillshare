@@ -91,7 +91,7 @@ skillshare extras memory doctor --suggest --json -p
 
 Treat a memory folder as public: it can be synced, shared or pushed to a public repository. Keep passwords, tokens, keys, personal or customer data, private links, hosts and paths out of notes, file names, titles, indexes, logs, sources, handoffs and commits, and out of instruction files such as `AGENTS.md`. The guidance block and every prompt the dashboard copies start with this rule, whether notes are saved on request or automatically.
 
-As a second check, the CLI and dashboard refuse to save a note, name, archive reason or handoff when the change adds what looks like a token, a private key, `password: <value>`, `Authorization: Bearer <value>` or a URL with a login. The message, `log.md` and the operation log do not repeat the value. References such as `$TOKEN` and `${VAR}` and clear placeholders such as `your_password_goes_here` pass. A handoff records its project's path, so one is refused when that path looks like a credential. A note that already holds a value can still be edited, and you can take the value out. Restoring a backup that would bring it back into the note is refused, and the backup stays.
+As a second check, the CLI and dashboard refuse to save a note, name, archive reason or handoff when the change adds what looks like a token, a private key, `password: <value>`, `Authorization: Bearer <value>` or a URL with a login. The dashboard also refuses to save an instruction file, such as `AGENTS.md`, when the change adds one. The message, `log.md` and the operation log do not repeat the value. References such as `$TOKEN` and `${VAR}` and clear placeholders such as `your_password_goes_here` pass. A handoff records its project's path, so one is refused when that path looks like a credential. A note that already holds a value can still be edited, and you can take the value out. Restoring a backup that would bring it back into the note is refused, and the backup stays.
 
 A note that already looks like it holds a credential is left out of `recall` and `brief`, its `## Pinned` entries included, and no flag adds it. `skipped.sensitive` counts such notes. A search or task that itself contains one is refused. `doctor` reports `sensitive_note` with the path only, or `[hidden]` when the name is the problem. With `git_root` set to `extras` or `root`, `commit` and `push` stop, also with `--dry-run`, when a memory note or instruction file to be shared looks like it holds a credential.
 
@@ -281,17 +281,18 @@ update leaves the new note intact. Choose **Add it**, review the link, and selec
 Open **Memory check** to review suggested link repairs and confirm with **Fix this**. Edit other links manually. CLI
 writes do not add index links.
 
-Under **Let targets read these notes**, choose **Connect** or **Settings**. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), open **Extras → AGENTS.md** and remove the entire `skillshare:memory` block, including its markers, from one file. Keep the guidance in just one file.
+At the top of the Memory tab, choose **Connect** on a file that is not connected, or **Settings** to change several. Select the targets and choose **Ask before saving** (`passive`) or **Save automatically** (`active`). Review the preview and confirm with **Change N files**. Targets reading the same file change together. If a target reads both modes (`mixed_modes`), choose **Resolve** beside it and pick one: every file it reads that says otherwise switches to it. Switching a file also switches the other guidance its readers get.
 The dashboard appends or updates a managed reading-guidance block in the existing
 instruction file or shared source, preserving all other content and assignments.
 The review shows file changes, shared readers, and known character-limit warnings.
 It backs up existing files and rejects stale plans. Intact outdated blocks can be
 updated after review; manually modified or malformed blocks are preserved.
+To drop the edits in a block you changed, choose **How to fix it** beside it, review the difference and select **Use the standard text**. The file is backed up first.
 Unsynced or unreadable instruction files are skipped.
 
-Check a connected target in a fresh session. At the top of the Memory tab, open **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
+Check a connected target in a fresh session. At the top of the Memory tab, open **Details**, choose **Check that they can read** and copy the save, fresh-session read, and cleanup prompts. The read prompt omits the temporary verification value. Inspect the actual file read event, full path, and returned value manually; there is no guaranteed read telemetry.
 
-To paste the guidance yourself, open **Settings** in **Let targets read these notes**, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
+To paste the guidance yourself, open **Settings** at the top of the Memory tab, choose when notes are saved, and select **Copy guidance**. Paste the block into an instruction file the agent reads in **Extras → AGENTS.md**.
 In project mode, a source inside the repository is relative to the **project
 root**, regardless of the instruction file's location. An external override or
 global source is written from `~`, or as the command that finds it when it is
@@ -546,6 +547,8 @@ Collect local files from a target back into the extras source directory. Files a
 
 Files that already exist in source are skipped. Use `--force` to overwrite them with the target version — for example, to pull back edits made directly in a copy-mode target. Files whose content already matches source are still skipped.
 
+If any file fails, `collect` keeps the files it collected successfully and exits with code 1. A name collision during `flatten` also returns 1, even with `--force --dry-run`. The preview writes no files to the source.
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```
@@ -608,9 +611,11 @@ skillshare extras remove app@rules --prune
 | `import` | [Single-file extras](#single-file-extras) only: an `@<source file>` line in the target file |
 | `prepend` / `append` | [Single-file extras](#single-file-extras) only: the source's content in a managed block at the top or end of the target file |
 
+In `merge` and `copy` mode, a target folder cannot be inside the extra's source folder or contain it; `sync extras` and `extras collect` refuse it.
+
 An extra cannot target another directory extra’s source folder, its `symlink` target, or a folder inside either one. This also applies before the link exists and with `--force`. Choose a separate target so private files cannot reach the other extra’s destinations.
 
-On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
+On Windows without Developer Mode, `merge` copies each file instead of linking it, and `sync` prints `file links need Windows Developer Mode; copying instead`. `extras list` and `status` then show the target as `copy`. The copies are tracked, so later syncs update and prune them, keep your own files, and replace them with links once file links work. If you moved the project and deleted a file before the next sync, its copy stays with a warning until you run `sync extras --force`, because it may be the only one left. See [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead).
 
 Identical local files are reported as `local preserved`; `sync extras` does not suggest `--force` for them. They remain local files, not managed links.
 
@@ -669,7 +674,8 @@ extension renames it:
 
 `sync` warns when an `include` pattern matches no file, which usually means a typo.
 
-When a filter stops matching a file, the next sync removes its link in `merge` mode. `copy` mode
+When a filter stops matching a file, the next sync removes its link in `merge` mode, and `diff` lists
+it as `still in source, but no longer goes here`. `copy` mode
 does not delete files it copied before; remove them yourself. Filters cannot be used with `symlink`
 mode, which links the whole folder, or with a [single-file extra](#single-file-extras). `extras
 collect` skips files the target's filters leave out.
@@ -936,8 +942,8 @@ Rules:
   unmanaged, and forgets its restore point. Later syncs do not clean it up; attaching it again
   records a new restore point.
 - `extras collect` is not supported. To keep an edit made in a target, copy it back
-  to the source file. For a shared `AGENTS.md`, **Collect into** (or **Collect block
-  into** for a block) on the dashboard's **AGENTS.md** tab does this for you.
+  to the source file. For a shared `AGENTS.md`, **Keep the edit** on the dashboard's **AGENTS.md** tab does this for you
+  (**Collect into** in a project).
 
 In the dashboard, single-file extras whose `file` is `AGENTS.md` appear on the
 **AGENTS.md** tab; all other single-file extras appear on **Folders & files**. There,

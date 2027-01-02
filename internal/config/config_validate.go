@@ -30,6 +30,29 @@ func GlobalPathError(path string) error {
 	return nil
 }
 
+// relativeSourceError refuses the global source folders that would be another
+// folder in each directory a command runs in. init saved such paths up to v0.38.9.
+func (c *Config) relativeSourceError(configPath string) error {
+	var relative []string
+	for _, s := range []struct{ key, dir, legacyKey, legacyDir string }{
+		{"sources.skills", c.Sources.Skills, "source", c.Source},
+		{"sources.agents", c.Sources.Agents, "agents_source", c.AgentsSource},
+		{"sources.extras", c.Sources.Extras, "extras_source", c.ExtrasSource},
+	} {
+		if s.dir == "" {
+			s.key, s.dir = s.legacyKey, s.legacyDir
+		}
+		// On Windows a path such as /skills is not absolute, but only its drive can change.
+		if GlobalPathError(s.dir) != nil && !os.IsPathSeparator(s.dir[0]) {
+			relative = append(relative, s.key+": "+s.dir)
+		}
+	}
+	if len(relative) == 0 {
+		return nil
+	}
+	return fmt.Errorf("relative source folder in %s (%s): it would be a different folder wherever you run skillshare; change it to an absolute path or one that starts with ~/", configPath, strings.Join(relative, ", "))
+}
+
 func globalConfigPathError(cfg *Config) error {
 	for name, target := range cfg.Targets {
 		if err := GlobalPathError(target.SkillsConfig().Path); err != nil {

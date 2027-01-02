@@ -90,7 +90,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Agent별 targets:** 선택적인 `targets` 필드에 지정한 이름 또는 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 그 밖의 target은 sync하는 모드(project 또는 global)에서 기본 agents 폴더가 나열된 target과 같을 때만 일치하며, skills 폴더만 같은 경우는 해당하지 않습니다. 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: claude`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
+**Agent별 targets:** 선택적인 `targets` 필드에 지정한 이름 또는 목록은 agent를 나열된 target으로 제한합니다 (`claude-code` 같은 별칭도 `claude`와 일치합니다). 도구 이름은 `claude-work`처럼 `--agent`로 추가한 그 도구의 계정과도 일치합니다. agent를 특정 계정으로 제한하려면 그 계정 target의 이름을 지정하세요. 그 밖의 target은 sync하는 모드(project 또는 global)에서 기본 agents 폴더가 나열된 target과 같을 때만 일치하며, skills 폴더만 같은 경우는 해당하지 않습니다. 생략하면 모든 곳에 sync됩니다. 다른 frontmatter 필드는 그대로 전달됩니다 — target이 [extension](#extensions)을 사용하지 않는 한 skillshare는 이를 도구 간에 변환하지 않으므로, 한 harness를 위해 작성된 agent는 다른 harness에서 이해되지 않을 수 있습니다. 동일한 agent의 harness별 변형을 나란히 유지하려면 `targets`를 사용하세요 (예: `targets: claude`인 `reviewer.md`와 `targets: [opencode]`인 `reviewer-opencode.md`).
 
 **이름 짓기 규칙:**
 - 파일 이름이 agent 이름을 결정: `tutor.md` = "tutor"
@@ -137,7 +137,7 @@ Agent sync는 skill과 동일하게 세 가지 mode를 모두 지원합니다:
 | **symlink** | 전체 agents 디렉터리가 symlink됨. |
 | **copy** | agent 파일이 실제 파일로 복사됨. target에 있는 사용자의 agent 파일과 다른 위치의 파일을 가리키는 링크가 보존됨. |
 
-사용자의 파일이나 agents source 밖을 가리키는 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 그것을 유지하고 `kept local agents`로 알립니다. `skillshare sync agents --force`로 교체할 수 있습니다. symlink mode에서는 다른 agents 폴더를 가리키는 링크도 똑같이 유지되며 `kept the agents folder as it is`로 알립니다. 가리키는 파일이 사라진 링크는 교체됩니다. `sources.agents` 변경 등으로 agents source가 새 폴더로 옮겨지고 이전 폴더가 그대로 남아 있으면, 이전 폴더를 가리키는 링크도 사용자의 것으로 취급되므로 `sync agents --force`를 한 번 실행하세요. [Extension](/docs/understand/agents#extensions)은 다릅니다. agent를 변환하면 출력과 이름이 같은 항목을 덮어씁니다.
+사용자의 파일이나 agents source 밖을 가리키는 링크가 이미 agent와 같은 이름을 쓰고 있으면, sync는 그것을 유지하고 `kept local agents`로 알립니다. `skillshare sync agents --force`로 교체할 수 있습니다. 같은 이름의 폴더에 내용이 있으면 `--force`를 써도 유지되므로 먼저 옮기세요. symlink mode에서는 다른 agents 폴더를 가리키는 링크도 똑같이 유지되며 `kept the agents folder as it is`로 알립니다. 가리키는 파일이 사라진 링크는 교체됩니다. `sources.agents` 변경 등으로 agents source가 새 폴더로 옮겨지고 이전 폴더가 그대로 남아 있으면, 이전 폴더를 가리키는 링크도 사용자의 것으로 취급되므로 `sync agents --force`를 한 번 실행하세요. [Extension](/docs/understand/agents#extensions)은 다릅니다. agent를 변환하면 출력과 이름이 같은 항목을 덮어씁니다.
 
 ```bash
 # Sync skills, agents, extras, MCP, and hooks

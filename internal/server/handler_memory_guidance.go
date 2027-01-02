@@ -40,7 +40,7 @@ func (s *Server) guidanceInput() (memory.GuidanceInput, error) {
 		return in, nil
 	}
 	for _, t := range s.instructionTargets() {
-		reader := memory.GuidanceReader{Name: t.Name, MaxChars: t.MaxChars}
+		reader := memory.GuidanceReader{Name: t.Name, RiderPath: t.RiderPath, MaxChars: t.MaxChars}
 		own := memory.GuidanceSource{Read: t.Path, Live: true}
 		firstImport := 0
 		for _, a := range t.Assigned {
@@ -96,6 +96,7 @@ func (s *Server) handleMemoryGuidance(w http.ResponseWriter, r *http.Request) {
 type guidanceRequest struct {
 	Targets []string          `json:"targets"`
 	Remove  []string          `json:"remove"`
+	Reset   []string          `json:"reset"` // targets whose hand-edited block goes back to the standard text
 	Modes   map[string]string `json:"modes"` // target name to passive or active
 	Token   string            `json:"token"`
 }
@@ -111,6 +112,13 @@ func decodeGuidanceRequest(w http.ResponseWriter, r *http.Request) (guidanceRequ
 	return body, true
 }
 
+func guidanceErrorCode(err error) string {
+	if errors.Is(err, memory.ErrGuidanceModes) {
+		return "memory_guidance_modes"
+	}
+	return "memory_guidance_invalid"
+}
+
 // handleMemoryGuidancePlan — POST /api/extras/memory/guidance/plan
 func (s *Server) handleMemoryGuidancePlan(w http.ResponseWriter, r *http.Request) {
 	body, ok := decodeGuidanceRequest(w, r)
@@ -124,10 +132,10 @@ func (s *Server) handleMemoryGuidancePlan(w http.ResponseWriter, r *http.Request
 		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
 		return
 	}
-	in.Remove = body.Remove
+	in.Remove, in.Reset = body.Remove, body.Reset
 	plan, err := memory.PlanGuidance(in, body.Targets, body.Modes)
 	if err != nil {
-		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
+		writeCodedError(w, http.StatusBadRequest, guidanceErrorCode(err), err.Error(), map[string]string{})
 		return
 	}
 	writeJSON(w, plan)
@@ -150,7 +158,7 @@ func (s *Server) handleMemoryGuidanceApply(w http.ResponseWriter, r *http.Reques
 		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
 		return
 	}
-	in.Remove = body.Remove
+	in.Remove, in.Reset = body.Remove, body.Reset
 	res, err := memory.ApplyGuidance(in, body.Targets, body.Modes, body.Token, func(c memory.GuidanceChange) []memory.GuidanceFailure {
 		var out []memory.GuidanceFailure
 		if extra, ok := s.sharedExtra(c.Shared); ok && c.Shared != "" {
@@ -167,7 +175,7 @@ func (s *Server) handleMemoryGuidanceApply(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err != nil {
-		writeCodedError(w, http.StatusBadRequest, "memory_guidance_invalid", err.Error(), map[string]string{})
+		writeCodedError(w, http.StatusBadRequest, guidanceErrorCode(err), err.Error(), map[string]string{})
 		return
 	}
 	type failure struct {
@@ -187,7 +195,7 @@ func (s *Server) handleMemoryGuidanceApply(w http.ResponseWriter, r *http.Reques
 	if len(failures) > 0 {
 		status, msg = "partial", failures[0].Path+": "+failures[0].Error
 	}
-	s.writeMemoryLog("memory-guidance", status, start, map[string]any{"targets": body.Targets, "remove": body.Remove, "modes": body.Modes, "files": applied, "scope": "ui"}, msg)
+	s.writeMemoryLog("memory-guidance", status, start, map[string]any{"targets": body.Targets, "remove": body.Remove, "reset": body.Reset, "modes": body.Modes, "files": applied, "scope": "ui"}, msg)
 	// Syncing copies changes what the chains show, so resolve them again.
 	in, _ = s.guidanceInput()
 	writeJSON(w, map[string]any{"success": len(failures) == 0, "applied": applied, "errors": failures, "targets": memory.GuidanceStatus(in)})

@@ -48,7 +48,7 @@ manifest는 *무엇을* 설치할지를 기록합니다. 각 skill이 실제로 
 
 ### Global Mode Manifest
 
-global mode에서는 skill 기록이 `.metadata.json`(중앙화된 메타데이터 저장소)에 저장됩니다. 이 파일에는 런타임 추적 데이터(해시, 타임스탬프)도 포함되며 자동으로 관리됩니다.
+global mode에서는 skill 기록이 `.metadata.json`(중앙화된 메타데이터 저장소)에 저장됩니다. 이 파일에는 런타임 추적 데이터(해시, 타임스탬프)도 포함되며 자동으로 관리됩니다. agent는 agents source에 자체 `.metadata.json`을 두며, `skillshare install`은 둘 다 읽습니다.
 
 ## 동작 방식
 

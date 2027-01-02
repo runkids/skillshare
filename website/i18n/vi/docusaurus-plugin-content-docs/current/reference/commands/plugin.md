@@ -205,6 +205,8 @@ Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở
 
 `unpack` tuân theo `-g` và `-p`; không có cả hai, nó dùng chế độ dự án khi thư mục hiện tại có một cấu hình dự án, nếu không là toàn cục. Mỗi plugin đã giải nén được ghi dưới `bundles:` trong `config.yaml` của phạm vi đó (xem [`bundles`](../targets/configuration.md#bundles)), và điều nó đã ghi được theo dõi trong thư mục trạng thái của máy này.
 
+Khi thư mục nguồn của skill nằm trong dự án, `.gitignore` bỏ qua các skill đã giải nén và `.metadata.json`. Đường dẫn đến plugin cục bộ trong dự án được lưu tương đối so với thư mục gốc của dự án. Khi dùng `--config local` hoặc khi plugin cục bộ nằm ngoài dự án, Git chỉ bỏ qua siêu dữ liệu để bạn có thể commit các skill. Skill đã giải nén mà bạn đã commit cũng vẫn hiện trong Git. Sau khi clone, chạy `skillshare plugin update --all -p` để khôi phục các skill nếu vẫn truy cập được nguồn của plugin. Nếu `plugin remove` hoặc việc thay đổi lựa chọn giữ lại một skill đã chỉnh sửa, skill đó trở thành skill cục bộ và Git có thể thấy nó.
+
 ### Các lệnh hằng ngày {#unpack-commands}
 
 | Lệnh | Trên một plugin đã giải nén |
@@ -212,7 +214,7 @@ Mỗi skill được audit trước khi nó được ghi. Một phát hiện ở
 | `plugin list`, `plugin inspect NAME` | Được liệt kê dưới **Unpacked plugins (bundles)** kèm các skill và server nó đã thêm; `--json` có một khóa `bundles`. Một plugin cũng được cài đặt gốc dưới `plugins:` bị gắn cờ, vì các Agent có thể tải bản trùng lặp |
 | `plugin check [NAME]` | Báo `up_to_date`, `update_available`, `conflict` hoặc `modified`, cộng các mục thượng nguồn mới; không thay đổi gì. `NAME --target` kiểm tra plugin gốc nếu một plugin dùng chung tên |
 | `plugin update NAME` hoặc `--all` | Đọc lại source, audit, và ghi các thay đổi; nhận `--dry-run`, `--source-ref`, `--force`, `--accept-audit`, `--skip-audit`, `--yes`, `--audit-threshold`. `--all` cập nhật các plugin đã giải nén cùng các plugin gốc; `NAME --target` cập nhật plugin gốc nếu một plugin dùng chung tên |
-| `plugin remove NAME` | Chuyển các skill của plugin vào trash, gỡ các server của nó và mục `bundles:` của nó. Một skill hoặc server bạn đã chỉnh sửa được giữ lại (nó trở thành của bạn; một skill từ source git hoặc lưu trữ vẫn có thể được cập nhật từ đó); `--force` cũng gỡ nó. `--dry-run` xem trước. Với `--target`, việc gỡ chỉ áp dụng cho một binding plugin gốc, kể cả khi một plugin đã giải nén dùng chung tên. |
+| `plugin remove NAME` | Chuyển các skill của plugin vào trash, gỡ các server của nó và mục `bundles:` của nó. Một skill hoặc server bạn đã chỉnh sửa được giữ lại (nó trở thành của bạn. Ở chế độ toàn cục, một skill từ source git hoặc lưu trữ vẫn có thể được cập nhật từ đó); `--force` cũng gỡ nó. `--dry-run` xem trước. Với `--target`, việc gỡ chỉ áp dụng cho một binding plugin gốc, kể cả khi một plugin đã giải nén dùng chung tên. |
 | `sync`, `sync plugins` | `sync plugins` chỉ xử lý các plugin gốc. Chạy `skillshare sync` (hoặc `sync --all`) để chuyển các skill và server đã giải nén |
 
 `skillshare update` và `skillshare check` để yên các skill đã giải nén; nêu tên plugin ở đó thất bại kèm gợi ý dùng `plugin update` hoặc `plugin check`. Dashboard quản lý chúng trên [trang Plugins](./ui.md).

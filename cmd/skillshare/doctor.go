@@ -224,11 +224,6 @@ func cmdDoctorGlobal(jsonMode bool) error {
 		}
 		return fmt.Errorf("config not found: run 'skillshare init' first")
 	}
-	ui.Row(ui.MarkOK, "Config", shortenPath(config.ConfigPath()), doctorWidth)
-	ui.Row(ui.MarkNone, "Config dir", shortenPath(config.BaseDir()), doctorWidth)
-	ui.Row(ui.MarkNone, "Data", shortenPath(config.DataDir()), doctorWidth)
-	ui.Row(ui.MarkNone, "State", shortenPath(config.StateDir()), doctorWidth)
-
 	cfg, err := config.Load()
 	if err != nil {
 		if jsonMode {
@@ -237,6 +232,12 @@ func cmdDoctorGlobal(jsonMode bool) error {
 		}
 		return fmt.Errorf("config error: %w", err)
 	}
+	problems := configSyncProblems(cfg)
+	configRow(config.ConfigPath(), problems)
+	ui.Row(ui.MarkNone, "Config dir", shortenPath(config.BaseDir()), doctorWidth)
+	ui.Row(ui.MarkNone, "Data", shortenPath(config.DataDir()), doctorWidth)
+	ui.Row(ui.MarkNone, "State", shortenPath(config.StateDir()), doctorWidth)
+	reportConfigProblems(problems, result)
 
 	runDoctorChecks(cfg, result, false)
 	checkExtras(cfg.EffectiveExtras(), result, false, cfg.EffectiveSkillsSource(), cfg.EffectiveExtrasSource(), "", "", func() error { return cfg.ValidateExtras() })
@@ -278,8 +279,6 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		}
 		return errProjectNotInitialized
 	}
-	ui.Row(ui.MarkOK, "Config", shortenPath(cfgPath), doctorWidth)
-
 	rt, err := loadProjectRuntime(root)
 	if err != nil {
 		if jsonMode {
@@ -288,6 +287,9 @@ func cmdDoctorProject(root string, jsonMode bool) error {
 		}
 		return fmt.Errorf("config error: %w", err)
 	}
+	problems := projectConfigSyncProblems(rt.config, root)
+	configRow(cfgPath, problems)
+	reportConfigProblems(problems, result)
 
 	cfg := &config.Config{
 		Source:            rt.sourcePath,
@@ -861,6 +863,13 @@ func checkTargetIssues(target config.TargetConfig, source, mode string) []string
 
 	if err := brokenLinkBlockingSync(sc.Path, mode == "symlink"); err != nil {
 		return []string{err.Error()}
+	}
+	// Sync refuses a target folder that is the source folder itself, or that
+	// holds the source when sync would replace the whole folder.
+	if mode == "merge" || mode == "copy" || mode == "symlink" {
+		if err := sync.SourceApartError(sc.Path, source, mode == "symlink"); err != nil {
+			targetIssues = append(targetIssues, err.Error())
+		}
 	}
 
 	info, err := os.Lstat(sc.Path)
@@ -1983,7 +1992,7 @@ func checkVersionDoctor(cfg *config.Config, result *doctorResult, isProject bool
 }
 
 // fetchDoctorUpdateResult checks if a newer version is available.
-// Uses the shared versioncheck.Check which handles caching, auth, and
+// Uses the shared versioncheck.Check which handles caching and
 // proper semver comparison. Safe to call from a goroutine.
 func fetchDoctorSkillVersion() string {
 	if !config.AutoUpdateCheckEnabled() {

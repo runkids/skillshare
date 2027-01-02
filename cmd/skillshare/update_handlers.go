@@ -41,6 +41,7 @@ func runTrackedRepoUpdate(uc *updateContext, repoPath string, onProgress func(st
 	}
 
 	opts := update.TrackedRepoOptions{
+		CheckReset:   uc.checkReset,
 		ParseOptions: uc.parseOpts,
 		SourceDir:    uc.sourcePath,
 		Force:        uc.opts.force,
@@ -201,7 +202,7 @@ func updateTrackedRepo(uc *updateContext, repoName string) (out updateResult, up
 		printUpdateRow(ui.MarkFail, repoName, "uncommitted changes", 0)
 		printLocalChanges(res)
 		fmt.Println()
-		scopedNext("skillshare update "+repoName+" --force", "discard them and update, despite audit findings")
+		scopedNext("skillshare update "+suggestedName(uc.sourcePath, repoName, uc.follow)+" --force", "discard them and update, despite audit findings")
 		reason := &dirtyRepoError{detail: res.DirtyDetail(), merge: uc.opts.merge}
 		result := updateResult{skipped: 1, items: []updateJSONItem{{Name: repoName, Type: "repo", Status: "skipped", Error: reason.Error()}}}
 		if uc.opts.merge {
@@ -262,11 +263,11 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 		// Only a skill named on purpose fails; --all and --group skip it as the batch path does.
 		if uc.opts.all || len(uc.opts.groups) > 0 {
 			printUpdateRow(ui.MarkWarn, skillName, modifiedSkillReason, 0)
-			printModifiedSkillNext(skillName, meta.IsLocalSource() || meta.IsCommand())
+			printModifiedSkillNext(suggestedName(uc.sourcePath, skillName, uc.follow), meta.IsLocalSource() || meta.IsCommand())
 			return skipped, nil
 		}
 		printUpdateRow(ui.MarkFail, skillName, modifiedSkillReason, 0)
-		printModifiedSkillNext(skillName, meta.IsLocalSource() || meta.IsCommand())
+		printModifiedSkillNext(suggestedName(uc.sourcePath, skillName, uc.follow), meta.IsLocalSource() || meta.IsCommand())
 		return skipped, fmt.Errorf("local changes in skill")
 	}
 
@@ -323,8 +324,9 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			for _, f := range conflict.Files {
 				ui.Note(f)
 			}
-			scopedNext("skillshare check "+skillName+" --diff", "see your changes",
-				"skillshare update "+skillName+" --force", "discard them and reinstall")
+			hint := suggestedName(uc.sourcePath, skillName, uc.follow)
+			scopedNext("skillshare check "+hint+" --diff", "see your changes",
+				"skillshare update "+hint+" --force", "discard them and reinstall")
 			return updateResult{skipped: 1, items: []updateJSONItem{mergeConflictItem(skillName, err)}}, fmt.Errorf("merge conflicts in %s", skillName)
 		}
 
@@ -340,8 +342,9 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			// A merge reaches here with an edited skill, which only --force may discard.
 			if modified {
 				printUpdateRow(ui.MarkWarn, skillName, "stale — deleted upstream · kept for its local changes", 0)
-				scopedNext("skillshare check "+skillName+" --diff", "see your changes",
-					"skillshare update "+skillName+" --prune --force", "discard them and remove the skill")
+				hint := suggestedName(uc.sourcePath, skillName, uc.follow)
+				scopedNext("skillshare check "+hint+" --diff", "see your changes",
+					"skillshare update "+hint+" --prune --force", "discard them and remove the skill")
 				return updateResult{skipped: 1}, nil
 			}
 			if uc.opts.prune {
@@ -363,7 +366,7 @@ func updateRegularSkill(uc *updateContext, skillName string) (updateResult, erro
 			return updateResult{securityFailed: 1, items: []updateJSONItem{securityBlockedItem(skillName, "skill", err)}}, err
 		}
 		if errors.Is(err, install.ErrCommandNotApproved) {
-			warning := notApprovedWarning(skillName, err)
+			warning := notApprovedWarning(skillName, suggestedName(uc.sourcePath, skillName, uc.follow), err)
 			printWarningLines([]string{warning}, uc.opts.jsonOutput)
 			return updateResult{skipped: 1, resolveWarnings: []string{warning}, items: []updateJSONItem{{Name: skillName, Type: "skill", Status: "skipped", Error: err.Error()}}}, nil
 		}
@@ -466,7 +469,7 @@ func updateTrackedRepoQuick(uc *updateContext, repoPath string) (bool, *audit.Re
 	if res.Status == update.StatusDirty {
 		return false, nil, &dirtyRepoError{detail: res.DirtyDetail(), merge: uc.opts.merge}
 	}
-	return res.Status == update.StatusUpdated, res.Audit, nil
+	return res.Status == update.StatusUpdated || (uc.checkReset != nil && res.Discarded), res.Audit, nil
 }
 
 // errMergeTrackedRepo is --merge on a tracked repo with uncommitted changes.

@@ -126,7 +126,7 @@ skillshare sync -f           # 短縮形
 | `--dry-run` | `-n` | 書き込まずに変更をプレビュー |
 | `--force` | `-f` | チェックサムに関わらず管理対象のすべてのエントリを上書き（copy mode）、または既存のディレクトリをシンボリックリンクに置き換え（merge mode）。[空の Source フォルダー](../targets/configuration.md#empty-source-folders)が Target に残したものも削除。Agent と extras には `sync agents --force`、`sync extras --force`、または `--all` が必要 |
 | `--json` | | JSON として出力 |
-| `--quiet` | `-q` | トークンサマリーと budget 警告を抑制 |
+| `--quiet` | `-q` | トークンの概要、予算の警告、未同期の agent のヒントを非表示にする |
 
 ### JSON 出力
 
@@ -186,7 +186,7 @@ skillshare sync --json
 
 skills の source フォルダがないなど、どの target にも skills を sync する前に止まった実行では、最上位の `error` に理由が入ります。プロジェクトでは、そのフォルダがなくても `sync --all --json` は agents を sync し、`agents` に記載します。
 
-各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリ、[source フォルダーが空、または読み取れないため](../targets/configuration.md#empty-source-folders)残された skill などです。
+各 `details` エントリには、その target 専用の `warnings` が付くことがあります。テキスト出力がその target の下に表示する行で、どの skill にも一致しない include フィルター、include フィルターが選んだ skill をすべて除外する exclude フィルター、prune できなかったエントリ、中のリンクをたどれないため copy mode が除外した skill、そのような skill が除外されたために残した古いコピー、[source フォルダーが空、または読み取れないため](../targets/configuration.md#empty-source-folders)残された skill などです。
 
 `sync agents --json` はエージェント target ごとに 1 行を出力します。形は `details` のエントリと同じで、その target が失敗したときは `error` が入ります。agents source を読み取れないなど、どの target も sync する前に止まった実行では、最上位の `error` が入ります。`sync --all --json` は同じ行を `agents` として追加します。
 
@@ -587,11 +587,13 @@ skillshare sync agents       # agents のみを sync
 skillshare sync --all        # skills + agents + extras + MCP + hooks を sync
 ```
 
+`skillshare sync` が成功した後、追加や更新が必要な agent があれば `skillshare sync agents` の実行を案内します。複数のターゲットに同じ agent がない場合も 1 件と数えます。`--quiet`、`--json`、`--dry-run` または明示的な `sync skills` では案内を表示しません。
+
 Agent sync は 3 つすべての mode（merge、copy、symlink）をサポートし、target に設定された mode に一致します。Developer Mode がオフの Windows では、merge mode は agent ファイルをリンクする代わりにコピーし、`! <target>: agents file links need Windows Developer Mode; copying instead` と表示します。[Windows のトラブルシューティング](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead) を参照してください。`agents` パス定義を持つ target のみが agent sync を受け取ります。全リストは [Agents — Supported Targets](/docs/understand/agents#supported-targets) を参照してください。
 
 Orphan のクリーンアップ、`.agentignore` フィルタリング、target ごとの include/exclude フィルターはすべて skills と同じように動作します。
 
-自分のファイル、または別の場所のファイルへの有効なリンクが agent と同じ名前ですでにある場合、sync は merge と copy の両 mode でそれを保持し、`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)` と表示します。`diff agents` では `Local override` として表示されます。[extension](/docs/understand/agents#extensions) を設定した target では、出力と同じ名前のものが上書きされます。
+自分のファイル、または別の場所のファイルへの有効なリンクが agent と同じ名前ですでにある場合、sync は merge と copy の両 mode でそれを保持し、`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)` と表示します。`diff agents` では `Local override` として表示されます。同じ名前のフォルダーに中身がある場合は `--force` でも残るため、先に移動してください。[extension](/docs/understand/agents#extensions) を設定した target では、出力と同じ名前のものが上書きされます。
 
 ---
 

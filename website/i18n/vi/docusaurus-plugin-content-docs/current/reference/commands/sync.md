@@ -133,7 +133,7 @@ skillshare sync -f           # Dạng ngắn
 | `--dry-run` | `-n` | Xem trước thay đổi mà không ghi |
 | `--force` | `-f` | Ghi đè mọi mục được quản lý bất kể checksum (chế độ `copy`) hoặc thay thư mục hiện có bằng symlink (chế độ `merge`), và loại bỏ những gì một [thư mục source trống](../targets/configuration.md#empty-source-folders) để lại trong các target. Agent và extras cần `sync agents --force`, `sync extras --force` hoặc `--all` |
 | `--json` | | Đầu ra dạng JSON |
-| `--quiet` | `-q` | Ẩn tóm tắt token và cảnh báo ngân sách |
+| `--quiet` | `-q` | Ẩn tóm tắt token, cảnh báo ngân sách và gợi ý đồng bộ agent |
 
 ### Đầu ra JSON {#json-output}
 
@@ -189,11 +189,11 @@ skillshare sync --json
 
 Các trường `ignored_count` và `ignored_skills` hiển thị skill bị loại trừ bởi `.skillignore` (và `.skillignore.local` nếu có). Chúng bị lọc lúc phát hiện và chỉ tới được các target ở chế độ `symlink`, nơi `context_cost` vẫn đếm chúng. Khi `.skillignore.local` đang hoạt động, đầu ra văn bản bao gồm một gợi ý source `.local`. Xem [.skillignore](/docs/reference/appendix/file-structure#skillignore-optional) để biết cú pháp pattern.
 
-`warnings` xuất hiện khi một source link cấp một không được đi theo (xem [`follow_source_links`](../targets/configuration.md#follow_source_links)), hoặc khi hai skill mà một target `standard` hay `prefixed` sync trùng tên: tất cả trừ một skill ở đỉnh source sync dưới tên đường dẫn đầy đủ của chúng, và cảnh báo nêu tên chúng. Một lần chạy giữ lại các mục target vì target của liên kết không khả dụng sẽ nói rõ điều đó ở đó; `pruned` là `0` trong trường hợp đó theo thiết kế. Nó cũng liệt kê mỗi target không backup được trước khi sync (`backup failed for <target>`), và một lần dọn dẹp backup cũ thất bại (`backup cleanup failed`). Một lần sync thường vẫn chạy; với `--force`, một target không backup được sẽ được giữ nguyên và báo là thất bại. `sync agents --json` cũng báo những điều đó trong `warnings` ở cấp cao nhất.
+`warnings` xuất hiện khi một source link cấp một không được đi theo (xem [`follow_source_links`](../targets/configuration.md#follow_source_links)), hoặc khi hai skill mà một target `standard` hay `prefixed` sync trùng tên: chúng sync dưới tên đường dẫn đầy đủ của chúng, và cảnh báo nêu tên chúng. Một lần chạy giữ lại các mục target vì target của liên kết không khả dụng sẽ nói rõ điều đó ở đó; `pruned` là `0` trong trường hợp đó theo thiết kế. Nó cũng liệt kê mỗi target không backup được trước khi sync (`backup failed for <target>`), và một lần dọn dẹp backup cũ thất bại (`backup cleanup failed`). Một lần sync thường vẫn chạy; với `--force`, một target không backup được sẽ được giữ nguyên và báo là thất bại. `sync agents --json` cũng báo những điều đó trong `warnings` ở cấp cao nhất.
 
 Khi một lần chạy dừng trước khi sync skill tới bất kỳ target nào, ví dụ vì thư mục source skill bị thiếu, `error` ở cấp cao nhất cho biết lý do. Trong một dự án, `sync --all --json` vẫn sync agent khi thư mục đó bị thiếu, và liệt kê chúng dưới `agents`.
 
-Mỗi mục `details` có thể có `warnings` riêng: các dòng đầu ra văn bản in dưới target đó, chẳng hạn bộ lọc include không khớp skill nào, bộ lọc exclude loại bỏ mọi skill mà bộ lọc include chọn, một mục không cắt tỉa (prune) được, hoặc skill được giữ lại vì [thư mục source của chúng trống hoặc không đọc được](../targets/configuration.md#empty-source-folders).
+Mỗi mục `details` có thể có `warnings` riêng: các dòng đầu ra văn bản in dưới target đó, chẳng hạn bộ lọc include không khớp skill nào, bộ lọc exclude loại bỏ mọi skill mà bộ lọc include chọn, một mục không cắt tỉa (prune) được, một skill bị copy mode bỏ lại vì không đi theo được một liên kết bên trong nó, các bản sao cũ được giữ lại vì một skill như vậy bị bỏ lại, hoặc skill được giữ lại vì [thư mục source của chúng trống hoặc không đọc được](../targets/configuration.md#empty-source-folders).
 
 `sync agents --json` in một hàng cho mỗi target agent, cùng hình dạng như một mục `details`, với `error` được đặt khi target đó thất bại. Một lần chạy dừng trước khi sync bất kỳ target nào, ví dụ vì không đọc được source của agent, sẽ đặt `error` ở cấp cao nhất. `sync --all --json` thêm các hàng tương tự dưới dạng `agents`:
 
@@ -595,11 +595,13 @@ skillshare sync agents       # Chỉ sync agent
 skillshare sync --all        # Sync skill + agent + extras + MCP + hook
 ```
 
+Sau khi `skillshare sync` thành công, nếu còn agent cần thêm hoặc cập nhật, CLI sẽ gợi ý chạy `skillshare sync agents`. Một agent bị thiếu ở nhiều đích chỉ được tính một lần. Gợi ý không xuất hiện khi dùng `--quiet`, `--json`, `--dry-run` hoặc chỉ định rõ `sync skills`.
+
 Sync agent hỗ trợ cả ba chế độ (`merge`, `copy`, `symlink`), khớp với chế độ đã cấu hình của target. Trên Windows không có Developer Mode, chế độ `merge` sao chép file agent thay vì liên kết chúng và in `! <target>: agents file links need Windows Developer Mode; copying instead`; xem [xử lý sự cố Windows](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead). Chỉ các target có định nghĩa đường dẫn `agents` mới nhận sync agent. Xem [Agent — Target được hỗ trợ](/docs/understand/agents#supported-targets) để có danh sách đầy đủ.
 
 Dọn dẹp mồ côi (orphan), lọc `.agentignore`, và bộ lọc include/exclude theo từng target đều hoạt động giống như với skill. Ở chế độ `merge`, dọn dẹp mồ côi chỉ loại bỏ liên kết hỏng và liên kết trỏ vào source của agent; liên kết còn sống tới file agent ở nơi khác và file cục bộ được giữ nguyên.
 
-Khi file của riêng bạn, hoặc một liên kết còn sống tới một file ở nơi khác, đã mang tên của một agent, sync giữ nó ở chế độ `merge` và `copy` và in `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` liệt kê nó là `Local override`. Một target có [phần mở rộng](/docs/understand/agents#extensions) ghi đè bất cứ thứ gì mang tên đầu ra của nó.
+Khi file của riêng bạn, hoặc một liên kết còn sống tới một file ở nơi khác, đã mang tên của một agent, sync giữ nó ở chế độ `merge` và `copy` và in `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` liệt kê nó là `Local override`. Một thư mục mang tên đó mà có nội dung vẫn được giữ lại kể cả khi dùng `--force`: hãy chuyển nó đi trước. Một target có [phần mở rộng](/docs/understand/agents#extensions) ghi đè bất cứ thứ gì mang tên đầu ra của nó.
 
 ---
 

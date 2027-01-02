@@ -856,12 +856,13 @@ function MetaBox({
         <ExternalLink size={12} className="shrink-0 text-ink-3" />
       </a>
     ) : resource.source ? (
-      <span
-        className="block truncate font-mono"
+      <bdi
+        dir="ltr"
+        className="block truncate font-mono rtl:text-right"
         title={sourceCommand(resource.source) ?? undefined}
       >
         {sourceCommand(resource.source) ?? resource.source}
-      </span>
+      </bdi>
     ) : (
       t('resourceDetail.meta.local')
     ),
@@ -906,7 +907,9 @@ function MetaBox({
     addRow(t('resourceDetail.manifest.license'), str(frontmatter.license));
   addRow(
     t('resourceDetail.metadata.path'),
-    <span className="block truncate font-mono">{resource.relPath}</span>,
+    <bdi dir="ltr" className="block truncate font-mono rtl:text-right">
+      {resource.relPath}
+    </bdi>,
   );
   if (!isAgent) {
     addRow(

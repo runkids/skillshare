@@ -12,6 +12,7 @@ import EmptyState from '../EmptyState';
 import Skeleton from '../Skeleton';
 import { targetNames } from '../instructions/instructionsView';
 import ConnectDialog from './ConnectDialog';
+import { isOptional } from './guidanceFiles';
 
 /** Who reads the shared notes, and the latest ones, on the dashboard. */
 export default function MemoryOverview() {
@@ -32,7 +33,7 @@ export default function MemoryOverview() {
   const notes = data?.notes ?? [];
   const onlyStarters = notes.length > 0 && notes.every((note) => note.starter);
   const fresh = !!data && !data.initialized;
-  const targets = guidance?.targets ?? [];
+  const targets = (guidance?.targets ?? []).filter((target) => !isOptional(target));
   const inState = (...states: MemoryGuidanceTarget['state'][]) =>
     targets.filter((target) => states.includes(target.state)).map((target) => target.name);
   const reading = inState('configured');

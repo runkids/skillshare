@@ -111,10 +111,7 @@ cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
 ```
 
-Hoặc restore từ backup:
-```bash
-skillshare restore claude
-```
+`skillshare restore` không khôi phục được skill này: lệnh này ghi vào thư mục target chứ không phải source, và backup không chứa các liên kết tới skill đã sync. Chỉ Git bảo vệ được source trong trường hợp này; [trash](/docs/reference/commands/trash) giữ những gì chính skillshare gỡ đi (ví dụ `uninstall` hoặc `update --prune`), không giữ những gì bạn xóa bằng tay hoặc qua một liên kết.
 
 ### Nếu tôi vô tình gỡ cài đặt một skill thì sao?
 
@@ -280,10 +277,12 @@ skillshare uninstall <skill>      # An toàn
 
 ### Tại sao có tiền tố gạch dưới?
 
-Tiền tố `_` xác định các tracked repo:
+Tên tracked repo bắt đầu bằng `_`:
 - Giúp bạn phân biệt với skill thông thường
 - Ngăn trùng tên
 - Hiển thị rõ ràng trong danh sách
+
+Một thư mục bạn tự đặt tên có `_` vẫn là thư mục thông thường, trừ khi nó là một bản Git clone.
 
 ---
 

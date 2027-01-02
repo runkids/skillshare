@@ -50,7 +50,7 @@
     },
     "sources": {
       "type": "object",
-      "description": "Custom source directories for global resources (added in v0.19.16). Mirrors project-mode sources. When set, each key overrides the corresponding legacy top-level field (source / agents_source / extras_source). Supports ~ for home directory.",
+      "description": "Custom source directories for global resources (added in v0.19.16). Mirrors project-mode sources. When set, each key overrides the corresponding legacy top-level field (source / agents_source / extras_source). Supports ~ for home directory. A relative skills, agents or extras path is refused.",
       "additionalProperties": false,
       "properties": {
         "mcp": {"type": "string", "minLength": 1, "description": "External MCP YAML file. Relative to this config.yaml; mutually exclusive with mcp.servers."},
@@ -409,13 +409,19 @@
         },
         "cli": {
           "type": "string",
-          "description": "Runs this account's plugin commands with a compatible CLI instead of the Agent's own, such as omo for Pi. A name found on PATH, or an absolute path that may start with ~. One executable, without arguments; shell aliases are not seen. Goes with agent and config_dir.",
+          "description": "Runs this account's plugin commands, and starts it with `skillshare run`, using a compatible CLI instead of the Agent's own, such as omo for Pi. A name found on PATH, or an absolute path that may start with ~. One executable, without arguments; shell aliases are not seen. Goes with agent and config_dir.",
           "examples": ["omo", "~/bin/omo"]
         },
         "data_dir": {
           "type": "string",
           "description": "For a Muse account only: the folder its Muse reads as $XDG_DATA_HOME/muse, where it installs plugins, which is named muse. Absolute or starting with ~, and not ~/.local/share/muse. A Muse account without it gets no plugins. Goes with agent and config_dir.",
           "examples": ["~/.local/share/muse-work/muse"]
+        },
+        "unset_env": {
+          "type": "array",
+          "description": "Environment variables `skillshare run` removes before it starts this target's Agent, such as an API key that would win over the account's own login. Names only.",
+          "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "examples": [["ANTHROPIC_API_KEY"]]
         },
         "path": {
           "type": "string",

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { FileText } from 'lucide-react';
+import { Eye, FileText } from 'lucide-react';
 import { api } from '../../api/client';
 import type { SharedInstructionsFile, SharedInstructionsTarget } from '../../api/client';
 import { plural, useT } from '../../i18n';
@@ -11,6 +11,7 @@ import Button from '../Button';
 import { Checkbox } from '../Checkbox';
 import CodeEditor from '../CodeEditor';
 import { FilePane } from '../FileChange';
+import IconButton from '../IconButton';
 import OptionList from '../OptionList';
 import SplitDialog from '../SplitDialog';
 import { useToast } from '../Toast';
@@ -99,11 +100,12 @@ export default function NewSharedDialog({
     connectPlan(candidates, planned as SharedInstructionsFile).map((s) => [s.target, s]),
   );
   const held = (tg: SharedInstructionsTarget) => plan.get(tg.name)?.note === 'held';
-  // By default only targets with nothing of their own.
+  // By default only targets with nothing of their own, and no tool that is not a target.
   const picked = (tg: SharedInstructionsTarget) =>
     tg.name === from ||
     (!held(tg) &&
-      (picks[tg.name] ?? (!tg.exists && tg.assigned.length === 0 && !tg.linked_shared)));
+      (picks[tg.name] ??
+        (!tg.rider_of && !tg.exists && tg.assigned.length === 0 && !tg.linked_shared)));
   const connecting = candidates.filter(picked);
   const others = connecting.filter((tg) => tg.name !== from);
 
@@ -245,6 +247,68 @@ export default function NewSharedDialog({
     ]);
   };
 
+  const row = (tg: SharedInstructionsTarget) => {
+    const fixed = saving || held(tg) || tg.name === from;
+    return (
+      <div
+        key={tg.name}
+        title={fileName(tg.path)}
+        className={`ss-r !min-h-14 !gap-3 transition-[background-color] duration-150 ease-[ease] ${fixed ? '' : 'link'} ${focus === tg.name ? 'sel' : ''}`}
+      >
+        <span className="ss-first">
+          {/* The box's label covers the row, so a click anywhere in it ticks the target. */}
+          <Checkbox
+            hideLabel
+            label={tg.name}
+            className="ss-lead !static after:absolute after:inset-0"
+            checked={picked(tg)}
+            disabled={fixed}
+            onChange={(on) => {
+              setPicks((prev) => ({ ...prev, [tg.name]: on }));
+              setFocus(tg.name);
+            }}
+          />
+          <span className="ss-first">
+            <span className="ss-lead">
+              <AgentTile target={tg.name} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-[13px] font-semibold">{tg.name}</span>
+              <span className="text-[12px] text-ink-3">{how(tg)}</span>
+            </span>
+          </span>
+        </span>
+        <IconButton
+          icon={<Eye size={15} />}
+          label={t('instructions.peek.label', { target: tg.name })}
+          className={`relative transition-[opacity,visibility] duration-150 ease-[ease] ${focus === tg.name ? 'invisible opacity-0 focus-visible:visible focus-visible:opacity-100' : ''}`}
+          onClick={() => setFocus(tg.name)}
+        />
+      </div>
+    );
+  };
+  const sourceOption = (tg: SharedInstructionsTarget) => ({
+    value: tg.name,
+    label: t('instructions.new.useTarget', { target: tg.name }),
+    description: (
+      <span className="font-mono text-[12px]">
+        {count(tg.name) === undefined
+          ? shortenHome(tg.path)
+          : t(plural('instructions.new.lines', count(tg.name)!), {
+              path: shortenHome(tg.path),
+              count: count(tg.name)!,
+            })}
+        {tg.rider_of && (
+          <span className="font-sans">
+            {' '}
+            · {t('instructions.hint.riderOf', { name: tg.rider_of })}
+          </span>
+        )}
+      </span>
+    ),
+  });
+  const outside = candidates.filter((tg) => tg.rider_of);
+
   return (
     <SplitDialog
       title={title}
@@ -308,28 +372,16 @@ export default function NewSharedDialog({
             }}
             disabled={saving}
             options={[
-              ...sources.map((tg) => ({
-                value: tg.name,
-                label: t('instructions.new.useTarget', { target: tg.name }),
-                description: (
-                  <span className="font-mono text-[12px]">
-                    {count(tg.name) === undefined
-                      ? shortenHome(tg.path)
-                      : t(plural('instructions.new.lines', count(tg.name)!), {
-                          path: shortenHome(tg.path),
-                          count: count(tg.name)!,
-                        })}
-                  </span>
-                ),
-              })),
+              ...own.map(sourceOption),
               {
                 value: '',
                 label: t('instructions.new.blank'),
                 description: t('instructions.new.blankHint'),
               },
+              ...sources.filter((tg) => tg.rider_of).map(sourceOption),
             ]}
           />
-          {candidates.length > 0 && (
+          {candidates.length > outside.length && (
             <div className="flex flex-col gap-2">
               <h3 className="text-[13px] font-semibold">{t('instructions.new.connect')}</h3>
               <div className="ss-list max-h-[280px] !overflow-y-auto !shadow-none">
@@ -342,44 +394,19 @@ export default function NewSharedDialog({
                   <FileText size={15} className="text-ink-3" />
                   {t('instructions.new.seeShared')}
                 </button>
-                {candidates.map((tg) => (
-                  <div
-                    key={tg.name}
-                    className={`ss-r !min-h-14 !gap-3 ${focus === tg.name ? 'sel' : ''}`}
-                  >
-                    <span className="ss-first">
-                      <Checkbox
-                        hideLabel
-                        label={tg.name}
-                        className="ss-lead"
-                        checked={picked(tg)}
-                        disabled={saving || held(tg) || tg.name === from}
-                        onChange={(on) => {
-                          setPicks((prev) => ({ ...prev, [tg.name]: on }));
-                          setFocus(tg.name);
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="ss-first text-start"
-                        title={fileName(tg.path)}
-                        onClick={() => setFocus(tg.name)}
-                      >
-                        <span className="ss-lead">
-                          <AgentTile target={tg.name} />
-                        </span>
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="truncate text-[13px] font-semibold">{tg.name}</span>
-                          <span className="text-[12px] text-ink-3">{how(tg)}</span>
-                        </span>
-                      </button>
-                    </span>
-                  </div>
-                ))}
+                {candidates.filter((tg) => !tg.rider_of).map(row)}
               </div>
             </div>
           )}
           {nameField}
+          {outside.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-[13px] font-semibold">
+                {t('instructions.who.outside', { path: outside[0].rider_path ?? '' })}
+              </h3>
+              <div className="ss-list !shadow-none">{outside.map(row)}</div>
+            </div>
+          )}
         </>
       )}
     </SplitDialog>

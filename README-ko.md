@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **최신 버전**: v0.38.10 — 원본 폴더가 비어 있어도 동기화한 파일은 유지됩니다. 사용하지 않는 플러그인 복사본 확인 (`skillshare plugin prune --dry-run`) · 공유 노트의 관련 구절 검색 (`skillshare extras memory recall "build"`). [변경 기록 →](https://skillshare.runkids.cc/changelog)
+> **최신 버전**: v0.39.1 — `skillshare sync`는 아직 동기화하지 않은 agent가 있으면 알려 줍니다. 관계도에서는 일부 대상에만 있는 skill을 모아 볼 수 있습니다. 터미널을 여러 개 동시에 열어도 복사된 skill이 손상되지 않습니다. [변경 기록 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare를 쓰는 이유
 

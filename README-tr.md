@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Son sürüm**: v0.38.10 — Kaynak klasör boşsa eşitlenmiş dosyalar korunur. Kullanılmayan eklenti kopyalarını listeleyin (`skillshare plugin prune --dry-run`) · Paylaşılan notlarda arayın (`skillshare extras memory recall "build"`). [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
+> **Son sürüm**: v0.39.1 — `skillshare sync` artık eşitlenmeyi bekleyen agent'lar olduğunda bunu söylüyor; ilişki haritası da her hedefte bulunmayan skill'leri listeliyor. Aynı anda birkaç terminal açmak artık kopyalanan skill'lere zarar vermiyor. [Tüm sürümler →](https://github.com/runkids/skillshare/releases)
 
 ## Neden skillshare
 

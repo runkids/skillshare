@@ -154,6 +154,9 @@ func (s *Service) InstallRoam(ctx context.Context, p *RoamPreview, selected []st
 	}
 	defer unlock()
 	inv, err := s.RoamList(ctx, false)
+	if err == ErrRoamNotRunning {
+		return err
+	}
 	if err != nil || inv.Revision() != p.revision || inv.dataDir != p.dir {
 		return errors.New("Pi Roam changed. Preview again")
 	}

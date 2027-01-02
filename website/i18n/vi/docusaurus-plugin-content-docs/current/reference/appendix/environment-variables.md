@@ -288,7 +288,7 @@ Token truy cập cá nhân của GitHub.
 Token của nhà cung cấp chỉ được gửi qua HTTPS trên cổng mặc định (hoặc 443): `github.com`, `gitlab.com`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `gitea.com`, và `cnb.cool`. Gitea/CNB tự lưu trữ yêu cầu hostname chính xác trong `gitea_hosts`/`cnb_hosts`, ngay cả khi tên của nó chứa tên nhà cung cấp. Đối với GitHub/GitLab tự lưu trữ hoặc các host khác, hãy dùng trình trợ giúp thông tin xác thực Git theo phạm vi host, hoặc chỉ đặt `SKILLSHARE_GIT_TOKEN` cho lần gọi dự định. Phương án dự phòng chung đó có thể được gửi tới **bất kỳ nguồn HTTPS nào**; tên trông giống nhà cung cấp không cấp quyền cho token của nhà cung cấp.
 
 **Dùng cho:**
-- Yêu cầu GitHub API (`skillshare search`, `skillshare upgrade`, kiểm tra phiên bản)
+- Yêu cầu GitHub API (`skillshare search`, `skillshare install`)
 - **Xác thực clone Git** — tự động chèn khi cài đặt repo riêng tư qua HTTPS
 
 **Tạo token:**
@@ -483,7 +483,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ### SKILLSHARE_CODEX_CLI
 
-Codex CLI mà [các lệnh plugin](/docs/reference/commands/plugin) chạy, chỉ trên máy này. Hãy đặt khi Skillshare không tự tìm thấy Codex. Nó được đọc từ môi trường, vì vậy một `config.yaml` dùng chung giữa macOS và Windows không cần một đường dẫn sai trên hệ còn lại.
+Codex CLI mà [các lệnh plugin](/docs/reference/commands/plugin) và [`skillshare run`](/docs/reference/commands/run) dùng, chỉ trên máy này. Hãy đặt khi Skillshare không tự tìm thấy Codex. Nó được đọc từ môi trường, vì vậy một `config.yaml` dùng chung giữa macOS và Windows không cần một đường dẫn sai trên hệ còn lại.
 
 Khi không có biến này, Skillshare chạy `codex` từ `PATH`, rồi thử các vị trí sau:
 
@@ -505,7 +505,7 @@ Một [target tài khoản](/docs/reference/commands/plugin#accounts) có `cli` 
 
 ### SKILLSHARE_OPENCODE_CLI
 
-OpenCode CLI mà [các lệnh plugin](/docs/reference/commands/plugin) và [hook](/docs/reference/commands/hooks) chạy, chỉ trên máy này. Cả hai đều hỏi phiên bản của nó để chọn giữa OpenCode v1 và v2. Hãy đặt khi Skillshare không tự tìm thấy OpenCode, chẳng hạn đối với một AppImage. Nó được đọc từ môi trường, vì vậy một `config.yaml` dùng chung giữa các máy không cần đường dẫn riêng cho từng máy.
+OpenCode CLI mà [các lệnh plugin](/docs/reference/commands/plugin), [hook](/docs/reference/commands/hooks) và [`skillshare run`](/docs/reference/commands/run) dùng, chỉ trên máy này. Tất cả đều hỏi phiên bản của nó để chọn giữa OpenCode v1 và v2. Hãy đặt khi Skillshare không tự tìm thấy OpenCode, chẳng hạn đối với một AppImage. Nó được đọc từ môi trường, vì vậy một `config.yaml` dùng chung giữa các máy không cần đường dẫn riêng cho từng máy.
 
 Khi không có biến này, Skillshare chạy `opencode` từ `PATH`, rồi thử CLI mà OpenCode Desktop đóng kèm, theo thứ tự này: ứng dụng ổn định trước, rồi Beta và Dev, rồi các thư mục mà các bản phát hành trước đã cài đặt vào:
 
@@ -620,10 +620,11 @@ Các biến này thuộc về các công cụ mà skillshare sync tới. Hãy đ
 | `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | Chọn hồ sơ có tên mà [quản lý plugin](/docs/reference/commands/plugin) OMP dùng kho plugin của nó (`OMP_PROFILE` thắng khi được định nghĩa) |
 | `PI_CONFIG_FILES` | Oh My Pi | Báo cáo những tiện ích mở rộng OMP nào được bật là không xác định, vì các lớp phủ cấu hình có thể thay đổi điều đó |
 | `XDG_DATA_HOME` | Muse Code | Muse giữ plugin đã cài đặt dưới `$XDG_DATA_HOME/muse`. Skillshare gắn các [plugin](/docs/reference/commands/plugin) nó đã cài đặt ở đó với thư mục đó, vì vậy sau khi biến thay đổi, nó chặn chúng cho tới khi bạn đặt lại. [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) của một tài khoản Muse được đặt thành `XDG_DATA_HOME` chỉ cho tài khoản đó; trong khi biến trỏ tới kho của một tài khoản, target `muse` thông thường bị chặn |
+| Biến chọn tài khoản | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Muse Code | [`skillshare run`](/docs/reference/commands/run#accounts) đặt biến này cho Agent mà nó khởi động |
 | `HERDR_APP_HOME` | Herdr | Home của target [`herdr-app`](/docs/reference/commands/plugin), thay vì `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | Skill, agent và file chỉ dẫn toàn cục, cùng `config.yaml` MCP của Goose, đi tới nơi công cụ đọc chúng; xem [biến thư mục riêng của mỗi công cụ](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | Skill toàn cục đi tới `<CLAW_CONFIG_HOME>/skills`; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
-| `DSH_HOME` | DeepSeek Harness | Skill toàn cục đi tới `<DSH_HOME>/skills`; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
+| `DSH_HOME` | DeepSeek Harness | Skill toàn cục đi tới `<DSH_HOME>/skills`, và dashboard đọc [các máy chủ MCP của nó](/docs/reference/commands/mcp#deepseek-harness) ở đó; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | Skill toàn cục đi tới `<GLAB_CONFIG_DIR>/skills`; xem [các target được hỗ trợ](/docs/reference/targets/supported-targets) |
 | `GIT_CONFIG_GLOBAL` | Git | [Hook Git](/docs/reference/commands/hooks#git-hooks) thêm include của chúng vào file này thay vì cấu hình Git toàn cục thông thường |
 
@@ -691,8 +692,8 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `GITEA_TOKEN` | Xác thực clone git Gitea + Contents API | Không có |
 | `CNB_TOKEN` | Xác thực clone git CNB + contents API | Không có |
 | `SKILLSHARE_GIT_TOKEN` | Xác thực clone git chung (dự phòng) | Không có |
-| `SKILLSHARE_CODEX_CLI` | Codex CLI cho các lệnh plugin trên máy này | `codex` trên `PATH`, rồi các vị trí cài đặt đã biết |
-| `SKILLSHARE_OPENCODE_CLI` | OpenCode CLI cho các lệnh plugin và hook trên máy này | `opencode` trên `PATH`, rồi OpenCode Desktop |
+| `SKILLSHARE_CODEX_CLI` | Codex CLI cho các lệnh plugin và `skillshare run` trên máy này | `codex` trên `PATH`, rồi các vị trí cài đặt đã biết |
+| `SKILLSHARE_OPENCODE_CLI` | OpenCode CLI cho các lệnh plugin, hook và `skillshare run` trên máy này | `opencode` trên `PATH`, rồi OpenCode Desktop |
 | `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | Kích thước tải xuống lưu trữ HTTPS lớn nhất, tính bằng byte | `10485760` (10 MiB) |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | Kích thước đã giải nén lớn nhất của một kho lưu trữ HTTPS, tính bằng byte | `26214400` (25 MiB) |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | Số mục tối đa trong một kho lưu trữ HTTPS | `1000` |

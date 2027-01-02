@@ -73,7 +73,6 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-mcpjam">MCPJam</a>
   <a className="target-badge" href="#target-minimax-code">MiniMax Code</a>
   <a className="target-badge" href="#target-muse">Muse Code</a>
-  <a className="target-badge" href="#target-mux">Mux</a>
   <a className="target-badge" href="#target-neovate">Neovate</a>
   <a className="target-badge" href="#target-omp">oh-my-pi</a>
   <a className="target-badge" href="#target-ona">Ona</a>
@@ -103,6 +102,7 @@ These are auto-detected during `skillshare init`:
   <a className="target-badge" href="#target-workbuddy">WorkBuddy</a>
   <a className="target-badge" href="#target-xcode-claude">Xcode Claude</a>
   <a className="target-badge" href="#target-xcode-codex">Xcode Codex</a>
+  <a className="target-badge" href="#target-xum">Xum</a>
   <a className="target-badge" href="#target-zcode">ZCode</a>
   <a className="target-badge" href="#target-zed">Zed</a>
   <a className="target-badge" href="#target-zencoder">Zencoder</a>
@@ -173,7 +173,6 @@ These are auto-detected during `skillshare init`:
 <tr id="target-mcpjam"><td>mcpjam</td><td><code>&#126;/.mcpjam/skills</code></td><td><code>.mcpjam/skills</code></td></tr>
 <tr id="target-minimax-code"><td>minimax-code</td><td><code>&#126;/.minimax/skills</code></td><td><code>.minimax/skills</code></td></tr>
 <tr id="target-muse"><td>muse</td><td><code>&#126;/.config/muse/skills</code></td><td><code>.agents/skills</code></td></tr>
-<tr id="target-mux"><td>mux</td><td><code>&#126;/.mux/skills</code></td><td><code>.mux/skills</code></td></tr>
 <tr id="target-neovate"><td>neovate</td><td><code>&#126;/.neovate/skills</code></td><td><code>.neovate/skills</code></td></tr>
 <tr id="target-omp"><td>omp</td><td><code>&#126;/.omp/agent/skills</code></td><td><code>.omp/skills</code></td></tr>
 <tr id="target-ona"><td>ona</td><td>—</td><td><code>.ona/skills</code></td></tr>
@@ -203,6 +202,7 @@ These are auto-detected during `skillshare init`:
 <tr id="target-workbuddy"><td>workbuddy</td><td><code>&#126;/.workbuddy/skills</code></td><td><code>.workbuddy/skills</code></td></tr>
 <tr id="target-xcode-claude"><td>xcode-claude</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills</code></td><td><code>.claude/skills</code></td></tr>
 <tr id="target-xcode-codex"><td>xcode-codex</td><td><code>&#126;/Library/Developer/Xcode/CodingAssistant/codex/skills</code></td><td><code>.codex/skills</code></td></tr>
+<tr id="target-xum"><td>xum</td><td><code>&#126;/.xum/skills</code></td><td><code>.xum/skills</code></td></tr>
 <tr id="target-zcode"><td>zcode</td><td><code>&#126;/.zcode/skills</code></td><td><code>.zcode/skills</code></td></tr>
 <tr id="target-zed"><td>zed</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
 <tr id="target-zencoder"><td>zencoder</td><td><code>&#126;/.agents/skills</code></td><td><code>.agents/skills</code></td></tr>
@@ -327,6 +327,10 @@ JCode also reads `~/.agents/skills` globally, and `.agents/skills` and `.claude/
 
 Muse Code has no project skills folder of its own, so its project target is the shared `.agents/skills`. Muse also reads `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills` globally, and `.claude/skills` and `.codex/skills` in a project, so overlap checks treat it that way; a Muse preference can turn off the `~/.claude` and `~/.codex` folders. Its skills and agents move with `XDG_CONFIG_HOME`, as its MCP servers do (see [Targets under `~/.config`](#targets-under-config) and [`skillshare mcp`](../commands/mcp.md)); skillshare does not follow `CODEX_HOME` for the Codex folder it scans. For a second Muse home, add a target with `agent: muse` and `config_dir` set to what that Muse reads as `$XDG_CONFIG_HOME/muse` (see [Another account of an Agent](configuration.md#agent-config-dir)); it gets skills, agents, MCP servers and hooks, and plugins when `data_dir` is set to what it reads as `$XDG_DATA_HOME/muse`. Run skillshare from a shell where `XDG_CONFIG_HOME` is not that home's, since the plain `muse` target would move there too. Its hooks are covered in [`skillshare hooks`](../commands/hooks.md#native-destinations); its plugins, in global mode only, are covered in [`skillshare plugin`](../commands/plugin.md). See [Muse Code's extending guide](https://dev.meta.ai/docs/muse-code/extending).
 
+## Xum
+
+Xum was called Mux before 0.28.3. On its first start it moves `~/.mux` to `~/.xum`, and only when `~/.xum` does not exist yet. So while you have `~/.mux` and no `~/.xum`, the `xum` target uses `~/.mux/skills`. A `mux` target you already have keeps working, and a project that lists `mux` keeps its `.mux/skills` folder, which Xum still reads. A path saved in `config.yaml` does not move. After Xum has moved your settings to `~/.xum`, change the `mux` target's skills path to `~/.xum/skills` and run `skillshare sync`.
+
 ## Targets under `~/.config` {#targets-under-config}
 
 Some tools move their `~/.config` folder to `$XDG_CONFIG_HOME` when that is set to an absolute path. For these targets skillshare moves the skills, agents, instruction file and scanned folders with it:
@@ -340,7 +344,7 @@ Some tools move their `~/.config` folder to `$XDG_CONFIG_HOME` when that is set 
 | `opencode` | `opencode` | All |
 | `zed` | `zed` | Linux |
 
-Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's `~/.config` default moves too; any other path stays where you set it. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is. In symlink mode it first moves skills already in the new folder into the source, with a backup, so every target gets them. Instructions and memory guidance already written in the old folder stay there too; to remove them, open the dashboard without the variable set.
+Run skillshare with the same `XDG_CONFIG_HOME` as the tool, and the same folder variables below. skillshare keeps the `~/.config` paths of Amp and Devin, which are not confirmed to move their skills folders, of Kimi and Kimchi, which do not move them, and of Goose's `~/.config/agents/skills`. A skills or agents path in `config.yaml` that is the target's default (under `~/.config`, or a folder in the table below such as `~/.claude/skills`) moves too; any other path stays where you set it. A saved OMP skills path always stays. When `skillshare init`, `target add` or the dashboard adds a target while one of these variables is set, it saves the default rather than the folder the variable gives, so the target keeps following the variable. The next sync links skills in the new folder and leaves the old folder as it is. In symlink mode it first moves skills already in the new folder into the source, with a backup, so every target gets them. Instructions and memory guidance already written in the old folder stay there too; to remove them, open the dashboard without the variable set.
 
 ### Each tool's own folder variable {#tool-folder-variables}
 
@@ -394,6 +398,7 @@ Some targets have alternative names for backward compatibility or convenience:
 | `kimi-cli` | `kimi` | With CLI suffix |
 | `kiro-cli` | `kiro` | With CLI suffix |
 | `mistral-vibe` | `vibe` | Full product name |
+| `mux` | `xum` | Former name |
 | `oh-my-pi` | `omp` | Full product name |
 | `purecode-ai` | `purecode` | Hyphenated variant |
 | `qwen-code` | `qwen` | With code suffix |

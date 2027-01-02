@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -196,6 +195,11 @@ func syncAgentsMerge(agents []resource.DiscoveredResource, sourceDir, targetDir 
 			continue
 		}
 
+		if FolderBlocksAgent(targetPath) {
+			result.Skipped = append(result.Skipped, agent.FlatName)
+			continue
+		}
+
 		_, err := os.Lstat(targetPath)
 		if err == nil {
 			if utils.IsSymlinkOrJunction(targetPath) {
@@ -305,7 +309,7 @@ func syncAgentsMergeCopy(agents []resource.DiscoveredResource, sourceDir, target
 				result.Skipped = append(result.Skipped, name)
 				continue
 			}
-		case info.IsDir():
+		case info.IsDir() && (!force || FolderBlocksAgent(targetPath)):
 			result.Skipped = append(result.Skipped, name)
 			continue
 		case contentEqual(agent.AbsPath, targetPath):
@@ -356,7 +360,12 @@ func SyncedAgentCopies(targetDir string, agents []resource.DiscoveredResource, p
 	copies := loadCopyTracker(targetDir)
 	copies.followCaseRenames(agents, "", true)
 	n := 0
+	// Different sources can flatten to the same tracked file.
+	counted := make(map[string]bool)
 	for _, a := range agents {
+		if counted[a.FlatName] {
+			continue
+		}
 		if canCreateFileLink() {
 			if _, tracked := copies.m.Managed[a.FlatName]; !tracked {
 				continue
@@ -367,6 +376,7 @@ func SyncedAgentCopies(targetDir string, agents []resource.DiscoveredResource, p
 			if len(preserved) > 0 && !copies.owns(a.FlatName) {
 				*preserved[0]++
 			}
+			counted[a.FlatName] = true
 			n++
 		}
 	}
@@ -615,15 +625,21 @@ func syncAgentsCopy(agents []resource.DiscoveredResource, sourceDir, targetDir s
 			continue
 		}
 
+		if FolderBlocksAgent(targetPath) {
+			result.Skipped = append(result.Skipped, agent.FlatName)
+			continue
+		}
+
 		srcData, err := os.ReadFile(agent.AbsPath)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read source %s: %w", agent.FlatName, err)
 		}
 
 		// A link left by merge mode (or an unreadable junction) is replaced;
-		// writing through it would edit the source.
-		if utils.IsSymlinkOrJunction(targetPath) {
-			if !force && KeepsAgentLink(targetPath, sourceDir, agent) {
+		// writing through it would edit the source. An empty folder needs force.
+		folder := isRealFolder(targetPath)
+		if folder || utils.IsSymlinkOrJunction(targetPath) {
+			if !force && (folder || KeepsAgentLink(targetPath, sourceDir, agent)) {
 				copies.forget(agent.FlatName)
 				result.Skipped = append(result.Skipped, agent.FlatName)
 				continue
@@ -714,6 +730,10 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 			errs = append(errs, fmt.Errorf("%s: %s is the source file itself, which the converted file would overwrite", agent.FlatName, filepath.Join(targetDir, name)))
 			continue
 		}
+		if !left && FolderBlocksAgent(filepath.Join(targetDir, name)) {
+			errs = append(errs, fmt.Errorf("%s: %s", name, FolderBlocksReason))
+			continue
+		}
 		// A preview must never execute extension code, so dry-run can't know
 		// whether the output would change.
 		if dryRun {
@@ -741,10 +761,10 @@ func SyncAgentsTransform(agents []resource.DiscoveredResource, sourceDir, target
 			errs = append(errs, fmt.Errorf("%s: %w", agent.FlatName, err))
 			continue
 		}
-		// Replace a link itself; never write through it.
-		if isLink {
+		// Replace a link itself; never write through it. A folder here is empty.
+		if isLink || isRealFolder(tgtFile) {
 			if err := os.Remove(tgtFile); err != nil {
-				errs = append(errs, fmt.Errorf("%s: remove symlink: %w", agent.FlatName, err))
+				errs = append(errs, fmt.Errorf("%s: make room for the output: %w", agent.FlatName, err))
 				continue
 			}
 		}
@@ -790,6 +810,13 @@ func SyncAgentsToTarget(agents []resource.DiscoveredResource, targetDir string, 
 // sourceDir but don't correspond to any discovered agent. Links to other
 // locations, and the entries that empty keeps, stay. For merge mode only.
 func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.DiscoveredResource, empty *EmptySources, dryRun bool) (removed []string, _ error) {
+	// Copies stand in for links when file links are unavailable.
+	removed, err := PruneOrphanAgentCopies(targetDir, agents, "", empty, dryRun)
+	links, linkErr := pruneAgentSymlinks(targetDir, sourceDir, "merge", agents, empty, dryRun)
+	return append(removed, links...), errors.Join(err, linkErr)
+}
+
+func pruneAgentSymlinks(targetDir, sourceDir, mode string, agents []resource.DiscoveredResource, empty *EmptySources, dryRun bool) (removed []string, _ error) {
 	entries, err := os.ReadDir(targetDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -803,22 +830,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 		expected[a.FlatName] = true
 	}
 
-	// Copies stand in for links when file links are unavailable.
-	copies := loadCopyTracker(targetDir)
-	copies.followCaseRenames(agents, "", dryRun)
 	var errs []error
-	owned := maps.Clone(expected)
-	copies.keepOtherExtraOutputs(owned, "")
-	removed, err = copies.pruneOrphans(owned, empty, dryRun)
-	if err != nil {
-		errs = append(errs, err)
-	}
-	if !dryRun {
-		if err := copies.save(); err != nil {
-			return removed, errors.Join(append(errs, fmt.Errorf("failed to update agent manifest: %w", err))...)
-		}
-	}
-
 	for _, entry := range entries {
 		name := entry.Name()
 
@@ -835,7 +847,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 			continue
 		}
 
-		if expected[AgentNameOf(targetDir, name, agents)] || !PrunableLink(filepath.Join(targetDir, name), sourceDir) || empty.Keeps(name) {
+		if expected[AgentNameOf(targetDir, name, agents)] || !PrunesAgentLink(mode, filepath.Join(targetDir, name), sourceDir) || empty.Keeps(name) {
 			continue
 		}
 
@@ -852,7 +864,7 @@ func PruneOrphanAgentLinks(targetDir, sourceDir string, agents []resource.Discov
 }
 
 // PruneOrphanAgentCopies removes tracked copies in targetDir that don't
-// correspond to any discovered agent. For copy mode only. outputExt is the
+// correspond to any discovered agent. Includes fallback copies in merge mode. outputExt is the
 // extension a transform renames outputs to ("" keeps .md); a stale tracked .md
 // copy of a transformed agent counts as an orphan. Files skillshare never wrote,
 // copies edited since, and those that empty keeps, are preserved.

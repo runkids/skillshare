@@ -101,14 +101,18 @@ func cmdBackup(args []string) error {
 		// Retention limits come from the global config; project snapshots keep the defaults.
 		retention := backup.DefaultCleanupConfig()
 		if mode != modeProject {
-			if cfg, err := config.Load(); err == nil {
+			cfg, err := loadGlobalConfigIfAny()
+			if err != nil {
+				return fmt.Errorf("%w; no backup was removed", err)
+			}
+			if cfg != nil {
 				retention = backup.RetentionConfig(cfg)
 			}
 		}
 		if dryRun {
 			return backupCleanupDryRun(backupDir, retention)
 		}
-		return backupCleanup(backupDir, retention)
+		return backupCleanup(mode, cwd, backupDir, retention)
 	}
 
 	// Project mode is only supported for agents.
@@ -379,8 +383,21 @@ func backupDelete(mode runMode, cwd, timestamp string, dryRun bool) error {
 	return nil
 }
 
-func backupCleanup(backupDir string, cfg backup.CleanupConfig) error {
+func backupCleanup(mode runMode, cwd, backupDir string, cfg backup.CleanupConfig) (err error) {
 	start := time.Now()
+	var removed int
+	var freed int64
+	defer func() {
+		e := oplog.NewEntry("backup", statusFromErr(err), time.Since(start))
+		e.Args = map[string]any{"action": "cleanup", "removed": removed, "freed": freed,
+			"summary": fmt.Sprintf("cleanup: removed %d, freed %s", removed, formatBytes(freed)),
+		}
+		if err != nil {
+			e.Message = err.Error()
+		}
+		oplog.WriteWithLimit(backupOplogConfigPath(mode, cwd), oplog.OpsFile, e, logMaxEntries()) //nolint:errcheck
+	}()
+
 	backups, err := backup.ListInDir(backupDir)
 	if err != nil {
 		return err
@@ -390,7 +407,7 @@ func backupCleanup(backupDir string, cfg backup.CleanupConfig) error {
 	if err != nil {
 		return err
 	}
-	removed, freed, err := backup.CleanupWithStatsInDir(backupDir, cfg)
+	removed, freed, err = backup.CleanupWithStatsInDir(backupDir, cfg)
 	if err != nil {
 		return err
 	}
@@ -688,6 +705,12 @@ func restoreEntry(backupDir string, entry backup.Entry, dest string, ownName boo
 	}
 
 	err := run()
+	// A preview replaces nothing, so it goes on and says what the restore needs.
+	if o.dryRun && errors.Is(err, backup.ErrNotEmpty) {
+		ui.Note("restore needs --force to replace what is in " + utils.FoldHomePath(dest))
+		opts.Force = true
+		err = run()
+	}
 	var other *backup.OtherFolderError
 	if !errors.As(err, &other) {
 		return err

@@ -54,8 +54,6 @@ targets:
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
 ```
 
-或者直接重新執行 `skillshare init --force`（Global）或 `skillshare init -p --force`（Project），重新產生帶有 schema 註解的設定檔。
-
 ### 支援的編輯器
 
 | 編輯器 | 需要的擴充套件 |
@@ -353,8 +351,9 @@ Codex 也會讀取共用的 `~/.agents/skills`，但一個帳號只擁有自己�
 |-------|-------------|
 | `agent` | 內建的 Agent：`claude`（`CLAUDE_CONFIG_DIR`）、`codex`（`CODEX_HOME`）、`opencode`（`OPENCODE_CONFIG_DIR`）、`pi` 或 `omp`（兩者都使用 `PI_CODING_AGENT_DIR`）、`muse`（Muse 讀取為 `$XDG_CONFIG_HOME/muse` 的目錄，因此是名為 `muse` 的資料夾，例如 `~/.muse-work/muse`） |
 | `config_dir` | 該帳號的 config 目錄。必須是絕對路徑或以 `~` 開頭，不能是該 Agent 的預設目錄，且只能由一個 Target 使用 |
-| `cli` | 選填。用相容的 CLI 取代 Agent 本身來執行這個帳號的 [plugin 指令](/docs/reference/commands/plugin#accounts)，例如 Pi 用 `omo`。填 `PATH` 上的名稱，或絕對路徑（可以用 `~` 開頭）。只能是一個執行檔、不帶參數；shell alias 不會生效 |
+| `cli` | 選填。執行這個帳號的 [plugin 指令](/docs/reference/commands/plugin#accounts)，以及用 [`skillshare run`](/docs/reference/commands/run) 啟動它時，都用相容的 CLI 取代 Agent 本身的 CLI，例如 Pi 用 `omo`。填 `PATH` 上的名稱，或絕對路徑（可以用 `~` 開頭）。只能是一個執行檔、不帶參數；shell alias 不會生效 |
 | `data_dir` | 僅限 Muse 帳號，選填。該帳號的 Muse 讀取為 `$XDG_DATA_HOME/muse` 的資料夾，也是它安裝 [plugin](/docs/reference/commands/plugin#accounts) 的位置：名為 `muse` 的資料夾，例如 `~/.local/share/muse-work/muse`，而不是 `~/.local/share/muse`，且只能由一個 target 使用。沒有它，該帳號就沒有 plugin |
+| `unset_env` | 選填，任何 target 都能用。[`skillshare run`](/docs/reference/commands/run#unset-env) 在啟動 Agent 之前移除的環境變數名稱，例如 `[ANTHROPIC_API_KEY]` |
 
 沿用 Agent 指令的相容 CLI 可以執行這個帳號的 plugin。例如 omo 是以 Pi 為基礎：
 
@@ -366,7 +365,9 @@ targets:
     cli: omo
 ```
 
-`cli` 只改變由哪個程式安裝與移除 plugin。Skills、agents 與 MCP servers 仍照舊寫入 `config_dir`。
+`cli` 會改變由哪個程式安裝與移除 plugin、[`skillshare run`](/docs/reference/commands/run) 啟動哪個程式，以及 hooks 依哪個 OpenCode 版本寫入。Skills、agents 與 MCP servers 仍照舊寫入 `config_dir`。
+
+用 `skillshare run claude-work` 在某個帳號上啟動 Agent；參見 [`run`](/docs/reference/commands/run)。
 
 `mode`、`include`、`exclude` 與其他 Target 設定的運作方式與任何 Target 相同。你自己寫的 `skills.path` 或 `agents.path` 會優先於推導出來的路徑。Target 名稱也可以當作 [MCP target](/docs/reference/commands/mcp#accounts) 使用。對於支援這些資源的 Agent，它也可以是 [plugin target](/docs/reference/commands/plugin#accounts) 或 [hooks target](/docs/reference/commands/hooks#accounts)。OMP 帳號支援 skills、instructions、files、MCP 與原生程式碼 hooks，並且當 `config_dir` 是命名 profile 的 agent 目錄 `~/.omp/profiles/<name>/agent` 時也是 plugin target。它們的 Extensions 分頁會列出原生 module，並只在原生版本、檔案身分與設定 scope 都經過驗證時，才提供[選取編輯](/docs/reference/commands/plugin#omp)；它不是 runtime 狀態監控工具。
 

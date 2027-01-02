@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PluginsPage from './PluginsPage';
@@ -103,39 +103,181 @@ describe('PluginsPage', () => {
       on({ event: 'done', failure: '' });
     });
   });
-  it('checks Roam with the other tools and applies only the reviewed source and revision', async () => {
-    synced.targets = [{ name: 'pi-roam' }];
-    const source = 'npm:demo';
-    const inv = {
+  describe('Pi Roam updates', () => {
+    const offer = (source: string, version = '2') => ({
+      source,
+      managed: true,
+      state: { kind: 'ready' },
+      listing: { layer: 'app' },
+      plugins: [`${source}.one`, `${source}.two`],
+      update: { result: { kind: 'available', to: { version } } },
+    });
+    const inventory = (revision: string, ...sources: ReturnType<typeof offer>[]) => ({
       version: '1.12.0',
       instance: 'default',
-      revision: 'checked',
-      sources: [
-        {
-          source,
-          managed: true,
-          state: { kind: 'ready' },
-          listing: { layer: 'app' },
-          plugins: ['one', 'two'],
-          update: { result: { kind: 'available', to: { version: '2' } } },
-        },
-      ],
+      revision,
+      sources,
       plugins: [],
-      plans: [{ action: 'update', source, argument: source, affected: ['one', 'two'] }],
+      plans: sources.map(({ source, plugins }) => ({
+        action: 'update',
+        source,
+        argument: source,
+        affected: plugins,
+      })),
+    });
+    const review = async (...sources: ReturnType<typeof offer>[]) => {
+      synced.targets = [{ name: 'pi-roam' }];
+      const inv = inventory('checked', ...sources);
+      vi.mocked(pluginsApi.roam).mockResolvedValue(inv);
+      vi.mocked(pluginsApi.roamCheck).mockResolvedValue(inv);
+      vi.mocked(pluginsApi.roamChange).mockResolvedValue(undefined);
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: /^plugins.updateCount/ }));
+      return within(await screen.findByRole('dialog', { name: 'plugins.updateDialog.title' }));
     };
-    vi.mocked(pluginsApi.roam).mockResolvedValue(inv);
-    vi.mocked(pluginsApi.roamCheck).mockResolvedValue(inv);
-    mount();
-    expect((await screen.findByRole('region', { name: 'Pi Roam' })).textContent).toContain(
-      'one, two',
-    );
-    fireEvent.click(await screen.findByRole('button', { name: /Pi Roam · plugins.updateCount/ }));
-    expect(pluginsApi.roamChange).not.toHaveBeenCalled();
-    const update = await screen.findByRole('button', { name: 'resourceDetail.actions.update' });
-    await waitFor(() => expect(update.hasAttribute('disabled')).toBe(false));
-    fireEvent.click(update);
-    expect(pluginsApi.roamChange).toHaveBeenCalledWith('update', source, 'checked');
-    expect(pluginsApi.roamCheck).toHaveBeenCalledTimes(1);
+    const apply = (dialog: ReturnType<typeof within>) =>
+      fireEvent.click(dialog.getByRole('button', { name: /^plugins.updateDialog.updateSelected/ }));
+
+    it('applies only the reviewed source and revision from the shared dialog', async () => {
+      const dialog = await review(offer('npm:demo'));
+      expect(dialog.getByText('npm:demo.one, npm:demo.two')).toBeTruthy();
+      expect(pluginsApi.roamChange).not.toHaveBeenCalled();
+      expect(pluginsApi.roamCheck).toHaveBeenCalledTimes(1);
+      apply(dialog);
+      await dialog.findByText('plugins.updateDialog.done');
+      expect(vi.mocked(pluginsApi.roamChange).mock.calls).toEqual([
+        ['update', 'npm:demo', 'checked'],
+      ]);
+      expect(pluginsApi.update).not.toHaveBeenCalled();
+    });
+
+    it('leaves an unticked source alone', async () => {
+      const dialog = await review(offer('npm:demo'), offer('npm:other'));
+      fireEvent.click(dialog.getByRole('checkbox', { name: 'demo' }));
+      apply(dialog);
+      await dialog.findByText('plugins.updateDialog.done');
+      expect(vi.mocked(pluginsApi.roamChange).mock.calls).toEqual([
+        ['update', 'npm:other', 'checked'],
+      ]);
+    });
+
+    it('skips a source that offers another version once the one before it is updated', async () => {
+      const dialog = await review(offer('npm:demo'), offer('npm:other'));
+      vi.mocked(pluginsApi.roamChange).mockImplementation(async () => {
+        vi.mocked(pluginsApi.roam).mockResolvedValue(
+          inventory('moved', offer('npm:demo'), offer('npm:other', '3')),
+        );
+      });
+      apply(dialog);
+      await dialog.findByText('plugins.updateDialog.stale');
+      expect(vi.mocked(pluginsApi.roamChange).mock.calls).toEqual([
+        ['update', 'npm:demo', 'checked'],
+      ]);
+    });
+
+    it('leaves the sources alone when the batch is stopped during the other plugins', async () => {
+      let finish = () => {};
+      twoBehind();
+      vi.mocked(pluginsApi.update).mockImplementation(async (_items, on) => {
+        on({ event: 'start', name: 'driver' });
+        await new Promise<void>((resolve) => (finish = resolve));
+        on({ event: 'done', failure: '' });
+      });
+      vi.mocked(pluginsApi.stopUpdate).mockResolvedValue(undefined as never);
+      const dialog = await review(offer('npm:demo'));
+      apply(dialog);
+      fireEvent.click(await dialog.findByRole('button', { name: 'plugins.updateDialog.stop' }));
+      await act(async () => finish());
+      await dialog.findByRole('button', { name: 'plugins.updateDialog.finish' });
+      expect(pluginsApi.stopUpdate).toHaveBeenCalledTimes(1);
+      expect(pluginsApi.roamChange).not.toHaveBeenCalled();
+    });
+
+    it('stops after the source being updated', async () => {
+      let finish = () => {};
+      const dialog = await review(offer('npm:demo'), offer('npm:other'));
+      vi.mocked(pluginsApi.roamChange).mockImplementation(
+        () => new Promise<void>((resolve) => (finish = resolve)),
+      );
+      apply(dialog);
+      await waitFor(() => expect(pluginsApi.roamChange).toHaveBeenCalledTimes(1));
+      fireEvent.click(dialog.getByRole('button', { name: 'plugins.updateDialog.stop' }));
+      await act(async () => finish());
+      await dialog.findByRole('button', { name: 'plugins.updateDialog.finish' });
+      expect(pluginsApi.roamChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry a failed source that offers another version by then', async () => {
+      const dialog = await review(offer('npm:demo'));
+      vi.mocked(pluginsApi.roamChange).mockRejectedValueOnce(new Error('did not finish'));
+      apply(dialog);
+      const retry = await dialog.findByRole('button', { name: 'plugins.updateDialog.retry' });
+      vi.mocked(pluginsApi.roam).mockResolvedValue(inventory('moved', offer('npm:demo', '3')));
+      fireEvent.click(retry);
+      await dialog.findByText('plugins.updateDialog.stale');
+      expect(pluginsApi.roamChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for the check when Pi Roam was started before Check updates', async () => {
+      synced.targets = [{ name: 'pi-roam' }];
+      const inv = inventory('checked', offer('npm:demo'));
+      const unchecked = inventory('read', { ...offer('npm:demo'), update: undefined as never });
+      vi.mocked(pluginsApi.roam).mockRejectedValueOnce(new Error('stopped'));
+      vi.mocked(pluginsApi.roam).mockResolvedValue(unchecked);
+      vi.mocked(pluginsApi.roamCheck).mockResolvedValue(inv);
+      mount();
+      const button = await screen.findByRole('button', { name: 'plugins.check' });
+      await waitFor(() => expect(screen.getByText('plugins.unverified')).toBeTruthy());
+      fireEvent.click(button);
+      const dialog = await screen.findByRole('dialog', { name: 'plugins.updateDialog.title' });
+      expect(within(dialog).getByRole('checkbox', { name: 'demo' })).toBeTruthy();
+      expect(pluginsApi.roamCheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('never sends a source Skillshare does not manage', async () => {
+      const inv = inventory('checked', offer('npm:demo'), offer('npm:other'));
+      inv.plans[1].action = 'import';
+      const dialog = await review(offer('npm:demo'));
+      vi.mocked(pluginsApi.roam).mockResolvedValue(inv);
+      vi.mocked(pluginsApi.roamCheck).mockResolvedValue(inv);
+      apply(dialog);
+      fireEvent.click(await dialog.findByRole('button', { name: 'plugins.updateDialog.finish' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^plugins.updateCount/ }));
+      const again = within(
+        await screen.findByRole('dialog', { name: 'plugins.updateDialog.title' }),
+      );
+      expect(again.getByRole('button', { name: 'plugins.roamManage' })).toBeTruthy();
+      apply(again);
+      await again.findByText('plugins.updateDialog.done');
+      expect(vi.mocked(pluginsApi.roamChange).mock.calls.map((c) => c[1])).toEqual([
+        'npm:demo',
+        'npm:demo',
+      ]);
+    });
+
+    it('stops offering updates once the inventory cannot be read', async () => {
+      const dialog = await review(offer('npm:demo'));
+      vi.mocked(pluginsApi.roamChange).mockRejectedValue(new Error('gone'));
+      vi.mocked(pluginsApi.roam).mockRejectedValue(new Error('gone'));
+      apply(dialog);
+      fireEvent.click(await dialog.findByRole('button', { name: 'plugins.updateDialog.finish' }));
+      expect(await screen.findByRole('button', { name: 'plugins.check' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^plugins.updateCount/ })).toBeNull();
+    });
+
+    it('sends the next source with the revision the update before it left', async () => {
+      const dialog = await review(offer('npm:demo'), offer('npm:other'));
+      vi.mocked(pluginsApi.roamChange).mockImplementation(async () => {
+        vi.mocked(pluginsApi.roam).mockResolvedValue(inventory('next', offer('npm:other')));
+      });
+      apply(dialog);
+      await waitFor(() =>
+        expect(vi.mocked(pluginsApi.roamChange).mock.calls).toEqual([
+          ['update', 'npm:demo', 'checked'],
+          ['update', 'npm:other', 'next'],
+        ]),
+      );
+    });
   });
   it('shows full-inventory ref work in the row and Sync rail, then refreshes after Sync', async () => {
     let resolveFull!: (value: PluginInventory) => void;

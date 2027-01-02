@@ -139,6 +139,7 @@ export interface SharedInstructionsTarget {
   exists: boolean;
   same_as?: string;
   rider_of?: string; // not a target: reads this target's skills
+  rider_path?: string; // the skills folder of that target
   linked_shared?: string; // the shared file whose source the target's path is (a link or a tracked copy)
   max_chars?: number;
   assigned: InstructionsAssignment[];

@@ -177,6 +177,10 @@ func TestResolveUninstallTarget_TrackedNames(t *testing.T) {
 		{"top-level shorthand", "team", "", "_team", true},
 		{"top-level explicit", "_team", "", "_team", true},
 		{"plain git checkout", "plain", "plain/.git", "plain", false},
+		{"explicit root skill", "./team", "team", "team", false},
+		{"explicit root repo", "./_team/", "", "_team", true},
+		{"explicit root folder", "./org", "", "org", false},
+		{"dot before a path", "./org/_team", "", "org/_team", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := t.TempDir()
@@ -200,6 +204,16 @@ func TestResolveUninstallTarget_TrackedNames(t *testing.T) {
 				t.Fatalf("target = %+v, want name %q, tracked %v", got, tc.want, tc.repo)
 			}
 		})
+	}
+}
+
+func TestResolveUninstallTarget_ExplicitRootIgnoresNestedItems(t *testing.T) {
+	src := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(src, "org", "notes"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := resolveUninstallTarget("./notes", src, "source", sourcewalk.Options{}); err == nil {
+		t.Fatalf("./notes resolved to %q", got.name)
 	}
 }
 

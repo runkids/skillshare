@@ -448,3 +448,28 @@ func collectAgentTargetPathsProject(projectRoot string) map[string]bool {
 func noAgentsFolder(names []string) string {
 	return "No agents folder: " + strings.Join(slices.Sorted(slices.Values(names)), ", ")
 }
+
+// Count source agents once across targets, including converted outputs.
+// A normal sync agents cannot replace a user's local override.
+func printPendingAgentHint(diffs []targetDiffResult, mode runMode) {
+	pending := make(map[string]bool)
+	for _, diff := range diffs {
+		for _, item := range diff.items {
+			if !item.isSync || item.action == "remove" || item.reason == sync.LocalAgentReason || item.reason == sync.ForeignAgentLinkReason {
+				continue
+			}
+			if item.name == "(entire directory)" {
+				ui.Note("Agent folder not synced. Run skillshare sync agents" + mode.hintSuffix())
+				return
+			}
+			source := item.srcDir
+			if item.convertedFrom != "" {
+				source = item.convertedFrom
+			}
+			pending[source] = true
+		}
+	}
+	if len(pending) > 0 {
+		ui.Note(plural(len(pending), "agent") + " not synced. Run skillshare sync agents" + mode.hintSuffix())
+	}
+}

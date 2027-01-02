@@ -559,6 +559,71 @@ extras:
 	}
 }
 
+// A file that could not be written was named in a warning, but the command went
+// on to say "No local files to collect" and exited 0.
+func TestExtras_Collect_FailedFileFailsTheCommand(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	source := filepath.Join(sb.Home, ".config", "skillshare", "extras", "rules")
+	target := filepath.Join(sb.Home, ".claude", "rules")
+	// The source has a file where the collected folder would go.
+	sb.WriteFile(filepath.Join(source, "team"), "a file")
+	local := filepath.Join(target, "team", "mine.md")
+	sb.WriteFile(local, "mine")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+extras:
+  - name: rules
+    targets:
+      - path: ` + target + `
+`)
+
+	result := sb.RunCLI("extras", "collect", "rules", "-g")
+	result.AssertExitCode(t, 1)
+	result.AssertAnyOutputContains(t, "1 extras collect error(s)")
+	result.AssertOutputNotContains(t, "No local files to collect")
+	if got := sb.ReadFile(local); got != "mine" {
+		t.Errorf("local file = %q", got)
+	}
+
+	// The files that can be collected still are, and the failure still counts.
+	sb.WriteFile(filepath.Join(target, "other.md"), "other")
+	result = sb.RunCLI("extras", "collect", "rules", "-g")
+	result.AssertExitCode(t, 1)
+	result.AssertAnyOutputContains(t, "Collected 1 file")
+	if got := sb.ReadFile(filepath.Join(source, "other.md")); got != "other" {
+		t.Errorf("collected file = %q", got)
+	}
+}
+
+func TestExtras_Collect_DryRunFlattenCollision(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+
+	source := filepath.Join(filepath.Dir(sb.SourcePath), "extras", "rules")
+	target := filepath.Join(sb.Home, ".claude", "rules")
+	sb.WriteFile(filepath.Join(target, "a", "item.md"), "first")
+	sb.WriteFile(filepath.Join(target, "b", "item.md"), "second")
+	sb.WriteConfig(`source: ` + sb.SourcePath + `
+targets: {}
+extras:
+  - name: rules
+    targets:
+      - path: ` + target + `
+        mode: copy
+        flatten: true
+`)
+
+	result := sb.RunCLI("extras", "collect", "rules", "-g", "--force", "--dry-run")
+	result.AssertExitCode(t, 1)
+	result.AssertAnyOutputContains(t, "Would collect 1 file")
+	result.AssertAnyOutputContains(t, "already collected from another file")
+	if sb.FileExists(filepath.Join(source, "item.md")) {
+		t.Fatal("dry run wrote the flattened file")
+	}
+}
+
 // TestExtras_Collect_DryRun verifies that "extras collect --dry-run" reports what
 // would be collected without actually moving any files.
 func TestExtras_Collect_DryRun(t *testing.T) {

@@ -110,10 +110,7 @@ cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
 ```
 
-或從備份還原：
-```bash
-skillshare restore claude
-```
+`skillshare restore` 無法把它找回來：它寫入的是 target 資料夾而不是 source，而且備份不包含指向已同步 Skill 的連結。只有 Git 能保護 source 免於這種刪除；[trash](/docs/reference/commands/trash) 保留的是 skillshare 自己移除的內容（例如 `uninstall` 或 `update --prune`），不包括手動或透過連結刪除的內容。
 
 ### 如果我不小心解除安裝了一個 Skill 怎麼辦？
 
@@ -279,10 +276,12 @@ skillshare uninstall <skill>      # 安全
 
 ### 為什麼要有底線前綴？
 
-`_` 前綴用來識別 Tracked 儲存庫：
+Tracked 儲存庫的名稱以 `_` 開頭：
 - 幫助你與一般 Skill 區分
 - 避免名稱衝突
 - 在清單中清楚顯示
+
+你自己以 `_` 命名的資料夾仍是一般資料夾，除非它是 Git clone。
 
 ---
 

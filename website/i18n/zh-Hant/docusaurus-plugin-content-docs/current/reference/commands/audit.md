@@ -187,13 +187,13 @@ audit:
 3. Global config（`~/.config/skillshare/config.yaml`）
 4. Profile 預設值
 
-`--profile` 只會讓設定檔中的門檻更嚴格，不會放寬。即使有 `skillshare init` 寫入的 `block_threshold: CRITICAL`，`--profile strict` 仍會阻擋 HIGH 以上；已經阻擋 MEDIUM 以上的設定則維持不變。寫在設定檔裡的 `profile` 不會改變寫明的 `block_threshold`；若要一律阻擋 HIGH 以上，請設定 `block_threshold: HIGH`。在 dashboard 選擇 **strict** 時，如果目前生效的門檻較寬鬆，會自動設為 `HIGH`；選擇其他設定檔會保留已儲存的門檻。
+`--profile` 只會讓設定檔中的門檻更嚴格，不會放寬。即使有 `skillshare init` 寫入的 `block_threshold: CRITICAL`，`--profile strict` 仍會阻擋 HIGH 以上；已經阻擋 MEDIUM 以上的設定則維持不變。寫在設定檔裡的 `profile` 不會改變寫明的 `block_threshold`；若要一律阻擋 HIGH 以上，請設定 `block_threshold: HIGH`。在 dashboard 選擇 **strict** 時，如果目前生效的門檻較寬鬆，會自動設為 `HIGH`；選擇其他設定檔會保留已儲存的門檻。只設定了 `profile: strict` 而沒有自己的 `block_threshold` 的專案，會沿用全域 config 的 `block_threshold`，而 `skillshare init` 在那裡寫入的是 `CRITICAL`；要阻擋 HIGH 以上，請在專案中設定 `block_threshold: HIGH`。
 
 ## 自動掃描
 
 ### 安裝時
 
-skills 在安裝過程中會自動被掃描。達到或超過 `audit.block_threshold` 的發現項目會阻擋安裝（預設：`CRITICAL`）：
+skills 在安裝過程中會自動被掃描。達到或超過阻擋門檻（`audit.block_threshold`，未設定時取 `audit.profile` 的等級，預設為 `CRITICAL`）的發現項目會阻擋安裝：
 
 ```bash
 skillshare install /path/to/evil-skill
@@ -227,11 +227,11 @@ skillshare install /path/to/skill --skip-audit
 
 ### 更新時
 
-`skillshare update` 會將 tracked repos 拉取到隔離的候選副本中，並在發布前執行安全 audit。達到或超過目前啟用門檻（預設為 `audit.block_threshold`，或以 `--audit-threshold` / `--threshold` / `-T` 覆蓋）的發現項目會阻止發布，除非明確接受；拒絕時實際 checkout 保持不變。詳情參見 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)。
+`skillshare update` 會將 tracked repos 拉取到隔離的候選副本中，並在發布前執行安全 audit。達到或超過目前啟用門檻（預設為 `audit.block_threshold`，未設定時取 `audit.profile` 的等級，或以 `--audit-threshold` / `--threshold` / `-T` 覆蓋）的發現項目會阻止發布，除非明確接受；拒絕時實際 checkout 保持不變。詳情參見 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)。
 
 以 `--force` 或在儀表板的 Audit 頁面接受的 findings 會針對該 skill 記錄。接受金鑰會忽略行號，並包含規則、檔案、比對文字及偵測器專屬證據。對 `whitespace-padding` 而言，填充隱藏的內容改變時會產生新金鑰；密度 finding 會以檔案中所有符合條件的內容作為證據。詳情請參閱 [Accepted Findings](/docs/reference/commands/update#accepted-findings)。
 
-透過 install 更新 tracked repos 時（`skillshare install <repo> --track --update`），該關卡使用相同的門檻政策（`audit.block_threshold` 或 `--audit-threshold` / `--threshold` / `-T`）。
+透過 install 更新 tracked repos 時（`skillshare install <repo> --track --update`），該關卡使用相同的門檻政策（`--audit-threshold` / `--threshold` / `-T`，未指定時取 `audit.block_threshold`，再未設定時取 `audit.profile` 的等級）。
 
 ## CI/CD 整合
 

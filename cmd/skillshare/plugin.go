@@ -203,7 +203,9 @@ func pluginContext(args []string) (*plugin.Service, []string, error) {
 		} else if !os.IsNotExist(err) {
 			return nil, nil, err
 		}
-	} else if cfg, err := config.Load(); err == nil {
+	} else if cfg, err := loadGlobalConfigIfAny(); err != nil {
+		return nil, nil, err
+	} else if cfg != nil {
 		s.Accounts = pluginAccounts(cfg)
 	}
 	applyModeLabel(mode)

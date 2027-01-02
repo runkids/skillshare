@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新版本**：v0.38.10 — 源文件夹为空时，同步会保留已部署的文件。 预览未使用的插件副本 (`skillshare plugin prune --dry-run`) · 搜索共享笔记中的段落 (`skillshare extras memory recall "build"`). [更新记录 →](https://skillshare.runkids.cc/changelog)
+> **最新版本**：v0.39.1 — `skillshare sync` 现在会提醒还有 agents 没同步，关系图可以列出不是每个目标都有的 skills。同时打开多个终端也不会再损坏复制过去的 skills。 [更新记录 →](https://skillshare.runkids.cc/changelog)
 
 ## 为什么用 skillshare
 

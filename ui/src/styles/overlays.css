@@ -290,6 +290,16 @@
   :root[data-theme='playful'] .ss-menu {
     border-radius: 12px;
   }
+  /* The rows of a menu inside another one, without the frame. Holds in every theme and material. */
+  .ss-menu.rows {
+    position: static !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
   .ss-menu > :is(a, button) {
     display: flex;
     align-items: center;

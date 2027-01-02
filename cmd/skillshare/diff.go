@@ -52,7 +52,8 @@ type diffJSONItem struct {
 	Action string `json:"action"`
 	Name   string `json:"name"`
 	Kind   string `json:"kind,omitempty"` // "skill" or "agent"
-	// Source is the agent's own file name when Name is the file an extension writes.
+	// Source is the agent's own file name when Name is the file an extension writes,
+	// or a skill's source path when Name differs from it.
 	Source string `json:"source,omitempty"`
 	Reason string `json:"reason"`
 	IsSync bool   `json:"is_sync"`
@@ -181,8 +182,9 @@ type copyDiffEntry struct {
 	dstDir  string          // target directory path (for lazy diff)
 	// copyIgnore holds a copy-mode target's ignore patterns, so the file
 	// diff leaves out source files sync does not copy.
-	copyIgnore []string
-	copyName   string
+	copyIgnore    []string
+	copyName      string
+	convertedFrom string // original agent path, never used to generate a patch against converted output
 }
 
 // ensureFiles lazily populates file-level diffs on first access.
@@ -726,6 +728,17 @@ func collectTargetDiff(name string, target config.TargetConfig, source, mode str
 		for i := range r.items {
 			r.items[i].copyIgnore = ignorePatterns
 			r.items[i].copyName = copyNames[r.items[i].name]
+		}
+	}
+	relPaths := make(map[string]string, len(resolution.Skills))
+	for _, resolved := range resolution.Skills {
+		if resolved.Skill.RelPath != "" && resolved.Skill.RelPath != resolved.TargetName {
+			relPaths[resolved.Skill.SourcePath] = resolved.Skill.RelPath
+		}
+	}
+	for i := range r.items {
+		if r.items[i].source == "" && r.items[i].srcDir != "" {
+			r.items[i].source = relPaths[r.items[i].srcDir]
 		}
 	}
 

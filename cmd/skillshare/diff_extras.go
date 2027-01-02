@@ -156,7 +156,7 @@ func previewExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 				outputExt = spec.OutputExt
 				converted = sync.ConvertedFileMatches(t.Path)
 			}
-			replaces := sync.ReplacesExtraCopy(t.Path, t.EffectiveMode())
+			replaces := sync.ReplacesExtraCopy(t, sourceDir, files)
 			_, dirErr := os.Stat(t.Path)
 			seen := make(map[string]string)
 			allSynced := true
@@ -263,8 +263,8 @@ func previewExtrasDiff(extras []config.ExtraConfig, extensionsDir string, source
 			}
 
 			removed, kept := sync.ExtraRemovals(extra.Name, sourceDir, t, files, preview)
-			for _, rel := range removed {
-				r.items = append(r.items, extraDiffItem{action: "remove", file: rel, reason: "orphaned file"})
+			for _, item := range removed {
+				r.items = append(r.items, extraDiffItem{action: "remove", file: item.File, reason: item.Reason})
 				allSynced = false
 			}
 			for _, k := range kept {

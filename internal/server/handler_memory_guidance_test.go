@@ -434,7 +434,7 @@ func TestMemoryGuidance_RejectsDifferentModesForOneFile(t *testing.T) {
 	}
 }
 
-func TestMemoryGuidance_FlagsTargetReadingBlocksOfDifferentModes(t *testing.T) {
+func TestMemoryGuidance_TakesAlongASecondFileOfATargetThatReadsBoth(t *testing.T) {
 	s, home := newInstructionsServer(t, "claude", "codex")
 	writeHome(t, home, ".claude/CLAUDE.md", "# Me\n")
 	instructionsRequest(t, s, http.MethodPost, "/api/instructions", `{"name":"a","content":"a\n"}`)
@@ -449,25 +449,85 @@ func TestMemoryGuidance_FlagsTargetReadingBlocksOfDifferentModes(t *testing.T) {
 		t.Fatalf("apply: %d %s", rr.Code, rr.Body)
 	}
 
-	if got := guidanceState(t, s)["claude"]; got.State != "broken" || got.Detail != "mixed_modes" {
+	if got := guidanceState(t, s)["claude"]; got.State != "configured" || got.Mode != memory.ModeActive {
 		t.Errorf("claude = %+v", got)
 	}
 }
 
-func TestMemoryGuidance_RefusesModeSwitchForTargetReadingSeveralBlocks(t *testing.T) {
-	s, home := newInstructionsServer(t, "claude", "codex")
-	writeHome(t, home, ".claude/CLAUDE.md", "# Me\n")
-	plan := planGuidanceFor(t, s, `["claude"]`)
-	applyGuidance(t, s, `["claude"]`, plan.Token)
-	instructionsRequest(t, s, http.MethodPost, "/api/instructions", `{"name":"personal","content":"personal\n"}`)
-	instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["claude","codex"],"extras":["personal"]}`)
-	plan = planGuidanceFor(t, s, `["codex"]`)
-	applyGuidance(t, s, `["codex"]`, plan.Token)
+// The target's file holds its own block and, in the embedded copy, the shared file's.
+func TestMemoryGuidance_SettlesAnOwnBlockBesideAnEmbeddedCopy(t *testing.T) {
+	for _, tc := range []struct{ assign, mode string }{
+		{"append", memory.ModeActive}, {"prepend", memory.ModeActive},
+		{"append", memory.ModePassive}, {"prepend", memory.ModePassive},
+	} {
+		t.Run(tc.assign+" "+tc.mode, func(t *testing.T) {
+			s, home := newInstructionsServer(t, "gemini", "codex")
+			root, err := s.memoryRoot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			passive, active := memory.Instructions(root, "", memory.ModePassive), memory.Instructions(root, "", memory.ModeActive)
+			writeHome(t, home, ".codex/AGENTS.md", "# Mine\n\n"+passive+"\nlast line\n")
+			createShared(t, s, "team")
+			shared := listShared(t, s)[0].Path
+			if err := os.WriteFile(shared, []byte("# Team\n\n"+active), 0600); err != nil {
+				t.Fatal(err)
+			}
+			reviewCall(t, s, "POST", "instructions/assign", `{"targets":["gemini"],"extras":["team"]}`, 200)
+			reviewCall(t, s, "POST", "instructions/assign", `{"targets":["codex"],"extras":["team"],"mode":"`+tc.assign+`"}`, 200)
+			if got := guidanceState(t, s)["codex"]; got.Detail != "mixed_modes" || got.File != filepath.Join(home, ".codex", "AGENTS.md") {
+				t.Fatalf("before = %+v", got)
+			}
 
-	rr := instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/plan", `{"targets":["claude"],"modes":{"claude":"active"}}`)
-	plan = decodeBody[memory.GuidancePlan](t, rr)
-	if rr.Code != http.StatusOK || len(plan.Changes) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Reason != "multiple_blocks" {
-		t.Errorf("plan: %d %+v", rr.Code, plan)
+			body := `{"targets":["codex"],"modes":{"codex":"` + tc.mode + `"}`
+			plan := readReview(t, reviewCall(t, s, "POST", "extras/memory/guidance/plan", body+`}`, 200))
+			res := decodeBody[map[string]any](t, instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/apply", body+`,"token":"`+plan.Token+`"}`))
+			if len(plan.Changes) != 1 || res["success"] != true {
+				t.Fatalf("changes %d, apply %+v", len(plan.Changes), res)
+			}
+			for name, got := range guidanceState(t, s) {
+				if got.State != "configured" || got.Mode != tc.mode {
+					t.Errorf("%s = %+v", name, got)
+				}
+			}
+			text := memory.Instructions(root, "", tc.mode)
+			data, err := os.ReadFile(filepath.Join(home, ".codex", "AGENTS.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(data); !strings.Contains(got, "# Mine\n\n"+text+"\nlast line\n") || strings.Count(got, text) != 2 {
+				t.Errorf("file = %q", got)
+			}
+		})
+	}
+}
+
+// Writing the shared file syncs its copy into the target's file, so that file goes first.
+func TestMemoryGuidance_SwitchesASharedFileAndTheOwnBlockBesideItsCopy(t *testing.T) {
+	s, home := newInstructionsServer(t, "gemini", "codex")
+	root, err := s.memoryRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	passive := memory.Instructions(root, "", memory.ModePassive)
+	writeHome(t, home, ".codex/AGENTS.md", "# Mine\n\n"+passive)
+	createShared(t, s, "team")
+	if err := os.WriteFile(listShared(t, s)[0].Path, []byte(passive), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reviewCall(t, s, "POST", "instructions/assign", `{"targets":["gemini"],"extras":["team"]}`, 200)
+	reviewCall(t, s, "POST", "instructions/assign", `{"targets":["codex"],"extras":["team"],"mode":"append"}`, 200)
+
+	body := `{"targets":["gemini"],"modes":{"gemini":"active"}`
+	plan := readReview(t, reviewCall(t, s, "POST", "extras/memory/guidance/plan", body+`}`, 200))
+	res := decodeBody[map[string]any](t, instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/apply", body+`,"token":"`+plan.Token+`"}`))
+	if len(plan.Changes) != 2 || res["success"] != true {
+		t.Fatalf("changes %d, apply %+v", len(plan.Changes), res)
+	}
+	for name, got := range guidanceState(t, s) {
+		if got.State != "configured" || got.Mode != memory.ModeActive {
+			t.Errorf("%s = %+v", name, got)
+		}
 	}
 }
 
@@ -612,5 +672,49 @@ func TestMemoryGuidance_ProjectClaudeSharedAliases(t *testing.T) {
 	removal := readReview(t, reviewCall(t, s, "POST", "extras/memory/guidance/plan", `{"remove":["claude"]}`, 200))
 	if len(removal.Changes) != 1 || removal.Changes[0].Path != shared {
 		t.Fatalf("expected one change to the shared file: %+v", removal)
+	}
+}
+
+func TestMemoryGuidance_ResetsAnEditedSharedBlockAndItsCopies(t *testing.T) {
+	s, home := newInstructionsServer(t, "codex")
+	writeHome(t, home, ".codex/AGENTS.md", "codex own\n")
+	instructionsRequest(t, s, http.MethodPost, "/api/instructions", `{"name":"personal","content":"personal\n"}`)
+	if rr := instructionsRequest(t, s, http.MethodPost, "/api/instructions/assign", `{"targets":["codex"],"extras":["personal"]}`); rr.Code != http.StatusOK {
+		t.Fatalf("assign: %d %s", rr.Code, rr.Body)
+	}
+	plan := planGuidanceFor(t, s, `["codex"]`)
+	applyGuidance(t, s, `["codex"]`, plan.Token)
+	shared, standard := plan.Changes[0].Path, plan.Changes[0].After
+	if err := os.WriteFile(shared, []byte(strings.Replace(standard, "Open only", "Always open", 1)), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rr := instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/plan", `{"reset":["codex"]}`)
+	reset := decodeBody[memory.GuidancePlan](t, rr)
+	if rr.Code != http.StatusOK || len(reset.Changes) != 1 {
+		t.Fatalf("plan: %d %s", rr.Code, rr.Body)
+	}
+	if rr := instructionsRequest(t, s, http.MethodPost, "/api/extras/memory/guidance/apply", `{"reset":["codex"],"token":"`+reset.Token+`"}`); rr.Code != http.StatusOK {
+		t.Fatalf("apply: %d %s", rr.Code, rr.Body)
+	}
+	if got := readFile(t, filepath.Join(home, ".codex", "AGENTS.md")); got != standard {
+		t.Errorf("codex reads %q", got)
+	}
+	if got := guidanceState(t, s)["codex"]; got.State != "configured" {
+		t.Errorf("after = %+v", got)
+	}
+}
+
+func TestMemoryGuidance_MarksToolsThatAreNotTargets(t *testing.T) {
+	s, home := newInstructionsServer(t, "universal")
+	useAgentsSkills(t, s, home)
+	os.MkdirAll(filepath.Join(home, ".codex"), 0755)
+
+	state := guidanceState(t, s)
+	if got := state["codex"].RiderPath; got != "~/.agents/skills" {
+		t.Errorf("codex rider path = %q", got)
+	}
+	if got := state["universal"].RiderPath; got != "" {
+		t.Errorf("universal rider path = %q", got)
 	}
 }

@@ -126,7 +126,7 @@ skillshare sync -f           # 簡寫
 | `--dry-run` | `-n` | 預覽變更而不實際寫入 |
 | `--force` | `-f` | 不論 checksum 一律覆蓋所有受管理的條目（copy mode），或以 symlink 取代既有目錄（merge mode），並移除[空的 source 資料夾](../targets/configuration.md#empty-source-folders)留在 target 中的內容。agents 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 輸出 |
-| `--quiet` | `-q` | 隱藏 token 摘要與預算警告 |
+| `--quiet` | `-q` | 隱藏 token 摘要、預算警告與 agent 待同步提示 |
 
 ### JSON 輸出
 
@@ -186,7 +186,7 @@ skillshare sync --json
 
 若執行在將 skills 同步到任何 target 之前就停止（例如 skills source 資料夾不存在），最上層的 `error` 會說明原因。在專案中，即使該資料夾不存在，`sync --all --json` 仍會同步 agents，並列在 `agents` 下。
 
-每個 `details` 項目都可以帶有自己的 `warnings`：也就是文字輸出在該 target 下方印出的行，例如不符合任何 skill 的 include 篩選、把 include 篩選選中的 skill 全部排除的 exclude 篩選、無法 prune 的項目，或因為 [source 資料夾是空的或無法讀取](../targets/configuration.md#empty-source-folders)而保留的 skill。
+每個 `details` 項目都可以帶有自己的 `warnings`：也就是文字輸出在該 target 下方印出的行，例如不符合任何 skill 的 include 篩選、把 include 篩選選中的 skill 全部排除的 exclude 篩選、無法 prune 的項目，因其中的連結無法跟隨而被 copy mode 略過的 skill，因略過這類 skill 而保留的舊副本，或因為 [source 資料夾是空的或無法讀取](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 會為每個代理 target 輸出一列，形狀與 `details` 項目相同；該 target 失敗時會填入 `error`。若執行在同步任何 target 之前就停止（例如無法讀取 agents source），會填入最上層的 `error`。`sync --all --json` 會把同樣的列加為 `agents`：
 
@@ -587,11 +587,13 @@ skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 ```
 
+`skillshare sync` 成功後，若仍有待新增或更新的 agent，會提示執行 `skillshare sync agents`。多個目標缺少同一個 agent 時只計算一次。使用 `--quiet`、`--json`、`--dry-run` 或明確指定 `sync skills` 時不顯示提示。
+
 Agent sync 支援全部三種 modes（merge、copy、symlink），會依照 target 已設定的 mode 進行。在沒有開啟開發人員模式的 Windows 上，merge mode 會複製 agent 檔案而不是連結它們，並印出 `! <target>: agents file links need Windows Developer Mode; copying instead`；請參閱 [Windows 疑難排解](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。只有定義了 `agents` 路徑的 targets 才會收到 agent 同步。完整清單見 [Agents — Supported Targets](/docs/understand/agents#supported-targets)。
 
 孤兒清理、`.agentignore` 篩選，以及 per-target include/exclude filters，運作方式都與 skills 相同。
 
-如果你自己的檔案，或指向其他位置檔案的有效連結，已經用了某個 agent 的名稱，sync 在 merge 和 copy mode 下會保留它，並印出 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 會把它列為 `Local override`。設定了 [extension](/docs/understand/agents#extensions) 的 target 會覆寫與輸出同名的內容。
+如果你自己的檔案，或指向其他位置檔案的有效連結，已經用了某個 agent 的名稱，sync 在 merge 和 copy mode 下會保留它，並印出 `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 會把它列為 `Local override`。如果占用名稱的是有內容的資料夾，即使加上 `--force` 也會保留，請先把它移走。設定了 [extension](/docs/understand/agents#extensions) 的 target 會覆寫與輸出同名的內容。
 
 ---
 

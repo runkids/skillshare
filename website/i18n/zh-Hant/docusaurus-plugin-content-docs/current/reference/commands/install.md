@@ -295,6 +295,8 @@ skillshare sync
 
 不可信的鎖定檔會在安裝任何東西之前失敗。只有缺少的 skill 會依鎖定的 commit 安裝（照常執行 audit），所以全新的 CI checkout 也能通過。使用本機路徑 source 的 skill 不會被鎖定，輸出中會如實標示；如果無法安裝，指令同樣以結束碼 1 失敗，並與鎖定不一致分開回報。
 
+如果 `config.yaml` 沒有 `skills:` 清單，但本機安裝紀錄中有尚未安裝的遠端 skill，`install -p` 會把清單寫回（請 commit），而 `--frozen` 會失敗。
+
 Tracked agent repo 以同樣的方式對照 `.skillshare/agents.lock.json` 檢查：每個都必須位於鎖定的 commit，且沒有未提交的變更。已經存在的 agent 檔案不會檢查，因為專案自己的 commit 已經說明它是哪個版本。缺少的 agents 會依鎖定的 commit 安裝。
 
 ```bash
@@ -388,7 +390,7 @@ skillshare install anthropics/skills --json
 
 僅使用 JSON 輸出會保留既有的 skill 與 agent。覆寫時請明確加上 `--force`。`skipped` 陣列回報因重複檢查而略過的名稱；其他衝突會傳回 `error` 或列在 `failed` 中。`skills` 陣列僅包含已安裝的名稱。找不到也無法建立專案時（例如在沒有專案的資料夾執行 `install -p --dry-run`），只會輸出 `{"error": "..."}`。
 
-對明確指定、非追蹤的 skill 來源，加上 `--dry-run --json` 可取得 `planned` 陣列，內含 `{name, path}`，不會安裝。名稱是 CLI 的安裝名稱；Git 路徑相對於儲存庫根目錄（包含選取的子目錄），本機 skill 則使用 `.`，用 `--skill` 選取時則是它在資料夾中的路徑。會安裝的 agent 也會列出，並帶有 `"kind": "agent"`。清單遵循探索、`.skillignore` 與選取規則；JSON 模式未指定篩選條件時會全選。`skills` 仍只回報已安裝名稱，在 dry-run 中保持空陣列。探索後沒有選取的 skill 時回傳 `planned: []`；追蹤與設定檔安裝不提供此欄位。 既有目的地與跨路徑的重複安裝不會阻擋此唯讀預覽。
+對明確指定、非追蹤的 skill 來源，加上 `--dry-run --json` 可取得 `planned` 陣列，內含 `{name, path}`，不會安裝。對於 Git 來源，dry-run 輸出還會包含 `clone_url`（解析後的 Git 複製 URL），以及在解析到分支或 ref 時包含 `branch`。名稱是 CLI 的安裝名稱；Git 路徑相對於儲存庫根目錄（包含選取的子目錄），本機 skill 則使用 `.`，用 `--skill` 選取時則是它在資料夾中的路徑。會安裝的 agent 也會列出，並帶有 `"kind": "agent"`。清單遵循探索、`.skillignore` 與選取規則；JSON 模式未指定篩選條件時會全選。`skills` 仍只回報已安裝名稱，在 dry-run 中保持空陣列。探索後沒有選取的 skill 時回傳 `planned: []`；追蹤與設定檔安裝不提供此欄位。 既有目的地與跨路徑的重複安裝不會阻擋此唯讀預覽。
 
 ```json
 {
@@ -439,7 +441,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。從來源安裝時若執行被中斷或無法儲存紀錄，`failed` 也會列出還沒處理到的 skill，指令以非零狀態結束。只要有任何所選 agent 安裝失敗，指令就會以非零狀態結束，`error` 欄位列出每個失敗的 agent，即使 skill 已安裝成功。若要在有稽核發現時仍然安裝，請加上 `--force`。 使用 `--frozen` 時，只要有一個不一致或安裝失敗就以結束碼 1 結束，且即使其他 skill 一致，該 skill 也會列在 `failed` 中。
+整個安裝失敗時，例如 tracked repo、單一 skill，或來源或 config 裡的所有 skill 都被安全稽核擋下，指令會以非零狀態結束，`error` 欄位列出每個失敗的 skill 及原因。只有部分 skill 失敗時，它們會列在 `failed`，指令以 0 結束。但如果某個 skill 的 `group` 無法容納它（group 是一個 skill、位於某個 skill 內、是一個檔案，或位於 tracked repo 內），從 config 安裝會以非零狀態結束，使用 `--dry-run` 時或其他 skill 已安裝成功時也一樣。從來源安裝時若執行被中斷或無法儲存紀錄，`failed` 也會列出還沒處理到的 skill，指令以非零狀態結束。只要有任何所選 agent 安裝失敗，指令就會以非零狀態結束，`error` 欄位列出每個失敗的 agent，即使 skill 已安裝成功。若要在有稽核發現時仍然安裝，請加上 `--force`。 使用 `--frozen` 時，只要有一個不一致或安裝失敗就以結束碼 1 結束，且即使其他 skill 一致，該 skill 也會列在 `failed` 中。
 
 ```json
 {
@@ -719,7 +721,7 @@ install-skills:
 
 每個 skill 在安裝時都會自動掃描安全威脅：
 
-- 達到或超過 `audit.block_threshold` 的發現會**阻擋安裝**（預設：`CRITICAL`）。在終端機中會先詢問你：見[互動式確認](#interactive-confirmation)
+- 達到或超過阻擋門檻的發現會**阻擋安裝**。門檻取 `audit.block_threshold`，未設定時取 `audit.profile` 的等級，兩者都沒有則為 `CRITICAL`；專案中未設定的項目沿用全域 config。在終端機中會先詢問你：見[互動式確認](#interactive-confirmation)
 - 如果掃描無法執行（例如 `audit-rules.yaml` 含有無效的 regex），安裝會被阻擋並移除。`--force` 無法覆寫；請修正原因或使用 `--skip-audit`
 - 較低等級的發現會以警告顯示，並包含風險分數的說明
 - `audit.block_threshold` 只控制阻擋等級；它**不會**停用掃描

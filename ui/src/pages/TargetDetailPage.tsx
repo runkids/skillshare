@@ -6,13 +6,16 @@ import {
   ArrowDownToLine,
   Bot,
   CirclePause,
+  Gauge,
   Info,
   Plus,
   Puzzle,
   Target as TargetIcon,
+  Trash2,
   TriangleAlert,
 } from 'lucide-react';
 import { api, type Target } from '../api/client';
+import Tooltip from '../components/Tooltip';
 import { SwitchMark } from '../components/Switch';
 import Button from '../components/Button';
 import CollectDialog from '../components/CollectDialog';
@@ -30,6 +33,7 @@ import { joinList, targetWarning, targetSkipHints } from '../components/targets/
 import { useFilterFeedback } from '../components/targets/useFilterFeedback';
 import ProjectSectionHead from '../components/mcp/ProjectSectionHead';
 import { RailLayout } from '../components/StatusRail';
+import RunCommandButton from '../components/targets/RunCommandButton';
 import RemoveTargetDialog from '../components/targets/RemoveTargetDialog';
 import SkillsOffDialog from '../components/targets/SkillsOffDialog';
 import SkillListingLimit from '../components/targets/SkillListingLimit';
@@ -101,6 +105,9 @@ export default function TargetDetailPage() {
   }
   return <TargetEditor key={name} target={target} targets={data.targets} />;
 }
+
+// The page's actions beside Save, as tall as it is.
+const ACTION_ICON = 'ss-ib !h-[34px] !w-[34px] text-ink-2';
 
 function TargetEditor({ target, targets }: { target: Target; targets: Target[] }) {
   const { t, locale } = useI18n();
@@ -445,19 +452,27 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         subtitle={
           (subtitle || target.cli || target.dataDir) && (
             <span className="flex flex-wrap items-center gap-x-2">
-              {subtitle && <span className="font-mono">{shortenHome(subtitle)}</span>}
+              {subtitle && (
+                <bdi dir="ltr" className="font-mono">
+                  {shortenHome(subtitle)}
+                </bdi>
+              )}
               {subtitle && target.cli && <span aria-hidden>·</span>}
               {target.cli && (
                 <span>
                   {t('targets.add.accountCli')}{' '}
-                  <span className="font-mono">{shortenHome(target.cli)}</span>
+                  <bdi dir="ltr" className="font-mono">
+                    {shortenHome(target.cli)}
+                  </bdi>
                 </span>
               )}
               {(subtitle || target.cli) && target.dataDir && <span aria-hidden>·</span>}
               {target.dataDir && (
                 <span>
                   {t('targets.add.accountDataDir')}{' '}
-                  <span className="font-mono">{shortenHome(target.dataDir)}</span>
+                  <bdi dir="ltr" className="font-mono">
+                    {shortenHome(target.dataDir)}
+                  </bdi>
                 </span>
               )}
             </span>
@@ -465,17 +480,32 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
         }
         actions={
           <>
-            {tab === 'skill' && (
-              <Link
-                to={`/context?target=${encodeURIComponent(target.name)}`}
-                className="ss-btn ghost"
-              >
-                {t('analyze.open')}
-              </Link>
-            )}
-            <Button variant="ghost" onClick={() => setRemoving(true)}>
-              {t('targetDetail.remove')}
-            </Button>
+            <span className="flex items-center gap-0.5">
+              {target.runCommand && (
+                <RunCommandButton command={target.runCommand} className={ACTION_ICON} />
+              )}
+              {tab === 'skill' && (
+                <Tooltip content={`${t('analyze.open')}\n${t('targetDetail.analyzeTip')}`}>
+                  <Link
+                    to={`/context?target=${encodeURIComponent(target.name)}`}
+                    className={ACTION_ICON}
+                    aria-label={t('analyze.open')}
+                  >
+                    <Gauge size={16} />
+                  </Link>
+                </Tooltip>
+              )}
+              <Tooltip content={`${t('targetDetail.remove')}\n${t('targets.remove.subtitle')}`}>
+                <button
+                  type="button"
+                  className={`${ACTION_ICON} hover:!bg-bad-bg hover:!text-bad`}
+                  aria-label={t('targetDetail.remove')}
+                  onClick={() => setRemoving(true)}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </Tooltip>
+            </span>
             {/* A switch on the MCP tab saves as it flips; the instructions tab saves its own file. */}
             {syncTab && (skillsOn || agent) && (
               <Button variant="primary" onClick={save} loading={saving} disabled={!dirty}>
@@ -493,8 +523,10 @@ function TargetEditor({ target, targets }: { target: Target; targets: Target[] }
             <span>
               {diagnostic ? (
                 <>
-                  <span className="font-mono">{diagnostic.path}</span>:{' '}
-                  {t(diagnostic.key, { name: targetDisplay(target.name) })}
+                  <bdi dir="ltr" className="font-mono">
+                    {diagnostic.path}
+                  </bdi>
+                  : {t(diagnostic.key, { name: targetDisplay(target.name) })}
                 </>
               ) : (
                 warning

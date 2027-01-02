@@ -162,12 +162,16 @@ type TargetConfig struct {
 	// such as a second account. Its paths are then the Agent's own, moved into ConfigDir.
 	Agent     string `yaml:"agent,omitempty"`
 	ConfigDir string `yaml:"config_dir,omitempty"`
-	// CLI replaces the Agent's executable for plugin commands, for a compatible CLI such
+	// CLI replaces the Agent's executable for plugin commands, 'skillshare run' and the
+	// OpenCode version check of hooks, for a compatible CLI such
 	// as omo for Pi: a name found on PATH or an absolute path.
 	CLI string `yaml:"cli,omitempty"`
 	// DataDir is the folder a Muse account's Muse reads as $XDG_DATA_HOME/muse, where it
 	// installs plugins. A Muse account without one gets no plugins.
 	DataDir string `yaml:"data_dir,omitempty"`
+	// UnsetEnv names environment variables `skillshare run` removes before it starts this
+	// target's Agent, such as an API key that would win over the account's own login.
+	UnsetEnv []string `yaml:"unset_env,omitempty"`
 
 	Skills *ResourceTargetConfig `yaml:"skills,omitempty"`
 	Agents *ResourceTargetConfig `yaml:"agents,omitempty"`
@@ -315,11 +319,19 @@ type AuditConfig struct {
 }
 
 // GlobalAuditDefaults reads optional defaults without migrating the global config.
+// It reads only the audit section, so a config refused for another setting keeps its threshold.
 func GlobalAuditDefaults() AuditConfig {
-	if cfg, err := LoadReadOnly(); err == nil {
-		return cfg.Audit
+	var cfg struct {
+		Audit AuditConfig `yaml:"audit"`
 	}
-	return AuditConfig{}
+	data, err := os.ReadFile(ReadOnlyConfigPath())
+	if err != nil || yaml.Unmarshal(data, &cfg) != nil {
+		return AuditConfig{}
+	}
+	if cfg.Audit.BlockThreshold, err = normalizeAuditBlockThreshold(cfg.Audit.BlockThreshold); err != nil {
+		return AuditConfig{}
+	}
+	return cfg.Audit
 }
 
 // WithFallback fills unset fields before applying profile defaults.
@@ -847,6 +859,10 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
+	// Before any migration below writes to a folder derived from a source.
+	if err := cfg.relativeSourceError(path); err != nil {
+		return nil, err
+	}
 	cfg.unknownKeys = unknownKeyPaths(data)
 	slashProjectKeys(cfg.Projects)
 
@@ -929,10 +945,11 @@ func decodeConfig(path string, data []byte, persist bool) (*Config, error) {
 		target.loadedSkills, target.loadedAgents = target.SkillsConfig().Path, target.AgentsConfig().Path
 		// Fallback to built-in default path for known targets without explicit path
 		if target.SkillsConfig().Path == "" {
-			if def, ok := defaults[name]; ok {
+			if def, ok := builtinTarget(defaults, name); ok {
 				target.EnsureSkills().Path = expandPath(def.Path)
 				// Keep omitted OMP paths and environment defaults derived across saves.
-				if name == "omp" || targetConfigHome(name, runtime.GOOS) != "" || followsConfigEnv(name) {
+				tool := CanonicalTargetName(name)
+				if tool == "omp" || targetConfigHome(tool, runtime.GOOS) != "" || followsConfigEnv(tool) {
 					target.derivedSkills = target.SkillsConfig().Path
 				}
 			}

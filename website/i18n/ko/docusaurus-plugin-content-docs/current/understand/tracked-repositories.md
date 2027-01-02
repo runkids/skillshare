@@ -49,7 +49,7 @@ skillshare sync
 1. repo가 `~/.config/skillshare/skills/_team-shared-skills/`로 clone됨
 2. `.git` 디렉터리가 보존됨
 3. clone 디렉터리가 관리되는 `.gitignore` 블록에 추가되어 머신 로컬 상태로 유지되며, 중첩된 git repo로 커밋되지 않음
-4. 활성 install 임계값(`audit.block_threshold` 또는 `--threshold`)을 사용해 전체 repo가 보안 감사됨
+4. 활성 install 임계값(`--threshold`, 없으면 `audit.block_threshold`, 그것도 없으면 `audit.profile`의 레벨)을 사용해 전체 repo가 보안 감사됨
 5. AI CLI를 위해 중첩된 skill이 평탄화됨
 
 발견 사항이 임계값에 도달하면 `--force`를 사용하지 않는 한 설치가 차단됩니다. 스캔을 실행할 수 없는 경우에도 `--force`와 관계없이 차단됩니다. 차단 시 skillshare는 clone된 repo를 자동으로 제거합니다. 정리에 실패하면 수동 정리를 위한 정확한 경로를 명령이 보고합니다.
@@ -169,7 +169,7 @@ skillshare sync
 **업데이트 중 보안 동작:**
 - 격리된 후보에서 pull과 감사를 실행하며 기존 target 링크는 기존 checkout을 계속 읽습니다.
 - Sparse-checkout 선택 범위와 기존 integrity hashes를 유지합니다. 대상이 후보 안에 있지만 존재하지 않는 symlink(예: sparse checkout이 제외한 디렉터리를 가리키는 루트 파일)는 허용합니다. 후보 밖을 가리키거나 루프 등 다른 이유로 해석할 수 없는 symlink는 스캔 오류로 업데이트를 거부합니다. 후보 밖이나 `.git` 폴더를 가리키는 링크는 첫 설치와 마찬가지로 `--skip-audit`을 지정해도 업데이트를 거부합니다.
-- 차단에는 활성 임계값(`audit.block_threshold` 또는 `--threshold`/`-T`)을 사용합니다.
+- 차단에는 활성 임계값(`--threshold`/`-T`, 없으면 `audit.block_threshold`, 그것도 없으면 `audit.profile`의 레벨)을 사용합니다.
 - TTY 모드에서는 임계값 이상의 findings에 대한 확인을 요청합니다. 비 TTY 모드에서는 기본적으로 후보를 거부합니다.
 - 거부 또는 스캔 오류 시 기존 checkout과 metadata가 유지됩니다. `--force`는 스캔 오류를 무시할 수 없으며 `--skip-audit`는 스캔을 비활성화합니다.
 - 승인한 정확한 commit을 게시하며 upstream에서 다시 pull하지 않습니다. 게시는 여러 파일의 원자적 전환이 아닙니다.

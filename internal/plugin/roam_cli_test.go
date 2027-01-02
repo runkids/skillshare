@@ -4,6 +4,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,5 +68,44 @@ esac
 	}
 	if _, err := s.RoamList(ctx, false); err == nil {
 		t.Fatal("accepted unknown CLI")
+	}
+}
+
+func TestRoamListReportsStoppedInstance(t *testing.T) {
+	for _, tc := range []struct {
+		name, reply string
+		stopped     bool
+	}{
+		{"stopped", "pi-roam: not running: start it, or list the source in pi.json's plugins.sources", true},
+		{"silent", "pi-roam: the server on /data/default does not answer", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("PATH", root)
+			t.Setenv("REPLY", tc.reply)
+			// Pi Roam prints this refusal on stdout and exits 1.
+			script := `#!/bin/sh
+case "$*" in
+ "--version") echo 1.12.0 ;;
+ "--pi default paths --json") echo '{"config":"/config/default","data":"/data/default"}' ;;
+ *) echo "$REPLY"; exit 1 ;;
+esac
+`
+			if err := os.WriteFile(filepath.Join(root, "pi-roam"), []byte(script), 0755); err != nil {
+				t.Fatal(err)
+			}
+			s := Service{ConfigPath: filepath.Join(root, "config.yaml"), StateDir: root}
+			_, err := s.RoamList(context.Background(), false)
+			if err == nil || (err == ErrRoamNotRunning) != tc.stopped {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			var p RoamPreview
+			if err := json.Unmarshal([]byte(`{"source":"npm:demo","plugins":[{"name":"one"}]}`), &p); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.InstallRoam(context.Background(), &p, []string{"one"}); err == nil || (err == ErrRoamNotRunning) != tc.stopped {
+				t.Fatalf("unexpected install error: %v", err)
+			}
+		})
 	}
 }

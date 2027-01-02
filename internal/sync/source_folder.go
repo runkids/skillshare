@@ -14,6 +14,13 @@ import (
 
 const apartAdvice = "sync could delete the only copy; use a different source or target folder"
 
+// SourceApartError returns the error that stops a sync from writing the target
+// folder because the target is the source folder itself, or holds it where
+// sync replaces the whole folder (wholeFolder). It changes nothing.
+func SourceApartError(targetPath, sourcePath string, wholeFolder bool) error {
+	return checkSourceApart(targetPath, sourcePath, wholeFolder)
+}
+
 // checkSourceApart refuses a target folder that is the source folder itself,
 // where replacing an entry deletes the only copy. With wholeFolder, sync puts a
 // link where the folder is, so neither may hold any part of the other either.

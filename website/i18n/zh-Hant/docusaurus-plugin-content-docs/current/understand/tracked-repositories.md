@@ -49,7 +49,7 @@ skillshare sync
 1. Repo 會被 clone 到 `~/.config/skillshare/skills/_team-shared-skills/`
 2. `.git` 目錄會被保留
 3. Clone 目錄會被加入受管理的 `.gitignore` 區塊，讓它保持機器本機、不會被當成巢狀 git repository 被 commit 進去
-4. 整個 repo 會用當前生效的安裝門檻（`audit.block_threshold` 或 `--threshold`）進行安全稽核
+4. 整個 repo 會用當前生效的安裝門檻（`--threshold`，未指定時取 `audit.block_threshold`，再未設定時取 `audit.profile` 的等級）進行安全稽核
 5. 巢狀 skills 會被扁平化，供 AI CLI 使用
 
 若發現項目達到門檻，安裝會被封鎖，除非使用 `--force`。掃描無法執行時同樣會被封鎖，即使使用 `--force`。被封鎖時，skillshare 會自動移除已 clone 的 repo；若清理失敗，指令會回報確切路徑供手動清理。
@@ -169,7 +169,7 @@ skillshare sync
 **更新期間的安全行為：**
 - 在隔離候選中拉取與稽核；既有 target 連結繼續讀取正式 checkout。
 - 保留 sparse-checkout 的選取範圍與既有 integrity hashes。目標在候選內但不存在的 symlink 會被接受，例如根目錄檔案指向被 sparse checkout 排除的目錄。指向候選之外，或因其他原因（例如循環）無法解析的 symlink，會視為掃描錯誤拒絕更新。指向候選之外或其 `.git` 資料夾的連結，即使指定 `--skip-audit` 也會拒絕更新，與首次安裝相同。
-- 封鎖與否依生效門檻決定（預設為 `audit.block_threshold`，或依指令覆寫的 `--threshold`/`-T`）。
+- 封鎖與否依生效門檻決定（預設為 `audit.block_threshold`，未設定時取 `audit.profile` 的等級，或依指令覆寫的 `--threshold`/`-T`）。
 - 在 TTY 模式下，`skillshare update` 會在發現達到門檻時提示確認；非 TTY 模式下預設拒絕候選。
 - 拒絕候選或掃描出錯時，正式 checkout 與 metadata 保持不變。`--force` 不能覆寫掃描錯誤；`--skip-audit` 停用掃描。
 - 核准後發布已稽核的確切 commit，不再從上游拉取。發布並非多檔案原子切換。

@@ -675,7 +675,7 @@ func cmdList(args []string) error {
 			if skillKind == "agent" {
 				return cmdUpdate([]string{"agents", "-g", skillName})
 			}
-			return cmdUpdate([]string{"-g", skillName})
+			return cmdUpdate([]string{"-g", suggestedName(cfg.EffectiveSkillsSource(), skillName, walk.Follow)})
 		case "uninstall":
 			if skillKind == "agent" {
 				return cmdUninstall([]string{"agents", "-g", "--force", skillName})

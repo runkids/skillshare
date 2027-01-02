@@ -198,6 +198,7 @@ jobs:
             ./internal/hub \
             ./internal/install \
             ./internal/instructions \
+            ./internal/launch \
             ./internal/mcp \
             ./internal/memory \
             ./internal/projectdir \

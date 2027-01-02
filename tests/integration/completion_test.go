@@ -26,6 +26,25 @@ func TestCompletion_Updates_AllShells(t *testing.T) {
 	}
 }
 
+func TestCompletion_Run_AllShells(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	for shell, want := range map[string][]string{
+		"bash":       {"doctor run target", `run)        [[ ${cword} -eq 2 ]]`},
+		"zsh":        {"'run:Start the Agent of a target'", "'1:target:' '*::Agent argument:_files'"},
+		"fish":       {"-a run -d 'Start the Agent of a target'", "__fish_skillshare_using_command run; and test (count (commandline -opc)) -eq 2' -l dry-run"},
+		"powershell": {"@{ Name = 'run'; Desc = 'Start the Agent of a target' }", "'run' = '--dry-run', '-n', '--json'"},
+		// Its own extern without short flags: the one of skillshare would turn the Agent's -p into --project.
+		"nushell": {`{ value: "run", description: "Start the Agent of a target" }`, "export extern \"skillshare run\" [\n    target?: string\n    ...args: string\n    --dry-run  "},
+	} {
+		result := sb.RunCLI("completion", shell)
+		result.AssertSuccess(t)
+		for _, w := range want {
+			result.AssertOutputContains(t, w)
+		}
+	}
+}
+
 func TestCompletion_AnalyzeFailOn_AllShells(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()

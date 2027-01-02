@@ -49,7 +49,7 @@ skillshare sync
 1. 仓库被克隆到 `~/.config/skillshare/skills/_team-shared-skills/`
 2. 保留 `.git` 目录
 3. 克隆目录会被加入受管理的 `.gitignore` 区块，使其保持本机专属，不会作为嵌套 Git 仓库被提交
-4. 使用当前 install 阈值（`audit.block_threshold` 或 `--threshold`）对整个仓库进行安全审计
+4. 使用当前 install 阈值（`--threshold`，未指定时取 `audit.block_threshold`，再未设置时取 `audit.profile` 的级别）对整个仓库进行安全审计
 5. 嵌套 Skill 会为 AI CLI 扁平化处理
 
 如果发现的问题达到阈值，安装会被阻止，除非使用 `--force`。扫描无法运行时同样会被阻止，即使使用了 `--force`。被阻止时，skillshare 会自动移除已克隆的仓库；若清理失败，命令会报告确切路径以便手动清理。
@@ -169,7 +169,7 @@ skillshare sync
 **更新过程中的安全行为：**
 - 在隔离候选中拉取并审计；已有 target 链接继续读取正式 checkout。
 - 保留 sparse-checkout 的选择范围和现有 integrity hashes。目标在候选内但不存在的 symlink 会被接受，例如根目录文件指向被 sparse checkout 排除的目录。指向候选之外，或因其他原因（例如循环）无法解析的 symlink 会作为扫描错误拒绝更新。指向候选之外或其 `.git` 文件夹的链接，即使指定 `--skip-audit` 也会拒绝更新，与首次安装相同。
-- 阻止行为使用当前阈值（默认为 `audit.block_threshold`，或按命令覆盖的 `--threshold`/`-T`）。
+- 阻止行为使用当前阈值（默认为 `audit.block_threshold`，未设置时取 `audit.profile` 的级别，或按命令覆盖的 `--threshold`/`-T`）。
 - 在 TTY 模式下，`skillshare update` 会在发现达到阈值时提示确认；非 TTY 模式下默认拒绝候选。
 - 拒绝候选或扫描出错时，正式 checkout 和 metadata 保持不变。`--force` 不能覆盖扫描错误；`--skip-audit` 禁用扫描。
 - 审核通过后发布已审计的确切 commit，不再从上游拉取。发布并非多文件原子切换。

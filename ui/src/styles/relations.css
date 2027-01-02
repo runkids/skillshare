@@ -178,6 +178,10 @@
   .ss-node.lit {
     border-color: var(--ink-3);
   }
+  /* A box off the path that is kept in view. */
+  .ss-node.away {
+    opacity: 0.38;
+  }
   /* A box with a tip. */
   .ss-node.tip:is(:hover, :focus-visible) {
     border-color: var(--ink-3);

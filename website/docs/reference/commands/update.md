@@ -9,6 +9,7 @@ Update one or more skills or tracked repositories to the latest version.
 
 ```bash
 skillshare update my-skill           # Update single skill
+skillshare update ./my-skill         # Update only the one at the top of the source
 skillshare update a b c              # Update multiple at once
 skillshare update --group frontend   # Update all skills in a group
 skillshare update team-skills        # Update tracked repo
@@ -16,6 +17,8 @@ skillshare update --all              # Update everything
 skillshare update my-skill --merge   # Keep your edits and merge upstream changes into them
 skillshare update agents --all       # Update all tracked/updatable agents
 ```
+
+With `./name`, a folder `name` at the top of your source wins over the tracked repo `_name`.
 
 ## When to Use
 
@@ -93,7 +96,7 @@ When such a skill has no install record and its CLI is on this computer, `update
 |------|-------------|
 | `--all, -a` | Update all tracked repos/skills, or all agents when used as `update agents --all`. A tracked repo behind a [followed source link](../targets/configuration.md#follow_source_links) is skipped with a warning, since it is your own checkout; update it by name |
 | `--group, -G <name>` | Update all updatable skills in a group, or all agents in an agent subdirectory |
-| `--force, -f` | Discard uncommitted changes and skill edits, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#handling-conflicts) |
+| `--force, -f` | Discard uncommitted changes and edits to skills or agents, proceed despite audit findings, and reinstall remote skills that are already at the upstream commit. It does not update a tracked repo checked out off its recorded branch; see [Handling Conflicts](#handling-conflicts) |
 | `--merge` | Keep the local changes to a skill or agent installed from a repository and merge the upstream changes into them; see [Merging upstream changes](#merging-upstream-changes). Cannot be combined with `--force` |
 | `--dry-run, -n` | Preview without making changes or checking upstream. A skill whose local source is missing or holds no skill anymore is reported as an error, and the exit code is non-zero |
 | `--skip-audit` | Skip the security audit gate |
@@ -371,7 +374,7 @@ New upstream
 
 ## Stale Skill Cleanup (`--prune`)
 
-When an upstream repository renames or removes a skill, `update` detects it as **stale** and warns you:
+When an upstream repository renames or removes a skill, or removes the `SKILL.md` from its folder (for example when it is split into smaller skills), `update` detects it as **stale** and warns you:
 
 ```
 Deleted upstream
@@ -402,7 +405,7 @@ Tracked repositories (`_repo`) are not affected by `--prune`. When a tracked rep
 
 Before publishing tracked updates, `update` audits an isolated candidate. The active checkout and existing target links keep serving the old content until approval:
 
-- **Tracked repos (`git pull`)** pull and scan in a private checkout at the active threshold (`audit.block_threshold`, default `CRITICAL`), then publish the exact audited commit without another upstream pull
+- **Tracked repos (`git pull`)** pull and scan in a private checkout at the active threshold (`audit.block_threshold`, else the level of `audit.profile`, default `CRITICAL`), then publish the exact audited commit without another upstream pull
 - **Regular skills (reinstall path)** use the same threshold policy
 - For all update types, risk label/score is displayed for review context
 
@@ -528,7 +531,9 @@ On the dashboard's **Updates** tab, the skill shows **Modified locally** and a *
 
 `update` and `install --force` refuse to replace a skill whose folder contains another separately installed skill, because replacing the folder would delete it. If a plugin unpacked the inner skill, unpack the plugin again with a different `--into`, then use `skillshare move` on any edited copy left behind. If the inner folder is a tracked repo, push or copy your changes in it, uninstall it, and install it again outside the skill. Otherwise move the inner skill out with `skillshare move`.
 
-An agent edited since install is protected as well. When a newer version would overwrite the edits, the update is skipped: `skillshare check agents` reports the agent with `update available upstream`, and `update agents` lists it under **Modified locally**. Merge with `skillshare update agents <name> --merge`, or on the dashboard use **Merge** or **Force Retry** on the skipped row, or update from the agent's own page. An agent installed from a local folder has no recorded version to merge from: to replace your edits, run `skillshare update agents <name> --force`, or use **Force Retry** on the dashboard.
+An agent edited since install is protected as well. When a newer version would overwrite the edits, the update is skipped: `skillshare check agents` reports the agent with `update available upstream`, and `update agents` lists it under **Modified locally**. Merge with `skillshare update agents <name> --merge`, or on the dashboard use **Merge** or **Force Retry** on the skipped row, or update from the agent's own page. An agent installed from a local folder has no recorded version to merge from: to replace your edits, run `skillshare update agents <name> --force`, or use **Force Retry** on the dashboard. `update agents --force` puts the upstream version back, also when upstream has not changed.
+
+Use `skillshare update agents <name> --force --dry-run` to preview which edits would be discarded. Git resets the whole tracked repository, so the command refuses to proceed if tracked files outside the selection have uncommitted changes. Commit or stash those changes first. The update also stops if it would overwrite an untracked file, including one ignored by Git.
 
 ### Merging upstream changes {#merging-upstream-changes}
 

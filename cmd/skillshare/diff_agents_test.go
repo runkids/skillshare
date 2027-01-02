@@ -112,8 +112,8 @@ func TestComputeAgentDiff_ListsOnlyOrphanLinksSyncPrunes(t *testing.T) {
 	if !slices.Equal(listed, []string{"remove broken.md", "remove stale.md"}) {
 		t.Errorf("merge listed %v, want only the two links sync prunes", listed)
 	}
-	if len(copyMode.items) != 0 {
-		t.Errorf("copy mode prunes no links, but the diff listed %+v", copyMode.items)
+	if len(copyMode.items) != 1 || copyMode.items[0].action != "remove" || copyMode.items[0].name != "stale.md" {
+		t.Errorf("copy mode should prune only the previous merge link, got %+v", copyMode.items)
 	}
 }
 
@@ -423,5 +423,42 @@ func TestComputeAgentDiff_ExtensionUnavailable(t *testing.T) {
 	noAgentsFolder := filepath.Join(t.TempDir(), "agents")
 	if r := computeAgentDiff("codex", t.TempDir(), noAgentsFolder, dir, config.ResourceTargetConfig{Extension: "x"}, nil); !r.inSync() {
 		t.Errorf("without an agents folder: %+v; want in sync", r.items)
+	}
+}
+
+func TestComputeAgentDiff_FolderInPlaceOfAnAgent(t *testing.T) {
+	targetDir, srcDir, extensionsDir := t.TempDir(), t.TempDir(), t.TempDir()
+	writeTestFile(t, extensionsDir, "x", "#!/bin/sh\ncat\n")
+	writeTestFile(t, srcDir, "a.md", "a")
+	dir := filepath.Join(targetDir, "a.md")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	agents := []resource.DiscoveredResource{{FlatName: "a.md", RelPath: "a.md", AbsPath: filepath.Join(srcDir, "a.md")}}
+	diff := func(extension string) targetDiffResult {
+		return computeAgentDiff("claude", targetDir, srcDir, extensionsDir, config.ResourceTargetConfig{Extension: extension}, agents)
+	}
+	if r := diff(""); r.synced || len(r.items) != 1 || r.items[0].reason != sync.LocalAgentReason {
+		t.Errorf("want the empty folder kept unless forced, got %+v", r)
+	}
+	writeTestFile(t, dir, "mine.txt", "")
+	for _, extension := range []string{"", "x"} {
+		if r := diff(extension); r.synced || r.inSync() || r.syncCount != 0 || len(r.items) != 1 || r.items[0].reason != sync.FolderBlocksReason {
+			t.Errorf("extension %q: want a.md blocked and nothing for sync to do, got %+v", extension, r)
+		}
+	}
+}
+
+func TestComputeAgentDiff_ExtensionPrunesPreviousMergeLink(t *testing.T) {
+	source, target := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "paused.md"), []byte("paused"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(source, "paused.md"), filepath.Join(target, "paused.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	diff := computeAgentDiff("codex", target, source, agentTestExtensions(t), config.ResourceTargetConfig{Mode: "copy", Extension: "x"}, nil)
+	if len(diff.items) != 1 || diff.items[0].name != "paused.md" || diff.items[0].action != "remove" {
+		t.Fatalf("expected stale link removal, got %+v", diff.items)
 	}
 }

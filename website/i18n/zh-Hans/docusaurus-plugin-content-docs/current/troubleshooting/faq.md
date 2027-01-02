@@ -110,10 +110,7 @@ cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
 ```
 
-或从 backup 还原：
-```bash
-skillshare restore claude
-```
+`skillshare restore` 无法把它找回来：它写入的是 target 文件夹而不是 source，而且备份不包含指向已同步 Skill 的链接。只有 Git 能保护 source 免受这种删除；[trash](/docs/reference/commands/trash) 保留的是 skillshare 自己移除的内容（例如 `uninstall` 或 `update --prune`），不包括手动或通过链接删除的内容。
 
 ### 如果我不小心 uninstall 了一个 Skill 怎么办？
 
@@ -279,10 +276,12 @@ skillshare uninstall <skill>      # 安全
 
 ### 为什么要加下划线前缀？
 
-`_` 前缀用来标识 tracked repository：
+tracked repository 的名称以 `_` 开头：
 - 帮助你与普通 Skill 区分开
 - 防止名称冲突
 - 在列表中清楚地显示出来
+
+你自己用 `_` 命名的文件夹仍是普通文件夹，除非它是一个 Git clone。
 
 ---
 

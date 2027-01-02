@@ -178,6 +178,10 @@ everything up to date, the header button reads **All up to date** for a moment
 instead of opening the dialog. When the only plugins left are imports, which their own
 Agent checks, it reads **No updates; imports not checked** instead; hover it for why.
 
+Pi Roam sources are part of the same count and dialog. Each source updates as a whole, with
+every plugin in it, after the other picks. A source Skillshare does not manage yet, or one
+Pi Roam has to settle first, is listed under **Update inside the Agent**.
+
 Claude can update through its native CLI. Codex adds the plugin again from the
 reviewed snapshot, unless it is disabled in Codex, which adding would turn back
 on; an imported Codex plugin is updated by upgrading its marketplace. Cursor and

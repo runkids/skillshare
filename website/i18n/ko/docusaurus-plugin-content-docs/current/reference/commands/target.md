@@ -35,7 +35,7 @@ skillshare target <name> --skills=false    # Stop syncing skills
 skill 동기화를 위한 새 target을 추가합니다.
 
 ```bash
-skillshare target add windsurf ~/.windsurf/skills
+skillshare target add windsurf ~/.codeium/windsurf/skills
 ```
 
 이 명령은 다음을 검증합니다.
@@ -63,7 +63,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 
 가지고 있는 계정 수만큼, 각각 고유한 이름으로 추가하세요. 이 이름은 [MCP target](./mcp.md#accounts)으로도 사용할 수 있으므로, 한 번의 sync로 모든 계정의 skill, agent, MCP 서버에 반영됩니다.
 
-계정이 호환 CLI(예: Pi의 omo)를 사용한다면, `--cli`를 지정해 그 계정의 [plugin 명령](./plugin.md#accounts)이 해당 CLI를 사용하게 하세요.
+계정이 호환 CLI(예: Pi의 omo)를 사용한다면, `--cli`를 지정해 그 계정의 [plugin 명령](./plugin.md#accounts)과 [`skillshare run`](./run.md)이 해당 CLI를 사용하게 하세요.
 
 ```bash
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
@@ -144,12 +144,12 @@ cursor
   Agents    ~/.cursor/agents  merge · 2/2 linked
 
 codex
-  Skills    ~/.openai-codex/skills  symlink · flat · linked
+  Skills    ~/.agents/skills  symlink · flat · linked
 
 3 targets
 ```
 
-#### JSON Output
+#### JSON Output {#json-output}
 
 ```bash
 skillshare target list --json
@@ -180,7 +180,28 @@ skillshare target list --json
 }
 ```
 
-`warning`은 sync가 해당 target을 거부할 때만 추가됩니다(예: copy 이외의 mode에서 `prefixed` naming). 문구에 해결 방법이 포함됩니다.
+`warning`은 target 설정에 잘못이 있을 때만 추가됩니다. sync가 해당 target을 거부하는 경우(예: copy 이외의 mode에서 `prefixed` naming)와, `unset_env` 항목이 변수 이름이 아니어서 `skillshare run`으로 시작할 수 없는 경우입니다.
+
+[Agent의 다른 계정](/docs/reference/targets/configuration#agent-config-dir)인 target에는 스크립트가 그 Agent를 직접 시작하는 데 필요한 정보도 있습니다.
+
+```json
+{
+  "name": "claude-work",
+  "agent": "claude",
+  "configDir": "/home/me/.claude-work",
+  "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" },
+  "unsetEnv": ["ANTHROPIC_API_KEY"]
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `agent`, `configDir` | Agent와 계정의 폴더(절대 경로) |
+| `cli`, `dataDir` | 설정된 경우 target의 `cli`와 `data_dir` |
+| `env` | 설정할 변수. OpenCode 계정에는 없습니다. 변수만으로는 잘못된 계정이 열릴 수 있기 때문입니다. [`skillshare run`](/docs/reference/commands/run)으로 시작하세요 |
+| `unsetEnv` | `env`를 설정하기 전에 제거할 변수. target의 [`unset_env`](/docs/reference/commands/run#unset-env)도 포함합니다. `unset_env`가 있는 일반 target에도 이 필드가 있습니다 |
+
+터미널에서 Agent를 시작하려면 [`skillshare run`](/docs/reference/commands/run)을 사용하세요.
 
 ### target info / settings
 
@@ -320,7 +341,7 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
 |------|-------------|
 | `--agent <agent>` | 경로 대신 이 Agent의 [다른 계정](#another-account)을 추가합니다. `--config-dir`과 함께 사용 |
 | `--config-dir <dir>` | 해당 계정이 사용하는 config 디렉터리 |
-| `--cli <executable>` | 해당 계정의 plugin 명령을 Agent 자체 대신 이 호환 CLI로 실행. `PATH`에 있는 이름이나 절대 경로 |
+| `--cli <executable>` | 해당 계정의 plugin 명령과 `skillshare run` 시작에 Agent 자체 대신 이 호환 CLI를 사용. `PATH`에 있는 이름이나 절대 경로 |
 | `--data-dir <dir>` | Muse 계정용. 그 계정의 Muse가 `$XDG_DATA_HOME/muse`로 읽는 폴더로, 이름은 `muse`. 계정을 plugin target으로 만듦 |
 | `--no-skills` | [skills를 끈](#skills-off) 상태로 target 추가 |
 
@@ -330,7 +351,7 @@ skills를 끄면 config에 `skills.enabled: false`가 저장되고, 이어서 �
 |------|-------------|
 | `--all, -a` | 모든 target을 제거합니다. target 이름과 함께 사용할 수 없습니다. |
 | `--dry-run, -n` | 변경 없이 미리보기 |
-| `--force, -f` | source 폴더를 사용할 수 없거나 비어 있어도 target을 제거합니다. 해당 skill은 다시 복사되지 않습니다 |
+| `--force, -f` | source 폴더를 사용할 수 없거나 비어 있어도 target을 제거합니다. 해당 skill은 다시 복사되지 않으며 agent 링크는 복사본 없이 제거됩니다 |
 
 ### target list
 
@@ -365,13 +386,13 @@ skillshare는 `init` 중에 다음을 자동 감지합니다.
 |-----|-------------|
 | Claude Code | `~/.claude/skills` |
 | Cursor | `~/.cursor/skills` |
-| OpenCode | `~/.opencode/skills` |
-| Windsurf | `~/.windsurf/skills` |
-| Codex | `~/.openai-codex/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Windsurf | `~/.codeium/windsurf/skills` |
+| Codex | `~/.agents/skills` |
 | Antigravity (앱) | `~/.gemini/config/skills` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills` |
 | Gemini CLI | `~/.gemini/skills` |
-| Amp | `~/.amp/skills` |
+| Amp | `~/.config/agents/skills` |
 | ... 그 외 45개 이상 | [지원 target](/docs/reference/targets/supported-targets) 참조 |
 
 ## 예시

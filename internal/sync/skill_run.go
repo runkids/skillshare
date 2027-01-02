@@ -1,11 +1,16 @@
 package sync
 
 import (
+	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/gofrs/flock"
 
 	"skillshare/internal/backup"
 	"skillshare/internal/config"
@@ -88,6 +93,38 @@ func (res *SkillTargetResult) addLinkWarnings(warnings ...string) {
 	}
 }
 
+// Keep the manifest read, copies and orphan cleanup in one transaction across
+// processes. A source link is replaced, so key that case by its own location.
+// Where the lock cannot be created, as in a sandbox that only allows writes
+// below the project, the sync goes on and the returned warning says so.
+func lockCopyTarget(path, source string) (unlock func(), warning string, err error) {
+	dir := filepath.Join(config.StateDir(), "sync")
+	if !filepath.IsAbs(dir) {
+		return func() {}, copyNotLocked(errors.New("the state directory is not an absolute path")), nil
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return func() {}, copyNotLocked(err), nil
+	}
+	path = filepath.Clean(ResolveTargetRoot(path, source))
+	key := filepath.Join(sourcewalk.Canonical(filepath.Dir(path)), filepath.Base(path))
+	lock := flock.New(filepath.Join(dir, fmt.Sprintf("%x.lock", sha256.Sum256([]byte(skillPathKey(key))))))
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)
+	if !ok || err != nil {
+		_ = lock.Close()
+		if err != nil && ctx.Err() == nil {
+			return func() {}, copyNotLocked(err), nil
+		}
+		return nil, "", fmt.Errorf("lock copy target %s: %w", path, ctx.Err())
+	}
+	return func() { _ = lock.Close() }, "", nil
+}
+
+func copyNotLocked(err error) string {
+	return fmt.Sprintf("this copy is not protected from another sync that runs at the same time: %v", err)
+}
+
 // SyncSkillTarget links, copies, or symlinks skills into one target, then
 // prunes orphans left by earlier syncs. It prints nothing and writes no oplog.
 func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptions) SkillTargetResult {
@@ -103,6 +140,18 @@ func SyncSkillTarget(t SkillTarget, skills []DiscoveredSkill, opts SkillRunOptio
 	if sc.IsEnabled() {
 		if res.Err = checkSourceApart(sc.Path, opts.Source, t.Mode != "merge" && t.Mode != "copy"); res.Err != nil {
 			return res
+		}
+	}
+
+	if t.Mode == "copy" && sc.IsEnabled() && !opts.DryRun {
+		unlock, warning, err := lockCopyTarget(sc.Path, opts.Source)
+		if err != nil {
+			res.Err = err
+			return res
+		}
+		defer unlock()
+		if warning != "" {
+			res.Warnings = append(res.Warnings, res.Name+": "+warning)
 		}
 	}
 

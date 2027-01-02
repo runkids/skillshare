@@ -187,13 +187,13 @@ audit:
 3. Global config (`~/.config/skillshare/config.yaml`)
 4. 프로파일 기본값
 
-`--profile`은 config 파일의 임계값을 더 엄격하게만 만들며 완화하지는 않습니다. `skillshare init`이 기록하는 `block_threshold: CRITICAL`이 있어도 `--profile strict`는 HIGH 이상을 차단합니다. 이미 MEDIUM 이상을 차단하는 설정은 그대로 유지됩니다. config 파일에 설정한 `profile`은 명시한 `block_threshold`를 바꾸지 않습니다. 항상 HIGH 이상을 차단하려면 `block_threshold: HIGH`로 설정하세요. 대시보드에서 **strict**를 선택하면 현재 임계값이 더 느슨할 때 자동으로 `HIGH`로 설정됩니다. 다른 profile을 선택해도 저장된 임계값은 바뀌지 않습니다.
+`--profile`은 config 파일의 임계값을 더 엄격하게만 만들며 완화하지는 않습니다. `skillshare init`이 기록하는 `block_threshold: CRITICAL`이 있어도 `--profile strict`는 HIGH 이상을 차단합니다. 이미 MEDIUM 이상을 차단하는 설정은 그대로 유지됩니다. config 파일에 설정한 `profile`은 명시한 `block_threshold`를 바꾸지 않습니다. 항상 HIGH 이상을 차단하려면 `block_threshold: HIGH`로 설정하세요. 대시보드에서 **strict**를 선택하면 현재 임계값이 더 느슨할 때 자동으로 `HIGH`로 설정됩니다. 다른 profile을 선택해도 저장된 임계값은 바뀌지 않습니다. 자체 `block_threshold` 없이 `profile: strict`만 설정한 프로젝트는 글로벌 config의 `block_threshold`를 사용하며, `skillshare init`은 그곳에 `CRITICAL`을 기록합니다. HIGH 이상을 차단하려면 프로젝트에 `block_threshold: HIGH`를 설정하세요.
 
 ## 자동 스캔
 
 ### 설치 시점
 
-Skill은 설치 중 자동으로 스캔됩니다. `audit.block_threshold`(기본값: `CRITICAL`) 이상의 findings는 설치를 차단합니다:
+Skill은 설치 중 자동으로 스캔됩니다. 차단 임계값(`audit.block_threshold`, 없으면 `audit.profile`의 레벨, 기본값 `CRITICAL`) 이상의 findings는 설치를 차단합니다:
 
 ```bash
 skillshare install /path/to/evil-skill
@@ -227,11 +227,11 @@ skillshare install /path/to/skill --skip-audit
 
 ### 업데이트 시점
 
-`skillshare update`는 tracked repo를 격리된 후보에 pull하고 게시 전에 audit합니다. 활성 threshold(기본적으로 `audit.block_threshold`, 또는 `--audit-threshold` / `--threshold` / `-T` 재정의) 이상의 findings는 명시적으로 수락하지 않으면 게시를 차단합니다. 거부하면 실제 checkout은 변경되지 않습니다. 자세한 내용은 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)를 참조하십시오.
+`skillshare update`는 tracked repo를 격리된 후보에 pull하고 게시 전에 audit합니다. 활성 threshold(기본적으로 `audit.block_threshold`, 없으면 `audit.profile`의 레벨, 또는 `--audit-threshold` / `--threshold` / `-T` 재정의) 이상의 findings는 명시적으로 수락하지 않으면 게시를 차단합니다. 거부하면 실제 checkout은 변경되지 않습니다. 자세한 내용은 [`update --skip-audit`](/docs/reference/commands/update#security-audit-gate)를 참조하십시오.
 
 `--force`로 또는 대시보드의 Audit 페이지에서 수락한 findings는 해당 skill에 대해 기억됩니다. 승인 키는 줄 번호를 무시하고 rule, 파일, 일치한 텍스트와 탐지기별 증거를 포함합니다. `whitespace-padding`은 패딩된 내용이 바뀌면 새 키를 만들고, 밀도 finding은 파일의 조건에 맞는 전체 내용을 증거로 사용합니다. 자세한 내용은 [Accepted Findings](/docs/reference/commands/update#accepted-findings)를 참조하세요.
 
-install을 통해 tracked repo를 업데이트할 때(`skillshare install <repo> --track --update`), 게이트는 동일한 threshold 정책(`audit.block_threshold` 또는 `--audit-threshold` / `--threshold` / `-T`)을 사용합니다.
+install을 통해 tracked repo를 업데이트할 때(`skillshare install <repo> --track --update`), 게이트는 동일한 threshold 정책(`--audit-threshold` / `--threshold` / `-T`, 없으면 `audit.block_threshold`, 그것도 없으면 `audit.profile`의 레벨)을 사용합니다.
 
 ## CI/CD 통합
 

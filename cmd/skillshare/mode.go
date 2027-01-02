@@ -8,9 +8,23 @@ import (
 	"slices"
 	"strings"
 
+	"skillshare/internal/config"
 	"skillshare/internal/projectdir"
 	"skillshare/internal/ui"
 )
+
+// loadGlobalConfigIfAny returns nil when there is no global config. One that
+// exists but does not load is an error, not a reason to go on with defaults.
+func loadGlobalConfigIfAny() (*config.Config, error) {
+	cfg, err := config.Load()
+	if err == nil {
+		return cfg, nil
+	}
+	if _, statErr := os.Lstat(config.ConfigPath()); os.IsNotExist(statErr) {
+		return nil, nil
+	}
+	return nil, err
+}
 
 // errProjectNotInitialized is what a project-mode command reports when the
 // folder has no project and the command will not create one.

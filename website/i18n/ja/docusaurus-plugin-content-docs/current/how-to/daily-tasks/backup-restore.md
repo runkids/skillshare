@@ -138,14 +138,11 @@ skillshare backup --cleanup --dry-run   # 削除対象をプレビュー
 ### シンボリックリンク経由で誤って Skill を削除した
 
 ```bash
-# git が初期化されている場合（推奨）
 cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
-
-# またはバックアップから復元
-skillshare restore claude
-skillshare sync
 ```
+
+`skillshare restore` では戻りません。restore が書き込むのは Target のフォルダで source ではなく、バックアップには Sync された Skill へのリンクも含まれないためです。この削除から source を守れるのは Git だけです。[trash](/docs/reference/commands/trash) に残るのは skillshare 自身が削除したもの（`uninstall` や `update --prune` など）で、手動やリンク経由で削除したものは残りません。
 
 ### Sync モードを間違えた
 

@@ -90,7 +90,7 @@ targets: [claude, cursor]   # optional — only sync to these targets
 You are a patient math tutor. Walk through problems step by step.
 ```
 
-**Agent ごとの targets：** 任意の `targets` に名前またはリストを指定すると、その agent は列挙された Target のみに同期されます（`claude-code` のようなエイリアスも `claude` にマッチします）。それ以外の Target は、Sync するモード（project または global）で、列挙された Target とデフォルトの agents フォルダが同じ場合にのみマッチします。skills フォルダが同じだけではマッチしません。省略するとすべての場所に同期されます。それ以外の frontmatter フィールドはそのまま渡されます — Target が [extension](#extensions) を使用しない限り、skillshare はツール間で変換を行わないため、あるハーネス向けに書かれた agent が別のハーネスでは理解されないことがあります。同じ agent のハーネスごとのバリアントを並存させるには `targets` を使ってください（例：`targets: claude` を指定した `reviewer.md` と `targets: [opencode]` を指定した `reviewer-opencode.md`）。
+**Agent ごとの targets：** 任意の `targets` に名前またはリストを指定すると、その agent は列挙された Target のみに同期されます（`claude-code` のようなエイリアスも `claude` にマッチします）。ツール名は、`claude-work` のように `--agent` で追加したそのツールのアカウントにもマッチします。特定のアカウントに限定するには、そのアカウントの target 名を指定してください。それ以外の Target は、Sync するモード（project または global）で、列挙された Target とデフォルトの agents フォルダが同じ場合にのみマッチします。skills フォルダが同じだけではマッチしません。省略するとすべての場所に同期されます。それ以外の frontmatter フィールドはそのまま渡されます — Target が [extension](#extensions) を使用しない限り、skillshare はツール間で変換を行わないため、あるハーネス向けに書かれた agent が別のハーネスでは理解されないことがあります。同じ agent のハーネスごとのバリアントを並存させるには `targets` を使ってください（例：`targets: claude` を指定した `reviewer.md` と `targets: [opencode]` を指定した `reviewer-opencode.md`）。
 
 **命名ルール：**
 - ファイル名が agent 名を決定します：`tutor.md` = "tutor"
@@ -137,7 +137,7 @@ Agent の sync は、skill と同じく 3 つのモードすべてに対応し�
 | **symlink** | agents ディレクトリ全体を symlink します。 |
 | **copy** | Agent ファイルを実ファイルとしてコピーします。Target 内の自分の agent ファイルと、別の場所のファイルへのリンクは保持されます。 |
 
-自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`sources.agents` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
+自分のファイル、または agents source の外を指すリンクが agent と同じ名前ですでにある場合、sync はそれを保持し、`kept local agents` として報告します。`skillshare sync agents --force` で置き換えられます。同じ名前のフォルダーに中身がある場合は `--force` でも残るため、先に移動してください。symlink mode では、別の agents フォルダーへのリンクも同じように保持され、`kept the agents folder as it is` として報告されます。リンク先のファイルがなくなったリンクは置き換えられます。`sources.agents` の変更などで agents source が新しいフォルダーに移り、古いフォルダーが残っている場合、古いフォルダーへのリンクも自分のものとして扱われるため、`sync agents --force` を一度実行してください。[Extension](/docs/understand/agents#extensions) は異なり、agent を変換すると、出力と同じ名前のものを上書きします。
 
 ```bash
 # Sync skills, agents, extras, MCP, and hooks

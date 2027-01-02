@@ -300,6 +300,20 @@ export type Source = (typeof SOURCES)[number];
 
 const cameFrom = (map: RelationMap, kind: Kind) => map.items[kind].filter((item) => item.from);
 
+// Only skills and agents can come from either source. Keep the full map for edits and sync.
+export function forSource(map: RelationMap, source?: Source): RelationMap {
+  if (!source || source === 'config') return map;
+  const matches = (item: Item) => !!item.from === (source === 'repos');
+  return {
+    ...map,
+    items: {
+      ...map.items,
+      skill: map.items.skill.filter(matches),
+      agent: map.items.agent.filter(matches),
+    },
+  };
+}
+
 /** The kinds each source brings. One that brings nothing is left off the map. */
 export function feedsOf(map: RelationMap): Record<Source, Kind[]> {
   return {
@@ -336,10 +350,8 @@ export function reposOf(map: RelationMap): { name: string; count: number }[] {
 /** How many things a source brings. */
 export function broughtBy(map: RelationMap, source: Source): number {
   if (source === 'repos') return reposOf(map).reduce((sum, repo) => sum + repo.count, 0);
-  return feedsOf(map)[source].reduce(
-    (sum, kind) => sum + map.items[kind].length - cameFrom(map, kind).length,
-    0,
-  );
+  const { items } = forSource(map, source);
+  return feedsOf(map)[source].reduce((sum, kind) => sum + items[kind].length, 0);
 }
 
 /* ── One destination, with the draft on top ── */
@@ -436,10 +448,43 @@ export const missing = (map: RelationMap, dest: Dest, kind: Kind, draft: Draft) 
   fits(map, kind, dest)
     ? map.items[kind].filter((item) => !reaches(map, dest, kind, item.key, draft))
     : [];
-/** How many destinations get one thing, of those that could. */
+/**
+ * How many destinations get one thing, of those that could, and which do not. A skill read from
+ * another target's folder counts: the tool has it, though nothing is synced to it.
+ */
 export function spread(map: RelationMap, kind: Kind, key: string, draft: Draft) {
   const able = map.dests.filter((d) => fits(map, kind, d));
-  return { to: able.filter((d) => reaches(map, d, kind, key, draft)).length, of: able.length };
+  const has = able.filter(
+    (d) =>
+      reaches(map, d, kind, key, draft) ||
+      (kind === 'skill' && readsOf(map, [d], draft, key).length > 0),
+  );
+  return { to: has.length, of: able.length, has, not: able.filter((d) => !has.includes(d)) };
+}
+
+/** A skill that some destinations do not have, told by the shorter of the two lists. */
+export interface Uneven {
+  item: Item;
+  /** Whether `who` are those that have it; otherwise they are those that do not. */
+  only: boolean;
+  who: Dest[];
+  of: number;
+}
+/** The skills that not every destination has: the ones that set the fewest apart first. */
+export function unevenSkills(map: RelationMap, draft: Draft): Uneven[] {
+  const at = new Map(map.dests.map((d, i) => [d, i]));
+  return map.items.skill
+    .flatMap((item) => {
+      const { has, not, of } = spread(map, 'skill', item.key, draft);
+      const only = has.length <= not.length;
+      return not.length > 0 ? [{ item, only, who: only ? has : not, of }] : [];
+    })
+    .sort(
+      (a, b) =>
+        a.who.length - b.who.length ||
+        Number(b.only) - Number(a.only) ||
+        (at.get(a.who[0]) ?? 0) - (at.get(b.who[0]) ?? 0),
+    );
 }
 
 /** A skills folder of other targets that a tool reads besides what is synced to it. */

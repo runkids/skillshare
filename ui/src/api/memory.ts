@@ -93,10 +93,14 @@ export type MemoryInstructions = Record<MemoryUpdateMode, string>;
 
 export interface MemoryGuidanceTarget {
   name: string;
+  /** Not a target: a tool found here because it reads this skills folder of one. */
+  rider_path?: string;
   state: 'unconfigured' | 'configured' | 'outdated' | 'broken';
   file?: string;
   detail?: string;
   mode?: MemoryUpdateMode;
+  /** The files that hold guidance, when it reads several. */
+  blocks?: { file: string; mode: MemoryUpdateMode }[];
 }
 
 export interface MemoryGuidance {
@@ -134,6 +138,8 @@ export interface MemoryGuidanceRequest {
   modes: Record<string, MemoryUpdateMode>;
   /** Targets whose guidance is taken out. */
   remove: string[];
+  /** Targets whose guidance was edited by hand and goes back to the standard text. */
+  reset?: string[];
 }
 
 export interface MemoryNotesResponse {

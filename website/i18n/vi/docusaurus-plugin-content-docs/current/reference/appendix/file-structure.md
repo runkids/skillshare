@@ -44,6 +44,7 @@ Bố cục thư mục và vị trí file của skillshare.
 │   ├── 2026-01-20_15-30-00/
 │   │   ├── claude/          # Backup skill cho claude
 │   │   ├── claude-agents/   # Backup agent cho claude
+│   │   ├── .claude.origin.json # claude/ được tạo từ đâu (mỗi backup một file)
 │   │   └── cursor/
 │   └── 2026-01-19_10-00-00/
 │       └── claude/
@@ -487,7 +488,7 @@ _team-skills/
 
 ### Quy ước đặt tên {#naming-conventions}
 
-- Tiền tố `_`: tracked repo
+- Tiền tố `_`: được tracked repo dùng (chỉ riêng tiền tố không biến một thư mục thành tracked repo)
 - `__` trong tên đã làm phẳng: dấu phân cách đường dẫn
 
 **Trong source:**

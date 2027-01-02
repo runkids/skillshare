@@ -68,7 +68,7 @@ _your-org-internal-skills/
 
 ```bash
 skillshare check    # 업스트림 변경 사항 감지
-skillshare update   # 최신 내용 가져오기
+skillshare update _your-org-internal-skills  # 최신 내용 가져오기
 skillshare sync     # Target에 반영
 ```
 

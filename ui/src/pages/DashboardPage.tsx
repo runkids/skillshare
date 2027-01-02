@@ -347,7 +347,12 @@ export default function DashboardPage() {
                   <AgentTile target={tgt.name} />
                   <span className="flex flex-col min-w-0 flex-1 gap-px">
                     <span className="font-semibold">{targetDisplay(tgt.name)}</span>
-                    <span className="font-mono text-xs text-ink-3 truncate">{tgt.path}</span>
+                    <bdi
+                      dir="ltr"
+                      className="max-w-full self-start font-mono text-xs text-ink-3 truncate"
+                    >
+                      {tgt.path}
+                    </bdi>
                   </span>
                   {/* Narrow: a second line under the name, past the 30px tile and the row gap. */}
                   <span className="order-last flex w-full items-center gap-3 pl-[42px] @3xl:order-none @3xl:w-auto @3xl:pl-0">
@@ -651,7 +656,14 @@ function NeedsAttention({ targets, healths }: { targets: Target[]; healths: Heal
               </span>
               <span className="flex flex-col min-w-0 flex-1">
                 <span className="font-semibold">{title}</span>
-                {sub && <span className="font-mono text-[13px] text-ink-2 truncate">{sub}</span>}
+                {sub && (
+                  <bdi
+                    dir="ltr"
+                    className="max-w-full self-start font-mono text-[13px] text-ink-2 truncate"
+                  >
+                    {sub}
+                  </bdi>
+                )}
               </span>
               <Link to={to} className="ss-btn sm">
                 {action}
@@ -976,6 +988,8 @@ function Versions({ data }: { data: Overview }) {
                   <span className="ss-st warn">
                     {t('dashboard.version.update', { version: formatVersion(v.cliLatest) })}
                   </span>
+                ) : v.cliCheckFailed ? (
+                  <span className="ss-st off">{t('dashboard.version.checkFailed')}</span>
                 ) : (
                   <span className="ss-st ok">{t('dashboard.version.upToDate')}</span>
                 ))}
@@ -1013,9 +1027,9 @@ function Versions({ data }: { data: Overview }) {
       <div className="mt-2.5 flex flex-col gap-0.5 min-w-0 text-[13px] text-ink-3">
         <span>{t('dashboard.source.label')}</span>
         {sources.map((s) => (
-          <span key={s} className="font-mono text-xs truncate">
+          <bdi key={s} dir="ltr" className="max-w-full self-start font-mono text-xs truncate">
             {s}
-          </span>
+          </bdi>
         ))}
       </div>
     </div>

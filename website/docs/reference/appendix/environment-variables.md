@@ -289,7 +289,7 @@ GitHub personal access token.
 Provider tokens are sent only over HTTPS on the default port (or 443): `github.com`, `gitlab.com`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `gitea.com`, and `cnb.cool`. Self-hosted Gitea/CNB requires an exact hostname in `gitea_hosts`/`cnb_hosts`, even if its name contains the provider name. For self-hosted GitHub/GitLab or other hosts, use a host-scoped Git credential helper, or set `SKILLSHARE_GIT_TOKEN` only for the intended invocation. That generic fallback can be sent to **any HTTPS source**; provider-looking names do not authorize provider tokens.
 
 **Used for:**
-- GitHub API requests (`skillshare search`, `skillshare upgrade`, version check)
+- GitHub API requests (`skillshare search`, `skillshare install`)
 - **Git clone authentication** — automatically injected when installing private repos via HTTPS
 
 **Creating a token:**
@@ -484,7 +484,7 @@ $env:SKILLSHARE_GIT_TOKEN = "your_token"
 
 ### SKILLSHARE_CODEX_CLI
 
-The Codex CLI that [plugin commands](/docs/reference/commands/plugin) run, on this machine only. Set it when Skillshare cannot find Codex by itself. It is read from the environment, so a `config.yaml` shared between macOS and Windows does not need a path that is wrong on the other one.
+The Codex CLI that [plugin commands](/docs/reference/commands/plugin) and [`skillshare run`](/docs/reference/commands/run) use, on this machine only. Set it when Skillshare cannot find Codex by itself. It is read from the environment, so a `config.yaml` shared between macOS and Windows does not need a path that is wrong on the other one.
 
 Without it, Skillshare runs `codex` from `PATH`, then tries these places:
 
@@ -506,7 +506,7 @@ An [account target](/docs/reference/commands/plugin#accounts) with its own `cli`
 
 ### SKILLSHARE_OPENCODE_CLI
 
-The OpenCode CLI that [plugin commands](/docs/reference/commands/plugin) and [hooks](/docs/reference/commands/hooks) run, on this machine only. Both ask it for its version to choose between OpenCode v1 and v2. Set it when Skillshare cannot find OpenCode by itself, for example for an AppImage. It is read from the environment, so a `config.yaml` shared between machines does not need a machine-specific path.
+The OpenCode CLI that [plugin commands](/docs/reference/commands/plugin), [hooks](/docs/reference/commands/hooks) and [`skillshare run`](/docs/reference/commands/run) use, on this machine only. They ask it for its version to choose between OpenCode v1 and v2. Set it when Skillshare cannot find OpenCode by itself, for example for an AppImage. It is read from the environment, so a `config.yaml` shared between machines does not need a machine-specific path.
 
 Without it, Skillshare runs `opencode` from `PATH`, then tries the CLI that OpenCode Desktop bundles, in this order: the stable app first, then Beta and Dev, then the folders earlier releases installed into:
 
@@ -621,10 +621,11 @@ These belong to the tools skillshare syncs to. Set them as each tool documents; 
 | `OMP_PROFILE`, `PI_PROFILE` | Oh My Pi | Select the named profile whose plugin store OMP [plugin management](/docs/reference/commands/plugin) uses (`OMP_PROFILE` wins when defined) |
 | `PI_CONFIG_FILES` | Oh My Pi | Reports which OMP extensions are enabled as unknown, since config overlays can change it |
 | `XDG_DATA_HOME` | Muse Code | Muse keeps installed plugins under `$XDG_DATA_HOME/muse`. Skillshare ties the [plugins](/docs/reference/commands/plugin) it installed there to that folder, so after the variable changes it blocks them until you set it back. A Muse account's [`data_dir`](/docs/reference/targets/configuration#agent-config-dir) is set as `XDG_DATA_HOME` for that account only; while the variable points at an account's store, the plain `muse` target is blocked |
+| The variable that selects an account | Claude Code, Codex, OpenCode, Pi, Oh My Pi, Muse Code | [`skillshare run`](/docs/reference/commands/run#accounts) sets it for the Agent it starts |
 | `HERDR_APP_HOME` | Herdr | The home of the [`herdr-app`](/docs/reference/commands/plugin) target, instead of `~/.config/herdr-app` |
 | `OPENCODE_CONFIG_DIR`, `KILO_CONFIG_DIR`, `GOOSE_PATH_ROOT`, `CRUSH_SKILLS_DIR` | OpenCode, Kilo Code, Goose, Crush | Global skills, agents and instruction files, and Goose's MCP `config.yaml`, go where the tool reads them; see [each tool's own folder variable](/docs/reference/targets/supported-targets#tool-folder-variables) |
 | `CLAW_CONFIG_HOME` | Claw Code | Global skills go to `<CLAW_CONFIG_HOME>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
-| `DSH_HOME` | DeepSeek Harness | Global skills go to `<DSH_HOME>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
+| `DSH_HOME` | DeepSeek Harness | Global skills go to `<DSH_HOME>/skills`, and the dashboard reads [its MCP servers](/docs/reference/commands/mcp#deepseek-harness) there; see [supported targets](/docs/reference/targets/supported-targets) |
 | `GLAB_CONFIG_DIR` | GitLab Duo | Global skills go to `<GLAB_CONFIG_DIR>/skills`; see [supported targets](/docs/reference/targets/supported-targets) |
 | `GIT_CONFIG_GLOBAL` | Git | [Git hooks](/docs/reference/commands/hooks#git-hooks) add their include to this file instead of the usual global Git config |
 
@@ -692,8 +693,8 @@ export GITHUB_TOKEN="ghp_your_token_here"
 | `GITEA_TOKEN` | Gitea git clone + Contents API auth | None |
 | `CNB_TOKEN` | CNB git clone + contents API auth | None |
 | `SKILLSHARE_GIT_TOKEN` | Generic git clone auth (fallback) | None |
-| `SKILLSHARE_CODEX_CLI` | Codex CLI for plugin commands on this machine | `codex` on `PATH`, then known install places |
-| `SKILLSHARE_OPENCODE_CLI` | OpenCode CLI for plugin commands and hooks on this machine | `opencode` on `PATH`, then OpenCode Desktop |
+| `SKILLSHARE_CODEX_CLI` | Codex CLI for plugin commands and `skillshare run` on this machine | `codex` on `PATH`, then known install places |
+| `SKILLSHARE_OPENCODE_CLI` | OpenCode CLI for plugin commands, hooks and `skillshare run` on this machine | `opencode` on `PATH`, then OpenCode Desktop |
 | `SKILLSHARE_ARCHIVE_DOWNLOAD_MAX_BYTES` | Largest HTTPS archive download, in bytes | `10485760` (10 MiB) |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_BYTES` | Largest extracted size of an HTTPS archive, in bytes | `26214400` (25 MiB) |
 | `SKILLSHARE_ARCHIVE_EXTRACT_MAX_FILES` | Most entries in an HTTPS archive | `1000` |

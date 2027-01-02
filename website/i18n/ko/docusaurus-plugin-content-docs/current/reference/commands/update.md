@@ -8,6 +8,7 @@ sidebar_position: 2
 
 ```bash
 skillshare update my-skill           # 단일 skill 업데이트
+skillshare update ./my-skill         # 소스 최상위에 있는 것만 업데이트
 skillshare update a b c              # 여러 개를 한 번에 업데이트
 skillshare update --group frontend   # 그룹의 모든 skill 업데이트
 skillshare update team-skills        # tracked 저장소 업데이트
@@ -15,6 +16,8 @@ skillshare update --all              # 전체 업데이트
 skillshare update my-skill --merge   # 내 편집을 유지한 채 upstream 변경 사항을 병합
 skillshare update agents --all       # 모든 tracked/updatable agent 업데이트
 ```
+
+`./name`을 쓰면 소스 최상위의 `name` 폴더가 tracked 저장소 `_name`보다 우선합니다.
 
 ### HTTPS 아카이브 업데이트
 
@@ -92,7 +95,7 @@ flowchart TD
 |------|-------------|
 | `--all, -a` | 모든 tracked 저장소/skill을 업데이트하거나, `update agents --all`로 사용 시 모든 agent를 업데이트. [따라간 source 링크](../targets/configuration.md#follow_source_links) 뒤의 tracked repo는 여러분 자신의 checkout이므로 경고와 함께 건너뜁니다. 이름을 지정해 update하세요 |
 | `--group, -G <name>` | 그룹 내 업데이트 가능한 모든 skill을 업데이트하거나, agent 하위 디렉터리의 모든 agent를 업데이트 |
-| `--force, -f` | 커밋되지 않은 변경 사항과 skill 편집 내용을 버리고 audit findings에도 불구하고 진행하며, 이미 upstream commit에 있는 원격 skill도 재설치. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 tracked 저장소는 업데이트하지 않습니다. [충돌 처리](#충돌-처리) 참고 |
+| `--force, -f` | 커밋되지 않은 변경 사항과 skill 또는 agent 편집 내용을 버리고 audit findings에도 불구하고 진행하며, 이미 upstream commit에 있는 원격 skill도 재설치. 기록된 브랜치가 아닌 다른 브랜치를 체크아웃한 tracked 저장소는 업데이트하지 않습니다. [충돌 처리](#충돌-처리) 참고 |
 | `--merge` | 저장소에서 설치한 skill 또는 agent의 로컬 변경 사항을 유지한 채 upstream 변경 사항을 그 위에 병합합니다. [upstream 변경 사항 병합](#merging-upstream-changes)을 참고하세요. `--force`와 함께 사용할 수 없습니다 |
 | `--dry-run, -n` | 변경하지 않고 업스트림도 확인하지 않는 미리보기. 로컬 소스가 없거나 그 안에 더 이상 skill이 없으면 오류로 보고되며, 종료 코드는 0이 아닙니다 |
 | `--skip-audit` | 보안 audit gate를 건너뜀 |
@@ -370,7 +373,7 @@ New upstream
 
 ## Stale Skill 정리 (`--prune`)
 
-upstream 저장소가 skill의 이름을 바꾸거나 제거하면, `update`는 이를 **stale**로 감지하고 경고합니다:
+upstream 저장소가 skill의 이름을 바꾸거나 제거하거나, 해당 폴더에서 `SKILL.md`를 제거하면(예: 더 작은 skill로 나눈 경우), `update`는 이를 **stale**로 감지하고 경고합니다:
 
 ```
 Deleted upstream
@@ -401,7 +404,7 @@ tracked 저장소(`_repo`)는 `--prune`의 영향을 받지 않습니다. tracke
 
 Tracked 업데이트를 게시하기 전에 `update`는 격리된 후보 checkout을 감사합니다. 승인 전에는 기존 checkout과 target 링크가 이전 콘텐츠를 계속 제공합니다:
 
-- **Tracked 저장소(`git pull`)**는 비공개 checkout에서 pull과 감사를 실행하고 활성 threshold(`audit.block_threshold`, 기본값 `CRITICAL`)로 승인한 정확한 commit을 게시합니다. upstream에서 다시 pull하지 않습니다
+- **Tracked 저장소(`git pull`)**는 비공개 checkout에서 pull과 감사를 실행하고 활성 threshold(`audit.block_threshold`, 없으면 `audit.profile`의 레벨, 기본값 `CRITICAL`)로 승인한 정확한 commit을 게시합니다. upstream에서 다시 pull하지 않습니다
 - **일반 skill(재설치 경로)**은 동일한 threshold 정책을 사용합니다
 - 모든 업데이트 유형에서 검토를 위해 risk label/score가 표시됩니다
 
@@ -527,7 +530,9 @@ skillshare update my-skill --force
 
 폴더 안에 따로 설치한 다른 skill이 있는 skill은 교체하면 그 skill까지 삭제되므로, `update`와 `install --force`가 교체를 거부합니다. 안쪽 skill이 플러그인을 unpack한 것이면 다른 `--into`로 플러그인을 다시 unpack한 뒤 남아 있는 편집된 복사본을 `skillshare move`로 옮기세요. 안쪽 폴더가 tracked repo이면 변경 사항을 push하거나 복사해 둔 뒤 제거하고 skill 밖에 다시 설치하세요. 그 외에는 안쪽 skill을 `skillshare move`로 밖으로 옮기세요.
 
-설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요. 로컬 폴더에서 설치한 agent에는 병합의 기준이 될 버전 기록이 없습니다. 편집 내용을 바꾸려면 `skillshare update agents <name> --force`를 실행하거나 대시보드에서 **Force Retry**를 사용하세요.
+설치 후 편집한 agent도 같은 방식으로 보호됩니다. 새 버전이 편집 내용을 덮어쓰게 되는 경우 업데이트를 건너뜁니다. `skillshare check agents`는 해당 agent를 `update available upstream`으로 보고하고, `update agents`는 **Modified locally** 아래에 나열합니다. `skillshare update agents <name> --merge`로 병합하거나, 대시보드에서는 건너뛴 행의 **Merge** 또는 **Force Retry**를 사용하거나 agent 자체 페이지에서 업데이트하세요. 로컬 폴더에서 설치한 agent에는 병합의 기준이 될 버전 기록이 없습니다. 편집 내용을 바꾸려면 `skillshare update agents <name> --force`를 실행하거나 대시보드에서 **Force Retry**를 사용하세요. `update agents --force`는 upstream이 바뀌지 않았어도 upstream 버전으로 되돌립니다.
+
+`skillshare update agents <name> --force --dry-run`으로 어떤 변경 사항이 사라질지 미리 확인하세요. Git은 추적 중인 저장소 전체를 초기화하므로 선택 범위 밖의 추적 파일에 커밋하지 않은 변경 사항이 있으면 명령이 중단됩니다. 먼저 해당 변경 사항을 커밋하거나 stash하세요. Git이 무시하는 파일을 포함해 추적되지 않은 파일을 덮어쓰게 되는 경우에도 업데이트가 중단됩니다.
 
 ### upstream 변경 사항 병합 {#merging-upstream-changes}
 

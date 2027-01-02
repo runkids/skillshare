@@ -300,6 +300,8 @@ Với `-p`, `--frozen` biến cài đặt không đối số thành kiểm tra �
 
 Lock không đáng tin cậy sẽ thất bại trước khi bất cứ thứ gì được cài đặt. Chỉ các skill còn thiếu mới được cài đặt tại commit đã khóa của chúng, với audit như thường lệ, vì vậy bản sao CI mới sẽ đạt. Skill có source đường dẫn cục bộ không bị khóa và được hiển thị như vậy. Nếu một skill không thể cài đặt, lệnh cũng thoát 1 và báo cáo nó riêng khỏi các không khớp lock.
 
+Nếu `config.yaml` không có danh sách `skills:` nhưng bản ghi cài đặt cục bộ nêu các skill từ xa chưa được cài, `install -p` ghi lại danh sách đó (hãy commit), còn `--frozen` thất bại.
+
 Tracked agent repo được kiểm tra theo cách tương tự với `.skillshare/agents.lock.json`: mỗi repo phải ở đúng commit đã khóa và không có thay đổi chưa commit. File agent đã có mặt thì không được kiểm tra, vì commit của chính dự án đã cho biết đó là phiên bản nào. Agent còn thiếu được cài tại commit đã khóa.
 
 ```bash
@@ -393,7 +395,7 @@ skillshare install anthropics/skills --json
 
 Chỉ đầu ra JSON sẽ giữ nguyên skill và agent hiện có. Truyền `--force` rõ ràng để ghi đè chúng. Mảng `skipped` báo cáo tên bị bỏ qua bởi kiểm tra trùng lặp; xung đột khác trả về `error` hoặc xuất hiện trong `failed`. Mảng `skills` chỉ chứa tên đã cài đặt. Khi không thể tìm thấy hoặc tạo dự án, chẳng hạn `install -p --dry-run` trong thư mục không có dự án, đầu ra chỉ là `{"error": "..."}`.
 
-Đối với source skill rõ ràng, untracked, thêm `--dry-run --json` để đọc mảng `planned` gồm các đối tượng `{name, path}` mà không cài đặt. Tên là tên cài đặt của CLI; đường dẫn Git tương đối với gốc repo (bao gồm bất kỳ thư mục con đã chọn nào), và skill cục bộ dùng `.`, hoặc đường dẫn của nó trong thư mục khi được chọn bằng `--skill`. Agent mà cài đặt sẽ thêm cũng được liệt kê, với `"kind": "agent"`. Kế hoạch tuân theo rules khám phá, `.skillignore` và chọn lọc. Không có bộ lọc chọn, chế độ JSON chọn mọi skill. `skills` vẫn chỉ báo cáo tên đã cài đặt và trống trong lần chạy thử. Source đã khám phá không có skill nào được chọn trả về `planned: []`; cài đặt tracked và dựa trên cấu hình không cung cấp trường này. Đích hiện có và trùng lặp chéo đường dẫn không chặn bản xem trước chỉ đọc này.
+Đối với source skill rõ ràng, untracked, thêm `--dry-run --json` để đọc mảng `planned` gồm các đối tượng `{name, path}` mà không cài đặt. Với source Git, đầu ra dry-run cũng bao gồm `clone_url` (URL clone Git đã phân giải) và `branch` khi phân giải được nhánh hoặc ref. Tên là tên cài đặt của CLI; đường dẫn Git tương đối với gốc repo (bao gồm bất kỳ thư mục con đã chọn nào), và skill cục bộ dùng `.`, hoặc đường dẫn của nó trong thư mục khi được chọn bằng `--skill`. Agent mà cài đặt sẽ thêm cũng được liệt kê, với `"kind": "agent"`. Kế hoạch tuân theo rules khám phá, `.skillignore` và chọn lọc. Không có bộ lọc chọn, chế độ JSON chọn mọi skill. `skills` vẫn chỉ báo cáo tên đã cài đặt và trống trong lần chạy thử. Source đã khám phá không có skill nào được chọn trả về `planned: []`; cài đặt tracked và dựa trên cấu hình không cung cấp trường này. Đích hiện có và trùng lặp chéo đường dẫn không chặn bản xem trước chỉ đọc này.
 
 ```json
 {
@@ -444,7 +446,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Khi một lần cài đặt từ source bị gián đoạn hoặc không lưu được bản ghi, `failed` cũng liệt kê các skill chưa được xử lý, và lệnh thoát khác 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
+Khi cài đặt thất bại toàn bộ, ví dụ khi audit bảo mật chặn tracked repo, một skill duy nhất, hoặc mọi skill từ một source hoặc từ cấu hình, lệnh thoát khác 0 và trường `error` cho biết lý do, nêu tên từng skill thất bại. Khi chỉ một số skill thất bại, chúng được liệt kê trong `failed` và lệnh thoát 0. Riêng cài đặt từ cấu hình sẽ thoát khác 0 khi `group` của một skill không thể chứa nó (group là một skill, nằm trong một skill, là một file hoặc nằm trong một tracked repo), kể cả với `--dry-run` và khi các skill khác đã được cài đặt. Khi một lần cài đặt từ source bị gián đoạn hoặc không lưu được bản ghi, `failed` cũng liệt kê các skill chưa được xử lý, và lệnh thoát khác 0. Nếu bất kỳ agent đã chọn nào thất bại, lệnh thoát khác 0 và `error` nêu tên từng agent thất bại, ngay cả khi skill đã cài đặt. Thêm `--force` để cài đặt bất chấp phát hiện audit. Với `--frozen`, bất kỳ không khớp hoặc cài đặt thất bại nào cũng thoát 1 và skill của nó được liệt kê trong `failed`, ngay cả khi các skill khác khớp.
 
 ```json
 {
@@ -726,7 +728,7 @@ install-skills:
 
 Mọi skill đều tự động được quét tìm mối đe dọa bảo mật trong quá trình cài đặt:
 
-- Phát hiện ở mức hoặc trên `audit.block_threshold` **chặn cài đặt** (mặc định: `CRITICAL`). Trên terminal, bạn được hỏi trước: xem [Xác nhận tương tác](#interactive-confirmation)
+- Phát hiện ở ngưỡng chặn trở lên **chặn cài đặt**. Ngưỡng là `audit.block_threshold`, nếu không đặt thì là mức của `audit.profile`, nếu không nữa thì là `CRITICAL`; dự án lấy từ cấu hình toàn cục những gì nó không đặt. Trên terminal, bạn được hỏi trước: xem [Xác nhận tương tác](#interactive-confirmation)
 - Nếu quét không thể chạy (ví dụ `audit-rules.yaml` có regex không hợp lệ), cài đặt bị chặn và bị gỡ. `--force` không ghi đè điều này; hãy sửa nguyên nhân hoặc dùng `--skip-audit`
 - Phát hiện thấp hơn được hiển thị dưới dạng cảnh báo và bao gồm ngữ cảnh điểm rủi ro
 - `audit.block_threshold` chỉ kiểm soát mức chặn; nó **không** tắt quét

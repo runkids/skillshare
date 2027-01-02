@@ -295,6 +295,8 @@ global mode에서는 설치한 agent와 tracked agent repo가 agents source(기�
 
 신뢰할 수 없는 잠금은 아무것도 설치하기 전에 실패합니다. 없는 skill만 평소처럼 audit을 거쳐 잠긴 커밋으로 설치되므로 새 CI checkout도 통과합니다. 로컬 경로 source의 skill은 잠기지 않으며 그렇게 표시됩니다. 설치할 수 없으면 역시 종료 코드 1로 실패하고, 잠금 불일치와 별도로 보고됩니다.
 
+`config.yaml`에 `skills:` 목록이 없는데 로컬 설치 기록에 설치되지 않은 원격 skill이 있으면, `install -p`는 목록을 다시 써 넣고(커밋하세요) `--frozen`은 실패합니다.
+
 tracked agent repo도 같은 방식으로 `.skillshare/agents.lock.json`과 대조합니다. 각 repo는 커밋되지 않은 변경 없이 잠긴 커밋에 있어야 합니다. 이미 있는 agent 파일은 검사하지 않습니다. 어떤 버전인지는 project 자체의 커밋이 이미 말해 주기 때문입니다. 없는 agent는 잠긴 커밋으로 설치됩니다.
 
 ```bash
@@ -388,7 +390,7 @@ skillshare install anthropics/skills --json
 
 JSON 출력만으로는 기존 skill과 agent를 덮어쓰지 않습니다. 덮어쓰려면 `--force`를 명시하세요. 중복 검사로 건너뛴 이름은 `skipped` 배열에 표시되며, 다른 충돌은 `error` 또는 `failed`로 보고됩니다. `skills` 배열에는 설치된 이름만 포함됩니다. 프로젝트가 없는 폴더에서 실행한 `install -p --dry-run`처럼 프로젝트를 찾거나 만들 수 없으면 `{"error": "..."}`만 출력합니다.
 
-명시적으로 지정한 비추적 skill 소스에 `--dry-run --json`을 추가하면 설치하지 않고 `{name, path}` 객체의 `planned` 배열을 받을 수 있습니다. 이름은 CLI의 설치 이름이며, Git 경로는 선택한 하위 디렉터리를 포함한 저장소 루트 기준 상대 경로입니다. 로컬 skill은 `.`을 사용하고, `--skill`로 고른 경우 폴더 안의 경로를 사용합니다. 설치될 agent도 `"kind": "agent"`와 함께 포함됩니다. 검색, `.skillignore`, 선택 규칙이 적용되며 JSON 모드에서 필터가 없으면 모두 선택됩니다. `skills`는 계속 설치된 이름만 보고하므로 dry-run에서는 비어 있습니다. 검색 후 선택한 skill이 없으면 `planned: []`를 반환합니다. 추적 및 설정 파일 기반 설치는 이 필드를 제공하지 않습니다. 기존 설치 대상과 다른 경로의 중복 설치는 이 읽기 전용 미리보기를 막지 않습니다.
+명시적으로 지정한 비추적 skill 소스에 `--dry-run --json`을 추가하면 설치하지 않고 `{name, path}` 객체의 `planned` 배열을 받을 수 있습니다. Git 소스의 경우 dry-run 출력에 해석된 Git 클론 URL인 `clone_url`과, 브랜치 또는 ref가 해석되었을 때 `branch`도 함께 포함됩니다. 이름은 CLI의 설치 이름이며, Git 경로는 선택한 하위 디렉터리를 포함한 저장소 루트 기준 상대 경로입니다. 로컬 skill은 `.`을 사용하고, `--skill`로 고른 경우 폴더 안의 경로를 사용합니다. 설치될 agent도 `"kind": "agent"`와 함께 포함됩니다. 검색, `.skillignore`, 선택 규칙이 적용되며 JSON 모드에서 필터가 없으면 모두 선택됩니다. `skills`는 계속 설치된 이름만 보고하므로 dry-run에서는 비어 있습니다. 검색 후 선택한 skill이 없으면 `planned: []`를 반환합니다. 추적 및 설정 파일 기반 설치는 이 필드를 제공하지 않습니다. 기존 설치 대상과 다른 경로의 중복 설치는 이 읽기 전용 미리보기를 막지 않습니다.
 
 ```json
 {
@@ -439,7 +441,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 소스에서 설치하는 중에 중단되거나 기록을 저장하지 못하면 아직 처리하지 못한 skill도 `failed`에 들어가고 명령은 0이 아닌 코드로 종료됩니다. 선택한 agent 중 하나라도 실패하면 skill이 설치되었더라도 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 agent가 담깁니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요. `--frozen`에서는 하나라도 불일치하거나 설치에 실패하면 종료 코드 1이 되며, 다른 skill이 일치해도 해당 skill이 `failed`에 나열됩니다.
+tracked 저장소, 단일 skill, 또는 소스나 config의 모든 skill이 보안 감사에 차단되는 등 설치 전체가 실패하면 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 skill과 이유가 담깁니다. 일부 skill만 실패하면 `failed`에 기록되고 명령은 0으로 종료됩니다. 단, config 설치에서는 skill의 `group`이 그 skill을 담을 수 없으면(group이 skill이거나, skill 안에 있거나, 파일이거나, tracked 저장소 안에 있는 경우) `--dry-run`에서도, 다른 skill이 설치되었어도 0이 아닌 코드로 종료합니다. 소스에서 설치하는 중에 중단되거나 기록을 저장하지 못하면 아직 처리하지 못한 skill도 `failed`에 들어가고 명령은 0이 아닌 코드로 종료됩니다. 선택한 agent 중 하나라도 실패하면 skill이 설치되었더라도 명령은 0이 아닌 코드로 종료되고 `error` 필드에 실패한 각 agent가 담깁니다. 감사 결과가 있어도 설치하려면 `--force`를 추가하세요. `--frozen`에서는 하나라도 불일치하거나 설치에 실패하면 종료 코드 1이 되며, 다른 skill이 일치해도 해당 skill이 `failed`에 나열됩니다.
 
 ```json
 {
@@ -719,7 +721,7 @@ install-skills:
 
 모든 skill은 설치 중에 보안 위협에 대해 자동으로 스캔됩니다.
 
-- `audit.block_threshold` 이상의 findings는 **설치를 차단합니다** (기본값: `CRITICAL`). 터미널에서는 먼저 확인합니다: [대화형 확인](#interactive-confirmation) 참고
+- 차단 임계값 이상의 findings는 **설치를 차단합니다**. 임계값은 `audit.block_threshold`, 없으면 `audit.profile`의 레벨, 그것도 없으면 `CRITICAL`입니다. 프로젝트에서 설정하지 않은 항목은 글로벌 config의 값을 따릅니다. 터미널에서는 먼저 확인합니다: [대화형 확인](#interactive-confirmation) 참고
 - 스캔을 실행할 수 없으면(예: `audit-rules.yaml`에 잘못된 정규식이 있음) 설치가 차단되고 제거됩니다. `--force`로는 무시할 수 없으니 원인을 고치거나 `--skip-audit`을 사용하세요
 - 그보다 낮은 findings는 경고로 표시되며 위험 점수 컨텍스트를 포함합니다
 - `audit.block_threshold`는 차단 레벨만 제어합니다; 스캔 자체를 비활성화하지는 **않습니다**

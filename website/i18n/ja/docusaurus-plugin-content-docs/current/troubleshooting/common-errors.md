@@ -24,6 +24,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**原因:** グローバルの `config.yaml` で source フォルダーが相対パスになっています。相対パスは `skillshare` を実行する場所によって別のフォルダーを指し、別のリポジトリの `skills/` になることもあります。v0.38.9 までの `init --source ./skills` は、エージェントのフォルダーも含めてこの形で保存していました。修正するまで、`sync` や `install` など source フォルダーを使うコマンドは停止し、ダッシュボードも起動しません。
+
+**解決策:** メッセージに示されたファイルを開き、挙げられた各パスを絶対パスか `~/` で始まるパスに変更します。保存されていた相対パスの起点は、`init` を実行したフォルダーです。その後 `skillshare sync` を実行します。
+
+`symlink` モードでは、`sync` が `too many levels of symbolic links` で失敗することがあります。その場合は、メッセージに示されたリンク(`~/.claude/skills` など)を削除して、もう一度同期してください。
+
+```yaml
+# 誤り: 現在のフォルダーによって変わる
+sources:
+  skills: ./skills
+  agents: agents
+
+# 正しい
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **原因:** `.skillshare/config.yaml` は存在するがパースできません（不正な YAML、型の間違いなど）。
@@ -156,10 +178,9 @@ skillshare sync
 # git が初期化されている場合
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# またはバックアップから復元する
-skillshare restore <target>
 ```
+
+`skillshare restore` ではファイルは戻りません。restore が書き込むのは Target のフォルダで source ではなく、symlink モードの Target はリンクにすぎないため `backup` は何も保存しません。この削除から source を守れるのは Git だけです。trash に残るのは skillshare 自身が削除したもの（`uninstall` や `update --prune` など）で、手動やリンク経由で削除したものは残りません。
 
 **予防策:** 手動で削除する代わりに `skillshare target remove` を使用してください。
 
@@ -239,6 +260,42 @@ skillshare backup --cleanup
 ### `the managed block of <source> in <target> was edited by hand`
 
 残したい変更をソースファイルにコピーしてから、ターゲットのブロックを開始・終了マーカーごと削除し、再度同期してください。
+
+## Extras エラー {#extras-errors}
+
+これらは `prepend` または `append` モードの単一ファイル extras で発生します。これらのモードは、source の内容を Target ファイル内の管理ブロックに保持します。[単一ファイルの Extras](/docs/reference/commands/extras#single-file-extras) を参照してください。
+
+### `the managed block of <source> in <target> was edited by hand`
+
+**原因:** ブロックのマーカーに挟まれたテキストが、skillshare が書き込んだ内容と一致しません。`prepend` と `append` モードでは、sync は編集を上書きせずに停止します。Target がシンボリックリンクの場合は、別のモードに切り替えた後も sync が停止します。バックアップにはリンクしか保存されないためです。
+
+**解決策:** 編集を残すには source ファイルにコピーします。次に、両方のマーカーを含めてブロックを Target から削除し、再度 sync してください。この方法はすべてのモードで使えます。
+
+Target が `prepend` または `append` モードの共有 `AGENTS.md` では、ダッシュボードの **AGENTS.md** タブで代わりに実行できます。**編集を取り込む** は編集を共有ファイルに入れ、**元に戻す** は編集を破棄します（プロジェクトでは **ブロックを … に取り込む** と **… でブロックを書き直す**）。CLI や config ですでにモードを切り替えた場合は、先に同じ方法で元に戻してください。
+
+```bash
+skillshare extras <name> --mode append --target <path>   # または prepend
+```
+
+### `<target> has a damaged managed block`
+
+**原因:** ブロックのマーカーが手動で削除または変更されました。たとえば終了マーカー `<!-- /skillshare:extra -->` が削除された場合です。skillshare はブロックとあなた自身の行を区別できないため、その Target では sync、モード変更、復元がすべて停止します。
+
+**解決策:** 欠けているマーカーを戻すか、開始マーカーを含むブロック全体を削除してから、再度 sync してください。
+
+### `<target> ends inside an open code fence`
+
+**原因:** Target ファイルが、閉じられていない Markdown コードブロックの中で終わっています（対になる行のない ```` ``` ```` 行）。その後ろに追加したブロックはコードとして読まれてしまいます。
+
+**解決策:** Target ファイルのコードブロックを閉じるか、その Target では `prepend` を使ってください。
+
+### `<source> has lines that read as skillshare block markers`
+
+**原因:** source ファイルに、コードブロックの外の `<!-- /skillshare:extra -->` のような、ブロックマーカーに見える行があります。ブロックに書き込むと、ブロックがそこで終わってしまいます。
+
+**解決策:** その例をフェンス付きコードブロックに入れるか、その行を変更してください。
+
+---
 
 ## Git エラー
 
@@ -616,21 +673,26 @@ skillshare install <source> --skip-audit
 
 ## Upgrade エラー
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**原因:** 未認証の API リクエストが多すぎる。
+**原因:** skillshare が github.com（PyPI からのインストールでは PyPI）から最新バージョンを読み取れませんでした。`CLI` の行に表示された場合、CLI のバージョンは変わらず、コマンドは失敗で終了します。`Skill` の行だけに表示された場合、組み込みスキルは変わらず、コマンドは成功します。
 
-**解決策:**
+**解決策:** ネットワーク接続を確認し、`skillshare upgrade` を再実行してください。
+
+v0.39.0 までのバージョンは `(rate limited)` も表示し、エラーにせずに終了します。これらは GitHub の API を使いますが、トークンがない場合、1 つのネットワークから 1 時間に 60 回しか照会できません。今回のアップグレードにトークンを使うか、この制限のないインストールスクリプトを再実行してください。
+
 ```bash
-# オプション1: GitHub トークンを設定する（推奨）
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# オプション1: GitHub トークンを使う（スコープ不要）
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# オプション2: 強制的にアップグレードする
-skillshare upgrade --cli --force
+# オプション2: インストールスクリプトを実行する（既定は ~/.local/bin、INSTALL_DIR で別のフォルダーを指定可能）
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-トークンの作成: https://github.com/settings/tokens （パブリックリポジトリにはスコープ不要）
+```powershell
+# Windows でのオプション2（PowerShell）
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 

@@ -25,6 +25,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**Nguyên nhân:** Một thư mục source trong `config.yaml` toàn cục là đường dẫn tương đối, nên nó trỏ tới thư mục khác nhau tùy nơi bạn chạy `skillshare`, kể cả `skills/` của một repository khác. `init --source ./skills` đã lưu đường dẫn như vậy cho đến v0.38.9, cả với thư mục agents. Cho đến khi bạn sửa, các lệnh dùng thư mục source, như `sync` và `install`, sẽ dừng lại, và dashboard cũng không khởi động.
+
+**Giải pháp:** Mở file được nêu trong thông báo và đổi từng đường dẫn được liệt kê thành đường dẫn tuyệt đối, hoặc đường dẫn bắt đầu bằng `~/`. Đường dẫn tương đối đã lưu tính từ thư mục nơi bạn đã chạy `init`. Sau đó chạy `skillshare sync`.
+
+Ở chế độ `symlink`, `sync` có thể vẫn thất bại với `too many levels of symbolic links`. Hãy xóa liên kết được nêu trong thông báo, chẳng hạn `~/.claude/skills`, rồi đồng bộ lại.
+
+```yaml
+# SAI: phụ thuộc vào thư mục hiện tại
+sources:
+  skills: ./skills
+  agents: agents
+
+# ĐÚNG
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **Nguyên nhân:** `.skillshare/config.yaml` tồn tại nhưng không phân tích được (YAML sai định dạng, sai kiểu, v.v.). Các lệnh thay đổi dữ liệu (`uninstall`, `new`, `enable`/`disable`, `check`) từ chối tiếp tục trong trạng thái này để không vô tình chạm vào thư mục `.skillshare/skills/` mặc định khi bạn có cấu hình `sources` tùy chỉnh.
@@ -135,10 +157,9 @@ skillshare sync
 # Nếu git đã được khởi tạo
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# Hoặc restore từ backup
-skillshare restore <target>
 ```
+
+`skillshare restore` không khôi phục được các file này: lệnh này ghi vào thư mục target chứ không phải source, và target ở chế độ symlink chỉ là một liên kết, nên `backup` không lưu gì cho nó. Chỉ Git bảo vệ được source trong trường hợp này; trash giữ những gì chính skillshare gỡ đi (ví dụ `uninstall` hoặc `update --prune`), không giữ những gì bạn xóa bằng tay hoặc qua một liên kết.
 
 **Phòng tránh:** Dùng `skillshare target remove` thay vì xóa thủ công.
 
@@ -218,7 +239,7 @@ Các lỗi này đến từ extras một file ở chế độ `prepend` hoặc `
 
 **Giải pháp:** Sao chép chỉnh sửa vào file source để giữ lại. Rồi gỡ khối, bao gồm cả hai dấu mốc, khỏi target và sync lại. Cách này hiệu quả ở mọi chế độ.
 
-Với một `AGENTS.md` dùng chung mà target của nó ở chế độ `prepend` hoặc `append`, tab **AGENTS.md** của dashboard có thể làm việc này cho bạn: **Collect block into** giữ chỉnh sửa trong file dùng chung, và **Rewrite block from** bỏ nó. Nếu bạn đã chuyển chế độ bằng CLI hoặc trong cấu hình, hãy chuyển lại cùng cách trước:
+Với một `AGENTS.md` dùng chung mà target của nó ở chế độ `prepend` hoặc `append`, tab **AGENTS.md** của dashboard có thể làm việc này cho bạn: **Giữ bản sửa** đưa chỉnh sửa vào file dùng chung, và **Hoàn tác bản sửa** bỏ nó (trong một dự án là **Collect khối vào** và **Viết lại khối từ**). Nếu bạn đã chuyển chế độ bằng CLI hoặc trong cấu hình, hãy chuyển lại cùng cách trước:
 
 ```bash
 skillshare extras <name> --mode append --target <path>   # hoặc prepend
@@ -339,13 +360,21 @@ skillshare sync -p
 
 `status`, `check`, `update --all` và `doctor` báo cáo trạng thái này và gợi ý `skillshare install`.
 
-Xóa thủ công một bản checkout toàn cục để lại khai báo và các chấp thuận audit của nó. Chỉ restore nó nếu bạn muốn nó trở lại và source của nó có thể truy cập được và đích trống. Để bỏ khai báo thay vào đó, ngay cả khi source không thể truy cập:
+Xóa thủ công một bản checkout toàn cục để lại khai báo và các chấp thuận audit của nó. Chỉ restore nó nếu bạn muốn nó trở lại và source của nó có thể truy cập được và đích trống hoặc chứa [các file của repo mà không có `.git`](#tracked-files-without-git). Để bỏ khai báo thay vào đó, ngay cả khi source không thể truy cập:
 
 ```bash
 skillshare uninstall _team-skills -g
 ```
 
-Dùng tên chuẩn đầy đủ đã ghi với `_` (ví dụ `devops/_team-skills`) khi một thư mục thông thường hoặc liên kết tới một thứ không phải bản checkout chiếm đường dẫn. Trong khi khai báo tracked còn tồn tại, việc này chỉ gỡ siêu dữ liệu; thứ đang chiếm chỗ và `.gitignore` giữ nguyên không bị chạm, và không có mục trash nào để restore. Sau khi `install` hoặc một lần đối chiếu khác duyệt qua thư mục đó hoặc liên kết không phải bản checkout đã theo dõi, nó trở thành một bản ghi thông thường và việc gỡ cài đặt thông thường chuyển thứ đang chiếm chỗ vào trash. Xem [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+Dùng tên chuẩn đầy đủ đã ghi với `_` (ví dụ `devops/_team-skills`) khi một thư mục thông thường hoặc liên kết tới một thứ không phải bản checkout chiếm đường dẫn. Trong khi khai báo tracked còn tồn tại, việc này chỉ gỡ siêu dữ liệu; thứ đang chiếm chỗ và `.gitignore` giữ nguyên không bị chạm, và không có mục trash nào để restore. Sau khi `install` hoặc một lần đối chiếu khác duyệt qua liên kết được đi theo tới nơi không phải bản checkout đó, nó trở thành một bản ghi thông thường và việc gỡ cài đặt thông thường chuyển thứ đang chiếm chỗ vào trash. Xem [uninstall](../reference/commands/uninstall.md#tracked-repositories).
+
+### `files are here, Git data (.git) is missing` {#tracked-files-without-git}
+
+**Nguyên nhân:** File của một tracked repo có trên máy này nhưng `.git` của nó thì không, thường là vì một công cụ đồng bộ file như Syncthing đã sao chép cái này mà không sao chép cái kia.
+
+**Giải pháp:** Chạy `skillshare install -g`, hoặc `skillshare install -p` trong một dự án. Nếu các file khớp với upstream, lệnh thêm `.git` và không ghi lại file nào.
+
+Nếu lệnh dừng với `files differ from upstream: ...`, không có gì bị thay đổi. Hãy làm cho các file được liệt kê khớp với upstream rồi chạy lại. Nếu repo được cài đặt từ một thư mục con, đừng làm cho file của nó khớp với toàn bộ repo; hãy cài đặt lại bằng `skillshare install <url>//<subdir> --track --name <name> --force`. Xem [File được đồng bộ mà không có `.git`](../understand/tracked-repositories.md#files-without-git).
 
 ### `nested git repositories must be disabled first`
 
@@ -581,21 +610,26 @@ skillshare install <source> --skip-audit
 
 ## Lỗi nâng cấp
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**Nguyên nhân:** Quá nhiều yêu cầu API chưa xác thực.
+**Nguyên nhân:** skillshare không đọc được phiên bản mới nhất từ github.com, hoặc từ PyPI nếu cài từ PyPI. Khi dòng `CLI` hiển thị thông báo này, CLI giữ nguyên phiên bản và lệnh kết thúc với lỗi. Khi chỉ dòng `Skill` hiển thị, skill tích hợp giữ nguyên và lệnh vẫn thành công.
 
-**Giải pháp:**
+**Giải pháp:** Kiểm tra kết nối mạng rồi chạy lại `skillshare upgrade`.
+
+Các phiên bản đến v0.39.0 hiển thị thêm `(rate limited)` và kết thúc mà không báo lỗi. Chúng dùng API của GitHub, vốn chỉ trả lời mỗi mạng 60 lần một giờ khi không có token. Hãy dùng token cho lần nâng cấp này, hoặc chạy lại script cài đặt, vốn không có giới hạn đó:
+
 ```bash
-# Lựa chọn 1: Đặt một token GitHub (khuyến nghị)
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# Lựa chọn 1: dùng token GitHub (không cần scope nào)
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# Lựa chọn 2: Nâng cấp bắt buộc
-skillshare upgrade --cli --force
+# Lựa chọn 2: chạy script cài đặt; mặc định cài vào ~/.local/bin, trừ khi INSTALL_DIR chỉ định thư mục khác
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-Tạo một token tại: https://github.com/settings/tokens (không cần phạm vi nào cho repo công khai)
+```powershell
+# Lựa chọn 2 trên Windows (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 

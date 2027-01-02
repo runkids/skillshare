@@ -55,8 +55,6 @@ If your config was created before this feature, add the comment as the **first l
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
 ```
 
-Or simply re-run `skillshare init --force` (global) or `skillshare init -p --force` (project) to regenerate the config with the schema comment.
-
 ### Supported editors
 
 | Editor | Extension required |
@@ -355,8 +353,9 @@ Codex reads the shared `~/.agents/skills` as well, but an account owns only its 
 |-------|-------------|
 | `agent` | The built-in Agent: `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` or `omp` (both use `PI_CODING_AGENT_DIR`), `muse` (the directory Muse reads as `$XDG_CONFIG_HOME/muse`, so a folder named `muse`, such as `~/.muse-work/muse`) |
 | `config_dir` | That account's config directory. Absolute or starting with `~`, not the Agent's default one, and used by one target only |
-| `cli` | Optional. Runs the account's [plugin commands](/docs/reference/commands/plugin#accounts) with a compatible CLI instead of the Agent's own, such as `omo` for Pi. A name found on `PATH`, or an absolute path that may start with `~`. One executable without arguments; shell aliases are not seen |
+| `cli` | Optional. Runs the account's [plugin commands](/docs/reference/commands/plugin#accounts), and starts it with [`skillshare run`](/docs/reference/commands/run), using a compatible CLI instead of the Agent's own, such as `omo` for Pi. A name found on `PATH`, or an absolute path that may start with `~`. One executable without arguments; shell aliases are not seen |
 | `data_dir` | Muse accounts only, optional. The folder that account's Muse reads as `$XDG_DATA_HOME/muse`, where it installs [plugins](/docs/reference/commands/plugin#accounts): a folder named `muse`, such as `~/.local/share/muse-work/muse`, not `~/.local/share/muse`, and used by one target only. Without it, the account gets no plugins |
+| `unset_env` | Optional, on any target. Names of environment variables that [`skillshare run`](/docs/reference/commands/run#unset-env) removes before it starts the Agent, such as `[ANTHROPIC_API_KEY]` |
 
 A compatible CLI that keeps the Agent's commands can run the account's plugins. For example, omo is built on Pi:
 
@@ -368,7 +367,9 @@ targets:
     cli: omo
 ```
 
-`cli` changes only which program installs and removes plugins. Skills, agents and MCP servers are written to `config_dir` as before.
+`cli` changes which program installs and removes plugins which one [`skillshare run`](/docs/reference/commands/run) starts, and which OpenCode version hooks are written for. Skills, agents and MCP servers are written to `config_dir` as before.
+
+Start the Agent on an account with `skillshare run claude-work`; see [`run`](/docs/reference/commands/run).
 
 `mode`, `include`, `exclude` and the other target settings work as on any target. A `skills.path` or `agents.path` you write yourself wins over the derived one. The target name can also be used as an [MCP target](/docs/reference/commands/mcp#accounts). For Agents supported by those resources, it can also be a [plugin target](/docs/reference/commands/plugin#accounts) or a [hooks target](/docs/reference/commands/hooks#accounts). OMP accounts support skills, instructions, files, MCP and native code hooks, and are plugin targets when `config_dir` is a named profile's agent directory, `~/.omp/profiles/<name>/agent`. Their Extensions tab inventories native modules and offers [selection editing](/docs/reference/commands/plugin#omp) only when the native version, file identity and settings scope are verified; it is not a runtime status monitor.
 

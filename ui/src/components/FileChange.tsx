@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { shortenHome } from '../lib/paths';
 import { gitDiff } from './instructions/instructionsView';
@@ -52,7 +52,19 @@ export function FilePane({ path, before, after, note, mark }: FileChangeProps) {
     <>
       <div className="sticky top-0 z-1 flex flex-wrap items-center gap-2 bg-sunken px-[18px] py-[11px] [border-bottom:var(--sep)]">
         <b className="min-w-0 flex-[1_1_160px] font-mono text-[12.5px] [overflow-wrap:anywhere]">
-          {shortenHome(path)}
+          {/* Short of room, it breaks between folders, not inside the file's name. */}
+          {shortenHome(path)
+            .split('/')
+            .map((part, i) => (
+              <Fragment key={i}>
+                {i > 0 && (
+                  <>
+                    /<wbr />
+                  </>
+                )}
+                {part}
+              </Fragment>
+            ))}
         </b>
         {note && <span className="text-[12px] text-ink-3">{note}</span>}
       </div>

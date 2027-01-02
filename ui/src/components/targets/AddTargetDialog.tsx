@@ -121,6 +121,13 @@ export default function AddTargetDialog({
   const known = pool.find((a) => a.name === draft.name);
 
   const taken = custom && existing.includes(draft.name.trim());
+  // The rule of validate.TargetName in the CLI, whose reserved words the server names.
+  const invalid = custom && Boolean(draft.name.trim()) && !/^[a-z][\w-]*$/i.test(draft.name.trim());
+  const nameProblem = taken
+    ? t('targets.add.nameTaken')
+    : invalid
+      ? t('targets.add.nameInvalid')
+      : '';
   const accountAgent = accountAgents.find((a) => a.name === account.agent);
   const dir = account.dir.trim().replace(/[\\/]+$/, '');
   const moved = (path?: string) =>
@@ -137,7 +144,7 @@ export default function AddTargetDialog({
   const dataDirInvalid = Boolean(dataDir) && dataDirProblem(dataDir);
   const canAdd =
     Boolean(draft.name.trim()) &&
-    !taken &&
+    !nameProblem &&
     !instructionsProblem &&
     (mode === 'account'
       ? Boolean(dir && accountAgent) && !cliInvalid && !dataDirInvalid
@@ -196,7 +203,8 @@ export default function AddTargetDialog({
         .split(/[\\/]/);
       const own = accountAgent?.configDir?.split(/[\\/]/).pop();
       if (parts.length > 1 && parts[parts.length - 1] === own) parts.pop();
-      setDraft({ ...draft, name: parts.pop()!.replace(/^\.+/, '') });
+      const name = parts.pop()!.replace(/[^\w-]+/g, '-');
+      setDraft({ ...draft, name: name.replace(/^[^a-z]+|-+$/gi, '') });
     }
   };
 
@@ -236,7 +244,12 @@ export default function AddTargetDialog({
                 <span className="ss-tag">{t('targets.add.readsTag', { target: reads[0] })}</span>
               )}
             </span>
-            <span className="truncate font-mono text-[12px] text-ink-3">{shortenHome(a.path)}</span>
+            <bdi
+              dir="ltr"
+              className="max-w-full self-start truncate font-mono text-[12px] text-ink-3"
+            >
+              {shortenHome(a.path)}
+            </bdi>
           </span>
           {on && (
             <span className="ml-auto grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-ink text-surface">
@@ -304,7 +317,7 @@ export default function AddTargetDialog({
   const nameField = (
     <div className="ss-fld">
       <label htmlFor="target-name">{t('targets.add.name')}</label>
-      <span className={`ss-inp ${taken ? 'err' : ''}`}>
+      <span className={`ss-inp ${nameProblem ? 'err' : ''}`}>
         <input
           id="target-name"
           autoFocus={mode === 'custom'}
@@ -314,14 +327,14 @@ export default function AddTargetDialog({
             setAccount({ ...account, named: true });
           }}
           placeholder={mode === 'account' ? `${account.agent}-work` : 'my-tool'}
-          aria-invalid={taken || undefined}
-          aria-describedby={taken ? 'target-name-problem' : undefined}
+          aria-invalid={Boolean(nameProblem) || undefined}
+          aria-describedby={nameProblem ? 'target-name-problem' : undefined}
           disabled={busy}
         />
       </span>
-      {taken && (
+      {nameProblem && (
         <span id="target-name-problem" className="hp !text-bad">
-          {t('targets.add.nameTaken')}
+          {nameProblem}
         </span>
       )}
     </div>

@@ -24,6 +24,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**Cause:** 전역 `config.yaml`의 source 폴더가 상대 경로입니다. 상대 경로는 `skillshare`를 실행하는 위치에 따라 다른 폴더를 가리키며, 다른 저장소의 `skills/`가 될 수도 있습니다. v0.38.9까지의 `init --source ./skills`는 agents 폴더를 포함해 이런 경로를 저장했습니다. 수정하기 전까지 `sync`, `install`처럼 source 폴더를 사용하는 명령이 중단되고 dashboard도 시작되지 않습니다.
+
+**Solution:** 메시지에 표시된 파일을 열고, 나열된 각 경로를 절대 경로나 `~/`로 시작하는 경로로 바꾸세요. 저장된 상대 경로의 기준은 `init`을 실행했던 폴더입니다. 그런 다음 `skillshare sync`를 실행하세요.
+
+`symlink` 모드에서는 `sync`가 `too many levels of symbolic links` 오류로 계속 실패할 수 있습니다. 메시지에 표시된 링크(예: `~/.claude/skills`)를 삭제하고 다시 동기화하세요.
+
+```yaml
+# 잘못됨: 현재 폴더에 따라 달라짐
+sources:
+  skills: ./skills
+  agents: agents
+
+# 올바름
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **Cause:** `.skillshare/config.yaml`이 존재하지만 파싱할 수 없습니다 (잘못된 YAML, 잘못된 타입 등). 변경을 가하는 명령어(`uninstall`, `new`, `enable`/`disable`, `check`)는 이 상태에서 진행을 거부합니다. custom `sources` 설정이 있을 때 기본 `.skillshare/skills/` 디렉터리를 실수로 건드리지 않기 위해서입니다.
@@ -134,10 +156,9 @@ skillshare sync
 # git이 초기화되어 있다면
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# 또는 백업에서 복원
-skillshare restore <target>
 ```
+
+`skillshare restore`로는 파일을 되돌릴 수 없습니다. restore는 source가 아니라 Target 폴더에 쓰며, symlink 모드의 Target은 링크일 뿐이라 `backup`이 아무것도 저장하지 않기 때문입니다. 이런 삭제로부터 source를 지켜 주는 것은 Git뿐입니다. trash에는 skillshare가 직접 제거한 것(예: `uninstall`, `update --prune`)만 남고, 손으로 또는 링크를 통해 삭제한 것은 남지 않습니다.
 
 **Prevention:** 수동 삭제 대신 `skillshare target remove`를 사용하세요.
 
@@ -210,6 +231,42 @@ Backup 범위가 `.gitignore` 및 `ignore:`와 어떻게 다른지는 [Backups &
 ### `the managed block of <source> in <target> was edited by hand`
 
 보관할 변경 내용을 소스 파일에 복사한 다음 대상 파일에서 시작 및 끝 마커를 포함한 블록 전체를 삭제하고 다시 동기화하세요.
+
+## Extras Errors {#extras-errors}
+
+`prepend` 또는 `append` mode의 single-file extra에서 발생합니다. 이 mode는 source의 내용을 target 파일의 관리 블록에 유지합니다. [single-file extra](/docs/reference/commands/extras#single-file-extras)를 참고하세요.
+
+### `the managed block of <source> in <target> was edited by hand`
+
+**Cause:** 블록 마커 사이의 텍스트가 skillshare가 쓴 내용과 더 이상 일치하지 않습니다. `prepend`와 `append` mode에서 sync는 편집 내용을 덮어쓰지 않고 멈춥니다. target이 symlink이면 다른 mode로 전환한 뒤에도 sync가 멈춥니다. 백업에는 링크만 저장되기 때문입니다.
+
+**Solution:** 편집 내용을 남기려면 source 파일에 복사하세요. 그런 다음 두 마커를 포함한 블록을 target에서 제거하고 다시 sync하세요. 이 방법은 모든 mode에서 동작합니다.
+
+target이 `prepend` 또는 `append` mode인 공유 `AGENTS.md`의 경우 대시보드의 **AGENTS.md** 탭에서 처리할 수 있습니다. **수정 내용 반영**은 편집 내용을 공유 파일에 넣고, **수정 되돌리기**는 버립니다(프로젝트에서는 **블록을 …에 수집**과 **…으로 블록 다시 쓰기**). CLI나 config에서 이미 mode를 바꿨다면 먼저 같은 방법으로 되돌리세요.
+
+```bash
+skillshare extras <name> --mode append --target <path>   # 또는 prepend
+```
+
+### `<target> has a damaged managed block`
+
+**Cause:** 블록 마커가 손으로 삭제되거나 변경되었습니다. 예를 들어 끝 마커 `<!-- /skillshare:extra -->`가 삭제된 경우입니다. skillshare가 블록과 사용자의 줄을 구분할 수 없으므로 해당 target의 sync, mode 변경, 복원이 모두 멈춥니다.
+
+**Solution:** 빠진 마커를 되돌려 놓거나 시작 마커를 포함한 블록 전체를 삭제한 뒤 다시 sync하세요.
+
+### `<target> ends inside an open code fence`
+
+**Cause:** target 파일이 닫히지 않은 Markdown 코드 블록 안에서 끝납니다(짝이 없는 ```` ``` ```` 줄). 그 뒤에 덧붙인 블록은 코드로 읽힙니다.
+
+**Solution:** target 파일의 코드 블록을 닫거나 해당 target에 `prepend`를 사용하세요.
+
+### `<source> has lines that read as skillshare block markers`
+
+**Cause:** source 파일에 코드 블록 밖의 `<!-- /skillshare:extra -->`처럼 블록 마커로 읽히는 줄이 있습니다. 블록 안에 쓰면 블록이 일찍 끝납니다.
+
+**Solution:** 예시를 fenced 코드 블록 안에 넣거나 해당 줄을 바꾸세요.
+
+---
 
 ## Git Errors
 
@@ -550,21 +607,26 @@ skillshare install <source> --skip-audit
 
 ## Upgrade Errors
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**Cause:** 인증되지 않은 API 요청이 너무 많습니다.
+**Cause:** skillshare가 github.com(PyPI로 설치한 경우 PyPI)에서 최신 버전을 읽지 못했습니다. `CLI` 행에 표시되면 CLI 버전은 그대로이고 명령은 실패로 끝납니다. `Skill` 행에만 표시되면 내장 스킬은 그대로이고 명령은 성공합니다.
 
-**Solution:**
+**Solution:** 네트워크 연결을 확인한 뒤 `skillshare upgrade`를 다시 실행하세요.
+
+v0.39.0까지의 버전은 `(rate limited)`도 표시하고 오류 없이 종료합니다. 이 버전들은 GitHub API를 사용하는데, 토큰이 없으면 네트워크당 한 시간에 60번만 조회할 수 있습니다. 이번 업그레이드에 토큰을 사용하거나, 이 제한이 없는 설치 스크립트를 다시 실행하세요.
+
 ```bash
-# 옵션 1: GitHub 토큰 설정 (권장)
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# 옵션 1: GitHub 토큰 사용 (scope 필요 없음)
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# 옵션 2: 강제 업그레이드
-skillshare upgrade --cli --force
+# 옵션 2: 설치 스크립트 실행 (기본 위치는 ~/.local/bin, INSTALL_DIR로 다른 폴더 지정 가능)
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-다음에서 토큰을 생성하세요: https://github.com/settings/tokens (public repo에는 scope가 필요 없음)
+```powershell
+# Windows에서의 옵션 2 (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 

@@ -240,6 +240,12 @@ func OriginToRecord(repoPath string) string {
 	return origin
 }
 
+// clonedFrom reports whether the checkout's origin is cloneURL, as configured
+// or as an insteadOf rule rewrites it.
+func clonedFrom(repoPath, cloneURL string) bool {
+	return sameCloneURL(cloneURL, getRemoteURL(repoPath)) || sameCloneURL(cloneURL, configuredOrigin(repoPath))
+}
+
 func configuredOrigin(repoPath string) string {
 	cmd := gitCommand(context.Background(), "config", "--get", "remote.origin.url")
 	cmd.Dir = repoPath

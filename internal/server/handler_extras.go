@@ -336,13 +336,13 @@ func (s *Server) handleExtrasDiff(w http.ResponseWriter, r *http.Request) {
 			}
 
 			targetPath := resolveExtrasTargetPath(projectRoot, t.Path)
-			items := buildExtrasDiffItems(files, sourceDir, targetPath, m, t.Flatten, spec)
-			synced := len(items) == 0
 			resolved := t
 			resolved.Path = targetPath
+			items := buildExtrasDiffItems(files, sourceDir, m, resolved, spec)
+			synced := len(items) == 0
 			removed, kept := syncpkg.ExtraRemovals(extra.Name, sourceDir, resolved, files, preview)
-			for _, rel := range removed {
-				items = append(items, extrasDiffItem{Action: "prune", File: rel, Reason: "orphaned file"})
+			for _, item := range removed {
+				items = append(items, extrasDiffItem{Action: "prune", File: item.File, Reason: item.Reason})
 				synced = false
 			}
 			for _, k := range kept {
@@ -389,7 +389,8 @@ func extraFileDiffEntries(extra config.ExtraConfig, sourceDir, projectRoot strin
 // target. With spec set, a transform extension is in effect: the expected target
 // file carries the transformed extension (e.g. foo.md → foo.toml) and is checked
 // against what sync recorded, as CheckSyncStatus does for the list.
-func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode string, flatten bool, spec *syncpkg.ExtensionSpec) []extrasDiffItem {
+func buildExtrasDiffItems(sourceFiles []string, sourceDir, mode string, target config.ExtraTargetConfig, spec *syncpkg.ExtensionSpec) []extrasDiffItem {
+	targetDir, flatten := target.Path, target.Flatten
 	if mode == "symlink" {
 		return extraDirLinkItems(sourceDir, targetDir)
 	}
@@ -406,6 +407,14 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 	if spec != nil {
 		outputExt = spec.OutputExt
 		converted = syncpkg.ConvertedFileMatches(targetDir)
+	}
+	replaces := syncpkg.ReplacesExtraCopy(target, sourceDir, sourceFiles)
+	// drift is the reason for a file that sync keeps, unless the copy is its own.
+	drift := func(tgtRel, reason string) string {
+		if replaces(tgtRel) {
+			return syncpkg.OutdatedExtraCopyReason
+		}
+		return reason
 	}
 
 	for _, rel := range sourceFiles {
@@ -456,7 +465,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 				items = append(items, extrasDiffItem{
 					Action: "update",
 					File:   rel,
-					Reason: "not a symlink",
+					Reason: drift(tgtRel, "not a symlink"),
 				})
 			}
 		case "copy":
@@ -468,7 +477,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 				})
 			} else if spec != nil {
 				if current, _ := converted(tgtRel, sourceFile); !current {
-					reason := "content differs"
+					reason := drift(tgtRel, "content differs")
 					if syncpkg.HoldsSource(targetFile, sourceFile) {
 						reason = syncpkg.OwnSourceReason
 					}
@@ -477,7 +486,7 @@ func buildExtrasDiffItems(sourceFiles []string, sourceDir, targetDir, mode strin
 			} else if equal, err := syncpkg.CompareContent(sourceFile, targetFile); err != nil {
 				items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: syncpkg.UnreadableExtraReason})
 			} else if !equal {
-				items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: "content differs"})
+				items = append(items, extrasDiffItem{Action: "update", File: rel, Reason: drift(tgtRel, "content differs")})
 			}
 		}
 	}

@@ -28,6 +28,11 @@ accept positional `agents`. Do not assume every command has identical selectors.
 agent either matches. A name or group that matches no agent exits 1 and nothing is
 checked or updated.
 
+Use `skillshare update agents <name> --force --dry-run` to preview which edits
+would be discarded. Without `--dry-run`, `--force` restores the agent even when
+upstream has not changed. For a tracked repository, commit or stash edits outside
+the selection first. Git resets the whole checkout.
+
 ## Agents of a project
 
 `install ... -p` lists each installed agent under `agents:` in `.skillshare/config.yaml` and

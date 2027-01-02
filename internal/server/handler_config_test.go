@@ -602,6 +602,7 @@ func TestHandlePutConfig_RelativeGlobalTarget(t *testing.T) {
 	for _, tc := range []struct{ name, entry, yaml string }{
 		{"skills", "my-ide", "targets: {my-ide: {skills: {path: ./rules}}}"},
 		{"agents", "my-ide", "targets: {my-ide: {skills: {path: ~/skills}, agents: {path: ./rules}}}"},
+		{"skills source", "sources.skills", "sources: {skills: ./skills}"},
 		{"extra source", "prompts", "extras: [{name: prompts, source: ./src, targets: [{path: ~/rules}]}]"},
 		{"extra", "prompts", "extras: [{name: prompts, targets: [{path: ./rules}]}]"},
 		{"empty extra target", "prompts", "extras: [{name: prompts, targets: [{path: ''}]}]"},
@@ -650,5 +651,60 @@ func TestHandleAvailableTargets_ProjectGeminiUsesProjectRoot(t *testing.T) {
 	}
 	if availableTargetDetected(t, other, "gemini") {
 		t.Error("global installation should not mark an empty project as using Gemini")
+	}
+}
+
+// In a project, the dashboard lists the tools project init finds: a Codex
+// project (.codex/config.toml) offers universal, not xcode-codex, and a
+// repository with only .github/workflows does not offer copilot.
+func TestHandleAvailableTargets_ProjectInitMarkers(t *testing.T) {
+	codex, codexRoot := newTestProjectServerWithExtras(t, nil)
+	if err := os.MkdirAll(filepath.Join(codexRoot, ".codex"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(codexRoot, ".codex", "config.toml"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, codex, "universal") {
+		t.Error("universal not detected in a Codex project")
+	}
+	if availableTargetDetected(t, codex, "xcode-codex") {
+		t.Error("xcode-codex detected in a Codex project")
+	}
+
+	for _, dir := range []string{".codex", ".claude"} {
+		if err := os.MkdirAll(filepath.Join(codexRoot, dir, "skills"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"xcode-codex", "xcode-claude"} {
+		if availableTargetDetected(t, codex, name) {
+			t.Errorf("%s detected from a shared skills folder", name)
+		}
+	}
+
+	instructions, root := newTestProjectServerWithExtras(t, nil)
+	if err := os.MkdirAll(filepath.Join(root, ".github", "instructions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".github", "instructions", "go.instructions.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, instructions, "copilot") {
+		t.Error("copilot not detected through path-specific instructions")
+	}
+
+	github, githubRoot := newTestProjectServerWithExtras(t, nil)
+	if err := os.MkdirAll(filepath.Join(githubRoot, ".github", "workflows"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if availableTargetDetected(t, github, "copilot") {
+		t.Error("copilot detected through .github/workflows")
+	}
+	if err := os.WriteFile(filepath.Join(githubRoot, ".github", "copilot-instructions.md"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !availableTargetDetected(t, github, "copilot") {
+		t.Error("copilot not detected through .github/copilot-instructions.md")
 	}
 }

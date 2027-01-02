@@ -319,6 +319,37 @@
       margin-block: 0;
     }
   }
+  /* A label on one line grows and shrinks sideways instead, with the gap after it. Its content is cut
+     off 4px further out, which leaves room for a focus ring and a hard shadow. */
+  .ss-collapse.grow.side {
+    grid-template-rows: auto;
+    grid-template-columns: 1fr;
+    margin-inline-end: 8px;
+    transition:
+      grid-template-columns 0.25s cubic-bezier(0.3, 0.7, 0.3, 1),
+      opacity 0.2s,
+      margin 0.25s cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  .ss-collapse.side > * {
+    min-width: 0;
+    margin: -4px;
+    padding: 4px;
+  }
+  .ss-collapse.grow.side.shut {
+    grid-template-columns: 0fr;
+    margin-inline-end: 0;
+    transition:
+      opacity 0.12s,
+      grid-template-columns 0.25s cubic-bezier(0.3, 0.7, 0.3, 1) 0.1s,
+      margin 0.25s cubic-bezier(0.3, 0.7, 0.3, 1) 0.1s;
+  }
+  @starting-style {
+    .ss-collapse.grow.side:not(.shut) {
+      grid-template-columns: 0fr;
+      opacity: 0;
+      margin-inline-end: 0;
+    }
+  }
   /* A text about to be replaced. The delay outlasts the pause a search waits for and a quick answer, so a
      single edit shows no flicker. */
   .ss-old {
@@ -409,16 +440,32 @@
     .ss-update-icon.after {
       transition-delay: 0s;
     }
-    /* .grow and .grow.shut set their own transitions, so they are named to outrank them. */
     .ss-bar > i,
     .ss-barslot.keep.ok .ss-bar > i:not(.next),
     .ss-prog i,
     .ss-collapse,
-    .ss-collapse.grow,
-    .ss-collapse.grow.shut,
     .ss-collapse .ss-r,
     .ss-note.live {
       transition: none;
+    }
+    /* A fold only fades; its height lands at once, and shutting not before the fade is over. */
+    .ss-collapse.grow {
+      transition: opacity 0.2s;
+    }
+    .ss-collapse.grow.shut {
+      transition:
+        opacity 0.12s,
+        grid-template-rows 0s 0.12s,
+        margin 0s 0.12s;
+    }
+    .ss-collapse.grow.side {
+      transition: opacity 0.2s;
+    }
+    .ss-collapse.grow.side.shut {
+      transition:
+        opacity 0.12s,
+        grid-template-columns 0s 0.12s,
+        margin 0s 0.12s;
     }
   }
   .ss-note {
@@ -485,20 +532,23 @@
   }
   /* An Agent ticked in an open fold joins the pill's stack with .ss-one's small pop. Rows load
      folded, so the page's first paint stays still. */
-  .ss-btn[aria-expanded] .ss-stack .ss-at {
+  .ss-btn[aria-expanded] .ss-stack .ss-at,
+  .ss-dl .ss-stack .ss-at {
     transition:
       opacity 0.18s,
       transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
   }
   @starting-style {
-    .ss-btn[aria-expanded='true'] .ss-stack .ss-at {
+    .ss-btn[aria-expanded='true'] .ss-stack .ss-at,
+    .ss-dl[data-live] .ss-stack .ss-at {
       opacity: 0;
     }
   }
   /* Only fades with reduced motion. */
   @media (prefers-reduced-motion: no-preference) {
     @starting-style {
-      .ss-btn[aria-expanded='true'] .ss-stack .ss-at {
+      .ss-btn[aria-expanded='true'] .ss-stack .ss-at,
+      .ss-dl[data-live] .ss-stack .ss-at {
         transform: scale(0.85);
       }
     }

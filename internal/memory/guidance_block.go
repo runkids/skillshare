@@ -122,6 +122,10 @@ func Inspect(content, want string) string {
 	switch {
 	case found == nil:
 		return StateUnconfigured
+	case bodyHash(found.body) != found.hash && found.body == wantBody:
+		// Edited into the current text: only the recorded hash is behind, so
+		// an update loses nothing.
+		return StateOutdated
 	case bodyHash(found.body) != found.hash:
 		return StateModified
 	case found.body != wantBody || found.mode != wantMode:
@@ -134,7 +138,13 @@ func Inspect(content, want string) string {
 // absent, replaced when outdated. Other content is kept byte for byte. It
 // refuses a modified or malformed block.
 func Apply(content, want string) (string, error) {
-	switch state := Inspect(content, want); state {
+	return applyIn(content, content, want)
+}
+
+// applyIn is Apply on the lines of content that view shows. Lines that view
+// leaves blank, such as an embedded copy of a shared file, are not searched.
+func applyIn(content, view, want string) (string, error) {
+	switch state := Inspect(view, want); state {
 	case StateConfigured:
 		return content, nil
 	case StateUnconfigured:
@@ -151,25 +161,38 @@ func Apply(content, want string) (string, error) {
 		scope, mode, body := splitWant(want)
 		return content + eol + renderBlock(scope, mode, body, eol), nil
 	case StateOutdated:
-		scope, mode, body := splitWant(want)
-		lines := strings.Split(content, "\n")
-		blocks, _ := parseBlocks(lines)
-		for _, b := range blocks {
-			if b.scope != scope {
-				continue
-			}
-			eol := "\n"
-			if strings.HasSuffix(lines[b.start], "\r") {
-				eol = "\r\n"
-			}
-			block := strings.Split(strings.TrimSuffix(renderBlock(scope, mode, body, eol), "\n"), "\n")
-			next := append(append(append([]string{}, lines[:b.start]...), block...), lines[b.end+1:]...)
-			return strings.Join(next, "\n"), nil
-		}
-		return "", fmt.Errorf("memory guidance block not found")
+		return replaceBlock(content, view, want)
 	default:
 		return "", fmt.Errorf("memory guidance block is %s; edit it by hand or remove it first", state)
 	}
+}
+
+// resetIn is applyIn for a block the user agreed to lose their edits in.
+func resetIn(content, view, want string) (string, error) {
+	if Inspect(view, want) == StateModified {
+		return replaceBlock(content, view, want)
+	}
+	return applyIn(content, view, want)
+}
+
+// replaceBlock sets the block of want's scope, found in view as applyIn does.
+func replaceBlock(content, view, want string) (string, error) {
+	scope, mode, body := splitWant(want)
+	lines := strings.Split(content, "\n")
+	blocks, _ := parseBlocks(strings.Split(view, "\n"))
+	for _, b := range blocks {
+		if b.scope != scope {
+			continue
+		}
+		eol := "\n"
+		if strings.HasSuffix(lines[b.start], "\r") {
+			eol = "\r\n"
+		}
+		block := strings.Split(strings.TrimSuffix(renderBlock(scope, mode, body, eol), "\n"), "\n")
+		next := append(append(append([]string{}, lines[:b.start]...), block...), lines[b.end+1:]...)
+		return strings.Join(next, "\n"), nil
+	}
+	return "", fmt.Errorf("memory guidance block not found")
 }
 
 // Mode returns the mode of the scope's block in content, passive when there
@@ -193,13 +216,14 @@ func splitWant(want string) (string, string, string) {
 	return blocks[0].scope, blocks[0].mode, blocks[0].body
 }
 
-// Remove only the marked lines. Surrounding whitespace belongs to the user.
-func removeGuidance(content, want string) (string, error) {
-	switch state := Inspect(content, want); state {
+// removeIn removes only the marked lines, found in view as applyIn does.
+// Surrounding whitespace belongs to the user.
+func removeIn(content, view, want string) (string, error) {
+	switch state := Inspect(view, want); state {
 	case StateConfigured, StateOutdated:
 		scope, _, _ := splitWant(want)
 		lines := strings.Split(content, "\n")
-		blocks, _ := parseBlocks(lines)
+		blocks, _ := parseBlocks(strings.Split(view, "\n"))
 		for _, b := range blocks {
 			if b.scope == scope {
 				return strings.Join(append(lines[:b.start], lines[b.end+1:]...), "\n"), nil

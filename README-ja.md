@@ -47,7 +47,7 @@
 </p>
 
 > [!NOTE]
-> **最新バージョン**：v0.38.10 — 同期元が空でも配布済みのファイルは残ります。 未使用のプラグインのコピーを確認 (`skillshare plugin prune --dry-run`) · 共有ノートの関連箇所を検索 (`skillshare extras memory recall "build"`). [変更履歴 →](https://skillshare.runkids.cc/changelog)
+> **最新バージョン**：v0.39.1 — `skillshare sync` は、まだ同期していない Agent があると知らせます。関連図では、一部の Target にしかない Skill を一覧できます。複数のターミナルを同時に開いても、コピーした Skill が壊れなくなりました。 [変更履歴 →](https://skillshare.runkids.cc/changelog)
 
 ## skillshare を使う理由
 

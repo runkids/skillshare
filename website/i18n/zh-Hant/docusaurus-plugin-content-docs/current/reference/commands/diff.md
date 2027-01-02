@@ -42,9 +42,9 @@ Next
 
 不明確的代理變體會顯示為附有診斷訊息的 `(skill selection)` 略過行。請使用 `include`/`exclude` 或來源目錄中的目標覆寫選擇所需變體。這些行說明略過選擇的原因，並非 sync 可以套用的變更。
 
-`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill、agent 或 extras 檔案，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。`(unreadable source folder)` 行則針對無法讀取的資料夾（例如因為權限）提供同樣的資訊。
+`(empty source folder)` 略過行會指出一個裡面什麼都沒有的 source 資料夾，以及 `sync` 在 target 中保留了它的幾個 skill、agent 或 extras 檔案，例如該資料夾所在的硬碟沒有連接時。詳見[空的 source 資料夾](../targets/configuration.md#empty-source-folders)。`(unreadable source folder)` 行則針對無法讀取的資料夾（例如因為權限）提供同樣的資訊。`(missing source folder)` 行會指出 extras 複本所來自、但已不存在的資料夾，例如專案搬移之後：`sync extras --force` 會移除這些複本。
 
-`(agent extension)` 略過行表示無法載入該 target 的 agent [extension](./extras.md#extension-transforms)，例如它的資料夾已被刪除。在能夠載入之前，這些 agent 的 `sync` 會失敗，因此不會列出它們的變更。由 extension 轉換的 agent 以轉換後的檔名列出。使用 `--json` 時，`source` 是原始檔名。
+`(agent extension)` 略過行表示無法載入該 target 的 agent [extension](./extras.md#extension-transforms)，例如它的資料夾已被刪除。在能夠載入之前，這些 agent 的 `sync` 會失敗，因此不會列出它們的變更。由 extension 轉換的 agent 以轉換後的檔名列出。使用 `--json` 時，`source` 是轉換後 agent 的原始檔名，或在巢狀 skill 的來源相對路徑與目標名稱不同時為其來源相對路徑。
 
 ## 互動式 TUI
 

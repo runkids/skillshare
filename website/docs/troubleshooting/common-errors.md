@@ -25,6 +25,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**Cause:** A source folder in the global `config.yaml` is a relative path, so it would be a different folder wherever you run `skillshare`, including another repository's `skills/`. `init --source ./skills` saved such paths up to v0.38.9, for the agents folder too. Commands that use the source folders, such as `sync` and `install`, stop until you change it, and the dashboard does not start.
+
+**Solution:** Open the file the message names and change each path it lists to an absolute path, or one that starts with `~/`. The saved paths start from the folder you ran `init` in. Then run `skillshare sync`.
+
+In `symlink` mode, `sync` can still fail with `too many levels of symbolic links`. Delete the link it names, such as `~/.claude/skills`, and sync again.
+
+```yaml
+# WRONG: depends on the current folder
+sources:
+  skills: ./skills
+  agents: agents
+
+# RIGHT
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **Cause:** `.skillshare/config.yaml` exists but cannot be parsed (malformed YAML, wrong types, etc.). Mutating commands (`uninstall`, `new`, `enable`/`disable`, `check`) refuse to proceed in this state so they don't accidentally touch the default `.skillshare/skills/` directory when you have a custom `sources` configuration.
@@ -135,10 +157,9 @@ skillshare sync
 # If git is initialized
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# Or restore from backup
-skillshare restore <target>
 ```
+
+`skillshare restore` does not bring the files back: it writes to target folders, not to the source, and a target in symlink mode is only a link, so `backup` saves nothing for it. Only Git protects the source from this; the trash keeps what skillshare itself removes (for example `uninstall` or `update --prune`), not what you delete by hand or through a link.
 
 **Prevention:** Use `skillshare target remove` instead of manual deletion.
 
@@ -218,7 +239,7 @@ These come from single-file extras in `prepend` or `append` mode, which keep the
 
 **Solution:** Copy the edit into the source file to keep it. Then remove the block, including both markers, from the target and sync again. This works in every mode.
 
-For a shared `AGENTS.md` whose target is in `prepend` or `append` mode, the dashboard's **AGENTS.md** tab can do this for you: **Collect block into** keeps the edit in the shared file, and **Rewrite block from** drops it. If you already switched the mode with the CLI or in the config, switch it back the same way first:
+For a shared `AGENTS.md` whose target is in `prepend` or `append` mode, the dashboard's **AGENTS.md** tab can do this for you: **Keep the edit** puts it in the shared file, and **Undo the edit** drops it (in a project, **Collect block into** and **Rewrite block from**). If you already switched the mode with the CLI or in the config, switch it back the same way first:
 
 ```bash
 skillshare extras <name> --mode append --target <path>   # or prepend
@@ -589,21 +610,26 @@ skillshare install <source> --skip-audit
 
 ## Upgrade Errors
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**Cause:** Too many unauthenticated API requests.
+**Cause:** skillshare could not read the latest version from github.com, or from PyPI for a PyPI install. When the `CLI` row says this, the CLI stays on its version and the command fails. When only the `Skill` row says it, the built-in skill stays as it is and the command still succeeds.
 
-**Solution:**
+**Solution:** Check your connection, then run `skillshare upgrade` again.
+
+Versions up to v0.39.0 add `(rate limited)` and exit without an error. They ask GitHub's API, which answers a network only 60 times an hour without a token. Use a token for this one upgrade, or run the install script again, which has no such limit:
+
 ```bash
-# Option 1: Set a GitHub token (recommended)
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# Option 1: use a GitHub token (no scopes needed)
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# Option 2: Force upgrade
-skillshare upgrade --cli --force
+# Option 2: run the install script; it installs to ~/.local/bin unless INSTALL_DIR names another folder
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-Create a token at: https://github.com/settings/tokens (no scopes needed for public repos)
+```powershell
+# Option 2 on Windows (PowerShell)
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 

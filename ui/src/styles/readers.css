@@ -1,0 +1,336 @@
+@layer components {
+  /* Who reads a shared AGENTS.md: the line on the page, the list to tick, and what one file holds. */
+  .ss-reads {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    min-height: 60px;
+    padding: 9px 16px;
+  }
+  .ss-reads.warn {
+    min-height: 48px;
+    padding-block: 8px;
+    border-top: var(--sep);
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 13px;
+  }
+
+  .ss-reader-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding-inline: 14px 10px;
+    border-radius: var(--r-in);
+    transition: background-color 0.15s ease;
+  }
+  .ss-reader-row.on {
+    background: var(--sunken);
+  }
+  /* The whole row ticks it, the room for the picture too; what has a use of its own lies on top. */
+  .ss-reader-row > label.who::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .ss-reader-row > label.who ~ * {
+    position: relative;
+    z-index: 1;
+  }
+  /* What it says can be cut off; hovering it shows all. */
+  .ss-reader-row > label.who [title] {
+    position: relative;
+    z-index: 1;
+  }
+  .ss-reader-row > .end {
+    pointer-events: none;
+  }
+  .ss-reader-row > .end > button {
+    pointer-events: auto;
+  }
+  .ss-reader-row > label.who {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    min-height: 46px;
+    cursor: pointer;
+  }
+  .ss-reader-row .dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--surface);
+    border-radius: 99px;
+    background: var(--warn);
+  }
+  /* A picture and the button for more take turns in the same room, so a tick moves nothing. */
+  .ss-reader-row > .end {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 84px;
+    height: 36px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-reader-row .more {
+      opacity: 0;
+    }
+    .ss-reader-row:hover .more,
+    .ss-reader-row .more:focus-visible {
+      opacity: 1;
+    }
+  }
+
+  /* A small file. What is written into it slides in from the side, and its own lines make room. */
+  .ss-mini-file {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+    border-radius: var(--r-tag);
+    opacity: 0;
+    transition:
+      opacity 0.16s ease,
+      visibility 0.16s;
+  }
+  .ss-mini-file.show {
+    visibility: visible;
+    opacity: 1;
+  }
+  .ss-mini-file > span {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border: 1px solid var(--ink-3);
+    border-radius: var(--r-tag);
+    background: var(--surface);
+    transition: opacity 0.2s ease 0.12s;
+  }
+  .ss-mini-file > .none {
+    border-style: dashed;
+    background: none;
+    opacity: 0;
+  }
+  .ss-mini-file.gone > .none {
+    opacity: 1;
+  }
+  .ss-mini-file.gone > .page {
+    opacity: 0;
+  }
+  .ss-mini-file .blk {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1px 7px;
+    background: var(--c-extra-bg);
+    color: var(--ink);
+    font: 600 10.5px/14px var(--fm);
+    text-align: left;
+    white-space: nowrap;
+    transition: transform 0.32s cubic-bezier(0.77, 0, 0.175, 1) 0.12s;
+  }
+  .ss-mini-file .blk > i,
+  .ss-leaf > i,
+  .ss-way .pic i {
+    display: block;
+    height: 2px;
+    margin-top: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-extra) 40%, transparent);
+  }
+  .ss-mini-file .own,
+  .ss-way .pic .own {
+    background: var(--surface);
+  }
+  .ss-mini-file .own > i,
+  .ss-leaf > i,
+  .ss-way .pic .own i {
+    background: color-mix(in srgb, var(--ink-3) 45%, transparent);
+  }
+  .ss-mini-file .blk.out {
+    transform: translateX(-101%);
+  }
+  .ss-mini-file .blk.out.right {
+    transform: translateX(101%);
+  }
+  .ss-mini-file .blk.low {
+    transform: translateY(16px);
+  }
+  .ss-mini-file .blk.down {
+    transform: translateY(36px);
+  }
+  .ss-mini-file .blk.over {
+    z-index: 3;
+  }
+
+  /* One choice. Its radio says that it is picked; the quiet ground only ties it together. */
+  .ss-way {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: var(--r-inner);
+    text-align: start;
+    transition: background-color 0.15s ease;
+  }
+  .ss-way[aria-checked='true'] {
+    background: var(--sunken);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ss-way:not([aria-checked='true']):hover {
+      background: color-mix(in srgb, var(--sunken) 50%, transparent);
+    }
+  }
+  .ss-way:is(button):active {
+    transform: scale(0.99);
+  }
+  .ss-way:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .ss-way .pic {
+    display: flex;
+    height: 66px;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-tag);
+    background: var(--surface);
+    color: var(--ink);
+    font: 600 11.5px/15px var(--fm);
+  }
+  .ss-way .pic > span {
+    padding: 3px 9px 7px;
+    overflow: hidden;
+    background: var(--c-extra-bg);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ss-way .pic > .rest {
+    flex: 1;
+  }
+  .ss-way .pic i {
+    height: 3px;
+    margin-top: 5px;
+  }
+
+  /* Two small files and a new line: where it turns up, and when. */
+  .ss-pass {
+    --out: cubic-bezier(0.23, 1, 0.32, 1);
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 270px;
+    height: 58px;
+  }
+  .ss-leaf {
+    flex: 0 1 96px;
+    min-width: 0;
+    height: 58px;
+    padding: 5px 8px;
+    overflow: hidden;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-tag);
+    background: var(--surface);
+  }
+  .ss-leaf > b {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 20px;
+    overflow: hidden;
+    color: var(--ink);
+    font: 600 11.5px/1 var(--fm);
+    white-space: nowrap;
+  }
+  .ss-leaf > i {
+    height: 3px;
+    margin-top: 5px;
+  }
+  .ss-leaf > i.new {
+    background: var(--c-extra);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .ss-leaf > i.new.on {
+    transform: none;
+    transition: transform 0.28s var(--out);
+  }
+  .ss-pass > .rail {
+    flex: 1;
+    min-width: 8px;
+    border-top: 2px solid color-mix(in srgb, var(--ink-3) 55%, transparent);
+  }
+  .ss-pass > .rail.copy {
+    border-top-style: dashed;
+  }
+  .ss-pass > .go {
+    flex: none;
+    padding: 0 8px;
+    border: 1px solid var(--line-2);
+    border-radius: 99px;
+    color: var(--ink-2);
+    font: 500 11px/20px var(--f);
+    transition: transform 0.16s var(--out);
+  }
+  .ss-pass > .go.down {
+    transform: scale(0.9);
+  }
+
+  /* The file itself: its path, then each stretch of it in the order it has. */
+  .ss-whose {
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-inner);
+  }
+  .ss-whose > header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: var(--sunken);
+    color: var(--ink-2);
+    font: 400 12.5px/1.5 var(--fm);
+  }
+  .ss-whose > section {
+    padding: 10px 16px 14px;
+    border-top: 1px solid var(--line-2);
+    background: var(--surface);
+  }
+  .ss-whose > section.shared {
+    background: color-mix(in srgb, var(--c-extra-bg) 60%, var(--surface));
+  }
+  .ss-whose h4 {
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .ss-whose .shared h4 {
+    color: var(--ink);
+  }
+  .ss-whose pre {
+    margin-top: 6px;
+    color: var(--ink);
+    font: 400 12.5px/1.7 var(--fm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-mini-file .blk,
+    .ss-mini-file > span,
+    .ss-leaf > i.new.on,
+    .ss-pass > .go {
+      transition: none;
+    }
+  }
+}

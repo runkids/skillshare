@@ -11,7 +11,7 @@ description: |
   noninteractive automation, and guidance for the terminal UI.
 argument-hint: "memory <request> | [command] [target] [--json] [--dry-run] [-p|-g]"
 metadata:
-  version: v0.38.10
+  version: v0.39.1
 ---
 
 # Skillshare CLI

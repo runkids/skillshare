@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -338,31 +339,21 @@ func entryNames(entries []config.ProjectTargetEntry) []string {
 // only reads the disk and prints nothing.
 func detectProjectCLIDirectories(root string) []detectedProjectTarget {
 	grouped := config.GroupedProjectTargets()
+	matches := config.DetectProjectTargets(root, grouped)
 
 	var detected []detectedProjectTarget
 	for _, g := range grouped {
-		relPath := filepath.FromSlash(g.Path)
-		fullPath := filepath.Join(root, relPath)
-
 		entry := detectedProjectTarget{
 			name:    g.Name,
-			path:    relPath,
+			path:    filepath.FromSlash(g.Path),
 			members: g.Members,
 		}
 
-		if info, err := os.Stat(fullPath); err == nil && info.IsDir() {
-			entry.exists = true
+		match := matches[g.Name]
+		entry.exists = match.SkillsDirExists
+		entry.parentExists = match.Found && !entry.exists
+		if entry.found() {
 			detected = append(detected, entry)
-			continue
-		}
-
-		parentRel := filepath.Dir(relPath)
-		if parentRel != "." {
-			parentPath := filepath.Join(root, parentRel)
-			if _, err := os.Stat(parentPath); err == nil {
-				entry.parentExists = true
-				detected = append(detected, entry)
-			}
 		}
 	}
 
@@ -453,7 +444,9 @@ func reinitProjectWithDiscover(root string, opts projectInitOptions) error {
 	// Filter out targets whose path is already covered
 	var newTargets []detectedProjectTarget
 	for _, d := range detected {
-		if !existingPaths[filepath.FromSlash(d.path)] {
+		key := cfg.ResolveTargetKey(d.name) // a tool saved under its old name can have another path
+		configured := slices.ContainsFunc(cfg.Targets, func(t config.ProjectTargetEntry) bool { return t.Name == key })
+		if !configured && !existingPaths[filepath.FromSlash(d.path)] {
 			newTargets = append(newTargets, d)
 		}
 	}

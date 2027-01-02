@@ -42,9 +42,9 @@ Next
 
 不明确的代理变体会显示为带有诊断信息的 `(skill selection)` 跳过行。请使用 `include`/`exclude` 或源目录中的目标覆盖来选择所需变体。这些行解释跳过选择的原因，不是 sync 可以应用的更改。
 
-`(empty source folder)` 跳过行会指出一个里面什么都没有的 Source 文件夹，以及其中有多少 Skill、Agent 或 extras 文件被 `sync` 保留在 Target 中，例如因为该文件夹所在的硬盘没有连接。参见[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)。`(unreadable source folder)` 行则针对无法读取的文件夹（例如因为权限）给出同样的信息。
+`(empty source folder)` 跳过行会指出一个里面什么都没有的 Source 文件夹，以及其中有多少 Skill、Agent 或 extras 文件被 `sync` 保留在 Target 中，例如因为该文件夹所在的硬盘没有连接。参见[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)。`(unreadable source folder)` 行则针对无法读取的文件夹（例如因为权限）给出同样的信息。`(missing source folder)` 行会指出 extras 副本所来自、但已不存在的文件夹，例如项目移动之后：`sync extras --force` 会移除这些副本。
 
-`(agent extension)` 跳过行表示无法加载该 Target 的 Agent [extension](./extras.md#extension-transforms)，例如它的文件夹已被删除。在能够加载之前，这些 Agent 的 `sync` 会失败，因此不会列出它们的更改。由 extension 转换的 Agent 以转换后的文件名列出。使用 `--json` 时，`source` 是原始文件名。
+`(agent extension)` 跳过行表示无法加载该 Target 的 Agent [extension](./extras.md#extension-transforms)，例如它的文件夹已被删除。在能够加载之前，这些 Agent 的 `sync` 会失败，因此不会列出它们的更改。由 extension 转换的 Agent 以转换后的文件名列出。使用 `--json` 时，`source` 为转换后的 Agent 的原始文件名，或在嵌套 Skill 的源相对路径与目标名称不同时为其源相对路径。
 
 ## 交互式 TUI
 

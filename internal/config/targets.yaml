@@ -1,5 +1,7 @@
 targets:
   - name: adal
+    # Source: https://registry.npmjs.org/@sylphai/adal-cli/latest (checked 2027-01-01)
+    command: adal
     skills:
       global: "~/.adal/skills"
       project: ".adal/skills"
@@ -18,6 +20,8 @@ targets:
       reader: "Codex"
       others: "Other Agents that scan this folder apply their own limits, if they document one"
   - name: amp
+    # Source: https://registry.npmjs.org/@ampcode/cli/latest (checked 2027-01-01)
+    command: amp
     skills:
       global: "~/.config/agents/skills"
       project: ".agents/skills"
@@ -43,6 +47,8 @@ targets:
       shared: true
       overflow: "drops the largest entries and keeps their names"
   - name: antigravity-cli
+    # Source: https://antigravity.google/docs/cli-getting-started (checked 2027-01-01)
+    command: agy
     skills:
       global: "~/.gemini/antigravity-cli/skills"
       project: ".agents/skills"
@@ -61,6 +67,8 @@ targets:
       global: "~/.astrbot/data/skills"
       project: "data/skills"
   - name: augment
+    # Source: https://docs.augmentcode.com/cli/reference.md (checked 2027-01-01)
+    command: auggie
     skills:
       global: "~/.augment/skills"
       project: ".augment/skills"
@@ -68,6 +76,8 @@ targets:
       global: "~/.augment/agents"
       project: ".augment/agents"
   - name: autohand-code
+    # Source: https://docs.autohand.ai/working-with-autohand-code/configuration (checked 2027-01-01)
+    command: autohand
     skills:
       global: "~/.autohand/skills"
       project: ".autohand/skills"
@@ -80,10 +90,14 @@ targets:
     instructions:
       project: "AGENTS.md"
   - name: bob
+    # Source: https://bob.ibm.com/docs/shell/getting-started/start-bobshell-interactive (checked 2027-01-01)
+    command: bob chat
     skills:
       global: "~/.bob/skills"
       project: ".bob/skills"
   - name: claude
+    # Source: https://code.claude.com/docs/en/cli-reference (checked 2027-01-01)
+    command: claude
     config_dir: "~/.claude"
     skills:
       global: "~/.claude/skills"
@@ -128,6 +142,8 @@ targets:
   # Source: discover_skill_roots in rust/crates/commands/src/lib.rs
   # https://github.com/ultraworkers/claw-code/blob/0492eb3aa54312eab5ca338b5e7a5d554f86a648/rust/crates/commands/src/lib.rs#L3607-L3757
   - name: claw
+    # Source: https://github.com/ultraworkers/claw-code (USAGE.md) (checked 2027-01-01)
+    command: claw
     skills:
       global: "~/.claw/skills"
       project: ".claw/skills"
@@ -140,11 +156,15 @@ targets:
     aliases: [claw-code]
     one_skill_per_name: true
   - name: codearts
+    # Source: https://support.huaweicloud.com/intl/en-us/qs-codeartsagent/codeartsagent_qs_0004.html (checked 2027-01-01)
+    command: codearts
     skills:
       global: "~/.codeartsdoer/skills"
       project: ".codeartsdoer/skills"
     aliases: [codearts-agent]
   - name: cline
+    # Source: https://github.com/cline/cline (docs/getting-started/config.mdx) (checked 2027-01-01)
+    command: cline
     skills:
       global: "~/.cline/skills"
       project: ".cline/skills"
@@ -159,6 +179,8 @@ targets:
         global: "~/Documents/Cline/Rules"
         project: ".clinerules"
   - name: codebuddy
+    # Source: https://registry.npmjs.org/@tencent-ai/codebuddy-code/latest (checked 2027-01-01)
+    command: codebuddy
     skills:
       global: "~/.codebuddy/skills"
       project: ".codebuddy/skills"
@@ -176,11 +198,19 @@ targets:
       project: ".codestudio/skills"
     aliases: [code-studio]
   - name: comate
+    # Source: https://registry.npmjs.org/@comate%2Fcomatecli (checked 2027-01-01)
+    command: comatecli
     skills:
       global: "~/.comate/skills"
       project: ".comate/skills"
   - name: codex
+    # Source: https://github.com/openai/codex (README.md) (checked 2027-01-01)
+    command: codex
     detect: "~/.codex"
+    # A project's .codex/ (config.toml, hooks.json) marks Codex, not Xcode's
+    # assistant, which shares the folder name. In a project, Codex reads the
+    # shared .agents/skills, so the group it belongs to is offered as universal.
+    project_detect: [".codex"]
     config_dir: "~/.codex"
     skills:
       global: "~/.agents/skills"
@@ -207,6 +237,8 @@ targets:
       overflow: "shortens descriptions, then omits skills with a warning"
       setting: {file: "config.toml", key: "skills.max_context_tokens", unit: tokens, max: 10000}
   - name: commandcode
+    # Source: https://commandcode.ai/docs/quickstart, whose short name "cmd" is the Windows shell (checked 2027-01-01)
+    command: command-code
     skills:
       global: "~/.commandcode/skills"
       project: ".commandcode/skills"
@@ -218,14 +250,23 @@ targets:
       import: true
     aliases: [command-code]
   - name: continue
+    # Source: https://docs.continue.dev/cli/quickstart (checked 2027-01-01)
+    command: cn
     skills:
       global: "~/.continue/skills"
       project: ".continue/skills"
   - name: cortex
+    # Source: https://docs.snowflake.com/en/user-guide/cortex-code/settings (checked 2027-01-01)
+    command: cortex
     skills:
       global: "~/.snowflake/cortex/skills"
       project: ".cortex/skills"
   - name: copilot
+    # Most repositories have .github/ for workflows, so its presence says
+    # nothing about Copilot. Only files Copilot reads mark a Copilot project.
+    project_detect: [".github/copilot-instructions.md", ".github/instructions", ".github/agents", ".github/hooks", ".github/mcp.json"]
+    # Source: https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli (checked 2027-01-01)
+    command: copilot
     skills:
       global: "~/.copilot/skills"
       project: ".github/skills"
@@ -256,6 +297,8 @@ targets:
   # Crow scans hidden project skills folders up to the Git root, then ~/.agents/skills.
   # https://github.com/crow-cli/crow-cli/blob/938da81a230e567f60f491b09cc4df7858c309a0/src/crow_cli/agent/prompt.py#L235-L263
   - name: crow
+    # Source: https://github.com/crow-cli/crow-cli (README.md) (checked 2027-01-01)
+    command: crow-cli run -i
     detect: "~/.agents/crow"
     skills:
       global: "~/.agents/skills"
@@ -266,6 +309,8 @@ targets:
       same_as: universal
     aliases: [crow-cli]
   - name: crush
+    # Source: https://crush.charm.land/reference/cli (checked 2027-01-01)
+    command: crush
     skills:
       global: "~/.config/crush/skills"
       project: ".crush/skills"
@@ -283,6 +328,8 @@ targets:
     skills:
       project: ".cuga/skills"
   - name: cursor
+    # Source: https://cursor.com/install, which also installs it as "agent", a name other tools use (checked 2027-01-01)
+    command: cursor-agent
     skills:
       global: "~/.cursor/skills"
       project: ".agents/skills"
@@ -298,6 +345,8 @@ targets:
     instructions:
       project: "AGENTS.md"
   - name: deepagents
+    # Source: https://docs.langchain.com/oss/deepagents/code/overview.md (checked 2027-01-01)
+    command: dcode
     skills:
       global: "~/.deepagents/agent/skills"
       project: ".deepagents/skills"
@@ -314,6 +363,8 @@ targets:
     also_scans:
       - {global: "~/.agents/skills", project: ".agents/skills"}
   - name: devin
+    # Source: https://docs.devin.ai/cli (checked 2027-01-01)
+    command: devin
     skills:
       global: "~/.config/devin/skills"
       project: ".devin/skills"
@@ -322,10 +373,14 @@ targets:
       project: "AGENTS.md"
     aliases: [devin-terminal]
   - name: dexto
+    # Source: https://github.com/truffle-ai/dexto (README.md) (checked 2027-01-01)
+    command: dexto
     skills:
       global: "~/.agents/skills"
       project: ".agents/skills"
   - name: droid
+    # Source: https://docs.factory.com/droid-cli/quickstart (checked 2027-01-01)
+    command: droid
     skills:
       global: "~/.factory/skills"
       project: ".factory/skills"
@@ -353,6 +408,8 @@ targets:
       global: "~/.firebender/AGENTS.md"
       project: "AGENTS.md"
   - name: forgecode
+    # Source: https://github.com/tailcallhq/forgecode (README.md) (checked 2027-01-01)
+    command: forge
     skills:
       global: "~/.forge/skills"
       project: ".forge/skills"
@@ -363,6 +420,8 @@ targets:
       project: "AGENTS.md"
     aliases: [forge-code]
   - name: freebuff
+    # Source: https://github.com/CodebuffAI/freebuff (README.md) (checked 2027-01-01)
+    command: freebuff
     detect: "~/.config/manicode"
     skills:
       global: "~/.agents/skills"
@@ -376,6 +435,8 @@ targets:
       project: "AGENTS.md"
     aliases: [codebuff]
   - name: fx
+    # Source: https://github.com/vercel-labs/fx (README.md) (checked 2027-01-01)
+    command: fx
     skills:
       global: "~/.fx/skills"
       project: ".fx/skills"
@@ -391,6 +452,8 @@ targets:
       global: "~/.fx/AGENTS.md"
       project: "AGENTS.md"
   - name: gemini
+    # Source: https://github.com/google-gemini/gemini-cli (README.md) (checked 2027-01-01)
+    command: gemini
     skills:
       global: "~/.gemini/skills"
       project: ".gemini/skills"
@@ -402,12 +465,16 @@ targets:
       project: "GEMINI.md"
     aliases: [gemini-cli]
   - name: gitlab-duo
+    # Source: https://docs.gitlab.com/user/gitlab_duo_cli/set_up/ (checked 2027-01-01)
+    command: duo
     skills:
       global: "~/.gitlab/duo/skills"
       project: "skills"
     also_scans:
       - {global: "~/.agents/skills"}
   - name: goose
+    # Source: https://goose-docs.ai/docs/quickstart/ (checked 2027-01-01)
+    command: goose session
     detect: "~/.config/goose"
     skills:
       global: "~/.agents/skills"
@@ -421,6 +488,8 @@ targets:
       global: "~/.config/goose/.goosehints"
       project: "AGENTS.md"
   - name: grok
+    # Source: https://docs.grok.com/build/overview (checked 2027-01-01)
+    command: grok
     skills:
       global: "~/.grok/skills"
       project: ".grok/skills"
@@ -434,6 +503,8 @@ targets:
         project: ".grok/rules"
     aliases: [xai, grok-cli]
   - name: hermes
+    # Source: https://github.com/NousResearch/hermes-agent (README.md) (checked 2027-01-01)
+    command: hermes
     skills:
       global: "~/.hermes/skills"
       project: ".hermes/skills"
@@ -445,6 +516,8 @@ targets:
       - {project: ".agents/skills"}
     aliases: [hermes-agent]
   - name: iflow
+    # Source: https://github.com/iflow-ai/iflow-cli (README.md) (checked 2027-01-01)
+    command: iflow
     skills:
       global: "~/.iflow/skills"
       project: ".iflow/skills"
@@ -454,6 +527,8 @@ targets:
       import: true
     aliases: [iflow-cli]
   - name: jazz
+    # Source: https://github.com/lvndry/jazz (README.md) (checked 2027-01-01)
+    command: jazz
     skills:
       global: "~/.jazz/skills"
       project: "skills"
@@ -466,6 +541,8 @@ targets:
   # Source: Skill::load_global and load_project_local_dirs in crates/jcode-base/src/skill.rs
   # https://github.com/1jehuang/jcode/blob/e99a913294fe7cf837e36f50bf7955163afde814/crates/jcode-base/src/skill.rs#L271-L362
   - name: jcode
+    # Source: https://github.com/1jehuang/jcode (README.md) (checked 2027-01-01)
+    command: jcode
     skills:
       global: "~/.jcode/skills"
       project: ".jcode/skills"
@@ -475,6 +552,8 @@ targets:
     # JCode keys skills by name; a later same-named skill shadows the earlier one.
     one_skill_per_name: true
   - name: junie
+    # Source: https://junie.jetbrains.com/docs/junie-cli.html (checked 2027-01-01)
+    command: junie
     skills:
       global: "~/.junie/skills"
       project: ".junie/skills"
@@ -485,6 +564,8 @@ targets:
       global: "~/.junie/AGENTS.md"
       project: "AGENTS.md"
   - name: kilocode
+    # Source: https://www.npmjs.com/package/@kilocode/cli (readme, checked 2027-01-01)
+    command: kilo
     skills:
       global: "~/.kilo/skills"
       project: ".kilo/skills"
@@ -495,6 +576,8 @@ targets:
       project: "AGENTS.md"
     aliases: [kilo]
   - name: kimchi
+    # Source: https://docs.kimchi.dev/docs/kimchi-cli (checked 2027-01-01)
+    command: kimchi
     skills:
       global: "~/.config/kimchi/harness/skills"
       project: ".kimchi/skills"
@@ -518,6 +601,8 @@ targets:
       project: "AGENTS.md"
     aliases: [kimi-cli]
   - name: kimi-code
+    # Source: https://moonshotai.github.io/kimi-code/en/configuration/env-vars.html (checked 2027-01-01)
+    command: kimi
     skills:
       global: "~/.kimi-code/skills"
       project: ".kimi-code/skills"
@@ -527,6 +612,8 @@ targets:
       global: "~/.kimi-code/AGENTS.md"
       project: "AGENTS.md"
   - name: kiro
+    # Source: https://kiro.dev/docs/reference/cli-commands/ (checked 2027-01-01)
+    command: kiro-cli
     skills:
       global: "~/.kiro/skills"
       project: ".kiro/skills"
@@ -535,12 +622,16 @@ targets:
       project: "AGENTS.md"
     aliases: [kiro-cli]
   - name: kode
+    # Source: https://github.com/shareAI-lab/Kode-CLI (README.md) (checked 2027-01-01)
+    command: kode
     skills:
       global: "~/.kode/skills"
       project: ".kode/skills"
     also_scans:
       - {project: ".claude/skills"}
   - name: letta
+    # Source: https://registry.npmjs.org/@letta-ai/letta-code/latest (checked 2027-01-01)
+    command: letta
     skills:
       global: "~/.letta/skills"
       project: ".skills"
@@ -553,6 +644,8 @@ targets:
       global: "~/.mcpjam/skills"
       project: ".mcpjam/skills"
   - name: minimax-code
+    # Source: https://github.com/MiniMax-AI/minimax-code (README.md) (checked 2027-01-01)
+    command: mcode
     skills:
       global: "~/.minimax/skills"
       project: ".minimax/skills"
@@ -569,6 +662,8 @@ targets:
   # Project skills live only in the shared .agents/skills. config_dir is what Muse reads
   # as $XDG_CONFIG_HOME/muse; Muse has no variable of its own.
   - name: muse
+    # Source: https://dev.meta.ai/docs/muse-code/configuration (checked 2027-01-01)
+    command: muse
     config_dir: "~/.config/muse"
     skills:
       global: "~/.config/muse/skills"
@@ -584,15 +679,15 @@ targets:
       - {global: "~/.codex/skills", project: ".codex/skills"}
     instructions:
       project: "AGENTS.md"
-  - name: mux
-    skills:
-      global: "~/.mux/skills"
-      project: ".mux/skills"
   - name: neovate
+    # Source: https://github.com/neovateai/neovate-code (README.md) (checked 2027-01-01)
+    command: neovate
     skills:
       global: "~/.neovate/skills"
       project: ".neovate/skills"
   - name: omp
+    # Source: https://github.com/can1357/oh-my-pi (README.md) (checked 2027-01-01)
+    command: omp
     detect: "~/.omp"
     config_dir: "~/.omp/agent"
     skills:
@@ -620,12 +715,16 @@ targets:
     instructions:
       project: "AGENTS.md"
   - name: openclaw
+    # Source: https://docs.openclaw.ai/cli/tui.md (checked 2027-01-01)
+    command: openclaw tui
     skills:
       global: "~/.openclaw/skills"
       project: "skills"
     also_scans:
       - {global: "~/.agents/skills", project: ".agents/skills"}
   - name: opencode
+    # Source: https://github.com/anomalyco/opencode (README.md) (checked 2027-01-01)
+    command: opencode
     config_dir: "~/.config/opencode"
     skills:
       global: "~/.config/opencode/skills"
@@ -647,6 +746,8 @@ targets:
       global: "~/.config/opencode/AGENTS.md"
       project: "AGENTS.md"
   - name: openhands
+    # Source: https://github.com/OpenHands/OpenHands-CLI (README.md) (checked 2027-01-01)
+    command: openhands
     detect: "~/.openhands"
     skills:
       global: "~/.agents/skills"
@@ -654,6 +755,8 @@ targets:
     also_scans:
       - {global: "~/.openhands/skills", project: ".openhands/skills"}
   - name: pi
+    # Source: https://github.com/earendil-works/pi (packages/coding-agent) (checked 2027-01-01)
+    command: pi
     detect: "~/.pi/agent"
     config_dir: "~/.pi/agent"
     skills:
@@ -685,6 +788,8 @@ targets:
       global: "~/.pochi/README.pochi.md"
       project: "AGENTS.md"
   - name: posit-assistant
+    # Source: https://assistant.posit.co/docs/reference/tui (checked 2027-01-01)
+    command: pa
     skills:
       global: "~/.posit/assistant/skills"
       project: ".posit/assistant/skills"
@@ -699,6 +804,8 @@ targets:
       project: ".agents/skills"
     aliases: [purecode-ai]
   - name: qoder
+    # Source: https://registry.npmjs.org/@qoder-ai/qodercli/latest (checked 2027-01-01)
+    command: qodercli
     skills:
       global: "~/.qoder/skills"
       project: ".qoder/skills"
@@ -710,6 +817,8 @@ targets:
         global: "~/.qoder/rules"
         project: ".qoder/rules"
   - name: qoder-cn
+    # Source: https://registry.npmjs.org/@qodercn-ai/qoderclicn/latest (checked 2027-01-01)
+    command: qoderclicn
     skills:
       global: "~/.qoder-cn/skills"
       project: ".qoder/skills"
@@ -717,6 +826,8 @@ targets:
       global: "~/.qoder-cn/AGENTS.md"
       project: "AGENTS.md"
   - name: qwen
+    # Source: https://github.com/QwenLM/qwen-code (README.md) (checked 2027-01-01)
+    command: qwen
     skills:
       global: "~/.qwen/skills"
       project: ".qwen/skills"
@@ -732,6 +843,8 @@ targets:
       overflow: "cuts descriptions to their first line"
     aliases: [qwen-code]
   - name: reasonix
+    # Source: https://github.com/esengine/DeepSeek-Reasonix (docs/CONFIG_PATHS.md) (checked 2027-01-01)
+    command: reasonix
     skills:
       global: "~/.reasonix/skills"
       project: ".reasonix/skills"
@@ -751,6 +864,8 @@ targets:
       global: "~/.roo/rules/AGENTS.md"
       project: "AGENTS.md"
   - name: rovodev
+    # Source: https://support.atlassian.com/rovo/docs/rovo-dev-cli-commands/ (checked 2027-01-01)
+    command: acli rovodev run
     skills:
       global: "~/.rovodev/skills"
       project: ".rovodev/skills"
@@ -759,6 +874,8 @@ targets:
       project: "AGENTS.md"
     aliases: [rovo-dev]
   - name: tabnine
+    # Source: https://docs.tabnine.com/main/getting-started/tabnine-cli/getting-started/quickstart (checked 2027-01-01)
+    command: tabnine
     skills:
       global: "~/.tabnine/agent/skills"
       project: ".tabnine/agent/skills"
@@ -772,6 +889,8 @@ targets:
       global: "~/.trae-cn/skills"
       project: ".trae/skills"
   - name: vibe
+    # Source: https://github.com/mistralai/mistral-vibe (README.md) (checked 2027-01-01)
+    command: vibe
     skills:
       global: "~/.vibe/skills"
       project: ".vibe/skills"
@@ -812,14 +931,32 @@ targets:
       global: "~/.workbuddy/skills"
       project: ".workbuddy/skills"
   - name: xcode-claude
+    # Xcode's assistants have no project folder of their own: .claude/ and
+    # .codex/ are Claude Code's and Codex's, so they never mark these targets.
+    project_detect: []
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills"
       project: ".claude/skills"
   - name: xcode-codex
+    project_detect: []
     skills:
       global: "~/Library/Developer/Xcode/CodingAssistant/codex/skills"
       project: ".codex/skills"
+  - name: xum
+    # Mux before 0.28.3. It moves ~/.mux to ~/.xum on its first start and
+    # still reads a project's .mux/skills; toolMove and LookupProjectTarget keep both working.
+    # Source: https://github.com/coder/xum (docs/reference/mux-compatibility.mdx,
+    # docs/agents/agent-skills.mdx) (checked 2027-01-01)
+    skills:
+      global: "~/.xum/skills"
+      project: ".xum/skills"
+    also_scans:
+      - {global: "~/.agents/skills", project: ".agents/skills"}
+      - {project: ".mux/skills"}
+    aliases: [mux]
   - name: zcode
+    # Source: https://github.com/zai-org/ZCode (README.md) (checked 2027-01-01)
+    command: zcode
     skills:
       global: "~/.zcode/skills"
       project: ".zcode/skills"

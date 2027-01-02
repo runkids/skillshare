@@ -57,18 +57,20 @@ git status --porcelain=v1 --branch --untracked-files=all`;
 // sh -c PROJECT <name> <folder>: prints the folder when skillshare treats it as a project.
 export const PROJECT = '[ -f "$1/.skillshare/config.yaml" ] || [ -f "$1/skillshare/config.yaml" ] && printf "%s" "$1"';
 
-// Through START_SCRIPT: DISCOVER <cwd> <source> <git url> <branch> <-g|-p>.
-// Keep a clone for audit, then ask the CLI for canonical names and repository-relative paths.
-export const DISCOVER = `${TEMP}
-GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 \${4:+-b "$4"} "$3" "$d/r" >/dev/null 2>"$d/err" || { tail -n 1 "$d/err" >&2; rm -rf "$d"; exit 1; }
-echo "@dir $d"
-cd "$1" 2>/dev/null || cd
-skillshare install "$2" --dry-run --json --kind skill "$5"`;
+// Through START_SCRIPT: DISCOVER <cwd> <source> <-g|-p>.
+// Ask the CLI for canonical names, repository-relative paths, and the resolved clone URL/branch.
+export const DISCOVER = `cd "$1" 2>/dev/null || cd
+skillshare install "$2" --dry-run --json --kind skill "$3"`;
 
-// Through START_SCRIPT: AUDIT <cwd> <temp folder> <-g|-p> <skill folders...>. One
-// "@@ <folder>" line, then that folder's `skillshare audit <path> --json`, per folder.
-export const AUDIT = `cd "$1" 2>/dev/null || cd; dir=$2; fl=$3; shift 3
-for p; do echo "@@ $p"; skillshare audit "$dir/r/$p" --json "$fl" 2>/dev/null; echo; done`;
+// Through START_SCRIPT: AUDIT <cwd> <git url> <branch> <-g|-p> <skill folders...>. Clones into a
+// temp folder (removed on exit), prints "@dir <folder>", then one "@@ <path>" line followed by
+// that folder's `skillshare audit <path> --json`, per folder.
+export const AUDIT = `${TEMP}
+trap 'rm -rf "$d"' EXIT
+GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 \${3:+-b "$3"} "$2" "$d/r" >/dev/null 2>"$d/err" || { tail -n 1 "$d/err" >&2; exit 1; }
+echo "@dir $d"
+cd "$1" 2>/dev/null || cd; fl=$4; shift 4
+for p; do echo "@@ $p"; skillshare audit "$d/r/$p" --json "$fl" 2>/dev/null; echo; done`;
 
 // sh -c PREVIEW <name> <repo> <files...>: each conflicting file as this computer committed it and
 // as the remote has it ("@@gone" when that side deleted it), capped at 2000 lines.
@@ -282,8 +284,9 @@ export function targetList(raw, scope = "all", items = []) {
 
 // A row Sync would act on: a waiting resource, or a hook notice with native changes.
 export const waitsForSync = (i) => (i.notice ? Boolean(i.pending) : i.state === "sync" || i.state === "missing");
-// A row that needs a person rather than a sync: a hook notice, or an extra whose source is gone.
-export const needsLook = (i) => Boolean(i.notice) || i.state === "broken";
+// A row that needs a person rather than a sync: a hook notice, an extra whose source is gone,
+// or a skill or agent whose upstream check failed.
+export const needsLook = (i) => Boolean(i.notice) || i.state === "broken" || i.state === "check_failed";
 
 // The scopes Sync runs in for the shown scope: every one with a waiting row or a waiting target
 // (a target can wait with no row left, as after an uninstall); with nothing waiting, the shown ones.
@@ -313,8 +316,8 @@ const andMore = (list) => (list.length <= 2 ? list.map((x) => x.name).join(" and
 
 // Overview's answer in two lines: { kind, headline, sub }, kind one of loading, failed, moving,
 // waiting, look, ok. pending: rows Sync would act on; lag: targets with something waiting;
-// broken: extras whose source is missing, which no sync fixes.
-export function overviewAnswer({ loading, failed, error, moving, reading = [], incomplete = false, pending = 0, lag = [], total = 0, targets = 0, broken = 0 }) {
+// broken: extras whose source is missing, which no sync fixes; checkFailed: skills/agents whose upstream check errored.
+export function overviewAnswer({ loading, failed, error, moving, reading = [], incomplete = false, pending = 0, lag = [], total = 0, targets = 0, broken = 0, checkFailed = 0 }) {
   if (loading) return { kind: "loading", headline: "Reading skillshare", sub: "one moment" };
   if (failed) return { kind: "failed", headline: "skillshare could not be read", sub: error ?? "" };
   if (moving) return { kind: "moving", headline: lag.length ? `Syncing ${plural(lag.length, "target")}` : "Syncing", sub: lag.length ? andMore(lag) : "every target" };
@@ -324,8 +327,27 @@ export function overviewAnswer({ loading, failed, error, moving, reading = [], i
     return { kind: "waiting", headline: lag.length ? `${plural(lag.length, "target")} need${lag.length === 1 ? "s" : ""} a sync` : `${plural(pending, "resource")} to sync`,
       sub: pending ? `${plural(pending, "resource")} waiting${lag.length ? ` for ${andMore(lag)}` : ""}` : `waiting on ${andMore(lag)}` };
   }
+  if (broken && checkFailed) {
+    return { kind: "look", headline: `${plural(broken + checkFailed, "resource")} need${broken + checkFailed === 1 ? "s" : ""} a look`,
+      sub: `${plural(broken, "extra")} missing source · ${plural(checkFailed, "source check")} failed` };
+  }
+  if (checkFailed) {
+    return { kind: "look", headline: `${plural(checkFailed, "source check")} failed`,
+      sub: "update status could not be checked" };
+  }
   if (broken) return { kind: "look", headline: `${plural(broken, "extra")} need${broken === 1 ? "s" : ""} a look`, sub: broken === 1 ? "its source is missing, so a sync can't fix it" : "their sources are missing, so a sync can't fix them" };
   return { kind: "ok", headline: "Everything is in sync", sub: `${plural(total, "resource")} · ${plural(targets, "target")}` };
+}
+
+// Unique sources whose update check failed: a tracked repo counts once regardless of how
+// many skills it holds, while standalone skills and agents count individually.
+export function failedCheckSources(items) {
+  const sources = new Set();
+  for (const i of items) {
+    if (i.state !== "check_failed") continue;
+    sources.add(i.repo ? `${i.scope}:${i.kind}:repo:${i.repo}` : i.key);
+  }
+  return sources.size;
 }
 
 // Loading/error state for the shown scopes. A kind's count is unknown until all its
@@ -373,17 +395,26 @@ export function buildItems(scope, raw) {
     const rel = String(s.relPath ?? s.name).replace(/\.md$/, "");
     const check = checks.get(`${kind}:${rel}`) ?? checks.get(`${kind}:${flat}`);
     const repo = s.repoName ? behind.get(s.repoName) : null;
-    // diff names an agent by its path; list by the name inside the file, which can differ.
-    const d = drift.get(`${kind}:${kind === "agents" ? rel.replaceAll("/", "__") : flat}`);
+    // diff names an agent by its path and a skill by its target name (or source path under standard naming);
+    // list names a skill by flat name and an agent by the name inside the file.
+    const d = drift.get(`${kind}:${rel}`) ?? drift.get(`${kind}:${kind === "agents" ? rel.replaceAll("/", "__") : flat}`);
     const item = {
       key: `${scope}:${kind}:${flat}`, kind, scope, name: flat, label: rel.split("/").pop(), rel, path: String(s.relPath ?? s.name),
       src: shortSource(check?.source ?? s.source) || (s.repoName ? `tracked repo ${s.repoName}` : rel.includes("/") ? rel : "local"),
       disabled: Boolean(s.disabled), version: check?.version ?? null, state: "ok", repo: s.repoName || null,
     };
+    const checkError = check?.status === "error" ? (check.message || "source check failed")
+      : repo?.status === "error" ? (repo.message || "source check failed")
+        : null;
     if (item.disabled) item.state = "off";
     else if (check?.status === "update_available" || repo?.status === "behind") {
       item.state = "update"; item.behind = repo?.behind ?? 0; item.update = repo ? repo.name : rel;
-    } else if (d) { item.state = d.action === "add" ? "missing" : "sync"; item.reason = d.reason; item.targets = d.targets; }
+    } else if (d) {
+      item.state = d.action === "add" ? "missing" : "sync"; item.reason = d.reason; item.targets = d.targets;
+      if (checkError) item.checkError = checkError;
+    } else if (checkError) {
+      item.state = "check_failed"; item.checkError = checkError; item.reason = checkError;
+    }
     items.push(item);
   }
 
@@ -556,8 +587,8 @@ export function rowState(item, showScope) {
   const pre = showScope ? `${item.scope} · ` : "";
   if (item.notice) return item.scope;
   if (item.doing) return `${pre}${item.doing}…`;
-  const state = { update: "update available", missing: "new", sync: "changed", unknown: "sync status unknown" }[item.state];
-  if (state) return pre + state;
+  const state = { update: "update available", missing: "new", sync: "changed", unknown: "sync status unknown", check_failed: "check failed" }[item.state];
+  if (state) return item.state === "check_failed" && item.reason ? `${pre}${state} · ${item.reason}` : pre + state;
   if (item.state === "off") return `${pre}disabled`;
   if (item.diagnostic) return `${pre}inactive on an agent`;
   if (item.kind === "mcp" || item.kind === "hooks") { const n = item.targets?.length ?? 0; return `${pre}${n} ${item.kind === "mcp" ? "target" : "agent"}${n === 1 ? "" : "s"}`; }
@@ -838,7 +869,7 @@ export function parseDiscover(text) {
   const lines = String(text ?? "").trim().split("\n");
   const dir = lines[0]?.startsWith("@dir ") ? lines.shift().slice(5) : null;
   const j = parseJSON(lines.join("\n"));
-  const fail = (error) => ({ dir, choices: [], error });
+  const fail = (error) => ({ dir, choices: [], cloneUrl: "", branch: "", error });
   if (j?.error) return fail(j.error);
   if (!Array.isArray(j?.planned)) return fail("Upgrade skillshare on this machine: this CLI does not provide an install plan.");
   const names = new Set();
@@ -848,7 +879,7 @@ export function parseDiscover(text) {
     if (names.has(key)) return fail(`Ambiguous install name: ${skill.name}. Use an explicit skill URL instead.`);
     names.add(key);
   }
-  return { dir, choices: j.planned, error: null };
+  return { dir, choices: j.planned, cloneUrl: j.clone_url || "", branch: j.branch || "", error: null };
 }
 
 const SEVERITY = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
@@ -856,10 +887,13 @@ const SEVERITY = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
 // AUDIT's output → whether the audit would stop the install, and the findings that stop it.
 // No readable result (an older CLI) is "unknown": install still audits on its own.
 export function parseAudit(text, dir) {
-  const prefix = dir ? `${dir}/r/` : null;
+  const raw = String(text ?? "");
+  const m = /^@dir ([^\n]+)\n/.exec(raw);
+  const root = dir || m?.[1] || null;
+  const prefix = root ? `${root}/r/` : null;
   const findings = [], blocked = [];
   let read = 0;
-  for (const part of String(text ?? "").split(/^@@ /m).slice(1)) {
+  for (const part of raw.split(/^@@ /m).slice(1)) {
     const nl = part.indexOf("\n");
     const folder = part.slice(0, nl).trim();
     const j = parseJSON(part.slice(nl + 1));

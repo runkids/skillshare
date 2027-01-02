@@ -68,9 +68,13 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 		if _, srcErr := os.Stat(sourceDir); err != nil && srcErr == nil {
 			return []diffItem{{Skill: "(agent extension)", Action: "kept", Reason: "extension unavailable: " + err.Error(), Kind: kindAgent}}
 		}
-		synced, orphans := sync.ExtensionOutputStatus(targetDir, spec, kept)
+		synced, orphans := sync.AgentExtensionDiff(targetDir, sourceDir, spec, kept)
 		for i, a := range agents {
 			if synced[i] {
+				continue
+			}
+			if name := sync.ApplyOutputExt(a.FlatName, spec.OutputExt); sync.FolderBlocksAgent(filepath.Join(targetDir, name)) {
+				items = append(items, diffItem{Skill: name, Source: a.FlatName, Action: "skip", Reason: sync.FolderBlocksReason, Kind: kindAgent})
 				continue
 			}
 			items = append(items, diffItem{
@@ -122,7 +126,13 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 	// Missing agents → link
 	for flatName, agent := range expected {
 		fileType, ok := existing[flatName]
-		if !ok {
+		targetPath := filepath.Join(targetDir, flatName)
+		if sync.FolderBlocksAgent(targetPath) {
+			items = append(items, diffItem{Skill: flatName, Action: "skip", Reason: sync.FolderBlocksReason, Kind: kindAgent})
+			continue
+		}
+		// What is there but not listed is an empty folder, which needs --force.
+		if _, err := os.Lstat(targetPath); !ok && err != nil {
 			items = append(items, diffItem{
 				Skill:  flatName,
 				Action: "link",
@@ -133,7 +143,6 @@ func computeAgentTargetDiff(targetName, targetDir, sourceDir, extensionsDir stri
 		}
 
 		// Exists — check if symlink points to correct source
-		targetPath := filepath.Join(targetDir, flatName)
 		if fileType&os.ModeSymlink != 0 || utils.IsSymlinkOrJunction(targetPath) {
 			if sync.KeepsAgentLink(targetPath, sourceDir, agent) {
 				items = append(items, diffItem{Skill: flatName, Action: "skip", Reason: sync.ForeignAgentLinkReason, Kind: kindAgent})

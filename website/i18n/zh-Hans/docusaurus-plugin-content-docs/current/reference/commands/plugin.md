@@ -175,6 +175,8 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 
 `unpack` 遵循 `-g` 和 `-p`；两者都不给时，若当前目录有 project config 就用 project 模式，否则用 global。每个解包后的 plugin 记录在该范围 `config.yaml` 的 `bundles:` 下（参见 [`bundles`](../targets/configuration.md#bundles)），它写入的内容则记录在本机的 state 目录中。
 
+当 skill 存放在项目内时，解包后的 skills 和 `.metadata.json` 会加入 `.gitignore`，因此 Git 看不到它们。项目内的本地 plugin 来源会以项目相对路径记录。使用 `--config local` 或本地 plugin 来源位于项目外时，只忽略元数据，可以提交 skill 文件。已经提交过的解包 skill 也会继续让 Git 看到。全新 clone 之后，运行 `skillshare plugin update --all -p` 即可恢复这些 skills，前提是能访问 plugin 的 source。`plugin remove` 或更改选择时保留下来的已编辑 skill 会变成本地 skill，Git 可以看到它。
+
 ### 日常命令 {#unpack-commands}
 
 | 命令 | 对已解包 plugin 的作用 |
@@ -182,7 +184,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 | `plugin list`、`plugin inspect NAME` | 列在 **Unpacked plugins (bundles)** 下，并附上它添加的 skills 和服务器；`--json` 有 `bundles` 键。若 plugin 同时以原生方式安装在 `plugins:` 下，会加上标记，因为 Agent 可能加载重复内容 |
 | `plugin check [NAME]` | 报告 `up_to_date`、`update_available`、`conflict` 或 `modified`，以及 upstream 的新增项目；不做任何更改。如有同名的原生 plugin，`NAME --target` 会检查原生 plugin |
 | `plugin update NAME` 或 `--all` | 重新读取 source、audit 并写入变更；接受 `--dry-run`、`--source-ref`、`--force`、`--accept-audit`、`--skip-audit`、`--yes`、`--audit-threshold`。`--all` 会连同原生 plugin 一起更新已解包的 plugin。如有同名的原生 plugin，`NAME --target` 会更新原生 plugin |
-| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的服务器和 `bundles:` 条目。你编辑过的 skill 或服务器会保留（变成你的；来自 git 或归档 source 的 skill 仍可从那里更新）；`--force` 会连它们一起移除。`--dry-run` 可预览。加上 `--target` 时只会移除原生 plugin 的绑定，保留同名的解包 plugin。 |
+| `plugin remove NAME` | 把 plugin 的 skills 移入 trash，移除它的服务器和 `bundles:` 条目。你编辑过的 skill 或服务器会保留（变成你的。在全局模式下，来自 git 或归档 source 的 skill 仍可从那里更新）；`--force` 会连它们一起移除。`--dry-run` 可预览。加上 `--target` 时只会移除原生 plugin 的绑定，保留同名的解包 plugin。 |
 | `sync`、`sync plugins` | `sync plugins` 只处理原生 plugin。要交付已解包的 skills 和服务器，请运行 `skillshare sync`（或 `sync --all`） |
 
 `skillshare update` 和 `skillshare check` 不会动已解包的 skills；在其中指定该 plugin 的名称会失败，并提示改用 `plugin update` 或 `plugin check`。dashboard 在 [Plugins 页面](./ui.md)管理它们。

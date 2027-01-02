@@ -1,10 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { RefreshCw, Search } from 'lucide-react';
+import { Info, RefreshCw, Search } from 'lucide-react';
 import { ApiError, api } from '../../api/client';
 import type { MemoryFinding, MemoryNote, MemoryRecallHit } from '../../api/memory';
+import { useAppContext } from '../../context/AppContext';
 import { useT } from '../../i18n';
+import { shortenHome } from '../../lib/paths';
 import { queryKeys, staleTimes } from '../../lib/queryKeys';
 import Button from '../Button';
 import ConfirmDialog from '../ConfirmDialog';
@@ -21,7 +23,7 @@ import MemoryBrowser from './MemoryBrowser';
 import MemoryGuidance from './MemoryGuidance';
 import MemoryHandoffs from './MemoryHandoffs';
 import MemoryRecall from './MemoryRecall';
-import { FirstMemory } from './MemoryTools';
+import MemoryTools, { FirstMemory } from './MemoryTools';
 import NoteFixDialog from './NoteFixDialog';
 import OrganizeDialog from './OrganizeDialog';
 import RecapDialog from './RecapDialog';
@@ -52,6 +54,7 @@ export default function MemoryNotes({
   setDialog: (dialog: MemoryDialog | null) => void;
 }) {
   const t = useT();
+  const { isProjectMode, projectRoot } = useAppContext();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -298,17 +301,29 @@ export default function MemoryNotes({
   );
   if (!data) return failed;
   const creating = dialog?.kind === 'create';
+  const scope = t(`memory.scope.${isProjectMode ? 'project' : 'global'}`, {
+    path: shortenHome(projectRoot ?? ''),
+  });
   const newerTitle = (note: MemoryNote) =>
     data.notes.find((other) => other.path === note.superseded_by)?.title ||
     note.superseded_by ||
     '';
 
   return (
-    <section className="@container flex flex-col gap-7" aria-label={t('memory.title')}>
+    <section className="@container flex flex-col gap-6" aria-label={t('memory.title')}>
       {/* The notes read before stay: one of them may have a draft in its editor. */}
       {failed}
-      {data.initialized && (
-        <MemoryGuidance onConnect={(preselect) => setDialog({ kind: 'connect', preselect })} />
+      {data.initialized ? (
+        <MemoryGuidance
+          scope={scope}
+          onTry={() => setDialog({ kind: 'trial' })}
+          onConnect={(preselect) => setDialog({ kind: 'connect', preselect })}
+        />
+      ) : (
+        <p className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-2">
+          <Info size={14} className="mt-1 shrink-0 text-ink-3" aria-hidden />
+          {scope}
+        </p>
       )}
       {!data.initialized && data.notes.length > 0 && (
         <div className="ss-note inf items-center">
@@ -323,10 +338,6 @@ export default function MemoryNotes({
           </Button>
         </div>
       )}
-      {data.initialized &&
-        data.notes.length > 0 &&
-        data.notes.every((note) => note.starter) &&
-        !query && <div className="ss-note inf">{t('memory.starterHint')}</div>}
       {notice && (
         <div role="status" className="ss-note warn">
           {notice}
@@ -340,76 +351,91 @@ export default function MemoryNotes({
       {data.notes.length === 0 && !held ? (
         <FirstMemory onInit={() => setDialog({ kind: 'connect' })} />
       ) : (
-        <MemoryBrowser
-          notes={data.notes}
-          index={data.index}
-          held={held}
-          root={data.root}
-          busy={busy}
-          findings={findings}
-          locate={locate}
-          arrived={arrived}
-          passage={passage}
-          onEdit={(path) => void editNote(path)}
-          onEditEnd={endEdit}
-          onDescribe={describe}
-          onSaved={(note) => {
-            setPassage(null);
-            keepContent(note);
-            void refresh();
-          }}
-          onDelete={setDeleting}
-          onArchive={(note) => {
-            setArchiving(note);
-            setReason('');
-          }}
-          onRestore={(note) => void setArchived(note)}
-          onMove={(note) => {
-            setMoving(note);
-            setNewPath(note.path);
-          }}
-          onFix={(item) => {
-            if ('code' in item && item.code === 'review_due')
-              setDialog({ kind: 'checks', initial: findingKey(item) });
-            else setFixing(item);
-          }}
-          search={
-            <div className="flex shrink-0 items-center gap-1.5">
-              <label className="ss-inp h-[34px] min-w-0 flex-1">
-                <Search size={15} className="shrink-0 text-ink-3" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t('memory.searchShort')}
-                  aria-label={t('memory.search')}
-                />
-              </label>
-              <IconButton
-                icon={
-                  // Half a turn per click: reading the disk is too quick for a spinner to be seen.
-                  <RefreshCw
-                    size={15}
-                    className="transition-[rotate] duration-[430ms] ease-[var(--spring)] motion-reduce:transition-none"
-                    style={{ rotate: `${refreshes * 180}deg` }}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="ss-h2">{t('memory.notes')}</h2>
+            <span className="min-w-0 flex-[1_1_200px] text-[12.5px] text-ink-3">
+              {data.initialized &&
+                data.notes.every((note) => note.starter) &&
+                t('memory.starterHint')}
+            </span>
+            {data.initialized && <MemoryTools onOpen={setDialog} />}
+          </div>
+          <MemoryBrowser
+            notes={data.notes}
+            index={data.index}
+            held={held}
+            root={data.root}
+            busy={busy}
+            findings={findings}
+            locate={locate}
+            arrived={arrived}
+            passage={passage}
+            onEdit={(path) => void editNote(path)}
+            onEditEnd={endEdit}
+            onDescribe={describe}
+            onSaved={(note) => {
+              setPassage(null);
+              keepContent(note);
+              void refresh();
+            }}
+            onDelete={setDeleting}
+            onArchive={(note) => {
+              setArchiving(note);
+              setReason('');
+            }}
+            onRestore={(note) => void setArchived(note)}
+            onMove={(note) => {
+              setMoving(note);
+              setNewPath(note.path);
+            }}
+            onFix={(item) => {
+              if ('code' in item && item.code === 'review_due')
+                setDialog({ kind: 'checks', initial: findingKey(item) });
+              else setFixing(item);
+            }}
+            search={
+              <div className="flex shrink-0 items-center gap-1.5">
+                <label className="ss-inp h-[34px] min-w-0 flex-1">
+                  <Search size={15} className="shrink-0 text-ink-3" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={t('memory.searchShort')}
+                    aria-label={t('memory.search')}
                   />
-                }
-                label={t('memory.refresh')}
-                title={t('memory.tool.refresh')}
-                onClick={() => {
-                  setRefreshes((n) => n + 1);
-                  void invalidate(queryClient, 'memoryRefreshed');
-                }}
-              />
-            </div>
-          }
-          results={
-            query ? (
-              <MemoryRecall query={query} notes={data.notes} onOpen={(hit) => void openHit(hit)} />
-            ) : undefined
-          }
-          onOpen={openNote}
-        />
+                </label>
+                <IconButton
+                  icon={
+                    // Half a turn per click: reading the disk is too quick for a spinner to be seen.
+                    <RefreshCw
+                      size={15}
+                      className="transition-[rotate] duration-[430ms] ease-[var(--spring)] motion-reduce:transition-none"
+                      style={{ rotate: `${refreshes * 180}deg` }}
+                    />
+                  }
+                  label={t('memory.refresh')}
+                  title={t('memory.tool.refresh')}
+                  onClick={() => {
+                    setRefreshes((n) => n + 1);
+                    void invalidate(queryClient, 'memoryRefreshed');
+                  }}
+                />
+              </div>
+            }
+            results={
+              query ? (
+                <MemoryRecall
+                  query={query}
+                  notes={data.notes}
+                  onOpen={(hit) => void openHit(hit)}
+                />
+              ) : undefined
+            }
+            onOpen={openNote}
+          />
+        </div>
       )}
       {!query && (
         <MemoryHandoffs id="memory-handoffs" draft={handoffDraft} setDraft={setHandoffDraft} />

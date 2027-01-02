@@ -18,6 +18,7 @@ import (
 	"skillshare/internal/instructions"
 	"skillshare/internal/memory"
 	syncpkg "skillshare/internal/sync"
+	"skillshare/internal/utils"
 )
 
 // Shared instruction files are single-file extras whose file is AGENTS.md (see
@@ -73,8 +74,9 @@ type sharedInstructionsTarget struct {
 	Import       bool                      `json:"import"`
 	NoImport     string                    `json:"no_import,omitempty"` // another tool that reads the file but not @import lines
 	Exists       bool                      `json:"exists"`
-	SameAs       string                    `json:"same_as,omitempty"`  // locked to this target: both read the same file
-	RiderOf      string                    `json:"rider_of,omitempty"` // not configured; reads this configured target's skills
+	SameAs       string                    `json:"same_as,omitempty"`    // locked to this target: both read the same file
+	RiderOf      string                    `json:"rider_of,omitempty"`   // not configured; reads this configured target's skills
+	RiderPath    string                    `json:"rider_path,omitempty"` // the skills folder of that target
 	MaxChars     int                       `json:"max_chars,omitempty"`
 	Assigned     []instructions.Assignment `json:"assigned"`
 }
@@ -112,6 +114,8 @@ func (s *Server) instructionTargets() []sharedInstructionsTarget {
 	for _, r := range s.instructionRiders() {
 		r.InstructionsTarget = s.withInstructionReaders(r.Name, r.InstructionsTarget, true)
 		t := sharedInstructionsTarget{Name: r.Name, Path: r.Path, Import: r.Import, NoImport: r.NoImport, MaxChars: r.MaxChars, RiderOf: r.Via}
+		via := s.cfg.Targets[r.Via]
+		t.RiderPath = utils.FoldHomePath(via.SkillsConfig().Path)
 		_, err := os.Stat(r.Path)
 		t.Exists = err == nil
 		t.Assigned = instructions.Assignments(instructions.Shared(s.cfg.Extras), r.Path, res)

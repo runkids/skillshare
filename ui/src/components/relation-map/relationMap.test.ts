@@ -2,13 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AvailableTarget, Extra, Skill, SyncMatrixEntry, Target } from '../../api/client';
 import {
   NO_DRAFT,
+  broughtBy,
   fate,
+  forSource,
   groupDests,
   readsOf,
   reposOf,
   needsPreview,
   relationMap,
   spread,
+  taken,
+  unevenSkills,
   withPreviews,
   type Dest,
   type MapInput,
@@ -177,6 +181,66 @@ describe('skills a tool reads from another target’s folder', () => {
   });
 });
 
+describe('unevenSkills', () => {
+  const names = ['shared', 'handoff', 'statusline', 'lost'];
+  const gets: Record<string, string[]> = {
+    universal: ['shared'],
+    claude: ['shared', 'handoff', 'statusline'],
+    codex: ['handoff'],
+  };
+  const map = build({
+    targets: [
+      target('universal'),
+      target('claude'),
+      target('codex', { skillsReadFrom: ['universal'] }),
+      target('opencode', { skillsReadFrom: ['universal'], skillsEnabled: false }),
+      target('cursor', { mode: 'symlink', skillsEnabled: false, skillsReadFrom: ['claude'] }),
+    ],
+    skills: names.map(skill),
+    matrix: Object.entries(gets).flatMap(([to, has]) =>
+      names.map((n) => entry(n, to, has.includes(n) ? 'synced' : 'excluded', n)),
+    ),
+  });
+  const told = (draft = NO_DRAFT) =>
+    unevenSkills(map, draft).map((u) => [u.item.key, u.only, u.who.map((d) => d.id)]);
+
+  it('names the fewer of those that have a skill and those that do not', () => {
+    expect(told()).toEqual([
+      ['lost', true, []],
+      ['statusline', true, ['claude', 'cursor']],
+      ['handoff', false, ['opencode', 'universal']],
+    ]);
+  });
+
+  it('follows the draft', () => {
+    const off = toggle(NO_DRAFT, map, [at(map, 'claude')], 'skill', 'shared', false);
+    expect(told(off)).toContainEqual(['shared', false, ['claude', 'cursor']]);
+  });
+
+  it('counts a project as one that has it when any of its tools does', () => {
+    const web = build({
+      targets: [
+        target('claude'),
+        target('web@claude', { project: '/w/web' }),
+        target('web@cursor', { project: '/w/web' }),
+      ],
+      skills: [skill('pdf'), skill('tdd')],
+      matrix: [
+        entry('pdf', 'claude'),
+        entry('pdf', 'web@claude'),
+        entry('pdf', 'web@cursor', 'excluded'),
+        entry('tdd', 'claude'),
+        entry('tdd', 'web@claude', 'excluded'),
+        entry('tdd', 'web@cursor', 'excluded'),
+      ],
+    });
+    const rows = unevenSkills(web, NO_DRAFT);
+    expect(rows.map((u) => [u.item.key, u.only, u.who.map((d) => d.id)])).toEqual([
+      ['tdd', true, ['claude']],
+    ]);
+  });
+});
+
 describe('relationMap', () => {
   it('keeps the underscore in a local skill name', () => {
     const map = build({ skills: [skill('_draft')], matrix: [] });
@@ -243,7 +307,7 @@ describe('relationMap', () => {
       targets: [target('cursor', { mode: 'symlink' })],
       matrix: [na],
     });
-    expect(spread(map, 'skill', 'pdf', NO_DRAFT)).toEqual({ to: 1, of: 1 });
+    expect(spread(map, 'skill', 'pdf', NO_DRAFT)).toMatchObject({ to: 1, of: 1 });
   });
 });
 
@@ -593,4 +657,61 @@ describe('reposOf', () => {
     });
     expect(reposOf(map)).toEqual([{ name: 'Team/kit', count: 3 }]);
   });
+});
+
+it('counts only the active source in the library, finder and target totals', () => {
+  const map = build({
+    skills: [
+      skill('pdf'),
+      skill('notes'),
+      { ...skill('remote'), type: 'github', source: 'https://github.com/team/kit' },
+      { ...skill('writer.md'), kind: 'agent' },
+      { ...skill('editor.md'), kind: 'agent', isInRepo: true, repoPath: '_team__kit' },
+    ],
+    extras: [extra('rules', [])],
+    matrix: [entry('pdf', 'claude'), entry('remote', 'claude')],
+  });
+  const local = forSource(map, 'local');
+  const installed = forSource(map, 'repos');
+  expect(broughtBy(map, 'local')).toBe(4);
+  expect(local.items.skill.map((i) => i.key)).toEqual(['notes', 'pdf']);
+  expect(local.items.agent.map((i) => i.key)).toEqual(['writer.md']);
+  expect(local.items.extra).toHaveLength(1);
+  expect(installed.items.skill.map((i) => i.key)).toEqual(['remote']);
+  expect(installed.items.agent.map((i) => i.key)).toEqual(['editor.md']);
+  expect(taken(local, map.dests[0], 'skill', NO_DRAFT).map((i) => i.key)).toEqual(['pdf']);
+  expect(unevenSkills(local, NO_DRAFT).some((row) => row.item.key === 'remote')).toBe(false);
+  expect(forSource(map).items.skill).toHaveLength(3);
+});
+
+it('keeps empty source categories empty and omits disabled resources', () => {
+  const map = build({
+    skills: [
+      { ...skill('remote'), type: 'github' },
+      { ...skill('writer.md'), kind: 'agent' },
+      { ...skill('hidden'), disabled: true },
+      { ...skill('hidden.md'), kind: 'agent', type: 'github', disabled: true },
+    ],
+    matrix: [],
+    mcp,
+  });
+  expect(forSource(map, 'local').items.skill).toEqual([]);
+  expect(forSource(map, 'repos').items.agent).toEqual([]);
+  expect(broughtBy(map, 'local')).toBe(1);
+  expect(broughtBy(map, 'repos')).toBe(1);
+  expect(broughtBy(map, 'config')).toBe(2);
+});
+
+it('scopes indirect reads to the source after target filters', () => {
+  const map = build({
+    targets: [
+      target('universal'),
+      target('codex', { skillsEnabled: false, skillsReadFrom: ['universal'] }),
+    ],
+    skills: [skill('pdf'), { ...skill('remote'), type: 'github' }],
+    matrix: [entry('pdf', 'universal'), entry('remote', 'universal', 'excluded', 'remote')],
+  });
+  const who = [at(map, 'codex')];
+  expect(readsOf(forSource(map, 'local'), who, NO_DRAFT)[0].items).toHaveLength(1);
+  expect(readsOf(forSource(map, 'repos'), who, NO_DRAFT)).toEqual([]);
 });

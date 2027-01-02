@@ -961,6 +961,24 @@ dashboard 會讀取目前範圍的 Agent 設定檔，以及 `mcp.projects` 底�
 若各 Agent 的伺服器版本不同，先匯入你要的那個。即使其他 Agent 仍有衝突，匯入也會
 接管該 Agent 的項目；之後再取代其餘的。
 
+## 查看 DeepSeek Harness 裡的 servers {#deepseek-harness}
+
+Skillshare 不會把 MCP servers 寫進 DeepSeek Harness，但 dashboard 可以顯示它自己的設定檔
+定義了哪些，讓你在重複新增之前先確認名稱。在全域模式的 MCP 頁面，從 **Agents** 清單點選
+**DeepSeek Harness**。有內容可以顯示時才會出現這一列。
+
+彈窗依 profile 列出每個 server 的名稱和傳輸方式。它會讀取每個 profile 的
+`~/.dsh/profiles/<name>/cordis.patch.yml`，以及所有 profile 共用、優先權更高的
+`~/.dsh/cordis.patch.yml`。設定 `DSH_HOME` 時會取代 `~/.dsh`。
+
+- **已停用**：server 被自己的設定檔停用。**被共用設定停用**：profile 裡的 server 被共用的設定檔停用或移除。
+- **不確定有沒有啟用**：開關是一段運算式，只有 DeepSeek Harness 能計算結果。
+- 設定檔格式有錯或沒有權限讀取時，會列出是哪個檔案，而不是它的 servers。
+
+這份清單不會是完整的：用套件或外掛加的 servers 不在這些檔案裡。找不到名稱，不代表
+DeepSeek Harness 沒有那個 server。Skillshare 只讀取這些檔案，不會執行 DeepSeek Harness，
+也不會顯示指令、URL、headers 或憑證。
+
 ## 透過 MCP 提供 skills {#serve-skills-over-mcp}
 
 ```bash

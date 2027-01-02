@@ -138,10 +138,7 @@ cd ~/.config/skillshare/skills
 git checkout -- deleted-skill/
 ```
 
-またはバックアップから復元してください。
-```bash
-skillshare restore claude
-```
+`skillshare restore` では戻りません。restore が書き込むのは Target のフォルダで source ではなく、バックアップには Sync された Skill へのリンクも含まれないためです。この削除から source を守れるのは Git だけです。[trash](/docs/reference/commands/trash) に残るのは skillshare 自身が削除したもの（`uninstall` や `update --prune` など）で、手動やリンク経由で削除したものは残りません。
 
 ### 誤って Skill をアンインストールしてしまった場合は？
 
@@ -333,10 +330,12 @@ skillshare uninstall <skill>      # 安全
 
 ### なぜアンダースコアのプレフィックスがあるのですか？
 
-`_` プレフィックスは Tracked リポジトリを識別します。
+Tracked リポジトリの名前は `_` で始まります。
 - 通常の Skill と区別しやすくする
 - 名前の衝突を防ぐ
 - 一覧表示で分かりやすく表示する
+
+自分で `_` を付けたフォルダーは、Git クローンでない限り通常のフォルダーのままです。
 
 ---
 

@@ -24,6 +24,28 @@ skillshare init --source ~/my-skills
 
 ---
 
+### `relative source folder in <config.yaml> (...)` {#relative-source-folder}
+
+**原因：** 全局 `config.yaml` 中有来源文件夹是相对路径。在不同文件夹运行 `skillshare` 时，它会指向不同的位置，甚至是另一个仓库的 `skills/`。v0.38.9 及更早版本的 `init --source ./skills` 会保存这种路径，agents 文件夹也是如此。在你改好之前，`sync`、`install` 等会用到来源文件夹的命令都会停止，dashboard 也无法启动。
+
+**解决方式：** 打开消息中指出的文件，把列出的每个路径改为绝对路径，或以 `~/` 开头的路径。原来的相对路径，是从当初运行 `init` 的文件夹算起。修改后运行 `skillshare sync`。
+
+使用 `symlink` 模式时，`sync` 可能仍会失败并显示 `too many levels of symbolic links`。请删除消息中指出的链接（例如 `~/.claude/skills`），再同步一次。
+
+```yaml
+# 错误：取决于当前所在的文件夹
+sources:
+  skills: ./skills
+  agents: agents
+
+# 正确
+sources:
+  skills: ~/dotfiles/skills
+  agents: ~/dotfiles/agents
+```
+
+---
+
 ### `failed to load project config: ...`
 
 **原因：** `.skillshare/config.yaml` 存在，但无法解析（YAML 格式错误、类型不对等）。变更类命令（`uninstall`、`new`、`enable`/`disable`、`check`）在这种状态下会拒绝执行，以避免在你使用自定义 `sources` 配置时不小心动到默认的 `.skillshare/skills/` 目录。
@@ -134,10 +156,9 @@ skillshare sync
 # 如果已初始化 git
 cd ~/.config/skillshare/skills
 git checkout -- .
-
-# 或从 backup 还原
-skillshare restore <target>
 ```
+
+`skillshare restore` 无法找回这些文件：它写入的是 target 文件夹而不是 source，而 symlink 模式的 Target 只是一个链接，所以 `backup` 不会为它保存任何内容。只有 Git 能保护 source 免受这种删除；trash 保留的是 skillshare 自己移除的内容（例如 `uninstall` 或 `update --prune`），不包括手动或通过链接删除的内容。
 
 **预防方式：** 用 `skillshare target remove` 取代手动删除。
 
@@ -210,6 +231,42 @@ skillshare backup --cleanup
 ### `the managed block of <source> in <target> was edited by hand`
 
 先把需要保留的修改复制到源文件，再从目标文件移除整个区块（包括首尾标记），然后重新同步。
+
+## Extras Errors {#extras-errors}
+
+这些错误来自 `prepend` 或 `append` 模式的单文件 extra，这两种模式把 source 的内容放在 target 文件的受管区块中。参见[单文件 extra](/docs/reference/commands/extras#single-file-extras)。
+
+### `the managed block of <source> in <target> was edited by hand`
+
+**原因：** 区块标记之间的文字与 skillshare 写入的内容不再一致。在 `prepend` 和 `append` 模式下，sync 会停止，而不是覆盖你的修改。如果 target 是 symlink，切换到其他模式后 sync 也会停止，因为备份只能保存链接本身。
+
+**解决方式：** 要保留修改，请把它复制到 source 文件。然后从 target 中删除整个区块（包括两个标记），再次 sync。这种做法在所有模式下都适用。
+
+对于 target 处于 `prepend` 或 `append` 模式的共享 `AGENTS.md`，控制台的 **AGENTS.md** 标签页可以替你完成：**采用修改** 把修改写入共享文件，**撤销修改** 则丢弃它（在项目中为 **把区块收进 …** 和 **用 … 重写区块**）。如果你已经用 CLI 或在 config 中切换了模式，请先用同样的方式切换回来：
+
+```bash
+skillshare extras <name> --mode append --target <path>   # 或 prepend
+```
+
+### `<target> has a damaged managed block`
+
+**原因：** 某个区块标记被手动删除或改动，例如结束标记 `<!-- /skillshare:extra -->` 被删掉了。skillshare 无法区分区块和你自己的内容，因此该 target 的 sync、模式切换和恢复都会停止。
+
+**解决方式：** 把缺少的标记补回去，或删除整个区块（包括开始标记），然后再次 sync。
+
+### `<target> ends inside an open code fence`
+
+**原因：** target 文件结束于一个未闭合的 Markdown 代码块内（有一行 ```` ``` ```` 没有配对）。在其后追加的区块会被当作代码。
+
+**解决方式：** 闭合 target 文件中的代码块，或对该 target 使用 `prepend`。
+
+### `<source> has lines that read as skillshare block markers`
+
+**原因：** source 文件中有一行看起来像区块标记，例如代码块之外的 `<!-- /skillshare:extra -->`。写入区块后，它会让区块提前结束。
+
+**解决方式：** 把示例放进围栏代码块，或修改该行。
+
+---
 
 ## Git Errors
 
@@ -550,21 +607,26 @@ skillshare install <source> --skip-audit
 
 ## Upgrade Errors
 
-### `GitHub API rate limit exceeded`
+### `couldn't check for a newer version`
 
-**原因：** 未经身份验证的 API 请求太多。
+**原因：** skillshare 无法从 github.com 读取最新版本（从 PyPI 安装时则是 PyPI）。`CLI` 这一行显示此信息时，CLI 保持原版本，命令以失败结束。只有 `Skill` 这一行显示时，内置 skill 保持不变，命令仍然成功。
 
-**解决方式：**
+**解决方式：** 检查网络连接，然后重新运行 `skillshare upgrade`。
+
+v0.39.0 及更早的版本会多显示 `(rate limited)`，并且不报错就结束。它们使用 GitHub 的 API，没有 token 时每个网络每小时只能查询 60 次。可以为这次升级提供 token，或重新运行没有此限制的安装脚本：
+
 ```bash
-# 选项 1：设置 GitHub token（推荐）
-export GITHUB_TOKEN=ghp_your_token_here
-skillshare upgrade
+# 选项 1：使用 GitHub token（不需要任何 scope）
+GITHUB_TOKEN=ghp_your_token_here skillshare upgrade
 
-# 选项 2：强制升级
-skillshare upgrade --cli --force
+# 选项 2：运行安装脚本；默认安装到 ~/.local/bin，可用 INSTALL_DIR 指定其他文件夹
+curl -fsSL https://raw.githubusercontent.com/runkids/skillshare/main/install.sh | sh
 ```
 
-在这里创建 token：https://github.com/settings/tokens （公开仓库不需要任何 scope）
+```powershell
+# Windows 上的选项 2（PowerShell）
+irm https://raw.githubusercontent.com/runkids/skillshare/main/install.ps1 | iex
+```
 
 ---
 

@@ -53,9 +53,13 @@ export default function MCPBackups() {
             <div className="ss-gh !min-h-12">
               <AgentTile target={group[0].target} iconSize={16} />
               <span className="font-semibold">{targetLabel(group[0].target)}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-ink-3" title={group[0].path}>
+              <bdi
+                dir="ltr"
+                className="min-w-0 flex-1 truncate font-mono text-ink-3 rtl:text-right"
+                title={group[0].path}
+              >
                 {shortenHome(group[0].path)}
-              </span>
+              </bdi>
               <span className="shrink-0 text-ink-3">
                 {t(plural('backup.mcp.count', group.length), { count: group.length })}
               </span>

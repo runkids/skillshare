@@ -36,7 +36,7 @@ skillshare target <name> --skills=false    # Ngừng sync skill
 Thêm một target mới cho việc sync skill.
 
 ```bash
-skillshare target add windsurf ~/.windsurf/skills
+skillshare target add windsurf ~/.codeium/windsurf/skills
 ```
 
 Lệnh kiểm chứng:
@@ -64,7 +64,7 @@ skillshare target add claude-work --agent claude --config-dir ~/.claude-work
 
 Thêm bao nhiêu tài khoản bạn có, mỗi tài khoản dưới tên riêng. Tên đó cũng hoạt động như một [target MCP](./mcp.md#accounts), nên một lần sync chạm tới skill, agent và server MCP của mọi tài khoản.
 
-Nếu tài khoản chạy một CLI tương thích, chẳng hạn omo cho Pi, `--cli` khiến các [lệnh plugin](./plugin.md#accounts) của nó dùng CLI đó:
+Nếu tài khoản chạy một CLI tương thích, chẳng hạn omo cho Pi, `--cli` khiến các [lệnh plugin](./plugin.md#accounts) của nó và [`skillshare run`](./run.md) dùng CLI đó:
 
 ```bash
 skillshare target add omo --agent pi --config-dir ~/.omo/agent --cli omo
@@ -84,7 +84,7 @@ Nếu bạn loại bỏ tài khoản `work`, hãy kiểm tra cảnh báo về bi
 
 ### target remove
 
-Loại bỏ một target và restore skill của nó thành thư mục thông thường.
+Loại bỏ một target và khôi phục skill và agent của nó thành file thông thường.
 
 ```bash
 skillshare target remove cursor           # Loại bỏ một target
@@ -145,7 +145,7 @@ cursor
   Agents    ~/.cursor/agents  merge · 2/2 linked
 
 codex
-  Skills    ~/.openai-codex/skills  symlink · flat · linked
+  Skills    ~/.agents/skills  symlink · flat · linked
 
 3 targets
 ```
@@ -181,7 +181,28 @@ skillshare target list --json
 }
 ```
 
-`warning` chỉ được thêm khi sync sẽ từ chối target, ví dụ cách đặt tên `prefixed` ngoài chế độ `copy`; văn bản cho biết cách khắc phục.
+`warning` chỉ được thêm khi cấu hình của target có lỗi: sync sẽ từ chối target, ví dụ cách đặt tên `prefixed` ngoài chế độ `copy`, hoặc `skillshare run` không thể khởi động target vì một mục `unset_env` không phải là tên biến.
+
+Một target là [một tài khoản khác của một Agent](/docs/reference/targets/configuration#agent-config-dir) còn có những gì một script cần để tự khởi động Agent đó:
+
+```json
+{
+  "name": "claude-work",
+  "agent": "claude",
+  "configDir": "/home/me/.claude-work",
+  "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" },
+  "unsetEnv": ["ANTHROPIC_API_KEY"]
+}
+```
+
+| Trường | Mô tả |
+|-------|-------------|
+| `agent`, `configDir` | Agent và thư mục của tài khoản, dưới dạng đường dẫn tuyệt đối |
+| `cli`, `dataDir` | `cli` và `data_dir` của target, khi được đặt |
+| `env` | Các biến cần đặt. Tài khoản OpenCode không có trường này, vì chỉ riêng biến đó có thể mở nhầm tài khoản; hãy khởi động nó bằng [`skillshare run`](/docs/reference/commands/run) |
+| `unsetEnv` | Các biến cần gỡ trước khi đặt `env`, gồm cả [`unset_env`](/docs/reference/commands/run#unset-env) của target. Target thông thường có `unset_env` cũng có trường này |
+
+Để khởi động Agent từ terminal, hãy dùng [`skillshare run`](/docs/reference/commands/run).
 
 ### target info / cài đặt {#target-info--settings}
 
@@ -321,7 +342,7 @@ Trong dashboard web, tắt công tắc **Sync skills to** ở đầu tab Skills 
 |------|-------------|
 | `--agent <agent>` | Thêm [một tài khoản khác](#another-account) của Agent này thay vì một đường dẫn. Đi cùng `--config-dir` |
 | `--config-dir <dir>` | Thư mục cấu hình tài khoản đó dùng |
-| `--cli <executable>` | Chạy lệnh plugin của tài khoản đó bằng CLI tương thích này thay vì của Agent. Một tên trên `PATH` hoặc một đường dẫn tuyệt đối |
+| `--cli <executable>` | Chạy lệnh plugin của tài khoản đó, và khởi động nó bằng `skillshare run`, qua CLI tương thích này thay vì của Agent. Một tên trên `PATH` hoặc một đường dẫn tuyệt đối |
 | `--data-dir <dir>` | Cho một tài khoản Muse: thư mục Muse của nó đọc dưới dạng `$XDG_DATA_HOME/muse`, đặt tên `muse`. Khiến tài khoản thành một target plugin |
 | `--no-skills` | Thêm target với [skill tắt](#skills-off) |
 
@@ -331,7 +352,7 @@ Trong dashboard web, tắt công tắc **Sync skills to** ở đầu tab Skills 
 |------|-------------|
 | `--all, -a` | Xóa tất cả target. Không thể dùng cùng với tên target. |
 | `--dry-run, -n` | Xem trước mà không thực hiện thay đổi |
-| `--force, -f` | Loại bỏ target ngay cả khi một thư mục source không khả dụng hoặc trống; skill của nó không được sao chép trở lại |
+| `--force, -f` | Loại bỏ target ngay cả khi một thư mục source không khả dụng hoặc trống; skill của nó không được sao chép trở lại và các liên kết agent của nó bị gỡ mà không có bản sao |
 
 ### target list
 
@@ -366,13 +387,13 @@ skillshare tự động phát hiện những CLI này trong `init`:
 |-----|-------------|
 | Claude Code | `~/.claude/skills` |
 | Cursor | `~/.cursor/skills` |
-| OpenCode | `~/.opencode/skills` |
-| Windsurf | `~/.windsurf/skills` |
-| Codex | `~/.openai-codex/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Windsurf | `~/.codeium/windsurf/skills` |
+| Codex | `~/.agents/skills` |
 | Antigravity (app) | `~/.gemini/config/skills` |
 | Antigravity CLI | `~/.gemini/antigravity-cli/skills` |
 | Gemini CLI | `~/.gemini/skills` |
-| Amp | `~/.amp/skills` |
+| Amp | `~/.config/agents/skills` |
 | ... và hơn 45 nữa | Xem [target được hỗ trợ](/docs/reference/targets/supported-targets) |
 
 ## Ví dụ {#examples}

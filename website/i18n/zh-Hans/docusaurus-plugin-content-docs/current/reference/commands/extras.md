@@ -77,7 +77,7 @@ skillshare extras memory doctor --suggest --json -p
 
 请把记忆文件夹当成公开的：它可能被同步、分享，或推送到公开的仓库。密码、token、密钥、个人或客户数据、私有链接、主机和路径，都不要写进笔记、文件名、标题、索引、日志、来源、交接和 commit，也不要写进 `AGENTS.md` 等指令文件。无论笔记是按要求保存还是自动保存，指引区块和仪表板复制的每段 prompt 开头都是这条规则。
 
-第二道检查：如果变更加入了看起来像 token、私钥、`password: <值>`、`Authorization: Bearer <值>` 或带有登录信息的网址，CLI 和仪表板会拒绝保存这份笔记、文件名、归档原因或交接。错误信息、`log.md` 和操作日志都不会重复那个值。`$TOKEN`、`${VAR}` 这类引用，以及 `your_password_goes_here` 这类明确的占位文字可以通过。交接会记录项目的路径，因此路径看起来像凭据时也会拒绝保存。已经含有敏感值的笔记仍然可以编辑，你也可以把值去掉。如果恢复备份会把那个值带回笔记，恢复会被拒绝，备份则保留。
+第二道检查：如果变更加入了看起来像 token、私钥、`password: <值>`、`Authorization: Bearer <值>` 或带有登录信息的网址，CLI 和仪表板会拒绝保存这份笔记、文件名、归档原因或交接。当变更加入此类值时，仪表板也会拒绝保存 `AGENTS.md` 等指令文件。错误信息、`log.md` 和操作日志都不会重复那个值。`$TOKEN`、`${VAR}` 这类引用，以及 `your_password_goes_here` 这类明确的占位文字可以通过。交接会记录项目的路径，因此路径看起来像凭据时也会拒绝保存。已经含有敏感值的笔记仍然可以编辑，你也可以把值去掉。如果恢复备份会把那个值带回笔记，恢复会被拒绝，备份则保留。
 
 已经看起来含有凭据的笔记，`recall` 和 `brief` 会整篇略过，包括 `## Pinned` 里的条目，没有标志可以加回来。`skipped.sensitive` 是这类笔记的数量。搜索词或任务本身含有凭据时会被拒绝。`doctor` 以 `sensitive_note` 报告，只列出路径；问题出在文件名时则显示 `[hidden]`。`git_root` 设为 `extras` 或 `root` 时，只要要分享的记忆笔记或指令文件看起来含有凭据，`commit` 和 `push` 就会停止，加上 `--dry-run` 也一样。
 
@@ -233,11 +233,11 @@ skillshare backup files restore "$path" "$backup_id" -g
 
 **New note** 的 **Link from index.md**（或你的索引实际使用的名称）在索引可读取时显示并默认勾选，于文件末尾附加链接，检查 version 并备份。失败仍保留新笔记。在未索引的笔记上选择 **添加 → 添加到 index.md**，确认前先核对链接。失效链接可用 **记忆检查 → 修复此项** 应用建议的替换或移除操作，没有合适建议时请手动编辑。 CLI 写入不会新增索引链接。
 
-在 **让目标读取这些笔记** 选择 **连接** 或 **设置**，选择目标和保存方式。 **保存前询问** (`passive`) / **自动保存** (`active`). 检查预览后点击 **修改 N 个文件**。 共用同一文件的目标会一起更改。可在 **设置** 切换模式或选择 **移除指引**。 设置状态只反映文件内容。共享文件未同步时请先同步。无法读取的文件会跳过，手动修改或格式错误的块会保留。预览后若文件变动，需重新确认。 如果同时读到两种模式（`mixed_modes`），请在 **Extras → AGENTS.md** 从其中一个文件移除整段 `skillshare:memory`（含首尾标记），只保留一份。 保留其他内容与指派，修改前会备份。
+在 Memory 标签页最上方，对尚未连接的文件选择 **连接**，或选择 **设置** 一次更改多个。选择目标和保存方式。 **保存前询问** (`passive`) / **自动保存** (`active`). 检查预览后点击 **修改 N 个文件**。 共用同一文件的目标会一起更改。可在 **设置** 切换模式或选择 **移除指引**。 设置状态只反映文件内容。共享文件未同步时请先同步。无法读取的文件会跳过，手动修改或格式错误的块会保留。要舍弃自己在块里做的修改，点击旁边的 **如何修复**，检查差异后选择 **换回标准文字**。文件会先备份。预览后若文件变动，需重新确认。 目标可能从多个文件读到指引，例如自己的文件和共享文件。如果一段要先问、一段自动保存（`mixed_modes`），点击旁边的 **处理**，选一种做法并检查更改：它读到的文件中，做法不同的都会改成你选的那种。之后切换共享文件时，读它的目标所读到的其他指引也会一起切换。 保留其他内容与指派，修改前会备份。
 
-先连接至少一个目标，再选择 Memory 标签页最上方的 **检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
+先连接至少一个目标，再打开 Memory 标签页最上方的 **详情**，选择 **检查能否读取**。 读取提示不含临时验证值。请手动检查实际读取事件、完整路径与返回值；没有保证可用的读取 telemetry。
 
-在 **让目标读取这些笔记** 打开 **设置**，选好什么时候保存笔记，点击 **复制指引**，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源以 `~` 开头表示，在主文件夹之外时改写成找出它的命令，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
+在 Memory 标签页最上方打开 **设置**，选好什么时候保存笔记，点击 **复制指引**，再粘贴到 **Extras → AGENTS.md** 中 Agent 会读取的文件。 Project 内的来源路径相对于 **project root**，不依 instructions 文件位置；外部或 global 来源以 `~` 开头表示，在主文件夹之外时改写成找出它的命令，移动后须重新生成。CLI `instructions` 也输出相同的 scope/hash 块。不启用 native automatic memory、自动学习或 Obsidian 集成。
 
 ### `extras init`
 
@@ -479,6 +479,8 @@ Source 文件会保留。目录 extra 会把已同步的文件留在 target 中�
 
 source 中已存在的文件会被跳过。使用 `--force` 可用 target 版本覆盖它们——例如把直接在 copy mode target 中做的修改拉回来。内容已与 source 一致的文件仍会被跳过。
 
+如果有文件收集失败，`collect` 会保留已成功收集的文件，并返回退出码 1。使用 `flatten` 时若发生文件名冲突，即使指定了 `--force --dry-run`，也会返回 1。预览不会向 source 写入文件。
+
 ```bash
 skillshare extras collect <name> [--from <path>] [--force] [--dry-run] [-p|-g]
 ```
@@ -539,10 +541,13 @@ skillshare extras remove app@rules --prune
 | `copy` | 按文件复制；source 中指向文件夹的链接会被跳过并给出警告 |
 | `symlink` | 整个目录的 symlink |
 | `import` | 仅限[单文件 extras](#single-file-extras)：在 target 文件中加入一行 `@<source file>` |
+| `prepend` / `append` | 仅限[单文件 extras](#single-file-extras)：在 target 文件顶部或末尾的受管区块中放入 source 的内容 |
+
+在 `merge` 和 `copy` mode 下，target 文件夹不能位于该 extra 的 source 文件夹内，也不能包含它；`sync extras` 和 `extras collect` 会拒绝。
 
 extra 不能将另一个目录型 extra 的源文件夹、`symlink` 目标或两者下的子文件夹设为目标。即使链接尚未创建或使用 `--force`，此限制仍然适用。请选择其他目标，避免私人文件被同步到另一个 extra 的目的地。
 
-在未开启 Developer Mode 的 Windows 上，`merge` 会复制每个文件而不是链接它，`sync` 会打印 `file links need Windows Developer Mode; copying instead`。之后 `extras list` 和 `status` 会把该 target 显示为 `copy`。这些副本会被追踪，因此之后的 sync 会更新和清理它们、保留你自己的文件，并在文件链接可用后把它们替换为链接。参见 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
+在未开启 Developer Mode 的 Windows 上，`merge` 会复制每个文件而不是链接它，`sync` 会打印 `file links need Windows Developer Mode; copying instead`。之后 `extras list` 和 `status` 会把该 target 显示为 `copy`。这些副本会被追踪，因此之后的 sync 会更新和清理它们、保留你自己的文件，并在文件链接可用后把它们替换为链接。如果你移动了项目，并在下一次 sync 之前删除了来源文件，它的副本会保留并显示警告，因为那可能是唯一的一份；运行 `sync extras --force` 才会移除。参见 [Windows 疑难解答](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead)。
 
 内容相同的本地文件会显示为 `local preserved`；`sync extras` 不会为它们建议使用 `--force`。它们仍是本地文件，不是受管理的链接。
 
@@ -600,7 +605,7 @@ Pattern 使用 `.gitignore` 语法，匹配的是文件在 source 中的路径�
 
 某个 `include` pattern 没有匹配到任何文件时，`sync` 会发出警告，通常意味着拼写错误。
 
-筛选不再匹配某个文件时，下次 sync 会在 `merge` mode 下移除它的链接。`copy` mode 不会删除之前复制过去的文件，需要自行删除。筛选不能与链接整个文件夹的 `symlink` mode 一起使用，也不能用于[单文件 extra](#single-file-extras)。`extras collect` 会跳过被 target 筛选排除的文件。
+筛选不再匹配某个文件时，下次 sync 会在 `merge` mode 下移除它的链接，`diff` 会把它列为 `still in source, but no longer goes here`。`copy` mode 不会删除之前复制过去的文件，需要自行删除。筛选不能与链接整个文件夹的 `symlink` mode 一起使用，也不能用于[单文件 extra](#single-file-extras)。`extras collect` 会跳过被 target 筛选排除的文件。
 
 ---
 
@@ -785,6 +790,7 @@ extras:
 | `merge`（默认）或 `symlink` | 指向 source 文件的 symlink（在未开启 Developer Mode 的 Windows 上为副本）。Goose 会忽略指向自身文件夹之外的链接，所以 `.goosehints` 是链接时 sync 会显示警告，留在项目内的链接除外 |
 | `copy` | source 文件的副本。省略 `--mode` 时，`extras init` 和 `--add-target` 会为 `.goosehints` 保存此 mode |
 | `import` | 你自己的文件，顶部的受管区块中有一行 `@<source file>` |
+| `prepend` / `append` | 你自己的文件，顶部或末尾的受管区块中有 source 的内容 |
 
 `import` 把 `@` 行放在 `<!-- skillshare:instructions:begin -->` 与
 `<!-- skillshare:instructions:end -->` 之间，从不改动文件的其余部分。只对会展开
@@ -808,7 +814,8 @@ extras:
   import 行，并放回第一次 sync 之前的文件或 symlink（原本没有文件则不留文件）。
   `modified` 的 target 会先作为 drift 备份保留。不带 `--prune` 的 `--remove-target` 会保留单文件 target，停止管理并忘记还原点。之后的 sync 不会清理它；重新连接才会记录新的还原点。
 - 不支持 `extras collect`。要保留在 target 中做的修改，请把它复制回 source 文件。
-  对于共享的 `AGENTS.md`，控制台 **AGENTS.md** 标签页中的 **收进** 会替你完成这一步。
+  对于共享的 `AGENTS.md`，控制台 **AGENTS.md** 标签页中的 **采用修改** 会替你完成这一步
+  （在项目中是 **收进**）。
 
 在控制台中，`file` 为 `AGENTS.md` 的单文件 extras 会显示在 **AGENTS.md** 标签页；其他单文件
 extras 则显示在 **Folders & files**。在那里，**添加 Extra** 提供 **Folder** 或 **Single file** 两种选择，

@@ -139,7 +139,7 @@ skillshare sync -f           # 简写形式
 | `--dry-run` | `-n` | 预览变更但不写入 |
 | `--force` | `-f` | 无视 checksum 覆盖所有受管理条目（copy 模式），或用 symlink 替换现有目录（merge 模式），并移除[空的 Source 文件夹](../targets/configuration.md#empty-source-folders)留在 Target 中的内容。Agent 和 extras 需要使用 `sync agents --force`、`sync extras --force` 或 `--all` |
 | `--json` | | 以 JSON 格式输出 |
-| `--quiet` | `-q` | 不显示 token 汇总和预算警告 |
+| `--quiet` | `-q` | 隐藏 token 汇总、预算警告和 agent 待同步提示 |
 
 ### JSON 输出
 
@@ -202,7 +202,7 @@ skillshare sync --json
 
 如果运行在向任何 Target 同步 skills 之前就停止（例如 skills Source 文件夹不存在），顶层的 `error` 会说明原因。在项目中，即使该文件夹不存在，`sync --all --json` 仍会同步 agents，并列在 `agents` 下。
 
-每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，或因为 [Source 文件夹为空或无法读取](../targets/configuration.md#empty-source-folders)而保留的 skill。
+每个 `details` 条目可以带有自己的 `warnings`：即文本输出在该 Target 下方打印的行，例如不匹配任何 skill 的 include 过滤器、把 include 过滤器选中的 skill 全部排除的 exclude 过滤器、无法 prune 的条目，因其中的链接无法跟随而被 copy mode 略过的 skill，因略过这类 skill 而保留的旧副本，或因为 [Source 文件夹为空或无法读取](../targets/configuration.md#empty-source-folders)而保留的 skill。
 
 `sync agents --json` 会为每个代理 Target 输出一行，形状与 `details` 条目相同；该 Target 失败时会填入 `error`。如果运行在同步任何 Target 之前就停止（例如无法读取 agents Source），会填入顶层的 `error`。`sync --all --json` 会把同样的行加为 `agents`：
 
@@ -621,6 +621,8 @@ skillshare sync agents       # 只同步 agents
 skillshare sync --all        # 同步 skills + agents + extras + MCP + hooks
 ```
 
+`skillshare sync` 成功后，如果仍有待添加或更新的 agent，会提示运行 `skillshare sync agents`。多个目标缺少同一个 agent 时只计算一次。使用 `--quiet`、`--json`、`--dry-run` 或明确指定 `sync skills` 时不显示提示。
+
 Agent sync 支持全部三种模式（merge、copy、symlink），与 target 的配置模式一致。
 在未开启 Developer Mode 的 Windows 上，merge 模式会复制 agent 文件而不是链接它们，并打印
 `! <target>: agents file links need Windows Developer Mode; copying instead`；参见
@@ -632,7 +634,7 @@ Orphan 清理、`.agentignore` 过滤，以及 per-target include/exclude filter
 的工作方式与 skills 完全相同。
 
 如果你自己的文件，或指向其他位置文件的有效链接，已经占用了某个 agent 的名称，sync 在 merge 和 copy 模式下会保留它，并打印
-`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 会把它列为 `Local override`。
+`! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`。`diff agents` 会把它列为 `Local override`。如果占用名称的是有内容的文件夹，即使加上 `--force` 也会保留，请先把它移走。
 设置了 [extension](/docs/understand/agents#extensions) 的 target 会覆盖与输出同名的内容。
 
 ---

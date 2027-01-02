@@ -48,7 +48,7 @@
 </p>
 
 > [!NOTE]
-> **Mới nhất**: v0.38.10 — Sync giữ nguyên các file hiện có khi thư mục source trống. Dùng `skillshare plugin prune --dry-run` để xem trước các bản sao plugin không còn dùng, hoặc `skillshare extras memory recall "build"` để tìm một đoạn trong ghi chú dùng chung. [Tất cả các bản phát hành →](https://github.com/runkids/skillshare/releases)
+> **Mới nhất**: v0.39.1 — `skillshare sync` giờ cho biết khi còn agent chưa được sync, và bản đồ quan hệ liệt kê các skill mà không phải target nào cũng có. Mở nhiều terminal cùng lúc không còn làm hỏng các skill đã sao chép. [Tất cả các bản phát hành →](https://github.com/runkids/skillshare/releases)
 
 ## Vì sao dùng skillshare
 

@@ -497,9 +497,11 @@ skillshare sync mcp -p
   entry follows the project's targets: each sync sends it to the clients that have a
   switch (under `mcp.projects`, also only those the global server of that name goes to).
   With `--target`, an unsupported client is an error.
-- Claude's off list is per machine and keyed by the project's absolute path. Each
-  teammate syncs once in their own checkout, and a moved project needs a new sync. A
-  name the user turned off in `/mcp` themselves is never claimed or removed.
+- Claude's off list is per machine and keyed by the main repository folder, with
+  symlinks resolved, so turning a server off in a subfolder or linked worktree turns it
+  off for the whole repository and all its worktrees. Each teammate syncs once in their
+  own checkout, and a moved project needs a new sync. A name the user turned off in
+  `/mcp` themselves is never claimed or removed.
 - To turn the server back on, `skillshare mcp remove NAME -p --sync`.
 - For a server Skillshare itself defines, unselect the Agent on that server instead.
 

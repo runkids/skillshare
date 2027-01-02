@@ -144,7 +144,7 @@ skillshare sync -f           # Short form
 | `--dry-run` | `-n` | Preview changes without writing |
 | `--force` | `-f` | Overwrite all managed entries regardless of checksum (copy mode) or replace existing directories with symlinks (merge mode), and remove what an [empty source folder](../targets/configuration.md#empty-source-folders) left in the targets. Agents and extras need `sync agents --force`, `sync extras --force` or `--all` |
 | `--json` | | Output as JSON |
-| `--quiet` | `-q` | Suppress token summary and budget warnings |
+| `--quiet` | `-q` | Suppress token summary, budget warnings and the pending agent hint |
 
 ### JSON Output
 
@@ -606,11 +606,13 @@ skillshare sync agents       # Sync agents only
 skillshare sync --all        # Sync skills + agents + extras + MCP + hooks
 ```
 
+After a successful `skillshare sync`, a hint suggests `skillshare sync agents` if agents need to be added or updated. An agent missing from several targets counts once. The hint is omitted with `--quiet`, `--json`, `--dry-run` or an explicit `sync skills`.
+
 Agent sync supports all three modes (merge, copy, symlink), matching the target's configured mode. On Windows without Developer Mode, merge mode copies agent files instead of linking them and prints `! <target>: agents file links need Windows Developer Mode; copying instead`; see [Windows troubleshooting](/docs/troubleshooting/windows#file-links-need-windows-developer-mode-copying-instead). Only targets with an `agents` path definition receive agent syncs. See [Agents — Supported Targets](/docs/understand/agents#supported-targets) for the full list.
 
 Orphan cleanup, `.agentignore` filtering, and per-target include/exclude filters all work the same way as for skills. In merge mode, orphan cleanup removes only broken links and links that point into the agents source; live links to agent files elsewhere and local files are preserved.
 
-When your own file, or a live link to a file elsewhere, already has an agent's name, sync keeps it in merge and copy mode and prints `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` lists it as `Local override`. A target with an [extension](/docs/understand/agents#extensions) overwrites what has the name of its output.
+When your own file, or a live link to a file elsewhere, already has an agent's name, sync keeps it in merge and copy mode and prints `! <target>: kept local agents: reviewer.md (sync agents --force replaces them)`. `diff agents` lists it as `Local override`. A folder with that name that holds anything stays even with `--force`: move it out first. A target with an [extension](/docs/understand/agents#extensions) overwrites what has the name of its output.
 
 ---
 

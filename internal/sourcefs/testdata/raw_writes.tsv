@@ -414,7 +414,7 @@ internal/skillserve/edit.go	writeCopy	os.WriteFile	path	tmp
 internal/sourcefs/sourcefs.go	(*Root).MoveIn	os.Rename	src, filepath.Join(r.dir, name)	sourcefs
 internal/sourcefs/sourcefs.go	(*Root).moveInAnchored	os.RemoveAll	src	sourcefs
 internal/sourcefs/sourcefs.go	Create	os.MkdirAll	dir	sourcefs
-internal/sync/agent_sync.go	PruneOrphanAgentLinks	os.Remove	filepath.Join(targetDir, name)	target
+internal/sync/agent_sync.go	pruneAgentSymlinks	os.Remove	filepath.Join(targetDir, name)	target
 internal/sync/agent_sync.go	PullAgents	os.MkdirAll	sourcePath	agents
 internal/sync/agent_sync.go	SyncAgentsTransform	os.MkdirAll	targetDir	target
 internal/sync/agent_sync.go	SyncAgentsTransform	os.Remove	tgtFile	target
@@ -463,6 +463,7 @@ internal/sync/extras.go	CollectExtraFiles	os.MkdirAll	sourceDir	extras
 internal/sync/extras.go	CollectExtraFiles	os.Remove	path	extras
 internal/sync/extras.go	CollectExtraFiles	os.WriteFile	destPath	extras
 internal/sync/extras.go	cleanEmptyParents	os.Remove	dir	target
+internal/sync/extras.go	followFolderCases	os.Rename	filepath.Join(parent, e.Name()), path	target
 internal/sync/extras.go	pruneExtraManagedFiles	os.Remove	path	target
 internal/sync/extras.go	pruneExtraOrphans	os.Remove	path	target
 internal/sync/extras.go	pruneExtraSymlinkTarget	os.Remove	targetPath	target
@@ -518,7 +519,7 @@ internal/sync/file_backups.go	RestoreFileBackupIf	os.Remove	path	target
 internal/sync/file_backups.go	RestoreFileBackupIf	os.Remove	path	target
 internal/sync/file_backups.go	RestoreFileBackupIf	os.Symlink	v.LinkTo, path	target
 internal/sync/file_backups.go	RestoreFileBackupIf	os.WriteFile	path	target
-internal/sync/filelink.go	(*copyTracker).followCaseRenames	os.Rename	filepath.Join(t.dir, key), filepath.Join(t.dir, name)	target
+internal/sync/filelink.go	(*copyTracker).followNames	os.Rename	filepath.Join(t.dir, rel), filepath.Join(t.dir, name)	target
 internal/sync/filelink.go	(*copyTracker).pruneOrphans	os.Remove	filepath.Join(t.dir, rel)	target
 internal/sync/manifest.go	RemoveManifest	os.Remove	filepath.Join(targetPath, ManifestFile)	target
 internal/sync/manifest.go	WriteManifest	os.CreateTemp	filepath.Dir(path)	target
@@ -530,6 +531,7 @@ internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
 internal/sync/relative.go	reformatLink	os.Remove	tmpPath	target
 internal/sync/relative.go	reformatLink	os.Rename	tmpPath, linkPath	target
 internal/sync/skill_run.go	SyncSkillTarget	os.Remove	sc.Path	target
+internal/sync/skill_run.go	lockCopyTarget	os.MkdirAll	dir	config
 internal/sync/skills_off.go	DetachSkills	os.Remove	entryPath	target
 internal/sync/skills_off.go	DetachSkills	os.Remove	folder	target
 internal/sync/symlink_unix.go	createLink	os.Symlink	target, linkPath	target

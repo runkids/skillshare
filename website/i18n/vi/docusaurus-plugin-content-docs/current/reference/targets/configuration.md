@@ -55,8 +55,6 @@ Nếu cấu hình của bạn được tạo trước tính năng này, hãy th�
 # yaml-language-server: $schema=https://raw.githubusercontent.com/runkids/skillshare/main/schemas/project-config.schema.json
 ```
 
-Hoặc đơn giản là chạy lại `skillshare init --force` (toàn cục) hoặc `skillshare init -p --force` (dự án) để tạo lại cấu hình kèm comment schema.
-
 ### Trình soạn thảo được hỗ trợ
 
 | Trình soạn thảo | Extension cần thiết |
@@ -354,8 +352,9 @@ Codex cũng đọc `~/.agents/skills` dùng chung, nhưng một tài khoản ch�
 |-------|-------------|
 | `agent` | Agent tích hợp sẵn: `claude` (`CLAUDE_CONFIG_DIR`), `codex` (`CODEX_HOME`), `opencode` (`OPENCODE_CONFIG_DIR`), `pi` hoặc `omp` (cả hai dùng `PI_CODING_AGENT_DIR`), `muse` (thư mục Muse đọc dưới dạng `$XDG_CONFIG_HOME/muse`, tức một thư mục tên `muse`, chẳng hạn `~/.muse-work/muse`) |
 | `config_dir` | Thư mục cấu hình của tài khoản đó. Đường dẫn tuyệt đối hoặc bắt đầu bằng `~`, không phải thư mục mặc định của Agent, và chỉ được một target sử dụng |
-| `cli` | Tùy chọn. Chạy [lệnh plugin](/docs/reference/commands/plugin#accounts) của tài khoản bằng một CLI tương thích thay vì CLI của chính Agent, chẳng hạn `omo` cho Pi. Một tên tìm thấy trên `PATH`, hoặc một đường dẫn tuyệt đối có thể bắt đầu bằng `~`. Một file thực thi duy nhất không kèm đối số; alias shell không được nhìn thấy |
+| `cli` | Tùy chọn. Chạy [lệnh plugin](/docs/reference/commands/plugin#accounts) của tài khoản và khởi động tài khoản bằng [`skillshare run`](/docs/reference/commands/run), qua một CLI tương thích thay vì CLI của chính Agent, chẳng hạn `omo` cho Pi. Một tên tìm thấy trên `PATH`, hoặc một đường dẫn tuyệt đối có thể bắt đầu bằng `~`. Một file thực thi duy nhất không kèm đối số; alias shell không được nhìn thấy |
 | `data_dir` | Chỉ tài khoản Muse, tùy chọn. Thư mục mà Muse của tài khoản đó đọc dưới dạng `$XDG_DATA_HOME/muse`, nơi nó cài [plugin](/docs/reference/commands/plugin#accounts): một thư mục tên `muse`, chẳng hạn `~/.local/share/muse-work/muse`, không phải `~/.local/share/muse`, và chỉ được một target sử dụng. Không có nó, tài khoản không nhận plugin |
+| `unset_env` | Tùy chọn, trên mọi target. Tên các biến môi trường mà [`skillshare run`](/docs/reference/commands/run#unset-env) gỡ trước khi khởi động Agent, chẳng hạn `[ANTHROPIC_API_KEY]` |
 
 Một CLI tương thích giữ nguyên các lệnh của Agent có thể chạy plugin của tài khoản. Ví dụ, omo được xây trên Pi:
 
@@ -367,7 +366,9 @@ targets:
     cli: omo
 ```
 
-`cli` chỉ thay đổi chương trình nào cài và gỡ plugin. Skill, agent và máy chủ MCP vẫn được ghi vào `config_dir` như trước.
+`cli` thay đổi chương trình nào cài và gỡ plugin, chương trình nào được [`skillshare run`](/docs/reference/commands/run) khởi động, và hook được ghi cho phiên bản OpenCode nào. Skill, agent và máy chủ MCP vẫn được ghi vào `config_dir` như trước.
+
+Khởi động Agent trên một tài khoản bằng `skillshare run claude-work`; xem [`run`](/docs/reference/commands/run).
 
 `mode`, `include`, `exclude` và các cài đặt target khác hoạt động như trên mọi target. Một `skills.path` hoặc `agents.path` bạn tự viết sẽ thắng đường dẫn suy ra. Tên target cũng có thể được dùng làm [MCP target](/docs/reference/commands/mcp#accounts). Với các Agent được những tài nguyên đó hỗ trợ, nó cũng có thể là [plugin target](/docs/reference/commands/plugin#accounts) hoặc [hooks target](/docs/reference/commands/hooks#accounts). Tài khoản OMP hỗ trợ skill, chỉ dẫn, file, MCP và hook mã gốc, và là target plugin khi `config_dir` là thư mục agent của một hồ sơ có tên, `~/.omp/profiles/<name>/agent`. Tab Extensions của chúng kiểm kê các module gốc và chỉ cung cấp [chỉnh sửa lựa chọn](/docs/reference/commands/plugin#omp) khi phiên bản gốc, danh tính file và phạm vi cài đặt được kiểm chứng; đó không phải bộ giám sát trạng thái lúc chạy.
 

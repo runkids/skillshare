@@ -18,8 +18,8 @@ import {
 } from './instructionsView';
 
 export interface ModeChange {
-  /** A target, or the stored folder of another location. */
-  on: { target: string } | { path: string };
+  /** The stored folder of the location. */
+  on: { path: string };
   /** How the page names it. */
   label: string;
   /** Its instruction file. */

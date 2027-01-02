@@ -302,6 +302,8 @@ With `-p`, `--frozen` turns the no-argument install into a check against `.skill
 
 A lock that cannot be relied on fails before anything is installed. Only skills that are missing are installed at their locked commit, with the audit as usual, so a fresh CI checkout passes. Skills with a local path source are not locked and are shown as such. If one cannot be installed, the command also exits 1 and reports it separately from lock mismatches.
 
+If `config.yaml` has no `skills:` list but the local install record names remote skills that are not installed, `install -p` writes the list back (commit it), and `--frozen` fails.
+
 Tracked agent repos are checked the same way against `.skillshare/agents.lock.json`: each has to be at its locked commit without uncommitted changes. An agent file that is there is not checked, because the project's own commit already says which version it is. Agents that are missing are installed at their locked commit.
 
 ```bash
@@ -395,7 +397,7 @@ skillshare install anthropics/skills --json
 
 JSON output alone preserves existing skills and agents. Pass `--force` explicitly to overwrite them. The `skipped` array reports names skipped by duplicate checks; other conflicts return an `error` or appear in `failed`. The `skills` array contains installed names only. When the project cannot be found or created, such as `install -p --dry-run` in a folder with no project, the output is only `{"error": "..."}`.
 
-For an explicit, untracked skill source, add `--dry-run --json` to read a `planned` array of `{name, path}` objects without installing. Names are the CLI's install names; Git paths are relative to the repository root (including any selected subdirectory), and a local skill uses `.`, or its path in the folder when picked with `--skill`. Agents the install would add are listed too, with `"kind": "agent"`. The plan follows discovery, `.skillignore`, and selection rules. Without a selection filter, JSON mode selects all skills. `skills` still reports only installed names and stays empty in a dry run. A discovered source with no selected skills returns `planned: []`; tracked and config-based installs do not provide this field. Existing destinations and cross-path duplicates do not block this read-only preview.
+For an explicit, untracked skill source, add `--dry-run --json` to read a `planned` array of `{name, path}` objects without installing. For Git sources, the dry-run output also includes `clone_url` (the resolved Git clone URL) and, when a branch or ref is resolved, `branch`. Names are the CLI's install names; Git paths are relative to the repository root (including any selected subdirectory), and a local skill uses `.`, or its path in the folder when picked with `--skill`. Agents the install would add are listed too, with `"kind": "agent"`. The plan follows discovery, `.skillignore`, and selection rules. Without a selection filter, JSON mode selects all skills. `skills` still reports only installed names and stays empty in a dry run. A discovered source with no selected skills returns `planned: []`; tracked and config-based installs do not provide this field. Existing destinations and cross-path duplicates do not block this read-only preview.
 
 ```json
 {
@@ -446,7 +448,7 @@ skillshare install github.com/user/agents --kind agent --json
 }
 ```
 
-When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. When an install from a source is interrupted or cannot save its records, `failed` also lists the skills it did not reach, and the command exits non-zero. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
+When the install fails as a whole, for example when the security audit blocks a tracked repository, a single skill, or every skill from a source or from config, the command exits non-zero and the `error` field says why, naming each failed skill. When only some skills fail, they are listed in `failed` and the command exits 0. A config install exits non-zero when a skill's `group` cannot hold it (the group is a skill, is inside one, is a file or is inside a tracked repo), also with `--dry-run` and when other skills installed. When an install from a source is interrupted or cannot save its records, `failed` also lists the skills it did not reach, and the command exits non-zero. If any selected agent fails, the command exits non-zero and `error` names each failed agent, even when skills installed. Add `--force` to install despite audit findings. With `--frozen`, any mismatch or failed install exits 1 and its skills are listed in `failed`, even when others match.
 
 ```json
 {
@@ -728,7 +730,7 @@ install-skills:
 
 Every skill is automatically scanned for security threats during installation:
 
-- Findings at or above `audit.block_threshold` **block installation** (default: `CRITICAL`). On a terminal you are asked first: see [Interactive confirmation](#interactive-confirmation)
+- Findings at or above the block threshold **block installation**. The threshold is `audit.block_threshold`, else the level of `audit.profile`, else `CRITICAL`; a project takes what it does not set from the global config. On a terminal you are asked first: see [Interactive confirmation](#interactive-confirmation)
 - If the scan cannot run (for example, `audit-rules.yaml` has an invalid regex), the install is blocked and removed. `--force` does not override this; fix the cause or use `--skip-audit`
 - Lower findings are shown as warnings and include risk score context
 - `audit.block_threshold` only controls block level; it does **not** disable scanning

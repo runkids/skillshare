@@ -56,7 +56,7 @@ func UpdateGitIgnoreBatch(dir string, entries []string) error {
 		if !strings.HasSuffix(entry, "/") {
 			entry += "/"
 		}
-		normalized = append(normalized, entry)
+		normalized = append(normalized, GitignorePathPattern(entry))
 	}
 	return addGitIgnoreEntries(dir, normalized)
 }
@@ -67,7 +67,7 @@ func UpdateGitIgnoreBatch(dir string, entries []string) error {
 func UpdateGitIgnoreFiles(dir string, entries []string) error {
 	normalized := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		normalized = append(normalized, strings.ReplaceAll(entry, "\\", "/"))
+		normalized = append(normalized, GitignorePathPattern(strings.ReplaceAll(entry, "\\", "/")))
 	}
 	return addGitIgnoreEntries(dir, normalized)
 }
@@ -80,6 +80,15 @@ var gitignoreLiteralReplacer = strings.NewReplacer(
 	`]`, `\]`,
 	` `, `\ `,
 )
+
+// GitignorePathPattern escapes glob characters in a slash-separated path,
+// preserving the leading and trailing slashes used by managed directory rules.
+func GitignorePathPattern(rel string) string {
+	if !strings.ContainsAny(rel, "*?[") {
+		return rel
+	}
+	return gitignoreLiteralReplacer.Replace(rel)
+}
 
 // GitignoreLiteralPattern returns an anchored .gitignore pattern without a
 // trailing slash for the relative path rel. Unlike a directory-only rule
@@ -160,20 +169,26 @@ func addGitIgnoreEntries(dir string, entries []string) error {
 	lines, startIdx, endIdx := ensureMarkerBlock(lines)
 	managed := lines[startIdx+1 : endIdx]
 
-	existing := make(map[string]struct{}, len(managed))
-	for _, line := range managed {
-		existing[gitignoreKey(line)] = struct{}{}
+	existing := make(map[string]int, len(managed))
+	for i, line := range managed {
+		existing[gitignoreKey(line)] = i
 	}
 
 	var newEntries []string
+	repaired := false
 	for _, entry := range entries {
-		if _, ok := existing[gitignoreKey(entry)]; ok {
+		if i, ok := existing[gitignoreKey(entry)]; ok {
+			// Older installs wrote literal paths as globs. Keep link rules intact.
+			if raw := managed[i]; raw != entry && GitignorePathPattern(raw) == entry {
+				managed[i] = entry
+				repaired = true
+			}
 			continue
 		}
 		newEntries = append(newEntries, entry)
 	}
 
-	if len(newEntries) == 0 {
+	if !repaired && len(newEntries) == 0 {
 		return nil
 	}
 
