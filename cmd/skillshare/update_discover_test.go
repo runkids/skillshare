@@ -188,7 +188,13 @@ func TestUpdateDiscover_PruneInstallsARenamedSkill(t *testing.T) {
 				if !f.installed(tc.group + "c") {
 					t.Fatalf("%sc was not installed:\n%s", tc.group, output)
 				}
-				if install.LoadMetadataOrNew(f.source).Baseline("file://"+f.remote, "") == nil {
+				store := install.LoadMetadataOrNew(f.source)
+				for _, name := range tc.installed {
+					if store.GetByPath(tc.group+name) != nil {
+						t.Errorf("pruned skill %s still has metadata", tc.group+name)
+					}
+				}
+				if store.Baseline("file://"+filepath.ToSlash(f.remote), "") == nil {
 					t.Error("the source of c has no baseline, so check cannot find the next new skill")
 				}
 			})
