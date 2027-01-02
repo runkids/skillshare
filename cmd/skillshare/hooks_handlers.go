@@ -54,30 +54,40 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 	printHooksSource(inv.Source.Path)
 	var labels []string
 	labels = append(labels, slices.Collect(maps.Keys(inv.Source.Entries))...)
+	for _, project := range inv.Source.Projects {
+		labels = append(labels, slices.Collect(maps.Keys(project.Entries))...)
+	}
+	configured := len(labels)
 	for _, u := range slices.Concat(inv.Unmanaged, inv.External) {
 		labels = append(labels, u.Target)
 	}
 	width := ui.RowWidth(labels...)
-	// Rows are this scope's entries; hooks.projects problems appear only under Needs a fix.
 	broken := map[string]bool{}
 	for _, p := range inv.Source.Problems {
-		if p.Project == "" {
-			broken[p.Name] = true
+		broken[p.Project+"\x00"+p.Name] = true
+	}
+	printEntries := func(root string, entries map[string]hooks.Entry) {
+		for _, name := range slices.Sorted(maps.Keys(entries)) {
+			entry := entries[name]
+			agents := strings.Join(slices.Sorted(maps.Keys(entry.Bindings)), ", ")
+			if agents == "" {
+				agents = "no Agents"
+			}
+			if root != "" {
+				agents += " (" + utils.FoldHomePath(root) + ")"
+			}
+			if broken[root+"\x00"+name] {
+				ui.Row(ui.MarkFail, name, "needs a fix · "+agents, width)
+			} else if entry.Enabled != nil && !*entry.Enabled {
+				ui.Row(ui.MarkNone, name, ui.DimText("disabled · "+agents), width)
+			} else {
+				ui.Row(ui.MarkOK, name, agents, width)
+			}
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(inv.Source.Entries)) {
-		entry := inv.Source.Entries[name]
-		agents := strings.Join(slices.Sorted(maps.Keys(entry.Bindings)), ", ")
-		if agents == "" {
-			agents = "no Agents"
-		}
-		if broken[name] {
-			ui.Row(ui.MarkFail, name, "needs a fix · "+agents, width)
-		} else if entry.Enabled != nil && !*entry.Enabled {
-			ui.Row(ui.MarkNone, name, ui.DimText("disabled · "+agents), width)
-		} else {
-			ui.Row(ui.MarkOK, name, agents, width)
-		}
+	printEntries("", inv.Source.Entries)
+	for _, root := range slices.Sorted(maps.Keys(inv.Source.Projects)) {
+		printEntries(root, inv.Source.Projects[root].Entries)
 	}
 	for _, u := range inv.Unmanaged {
 		mark, status := ui.MarkWarn, "not managed "
@@ -90,7 +100,7 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 	for _, u := range inv.External {
 		ui.Row(ui.MarkNone, u.Target, "external "+ui.DimText("· "+utils.FoldHomePath(u.Path)+": "+strings.Join(u.Names, ", ")), width)
 	}
-	if len(inv.Source.Entries) == 0 {
+	if configured == 0 {
 		fmt.Println()
 		ui.Done(ui.MarkNone, "No hooks configured", 0)
 		ui.Next("skillshare hooks add <name> --file <entry.yaml>", "add one")
@@ -105,7 +115,8 @@ func runHooksList(service *hooks.Service, o hooksOptions) error {
 			ui.Error("%s", p.Message)
 		}
 		fmt.Println(ui.DimText("Sync writes nothing until these hooks are fixed or removed."))
-		if len(broken) > 0 {
+		// hooks edit reaches only this scope's entries, not those of hooks.projects.
+		if slices.ContainsFunc(inv.Source.Problems, func(p hooks.Problem) bool { return p.Project == "" }) {
 			ui.Next("skillshare hooks edit <name> --file <entry.yaml>", "save the fixed hook")
 		}
 	} else if inv.PreviewError != "" {
