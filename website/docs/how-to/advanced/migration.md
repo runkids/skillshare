@@ -15,12 +15,14 @@ If you've been manually copying skills between AI CLIs:
 
 Already initialized? Skip to Step 2. For a **new setup** with existing skills in `~/.codex/skills`, import from the directory, not the target name:
 
+For Codex alone, leave `--select codex` as shown. To add other installed tools, include them in the same selection (for example, `--select codex,claude` if Claude is installed).
+
 ```bash
 skillshare init -g --no-targets --no-skill --copy-from "$HOME/.codex/skills"
 skillshare init --discover --select codex -g
 ```
 
-This imports the visible folders from that path without syncing and skips installing Skillshare’s own skill. The second command adds `universal`, Codex’s shared `~/.agents/skills` target. For other new setups, use:
+The first command imports the visible folders from that path without syncing and skips installing Skillshare’s own skill. The second command adds `universal`, Codex’s shared `~/.agents/skills` target. For other new setups, use:
 
 ```bash
 skillshare init
@@ -28,16 +30,11 @@ skillshare init
 
 ### Step 2: Collect existing skills
 
-Collect from configured targets only. For Codex, `collect universal` reads `~/.agents/skills`, not `~/.codex/skills`.
+Preview the skills in all **configured** targets, then collect and confirm if the list is right. To collect just Codex’s default shared folder (`~/.agents/skills`), use `skillshare collect universal -g`. Neither command scans the old `~/.codex/skills` folder.
 
 ```bash
-# Collect from each AI CLI
-skillshare collect claude
-skillshare collect pi
-skillshare collect universal -g
-
-# Or collect from all at once
-skillshare collect --all
+skillshare collect --all -g --dry-run
+skillshare collect --all -g
 ```
 
 If you still need to import real skill directories from `~/.codex/skills` into an existing setup, register that folder temporarily. Choose an unused target name. If a target already points there, collect from its name instead and keep the target. Do not sync while the temporary target exists.
@@ -47,7 +44,7 @@ skillshare target add codex-legacy "$HOME/.codex/skills" -g &&
   skillshare collect codex-legacy -g --dry-run
 ```
 
-If the preview is not what you want, remove just the temporary target before any sync. Otherwise, collect without `--force` (same-named skills in the source are kept), then remove the temporary target:
+If adding the temporary target fails, stop; do not remove an existing target. If the preview is not what you want, remove just the temporary target before any sync. Otherwise, collect without `--force` (same-named skills in the source are kept), then remove the temporary target:
 
 ```bash
 skillshare collect codex-legacy -g --json &&
