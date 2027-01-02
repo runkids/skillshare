@@ -215,7 +215,7 @@
   :root[data-theme='playful'] .ss-secnav .grp > button.on {
     border-color: var(--line);
     border-radius: 10px;
-    box-shadow: 2px 2px 0 var(--line);
+    box-shadow: var(--sh-btn);
   }
   /* On a phone the sections run in one scrolling row above the fields. */
   @media (max-width: 767px) {
@@ -377,11 +377,11 @@
   :root[data-theme='playful'] .ss-top {
     border: 2px solid var(--line);
     color: var(--ink);
-    box-shadow: 3px 3px 0 var(--line);
+    box-shadow: var(--sh-box);
   }
   :root[data-theme='playful'] .ss-top:hover {
     transform: translate(2px, 2px);
-    box-shadow: 1px 1px 0 var(--line);
+    box-shadow: 1px 1px 0 var(--sh-ink);
   }
   .ss-prog {
     height: 6px;

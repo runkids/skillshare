@@ -361,7 +361,7 @@
     border-top-color: rgba(255, 255, 255, 0.16);
   }
   :root[data-theme='playful'] .ss-tile.sel {
-    box-shadow: 7px 8px 0 var(--line);
+    box-shadow: 7px 8px 0 var(--sh-ink);
     translate: -2px -2px;
     background: linear-gradient(rgba(38, 32, 26, 0.055), rgba(38, 32, 26, 0) 30px), var(--paper);
   }

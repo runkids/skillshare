@@ -26,7 +26,7 @@
   :root[data-theme='playful'] .ss-preset.on {
     border-color: var(--line);
     background: var(--sel);
-    box-shadow: 2px 2px 0 var(--line);
+    box-shadow: var(--sh-btn);
   }
   .ss-preset .th {
     display: flex;
@@ -199,7 +199,7 @@
   :root[data-theme='playful'] .ss-tint.on {
     border-color: var(--line);
     background: var(--sel);
-    box-shadow: 2px 2px 0 var(--line);
+    box-shadow: var(--sh-btn);
   }
   .ss-tint-sw {
     width: 16px;

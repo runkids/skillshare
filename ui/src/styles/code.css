@@ -106,7 +106,7 @@
   :root[data-theme='playful'] .ss-pick.on {
     border-color: var(--line);
     background: var(--pe);
-    box-shadow: 3px 3px 0 var(--line);
+    box-shadow: var(--sh-box);
   }
   :root[data-theme='playful'].dark .ss-pick.on {
     background: #332b17;

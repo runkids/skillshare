@@ -23,7 +23,7 @@
   @media (hover: hover) and (pointer: fine) {
     :root[data-theme='playful'] .ss-btn:hover:not(:disabled) {
       transform: translate(2px, 2px);
-      box-shadow: 1px 1px 0 var(--line);
+      box-shadow: 1px 1px 0 var(--sh-ink);
     }
   }
   .ss-btn:disabled {
@@ -62,7 +62,7 @@
     opacity: 0.35;
   }
   :root[data-theme='playful'] .ss-btn.sm {
-    box-shadow: 2px 2px 0 var(--line);
+    box-shadow: var(--sh-btn);
   }
   :root[data-theme='playful'] .ss-btn.ghost,
   :root[data-theme='playful'] .ss-bulk .ss-btn,
@@ -131,7 +131,7 @@
     background: var(--pa);
     color: var(--on-pa);
     border-color: var(--line);
-    box-shadow: 3px 3px 0 var(--line);
+    box-shadow: var(--sh-box);
   }
   /* Tabs with controls on the right; the bar carries the underline so it spans the controls too.
    Controls that do not fit wrap above the tabs, so the tabs stay on the line. */
@@ -213,7 +213,7 @@
   :root[data-theme='playful'] .ss-counts > a {
     border: 2px solid var(--line);
     border-radius: 14px;
-    box-shadow: 4px 4px 0 var(--line);
+    box-shadow: var(--sh-float);
     background: var(--pa);
     color: var(--on-pa);
   }
@@ -242,28 +242,24 @@
     font: 700 32px/0.9 var(--fh);
   }
   :root[data-theme='playful'] .ss-note {
-    box-shadow: 3px 3px 0 var(--line);
+    box-shadow: var(--sh-box);
     border-color: var(--line) !important;
   }
-  :root[data-theme='playful'] .ss-note.warn {
+  :root[data-theme='playful']:not(.dark) .ss-note.warn {
     background: var(--pe);
   }
-  :root[data-theme='playful'] .ss-note.bad {
+  :root[data-theme='playful']:not(.dark) .ss-note.bad {
     background: var(--pb);
     color: var(--ink);
   }
-  :root[data-theme='playful'] .ss-note.inf {
+  :root[data-theme='playful']:not(.dark) .ss-note.inf {
     background: var(--pc);
     color: var(--ink);
   }
   :root[data-theme='playful'].dark .ss-note.bad,
   :root[data-theme='playful'].dark .ss-note.inf,
   :root[data-theme='playful'].dark .ss-note.warn {
-    color: #1b1916;
-  }
-  /* --pe is a dark tint in dark mode; warn notes need a light pastel like bad/inf so the dark text stays readable. */
-  :root[data-theme='playful'].dark .ss-note.warn {
-    background: var(--pa);
+    color: var(--ink);
   }
   :root[data-theme='playful'].dark .ss-note .ss-btn:not(.pri) {
     color: var(--ink);
@@ -272,7 +268,7 @@
     color: inherit;
   }
   :root[data-theme='playful'] .ss-box {
-    box-shadow: 4px 4px 0 var(--line);
+    box-shadow: var(--sh-float);
   }
   :root[data-theme='playful'] .ss-code {
     box-shadow: none;
@@ -281,7 +277,7 @@
   :root[data-theme='playful'] .ss-bulk {
     background: var(--pa);
     color: var(--on-pa);
-    box-shadow: 5px 5px 0 var(--line);
+    box-shadow: 5px 5px 0 var(--sh-ink);
   }
   :root[data-theme='playful'] .ss-toast {
     border-color: var(--line);
@@ -300,7 +296,7 @@
     border-radius: 6px;
   }
   :root[data-theme='playful'] .ss-sw {
-    box-shadow: 2px 2px 0 var(--line);
+    box-shadow: var(--sh-btn);
   }
   :root[data-theme='playful'] .ss-chk.on {
     background: var(--ink);
