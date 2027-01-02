@@ -28,13 +28,38 @@ import (
 
 func (s *Service) mcpService() *mcp.Service {
 	if s.MCPService != nil {
-		return s.MCPService
+		// The bundle's own changes are allowed to remove the servers it owns.
+		cleared := *s.MCPService
+		cleared.BundleOwner = nil
+		return &cleared
 	}
 	return &mcp.Service{
 		ConfigPath:  s.ConfigPath,
 		StateDir:    s.StateDir,
 		ProjectRoot: s.ProjectRoot,
 	}
+}
+
+// MCPServerOwner names the declared bundle whose recorded state lists server
+// name among the servers it wrote, or "" when none does. It is what
+// mcp.Service.BundleOwner consults, so `mcp remove` leaves those servers to
+// the bundle.
+func (s *Service) MCPServerOwner(name string) string {
+	doc, err := s.loadConfig()
+	if err != nil {
+		return ""
+	}
+	st, err := s.loadState()
+	if err != nil {
+		return ""
+	}
+	for _, b := range doc.bundles {
+		bundleName := b.EffectiveName()
+		if _, owned := st.Bundles[bundleName].MCPs[name]; owned {
+			return bundleName
+		}
+	}
+	return ""
 }
 
 func (s *Service) effectiveThreshold(override string) string {
