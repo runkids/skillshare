@@ -8,6 +8,16 @@ import (
 	"skillshare/internal/utils"
 )
 
+// fileText restores the original signature. An edit can make a literal U+FEFF
+// the first byte sequence in an unsigned file: leave a blank line before it
+// so reading the file again does not mistake it for a signature.
+func fileText(bom, content string) string {
+	if bom == "" && utils.TrimBOM(content) != content {
+		return "\n" + content
+	}
+	return bom + content
+}
+
 // AddPattern appends a pattern to a .skillignore file.
 // Creates the file (and parent dirs) if it doesn't exist.
 // Returns true if the pattern was added, false if it already existed.
@@ -32,7 +42,6 @@ func AddPatterns(filePath string, patterns []string) (map[string]bool, error) {
 
 	added := make(map[string]bool)
 	var b strings.Builder
-	b.WriteString(bom)
 	b.WriteString(content)
 	if len(content) > 0 && !strings.HasSuffix(content, "\n") {
 		b.WriteString("\n")
@@ -47,7 +56,7 @@ func AddPatterns(filePath string, patterns []string) (map[string]bool, error) {
 	if len(added) == 0 {
 		return nil, nil
 	}
-	if err := os.WriteFile(filePath, []byte(b.String()), 0644); err != nil {
+	if err := os.WriteFile(filePath, []byte(fileText(bom, b.String())), 0644); err != nil {
 		return nil, err
 	}
 	return added, nil
@@ -93,7 +102,7 @@ func RemovePatterns(filePath string, patterns []string) (map[string]bool, error)
 	for strings.HasSuffix(result, "\n\n") {
 		result = strings.TrimSuffix(result, "\n")
 	}
-	if err := os.WriteFile(filePath, []byte(bom+result), 0644); err != nil {
+	if err := os.WriteFile(filePath, []byte(fileText(bom, result)), 0644); err != nil {
 		return nil, err
 	}
 	return removed, nil
@@ -124,7 +133,7 @@ func RenamePatterns(content string, renames map[string]string) (string, bool) {
 			lines[i], changed = to, true
 		}
 	}
-	return bom + strings.Join(lines, "\n"), changed
+	return fileText(bom, strings.Join(lines, "\n")), changed
 }
 
 // HasPattern returns true if the exact pattern exists in a .skillignore file.
