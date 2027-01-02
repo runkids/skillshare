@@ -29,7 +29,7 @@ skillshare init
 
 ### 步驟 2：收集既有的 Skills
 
-先預覽所有**已設定** Target 中的 Skill，清單無誤後再執行收集指令並確認。如果只想從 Codex 的預設共用目錄（`~/.agents/skills`）收集，請使用 `skillshare collect universal -g`。這兩種方式都不會掃描舊目錄 `~/.codex/skills`。
+先預覽所有**已設定** Target 中的 Skill，清單無誤後再執行收集指令並確認。如果只想從 Codex 的預設共用目錄（`~/.agents/skills`）收集，請使用 `skillshare collect universal -g`。只有已設定的 Target 指向舊目錄 `~/.codex/skills` 時，`--all` 才會讀取該目錄。
 
 ```bash
 skillshare collect --all -g --dry-run

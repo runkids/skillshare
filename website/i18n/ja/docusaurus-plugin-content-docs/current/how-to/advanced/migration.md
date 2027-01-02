@@ -14,7 +14,7 @@ sidebar_position: 5
 
 初期化済みならステップ 2 に進んでください。**初めて設定する場合**に `~/.codex/skills` に既存の Skill があれば、Target 名ではなくディレクトリを指定して取り込みます。
 
-Codex だけを使う場合は、上記の `--select codex` のままで構いません。他のインストール済みツールも追加する場合は、同じ指定に含めます（Claude もある場合は `--select codex,claude`）。
+Codex だけを使う場合は、次の例の `--select codex` のままで構いません。他のインストール済みツールも追加する場合は、同じ指定に含めます（Claude もある場合は `--select codex,claude`）。
 
 ```bash
 skillshare init -g --no-targets --no-skill --copy-from "$HOME/.codex/skills"
@@ -29,7 +29,7 @@ skillshare init
 
 ### ステップ 2: 既存の Skill を収集する
 
-**設定済みの**全 Target の Skill をプレビューし、内容が正しければ収集して確認に答えます。Codex の既定の共有フォルダ（`~/.agents/skills`）だけから収集するには `skillshare collect universal -g` を使います。どちらも古い `~/.codex/skills` は読みません。
+**設定済みの**全 Target の Skill をプレビューし、内容が正しければ収集して確認に答えます。Codex の既定の共有フォルダ（`~/.agents/skills`）だけから収集するには `skillshare collect universal -g` を使います。`--all` が古い `~/.codex/skills` を読むのは、そのフォルダを指す Target が設定されている場合だけです。
 
 ```bash
 skillshare collect --all -g --dry-run

@@ -30,7 +30,7 @@ skillshare init
 
 ### Step 2: Collect existing skills
 
-Preview the skills in all **configured** targets, then collect and confirm if the list is right. To collect just Codex’s default shared folder (`~/.agents/skills`), use `skillshare collect universal -g`. Neither command scans the old `~/.codex/skills` folder.
+Preview the skills in all **configured** targets, then collect and confirm if the list is right. To collect just Codex’s default shared folder (`~/.agents/skills`), use `skillshare collect universal -g`. `--all` reads the old `~/.codex/skills` folder only if a configured target points there.
 
 ```bash
 skillshare collect --all -g --dry-run

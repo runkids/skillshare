@@ -29,7 +29,7 @@ skillshare init
 
 ### 2단계: 기존 skill 수집
 
-먼저 **설정된** 모든 대상의 스킬을 미리 보고 목록이 맞으면 수집 명령을 실행해 확인하세요. Codex의 기본 공유 폴더(`~/.agents/skills`)에서만 수집하려면 `skillshare collect universal -g`를 사용하세요. 어느 명령도 이전 `~/.codex/skills` 폴더를 읽지 않습니다.
+먼저 **설정된** 모든 대상의 스킬을 미리 보고 목록이 맞으면 수집 명령을 실행해 확인하세요. Codex의 기본 공유 폴더(`~/.agents/skills`)에서만 수집하려면 `skillshare collect universal -g`를 사용하세요. `--all`은 이전 `~/.codex/skills` 폴더를 가리키는 대상이 설정되어 있을 때만 그 폴더를 읽습니다.
 
 ```bash
 skillshare collect --all -g --dry-run

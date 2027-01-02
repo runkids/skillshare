@@ -30,7 +30,7 @@ skillshare init
 
 ### Bước 2: Collect skill hiện có
 
-Xem trước các skill trong mọi target **đã cấu hình**, rồi chạy lệnh thu thập và xác nhận nếu danh sách đúng. Để chỉ thu thập từ thư mục dùng chung mặc định của Codex (`~/.agents/skills`), dùng `skillshare collect universal -g`. Cả hai cách đều không quét thư mục cũ `~/.codex/skills`.
+Xem trước các skill trong mọi target **đã cấu hình**, rồi chạy lệnh thu thập và xác nhận nếu danh sách đúng. Để chỉ thu thập từ thư mục dùng chung mặc định của Codex (`~/.agents/skills`), dùng `skillshare collect universal -g`. `--all` chỉ đọc thư mục cũ `~/.codex/skills` nếu có target đã cấu hình trỏ đến đó.
 
 ```bash
 skillshare collect --all -g --dry-run
