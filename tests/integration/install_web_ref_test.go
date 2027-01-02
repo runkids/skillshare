@@ -66,15 +66,16 @@ func TestInstallWebURLRef_UpdateKeepsPin(t *testing.T) {
 	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
 	workDir := setupWebRefRemote(t, sb)
 
-	sb.RunCLI("install", "github.com/acme/skills/tree/v1.0/skills/foo", "--skip-audit").AssertSuccess(t)
+	const clean = "https://github.com/acme/skills/tree/v1.0/skills/foo"
+	sb.RunCLI("install", clean+"?plain=1", "--skip-audit").AssertSuccess(t)
 	assertSkillBody(t, sb, "foo", "V1")
 
 	store, err := install.LoadMetadata(sb.SourcePath)
 	if err != nil {
 		t.Fatalf("load metadata: %v", err)
 	}
-	if entry := store.Get("foo"); entry == nil || entry.Branch != "v1.0" {
-		t.Fatalf("metadata entry = %+v, want branch v1.0", entry)
+	if entry := store.Get("foo"); entry == nil || entry.Branch != "v1.0" || entry.Source != clean {
+		t.Fatalf("metadata entry = %+v, want clean tree URL and branch v1.0", entry)
 	}
 
 	writeSkill(t, workDir, "skills/foo", "foo", "V2")
