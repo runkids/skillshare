@@ -555,9 +555,9 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
-### `pull stopped: this machine and the remote both changed ...`（tracked 仓库）
+### `the installed commit is not on the upstream branch ...`（tracked 仓库）
 
-**原因：** Upstream 重写了历史，新旧版本互相冲突，而你在这个仓库里没有自己的 commit。合并已撤销。
+**原因：** Upstream 重写了历史，或者 `skills.lock.json` 固定了其他分支的 commit，两个版本互相冲突，而你在这个仓库里没有自己的 commit。合并已撤销。
 
 **解决方式：** 把仓库移到新的 upstream 版本。这也会丢弃其中未提交的更改，并且即使有审计发现也会安装：
 ```bash

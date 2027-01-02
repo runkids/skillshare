@@ -555,9 +555,9 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
-### `pull stopped: this machine and the remote both changed ...` (tracked 저장소)
+### `the installed commit is not on the upstream branch ...` (tracked 저장소)
 
-**Cause:** Upstream이 히스토리를 다시 썼고, 이전 버전과 새 버전이 충돌합니다. 저장소에 직접 만든 커밋은 없습니다. 병합은 되돌려졌습니다.
+**Cause:** Upstream이 히스토리를 다시 썼거나 `skills.lock.json`이 다른 브랜치의 커밋을 고정하고 있어, 두 버전이 충돌합니다. 저장소에 직접 만든 커밋은 없습니다. 병합은 되돌려졌습니다.
 
 **Solution:** 저장소를 새 upstream 버전으로 옮기세요. 커밋하지 않은 변경 사항도 버려지며, 감사에서 발견된 문제가 있어도 설치됩니다:
 ```bash

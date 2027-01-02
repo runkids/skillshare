@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"skillshare/internal/git"
+	"skillshare/internal/install"
 	"skillshare/internal/testutil"
 )
 
@@ -183,5 +184,70 @@ func TestTrackedRepo_ForceKeepsHandEditedMerge(t *testing.T) {
 
 	if res, err := f.force(t); err != nil || res.Status != StatusUpToDate || f.head(t) != merge {
 		t.Fatalf("forced update = %+v, %v; head %s, want the merge %s", res, err, f.head(t), merge)
+	}
+}
+
+// Issue 1841: without commits of the user's own, the message must not say that
+// this machine changed the file, nor name the temporary clone, which is deleted
+// by the time it is read. Upstream rewrote nothing when a lock pins a commit of
+// another branch.
+func TestTrackedRepo_ConflictWithoutOwnCommits(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(*testing.T, *fixture)
+	}{
+		{"upstream rewrote its history", func(t *testing.T, f *fixture) {
+			f.update(t)
+			testutil.RunGit(t, f.seed, "reset", "--hard", "HEAD~1")
+			testutil.RunGit(t, f.seed, "push", "--force", "origin", "HEAD:main")
+		}},
+		{"the lock pins a commit of another branch", func(t *testing.T, f *fixture) {
+			if err := os.WriteFile(filepath.Join(f.seed, "SKILL.md"), []byte(cleanSkill+"Feature line.\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			testutil.RunGit(t, f.seed, "commit", "-am", "feature")
+			testutil.RunGit(t, f.seed, "push", "origin", "HEAD:feature")
+			pinned := testutil.RunGit(t, f.seed, "rev-parse", "HEAD")
+			testutil.RunGit(t, f.seed, "reset", "--hard", "HEAD~1")
+
+			source, err := install.ParseSource(testutil.RunGit(t, f.repo, "remote", "get-url", "origin"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.RemoveAll(f.repo); err != nil {
+				t.Fatal(err)
+			}
+			source.Commit = pinned
+			if _, err := install.InstallTrackedRepo(source, f.source, install.InstallOptions{Name: "team"}); err != nil {
+				t.Fatal(err)
+			}
+			if f.head(t) != pinned {
+				t.Fatalf("installed %s, want the pin %s", f.head(t), pinned)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, cleanSkill+"Old line.\n")
+			tc.setup(t, f)
+			testutil.ConfigureGitUser(t, f.repo)
+			before := f.head(t)
+			f.push(t, cleanSkill+"New line.\n")
+
+			_, err := TrackedRepo(f.repo, f.opts())
+			if err == nil {
+				t.Fatal("the changed line did not conflict")
+			}
+			for _, want := range []string{"the installed commit is not on the upstream branch", "SKILL.md", f.repo} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("err = %v; want it to contain %q", err, want)
+				}
+			}
+			if strings.Contains(err.Error(), "skillshare-git-update-") {
+				t.Errorf("err = %v; names the temporary clone", err)
+			}
+			if f.head(t) != before {
+				t.Error("a conflict moved the branch")
+			}
+		})
 	}
 }

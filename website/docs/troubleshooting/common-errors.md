@@ -558,9 +558,9 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
-### `pull stopped: this machine and the remote both changed ...` (tracked repository)
+### `the installed commit is not on the upstream branch ...` (tracked repository)
 
-**Cause:** Upstream rewrote its history, and the old and new versions conflict. You have no commits of your own in the repository. The merge was undone.
+**Cause:** Upstream rewrote its history, or `skills.lock.json` pins a commit of another branch, and the two versions conflict. You have no commits of your own in the repository. The merge was undone.
 
 **Solution:** Move the repository to the new upstream version. This also discards uncommitted changes in it and installs it despite audit findings:
 ```bash

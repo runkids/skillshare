@@ -618,9 +618,9 @@ git pull --no-rebase
 git add . && git commit --no-edit
 ```
 
-### `pull stopped: this machine and the remote both changed ...`（Tracked リポジトリ）
+### `the installed commit is not on the upstream branch ...`（Tracked リポジトリ）
 
-**原因:** Upstream が履歴を書き換え、古いバージョンと新しいバージョンが競合している。リポジトリに自分のコミットはない。マージは取り消された。
+**原因:** Upstream が履歴を書き換えたか、`skills.lock.json` が別のブランチのコミットを固定していて、2 つのバージョンが競合している。リポジトリに自分のコミットはない。マージは取り消された。
 
 **解決策:** リポジトリを新しい upstream のバージョンに移す。未コミットの変更も破棄され、監査の検出があってもインストールされる:
 ```bash
