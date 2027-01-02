@@ -5154,6 +5154,7 @@
   "plugins.note.noLocalBinding": "اعلان حذف شود. هیچ نصب محلی متصل نیست.",
   "sync.skipped.openCodeTools": "OpenCode برای فیلد tools به یک نگاشت نیاز دارد. فایل‌های عامل را بررسی کنید.",
   "sync.skipped.ambiguousVariant": "گونهٔ عامل مبهم است؛ با include/exclude یا بازنویسی مقصد یکی را انتخاب کنید.",
+  "sync.skipped.naming": "به‌دلیل قواعد نام‌گذاری این مقصد رد شد: نام SKILL.md نامعتبر است یا با نام پوشه یکی نیست. با نام‌گذاری flat باقی می‌ماند.",
   "dashboard.trackedRepos.variantCount": "{count} گونه",
   "plugins.importRetained": "دستور نصب مشترک تغییر کرده است؛ واردکردن محلی حفظ شد",
   "plugins.error.importRecipeMismatch": "افزونهٔ بومی با دستور نصب تعریف‌شده مطابقت ندارد",

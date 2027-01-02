@@ -599,3 +599,95 @@ func TestHandleSyncMatrixPreview_AgentsOfAliasTarget(t *testing.T) {
 		t.Fatalf("expected the agent's row for factory, got %+v", resp.Entries)
 	}
 }
+
+// Under standard naming sync keeps only skills whose SKILL.md name passes the
+// naming rules. The matrix reports the same skip with its reason, so the
+// dashboard stops showing the skill as synced (issue #1918).
+func TestHandleSyncMatrix_StandardNamingSkipsInvalidNames(t *testing.T) {
+	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
+	addSkill(t, sourceDir, "frontend-design")
+	// Fails the standard naming rule: the name does not match the folder.
+	for _, rel := range []string{"frontend/dev", "bad/name"} {
+		dir := filepath.Join(sourceDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		name := filepath.Base(rel)
+		if rel == "frontend/dev" {
+			name = "wrong-name"
+		} else {
+			name = "Bad_Name"
+		}
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: "+name+"\n---\n# "+name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := s.cfg.Targets["claude"]
+	target.Skills = &config.ResourceTargetConfig{Path: target.Path, Mode: "merge", TargetNaming: "standard"}
+	s.cfg.Targets["claude"] = target
+	if err := s.cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodGet, "/api/sync-matrix", nil),
+		httptest.NewRequest(http.MethodPost, "/api/sync-matrix/preview", strings.NewReader(`{"target":"claude"}`)),
+	} {
+		rr := httptest.NewRecorder()
+		s.handler.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", req.URL, rr.Code, rr.Body.String())
+		}
+		var resp struct{ Entries []syncMatrixEntry }
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		rows := map[string]syncMatrixEntry{}
+		for _, row := range resp.Entries {
+			if row.Kind == "agent" {
+				continue
+			}
+			rows[row.Skill] = row
+		}
+		if len(rows) != 3 {
+			t.Fatalf("%s: entries = %+v", req.URL, resp.Entries)
+		}
+		if row := rows["frontend-design"]; row.Status != "synced" {
+			t.Errorf("%s: frontend-design = %+v, want synced", req.URL, row)
+		}
+		for _, name := range []string{"frontend__dev", "bad__name"} {
+			row, ok := rows[name]
+			if !ok {
+				t.Errorf("%s: missing row %s in %+v", req.URL, name, resp.Entries)
+				continue
+			}
+			if row.Status != "skipped" || row.ReasonCode != "sync_matrix.naming" || row.Reason == "" {
+				t.Errorf("%s: %s = %+v, want skipped with sync_matrix.naming reason", req.URL, name, row)
+			}
+		}
+	}
+}
+
+// Flat naming, the default, keeps the same skills synced: only targets with a
+// naming rule of their own are affected.
+func TestHandleSyncMatrix_FlatNamingKeepsNamesThatStandardSkips(t *testing.T) {
+	s, sourceDir := newTestServerWithTargets(t, map[string]string{"claude": filepath.Join(t.TempDir(), "claude-skills")})
+	dir := filepath.Join(sourceDir, "frontend", "dev")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: wrong-name\n---\n# wrong-name"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	s.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/sync-matrix", nil))
+	var resp struct{ Entries []syncMatrixEntry }
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range resp.Entries {
+		if row.Kind == "skill" && (row.Skill != "frontend__dev" || row.Status != "synced") {
+			t.Fatalf("flat naming row = %+v, want frontend__dev synced", row)
+		}
+	}
+}

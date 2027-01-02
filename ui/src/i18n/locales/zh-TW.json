@@ -5154,6 +5154,7 @@
   "plugins.note.noLocalBinding": "移除宣告。未綁定本機安裝。",
   "sync.skipped.openCodeTools": "OpenCode 要求 tools 欄位使用對應表。請檢查 Agent 檔案。",
   "sync.skipped.ambiguousVariant": "代理變體不明確；請用 include/exclude 或目標覆寫選擇一個。",
+  "sync.skipped.naming": "因該目標的命名規則被略過：SKILL.md 的名稱不合規則，或與資料夾名稱不同。改為 flat 命名即可保留。",
   "dashboard.trackedRepos.variantCount": "{count} 個變體",
   "plugins.importRetained": "共用安裝配方已變更；已保留本機匯入",
   "plugins.error.importRecipeMismatch": "原生外掛與宣告的安裝配方不符",
