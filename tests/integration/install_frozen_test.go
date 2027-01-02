@@ -333,3 +333,52 @@ func TestInstallFrozen_KeepsConfigAsCommitted(t *testing.T) {
 	}
 	sb.RunCLIInDir(other, "install", "-p", "--frozen").AssertSuccess(t)
 }
+
+// The initial install records the upstream folder, not the SKILL.md display
+// name. Replaying that record must restore the very same path and bytes.
+func TestInstallProject_ReplaysDottedSkillDirectory(t *testing.T) {
+	const body = "---\nname: transformers-js\ndescription: Write notes\n---\n# Example\n"
+	for _, tc := range []struct {
+		name    string
+		grouped bool
+		frozen  bool
+	}{
+		{"single", false, false}, {"single frozen", false, true},
+		{"grouped", true, false}, {"grouped frozen", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			remote := testutil.SetupBareRemoteRepo(t, sb.Root)
+			testutil.SeedRemoteBranch(t, sb.Root, remote, "main", map[string]string{
+				"skills/transformers.js/SKILL.md": body,
+				"skills/plain/SKILL.md":           "# Plain\n",
+			})
+			project := sb.SetupProjectDir("claude")
+			args := []string{"install", "-p", "file://" + remote}
+			if tc.grouped {
+				args = append(args, "--all") // two records sharing a repo and commit
+			} else {
+				args = append(args, "--skill", "transformers.js")
+			}
+			sb.RunCLIInDir(project, args...).AssertSuccess(t)
+			skill := filepath.Join(".skillshare", "skills", "transformers.js", "SKILL.md")
+			if got := sb.ReadFile(filepath.Join(project, skill)); got != body {
+				t.Fatal("initial install did not preserve the skill directory and bytes")
+			}
+			other := teammate(t, sb, project)
+			before := sb.ReadFile(frozenLockPath(other))
+			args = []string{"install", "-p"}
+			if tc.frozen {
+				args = append(args, "--frozen")
+			}
+			sb.RunCLIInDir(other, args...).AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(other, skill)); got != body {
+				t.Errorf("restored skill = %q; want the original bytes at the dotted path", got)
+			}
+			if after := sb.ReadFile(frozenLockPath(other)); after != before {
+				t.Error("replay changed the committed lock")
+			}
+		})
+	}
+}
