@@ -12,20 +12,42 @@ AI CLI 사이에서 skill을 수동으로 복사해왔다면:
 
 ### 1단계: skillshare 초기화
 
+이미 초기화했다면 2단계로 이동하세요. **처음 설정할 때** 기존 스킬이 `~/.codex/skills`에 있다면 대상 이름 대신 디렉터리 경로를 지정해 가져옵니다.
+
+Codex만 쓴다면 예시처럼 `--select codex`를 사용하세요. 다른 설치된 도구도 추가하려면 같은 옵션에 함께 지정하세요(예: Claude도 설치되어 있으면 `--select codex,claude`).
+
+```bash
+skillshare init -g --no-targets --no-skill --copy-from "$HOME/.codex/skills"
+skillshare init --discover --select codex -g
+```
+
+첫 번째 명령은 해당 경로의 숨김 폴더를 제외한 폴더를 동기화 없이 가져오며 Skillshare 자체 스킬은 설치하지 않습니다. 두 번째 명령은 Codex가 공유하는 `~/.agents/skills` 대상인 `universal`을 추가합니다. 그 밖의 새 설정에서는 다음을 실행하세요.
+
 ```bash
 skillshare init
 ```
 
 ### 2단계: 기존 skill 수집
 
-```bash
-# 각 AI CLI에서 수집
-skillshare collect claude
-skillshare collect pi
-skillshare collect codex
+먼저 **설정된** 모든 대상의 스킬을 미리 보고 목록이 맞으면 수집 명령을 실행해 확인하세요. Codex의 기본 공유 폴더(`~/.agents/skills`)에서만 수집하려면 `skillshare collect universal -g`를 사용하세요. `--all`은 이전 `~/.codex/skills` 폴더를 가리키는 대상이 설정되어 있을 때만 그 폴더를 읽습니다.
 
-# 또는 한 번에 모두 수집
-skillshare collect --all
+```bash
+skillshare collect --all -g --dry-run
+skillshare collect --all -g
+```
+
+기존 설정에서 `~/.codex/skills`의 실제 스킬 디렉터리를 아직 가져와야 한다면 사용하지 않는 대상 이름으로 잠시 등록하세요. 이미 이 폴더를 가리키는 대상이 있다면 그 이름으로 수집하고 대상을 유지하세요. 임시 대상이 있는 동안에는 동기화하지 마세요.
+
+```bash
+skillshare target add codex-legacy "$HOME/.codex/skills" -g &&
+  skillshare collect codex-legacy -g --dry-run
+```
+
+임시 대상 추가에 실패하면 중단하고 기존 대상을 제거하지 마세요. 미리 보기 결과가 예상과 다르면 동기화하기 전에 임시 대상만 제거하세요. 원하는 결과라면 `--force` 없이 수집해 소스에 있는 같은 이름의 스킬을 보존한 뒤 임시 대상을 제거하세요.
+
+```bash
+skillshare collect codex-legacy -g --json &&
+  skillshare target remove codex-legacy -g
 ```
 
 ### 3단계: 중복 처리

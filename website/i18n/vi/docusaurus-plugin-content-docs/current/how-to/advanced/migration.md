@@ -13,20 +13,42 @@ Nếu bạn đã sao chép skill thủ công giữa các AI CLI:
 
 ### Bước 1: Khởi tạo skillshare
 
+Nếu đã khởi tạo, hãy chuyển sang bước 2. Với **thiết lập mới** có sẵn skill trong `~/.codex/skills`, hãy nhập từ đường dẫn thư mục thay vì tên target:
+
+Nếu chỉ dùng Codex, giữ nguyên `--select codex`. Để thêm công cụ khác đã cài, hãy liệt kê trong cùng tùy chọn (ví dụ `--select codex,claude` nếu đã cài Claude).
+
+```bash
+skillshare init -g --no-targets --no-skill --copy-from "$HOME/.codex/skills"
+skillshare init --discover --select codex -g
+```
+
+Lệnh đầu nhập các thư mục không ẩn ở đường dẫn đó mà không đồng bộ, và không cài skill của chính Skillshare. Lệnh thứ hai thêm `universal`, target cho thư mục dùng chung `~/.agents/skills` của Codex. Với các thiết lập mới khác, chạy:
+
 ```bash
 skillshare init
 ```
 
 ### Bước 2: Collect skill hiện có
 
-```bash
-# Collect từ mỗi AI CLI
-skillshare collect claude
-skillshare collect pi
-skillshare collect codex
+Xem trước các skill trong mọi target **đã cấu hình**, rồi chạy lệnh thu thập và xác nhận nếu danh sách đúng. Để chỉ thu thập từ thư mục dùng chung mặc định của Codex (`~/.agents/skills`), dùng `skillshare collect universal -g`. `--all` chỉ đọc thư mục cũ `~/.codex/skills` nếu có target đã cấu hình trỏ đến đó.
 
-# Hoặc collect từ tất cả cùng lúc
-skillshare collect --all
+```bash
+skillshare collect --all -g --dry-run
+skillshare collect --all -g
+```
+
+Nếu vẫn cần nhập các thư mục skill thực từ `~/.codex/skills` vào thiết lập hiện có, hãy đăng ký tạm thư mục đó bằng tên target chưa dùng. Nếu đã có target trỏ tới đây, hãy thu thập theo tên đó và giữ nguyên target. Không đồng bộ khi target tạm còn tồn tại.
+
+```bash
+skillshare target add codex-legacy "$HOME/.codex/skills" -g &&
+  skillshare collect codex-legacy -g --dry-run
+```
+
+Nếu không thêm được target tạm, hãy dừng lại; đừng gỡ target đã có. Nếu bản xem trước không đúng ý, chỉ gỡ target tạm trước khi đồng bộ. Nếu đúng, hãy thu thập mà không dùng `--force` (giữ lại skill cùng tên trong source), rồi gỡ target tạm:
+
+```bash
+skillshare collect codex-legacy -g --json &&
+  skillshare target remove codex-legacy -g
 ```
 
 ### Bước 3: Xử lý trùng lặp

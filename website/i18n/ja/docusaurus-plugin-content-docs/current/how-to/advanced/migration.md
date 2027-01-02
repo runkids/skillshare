@@ -12,20 +12,42 @@ sidebar_position: 5
 
 ### ステップ 1: skillshare を初期化する
 
+初期化済みならステップ 2 に進んでください。**初めて設定する場合**に `~/.codex/skills` に既存の Skill があれば、Target 名ではなくディレクトリを指定して取り込みます。
+
+Codex だけを使う場合は、次の例の `--select codex` のままで構いません。他のインストール済みツールも追加する場合は、同じ指定に含めます（Claude もある場合は `--select codex,claude`）。
+
+```bash
+skillshare init -g --no-targets --no-skill --copy-from "$HOME/.codex/skills"
+skillshare init --discover --select codex -g
+```
+
+最初のコマンドは指定したパスの隠しフォルダ以外を同期せずに取り込み、Skillshare 自身の Skill はインストールしません。次のコマンドで、Codex が共有する `~/.agents/skills` の Target `universal` を追加します。それ以外の新規設定では次を実行します。
+
 ```bash
 skillshare init
 ```
 
 ### ステップ 2: 既存の Skill を収集する
 
-```bash
-# 各 AI CLI から収集
-skillshare collect claude
-skillshare collect pi
-skillshare collect codex
+**設定済みの**全 Target の Skill をプレビューし、内容が正しければ収集して確認に答えます。Codex の既定の共有フォルダ（`~/.agents/skills`）だけから収集するには `skillshare collect universal -g` を使います。`--all` が古い `~/.codex/skills` を読むのは、そのフォルダを指す Target が設定されている場合だけです。
 
-# または一度にすべてから収集
-skillshare collect --all
+```bash
+skillshare collect --all -g --dry-run
+skillshare collect --all -g
+```
+
+既存の設定で `~/.codex/skills` から Skill の実体をまだ取り込む必要がある場合は、そのフォルダを未使用の Target 名で一時的に登録します。すでにそこを指す Target があれば、その名前で収集し、登録は残してください。一時 Target がある間は同期しないでください。
+
+```bash
+skillshare target add codex-legacy "$HOME/.codex/skills" -g &&
+  skillshare collect codex-legacy -g --dry-run
+```
+
+一時 Target の追加に失敗したら作業を止め、既存の Target は削除しないでください。 プレビューが希望どおりでない場合は、同期する前に一時 Target だけを削除します。問題なければ `--force` を使わずに収集し（Source にある同名の Skill は保持されます）、一時 Target を削除します。
+
+```bash
+skillshare collect codex-legacy -g --json &&
+  skillshare target remove codex-legacy -g
 ```
 
 ### ステップ 3: 重複を処理する
