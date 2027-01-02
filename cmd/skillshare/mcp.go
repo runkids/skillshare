@@ -428,8 +428,25 @@ func printMCPPlan(p *mcp.Plan, asJSON bool) error {
 	width := ui.RowWidth(names...)
 	for _, c := range p.Changes {
 		detail := c.Target
+		action := c.Action
+		if c.Switch {
+			// A switch only changes whether the global server is on in one project.
+			switch c.Action {
+			case "add":
+				action = "turn off"
+			case "remove":
+				action = "turn on"
+			}
+		}
 		// Name the file when one server goes to several roots; otherwise the project is enough.
-		if seen[c.Name+"\x00"+c.Target] > 1 {
+		if c.Switch && c.Root != "" {
+			// Claude keeps project switches in its global file, whose path hides the project.
+			if seen[c.Name+"\x00"+c.Target] > 1 {
+				detail += " (" + c.Path + "; project " + c.Root + ")"
+			} else {
+				detail += " (project " + c.Root + ")"
+			}
+		} else if seen[c.Name+"\x00"+c.Target] > 1 {
 			detail += " (" + c.Path + ")"
 		} else if c.Root != "" {
 			detail += " (" + c.Root + ")"
@@ -441,7 +458,7 @@ func printMCPPlan(p *mcp.Plan, asJSON bool) error {
 		if c.Action == "conflict" {
 			mark = ui.MarkFail
 		}
-		ui.Row(mark, c.Name, c.Action+"  "+ui.DimText(detail), width)
+		ui.Row(mark, c.Name, action+"  "+ui.DimText(detail), width)
 	}
 	if len(p.Changes) == 0 && len(p.Notices) == 0 {
 		fmt.Println()
