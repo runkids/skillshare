@@ -166,6 +166,7 @@ Skills 和 MCP 服务器分别选择。每一类最多指定下列之一：
 - 新增服务器，或改变服务器运行或接收的内容（command、args、URL、`env`、headers 或 bearer token）的更新会停下来，直到你确认。`unpack` 会直接加入你选择的服务器，不会询问；但上次解包之后 plugin 才新增的服务器除外，除非你用 `--mcp` 指名。在终端中 Skillshare 会询问；否则请加上 `--yes` 重新运行。确认只对所显示的 commit 有效，因此 source 若已前进，会被拒绝。
 - 没有终端时（例如 CI 或定时脚本），或使用 `--json` 时，Skillshare 无法询问。此时需要确认的 `update` 或 `unpack` 会以非零状态退出，且不会为该 plugin 写入任何内容；`update --all` 仍会更新其他 plugin。`skillshare plugin update --all --yes` 会在没有人看过的情况下接受更改，因此请先用 `skillshare plugin update --all --dry-run` 列出它们。
 - `skillshare uninstall`、`move`、单个 skill 的 `update` 和 dashboard 的 SKILL.md 编辑器会拒绝处理已解包的 skill，并指回这里。要移除其中之一，请用 `unpack` 更改选择。
+- `skillshare mcp remove` 和仪表盘的 MCP 移除对话框会拒绝处理 bundle 拥有的 server，并指回这里。要移除其中之一，请用 `unpack` 更改选择；`plugin remove` 会一并移除 bundle 的 skill 和 server。
 
 ### Audit {#unpack-audit}
 

@@ -409,9 +409,11 @@ skillshare install github.com/team/skills --track
 ### 从备份恢复
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force` 会替换整个文件夹，因此备份之后新增的文件会被删除。请先用 `--dry-run` 运行确认。
 
 ### 重新开始
 

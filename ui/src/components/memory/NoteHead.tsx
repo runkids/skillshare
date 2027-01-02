@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MemoryMetadata } from '../../api/memory';
-import { formatDateTime, useI18n } from '../../i18n';
+import { isolatedPath, formatDateTime, useI18n } from '../../i18n';
 import { dateOf } from '../../lib/day';
 import { statusText } from './memoryView';
 import { linkPath } from './noteFixes';
@@ -60,7 +60,12 @@ export default function NoteHead({
       label: t('memory.properties.verified'),
       value: verified && [date(verified.at), verified.by, ...verified.more].join(' · '),
     },
-    ...others.map(({ key, label, value }) => ({ key: `.${key}`, label, value, title: key })),
+    ...others.map(({ key, label, value }) => ({
+      key: `.${key}`,
+      label,
+      value: value && <bdi>{value}</bdi>,
+      title: key,
+    })),
   ].filter(({ value }) => value);
   if (!meta.description && !meta.status && facts.length + tags.length + sources.length === 0)
     return null;
@@ -114,12 +119,12 @@ export default function NoteHead({
                   ) : resource && paths.has(to) ? (
                     link(to, title || to)
                   ) : (
-                    title || resource
+                    title || <bdi dir="ltr">{resource}</bdi>
                   )}
                   {/* Where a titled source leads stays in sight. */}
                   {(title || more) && (
                     <span className="more">
-                      {[title && resource.replace(/^https?:\/\//i, ''), more]
+                      {[title && isolatedPath(resource.replace(/^https?:\/\//i, '')), more]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>

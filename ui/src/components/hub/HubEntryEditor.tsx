@@ -98,6 +98,7 @@ export default function HubEntryEditor({
         <span className={`ss-inp !h-8 font-mono ${problems.length > 0 ? 'err' : ''}`}>
           <input
             aria-label={t('hubs.edit.source')}
+            dir="ltr"
             value={source}
             placeholder="github.com/owner/repo/skills/review"
             onChange={(e) => onChange('source', e.target.value)}

@@ -6,6 +6,7 @@ import BuiltinRulesSwitch, { BuiltinRulesHint } from '../components/audit/Builti
 import Switch from '../components/Switch';
 import ModeScene from '../components/ModeScene';
 import PageHeader from '../components/PageHeader';
+import ScopeSubtitle from '../components/ScopeSubtitle';
 import Skeleton, { PageSkeleton } from '../components/Skeleton';
 import Button from '../components/Button';
 import UpdateDialog from '../components/UpdateDialog';
@@ -131,7 +132,7 @@ export default function SettingsPage() {
       <PageHeader
         className="!mb-0"
         title={t('layout.nav.settings')}
-        subtitle={`${t(isProjectMode ? 'app.project' : 'app.global')}${home ? ` · ${shortenHome(home)}` : ''}`}
+        subtitle={<ScopeSubtitle path={home} />}
       />
       <SettingsTabs current="general" />
 

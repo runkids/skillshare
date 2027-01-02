@@ -29,6 +29,11 @@ type Service struct {
 	// settings 0.23.0 retired, and returns where. The CLI and the server keep it in the
 	// file history.
 	BackupSource func(path string) (string, error)
+	// BundleOwner names the unpacked plugin bundle that owns an MCP server, or ""
+	// when none does. When set, removing a server it owns is refused: the next
+	// plugin update would write it back. The bundle service clears it for the
+	// bundle's own changes.
+	BundleOwner func(name string) string
 	// accounts are the source's, set while resolving its targets.
 	accounts map[string]Account
 	// account is the one this Service was scoped to, empty when it is the Agent's own.

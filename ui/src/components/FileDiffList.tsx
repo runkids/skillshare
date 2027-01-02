@@ -58,7 +58,8 @@ export default function FileDiffList({ files }: { files: LocalFileChange[] }) {
         return (
           <div key={f.path}>
             <p className="mb-1 font-mono text-[12.5px] break-all">
-              {f.path} <span className="font-sans text-ink-2">· {status[f.status]}</span>
+              <bdi dir="ltr">{f.path}</bdi>{' '}
+              <span className="font-sans text-ink-2">· {status[f.status]}</span>
             </p>
             {/* Archive changes carry hashes only, so they have no diff to show. */}
             {!f.diff ? null : f.diff.trim() === BINARY ? (

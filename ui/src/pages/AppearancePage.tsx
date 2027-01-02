@@ -1,11 +1,10 @@
 import { useT, useI18n, supportedLocales, type Locale } from '../i18n';
 import PageHeader from '../components/PageHeader';
+import ScopeSubtitle from '../components/ScopeSubtitle';
 import { Select } from '../components/Select';
 import CustomThemeSettings, { SharedThemeNote } from '../components/CustomThemeSettings';
-import { useAppContext } from '../context/AppContext';
 import { useTheme, type ModePreference, type Style } from '../context/ThemeContext';
 import { useOverviewQuery } from '../hooks/useSharedQueries';
-import { shortenHome } from '../lib/paths';
 import { segSlide } from '../lib/segSlide';
 import { SettingsTabs } from './SettingsPage';
 
@@ -14,7 +13,6 @@ export default function AppearancePage() {
   const t = useT();
   const { locale, setLocale } = useI18n();
   const { style, setStyle, modePreference, setModePreference } = useTheme();
-  const { isProjectMode } = useAppContext();
   const overview = useOverviewQuery();
 
   return (
@@ -22,7 +20,7 @@ export default function AppearancePage() {
       <PageHeader
         className="!mb-0"
         title={t('layout.nav.settings')}
-        subtitle={`${t(isProjectMode ? 'app.project' : 'app.global')}${overview.data?.configDir ? ` · ${shortenHome(overview.data.configDir)}` : ''}`}
+        subtitle={<ScopeSubtitle path={overview.data?.configDir} />}
       />
       <SettingsTabs current="appearance" />
 

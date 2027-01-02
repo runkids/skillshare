@@ -5156,6 +5156,7 @@
   "plugins.note.noLocalBinding": "Gỡ khai báo. Không có bản cài đặt tại máy này nào được binding.",
   "sync.skipped.openCodeTools": "OpenCode yêu cầu ánh xạ cho trường tools. Kiểm tra các file agent.",
   "sync.skipped.ambiguousVariant": "Biến thể agent không rõ ràng; dùng include/exclude hoặc ghi đè target để chọn một.",
+  "sync.skipped.naming": "Bị bỏ qua theo quy tắc đặt tên của target này: tên SKILL.md không hợp lệ hoặc không khớp thư mục. Đặt tên phẳng sẽ giữ lại.",
   "dashboard.trackedRepos.variantCount": "{count} biến thể",
   "plugins.importRetained": "Recipe dùng chung đã thay đổi; bản nhập tại máy này được giữ lại",
   "plugins.error.importRecipeMismatch": "Plugin gốc không khớp recipe của khai báo",

@@ -152,13 +152,15 @@ export default function NewHandoffDialog({
                 </div>
                 <dl className="ss-kv">
                   <dt>{t('memory.handoff.savedTo')}</dt>
-                  <dd className="font-mono [overflow-wrap:anywhere]">
+                  <dd dir="ltr" className="font-mono [overflow-wrap:anywhere] rtl:text-right">
                     {shortenHome(preview.path)}
                   </dd>
                   {here && (
                     <>
                       <dt>{t('memory.handoff.here')}</dt>
-                      <dd className="font-mono [overflow-wrap:anywhere]">{here}</dd>
+                      <dd dir="ltr" className="font-mono [overflow-wrap:anywhere] rtl:text-right">
+                        {here}
+                      </dd>
                     </>
                   )}
                 </dl>

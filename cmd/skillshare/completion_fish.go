@@ -317,7 +317,7 @@ complete -c skillshare -n '__fish_skillshare_using_subcommand backup files; and 
 # restore
 complete -c skillshare -n '__fish_skillshare_using_command restore' -a agents -d 'Restore agents'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l from -s f -r -d 'Restore from timestamp'
-complete -c skillshare -n '__fish_skillshare_using_command restore' -l force -d 'Overwrite without confirmation'
+complete -c skillshare -n '__fish_skillshare_using_command restore' -l force -d 'Overwrite non-empty target directory'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l yes -s y -d 'Restore a backup of another folder without asking'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l all -d 'Restore skills + agents'
 complete -c skillshare -n '__fish_skillshare_using_command restore' -l dry-run -s n -d 'Preview changes'

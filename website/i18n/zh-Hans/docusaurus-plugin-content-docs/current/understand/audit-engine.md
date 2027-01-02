@@ -518,6 +518,8 @@ JSON/SARIF 输出中的每条发现结果都包含：
 
 在 SARIF 输出中，`ruleId` 映射到 SARIF 的 `ruleId` 字段，`fingerprint` 包含在每个结果的 `fingerprints` 属性中。`severityContext` 包含在每个结果的 `properties` 中。
 
+在 SARIF 输出中，每条结果的 `artifactLocation.uri` 是从被扫描的 git 仓库顶层开始、经过百分号编码的路径（例如 `skills/one/SKILL.md`、`skills/my%20docs/run%20%231.md`），以便 GitHub Code Scanning 把结果关联到对应文件。仓库之外的 skill 或 agent，以及在仓库之外执行的扫描，仍保留 skill 文件夹内的路径，JSON 报告的 `file` 字段也是如此。
+
 ## 另见
 
 - [`audit`](/docs/reference/commands/audit) —— CLI 命令参考

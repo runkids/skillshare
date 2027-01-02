@@ -183,6 +183,8 @@ Summary includes severity breakdown (`c/h/m/l/i`) and threat category breakdown 
 
 When a followed source link cannot be read, its skills go unscanned: JSON adds `warnings` and `incomplete: true`, Markdown lists the links under **Source links not followed**, the TUI summary line counts them, and the dashboard marks the scan **Scan incomplete**.
 
+SARIF artifact URIs are percent-encoded paths from the top of the git repository being scanned (`skills/one/SKILL.md`), matching what GitHub Code Scanning needs; a skill outside the repository keeps its path inside the skill folder.
+
 ## Logging
 
 Audit results are logged to `audit.log` (JSONL). View with:

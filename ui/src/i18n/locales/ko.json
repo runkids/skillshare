@@ -5156,6 +5156,7 @@
   "plugins.note.noLocalBinding": "선언을 제거합니다. 연결된 로컬 설치가 없습니다.",
   "sync.skipped.openCodeTools": "OpenCode의 tools 필드에는 매핑이 필요합니다. 에이전트 파일을 확인하세요.",
   "sync.skipped.ambiguousVariant": "에이전트 변형이 모호합니다. include/exclude 또는 대상 재정의로 하나를 선택하세요.",
+  "sync.skipped.naming": "이 대상의 이름 규칙 때문에 건너뛰었습니다. SKILL.md 이름이 규칙에 맞지 않거나 폴더 이름과 다릅니다. flat 이름 방식이면 유지됩니다.",
   "dashboard.trackedRepos.variantCount": "변형 {count}개",
   "plugins.importRetained": "공유 설치 설정이 변경됨; 로컬 가져오기 유지",
   "plugins.error.importRecipeMismatch": "네이티브 플러그인이 선언의 설치 설정과 일치하지 않습니다",

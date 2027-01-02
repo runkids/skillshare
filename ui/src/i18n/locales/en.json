@@ -5156,6 +5156,7 @@
   "plugins.note.noLocalBinding": "Remove the declaration. No local installation is bound.",
   "sync.skipped.openCodeTools": "OpenCode requires a mapping for the tools field. Check the agent files.",
   "sync.skipped.ambiguousVariant": "Ambiguous agent variant; use include/exclude or a target override to select one.",
+  "sync.skipped.naming": "Skipped by this target's naming rules: the SKILL.md name is invalid or doesn't match its folder. Flat naming keeps it.",
   "dashboard.trackedRepos.variantCount": "{count} variants",
   "plugins.importRetained": "Shared recipe changed; local import retained",
   "plugins.error.importRecipeMismatch": "Native plugin does not match the declaration's recipe",

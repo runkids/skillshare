@@ -36,9 +36,15 @@ export default function FindingList({
                   {t('audit.severityContext.pythonInert')}
                 </span>
               )}
-              {where && <span className="truncate font-mono text-xs text-ink-3">{where}</span>}
+              {where && (
+                <span dir="auto" className="truncate font-mono text-xs text-ink-3 rtl:text-right">
+                  {where}
+                </span>
+              )}
               {f.snippet && (
-                <span className="truncate font-mono text-xs text-ink-3">{f.snippet}</span>
+                <span dir="ltr" className="truncate font-mono text-xs text-ink-3 rtl:text-right">
+                  {f.snippet}
+                </span>
               )}
             </div>
           </div>

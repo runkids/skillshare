@@ -5156,6 +5156,7 @@
   "plugins.note.noLocalBinding": "Deklaration entfernen. Es ist keine lokale Installation zugeordnet.",
   "sync.skipped.openCodeTools": "OpenCode erwartet im Feld tools eine Zuordnung. Prüfe die Agentendateien.",
   "sync.skipped.ambiguousVariant": "Mehrdeutige Agent-Variante; mit include/exclude oder einer Zielüberschreibung eine auswählen.",
+  "sync.skipped.naming": "Von den Namensregeln dieses Ziels übersprungen: Der SKILL.md-Name ist ungültig oder passt nicht zum Ordner. Mit flat-Benennung bleibt der Skill erhalten.",
   "dashboard.trackedRepos.variantCount": "{count} Varianten",
   "plugins.importRetained": "Gemeinsames Installationsrezept geändert; lokaler Import beibehalten",
   "plugins.error.importRecipeMismatch": "Das native Plugin entspricht nicht dem Installationsrezept der Deklaration",

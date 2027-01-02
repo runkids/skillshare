@@ -416,7 +416,10 @@ export default function GitSyncPage() {
                 <>
                   <span>{t('gitSync.pull.permission.hint')}</span>
                   <span className="flex items-center gap-2">
-                    <span className="min-w-0 break-all font-mono text-[12.5px]">
+                    <span
+                      dir="ltr"
+                      className="min-w-0 break-all font-mono text-[12.5px] rtl:text-right"
+                    >
                       {chownCommand(lockedPath)}
                     </span>
                     <CopyButton
@@ -555,7 +558,8 @@ export default function GitSyncPage() {
                       {files.map((f) => (
                         <div key={f.path} className="ss-r !min-h-10">
                           <span
-                            className="min-w-0 flex-1 truncate font-mono text-[13px]"
+                            dir="ltr"
+                            className="min-w-0 flex-1 truncate font-mono text-[13px] rtl:text-right"
                             title={f.path}
                           >
                             {f.path}
@@ -647,7 +651,8 @@ export default function GitSyncPage() {
                   <dd className="min-w-0">
                     {status.remoteURL ? (
                       <span
-                        className="block truncate font-mono text-[12.5px]"
+                        dir="ltr"
+                        className="block truncate font-mono text-[12.5px] rtl:text-right"
                         title={status.remoteURL}
                       >
                         {platform ? remote!.ownerRepo : status.remoteURL}

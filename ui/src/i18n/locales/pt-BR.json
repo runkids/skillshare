@@ -5156,6 +5156,7 @@
   "plugins.note.noLocalBinding": "Remover a declaração. Nenhuma instalação local está vinculada.",
   "sync.skipped.openCodeTools": "O OpenCode exige um mapeamento no campo tools. Verifique os arquivos dos agentes.",
   "sync.skipped.ambiguousVariant": "Variante de agente ambígua; use include/exclude ou uma substituição de destino para selecionar uma.",
+  "sync.skipped.naming": "Ignorado pelas regras de nomes deste destino: o nome no SKILL.md é inválido ou não corresponde à pasta. Nomes flat o mantêm.",
   "dashboard.trackedRepos.variantCount": "{count} variantes",
   "plugins.importRetained": "A receita compartilhada mudou; importação local mantida",
   "plugins.error.importRecipeMismatch": "O plugin nativo não corresponde à receita da declaração",

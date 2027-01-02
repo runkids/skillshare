@@ -388,6 +388,7 @@ export function MoveDialog({
       <span className="nm m shrink-0">{name}</span>
       {/* A refusal wraps, since nothing else shows it in full; a short one still sits at the right. */}
       <span
+        dir={bad ? undefined : 'ltr'}
         className={`min-w-0 font-mono text-xs ${bad ? 'ml-auto text-bad' : 'flex-1 truncate text-right text-ink-3'}`}
       >
         {detail}
@@ -476,7 +477,10 @@ export function MoveDialog({
                           / {countLabel(t, 'skill', f.count)}
                         </span>
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-right font-mono text-xs text-ink-3">
+                      <span
+                        dir="ltr"
+                        className="min-w-0 flex-1 truncate text-right font-mono text-xs text-ink-3"
+                      >
                         {joinFolder(newBase ?? folder!, f.name)}
                       </span>
                     </div>

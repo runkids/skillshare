@@ -537,6 +537,8 @@ Trường `ruleId`, `analyzer`, `category`, `confidence`, `fingerprint`, `severi
 
 Trong đầu ra SARIF, `ruleId` ánh xạ tới trường `ruleId` của SARIF, và `fingerprint` được đưa vào thuộc tính `fingerprints` của mỗi kết quả. `severityContext` xuất hiện trong `properties` của mỗi kết quả.
 
+Trong đầu ra SARIF, `artifactLocation.uri` của một kết quả là đường dẫn được mã hóa phần trăm tính từ đỉnh của git repository đang được quét (ví dụ `skills/one/SKILL.md`, `skills/my%20docs/run%20%231.md`), để GitHub Code Scanning gắn kết quả với đúng tệp đó. Skill hoặc agent nằm ngoài repository, và lần quét ngoài repository, vẫn giữ đường dẫn bên trong thư mục skill như trước, cũng như trường `file` trong báo cáo JSON.
+
 ## Xem thêm
 
 - [`audit`](/docs/reference/commands/audit) — Tham chiếu lệnh CLI

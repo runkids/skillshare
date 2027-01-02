@@ -519,6 +519,8 @@ JSON/SARIF 出力の各 finding には以下が含まれます。
 
 SARIF 出力では、`ruleId` は SARIF の `ruleId` フィールドにマッピングされ、`fingerprint` は各結果の `fingerprints` プロパティに含まれます。`severityContext` は各結果の `properties` に含まれます。
 
+SARIF 出力の `artifactLocation.uri` は、スキャン対象の git リポジトリの先頭からのパーセントエンコードされたパスです（例: `skills/one/SKILL.md`、`skills/my%20docs/run%20%231.md`）。そのため GitHub Code Scanning は結果を該当ファイルに紐付けられます。リポジトリ外のスキルやエージェント、リポジトリ外でのスキャンでは、従来どおりスキルフォルダ内のパスを保持します（JSON レポートの `file` フィールドも同様です）。
+
 ## 関連項目
 
 - [`audit`](/docs/reference/commands/audit) — CLI コマンドリファレンス

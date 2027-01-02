@@ -81,7 +81,10 @@ export default function ResolveDialog({
     return (
       <div className="ss-list !shadow-none">
         <div className="ss-lh !normal-case">
-          <span className="min-w-0 flex-1 font-mono text-[12.5px] [overflow-wrap:anywhere] text-ink">
+          <span
+            dir="ltr"
+            className="min-w-0 flex-1 font-mono text-[12.5px] [overflow-wrap:anywhere] text-ink rtl:text-right"
+          >
             {shortenHome(action === 'collect' ? path : target ? target.path : location.file)}
           </span>
           <span className="shrink-0 font-mono text-[12px]">

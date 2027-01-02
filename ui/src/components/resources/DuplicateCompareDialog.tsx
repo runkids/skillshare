@@ -75,7 +75,9 @@ export default function DuplicateCompareDialog({ set, keep, onKeep, onBack }: Pr
   const head = (path: string, on: boolean) => (
     <div className="ss-gh min-w-0">
       <span className={`ss-chk rad ${on ? 'on' : ''}`} />
-      <b className="min-w-0 truncate font-mono">{path}</b>
+      <b dir="ltr" className="min-w-0 truncate font-mono rtl:text-right">
+        {path}
+      </b>
       <span className={`ss-tag shrink-0 ${on ? 'ok' : ''}`}>
         {t(on ? 'duplicates.keep' : 'duplicates.off')}
       </span>

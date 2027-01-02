@@ -18,11 +18,10 @@ import Button from '../components/Button';
 import CopyButton from '../components/CopyButton';
 import { PathOverlapItems } from '../components/sync/PathOverlapNotice';
 import PageHeader from '../components/PageHeader';
+import ScopeSubtitle from '../components/ScopeSubtitle';
 import Skeleton, { PageSkeleton } from '../components/Skeleton';
-import { useAppContext } from '../context/AppContext';
 import { useI18n, useT, plural } from '../i18n';
 import { setKey, skillLabel } from '../lib/duplicates';
-import { shortenHome } from '../lib/paths';
 import { queryKeys, staleTimes } from '../lib/queryKeys';
 import { SettingsTabs } from './SettingsPage';
 import { useOverviewQuery, useSkillsQuery } from '../hooks/useSharedQueries';
@@ -66,7 +65,6 @@ const checkLabel = (name: string) => name.replace(/_/g, ' ').replace(/^./, (c) =
 
 export default function DoctorPage() {
   const t = useT();
-  const { isProjectMode } = useAppContext();
   const [filter, setFilter] = useState<DoctorFilter>('all');
   // The check the user picked; until then, the first problem found.
   const [picked, setPicked] = useState<string | null>(null);
@@ -157,7 +155,7 @@ export default function DoctorPage() {
       <PageHeader
         className="!mb-0"
         title={t('layout.nav.settings')}
-        subtitle={`${t(isProjectMode ? 'app.project' : 'app.global')}${overview.data?.configDir ? ` · ${shortenHome(overview.data.configDir)}` : ''}`}
+        subtitle={<ScopeSubtitle path={overview.data?.configDir} />}
       />
       <SettingsTabs current="doctor" />
     </>
@@ -452,12 +450,16 @@ function CheckDetail({ group, inline = false }: { group: DoctorGroup; inline?: b
                       {finding.line}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="font-mono text-[12.5px] break-all text-ink-2">
+                      <span
+                        dir="ltr"
+                        className="font-mono text-[12.5px] break-all text-ink-2 rtl:text-right"
+                      >
                         {finding.text}
                       </span>
                       {finding.snippet && (
                         <span
-                          className="truncate font-mono text-[12px] text-ink-3"
+                          dir="ltr"
+                          className="truncate font-mono text-[12px] text-ink-3 rtl:text-right"
                           title={finding.snippet}
                         >
                           {finding.snippet.trim()}

@@ -52,6 +52,9 @@ skillshare mcp serve --check [--target NAME]         # List skipped, editable an
   the `--from` client when `mcp.targets` is empty and the server is not shared with projects. Shared servers follow their projects. Not valid with `--disabled`.
 - `add`, `edit`, `import` and `remove` save the source only. Add `--sync` to write the
   Agent files too. `sync --all` includes MCP along with skills, agents and extras.
+- `remove` refuses a server that an unpacked plugin bundle owns while the bundle is still
+  listed under `bundles:` (the next `plugin update` would write it back); change the
+  bundle's selection with `skillshare plugin unpack`, or `plugin remove` the bundle.
 - Scripted `edit` accepts `--url`, repeated `--target`, `--tools-allow`,
   `--tools-deny`, `--pi-options` or `-- command args`. Switching transport clears the
   fields of the other one.

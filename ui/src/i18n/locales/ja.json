@@ -5156,6 +5156,7 @@
   "plugins.note.noLocalBinding": "宣言を削除します。ローカルインストールは登録されていません。",
   "sync.skipped.openCodeTools": "OpenCode の tools フィールドにはマッピングが必要です。エージェントファイルを確認してください。",
   "sync.skipped.ambiguousVariant": "エージェントのバリアントを特定できません。include/exclude またはターゲットの上書きで1つ選択してください。",
+  "sync.skipped.naming": "このターゲットの命名規則によりスキップされました。SKILL.md の名前が規則に合わないか、フォルダ名と異なります。flat 命名にすると残せます。",
   "dashboard.trackedRepos.variantCount": "{count} バリアント",
   "plugins.importRetained": "共有レシピが変更されました。ローカルのインポートを保持しています",
   "plugins.error.importRecipeMismatch": "ネイティブプラグインが宣言のレシピと一致しません",

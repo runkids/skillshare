@@ -249,15 +249,25 @@ export default function HooksImportRow({
                   )}
                 </span>
               )}
-              <pre className="m-0 whitespace-pre-wrap rounded-[var(--r-ctl)] bg-sunken px-3 py-2.5 font-mono text-[12.5px] leading-[1.6] [overflow-wrap:anywhere]">
+              <pre
+                dir="ltr"
+                className="m-0 whitespace-pre-wrap rounded-[var(--r-ctl)] bg-sunken px-3 py-2.5 font-mono text-[12.5px] leading-[1.6] [overflow-wrap:anywhere]"
+              >
                 {l.command}
               </pre>
             </div>
           ))}
           {code.map(([file, text]) => (
             <div key={file} className="flex flex-col gap-1.5">
-              {file && <span className="font-mono text-xs font-semibold">{file}</span>}
-              <pre className="m-0 max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-[var(--r-ctl)] bg-sunken px-3 py-2.5 font-mono text-[12.5px] leading-[1.6] [overflow-wrap:anywhere]">
+              {file && (
+                <span dir="ltr" className="font-mono text-xs font-semibold rtl:text-right">
+                  {file}
+                </span>
+              )}
+              <pre
+                dir="ltr"
+                className="m-0 max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-[var(--r-ctl)] bg-sunken px-3 py-2.5 font-mono text-[12.5px] leading-[1.6] [overflow-wrap:anywhere]"
+              >
                 {text}
               </pre>
             </div>
