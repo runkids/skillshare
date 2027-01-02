@@ -206,16 +206,8 @@ func targetAdd(args []string) error {
 	}
 
 	// If path doesn't look like a skills directory, ask for confirmation
-	if !validate.IsLikelySkillsPath(path) {
-		ui.Warning("Path doesn't appear to be a skills directory")
-		ok, err := ui.ConfirmAction("Continue anyway?", false)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			ui.Cancelled("added")
-			return nil
-		}
+	if ok, err := confirmTargetPath(path); !ok || err != nil {
+		return err
 	}
 
 	cfg, err := config.LoadWithoutProjects()
@@ -241,6 +233,23 @@ func targetAdd(args []string) error {
 	}
 	reportTargetAdded(name, path, noSkills, skills.Mode != "")
 	return nil
+}
+
+// confirmTargetPath keeps a declined interactive prompt as a normal cancellation.
+// A script needs a failure status when the target it requested was not added.
+func confirmTargetPath(path string) (bool, error) {
+	if validate.IsLikelySkillsPath(path) {
+		return true, nil
+	}
+	ui.Warning("Path doesn't appear to be a skills directory")
+	ok, err := ui.ConfirmAction("Continue anyway?", false)
+	if err == nil && !ok {
+		if !runningInInteractiveTTY() {
+			return false, errors.New("target not added: path was not confirmed")
+		}
+		ui.Cancelled("added")
+	}
+	return ok, err
 }
 
 // reportTargetAdded prints the result of target add. copyForced is set when the target

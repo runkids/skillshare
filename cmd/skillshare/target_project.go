@@ -75,16 +75,8 @@ func targetAddProject(args []string, root string) error {
 		absPath = filepath.Join(root, filepath.FromSlash(path))
 	}
 
-	if !validate.IsLikelySkillsPath(absPath) {
-		ui.Warning("Path doesn't appear to be a skills directory")
-		ok, err := ui.ConfirmAction("Continue anyway?", false)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			ui.Cancelled("added")
-			return nil
-		}
+	if ok, err := confirmTargetPath(absPath); !ok || err != nil {
+		return err
 	}
 
 	cfg, err := config.LoadProject(root)
