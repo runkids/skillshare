@@ -11,6 +11,7 @@ import (
 
 	"skillshare/internal/audit"
 	"skillshare/internal/config"
+	gitops "skillshare/internal/git"
 	"skillshare/internal/install"
 	"skillshare/internal/oplog"
 	"skillshare/internal/resource"
@@ -354,7 +355,12 @@ func cmdAudit(args []string) (err error) {
 
 	switch opts.Format {
 	case formatSARIF:
-		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures, BuiltinRulesOff: summary.BuiltinRulesOff})
+		root := auditScanRoot(kind, sourcePath, agentsSourcePath)
+		if isSinglePath {
+			root = opts.Targets[0]
+		}
+		repoRoot := sarifRepoRoot(root)
+		log := audit.ToSARIF(results, audit.SARIFOptions{ToolVersion: versionpkg.Version, ScanFailures: summary.ScanFailures, BuiltinRulesOff: summary.BuiltinRulesOff, RepoRoot: repoRoot})
 		out, _ := json.MarshalIndent(log, "", "  ")
 		fmt.Println(string(out))
 	case formatJSON:
@@ -380,6 +386,19 @@ func cmdAudit(args []string) (err error) {
 		os.Exit(1)
 	}
 	return nil
+}
+
+// Resolve the scan root before looking inside it. The first result may belong
+// to a tracked checkout nested in the repository being scanned.
+func sarifRepoRoot(root string) string {
+	if root == "" {
+		return ""
+	}
+	if info, err := os.Stat(root); err == nil && !info.IsDir() {
+		root = filepath.Dir(root)
+	}
+	top, _ := gitops.TopLevel(root)
+	return top
 }
 
 func projectAuditConfig(project *config.ProjectConfig) config.AuditConfig {

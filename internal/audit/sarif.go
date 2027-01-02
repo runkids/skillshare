@@ -1,5 +1,14 @@
 package audit
 
+import (
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"skillshare/internal/sourcewalk"
+)
+
 const (
 	sarifVersion = "2.1.0"
 	sarifSchema  = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json"
@@ -119,6 +128,49 @@ type SARIFOptions struct {
 	ScanFailures []ScanFailure
 	// BuiltinRulesOff records that the built-in rules did not run.
 	BuiltinRulesOff bool
+	// RepoRoot is the top of the git repository the scan is in. Artifact URIs
+	// are written relative to it, the form GitHub Code Scanning resolves from
+	// the repository root. Empty outside a repository: URIs then stay relative
+	// to the skill folder.
+	RepoRoot string
+}
+
+// uriBase returns the folder a result's findings are named from, as a slash
+// path from root: the result's own folder when it lies inside the repository,
+// otherwise "" so the file stays relative to its skill folder. A single-file
+// scan (an agent) uses the file's folder. root must already be canonical.
+func uriBase(r *Result, root string) string {
+	if root == "" || r == nil || r.ScanTarget == "" {
+		return ""
+	}
+	dir := r.ScanTarget
+	if info, err := os.Stat(dir); err == nil && !info.IsDir() {
+		dir = filepath.Dir(dir)
+	}
+	rel, err := filepath.Rel(root, sourcewalk.Canonical(dir))
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	if rel == "." {
+		return ""
+	}
+	return filepath.ToSlash(rel)
+}
+
+// artifactURI is the SARIF artifactLocation.uri of a finding whose File is
+// file, in the result whose folder inside the repository is base. The URI is
+// the percent-encoded path from the repository root; "." is the folder itself.
+// Without a base it is the path inside the skill folder.
+func artifactURI(base, file string) string {
+	p := filepath.ToSlash(file)
+	if base != "" {
+		if p == "." {
+			p = base
+		} else {
+			p = base + "/" + p
+		}
+	}
+	return (&url.URL{Path: p}).EscapedPath()
 }
 
 // ToSARIF converts audit results into a SARIF 2.1.0 log.
@@ -130,8 +182,13 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 	var sarifResults []sarifResult
 	var coverage []map[string]any
 
+	root := ""
+	if opts.RepoRoot != "" {
+		root = sourcewalk.Canonical(opts.RepoRoot)
+	}
 	for _, r := range results {
 		coverage = append(coverage, map[string]any{"resource": r.SkillName, "binaryFiles": r.BinaryFiles, "skippedFiles": r.SkippedFiles, "oversizedFiles": r.OversizedFiles})
+		base := uriBase(r, root)
 		for _, f := range r.Findings {
 			// Use RuleID when available, fall back to Pattern.
 			ruleID := f.RuleID
@@ -204,7 +261,7 @@ func ToSARIF(results []*Result, opts SARIFOptions) *sarifLog {
 
 			if f.File != "" {
 				loc := sarifPhysicalLoc{
-					ArtifactLocation: sarifArtifactLoc{URI: f.File},
+					ArtifactLocation: sarifArtifactLoc{URI: artifactURI(base, f.File)},
 				}
 				if f.Line > 0 {
 					loc.Region = &sarifRegion{StartLine: f.Line}

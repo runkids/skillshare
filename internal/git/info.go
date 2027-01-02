@@ -658,6 +658,28 @@ func IsRepo(dir string) bool {
 	return cmd.Run() == nil
 }
 
+// TopLevel returns the top of the working tree that dir is in, the path paths
+// from the repository root are relative to. ok is false when dir is not in a
+// git work tree or git is unavailable. A linked worktree reports its own top.
+func TopLevel(dir string) (top string, ok bool) {
+	cmd := gitenv.Command("rev-parse", "--show-toplevel")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return "", false
+	}
+	top = strings.TrimRight(strings.TrimSpace(string(out)), `\/`)
+	// A repository at a Windows drive root reports "C:/": keep the separator,
+	// since "C:" alone names the drive's current folder, not its root.
+	if len(top) == 2 && top[1] == ':' {
+		top += string(os.PathSeparator)
+	}
+	if top == "" {
+		return "", false
+	}
+	return top, true
+}
+
 // IsInstalled reports whether the git executable is available on PATH. Every
 // other helper shells out to git, so callers can use this to surface a clear
 // "git is not installed" message instead of a raw exec error.

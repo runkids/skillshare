@@ -376,7 +376,7 @@ audit는 skill 디렉터리의 모든 텍스트 파일을 확장자와 관계없
 | `--profile` `<p>` | Audit 프로파일 프리셋: `default`, `strict`, `permissive` |
 | `--dedupe` `<mode>` | Dedup 모드: `legacy`, `global` (기본값) |
 | `--analyzer` `<id>` | 지정한 분석기만 실행 (반복 가능). ID: `static`, `dataflow`, `tier`, `integrity`, `metadata`, `structure`, `cross-skill` |
-| `--format` `<f>` | 출력 형식: `text` (기본값), `json`, `sarif`, `markdown`. [따라간 source 링크](../targets/configuration.md#follow_source_links)를 읽을 수 없을 때 JSON에는 `warnings`와 `incomplete: true`가 추가되어, 부분 스캔이 전체 스캔으로 오인되지 않습니다. Markdown은 해당 링크를 **Source links not followed** 아래에 나열하고, TUI 요약 줄에는 그 개수가 표시됩니다 |
+| `--format` `<f>` | 출력 형식: `text` (기본값), `json`, `sarif`, `markdown`. SARIF artifact URI는 스캔 대상 git 저장소의 최상위부터 시작하는 퍼센트 인코딩된 경로(`skills/one/SKILL.md`, `skills/my%20docs/run%20%231.md`)이며, 저장소 밖의 skill은 skill 폴더 안의 경로입니다. [따라간 source 링크](../targets/configuration.md#follow_source_links)를 읽을 수 없을 때 JSON에는 `warnings`와 `incomplete: true`가 추가되어, 부분 스캔이 전체 스캔으로 오인되지 않습니다. Markdown은 해당 링크를 **Source links not followed** 아래에 나열하고, TUI 요약 줄에는 그 개수가 표시됩니다 |
 | `--json` | JSON 출력 (**사용 중단 예정**: `--format json` 사용) |
 | `--yes`, `-y` | 대규모 스캔 확인 프롬프트 건너뛰기 (자동 확인) |
 | `--quiet`, `-q` | findings가 있는 skill과 요약만 표시 (정상 ✓ 줄 숨김) |
