@@ -602,6 +602,95 @@ hooks:
 	sb.RunCLI("hooks", "sync", "-g").AssertFailure(t)
 }
 
+// Global hooks.projects entries are rows of their own, with the folder they belong to,
+// also when a global hook has the same name.
+func TestHooksList_ShowsProjectEntriesWithFolder(t *testing.T) {
+	sb := newHooksSandbox(t)
+	defer sb.Cleanup()
+	if err := os.Mkdir(filepath.Join(sb.Home, "checkout"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	projects := `  projects:
+    ~/checkout:
+      entries:
+        guard:
+          bindings:
+            claude:
+              events:
+                PreToolUse:
+                  - hooks:
+                      - type: command
+                        command: echo project
+        a-long-project-hook-name:
+          enabled: false
+          bindings:
+            claude:
+              events:
+                Stop:
+                  - hooks:
+                      - type: command
+                        command: echo off
+`
+	sb.WriteConfig("targets: {}\nhooks:\n" + projects)
+	sb.RunCLI("hooks", "sync", "-g").AssertSuccess(t)
+	list := sb.RunCLI("hooks", "list", "-g")
+	list.AssertSuccess(t)
+	list.AssertOutputContains(t, "✓ guard                     claude (~/checkout)\n")
+	list.AssertRowContains(t, "a-long-project-hook-name", "disabled · claude (~/checkout)")
+	list.AssertOutputNotContains(t, "No hooks configured")
+
+	sb.WriteConfig(`targets: {}
+hooks:
+  entries:
+    guard:
+      bindings:
+        cursor:
+          events:
+            stop:
+              - command: echo global
+` + projects)
+	list = sb.RunCLI("hooks", "list", "-g")
+	list.AssertSuccess(t)
+	list.AssertRowContains(t, "guard", "cursor\n")
+	list.AssertRowContains(t, "guard", "claude (~/checkout)")
+
+	sb.WriteConfig("targets: {}\nhooks:\n  projects:\n    ~/checkout:\n      entries: {}\n")
+	sb.RunCLI("hooks", "list", "-g").AssertOutputContains(t, "No hooks configured")
+}
+
+// A broken hooks.projects entry marks only its own row. hooks edit cannot reach it, so
+// the command is not suggested.
+func TestHooksListShowsBrokenProjectHook(t *testing.T) {
+	sb := newHooksSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig(`targets: {}
+hooks:
+  entries:
+    shared-memory:
+      bindings:
+        cursor:
+          events:
+            stop:
+              - command: echo global
+  projects:
+    ~/checkout:
+      entries:
+        shared-memory:
+          bindings:
+            antigravity:
+              events:
+                SessionStart:
+                  - hooks:
+                      - command: echo memory
+`)
+	list := sb.RunCLI("hooks", "list", "-g")
+	list.AssertSuccess(t)
+	list.AssertRowContains(t, "shared-memory", "cursor\n")
+	list.AssertRowContains(t, "shared-memory", "needs a fix · antigravity (~/checkout)")
+	list.AssertOutputContains(t, `"SessionStart": [`)
+	list.AssertOutputNotContains(t, "skillshare hooks edit")
+}
+
 // Hooks another tool installs, named in hooks.external, are listed apart from the
 // hooks Skillshare could manage and are not offered for import.
 func TestHooksList_ShowsExternalHooksApart(t *testing.T) {
