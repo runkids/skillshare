@@ -2069,3 +2069,44 @@ func TestSource_GitHubAPIBase(t *testing.T) {
 		})
 	}
 }
+
+func TestWithSubdir_BuildsParseableSource(t *testing.T) {
+	for _, tt := range []struct {
+		repo, subdir, wantRaw, wantSubdir string
+	}{
+		{"https://github.com/fork/skills", "skills/pdf", "https://github.com/fork/skills/skills/pdf", "skills/pdf"},
+		{"https://github.com/fork/skills.git", "skills/pdf", "https://github.com/fork/skills.git/skills/pdf", "skills/pdf"},
+		{"file:///tmp/fork", "skills/pdf", "file:///tmp/fork//skills/pdf", "skills/pdf"},
+	} {
+		repo, err := ParseSource(tt.repo)
+		if err != nil {
+			t.Fatalf("ParseSource(%q): %v", tt.repo, err)
+		}
+		source, err := WithSubdir(repo, tt.subdir, ParseOptions{})
+		if err != nil {
+			t.Fatalf("WithSubdir(%q, %q): %v", tt.repo, tt.subdir, err)
+		}
+		if source.Raw != tt.wantRaw || source.Subdir != tt.wantSubdir {
+			t.Errorf("WithSubdir(%q, %q) = raw %q subdir %q, want raw %q subdir %q", tt.repo, tt.subdir, source.Raw, source.Subdir, tt.wantRaw, tt.wantSubdir)
+		}
+	}
+}
+
+func TestWithSubdir_KeepsASourceThatNamesItsOwnPath(t *testing.T) {
+	repo, err := ParseSource("https://github.com/fork/skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := WithSubdir(repo, "", ParseOptions{})
+	if err != nil || source != repo {
+		t.Fatalf("empty subdir: got %v, %v; want the source unchanged", source, err)
+	}
+	named, err := ParseSource("https://github.com/fork/skills/tools/pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err = WithSubdir(named, "skills/pdf", ParseOptions{})
+	if err != nil || source != named {
+		t.Fatalf("named path: got %v, %v; want the source unchanged", source, err)
+	}
+}

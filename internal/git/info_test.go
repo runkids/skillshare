@@ -1346,3 +1346,28 @@ func TestFetchWithEnvRedactsCredentials(t *testing.T) {
 		t.Fatal("expected sanitized fetch diagnostic")
 	}
 }
+
+func TestChangesForUpdate_OnlyUntrackedRootOverrides(t *testing.T) {
+	dir := initTestRepo(t)
+	for _, name := range []string{".skillignore.local", ".agentignore.local"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("!mine\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if changes, _, err := ChangesForUpdate(dir, true); err != nil || len(changes) != 0 {
+		t.Fatalf("untracked overrides: %v, %v", changes, err)
+	}
+	if dirty, err := IsDirty(dir); err != nil || !dirty {
+		t.Fatalf("destructive operations must still see untracked overrides: %v, %v", dirty, err)
+	}
+	runGit(t, dir, "add", ".agentignore.local")
+	if err := os.WriteFile(filepath.Join(dir, "mine"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	want := []LocalChange{{Code: "A ", Path: ".agentignore.local"}, {Code: "??", Path: "mine"}}
+	for _, list := range []bool{false, true} {
+		if changes, _, err := ChangesForUpdate(dir, list); err != nil || !slices.Equal(changes, want) {
+			t.Errorf("listFiles=%v: got %v, %v; want %v", list, changes, err, want)
+		}
+	}
+}

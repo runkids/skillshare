@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"skillshare/internal/check"
 	"skillshare/internal/config"
 	"skillshare/internal/git"
 	"skillshare/internal/install"
@@ -213,11 +214,75 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// A resource inside a tracked repository belongs to the repository's own
+	// record (the checkout's origin), never to a record of its own. An edit
+	// before this fix split a skill's record off below the repo's; the next
+	// install would try to install that extra copy beside the repo, so it goes
+	// with this edit, as the agent branch removes the edited agent's. Records
+	// are removed only once the edit is accepted: a refusal changes nothing.
+	repoKey := trackedRepoKey(m.StoreDir, repoRoot)
+	repoAgent := m.Kind == "agent" && isTracked
+	var removeKeys []string
+	repoRecord := false
+	if repoAgent && repoKey != "" { // its repo has the record
+		m.RelPath = repoKey
+		if entry = m.Store.GetExact(m.RelPath); entry == nil {
+			entry = &install.MetadataEntry{Kind: "agent", Tracked: true, Group: install.GroupOf(m.RelPath)}
+			m.Entry = nil
+		} else {
+			m.Entry = entry
+		}
+		// Up to v0.38.10 the edited agent got a record too; it would hide the repo's.
+		for _, key := range m.Store.List() {
+			if strings.HasPrefix(key, m.RelPath+"/") {
+				removeKeys = append(removeKeys, key)
+			}
+		}
+	}
+	// A skill inside a tracked repo belongs to the repo's own record (the
+	// checkout's origin); editing its source must not mint a member record.
+	if !repoAgent && isTracked && repoKey != "" {
+		if repoEntry := m.Store.GetExact(repoKey); repoEntry != nil && repoEntry.Tracked {
+			for _, key := range m.Store.List() {
+				if e := m.Store.Get(key); e != nil && e != repoEntry &&
+					strings.HasPrefix(filepath.ToSlash(install.KeyToRelPath(key, e)), repoKey+"/") {
+					removeKeys = append(removeKeys, key)
+				}
+			}
+			repoRecord = true
+			m.RelPath, entry, m.Entry = repoKey, repoEntry, repoEntry
+		}
+	}
+
 	// For tracked repos with missing metadata, infer RepoURL from git remote.
 	oldRepoURL := entry.RepoURL
 	if oldRepoURL == "" && isTracked {
 		if remoteURL, err := git.GetRemoteURL(repoRoot); err == nil && remoteURL != "" {
 			oldRepoURL = remoteURL
+		}
+	}
+
+	// A skill picked out of a repository folder keeps that folder when the new
+	// address names the repository alone, unless the skill has moved to the
+	// root of the repository (a root SKILL.md). The new repository is read for
+	// that before anything changes, so an edit it cannot support is refused
+	// with nothing written. An address that already carries a path, a link
+	// straight to a SKILL.md, and every agent address are recorded as typed:
+	// an agent's Subdir is where its file sits, not part of its address.
+	kept, keepsFolder := parsed, false
+	if m.Kind == "skill" && !isTracked && !entry.IsPackage() && parsed.IsGit() &&
+		entry.Subdir != "" && !parsed.HasSubdir() && !parsed.TargetsExplicitSkill() {
+		folder, status, err := s.skillFolderInNewRepo(parsed, entry)
+		if err != nil {
+			writeError(w, status, err.Error())
+			return
+		}
+		if folder != "" {
+			if kept, err = install.WithSubdir(parsed, folder, s.parseOpts()); err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			keepsFolder = true
 		}
 	}
 
@@ -239,23 +304,8 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	repoAgent := m.Kind == "agent" && isTracked
-	if repoAgent { // its repo has the record
-		if rel, err := filepath.Rel(m.StoreDir, repoRoot); err == nil {
-			m.RelPath = filepath.ToSlash(rel)
-		}
-		if entry = m.Store.GetExact(m.RelPath); entry == nil {
-			entry = &install.MetadataEntry{Kind: "agent", Tracked: true, Group: install.GroupOf(m.RelPath)}
-			m.Entry = nil
-		} else {
-			m.Entry = entry
-		}
-		// Up to v0.38.10 the edited agent got a record too; it would hide the repo's.
-		for _, key := range m.Store.List() {
-			if strings.HasPrefix(key, m.RelPath+"/") {
-				m.Store.Remove(key)
-			}
-		}
+	for _, key := range removeKeys {
+		m.Store.Remove(key)
 	}
 	if m.Entry == nil {
 		m.Store.Set(m.RelPath, entry)
@@ -269,22 +319,45 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		entry.RepoURL = newRepoURL
 		updated = 1
 	} else if oldRepoURL != "" && isTracked {
+		// Update the records of the skills sharing this git repo and the tracked
+		// repo's own record, which holds the checkout's origin as its source.
+		// Records of other skills of the repo (another URL spelling, or another
+		// install from it) are left alone.
 		oldBase := strings.TrimSuffix(oldRepoURL, ".git")
 		newBase := strings.TrimSuffix(newRepoURL, ".git")
+		opts := s.parseOpts()
 		for _, key := range m.Store.List() {
 			e := m.Store.Get(key)
-			if e == nil || e.Bundle != "" || e.RepoURL != oldRepoURL {
+			if e == nil || e.Bundle != "" {
 				continue
 			}
-			e.RepoURL = newRepoURL
-			if oldBase != newBase {
-				e.Source = strings.Replace(e.Source, oldBase, newBase, 1)
+			switch {
+			case e.Tracked && filepath.ToSlash(install.KeyToRelPath(key, e)) == repoKey:
+				// The tracked repo's own record holds the checkout's origin,
+				// which names the repository alone. A moved spelling is kept
+				// while it still reads as the new repository alone; otherwise
+				// the record takes the new address as entered, ".git" ending
+				// included, so a host without the fixed owner/repo depth reads
+				// it as one repository. It gets no RepoURL: the next update
+				// clears one written here.
+				e.Source = trackedRepoAddress(e.Source, strings.Replace(e.Source, oldBase, newBase, 1), oldBase, newBase, newRepoURL, opts)
+				e.RepoURL = ""
+				repoRecord = true
+			case e.RepoURL == oldRepoURL:
+				// A member's record names its repository in RepoURL.
+				e.RepoURL = newRepoURL
+				if oldBase != newBase {
+					e.Source = strings.Replace(e.Source, oldBase, newBase, 1)
+				}
+			default:
+				continue
 			}
 			updatedSources[filepath.ToSlash(install.KeyToRelPath(key, e))] = e.Source
 			updated++
 		}
-		// Also update the entry itself if it was freshly created (no RepoURL yet).
-		if entry.RepoURL != newRepoURL {
+		// Also update the entry itself when it has no record yet (no RepoURL):
+		// the tracked repo's own record was updated in the loop above.
+		if !repoRecord && entry.RepoURL != newRepoURL {
 			entry.Source = req.Source
 			entry.RepoURL = newRepoURL
 			updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
@@ -295,8 +368,24 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	} else {
-		entry.Source = req.Source
-		entry.RepoURL = newRepoURL
+		// A skill picked out of a repository folder keeps that folder when the
+		// new address names the repository alone (resolved as kept above);
+		// otherwise the record points where the address does, the repository
+		// root included when the skill has moved there.
+		if keepsFolder {
+			entry.Source = kept.Raw
+			entry.RepoURL = kept.CloneURL
+			entry.Subdir = kept.Subdir
+		} else {
+			entry.Source = req.Source
+			entry.RepoURL = newRepoURL
+			// A skill's folder follows its address. An agent's Subdir is the
+			// place of its file in the repository, which update keeps across a
+			// move; a new address does not set it.
+			if m.Kind == "skill" && parsed.IsGit() {
+				entry.Subdir = parsed.Subdir
+			}
+		}
 		updatedSources[filepath.ToSlash(m.RelPath)] = entry.Source
 		updated = 1
 	}
@@ -344,15 +433,74 @@ func (s *Server) handlePatchSkillSource(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// trackedRepoKey returns the store key of the tracked repo at repoRoot: its
+// path relative to storeDir, in slash form.
+func trackedRepoKey(storeDir, repoRoot string) string {
+	rel, err := filepath.Rel(storeDir, repoRoot)
+	if err != nil {
+		return ""
+	}
+	return filepath.ToSlash(rel)
+}
+
+// skillFolderInNewRepo is the folder a skill picked out of a repository keeps
+// when its source is edited to repoSource, the new address naming the
+// repository alone. It is entry's recorded folder while the new repository
+// still has that folder, "" when the skill now sits at the root of the
+// repository (a root SKILL.md), and a refusal otherwise: a repository that
+// cannot be read, or one that has neither, must not leave the record naming a
+// folder the next update cannot find. It reads the repository without changing
+// anything.
+func (s *Server) skillFolderInNewRepo(repoSource *install.Source, entry *install.MetadataEntry) (string, int, error) {
+	shown, _ := install.RedactRepoURL(repoSource.Raw)
+	// Read the ref the next update reads: it applies the recorded branch to
+	// the source, overriding any branch in the new address. A remote that
+	// cannot be listed is told apart from one without the skill by its
+	// bounded ls-remote probe, which returns the listing error.
+	ref := entry.Branch
+	if _, err := git.GetRemoteRefHashWithAuth(repoSource.CloneURL, ref, s.parseOpts()); err != nil {
+		return "", http.StatusBadGateway, fmt.Errorf("cannot read %s to find the skill's folder: %v; the source was not changed", shown, err)
+	}
+	trees := check.FetchRemoteTreeHashesForRef(repoSource.CloneURL, ref, s.parseOpts())
+	if trees == nil {
+		return "", http.StatusBadGateway, fmt.Errorf("cannot read %s to find the skill's folder; the source was not changed", shown)
+	}
+	folder := strings.Trim(strings.ReplaceAll(entry.Subdir, "\\", "/"), "/")
+	if folder != "" && folder != "." && trees.HasSkillFile(folder) {
+		return folder, 0, nil
+	}
+	if trees.HasSkillFile("") {
+		return "", 0, nil
+	}
+	return "", http.StatusBadRequest, fmt.Errorf("%s has neither the folder %q nor a SKILL.md at its root; the source was not changed", shown, entry.Subdir)
+}
+
+// trackedRepoAddress returns the address a tracked repository's record stores
+// after its source is edited to newRepoURL (the new address's clone URL).
+// moved is oldBase replaced by newBase inside the spelling the record had. The
+// moved spelling is kept while it still reads as the same repository and path
+// as the record named, so a record keeps its spelling (for example a missing
+// ".git", or one GitHub adds). Otherwise the record takes newRepoURL: dropping
+// a typed ".git" from "https://code.corp/g/s/repo.git" leaves ".../g/s/repo",
+// which a host without the fixed owner/repo depth reads as the repository
+// "g/s" with the folder "repo".
+func trackedRepoAddress(oldSource, moved, oldBase, newBase, newRepoURL string, opts install.ParseOptions) string {
+	key := func(u string) string { return install.CloneURLKey(install.DeclaredSource(u)) }
+	if oldBase != newBase {
+		old, oldErr := install.ParseSourceWithOptions(oldSource, opts)
+		p, err := install.ParseSourceWithOptions(moved, opts)
+		if err == nil && p.IsGit() && key(p.CloneURL) != "" && key(p.CloneURL) == key(newRepoURL) &&
+			(oldErr != nil || p.Subdir == old.Subdir) {
+			return moved
+		}
+	}
+	return newRepoURL
+}
+
 // syncProjectSourceURL keeps .skillshare/config.yaml and skills.lock.json in sync
 // when a skill or agent's source URL is edited in project dashboard mode.
 func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[string]string, repoRoot, oldRepoURL, newRepoURL string) error {
-	relRepo := ""
-	if repoRoot != "" {
-		if rel, err := filepath.Rel(m.StoreDir, repoRoot); err == nil {
-			relRepo = filepath.ToSlash(rel)
-		}
-	}
+	relRepo := trackedRepoKey(m.StoreDir, repoRoot)
 	newRepoURL = install.DeclaredSource(newRepoURL)
 	oldBase := strings.TrimSuffix(install.DeclaredSource(oldRepoURL), ".git")
 	newBase := strings.TrimSuffix(newRepoURL, ".git")
@@ -372,10 +520,7 @@ func (s *Server) syncProjectSourceURL(m *metadataLookup, updatedSources map[stri
 			continue
 		}
 		if m.Kind == "skill" && relRepo != "" && sk.Tracked && fullName == relRepo {
-			newSrc := newRepoURL
-			if oldBase != "" && oldBase != newBase && strings.Contains(install.DeclaredSource(sk.Source), oldBase) {
-				newSrc = strings.Replace(install.DeclaredSource(sk.Source), oldBase, newBase, 1)
-			}
+			newSrc := trackedRepoAddress(install.DeclaredSource(sk.Source), strings.Replace(install.DeclaredSource(sk.Source), oldBase, newBase, 1), oldBase, newBase, newRepoURL, s.parseOpts())
 			if newSrc != "" && sk.Source != newSrc {
 				sk.Source = newSrc
 				cfgChanged = true

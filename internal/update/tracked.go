@@ -163,15 +163,14 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	}
 
 	// Force resets the checkout anyway, so it does not need a readable status.
-	dirty, err := git.IsDirty(repoPath)
+	changes, overrides, err := git.ChangesForUpdate(repoPath, !opts.Force)
 	if err != nil && !opts.Force {
 		return res, &Error{Stage: StageStatus, Err: err}
 	}
+	dirty := len(changes) != 0
 	compare := dirty && !opts.Force
 	if compare {
-		if res.LocalChanges, err = git.LocalChanges(repoPath); err != nil {
-			return res, &Error{Stage: StageStatus, Err: err}
-		}
+		res.LocalChanges = changes
 		if opts.DryRun {
 			res.Status, res.DirtyReason = StatusDirty, "a dry run does not compare them with upstream"
 			return res, nil
@@ -209,7 +208,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	publish := candidate.Publish
 	var info *git.UpdateInfo
 	if compare {
-		info, err = adoptUpstream(candidate.Path, repoPath, res, opts)
+		info, err = adoptUpstream(candidate.Path, repoPath, overrides, res, opts)
 		if err != nil {
 			return failedPull(err)
 		}
@@ -233,6 +232,14 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 			var conflict *git.PullConflictError
 			if ownCommits && errors.As(err, &conflict) {
 				err = &CommitsConflictError{RepoPath: repoPath, Files: conflict.Paths()}
+			}
+			// An ordinary pull can keep local override files until upstream
+			// adds the same path. Surface that refusal to agent batches,
+			// which otherwise skip a failed pull as if nothing changed.
+			if !opts.Force {
+				if conflict := git.CheckLocalOverrides(candidate.Path, "@{upstream}", overrides); conflict != nil {
+					return res, fmt.Errorf("%v: %w", conflict, install.NameRefusedOriginLogin(repoPath, err))
+				}
 			}
 			return failedPull(err)
 		}
@@ -293,8 +300,8 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 // adoptUpstream compares res.LocalChanges with upstream in the candidate. It
 // returns nil, with the reason in res, unless the whole checkout already is the
 // upstream commit and moving to it loses nothing.
-func adoptUpstream(candidatePath, repoPath string, res *TrackedRepoResult, opts TrackedRepoOptions) (*git.UpdateInfo, error) {
-	info, differing, err := git.AdoptUpstream(candidatePath, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
+func adoptUpstream(candidatePath, repoPath string, overrides []string, res *TrackedRepoResult, opts TrackedRepoOptions) (*git.UpdateInfo, error) {
+	info, differing, err := git.AdoptUpstream(candidatePath, overrides, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
 	if err != nil && !errors.Is(err, git.ErrUnpushed) {
 		return nil, err
 	}
