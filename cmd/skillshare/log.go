@@ -111,7 +111,7 @@ func runLog(args []string, configPath string) error {
 	}
 
 	if stats && jsonOutput {
-		return fmt.Errorf("--stats cannot be combined with --json")
+		return writeJSONError(fmt.Errorf("--stats cannot be combined with --json"))
 	}
 	if limit == 0 && !jsonOutput {
 		limit = 20

@@ -670,6 +670,8 @@ func TestLog_RefusesStatsJSON(t *testing.T) {
 
 	r := sb.RunCLI("log", "--stats", "--json")
 	r.AssertFailure(t)
-	r.AssertAnyOutputContains(t, "--stats")
-	r.AssertAnyOutputContains(t, "--json")
+	var got map[string]string
+	if err := json.Unmarshal([]byte(r.Stdout), &got); err != nil || got["error"] != "--stats cannot be combined with --json" {
+		t.Fatalf("expected a JSON error explaining the incompatible flags, got stdout %q: %v", r.Stdout, err)
+	}
 }
