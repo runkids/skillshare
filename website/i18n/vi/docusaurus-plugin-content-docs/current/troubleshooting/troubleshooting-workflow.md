@@ -141,10 +141,13 @@ skillshare sync
 ### Khôi phục trung bình
 
 ```bash
-# Restore từ backup
-skillshare restore claude
+# Restore từ một backup được tạo trước khi có sự cố
+skillshare backup --list
+skillshare restore claude --from <timestamp> --force
 skillshare sync
 ```
+
+`--force` thay thế toàn bộ thư mục, nên các tệp được thêm sau khi backup sẽ bị xóa. Hãy chạy lệnh với `--dry-run` trước để kiểm tra.
 
 ### Khôi phục nặng (bắt đầu lại từ đầu)
 

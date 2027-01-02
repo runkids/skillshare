@@ -594,18 +594,20 @@ Backups
 从 Backup 恢复 Target。
 
 ```bash
-skillshare restore claude                              # 最新的 Backup
-skillshare restore claude --from 2026-01-19_10-00-00   # 指定的 Backup
-skillshare restore claude --dry-run                    # 预览
+skillshare restore claude --force                             # 最新的 Backup
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # 指定的 Backup
+skillshare restore claude --dry-run                           # 预览
 ```
+
+`--force` 会替换整个文件夹，因此备份之后新增的文件会被删除。请先用 `--dry-run` 运行确认。
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Find latest backup"]
-    REMOVE["2. Remove current target"]
-    COPY["3. Copy backup to target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Prepare a copy beside the target"]
+    SWAP["3. Move the target aside and install the copy"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
 
 ---

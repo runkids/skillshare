@@ -941,13 +941,13 @@ func printRestoreHelp() {
 		}},
 		helpExamples(
 			helpRow{"skillshare restore", "Interactive TUI"},
-			helpRow{"skillshare restore claude", "Restore claude from latest backup"},
-			helpRow{"skillshare restore claude --from 2024-01-15_14-30-45", ""},
+			helpRow{"skillshare restore claude --force", "Restore claude from latest backup"},
+			helpRow{"skillshare restore claude --from 2024-01-15_14-30-45 --force", ""},
 			helpRow{"skillshare restore claude --dry-run", "Preview restore"},
 			helpRow{"skillshare restore --no-tui", "List backups (no TUI)"},
-			helpRow{"skillshare restore agents claude", "Restore agents claude target"},
-			helpRow{"skillshare restore agents claude -p", "Restore project agents"},
-			helpRow{"skillshare restore --all claude", "Restore skills + agents"},
+			helpRow{"skillshare restore agents claude --force", "Restore agents claude target"},
+			helpRow{"skillshare restore agents claude -p --force", "Restore project agents"},
+			helpRow{"skillshare restore --all claude --force", "Restore skills + agents"},
 		),
 	)
 }
