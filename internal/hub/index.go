@@ -170,6 +170,9 @@ func localSource(relPath string) string {
 // isRelativeLocalSource reports whether an install recorded a path relative to
 // the folder it ran in, such as ./vendor/guide. Only that folder can resolve it.
 func isRelativeLocalSource(recorded string) bool {
+	if recorded == "." || recorded == ".." {
+		return true
+	}
 	for _, prefix := range []string{"./", "../", `.\`, `..\`} {
 		if strings.HasPrefix(recorded, prefix) {
 			return true

@@ -464,6 +464,29 @@ func TestBuildIndex_RelativeLocalSourceFallsBackToRelPath(t *testing.T) {
 	}
 }
 
+func TestBuildIndex_DotLocalSourceFallsBackToRelPath(t *testing.T) {
+	for _, recorded := range []string{".", ".."} {
+		t.Run(recorded, func(t *testing.T) {
+			source := t.TempDir()
+			createSkill(t, source, "guide", "---\nname: guide\ndescription: Relative install\n---\n# Guide")
+
+			store := install.NewMetadataStore()
+			store.Set("guide", &install.MetadataEntry{Source: recorded, Type: "local"})
+			if err := store.Save(source); err != nil {
+				t.Fatalf("save metadata: %v", err)
+			}
+
+			idx, err := BuildIndex(source, false, false)
+			if err != nil {
+				t.Fatalf("BuildIndex: %v", err)
+			}
+			if got := idx.Skills[0].Source; got != "guide" {
+				t.Errorf("source = %q, want %q", got, "guide")
+			}
+		})
+	}
+}
+
 // A skill the user wrote must not be published with the source of an installed
 // skill of the same name (#1486): installing it from the hub would fetch the
 // other one.
