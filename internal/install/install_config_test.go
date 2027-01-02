@@ -14,6 +14,29 @@ import (
 	"skillshare/internal/audit"
 )
 
+func TestRecordedSkillName(t *testing.T) {
+	for _, name := range []string{"next.js", "one.two.three"} {
+		if err := recordedSkillName(name, name); err != nil {
+			t.Errorf("source basename %q: %v", name, err)
+		}
+		if err := recordedSkillName(name, "different-source"); err == nil {
+			t.Errorf("accepted dotted alias %q", name)
+		}
+	}
+	for _, name := range []string{"", ".", "..", ".hidden", "end.", "a..b", "dir/a.js", `dir\a.js`, "_tracked.js", "agents", strings.Repeat("a", 63) + ".b"} {
+		if err := recordedSkillName(name, name); err == nil {
+			t.Errorf("accepted invalid source basename %q", name)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		for _, name := range []string{"CON.js", "nul.d.ts", "Com1.foo"} {
+			if recordedSkillName(name, name) == nil {
+				t.Errorf("accepted Windows device name %q", name)
+			}
+		}
+	}
+}
+
 func TestGroupConfigSkillsByRepo(t *testing.T) {
 	mustParse := func(raw string) *Source {
 		s, err := ParseSource(raw)

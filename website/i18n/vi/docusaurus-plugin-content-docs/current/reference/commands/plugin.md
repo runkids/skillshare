@@ -196,6 +196,7 @@ Một plugin đã giải nén sở hữu các skill và server nó đã ghi. Ski
 - Một bản cập nhật thêm server, hoặc thay đổi điều một server chạy hay nhận (lệnh, đối số, URL, `env`, headers hoặc bearer token của nó), dừng lại cho đến khi bạn xác nhận. `unpack` thêm các server bạn chọn mà không hỏi, trừ server mà plugin thêm vào kể từ lần giải nén trước, trừ khi bạn nêu tên nó bằng `--mcp`. Trong terminal Skillshare hỏi; nếu không hãy chạy lại với `--yes`. Việc xác nhận áp dụng cho commit được hiển thị, nên một source đã di chuyển bị từ chối.
 - Khi không có terminal, như trong CI hoặc script chạy theo lịch, hoặc với `--json`, Skillshare không thể hỏi. Khi đó `update` hoặc `unpack` cần xác nhận sẽ thoát với mã khác 0 và không ghi gì cho plugin đó; `update --all` vẫn cập nhật các plugin khác. `skillshare plugin update --all --yes` chấp nhận các thay đổi mà không ai xem chúng, nên hãy liệt kê chúng trước bằng `skillshare plugin update --all --dry-run`.
 - `skillshare uninstall`, `move`, `update` theo từng skill và trình chỉnh sửa SKILL.md của dashboard từ chối một skill đã giải nén và chỉ ngược về đây. Để loại bỏ một skill, hãy thay đổi lựa chọn bằng `unpack`.
+- `skillshare mcp remove` và hộp thoại gỡ MCP của dashboard từ chối một máy chủ mà bundle sở hữu và chỉ ngược về đây. Để loại bỏ một máy chủ, hãy thay đổi lựa chọn bằng `unpack`; `plugin remove` gỡ cả skill lẫn máy chủ của bundle.
 
 ### Audit {#unpack-audit}
 
