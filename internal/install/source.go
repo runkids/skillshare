@@ -335,7 +335,8 @@ func validateCloneURL(cloneURL string) error {
 var windowsLocalPattern = regexp.MustCompile(`^(?:[a-zA-Z]:[\\/]|\.{1,2}\\)`)
 
 func isLocalPath(input string) bool {
-	return strings.HasPrefix(input, "/") ||
+	return input == "." || input == ".." ||
+		strings.HasPrefix(input, "/") ||
 		strings.HasPrefix(input, "~") ||
 		strings.HasPrefix(input, "./") ||
 		strings.HasPrefix(input, "../") ||
