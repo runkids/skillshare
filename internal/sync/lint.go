@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	gosync "sync"
+	"unicode"
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
@@ -155,7 +156,7 @@ func evalLintRule(r compiledLintRule, in LintInput) (LintIssue, bool) {
 		names = in.Symlinks
 		triggered = len(names) > 0
 	case checkFieldLengthMin:
-		triggered = charCount > 0 && charCount < r.Threshold
+		triggered = charCount > 0 && weightedLength(fieldValue) < r.Threshold
 	case checkFieldLengthMax:
 		triggered = charCount > r.Threshold
 	case checkFieldLengthRange:
@@ -192,6 +193,21 @@ func evalLintRule(r compiledLintRule, in LintInput) (LintIssue, bool) {
 // LintSeverityAtLeast reports whether severity is min or worse.
 func LintSeverityAtLeast(severity, min LintSeverity) bool {
 	return severity == LintError || min == LintWarning
+}
+
+// weightedLength computes an effective length for minimum-length checks by
+// weighing CJK characters (Han, Hiragana, Katakana, Hangul) at 3 units each,
+// reflecting their higher information density compared to Latin characters.
+func weightedLength(s string) int {
+	n := 0
+	for _, r := range s {
+		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
+			n += 3
+		} else {
+			n++
+		}
+	}
+	return n
 }
 
 func matchesAny(patterns []*regexp.Regexp, s string) bool {

@@ -73,6 +73,39 @@ func TestLintSkill_DescriptionTooShort(t *testing.T) {
 	}
 }
 
+func TestLintSkill_DescriptionLengthCJK(t *testing.T) {
+	clean := []struct {
+		name string
+		desc string
+	}{
+		{"zh-hant-pdf", "填寫 PDF 表單、擷取文字並合併文件。當使用者要求編輯或合併 PDF 檔案時使用。"},
+		{"zh-hans", "解析并验证配置文件。当用户请求检查配置时使用此技能。"},
+		{"ja-toki", "ユーザーがCSVデータを分析したいときに使用します"},
+		{"ko-ttae", "사용자가 CSV 데이터를 분석할 때 사용합니다"},
+	}
+	for _, tc := range clean {
+		t.Run("clean/"+tc.name, func(t *testing.T) {
+			issues := lintSkillOrFail(t, "my-skill", tc.desc, 100)
+			assertNoIssue(t, issues, "description-too-short")
+			assertNoIssue(t, issues, "no-trigger-phrase")
+		})
+	}
+
+	tooShort := []struct {
+		name string
+		desc string
+	}{
+		{"zh-stub", "處理 PDF 文件"},
+		{"ja-stub", "PDFツール"},
+	}
+	for _, tc := range tooShort {
+		t.Run("too-short/"+tc.name, func(t *testing.T) {
+			issues := lintSkillOrFail(t, "my-skill", tc.desc, 100)
+			assertHasIssue(t, issues, "description-too-short", LintWarning)
+		})
+	}
+}
+
 func TestLintSkill_DescriptionTooLong(t *testing.T) {
 	longDesc := strings.Repeat("a", 1025)
 	issues := lintSkillOrFail(t, "my-skill", longDesc, 100)
