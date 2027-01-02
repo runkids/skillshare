@@ -620,6 +620,62 @@ func TestDoAddAndRemovePattern_Agents_GlobalAndProject(t *testing.T) {
 	})
 }
 
+func TestFilterEdit_RefusesInvalidPattern_GlobalAndProject(t *testing.T) {
+	for _, mode := range []string{"global", "project"} {
+		for _, scope := range []string{"skills", "agents"} {
+			for _, filterType := range []string{"include", "exclude"} {
+				t.Run(mode+" "+scope+" "+filterType, func(t *testing.T) {
+					sb := testutil.NewSandbox(t)
+					defer sb.Cleanup()
+					writeGlobalTargetConfig(t, sb, "claude", sb.CreateTarget("claude"), "")
+
+					var projCfg *config.ProjectConfig
+					configPath, root := sb.ConfigPath, ""
+					if mode == "project" {
+						projCfg = &config.ProjectConfig{}
+						root = writeProjectTargetConfig(t, []config.ProjectTargetEntry{{Name: "claude"}})
+						configPath = config.ProjectConfigPath(root)
+					}
+					before, err := os.ReadFile(configPath)
+					if err != nil {
+						t.Fatalf("read config: %v", err)
+					}
+
+					m := newTargetListTUIModel(mode, nil, projCfg, root)
+					m.loading = false
+					next, _ := m.openFilterEditForScope("claude", scope, filterType, nil)
+					var cmd tea.Cmd
+					for _, key := range []tea.KeyMsg{
+						{Type: tea.KeyRunes, Runes: []rune("n")},
+						{Type: tea.KeyRunes, Runes: []rune("[")},
+						{Type: tea.KeyEnter},
+					} {
+						next, cmd = next.Update(key)
+					}
+					if cmd != nil {
+						next, _ = next.Update(cmd())
+					}
+
+					got := next.(targetListTUIModel)
+					if want := "✗ invalid " + filterType + ` pattern "["`; !strings.HasPrefix(got.lastActionMsg, want) {
+						t.Errorf("message = %q, want prefix %q", got.lastActionMsg, want)
+					}
+					if len(got.editPatterns) != 0 {
+						t.Errorf("patterns on screen = %v, want none", got.editPatterns)
+					}
+					after, err := os.ReadFile(configPath)
+					if err != nil {
+						t.Fatalf("read config: %v", err)
+					}
+					if string(after) != string(before) {
+						t.Errorf("config changed:\n%s", after)
+					}
+				})
+			}
+		}
+	}
+}
+
 func writeGlobalTargetConfig(t *testing.T, sb *testutil.Sandbox, name, skillsPath, agentPath string) {
 	t.Helper()
 
