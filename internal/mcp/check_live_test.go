@@ -367,6 +367,29 @@ func TestLiveSharedServerStartsInTheFirstProjectThatUsesIt(t *testing.T) {
 	}
 }
 
+func TestLiveRelativeCommandStartsInItsProject(t *testing.T) {
+	root := t.TempDir()
+	command := "./server" + filepath.Ext(os.Args[0])
+	if err := os.Symlink(os.Args[0], filepath.Join(root, command)); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	server := Server{Command: command, Args: []string{"-test.run=^TestMCPLiveHelperServer$", "--", "modern"},
+		Env: map[string]Value{"MCP_LIVE_HELPER": {Literal: "1"}, "API_TOKEN": {FromEnv: "LIVE_TOKEN"}}}
+	config := fmt.Sprintf("mcp:\n  targets: [claude]\n  projects:\n    %q:\n      servers:\n        fake:\n          command: %q\n          args: [%q, \"--\", \"modern\"]\n          env:\n            MCP_LIVE_HELPER: \"1\"\n            API_TOKEN: {fromEnv: LIVE_TOKEN}\n", root, command, server.Args[0])
+	opts := liveCheck(10*time.Second, tokenEnv)
+	report, err := checkService(t, config).Check(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if live, f := liveOf(t, report); live == nil || !report.Servers[0].OK {
+		t.Fatalf("live = %+v, finding = %+v", live, f)
+	}
+	// The dashboard probes the same server before it is saved.
+	if got, err := ProbeDraft(server, root, opts); err != nil || got.Live == nil {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
 func TestLiveAbsentStartsNothing(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "started")
 	opts := liveCheck(time.Second, tokenEnv)

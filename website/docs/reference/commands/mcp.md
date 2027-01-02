@@ -933,7 +933,7 @@ HTTP request, runs a command or writes a file, unless you add [`--live`](#probe-
 | Check | Level |
 |---|---|
 | A `fromEnv` variable in `env`, `headers` or `bearerToken` is unset or empty | error |
-| A local server's `command` is not found on `PATH` (a leading `~/` is expanded for this lookup) | error |
+| A local server's `command` is not found on `PATH` (a leading `~/` is expanded for this lookup). A project server's relative path, such as `./scripts/db-mcp`, is looked up in its project folder, and a shared server's in each project it is written to. A missing project folder is skipped | error |
 | A local server's `command` starts with `~/`. Sync writes it as is, and Claude Code cannot start it; use the full path or a name on `PATH` | error for Claude Code, warning for other Agents |
 | A local server runs `npx`, `uvx`, `pipx run`, `docker run` or `podman run` on a package without an exact version (none, `latest`, a dist-tag such as `next`, a range such as `^1.2`, or a `==1.*` wildcard), including each npx `--package` and uvx `--with`, or on an image with no tag or `latest` | warning |
 | A local server's image has a tag but no `@sha256:` digest, so the tag can move | info |

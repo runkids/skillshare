@@ -239,6 +239,85 @@ func TestCheckProjectServerEnvAndCommand(t *testing.T) {
 	}
 }
 
+// Agents start a project server in its project, so a relative command is looked up there and
+// not where the check runs.
+func TestCheckRelativeCommandInItsProject(t *testing.T) {
+	app, web := t.TempDir(), t.TempDir()
+	s := checkService(t, "mcp:\n  targets: [claude]\n  servers:\n    shared:\n      command: ./scripts/db-mcp\n      global: false\n    plain:\n      command: ./scripts/db-mcp\n  projects:\n    '"+app+"':\n      use: [shared]\n      servers:\n        local:\n          command: ./scripts/db-mcp\n        bare:\n          command: db-mcp\n    '"+web+"':\n      use: [shared]\n      servers:\n        local:\n          command: ./scripts/db-mcp\n")
+	opts := offlineCheck()
+	opts.LookPath = func(name string) (string, error) {
+		if filepath.Clean(name) == filepath.Join(app, "scripts", "db-mcp") || name == "db-mcp" {
+			return name, nil
+		}
+		return "", errors.New("not found")
+	}
+	report, err := s.Check(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ project, name, want string }{
+		{app, "local", ""},
+		{app, "bare", ""},
+		{web, "local", "command ./scripts/db-mcp was not found in " + web},
+		// Checked once for both projects, it names the one without the script.
+		{"", "shared", "command ./scripts/db-mcp was not found in " + web},
+		// A global server has no folder of its own.
+		{"", "plain", "command ./scripts/db-mcp was not found on PATH"},
+	} {
+		var got []string
+		for _, f := range checkResult(t, report, tc.project, tc.name).Findings {
+			if f.Check == "command" {
+				got = append(got, f.Message)
+			}
+		}
+		if strings.Join(got, "\n") != tc.want {
+			t.Errorf("%s in %q: command findings = %q, want %q", tc.name, tc.project, got, tc.want)
+		}
+	}
+}
+
+// Sync writes nothing to a missing project folder, or to a project that sends the server to no
+// target, so a relative command is not looked up there, nor in the current folder instead.
+func TestCheckRelativeCommandOnlyWhereSyncWritesIt(t *testing.T) {
+	app, web, other := t.TempDir(), t.TempDir(), t.TempDir()
+	gone := filepath.Join(t.TempDir(), "gone")
+	use := func(root string) string { return "    '" + root + "':\n      use: [db]\n" }
+	noTargets := use(web) + "      overrides:\n        db:\n          targets: []\n"
+	shared := "  servers:\n    db:\n      command: ./scripts/db-mcp\n      global: false\n"
+	for name, tc := range map[string]struct{ config, want string }{
+		"one folder missing":         {shared + "  projects:\n" + use(app) + use(gone), ""},
+		"every folder missing":       {shared + "  projects:\n" + use(gone), ""},
+		"one project, no targets":    {shared + "  projects:\n" + use(app) + noTargets, ""},
+		"every project, no targets":  {shared + "  projects:\n" + noTargets, ""},
+		"own server, folder missing": {"  projects:\n    '" + gone + "':\n      servers:\n        db:\n          command: ./scripts/db-mcp\n", ""},
+		"script missing in two": {shared + "  projects:\n" + use(app) + use(web) + use(other),
+			"command ./scripts/db-mcp was not found in " + web + ", " + other},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opts := offlineCheck()
+			opts.LookPath = func(name string) (string, error) {
+				if filepath.Clean(name) == filepath.Join(app, "scripts", "db-mcp") {
+					return name, nil
+				}
+				return "", errors.New("not found")
+			}
+			report, err := checkService(t, "mcp:\n  targets: [claude]\n"+tc.config).Check(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, f := range report.Servers[0].Findings {
+				if f.Check == "command" {
+					got = append(got, f.Message)
+				}
+			}
+			if strings.Join(got, "\n") != tc.want {
+				t.Fatalf("command findings = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestCheckProjectSyncStateFromItsRoot(t *testing.T) {
 	s, root := projectCheckService(t)
 	p, err := s.Preview()

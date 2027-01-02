@@ -927,7 +927,7 @@ yêu cầu HTTP, chạy một lệnh hoặc ghi một file, trừ khi bạn thê
 | Kiểm tra | Mức |
 |---|---|
 | Một biến `fromEnv` trong `env`, `headers` hoặc `bearerToken` chưa đặt hoặc trống | error |
-| `command` của một máy chủ cục bộ không được tìm thấy trên `PATH` (`~/` ở đầu được mở rộng) | error |
+| `command` của một máy chủ cục bộ không được tìm thấy trên `PATH` (`~/` ở đầu được mở rộng). Đường dẫn tương đối của máy chủ dự án, như `./scripts/db-mcp`, được tìm trong thư mục dự án của nó; của máy chủ được chia sẻ thì trong từng dự án nó được ghi vào. Thư mục dự án bị thiếu được bỏ qua | error |
 | Sync ghi nguyên văn `command` bắt đầu bằng `~/` nên Claude Code không thể chạy lệnh. Hãy dùng đường dẫn tuyệt đối hoặc tên lệnh trong `PATH` | error với Claude Code, warning với các Agent khác |
 | Một máy chủ cục bộ chạy `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` trên một gói không có phiên bản chính xác (không có, `latest`, một dist-tag như `next`, một khoảng như `^1.2`, hoặc một ký tự đại diện `==1.*`), bao gồm mỗi `--package` của npx và `--with` của uvx, hoặc trên một hình ảnh không có thẻ hoặc `latest` | warning |
 | Hình ảnh của một máy chủ cục bộ có một thẻ nhưng không có digest `@sha256:`, vì vậy thẻ có thể di chuyển | info |

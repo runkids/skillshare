@@ -686,7 +686,7 @@ HTTP リクエストの送信、コマンドの実行、ファイルの書き込
 | チェック内容 | レベル |
 |---|---|
 | `env`、`headers`、`bearerToken` 内の `fromEnv` 変数が未設定または空 | error |
-| ローカルサーバーの `command` が `PATH` 上に見つからない(先頭の `~/` は展開される) | error |
+| ローカルサーバーの `command` が `PATH` 上に見つからない(先頭の `~/` は展開される)。project のサーバーの `./scripts/db-mcp` のような相対パスはその project フォルダーで、共有サーバーの場合は書き込み先の各 project で探す。存在しない project フォルダーはスキップする | error |
 | 同期では `~/` で始まる `command` がそのまま書き込まれるため、Claude Code は起動できません。絶対パスか `PATH` 上のコマンド名を使ってください | Claude Code は error、他の Agent は warning |
 | ローカルサーバーが `npx`、`uvx`、`pipx run`、`docker run`、`podman run` で実行するパッケージに正確なバージョンがない（未指定、`latest`、`next` などの dist-tag、`^1.2` などの範囲、`==1.*` のワイルドカード。npx の各 `--package` と uvx の `--with` も含む）、またはイメージにタグがない、または `latest` | warning |
 | ローカルサーバーのイメージにタグはあるが `@sha256:` ダイジェストがなく、タグが移動しうる | info |

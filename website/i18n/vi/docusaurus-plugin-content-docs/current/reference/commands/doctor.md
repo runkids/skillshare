@@ -285,7 +285,7 @@ Khi extras được cấu hình, xác minh:
 
 ### MCP
 
-Chạy phần tĩnh của [`mcp check`](./mcp.md): các biến môi trường được tham chiếu đã được đặt, `command` phân giải trên `PATH`, một gói hoặc image được khởi chạy bởi `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` có phiên bản được ghim, client rules chấp nhận máy chủ, và mọi mục đã được sync. Doctor không phân giải host hoặc khởi động máy chủ; hãy chạy `skillshare mcp check` hoặc `skillshare mcp check --live` cho việc đó. Hiển thị `info` khi không có máy chủ nào được cấu hình.
+Chạy phần tĩnh của [`mcp check`](./mcp.md): các biến môi trường được tham chiếu đã được đặt, `command` phân giải trên `PATH` (đường dẫn tương đối của máy chủ dự án thì trong thư mục dự án của nó), một gói hoặc image được khởi chạy bởi `npx`, `uvx`, `pipx run`, `docker run` hoặc `podman run` có phiên bản được ghim, client rules chấp nhận máy chủ, và mọi mục đã được sync. Doctor không phân giải host hoặc khởi động máy chủ; hãy chạy `skillshare mcp check` hoặc `skillshare mcp check --live` cho việc đó. Hiển thị `info` khi không có máy chủ nào được cấu hình.
 
 ```text
 ✗ MCP          docs: command no-such-mcp-binary was not found on PATH

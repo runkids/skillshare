@@ -809,7 +809,7 @@ skillshare mcp check --no-dns
 | 검사 | 수준 |
 |---|---|
 | `env`, `headers`, `bearerToken`의 `fromEnv` 변수가 설정되지 않았거나 비어 있음 | error |
-| 로컬 서버의 `command`를 `PATH`에서 찾을 수 없음 (앞의 `~/`는 확장됨) | error |
+| 로컬 서버의 `command`를 `PATH`에서 찾을 수 없음 (앞의 `~/`는 확장됨). 프로젝트 서버의 `./scripts/db-mcp` 같은 상대 경로는 해당 프로젝트 폴더에서, 공유 서버의 상대 경로는 서버가 기록되는 각 프로젝트에서 찾음. 없는 프로젝트 폴더는 건너뜀 | error |
 | 동기화 시 `~/`로 시작하는 `command`가 그대로 기록되어 Claude Code에서 실행할 수 없습니다. 절대 경로나 `PATH`에 있는 명령 이름을 사용하세요 | Claude Code는 error, 다른 Agent는 warning |
 | 로컬 서버가 `npx`, `uvx`, `pipx run`, `docker run`, `podman run`으로 실행하는 패키지에 정확한 버전이 없음(없음, `latest`, `next` 같은 dist-tag, `^1.2` 같은 범위, `==1.*` 와일드카드. npx의 각 `--package`와 uvx `--with` 포함), 또는 이미지에 태그가 없거나 `latest`임 | warning |
 | 로컬 서버의 이미지에 tag는 있지만 `@sha256:` digest가 없어 tag가 바뀔 수 있음 | info |

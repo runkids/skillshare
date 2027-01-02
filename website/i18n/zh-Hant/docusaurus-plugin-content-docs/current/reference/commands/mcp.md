@@ -762,7 +762,7 @@ skillshare mcp check --no-dns
 | 檢查項目 | 等級 |
 |---|---|
 | `env`、`headers` 或 `bearerToken` 中的 `fromEnv` 變數未設定或為空 | error |
-| 在 `PATH` 上找不到本機 server 的 `command`（開頭的 `~/` 會被展開） | error |
+| 在 `PATH` 上找不到本機 server 的 `command`（開頭的 `~/` 會被展開）。Project server 的相對路徑（如 `./scripts/db-mcp`）會在其 project 資料夾中尋找，共用 server 的則在每個會寫入它的 project 中尋找。不存在的 project 資料夾會略過 | error |
 | 同步會原樣寫入以 `~/` 開頭的 `command`，Claude Code 無法啟動它。請改用絕對路徑或 `PATH` 中的指令 | Claude Code 為 error，其他 Agent 為 warning |
 | 本機 server 以 `npx`、`uvx`、`pipx run`、`docker run` 或 `podman run` 執行的套件沒有確切版本（未指定、`latest`、`next` 之類的 dist-tag、`^1.2` 之類的範圍或 `==1.*` 萬用字元，包含 npx 的每個 `--package` 和 uvx 的 `--with`），或映像沒有標籤或為 `latest` | warning |
 | 本機 server 的映像有 tag 但沒有 `@sha256:` digest，tag 可能被移動 | info |
