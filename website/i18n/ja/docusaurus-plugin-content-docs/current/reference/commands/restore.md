@@ -7,11 +7,13 @@ sidebar_position: 3
 バックアップから target を復元します。
 
 ```bash
-skillshare restore                                     # 対話式 TUI（参照 + 復元）
-skillshare restore claude                              # 最新のバックアップ
-skillshare restore claude --from 2026-01-19_10-00-00   # 特定のバックアップ
-skillshare restore claude --dry-run                    # プレビュー
+skillshare restore                                            # 対話式 TUI（参照 + 復元）
+skillshare restore claude --force                             # 最新のバックアップ
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # 特定のバックアップ
+skillshare restore claude --dry-run                           # プレビュー
 ```
+
+target フォルダにすでにファイルがある場合、`--force` を付けないと `restore` は停止します。`--force` はフォルダ全体を置き換えるため、バックアップ後に追加したファイルは削除されます。先に `--dry-run` を付けて実行し、使われるバックアップを確認してください。`symlink` モードの target では `--force` は不要です。
 
 ## 使うタイミング
 
@@ -29,7 +31,7 @@ TUI をスキップしてプレーンなバックアップ一覧を表示する�
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Find latest backup"]
     STAGE["2. Prepare a copy beside the target"]
     SWAP["3. Move the target aside and install the copy"]
@@ -46,7 +48,7 @@ flowchart TD
 | `--project, -p` | project mode を使用（`.skillshare/backups/`）；**agents のみ** |
 | `--global, -g` | global mode を使用（skills のデフォルト） |
 | `--from, -f <timestamp>` | 特定のバックアップから復元 |
-| `--force` | 確認なしで上書き |
+| `--force` | target フォルダの中身を置き換える。フォルダが空でない場合は必須 |
 | `--yes, -y` | 別のフォルダから作成されたバックアップを確認なしで復元（[別のフォルダのバックアップ](#other-folder)を参照） |
 | `--dry-run, -n` | 変更を加えずにプレビュー（`--force` は不要） |
 | `--no-tui` | 対話式 TUI をスキップし、バックアップ一覧を表示 |
@@ -77,16 +79,13 @@ Next
 
 ```bash
 # 最新のバックアップから復元
-skillshare restore claude
+skillshare restore claude --force
 
 # 特定のバックアップから復元
-skillshare restore claude --from 2026-01-19_10-00-00
+skillshare restore claude --from 2026-01-19_10-00-00 --force
 
 # 復元をプレビュー
 skillshare restore claude --dry-run
-
-# 強制復元（確認をスキップ）
-skillshare restore claude --force
 ```
 
 ## 復元後
@@ -94,8 +93,8 @@ skillshare restore claude --force
 `restore` は target ディレクトリをスナップショットの内容で置き換えます。バックアップには sync された Skill へのリンクが含まれないため（[What Gets Backed Up](/docs/reference/commands/backup#what-gets-backed-up) を参照）、それらを戻すには、その後に `sync` を実行してください。
 
 ```bash
-skillshare restore claude    # バックアップからローカルコンテンツを復元
-skillshare sync              # sync された Skill のシンボリックリンクを再作成
+skillshare restore claude --force  # バックアップからローカルコンテンツを復元
+skillshare sync                    # sync された Skill のシンボリックリンクを再作成
 ```
 
 復元されたローカルファイルは通常のファイルになり、自分で作成したリンクはリンクとして戻ります。target がローカルの Skill しか保持していなかった場合は、restore だけで十分です。
@@ -128,16 +127,18 @@ skillshare restore claude --from 2026-01-19_10-00-00 --force
 sync が失敗した場合:
 
 ```bash
-skillshare restore claude  # sync 前の状態に戻す
+skillshare restore claude --force  # sync 前の状態に戻す
 ```
 
 ### テスト
 
-古い Skill バージョンをテストするために復元します。
+古い Skill バージョンをテストするために復元します。先に現在の状態をバックアップしてください。`--force` は古いバックアップの後に追加したファイルを削除し、`sync` だけでは元に戻りません。`backup` で保存するものがなかった場合、2 回目の復元は不要です。
 
 ```bash
-skillshare restore claude --from 2026-01-15_10-00-00
+skillshare backup claude  # 表示されるタイムスタンプを控える
+skillshare restore claude --from 2026-01-15_10-00-00 --force
 # 古い skills をテスト...
+skillshare restore claude --from <new-timestamp> --force
 skillshare sync  # 現在の状態に戻す
 ```
 
@@ -146,11 +147,11 @@ skillshare sync  # 現在の状態に戻す
 Agent の restore は skill の restore と同様に動作しますが、`backup agents`（および `sync agents` の前に実行される自動バックアップ）によって作成された並行する `<target>-agents` バックアップエントリに対して操作します。
 
 ```bash
-skillshare restore agents claude                       # claude の最新 agent バックアップ
-skillshare restore agents claude --from 2026-01-19_10-00-00
-skillshare restore agents claude -p                    # Project agents
-skillshare restore --all claude -p                     # Project agents のみ
-skillshare restore --all claude                        # skills + agents を一度に
+skillshare restore agents claude --force               # claude の最新 agent バックアップ
+skillshare restore agents claude --from 2026-01-19_10-00-00 --force
+skillshare restore agents claude -p --force            # Project agents
+skillshare restore --all claude -p --force             # Project agents のみ
+skillshare restore --all claude --force                # skills + agents を一度に
 ```
 
 `--all -g` では、skills と agents のどちらかにバックアップがない場合、その側は復元対象なしと表示され、もう一方の復元はそのまま実行されます。たとえば、同期された skills へのリンクだけを持つ target には skills のバックアップがありません。どちらのバックアップもない場合にのみ、コマンドは失敗します。

@@ -195,7 +195,7 @@ func batchUpdateAgents(agentsDir string, agents []check.AgentCheckResult, opts *
 		ok, _, err := updateTrackedRepoQuick(uc, repoPath)
 		// Agent batches have historically counted failed pulls and discards as skips.
 		var opErr *update.Error
-		if !opts.force && errors.As(err, &opErr) && opErr.Stage != update.StageFolders && !errors.Is(err, install.ErrLinkOutside) {
+		if !opts.force && errors.As(err, &opErr) && opErr.Stage != update.StageFolders && opErr.Stage != update.StageBranch && !errors.Is(err, install.ErrLinkOutside) {
 			err = nil
 		}
 		var dirtyRepo *dirtyRepoError

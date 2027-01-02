@@ -140,10 +140,13 @@ skillshare sync
 ### Medium recovery
 
 ```bash
-# 백업에서 복원
-skillshare restore claude
+# 문제가 생기기 전의 백업에서 복원
+skillshare backup --list
+skillshare restore claude --from <timestamp> --force
 skillshare sync
 ```
+
+`--force`는 폴더 전체를 교체하므로 백업 이후에 추가한 파일은 삭제됩니다. 먼저 `--dry-run`으로 실행해 확인하세요.
 
 ### Heavy recovery (start fresh)
 

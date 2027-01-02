@@ -154,9 +154,11 @@ skillshare doctor     # 진단 — 끊어진 symlink, 누락된 Target 등
 먼저 `backup`을 실행해 두었기 때문에 `collect`는 되돌릴 수 있습니다.
 
 ```bash
-skillshare restore claude
-skillshare restore cursor
+skillshare restore claude --force
+skillshare restore cursor --force
 ```
+
+`--force`는 폴더 전체를 교체하므로 백업 이후에 추가한 파일은 삭제됩니다. 먼저 `--dry-run`으로 실행해 확인하세요.
 
 각 Target이 collect 이전 상태, 즉 symlink가 아닌 실제 파일 상태로 돌아갑니다.
 

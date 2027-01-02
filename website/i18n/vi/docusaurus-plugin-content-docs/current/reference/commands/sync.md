@@ -569,18 +569,20 @@ Backups
 Restore target từ backup.
 
 ```bash
-skillshare restore claude                              # Backup mới nhất
-skillshare restore claude --from 2026-01-19_10-00-00   # Backup cụ thể
-skillshare restore claude --dry-run                    # Xem trước
+skillshare restore claude --force                             # Backup mới nhất
+skillshare restore claude --from 2026-01-19_10-00-00 --force  # Backup cụ thể
+skillshare restore claude --dry-run                           # Xem trước
 ```
+
+`--force` thay thế toàn bộ thư mục, nên các tệp được thêm sau khi backup sẽ bị xóa. Hãy chạy lệnh với `--dry-run` trước để kiểm tra.
 
 ```mermaid
 flowchart TD
-    CMD["skillshare restore claude"]
+    CMD["skillshare restore claude --force"]
     FIND["1. Tìm backup mới nhất"]
-    REMOVE["2. Loại bỏ target hiện tại"]
-    COPY["3. Sao chép backup vào target"]
-    CMD --> FIND --> REMOVE --> COPY
+    STAGE["2. Chuẩn bị một bản sao bên cạnh target"]
+    SWAP["3. Di chuyển target sang một bên và cài đặt bản sao"]
+    CMD --> FIND --> STAGE --> SWAP
 ```
 
 ---
