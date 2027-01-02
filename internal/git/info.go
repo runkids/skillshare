@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -490,7 +491,29 @@ func (c LocalChange) Staged() bool { return c.Code[0] != ' ' && c.Code[0] != '?'
 
 // LocalChanges lists the uncommitted paths in repoPath, untracked files one by one.
 func LocalChanges(repoPath string) ([]LocalChange, error) {
-	cmd := gitenv.Command("status", "--porcelain", "-z", "-uall", "--no-renames")
+	return localChanges(repoPath, true)
+}
+
+// ChangesForUpdate leaves untracked per-machine rules in place during a pull.
+// Unlike an update, uninstall must still see those files before deleting a repo.
+// Set listFiles to list each file in an untracked directory instead of its name.
+func ChangesForUpdate(repoPath string, listFiles bool) ([]LocalChange, error) {
+	changes, err := localChanges(repoPath, listFiles)
+	return slices.DeleteFunc(changes, func(c LocalChange) bool {
+		if c.Code != "??" || (c.Path != ".skillignore.local" && c.Path != ".agentignore.local") {
+			return false
+		}
+		info, err := os.Lstat(filepath.Join(repoPath, c.Path))
+		return err == nil && info.Mode().IsRegular()
+	}), err
+}
+
+func localChanges(repoPath string, listFiles bool) ([]LocalChange, error) {
+	untracked := "-unormal"
+	if listFiles {
+		untracked = "-uall"
+	}
+	cmd := gitenv.Command("status", "--porcelain", "-z", untracked, "--no-renames")
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -584,7 +607,7 @@ func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(stri
 	if _, err := run("reset", "--quiet", "--mixed", info.AfterHash); err != nil {
 		return nil, nil, err
 	}
-	changes, err := LocalChanges(candidatePath)
+	changes, err := ChangesForUpdate(candidatePath, true)
 	if err != nil {
 		return nil, nil, err
 	}

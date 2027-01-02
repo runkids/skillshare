@@ -162,15 +162,14 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 	}
 
 	// Force resets the checkout anyway, so it does not need a readable status.
-	dirty, err := git.IsDirty(repoPath)
+	changes, err := git.ChangesForUpdate(repoPath, !opts.Force)
 	if err != nil && !opts.Force {
 		return res, &Error{Stage: StageStatus, Err: err}
 	}
+	dirty := len(changes) != 0
 	compare := dirty && !opts.Force
 	if compare {
-		if res.LocalChanges, err = git.LocalChanges(repoPath); err != nil {
-			return res, &Error{Stage: StageStatus, Err: err}
-		}
+		res.LocalChanges = changes
 		if opts.DryRun {
 			res.Status, res.DirtyReason = StatusDirty, "a dry run does not compare them with upstream"
 			return res, nil

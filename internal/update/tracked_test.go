@@ -674,3 +674,18 @@ func TestNotCompared_DropsControlCharacters(t *testing.T) {
 		t.Errorf("reason = %q", got)
 	}
 }
+
+func TestTrackedRepo_UpstreamCannotReplaceLocalIgnoreOverride(t *testing.T) {
+	f := newFixture(t, cleanSkill+"v2\n")
+	if err := os.WriteFile(filepath.Join(f.seed, ".skillignore.local"), []byte("theirs\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	f.push(t, cleanSkill+"v3\n")
+	f.write(t, ".skillignore.local", "mine\n")
+	if _, err := TrackedRepo(f.repo, f.opts()); err == nil {
+		t.Error("update unexpectedly succeeded on an untracked-file collision")
+	}
+	if f.head(t) != f.before || f.read(".skillignore.local") != "mine\n" {
+		t.Error("refused update changed the checkout")
+	}
+}
