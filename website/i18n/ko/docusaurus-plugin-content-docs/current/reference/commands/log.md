@@ -166,11 +166,11 @@ Project mode는 노이즈가 많은 커밋을 피하기 위해 기본적으로 `
 | Flag | 설명 |
 |------|------------|
 | `-a`, `--audit` | audit 로그만 표시 |
-| `-t`, `--tail <N>` | 마지막 N개 항목 표시 (기본값: 20) |
+| `-t`, `--tail <N>` | 마지막 N개 항목 표시 (기본값: 20개, `--json` 사용 시 전체) |
 | `--cmd <name>` | 명령 이름으로 필터링 (예: `sync`, `install`, `audit`) |
 | `--status <status>` | 상태로 필터링 (`ok`, `error`, `partial`, `blocked`) |
 | `--since <dur\|date>` | 시간으로 필터링 (`30m`, `2h`, `2d`, `1w`, 또는 `2006-01-02`) |
-| `--stats` | 요약 통계 표시 (전체, 성공률, 명령별 분석) |
+| `--stats` | 요약 통계 표시 (전체, 성공률, 명령별 분석); `--json`과 함께 사용할 수 없음 |
 | `--json` | 원시 JSONL 출력 (줄당 하나의 JSON 객체) |
 | `--no-tui` | 대화형 TUI 비활성화, 일반 텍스트 출력 사용 |
 | `-c`, `--clear` | 선택한 로그 파일 지우기 (기본값은 operations, `--audit`와 함께 사용 시 audit). `--cmd`, `--status`, `--since`와 함께 쓸 수 없음 |

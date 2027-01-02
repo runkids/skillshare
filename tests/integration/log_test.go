@@ -634,3 +634,44 @@ targets:
 	logResult.AssertSuccess(t)
 	logResult.AssertOutputContains(t, `"cmd":"check"`)
 }
+
+func TestLog_JSONExportLimits(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+	const entry = `{"ts":"2026-01-01T00:00:00Z","cmd":"sync","status":"ok"}` + "\n"
+	log := filepath.Join(sb.Home, ".local", "state", "skillshare", "logs", "operations.log")
+	sb.WriteFile(log, strings.Repeat(entry, 26))
+
+	for _, tc := range []struct {
+		args string
+		want int
+	}{
+		{"--json", 26},
+		{"--since 2000-01-01 --json", 26},
+		{"--json -t 5", 5},
+		{"--tail 20 --json", 20},
+	} {
+		t.Run(tc.args, func(t *testing.T) {
+			r := sb.RunCLI(append([]string{"log"}, strings.Fields(tc.args)...)...)
+			r.AssertSuccess(t)
+			if got := strings.Count(r.Stdout, "\n"); got != tc.want {
+				t.Fatalf("got %d JSONL entries, want %d", got, tc.want)
+			}
+		})
+	}
+	sb.RunCLI("log", "--no-tui").AssertOutputContains(t, "last 20")
+}
+
+func TestLog_RefusesStatsJSON(t *testing.T) {
+	sb := testutil.NewSandbox(t)
+	defer sb.Cleanup()
+	sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+	r := sb.RunCLI("log", "--stats", "--json")
+	r.AssertFailure(t)
+	var got map[string]string
+	if err := json.Unmarshal([]byte(r.Stdout), &got); err != nil || got["error"] != "--stats cannot be combined with --json" {
+		t.Fatalf("expected a JSON error explaining the incompatible flags, got stdout %q: %v", r.Stdout, err)
+	}
+}

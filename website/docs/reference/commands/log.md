@@ -167,11 +167,11 @@ If your repository root `.gitignore` also ignores `.skillshare/`, add matching u
 | Flag | Description |
 |------|------------|
 | `-a`, `--audit` | Show only audit log |
-| `-t`, `--tail <N>` | Show last N entries (default: 20) |
+| `-t`, `--tail <N>` | Show last N entries (default: 20; all entries with `--json`) |
 | `--cmd <name>` | Filter by command name (e.g. `sync`, `install`, `audit`) |
 | `--status <status>` | Filter by status (`ok`, `error`, `partial`, `blocked`) |
 | `--since <dur\|date>` | Filter by time (`30m`, `2h`, `2d`, `1w`, or `2006-01-02`) |
-| `--stats` | Show summary statistics (total, success rate, per-command breakdown) |
+| `--stats` | Show summary statistics (total, success rate, per-command breakdown); not with `--json` |
 | `--json` | Output raw JSONL (one JSON object per line) |
 | `--no-tui` | Disable interactive TUI, use plain text output |
 | `-c`, `--clear` | Clear selected log file (operations by default, audit with `--audit`). Not combined with `--cmd`, `--status` or `--since` |

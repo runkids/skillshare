@@ -47,7 +47,7 @@ func runLog(args []string, configPath string) error {
 	jsonOutput := false
 	stats := false
 	noTUI := false
-	limit := 20
+	var limit int
 	var filter oplog.Filter
 
 	for i := 0; i < len(args); i++ {
@@ -108,6 +108,13 @@ func runLog(args []string, configPath string) error {
 		default:
 			return unknownArg(arg)
 		}
+	}
+
+	if stats && jsonOutput {
+		return writeJSONError(fmt.Errorf("--stats cannot be combined with --json"))
+	}
+	if limit == 0 && !jsonOutput {
+		limit = 20
 	}
 
 	modeLabel := "global"
@@ -228,12 +235,12 @@ func printLogHelp() {
 	printHelp("skillshare log [options]", "View operations and audit logs for debugging and compliance.",
 		helpGroup{title: "Options", rows: []helpRow{
 			{"-a, --audit", "Show only audit log"},
-			{"-t, --tail <N>", "Show last N entries (default: 20)"},
+			{"-t, --tail <N>", "Show last N entries (default: 20; all with --json)"},
 			{"--cmd <name>", "Filter by command name (e.g. sync, install, audit)"},
 			{"--status <status>", "Filter by status (ok, error, partial, blocked)"},
 			{"--since <dur|date>", "Filter by time (e.g. 30m, 2h, 2d, 1w, 2006-01-02)"},
 			{"--json", "Output raw JSONL (one JSON object per line)"},
-			{"--stats", "Show aggregated statistics summary"},
+			{"--stats", "Show aggregated statistics summary (not with --json)"},
 			{"--no-tui", "Disable interactive TUI, print plain text"},
 			{"-c, --clear", "Clear the selected log file"},
 			{"-p, --project", "Use project-level log"},

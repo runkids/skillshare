@@ -166,11 +166,11 @@ Project 模式默认会忽略 `.skillshare/logs/`，以避免产生噪音提交�
 | 标志 | 说明 |
 |------|------------|
 | `-a`, `--audit` | 仅显示 audit log |
-| `-t`, `--tail <N>` | 显示最近 N 条记录（默认：20） |
+| `-t`, `--tail <N>` | 显示最近 N 条记录（默认：20；使用 `--json` 时为全部记录） |
 | `--cmd <name>` | 按命令名称筛选（例如 `sync`、`install`、`audit`） |
 | `--status <status>` | 按状态筛选（`ok`、`error`、`partial`、`blocked`） |
 | `--since <dur\|date>` | 按时间筛选（`30m`、`2h`、`2d`、`1w`，或 `2006-01-02`） |
-| `--stats` | 显示汇总统计（总数、成功率、按命令细分） |
+| `--stats` | 显示汇总统计（总数、成功率、按命令细分）；不可与 `--json` 同用 |
 | `--json` | 输出原始 JSONL（每行一个 JSON 对象） |
 | `--no-tui` | 禁用交互式 TUI，使用纯文本输出 |
 | `-c`, `--clear` | 清空指定的日志文件（默认为操作日志，配合 `--audit` 则为 audit log）。不能与 `--cmd`、`--status` 或 `--since` 一起使用 |

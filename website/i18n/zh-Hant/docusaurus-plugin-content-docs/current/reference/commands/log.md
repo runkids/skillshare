@@ -166,11 +166,11 @@ Project mode 預設會忽略 `.skillshare/logs/`，以避免產生雜訊過多�
 | Flag | 說明 |
 |------|------|
 | `-a`, `--audit` | 只顯示稽核日誌 |
-| `-t`, `--tail <N>` | 顯示最後 N 筆項目（預設：20） |
+| `-t`, `--tail <N>` | 顯示最後 N 筆項目（預設：20；使用 `--json` 時列出全部項目） |
 | `--cmd <name>` | 依指令名稱篩選（例如 `sync`、`install`、`audit`） |
 | `--status <status>` | 依狀態篩選（`ok`、`error`、`partial`、`blocked`） |
 | `--since <dur\|date>` | 依時間篩選（`30m`、`2h`、`2d`、`1w`，或 `2006-01-02`） |
-| `--stats` | 顯示摘要統計（總數、成功率、依指令細分） |
+| `--stats` | 顯示摘要統計（總數、成功率、依指令細分）；不可與 `--json` 同用 |
 | `--json` | 輸出原始 JSONL（每行一個 JSON 物件） |
 | `--no-tui` | 停用互動式 TUI，改用純文字輸出 |
 | `-c`, `--clear` | 清除選定的日誌檔案（預設為 operations，加 `--audit` 則為 audit）。不能與 `--cmd`、`--status` 或 `--since` 一起使用 |
