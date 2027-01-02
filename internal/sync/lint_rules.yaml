@@ -20,6 +20,18 @@ rules:
     check: body-empty
     message: "Skill body is empty"
 
+  # --- Name Format (warning) ---
+  # Matches website/docs/understand/skill-format.md and internal/skill.ValidNameRe.
+  # Some targets (e.g. Qwen Code) silently ignore skills whose name has capitals or spaces.
+  - id: invalid-name-format
+    severity: warning
+    category: format
+    check: field-not-matches
+    field: name
+    patterns:
+      - '^[a-z_][a-z0-9_-]*$'
+    message: "Skill name '{name}' does not match the documented format (lowercase letters, numbers, hyphens, underscores; starting with a letter or underscore); some targets reject it"
+
   # --- Description Quality (warning) ---
   - id: description-too-short
     severity: warning

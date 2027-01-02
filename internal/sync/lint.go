@@ -175,6 +175,7 @@ func evalLintRule(r compiledLintRule, in LintInput) (LintIssue, bool) {
 	}
 
 	msg := strings.NewReplacer(
+		"{name}", in.Name,
 		"{chars}", strconv.Itoa(charCount),
 		"{lines}", strconv.Itoa(in.BodyLines),
 		"{tokens}", strconv.Itoa(tokens),
