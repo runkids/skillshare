@@ -405,3 +405,20 @@ func TestProjectAgents_SwitchedSourceAdvice(t *testing.T) {
 		a.clean(a.bob)
 	}
 }
+
+func TestProjectAgents_UpdateReportsLocalOverrideCollision(t *testing.T) {
+	a := newAgentTeam(t)
+	repo := a.file(a.ann, "agents", "_org")
+	head := testutil.RunGit(t, repo, "rev-parse", "HEAD")
+	local := filepath.Join(repo, ".agentignore.local")
+	a.sb.WriteFile(local, "mine\n")
+	a.change(a.org, ".agentignore.local", "upstream\n")
+
+	res := a.sb.RunCLIInDir(a.ann, "update", "agents", "--all", "-p", "--json")
+	res.AssertFailure(t)
+	res.AssertOutputContains(t, `"status": "failed"`)
+	res.AssertOutputContains(t, ".agentignore.local")
+	if got := testutil.RunGit(t, repo, "rev-parse", "HEAD"); got != head || a.sb.ReadFile(local) != "mine\n" {
+		t.Error("a refused update changed the checkout")
+	}
+}

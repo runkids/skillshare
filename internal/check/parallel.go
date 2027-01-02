@@ -97,13 +97,13 @@ func checkOneRepo(r RepoCheckInput) RepoCheckOutput {
 		return out
 	}
 
-	isDirty, err := git.IsDirty(r.RepoPath)
+	changes, _, err := git.ChangesForUpdate(r.RepoPath, false)
 	if err != nil {
 		out.Status = "error"
 		out.Message = err.Error()
 		return out
 	}
-	if isDirty {
+	if len(changes) != 0 {
 		out.Status = "dirty"
 		out.Message = "has uncommitted changes"
 		// Update accepts changes that already are upstream's files (#1350), so

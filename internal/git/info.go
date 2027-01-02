@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -490,7 +491,34 @@ func (c LocalChange) Staged() bool { return c.Code[0] != ' ' && c.Code[0] != '?'
 
 // LocalChanges lists the uncommitted paths in repoPath, untracked files one by one.
 func LocalChanges(repoPath string) ([]LocalChange, error) {
-	cmd := gitenv.Command("status", "--porcelain", "-z", "-uall", "--no-renames")
+	return localChanges(repoPath, true)
+}
+
+// ChangesForUpdate leaves untracked per-machine rules in place during a pull.
+// Unlike an update, uninstall must still see those files before deleting a repo.
+// Set listFiles to list each file in an untracked directory instead of its name.
+func ChangesForUpdate(repoPath string, listFiles bool) (changes []LocalChange, overrides []string, err error) {
+	changes, err = localChanges(repoPath, listFiles)
+	changes = slices.DeleteFunc(changes, func(c LocalChange) bool {
+		if c.Code != "??" || (c.Path != ".skillignore.local" && c.Path != ".agentignore.local") {
+			return false
+		}
+		info, err := os.Lstat(filepath.Join(repoPath, c.Path))
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		overrides = append(overrides, c.Path)
+		return true
+	})
+	return changes, overrides, err
+}
+
+func localChanges(repoPath string, listFiles bool) ([]LocalChange, error) {
+	untracked := "-unormal"
+	if listFiles {
+		untracked = "-uall"
+	}
+	cmd := gitenv.Command("status", "--porcelain", "-z", untracked, "--no-renames")
 	cmd.Dir = repoPath
 	out, err := cmd.Output()
 	if err != nil {
@@ -547,7 +575,7 @@ var ErrUnpushed = errors.New("the checkout has commits that upstream does not")
 // that are not the files of that commit. ErrUnpushed means they all are, but the
 // branch had commits of its own. It drops what is staged, so it must never run
 // in a checkout the user works in.
-func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
+func AdoptUpstream(candidatePath string, overrides, extraEnv []string, onProgress func(string)) (info *UpdateInfo, differing []string, err error) {
 	run := func(args ...string) (string, error) {
 		cmd := gitenv.Command(args...)
 		cmd.Dir = candidatePath
@@ -589,6 +617,11 @@ func AdoptUpstream(candidatePath string, extraEnv []string, onProgress func(stri
 		return nil, nil, err
 	}
 	for _, c := range changes {
+		// The index now describes upstream. A tracked edit deleted upstream
+		// now looks untracked too; keep it unless it was an override before.
+		if c.Code == "??" && slices.Contains(overrides, c.Path) {
+			continue
+		}
 		differing = append(differing, c.Path)
 	}
 	switch {
@@ -834,6 +867,19 @@ var ErrMergeFailed = errors.New("merging remote history failed")
 // which would overwrite or corrupt machine-local configuration at root scope.
 var ErrRemoteTracksConfig = errors.New("remote tracks config.yaml")
 
+// CheckLocalOverrides reports a machine-local file that the incoming revision
+// would put under version control. Git must not replace the user's copy.
+func CheckLocalOverrides(dir, revision string, paths []string) error {
+	for _, path := range paths {
+		has := gitenv.Command("cat-file", "-e", revision+":./"+path)
+		has.Dir = dir
+		if has.Run() == nil {
+			return fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, revision)
+		}
+	}
+	return nil
+}
+
 // FirstPull attaches a branch without upstream tracking to origin's default
 // branch. Local content is kept by merging the remote history (it may be
 // unrelated); with force, or with nothing local, the branch is reset to the
@@ -864,12 +910,8 @@ func FirstPull(dir string, force bool, opts install.ParseOptions) (*UpdateInfo, 
 	}
 	// No status shows these. A reset replaces them without asking, and a merge does
 	// so with the ones .gitignore names.
-	for _, path := range listOverrides(dir, "--others") {
-		has := gitenv.Command("cat-file", "-e", remote+":./"+path)
-		has.Dir = dir
-		if has.Run() == nil {
-			return nil, fmt.Errorf("%s was never committed here, and %s has its own: move yours out of the repository, then pull again", path, remote)
-		}
+	if err := CheckLocalOverrides(dir, remote, listOverrides(dir, "--others")); err != nil {
+		return nil, err
 	}
 	if hasLocal && !force {
 		merge := gitenv.Command("-c", "merge.ff=false", "merge", "--allow-unrelated-histories", "--no-edit", remote)
