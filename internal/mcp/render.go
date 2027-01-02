@@ -300,6 +300,14 @@ func (s *Service) RenderNative(name string, server Server) []Rendered {
 				}
 			}
 		}
+		// An OpenCode file that nests its servers under mcp.servers gets the server there.
+		if err == nil && native == "opencode" {
+			if data, exists, _, readErr := safeRead(path); readErr == nil && exists {
+				if current, parseErr := ParseNative(native, data); parseErr == nil && current.openCodeV2 {
+					n.openCodeV2 = true
+				}
+			}
+		}
 		var data []byte
 		if err == nil {
 			data, err = n.Edit(map[string]map[string]any{name: entry})
