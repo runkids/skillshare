@@ -247,7 +247,7 @@ func SkillPathsInTree(lsTree []byte, readIgnore func(oids map[string]string) (ma
 		var lines []string
 		for _, name := range skillIgnoreFiles {
 			if text, ok := texts[name]; ok {
-				lines = append(lines, strings.Split(text, "\n")...)
+				lines = append(lines, skillignore.FileLines(text)...)
 			}
 		}
 		if len(lines) > 0 {

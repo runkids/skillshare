@@ -49,7 +49,7 @@ func FollowTeamMoves(ctx InstallContext, dryRun bool) (moved map[string]string, 
 	teamIgnore, _ := os.ReadFile(filepath.Join(sourcePath, ".skillignore")) // often there is none
 	m := &teamMoves{
 		root: root, store: store,
-		ignore: skillignore.ReadMatcher(root.Dir()), teamIgnore: skillignore.Compile(strings.Split(string(teamIgnore), "\n")),
+		ignore: skillignore.ReadMatcher(root.Dir()), teamIgnore: skillignore.Compile(skillignore.FileLines(string(teamIgnore))),
 		declared: map[string]SkillEntryDTO{}, moved: map[string]string{}, failed: map[string]bool{},
 		committed: CommittedBelow(root.Dir()),
 	}

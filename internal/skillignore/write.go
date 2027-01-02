@@ -4,7 +4,19 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"skillshare/internal/utils"
 )
+
+// fileText restores the original signature. An edit can make a literal U+FEFF
+// the first byte sequence in an unsigned file: leave a blank line before it
+// so reading the file again does not mistake it for a signature.
+func fileText(bom, content string) string {
+	if bom == "" && utils.TrimBOM(content) != content {
+		return "\n" + content
+	}
+	return bom + content
+}
 
 // AddPattern appends a pattern to a .skillignore file.
 // Creates the file (and parent dirs) if it doesn't exist.
@@ -22,7 +34,7 @@ func AddPatterns(filePath string, patterns []string) (map[string]bool, error) {
 	}
 
 	existing, _ := os.ReadFile(filePath)
-	content := string(existing)
+	bom, content := utils.SplitBOM(string(existing))
 	present := make(map[string]bool)
 	for _, line := range strings.Split(content, "\n") {
 		present[strings.TrimRight(line, " \t\r")] = true
@@ -44,7 +56,7 @@ func AddPatterns(filePath string, patterns []string) (map[string]bool, error) {
 	if len(added) == 0 {
 		return nil, nil
 	}
-	if err := os.WriteFile(filePath, []byte(b.String()), 0644); err != nil {
+	if err := os.WriteFile(filePath, []byte(fileText(bom, b.String())), 0644); err != nil {
 		return nil, err
 	}
 	return added, nil
@@ -74,7 +86,8 @@ func RemovePatterns(filePath string, patterns []string) (map[string]bool, error)
 	}
 	removed := make(map[string]bool)
 	var kept []string
-	for _, line := range strings.Split(string(data), "\n") {
+	bom, content := utils.SplitBOM(string(data))
+	for _, line := range strings.Split(content, "\n") {
 		if trimmed := strings.TrimRight(line, " \t\r"); remove[trimmed] {
 			removed[trimmed] = true
 			continue
@@ -89,7 +102,7 @@ func RemovePatterns(filePath string, patterns []string) (map[string]bool, error)
 	for strings.HasSuffix(result, "\n\n") {
 		result = strings.TrimSuffix(result, "\n")
 	}
-	if err := os.WriteFile(filePath, []byte(result), 0644); err != nil {
+	if err := os.WriteFile(filePath, []byte(fileText(bom, result)), 0644); err != nil {
 		return nil, err
 	}
 	return removed, nil
@@ -102,6 +115,7 @@ func RemovePatterns(filePath string, patterns []string) (map[string]bool, error)
 // their place: with negations the last matching rule wins, so a removed and
 // re-added line would change what the file means.
 func RenamePatterns(content string, renames map[string]string) (string, bool) {
+	bom, content := utils.SplitBOM(content)
 	lines := strings.Split(content, "\n")
 	changed := false
 	for i, line := range lines {
@@ -119,7 +133,7 @@ func RenamePatterns(content string, renames map[string]string) (string, bool) {
 			lines[i], changed = to, true
 		}
 	}
-	return strings.Join(lines, "\n"), changed
+	return fileText(bom, strings.Join(lines, "\n")), changed
 }
 
 // HasPattern returns true if the exact pattern exists in a .skillignore file.
@@ -129,7 +143,7 @@ func HasPattern(filePath, pattern string) bool {
 		return false
 	}
 
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range FileLines(string(data)) {
 		if strings.TrimRight(line, " \t\r") == pattern {
 			return true
 		}

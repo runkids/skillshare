@@ -267,3 +267,65 @@ func TestRenamePatterns_AnchorsPathMovedToRoot(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestEditIgnoreFileKeepsBOM(t *testing.T) {
+	p := filepath.Join(t.TempDir(), ".skillignore")
+	if err := os.WriteFile(p, []byte("\uFEFFfoo\nbar\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if !HasPattern(p, "foo") {
+		t.Error("first rule missing")
+	}
+	if added, err := AddPattern(p, "foo"); err != nil || added {
+		t.Fatalf("add an existing first rule: added=%v, err=%v", added, err)
+	}
+	if added, err := AddPattern(p, "new"); err != nil || !added {
+		t.Fatalf("append a new rule: added=%v, err=%v", added, err)
+	}
+	if b, err := os.ReadFile(p); err != nil || string(b) != "\uFEFFfoo\nbar\nnew\n" {
+		t.Errorf("appended bytes = %q, %v", b, err)
+	}
+	if got, changed := RenamePatterns("\uFEFFfoo\nbar\n", map[string]string{"foo": "new"}); !changed || got != "\uFEFFnew\nbar\n" {
+		t.Errorf("rename first rule: %q, changed=%v", got, changed)
+	}
+	if removed, err := RemovePattern(p, "foo"); err != nil || !removed {
+		t.Fatalf("remove first rule: removed=%v, err=%v", removed, err)
+	}
+	if b, err := os.ReadFile(p); err != nil || string(b) != "\uFEFFbar\nnew\n" {
+		t.Errorf("edited bytes = %q, %v", b, err)
+	}
+}
+
+// A literal U+FEFF is a valid first character in a skill name. Moving its
+// rule to the start of an unsigned file must not turn it into a signature.
+func TestEditIgnoreFileKeepsLiteralLeadingFEFF(t *testing.T) {
+	const literal = "\uFEFFliteral"
+	dir := t.TempDir()
+	p := filepath.Join(dir, ".skillignore")
+	if err := os.WriteFile(p, []byte("foo\n"+literal+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RemovePattern(p, "foo"); err != nil {
+		t.Fatal(err)
+	}
+	want := "\n" + literal + "\n"
+	if b, err := os.ReadFile(p); err != nil || string(b) != want {
+		t.Errorf("remove: got %q, %v; want %q", b, err, want)
+	}
+	m := ReadMatcher(dir)
+	if !m.Match(literal, false) || m.Match("literal", false) {
+		t.Error("removing foo changed what the remaining rule matches")
+	}
+	if got, changed := RenamePatterns("foo\n", map[string]string{"foo": literal}); !changed || got != want {
+		t.Errorf("rename: got %q, changed=%v; want %q", got, changed, want)
+	}
+	if err := os.WriteFile(p, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AddPattern(p, literal); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(p); err != nil || string(b) != want {
+		t.Errorf("add: got %q, %v; want %q", b, err, want)
+	}
+}

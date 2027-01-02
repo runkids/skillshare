@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"skillshare/internal/utils"
 )
 
 // rule is a parsed .skillignore pattern.
@@ -113,6 +115,12 @@ func Compile(lines []string) *Matcher {
 	return m
 }
 
+// FileLines splits one ignore file into patterns. A UTF-8 signature is only
+// special at the start of a file, including a separately read .local override.
+func FileLines(text string) []string {
+	return strings.Split(utils.TrimBOM(text), "\n")
+}
+
 func readRegularFile(path string) ([]byte, bool) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
@@ -131,12 +139,12 @@ func ReadMatcher(dir string) *Matcher {
 	var hasLocal bool
 
 	if data, ok := readRegularFile(filepath.Join(dir, ".skillignore")); ok {
-		lines = strings.Split(string(data), "\n")
+		lines = FileLines(string(data))
 	}
 
 	if localData, ok := readRegularFile(filepath.Join(dir, ".skillignore.local")); ok {
 		hasLocal = true
-		lines = append(lines, strings.Split(string(localData), "\n")...)
+		lines = append(lines, FileLines(string(localData))...)
 	}
 
 	if len(lines) == 0 {
@@ -155,13 +163,13 @@ func ReadAgentIgnoreMatcher(dir string) *Matcher {
 
 	data, err := os.ReadFile(filepath.Join(dir, ".agentignore"))
 	if err == nil {
-		lines = strings.Split(string(data), "\n")
+		lines = FileLines(string(data))
 	}
 
 	localData, localErr := os.ReadFile(filepath.Join(dir, ".agentignore.local"))
 	if localErr == nil {
 		hasLocal = true
-		lines = append(lines, strings.Split(string(localData), "\n")...)
+		lines = append(lines, FileLines(string(localData))...)
 	}
 
 	if len(lines) == 0 {
@@ -415,7 +423,7 @@ func ReadPatterns(dir string) []string {
 		return nil
 	}
 	var patterns []string
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range FileLines(string(data)) {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue

@@ -580,12 +580,15 @@ targets:
     path: ` + targetPath + `
 `)
 
-	os.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), []byte("ignore-me\n"), 0644)
+	os.WriteFile(filepath.Join(sb.SourcePath, ".skillignore"), []byte("\uFEFFignore-me\r\n"), 0644)
 
 	result := sb.RunCLI("sync")
 	result.AssertSuccess(t)
 	result.AssertAnyOutputContains(t, "1 skill(s) ignored by .skillignore")
 	result.AssertAnyOutputContains(t, "ignore-me")
+	if _, err := os.Lstat(filepath.Join(targetPath, "ignore-me")); !os.IsNotExist(err) {
+		t.Fatalf("ignored skill was delivered (stat: %v)", err)
+	}
 }
 
 func TestSync_IgnoredSkillsJSONOutput(t *testing.T) {
