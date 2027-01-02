@@ -1,6 +1,7 @@
 package install
 
 import (
+	"reflect"
 	"testing"
 )
 
@@ -2067,5 +2068,37 @@ func TestSource_GitHubAPIBase(t *testing.T) {
 				t.Errorf("GitHubAPIBase() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseSource_GitHubBrowserDisplaySuffix(t *testing.T) {
+	const repo = "https://github.com/acme/skills"
+	for _, tc := range []struct{ link, clean string }{
+		{repo + "?tab=readme-ov-file", repo},
+		{repo + "#readme", repo},
+		{repo + "/?tab=readme-ov-file#readme", repo + "/"},
+		{repo + "/tree/release/v1/skills/one?plain=1", repo + "/tree/release/v1/skills/one"},
+		{repo + "/blob/v1/skills/one/SKILL.md?plain=1", repo + "/blob/v1/skills/one/SKILL.md"},
+		{repo + "/tree/main/part%23one%3Ftwo?plain=1", repo + "/tree/main/part%23one%3Ftwo"},
+	} {
+		got, err := ParseSource(tc.link)
+		want, wantErr := ParseSource(tc.clean)
+		if err != nil || wantErr != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("ParseSource(%q) = %+v (%v), want %+v (%v)", tc.link, got, err, want, wantErr)
+		}
+	}
+	// Archive queries and member selectors, unrelated parameters, and literal
+	// paths aren't GitHub page display settings.
+	for _, input := range []string{
+		repo + "/releases/download/v1/pack.zip?plain=1#skill=skills/one",
+		repo + "/tree/main/foo?plain=1&ref=other",
+		repo + "/tree/main/foo?plain=1#other",
+		"https://gitlab.com/acme/skills/-/tree/main/foo?ref_type=heads",
+		"file:///tmp/skills?plain=1", "./foo#readme",
+	} {
+		got, err := ParseSource(input)
+		if err != nil || got.Raw != input {
+			t.Errorf("ParseSource(%q) = %+v (%v), want original source", input, got, err)
+		}
 	}
 }

@@ -270,8 +270,12 @@ func ParseSourceWithOptions(input string, opts ParseOptions) (*Source, error) {
 	if isLocalPath(input) {
 		return parseLocalPath(input, source)
 	}
-	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") && archiveExtension(u.Path) != "" {
-		return parseArchiveSource(u, source)
+	if u, err := url.Parse(input); err == nil && (u.Scheme == "https" || u.Scheme == "http") {
+		if archiveExtension(u.Path) != "" {
+			return parseArchiveSource(u, source)
+		}
+		input = githubPageSource(input, u)
+		source.Raw = input
 	}
 
 	// Try Azure DevOps patterns (before generic HTTPS to avoid misparse)
@@ -408,6 +412,31 @@ func parseLocalPath(input string, source *Source) (*Source, error) {
 	source.Path = absPath
 	source.Name = filepath.Base(absPath)
 	return source, nil
+}
+
+// githubPageSource removes display settings from browser links, not from
+// archive URLs or from a clone URL with other query parameters.
+func githubPageSource(input string, u *url.URL) string {
+	i := strings.IndexAny(input, "?#")
+	if i < 0 || u.Host != "github.com" || u.User != nil {
+		return input
+	}
+	parts := strings.SplitN(strings.TrimSuffix(strings.TrimPrefix(u.EscapedPath(), "/"), "/"), "/", 3)
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return input
+	}
+	switch len(parts) {
+	case 2: // repository README tab
+		if (u.RawQuery == "tab=readme-ov-file" && (u.Fragment == "" || u.Fragment == "readme")) ||
+			(u.RawQuery == "" && u.Fragment == "readme") {
+			return input[:i]
+		}
+	case 3: // plain view of a tree or blob
+		if _, ok := splitGitHubWebRef(parts[2]); ok && u.RawQuery == "plain=1" && u.Fragment == "" {
+			return input[:i]
+		}
+	}
+	return input
 }
 
 func parseGitHub(matches []string, source *Source) (*Source, error) {
