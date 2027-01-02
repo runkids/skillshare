@@ -48,6 +48,31 @@ targets: {}
 	}
 }
 
+func TestInstall_DotDirectory(t *testing.T) {
+	for _, arg := range []string{".", ".."} {
+		t.Run(arg, func(t *testing.T) {
+			sb := testutil.NewSandbox(t)
+			defer sb.Cleanup()
+			sb.WriteConfig("source: " + sb.SourcePath + "\ntargets: {}\n")
+
+			skill := filepath.Join(sb.Root, "demo-skill")
+			sb.WriteFile(filepath.Join(skill, "SKILL.md"), "# Demo")
+			dir := skill
+			if arg == ".." {
+				dir = filepath.Join(skill, "child")
+				if err := os.Mkdir(dir, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			sb.RunCLIInDir(dir, "install", arg, "--into", "ci-check").AssertSuccess(t)
+			if got := sb.ReadFile(filepath.Join(sb.SourcePath, "ci-check", "demo-skill", "SKILL.md")); got != "# Demo" {
+				t.Fatalf("installed SKILL.md = %q, want original content", got)
+			}
+		})
+	}
+}
+
 func TestInstall_CustomName_UsesName(t *testing.T) {
 	sb := testutil.NewSandbox(t)
 	defer sb.Cleanup()
