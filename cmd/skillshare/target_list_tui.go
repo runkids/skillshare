@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -713,6 +714,10 @@ func (m targetListTUIModel) handleFilterEditAddKey(msg tea.KeyMsg) (tea.Model, t
 		m.editAdding = false
 		m.editInput.Blur()
 		if pattern == "" {
+			return m, nil
+		}
+		if _, err := filepath.Match(pattern, ""); err != nil {
+			m.lastActionMsg = fmt.Sprintf("✗ invalid %s pattern %q: %v", m.editFilterType, pattern, err)
 			return m, nil
 		}
 		m.editPatterns = append(m.editPatterns, pattern)
