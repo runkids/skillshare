@@ -37,6 +37,7 @@ const (
 	StageStatus  Stage = "status"
 	StageDiscard Stage = "discard"
 	StagePull    Stage = "pull"
+	StageBranch  Stage = "branch"
 	StageLinks   Stage = "links"
 	StageFolders Stage = "folders"
 )
@@ -54,7 +55,7 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("failed to check git status: %v", e.Err)
 	case StageDiscard:
 		return fmt.Sprintf("failed to discard changes: %v", e.Err)
-	case StageLinks, StageFolders:
+	case StageLinks, StageFolders, StageBranch:
 		return fmt.Sprintf("update refused: %v", e.Err)
 	}
 	return fmt.Sprintf("git pull failed: %v", e.Err)
@@ -181,20 +182,37 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 		return res, nil
 	}
 
-	candidate, err := install.StageGitUpdate(repoPath, opts.Force, opts.ParseOptions)
-	if err != nil {
+	// --force can discard local changes, but it cannot restore a missing
+	// upstream branch. The same diagnosis applies when fetch fails while
+	// comparing a dirty checkout with upstream.
+	failedPull := func(err error) (*TrackedRepoResult, error) {
+		err = install.NameRefusedOriginLogin(repoPath, err)
+		if missing, head := git.MissingOriginBranch(repoPath, err, opts.ParseOptions); missing != "" {
+			return res, &Error{Stage: StageBranch, Err: fmt.Errorf("origin no longer has tracked branch %q; its default branch is %q. To follow it, save any local work before reinstalling with the same name and destination using --track --force", missing, head)}
+		}
 		if compare {
 			res.Status, res.DirtyReason = StatusDirty, notCompared(err)
 			return res, nil
 		}
 		return res, &Error{Stage: StagePull, Err: err}
 	}
+	candidate, err := install.StageGitUpdate(repoPath, opts.Force, opts.ParseOptions)
+	if err != nil {
+		return failedPull(err)
+	}
 	defer candidate.Close()
+	if err := git.RequireFullCloneBranch(candidate); err != nil {
+		return failedPull(err)
+	}
 
 	publish := candidate.Publish
 	var info *git.UpdateInfo
 	if compare {
-		if info = adoptUpstream(candidate.Path, repoPath, overrides, res, opts); info == nil {
+		info, err = adoptUpstream(candidate.Path, repoPath, overrides, res, opts)
+		if err != nil {
+			return failedPull(err)
+		}
+		if info == nil {
 			res.Status = StatusDirty
 			return res, nil
 		}
@@ -223,7 +241,7 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 					return res, fmt.Errorf("%v: %w", conflict, install.NameRefusedOriginLogin(repoPath, err))
 				}
 			}
-			return res, &Error{Stage: StagePull, Err: install.NameRefusedOriginLogin(repoPath, err)}
+			return failedPull(err)
 		}
 	}
 	res.Info = info
@@ -282,11 +300,10 @@ func TrackedRepo(repoPath string, opts TrackedRepoOptions) (*TrackedRepoResult, 
 // adoptUpstream compares res.LocalChanges with upstream in the candidate. It
 // returns nil, with the reason in res, unless the whole checkout already is the
 // upstream commit and moving to it loses nothing.
-func adoptUpstream(candidatePath, repoPath string, overrides []string, res *TrackedRepoResult, opts TrackedRepoOptions) *git.UpdateInfo {
+func adoptUpstream(candidatePath, repoPath string, overrides []string, res *TrackedRepoResult, opts TrackedRepoOptions) (*git.UpdateInfo, error) {
 	info, differing, err := git.AdoptUpstream(candidatePath, overrides, git.AuthEnvForRepo(repoPath, opts.ParseOptions), opts.OnProgress)
 	if err != nil && !errors.Is(err, git.ErrUnpushed) {
-		res.DirtyReason = notCompared(install.NameRefusedOriginLogin(repoPath, err))
-		return nil
+		return nil, err
 	}
 	differs := make(map[string]bool, len(differing))
 	for _, path := range differing {
@@ -301,17 +318,17 @@ func adoptUpstream(candidatePath, repoPath string, overrides []string, res *Trac
 	switch {
 	case err != nil:
 		res.DirtyReason = err.Error()
-		return nil
+		return nil, nil
 	case res.ChangesAtUpstream() < len(res.LocalChanges):
-		return nil // the listed edits are the reason
+		return nil, nil // the listed edits are the reason
 	case len(differing) > 0:
 		res.DirtyReason = "other files here still differ from upstream"
-		return nil
+		return nil, nil
 	case staged:
 		res.DirtyReason = "some of them are staged"
-		return nil
+		return nil, nil
 	}
-	return info
+	return info, nil
 }
 
 // DirtyDetail says in one line how the local changes compare with upstream and

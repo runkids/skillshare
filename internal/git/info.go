@@ -1142,6 +1142,60 @@ func GetBehindCountWithEnv(repoPath string, extraEnv []string) (int, error) {
 	return n, nil
 }
 
+// RequireFullCloneBranch makes a standard full clone's fetch require the
+// tracked branch, just as a single-branch clone's fetch already does. Without
+// it, a fetch can succeed after the branch is deleted and a forced update
+// can reset to an obsolete remote-tracking ref. Only the candidate is changed.
+func RequireFullCloneBranch(c *install.GitUpdateCandidate) error {
+	specs, err := gitenv.Command("-C", c.Path, "config", "--get-all", "remote.origin.fetch").Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil // no configured origin refspec
+		}
+		return err
+	}
+	if strings.TrimSpace(string(specs)) != "+refs/heads/*:refs/remotes/origin/*" {
+		return nil // leave custom fetch policies unchanged
+	}
+	local, err := ComparisonBranch(c.Path)
+	if err != nil {
+		return err
+	}
+	remote, branch, ok := upstreamRef(c.Path, local)
+	if !ok || remote != "origin" {
+		return nil
+	}
+	ref := "+refs/heads/" + branch + ":refs/remotes/origin/" + branch
+	return gitenv.Command("-C", c.Path, "config", "--add", "remote.origin.fetch", ref).Run()
+}
+
+// MissingOriginBranch checks a failed pull against origin before suggesting
+// its current default. A healthy pull and unrelated failures do no extra I/O.
+func MissingOriginBranch(dir string, pullErr error, opts install.ParseOptions) (missing, currentDefault string) {
+	_, reported, found := strings.Cut(pullErr.Error(), "couldn't find remote ref refs/heads/")
+	if !found {
+		return "", ""
+	}
+	local, err := ComparisonBranch(dir)
+	if err != nil {
+		return "", ""
+	}
+	remote, branch, ok := upstreamRef(dir, local)
+	if !ok || remote != "origin" || reported != branch {
+		return "", ""
+	}
+	ref := "refs/heads/" + branch
+	out, err := runRemoteLsRemote(dir, []string{"--symref", "--", "origin", "HEAD", ref}, AuthEnvForRepo(dir, opts))
+	if err != nil || strings.Contains(out, "\t"+ref+"\n") {
+		return "", ""
+	}
+	if head := remoteHeadBranch(out); head != "" && head != branch {
+		return branch, head
+	}
+	return "", ""
+}
+
 // GetRemoteHeadHash returns the HEAD hash of a remote repo without cloning
 func GetRemoteHeadHash(repoURL string) (string, error) {
 	return GetRemoteHeadHashWithEnv(repoURL, nil)
@@ -1167,7 +1221,7 @@ func GetRemoteHeadHashWithEnv(repoURL string, extraEnv []string) (string, error)
 // --symref only prints what git already asks the remote for, so it adds no
 // round trip.
 func GetRemoteHeadWithEnv(repoURL string, extraEnv []string) (hash, branch string, err error) {
-	out, err := runRemoteLsRemote([]string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
+	out, err := runRemoteLsRemote("", []string{"--symref", "--", repoURL, "HEAD"}, extraEnv)
 	if err != nil {
 		return "", "", err
 	}
@@ -1215,7 +1269,7 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 		args = []string{"--", repoURL, "refs/heads/" + branch, "refs/tags/" + branch, "refs/tags/" + branch + "^{}"}
 	}
 
-	out, err := runRemoteLsRemote(args, extraEnv)
+	out, err := runRemoteLsRemote("", args, extraEnv)
 	if err != nil {
 		return "", err
 	}
@@ -1227,11 +1281,12 @@ func GetRemoteRefHashWithEnv(repoURL, branch string, extraEnv []string) (string,
 	return hash, err
 }
 
-func runRemoteLsRemote(args []string, extraEnv []string) (string, error) {
+func runRemoteLsRemote(dir string, args []string, extraEnv []string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), remoteHashTimeout)
 	defer cancel()
 
 	cmd := gitenv.CommandContext(ctx, append([]string{"ls-remote"}, args...)...)
+	cmd.Dir = dir
 	cmd.Env = append(cmd.Env,
 		"LC_ALL=C", // WrapGitError reads English
 		"GIT_TERMINAL_PROMPT=0",
