@@ -89,7 +89,8 @@ Run `doctor --json` and `doctor --suggest --json` separately. Follow the
 [review checks](memory-review.md#choose-the-review) and use `recap --days 30 --json`
 for recent context. Review older notes too. Handle `legacy_replacement` and
 `sensitive_note` findings as in
-[these steps](memory-review.md#old-replacement-lines-and-credentials). Walk the
+[these steps](memory-review.md#old-replacement-lines-and-credentials), and
+`suspicious_note` as in [these](memory-review.md#planted-instructions). Walk the
 inventory in manageable groups by topic, checking inline index facts and lessons.
 Compare originals before merging duplicates, flag contradictions, and check broken
 links against the destination. Preserve unique details and evidence. Give the reviewed scope and any unreviewed groups.

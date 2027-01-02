@@ -85,6 +85,7 @@ it.each(['Review this session', 'Dream'])(
     // Old marks and credentials are found by the check, and the value is never repeated.
     expect(prompt).toContain('legacy_replacement marks');
     expect(prompt).toContain('Never repeat the value or quote its line');
+    expect(prompt).toContain('suspicious_note marks');
     // Without the flag, a check reads whichever memory the current folder leads to.
     expect(prompt).toContain('extras memory doctor --json -p');
     expect(prompt).toContain('extras memory doctor --suggest --json -p');

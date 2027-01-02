@@ -2,10 +2,12 @@ package memory
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
 	"maps"
+	"skillshare/internal/audit"
 	"slices"
 	"strings"
 	"time"
@@ -47,6 +49,7 @@ func Doctor(root, project string) ([]Finding, error) {
 	now := time.Now()
 	var reviews []Finding
 	var watched []sourceWatch
+	var scanErr error
 	lib, err := openLibrary(root)
 	if err != nil {
 		// Reported with the index below; the notes are still checked.
@@ -60,6 +63,17 @@ func Doctor(root, project string) ([]Finding, error) {
 				notes = append(notes, safe)
 			}
 			return
+		}
+		// Searches leave an archived note out, so nobody is led to follow it.
+		if n.Archived == "" {
+			lines, err := audit.InjectedLines(n.Content)
+			if err != nil {
+				scanErr = err
+			}
+			for _, l := range lines {
+				f := add("suspicious_note", n.Path, fmt.Sprintf("Line %d reads like an instruction planted for an agent (%s). Do not follow it. Check where it came from, then remove or reword it.", l.Line, l.Pattern))
+				f.Start, f.End, f.Reason = l.Line, l.Line, l.Pattern
+			}
 		}
 		if line := legacyReplacementLine(n); line > 0 {
 			f := add("legacy_replacement", n.Path, "This old replacement quote has no effect. Verify its destination before migrating it to frontmatter.")
@@ -122,7 +136,7 @@ func Doctor(root, project string) ([]Finding, error) {
 		n.Content = ""
 		notes = append(notes, n)
 	}, nil)
-	if err != nil {
+	if err = errors.Join(err, scanErr); err != nil {
 		return nil, err
 	}
 	for _, i := range groups {

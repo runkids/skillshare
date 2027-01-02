@@ -52,6 +52,7 @@ export const HIDDEN_PATH = '[hidden]';
 
 const FINDING_GROUPS: { code: MemoryFinding['code']; tone: 'warn' | 'off' }[] = [
   { code: 'sensitive_note', tone: 'warn' },
+  { code: 'suspicious_note', tone: 'warn' },
   { code: 'index_conflict', tone: 'warn' },
   { code: 'index_error', tone: 'warn' },
   { code: 'unreadable', tone: 'warn' },
@@ -121,7 +122,8 @@ export interface EditReason {
 /**
  * The line, counted from 1, where an edit of `path` should start, given the note as it reads now.
  * Only a line known to be in this note as it is: the first one a fix would change, the one that
- * names a watched source, or an old replacement mark. Anything else has no line.
+ * names a watched source, or an old replacement mark. A suspicious line is the exception: its text
+ * is never sent, so the line it was found at has to do. Anything else has no line.
  */
 export function editLine(content: string, path: string, { finding, change }: EditReason) {
   if (change?.path === path) {
@@ -137,6 +139,8 @@ export function editLine(content: string, path: string, { finding, change }: Edi
     const line = finding.start ? content.split('\n')[finding.start - 1] : undefined;
     return line && /^\s*>\s*superseded by\b/i.test(line) ? finding.start : undefined;
   }
+  if (finding.code === 'suspicious_note')
+    return finding.start && content.split('\n')[finding.start - 1] ? finding.start : undefined;
   return isSourceFinding(finding) ? watchLine(content, finding) : undefined;
 }
 

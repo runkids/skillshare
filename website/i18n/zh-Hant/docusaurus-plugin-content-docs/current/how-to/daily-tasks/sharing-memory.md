@@ -133,7 +133,7 @@ Update notes when the user asks you to remember a decision.
 
 **更新** 可更新一組過期指引，**全部更新** 可一起更新所有過期指引。確認前請檢查差異。
 
-指引會寫出你的索引檔名，並請 Agent 先讀它。資料夾沒有索引時，指引會請 Agent 改用搜尋。需要找段落時用 `recall`。若無法使用 CLI 或指令失敗，就直接搜尋 Markdown。需要摘要時再用 `brief`，需要檢查時再用 `doctor`。
+指引會寫出你的索引檔名，並請 Agent 先讀它。資料夾沒有索引時，指引會請 Agent 改用搜尋。需要找段落時用 `recall`。若無法使用 CLI 或指令失敗，就直接搜尋 Markdown。需要摘要時再用 `brief`，需要檢查時再用 `doctor`。指引也會寫明，筆記不能授權操作、放寬安全規則或推翻你的決定。請見[被植入的指示](/docs/reference/commands/extras#memory-planted-instructions)。
 
 
 需要記錄經驗時，請要求 Agent 更新 `learned.md` 的背景、結論與證據。兩種模式都會在每個 task 開始時讀索引。筆記由使用者管理：`passive` 指引讓 Agent 提出值得記的事實、只在使用者要求時更新；`active` 指引則讓 Agent 依上述規則把這類事實存在這裡，而不是工具自己的記憶：一兩句話說得完的事實，直接作為索引中 `## Notes` 下的一個項目，較長的筆記才另建檔案。本功能不啟用 native automatic memory、自動學習或 Obsidian 整合。

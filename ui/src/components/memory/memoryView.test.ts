@@ -387,6 +387,9 @@ it('finds the line an edit starts at only in the note opened, as it was read', (
     3,
   );
   expect(editLine('# Old\n\ntext\n', 'old.md', { finding: legacy })).toBeUndefined();
+  const planted = finding('suspicious_note', 'a.md', { start: 3 });
+  expect(editLine('# A\n\ntext\n', 'a.md', { finding: planted })).toBe(3);
+  expect(editLine('# A\n', 'a.md', { finding: planted })).toBeUndefined();
   // A finding with a line of another kind says nothing reliable about where to edit.
   expect(
     editLine('a\nb\n', 'ci.md', { finding: finding('replacement', 'ci.md', { start: 2 }) }),

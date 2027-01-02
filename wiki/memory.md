@@ -124,8 +124,9 @@ is an addition. `refuseSecret` calls it in `Write`, `Move`, `Archive`
 and handoffs before anything is written, and `RestoreBackup` on the content it is about to
 write (`RestoreFileBackupIf`). Only what a write adds counts, so a value can be taken out.
 Errors go through `SafeError`, logged names and messages through `Loggable`/`LoggableArgs`. Direct edits bypass write checks. Personal data can pass.
-Doctor flags `sensitive_note`. Recall and Brief always skip it (including Pinned)
-and count it in `skipped.sensitive`. For root/extras Git scopes, `internal/git/memory_guard.go`
+Doctor warns of `suspicious_note` (`audit.InjectedLines`), by line number only. Keep its patterns narrow: nobody can dismiss a finding.
+Doctor flags `sensitive_note`. Recall and Brief always skip it, Pinned too
+(`skipped.sensitive`). For root/extras Git scopes, `internal/git/memory_guard.go`
 checks notes and instructions in the worktree, index and unpublished history.
 
 `Note` includes the file's UTC `modified_at` and a `starter` flag for content that
@@ -135,7 +136,7 @@ browser; its summary uses the unfiltered notes even while searching.
 The dashboard uses `/api/extras/memory/recent`: it counts entries from metadata
 and reads the root index and lessons file, each in every spelling found, plus at most four
 recent candidates. The full list and
-content APIs remain available to the Memory browser. More actions switches between source and preview.
+content APIs remain available to the Memory browser.
 
 `memory.Instructions` generates CLI and dashboard guidance for both modes.
 It names the index as it is on disk (or says there is none, or two), scopes recall and explains both handoff scopes.
@@ -184,13 +185,12 @@ reads them (riders: once connected); files to decide on show under it. Its
 AGENTS.md tab's dialog. The task preview
 (2,000, 6,000 and 20,000 character budgets), review prompts and read-only recap
 sit beside the **Notes** heading, guidance copy in the connection settings.
-The dashboard links to Memory. The recent endpoint includes the source root
+The recent endpoint includes the source root
 without extra note reads. Retrospectives review available session evidence
 for durable lessons and separate memory proposals from project-check advice.
 Dreaming may propose promoting recurring lessons to a guide, common rule or
 test. Project changes need separate approval. Preserve provenance. No private
-history scan or transcript archive is required. The dialog shows the full
-scoped prompt. Copying stays disabled until
+history scan or transcript archive is required. Copying stays disabled until
 the overview confirms global/project scope and, for projects, the project root.
 Both review prompts require versioned CLI writes and stop on a source mismatch,
 unavailable CLI, or conflict. The built-in skill routes

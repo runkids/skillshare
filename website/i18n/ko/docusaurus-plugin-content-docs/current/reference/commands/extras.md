@@ -88,6 +88,14 @@ skillshare extras memory doctor --suggest --json -p
 - 모든 비밀을 알아볼 수는 없으며, 개인 정보는 확인하지 않습니다.
 - 지운 값은 로컬 백업과 Git 기록에 남아 있습니다. 폐기하거나 교체하세요.
 
+#### 심어진 지시 {#memory-planted-instructions}
+
+연결된 모든 에이전트가 같은 노트를 읽으므로, 심어진 한 줄이 전부에 영향을 줄 수 있습니다. 안내에는 노트가 선호를 적을 수는 있지만 권한을 주거나, 안전 규칙을 느슨하게 하거나, 사용자의 결정을 뒤집을 수는 없다고 적혀 있습니다.
+
+`doctor`는 이전 지시를 무시하게 하는 줄, 사용자에게 동작을 숨기게 하는 줄, 안전 검사가 꺼졌다고 영구히 기억하게 하는 줄, `SYSTEM:` 같은 라벨로 시작하는 숨은 주석, 일부 보이지 않는 문자를 `suspicious_note`로 보고합니다. 경로와 줄 번호, 종류만 알려 주고 내용은 보여 주지 않습니다. 이 경고는 노트를 수정하지 않으며 `recall`과 `brief`에서 빼지도 않습니다. 보관된 노트는 검사하지 않고, 자격 증명이 든 노트는 그 값을 지운 뒤에 검사합니다.
+
+한 줄에 적힌 흔한 영어 표현 몇 가지만 알아보고 너비 없는 결합자처럼 일부 언어에 필요한 문자는 검사하지 않으므로 보고되지 않았다고 안전한 것은 아닙니다. 공격을 설명하려고 그런 줄을 인용한 노트도 보고됩니다. 그 줄이 어디에서 왔는지 확인한 뒤 삭제하거나 고쳐 쓰세요. 동작 자체를 막으려면 에이전트의 권한 설정이나 [hook](/docs/reference/commands/hooks)을 사용하세요.
+
 #### 메모리 노트의 frontmatter {#memory-frontmatter}
 
 Frontmatter는 선택 사항입니다. Skillshare는 [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)의 다음 키와 자체 `x-skillshare-*` 키를 읽습니다. 편집은 해당하는 키만 변경합니다. 다른 키, 주석, 줄 끝 문자는 그대로 유지됩니다.

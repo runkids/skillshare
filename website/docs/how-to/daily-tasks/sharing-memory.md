@@ -179,7 +179,7 @@ Both update modes now request the date, reason, and available source or evidence
 
 Choose **Update** for one outdated group or **Update all** for all outdated guidance. Review the changes before confirming. Skillshare preserves manually edited blocks and existing notes.
 
-The guidance names your index file and tells the agent to read it first. In a folder without an index it tells the agent to search. It suggests `recall` for relevant passages and a direct Markdown search if the CLI is unavailable or fails. Use `brief` for a bounded summary and `doctor` for checks when needed. Neither runs automatically.
+The guidance names your index file and tells the agent to read it first. In a folder without an index it tells the agent to search. It suggests `recall` for relevant passages and a direct Markdown search if the CLI is unavailable or fails. Use `brief` for a bounded summary and `doctor` for checks when needed. Neither runs automatically. The guidance also says that a note cannot grant permission, loosen a safety rule or override you. See [Planted instructions](/docs/reference/commands/extras#memory-planted-instructions).
 
 To save a lesson, ask the agent to update `learned.md` with its context,
 conclusion, and evidence. Both modes read the index at the start of each task. Notes are user-owned:
